@@ -1,0 +1,31 @@
+package com.example.simcompanion.protocol
+
+/**
+ * Mirrors packages/protocol/constants.json. ConstantsTest fails if they drift.
+ * Values are PROPOSED application defaults (master spec §12), not platform facts.
+ */
+object ProtocolVersion {
+    const val MAJOR: Int = 1
+    const val MINOR: Int = 0
+}
+
+object ProtocolLimits {
+    const val MAX_LOGICAL_PAYLOAD_BYTES: Int = 65_536
+    const val MAX_RECORD_BYTES: Int = 66_560
+    const val MAX_REASSEMBLY_BYTES_PER_PEER: Int = 262_144
+    const val MAX_CONCURRENT_INCOMPLETE_RECORDS: Int = 4
+    const val MESSAGE_ID_BYTES: Int = 16
+    const val SESSION_ID_BYTES: Int = 16
+    const val OPERATION_ID_BYTES: Int = 16
+    const val MAX_APP_VERSION_CHARS: Int = 64
+    const val MAX_DIAGNOSTIC_ID_CHARS: Int = 64
+    const val MAX_USER_MESSAGE_KEY_CHARS: Int = 96
+    const val MAX_CAPABILITY_REPORTS: Int = 64
+}
+
+object BleIdentifiers {
+    const val SERVICE_UUID: String = "b80e6610-c760-43e8-8488-94ef828e66c1"
+    const val CHARACTERISTIC_COMPANION_TO_GATEWAY_UUID: String = "b80e6611-c760-43e8-8488-94ef828e66c1"
+    const val CHARACTERISTIC_GATEWAY_TO_COMPANION_UUID: String = "b80e6612-c760-43e8-8488-94ef828e66c1"
+    const val CHARACTERISTIC_DISCOVERY_INFO_UUID: String = "b80e6613-c760-43e8-8488-94ef828e66c1"
+}

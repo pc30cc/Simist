@@ -1,0 +1,23 @@
+# Build outputs
+build/
+.build/
+.gradle/
+.kotlin/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+.swiftpm/
+# Local machine config / secrets — never commit
+local.properties
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+.env
+.env.*
+!.env.example
+# Python
+__pycache__/
+*.pyc
+# OS
+.DS_Store

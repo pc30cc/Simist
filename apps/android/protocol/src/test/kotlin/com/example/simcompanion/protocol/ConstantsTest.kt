@@ -1,0 +1,70 @@
+package com.example.simcompanion.protocol
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import java.io.File
+
+/** Fails if Kotlin constants drift from packages/protocol/constants.json. */
+class ConstantsTest {
+    private val c = Json.parseToJsonElement(
+        File(System.getProperty("simcompanion.protocolRoot"), "constants.json").readText(),
+    ).jsonObject
+
+    private fun i(section: String, key: String) = c[section]!!.jsonObject[key]!!.jsonPrimitive.int
+    private fun s(section: String, key: String) = c[section]!!.jsonObject[key]!!.jsonPrimitive.content
+
+    @Test
+    fun protocolVersion() {
+        assertEquals(i("protocol", "major"), ProtocolVersion.MAJOR)
+        assertEquals(i("protocol", "minor"), ProtocolVersion.MINOR)
+    }
+
+    @Test
+    fun linkFraming() {
+        assertEquals(i("link_framing", "version"), LinkFraming.VERSION)
+        assertEquals(i("link_framing", "first_header_bytes"), LinkFraming.FIRST_HEADER_BYTES)
+        assertEquals(i("link_framing", "continuation_header_bytes"), LinkFraming.CONTINUATION_HEADER_BYTES)
+        assertEquals(i("link_framing", "min_unit_bytes"), LinkFraming.MIN_UNIT_BYTES)
+        assertEquals(i("link_framing", "flag_first"), LinkFraming.FLAG_FIRST)
+        assertEquals(i("link_framing", "flag_last"), LinkFraming.FLAG_LAST)
+        assertEquals(i("link_framing", "reserved_flag_mask"), LinkFraming.RESERVED_FLAG_MASK)
+        assertEquals(i("link_framing", "max_fragment_index"), LinkFraming.MAX_FRAGMENT_INDEX)
+        val channels = c["link_framing"]!!.jsonObject["channels"]!!.jsonObject
+        assertEquals(
+            channels.mapValues { it.value.jsonPrimitive.int },
+            LinkFraming.Channel.entries.associate { it.name.lowercase() to it.wire },
+        )
+        assertEquals(
+            c["link_framing_errors"]!!.jsonArray.map { it.jsonPrimitive.content },
+            LinkFramingError.entries.map { it.name },
+        )
+    }
+
+    @Test
+    fun limits() {
+        assertEquals(i("limits", "max_logical_payload_bytes"), ProtocolLimits.MAX_LOGICAL_PAYLOAD_BYTES)
+        assertEquals(i("limits", "max_record_bytes"), ProtocolLimits.MAX_RECORD_BYTES)
+        assertEquals(i("limits", "max_reassembly_bytes_per_peer"), ProtocolLimits.MAX_REASSEMBLY_BYTES_PER_PEER)
+        assertEquals(i("limits", "max_concurrent_incomplete_records"), ProtocolLimits.MAX_CONCURRENT_INCOMPLETE_RECORDS)
+        assertEquals(i("limits", "message_id_bytes"), ProtocolLimits.MESSAGE_ID_BYTES)
+        assertEquals(i("limits", "session_id_bytes"), ProtocolLimits.SESSION_ID_BYTES)
+        assertEquals(i("limits", "operation_id_bytes"), ProtocolLimits.OPERATION_ID_BYTES)
+        assertEquals(i("limits", "max_app_version_chars"), ProtocolLimits.MAX_APP_VERSION_CHARS)
+        assertEquals(i("limits", "max_diagnostic_id_chars"), ProtocolLimits.MAX_DIAGNOSTIC_ID_CHARS)
+        assertEquals(i("limits", "max_user_message_key_chars"), ProtocolLimits.MAX_USER_MESSAGE_KEY_CHARS)
+        assertEquals(i("limits", "max_capability_reports"), ProtocolLimits.MAX_CAPABILITY_REPORTS)
+    }
+
+    @Test
+    fun bleIdentifiers() {
+        assertEquals(s("ble", "service_uuid"), BleIdentifiers.SERVICE_UUID)
+        assertEquals(s("ble", "characteristic_companion_to_gateway_uuid"), BleIdentifiers.CHARACTERISTIC_COMPANION_TO_GATEWAY_UUID)
+        assertEquals(s("ble", "characteristic_gateway_to_companion_uuid"), BleIdentifiers.CHARACTERISTIC_GATEWAY_TO_COMPANION_UUID)
+        assertEquals(s("ble", "characteristic_discovery_info_uuid"), BleIdentifiers.CHARACTERISTIC_DISCOVERY_INFO_UUID)
+    }
+}

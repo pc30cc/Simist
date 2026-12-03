@@ -1,0 +1,61 @@
+{
+  "$comment": "Single versioned source of truth for wire-level constants. Kotlin and Swift tests assert their constants equal these values. Values are PROPOSED application defaults (master spec section 12), not platform MTU facts.",
+  "constants_version": 1,
+  "protocol": {
+    "major": 1,
+    "minor": 0
+  },
+  "link_framing": {
+    "version": 1,
+    "first_header_bytes": 10,
+    "continuation_header_bytes": 6,
+    "min_unit_bytes": 11,
+    "flag_first": 1,
+    "flag_last": 2,
+    "reserved_flag_mask": 12,
+    "channels": {
+      "control": 1,
+      "bulk": 2,
+      "media": 3
+    },
+    "max_fragment_index": 65535
+  },
+  "limits": {
+    "max_logical_payload_bytes": 65536,
+    "max_record_bytes": 66560,
+    "max_reassembly_bytes_per_peer": 262144,
+    "max_concurrent_incomplete_records": 4,
+    "message_id_bytes": 16,
+    "session_id_bytes": 16,
+    "operation_id_bytes": 16,
+    "max_app_version_chars": 64,
+    "max_diagnostic_id_chars": 64,
+    "max_user_message_key_chars": 96,
+    "max_capability_reports": 64
+  },
+  "link_framing_errors": [
+    "TRUNCATED_HEADER",
+    "UNSUPPORTED_VERSION",
+    "RESERVED_FLAGS",
+    "UNKNOWN_CHANNEL",
+    "BAD_FRAGMENT_INDEX",
+    "EMPTY_RECORD",
+    "RECORD_TOO_LARGE",
+    "EMPTY_FRAGMENT",
+    "LENGTH_OVERFLOW",
+    "LENGTH_MISMATCH",
+    "ORPHAN_CONTINUATION",
+    "UNEXPECTED_RECORD_SEQ",
+    "INTERLEAVED_FIRST",
+    "TOO_MANY_INCOMPLETE",
+    "REASSEMBLY_BUDGET",
+    "FAILED"
+  ],
+  "ble": {
+    "$comment": "Product-specific 128-bit UUIDs derived from one 128-bit value generated with Python secrets.token_bytes (UUIDv4 variant bits set); the low byte of the first field distinguishes service/characteristics for this project (codename sim-companion). Not yet used on hardware. Changing them is a protocol-major change.",
+    "service_uuid": "b80e6610-c760-43e8-8488-94ef828e66c1",
+    "characteristic_companion_to_gateway_uuid": "b80e6611-c760-43e8-8488-94ef828e66c1",
+    "characteristic_gateway_to_companion_uuid": "b80e6612-c760-43e8-8488-94ef828e66c1",
+    "characteristic_discovery_info_uuid": "b80e6613-c760-43e8-8488-94ef828e66c1"
+  }
+}

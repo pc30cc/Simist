@@ -1,0 +1,37 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "sim-companion-android"
+
+// Pure JVM modules: build and test on any host with a JDK (no Android SDK needed).
+include(":protocol")
+include(":core")
+
+// The Android application needs an Android SDK. It is included only when one is
+// configured, and scripts/build-android.sh FAILS (exit 3) instead of silently skipping
+// when it is missing. Never report the app as built from a run that excluded it.
+val sdkDir: String? = run {
+    val local = file("local.properties")
+    val fromLocal = if (local.exists()) {
+        local.readLines().firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter("sdk.dir=")
+    } else null
+    fromLocal ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+}
+if (sdkDir != null && file(sdkDir).isDirectory) {
+    include(":app")
+} else {
+    logger.warn("ANDROID SDK NOT FOUND: ':app' is excluded from this build (Android app build BLOCKED).")
+}
