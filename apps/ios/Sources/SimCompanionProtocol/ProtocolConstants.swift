@@ -1,0 +1,28 @@
+// Mirrors packages/protocol/constants.json. ConstantsTests fail if they drift.
+// Values are PROPOSED application defaults (master spec §12), not platform facts.
+
+public enum ProtocolVersion {
+    public static let major = 1
+    public static let minor = 0
+}
+
+public enum ProtocolLimits {
+    public static let maxLogicalPayloadBytes = 65_536
+    public static let maxRecordBytes = 66_560
+    public static let maxReassemblyBytesPerPeer = 262_144
+    public static let maxConcurrentIncompleteRecords = 4
+    public static let messageIdBytes = 16
+    public static let sessionIdBytes = 16
+    public static let operationIdBytes = 16
+    public static let maxAppVersionChars = 64
+    public static let maxDiagnosticIdChars = 64
+    public static let maxUserMessageKeyChars = 96
+    public static let maxCapabilityReports = 64
+}
+
+public enum BleIdentifiers {
+    public static let serviceUUID = "b80e6610-c760-43e8-8488-94ef828e66c1"
+    public static let characteristicCompanionToGatewayUUID = "b80e6611-c760-43e8-8488-94ef828e66c1"
+    public static let characteristicGatewayToCompanionUUID = "b80e6612-c760-43e8-8488-94ef828e66c1"
+    public static let characteristicDiscoveryInfoUUID = "b80e6613-c760-43e8-8488-94ef828e66c1"
+}

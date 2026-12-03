@@ -1,0 +1,12 @@
+"diagnostics.title" = "Device diagnostics";
+"diagnostics.notice" = "Diagnostics-only build. Pairing, SMS, calls and call audio are not implemented yet. Nothing here means a feature works on this iPhone.";
+"diagnostics.section.capabilities" = "Capabilities";
+"diagnostics.section.platform" = "Platform facts";
+"state.UNAVAILABLE" = "Unavailable";
+"state.NOT_IMPLEMENTED" = "Not implemented";
+"state.NEEDS_USER_ACTION" = "Action needed";
+"state.NEEDS_ROLE" = "Role needed";
+"state.NEEDS_PERMISSION" = "Permission needed";
+"state.PREREQUISITES_PRESENT" = "Prerequisites present (not tested)";
+"state.NOT_APPLICABLE_ON_THIS_DEVICE" = "Handled by the Android phone";
+"state.UNKNOWN" = "Unknown";

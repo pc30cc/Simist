@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Protocol/core checks runnable on a plain host: vector freshness, Kotlin JVM tests, Swift
+# package tests. Exits 3 if a language toolchain is missing (never reports it as passed).
+source "$(dirname "$0")/lib.sh"
+status=0
+say "== Vector freshness"; python3 -I "$ROOT/packages/test-vectors/generator/gen_link_framing_vectors.py" --check
+say "== Kotlin (:protocol, :core)"
+( cd "$ROOT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test :core:test ) || status=$EXIT_FAIL
+say "== Swift package (SimCompanionKit)"
+if SW=$(find_swift); then
+  ( cd "$ROOT/apps/ios" && "$SW" test 2>&1 | grep -E "Test run with|✘|error:" ) ; [[ ${PIPESTATUS[0]} -eq 0 ]] || status=$EXIT_FAIL
+else
+  say "BLOCKED: no Swift toolchain"; [[ $status -eq 0 ]] && status=$EXIT_BLOCKED
+fi
+exit $status

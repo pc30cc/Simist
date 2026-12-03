@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SIM Companion (توسعه)</string>
+    <string name="diagnostics_title">عیب‌یابی دستگاه</string>
+    <string name="build_label">نسخه ساخت %1$s</string>
+    <string name="diagnostics_only_notice">این نسخه فقط برای عیب‌یابی است. جفت‌سازی، پیامک، تماس و صدای تماس هنوز پیاده‌سازی نشده‌اند. هیچ موردی در این صفحه به این معنا نیست که قابلیتی روی این گوشی کار می‌کند.</string>
+    <string name="refresh">به‌روزرسانی</string>
+    <string name="section_capabilities">قابلیت‌ها</string>
+    <string name="section_platform">اطلاعات سیستم</string>
+    <string name="sources_label">منابع: %1$s</string>
+    <string name="state_unavailable">در دسترس نیست</string>
+    <string name="state_not_implemented">پیاده‌سازی نشده</string>
+    <string name="state_needs_user_action">نیاز به اقدام شما</string>
+    <string name="state_needs_role">نیاز به نقش پیش‌فرض</string>
+    <string name="state_needs_permission">نیاز به مجوز</string>
+    <string name="state_prerequisites_present">پیش‌نیازها موجود است (آزمایش نشده)</string>
+    <string name="state_not_applicable">برای این گوشی کاربرد ندارد</string>
+    <string name="state_unknown">نامشخص</string>
+</resources>

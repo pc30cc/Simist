@@ -1,0 +1,64 @@
+// Android gateway app — P00 diagnostics-only shell (WP-A04). No pairing, SMS, telephony or
+// audio code paths exist yet; capability rows report NOT_IMPLEMENTED/UNAVAILABLE honestly.
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    // PLACEHOLDER identifiers (com.example.*): intentionally non-registrable until owner
+    // decision D01 (brand/package). Do not change without ADR-0003 follow-up.
+    namespace = "com.example.simcompanion.gateway"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "com.example.simcompanion.gateway"
+        minSdk = 33        // provisional minimum (spec §05)
+        targetSdk = 36     // Play requirement since 2026-08-31 (see docs/SOURCES.md); 37 deferred, see RISKS R-ANDROID17-OTP
+        versionCode = 1
+        versionName = "0.0.1-p00"
+    }
+
+    // Distribution channels (spec §25). Only `development` exists in P00; store flavors
+    // (bazaar, myket, googleplay, direct) are DEFERRED until their work packages start, so no
+    // billing SDK or placeholder adapter is compiled into any artifact.
+    flavorDimensions += "channel"
+    productFlavors {
+        create("development") {
+            dimension = "channel"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
+    }
+
+    buildTypes {
+        release {
+            // Release signing is owner-controlled and not configured (spec §32).
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(project(":protocol"))
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}

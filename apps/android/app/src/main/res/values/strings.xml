@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Working codename; public brand UNDECIDED (owner decision D01). -->
+    <string name="app_name">SIM Companion (dev)</string>
+    <string name="diagnostics_title">Device diagnostics</string>
+    <string name="build_label">Build %1$s</string>
+    <string name="diagnostics_only_notice">Diagnostics-only build. Pairing, SMS, calls and call audio are not implemented yet. Nothing here means a feature works on this phone.</string>
+    <string name="refresh">Refresh</string>
+    <string name="section_capabilities">Capabilities</string>
+    <string name="section_platform">Platform facts</string>
+    <string name="sources_label">Sources: %1$s</string>
+    <string name="state_unavailable">Unavailable</string>
+    <string name="state_not_implemented">Not implemented</string>
+    <string name="state_needs_user_action">Action needed</string>
+    <string name="state_needs_role">Role needed</string>
+    <string name="state_needs_permission">Permission needed</string>
+    <string name="state_prerequisites_present">Prerequisites present (not tested)</string>
+    <string name="state_not_applicable">Not applicable on this phone</string>
+    <string name="state_unknown">Unknown</string>
+</resources>

@@ -1,0 +1,12 @@
+"diagnostics.title" = "عیب‌یابی دستگاه";
+"diagnostics.notice" = "این نسخه فقط برای عیب‌یابی است. جفت‌سازی، پیامک، تماس و صدای تماس هنوز پیاده‌سازی نشده‌اند. هیچ موردی در این صفحه به این معنا نیست که قابلیتی روی این آیفون کار می‌کند.";
+"diagnostics.section.capabilities" = "قابلیت‌ها";
+"diagnostics.section.platform" = "اطلاعات سیستم";
+"state.UNAVAILABLE" = "در دسترس نیست";
+"state.NOT_IMPLEMENTED" = "پیاده‌سازی نشده";
+"state.NEEDS_USER_ACTION" = "نیاز به اقدام شما";
+"state.NEEDS_ROLE" = "نیاز به نقش";
+"state.NEEDS_PERMISSION" = "نیاز به مجوز";
+"state.PREREQUISITES_PRESENT" = "پیش‌نیازها موجود است (آزمایش نشده)";
+"state.NOT_APPLICABLE_ON_THIS_DEVICE" = "توسط گوشی اندروید بررسی می‌شود";
+"state.UNKNOWN" = "نامشخص";

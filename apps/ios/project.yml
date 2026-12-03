@@ -1,0 +1,37 @@
+# XcodeGen spec for the iOS companion app (macOS + Xcode required; NOT buildable on Linux).
+# Generate: `cd apps/ios && xcodegen generate` then open SimCompanion.xcodeproj.
+# Bundle id is a PLACEHOLDER (com.example.*) until owner decision D01. No signing team is
+# configured: the owner selects their own team in Xcode (spec §32 signing ownership).
+name: SimCompanion
+options:
+  bundleIdPrefix: com.example.simcompanion
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+packages:
+  SimCompanionKit:
+    path: .
+targets:
+  SimCompanion:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/SimCompanion
+    dependencies:
+      - package: SimCompanionKit
+        product: SimCompanionCore
+      - package: SimCompanionKit
+        product: SimCompanionProtocol
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.simcompanion.companion.dev
+        MARKETING_VERSION: 0.0.1
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "SIM Companion (dev)"
+        # Shown only when a later build actually starts Bluetooth use (diagnostics never prompts).
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bluetooth connects this iPhone to your paired Android phone nearby."
+        CODE_SIGN_STYLE: Automatic
