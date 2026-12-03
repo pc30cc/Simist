@@ -13,10 +13,12 @@ L7 usability/endurance/battery/RC. A higher layer is never passed by a lower-lay
 | LF1 property/fuzz (Kotlin, Swift) | L2 | same files | random round trips up to max record, seq wrap 65535→0, 3 000 random unit streams within budget | same |
 | Constants parity (Kotlin, Swift) | L2 | ConstantsTest(s) | every value in constants.json, error-code list, BLE UUIDs | same |
 | Capability evaluators (Kotlin, Swift) | L1 | core tests | no false "working" claims; cellular audio UNAVAILABLE with sources; hardware gaps; enum parity with proto | same |
-| Vector freshness | L2 | generator `--check` | committed vectors equal generator output | `scripts/generate-vectors.sh --check` |
+| EV1 envelope vectors (Kotlin, Swift) | L2 | EnvelopeVectorTest.kt / EnvelopeTests.swift | 100 cases: accepts with canonical re-serialization, all 14 rejection reasons, every body rule, multi-step sticky-failure/sequence cases | `scripts/test-protocol.sh` |
+| EV1 fuzz/property (Kotlin, Swift) | L2 | EnvelopeReceiverPropertyTest.kt / EnvelopeTests.swift | 20 000 mutated/random inputs never crash; fatal ⇒ FAILED; unsigned sequence; input copying | same |
+| Vector + codegen freshness | L2 | generators `--check`, `generate-swift-proto.sh --check` | committed vectors and Swift code equal fresh output | `scripts/test-protocol.sh` |
 
-QA-004 (parser abuse) is partially covered at the LF1 layer only; envelope/protobuf
-semantic validation and secure-record tests come with WP-B01 completion and WP-B02.
+QA-004 (parser abuse) is covered on host for LF1 and EV1 (envelope/protobuf semantics);
+secure-record tests come with WP-B02.
 
 ## Planned (blocked or later)
 

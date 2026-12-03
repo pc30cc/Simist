@@ -199,6 +199,16 @@ struct XorShift: RandomNumberGenerator {
         #expect(l["max_diagnostic_id_chars"] == ProtocolLimits.maxDiagnosticIdChars)
         #expect(l["max_user_message_key_chars"] == ProtocolLimits.maxUserMessageKeyChars)
         #expect(l["max_capability_reports"] == ProtocolLimits.maxCapabilityReports)
+        #expect(l["min_peer_max_record_bytes"] == ProtocolLimits.minPeerMaxRecordBytes)
+        #expect(l["max_ping_nonce_bytes"] == ProtocolLimits.maxPingNonceBytes)
+        #expect(l["max_capability_prerequisites"] == ProtocolLimits.maxCapabilityPrerequisites)
+        #expect(l["max_prerequisite_key_chars"] == ProtocolLimits.maxPrerequisiteKeyChars)
+        #expect(l["max_sims"] == ProtocolLimits.maxSims)
+        #expect(l["min_sim_ref_bytes"] == ProtocolLimits.minSimRefBytes)
+        #expect(l["max_sim_ref_bytes"] == ProtocolLimits.maxSimRefBytes)
+        #expect(l["max_sim_label_chars"] == ProtocolLimits.maxSimLabelChars)
+        #expect(l.count == 19, "every limit in constants.json is asserted above")
+        #expect((c["envelope_rejections"] as! [String]) == EnvelopeRejection.allCases.map(\.rawValue))
 
         let ble = c["ble"] as! [String: String]
         #expect(ble["service_uuid"] == BleIdentifiers.serviceUUID)

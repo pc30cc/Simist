@@ -1,8 +1,8 @@
 # Project state
 
-- **Phase:** A (foundation & feasibility) — with WP-B01 started.
+- **Phase:** A complete on host scope (G0 passed); WP-B01 accepted on host scope; next eligible: B02 host spike.
 - **Spec:** `docs/MASTER_SPEC.txt`, sha256 `7c63619712f32d53c9436d5e35bece4dc4a231e8fad31e24eb503598b22eea1a`.
-- **Last verified commit:** `75dbbac` (host: Kotlin JVM 58 tests + Swift package 17 tests incl. 39 parameterized vector cases, all passing; see TEST_RESULTS 2026-12-03).
+- **Last verified commit:** see `git log` head (host: Kotlin JVM 164 tests; Swift package 24 tests incl. 139 parameterized vector cases; all passing — TEST_RESULTS 2026-12-03 #10–#16).
 - **Repository:** local only, branch `main`, **no remote** (ephemeral container — risk R16).
 - **Host:** Claude Code cloud container (Linux). No Mac, no phones, Android SDK packages not installed.
 
@@ -23,8 +23,8 @@ no "verified" state in code.
 
 ## Next three actions
 1. Owner: decide D12 (Android SDK license in container), D13 (private remote), D02 (devices).
-2. WP-B01: envelope validator + protobuf round-trip tests (Kotlin), swift-protobuf codegen, envelope vectors.
-3. WP-B02 host spike: snow 0.10.3 Noise XKpsk3/KK transcript vectors + UniFFI bindings, interop tests in both languages.
+2. WP-B02 host spike: snow 0.10.3 Noise XKpsk3/KK transcript vectors + UniFFI bindings, interop tests in both languages.
+3. WP-B01 follow-up: Hello version negotiation + version-pair vectors.
 
 ## Resume
 Use Prompt P10 (spec §37). Run `scripts/doctor.sh` first: tools installed in this session

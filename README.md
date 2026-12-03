@@ -5,9 +5,9 @@ Use an Android phone's SIM from an iPhone over an authenticated **local** link
 
 ## Truthful current status (2026-12-03)
 - Phase A (foundation) — gate **G0 passed**; G1/G2 **blocked** (no devices).
-- Implemented and tested on a Linux host only: LF1 link framing in Kotlin and Swift
-  (39 shared vectors + property tests), protocol constants, envelope schema v1.0
-  (Kotlin codegen), capability evaluators.
+- Implemented and tested on a Linux host only: LF1 link framing and EV1 envelope validation
+  in Kotlin and Swift (39 + 100 shared vectors, fuzz/property tests), protocol constants,
+  envelope schema v1.0 (codegen in both languages), capability evaluators.
 - Android app and iOS app: **diagnostics-only shells, not built yet** (Android SDK license
   pending owner decision; iOS needs a Mac with Xcode).
 - **Pairing, SMS, calls and call audio are not implemented.** Primary documentation says an

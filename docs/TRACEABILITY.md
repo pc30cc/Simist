@@ -9,7 +9,7 @@
 | P0-1 Environment audit + exact device inventory | A01 | docs/environment.md, scripts/doctor.sh | doctor run each session | TR-2026-12-03; **device inventory missing (D02)** | — |
 | P0-2 Minimal native builds | A04 | apps/android (:protocol, :core, :app), apps/ios (package + App/) | scripts/build-android.sh, build-ios.sh | JVM + SwiftPM BUILD_VERIFIED; apps BLOCKED (B-1, B-2) | — |
 | P0-3 BLE discovery + authenticated pairing | B02, B03 | constants.json BLE UUIDs; ADR-0005 PROPOSED | QA-001, QA-002, QA-003 (L2 + L4) | — | — |
-| P0-4 Safe protocol, bounded framing, diagnostics, reconnect | B01, B04 | LF1 (Kotlin + Swift), envelope.proto, capability evaluators, diagnostics screens | LF1 vectors/property tests; QA-004; QA-016/017 later | TR-2026-12-03 #2–#5 (LF1 only) | — |
+| P0-4 Safe protocol, bounded framing, diagnostics, reconnect | B01, B04 | LF1 (Kotlin + Swift), envelope.proto, capability evaluators, diagnostics screens | LF1 vectors/property tests; QA-004; QA-016/017 later | TR-2026-12-03 #2–#16 (LF1 + EV1, host) | — |
 | P0-5 Permitted SMS + call-control access | C01, C02 | — | QA-005..011, QA-032 + DIAG-001 role/permission readout | — | — |
 | P0-6 Separate genuine cellular downlink/uplink feasibility | A03, C03 | evaluator reports UNAVAILABLE with S01/S02/S03 | QA-012 (3-device, §19) | documentation only (ADR-0006) | — |
 | P0-7 Real iOS lifecycle delivery tests | C04 | — | QA-014 matrix | — | — |
@@ -29,5 +29,6 @@
 |---------------|--------|-------|---------|
 | LF1 header/limits/errors (FRAMING.md) | LinkFraming.kt | LinkFraming.swift | link-framing-v1.json (39) |
 | constants.json | ConstantsTest | ConstantsTests | — |
-| envelope.proto v1.0 | generated lite classes (compiled) | **not generated yet** | **none yet** |
+| envelope.proto v1.0 | protobuf-javalite codegen | swift-protobuf codegen (committed, `--check`) | canonical round-trip in envelope-v1.json |
+| EV1 validation (ENVELOPE.md) | EnvelopeReceiver.kt | EnvelopeReceiver.swift | envelope-v1.json (100 cases) |
 | Capability/Error enums ↔ proto | parity test | parity test (parses .proto) | — |

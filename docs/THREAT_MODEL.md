@@ -26,8 +26,8 @@ peer identities, command intents (send SMS, place/answer/end call), entitlement 
 | # | Threat | Control (planned/implemented) | Test | State |
 |---|--------|-------------------------------|------|-------|
 | T1 | Unauthorized pairing / nearby impersonation | Explicit QR pairing with out-of-band secret (Noise psk), user confirmation, pairing rate limit | QA-001, QA-002 | PROPOSED (ADR-0005) |
-| T2 | Replay / downgrade | Noise transport nonces, version negotiation bound into handshake prologue, monotonic record counters | QA-003 | PROPOSED |
-| T3 | Malformed frames / parser DoS | LF1 bounded framing: fixed header checks, 66 560 B record cap, 256 KiB reassembly budget, max 4 incomplete records, fail-closed | QA-004 (LF1 part) | **IMPLEMENTED + AUTOMATED_TEST_VERIFIED** (host, both languages); envelope layer pending |
+| T2 | Replay / downgrade | Noise transport nonces, version negotiation bound into handshake prologue; EV1 strictly increasing envelope sequence | QA-003 | record layer PROPOSED (ADR-0005); EV1 sequence rule AUTOMATED_TEST_VERIFIED (host) |
+| T3 | Malformed frames / parser DoS | LF1 bounded framing: fixed header checks, 66 560 B record cap, 256 KiB reassembly budget, max 4 incomplete records, fail-closed | QA-004 | **IMPLEMENTED + AUTOMATED_TEST_VERIFIED** (host, both languages) for LF1 and EV1 envelope validation (ENVELOPE.md: size cap before parse, strict session/direction/channel binding, strictly increasing sequence, bounded strings/collections, stable-key charsets) |
 | T4 | Malicious authenticated peer (command abuse) | Sensitive-command authorization at execution time; emergency/service-code guards; rate limits | QA-011, QA-032 | not started |
 | T5 | Queued-command abuse after revocation | Journal checks pairing/role/permission at execution; revocation drops queue | QA-009, QA-020 | not started |
 | T6 | SIM substitution | Opaque sim_ref bound to subscription; SIM change invalidates pending commands | QA-008 | contract only (`SimStatus.sim_ref`) |

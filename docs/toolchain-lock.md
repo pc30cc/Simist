@@ -30,7 +30,8 @@ Not yet pinned: Android build-tools/platform packages (install blocked, B-1).
 | iOS deployment target | 17.0 | spec §05 provisional | no (no Xcode) |
 | Xcode | 26.x required for App Store uploads | Apple upcoming-requirements (since 2026-04-28) | no |
 | XcodeGen | not pinned yet | needed on the Mac to generate the project | no |
-| swift-protobuf | 1.42.1 (candidate) | latest tag; not yet added — Swift envelope codegen is the next protocol step | no |
+| swift-protobuf | 1.42.1 exact (commit e4042831ebb4b6774a88d8c7fa75df6e1b25cd1b, `Package.resolved`) | latest tag (git ls-remote); runtime + protoc-gen-swift for committed generated code | yes (Linux) |
+| protoc for Swift codegen | libprotoc 36.2 (= Maven `protoc` 4.36.2, same binary Gradle uses) | `scripts/generate-swift-proto.sh` | yes |
 
 ## Candidates under evaluation (not added)
 - Rust `snow` ≥ 0.10.3 + `uniffi` 0.33.0 — secure session (ADR-0005, PROPOSED).

@@ -8,6 +8,7 @@ say "== Kotlin (:protocol, :core)"
 ( cd "$ROOT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test :core:test ) || status=$EXIT_FAIL
 say "== Swift package (SimCompanionKit)"
 if SW=$(find_swift); then
+  "$ROOT/scripts/generate-swift-proto.sh" --check || status=$EXIT_FAIL
   ( cd "$ROOT/apps/ios" && "$SW" test 2>&1 | grep -E "Test run with|✘|error:" ) ; [[ ${PIPESTATUS[0]} -eq 0 ]] || status=$EXIT_FAIL
 else
   say "BLOCKED: no Swift toolchain"; [[ $status -eq 0 ]] && status=$EXIT_BLOCKED

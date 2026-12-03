@@ -32,7 +32,7 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 
 ## Layout
 - `packages/protocol/` — `constants.json` (single source of truth), `FRAMING.md` (LF1),
-  `proto/simcompanion/v1/envelope.proto`.
+  `ENVELOPE.md` (EV1 validation), `proto/simcompanion/v1/envelope.proto`.
 - `packages/test-vectors/` — Python reference generator + generated vectors (do not hand-edit).
 - `apps/android/` — Gradle: `:protocol`, `:core` (pure JVM), `:app` (needs Android SDK).
 - `apps/ios/` — SwiftPM `SimCompanionKit` (Linux-testable) + `App/` + `project.yml` (Xcode).
@@ -42,15 +42,16 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 ## Commands
 - `scripts/doctor.sh` — host/toolchain/device report.
 - `scripts/test-protocol.sh` — vector freshness + Kotlin JVM + Swift package tests.
-- `scripts/generate-vectors.sh [--check]` — regenerate/verify LF1 vectors.
+- `scripts/generate-vectors.sh [--check]` — regenerate/verify LF1 + EV1 vectors.
+- `scripts/generate-swift-proto.sh [--check]` — regenerate/verify Swift protobuf code.
 - `scripts/build-android.sh development debug` — needs Android SDK (else exit 3).
 - `scripts/build-ios.sh simulator debug` — needs macOS + Xcode + XcodeGen (else exit 3).
 
 ## Conventions
 - UI / domain / transport / storage / provider adapters stay separate; state machines over
   boolean flags; inject clock/randomness/storage/transport for tests.
-- Protocol changes: update `constants.json` → FRAMING/proto → generator → both languages;
-  the parity tests must stay green. Deleted proto fields go to `reserved`.
+- Protocol changes: update `constants.json` → FRAMING/ENVELOPE/proto → generators → Swift
+  codegen → both languages; the parity tests must stay green. Deleted proto fields go to `reserved`.
 - Placeholder ids `com.example.simcompanion.*` until owner decision D01 (ADR-0003).
 - Focused commits; no history rewrites, force-pushes, or remote changes.
 

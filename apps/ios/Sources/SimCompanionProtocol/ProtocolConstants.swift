@@ -18,6 +18,14 @@ public enum ProtocolLimits {
     public static let maxDiagnosticIdChars = 64
     public static let maxUserMessageKeyChars = 96
     public static let maxCapabilityReports = 64
+    public static let minPeerMaxRecordBytes = 1_024
+    public static let maxPingNonceBytes = 32
+    public static let maxCapabilityPrerequisites = 8
+    public static let maxPrerequisiteKeyChars = 64
+    public static let maxSims = 4
+    public static let minSimRefBytes = 8
+    public static let maxSimRefBytes = 16
+    public static let maxSimLabelChars = 32
 }
 
 public enum BleIdentifiers {

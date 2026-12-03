@@ -11,8 +11,16 @@ let package = Package(
         .library(name: "SimCompanionProtocol", targets: ["SimCompanionProtocol"]),
         .library(name: "SimCompanionCore", targets: ["SimCompanionCore"]),
     ],
+    dependencies: [
+        // Exact pin (docs/toolchain-lock.md). Generated code in Sources/SimCompanionProtocol/Generated
+        // must be regenerated with protoc-gen-swift from this same version (scripts/generate-swift-proto.sh).
+        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.42.1"),
+    ],
     targets: [
-        .target(name: "SimCompanionProtocol"),
+        .target(
+            name: "SimCompanionProtocol",
+            dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
+        ),
         .target(name: "SimCompanionCore"),
         .testTarget(name: "SimCompanionProtocolTests", dependencies: ["SimCompanionProtocol"]),
         .testTarget(name: "SimCompanionCoreTests", dependencies: ["SimCompanionCore"]),
