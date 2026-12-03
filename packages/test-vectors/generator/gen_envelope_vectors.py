@@ -2,10 +2,13 @@
 """Independent reference implementation of EV1 envelope validation
 (packages/protocol/ENVELOPE.md) and generator of cross-language vectors.
 
-Deliberately uses NO protobuf runtime: the wire encoder/decoder below is hand-written from
-the proto3 encoding rules so that it cannot share bugs with the Kotlin/Swift runtimes.
-Every case declares its expected outcome; the generator fails unless this reference
-reproduces it. Synthetic data only (no real identifiers). Do not hand-edit the output.
+Scope: a fixture/reference tool for the Envelope schema, not a general protobuf library.
+It deliberately uses NO protobuf runtime: the wire encoder/decoder below is hand-written
+from the documented proto3 encoding rules so that it cannot share bugs with the official
+runtimes. Cross-runtime conformance is checked separately by the differential harness
+(packages/test-vectors/differential/), which uses the official Python, Kotlin/Java-lite
+and Swift runtimes. Every case declares its expected outcome; the generator fails unless
+this reference reproduces it. Synthetic data only. Do not hand-edit the output.
 """
 from __future__ import annotations
 
@@ -163,6 +166,12 @@ def device_status(battery=None, charging=None, sims=()):
 
 
 # =========================== proto3 wire decoding (hand-written) ===========================
+# Scope: a fixture/reference codec for the Envelope schema only — not a general protobuf
+# implementation. It follows the documented parse rules (protobuf.dev encoding guide):
+# any field order; last value wins for singular scalars; repeated occurrences of a singular
+# embedded message merge; the last oneof member seen replaces any other member; unknown
+# fields are skipped. Groups and wrong-wire-type known fields are rejected here and are
+# excluded from the vectors (runtimes are not documented to agree on them).
 
 class Malformed(Exception):
     pass
@@ -204,14 +213,13 @@ def parse_fields(buf: bytes) -> list[tuple[int, int, object]]:
                 raise Malformed("truncated fixed32")
             v, pos = buf[pos:pos + 4], pos + 4
         else:
-            # Groups (3/4) are not used by this schema and are excluded from the vectors.
             raise Malformed(f"wire type {wt}")
         fields.append((fn, wt, v))
     return fields
 
 
 # Schema: field -> (name, kind, repeated). Kinds: u32/u64/bool/enum (varint), bytes, string,
-# or a nested message name. Unknown field numbers are skipped (proto3).
+# or a nested message name.
 SCHEMA = {
     "Envelope": {1: ("protocol_major", "u32", False), 2: ("protocol_minor", "u32", False),
                  3: ("message_id", "bytes", False), 4: ("correlation_id", "bytes", False),
@@ -246,21 +254,27 @@ SCHEMA = {
 DEFAULTS = {"u32": 0, "u64": 0, "bool": False, "enum": 0, "bytes": b"", "string": ""}
 
 
-def decode(buf: bytes, msg: str = "Envelope") -> dict:
-    """Returns a dict with defaults filled and `_present` (field names seen). The Envelope
-    oneof is reported as `_body` (name of the last body field seen, or None)."""
+class Decoded(dict):
+    """Field values with defaults; `present` = names seen on the wire; `body` = oneof case;
+    `unknown` = True if any unknown field was skipped (in this message or below)."""
+    def __init__(self, msg: str):
+        super().__init__()
+        self.msg, self.present, self.body, self.unknown = msg, set(), None, False
+        for _, (name, kind, rep) in SCHEMA[msg].items():
+            self[name] = [] if rep else (DEFAULTS[kind] if kind in DEFAULTS else None)
+
+
+def decode(buf: bytes, msg: str = "Envelope", into: Decoded | None = None) -> Decoded:
+    out = into if into is not None else Decoded(msg)
     schema = SCHEMA[msg]
-    out: dict = {"_present": set()}
-    for _, (name, kind, rep) in schema.items():
-        out[name] = [] if rep else (None if kind not in DEFAULTS else DEFAULTS[kind])
-    body = None
     for fn, wt, v in parse_fields(buf):
         if fn not in schema:
-            continue  # unknown field (e.g. newer minor): ignored
+            out.unknown = True
+            continue
         name, kind, rep = schema[fn]
         expected_wt = 0 if kind in ("u32", "u64", "bool", "enum") else 2
         if wt != expected_wt:
-            raise Malformed("wire type mismatch (not used in vectors)")
+            raise Malformed("wire type mismatch (excluded from vectors)")
         if kind in ("u32", "u64", "enum", "bool"):
             val = v & 0xFFFFFFFF if kind in ("u32", "enum") else v
             val = bool(val) if kind == "bool" else val
@@ -272,24 +286,85 @@ def decode(buf: bytes, msg: str = "Envelope") -> dict:
             except UnicodeDecodeError as e:
                 raise Malformed("invalid UTF-8") from e
         else:
-            val = decode(bytes(v), kind)
-        if rep:
+            val = None
+        if msg == "Envelope" and fn in BODY_FIELDS and out.body not in (None, name):
+            out[out.body] = None          # a different oneof member replaces the previous one
+            out.present.discard(out.body)
+        if kind in SCHEMA:                # embedded message
+            if rep:
+                sub = decode(bytes(v), kind)
+                out[name].append(sub)
+            else:
+                existing = out[name] if name in out.present else None
+                sub = decode(bytes(v), kind, into=existing)  # repeated occurrence merges
+                out[name] = sub
+            out.unknown = out.unknown or sub.unknown
+        elif rep:
             out[name].append(val)
         else:
-            out[name] = val
-        out["_present"].add(name)
+            out[name] = val               # last value wins
+        out.present.add(name)
         if msg == "Envelope" and fn in BODY_FIELDS:
-            body = name
-    if msg == "Envelope":
-        out["_body"] = body
+            out.body = name
     return out
 
 
-# =============================== EV1 reference validator ===============================
+# ============================ SF1 semantic form (see differential/README.md) ============================
+
+def _hex(b: bytes) -> str:
+    return b.hex()
+
+
+def semantic(e: Decoded) -> dict:
+    """Envelope -> SF1. Unknown fields are not represented."""
+    def body_fields(name: str, b: Decoded) -> dict:
+        if name == "hello":
+            return {k: b[k] for k in ("role", "min_protocol_major", "max_protocol_major",
+                                      "max_protocol_minor", "app_version", "max_record_bytes")}
+        if name == "capabilities":
+            return {"reports": [{"id": r["id"], "state": r["state"],
+                                 "missing_prerequisites": list(r["missing_prerequisites"])}
+                                for r in b["reports"]]}
+        if name in ("ready", "revoke"):
+            return {}
+        if name == "heartbeat":
+            return {"sent_session_ms": str(b["sent_session_ms"])}
+        if name == "close":
+            return {"reason": b["reason"]}
+        if name in ("ping", "pong"):
+            return {"nonce": _hex(b["nonce"])}
+        if name == "error":
+            return {"code": b["code"], "category": b["category"], "retryable": b["retryable"],
+                    "operation_id": _hex(b["operation_id"]),
+                    "safe_user_message_key": b["safe_user_message_key"],
+                    "recovery_action": b["recovery_action"], "diagnostic_id": b["diagnostic_id"]}
+        if name == "device_status":
+            return {"battery_percent": b["battery_percent"] if "battery_percent" in b.present else None,
+                    "charging": b["charging"] if "charging" in b.present else None,
+                    "sims": [{"sim_ref": _hex(s["sim_ref"]), "user_label": s["user_label"],
+                              "service_state": s["service_state"]} for s in b["sims"]]}
+        raise AssertionError(name)
+
+    return {
+        "protocol_major": e["protocol_major"], "protocol_minor": e["protocol_minor"],
+        "message_id": _hex(e["message_id"]), "correlation_id": _hex(e["correlation_id"]),
+        "session_id": _hex(e["session_id"]), "direction": e["direction"], "channel": e["channel"],
+        "sequence": str(e["sequence"]), "operation_id": _hex(e["operation_id"]),
+        "sent_session_ms": str(e["sent_session_ms"]), "ttl_ms": e["ttl_ms"],
+        "body": None if e.body is None else {"type": e.body, "fields": body_fields(e.body, e[e.body])},
+    }
+
+
+def hand_decode_semantic(payload: bytes) -> dict:
+    return semantic(decode(payload))
+
+
+# =============================== EV1 reference validator (on SF1) ===============================
 
 PREREQ_RE = re.compile(r"[A-Za-z0-9_:.\-]+")
 KEY_RE = re.compile(r"[a-z0-9_.]+")
 DIAG_RE = re.compile(r"[A-Za-z0-9_\-]*")
+HEX_LEN = lambda h: len(h) // 2  # noqa: E731
 
 
 def has_control(s: str) -> bool:
@@ -297,11 +372,16 @@ def has_control(s: str) -> bool:
 
 
 class Receiver:
-    def __init__(self, local_role: int, session_id: bytes, last_sequence: int = 0):
+    """EV1 receiver. `decoder` turns payload bytes into SF1 or raises Malformed; the default
+    is the hand-written codec, the differential harness passes the official runtime."""
+
+    def __init__(self, local_role: int, session_id: bytes, last_sequence: int = 0,
+                 decoder=hand_decode_semantic):
         self.local_role = local_role
-        self.session_id = session_id
+        self.session_hex = session_id.hex()
         self.last_sequence = last_sequence
         self.failed = False
+        self.decoder = decoder
 
     def _fatal(self, reason):
         self.failed = True
@@ -313,36 +393,41 @@ class Receiver:
         if len(payload) > LIM["max_logical_payload_bytes"]:
             return self._fatal("PAYLOAD_TOO_LARGE")
         try:
-            e = decode(payload)
+            sf = self.decoder(payload)
         except Malformed:
             return self._fatal("MALFORMED_ENCODING")
+        return self.accept_semantic(arrival_channel, sf)
+
+    def accept_semantic(self, arrival_channel: int, e: dict) -> dict:
         if e["protocol_major"] != CONSTANTS["protocol"]["major"]:
             return self._fatal("PROTOCOL_MAJOR_UNSUPPORTED")
-        if len(e["message_id"]) != LIM["message_id_bytes"]:
+        if HEX_LEN(e["message_id"]) != LIM["message_id_bytes"]:
             return self._fatal("BAD_MESSAGE_ID")
-        if len(e["correlation_id"]) not in (0, LIM["message_id_bytes"]):
+        if HEX_LEN(e["correlation_id"]) not in (0, LIM["message_id_bytes"]):
             return self._fatal("BAD_CORRELATION_ID")
-        if e["session_id"] != self.session_id:
+        if e["session_id"] != self.session_hex:
             return self._fatal("SESSION_MISMATCH")
         inbound = DIR_G2C if self.local_role == ROLE_COMPANION else DIR_C2G
         if e["direction"] != inbound:
             return self._fatal("BAD_DIRECTION")
         if e["channel"] not in KNOWN["channel"] or e["channel"] != arrival_channel:
             return self._fatal("BAD_CHANNEL")
-        if e["sequence"] == 0 or e["sequence"] <= self.last_sequence:
+        seq = int(e["sequence"])
+        if seq == 0 or seq <= self.last_sequence:
             return self._fatal("SEQUENCE_REPLAY")
-        if len(e["operation_id"]) not in (0, LIM["operation_id_bytes"]):
+        if HEX_LEN(e["operation_id"]) not in (0, LIM["operation_id_bytes"]):
             return self._fatal("BAD_OPERATION_ID")
-        self.last_sequence = e["sequence"]
-        body = e["_body"]
+        self.last_sequence = seq
+        body = e["body"]
         if body is None:
             return {"outcome": "REJECT_MESSAGE", "reason": "MISSING_BODY", "field": ""}
-        if e["channel"] != CH_CONTROL or (body == "device_status" and e["direction"] != DIR_G2C):
+        name = body["type"]
+        if e["channel"] != CH_CONTROL or (name == "device_status" and e["direction"] != DIR_G2C):
             return {"outcome": "REJECT_MESSAGE", "reason": "BODY_NOT_ALLOWED", "field": ""}
-        field = self._body_violation(body, e[body], e)
+        field = self._body_violation(name, body["fields"], e)
         if field:
             return {"outcome": "REJECT_MESSAGE", "reason": "INVALID_BODY", "field": field}
-        return {"outcome": "ACCEPT", "body": body}
+        return {"outcome": "ACCEPT", "body": name}
 
     def _body_violation(self, name: str, b: dict, e: dict) -> str | None:
         sender_role = ROLE_GATEWAY if self.local_role == ROLE_COMPANION else ROLE_COMPANION
@@ -362,10 +447,10 @@ class Receiver:
                 return "capabilities.reports"
             seen = set()
             for r in reports:
-                if r["id"] not in KNOWN["capability_id"] or r["id"] in seen:
+                if r["id"] == 0 or r["id"] in seen:          # unknown non-zero ids accepted (§6)
                     return "capabilities.reports.id"
                 seen.add(r["id"])
-                if r["state"] not in KNOWN["capability_state"]:
+                if r["state"] == 0:
                     return "capabilities.reports.state"
                 p = r["missing_prerequisites"]
                 if len(p) > LIM["max_capability_prerequisites"] or any(
@@ -373,51 +458,51 @@ class Receiver:
                         for k in p):
                     return "capabilities.reports.missing_prerequisites"
         elif name == "close":
-            if b["reason"] not in KNOWN["close_reason"]:
+            if b["reason"] == 0:
                 return "close.reason"
         elif name in ("ping", "pong"):
-            if not 1 <= len(b["nonce"]) <= LIM["max_ping_nonce_bytes"]:
+            if not 1 <= HEX_LEN(b["nonce"]) <= LIM["max_ping_nonce_bytes"]:
                 return f"{name}.nonce"
             if name == "pong" and not e["correlation_id"]:
                 return "pong.correlation_id"
         elif name == "error":
-            if b["code"] not in KNOWN["error_code"]:
+            if b["code"] == 0:
                 return "error.code"
-            if b["category"] not in KNOWN["error_category"]:
+            if b["category"] == 0:
                 return "error.category"
-            if len(b["operation_id"]) not in (0, LIM["operation_id_bytes"]):
+            if HEX_LEN(b["operation_id"]) not in (0, LIM["operation_id_bytes"]):
                 return "error.operation_id"
             k = b["safe_user_message_key"]
             if not 1 <= len(k) <= LIM["max_user_message_key_chars"] or not KEY_RE.fullmatch(k):
                 return "error.safe_user_message_key"
-            if b["recovery_action"] not in KNOWN["recovery_action"]:
+            if b["recovery_action"] == 0:
                 return "error.recovery_action"
             d = b["diagnostic_id"]
             if len(d) > LIM["max_diagnostic_id_chars"] or not DIAG_RE.fullmatch(d):
                 return "error.diagnostic_id"
         elif name == "device_status":
-            if "battery_percent" in b["_present"] and b["battery_percent"] > 100:
+            if b["battery_percent"] is not None and b["battery_percent"] > 100:
                 return "device_status.battery_percent"
             if len(b["sims"]) > LIM["max_sims"]:
                 return "device_status.sims"
             refs = set()
             for s in b["sims"]:
                 r = s["sim_ref"]
-                if not LIM["min_sim_ref_bytes"] <= len(r) <= LIM["max_sim_ref_bytes"] or r in refs:
+                if not LIM["min_sim_ref_bytes"] <= HEX_LEN(r) <= LIM["max_sim_ref_bytes"] or r in refs:
                     return "device_status.sims.sim_ref"
                 refs.add(r)
                 lbl = s["user_label"]
                 if len(lbl) > LIM["max_sim_label_chars"] or has_control(lbl):
                     return "device_status.sims.user_label"
-                if s["service_state"] not in KNOWN["service_state"]:
+                if s["service_state"] == 0:
                     return "device_status.sims.service_state"
         return None
 
 
 # ===================================== vector cases =====================================
 
-def ACCEPT(body, canonical=True):
-    return {"outcome": "ACCEPT", "body": body, "canonical": canonical}
+def ACCEPT(body):
+    return {"outcome": "ACCEPT", "body": body}
 
 
 def FATAL(reason):
@@ -480,7 +565,7 @@ def build_cases() -> list[dict]:
         envelope(**G, body=device_status(sims=[sim(b"\x09" * 12)])), ACCEPT("device_status"))
     one("acc-newer-minor-unknown-fields", "minor 7 plus unknown envelope/body fields are ignored",
         envelope(**G, minor=7, body=(23, f_varint(1, 5) + f_varint(9, 1)), extra=f_bytes(99, b"future")),
-        ACCEPT("heartbeat", canonical=False))
+        ACCEPT("heartbeat"))
     one("acc-sequence-gap", "Gaps are allowed; only increase is required",
         envelope(**G, sequence=9, body=ready()), ACCEPT("ready"), last_sequence=5)
     one("acc-sequence-u64-max", "Unsigned 64-bit comparison at the top of the range",
@@ -499,7 +584,7 @@ def build_cases() -> list[dict]:
                 return p
         raise AssertionError
     one("acc-payload-at-limit", "Exactly max_logical_payload_bytes",
-        padded(LIM["max_logical_payload_bytes"]), ACCEPT("ready", canonical=False))
+        padded(LIM["max_logical_payload_bytes"]), ACCEPT("ready"))
 
     # ---------------------------- fatal rejections ----------------------------
     one("rej-payload-too-large", "One byte over the limit (otherwise valid)",
@@ -576,9 +661,14 @@ def build_cases() -> list[dict]:
     inv("inv-cap-too-many", "65 reports", capabilities(*[report(1 + i % 23, 1) for i in range(65)]),
         "capabilities.reports")
     inv("inv-cap-id-unspecified", "id 0", capabilities(report(0, 1)), "capabilities.reports.id")
-    inv("inv-cap-id-unknown", "id 24", capabilities(report(24, 1)), "capabilities.reports.id")
+    one("acc-cap-id-unknown-nonzero", "Unknown non-zero id (newer minor) is accepted; handler ignores it",
+        envelope(**G, body=capabilities(report(24, 1), report(1, 6))), ACCEPT("capabilities"))
+    inv("inv-cap-id-unknown-duplicate", "Unknown id repeated", capabilities(report(24, 1), report(24, 2)),
+        "capabilities.reports.id")
     inv("inv-cap-id-duplicate", "id 3 twice", capabilities(report(3, 1), report(3, 2)), "capabilities.reports.id")
-    inv("inv-cap-state-unknown", "state 8", capabilities(report(3, 8)), "capabilities.reports.state")
+    inv("inv-cap-state-unspecified", "state 0", capabilities(report(3, 0)), "capabilities.reports.state")
+    one("acc-cap-state-unknown-nonzero", "Unknown state 8 accepted; handler treats it as UNKNOWN",
+        envelope(**G, body=capabilities(report(3, 8))), ACCEPT("capabilities"))
     inv("inv-cap-order", "id and state both bad: id reported", capabilities(report(0, 0)), "capabilities.reports.id")
     inv("inv-cap-prereq-count", "9 prerequisites", capabilities(report(3, 2, ["k"] * 9)),
         "capabilities.reports.missing_prerequisites")
@@ -590,12 +680,14 @@ def build_cases() -> list[dict]:
     inv("inv-cap-prereq-non-ascii", "Non-ASCII key", capabilities(report(3, 2, ["مجوز"])),
         "capabilities.reports.missing_prerequisites")
     inv("inv-close-unspecified", "reason 0", close(0), "close.reason")
+    one("acc-close-unknown-reason", "Unknown reason 9 still closes", envelope(**G, body=close(9)), ACCEPT("close"))
     inv("inv-ping-empty", "Empty nonce", ping(b""), "ping.nonce")
     inv("inv-ping-33", "33-byte nonce", ping(bytes(33)), "ping.nonce")
     inv("inv-pong-empty", "Empty nonce", pong(b""), "pong.nonce", correlation_id=mid(900))
     inv("inv-pong-uncorrelated", "Pong without correlation id", pong(), "pong.correlation_id")
     inv("inv-error-code", "code 0", error(code=0), "error.code")
-    inv("inv-error-code-unknown", "code 13", error(code=13), "error.code")
+    one("acc-error-unknown-enums", "Unknown code/category/recovery_action accepted; generic handling",
+        envelope(**G, body=error(code=13, category=7, action=99)), ACCEPT("error"))
     inv("inv-error-category", "category 0", error(category=0), "error.category")
     inv("inv-error-operation-id", "8-byte operation id", error(operation_id=bytes(8)), "error.operation_id")
     inv("inv-error-key-empty", "Empty key", error(key=""), "error.safe_user_message_key")
@@ -618,6 +710,54 @@ def build_cases() -> list[dict]:
         "device_status.sims.user_label")
     inv("inv-device-state", "service_state 0", device_status(sims=[sim(bytes(8), state=0)]),
         "device_status.sims.service_state")
+    one("acc-device-state-unknown", "Unknown service_state 9 displayed as unknown",
+        envelope(**G, body=device_status(sims=[sim(bytes(8), state=9)])), ACCEPT("device_status"))
+
+    # --------------- wire variants: same meaning, different valid encodings (§3) ---------------
+    # Each declares the plain encoding it must decode to; the generator checks the reference
+    # decodes both to the same SF1, and every implementation must decode the variant to it.
+    def variant(name, description, payload, plain, expect, **kw):
+        assert hand_decode_semantic(payload) == hand_decode_semantic(plain), name
+        one(name, description, payload, expect, **kw)
+
+    plain = envelope(**G, sequence=3, body=hello())
+    fields = parse_fields(plain)
+    def raw(fs):
+        out = b""
+        for fn, wt, v in fs:
+            out += tag(fn, wt) + (varint(v) if wt == 0 else varint(len(v)) + bytes(v))
+        return out
+    variant("wire-reversed-field-order", "Fields in descending number order", raw(fields[::-1]), plain,
+            ACCEPT("hello"))
+    variant("wire-explicit-defaults", "Zero/empty implicit-presence fields encoded explicitly",
+            f_varint(1, 1) + f_varint(2, 0, present=True) + f_bytes(3, mid(3)) + f_bytes(4, b"", present=True)
+            + f_bytes(5, SID) + f_varint(6, DIR_G2C) + f_varint(7, CH_CONTROL) + f_varint(8, 3)
+            + f_bytes(9, b"", present=True) + f_varint(10, 0, present=True) + f_varint(11, 0, present=True)
+            + f_msg(20, f_varint(1, ROLE_GATEWAY) + f_varint(2, 1) + f_varint(3, 1) + f_varint(4, 0, present=True)
+                    + f_bytes(5, "0.0.1 (1)") + f_varint(6, LIM["max_record_bytes"])),
+            plain, ACCEPT("hello"))
+    variant("wire-duplicate-scalar-last-wins", "sequence and message_id encoded twice; last value wins",
+            f_varint(8, 77) + f_bytes(3, b"\x01\x02\x03") + plain, plain, ACCEPT("hello"))
+    variant("wire-duplicate-session-last-wins-reject", "Valid session_id followed by another one: the last one is checked",
+            plain + f_bytes(5, OTHER_SID), envelope(**G, sequence=3, session_id=OTHER_SID, body=hello()),
+            FATAL("SESSION_MISMATCH"))
+    variant("wire-embedded-message-merge", "Two hello occurrences merge into one hello",
+            envelope(**G, sequence=3) + f_msg(20, f_varint(1, ROLE_GATEWAY) + f_varint(2, 1) + f_varint(3, 1))
+            + f_msg(20, f_bytes(5, "0.0.1 (1)") + f_varint(6, LIM["max_record_bytes"])), plain, ACCEPT("hello"))
+    variant("wire-repeated-across-occurrences", "Two capabilities occurrences: reports concatenate",
+            envelope(**G, body=capabilities(report(1, 6))) + f_msg(21, f_msg(1, report(5, 3, ["k"]))),
+            envelope(**G, body=capabilities(report(1, 6), report(5, 3, ["k"]))), ACCEPT("capabilities"))
+    variant("wire-oneof-last-member-wins", "ping then ready: ready is the body",
+            envelope(**G, body=ping()) + f_msg(22, b""), envelope(**G, body=ready()), ACCEPT("ready"))
+    variant("wire-oneof-last-member-wins-invalid", "ready then an invalid ping: the ping is validated",
+            envelope(**G, body=ready()) + f_msg(30, f_bytes(1, b"", present=True)),
+            envelope(**G, body=ping(b"")), MESSAGE("INVALID_BODY", "ping.nonce"))
+    variant("wire-non-minimal-varints", "protocol_major and sequence as non-minimal varints",
+            b"\x08\x81\x00" + plain[2:] + b"\x40\x83\x80\x00", plain, ACCEPT("hello"))
+    variant("wire-unknown-fields-all-wire-types", "Unknown fields of wire types 0, 1, 2, 5 in envelope and body",
+            envelope(**G, sequence=3, body=(20, hello()[1] + f_varint(15, 7) + f_bytes(16, b"x")))
+            + tag(90, 1) + bytes(8) + tag(91, 5) + bytes(4) + f_varint(92, 1),
+            plain, ACCEPT("hello"))
 
     # ------------------------------ multi-step cases ------------------------------
     case("seq-failed-is-sticky", "After a fatal rejection every input returns FAILED", [
@@ -638,20 +778,25 @@ def build_cases() -> list[dict]:
     return cases
 
 
+
+
 def main() -> int:
     cases = build_cases()
     names = [c["name"] for c in cases]
     assert len(names) == len(set(names)), "duplicate case names"
-    # Self-check: the reference must reproduce every declared outcome.
+    # Self-check: the reference must reproduce every declared outcome; ACCEPT steps get the
+    # expected semantic decoding (SF1) that implementations compare as parsed values.
     roles = {v: k for k, v in ROLE_NAMES.items()}
     for c in cases:
         r = Receiver(roles[c["local_role"]], bytes.fromhex(c["session_id_hex"]), int(c["initial_last_sequence"]))
         for i, s in enumerate(c["steps"]):
-            got = r.accept(s["arrival_channel"], bytes.fromhex(s["payload_hex"]))
-            want = {k: v for k, v in s["expect"].items() if k != "canonical"}
-            if got != want:
-                print(f"SELF-CHECK FAILED: {c['name']} step {i}: got {got}, want {want}", file=sys.stderr)
+            payload = bytes.fromhex(s["payload_hex"])
+            got = r.accept(s["arrival_channel"], payload)
+            if got != s["expect"]:
+                print(f"SELF-CHECK FAILED: {c['name']} step {i}: got {got}, want {s['expect']}", file=sys.stderr)
                 return 1
+            if got["outcome"] == "ACCEPT":
+                s["expect"]["decoded"] = hand_decode_semantic(payload)
     reasons = {s["expect"].get("reason") for c in cases for s in c["steps"]} - {None}
     missing = set(REJECTIONS) - reasons
     if missing:
@@ -659,12 +804,13 @@ def main() -> int:
         return 1
     out = {
         "format": "simcompanion-envelope-vectors",
-        "format_version": 1,
-        "contract": "packages/protocol/ENVELOPE.md (EV1)",
+        "format_version": 2,
+        "contract": "packages/protocol/ENVELOPE.md (EV1 revision 2)",
         "generator": "packages/test-vectors/generator/gen_envelope_vectors.py",
         "notes": ("Synthetic data only. Each case runs its steps in order against one fresh receiver "
-                  "(local_role, session_id, initial_last_sequence as unsigned decimal). For ACCEPT with "
-                  "canonical=true the runtime's re-serialization must equal payload_hex."),
+                  "(local_role, session_id, initial_last_sequence as unsigned decimal). ACCEPT steps carry "
+                  "`decoded`: the expected parsed values in SF1 form (packages/test-vectors/differential/README.md). "
+                  "Compare parsed values; never re-serialize and compare bytes."),
         "cases": cases,
     }
     text = json.dumps(out, indent=1, ensure_ascii=False) + "\n"
@@ -672,7 +818,7 @@ def main() -> int:
         if not DEST.exists() or DEST.read_text() != text:
             print(f"STALE: {DEST} differs from generator output", file=sys.stderr)
             return 1
-        print(f"OK: {DEST} is up to date ({len(cases)} cases)")
+        print(f"OK: {DEST} is up to date ({len(cases)} cases, {sum(len(c['steps']) for c in cases)} steps)")
         return 0
     DEST.parent.mkdir(parents=True, exist_ok=True)
     DEST.write_text(text)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Protocol/core checks runnable on a plain host: vector freshness, Kotlin JVM tests, Swift
-# package tests. Exits 3 if a language toolchain is missing (never reports it as passed).
+# package tests, cross-implementation differential test. Exits 3 if a language toolchain is missing (never reports it as passed).
 source "$(dirname "$0")/lib.sh"
 status=0
 say "== Vector freshness"; "$ROOT/scripts/generate-vectors.sh" --check || status=$EXIT_FAIL
@@ -13,4 +13,7 @@ if SW=$(find_swift); then
 else
   say "BLOCKED: no Swift toolchain"; [[ $status -eq 0 ]] && status=$EXIT_BLOCKED
 fi
+say "== Differential (official Python runtime / Kotlin / Swift)"
+"$ROOT/scripts/differential-test.sh" 2>&1 | grep -E "^differential:|^selftest|BLOCKED|FAIL" ; rc=${PIPESTATUS[0]}
+if [[ $rc -eq $EXIT_BLOCKED ]]; then [[ $status -eq 0 ]] && status=$EXIT_BLOCKED; elif [[ $rc -ne 0 ]]; then status=$EXIT_FAIL; fi
 exit $status

@@ -22,3 +22,17 @@ android_sdk_dir() {
   fi
   [[ -n "$d" && -d "$d" ]] && echo "$d"
 }
+
+# protoc pinned by apps/android/gradle/libs.versions.toml, resolved by Gradle into its cache
+# (scripts/test-protocol.sh fetches it). PROTOC overrides.
+protoc_version() { sed -n 's/^protobuf = "\(.*\)"/\1/p' "$ROOT/apps/android/gradle/libs.versions.toml"; }
+find_protoc() {
+  if [[ -n "${PROTOC:-}" && -f "${PROTOC}" ]]; then echo "$PROTOC"; return 0; fi
+  local v c; v=$(protoc_version)
+  [[ -n "$v" ]] || return 1
+  c=$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.google.protobuf/protoc/$v" \
+        -name "protoc-$v-*.exe" 2>/dev/null | head -1 || true)
+  [[ -n "$c" && -f "$c" ]] || return 1
+  chmod +x "$c" 2>/dev/null || true
+  echo "$c"
+}

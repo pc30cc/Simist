@@ -4,17 +4,10 @@
 # (resolved by Gradle into its cache) and protoc-gen-swift built from the swift-protobuf
 # version pinned in apps/ios/Package.swift, so both languages compile the same schema.
 source "$(dirname "$0")/lib.sh"
-PROTOC_VERSION=$(sed -n 's/^protobuf = "\(.*\)"/\1/p' "$ROOT/apps/android/gradle/libs.versions.toml")
+PROTOC_VERSION=$(protoc_version)
 [[ -n "$PROTOC_VERSION" ]] || { say "cannot read protobuf version from libs.versions.toml"; exit "$EXIT_FAIL"; }
 OUT="$ROOT/apps/ios/Sources/SimCompanionProtocol/Generated"
-
-PROTOC="${PROTOC:-}"
-if [[ -z "$PROTOC" ]]; then
-  PROTOC=$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.google.protobuf/protoc/$PROTOC_VERSION" \
-           -name "protoc-$PROTOC_VERSION-*.exe" 2>/dev/null | head -1 || true)
-fi
-[[ -n "$PROTOC" && -f "$PROTOC" ]] || blocked "protoc $PROTOC_VERSION not found (run scripts/test-protocol.sh once so Gradle fetches it, or set PROTOC)"
-chmod +x "$PROTOC" 2>/dev/null || true
+PROTOC=$(find_protoc) || blocked "protoc $PROTOC_VERSION not found (run scripts/test-protocol.sh once so Gradle fetches it, or set PROTOC)"
 SW=$(find_swift) || blocked "no Swift toolchain"
 
 ( cd "$ROOT/apps/ios" && "$SW" build -c release --product protoc-gen-swift >/dev/null )

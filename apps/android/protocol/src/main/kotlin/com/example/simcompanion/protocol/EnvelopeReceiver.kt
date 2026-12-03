@@ -1,16 +1,9 @@
 package com.example.simcompanion.protocol
 
-import com.example.simcompanion.protocol.v1.CapabilityId
-import com.example.simcompanion.protocol.v1.CapabilityState
-import com.example.simcompanion.protocol.v1.CellularServiceState
 import com.example.simcompanion.protocol.v1.Channel
-import com.example.simcompanion.protocol.v1.CloseReason
 import com.example.simcompanion.protocol.v1.Direction
 import com.example.simcompanion.protocol.v1.Envelope
-import com.example.simcompanion.protocol.v1.ErrorCategory
-import com.example.simcompanion.protocol.v1.ErrorCode
 import com.example.simcompanion.protocol.v1.PeerRole
-import com.example.simcompanion.protocol.v1.RecoveryAction
 import com.google.protobuf.ByteString
 import com.google.protobuf.InvalidProtocolBufferException
 
@@ -47,7 +40,9 @@ sealed interface EnvelopeVerdict {
 }
 
 /**
- * EV1 envelope receiver for one authenticated session (ENVELOPE.md).
+ * EV1 (revision 2) envelope receiver for one authenticated session (ENVELOPE.md).
+ *
+ * Decisions are taken on parsed values only; this class never re-serializes a message.
  *
  * Input must be the authenticated plaintext of one secure record (WP-B02); this class never
  * authenticates anything itself. Not thread-safe: the session's serialized owner calls it.
@@ -140,7 +135,7 @@ class EnvelopeReceiver(
             }
         }
         Envelope.BodyCase.CAPABILITIES -> capabilitiesViolation(e)
-        Envelope.BodyCase.CLOSE -> if (!known(e.close.reasonValue, CloseReason::forNumber)) "close.reason" else null
+        Envelope.BodyCase.CLOSE -> if (e.close.reasonValue == 0) "close.reason" else null
         Envelope.BodyCase.PING -> if (!nonceOk(e.ping.nonce)) "ping.nonce" else null
         Envelope.BodyCase.PONG -> when {
             !nonceOk(e.pong.nonce) -> "pong.nonce"
@@ -149,11 +144,11 @@ class EnvelopeReceiver(
         }
         Envelope.BodyCase.ERROR -> with(e.error) {
             when {
-                !known(codeValue, ErrorCode::forNumber) -> "error.code"
-                !known(categoryValue, ErrorCategory::forNumber) -> "error.category"
+                codeValue == 0 -> "error.code"
+                categoryValue == 0 -> "error.category"
                 !emptyOr(operationId, ProtocolLimits.OPERATION_ID_BYTES) -> "error.operation_id"
                 !keyed(safeUserMessageKey, 1, ProtocolLimits.MAX_USER_MESSAGE_KEY_CHARS, USER_MESSAGE_KEY) -> "error.safe_user_message_key"
-                !known(recoveryActionValue, RecoveryAction::forNumber) -> "error.recovery_action"
+                recoveryActionValue == 0 -> "error.recovery_action"
                 !keyed(diagnosticId, 0, ProtocolLimits.MAX_DIAGNOSTIC_ID_CHARS, DIAGNOSTIC_ID) -> "error.diagnostic_id"
                 else -> null
             }
@@ -168,8 +163,9 @@ class EnvelopeReceiver(
         if (reports.size > ProtocolLimits.MAX_CAPABILITY_REPORTS) return "capabilities.reports"
         val seen = HashSet<Int>()
         for (r in reports) {
-            if (!known(r.idValue, CapabilityId::forNumber) || !seen.add(r.idValue)) return "capabilities.reports.id"
-            if (!known(r.stateValue, CapabilityState::forNumber)) return "capabilities.reports.state"
+            // Unknown non-zero ids/states are accepted (ENVELOPE.md §6); the handler ignores/downgrades them.
+            if (r.idValue == 0 || !seen.add(r.idValue)) return "capabilities.reports.id"
+            if (r.stateValue == 0) return "capabilities.reports.state"
             val keys = r.missingPrerequisitesList
             if (keys.size > ProtocolLimits.MAX_CAPABILITY_PREREQUISITES ||
                 keys.any { !keyed(it, 1, ProtocolLimits.MAX_PREREQUISITE_KEY_CHARS, PREREQUISITE_KEY) }
@@ -190,7 +186,7 @@ class EnvelopeReceiver(
                 return "device_status.sims.sim_ref"
             }
             if (!boundedText(s.userLabel, 0, ProtocolLimits.MAX_SIM_LABEL_CHARS)) return "device_status.sims.user_label"
-            if (!known(s.serviceStateValue, CellularServiceState::forNumber)) return "device_status.sims.service_state"
+            if (s.serviceStateValue == 0) return "device_status.sims.service_state"
         }
         return null
     }

@@ -1,9 +1,9 @@
 {
  "format": "simcompanion-envelope-vectors",
- "format_version": 1,
- "contract": "packages/protocol/ENVELOPE.md (EV1)",
+ "format_version": 2,
+ "contract": "packages/protocol/ENVELOPE.md (EV1 revision 2)",
  "generator": "packages/test-vectors/generator/gen_envelope_vectors.py",
- "notes": "Synthetic data only. Each case runs its steps in order against one fresh receiver (local_role, session_id, initial_last_sequence as unsigned decimal). For ACCEPT with canonical=true the runtime's re-serialization must equal payload_hex.",
+ "notes": "Synthetic data only. Each case runs its steps in order against one fresh receiver (local_role, session_id, initial_last_sequence as unsigned decimal). ACCEPT steps carry `decoded`: the expected parsed values in SF1 form (packages/test-vectors/differential/README.md). Compare parsed values; never re-serialize and compare bytes.",
  "cases": [
   {
    "name": "acc-hello-from-gateway",
@@ -18,7 +18,30 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "hello",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "hello",
+        "fields": {
+         "role": 1,
+         "min_protocol_major": 1,
+         "max_protocol_major": 1,
+         "max_protocol_minor": 0,
+         "app_version": "0.0.1 (1)",
+         "max_record_bytes": 66560
+        }
+       }
+      }
      }
     }
    ]
@@ -36,7 +59,30 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "hello",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 2,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "hello",
+        "fields": {
+         "role": 2,
+         "min_protocol_major": 1,
+         "max_protocol_major": 1,
+         "max_protocol_minor": 0,
+         "app_version": "0.0.1 (1)",
+         "max_record_bytes": 66560
+        }
+       }
+      }
      }
     }
    ]
@@ -54,7 +100,30 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "hello",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "hello",
+        "fields": {
+         "role": 1,
+         "min_protocol_major": 1,
+         "max_protocol_major": 3,
+         "max_protocol_minor": 9,
+         "app_version": "نسخه ۱ 👍‍👍‍👍‍👍‍xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+         "max_record_bytes": 1024
+        }
+       }
+      }
      }
     }
    ]
@@ -72,7 +141,47 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "capabilities",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "capabilities",
+        "fields": {
+         "reports": [
+          {
+           "id": 13,
+           "state": 2,
+           "missing_prerequisites": [
+            "permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT"
+           ]
+          },
+          {
+           "id": 1,
+           "state": 6,
+           "missing_prerequisites": []
+          },
+          {
+           "id": 5,
+           "state": 3,
+           "missing_prerequisites": [
+            "a",
+            "b.c-d",
+            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+           ]
+          }
+         ]
+        }
+       }
+      }
      }
     }
    ]
@@ -90,7 +199,25 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "capabilities",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "capabilities",
+        "fields": {
+         "reports": []
+        }
+       }
+      }
      }
     }
    ]
@@ -108,7 +235,348 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "capabilities",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "capabilities",
+        "fields": {
+         "reports": [
+          {
+           "id": 1,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 2,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 3,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 4,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 5,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 6,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 7,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 8,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 9,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 10,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 11,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 12,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 13,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 14,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 15,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 16,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 17,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 18,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 19,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 20,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 21,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 22,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          },
+          {
+           "id": 23,
+           "state": 1,
+           "missing_prerequisites": [
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k",
+            "k"
+           ]
+          }
+         ]
+        }
+       }
+      }
      }
     }
    ]
@@ -126,7 +594,23 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "ready",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "ready",
+        "fields": {}
+       }
+      }
      }
     }
    ]
@@ -144,7 +628,25 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "heartbeat",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "heartbeat",
+        "fields": {
+         "sent_session_ms": "123456"
+        }
+       }
+      }
      }
     }
    ]
@@ -162,7 +664,25 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "close",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "close",
+        "fields": {
+         "reason": 4
+        }
+       }
+      }
      }
     }
    ]
@@ -180,7 +700,23 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "revoke",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "revoke",
+        "fields": {}
+       }
+      }
      }
     }
    ]
@@ -198,7 +734,25 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "ping",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "ping",
+        "fields": {
+         "nonce": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        }
+       }
+      }
      }
     }
    ]
@@ -216,7 +770,25 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "pong",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "a0a10000000000000000000000000384",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "pong",
+        "fields": {
+         "nonce": "01020304"
+        }
+       }
+      }
      }
     }
    ]
@@ -234,7 +806,31 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "error",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "a0a10000000000000000000000000385",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "000102030405060708090a0b0c0d0e0f",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "error",
+        "fields": {
+         "code": 12,
+         "category": 2,
+         "retryable": true,
+         "operation_id": "000102030405060708090a0b0c0d0e0f",
+         "safe_user_message_key": "error.protocol.malformed",
+         "recovery_action": 6,
+         "diagnostic_id": "D-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       }
+      }
      }
     }
    ]
@@ -252,7 +848,38 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "device_status",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "device_status",
+        "fields": {
+         "battery_percent": 0,
+         "charging": false,
+         "sims": [
+          {
+           "sim_ref": "0000000000000000",
+           "user_label": "سیم ۱",
+           "service_state": 1
+          },
+          {
+           "sim_ref": "01010101010101010101010101010101",
+           "user_label": "بببببببببببببببببببببببببببببببب",
+           "service_state": 3
+          }
+         ]
+        }
+       }
+      }
      }
     }
    ]
@@ -270,7 +897,33 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "device_status",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "device_status",
+        "fields": {
+         "battery_percent": null,
+         "charging": null,
+         "sims": [
+          {
+           "sim_ref": "090909090909090909090909",
+           "user_label": "",
+           "service_state": 1
+          }
+         ]
+        }
+       }
+      }
      }
     }
    ]
@@ -288,7 +941,25 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "heartbeat",
-      "canonical": false
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 7,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "heartbeat",
+        "fields": {
+         "sent_session_ms": "5"
+        }
+       }
+      }
      }
     }
    ]
@@ -306,7 +977,23 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "ready",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000009",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "9",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "ready",
+        "fields": {}
+       }
+      }
      }
     }
    ]
@@ -324,7 +1011,23 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "ready",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a1000000000000000000000000ffff",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "18446744073709551615",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "ready",
+        "fields": {}
+       }
+      }
      }
     }
    ]
@@ -342,7 +1045,23 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "ready",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "18446744073709551615",
+       "ttl_ms": 4294967295,
+       "body": {
+        "type": "ready",
+        "fields": {}
+       }
+      }
      }
     }
    ]
@@ -360,7 +1079,25 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "ping",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 2,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "ping",
+        "fields": {
+         "nonce": "01020304"
+        }
+       }
+      }
      }
     }
    ]
@@ -378,7 +1115,23 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "ready",
-      "canonical": false
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "ready",
+        "fields": {}
+       }
+      }
      }
     }
    ]
@@ -1133,15 +1886,62 @@
    ]
   },
   {
-   "name": "inv-cap-id-unknown",
-   "description": "id 24",
+   "name": "acc-cap-id-unknown-nonzero",
+   "description": "Unknown non-zero id (newer minor) is accepted; handler ignores it",
    "local_role": "IOS_COMPANION",
    "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
    "initial_last_sequence": "0",
    "steps": [
     {
      "arrival_channel": 1,
-     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001aa01060a0408181001",
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001aa010c0a04081810010a0408011006",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "capabilities",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "capabilities",
+        "fields": {
+         "reports": [
+          {
+           "id": 24,
+           "state": 1,
+           "missing_prerequisites": []
+          },
+          {
+           "id": 1,
+           "state": 6,
+           "missing_prerequisites": []
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "inv-cap-id-unknown-duplicate",
+   "description": "Unknown id repeated",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001aa010c0a04081810010a0408181002",
      "expect": {
       "outcome": "REJECT_MESSAGE",
       "reason": "INVALID_BODY",
@@ -1169,8 +1969,26 @@
    ]
   },
   {
-   "name": "inv-cap-state-unknown",
-   "description": "state 8",
+   "name": "inv-cap-state-unspecified",
+   "description": "state 0",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001aa01040a020803",
+     "expect": {
+      "outcome": "REJECT_MESSAGE",
+      "reason": "INVALID_BODY",
+      "field": "capabilities.reports.state"
+     }
+    }
+   ]
+  },
+  {
+   "name": "acc-cap-state-unknown-nonzero",
+   "description": "Unknown state 8 accepted; handler treats it as UNKNOWN",
    "local_role": "IOS_COMPANION",
    "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
    "initial_last_sequence": "0",
@@ -1179,9 +1997,33 @@
      "arrival_channel": 1,
      "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001aa01060a0408031008",
      "expect": {
-      "outcome": "REJECT_MESSAGE",
-      "reason": "INVALID_BODY",
-      "field": "capabilities.reports.state"
+      "outcome": "ACCEPT",
+      "body": "capabilities",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "capabilities",
+        "fields": {
+         "reports": [
+          {
+           "id": 3,
+           "state": 8,
+           "missing_prerequisites": []
+          }
+         ]
+        }
+       }
+      }
      }
     }
    ]
@@ -1313,6 +2155,42 @@
    ]
   },
   {
+   "name": "acc-close-unknown-reason",
+   "description": "Unknown reason 9 still closes",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001c201020809",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "close",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "close",
+        "fields": {
+         "reason": 9
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
    "name": "inv-ping-empty",
    "description": "Empty nonce",
    "local_role": "IOS_COMPANION",
@@ -1403,19 +2281,43 @@
    ]
   },
   {
-   "name": "inv-error-code-unknown",
-   "description": "code 13",
+   "name": "acc-error-unknown-enums",
+   "description": "Unknown code/category/recovery_action accepted; generic handling",
    "local_role": "IOS_COMPANION",
    "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
    "initial_last_sequence": "0",
    "steps": [
     {
      "arrival_channel": 1,
-     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001c2021d080d10052a156572726f722e6f7574636f6d655f756e6b6e6f776e3007",
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001c2021d080d10072a156572726f722e6f7574636f6d655f756e6b6e6f776e3063",
      "expect": {
-      "outcome": "REJECT_MESSAGE",
-      "reason": "INVALID_BODY",
-      "field": "error.code"
+      "outcome": "ACCEPT",
+      "body": "error",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "error",
+        "fields": {
+         "code": 13,
+         "category": 7,
+         "retryable": false,
+         "operation_id": "",
+         "safe_user_message_key": "error.outcome_unknown",
+         "recovery_action": 99,
+         "diagnostic_id": ""
+        }
+       }
+      }
      }
     }
    ]
@@ -1727,6 +2629,414 @@
    ]
   },
   {
+   "name": "acc-device-state-unknown",
+   "description": "Unknown service_state 9 displayed as unknown",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff30013801400192030e1a0c0a0800000000000000001809",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "device_status",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "device_status",
+        "fields": {
+         "battery_percent": null,
+         "charging": null,
+         "sims": [
+          {
+           "sim_ref": "0000000000000000",
+           "user_label": "",
+           "service_state": 9
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "wire-reversed-field-order",
+   "description": "Fields in descending number order",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "a201150801100118012a09302e302e3120283129308088044003380130012a105c0f7e0e5c0f7e0e00112233445566ff1a10a0a100000000000000000000000000030801",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "hello",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000003",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "3",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "hello",
+        "fields": {
+         "role": 1,
+         "min_protocol_major": 1,
+         "max_protocol_major": 1,
+         "max_protocol_minor": 0,
+         "app_version": "0.0.1 (1)",
+         "max_record_bytes": 66560
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "wire-explicit-defaults",
+   "description": "Zero/empty implicit-presence fields encoded explicitly",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "080110001a10a0a1000000000000000000000000000322002a105c0f7e0e5c0f7e0e00112233445566ff3001380140034a0050005800a2011708011001180120002a09302e302e312028312930808804",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "hello",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000003",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "3",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "hello",
+        "fields": {
+         "role": 1,
+         "min_protocol_major": 1,
+         "max_protocol_major": 1,
+         "max_protocol_minor": 0,
+         "app_version": "0.0.1 (1)",
+         "max_record_bytes": 66560
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "wire-duplicate-scalar-last-wins",
+   "description": "sequence and message_id encoded twice; last value wins",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "404d1a0301020308011a10a0a100000000000000000000000000032a105c0f7e0e5c0f7e0e00112233445566ff300138014003a201150801100118012a09302e302e312028312930808804",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "hello",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000003",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "3",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "hello",
+        "fields": {
+         "role": 1,
+         "min_protocol_major": 1,
+         "max_protocol_major": 1,
+         "max_protocol_minor": 0,
+         "app_version": "0.0.1 (1)",
+         "max_record_bytes": 66560
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "wire-duplicate-session-last-wins-reject",
+   "description": "Valid session_id followed by another one: the last one is checked",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "08011a10a0a100000000000000000000000000032a105c0f7e0e5c0f7e0e00112233445566ff300138014003a201150801100118012a09302e302e3120283129308088042a105c0f7e0e5c0f7e0e00112233445566fe",
+     "expect": {
+      "outcome": "REJECT_FATAL",
+      "reason": "SESSION_MISMATCH"
+     }
+    }
+   ]
+  },
+  {
+   "name": "wire-embedded-message-merge",
+   "description": "Two hello occurrences merge into one hello",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "08011a10a0a100000000000000000000000000032a105c0f7e0e5c0f7e0e00112233445566ff300138014003a20106080110011801a2010f2a09302e302e312028312930808804",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "hello",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000003",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "3",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "hello",
+        "fields": {
+         "role": 1,
+         "min_protocol_major": 1,
+         "max_protocol_major": 1,
+         "max_protocol_minor": 0,
+         "app_version": "0.0.1 (1)",
+         "max_record_bytes": 66560
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "wire-repeated-across-occurrences",
+   "description": "Two capabilities occurrences: reports concatenate",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001aa01060a0408011006aa01090a07080510031a016b",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "capabilities",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "capabilities",
+        "fields": {
+         "reports": [
+          {
+           "id": 1,
+           "state": 6,
+           "missing_prerequisites": []
+          },
+          {
+           "id": 5,
+           "state": 3,
+           "missing_prerequisites": [
+            "k"
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "wire-oneof-last-member-wins",
+   "description": "ping then ready: ready is the body",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001f201060a0401020304b20100",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "ready",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "ready",
+        "fields": {}
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "wire-oneof-last-member-wins-invalid",
+   "description": "ready then an invalid ping: the ping is validated",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001b20100f201020a00",
+     "expect": {
+      "outcome": "REJECT_MESSAGE",
+      "reason": "INVALID_BODY",
+      "field": "ping.nonce"
+     }
+    }
+   ]
+  },
+  {
+   "name": "wire-non-minimal-varints",
+   "description": "protocol_major and sequence as non-minimal varints",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "0881001a10a0a100000000000000000000000000032a105c0f7e0e5c0f7e0e00112233445566ff300138014003a201150801100118012a09302e302e31202831293080880440838000",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "hello",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000003",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "3",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "hello",
+        "fields": {
+         "role": 1,
+         "min_protocol_major": 1,
+         "max_protocol_major": 1,
+         "max_protocol_minor": 0,
+         "app_version": "0.0.1 (1)",
+         "max_record_bytes": 66560
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "wire-unknown-fields-all-wire-types",
+   "description": "Unknown fields of wire types 0, 1, 2, 5 in envelope and body",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "08011a10a0a100000000000000000000000000032a105c0f7e0e5c0f7e0e00112233445566ff300138014003a2011b0801100118012a09302e302e312028312930808804780782010178d1050000000000000000dd0500000000e00501",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "hello",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000003",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "3",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "hello",
+        "fields": {
+         "role": 1,
+         "min_protocol_major": 1,
+         "max_protocol_major": 1,
+         "max_protocol_minor": 0,
+         "app_version": "0.0.1 (1)",
+         "max_record_bytes": 66560
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
    "name": "seq-failed-is-sticky",
    "description": "After a fatal rejection every input returns FAILED",
    "local_role": "IOS_COMPANION",
@@ -1790,7 +3100,30 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "hello",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "hello",
+        "fields": {
+         "role": 1,
+         "min_protocol_major": 1,
+         "max_protocol_major": 1,
+         "max_protocol_minor": 0,
+         "app_version": "0.0.1 (1)",
+         "max_record_bytes": 66560
+        }
+       }
+      }
      }
     },
     {
@@ -1799,7 +3132,31 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "capabilities",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000002",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "2",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "capabilities",
+        "fields": {
+         "reports": [
+          {
+           "id": 1,
+           "state": 6,
+           "missing_prerequisites": []
+          }
+         ]
+        }
+       }
+      }
      }
     },
     {
@@ -1817,7 +3174,23 @@
      "expect": {
       "outcome": "ACCEPT",
       "body": "ready",
-      "canonical": true
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 0,
+       "message_id": "a0a10000000000000000000000000004",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "4",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "ready",
+        "fields": {}
+       }
+      }
      }
     },
     {

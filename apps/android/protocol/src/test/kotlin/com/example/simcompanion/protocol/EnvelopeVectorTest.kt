@@ -3,12 +3,10 @@ package com.example.simcompanion.protocol
 import com.example.simcompanion.protocol.v1.PeerRole
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
@@ -27,7 +25,7 @@ class EnvelopeVectorTest {
     @TestFactory
     fun vectors(): List<DynamicTest> {
         val cases = root["cases"]!!.jsonArray.map { it.jsonObject }
-        assertTrue(cases.size >= 100, "expected the full vector set")
+        assertTrue(cases.size >= 114, "expected the full vector set")
         return cases.map { c -> DynamicTest.dynamicTest(c.str("name")) { run(c) } }
     }
 
@@ -46,9 +44,8 @@ class EnvelopeVectorTest {
                 "ACCEPT" -> {
                     val accepted = verdict as? EnvelopeVerdict.Accepted ?: error("$where: expected ACCEPT, got $verdict")
                     assertEquals(expect.str("body").replace("_", ""), accepted.envelope.bodyCase.name.lowercase().replace("_", ""), where)
-                    if (expect["canonical"]!!.jsonPrimitive.boolean) {
-                        assertArrayEquals(payload, accepted.envelope.toByteArray(), "$where: canonical re-serialization")
-                    }
+                    // Semantic comparison of parsed values (ENVELOPE.md §3, §10); never re-serialized bytes.
+                    assertEquals(expect["decoded"]!!.jsonObject, WireSemantics.toSemantic(accepted.envelope), "$where: decoded values")
                 }
                 "REJECT_FATAL" -> {
                     assertEquals(EnvelopeVerdict.RejectedFatal(EnvelopeRejection.valueOf(expect.str("reason"))), verdict, where)

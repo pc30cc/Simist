@@ -27,7 +27,8 @@ public enum EnvelopeVerdict: Equatable, Sendable {
     case rejectedFatal(EnvelopeRejection)
 }
 
-/// EV1 envelope receiver for one authenticated session (ENVELOPE.md).
+/// EV1 (revision 2) envelope receiver for one authenticated session (ENVELOPE.md).
+/// Decisions are taken on parsed values only; this type never re-serializes a message.
 ///
 /// Input must be the authenticated plaintext of one secure record (WP-B02); this type never
 /// authenticates anything itself. Value type: the session's single owner mutates it.
@@ -108,8 +109,9 @@ public struct EnvelopeReceiver: Sendable {
             if c.reports.count > ProtocolLimits.maxCapabilityReports { return "capabilities.reports" }
             var seen = Set<Int>()
             for r in c.reports {
-                if !Self.known(r.id) || !seen.insert(r.id.rawValue).inserted { return "capabilities.reports.id" }
-                if !Self.known(r.state) { return "capabilities.reports.state" }
+                // Unknown non-zero ids/states are accepted (ENVELOPE.md §6); the handler ignores/downgrades them.
+                if r.id.rawValue == 0 || !seen.insert(r.id.rawValue).inserted { return "capabilities.reports.id" }
+                if r.state.rawValue == 0 { return "capabilities.reports.state" }
                 if r.missingPrerequisites.count > ProtocolLimits.maxCapabilityPrerequisites
                     || !r.missingPrerequisites.allSatisfy({
                         Self.keyed($0, 1, ProtocolLimits.maxPrerequisiteKeyChars, Self.isPrerequisiteKeyScalar)
@@ -119,7 +121,7 @@ public struct EnvelopeReceiver: Sendable {
             }
             return nil
         case .close(let c):
-            return Self.known(c.reason) ? nil : "close.reason"
+            return c.reason.rawValue == 0 ? "close.reason" : nil
         case .ping(let p):
             return Self.nonceOK(p.nonce) ? nil : "ping.nonce"
         case .pong(let p):
@@ -127,13 +129,13 @@ public struct EnvelopeReceiver: Sendable {
             if e.correlationID.isEmpty { return "pong.correlation_id" }
             return nil
         case .error(let r):
-            if !Self.known(r.code) { return "error.code" }
-            if !Self.known(r.category) { return "error.category" }
+            if r.code.rawValue == 0 { return "error.code" }
+            if r.category.rawValue == 0 { return "error.category" }
             if !Self.emptyOr(r.operationID, ProtocolLimits.operationIdBytes) { return "error.operation_id" }
             if !Self.keyed(r.safeUserMessageKey, 1, ProtocolLimits.maxUserMessageKeyChars, Self.isUserMessageKeyScalar) {
                 return "error.safe_user_message_key"
             }
-            if !Self.known(r.recoveryAction) { return "error.recovery_action" }
+            if r.recoveryAction.rawValue == 0 { return "error.recovery_action" }
             if !Self.keyed(r.diagnosticID, 0, ProtocolLimits.maxDiagnosticIdChars, Self.isDiagnosticIDScalar) {
                 return "error.diagnostic_id"
             }
@@ -148,7 +150,7 @@ public struct EnvelopeReceiver: Sendable {
                     return "device_status.sims.sim_ref"
                 }
                 if !Self.boundedText(s.userLabel, 0, ProtocolLimits.maxSimLabelChars) { return "device_status.sims.user_label" }
-                if !Self.known(s.serviceState) { return "device_status.sims.service_state" }
+                if s.serviceState.rawValue == 0 { return "device_status.sims.service_state" }
             }
             return nil
         case .ready, .heartbeat, .revoke:

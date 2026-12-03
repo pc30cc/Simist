@@ -55,3 +55,14 @@ tasks.test {
     inputs.dir(vectorsRoot.resolve("framing"))
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
+
+// Differential-test tool (scripts/differential-test.sh). Test classpath only; never shipped.
+// Arguments are passed as -PdiffArgs="cmd|path|path...".
+tasks.register<JavaExec>("diffTool") {
+    group = "verification"
+    description = "Runs the protocol differential-test tool"
+    dependsOn("testClasses")
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.example.simcompanion.protocol.DiffTool")
+    args((project.findProperty("diffArgs") as String? ?: "").split("|").filter { it.isNotEmpty() })
+}

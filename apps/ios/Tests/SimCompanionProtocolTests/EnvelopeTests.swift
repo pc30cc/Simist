@@ -2,6 +2,7 @@ import Foundation
 import SwiftProtobuf
 import Testing
 @testable import SimCompanionProtocol
+import SimCompanionWireSemantics
 
 struct EnvelopeCase: CustomTestStringConvertible, Sendable {
     let index: Int
@@ -14,6 +15,13 @@ func loadRawEnvelopeCases() -> [[String: Any]] {
           let cases = root["cases"] as? [[String: Any]] else { return [] }
     return cases
 }
+
+/// The same vector file as typed JSON, for semantic comparison of `decoded` expectations.
+let envelopeVectorsJSON: JSONValue? = {
+    guard let data = try? Data(contentsOf: repoRoot.appendingPathComponent("packages/test-vectors/envelope/envelope-v1.json"))
+    else { return nil }
+    return try? JSONDecoder().decode(JSONValue.self, from: data)
+}()
 
 func loadEnvelopeCases() -> [EnvelopeCase] {
     loadRawEnvelopeCases().enumerated().map { EnvelopeCase(index: $0.offset, name: $0.element["name"] as! String) }
@@ -37,7 +45,7 @@ func bodyName(_ b: SCv1_Envelope.OneOf_Body) -> String {
 /// Runs every case of packages/test-vectors/envelope/envelope-v1.json (Python reference, EV1).
 @Suite struct EnvelopeVectorTests {
     @Test func vectorFileHasFullSet() {
-        #expect(loadEnvelopeCases().count >= 100)
+        #expect(loadEnvelopeCases().count >= 114)
     }
 
     @Test(arguments: loadEnvelopeCases())
@@ -58,10 +66,10 @@ func bodyName(_ b: SCv1_Envelope.OneOf_Body) -> String {
             case "ACCEPT":
                 guard case .accepted(let env) = verdict else { Issue.record(ctx); continue }
                 #expect(env.body.map(bodyName) == (expect["body"] as! String), ctx)
-                if expect["canonical"] as! Bool {
-                    let bytes: [UInt8] = try env.serializedBytes()
-                    #expect(bytes == payload, "canonical re-serialization: \(ctx)")
-                }
+                // Semantic comparison of parsed values (ENVELOPE.md §3, §10); never re-serialized bytes.
+                guard case .array(let cases)? = envelopeVectorsJSON?["cases"],
+                      case .array(let steps)? = cases[ec.index]["steps"] else { Issue.record("vector JSON"); continue }
+                #expect(WireSemantics.toSemantic(env) == steps[i]["expect"]?["decoded"], ctx)
             case "REJECT_FATAL":
                 #expect(verdict == .rejectedFatal(try #require(EnvelopeRejection(rawValue: expect["reason"] as! String))), ctx)
                 #expect(r.state == .failed, ctx)

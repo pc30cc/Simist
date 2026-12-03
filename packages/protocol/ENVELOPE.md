@@ -1,17 +1,24 @@
-# Envelope validation contract — protocol 1.0 (EV1)
+# Envelope validation contract — protocol 1.0, EV1 revision 2
 
-Status: IMPLEMENTED (contract). Normative for `envelope.proto` receivers in every language.
-Limits come from `constants.json` (`limits`, `envelope_rejections`). Vectors:
-`packages/test-vectors/envelope/envelope-v1.json` (generated; do not hand-edit).
+Status: IMPLEMENTED (contract) and host-tested in Kotlin and Swift. Normative for
+`envelope.proto` receivers in every language. Limits come from `constants.json` (`limits`,
+`envelope_rejections`). Vectors: `packages/test-vectors/envelope/envelope-v1.json`
+(generated; do not hand-edit).
+
+Revision 2 (2026-12-03, pre-release; no deployed peers, so no compatibility cost):
+removed byte-equality re-serialization from the vectors, added explicit wire-acceptance
+rules (§3), accepted unknown non-zero values of informational enums (§6), and added the
+record-authentication and operation-deduplication rules (§8, §9).
 
 ## 1. Position in the receive pipeline (spec §12)
 
 ```
-LF1 reassembly (FRAMING.md) → secure-record authentication (WP-B02, not yet selected)
-  → EV1 envelope validation (this file) → message handler
+LF1 reassembly (FRAMING.md) → secure-record authentication of the transmitted bytes
+  (WP-B02, library not yet accepted) → EV1 envelope validation (this file) → handler
 ```
-EV1 input is the **authenticated** plaintext of one record plus the session context. EV1 must
-never run on unauthenticated bytes in production; host tests feed it directly.
+EV1 input is the **authenticated plaintext exactly as transmitted** in one record, plus the
+session context. EV1 must never run on unauthenticated bytes in production; host tests feed
+it directly.
 
 The **receiver** is stateful and owned by the session: it holds `session_id` (16 bytes),
 the local role, `last_sequence` (initially 0) and a state `OPEN | FAILED`.
@@ -19,7 +26,7 @@ the local role, `last_sequence` (initially 0) and a state `OPEN | FAILED`.
 the record arrived on.
 
 ## 2. Outcomes
-- `ACCEPT(envelope)` — hand to the handler; `last_sequence := sequence`.
+- `ACCEPT(envelope)` — hand the parsed message to the handler; `last_sequence := sequence`.
 - `REJECT_MESSAGE(reason, field)` — binding checks passed, the body is unusable. The
   receiver sets `last_sequence := sequence`, stays OPEN and SHOULD answer with an
   `ErrorReport{code: MALFORMED_MESSAGE, category: PROTOCOL, retryable: false,
@@ -29,71 +36,145 @@ the record arrived on.
   session (`Close{PROTOCOL_ERROR}`). For `PROTOCOL_MAJOR_UNSUPPORTED` it first sends
   `ErrorReport{code: PROTOCOL_INCOMPATIBLE, recovery_action: UPDATE_APP}`.
 
-## 3. Ordered checks (first failure wins)
+## 3. Wire acceptance — EV1 is not a canonical-encoding rule
+
+Protobuf serialization is not canonical: equal messages may have different valid
+encodings, and a runtime's deterministic output is not a cross-language or cross-version
+canonical form. EV1 therefore imposes **no wire subset beyond what the protobuf runtime
+parses**, and every EV1 decision is taken on parsed values:
+
+- Any field order is accepted.
+- Explicitly encoded default values are accepted and mean the same as absent fields
+  (except `optional` fields, whose presence is observed — `device_status.battery_percent`,
+  `device_status.charging`).
+- Repeated occurrences follow protobuf parsing rules: the last value wins for a singular
+  scalar or bytes/string field; occurrences of a singular embedded message are merged; if
+  several members of the `body` oneof appear, the last one is the body.
+- Unknown fields (e.g. added by a newer minor) are ignored for validation and never
+  interpreted.
+- Non-minimal varints accepted by the runtime are accepted.
+
+Receivers MUST NOT re-serialize a message to compare, hash, sign, authenticate or
+deduplicate it, and the tests do not use re-serialized byte equality as a validity or
+conformance criterion. Conformance is checked semantically (§10).
+
+Cases where runtimes may legitimately behave differently are excluded from the vectors
+and never produced by our senders: a known field with an unexpected wire type, and groups
+(wire types 3/4).
+
+## 4. Ordered checks (first failure wins)
 
 | # | Reason | Outcome | Rule |
 |---|--------|---------|------|
 | 0 | `FAILED` | fatal | receiver already FAILED |
 | 1 | `PAYLOAD_TOO_LARGE` | fatal | input length > `max_logical_payload_bytes` (checked before parsing) |
-| 2 | `MALFORMED_ENCODING` | fatal | protobuf decoding fails (truncation, bad tag, invalid UTF-8 in a string field, …) |
-| 3 | `PROTOCOL_MAJOR_UNSUPPORTED` | fatal | `protocol_major != 1`. Any `protocol_minor` is accepted; unknown fields are ignored |
+| 2 | `MALFORMED_ENCODING` | fatal | protobuf decoding fails (truncation, field number 0, invalid wire type, invalid UTF-8 in a string field, …) |
+| 3 | `PROTOCOL_MAJOR_UNSUPPORTED` | fatal | `protocol_major != 1`. Any `protocol_minor` is accepted |
 | 4 | `BAD_MESSAGE_ID` | fatal | `len(message_id) != message_id_bytes` |
 | 5 | `BAD_CORRELATION_ID` | fatal | `len(correlation_id)` not in {0, `message_id_bytes`} |
 | 6 | `SESSION_MISMATCH` | fatal | `session_id` differs from the receiver's (length included) |
-| 7 | `BAD_DIRECTION` | fatal | direction is UNSPECIFIED/unknown, or not the inbound direction for the local role (companion receives `GATEWAY_TO_COMPANION`; gateway receives `COMPANION_TO_GATEWAY`) |
-| 8 | `BAD_CHANNEL` | fatal | channel is UNSPECIFIED/unknown, or differs from the LF1 arrival channel |
+| 7 | `BAD_DIRECTION` | fatal | direction is not the inbound direction for the local role (companion receives `GATEWAY_TO_COMPANION`; gateway receives `COMPANION_TO_GATEWAY`); 0 and unknown values fail |
+| 8 | `BAD_CHANNEL` | fatal | channel is 0, unknown, or differs from the LF1 arrival channel |
 | 9 | `SEQUENCE_REPLAY` | fatal | `sequence == 0` or `sequence <= last_sequence` (unsigned 64-bit) |
 | 10 | `BAD_OPERATION_ID` | fatal | `len(operation_id)` not in {0, `operation_id_bytes`} |
 | 11 | `MISSING_BODY` | message | no body known to this receiver is set (absent, or a body from a newer minor) |
-| 12 | `BODY_NOT_ALLOWED` | message | body not allowed on this channel/direction (§4) |
-| 13 | `INVALID_BODY` | message | body semantics (§5); `field` names the first failing rule |
-
-Protobuf edge cases on which conforming runtimes may legitimately differ (a known field
-sent with the wrong wire type, groups, repeated occurrences of an embedded message or of
-different `oneof` members) are deliberately not in the vectors; senders never produce them.
+| 12 | `BODY_NOT_ALLOWED` | message | body not allowed on this channel/direction (§5) |
+| 13 | `INVALID_BODY` | message | body semantics (§7); `field` names the first failing rule |
 
 `field` is empty except for `INVALID_BODY`. Fields not mentioned (e.g. `sent_session_ms`,
 `ttl_ms`) are not validated in EV1: freshness needs the session clock (WP-B04/D01).
 
-## 4. Body admission
+## 5. Body admission
 All bodies defined in 1.0 are admitted on `CHANNEL_CONTROL` only. `device_status` is
 admitted only in direction `GATEWAY_TO_COMPANION`. Everything else in either direction.
 
-## 5. Body rules (checked in this order; repeated fields element by element)
+## 6. Enum values and schema evolution
+
+proto3 enums are open: a receiver sees values added by a newer peer as unknown integers.
+
+- **Binding enums** (`direction`, `channel`, `hello.role`) must equal one specific value;
+  0 and unknown values fail as listed in §4/§7.
+- **Informational enums** must not be 0 (`UNSPECIFIED` is a sender bug). An unknown
+  non-zero value is **accepted** by EV1 and the handler applies this fallback, which never
+  triggers an action:
+
+| Field | Handler fallback for an unknown value |
+|-------|---------------------------------------|
+| `capabilities.reports.id` | ignore that report |
+| `capabilities.reports.state` | treat as `UNKNOWN` |
+| `close.reason` | close normally; log reason as unknown |
+| `error.code`, `error.category` | show the generic error; no automatic retry |
+| `error.recovery_action` | treat as `NONE` |
+| `device_status.sims.service_state` | display as unknown |
+
+Adding a value to an informational enum is therefore a minor change. Adding a binding-enum
+value, or giving an existing value a new meaning, requires a major change.
+
+## 7. Body rules (checked in this order; repeated fields element by element)
 
 Definitions: *chars* = Unicode code points. *Control character* = U+0000–U+001F, U+007F–U+009F.
-*Known enum value* = a value defined in `envelope.proto` other than the 0 (`UNSPECIFIED`) value.
+*Non-zero* = any value other than the enum's 0 value.
 
 | Body | `field` | Rule |
 |------|---------|------|
-| hello | `hello.role` | known; equals the sender's role (the role opposite to the local role) |
+| hello | `hello.role` | equals the sender's role (the role opposite to the local role) |
 | hello | `hello.min_protocol_major` | `1 <= min_protocol_major <= max_protocol_major` |
 | hello | `hello.app_version` | 1..`max_app_version_chars` chars, no control characters |
 | hello | `hello.max_record_bytes` | `min_peer_max_record_bytes <= v <= max_record_bytes` |
 | capabilities | `capabilities.reports` | count <= `max_capability_reports` |
-| capabilities | `capabilities.reports.id` | known; not repeated within the message |
-| capabilities | `capabilities.reports.state` | known |
+| capabilities | `capabilities.reports.id` | non-zero; numeric value not repeated within the message |
+| capabilities | `capabilities.reports.state` | non-zero |
 | capabilities | `capabilities.reports.missing_prerequisites` | count <= `max_capability_prerequisites`; each 1..`max_prerequisite_key_chars` chars from `[A-Za-z0-9_:.-]` |
-| close | `close.reason` | known |
+| close | `close.reason` | non-zero |
 | ping | `ping.nonce` | 1..`max_ping_nonce_bytes` bytes |
 | pong | `pong.nonce` | 1..`max_ping_nonce_bytes` bytes |
 | pong | `pong.correlation_id` | envelope `correlation_id` is non-empty |
-| error | `error.code` | known |
-| error | `error.category` | known |
+| error | `error.code` | non-zero |
+| error | `error.category` | non-zero |
 | error | `error.operation_id` | length 0 or `operation_id_bytes` |
 | error | `error.safe_user_message_key` | 1..`max_user_message_key_chars` chars from `[a-z0-9_.]` |
-| error | `error.recovery_action` | known |
+| error | `error.recovery_action` | non-zero |
 | error | `error.diagnostic_id` | 0..`max_diagnostic_id_chars` chars from `[A-Za-z0-9_-]` |
 | device_status | `device_status.battery_percent` | if present, <= 100 |
 | device_status | `device_status.sims` | count <= `max_sims` |
 | device_status | `device_status.sims.sim_ref` | `min_sim_ref_bytes`..`max_sim_ref_bytes` bytes; not repeated |
 | device_status | `device_status.sims.user_label` | <= `max_sim_label_chars` chars, no control characters |
-| device_status | `device_status.sims.service_state` | known |
+| device_status | `device_status.sims.service_state` | non-zero |
 | ready, heartbeat, revoke | — | no rules |
 
 Within one element, rules apply in the table's order (e.g. `id` before `state`).
 
-## 6. Change rules
+Version negotiation (choosing the session's protocol from two `Hello` messages) is **not
+part of EV1 and not implemented yet**; EV1 only checks that `Hello` is well formed.
+
+## 8. Authentication covers transmitted bytes
+
+The secure record layer (WP-B02) authenticates the exact bytes that were transmitted. The
+receiver authenticates first, then parses those same bytes. Nothing is ever authenticated,
+signed or MACed over a re-serialization of a parsed message, and a sender never needs to
+reproduce another implementation's encoding.
+
+## 9. Operation identity and deduplication
+
+Sensitive commands (SMS send, call actions; defined in WP-C01/C02/D01) carry
+`operation_id` (16 random bytes). The deduplication key is
+`(authenticated peer identity, operation_id)`. When an operation id is seen again, the
+receiver compares an **explicit, per-command list of intent fields** (defined next to each
+command message, compared as parsed values) with the recorded intent:
+equal → return the recorded outcome; different → reject as a conflicting reuse. A hash of
+serialized protobuf bytes is never used as an operation identity or for this comparison.
+
+## 10. Conformance testing
+- `envelope-v1.json`: each `ACCEPT` step lists the expected semantic decoding (`decoded`,
+  the SF1 form defined in `packages/test-vectors/differential/README.md`); implementations
+  compare parsed values, never re-serialized bytes.
+- Differential tests (`scripts/differential-test.sh`): the official Python runtime, Kotlin
+  (protobuf-javalite) and Swift (swift-protobuf) each encode the same semantic messages and
+  each decode and validate every other implementation's bytes; results must agree
+  semantically. Byte equality between producers is reported for information only.
+
+## 11. Change rules
 Adding a body, rule or limit: update this file, `constants.json`, the Python reference
-(`gen_envelope_vectors.py`) and both validators in one change; all vector suites must pass.
-A rule change that rejects previously accepted input requires a protocol-major review.
+(`gen_envelope_vectors.py`) and both validators in one change; all vector and differential
+suites must pass. A rule change that rejects previously accepted input requires a
+protocol-major review once peers are deployed.
