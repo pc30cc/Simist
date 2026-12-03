@@ -30,10 +30,16 @@ Confidence: H/M/L. Status: DOCUMENTED (official source read) / UNVERIFIED / BLOC
 | S28–S29 | code.claude.com memory / permissions | — | Followed: short CLAUDE.md, full spec in docs; no permission bypass configured. | NOT RE-READ | — |
 | S30 | Noise Protocol Framework rev 34 (via github.com/noiseprotocol/noise_spec mirror; noiseprotocol.org blocked) | rev 34, 2018-07-11 | Patterns XK/KK/IK and psk modifiers; candidate only. | DOCUMENTED (mirror) | M |
 | S31 | opus-codec.org | — | Deferred until G2-MEDIA. | DEFERRED | — |
-| S32 | protobuf.dev proto3 guide | — | Host blocked here; relied on generator behaviour verified by compilation. | BLOCKED | — |
+| S32 | protobuf.dev proto3 guide / encoding / serialization-not-canonical | fetched 2026-12-03 (host allowed after an environment change approved by the owner) | Last-wins scalars, merged embedded messages, last oneof member wins, unknown fields preserved; serialization not canonical (see X10). | DOCUMENTED | H |
 | S33 | mas.owasp.org/MASVS | — | Not yet read (E03). | UNVERIFIED | — |
 | S34 | Android 16 KB page size | — | Only relevant once native libs are added (e.g. snow/UniFFI). | DEFERRED | — |
 | S35 | Apple account deletion 5.1.1 | — | Phase F. | DEFERRED | — |
+| S36 | AOSP `platform/frameworks/base` main: `media/java/android/media/AudioManager.java`; `core/res/AndroidManifest.xml` | fetched 2026-12-03 (sha256 prefixes 7d3230e01dfd8bb8 / 336cc3ed0c0182b9) | `getCallUplinkInjectionAudioTrack` / `getCallDownlinkExtractionAudioRecord` / `isPstnCallAudioInterceptable` are `@hide @TestApi @SystemApi @RequiresPermission(CALL_AUDIO_INTERCEPTION)`. Injection: "reserved to system apps with privileged permission". Requires audio mode IN_CALL/CALL_SCREENING/CALL_REDIRECT for PSTN, and the PSTN path needs `isPstnCallAudioInterceptable()`. `CALL_AUDIO_INTERCEPTION` is `signature\|privileged\|role`, "Not for use by third-party applications". AOSP ≠ OEM build. | DOCUMENTED (AOSP) | H (text) |
+| S37 | AOSP `frameworks/base/packages/Shell/AndroidManifest.xml` (main; same on android14–16 branches per research report) | fetched 2026-12-03 (sha256 prefix 9779778e85fbb5c9) | `sharedUserId="android.uid.shell"`. Its `uses-permission` list includes `CAPTURE_AUDIO_OUTPUT` and `CALL_AUDIO_INTERCEPTION` (comment "CTS test - CallAudioInterceptionTest"). This is a declaration in AOSP, not a grant on any OEM device. | DOCUMENTED (AOSP) | H (text), device UNKNOWN |
+| S38 | AOSP `packages/modules/Permission` roles.xml; `frameworks/base/telecomm/.../CallStreamingService.java` | fetched by research sub-agent 2026-12-03 | `ROLE_SYSTEM_CALL_STREAMING` is `systemOnly` and grants CALL_AUDIO_INTERCEPTION. ROLE_DIALER grants neither CAPTURE_AUDIO_OUTPUT nor CALL_AUDIO_INTERCEPTION. CallStreamingService is a `@SystemApi` for VoIP calls. | DOCUMENTED (AOSP, via report) | M |
+| S39 | developer.android.com AudioPlaybackCaptureConfiguration; AudioManager#setMode | 2026-08-03 | Only USAGE_MEDIA/GAME/UNKNOWN can be captured. In MODE_IN_CALL, "signals from the radio layer … feed the platform mixer" (not app playback). | DOCUMENTED | H |
+| S40 | AOSP `frameworks/base/telecomm/java/android/telecom/Call.java` | fetched 2026-12-03 (sha256 prefix cbc75bb06ffab2da) | `enterBackgroundAudioProcessing` is `@SystemApi @hide`, "can only be called by the default dialer app". | DOCUMENTED (AOSP) | H |
+| S41 | developer.android.com AudioDeviceInfo.TYPE_TELEPHONY; AudioManager#setCommunicationDevice | 2026-08-03 | TYPE_TELEPHONY: "transmission of audio signals over the telephony network". MODE_IN_CALL "can only be selected by the main telephony application with permission MODIFY_PHONE_STATE". No document says an app track reaches the uplink. | DOCUMENTED | M |
 
 ## Additional sources fetched
 
@@ -47,6 +53,10 @@ Confidence: H/M/L. Status: DOCUMENTED (official source read) / UNVERIFIED / BLOC
 | X06 | github.com/mcginty/snow (tags, advisories via git/crates.io) | snow 0.10.3 (2026-12-01); Trail of Bits audit (Jan 2024); RUSTSEC-2024-0011 fixed 0.9.5; RUSTSEC-2026-0626 / GHSA-hxgq-9wwm-g797 (handshake-error rollback) fixed 0.10.2 / 0.9.7. |
 | X07 | crates.io uniffi | uniffi 0.33.0 (2026-11-25), MPL-2.0; "a long way from 1.0". |
 | X08 | developer.apple.com CryptoKit HPKE | HPKE available from iOS 17 (one-shot; not a session protocol). |
+| X09 | github.com/Genymobile/scrcpy doc/audio.md (third party) | A shell-run server captures audio on Android 11+. Sources `voice-call`, `voice-call-uplink` and `voice-call-downlink` map to VOICE_CALL/UPLINK/DOWNLINK. Forwarding only; no injection claim. **[3P], not our evidence.** |
+| X10 | protobuf.dev/programming-guides/serialization-not-canonical/ | Serialization is not canonical. Deterministic output is not stable across versions or implementations, and must not be used for byte comparison or hashing. Basis for EV1 revision 2. |
+| X11 | developer.apple.com/xcode/system-requirements ; Xcode release notes ; swift.org/api/v1/install/releases.json ; swift-protobuf 1.42.1 Package.swift/README | Xcode 26.0–26.1.1 → Swift 6.2/6.2.1; 26.2–26.3 → 6.2.3; 26.4–26.6 → 6.3 (macOS Tahoe 26.2+); 27–27.2 → Swift 6.4 (macOS Tahoe 26.6+, device/simulator iOS 17+). swift.org maps 6.3.3 → Xcode 26.6 and 6.4.2 → Xcode 27.2. swift-protobuf 1.42.1: tools-version 6.2, "Swift 6.2 or later … Xcode 26 or later". Apple: from April 2027 uploads need the iOS 27 SDK. Full table: docs/toolchain-lock.md. |
+| X12 | pypi.org/project/protobuf 7.36.2 | Official Python runtime matching protoc 36.2; wheel hashes locked in `packages/test-vectors/differential/requirements.txt`. |
 
 ## Rules
 Recheck sources at the start of the work package that relies on them and before any store

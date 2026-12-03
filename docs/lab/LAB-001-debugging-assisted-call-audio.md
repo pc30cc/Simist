@@ -1,0 +1,71 @@
+# LAB-001 — Debugging-assisted call-audio investigation (proposal)
+
+Status: **PROPOSED — NOT STARTED.** Requires owner decision **D04** (written authorization for
+this lab) and actions by the device owner on owned test devices. Nothing in this file has
+been built or run. It is a research proposal under spec §19 item 4, not a product plan.
+
+## Question
+On a specific, owned Android test phone, can code running with the **shell uid** (started by
+the tester through adb over USB or Wireless debugging) do the following?
+- (P1) capture the cellular downlink;
+- (P3) inject audio into the cellular uplink;
+- in each case, at what cost in setup, persistence, security and distribution eligibility?
+
+ADR-0006 route R9. Even a full PASS here would **not** establish a supported production path.
+
+## What is not assumed
+- Enabling Developer options or Wireless debugging gives **no** privilege to an installed app's
+  own process. Only processes started as the shell uid get shell permissions, and only those
+  the device's build actually grants.
+- The AOSP Shell manifest (S37) listing `CAPTURE_AUDIO_OUTPUT` / `CALL_AUDIO_INTERCEPTION` does
+  not show that a given OEM build grants them or that the device's audio configuration exposes
+  the telephony TX/RX paths.
+- User consent does not make an unavailable OS privilege grantable (spec §19).
+- Competitor statements (S04) are not evidence about this mechanism or this device.
+
+## Isolation
+- A separate Gradle module/flavor `lab` with its own application-id suffix `.lab`, debug signing
+  only. It is never part of the `development`/`production` flavors, never uploaded to a store,
+  and never installed on a non-test device.
+- Code that runs as the shell uid lives only in the lab module.
+- A build check must fail if a production variant contains any lab class or any hidden-API
+  reference (to be written before the first lab build).
+- First iterations start the helper from the **tester's computer** (`adb shell ...`). An app
+  pairing with its own device's Wireless debugging ("self-ADB") is a separate, later question.
+  It is only considered if H1–H4 pass, and needs its own security review.
+
+## Forbidden in this lab
+- Exploits.
+- Root.
+- Disabling OS protections.
+- Turning on Developer options or debugging programmatically.
+- Exposing an adb endpoint beyond the local test network.
+- Leaving debugging on outside test sessions.
+- Recording real conversations or third parties.
+- Storing call audio.
+- Shipping any of this in another flavor.
+
+## Hypotheses and procedures (3 devices per spec §19: A gateway, B iPhone, C remote line)
+
+| Id | Hypothesis | Procedure (summary) | Evidence kept |
+|---|---|---|---|
+| H1 | Shell uid on A holds `CAPTURE_AUDIO_OUTPUT` and `CALL_AUDIO_INTERCEPTION` | `adb shell dumpsys package com.android.shell` → granted state of both permissions | permission lines + build fingerprint |
+| H2 | During an active test call A↔C, `AudioManager#isPstnCallAudioInterceptable()` is true for the shell-uid helper | helper logs the result; repeat with the call idle (expect an exception or false) | boolean + audio mode |
+| H3 | Shell-uid `VOICE_DOWNLINK` capture (or `getCallDownlinkExtractionAudioRecord`) returns C's synthetic phrase, not silence | C plays a known synthetic phrase; the helper computes a detector score in memory and discards the samples | detector score, RMS, no audio |
+| H4 | `getCallUplinkInjectionAudioTrack` delivers a synthetic phrase to C | helper injects phrase P2 while A's microphone is acoustically isolated (method documented); C runs the detector | detector score on C, isolation method |
+| H5 | Persistence and revocation | measure what stops the helper: reboot, Wi-Fi change, debugging off, screen lock, process kill; time to recover; how the user revokes | event table |
+| H6 | Attack surface while enabled | document who can pair or connect to adbd on the test LAN, what the shell uid can access, and the logs produced | threat notes |
+
+Each hypothesis is recorded as PASS, FAIL or UNKNOWN, with device model, Android version,
+security patch and build fingerprint. Results apply only to that configuration.
+
+## Distribution questions (desk research, before any decision)
+- Store policies (Google Play, Cafe Bazaar, Myket) on apps that require Developer options,
+  Wireless debugging or a shell-uid helper: **unknown, to research**.
+- OEM, MDM and Advanced-Protection-style controls that disable debugging: **unknown, to research**.
+
+## Owner actions required before start
+1. D04 written authorization for LAB-001 (scope, devices, duration).
+2. Provide owned test devices A and B and a consenting remote line C.
+3. The device owner personally enables Developer options and pairs Wireless debugging on A
+   (we never script this step).

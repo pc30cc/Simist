@@ -23,8 +23,10 @@ sources · **CONDITIONAL** only under listed conditions.
 | call_outgoing | TelecomManager.placeCall | CALL_PHONE | emergency/USSD guards required (spec §16) | DOC-OK | NO |
 | dtmf | InCallService `Call.playDtmfTone` | ROLE_DIALER (or wearable path) | — | CONDITIONAL (dialer role) | NO |
 | dual_sim_select | SubscriptionManager + per-subscription SmsManager / PhoneAccountHandle | READ_PHONE_STATE (+ above) | — | DOC-OK (not yet researched in depth) | NO |
-| **cellular_audio_downlink** | MediaRecorder/AudioRecord VOICE_DOWNLINK / VOICE_CALL | **CAPTURE_AUDIO_OUTPUT — system/pre-installed only** | — | **DOC-NO** (S01, S02) | NO |
-| **cellular_audio_uplink** | no documented third-party injection API; capture side also needs CAPTURE_AUDIO_OUTPUT | — | — | **DOC-NO for capture; UNKNOWN (no API found) for injection** (S01–S03, S09) | NO |
+| **cellular_audio_downlink** (P1 capture downlink) | MediaRecorder/AudioRecord VOICE_DOWNLINK / VOICE_CALL | **CAPTURE_AUDIO_OUTPUT — system/pre-installed only** | — | **DOC-NO** (S01, S02) | NO |
+| (P2 capture uplink — verification aid only, no product flag) | VOICE_UPLINK | CAPTURE_AUDIO_OUTPUT (system only) | — | DOC-NO (S01) | NO |
+| **cellular_audio_uplink** (P3 inject companion mic into uplink) | **no public API found**; the only injection API found is hidden `AudioManager#getCallUplinkInjectionAudioTrack` | `CALL_AUDIO_INTERCEPTION` (`signature\|privileged\|role`, SystemApi) | — | **No public route found; hidden API system-only** (S03, S36). Not derived from CAPTURE_AUDIO_OUTPUT | NO |
+| local media transport (P4 app audio between phones) | L2CAP CoC / sockets ↔ CBL2CAPChannel / NWConnection | BLUETOOTH_CONNECT; iOS Bluetooth/local-network permission | — | DOC-OK; latency untested (S20, S21) | NO |
 | android_reboot_recovery | BOOT_COMPLETED → connectedDevice FGS allowed (not on Android 15 boot-restricted list) | FGS permissions + BT runtime perms | — | DOC-OK, needs device test | NO |
 | local_wifi | ordinary LAN sockets | ACCESS_LOCAL_NETWORK when targeting 37 (S22) | — | DOC-OK (P1) | NO |
 | wifi_aware | Wi-Fi Aware APIs | per S08 | — | UNKNOWN (P2) | NO |
@@ -44,17 +46,21 @@ sources · **CONDITIONAL** only under listed conditions.
 
 ## Gate implications (evidence-based, preliminary)
 
-1. **G2-MEDIA is the decisive blocker.** Primary sources document that an ordinary
-   store-distributed Android app cannot capture call audio (both directions need
-   CAPTURE_AUDIO_OUTPUT, reserved for system/pre-installed apps), and no public uplink
-   injection API was found. A full-calling product built only from ordinary-app APIs is
-   therefore expected to be **UNSUPPORTED**; this is a documentation finding, not yet a
-   device-tested result.
+1. **G2-MEDIA is the decisive blocker. No supported production path for genuine
+   bidirectional cellular media has yet been established for this implementation.**
+   The four problems are separated in ADR-0006 (P1 downlink capture, P2 uplink capture,
+   P3 uplink injection, P4 app-audio transport):
+   - Capture (P1, P2) is documented as system-only (CAPTURE_AUDIO_OUTPUT, S01/S02).
+   - For injection (P3), no public API was found. The only API found (hidden, AOSP) needs
+     CALL_AUDIO_INTERCEPTION, which is system-only (S36).
+   - Transport (P4) is ordinary app networking.
+
+   These are documentation findings, not device-tested results.
 2. The competitor publicly describes a route based on **Wireless debugging + a helper**
-   (S04). Per spec §19 item 4, a debugging-assisted route may be researched only as an
-   explicitly authorized lab experiment on owned test devices, isolated from production
-   flavors, with its privileges, reboot/Wi-Fi dependency, revocation, attack surface and
-   store eligibility documented. **Not started; requires owner authorization** (decision D04).
+   (S04, vendor claim, kept separate from our evidence). A debugging-assisted route is
+   proposed only as the isolated laboratory investigation `docs/lab/LAB-001-…` (spec §19
+   item 4). It does not assume that enabling debugging gives an app any privilege.
+   **Not started; requires owner authorization** (decision D04).
 3. **G2-CONTROL** (SMS + call control) looks documented-feasible but CONDITIONAL on Play's
    restricted-permission declaration (store distribution) and, for full call control/DTMF,
    on holding ROLE_DIALER (which carries the obligation to ship a complete dialer UI).
@@ -69,5 +75,7 @@ sources · **CONDITIONAL** only under listed conditions.
   `tests/procedures/DIAG-001.md`).
 - E-BLE-1 (WP-B03): Android peripheral advertising + iOS central discovery on the real pair.
 - E-SMS-1 / E-CALL-1 (WP-C01/C02): permission/role routes on a consenting test line.
-- E-MEDIA-0 (WP-C03): reproduce the documented denial of VOICE_DOWNLINK capture in a
-  test-only build to turn DOC-NO into a device record (no real conversations recorded).
+- E-MEDIA-0 (WP-C03): in a test-only build, as an ordinary app, record the documented denial of
+  VOICE_DOWNLINK capture (P1) and confirm that no public injection path (P3) exists on that device. This turns the
+  documentation findings into a device record. No real conversations are recorded.
+- LAB-001 (only after D04): shell-uid hypotheses H1–H6, see `docs/lab/`.

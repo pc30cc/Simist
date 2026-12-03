@@ -4,7 +4,7 @@ Owner = accountable role. L/I = likelihood/impact (H/M/L). Updated 2026-12-03.
 
 | Id | Risk | Owner | L | I | Trigger | Mitigation | Next action |
 |----|------|-------|---|---|---------|------------|-------------|
-| R01 | Cellular downlink/uplink unavailable to the chosen app model | tech lead | **H** (documented S01/S02) | H | no permitted reproducible media path | block full-call commercialization; present D04 options (ADR-0006) | E-MEDIA-0 on real device; owner decision D04 |
+| R01 | Cellular downlink capture (P1) and uplink injection (P3) unavailable to the chosen app model; no supported production path established | tech lead | **H** (capture documented system-only S01/S02; injection: no public API, hidden API system-only S36) | H | no permitted reproducible media path | block full-call commercialization; present D04 options (ADR-0006 rev 2); LAB-001 only if authorized | E-MEDIA-0 on real device; owner decision D04 |
 | R02 | iOS cannot deliver promised incoming behaviour in target states | iOS | M | H | lifecycle matrix failures; force-quit not relaunched (S05) | per-state claims; evaluate AccessorySetupKit eligibility; no keepalive tricks | WP-C04 on device |
 | R03 | Store rejects permissions/helper/payment model | product | M | H | policy conflict | Play declaration for listed categories (S12); research Bazaar/Myket SMS policy | STORE_MATRIX research before C01 distribution |
 | R04 | SMS/call duplicate after crash/reconnect | Android | M | H | repeated side effect | journal + OUTCOME_UNKNOWN (spec §13), QA-005..011 | WP-D01 |

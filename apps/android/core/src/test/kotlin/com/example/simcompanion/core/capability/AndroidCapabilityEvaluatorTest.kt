@@ -52,15 +52,30 @@ class AndroidCapabilityEvaluatorTest {
         assertEquals(listOf("S01", "S02"), down.sourceIds)
         val up = r.of(CapabilityId.CELLULAR_AUDIO_UPLINK)
         assertEquals(CapabilityState.UNAVAILABLE, up.state)
-        assertTrue("no_documented_third_party_uplink_injection_api" in up.findings)
+        assertEquals(
+            listOf("no_public_uplink_injection_api_found", "injection_api_system_only:CALL_AUDIO_INTERCEPTION"),
+            up.findings,
+        )
+        assertEquals(listOf("S03", "S36"), up.sourceIds)
+    }
+
+    @Test
+    fun uplinkInjectionNeverCitesTheCapturePermission() {
+        // Capture and injection are separate problems (E01, ADR-0006): the capture permission is
+        // neither the reason injection is unavailable nor evidence that it is available.
+        val up = AndroidCapabilityEvaluator.evaluate(typicalPhone).of(CapabilityId.CELLULAR_AUDIO_UPLINK)
+        assertTrue(up.findings.none { "CAPTURE_AUDIO_OUTPUT" in it }, up.findings.toString())
+        assertTrue("S01" !in up.sourceIds && "S02" !in up.sourceIds, up.sourceIds.toString())
     }
 
     @Test
     fun cellularAudioUplinkStaysUnavailableEvenIfCapturePermissionWereGranted() {
-        // Capture and injection are separate problems (E01): a capture grant is no uplink proof.
+        // A capture grant is no uplink proof.
         val r = AndroidCapabilityEvaluator.evaluate(typicalPhone.copy(captureAudioOutputGranted = true))
         assertEquals(CapabilityState.NOT_IMPLEMENTED, r.of(CapabilityId.CELLULAR_AUDIO_DOWNLINK).state)
-        assertEquals(CapabilityState.UNAVAILABLE, r.of(CapabilityId.CELLULAR_AUDIO_UPLINK).state)
+        val up = r.of(CapabilityId.CELLULAR_AUDIO_UPLINK)
+        assertEquals(CapabilityState.UNAVAILABLE, up.state)
+        assertTrue("no_public_uplink_injection_api_found" in up.findings)
     }
 
     @Test

@@ -77,20 +77,27 @@ object AndroidCapabilityEvaluator {
             CapabilityId.DUAL_SIM_SELECT -> {
                 if (!f.hasTelephonySubscription) missing += "feature_missing:telephony_subscription"
             }
-            CapabilityId.CELLULAR_AUDIO_DOWNLINK, CapabilityId.CELLULAR_AUDIO_UPLINK -> {
+            CapabilityId.CELLULAR_AUDIO_DOWNLINK -> {
+                // Problem 1 (ADR-0006): capturing the cellular downlink. VOICE_DOWNLINK/VOICE_CALL
+                // capture requires CAPTURE_AUDIO_OUTPUT, reserved for system components /
+                // pre-installed apps (S01, S02). Never infer it from microphone access.
                 if (!f.hasTelephonyCalling) missing += "feature_missing:telephony_calling"
-                // S01/S02: VOICE_CALL/VOICE_DOWNLINK/VOICE_UPLINK capture requires
-                // CAPTURE_AUDIO_OUTPUT, reserved for system components / pre-installed apps.
-                // Uplink injection has no documented third-party API (UNKNOWN -> treated as
-                // unavailable until evidence shows otherwise). Never infer from mic/speaker access.
                 if (!f.captureAudioOutputGranted) {
                     missing += "permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT"
                     sources += listOf("S01", "S02")
                 }
-                if (id == CapabilityId.CELLULAR_AUDIO_UPLINK) {
-                    missing += "no_documented_third_party_uplink_injection_api"
-                    sources += "S03"
-                }
+            }
+            CapabilityId.CELLULAR_AUDIO_UPLINK -> {
+                // Problem 3 (ADR-0006): injecting companion audio into the cellular uplink. This is
+                // NOT the capture permission: CAPTURE_AUDIO_OUTPUT concerns capture only. No public
+                // injection API was found (S03, S36); the only injection API found is the hidden
+                // AudioManager#getCallUplinkInjectionAudioTrack, a SystemApi requiring
+                // CALL_AUDIO_INTERCEPTION (signature|privileged|role) (S36). Playing audio through
+                // AudioTrack/speaker is never uplink injection (spec §19).
+                if (!f.hasTelephonyCalling) missing += "feature_missing:telephony_calling"
+                missing += "no_public_uplink_injection_api_found"
+                missing += "injection_api_system_only:CALL_AUDIO_INTERCEPTION"
+                sources += listOf("S03", "S36")
             }
             CapabilityId.LOCAL_MEDIA_TRANSPORT, CapabilityId.BLE_AUDIO_TRANSPORT -> {
                 if (!f.hasBluetoothLe) missing += "feature_missing:bluetooth_le"

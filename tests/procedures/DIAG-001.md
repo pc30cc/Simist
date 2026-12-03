@@ -22,8 +22,10 @@ nothing, and store nothing. It does **not** test G1/G2; it records what each pho
 2. Record each capability row and the Bluetooth authorization/power line.
 
 ## Expected (from documentation, to be confirmed or refuted)
-- Android: `cellular_audio_downlink` / `_uplink` = UNAVAILABLE with
-  `permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT` (S01/S02); flags whose hardware feature is
+- Android: `cellular_audio_downlink` = UNAVAILABLE with
+  `permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT` (S01/S02); `cellular_audio_uplink` =
+  UNAVAILABLE with `no_public_uplink_injection_api_found` and
+  `injection_api_system_only:CALL_AUDIO_INTERCEPTION` (S03/S36; ADR-0006); flags whose hardware feature is
   missing = UNAVAILABLE with `feature_missing:*`; `local_transport`/`secure_pairing` = UNAVAILABLE if
   `isMultipleAdvertisementSupported` is false; every other Android flag = NOT_IMPLEMENTED
   (this build implements nothing); iOS-only flags = NOT_APPLICABLE. Nothing "working".
