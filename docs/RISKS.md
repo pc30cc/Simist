@@ -1,0 +1,23 @@
+# Risk register
+
+Owner = accountable role. L/I = likelihood/impact (H/M/L). Updated 2026-12-03.
+
+| Id | Risk | Owner | L | I | Trigger | Mitigation | Next action |
+|----|------|-------|---|---|---------|------------|-------------|
+| R01 | Cellular downlink/uplink unavailable to the chosen app model | tech lead | **H** (documented S01/S02) | H | no permitted reproducible media path | block full-call commercialization; present D04 options (ADR-0006) | E-MEDIA-0 on real device; owner decision D04 |
+| R02 | iOS cannot deliver promised incoming behaviour in target states | iOS | M | H | lifecycle matrix failures; force-quit not relaunched (S05) | per-state claims; evaluate AccessorySetupKit eligibility; no keepalive tricks | WP-C04 on device |
+| R03 | Store rejects permissions/helper/payment model | product | M | H | policy conflict | Play declaration for listed categories (S12); research Bazaar/Myket SMS policy | STORE_MATRIX research before C01 distribution |
+| R04 | SMS/call duplicate after crash/reconnect | Android | M | H | repeated side effect | journal + OUTCOME_UNKNOWN (spec §13), QA-005..011 | WP-D01 |
+| R05 | Privacy leak via diagnostics/storage/SDK | security | M | H | canary found in sink | allowlisted logs, no content SDKs, canary tests | design-in from B03 |
+| R06 | Compatibility fragmentation / support burden | product | H | M | setup failures | free compatibility check, small declared support set | after G1 |
+| R07 | Offline license promise conflicts with expiry/revocation | product | M | M | — | Phase F ADR | deferred |
+| R08 | Pricing/settlement arithmetic loses money | finance | M | M | — | integer minor units, tests | deferred |
+| R09 | OS update breaks calls/restoration | QA | M | H | regression | versioned compatibility, retest | after G2 |
+| R10 | Signing key/provider/admin compromise | security | L | H | exposure | owner-held keys, runbooks | deferred |
+| R11 | Call control needs ROLE_DIALER (full dialer UI obligation) or a wearable-only companion path that may not apply to an iPhone peer (S03) | Android | H | M | role/permission tests fail | evaluate deprecated ANSWER_PHONE_CALLS path on API 33–37; consider full dialer scope; document honestly | WP-C02 research spike |
+| R12 | Android 17 OTP-SMS 3 h withholding when targeting API 37 (S19); exemption criteria for "connected device companion apps" unknown | Android | H (Play will require 37) | H for OTP use | targetSdk 37 | stay on 36 for now; research exemption mechanism before raising target | research spike before WP-C01 completes |
+| R13 | Hard-restricted SMS permissions require installer allowlisting/declarations; sideload/Bazaar behaviour unknown | Android | M | H | install-time denial | test on sideload + each store | WP-C01 |
+| R14 | Work lives only in an ephemeral container (no git remote) | tech lead | H | H | container reclaimed | owner provides private remote (D13); push | owner action |
+| R15 | No physical devices → G1/G2 cannot start | tech lead | H (current) | H | — | continue host-verifiable work; precise procedures | owner action D02 |
+| R16 | Crypto dependency (snow/UniFFI/JNA) adds native code, CI complexity, pre-1.0 churn | security | M | M | build/interop failures | ADR-0005 acceptance checks; pin versions; RustSec monitoring | WP-B02 spike |
+| R17 | Android CLI (bundled with cmdline-tools 24) collects usage metrics by default | tech lead | M | L | CLI use | use `--no-metrics` if the CLI is used; prefer Gradle-managed SDK | note in toolchain docs |

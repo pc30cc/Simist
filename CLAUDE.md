@@ -1,0 +1,60 @@
+# CLAUDE.md — SIM Companion (codename `sim-companion`)
+
+Android phone (SIM) = **gateway**; iPhone = **companion**; authenticated **local** link.
+Full requirements: `docs/MASTER_SPEC.txt` (v1.0, 2026-12-03, sha256 in docs/STATE.md).
+Never copy the master spec into this file. Resume work with Prompt P10 (spec §37).
+
+## Start of every session
+1. Read `docs/STATE.md` (phase, gates, next actions) and `docs/BACKLOG.md`.
+2. Read the master-spec sections relevant to the task, plus recent `docs/adr/`.
+3. Run `scripts/doctor.sh`; never assume tools/devices from an earlier session.
+4. `git status` — preserve unrelated/uncommitted work.
+
+## Non-negotiable rules (summary of spec §01, §07)
+- Status words: PROPOSED, DOCUMENTED, IMPLEMENTED, BUILD_VERIFIED,
+  AUTOMATED_TEST_VERIFIED, DEVICE_VERIFIED, CONDITIONAL, BLOCKED, UNSUPPORTED,
+  UNKNOWN, DEFERRED. Keep implementation and verification state separate.
+- Never claim a build, test, device result, store approval or integration that was not
+  actually executed. Record real commands and outputs in `docs/TEST_RESULTS.md`.
+- Simulators, mocks, loopback, synthetic tones, speakerphone-next-to-phone are never
+  evidence for G1/G2. G2-MEDIA needs the 3-device procedure (spec §19).
+- Do not start commercial backend, billing, website or final UI before their gates
+  (spec §07 Phase F prerequisites). No full-calling sales copy while G2-MEDIA is open.
+- No custom cryptographic handshake; use the library chosen in ADR-0005 once accepted.
+- No root/exploits/private iOS APIs/accessibility or notification scraping/keepalive
+  tricks (silent audio, fake calls, PushKit abuse, location).
+- Never touch WebYar, Respok, or any other project's repos, DNS, DBs, or accounts.
+- No secrets, private messages, real phone numbers, OTPs or call audio in the repo,
+  logs, fixtures or reports. Synthetic data only.
+- Ask the owner only for genuinely blocking inputs (devices, licenses/agreements,
+  signing identity, brand, money, publication, third-party contact).
+- Report to the owner in **Persian**; code, ADRs and contracts in English.
+
+## Layout
+- `packages/protocol/` — `constants.json` (single source of truth), `FRAMING.md` (LF1),
+  `proto/simcompanion/v1/envelope.proto`.
+- `packages/test-vectors/` — Python reference generator + generated vectors (do not hand-edit).
+- `apps/android/` — Gradle: `:protocol`, `:core` (pure JVM), `:app` (needs Android SDK).
+- `apps/ios/` — SwiftPM `SimCompanionKit` (Linux-testable) + `App/` + `project.yml` (Xcode).
+- `scripts/` — exit codes: 0 ok, 1 fail, 2 usage, 3 BLOCKED, 4 needs owner.
+- `docs/` — control documents; `evidence/` — sanitized evidence records only.
+
+## Commands
+- `scripts/doctor.sh` — host/toolchain/device report.
+- `scripts/test-protocol.sh` — vector freshness + Kotlin JVM + Swift package tests.
+- `scripts/generate-vectors.sh [--check]` — regenerate/verify LF1 vectors.
+- `scripts/build-android.sh development debug` — needs Android SDK (else exit 3).
+- `scripts/build-ios.sh simulator debug` — needs macOS + Xcode + XcodeGen (else exit 3).
+
+## Conventions
+- UI / domain / transport / storage / provider adapters stay separate; state machines over
+  boolean flags; inject clock/randomness/storage/transport for tests.
+- Protocol changes: update `constants.json` → FRAMING/proto → generator → both languages;
+  the parity tests must stay green. Deleted proto fields go to `reserved`.
+- Placeholder ids `com.example.simcompanion.*` until owner decision D01 (ADR-0003).
+- Focused commits; no history rewrites, force-pushes, or remote changes.
+
+## End of every session (spec §01)
+Update `docs/STATE.md`, `docs/BACKLOG.md`, `docs/TEST_RESULTS.md`; report in Persian:
+changes, commits, commands+results (incl. not run), device evidence, risks/blocked gates,
+next task, exact owner actions.

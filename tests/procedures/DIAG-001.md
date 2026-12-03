@@ -1,0 +1,36 @@
+# DIAG-001 — Capability diagnostics on real phones (v1)
+
+First executable device procedure. Read-only: the apps request **no** permissions, send
+nothing, and store nothing. It does **not** test G1/G2; it records what each phone reports.
+
+## Prerequisites
+- Android phone, Android 13+ (API 33+), owner's test device. Developer options + USB debugging
+  only for installing the debug build (turn off afterwards if desired).
+- iPhone with iOS 17+, a Mac with Xcode 26+ and XcodeGen, Apple ID for local signing.
+- A build of commit ≥ the control-docs commit.
+
+## Steps — Android gateway
+1. `scripts/doctor.sh` (records host + adb).
+2. `scripts/build-android.sh development debug` → APK under `apps/android/app/build/outputs/apk/development/debug/`.
+3. `adb install -r <apk>`; open **SIM Companion (dev)**.
+4. Tap **Refresh**. Record each capability row (id, state, findings) and the facts block.
+5. Record: model, Android version/security patch, SIM count (do NOT record numbers/IMSI/ICCID).
+
+## Steps — iOS companion
+1. On the Mac: `scripts/build-ios.sh simulator debug` (smoke) then open the generated project,
+   select your team **locally** (never commit it), run on the iPhone.
+2. Record each capability row and the Bluetooth authorization/power line.
+
+## Expected (from documentation, to be confirmed or refuted)
+- Android: `cellular_audio_downlink` / `_uplink` = UNAVAILABLE with
+  `permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT` (S01/S02); flags whose hardware feature is
+  missing = UNAVAILABLE with `feature_missing:*`; `local_transport`/`secure_pairing` = UNAVAILABLE if
+  `isMultipleAdvertisementSupported` is false; every other Android flag = NOT_IMPLEMENTED
+  (this build implements nothing); iOS-only flags = NOT_APPLICABLE. Nothing "working".
+  The facts block shows role/permission booleans read without requesting anything.
+- iOS: gateway-owned flags NOT_APPLICABLE; lifecycle flags NOT_IMPLEMENTED/UNKNOWN.
+
+## Recording
+Create `evidence/EV-DIAG-001-<platform>-<n>.json` in the spec §30 format with
+`environment_kind: physical`, the real commit, build id and configuration. Screenshots only
+if they contain no personal data. A mismatch with "Expected" is a finding, not a failure to hide.

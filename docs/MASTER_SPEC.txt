@@ -1,0 +1,3509 @@
+SIM COMPANION — COMPLETE PROJECT SPECIFICATION AND CLAUDE CODE EXECUTION PACK
+Version: 1.0
+Prepared: 2026-12-03
+Format: UTF-8 plain text
+Working project identifier: sim-companion
+Public brand: UNDECIDED; do not register or publish a proposed brand automatically.
+Document type: implementation specification, execution instructions, and acceptance plan.
+Implementation status at document creation: NOT IMPLEMENTED; no physical-device test performed.
+
+===============================================================================
+00. راهنمای استفاده فارسی — قبل از شروع بخوان
+===============================================================================
+
+این فایل نسخه یکپارچه، اصلاح‌شده و مستقل تمام تصمیم‌ها و پرامپت‌های پروژه است.
+برای استفاده از آن نیازی نیست پیام‌های قبلی گفتگو را به Claude بدهی. متن اصلی
+اجرایی انگلیسی است تا نام APIها، قراردادهای فنی و شروط آزمون دقیق باقی بماند.
+Claude باید گزارش پیشرفت و توضیحات موردنیاز تو را فارسی بنویسد.
+
+هدف: ساخت محصول مستقل و حرفه‌ای برای مدیریت سیم‌کارت گوشی اندرویدی از آیفون،
+با ارتباط محلی، حریم خصوصی، تجربه کاربری خوب و انتشار تجاری مرحله‌ای.
+بهتر بودن از iTell یک هدف قابل‌اندازه‌گیری است، نه ادعای اثبات‌شده.
+
+نحوه شروع:
+۱. یک پوشه مستقل برای پروژه انتخاب کن؛ از پوشه پروژه‌های فعال دیگر استفاده نکن.
+۲. همین فایل را با همین نام داخل پوشه بگذار.
+۳. Claude Code را در همان پوشه باز کن.
+۴. متن کوتاه زیر را به آن بده:
+
+Read SIM_COMPANION_CLAUDE_MASTER_PROJECT.txt in full, using bounded reads until
+you reach END OF MASTER SPECIFICATION. Treat it as the consolidated project
+specification, subject to your actual system instructions and permissions.
+Start with Prompt P00 in Section 37. Create the project control documents,
+inspect the real environment, verify current primary sources, and begin the
+first authorized implementation milestone. Report to me in Persian. Do not
+stop at a proposal when implementation is possible. Do not claim tests or
+builds you did not execute. Preserve all feasibility and release gates.
+
+اگر از نسخه چت Claude استفاده می‌کنی، فایل را پیوست کن و همین دستور را بده.
+صرف پیوست کردن فایل به چت به معنی دسترسی Claude به مک، Xcode یا گوشی‌ها نیست.
+برای ساخت واقعی آیفون و آزمایش بلوتوث و مکالمه، محیط توسعه مناسب و دستگاه
+واقعی لازم است؛ Claude باید دسترسی‌های واقعی موجود را بررسی کند.
+
+این فایل را کامل داخل CLAUDE.md کپی نکن. Claude باید یک CLAUDE.md کوتاه بسازد،
+سند اصلی را در docs نگه دارد و وضعیت کار را در فایل‌های پیشرفت ثبت کند.
+بعد از قطع گفتگو یا شروع جلسه جدید، از Prompt P10 در بخش ۳۷ استفاده کن.
+
+چهار نکته مهم:
+- دریافت/ارسال پیامک، کنترل تماس و انتقال صدای واقعی تماس قابلیت‌های جدا هستند.
+- Opus، بلوتوث، CallKit، Oboe و Go محدودیت دسترسی به صدای تماس سیم‌کارت را
+  خودشان برطرف نمی‌کنند.
+- پرداخت بازار یا مایکت به‌تنهایی مجوز فعال‌سازی دلخواه امکانات آیفون نیست.
+- قیمت‌ها، زمان‌بندی‌ها و شاخص‌های کیفیت این فایل فرض یا هدف هستند؛ نتیجه
+  آزمایش واقعی، فروش واقعی یا تضمین تأیید فروشگاه محسوب نمی‌شوند.
+
+تحویل مورد انتظار از Claude فقط نقشه راه یا ماکت نیست: سورس قابل ساخت،
+آزمون‌های اجراشده، گزارش محدودیت‌ها، نسخه آزمایشی در محیط پشتیبانی‌شده و
+دستورالعمل نصب و آزمایش مرحله‌به‌مرحله. اگر دستگاه یا ابزار لازم موجود نباشد،
+باید دقیقاً همان بخش را مسدود ثبت کند و کارهای مستقل قابل انجام را ادامه دهد.
+
+===============================================================================
+CONTENTS
+===============================================================================
+
+00  Persian quick-start and operator instructions
+01  Master mandate, authority, and execution rules
+02  Product definition, customers, and measurable differentiation
+03  Scope, capability levels, and exclusions
+04  Evidence baseline and corrections to earlier assumptions
+05  Environment discovery, toolchain, and dependency decisions
+06  Repository, documentation, and implementation conventions
+07  Phases, gates, and dependencies
+08  System architecture and trust boundaries
+09  Device capability and compatibility engine
+10  Transport architecture and local networking
+11  Pairing, identity, and cryptography
+12  Wire protocol, synchronization, and error contracts
+13  Command durability, idempotency, and uncertainty
+14  Android application implementation
+15  iOS application implementation
+16  Cellular call control and call-state coordination
+17  SMS functionality and delivery semantics
+18  Contacts, recent calls, local data, and retention
+19  Audio feasibility and media pipeline
+20  Background behavior, recovery, and transport migration
+21  User experience, onboarding, and support flows
+22  Localization, accessibility, and design quality
+23  Security, privacy, and data handling
+24  Backend, authentication, API, and database
+25  Store billing and payment verification
+26  Entitlements, offline use, trials, and device changes
+27  Pricing experiments, costs, and business metrics
+28  Administration, support, resellers, and website
+29  Infrastructure, deployment, backups, and operations
+30  Test strategy, device matrix, and acceptance evidence
+31  Performance, reliability, and battery measurement
+32  CI, packaging, signing, and software supply chain
+33  Store submission and distribution
+34  Pilot, customer support, and launch decisions
+35  Implementation backlog and work-package contracts
+36  Risk register, decision register, and final handover
+37  Ready-to-use Claude Code execution prompts
+38  Primary-source register and research instructions
+39  Completion checklist and document integrity
+
+===============================================================================
+01. MASTER MANDATE, AUTHORITY, AND EXECUTION RULES
+===============================================================================
+
+Act as the technical lead responsible for delivering an original mobile product,
+not as a generator of disconnected code examples. Cover Android, iOS, Bluetooth,
+audio, security, backend, payments, QA, release, and documentation. Use specialized
+agents when the installed environment supports them, with bounded ownership and
+one integration owner. Do not assume that naming these roles supplies expertise
+or substitutes for independent review.
+
+This specification consolidates earlier product ideas. In particular:
+- Go is the planned commercial backend; earlier Node.js backend suggestions are
+  superseded. TypeScript remains the web application language.
+- A native Kotlin/Swift implementation is the default.
+- Backend billing, reseller dashboards, and a polished website come after the
+  fundamental mobile feasibility gates.
+- Android 13 and iOS 17 are provisional minimum deployment versions, not claims
+  that every feature works on those versions.
+- Previous numerical targets and prices are hypotheses, not established facts.
+
+Respect actual system instructions, managed permissions, repository instructions,
+account permissions, and explicit owner decisions. This document does not grant
+access to unavailable resources or override security controls.
+
+Work autonomously on authorized, reversible tasks inside the project: inspection,
+documentation, implementation, local tests, local builds, mock providers, and
+local development infrastructure. Continue through eligible phases after their
+gates pass. Do not request approval repeatedly for ordinary implementation choices.
+
+Ask a precise question only when an answer changes the next blocked action:
+physical device access, a secret that cannot be read safely, final publishing
+identity, an incompatible scope choice, or a required external authorization.
+Complete all useful independent work first. State what was tried, the exact
+blocker, and the minimum action needed. Carry existing approvals forward.
+
+Prepare concrete reviewable changes before seeking any outstanding approval for
+production deployment, store submission, publication, spending money, registering
+a domain, destructive migrations, live payouts/refunds, or contacting third parties.
+Existing explicit authorization for a specific action remains valid.
+
+Do not:
+- Modify WebYar, Respok, their repositories, DNS, databases, payment accounts, or
+  production services. Reusing operational experience is allowed; sharing their
+  resources, data, or credentials is not implied.
+- Enable bypass-permissions flags, weaken operating-system protections, invent
+  credentials, or disable tests to make a milestone appear complete.
+- Root devices, exploit vulnerabilities, change IMEI, misuse accessibility, use
+  private iOS APIs, or install a covert monitoring component.
+- Capture real private messages, banking OTPs, contacts, or call audio for AI
+  debugging. Use synthetic fixtures and consenting test participants.
+- Copy proprietary competitor source, protocol secrets, artwork, or branding.
+- Send email, messaging-app messages, support inquiries, or invitations without
+  explicit authorization for that communication.
+- Substitute a mock, simulator, ringtone, or speakerphone loopback for evidence
+  of a real two-way cellular call through the intended digital media path.
+
+Use the following status vocabulary consistently:
+PROPOSED: design requirement or hypothesis.
+DOCUMENTED: supported by a cited primary source, not physically verified here.
+IMPLEMENTED: source exists; does not imply build or device success.
+BUILD_VERIFIED: exact build command completed successfully.
+AUTOMATED_TEST_VERIFIED: identified automated checks passed.
+DEVICE_VERIFIED: identified physical configuration and procedure passed.
+CONDITIONAL: works only with listed requirements or restrictions.
+BLOCKED: cannot proceed because a dependency, permission, or environment is absent.
+UNSUPPORTED: evidence shows the proposed feature does not work in that configuration.
+UNKNOWN: evidence is insufficient.
+DEFERRED: intentionally outside the current phase.
+
+Keep implementation state and verification state separate. A single green
+"completed" marker is insufficient for a hardware-dependent feature.
+
+Every work session must end with:
+1. What changed and why.
+2. Files and commits involved.
+3. Actual commands and results, including failed or unexecuted checks.
+4. Device evidence, if any, with configuration and date.
+5. Remaining risks and blocked gates.
+6. The next executable task.
+7. Any exact action needed from the owner.
+
+Report concisely in Persian. Keep code identifiers, protocol definitions, ADRs,
+and detailed technical contracts in English.
+
+===============================================================================
+02. PRODUCT DEFINITION, CUSTOMERS, AND MEASURABLE DIFFERENTIATION
+===============================================================================
+
+Product objective:
+A person who owns an Android phone with an active SIM and an iPhone can, where
+the device configuration supports it, interact with the Android phone's SMS and
+cellular calls from the iPhone through an authenticated local connection.
+
+The Android remains the cellular endpoint. Carrier service, credit, roaming,
+signal, call charges, and SMS charges still apply to its SIM. The application
+does not provide free cellular service, replace registration requirements, create
+a virtual SIM, or extend Bluetooth range across cities.
+
+Core experience:
+- Pair two user-controlled devices with clear authorization on both.
+- Show connection, SIM, capability, and battery status truthfully.
+- Read and send authorized SMS in the companion's own interface.
+- Observe and control supported cellular calls.
+- Transfer actual two-way call audio only on configurations that pass that gate.
+- Operate local communication without public internet once required setup and
+  entitlement conditions have been met and disclosed.
+- Restore usable state after interruptions without duplicate chargeable actions.
+
+Positioning:
+"Manage your two phones from one place" is the working product proposition.
+Registry-related use cases may exist, but no business forecast should assume
+unchanging regulation, universal compatibility, or mass-market demand.
+
+Launch sequence is a hypothesis:
+1. Small Iranian pilot, including Cafe Bazaar distribution if approved.
+2. Turkish-language pilot after localization and merchant eligibility checks.
+3. Additional countries selected using real conversion, support, and retention
+   evidence, not a list of assumed attractive countries.
+
+Target customer groups to validate:
+- People carrying an Android SIM phone and an iPhone.
+- People separating work and personal numbers across devices.
+- Users who want their own SMS visible on their companion phone.
+- Mobile retailers who help customers configure a supported device pair.
+
+Competitive superiority must be defined by measured results:
+- Successful setup completion rate and median setup time.
+- Supported configurations, including build and carrier conditions.
+- Reliability of incoming calls in stated app lifecycle conditions.
+- Genuine bidirectional call quality and interruption recovery.
+- SMS command safety, delivery clarity, and absence of silent duplicates.
+- Idle battery overhead and reconnection performance.
+- Clear compatibility check before purchase.
+- Transparent regional payments and reliable purchase restoration.
+- Lower support burden and higher customer retention.
+
+Maintain docs/product/competitive-benchmarks.md. Use only public facts or
+authorized hands-on tests. Record competitor version, date, environment, and
+method for every comparison. Never publish "better than iTell" as an established
+fact based on this specification alone.
+
+===============================================================================
+03. SCOPE, CAPABILITY LEVELS, AND EXCLUSIONS
+===============================================================================
+
+The first release candidate supports one active Android-to-iPhone pair per
+product entitlement. Multi-pair/family plans are deferred. This licensing unit
+must still satisfy each store's purchase-restoration and device-access rules;
+it is not a reason to deny a legitimate restore.
+
+Use independent capability flags rather than one misleading "supported" flag:
+local_transport
+secure_pairing
+sms_receive
+sms_history_read
+sms_send
+call_state_observe
+call_answer
+call_reject
+call_end
+call_outgoing
+dtmf
+dual_sim_select
+cellular_audio_downlink
+cellular_audio_uplink
+local_media_transport
+ios_locked_delivery
+ios_suspended_delivery
+ios_force_quit_recovery
+android_reboot_recovery
+airpods_route
+local_wifi
+ble_audio_transport
+wifi_aware
+
+Each flag has status, evidence, required permissions, applicable OS/hardware,
+known limitations, and last verification date.
+
+P0 — feasibility and core vertical slices:
+- Environment audit and exact device inventory.
+- Minimal native builds.
+- BLE discovery and authenticated pairing.
+- Safe protocol, bounded framing, diagnostics, and reconnect.
+- Evidence of permitted SMS and call-control access.
+- Separate genuine cellular audio uplink/downlink feasibility.
+- Real iOS lifecycle delivery tests.
+- Clear fallback to the Android's own phone interface.
+
+P1 — reliable product after the core gates:
+- Production onboarding, diagnostics, local data protection, and polished UI.
+- SMS conversations, optional contacts, and recent calls.
+- Supported call controls and supported audio routes.
+- Local Wi-Fi transport where justified.
+- Persian and English production copy; Turkish ready for its pilot.
+- Compatibility-aware trial and one selected Android billing channel.
+- Required iOS commercial pathway and restoration.
+- Minimal accounts, entitlement API, support, and administration.
+
+P2 — improvements after measured demand:
+- Advanced transport selection and verified mid-call transport migration.
+- Wi-Fi Aware on eligible pairs; no baseline dependency.
+- Wider OEM/device matrix, Arabic production localization.
+- Additional stores, advanced reseller portal, regional experiments.
+- Richer diagnostics and operational automation that do not collect content.
+
+Excluded from initial release:
+- Cloud relay of SMS, contacts, call metadata, or audio.
+- WAN remote calling, SIP termination, virtual-number service, or carrier bypass.
+- Call recording, automatic OTP forwarding, bulk SMS, or automatic dialing.
+- Access to Apple's native Messages database, iMessage, or other apps' private SMS.
+- RCS/MMS relay unless separately scoped and proven.
+- WhatsApp/Telegram/Signal call interception.
+- Conference calling and multi-active-call audio mixing.
+- SIM cloning, IMEI changes, jailbreaking, rooting, or covert surveillance.
+- A web/PWA replacement for native iOS Bluetooth/telephony integration.
+- Unrelated AI features, cloud transcription, or advertising SDKs.
+
+Do not silently rebrand a failed full-calling product as a successful SMS-only
+product. An SMS/control-only pivot may be valuable, but it requires an explicit
+scope decision and revised claims, pricing, tests, and store description.
+
+===============================================================================
+04. EVIDENCE BASELINE AND CORRECTIONS TO EARLIER ASSUMPTIONS
+===============================================================================
+
+Research snapshot date: 2026-12-03. Sources are indexed in Section 38.
+These notes guide the first research phase; Claude must recheck relevant current
+documentation and exact device behavior before relying on a feature.
+
+E01 — Cellular media access:
+Android documents that capturing VOICE_CALL requires CAPTURE_AUDIO_OUTPUT,
+which ordinary third-party apps do not receive. Capture and injection into
+the cellular uplink are separate problems. A supported capture path is not
+proof of an injection path. [S01, S02]
+
+E02 — Call-control roles:
+InCallService/default-dialer responsibilities and APIs for an app's own calling
+service must not be conflated. Becoming the dialer does not establish raw
+cellular media access. Verify the actual role, permissions, and Telecom behavior
+needed for each command. [S03]
+
+E03 — Competitor helper:
+iTell's public setup page describes Wireless Debugging and a call-audio helper,
+including Wi-Fi-related setup/restart conditions. This is the vendor's account
+of its product. It neither verifies our implementation nor establishes that an
+ordinary store-distributed app can reproduce the same behavior on all phones.
+Do not reverse-engineer or guess hidden details from this statement. [S04]
+
+E04 — iOS lifecycle:
+Apple's Bluetooth state-restoration rules depend on the app/device state and
+pending Bluetooth operations. Its current technote includes iOS 26-era
+AccessorySetupKit conditions and first-unlock conditions after restart.
+Do not claim either universal force-quit recovery or universal impossibility.
+Eligibility and behavior for our Android companion must be investigated and
+tested on each proposed support configuration. [S05, S06]
+
+E05 — Local Wi-Fi:
+Shared-LAN connections are a candidate baseline. Apple-specific peer-to-peer
+networking is not an automatic Android interop solution. Current Apple docs
+also describe Wi-Fi Aware on supported newer iPhones/iOS releases. Evaluate
+that route only when both devices support the required APIs and pairing;
+standard terminology alone does not prove interoperation. [S07, S08]
+
+E06 — BLE is a transport:
+GATT/L2CAP connectivity does not confer Bluetooth HFP headset roles or cellular
+audio permissions. An ordinary iOS application cannot be assumed to expose the
+iPhone as a generic cellular Bluetooth headset. BLE data and BLE Audio profiles
+are separate concepts. Profile/API suitability must be established. [S09]
+
+E07 — Incoming-call UI:
+CallKit coordinates an application's call experience. A displayed system call
+screen does not prove background delivery or media availability. The event must
+first reach executable app code through a supported mechanism. No offline claim
+may depend on APNs arriving over the internet. [S05, S06, S10]
+
+E08 — Store billing:
+Cross-platform paid access needs an actual policy analysis. Apple's
+multiplatform-services rule and its free-companion exception have different
+conditions; the latter is not a blanket exemption for an Android-paid product.
+Do not treat pairing QR codes as payment/license redemption mechanisms. [S11]
+
+E09 — Google restricted permissions:
+Google lists qualifying cross-device/connected-device use cases, subject to
+declaration and review. An exception category is not approval for our app.
+The current page also announces an account-verification-related change effective
+2027-01-27; recheck policy at submission rather than assuming the whole exception
+table remains unchanged. [S12]
+
+E10 — Iranian billing:
+Official Bazaar and Myket materials include subscription-related functionality.
+Do not assume subscriptions are unavailable, or that every account/product has
+the same automatic renewal, trial, refund, and server-notification semantics.
+Verify the exact provider contract and implementation. [S13, S14, S15, S16]
+
+E11 — "Offline" needs a definition:
+Separate no public internet during local operation, no access point, no mobile
+data, no setup internet, and indefinite license validation. These are different
+claims. The Android still needs cellular service for real carrier calls/SMS.
+Disabling its cellular radio is not a valid test of offline cellular calling.
+
+E12 — Security and commercial promises:
+End-to-end encryption between our two apps does not encrypt the carrier's entire
+SMS/telephone network. A signed offline license cannot be revoked instantly on
+a permanently offline device. Subscription receipts do not prove that a device
+is compatible. Profit and market demand have not been measured.
+
+===============================================================================
+05. ENVIRONMENT DISCOVERY, TOOLCHAIN, AND DEPENDENCY DECISIONS
+===============================================================================
+
+At first execution, inspect before modifying:
+- Current directory, applicable repository instructions, Git status and remotes.
+- Host OS/architecture, available disk, shell, and installed development tools.
+- Whether this is a new folder, an existing project, or an unrelated repository.
+- Claude Code version and supported local workflow features.
+- Xcode, selected developer directory, available iOS SDKs and simulators on macOS.
+- Java/JDK, Android SDK/build tools, Gradle compatibility, and adb availability.
+- Available physical Android/iPhone devices and their explicitly authorized use.
+- Go, Node/package manager, Docker, and database tooling only as needed by phase.
+- Existing signing setup without printing private keys, tokens, or profiles.
+- Network availability for official documentation, dependency downloads, and
+  store sandboxes. Document blocked access; never invent successful downloads.
+
+Create docs/environment.md and docs/toolchain-lock.md with actual versions,
+host constraints, build commands, and missing prerequisites. Do not install
+system software, accept paid agreements, or change signing identities silently.
+Project-local dependency installation is allowed within existing permissions.
+
+Working stack:
+Android: Kotlin, Jetpack Compose, Coroutines/Flow, Telecom integration, Room,
+Android Keystore, platform Bluetooth APIs.
+iOS: Swift, SwiftUI, structured concurrency, CoreBluetooth, Network.framework,
+CallKit when appropriate, AVFoundation, Keychain, a supported local store.
+Protocol: a versioned Protocol Buffers schema plus a bounded binary framing
+contract. Use supported official/generated Swift/Kotlin implementations.
+Audio: Opus when justified by measurements; AVAudioEngine on iOS; Oboe/C++ only
+where a permitted Android audio path and profiling justify native code.
+Commercial backend: Go modular monolith, PostgreSQL, OpenAPI, migrations.
+Web/admin: Next.js, TypeScript, accessible component primitives, restrained CSS.
+Delivery: containers compatible with the selected deployment environment,
+GitHub Actions if an authorized repository is available.
+
+Choose current stable mutually compatible versions at execution time. Pin
+versions in lockfiles and the toolchain document. Avoid floating "latest",
+unpinned plugins, undocumented preview APIs, and remembered version numbers.
+
+Provisional minimums:
+Android 13 / API 33; iOS 17. Record an ADR before changing these baselines.
+Separate min deployment OS from compile SDK and store-required target/build
+SDK. Newer features need availability checks and honest lower-version behavior.
+
+Do not select Go because of an assumed scalability advantage alone. The reason
+here is an intentionally small typed commercial service with predictable
+operation. Native mobile correctness dominates this product's success.
+
+Selection gates:
+- Cryptography: maintained, reviewed implementation with Android/iOS support.
+- Local database encryption: supported integration, migration and backup tests.
+- Native audio: exact ABI/build/page-size support and license obligations.
+- Store SDKs: official source, current supported version, required server API.
+- UI dependencies: maintenance, accessibility, license, and actual need.
+
+Record rejected options briefly. Do not add Redis, Kafka, Kubernetes, a separate
+microservice per module, or multiple ORMs without a measured need.
+
+===============================================================================
+06. REPOSITORY, DOCUMENTATION, AND IMPLEMENTATION CONVENTIONS
+===============================================================================
+
+Create an independent monorepo. Proposed locations:
+
+apps/android/                    Native Android app and feature modules
+apps/ios/                        Native iOS app and local packages
+apps/admin/                      Later admin/reseller web application
+apps/website/                    Later public site
+services/api/                    Later Go API and background jobs
+packages/protocol/               Schemas, framing specification, generators
+packages/test-vectors/           Cross-platform fixtures and protocol cases
+infrastructure/                 Local/staging/production deployment definitions
+scripts/                        Repeatable doctor, build, test, and release tools
+tests/                          Cross-platform, integration, and device procedures
+docs/                           Product, architecture, research, release, runbooks
+evidence/                       Sanitized test results and artifact manifests
+
+Create later-phase code directories when their work begins; a directory tree
+full of empty placeholders is not implementation progress.
+
+Required control documents:
+README.md: quick start and truthful current status.
+CLAUDE.md: short durable instructions and links; aim for roughly 150 lines or less.
+docs/MASTER_SPEC.txt: this full specification, preserved with version/date.
+docs/STATE.md: current phase, last verified commit, gates, next three actions.
+docs/BACKLOG.md: task IDs, dependencies, state, acceptance, evidence links.
+docs/TRACEABILITY.md: requirement -> implementation -> test -> evidence -> release.
+docs/DECISIONS.md and docs/adr/: decisions, alternatives, rationale, reversibility.
+docs/FEASIBILITY.md: one row per capability/configuration with evidence.
+docs/ASSUMPTIONS.md: unverified assumptions and how to resolve them.
+docs/RISKS.md: owner, likelihood, impact, trigger, mitigation, next action.
+docs/SOURCES.md: exact URL, access date, claim, authority, and confidence.
+docs/COMPATIBILITY.md: tested combinations and required setup.
+docs/THREAT_MODEL.md: trust boundaries and abuse cases.
+docs/TEST_PLAN.md and docs/TEST_RESULTS.md: execution-based records.
+docs/PRIVACY_DATA_MAP.md: all local/server data and retention.
+docs/STORE_MATRIX.md: per-store permissions, billing, identity, and policy status.
+docs/RELEASE_RUNBOOK.md and docs/ROLLBACK.md.
+SECURITY.md, CONTRIBUTING.md, CHANGELOG.md, THIRD_PARTY_NOTICES.
+
+Do not choose an open-source license or publish a private repository without an
+owner decision. Track third-party license obligations regardless.
+
+Coding conventions:
+- Keep UI, domain operations, transport, storage, and provider adapters separate.
+- Prefer explicit state machines over scattered boolean flags.
+- Serialize mutable connection/call state through a clear owner.
+- Use cancellation, bounded tasks, timeouts, typed errors, and resource cleanup.
+- Avoid blocking the UI/main thread or doing allocations/logging in audio callbacks.
+- Inject time, randomness, storage, transport, and provider boundaries for tests.
+- Do not create abstractions with only hypothetical uses.
+- Generated code is reproducible; do not edit generated protocol files manually.
+- No production path should silently instantiate a mock provider.
+- Any remaining implementation stub must fail clearly, be in the backlog, and
+  block the feature from being labeled ready.
+
+Before each change inspect relevant existing code. Preserve unrelated work.
+Use focused local commits with descriptive messages. Do not rewrite history,
+force-push, delete branches, or change remotes as a convenience.
+
+If parallel agents are available:
+- Assign nonoverlapping files/modules and one integration lead.
+- Agree schemas/interfaces first; do not let agents independently invent them.
+- One owner handles shared lockfiles, migrations, and protocol-version changes.
+- Review and test integrations; an agent's success report is not sufficient.
+
+===============================================================================
+07. PHASES, GATES, AND DEPENDENCIES
+===============================================================================
+
+Phases describe eligible work, not a promise of a fixed completion date.
+Estimate each phase after inspecting the real environment and devices.
+
+PHASE A — Foundation and feasibility research
+Deliver environment report, source register, ADRs, permission matrix, exact
+physical test protocol, minimal native app builds where possible.
+Gate G0: scope and blockers are explicit; no invented tool/device access.
+
+PHASE B — Secure local communication
+Deliver one real Android-to-iPhone BLE vertical slice, pairing, authenticated
+messages, bounded framing, diagnostics, disconnect/reconnect, replay rejection.
+Gate G1: physical bidirectional data evidence plus interoperability/security
+tests; simulated transport alone cannot pass.
+
+PHASE C — Fundamental product feasibility
+Run three independent sub-gates:
+G2-CONTROL: real permitted SMS and call-control operations on the target pair.
+G2-MEDIA: genuine cellular downlink AND uplink through the intended media path.
+G2-LIFECYCLE: incoming event/call behavior in the promised iOS/Android states.
+Record foreground, locked, suspended, terminated, reboot, and offline variants
+separately. Demonstrate both incoming and outgoing calls.
+
+The full-calling commercial product cannot pass G2 if media only works through
+unapproved privileges, simulated audio, undocumented private APIs, or conditions
+that contradict the proposed product promises.
+
+If G2 is blocked:
+- Finish useful independent protocol/security/build work.
+- Produce a precise evidence-backed blocker report and reproducible harness.
+- Evaluate authorized OEM, accessory, or explicit debug-lab routes separately.
+- Present a concrete scope choice: supported limited-device calling product,
+  SMS/control-only product, accessory/OEM architecture, or stop that branch.
+- Do not spend effort implementing the full commercial stack under an assumed
+  future solution, and do not silently declare the original goal complete.
+
+PHASE D — Core reliability
+Deliver robust SMS/call state, safe retries, local storage, network fallback,
+measured battery behavior, and lifecycle guidance.
+Gate G3: repeatable physical scenarios, endurance checks, no open critical
+duplicate-command or silent-media-loss defect on the support set.
+
+PHASE E — Product experience and security
+Deliver onboarding, support/compatibility UI, native quality, accessibility,
+Persian/English, deletion/revocation, and security review.
+Gate G4: usability pilot and security acceptance; no deceptive compatibility
+or permissions claims.
+
+PHASE F — Commerce and operations
+Prerequisites: applicable G2, G3 and G4 all passed for the approved product scope.
+Deliver minimal Go/Postgres service, one selected Iranian billing provider,
+required iOS pathway, signed entitlements, restore/refund reconciliation,
+admin and support. Add other stores in independent work packages.
+Gate G5: provider sandbox evidence, offline/restore edge cases, store-policy
+matrix and release artifacts. Website/resellers are not a substitute for this.
+
+PHASE G — Closed pilot and store review
+Deliver review package, exact supported configurations, known limitations,
+measured unit economics, and a staged rollout proposal.
+Gate G6: owner-approved launch criteria met; any required store approval is
+actually obtained, not assumed.
+
+PHASE H — General release and maintenance
+Deliver signing/release runbooks, rollback, recovery drill, support staffing,
+monitoring, and post-release compatibility testing.
+Gate G7: approved production deployment and verified distribution.
+
+Mandatory gate record:
+gate_id; required_capabilities; exact_build; evidence_ids; tests_executed;
+tests_not_executed; pass/fail/blocked; reviewer; date; residual_limitations;
+allowed_next_tasks; forbidden_dependent_tasks.
+
+Do not stop at every phase to ask "shall I continue?" Continue eligible local
+work. Stop only the blocked dependency branch or an action requiring additional
+authorization. A scope pivot requires a decision; a routine implementation
+detail does not.
+
+===============================================================================
+08. SYSTEM ARCHITECTURE AND TRUST BOUNDARIES
+===============================================================================
+
+Android gateway:
+Owns cellular integration, SMS command execution, authoritative observed call
+state, SIM mapping, durable command journal, and local Android data.
+
+iOS companion:
+Owns user intent, its local presentation/cache, authorized message composition,
+CallKit integration where valid, and its microphone/playback audio route.
+
+Secure local session:
+Carries control, events, synchronization, and supported media between paired
+devices. Use distinct logical channels and bounded scheduling. Losing the link
+must not erase the Android's authoritative cellular state.
+
+Commercial backend:
+Owns account identity, verified store transactions, entitlements, device-pair
+license assignment, privacy-safe compatibility metadata, admin audit, and
+support operations. It is not a calling server, SMS relay, or content backup.
+
+Trust boundaries:
+1. User action -> mobile UI.
+2. Mobile UI -> local privileged platform API.
+3. One phone -> untrusted radio/network -> paired phone.
+4. Mobile app -> commercial HTTPS API.
+5. Billing provider -> verification adapter -> entitlement ledger.
+6. Administrator/reseller -> restricted business API.
+7. Compatibility/configuration publisher -> signed static data -> clients.
+
+The backend must never receive:
+SMS bodies, OTP values, contact lists, caller/callee phone numbers from local
+history, raw call history, call audio, microphone recordings, or cryptographic
+private pairing keys. Do not send hashes of phone numbers as "anonymous"
+analytics; they can still be sensitive and guessable.
+
+Account email, billing identifiers, coarse device model/OS, signed license
+metadata, and consented diagnostics may be business data when necessary.
+Minimize them, document retention, and keep them separate from local content.
+Server IP/access metadata must also be accounted for; avoid a misleading
+claim that no metadata ever reaches any server.
+
+Core modules:
+PairingCoordinator; PeerIdentityStore; SecureSession; TransportManager;
+CapabilityRegistry; ProtocolCodec; CommandJournal; CallCoordinator;
+SmsRepository; ContactsRepository; AudioCapability; AudioPipeline;
+Diagnostics; LocalPrivacyPolicy; EntitlementClient.
+
+Commercial modules:
+Accounts; DevicesAndPairs; ProductCatalog; BillingAdapters; PurchaseLedger;
+Entitlements; CompatibilityCatalog; Support; AdminAudit; Referrals; Reporting.
+
+Use ports/adapters at OS and provider boundaries. Share protocol contracts and
+test vectors, not a premature common native runtime. Kotlin Multiplatform/Rust
+may be considered only by an ADR with a measured maintenance benefit; neither
+is required for this project.
+
+===============================================================================
+09. DEVICE CAPABILITY AND COMPATIBILITY ENGINE
+===============================================================================
+
+Compatibility is feature-specific and configuration-specific.
+A manufacturer name or Android major version is not a sufficient support claim.
+
+Record:
+- App version, build number, source commit, distribution flavor.
+- Android manufacturer/model, OS version, build fingerprint category, patch level.
+- iPhone model, iOS version/build, app state and first-unlock status.
+- Carrier/network mode, physical SIM/eSIM, active subscription layout.
+- Required roles, granted permissions, Bluetooth/Wi-Fi mode, accessories.
+- Any explicit helper/OEM integration and its version/privilege assumptions.
+- Individual feature result, test procedure, sample size, date, and evidence.
+
+Keep serial numbers, IMEI/IMSI/ICCID, full build strings with personal content,
+and real phone numbers out of uploaded diagnostics unless a narrowly justified
+separate process is explicitly authorized. Prefer sanitized model/build data.
+
+Compute capabilities from:
+1. Actual OS/hardware/API checks.
+2. Current local permissions and roles.
+3. Peer-advertised capabilities authenticated during the session.
+4. Local guided functional tests.
+5. A signed catalog of known restrictions and verified configurations.
+
+Remote catalog rules:
+- Version, signature, issued time, expiry, schema version, and rollback handling.
+- It can restrict or label features; it cannot grant OS permission or silently
+  enable privileged code, download executable helpers, or override user consent.
+- Retain last-known-good data when the server is unreachable.
+- Reject invalid signatures and incompatible schema.
+- Re-evaluate after app/OS update, SIM change, permission revocation, and accessory
+  change. Do not retain a permanent green result after the environment changes.
+
+User-facing states:
+Verified for this configuration.
+Partially supported: list working and unavailable features.
+Not yet tested: allow diagnostics without selling an unproven promise.
+Unsupported: explain the failed prerequisite and safe alternatives.
+
+Compatibility check is free and precedes a paid commitment.
+For the full-calling plan, do not mark a check successful until both actual
+cellular audio directions and the advertised lifecycle behavior pass.
+An optional backend catalog is advisory; core local use must not fail merely
+because the compatibility service is temporarily unreachable.
+
+===============================================================================
+10. TRANSPORT ARCHITECTURE AND LOCAL NETWORKING
+===============================================================================
+
+Implement the smallest working transport first, then add alternatives supported
+by evidence. Do not build five transports in parallel before one works.
+
+Initial topology:
+- Android advertises a product-specific BLE service and provides a GATT server.
+- iOS discovers and connects as central.
+- Verify Android advertising/peripheral capability; expose unsupported hardware
+  explicitly. A different topology requires an ADR and physical validation.
+- Discovery reveals no SIM number, account email, message text, or permanent
+  personal identifier. Use deliberate pairing/discovery windows and opaque IDs.
+
+Transport interface responsibilities:
+start/stop discovery; connect/cancel; expose actual payload limits; read/write
+bounded records; report readiness/backpressure; publish link state and errors;
+close resources; provide transport-specific diagnostics.
+
+The transport must not decide whether a phone number may be called, whether a
+receipt is valid, or whether a peer is trusted. Those decisions belong above it.
+
+BLE GATT:
+- Define service/characteristic UUIDs in one versioned source of truth.
+- Separate discovery/capability metadata from authenticated application traffic.
+- Respect platform write-size/MTU limits and notification readiness.
+- Serialize operations where required; do not issue unbounded simultaneous GATT
+  transactions or assume a write-without-response can never drop or back up.
+- Fragment encrypted logical records with bounded reassembly.
+- Add application acknowledgments only for the semantics that need them.
+- Use finite retries, jittered reconnect backoff, and cancellation.
+- Make scan duty cycle adaptive to explicit pairing, reconnect, and idle modes.
+- Track RSSI as a diagnostic input, not as a reliable distance/security measure.
+
+BLE L2CAP CoC:
+- Evaluate only after GATT control works.
+- Validate API availability and actual cross-platform channels on physical devices.
+- Exchange dynamic endpoint/PSM information through authenticated control.
+- Treat channel data as a stream: partial reads/writes, EOF, stale PSM, and
+  reconnect must be handled. Do not assume datagram or loss-tolerant semantics.
+- Bind each channel to the current authenticated pair/session and purpose.
+- Measure head-of-line delay and background behavior before selecting it for media.
+
+Shared local Wi-Fi:
+- Use ordinary local IP networking over a shared LAN or a supported, explicitly
+  configured hotspot. Public internet must not carry private session content.
+- Authenticate endpoint identity independently of IP address or Bonjour name.
+- Request local-network permission at a meaningful point, with a retry path for
+  a denial or the initial operation failing while permission is being answered.
+- Declare only the Bonjour service types actually used.
+- Support IPv4/IPv6, interface changes, VPN interference, access-point isolation,
+  sleep, DHCP changes, router loss, captive portals, and no-WAN networks.
+- A phone hotspot is a separate configuration with its own battery/background
+  constraints; do not advertise routerless support before testing it.
+- Never disable TLS validation, permit arbitrary cleartext traffic globally, or
+  silently use a cloud relay when local discovery fails.
+
+Wi-Fi Aware:
+An optional later adapter. Investigate supported iOS/Android hardware, API
+availability, entitlements, user-mediated pairing, and simultaneous radio usage.
+Keep fallback behavior intact. Do not imply all iOS 17 or Android 13 devices
+support it. [S07, S08]
+
+Transport selection:
+V1: use one verified control route and one verified media route, selected before
+the call. Prefer a reliable simple choice over continuous oscillation.
+Later: score readiness, measured throughput, queue delay, loss, power cost, and
+recent failures; use hysteresis and a minimum dwell time.
+
+Priority order:
+security/revocation -> current call controls -> essential call events -> SMS
+commands/events -> capability/battery updates -> contacts/history bulk sync.
+Media has its own bounded scheduling and cannot starve control or grow an
+unbounded latency queue.
+
+Suggested connection states:
+DISCONNECTED, DISCOVERING, CONNECTING, AUTHENTICATING, NEGOTIATING, READY,
+DEGRADED, RECONNECTING, REVOKED.
+For every transition document trigger, timeout, user indication, cleanup, and
+next legal action. A previous session's tasks must not mutate the new session.
+
+===============================================================================
+11. PAIRING, IDENTITY, AND CRYPTOGRAPHY
+===============================================================================
+
+Cryptography is a dependency-selection gate, not an invitation to invent a
+protocol from individual encryption primitives.
+
+Select a maintained, reviewed authenticated key-exchange and record-protection
+implementation that works on both platforms. Noise is a candidate framework,
+not a fixed library choice or proof of suitability. Document the chosen pattern,
+implementation versions, license, maintenance, supported platforms, peer identity
+authentication, forward secrecy, nonce handling, and interop tests.
+
+If a suitable implementation cannot be demonstrated, record the block and
+evaluate a reviewed alternative. Never write a custom handshake just because
+the proposal says "Noise + AEAD". An available TLS/secure-transport solution
+must still match the actual BLE/local-IP transport and identity requirements.
+
+Pairing states:
+UNPAIRED -> PENDING_LOCAL_CONSENT -> VERIFYING_PEER -> PAIRED.
+Exceptional states: REPAIR_REQUIRED, REVOKED, EXPIRED_PAIRING_ATTEMPT.
+
+Initial pairing:
+1. User starts pairing on both devices.
+2. Display a short-lived, single-use QR bootstrap challenge on the appropriate
+   device; use secure randomness and no unrelated personal information.
+3. Scan it on the other device and bind the observed bootstrap material to the
+   chosen authenticated handshake and intended peer roles.
+4. Show understandable device identity confirmation on both phones.
+5. Complete key confirmation before allowing sensitive operations.
+6. Persist the resulting trust relationship in platform secure storage.
+7. Erase temporary pairing material and leave pairing mode.
+
+A QR code may carry a reviewed bootstrap secret or public-key commitment according
+to the selected design. The exact format and transcript binding must be specified
+in an ADR before implementation. A six-digit code is not automatically a secure
+long-term key; a manual-code fallback requires a vetted PAKE or another reviewed
+design, rate limits, and explicit expiration.
+
+Discovery identity is untrusted. Never authorize a peer solely by Bluetooth
+address, device name, matching local network, proximity, or a server account.
+An account login alone cannot establish physical control of both phones.
+
+Key requirements:
+- Long-term identity material separated from ephemeral session material.
+- Fresh authenticated sessions after reconnect and process restart.
+- Protocol version, peer roles, capabilities, and channel/session context
+  protected against substitution and downgrade.
+- Follow the selected library's nonce/key rules; never use wall-clock values as
+  the sole nonce, reuse key/nonce pairs, or silently reset counters under a key.
+- Independent channel/session binding for parallel transports.
+- Do not apply an ordered secure-record construction to arbitrary reordered
+  datagrams without a supported authenticated record design.
+- Do not clone one mutable cipher state across threads or transports.
+- Deterministic test randomness and test keys are forbidden in production.
+
+Storage:
+Use Android Keystore and iOS Keychain appropriately. Document whether a chosen
+key type is natively supported or stored encrypted under a wrapping key.
+Do not claim every key is hardware-backed/nonexportable on every supported phone.
+Decide Keychain/file-protection accessibility against locked-screen requirements.
+Never weaken protection silently to fix a background bug.
+
+Unpairing:
+Immediately revoke local authorization, close channels, cancel queued sensitive
+commands, delete peer keys, and offer removal of the peer's cached content.
+If the other device is offline, local revocation still takes effect; remote
+deletion cannot be guaranteed until that peer participates.
+
+Reinstall, key loss, backup restoration, and replacing a phone require fresh
+trust establishment or a documented secure recovery flow. Do not restore trust
+from a copied database row or license token alone.
+
+Security acceptance:
+Cross-platform known-answer/handshake vectors; altered identity rejection;
+expired QR rejection; replay and downgrade rejection; old-key rejection after
+unpairing; encrypted transport inspection with synthetic canaries; key-loss
+recovery; no private key or bootstrap material in logs.
+
+===============================================================================
+12. WIRE PROTOCOL, SYNCHRONIZATION, AND ERROR CONTRACTS
+===============================================================================
+
+Define the binary framing contract before independently coding both ends.
+Protocol Buffers encodes typed payloads; it does not supply authentication,
+session management, application-level reliability, or unlimited safe parsing.
+
+Required logical envelope concepts:
+protocol_major, protocol_minor, message_type, message_id, correlation_id,
+session_id, direction, channel_id, sequence/revision, payload_length,
+operation_id when relevant, deadline/freshness metadata, payload.
+
+Represent these fields in the actual wire format consistently with the selected
+secure-record construction. Specify byte order for any non-protobuf header,
+maximum sizes, integer ranges, enum evolution, and authentication coverage.
+Do not duplicate a library-managed security counter with an incompatible scheme.
+
+Before sensitive application parsing:
+- Validate bounded outer framing.
+- Authenticate the complete protected record.
+- Check peer/session/channel binding and replay rules.
+- Validate protocol and capability compatibility.
+- Parse a bounded typed payload and validate semantics.
+
+If fragmentation precedes authentication, outer metadata is untrusted. It may
+only affect a small bounded reassembly allocation; it must never trigger a
+telephony, SMS, filesystem, or license operation.
+
+Initial proposed resource budgets, to be tuned with evidence:
+- Maximum logical control/data payload: 64 KiB.
+- Maximum incomplete reassembly per peer: 256 KiB.
+- Maximum concurrent incomplete records: 4.
+- Maximum accepted string and collection sizes: defined per message type.
+- Separate bounded queues for control, bulk synchronization, and media.
+- Explicit deadlines and retry caps; no unbounded queue or recursive decoder.
+These are application defaults, not claims about platform MTU limits.
+
+Batch contacts/history into pages. Avoid buffering the entire dataset in memory.
+Avoid compression in the first protocol version unless measurements justify it;
+if added, cap decompressed size and ratio.
+
+Message families:
+- Pairing/handshake: only what the selected protocol requires.
+- Session: hello, capabilities, ready, heartbeat, graceful close, revoke.
+- Diagnostics: ping/pong and bounded metrics without sensitive content.
+- Device: battery, cellular state, available local SIM references.
+- SMS: submit intent, command result, message event, page/sync cursor.
+- Call: observed state, dial/answer/reject/end intent, DTMF capability/action.
+- Media: negotiated parameters, channel setup/teardown, route status.
+- Data: optional contacts/history pages, deltas, acknowledgments.
+- Commercial: opaque signed entitlement transfer where needed; no pairing keys.
+
+Delivery semantics:
+TRANSPORT_RECEIVED means bytes arrived.
+COMMAND_ACCEPTED means validation and durable acceptance succeeded.
+OPERATION_SUBMITTED means the platform side effect was attempted.
+OPERATION_OBSERVED means a specific result was observed.
+SMS_SENT_REPORTED and SMS_DELIVERY_REPORTED retain their own meanings.
+Never collapse these into a generic "success".
+
+Schema evolution:
+- Incompatible major versions fail with a clear update instruction.
+- Additive minor fields/capabilities are negotiated.
+- Reserve deleted protobuf field numbers/names.
+- Never interpret unknown enum values as a dangerous default operation.
+- Keep golden vectors for supported version pairs and negative examples.
+- Record a protocol compatibility policy for rolling mobile updates.
+
+Synchronization:
+- Android is authoritative for observed cellular/SMS state.
+- Reconnect starts with session authentication and a current state snapshot.
+- Use revisioned events plus cursors; detect gaps and request resynchronization.
+- Discard stale call events after a call ends.
+- Persist the minimal sync cursor; recover safely when history was deleted.
+- Deleting an iOS cache does not delete the Android inbox unless a separately
+  authorized, explicitly implemented feature says so.
+
+Typed error contract:
+code, category, retryable, operation_id, safe_user_message_key, recovery_action,
+optional sanitized diagnostic_id.
+Examples: PERMISSION_REVOKED, ROLE_REQUIRED, SIM_UNAVAILABLE, PEER_UNPAIRED,
+UNSUPPORTED_CAPABILITY, COMMAND_EXPIRED, OUTCOME_UNKNOWN, STORE_UNAVAILABLE,
+AUTHENTICATION_FAILED, PROTOCOL_INCOMPATIBLE, RATE_LIMITED.
+Do not expose raw platform exceptions or sensitive values in user-facing errors.
+
+===============================================================================
+13. COMMAND DURABILITY, IDEMPOTENCY, AND UNCERTAINTY
+===============================================================================
+
+The application database and the carrier/modem do not form one atomic
+transaction. The requirement is safe duplicate prevention and honest outcomes,
+not an impossible blanket guarantee of exactly-once carrier delivery.
+
+For a sensitive command:
+1. Capture explicit user intent, selected SIM, recipient/action, and operation ID.
+2. Persist the outgoing operation locally.
+3. Send it through an authenticated session.
+4. Gateway checks current consent, role, permission, target, capability, freshness,
+   and any existing journal entry.
+5. Persist validated intent before crossing the side-effect boundary.
+6. Submit the platform operation once automatically.
+7. Persist actual observed callbacks/results.
+8. Synchronize the result back to the companion.
+
+Deduplication:
+- Scope operation IDs to stable authenticated pair identity and operation kind.
+- Same ID + same canonical intent returns existing state/result.
+- Same ID + different intent is a protocol violation and must not execute.
+- Retention outlives transport sessions and process restarts.
+- Define a command validity/retry horizon and journal retention that covers it.
+- Reject old commands after the horizon; do not forget and later execute them.
+- Reconnection does not automatically replay stale dial/answer/send operations.
+
+SMS state model:
+DRAFT -> QUEUED_LOCAL -> ACCEPTED_GATEWAY -> SUBMITTING -> SUBMITTED.
+Observed branches: SENT_REPORTED, DELIVERY_REPORTED, FAILED, OUTCOME_UNKNOWN.
+Use per-segment results where multipart SMS requires them.
+
+If a crash occurs after modem submission but before durable result capture:
+- Reconcile only using trustworthy evidence actually available.
+- Otherwise retain OUTCOME_UNKNOWN.
+- Do not automatically submit again.
+- Explain that a fresh resend could duplicate a message.
+- Require a new explicit user decision and a new operation ID for that resend.
+
+Queued SMS:
+Default to no unattended sending after a long disconnection. Show unsent drafts
+and ask the user to send when reconnected, unless a clearly explained short
+queue window was explicitly selected. A revoked permission, deleted pair, changed
+SIM, or changed recipient invalidates queued authorization.
+
+Calls:
+- Each call has a gateway-issued opaque ID and monotonically increasing revision.
+- An answer/end/DTMF command references the specific call, not its phone number.
+- Outgoing dial commands have persistent idempotency.
+- Never redial automatically after a crash, reconnection, failed audio negotiation,
+  or license refresh.
+- Late commands for an ended call cannot affect a subsequent call.
+- Simultaneous actions on Android and iPhone reconcile against observed state.
+
+Timers:
+Use monotonic time for local deadlines. Cross-device freshness needs a defined
+clock/session model, not an assumed synchronized wall clock.
+New sessions invalidate stale connection-specific time references.
+
+Acceptance must include fault injection immediately before and after side-effect
+submission, duplicate requests across sessions, process restarts, old journal
+cleanup, changed request payload, and loss of the final callback.
+
+===============================================================================
+14. ANDROID APPLICATION IMPLEMENTATION
+===============================================================================
+
+Implement native Kotlin modules with clear boundaries:
+AppShell; Onboarding; PermissionCoordinator; CompanionConnectionService;
+BlePeripheralTransport; LocalIpTransport; PairingManager; SecureSessionManager;
+CapabilityManager; TelecomAdapter; InCallServiceAdapter; SmsAdapter;
+SubscriptionRepository; ContactsRepository; LocalStore; AudioCapabilityManager;
+Diagnostics; BillingAdapter; EntitlementClient.
+
+OS integration:
+- Select roles and permissions according to the actual supported feature.
+- Request only the permissions required by the chosen distribution route.
+- A role request is user-visible and reversible.
+- If requesting default-dialer or default-SMS status, implement the required
+  useful handler behavior and platform obligations. Do not leave the Android
+  unusable as a phone or SMS device just to acquire access.
+- If pursuing a Google policy exception, keep its declaration and justification
+  distinct from runtime permission grants.
+- Stop corresponding operations immediately when a role/permission is revoked.
+
+Bluetooth:
+Handle runtime nearby-device permissions, supported advertising/GATT roles,
+adapter transitions, authorization revocation, and service/process recreation.
+Do not assume a BLE connection survives every OEM power-management policy.
+
+Foreground/background services:
+Choose service types and permissions based on actual work and current target SDK.
+Investigate connected-device, remote-messaging, phone-call, and microphone service
+requirements separately. A phone-call service type is not a permanent keepalive.
+Check boot/start restrictions for the selected target version. [S17]
+
+Provide an understandable persistent connection indicator when required, plus
+Disconnect/Unpair actions. Keep background work event-driven. Battery guidance
+must explain observed device-specific needs; never indiscriminately tell every
+user to disable all battery/security protections.
+
+Telecom:
+Maintain stable call mapping; observe authoritative events; query available
+capabilities before showing actions. Distinguish managing the carrier's call
+through an authorized in-call integration from registering an app-owned VoIP
+ConnectionService. MANAGE_OWN_CALLS is not universal cellular control.
+
+SMS:
+Use the current supported SmsManager approach with the chosen subscription.
+Do not assume the first SIM slot is the selected/default messaging subscription.
+Use sent/delivery callbacks appropriately; persist results independently of UI.
+Handle carrier/premium-number confirmation and OS-denied operations.
+
+SIM mapping:
+Keep local opaque SIM references, active subscription identity, optional label,
+capabilities, and current availability. Refresh on SIM/eSIM change and before
+chargeable actions. Missing phone-number metadata is a valid state.
+Never upload IMSI/ICCID/IMEI to implement basic licensing.
+
+Gateway UI minimum:
+- Pairing/connected peer and immediate revoke.
+- Current permission/role status with targeted repair actions.
+- Each SIM and available features.
+- Explicit call-audio support status.
+- Local call fallback and usable native behavior.
+- Diagnostics and sanitized export.
+- Battery/connection guidance.
+- Purchase/restore screens only after the commerce phase.
+
+Handle:
+Reboot, first unlock, force-stop, update, role change, SIM removal, airplane mode,
+no signal, low memory, low battery, thermal throttling, Bluetooth toggles, OS
+background restrictions, and a different application taking audio focus.
+
+Do not implement notification scraping or accessibility capture as a hidden
+substitute for legitimate SMS/telephony integration.
+
+===============================================================================
+15. iOS APPLICATION IMPLEMENTATION
+===============================================================================
+
+Implement SwiftUI with testable domain services and a long-lived connection
+coordinator. Use actors/structured concurrency where appropriate, with explicit
+ownership of CoreBluetooth callbacks and UI updates.
+
+Modules:
+AppShell; Onboarding; PermissionCoordinator; BluetoothCentral;
+LocalNetworkTransport; PairingCoordinator; SecureSession; DeviceCapabilities;
+CallCoordinator; CallKitAdapter; MessagesFeature; ContactsFeature;
+RecentsFeature; ProtectedLocalStore; AudioSessionCoordinator; Diagnostics;
+StoreKitAdapter; EntitlementClient.
+
+CoreBluetooth:
+- Use documented background modes only for their intended purpose.
+- Configure state preservation/restoration where applicable.
+- Reconstruct session state from restored peripherals carefully.
+- A restored peripheral is not permission to trust unauthenticated data.
+- Establish what events are pending before expecting a wake or relaunch.
+- Test current AccessorySetupKit eligibility/behavior as an optional variant.
+- Provide honest recovery guidance when the OS prevents execution.
+
+Permissions:
+Bluetooth, camera for QR, microphone for actual call audio, contacts if selected,
+and local-network access for IP transport. Explain each at the point of use.
+Permission denial should reduce a capability, not trap the entire application.
+
+CallKit:
+Use only for genuine supported call functionality. Handle provider lifecycle,
+action deadlines, resets, errors, competing calls, and route changes.
+Coordinate audio start with system activation; do not treat a successful call
+presentation API call as proof the Android carrier call or audio succeeded.
+Report actual transitions and errors promptly. [S10]
+Fulfill or fail each CallKit action within its system deadline according to that
+action's acceptance/completion semantics. Do not keep a start-call action pending
+until the remote party answers. Report actual connection separately, and start
+the media engine only after the appropriate system audio-session activation
+callback, including provider didActivate where applicable.
+
+Do not add PushKit, silent push, background audio loops, location updates, or
+continuous timers solely to keep the process alive. Any future optional online
+wake feature is a separate product/privacy/policy decision and cannot satisfy
+the no-internet acceptance case.
+
+Messages:
+Keep Android SMS in this app's own local interface. Do not promise access to
+Apple Messages, automatic insertion into it, universal keyboard OTP autofill,
+or sending through the iPhone SIM while labeling it an Android-SIM message.
+
+Protected data:
+Select Keychain accessibility and file-protection classes deliberately.
+Background/locked operation may conflict with a stronger app-lock choice; expose
+that tradeoff clearly. Before first unlock after reboot, protected data may be
+unavailable; handle that state without corruption or insecure fallback.
+
+Local notifications:
+Private previews by default; user-selectable detail. Notification identifiers,
+analytics, and payloads must not contain OTPs or phone numbers unnecessarily.
+Avoid displaying stale incoming calls after the Android reports termination.
+
+Navigation:
+Home/device status; Keypad; Recents; Messages; Contacts; Settings/help.
+The exact tab arrangement may consolidate screens to stay native and readable.
+Unavailable features show why and how to recover; a prototype "active call"
+screen must never suggest media is functioning when it is not.
+
+Test real devices for Bluetooth, local-network permission, lock-screen behavior,
+microphone/accessory routes, first unlock, Focus/Do Not Disturb, and competing
+native iPhone calls. Simulator success is only simulator evidence.
+
+===============================================================================
+16. CELLULAR CALL CONTROL AND CALL-STATE COORDINATION
+===============================================================================
+
+Authoritative call record:
+opaque_call_id; originating_operation_id when applicable; direction; local SIM
+reference; observed_state; state_revision; supported_actions; observed_media
+status; start/end metadata; disconnect cause. Sensitive identifiers remain local.
+
+State model:
+IDLE; OUTGOING_REQUESTED; DIALING; RINGING_IN; RINGING_OUT; CONNECTING; ACTIVE;
+HELD when supported; ENDING; ENDED; FAILED; STATE_UNKNOWN.
+Transport connection state and cellular call state are separate.
+
+Outgoing flow:
+Validate user-entered number locally, selected active SIM, capability, permission,
+and fresh intent. Check known media capability/readiness before placing a
+chargeable call. If audio is already known unsupported, do not dial under a
+promise of iPhone audio; allow an explicitly chosen Android-only fallback only
+if that is a separately implemented supported flow.
+Submit once. Observe actual Android call state. Negotiate/activate
+the supported media path. Show accurate dialing/connected/media-failed states.
+Do not mark ACTIVE solely because the user pressed the call button.
+
+Incoming flow:
+Observe the actual Android call; transmit an authenticated revisioned event;
+present the permitted iOS experience only if the event is timely and the app
+can execute; process a user's answer/reject decision; confirm actual state.
+If media cannot be provided, make the supported Android fallback explicit.
+
+Actions:
+Answer, reject, end, mute, route change, keypad/DTMF, optional hold.
+Only expose actions actually supported by the current platform call.
+Mute must mute the intended outgoing stream; changing the iPhone microphone
+does not necessarily mute an active Android microphone path.
+DTMF ends on release, cancel, timeout, call end, and relevant route/session loss.
+Never log entered DTMF digits.
+
+Races to resolve:
+- Both devices answer/end at once.
+- Caller hangs up during answer.
+- Call ends before delayed iOS presentation.
+- A second call arrives while one is active.
+- A native iPhone call takes priority.
+- Android changes audio route or a headset connects.
+- The local link fails after dialing.
+- Permission disappears mid-operation.
+- Process dies while carrier call continues.
+
+Safe fallback:
+Document whether and how an established call continues on Android after link
+loss. Restore to an appropriate safe local route when supported; avoid suddenly
+broadcasting a private call on speakerphone without user expectation.
+Do not drop a carrier call merely because entitlement refresh or the backend fails.
+
+Emergency calls:
+Keep emergency handling under the native system's appropriate interface and
+routing. Use platform-aware identification where available, not a hardcoded list
+of only 112/911. Do not make the companion the only path to emergency service.
+Emergency numbers must not enter the ordinary remote-dial executor. Guard before
+dispatch, show which handset's native emergency flow to use, and do not imply
+that an unregistered or unavailable iPhone line has acquired service.
+Never place real emergency calls during automated/manual acceptance tests.
+
+USSD/MMI and carrier service codes:
+Keep these outside ordinary remote number dialing by default. They may alter
+carrier features and require a separately designed and consented capability.
+Do not treat a star/hash service string as harmless normal dialing. In-call DTMF
+is a separate bounded action and remains governed by the current call's state.
+
+Dual SIM:
+Keep physical slot, subscription identity, eSIM profile, and label separate.
+No silent switching to another paid line if the selected SIM disappears.
+Dual-SIM standby/active concurrency and carrier limitations require their own
+capability records. A successful SIM1 call does not verify SIM2 or call waiting.
+
+===============================================================================
+17. SMS FUNCTIONALITY AND DELIVERY SEMANTICS
+===============================================================================
+
+Features:
+- Receive new authorized Android SMS and present them inside the iOS app.
+- Optional bounded history synchronization after consent.
+- Compose and send from an explicitly selected available Android SIM.
+- Search locally; show reliable ordering and grouping.
+- Copy an OTP only after the user's explicit action.
+- Show clear queued, sent-reported, delivered-reported, failed, and unknown states.
+
+Message model:
+local_message_id; Android source reference when available; direction;
+conversation_key; local SIM reference; body; observed sender/recipient;
+timestamp and timestamp source; segment metadata; operation_id; status;
+sync_revision; local retention metadata.
+Do not use a phone number alone as a globally unique message ID.
+
+Conversation grouping:
+Preserve alphanumeric sender IDs and short codes; they may not be replyable.
+Keep SIM context visible where it matters. Normalize numbers for local matching
+without changing the number actually dialed/sent or losing leading plus signs.
+Do not merge unrelated short codes or ambiguous national numbers blindly.
+
+Unicode:
+Support Persian/Arabic script, Turkish characters, emoji, combining marks, long
+messages, right-to-left content, and mixed-direction numbers.
+Use platform segmentation logic rather than assuming every SMS has the same
+character limit. Inform users that multipart messages can incur multiple charges.
+The app cannot reliably infer every carrier's price from character count.
+
+Multipart:
+Track logical message and segment identities separately.
+Handle missing/out-of-order/duplicate segments and partial failure.
+Do not resend the entire message automatically when only some segments fail.
+Explain uncertainty before a deliberate resend that could duplicate content.
+
+Receipt terminology:
+A local transport ACK is not an SMS sent callback.
+A sent callback is not universal proof of delivery to the recipient.
+An absent delivery receipt is not proof of failure.
+No read-receipt promise for ordinary SMS.
+
+History and deletion:
+Default to synchronizing recent/new messages after user choice. Large history
+imports are cancellable, paged, bounded, and lower priority than live call control.
+Deleting companion cache is local-only by default.
+Do not alter the Android system SMS database unless the feature is specifically
+implemented, permitted by the chosen role, and clearly authorized by the user.
+
+Privacy:
+No OTP analytics, cloud forwarding, automatic clipboard capture, cloud search,
+or AI interpretation of private messages. Do not read unrelated notifications.
+Avoid retaining old OTP-heavy messages indefinitely; offer explicit retention.
+
+Required edge cases:
+No SIM; SIM changed; no service; carrier rejection; premium-number confirmation;
+multipart Persian message; sender short code; missing delivery receipt; Android
+reboot after submission; duplicate event; storage full; permission loss; deleted
+history; out-of-order timestamps; clock change; iPhone offline for days.
+
+RCS and MMS remain separate deferred capabilities. Do not display unsupported
+attachments or RCS status as if the SMS transport had delivered them.
+
+===============================================================================
+18. CONTACTS, RECENT CALLS, LOCAL DATA, AND RETENTION
+===============================================================================
+
+Contacts are optional. Decide whether to use local iPhone contacts, a read-only
+Android contact cache, or both through an explicit user setting.
+No upload to the commercial backend.
+
+Read-only synchronization is the initial scope:
+- Request permission only when enabled.
+- Handle multiple numbers, duplicate names, organization-only contacts, Unicode,
+  deleted entries, denied access, and large address books.
+- Use local stable source IDs and sync revisions.
+- Never write into either native address book without separate user intent.
+- Match numbers carefully using a maintained local parsing library if selected.
+- Do not infer country solely from the UI language.
+
+Recent calls:
+Show only data actually available through authorized access or our observed
+calls. Distinguish complete Android call-log access from application-observed
+events. Avoid implying the list includes calls the app never observed.
+Support incoming/outgoing/missed status and explicit SIM labels.
+
+Local persistence classes:
+1. Pairing trust and keys: platform secure storage, backup restrictions.
+2. SMS/contact/call cache: protected database with explicit retention.
+3. Command journal: durable enough for duplicate protection, minimal content.
+4. Entitlements: signed data plus protected local verification metadata.
+5. Diagnostics: bounded redacted rotating logs.
+6. Media: short-lived memory buffers, no default recording.
+
+Use an established database encryption integration or equivalent protected
+storage design supported by the chosen platforms. Document key wrapping,
+rotation, migration, WAL/temp-file treatment, backups, and crash recovery.
+Database encryption alone does not protect screenshots, notifications, logs,
+exports, or a legitimately unlocked compromised device.
+
+Retention defaults to propose and validate:
+- Message/history cache: user-selectable recent window, with a clear purge action.
+- Command deduplication journal: at least the accepted retry/replay horizon.
+- Diagnostics: short bounded retention, e.g. seven days as an initial proposal.
+- Audio: no persistent retention.
+These are product settings, not legal retention conclusions.
+
+Backup policy:
+Exclude pairing secrets and sensitive caches from ordinary cloud backups where
+the platforms allow and the product policy requires. Test backup/restore and
+device migration. A restored entitlement must not silently restore peer trust.
+
+Deletion:
+Provide Delete local data, Unpair, Disconnect, and Delete account as distinct
+actions with clear effects. Account deletion does not automatically delete data
+on an unreachable phone or cancel a subscription managed by a store.
+Show the relevant subscription-management route and retention explanation.
+
+Deletion versus duplicate prevention:
+A content-cache purge that retains pairing must preserve minimal content-free
+operation tombstones through the accepted command replay horizon. Keep only what
+is necessary to reject a prior operation, such as opaque operation ID, operation
+kind, authorization generation, and safe outcome state; no SMS body/phone number.
+If the user deletes the entire journal, revoke the old command authorization and
+require fresh pairing before accepting sensitive commands again. An alternative
+authorization-epoch rotation needs a documented, tested design that rejects all
+old-generation commands. Never erase deduplication history while continuing to
+accept previously valid queued SMS/dial operations as if they were new.
+
+===============================================================================
+19. AUDIO FEASIBILITY AND MEDIA PIPELINE
+===============================================================================
+
+This section is a release-blocking engineering investigation.
+No standard-app implementation of genuine two-way cellular audio is established
+by this document.
+
+Separate interfaces:
+CellularAudioSource: obtains permitted downlink samples, if supported.
+CellularAudioSink: delivers permitted uplink samples, if supported.
+CompanionMicrophone: iPhone input under its audio-session rules.
+CompanionPlayback: iPhone output under its audio-session rules.
+MediaTransport: authenticated local media exchange.
+AudioProcessor: codec, resampling, buffering, and measured processing.
+
+AudioCapability must report each direction independently and include prerequisites.
+An implementation returning microphone samples must not be labeled cellular
+downlink. AudioTrack/speaker playback must not be labeled modem uplink injection.
+
+Investigate in this order:
+1. Publicly documented ordinary-app capabilities and explicit limitations.
+2. Authorized OEM/carrier integrations, if a real supported route exists.
+3. Legitimate hardware accessory architecture and its cost/compatibility.
+4. Explicitly authorized debugging-assisted research on owned test devices,
+   isolated from production flavors, if relevant and technically justified.
+
+For any helper/lab route document exact mechanism, privileges, user authorization,
+startup/reboot behavior, Wi-Fi dependency, revocation, attack surface, packaging,
+licensing, and distribution eligibility. User consent alone does not make an
+unavailable OS privilege grantable. Never exploit a vulnerability, expose a
+debugging endpoint publicly, or ship hidden privileged behavior.
+
+Do not automatically reject useful read-only investigation of public competitor
+requirements, but do not treat that investigation as permission to modify a
+device's developer/debugging settings without the necessary user/device action.
+
+Synthetic transport test:
+Create a clearly marked test mode using generated tones or consenting test speech
+to evaluate app microphone/playback and local transport. Record it as SYNTHETIC
+MEDIA TEST. It cannot pass the cellular audio gate.
+
+Initial speech profile for experiments:
+Mono; start with 20 ms codec frames and a measured 16 kHz speech coding profile.
+Capture/playback may use the device's native supported sample rate; resample
+explicitly rather than forcing hardware into an inefficient unsupported rate.
+Experiment with Opus bitrate and complexity within measured CPU/radio budgets.
+These are test parameters, not claims of HD quality or mandatory final values.
+
+Media pipeline:
+Capture -> timestamp/frame -> required processing -> encode -> protected transport
+-> bounded jitter buffer -> decode/conceal -> playback or permitted cellular sink.
+Each boundary has metrics and bounded memory. No disk/network waits or heavy
+allocation in real-time callbacks. [S18]
+
+Requirements:
+- Negotiate codec/version, frame duration, channel count, rate, and bounds.
+- Handle packet loss, late frames, discontinuities, stream reset, and route change.
+- Keep jitter-buffer latency bounded; drop stale media rather than accumulate it.
+- Evaluate packet-loss concealment and codec FEC where actually supported.
+- Avoid double echo cancellation and unstable gain processing.
+- Verify actual mute behavior for the entire outgoing path.
+- Reinitialize safely after sample-rate/route changes.
+- Keep control traffic usable under media saturation.
+- If using datagrams later, select an established authenticated media transport
+  such as an appropriate reviewed SRTP/DTLS implementation; do not improvise
+  packet encryption or reuse ordered-stream cipher state.
+
+AirPods/headsets:
+Test microphone and output together during an actual bridged cellular call.
+Music playback quality alone is not proof of full-duplex headset support.
+Handle connected/disconnected headset, device switching, earpiece/speaker route,
+interruption, and Bluetooth radio contention.
+
+Physical proof uses three devices:
+A: Android gateway with active SIM.
+B: Paired iPhone.
+C: Independent remote cellular handset/line controlled by a consenting tester.
+
+For downlink, C produces an identifiable test phrase heard on B.
+For uplink, B produces a different identifiable phrase heard on C while the
+Android's acoustic microphone pickup is controlled/excluded.
+Explain the isolation method. A phone on speaker next to another phone is not
+digital call-audio bridging evidence.
+
+Test incoming/outgoing, both directions, simultaneous speech, 10+ minute call,
+mute/unmute, route change, lock, interruption, and link loss. Preserve Android
+cellular voice/SMS service while disabling public data paths for offline tests.
+Record exact setup and failures. Store no real third-party conversation.
+
+If either cellular direction fails or relies on an unacceptable integration:
+Mark G2-MEDIA blocked/unsupported on that configuration; preserve the experiment
+and evidence; propose a concrete architecture/scope decision. Do not proceed
+with full-calling sales copy, payment promises, or fake successful audio UI.
+
+===============================================================================
+20. BACKGROUND BEHAVIOR, RECOVERY, AND TRANSPORT MIGRATION
+===============================================================================
+
+Create an explicit lifecycle matrix for each supported OS configuration:
+- Foreground.
+- Background immediately after leaving the app.
+- Screen locked immediately.
+- Locked after prolonged idle.
+- Suspended in memory.
+- Removed by OS memory pressure.
+- App crash.
+- User force quit/force stop.
+- Device reboot before first unlock.
+- Device reboot after first unlock.
+- Bluetooth off/on in Settings.
+- iOS Control Center Bluetooth action.
+- Airplane Mode preserving Bluetooth.
+- Airplane Mode disabling Bluetooth.
+- Low Power/Battery Saver mode.
+- Permission or role revoked.
+- App updated while a pair/license already exists.
+
+Do not collapse these into one "works in background" check.
+Use current Apple restoration rules, including version-dependent
+AccessorySetupKit conditions, as research inputs. Record the pending Bluetooth
+operation and actual event for wake/relaunch tests. [S05]
+
+Recovery sequence:
+Reconstruct local durable state -> check current permissions/capabilities ->
+locate intended peer -> establish fresh authenticated session -> exchange
+capabilities -> synchronize authoritative call/command state -> enable valid
+actions -> resume lower-priority data synchronization.
+
+No automatic replay of expired chargeable commands. No stale incoming ring after
+an observed end. No old-session callbacks mutating the new connection.
+
+UI distinguishes:
+Disconnected; reconnecting; permission needed; OS prevented background recovery;
+peer unavailable; incompatible version; media unavailable; connected and ready.
+Display last verified state/time as such, not as current live status.
+
+Call/link loss:
+Prefer preserving the existing carrier call on Android under documented routing
+behavior. Notify the user where possible. Do not silently redial or turn on the
+Android speaker. Rejoining a call needs the authoritative call ID/revision.
+
+Transport migration after both routes independently work:
+1. Establish/authenticate a candidate route bound to the same peer.
+2. Verify liveness and sufficient capacity.
+3. Negotiate a new transport/media epoch.
+4. Switch at a defined state/frame boundary.
+5. Deduplicate control events and operations across the overlap.
+6. Confirm success, then retire the old route.
+7. Abort/fall back if the candidate fails before the deadline.
+
+In-call migration is optional until measured. A UI label "Smart" does not justify
+silent experimental switching. Record interruption duration separately from
+steady-state media latency. Give a manual stable-mode option during early pilots.
+
+Do not use perpetual background timers, silent audio, fake calls, unnecessary
+location tracking, or repeated crashes/relaunches as a keepalive strategy.
+
+===============================================================================
+21. USER EXPERIENCE, ONBOARDING, AND SUPPORT FLOWS
+===============================================================================
+
+Design an original native interface with restrained typography, clear hierarchy,
+and complete state handling. Do not copy iTell or impersonate Apple's Phone app.
+
+Onboarding order:
+1. Explain the two-phone requirement and supported core behavior.
+2. Run basic OS/hardware checks.
+3. Establish local pairing and explicit consent.
+4. Request only the permissions needed for the next test.
+5. Select/label the Android SIM.
+6. Run feature-by-feature compatibility checks.
+7. Demonstrate safe operation using tester-selected numbers/content.
+8. Explain remaining limitations, offline/setup requirements, and recovery.
+9. Offer trial/account/commercial actions only after compatibility is clear.
+
+Do not charge before the user sees an accurate compatibility result.
+If an intended feature is unverified, say so explicitly. Do not bury a requirement
+for another phone, Wi-Fi setup, developer options, helper, or accessory after pay.
+
+Primary screens and required states:
+
+Home/device:
+Current peer, connection mode, battery freshness, SIM status, supported features,
+most relevant recovery action; empty/unpaired/connecting/partial/error states.
+
+Pairing:
+QR scan, camera denial, expiry, wrong peer, canceled attempt, duplicate pairing,
+confirmation on both devices, success, unpair/repair.
+
+Keypad:
+Readable number, SIM chooser, number normalization, disabled reason, call state,
+supported actions, and a safe native emergency/fallback path.
+
+Active call:
+Actual state, media availability, SIM, mute, route, end, supported DTMF/hold.
+Show connection degradation truthfully. No "HD" badge without evidence.
+
+Messages:
+Conversation list, search, empty state, sync progress, compose, segment notice,
+SIM, uncertain send status, failure recovery, local deletion, private preview.
+
+Contacts/recents:
+Permission denied, no data, partial sync, unavailable history, large text,
+duplicate names, selection of multiple numbers, and read-only behavior.
+
+Compatibility:
+Per-feature result, exact device/OS, test date, required actions, retest after
+updates, known limitations, and support export without private messages.
+
+Subscription:
+Actual store products/prices, entitlement owner/status, trial end, renewal type,
+next charge/expiry where supported, restore, manage/cancel, and refund guidance.
+Do not present a fixed-term pass as automatic renewal.
+
+Settings:
+Language/theme; notifications/privacy; history retention; transport preference;
+trusted devices; diagnostics consent; account/security; local data deletion.
+
+Help:
+Device-specific verified instructions, searchable error codes, honest explanations,
+support bundle preview, and a visible path back to the working phone.
+
+Interactions:
+- Destructive local actions use clear confirmation proportional to impact.
+- Important status must not rely only on color.
+- Connection loss must not erase an unsent draft.
+- Long-running sync/diagnostic tasks show progress and cancel safely.
+- Avoid repeated permission prompts after refusal; offer Settings guidance.
+- UI labels explain outcomes, not internal API or helper class names.
+- Trial countdown pauses/starts according to the disclosed policy, not random
+  reinstall behavior or a hidden backend timestamp.
+
+Use mock content only in design/test modes with visible labeling.
+Production screenshots must reflect shipped behavior and tested capabilities.
+
+===============================================================================
+22. LOCALIZATION, ACCESSIBILITY, AND DESIGN QUALITY
+===============================================================================
+
+Languages:
+Persian (fa), English (en), Turkish (tr), Arabic (ar).
+Architect all four from the start. Complete Persian/English before first Iranian
+production pilot, Turkish before its pilot, Arabic before its advertised release.
+Do not mark an untranslated string catalog as completed localization.
+
+Requirements:
+- Native localization resources; no concatenated translated sentences.
+- Full RTL layout and mixed RTL/LTR text handling.
+- Keep phone numbers, URLs, OTPs, protocol IDs, and prices readable in context.
+- Accept Persian/Arabic/Latin numeric input where appropriate, normalize only
+  the intended field, and preserve the original message content.
+- Use locale-aware pluralization, date/time, currency and numeral formatting.
+- Display business timestamps in the user's locale; store server times in UTC.
+- Use explicit currencies/units. UI language is not billing country.
+- Turkish casing and Persian/Arabic character variants need search tests.
+- Calendar display may be localized; subscription expiry follows authoritative
+  provider timestamps, not a guessed local calendar conversion.
+
+Typography:
+Prefer platform fonts for native clarity. Vazirmatn is an optional Persian web
+or Android choice only after license/package and rendering checks. Do not force
+an external font into every native system component.
+
+Accessibility:
+VoiceOver/TalkBack labels; logical focus order; large text; adequate touch targets;
+contrast in light/dark modes; reduced motion; meaningful errors; visible focus
+on web; keyboard navigation for admin; no text embedded only in an image.
+Screen-reader output must not unexpectedly announce private OTP/message content.
+
+Design acceptance:
+Inspect real devices in light/dark mode, small and large text, RTL/LTR, long
+names, narrow screens, empty/error states, and keyboard overlap.
+Prototype visual polish alone cannot pass functional gates.
+
+===============================================================================
+23. SECURITY, PRIVACY, AND DATA HANDLING
+===============================================================================
+
+Maintain a threat model and map relevant controls/tests to OWASP MASVS. This is
+a verification framework, not a self-issued certification. [S33]
+
+Threats:
+Unauthorized pairing; nearby impersonation; replay/downgrade; stolen unlocked
+phone; malicious authenticated peer; malformed frames; queued-command abuse;
+SIM substitution; purchase-token replay; account takeover; admin compromise;
+dependency compromise; sensitive data in logs/backups; malicious remote config;
+denial of service; accidental disclosure through support exports.
+
+Controls:
+- Explicit pairing and revocation, least privilege, secure key storage.
+- Authenticated sessions and bounded parsing.
+- Sensitive-command authorization checked at execution, not only when queued.
+- Rate limits for pairing, backend auth, command submissions, and expensive work.
+- Durable idempotency and clear unknown outcomes.
+- Protected local caches and deliberate lock-screen/backup behavior.
+- Server-side financial verification and strong admin authentication.
+- Signed compatibility/configuration data with last-known-good fallback.
+- Dependency inventory, updates, and release review.
+
+Do not promise perfect protection on a compromised/rooted/unlocked stolen device.
+Document assumptions and recoverability without adding invasive fingerprinting.
+
+Data map entry fields:
+data_class; purpose; origin; storage; key_owner; transit_path; retention;
+backup_eligibility; access_roles; consent; deletion_method; diagnostics_risk.
+
+Default privacy policy for product design:
+- No call recording.
+- No cloud forwarding of communication content.
+- No advertising or data-sale SDK.
+- No automatic upload of screenshots, message bodies, phone numbers, contacts,
+  audio, pairing QR contents, or unrestricted free-text logs.
+- No remote administrator access to personal communications.
+- Diagnostics upload is optional and previewable.
+
+Logs:
+Structured allowlisted event types, opaque IDs, bounded numeric metrics, and
+redaction. Do not log bearer tokens, passwords, purchase tokens, auth headers,
+DTMF digits, full exception payloads, or SQL with sensitive bound values.
+Hashing phone numbers is not sufficient anonymization.
+
+Crash/error reporting:
+Audit SDK defaults, breadcrumbs, screen capture, session replay, attachments,
+network recording, and automatic user identifiers. Disable content-rich capture.
+Account for crash reporting's network dependency in offline testing.
+
+Privacy canary test:
+Seed synthetic distinctive phone numbers, OTPs, names, messages, tokens, and
+keys. Exercise normal/error/support/backup paths. Search logs, exports, crash
+artifacts, app-to-backend requests, and telemetry for these canaries.
+Unexpected disclosure fails the release gate.
+
+Support bundle:
+App/OS/model, capability results, redacted event timeline, connection statistics,
+error codes, and user-selected description. Show its contents before export.
+Warn users not to paste banking codes or private conversations into support.
+Do not auto-send a bundle or contact support without user action.
+
+Security review:
+Independent review of pairing/record protection, command journal, local storage,
+payment verification, authorization boundaries, and release signing before GA.
+Use focused fuzzing/property tests on untrusted inputs. Fix critical/high risks
+or explicitly block release; do not mask them with a generic disclaimer.
+
+===============================================================================
+24. BACKEND, AUTHENTICATION, API, AND DATABASE
+===============================================================================
+
+Begin implementation only after applicable mobile gates permit commerce.
+Use one Go application with clear modules and PostgreSQL. Background jobs may
+run in the same deployment or a second process from the same codebase.
+No private call/message relay endpoints.
+
+Authentication:
+Choose one maintained, documented authentication approach through an ADR.
+Prefer a simple email-based flow or a maintained identity service appropriate
+to actual deployment needs; do not invent authentication crypto.
+Keep local pairing/diagnostics independent of account login where feasible.
+An account is for purchases/recovery/admin, not permission to read peer content.
+
+If implementing email codes/links:
+Short-lived, single-use, rate-limited tokens; store secure verifiers, not reusable
+plaintext secrets; protect against enumeration and replay; allow recovery.
+Configure sender infrastructure only with authorized credentials.
+
+If passwords are selected:
+Use a maintained password-hashing library and a modern reviewed configuration,
+rate limits, secure reset, and session invalidation. Never reversible encryption.
+
+Sessions:
+Short-lived access credentials, protected refresh/session storage, rotation and
+revocation strategy. Web admin uses secure HttpOnly cookies and CSRF defenses.
+Admin requires MFA and recent reauthentication for sensitive changes.
+Do not place long-lived secrets in URLs or browser localStorage by default.
+
+API design:
+OpenAPI first; versioned /v1 routes; explicit request/response schemas; bounded
+payloads; pagination; consistent typed errors; authorization per resource.
+Validate product, provider, environment, account, pair, and operation context.
+
+Proposed endpoints:
+POST /v1/auth/start
+POST /v1/auth/verify
+POST /v1/auth/refresh
+POST /v1/auth/logout
+GET  /v1/me
+POST /v1/account/deletion-requests
+POST /v1/devices/register
+GET  /v1/device-pairs
+POST /v1/device-pairs
+POST /v1/device-pairs/{pair_id}/transfer
+GET  /v1/catalog
+POST /v1/purchase-intents
+POST /v1/purchases/verify
+POST /v1/purchases/restore
+GET  /v1/entitlements/current
+POST /v1/licenses/refresh
+GET  /v1/compatibility/catalog
+POST /v1/diagnostics             optional, allowlisted and consented
+POST /v1/providers/{provider}/notifications
+GET  /health/live
+GET  /health/ready
+
+These are internal product API proposals, not external store endpoint names.
+Finalize schemas in OpenAPI before generating clients.
+
+Financial/account mutations require an Idempotency-Key and documented scope,
+body-fingerprint comparison, expiry, and conflict behavior.
+The server derives account identity from verified authentication, not a client
+supplied account_id it blindly trusts.
+
+Logical database entities:
+accounts; account_identities; sessions; devices; device_pairs; product_catalog;
+provider_products; purchase_intents; provider_purchases; provider_transactions;
+subscriptions; entitlement_grants; entitlement_snapshots; offline_issuances;
+provider_events; processing_outbox; reconciliation_runs; refunds;
+compatibility_versions; consent_records; support_tickets; audit_events;
+resellers; referral_attributions; commission_entries; payout_requests.
+
+Create only the tables needed for the active phase. These names describe
+responsibilities, not a requirement to create one service per table.
+
+Database rules:
+- Opaque IDs, foreign keys, explicit uniqueness, and useful query indexes.
+- Integer minor units plus currency; no floating-point money.
+- UTC timestamps; distinguish event time, received time, processed time.
+- Immutable transaction/adjustment facts; reversible state projections.
+- Unique provider/environment/external transaction identity.
+- Transactional outbox for verification/grant/ack work where needed.
+- No secrets or communication content in generic JSON blobs.
+- Encrypt necessary provider evidence and restrict access/retention.
+- Parameterized queries, bounded pools, timeouts, and migration ownership.
+- Forward-compatible expand/contract migrations for live financial data.
+
+Verification transaction:
+Validate external purchase -> atomically record deduplicated financial facts and
+grant/projection -> queue required provider acknowledgment -> return current
+entitlement -> retry acknowledgment safely. Preserve enough state to recover
+from a crash at each boundary without granting twice or losing a paid purchase.
+
+No production secret in .env.example, source, Docker layers, mobile binaries,
+frontend bundles, screenshots, or Claude progress reports.
+
+===============================================================================
+25. STORE BILLING AND PAYMENT VERIFICATION
+===============================================================================
+
+Android flavors:
+bazaar, myket, googleplay, direct, development.
+Each production flavor includes only the appropriate billing adapter/dependencies.
+Keep debug/helper experiments in separate nonrelease source sets and artifacts.
+Verify merged manifests and final packaged SDKs, not only Gradle declarations.
+
+Decide package/signing strategy by ADR before immutable store registration:
+Shared package/signature may permit store crossover; distinct packages may permit
+duplicate installations. Define migration, installed-source detection, receipt
+ownership, and user guidance. Never assume either strategy is consequence-free.
+
+ClientBillingProvider contract:
+queryProducts; launchPurchase; observePurchaseUpdates; queryOwnedPurchases;
+restore; openManageSubscription; forwardEvidenceForVerification; and only the
+client-side finish/acknowledgment operations that the provider requires.
+
+ServerPurchaseVerifier/Reconciler contract:
+verifyEvidence; fetchAuthoritativeStatus; processNotification; reconcile;
+recordFinancialFacts; scheduleProviderAcknowledgment; and server-side
+consume/acknowledge operations where the provider supports and requires them.
+Provider credentials/private signing keys never enter the mobile interface or
+binary. Keep these contracts in separate modules and security boundaries.
+Provider adapters keep provider-specific behavior; business state is normalized.
+MockBillingProvider exists only in explicitly labeled development/test builds.
+
+Product types:
+AUTO_RENEW_SUBSCRIPTION
+NON_RENEWING_TERM_PASS
+NON_CONSUMABLE_UNLOCK
+CONSUMABLE              only if a real supported use case is later approved
+TRIAL                   app-managed or store-managed, clearly distinguished
+
+A monthly entitlement is not necessarily automatic recurring billing.
+Only offer a product type when the provider and account support its intended
+renewal, restoration, expiry, and refund semantics. Do not disguise expiring
+access as a permanent unlock or consume a permanent purchase to sell it again.
+
+Apple:
+Determine the actual applicable cross-platform payment model before production
+paywall work. Use StoreKit 2 where required. The paid-web-tool companion exception
+is not an automatic exemption for this product, and regional purchase-link rules
+must be checked for the actual storefront. Device-pairing QR codes must not
+become an undeclared payment-unlock workaround. [S11]
+
+Google Play:
+Use its supported billing integration and current server verification interfaces.
+Handle pending purchases and distinct subscription states. Store acceptance of
+SMS/call permissions is a separate gate from successful billing integration.
+[S12, S23, S24, S25]
+
+Cafe Bazaar:
+Use official Poolakey/current official integration. Validate subscription/product
+behavior and server verification from current accessible documentation and the
+real developer account. Public SDK subscription methods do not settle every
+commercial renewal detail. Never invent a verification URL or response schema.
+[S13, S14, S16]
+
+Myket:
+Use the current official native Android SDK/docs for this Kotlin app. Current
+native materials include subscriptions; older wrapper samples are not proof
+that the native store lacks them. Verify account/product availability and
+server behavior before enabling a paid SKU. [S15]
+
+Direct distribution:
+Use an appropriate authorized payment provider only for that channel and any
+other explicitly permitted flow. Do not route store builds through a hidden
+external checkout. Verify merchant eligibility, country/currency support,
+settlement, refunds, and taxation with current provider documentation.
+Do not reuse another product's merchant account automatically.
+
+Verification:
+- Authenticate the user and bind a purchase intent to the expected product/context.
+- Treat client success as a request for verification, not final authority.
+- Verify package/bundle, product, environment, transaction identity, status,
+  ownership/account association where supported, and expiry/revocation.
+- Use provider-documented signed data/server API checks.
+- Reject sandbox receipts in production and production secrets in test jobs.
+- Store transaction identifiers with uniqueness; protect purchase tokens.
+- Distinguish original subscription lineage from renewal transaction identity.
+- Reused receipt claims must not create new independent entitlements.
+
+Lifecycle is modeled with separate state machines, not one overloaded enum:
+Payment attempt: CREATED, PENDING, APPROVED, DECLINED, CANCELED.
+Transaction processing: RECEIVED, VERIFICATION_PENDING, VERIFIED, GRANT_RECORDED,
+ACKNOWLEDGMENT_PENDING, FINISHED, RECONCILIATION_REQUIRED, REJECTED.
+Subscription projection: ACTIVE, CANCELS_AT_PERIOD_END, GRACE, HOLD, PAUSED,
+EXPIRED, REVOKED, as supported by the provider.
+Entitlement projection: TRIAL, ACTIVE, OFFLINE_GRACE, EXPIRED, REVOKED.
+Refunds/adjustments are immutable financial events with their own provider status.
+Providers do not all expose identical transitions. Derive access from current
+verified facts, not from a canceled checkout or the last notification received.
+
+For a cancellation, preserve paid-through access where the provider indicates
+it remains valid. Cancellation, expiry, refund, and revocation are different.
+Out-of-order notifications cannot revive an already revoked purchase without
+authoritative evidence. Fetch current provider state when needed.
+
+Apple integration should handle verified transactions, updates, current
+entitlements, finishing, restoration, and signed server notifications. [S26, S27]
+Google/other acknowledgments or consumption must obey actual documented product
+semantics and deadlines; pending payment is not a delivered purchase.
+
+Restore:
+Work after reinstall and on a replacement phone. Reconcile store ownership and
+app-account ownership without silently transferring someone else's purchase.
+Show an existing entitlement before offering a duplicate purchase on the other
+phone. Handle overlaps and explain how to manage redundant subscriptions.
+
+Webhooks:
+Validate provider authentication/signatures; cap payload size; persist an event
+ID; deduplicate; enqueue bounded work; return documented responses; retry with
+backoff; alert on dead-letter/reconciliation backlog. IP checks alone are not
+signature verification.
+
+Price display:
+Use actual localized store product metadata for the checkout price. An admin
+catalog cannot override what the store will charge. Detect mismatch, refresh,
+and ask for fresh confirmation if the final amount changes.
+
+===============================================================================
+26. ENTITLEMENTS, OFFLINE USE, TRIALS, AND DEVICE CHANGES
+===============================================================================
+
+Separate:
+Pairing identity: who can communicate locally.
+Account identity: who controls the commercial account.
+Store purchase: what a provider verified.
+Entitlement: which product capabilities/time span the account may use.
+Device assignment: which authorized pair currently consumes a licensed seat.
+
+One customer's valid purchase should not require buying again on the second
+phone for the same eligible entitlement. Implement this within the applicable
+store rules rather than using a hidden cross-platform activation loophole.
+
+Signed offline entitlement:
+Use a reviewed signature/token format/library with issuer, audience, schema,
+key_id, entitlement_id, account/pair binding, product capabilities, issued_at,
+not_before, valid_until, entitlement_revision, and explicit offline/grace bounds.
+Validate all claims and binding, not signature alone.
+License-signing keys remain server-side and separate from pairing keys.
+Plan public-key rotation and recovery from a compromised signing key.
+
+Initial proposed policy for testing, not final marketing:
+- Compatibility diagnostics and pairing are available without payment.
+- Trial: seven days, started by an explicit eligible action after compatibility
+  succeeds; an app trial and a store introductory offer are separate concepts.
+- Paid subscription license: refresh opportunistically online, with a bounded
+  signed offline lease (initial experiment: up to seven days).
+- Normal lease must not extend beyond verified paid-through access unless an
+  explicit documented service-outage grace policy permits it.
+- An illustrative outage grace up to 72 hours may be evaluated; do not silently
+  equate it with free renewal. Final rules require an ADR and product copy.
+- Lifetime, if ever offered, needs separate durable offline/recovery semantics.
+
+The exact offline duration is a product/risk decision. If extended offline
+operation is essential to the target market, revise the policy before launch.
+Never advertise unlimited offline use while implementing periodic hard expiry.
+
+Time:
+Use last verified server time plus monotonic elapsed time where meaningful.
+Handle reboot, manual clock change, timezone/DST, restore, and long disconnection.
+Suspicious rollback triggers a clear revalidation/recovery path with a defined
+grace, not deletion of paid data. Do not claim universally tamper-proof time.
+
+Revocation:
+Online clients can learn new state promptly; an offline client may retain access
+until its signed allowance expires. State this bounded delay explicitly.
+Immediate global revocation and indefinite offline use cannot both be promised.
+
+Expiry/outage behavior:
+- Do not terminate an already active carrier call merely because a license expires.
+- Preserve its entire already-authorized audio bridge and end-call controls until
+  the call ends normally. Do not leave the carrier connected while deliberately
+  cutting iPhone audio for a billing event. This does not override a user's
+  immediate disconnect/unpair, an actual permission loss, or a security failure.
+- Apply eligibility checks to new paid actions under the documented policy.
+- Preserve native Android calling, diagnostic access, local export/deletion,
+  restore, subscription management, and support.
+- Show a verification outage separately from a verified expired entitlement.
+- No rapid repeated backend refresh loop during a regional outage.
+
+Device transfer:
+Require authenticated account recovery/purchase ownership and new local pairing.
+Revoke the previous license assignment according to documented offline bounds.
+Do not export old pairing private keys or secretly authorize a new peer.
+Use a reasonable anti-abuse policy without permanently trapping legitimate
+customers after replacing a broken/lost phone.
+
+Trial abuse:
+Use proportionate server/account/store signals and clear limits. Do not collect
+IMEI, contacts, call logs, or unrelated device fingerprints to police trials.
+Accept that perfect offline anti-abuse is not achievable under this design.
+
+Account deletion:
+Deleting the application account does not itself cancel a store-managed
+subscription. Show the relevant manage/cancel route and explain any remaining
+renewal before completing deletion; do not claim cancellation without provider
+evidence. Retain only justified financial records under the documented retention
+policy. Do not force indefinite account retention as a substitute for a proper
+deletion and purchase-recovery design.
+
+===============================================================================
+27. PRICING EXPERIMENTS, COSTS, AND BUSINESS METRICS
+===============================================================================
+
+These values preserve earlier discussion as DRAFT EXPERIMENTS, disabled in
+production until approved. They are not competitor price facts or demand evidence.
+
+Iran, display unit toman:
+Monthly: 149,000
+Quarterly: 349,000
+Annual: 990,000
+Lifetime: 1,990,000 — deferred; do not launch by default.
+
+Global, USD:
+Monthly: 3.99
+Annual: 24.99
+Lifetime: 49.99 — deferred.
+
+Turkey, TRY:
+Monthly: 149
+Annual: 999
+Lifetime: 1,999 — deferred.
+
+Initial launch recommendation:
+One clearly explained monthly option and one annual option where the store
+supports them, plus free compatibility testing and a defined trial.
+Avoid a large menu before real willingness-to-pay and retention evidence.
+Keep quarterly/lifetime entries in the experiment registry, not a forced paywall.
+
+Currency safety:
+- Store financial amounts as integer minor units with explicit currency and
+  provider amount-unit metadata.
+- 149,000 toman corresponds to 1,490,000 rial.
+- USD 3.99 corresponds to 399 cents; TRY 149 corresponds to 14,900 kurus.
+- IRT/toman, when used internally, is a labeled display/accounting convention;
+  do not pass it as an ISO currency code to an API expecting IRR.
+- Use provider-documented units, rounding, tax inclusion, and displayed price.
+- Test tenfold rial/toman errors and hundredfold major/minor-unit errors.
+
+Do not hardcode a 15% or 30% commission as the current rate for any store.
+Record each provider's actual agreement, program, country, tax treatment, and
+settlement behavior before modeling net proceeds.
+
+Business metrics:
+Compatible activation: a pair completed the defined compatibility flow.
+Trial activation: an eligible trial actually began.
+Trial conversion: paid users / eligible started-trial cohort.
+Retention: clearly defined repeat active/renewing cohort metric.
+Refund rate: refunds / paid transactions for a defined cohort/window.
+Support burden: support minutes per payer and per failed setup.
+MRR: normalized value of active recurring subscriptions under a stated method.
+Lifetime sales and one-time passes must not be mislabeled recurring revenue.
+
+Because the app works locally, the server cannot observe every active session.
+Label backend-observed activity accurately. Optional aggregate telemetry must
+not compromise the private/offline architecture to make a dashboard look complete.
+
+Unit economics:
+Contribution per payer =
+collected price
+- applicable tax
+- store/payment fees
+- refunds/chargebacks
+- agreed reseller/referral cost
+- incremental support
+- attributable service cost.
+
+Marketing acquisition cost and fixed development/operations cost remain separate
+inputs to profitability. Lower audio-server cost does not mean support or
+distribution is cheap. Revenue scenarios are arithmetic, not forecasts.
+
+Track native-currency totals. Show converted estimates only with rate source,
+date, and method. Do not mix TRY/IRR/USD amounts in one unexplained total.
+
+===============================================================================
+28. ADMINISTRATION, SUPPORT, RESELLERS, AND WEBSITE
+===============================================================================
+
+Start with a small admin application that can support real customers.
+Do not build an elaborate control center before core mobile acceptance.
+
+Roles:
+support_readonly; support_license_limited; finance; release_manager; super_admin.
+Use least privilege, MFA, server-side authorization, and recent authentication
+for sensitive changes. No hidden user impersonation.
+
+Admin views:
+- Account and verified purchase/entitlement state.
+- Assigned device pair and sanitized compatibility facts.
+- Trial/subscription/term-pass status.
+- Provider transaction/reconciliation status.
+- Refund/revocation requests and their actual provider result.
+- Product/SKU catalog and draft regional pricing.
+- App version adoption from consented/necessary metadata.
+- Support cases and reviewed diagnostics.
+- Signed compatibility releases.
+- Audit history.
+
+Admin mutations:
+Require actor, reason, target, before/after state, idempotency when relevant,
+and an immutable audit entry. Manual grants are explicit adjustments, not edits
+to historical paid transactions. Refund/payout execution needs the corresponding
+authorized financial action, not merely an enabled button.
+
+No administrator or reseller sees SMS, OTPs, contact lists, call audio, or private
+call history. Diagnostics cannot serve as a backdoor to those data.
+
+Resellers — later phase:
+- Separate accounts/permissions for mobile retailers.
+- Transparent referral link/code and defined attribution window.
+- No hidden device fingerprinting or forced contact upload.
+- Dashboard only for the reseller's own attributed business.
+- Commission ledger, statement export, payout request, and refund adjustment.
+- No ability to pair a customer's phones without visible local consent.
+- Verify store rules before using referral/discount mechanisms inside apps.
+
+Commission experiment:
+20% was an earlier suggestion, not an approved operating expense.
+Specify the exact base, e.g. settled revenue excluding tax/refunds, with an
+explicit decision about store-fee treatment.
+States: PENDING, ELIGIBLE, APPROVED, PAYABLE, PAID, REVERSED.
+Use append-only adjustments for refunds and a defined reserve/payout schedule.
+Never auto-pay from development tests.
+
+Support flow:
+Identify version/configuration -> reproduce with sanitized steps -> distinguish
+OS restriction, permission issue, transport fault, billing issue, and product
+defect -> provide verified fix or honest limitation -> track resolution.
+Do not advise blanket security/battery disablement as the default answer.
+
+Public website:
+Original brand; clear two-device explanation; actual compatibility; setup guide;
+accurate offline limitations; store links; pricing where permitted; privacy;
+terms; refunds; support; account deletion; security contact; release notes.
+Use Persian/English initially and add verified translations per market.
+
+Website claims must be generated from the release's verified capabilities.
+No fabricated reviews, unsupported device counts, user totals, "bank-grade"
+labels, zero-latency promises, or guaranteed store acceptance.
+
+Brand/domain:
+Simora, Simvia, DuoLink, Callivo, Simivo, Duoza, SimBridge, and Telora were only
+unverified ideas. Use the neutral codename until domain/trademark/app-name
+availability is checked and the owner chooses. No registration or purchase is
+authorized merely by including the names here.
+
+===============================================================================
+29. INFRASTRUCTURE, DEPLOYMENT, BACKUPS, AND OPERATIONS
+===============================================================================
+
+Keep local, staging, and production environments separate.
+Use synthetic data and provider sandboxes outside production.
+Deployment must not share WebYar/Respok databases, secrets, app identities, or
+automatic deployment pipelines by default.
+
+Initial service topology:
+HTTPS edge/reverse proxy; Go API/job runner; PostgreSQL; optional static web
+hosting; protected metrics. Add components only for a concrete measured need.
+Use Docker definitions compatible with the chosen Coolify deployment if selected.
+
+Operational requirements:
+- Nonroot containers where practical; minimal images; pinned dependencies.
+- Health/readiness checks, graceful shutdown, restart/backoff policy.
+- DB connection limits, query timeouts, bounded worker concurrency.
+- Per-environment secrets and least-privilege provider/database credentials.
+- TLS with normal validation and certificate renewal monitoring.
+- No publicly exposed database, Docker socket, debug port, or metrics endpoint.
+- Request-size/rate limits and protection of admin routes.
+- Logs with retention/redaction; no unlimited debug tables or append-only noise.
+- Provider-event backlog visibility and safe replay/reconciliation.
+
+Regional reachability:
+Measure required activation/restore/payment endpoints from intended markets and
+networks. Local calling/SMS must remain independent of internet availability
+within the published entitlement policy. Do not assume a foreign SaaS endpoint
+is reliably reachable in Iran or that a domestic endpoint is globally sufficient.
+Choose hosting after measurements; do not automatically order a server.
+
+Monitoring:
+API errors/latency; purchase-verification failures; notification backlog;
+unacknowledged purchases; entitlement issuance errors; database health; backup age;
+storage growth; queue saturation; deployment errors.
+Prometheus/Grafana are candidates if they fit existing operations, not mandatory
+complexity for a tiny pilot. Redacted alerts need an owner and a runbook.
+
+Backups:
+Encrypted backups with separate access; defined retention; key recovery;
+restore drill into isolated infrastructure; verify financial ledger and
+entitlement reconciliation after restore.
+After a database restore, place financial processing behind a reconciliation
+barrier: reconstruct missing provider events, transaction uniqueness, grants and
+outbox/acknowledgment state before issuing new grants, acknowledgments, or payouts.
+Use protected durable receipt/event evidence and appropriate database recovery
+mechanisms to cover the financial loss window. Prove recovery of previously
+consumed purchases if that product type is ever used; they may not be recoverable
+from a simple client-owned-purchases query. Do not silently grant them again.
+Set explicit RPO/RTO after assessing pilot needs. Provisional goals such as a
+24-hour maximum data-loss window and four-hour recovery must not be advertised
+or accepted without a tested backup schedule and business review.
+Financial records may require a much tighter RPO than nonfinancial diagnostics;
+the 24-hour example is not acceptance for losing paid transaction facts.
+
+Deployments:
+Build immutable artifacts -> validate config/migrations -> take required backup
+-> deploy staging -> run relevant smoke/sandbox checks -> prepare production
+change/rollback -> obtain any missing release authorization -> deploy/verify.
+
+Rollback:
+Roll back application code without erasing settled financial facts.
+Use compatible migrations or a forward fix. Never restore an old database over
+new transactions as a routine rollback.
+Feature switches may conservatively disable a broken paid action with clear
+communication; they cannot silently add privileges or change privacy promises.
+
+Incident runbooks:
+Provider outage; duplicate-notification storm; wrong price; bad compatibility
+catalog; compromised signing key; account takeover; failed release; database
+recovery; regional connectivity outage; rising call/SMS failure; privacy leak.
+Each runbook names detection, containment, customer impact, recovery, and
+evidence preservation. Actual external communications require authorization.
+
+===============================================================================
+30. TEST STRATEGY, DEVICE MATRIX, AND ACCEPTANCE EVIDENCE
+===============================================================================
+
+Tests verify meaningful behavior and risk. Avoid low-value tests that merely
+repeat implementation constants or make screenshots stand in for functionality.
+
+Layers:
+L1: pure domain/state-machine/unit tests.
+L2: parser, cryptographic interop, property/fuzz and protocol tests.
+L3: native integration tests with controlled OS/test adapters.
+L4: real Android+iPhone pair tests.
+L5: three-device real cellular/SMS tests.
+L6: store sandbox/backend integration and recovery tests.
+L7: usability, endurance, battery, and release-candidate checks.
+
+A higher layer cannot be marked passed by a lower-layer substitute.
+Keep expected failures/skips explicit, with reason and required environment.
+
+Initial device strategy:
+First test the owner's actual available Android and iPhone; record exact models.
+Do not assume a phone mentioned previously is still available or a particular
+model. Add one mainstream Samsung and one Pixel/Xiaomi configuration based on
+pilot demand and hardware availability. Expand to Redmi, OnePlus, Nothing and
+additional iPhones only after funding/availability and test priorities are known.
+
+Support matrix axes:
+manufacturer/model; OS/build; app versions; target SDK; carrier/network;
+SIM/eSIM/dual-SIM; transport; permissions/roles; helper status; audio accessory;
+foreground/background/lock/reboot state; public-internet availability.
+Use risk-based representative combinations, then explicitly enumerate the
+configurations actually supported. Do not claim the entire Cartesian product.
+
+Minimum executable scenarios:
+
+QA-001 Pairing success:
+Pair the intended physical devices. Both display the confirmed peer; exchange
+authenticated test data; restart apps and reconnect without silently re-pairing.
+
+QA-002 Wrong peer/QR:
+Use expired QR, wrong device, altered identity and canceled consent. No trusted
+pair or sensitive operation results; temporary material is cleared.
+
+QA-003 Replay/downgrade:
+Replay prior-session records and propose unsupported lower security/version.
+Reject safely; no SMS/call action; bounded diagnostic output.
+
+QA-004 Parser abuse:
+Truncate/corrupt length, tag, enum, fragmentation and oversized payload.
+No crash, side effect, or allocation beyond configured limits.
+
+QA-005 Duplicate SMS:
+Deliver the same authenticated operation repeatedly across transport reconnect
+and process restart. At most one automatic modem submission; stable journal.
+
+QA-006 Ambiguous SMS crash:
+Inject failure just before submission and just after submission before durable
+result. Distinguish safe-not-submitted from OUTCOME_UNKNOWN; never auto-resend
+the ambiguous case.
+
+QA-007 Multipart:
+Send synthetic Persian/Turkish/emoji messages with multiple segments and a
+controlled failed/missing callback. Show partial/unknown results accurately.
+
+QA-008 SIM mutation:
+Remove/change the selected SIM while a command is queued. No silent use of
+another billed SIM; require renewed valid selection.
+
+QA-009 Role/permission revocation:
+Revoke SMS/call/Bluetooth permission at execution time. Stop the affected path
+and do not auto-execute the old command after regrant.
+
+QA-010 Call race:
+Answer/end from both devices, caller hangs up during accept, then a second call
+arrives. Old call actions never affect the new call.
+
+QA-011 Outgoing duplicate:
+Drop the response after dialing and reconnect. The gateway does not place a
+second call. Recover actual current state or show uncertainty.
+
+QA-012 Real downlink/uplink:
+Run the three-device isolated-acoustics procedure from Section 19. Record each
+direction separately; failure of either blocks full-calling claims.
+
+QA-013 Audio routes:
+Test earpiece/speaker/AirPods microphone and output, mute, disconnection and
+sample-rate changes during real calls. No hidden Android microphone leakage.
+
+QA-014 Lifecycle:
+Execute every applicable state from Section 20. Record incoming event delivery,
+app execution, call presentation, and working audio separately.
+
+QA-015 Offline:
+Disable public data paths while preserving Android cellular service. Verify
+the exact supported BLE/LAN mode and current entitlement behavior. Distinguish
+offline operation from offline setup and no-router operation.
+
+QA-016 Recovery after reboot:
+Before/after first unlock, both phone orders, lost Bluetooth authorization,
+helper absence if relevant. Show actual unavailable state and safe recovery.
+
+QA-017 Network route change:
+Disconnect/rejoin LAN, change subnet, enable VPN, apply AP isolation, toggle
+hotspot. No private cloud fallback, duplicate command, or unbounded retry.
+
+QA-018 Session migration:
+After both transports independently pass, migrate under controlled loss.
+Preserve identity/command dedupe and measure media gap.
+
+QA-019 Privacy canaries:
+Search every diagnostic/log/export/backup/backend payload for seeded synthetic
+private content and secrets. Unexpected leakage fails acceptance.
+
+QA-020 Unpair/data deletion:
+Unpair while connected and while peer is offline; reject old keys; cancel queued
+actions; verify local purge without falsely claiming remote deletion.
+After a cache purge, replay a previously submitted operation and verify it cannot
+execute again. After a full journal deletion, verify old authorization is invalid
+and fresh pairing/approved epoch recovery is required.
+
+QA-021 Storage failure:
+Full disk/database migration interruption/key loss. No false "sent", no repeated
+side effect, no plaintext fallback, and a recoverable error path.
+
+QA-022 Purchase authenticity:
+Wrong product/package/environment/signature/account, reused token and concurrent
+verify requests. No unauthorized or duplicate grant.
+
+QA-023 Pending purchase:
+Pending -> approved after app termination; canceled/declined; provider outage.
+Do not grant on pending status; recover a verified paid purchase.
+
+QA-024 Purchase lifecycle:
+Renew, cancel, paid-through, grace, hold, refund, revoke, recover; repeated and
+out-of-order notifications. Match current authoritative provider state.
+
+QA-025 Acknowledgment crash:
+Crash between durable grant and finish/acknowledgment. Retry safely without
+duplicate grants or losing track of the required provider operation.
+
+QA-026 Restore/account mismatch:
+Reinstall, replace phone, change store account/app account, overlap plans.
+No double charge or silent transfer to the wrong account.
+
+QA-027 Offline entitlement:
+Clock backward/forward, reboot, expired lease, outage grace, online refund while
+peer remains offline. Behavior matches the published offline bound.
+
+QA-028 Currency:
+Rial/toman, USD cents, TRY kurus, zero/negative/overflow, tax, changed checkout
+price, partial refund, and commission reversal.
+
+QA-029 Accessibility/localization:
+Large text, screen reader, RTL, long content, dark mode, keyboard and errors.
+No unreadable price/number/OTP ordering.
+
+QA-030 Release isolation:
+Production binaries contain no mock billing, helper experiment, debug endpoint,
+test keys, alternate store SDK, or sensitive fixture data.
+
+QA-031 Backup/rollback:
+Restore an isolated backend backup and replay verified provider facts. Preserve
+financial uniqueness and entitlements; do not roll back settled facts.
+
+QA-032 Native emergency and service-code guards:
+Use mocked/platform test fixtures only. Ordinary remote execution rejects
+emergency/service-code paths and points to the appropriate native flow.
+Never use a live emergency number as a test destination.
+
+Evidence record format:
+{
+  "evidence_id": "EV-unique-id",
+  "requirement_ids": ["QA-012", "G2-MEDIA"],
+  "status": "DEVICE_VERIFIED | FAILED | BLOCKED",
+  "source_commit": "actual commit",
+  "build_ids": {"android": "actual", "ios": "actual"},
+  "configuration_id": "sanitized exact configuration",
+  "environment_kind": "physical | simulator | host | sandbox",
+  "started_at_utc": "actual timestamp",
+  "procedure": "versioned procedure path",
+  "sample_count": 0,
+  "expected": "specific outcome",
+  "observed": "actual outcome",
+  "limitations": [],
+  "artifacts": ["sanitized paths"],
+  "operator": "responsible tester"
+}
+
+This is a schema example, not an executed result. Do not leave fake commit/time
+values in accepted evidence. Screenshots/recordings require consenting test data.
+
+===============================================================================
+31. PERFORMANCE, RELIABILITY, AND BATTERY MEASUREMENT
+===============================================================================
+
+All numbers below are proposed engineering targets, not marketing guarantees.
+Define conditions and sample size before interpreting a result.
+
+Pairing:
+Target median under 15 seconds for the measured pairing exchange after both
+apps are ready and required permissions are already granted.
+Measure total first-time onboarding separately, including human permission/QR
+actions. Do not advertise 15-second setup based only on the radio handshake.
+
+Reconnection:
+Target under 5 seconds in eligible active/recoverable states with radios enabled
+and devices in range. Report states where the OS cannot meet this target.
+Define start event (availability restored) and end event (authenticated READY).
+
+SMS:
+Target under 1 second for local event transfer in an active connection.
+Carrier delivery time is separate. Do not label local UI update latency as
+end-to-end carrier SMS delivery.
+
+Incoming-call signaling:
+Initial target under 2 seconds from Android-observed ring to supported iOS
+presentation in the specified lifecycle state. Record missed events as failures,
+not as absent latency samples.
+
+Audio:
+Initial target added local bridging delay under 150 ms under defined conditions.
+Separate codec, buffering, transport and device pipeline from carrier latency.
+One-way latency cannot be measured by subtracting unsynchronized phone clocks.
+Use a validated synchronized/common-time or loopback/acoustic measurement method,
+explain asymmetry, and do not assume RTT/2 is always correct.
+
+Battery:
+Initial target less than five percentage points additional idle drain in 24 hours
+relative to a matched baseline. Match radio signal, display state, temperature,
+OS settings, background apps and battery health; repeat runs.
+Report measurement uncertainty and actual energy where available.
+BLE branding does not prove low battery usage.
+
+Endurance:
+Progress from short fault-focused runs to 24 hours and then 72 hours on supported
+configurations. Record disconnects, recovery, queue/memory growth, crashes,
+missed events, unknown commands, battery, and user interventions.
+Elapsed time alone is not a pass.
+
+Crash-free target:
+Above 99.9% sessions is a later population metric, with a defined session and
+denominator. A handful of lab runs cannot establish this rate.
+
+Statistics:
+Record total attempts, successes, failures, sample count, duration and conditions.
+Report median/p95/p99 only when the sample is adequate and methodology defined.
+Preserve failed samples and censoring rules. Do not optimize by excluding the
+hardest configurations after the fact without revising the declared support set.
+
+Resource measurements:
+CPU, memory growth, wakeups, scan duty cycle, codec load, media queue age,
+throughput, reconnect count, bytes retransmitted, thermal state.
+Profile before adding C++, more services, or a complex adaptive algorithm.
+
+===============================================================================
+32. CI, PACKAGING, SIGNING, AND SOFTWARE SUPPLY CHAIN
+===============================================================================
+
+Build reproducibility:
+- Pin toolchains/dependencies and retain lockfiles.
+- Document Android JDK/Gradle/AGP/Kotlin compatibility and Xcode/Swift versions.
+- Generate protocol bindings deterministically.
+- Maintain separate development/sandbox/release configuration.
+- Build iOS targets on an actual supported macOS/Xcode runner.
+- Report unsupported host builds as blocked, not successful compilation.
+
+Proposed script contracts, implemented when their phase exists:
+scripts/doctor.sh
+scripts/generate-protocol.sh
+scripts/check-protocol-compatibility.sh
+scripts/test-protocol.sh
+scripts/build-android.sh <flavor> <debug|release>
+scripts/build-ios.sh <simulator|device> <debug|release>
+scripts/test-backend.sh
+scripts/package-support-fixtures.sh
+scripts/release-check.sh <channel>
+
+Scripts must validate prerequisites, fail with useful exit codes, avoid printing
+secrets, and document which commands contact providers or require signing.
+These names are planned interfaces, not a claim that the scripts already exist.
+
+CI stages:
+1. Source/format/static checks for touched modules.
+2. Protocol schema/interop/negative tests.
+3. Relevant native host/unit builds and tests.
+4. Backend database/financial integration tests when implemented.
+5. Web/admin accessibility/auth checks when implemented.
+6. Dependency/license and secret scanning.
+7. Release-only packaging/signing after protected approval rules.
+
+Untrusted pull-request code never receives signing keys, store credentials,
+production secrets, or privileged deployment tokens.
+Cache dependencies without caching private signing material.
+
+Native libraries:
+Inventory Opus, database encryption and any audio dependencies.
+Verify supported architectures, linker settings, symbol packaging, licenses,
+and Android 16 KB page-size compatibility where applicable. Recheck current
+store deadlines rather than copying a date into a permanent assumption. [S34]
+
+Android release:
+Correct applicationId/versionCode/versionName; channel-specific SDK/manifest;
+signed artifact; debug disabled; current target requirements; shrinking rules
+tested; no accidental permission increase; update/install compatibility verified.
+
+iOS release:
+Correct bundle identifier/team/capabilities; usage descriptions; background modes;
+privacy manifests where required; release configuration; archive validation;
+symbols/crash diagnostics; TestFlight package when authorized.
+
+Signing ownership:
+Keys/accounts remain controlled by the owner. Document backup, access, renewal,
+and rotation without including secret values. Never create an irreversible
+store identity with an unapproved temporary brand/package.
+
+Artifact manifest:
+Filename, platform/flavor, version/build, commit, toolchain, SHA-256, signing
+identity reference without secret material, associated test evidence, and known
+limitations. Do not label an unsigned development build a production release.
+
+===============================================================================
+33. STORE SUBMISSION AND DISTRIBUTION
+===============================================================================
+
+Recheck current policies shortly before submission and after a material change.
+Code completion does not equal store approval.
+
+For each store record:
+Developer/merchant eligibility; legal entity; country and settlement support;
+app name/package/signing; target/build SDK; billing product support; permission
+requirements; privacy disclosures; account deletion; testing/review requirements;
+regional purchase links; subscription/cancellation/refund copy; support contact;
+status and evidence.
+
+Android restricted permissions:
+Select the minimal documented permission route and explain the actual core
+cross-device use case. Complete any required declaration and reviewer evidence.
+A user runtime grant is not a store-policy exception approval. [S12]
+
+iOS:
+Review the actual call/background behavior and payment model together.
+Do not hide a helper dependency, unsupported lock-screen state, or cross-platform
+unlock behavior. Use APIs and background capabilities for their intended purpose.
+[S11]
+
+Account deletion:
+Implement an accessible deletion flow and explain what financial records must
+remain, what subscriptions are managed externally, and what local phone data is
+separate. Verify current platform deletion requirements. [S35]
+
+Reviewer package:
+- Product purpose and intended audience.
+- Supported hardware/OS and two-device setup.
+- Exact permission/role steps.
+- Actual media path and helper/accessory requirement if applicable.
+- Review credentials with no personal data, when an account is needed.
+- Reproducible functional steps and known restrictions.
+- Real screen recording when required.
+- Billing/restore explanation and privacy/data-flow description.
+
+A labeled demonstration mode may explain hardware-dependent UI, but must not
+special-case reviewers into fabricated success or conceal unsupported production
+features. Never treat a simulated demo as the media gate.
+
+Distribution priority:
+Start with the smallest viable approved combination of Android channel and iOS
+availability. Cafe Bazaar is the first Iranian commercial candidate; Myket,
+Google Play and direct distribution follow measured need and acceptance.
+Prepare adapter boundaries for all channels without delaying core proof by
+building every store at once.
+
+Do not misuse enterprise certificates or promise public iOS distribution through
+any route without verifying its actual eligibility. Do not circumvent regional
+account/merchant restrictions with false identities.
+
+Publish only accurate screenshots, supported-language content, compatibility
+limits, pricing and renewal terms. Avoid "all Android phones", "never disconnects",
+"free calls", "zero battery drain", or unconditional "works without setup internet".
+
+===============================================================================
+34. PILOT, CUSTOMER SUPPORT, AND LAUNCH DECISIONS
+===============================================================================
+
+Run a small controlled pilot before broad advertising.
+An initial 10–20 consenting testers across the first verified configurations is
+a planning suggestion, not proof of a statistically representative market.
+
+Pilot sequence:
+1. Recruit through an authorized channel; no automatic outreach.
+2. Record consent, device configuration and support expectations.
+3. Let testers complete onboarding using the actual product guidance.
+4. Observe setup completion, capability failures and support time.
+5. Test real supported usage without collecting communication content.
+6. Validate purchase/restore with test accounts or appropriately authorized beta
+   commerce; no accidental live charges.
+7. Collect structured, privacy-safe feedback.
+8. Fix repeat failures and rerun the affected scenarios.
+
+Predeclare go/no-go criteria:
+- Every marketed feature passes on each advertised configuration.
+- No open critical security, unsafe-command or duplicate-billing defect.
+- No unexplained paid purchase loss.
+- Native fallback remains usable.
+- Compatibility failures are explained before purchase.
+- Support workload and refunds fit a sustainable contribution model.
+- Known OS lifecycle limits appear in product/setup copy.
+- Store/merchant requirements are actually satisfied.
+
+Useful pilot metrics:
+Setup completion; median onboarding time; failed setup by cause; first successful
+SMS/call; call/audio failures by state; support minutes; refund intention/reason;
+willingness to pay; actual trial conversion where lawfully measured.
+Do not substitute an optimistic installation target for these observations.
+
+Scale sequence:
+Verified small support set -> wider same-market beta -> selected additional OEMs
+-> Turkish pilot -> more countries only after evidence.
+Retailer distribution is an experiment; it can reduce onboarding friction but
+also introduce account/privacy mistakes. Provide a consent-respecting setup guide.
+
+Maintenance:
+Retest critical paths after OS/app/helper/codec changes. Publish a versioned
+compatibility list. Keep an unsupported-build response and a rollback plan.
+Support staff must not claim that a future update will solve an unproven OS limit.
+
+No guaranteed revenue or delivery-date promise is authorized by this plan.
+Estimate time/cost after each uncertainty-reducing gate and show confidence.
+
+===============================================================================
+35. IMPLEMENTATION BACKLOG AND WORK-PACKAGE CONTRACTS
+===============================================================================
+
+Convert this backlog to docs/BACKLOG.md with stable IDs, explicit dependencies,
+owner module, implementation state, verification state, and evidence.
+Do not mark a work package accepted while its required environment is absent.
+
+WP-A01 Environment and isolation
+Depends: none.
+Deliver: environment report, Git/project boundary, tool inventory, blocked inputs.
+Accept: real command outputs, no unrelated project modified, no secret exposure.
+
+WP-A02 Specification/control documents
+Depends: A01.
+Deliver: preserved master, short CLAUDE.md, STATE, BACKLOG, TRACEABILITY, RISKS.
+Accept: every P0 requirement has an owner/test path; no copied contradictory prompt.
+
+WP-A03 Current-source feasibility matrix
+Depends: A01.
+Deliver: per-capability API/privilege/store/lifecycle evidence and research ADR.
+Accept: downlink/uplink/control/wake separated; unsupported/unknown clearly named.
+
+WP-A04 Native shells/toolchain
+Depends: A01.
+Deliver: real Android/iOS project structures, diagnostics-only home, build scripts.
+Accept: available-host builds pass; unavailable builds explicitly blocked.
+
+WP-B01 Protocol/framing contract
+Depends: A02.
+Deliver: schema, limits, message families, version rules, independent fixtures.
+Accept: both languages decode agreed vectors and reject malformed bounds.
+
+WP-B02 Crypto selection/pairing
+Depends: A03, B01.
+Deliver: maintained implementation ADR, QR/identity model, secure storage.
+Accept: interoperable handshake, wrong-peer/replay/downgrade/unpair tests.
+
+WP-B03 BLE vertical slice
+Depends: A04, B01, B02.
+Deliver: physical discovery, pairing, encrypted ping/data, bounded queues.
+Accept: actual Android+iPhone evidence with Wi-Fi/public data disabled as intended.
+
+WP-B04 Reconnect and diagnostics
+Depends: B03.
+Deliver: state machine, fresh session, metrics, restoration hooks.
+Accept: interrupted transfer resumes safely without stale command replay.
+
+WP-C01 SMS permission/role route
+Depends: A03, B03.
+Deliver: selected legitimate route, receive/send prototype, SIM mapping.
+Accept: real SMS on an authorized test number; correct sent/delivery semantics.
+
+WP-C02 Telecom control
+Depends: A03, B03.
+Deliver: incoming/outgoing/answer/reject/end and authoritative revisions.
+Accept: real call control plus emergency/service-code guards; no fake media claim.
+
+WP-C03 Cellular media experiment
+Depends: A03; B03 where transport is required.
+Deliver: separate permitted downlink/uplink adapters or precise blocker evidence.
+Accept: three-device proof of both directions; prerequisites disclosed.
+
+WP-C04 iOS lifecycle experiment
+Depends: B04, C02; C03 for full-call proof.
+Deliver: versioned lock/suspend/force-quit/reboot matrix.
+Accept: promised incoming behavior and media work on the support configuration.
+
+WP-C05 Feasibility decision
+Depends: C01–C04.
+Deliver: G2-CONTROL/MEDIA/LIFECYCLE decision with supported scope and alternatives.
+Accept: physical evidence or explicit blocked/pivot decision; no commercial
+full-calling branch advances on a hypothetical audio solution.
+
+WP-D01 Durable command journal
+Depends: B01, C01, C02.
+Deliver: persisted intents/results, retry horizons, OUTCOME_UNKNOWN.
+Accept: crash/duplicate/SIM/revocation tests QA-005 to QA-011.
+
+WP-D02 Local data/synchronization
+Depends: B01, D01.
+Deliver: protected caches, paging, revisions, retention/deletion, contacts optional.
+Accept: corruption/key-loss/history-gap/backup/privacy checks.
+
+WP-D03 Supported media hardening
+Depends: C05 pass for media.
+Deliver: codec/route/latency/error pipeline on the proven access mechanism.
+Accept: actual two-way calls with route changes and interruption recovery.
+
+WP-D04 Additional transport
+Depends: B04; measured need and ADR.
+Deliver: one L2CAP/local-IP adapter; Aware only as a separate later experiment.
+Accept: authenticated path binding, denial handling, bounded load and fallback.
+
+WP-D05 Reliability/endurance
+Depends: D01 and D02; D03 only for an approved calling/media scope; D04 if in scope.
+Deliver: lifecycle recovery, battery/latency reports, 24/72-hour results.
+Accept: G3 criteria on the declared support set.
+
+WP-E01 Native UX and onboarding
+Depends: verified capability model and C05 scope.
+Deliver: all intended screens and honest unavailable/error/permission states.
+Accept: tester can pair, diagnose, use and recover without developer assistance.
+
+WP-E02 Localization/accessibility
+Depends: E01.
+Deliver: fa/en release strings, tr/ar structure, actual language QA.
+Accept: large text/RTL/screen reader/currency tests.
+
+WP-E03 Security/privacy review
+Depends: B02, D01, D02, E01.
+Deliver: threat model, canary scans, key/revocation audit, findings/remediation.
+Accept: no unresolved release-blocking issue; G4 recorded.
+
+WP-F01 Commercial service and auth
+Depends: applicable G2, G3 and G4 passed for the approved product scope.
+Deliver: Go API, migrations, selected auth, pairs/catalog, audit.
+Accept: resource authorization, migration and recovery tests.
+
+WP-F02 First Android billing provider
+Depends: F01, current store/account policy.
+Deliver: Bazaar by default if feasible; official adapter and server verification.
+Accept: sandbox purchase/duplicate/refund/restore evidence.
+
+WP-F03 iOS commerce pathway
+Depends: F01, Apple policy ADR.
+Deliver: valid iOS purchase/access/restore design and StoreKit integration as needed.
+Accept: no hidden cross-platform unlock; provider sandbox lifecycle evidence.
+
+WP-F04 Offline entitlements
+Depends: F01–F03 for actual provider flow.
+Deliver: signing, lease/grace policy, transfer, restore, expiry UX.
+Accept: QA-026/027, active-call preservation, documented offline limits.
+
+WP-F05 Additional providers
+Depends: first provider accepted and measured channel need.
+Deliver: Myket/Google Play/direct separately, isolated flavors and policies.
+Accept: each provider independently passes its lifecycle suite.
+
+WP-F06 Admin/support
+Depends: F01–F04.
+Deliver: limited-role console, purchase inspection, support, signed compatibility.
+Accept: authorization/audit and no communication-content exposure.
+
+WP-F07 Website/reseller experiment
+Depends: G5 core accepted; commercial rationale.
+Deliver: accurate public site, optional referral/commission ledger.
+Accept: real approved content; no live payout without authorization.
+
+WP-G01 Build/release pipeline
+Depends: implemented modules.
+Deliver: protected CI, signed artifacts, manifest, source-to-build traceability.
+Accept: no debug/mock leakage and reproducible release checks.
+
+WP-G02 Store review package
+Depends: G4, G5, G01.
+Deliver: policy matrix, privacy/account deletion, screenshots/demo/reviewer steps.
+Accept: truthful completeness; submission/approval status not fabricated.
+
+WP-G03 Pilot and economics
+Depends: authorized distribution and support readiness.
+Deliver: small pilot report, defects, support/refund/contribution observations.
+Accept: G6 criteria and explicit launch decision.
+
+WP-H01 Production operations
+Depends: approved release scope and missing authorization resolved.
+Deliver: deployment, restore drill, rollback, alert ownership, support runbook.
+Accept: G7 evidence and final handover.
+
+Scheduling:
+After A01/A03, estimate remaining work packages in focused engineering effort,
+external wait time, device availability, confidence, and critical dependencies.
+Re-estimate after C05. Research uncertainty is not equivalent to coding effort.
+Do not assign a guaranteed launch date before media/lifecycle/distribution risks
+are resolved. Prefer small complete vertical slices over parallel unfinished UI,
+backend, and payment projects.
+
+===============================================================================
+36. RISK REGISTER, DECISION REGISTER, AND FINAL HANDOVER
+===============================================================================
+
+Initial release-critical risks:
+
+R01 Cellular downlink/uplink unavailable to the chosen app model.
+Trigger: no permitted reproducible media path.
+Response: block full-call commercialization; explicit OEM/accessory/scope decision.
+
+R02 iOS cannot deliver the promised offline incoming behavior in target states.
+Trigger: failed lifecycle matrix.
+Response: narrow claims/support or change architecture; never fake keepalive.
+
+R03 Store rejects permissions, helper behavior, or payment model.
+Trigger: policy conflict or actual rejection.
+Response: document specific reason and permissible redesign/distribution choice.
+
+R04 SMS/call duplicate after crash/reconnect.
+Trigger: repeated side effect or ambiguous result auto-retried.
+Response: stop affected release, fix journal/state model, run fault-injection suite.
+
+R05 Privacy leak through diagnostics/storage/SDK.
+Trigger: canary/private content reaches an unintended sink.
+Response: contain, disable affected collection, investigate, fix and retest.
+
+R06 Compatibility fragmentation and high support burden.
+Trigger: setup failures and support time exceed sustainable pilot thresholds.
+Response: reduce advertised support set, improve diagnosis, retest before expansion.
+
+R07 Offline-license promise conflicts with actual expiry/revocation.
+Trigger: paid users blocked contrary to copy or unlimited offline fraud exposure.
+Response: revise transparent policy and technical lease/grace design together.
+
+R08 Pricing/settlement/referral arithmetic loses money.
+Trigger: unit conversion, tax/fee/base error or unsustainable support cost.
+Response: freeze affected price publication, reconcile ledger, update experiment.
+
+R09 OS update breaks calls or restoration.
+Trigger: regression on a supported build.
+Response: versioned compatibility notice, conservative capability change, fix/retest.
+
+R10 Signing key/provider/admin compromise.
+Trigger: verified exposure or unauthorized mutation.
+Response: revoke/rotate using runbook; preserve financial audit and customer recovery.
+
+Owner decisions that may remain OPEN without blocking independent early work:
+D01 Final brand/domain and immutable package identifiers.
+D02 Actual first Android/iPhone/third test handset and authorized access.
+D03 Minimum supported OS after device evidence.
+D04 Acceptable production media architecture and any helper/accessory requirement.
+D05 Maximum offline period and acceptable revocation delay.
+D06 First store/merchant legal identity and permitted settlement countries.
+D07 Final launch prices/trial terms and whether lifetime is ever offered.
+D08 Authentication provider and transactional-email choice.
+D09 Hosting/region and production budget.
+D10 Support/refund policy, reseller pilot and commission base.
+D11 Public repository/open-source licensing versus proprietary distribution.
+
+Use reversible local defaults for nonblocking choices. Before a decision becomes
+irreversible, present options, evidence, tradeoffs, and the specific choice needed.
+Do not ask for every OPEN item at the beginning.
+
+Definition of a complete work package:
+Behavior implemented; relevant build succeeds; required meaningful tests run;
+device/provider evidence recorded where required; security/privacy reviewed;
+docs and traceability current; no hidden production mocks; limitations explicit.
+
+Final project handover:
+- Source repository/commit and code ownership.
+- Toolchain lock and exact clean-build instructions.
+- Android artifacts per channel and iOS archive/TestFlight status as available.
+- Protocol specification and compatibility policy.
+- Device/capability matrix with actual results.
+- All required executed test reports and remaining skipped/blocked tests.
+- Payment/restore/refund reconciliation evidence.
+- Data map, privacy/terms drafts and current policy analysis.
+- Signing/account ownership references without secret material.
+- Deployment/configuration/runbooks and tested backup restoration.
+- Known issues by severity, support guidance, and maintenance backlog.
+- Clear classification: feasibility prototype, closed beta, release candidate,
+  or generally available product according to evidence.
+
+Do not describe this project's completion as "all features finished" while any
+mandatory gate for the claimed release remains blocked.
+
+===============================================================================
+37. READY-TO-USE CLAUDE CODE EXECUTION PROMPTS
+===============================================================================
+
+These prompts are operating instructions for the same project. They do not
+replace the detailed requirements above. Start with P00. Later prompts are for
+the eligible stage or a recovery/review task, not permission to skip dependencies.
+
+Common contract for every prompt:
+Read CLAUDE.md, docs/STATE.md, relevant master sections, current backlog and gate
+evidence. Inspect the real code. Respect actual permissions and user decisions.
+Implement eligible reversible work, run meaningful checks, update evidence and
+state, and report in Persian. Do not claim an unrun check, invent an API, or
+relabel a mock as production. Ask only for the smallest genuinely blocking input.
+
+-------------------------------------------------------------------------------
+P00 — FIRST RUN: FOUNDATION, ENVIRONMENT, AND EXECUTABLE START
+-------------------------------------------------------------------------------
+
+Read this complete master specification using bounded reads until the end marker.
+First inspect the working directory, repository instructions, Git status/remotes,
+host OS, installed tools, SDKs, and authorized available devices without exposing
+secrets. Keep this project separate from all existing production projects.
+
+If this is a new isolated project, initialize appropriate local version control.
+If it is already the intended repository, preserve its history and changes.
+Do not initialize over an unrelated repository.
+
+Preserve this document as docs/MASTER_SPEC.txt. Create a concise CLAUDE.md that
+points to it and to docs/STATE.md. Create the control documents from Section 06,
+the work-package ledger from Section 35, and the initial requirement/test map.
+Do not fill evidence files with invented passing results.
+
+Verify the relevant official Android/Apple/Claude/store documentation using
+Section 38. Prioritize cellular audio access, actual call-control role, current
+iOS restoration rules, and crypto-library interoperability. Record exact
+sources, access dates, assumptions, and blocked capabilities.
+
+Create minimal native Android/iOS app projects with real build configuration,
+capability diagnostics and a small testable core. Pin compatible stable versions
+based on the inspected environment. Implement a doctor/build entry point.
+Run all builds possible on the available host; mark the rest blocked precisely.
+
+Begin WP-B01 protocol contracts and the smallest safe communication experiment.
+Do not stop after generating a directory tree or planning document. Do not start
+the commercial backend, public website, final UI, or billing integrations yet.
+
+Finish with concrete changes, commands/results, device/tool gaps, first executable
+test instructions, current gates, and the next task. Continue eligible work
+without asking for a general confirmation.
+
+-------------------------------------------------------------------------------
+P01 — SECURE BLE VERTICAL SLICE
+-------------------------------------------------------------------------------
+
+Execute WP-B01 through WP-B04 using Sections 10–13.
+Select and prove a maintained interoperable authenticated-session implementation;
+do not implement cryptographic primitives or a custom handshake.
+
+Build Android peripheral/GATT and iOS central discovery, explicit QR pairing,
+peer confirmation, encrypted bidirectional messages, bounded fragmentation,
+backpressure, current payload-size handling, diagnostics, and fresh-session
+reconnection. Add cross-platform vectors and negative parser/authentication tests.
+
+Verify unpairing, wrong-peer attempts, expired pairing material, protocol mismatch,
+replay, disconnect mid-record and resource exhaustion. Keep test data synthetic.
+
+Run on the authorized physical pair where available and document the exact
+offline radio configuration. If hardware is missing, deliver working host/native
+builds and a precise physical procedure; G1 remains blocked.
+Do not claim actual SMS, cellular audio, or background call readiness from this
+transport result.
+
+-------------------------------------------------------------------------------
+P02 — DECISIVE CELLULAR AND BACKGROUND FEASIBILITY
+-------------------------------------------------------------------------------
+
+Execute WP-C01 through WP-C05. Recheck Sections 04, 14–17, 19–20 and the current
+platform source register before choosing an API.
+
+Prove permitted SMS receive/send and call-control operations on consenting test
+lines. Separately investigate actual Android cellular downlink capture and uplink
+injection. Identify the exact access mechanism, privileges and distribution
+assumptions. Keep any authorized debug-helper experiment visibly isolated.
+
+Use the three-device procedure to prove both real cellular audio directions.
+Exclude acoustic pickup as a false positive. Test incoming/outgoing, screen
+lock/suspension, and no public data path while retaining cellular voice service.
+Treat current AccessorySetupKit conditions as a testable possibility, not a fix.
+
+Record G2-CONTROL, G2-MEDIA and G2-LIFECYCLE independently.
+If either media direction or promised lifecycle behavior cannot be established,
+write a concise evidence-backed blocker report and specific architecture/scope
+options. Continue safe independent work but do not implement full-calling
+commercialization on an assumed future workaround.
+
+-------------------------------------------------------------------------------
+P03 — RELIABLE CALLS, SMS, AND LOCAL DATA
+-------------------------------------------------------------------------------
+
+After the applicable feasibility/scope decision, implement WP-D01 and WP-D02.
+Use Sections 12–18 and test scenarios QA-005 through QA-011 plus privacy/storage
+cases as the acceptance contract.
+
+Create durable operation IDs and a gateway journal; distinguish transport ACK,
+accepted intent, modem submission, sent callback and delivery report.
+Inject crashes before/after submission and implement OUTCOME_UNKNOWN without
+automatic resending. Reject stale, changed-payload and unauthorized commands.
+
+Implement authoritative call revisions, current-call mapping, races, DTMF cleanup,
+SIM changes, emergency/service-code guards, and safe Android fallback.
+Do not redial after reconnect.
+
+Implement protected paged local synchronization, optional read-only contacts,
+retention, backup exclusions, explicit deletion and fresh-key recovery.
+Run meaningful fault/regression tests and physical checks on the declared scope.
+
+-------------------------------------------------------------------------------
+P04 — VERIFIED MEDIA AND LIFECYCLE HARDENING
+-------------------------------------------------------------------------------
+
+Require a passed G2-MEDIA for the actual mechanism being hardened.
+Implement WP-D03 and the relevant parts of WP-D05 using Sections 19–20.
+
+Keep cellular source/sink adapters separate from codec/transport and iOS audio.
+Measure real sample rates, buffering and CPU before adding native complexity.
+Implement bounded codec/jitter behavior, route transitions, mute semantics,
+interruptions, system audio-session activation and end-call cleanup.
+
+Test simultaneous speech, AirPods microphone/output, lock/suspend, native iPhone
+call interruption, radio contention, link loss and Android fallback.
+Preserve a current audio bridge through license expiry/backend outage.
+
+Do not interpret an earlier successful synthetic transport test as the required
+cellular gate. If a new OS/device configuration fails, update compatibility and
+scope instead of hiding the regression.
+
+-------------------------------------------------------------------------------
+P05 — ADDITIONAL TRANSPORTS AND MEASURED RELIABILITY
+-------------------------------------------------------------------------------
+
+Use the measured bottleneck to decide whether WP-D04 is justified.
+Implement one additional L2CAP or local-IP transport at a time, with authenticated
+channel binding, endpoint changes, bounded queues, denial handling and fallback.
+Evaluate Wi-Fi Aware only on eligible supported pairs with separate evidence.
+
+Keep the baseline route working. Initially switch between calls; enable in-call
+migration only after both routes pass independent tests and epoch/deduplication
+logic is verified.
+
+Execute the relevant lifecycle, network, battery, latency and endurance procedures.
+Report measurement definitions, failures and sample sizes. Do not claim p99 or
+99.9% reliability from a tiny sample or compare unsynchronized one-way timestamps.
+Record G3 with actual support scope and unresolved limits.
+
+-------------------------------------------------------------------------------
+P06 — PRODUCTION NATIVE UX, LOCALIZATION, AND PRIVACY
+-------------------------------------------------------------------------------
+
+Implement WP-E01 through WP-E03 using Sections 21–23.
+Build the complete native flow for verified capabilities: onboarding, permissions,
+pairing, device state, keypad/call, messages, contacts/recents, diagnostics and
+settings. Include empty/loading/error/denied/offline/unknown states.
+
+Make the compatibility check free and clear before any paid offer.
+Keep experimental or unsupported capabilities visibly unavailable.
+Complete Persian/English production strings and test RTL, mixed numbers, large
+text, screen readers, light/dark mode and keyboard overlap. Prepare tr/ar catalogs
+without falsely claiming untranslated locales are finished.
+
+Audit local keys, caches, backup behavior, logs, notifications, screenshots and
+support export with synthetic privacy canaries. Fix high-risk findings.
+Do not add cloud content processing, session replay SDKs or promotional claims.
+Record usability evidence and G4.
+
+-------------------------------------------------------------------------------
+P07 — COMMERCIAL SERVICE, BILLING, AND OFFLINE ENTITLEMENTS
+-------------------------------------------------------------------------------
+
+Confirm the mobile gates and approved product scope allow commerce.
+Implement WP-F01 through WP-F04 using Sections 24–27.
+
+Create the Go/PostgreSQL service, OpenAPI contracts, selected authentication,
+resource authorization, migrations, purchase ledger, transactional outbox and
+limited device-pair assignment. Keep communication content out of every API.
+
+Separate ClientBillingProvider from ServerPurchaseVerifier/Reconciler.
+Implement the first selected Android store adapter using current official docs.
+Implement the actual compliant iOS pathway, with StoreKit 2 as required.
+Do not assume an Android purchase is an unrestricted iPhone unlock.
+
+Verify receipts server-side and model payment attempt, transaction processing,
+subscription and entitlement separately. Handle pending payments, duplicates,
+finish/ack, refund, revoke, renewal, cancellation, restore and account mismatch.
+
+Implement signed offline entitlements, explicit lease/grace rules, account/device
+recovery and transfer. Preserve ongoing audio and end-call controls on billing
+expiry/outage. Use actual store prices and tested integer currency conversions.
+
+Run the provider sandboxes and financial edge-case suite. Missing credentials
+allow mock development but cannot pass provider verification.
+Record G5 and every still-unverified provider/account/policy condition.
+
+-------------------------------------------------------------------------------
+P08 — ADMIN, DISTRIBUTION, AND OPERATIONS
+-------------------------------------------------------------------------------
+
+Implement eligible WP-F05 through WP-G02 using Sections 28–33.
+Add other billing channels one at a time, with isolated dependencies and independent
+sandbox evidence. Build a minimal role-restricted admin/support system.
+Add website/reseller work only after core commerce and its economics are understood.
+
+Prepare protected CI, release signing, artifact manifests, store metadata, reviewer
+setup, privacy/account deletion and honest compatibility disclosures.
+Verify native-library/page-size and current build/target requirements.
+
+Prepare separate staging/production infrastructure, backups, restoration with a
+financial reconciliation barrier, and rollback without erasing transaction facts.
+Do not deploy, submit, publish, create live payment products, issue payouts or
+contact third parties unless the corresponding authorization already exists.
+Prepare the concrete change package before requesting any missing authorization.
+
+-------------------------------------------------------------------------------
+P09 — INDEPENDENT RELEASE READINESS REVIEW
+-------------------------------------------------------------------------------
+
+Review the exact candidate commit and artifacts against all mandatory gates.
+If parallel reviewers are available, divide platform/media, security/protocol,
+billing/financial recovery and UX/release inspection without overlapping writes.
+
+Verify every published capability against device evidence. Trace price, trial,
+offline and renewal claims to implementation and provider behavior.
+Inspect final binaries for debug helpers, mocks, secrets and unintended SDKs.
+Run only the tests needed to resolve remaining release risk or required gates.
+
+Produce a severity-ranked report with reproduction, impacted requirement, evidence,
+fix and owner. Do not self-certify store approval or hardware compatibility.
+Fix authorized local issues and rerun affected checks.
+Return GO, CONDITIONAL GO with explicit scope, or NO GO with concrete blockers.
+
+-------------------------------------------------------------------------------
+P10 — RESUME AFTER INTERRUPTION OR A NEW CLAUDE SESSION
+-------------------------------------------------------------------------------
+
+Read CLAUDE.md, docs/STATE.md, docs/BACKLOG.md, recent ADRs, current Git status,
+the last relevant test evidence and required sections of docs/MASTER_SPEC.txt.
+Do not assume an earlier assistant summary proves a build/test passed.
+
+Identify unfinished user changes and the last verified milestone.
+Reconcile discrepancies between notes, code and evidence without overwriting work.
+Select the next dependency-ready task and implement it.
+If a physical/provider gate is still blocked, continue independent useful work
+and ask only for the exact missing input when needed.
+Do not restart the project, repeat completed research wholesale, or rebuild the
+commercial stack while fundamental media feasibility remains unresolved.
+
+-------------------------------------------------------------------------------
+P11 — FIX A SPECIFIC BUG WITHOUT REGRESSING THE PRODUCT
+-------------------------------------------------------------------------------
+
+Reproduce the reported issue on the stated configuration or identify why it cannot
+yet be reproduced. Trace the relevant state, permission, protocol, journal, media
+or provider boundary. Do not begin with a broad rewrite.
+
+Preserve sanitized failing evidence, implement the smallest durable fix, and add
+a meaningful regression test if the failure warrants it.
+For a financial or chargeable-action bug, test crash/retry/concurrency paths.
+For a background/media bug, rerun the relevant physical configuration.
+Update compatibility and release notes if support changed.
+Report what changed, actual verification, and remaining uncertainty.
+
+-------------------------------------------------------------------------------
+P12 — SECURITY AND PRIVACY AUDIT
+-------------------------------------------------------------------------------
+
+Audit the actual implementation against Sections 11–13 and 23, plus billing/admin
+boundaries. Inspect pairing trust, key storage, nonce/session handling, parsing
+limits, queued-command authorization, storage/backups, content in logs, receipt
+verification, resource authorization and release secret exposure.
+
+Use synthetic canaries and controlled adversarial fixtures.
+Do not exfiltrate real data, probe unrelated services, or weaken protections.
+Record concrete findings with severity and reproduction; fix authorized project
+issues and run targeted regression tests.
+An absence of automated alerts is not proof of a complete security audit.
+
+-------------------------------------------------------------------------------
+P13 — HANDLE A BLOCKED FEASIBILITY GATE PROFESSIONALLY
+-------------------------------------------------------------------------------
+
+State the exact required behavior, current configuration, tested attempts,
+primary sources and observed reason for failure.
+Distinguish unavailable API/privilege from a code defect, missing hardware,
+unavailable account, or an inconclusive experiment.
+
+Do not weaken acceptance criteria or present synthetic audio as actual cellular
+success. Preserve a reproducible experiment and stop dependent commercialization.
+Complete independent safe work that still has value.
+
+Present a small set of concrete options with tradeoffs: supported device scope,
+legitimate OEM/accessory route, explicitly scoped SMS/control product, or stopping
+that branch. Explain the minimum owner decision/input needed and the next test
+that would resolve the uncertainty. Do not propose hidden workarounds.
+
+-------------------------------------------------------------------------------
+P14 — FINAL HANDOVER AND MAINTENANCE BASELINE
+-------------------------------------------------------------------------------
+
+Assemble the handover in Section 36 from the actual repository and release state.
+Verify clean-build instructions, artifact hashes, supported device matrix,
+payment recovery, data-handling documentation, signing ownership, restore/rollback
+and support runbooks.
+
+List implemented, verified, conditional, blocked and deferred capabilities
+separately. Include exact commands, source commits and evidence links.
+Do not include live secrets or private customer data.
+
+Classify the deliverable honestly as prototype, beta, release candidate or GA.
+Set the next maintenance tasks from real open risks and planned OS/store changes.
+Provide a concise Persian operator guide and the detailed technical handover.
+
+===============================================================================
+38. PRIMARY-SOURCE REGISTER AND RESEARCH INSTRUCTIONS
+===============================================================================
+
+Reference date: 2026-12-03.
+These are primary/official references inspected for this specification.
+The document's proposed architecture, prices, budgets and acceptance targets are
+original project requirements, not claims that the sources prescribe our design.
+No source proves that our unbuilt product works or will be approved by a store.
+
+Read current contents when implementing the relevant feature. Record version,
+publication/revision date if supplied, access date, exact supported claim, and
+limits in docs/SOURCES.md. Prefer API references and official samples to blogs.
+For Apple JavaScript-only pages, an official .md variant may be available.
+An inaccessible page remains unverified; do not fill gaps with invented endpoints.
+
+S01 — Android MediaRecorder.AudioSource
+https://developer.android.com/reference/android/media/MediaRecorder.AudioSource
+Basis: protected cellular capture sources and CAPTURE_AUDIO_OUTPUT restriction.
+
+S02 — Android sharing audio input
+https://developer.android.com/media/platform/sharing-audio-input
+Basis: capture priority, voice-call constraints and silencing behavior.
+
+S03 — Android InCallService / default phone integration
+https://developer.android.com/reference/android/telecom/InCallService
+https://developer.android.com/develop/connectivity/telecom/dialer-app
+Basis: role/call-control responsibilities; do not infer raw media privileges.
+
+S04 — iTell public Android setup
+https://itellapp.com/en/setup
+Basis: vendor-disclosed Wireless Debugging/helper/setup requirements.
+Status: competitor claim, not independent implementation or compatibility proof.
+
+S05 — Apple TN3115 Bluetooth restoration/relaunch rules
+https://developer.apple.com/documentation/technotes/tn3115-bluetooth-state-restoration-app-relaunch-rules
+https://developer.apple.com/documentation/technotes/tn3115-bluetooth-state-restoration-app-relaunch-rules.md
+Basis: state-specific recovery, pending events, first unlock, and current
+AccessorySetupKit-related conditions. Recheck by supported iOS version.
+
+S06 — Apple Core Bluetooth background guide
+https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html
+Basis: background event processing and state restoration fundamentals.
+Status: archived guide; current technotes/API documentation take precedence.
+
+S07 — Apple TN3111 Wi-Fi API overview
+https://developer.apple.com/documentation/technotes/tn3111-ios-wifi-api-overview
+https://developer.apple.com/documentation/technotes/tn3111-ios-wifi-api-overview.md
+Basis: distinguish shared-network/hotspot, Apple peer-to-peer, and Wi-Fi Aware.
+
+S08 — Android Wi-Fi Aware
+https://developer.android.com/develop/connectivity/wifi/wifi-aware
+Basis: hardware/runtime availability and supported peer networking.
+
+S09 — Android Bluetooth profiles
+https://developer.android.com/develop/connectivity/bluetooth/profiles
+Basis: profile/role distinctions; not proof of iPhone-app HFP headset capability.
+
+S10 — Apple CallKit calling lifecycle
+https://developer.apple.com/documentation/callkit/making-and-receiving-voip-calls
+https://developer.apple.com/documentation/callkit/making-and-receiving-voip-calls.md
+Basis: application call actions and audio-session coordination.
+
+S11 — Apple App Review Guidelines
+https://developer.apple.com/app-store/review/guidelines/
+Basis: applicable API/background/payment rules, particularly 2.5 and 3.1.
+Policy interpretation and approval remain specific to the submitted product.
+
+S12 — Google Play SMS and Call Log permission groups
+https://support.google.com/googleplay/android-developer/answer/10208820?hl=en
+Basis: restricted permissions, declarations and qualifying exception categories.
+Recheck the announced 2027-01-27 change and actual submission-date policy.
+
+S13 — Official Cafe Bazaar Poolakey repository
+https://github.com/cafebazaar/Poolakey
+Basis: official Android billing SDK and integration provenance.
+
+S14 — Poolakey subscription-related official source
+https://github.com/cafebazaar/Poolakey/blob/master/poolakey-rx/src/main/java/ir/cafebazaar/poolakey/rx/PaymentRx.kt
+Basis: subscription/purchase APIs exist; no inference about every account's
+renewal/settlement terms.
+
+S15 — Official Myket native Android billing sample
+https://github.com/myketstore/billing-sample-android
+Basis: native purchase/subscription integration and current sample guidance.
+
+S16 — Cafe Bazaar developer billing documentation
+https://developers.cafebazaar.ir/fa/guidelines/in-app-billing
+https://developers.cafebazaar.ir/fa/guidelines/in-app-billing/subscription
+Status: documentation route identified, but loading-only response prevented full
+verification in this research. Server endpoints, renewal details, account terms
+and current commission require a successful authoritative check before coding.
+
+S17 — Android foreground service types
+https://developer.android.com/develop/background-work/services/fgs/service-types
+Basis: current work-type prerequisites and background/boot restrictions.
+
+S18 — Android low-latency audio / Oboe guidance
+https://developer.android.com/games/sdk/oboe/low-latency-audio
+Basis: audio callback/rate/performance concerns; no cellular privilege grant.
+
+S19 — Android SmsManager
+https://developer.android.com/reference/android/telephony/SmsManager
+Basis: subscription-aware SMS APIs, segmentation and callbacks.
+
+S20 — Android BluetoothAdapter
+https://developer.android.com/reference/android/bluetooth/BluetoothAdapter
+Basis: available Bluetooth and LE L2CAP APIs; verify exact API/PSM behavior.
+
+S21 — Apple CBL2CAPChannel
+https://developer.apple.com/documentation/corebluetooth/cbl2capchannel
+https://developer.apple.com/documentation/corebluetooth/cbl2capchannel.md
+Basis: stream access and channel identity, not guaranteed background throughput.
+
+S22 — Apple TN3179 local-network privacy
+https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy
+https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy.md
+Basis: local-network permission behavior and relevant platform differences.
+
+S23 — Google Play billing security
+https://developer.android.com/google/play/billing/security
+Basis: verification, fraud prevention and safe purchase ownership processing.
+
+S24 — Google Play Billing integration
+https://developer.android.com/google/play/billing/integrate
+Basis: purchase processing, pending states and provider acknowledgment semantics.
+
+S25 — Google subscription lifecycle
+https://developer.android.com/google/play/billing/lifecycle/subscriptions
+Basis: authoritative state lookup, lifecycle reconciliation, grace/hold/cancellation.
+
+S26 — Apple StoreKit Transaction
+https://developer.apple.com/documentation/storekit/transaction
+https://developer.apple.com/documentation/storekit/transaction.md
+Basis: transaction verification, updates, entitlements and finishing.
+
+S27 — Apple App Store Server Notifications
+https://developer.apple.com/documentation/appstoreservernotifications/receiving-app-store-server-notifications
+https://developer.apple.com/documentation/appstoreservernotifications/receiving-app-store-server-notifications.md
+Basis: signed notification payload processing.
+
+S28 — Claude Code project memory/instructions
+https://code.claude.com/docs/en/memory
+Basis: concise durable project instructions and session context.
+Keep the full master separate from the short automatically loaded project guide.
+
+S29 — Claude Code permissions
+https://code.claude.com/docs/en/permissions
+https://code.claude.com/docs/en/settings
+Basis: actual installed permission/configuration behavior; no bypass configuration
+is required or authorized by this project specification.
+
+S30 — Noise Protocol Framework
+https://noiseprotocol.org/noise.html
+Basis: candidate framework only. Implementation selection, authentication design
+and independent interop/security review remain required.
+
+S31 — Opus official documentation
+https://opus-codec.org/docs/
+Basis: codec implementation/API reference and licensing/version follow-up.
+
+S32 — Protocol Buffers official language guide
+https://protobuf.dev/programming-guides/proto3/
+Basis: schema and compatibility reference. Confirm actual Swift/Kotlin generator
+support and version locks at implementation.
+
+S33 — OWASP MASVS
+https://mas.owasp.org/MASVS/
+Basis: mobile security verification structure; not automatic certification.
+
+S34 — Android native 16 KB page-size support
+https://developer.android.com/guide/practices/page-sizes
+Basis: native dependency/build compatibility and current release requirements.
+
+S35 — Apple account deletion guidance
+https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion
+Basis: account-deletion implementation/review considerations.
+
+Additional mandatory research at the relevant implementation point:
+Current AccessorySetupKit sample/eligibility, WiFiAware framework availability,
+Bluetooth permission changes, Android backup/data-extraction rules, iOS file
+protection/Keychain access, privacy manifests, current target/build SDK deadlines,
+signing/store-account requirements, merchant availability, local legal/tax
+obligations, actual provider fees and licensed third-party dependencies.
+These are research tasks, not facts verified by this document.
+
+Do not rely on remembered OS behavior when a current primary source or a physical
+test can resolve it. When documentation and observed behavior differ, retain both,
+record exact configuration and do not generalize beyond the evidence.
+
+===============================================================================
+39. COMPLETION CHECKLIST AND DOCUMENT INTEGRITY
+===============================================================================
+
+Before starting a phase:
+[ ] Prerequisite gates reviewed.
+[ ] Actual environment and permissions known.
+[ ] Relevant current sources checked.
+[ ] Required acceptance criteria and evidence format understood.
+[ ] Sensitive data/production boundaries preserved.
+
+Before marking implementation complete:
+[ ] No placeholder silently substitutes for a required production integration.
+[ ] Changed modules build on the appropriate host where available.
+[ ] Meaningful automated tests executed and failures disclosed.
+[ ] Required physical/provider tests executed or explicitly blocked.
+[ ] UI and marketing claims match the verified capability set.
+[ ] State, backlog, decisions, traceability and compatibility updated.
+[ ] Source commit and artifact identifiers recorded.
+
+Before a full-calling release:
+[ ] Actual Android cellular downlink verified.
+[ ] Actual Android cellular uplink verified.
+[ ] Incoming and outgoing calls verified on the declared support set.
+[ ] Promised locked/background states verified.
+[ ] Transport recovery and command ambiguity handled safely.
+[ ] Current call audio/controls survive billing expiry/outage.
+[ ] Native emergency handling and service-code guards preserved.
+[ ] No privacy/security release blocker.
+[ ] Billing/restore/refund/offline behavior verified for each offered channel.
+[ ] Backup recovery and financial reconciliation tested.
+[ ] Store/merchant requirements and any necessary approval satisfied.
+[ ] Production publication/deployment authorization exists.
+[ ] Support and maintenance responsibility established.
+
+Document integrity:
+- This file is a complete specification and execution pack, not app source code.
+- It contains the intended product, detailed engineering requirements, corrected
+  feasibility assumptions, payment/operations design, work packages, acceptance
+  scenarios, reusable Claude prompts and primary-source register.
+- It replaces earlier inconsistent project proposals only at the project-design
+  level; actual system instructions, user decisions and permissions still apply.
+- All numerical performance, resource, pricing, trial and operational values are
+  explicitly proposals unless accompanied later by real evidence/approval.
+- No device test, store approval, revenue, source commit, build or deployment is
+  claimed to have occurred merely because this document was created.
+- Start implementation with P00; resume existing work with P10.
+
+END OF MASTER SPECIFICATION

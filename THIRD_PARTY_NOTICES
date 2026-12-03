@@ -1,0 +1,20 @@
+THIRD-PARTY NOTICES (inventory; project license is UNDECIDED — owner decision)
+
+Licenses below were read from the artifacts' Maven POM metadata in the local Gradle cache
+on 2026-12-03 where marked [pom]; others are from the upstream project pages and must be
+re-checked before any distribution.
+
+Shipped in app (when built):
+- Protocol Buffers Java/Kotlin Lite runtime 4.36.2 — BSD-3-Clause [pom]
+- Kotlin standard library 2.4.21 — Apache-2.0 [pom]
+- AndroidX Core/Activity/Lifecycle, Jetpack Compose (BOM 2026.12.00) — Apache-2.0 [upstream, unverified here]
+
+Build/test only (not shipped):
+- protoc 4.36.2 — BSD-3-Clause [pom]
+- protobuf-gradle-plugin 0.10.1 — BSD-3-Clause [upstream, unverified here]
+- Gradle wrapper 9.9.3 (gradle-wrapper.jar committed) — Apache-2.0 [upstream]
+- kotlinx-serialization-json 1.13.0 — Apache-2.0 [pom]
+- JUnit Jupiter 6.1.3 — EPL-2.0 [pom]
+- Swift toolchain 6.4.3 / Swift Testing — Apache-2.0 with Runtime Library Exception [upstream]
+
+Candidates not yet added: snow (Apache-2.0 OR MIT), uniffi (MPL-2.0), swift-protobuf (Apache-2.0).

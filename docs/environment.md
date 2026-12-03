@@ -1,0 +1,62 @@
+# Environment report (WP-A01)
+
+Inspected: 2026-12-03 (UTC), session start. All values are real command output from this
+session, not assumptions. Re-run `scripts/doctor.sh` at the start of every session: this host
+is an **ephemeral cloud container** and its tools/SDKs may differ next time.
+
+## Host
+
+| Item | Observed |
+|------|----------|
+| Kind | Claude Code cloud session (managed remote container), not the owner's computer |
+| OS | Ubuntu 24.04.5 LTS, Linux 6.18.44 x86_64 |
+| CPU / RAM / disk | 4 vCPU / 15 GiB / ~61 GiB free of per-session allowance |
+| Claude Code | 2.1.336 |
+| Working folder | `/home/user` was empty; project created at `/home/user/sim-companion` |
+| Git | new repository initialised here (`main`), **no remote**; nothing pushed |
+| USB / devices | `/dev/bus/usb` absent; no `adb`; no Xcode/`xcrun` → **no phone access** |
+
+Isolation: the folder contained no other project. No WebYar/Respok or other repository,
+DNS, database or account was accessed.
+
+## Tools found / installed
+
+| Tool | Version | Source |
+|------|---------|--------|
+| git | 2.43.0 | preinstalled |
+| JDK | OpenJDK 21.0.13.1 | preinstalled |
+| Gradle (system) | 8.14.3 | preinstalled; project uses wrapper 9.9.3 instead |
+| Gradle wrapper | 9.9.3, `distributionSha256Sum` pinned | services.gradle.org (sha256 file fetched from the same official host) |
+| Go | 1.24.7 | preinstalled (not used yet — backend is Phase F) |
+| Node | 22.23.5 | preinstalled (not used yet — web/admin is Phase F) |
+| Python | 3.13.18 | preinstalled (vector generator) |
+| Docker CLI | 29.9.3; **daemon not running** | not needed yet |
+| Swift | 6.4.3-RELEASE (ubuntu24.04 x86_64) | installed to `/root/swift-6.4.3` (user dir); GPG signature verified: "Good signature from Swift 6.x Release Signing Key", fingerprint `52BB 7E3D E28A 71BE 22EC 05FF EF80 A866 B47A 981F` |
+| Android cmdline-tools | 24.0 (`commandlinetools-linux-17093898_latest.zip`, sha256 `c71a5ad0…20da9d3`) | unpacked to `/root/android-sdk/cmdline-tools/latest`; **no SDK packages installed** (see blocker B-1) |
+| protoc | 4.36.2 (Maven artifact, resolved by Gradle protobuf plugin) | repo1.maven.org |
+
+Note: running `sdkmanager --version` printed that sdkmanager is deprecated in favour of
+an "Android CLI", which it unpacked automatically and which states it collects usage
+metrics (opt-out `--no-metrics`). No further Android CLI command was run.
+
+## Network (agent proxy, limited policy)
+
+Allowed by default: package registries (Maven Central, Gradle plugin portal, npm, PyPI,
+crates, Go proxy), developer.android.com, developer.apple.com, github.com (git/releases).
+
+Initially refused (HTTP 403 from the egress proxy) and then added to the owner's
+**Default** environment allow-list through approved environment changes in this session:
+`dl.google.com` (Android SDK + Google Maven), `download.swift.org`, `downloads.gradle.org`,
+`support.google.com` (Play policy, S12), `itellapp.com` (public competitor setup page, S04).
+
+Still refused when checked: `protobuf.dev`, `noiseprotocol.org`, `docs.rs`,
+`search.maven.org`, `swiftpackageindex.com` (research agents used official mirrors/APIs instead).
+
+## Blockers found
+
+| Id | Blocker | Effect | Minimum action |
+|----|---------|--------|----------------|
+| B-1 | Android SDK package installation requires accepting the **Android SDK License Agreement**; the automatic acceptance was refused by the session's permission policy and is reserved for the owner | `:app` APK cannot be built here; Android build = BLOCKED | Owner explicitly authorizes accepting the Android SDK license in this container (or builds on their own machine) |
+| B-2 | No macOS/Xcode | iOS app cannot be compiled/archived; only the Swift package is tested (Linux) | A Mac with Xcode 26+ (App Store uploads require Xcode 26 / iOS 26 SDK since 2026-04-28, per Apple upcoming-requirements page) |
+| B-3 | No physical Android phone, iPhone, or third handset | G1, G2-*, all L4/L5 tests BLOCKED | Owner device inventory + a connection path (e.g. the owner's computer attached to a session) |
+| B-4 | No git remote | Work exists only in this ephemeral container | Owner provides a private repository to push to (spec: do not publish without owner decision) |
