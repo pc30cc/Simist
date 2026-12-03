@@ -58,6 +58,23 @@ class ConstantsTest {
         assertEquals(i("limits", "max_diagnostic_id_chars"), ProtocolLimits.MAX_DIAGNOSTIC_ID_CHARS)
         assertEquals(i("limits", "max_user_message_key_chars"), ProtocolLimits.MAX_USER_MESSAGE_KEY_CHARS)
         assertEquals(i("limits", "max_capability_reports"), ProtocolLimits.MAX_CAPABILITY_REPORTS)
+        assertEquals(i("limits", "min_peer_max_record_bytes"), ProtocolLimits.MIN_PEER_MAX_RECORD_BYTES)
+        assertEquals(i("limits", "max_ping_nonce_bytes"), ProtocolLimits.MAX_PING_NONCE_BYTES)
+        assertEquals(i("limits", "max_capability_prerequisites"), ProtocolLimits.MAX_CAPABILITY_PREREQUISITES)
+        assertEquals(i("limits", "max_prerequisite_key_chars"), ProtocolLimits.MAX_PREREQUISITE_KEY_CHARS)
+        assertEquals(i("limits", "max_sims"), ProtocolLimits.MAX_SIMS)
+        assertEquals(i("limits", "min_sim_ref_bytes"), ProtocolLimits.MIN_SIM_REF_BYTES)
+        assertEquals(i("limits", "max_sim_ref_bytes"), ProtocolLimits.MAX_SIM_REF_BYTES)
+        assertEquals(i("limits", "max_sim_label_chars"), ProtocolLimits.MAX_SIM_LABEL_CHARS)
+        assertEquals(c["limits"]!!.jsonObject.size, 19, "every limit in constants.json is asserted above")
+    }
+
+    @Test
+    fun envelopeRejections() {
+        assertEquals(
+            c["envelope_rejections"]!!.jsonArray.map { it.jsonPrimitive.content },
+            EnvelopeRejection.entries.map { it.name },
+        )
     }
 
     @Test

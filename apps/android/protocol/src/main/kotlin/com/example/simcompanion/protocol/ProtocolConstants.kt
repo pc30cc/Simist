@@ -21,6 +21,14 @@ object ProtocolLimits {
     const val MAX_DIAGNOSTIC_ID_CHARS: Int = 64
     const val MAX_USER_MESSAGE_KEY_CHARS: Int = 96
     const val MAX_CAPABILITY_REPORTS: Int = 64
+    const val MIN_PEER_MAX_RECORD_BYTES: Int = 1_024
+    const val MAX_PING_NONCE_BYTES: Int = 32
+    const val MAX_CAPABILITY_PREREQUISITES: Int = 8
+    const val MAX_PREREQUISITE_KEY_CHARS: Int = 64
+    const val MAX_SIMS: Int = 4
+    const val MIN_SIM_REF_BYTES: Int = 8
+    const val MAX_SIM_REF_BYTES: Int = 16
+    const val MAX_SIM_LABEL_CHARS: Int = 32
 }
 
 object BleIdentifiers {

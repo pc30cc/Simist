@@ -31,7 +31,15 @@
     "max_app_version_chars": 64,
     "max_diagnostic_id_chars": 64,
     "max_user_message_key_chars": 96,
-    "max_capability_reports": 64
+    "max_capability_reports": 64,
+    "min_peer_max_record_bytes": 1024,
+    "max_ping_nonce_bytes": 32,
+    "max_capability_prerequisites": 8,
+    "max_prerequisite_key_chars": 64,
+    "max_sims": 4,
+    "min_sim_ref_bytes": 8,
+    "max_sim_ref_bytes": 16,
+    "max_sim_label_chars": 32
   },
   "link_framing_errors": [
     "TRUNCATED_HEADER",
@@ -50,6 +58,22 @@
     "TOO_MANY_INCOMPLETE",
     "REASSEMBLY_BUDGET",
     "FAILED"
+  ],
+  "envelope_rejections": [
+    "FAILED",
+    "PAYLOAD_TOO_LARGE",
+    "MALFORMED_ENCODING",
+    "PROTOCOL_MAJOR_UNSUPPORTED",
+    "BAD_MESSAGE_ID",
+    "BAD_CORRELATION_ID",
+    "SESSION_MISMATCH",
+    "BAD_DIRECTION",
+    "BAD_CHANNEL",
+    "SEQUENCE_REPLAY",
+    "BAD_OPERATION_ID",
+    "MISSING_BODY",
+    "BODY_NOT_ALLOWED",
+    "INVALID_BODY"
   ],
   "ble": {
     "$comment": "Product-specific 128-bit UUIDs derived from one 128-bit value generated with Python secrets.token_bytes (UUIDv4 variant bits set); the low byte of the first field distinguishes service/characteristics for this project (codename sim-companion). Not yet used on hardware. Changing them is a protocol-major change.",

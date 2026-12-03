@@ -3,7 +3,7 @@
 # package tests. Exits 3 if a language toolchain is missing (never reports it as passed).
 source "$(dirname "$0")/lib.sh"
 status=0
-say "== Vector freshness"; python3 -I "$ROOT/packages/test-vectors/generator/gen_link_framing_vectors.py" --check
+say "== Vector freshness"; "$ROOT/scripts/generate-vectors.sh" --check || status=$EXIT_FAIL
 say "== Kotlin (:protocol, :core)"
 ( cd "$ROOT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test :core:test ) || status=$EXIT_FAIL
 say "== Swift package (SimCompanionKit)"
