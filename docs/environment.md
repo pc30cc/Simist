@@ -57,6 +57,24 @@ Still refused when checked: `protobuf.dev`, `noiseprotocol.org`, `docs.rs`,
 | Id | Blocker | Effect | Minimum action |
 |----|---------|--------|----------------|
 | B-1 | Android SDK package installation requires accepting the **Android SDK License Agreement**; the automatic acceptance was refused by the session's permission policy and is reserved for the owner | `:app` APK cannot be built here; Android build = BLOCKED | Owner explicitly authorizes accepting the Android SDK license in this container (or builds on their own machine) |
-| B-2 | No macOS/Xcode | iOS app cannot be compiled/archived; only the Swift package is tested (Linux) | A Mac with Xcode 26+ (App Store uploads require Xcode 26 / iOS 26 SDK since 2026-04-28, per Apple upcoming-requirements page) |
+| B-2 | No macOS/Xcode | iOS app cannot be compiled/archived; only the Swift package is tested (Linux 6.4.3 and 6.3.3 proxies) | A Mac on macOS Tahoe 26.6+ with Xcode 27.2 (26.0 is the minimum for swift-protobuf 1.42.1; from April 2027 uploads need the iOS 27 SDK) + XcodeGen 2.49.0 |
 | B-3 | No physical Android phone, iPhone, or third handset | G1, G2-*, all L4/L5 tests BLOCKED | Owner device inventory + a connection path (e.g. the owner's computer attached to a session) |
 | B-4 | No git remote | Work exists only in this ephemeral container | Owner provides a private repository to push to (spec: do not publish without owner decision) |
+
+## Update 2026-12-03 (second session segment)
+- Swift 6.3.3-RELEASE (ubuntu24.04 x86_64) installed to `/root/swift-6.3.3` as an Xcode 26.6
+  compiler proxy. Its GPG signature was verified: "Good signature", fingerprint
+  `52BB 7E3D E28A 71BE 22EC 05FF EF80 A866 B47A 981F`. Tarball sha256
+  `da8272a5fddccd65b1529ed0e52e04526e2eadd4237d58d6220efeb973c6cd19`.
+- Python `protobuf` 7.36.2 is installed only in `build/differential/venv` (gitignored), with
+  `pip --require-hashes`.
+- `protobuf.dev` and `android.googlesource.com` were added to the Default environment
+  allow-list through an environment change that the owner approved (sources S32, S36–S40).
+- Android SDK: `/root/android-sdk` contains only `cmdline-tools/latest`. There is no
+  `licenses/` directory and no platforms, so the license has not been accepted (B-1 / D12
+  unchanged). `scripts/build-android.sh development debug` → exit 3.
+- No machine is attached to the session (`list_computer_folders` empty), so there is no Mac
+  and no phone access (B-2, B-3 unchanged).
+- The GitHub repository `pc30cc/Simist` (named by the owner as this project's repository)
+  is **public**. Nothing has been pushed: pushing would publish the source, and that needs an
+  owner decision (D11/D13).

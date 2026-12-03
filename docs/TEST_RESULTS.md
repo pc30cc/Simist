@@ -32,7 +32,43 @@ Every entry is an actual run. Host = Claude Code cloud container, Ubuntu 24.04 x
 These are host (L2) results. EV1 is not yet wired behind a secure record layer (WP-B02),
 so nothing here is evidence for G1.
 
+Corrections (2026-12-03, later the same day):
+- In #13–#16, "this commit" means `ed59a32`.
+- The "canonical re-serialization" check in #11 belonged to EV1 revision 1. It was removed in
+  revision 2 (#17 onward), because Protobuf serialization is not canonical (SOURCES X10).
+- #12 and #15 were manual mutations, reverted and confirmed with `cmp`. From #23 onward the
+  scripted worktree mutation test replaces them.
+
+## 2026-12-03 — EV1 revision 2, differential tests, cellular evaluator, toolchain checks
+
+| # | Command | Commit | Result |
+|---|---------|--------|--------|
+| 17 | `scripts/generate-vectors.sh --check` | fb8b162 | LF1 39 cases up to date. EV1 **114 cases / 120 steps** up to date. The generator asserts that each `wire-*` variant decodes (hand codec) to the same SF1 as its plain equivalent |
+| 18 | `scripts/differential-test.sh` | fb8b162 content (run before commit), re-run at 5c989f2 (#24) | **1 278 checks, 0 failures.** Producers: fixture, python, kotlin, swift. Consumers: python, kotlin, swift. 10 fixture-only messages (5 MALFORMED, unknown fields, size limits, future body) were judged identically by all 3 consumers. Fixture bytes differ from the official encoding for the 9 `wire-*` variants, yet SF1 and verdicts are identical. Encodings from python, kotlin and swift were byte-identical for 104/104 messages (**informational only**, not a criterion). Negative control: 3/3 planted divergences detected |
+| 19 | `./gradlew :core:test` | f6c4686 | 12 tests, 0 failures, incl. `uplinkInjectionNeverCitesTheCapturePermission` |
+| 20 | `swift test` (Swift 6.4.3 Linux) | fb8b162 | "14 tests in 5 suites passed" (protocol) + "10 tests in 1 suite passed" (core) |
+| 21 | `swift test --scratch-path <fresh dir>` with **Swift 6.3.3** (Xcode 26.6 compiler proxy) | 5c989f2 | fresh build of swift-protobuf + package: **0 warnings**; "24 tests in 6 suites passed". Linux proxy only: no iOS SDK, no Apple availability checks |
+| 22 | `scripts/test-protocol.sh` | fb8b162 content | exit 0 (vectors fresh, Kotlin OK, Swift codegen fresh, Swift tests pass); the differential step was added afterwards, see #29 |
+| 23 | `scripts/mutation-smoke.sh --json evidence/host/2026-12-03-5c989f2/mutation-smoke.json` | 5c989f2 | baseline (Kotlin, Swift, vector check) passes in a temporary worktree. **8/8 mutations caught**: K1–K3 Kotlin receiver (sequence `<=`→`<`, close.reason check removed, session check removed); S1–S3 the same in Swift; P1–P2 Python reference. Each revert verified. Main tree `git status` unchanged; worktree removed |
+| 24 | `scripts/host-evidence.sh evidence/host/2026-12-03-5c989f2` | 5c989f2 | `summary.json`: Kotlin JUnit **179** tests (EnvelopeVectorTest 114, LinkFramingVectorTest 39, EnvelopeReceiverPropertyTest 5, LinkFramingPropertyTest 4, ConstantsTest 5, AndroidCapabilityEvaluatorTest 12), 0 failures. Swift xunit 24 tests, 0 failures. Differential 1 278 checks, passed. Swift 6.3.3 xunit added to the same directory (24 tests, 0 failures) |
+| 25 | `scripts/doctor.sh` | 5c989f2 | Android SDK not configured; `xcodebuild` and `adb` missing; no devices |
+| 26 | `scripts/build-android.sh development debug` | 5c989f2 | exit 3 BLOCKED. `/root/android-sdk` holds only cmdline-tools, with no `licenses/` and no platforms (D12) |
+| 27 | `scripts/build-ios.sh simulator debug` (revised script with version recording) | this commit | exit 3 BLOCKED on Linux. **The script has never been executed on macOS** |
+| 28 | `curl …/platform/frameworks/base/+/refs/heads/main/<file>?format=TEXT` (AudioManager.java, Shell and core AndroidManifest.xml, Call.java) | — | read `getCallUplinkInjectionAudioTrack` (`@SystemApi @TestApi @hide`, `CALL_AUDIO_INTERCEPTION`), the redirect-mode precondition, `CALL_AUDIO_INTERCEPTION` `signature\|privileged\|role`, and the Shell `uses-permission` lines (S36, S37, S40). Documentation evidence, not device evidence |
+| 29 | `scripts/test-protocol.sh` (now including the differential step) | this commit (code as 5c989f2) | exit 0: vectors fresh (39; 114/120), Kotlin OK, Swift codegen fresh, Swift 14 + 10 tests, differential 1 278 checks / 0 failures, selftest 3/3 |
+
+### How the counts relate
+| Number | Meaning |
+|---|---|
+| 39 | LF1 framing cases (`link-framing-v1.json`); one JUnit test per case in Kotlin; one parameterized Swift test `vector(_:)` with 39 arguments |
+| 100 / 106 | EV1 revision 1: 100 cases = 97 single-step + 3 multi-step (2 + 2 + 5 steps) → **106 step outcomes** |
+| 114 / 120 | EV1 revision 2: 114 cases = 111 single-step + the same 3 multi-step cases → **120 step outcomes** |
+| 179 (Kotlin) | JUnit test functions: 114 EV1 dynamic tests (all steps of a case run inside one test) + 39 LF1 + 5 + 4 + 5 + 12 core |
+| 24 (Swift) | test functions: a parameterized function counts once, whatever its number of cases (114 EV1 + 39 LF1 cases run inside 2 functions) |
+| 1 278 | differential checks: 104 messages × 4 producers × 3 consumers + 10 fixture-only messages × 1 producer × 3 consumers |
+
 ## Not executed (with reason)
-- Android `:app` assemble / unit tests — Android SDK packages not installed (license acceptance is an owner decision, D12).
-- iOS app build, simulator or device runs — no macOS/Xcode.
-- Any L4/L5 physical test — no devices.
+- Android `:app` assemble / unit tests: Android SDK packages are not installed (license acceptance is an owner decision, D12).
+- iOS app build, simulator or device runs: no macOS/Xcode.
+- Any L4/L5 physical test: no devices.
+- E-MEDIA-0 and LAB-001: no devices; LAB-001 also needs D04.

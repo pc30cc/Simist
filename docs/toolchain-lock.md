@@ -25,16 +25,36 @@ Not yet pinned: Android build-tools/platform packages (install blocked, B-1).
 
 | Component | Pinned | Notes | Verified here |
 |-----------|--------|-------|---------------|
-| Swift toolchain (Linux, package tests) | 6.4.3-RELEASE | swift.org releases API, newest 2026-11-19; signature verified | yes |
-| Package tools version | 6.0 | keeps compatibility with Xcode 26.x toolchains | yes (Linux) |
-| iOS deployment target | 17.0 | spec §05 provisional | no (no Xcode) |
-| Xcode | 26.x required for App Store uploads | Apple upcoming-requirements (since 2026-04-28) | no |
-| XcodeGen | not pinned yet | needed on the Mac to generate the project | no |
-| swift-protobuf | 1.42.1 exact (commit e4042831ebb4b6774a88d8c7fa75df6e1b25cd1b, `Package.resolved`) | latest tag (git ls-remote); runtime + protoc-gen-swift for committed generated code | yes (Linux) |
-| protoc for Swift codegen | libprotoc 36.2 (= Maven `protoc` 4.36.2, same binary Gradle uses) | `scripts/generate-swift-proto.sh` | yes |
+| Swift toolchain (Linux, package tests) | 6.4.3-RELEASE | swift.org releases API (maps to Xcode 27.2 line, not an Xcode release build); signature verified | yes |
+| Swift toolchain (Linux, Xcode 26.6 proxy) | 6.3.3-RELEASE | swift.org maps 6.3.3 → Xcode 26.6 (`xcode_release: true`); signature verified; fresh build 0 warnings, 24 tests pass | yes (Linux only) |
+| Package tools version | **6.2** | swift-protobuf 1.42.1 declares tools-version 6.2 ("Swift 6.2 or later … Xcode 26 or later"); was 6.0 in P00 | yes (Linux 6.3.3 + 6.4.3) |
+| iOS deployment target | 17.0 | spec §05 provisional; Xcode 27.x runs/debugs on iOS 17+ | no (no Xcode) |
+| Xcode | **27.2** recommended/pinned; 26.0 is the hard minimum | see table below; `scripts/build-ios.sh` records the version and warns on mismatch | **no** (no Mac) |
+| XcodeGen | 2.49.0 (latest tag; requires macOS 14 + Swift 6.1 to build) | `scripts/build-ios.sh` warns on mismatch | no |
+| swift-protobuf | 1.42.1 exact (commit e4042831ebb4b6774a88d8c7fa75df6e1b25cd1b, `Package.resolved`) | runtime + protoc-gen-swift for committed generated code; build-ios.sh compares Xcode's resolved revision | yes (Linux) |
+| protoc for Swift/Python codegen | libprotoc 36.2 (= Maven `protoc` 4.36.2, same binary Gradle uses) | `scripts/lib.sh find_protoc` | yes |
+
+### Xcode / Swift / macOS compatibility (Apple system-requirements page + release notes, fetched 2026-12-03; SOURCES X11)
+
+| Xcode | Bundled Swift | macOS required | iOS SDK | Runs/debugs on | Linux proxy here |
+|-------|---------------|----------------|---------|----------------|------------------|
+| 27.2 (pinned) | 6.4 | Tahoe 26.6+ | 27.2 | iOS 17+ | 6.4.3 (6.4.2 is the release swift.org marks as Xcode 27.2) |
+| 26.6 (floor check) | 6.3 | Tahoe 26.2–26.x | 26.5 | iOS 15+ | 6.3.3 |
+| 26.0 (absolute minimum for swift-protobuf 1.42.1) | 6.2 | Sequoia 15.6–Tahoe 26.x | 26 | iOS 15+ | not tested |
+
+Apple: since 2026-04-28 uploads need Xcode 26+/iOS 26 SDK; from April 2027 the iOS 27 SDK.
+Linux Swift is a **compiler/language proxy only**. It does not perform Apple availability or
+deployment-target checks, and it has no UIKit/SwiftUI/CoreBluetooth, iOS SDK or Darwin
+Foundation. A Linux pass is never reported as an iOS build.
+
+## Python (test-only)
+
+| Component | Pinned | Notes | Verified here |
+|-----------|--------|-------|---------------|
+| protobuf (official runtime, differential tests only) | 7.36.2, hash-locked (`packages/test-vectors/differential/requirements.txt`) | matches protoc 36.2; installed into `build/differential/venv` with `--require-hashes` | yes |
 
 ## Candidates under evaluation (not added)
-- Rust `snow` ≥ 0.10.3 + `uniffi` 0.33.0 — secure session (ADR-0005, PROPOSED).
+- Rust `snow` ≥ 0.10.3 + `uniffi` 0.33.0 — candidate A for the secure session (ADR-0005, PROPOSED; checklist open). Not added to any build.
 
 ## Rules
 Never use floating versions. Changing a pin requires updating this file and re-running

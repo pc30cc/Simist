@@ -41,11 +41,15 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 
 ## Commands
 - `scripts/doctor.sh` — host/toolchain/device report.
-- `scripts/test-protocol.sh` — vector freshness + Kotlin JVM + Swift package tests.
+- `scripts/test-protocol.sh` — vector freshness + Kotlin JVM + Swift package + differential tests.
+- `scripts/differential-test.sh` — official Python protobuf vs Kotlin vs Swift on the EV1 corpus.
+- `scripts/mutation-smoke.sh` — planted bugs in a temporary worktree; main tree never touched.
+- `scripts/host-evidence.sh <dir>` — machine-readable host results (JUnit/xunit XML, summary.json).
 - `scripts/generate-vectors.sh [--check]` — regenerate/verify LF1 + EV1 vectors.
 - `scripts/generate-swift-proto.sh [--check]` — regenerate/verify Swift protobuf code.
 - `scripts/build-android.sh development debug` — needs Android SDK (else exit 3).
-- `scripts/build-ios.sh simulator debug` — needs macOS + Xcode + XcodeGen (else exit 3).
+- `scripts/build-ios.sh simulator debug` — needs macOS + Xcode (27.2 pinned, 26.0 min) + XcodeGen (else exit 3).
+- Protobuf bytes are never canonical: compare parsed values (SF1), never re-serialized bytes.
 
 ## Conventions
 - UI / domain / transport / storage / provider adapters stay separate; state machines over

@@ -29,6 +29,7 @@
 |---------------|--------|-------|---------|
 | LF1 header/limits/errors (FRAMING.md) | LinkFraming.kt | LinkFraming.swift | link-framing-v1.json (39) |
 | constants.json | ConstantsTest | ConstantsTests | — |
-| envelope.proto v1.0 | protobuf-javalite codegen | swift-protobuf codegen (committed, `--check`) | canonical round-trip in envelope-v1.json |
-| EV1 validation (ENVELOPE.md) | EnvelopeReceiver.kt | EnvelopeReceiver.swift | envelope-v1.json (100 cases) |
+| envelope.proto v1.0 | protobuf-javalite codegen | swift-protobuf codegen (committed, `--check`) | SF1 `decoded` values in envelope-v1.json; differential test with the official Python runtime |
+| EV1 validation rev 2 (ENVELOPE.md) | EnvelopeReceiver.kt | EnvelopeReceiver.swift | envelope-v1.json (114 cases / 120 steps); differential corpus (114) |
+| Hello / version negotiation (spec §10 schema evolution) | **not implemented** | **not implemented** | none yet (version-pair golden vectors required) |
 | Capability/Error enums ↔ proto | parity test | parity test (parses .proto) | — |

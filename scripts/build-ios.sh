@@ -1,17 +1,51 @@
 #!/usr/bin/env bash
 # Usage: scripts/build-ios.sh <simulator|device> <debug|release>
 # Requires macOS + Xcode + XcodeGen. On other hosts exits 3 (BLOCKED) — never "success".
+# Records the actual toolchain (macOS, Xcode, Swift, XcodeGen) in build/ios/build-info.txt and
+# checks it against docs/toolchain-lock.md: Xcode >= 26.0 is required (swift-protobuf 1.42.1
+# needs Swift 6.2+); 27.2 is the pinned/recommended version (other versions print a warning).
+# `device` is an unsigned compile check (CODE_SIGNING_ALLOWED=NO); installing on a phone is
+# done by the owner in Xcode with their own team (spec §32), never configured here.
+# NOTE: this script has not yet been executed on macOS (no Mac available to the project).
 source "$(dirname "$0")/lib.sh"
 [[ $# -eq 2 ]] || { say "usage: $0 <simulator|device> <debug|release>"; exit $EXIT_USAGE; }
 dest=$1; type=$2
+PINNED_XCODE="27.2"; MIN_XCODE_MAJOR=26; PINNED_XCODEGEN="2.49.0"
 [[ "$(uname -s)" == "Darwin" ]] || blocked "iOS builds require macOS with Xcode (host is $(uname -s))"
 command -v xcodebuild >/dev/null || blocked "xcodebuild not found"
-command -v xcodegen >/dev/null || blocked "xcodegen not found (install it on the Mac; see apps/ios/README.md)"
+command -v xcodegen >/dev/null || blocked "xcodegen not found (install $PINNED_XCODEGEN on the Mac; see apps/ios/README.md)"
 [[ "$type" == "release" ]] && { say "NEEDS OWNER: release/archive signing is owner-controlled."; exit $EXIT_NEEDS_OWNER; }
+case "$dest" in simulator|device) ;; *) say "unknown destination: $dest"; exit $EXIT_USAGE;; esac
+
+xcode_version=$(xcodebuild -version | sed -n 's/^Xcode \([0-9.]*\).*/\1/p')
+xcodegen_version=$(xcodegen --version 2>/dev/null | sed -n 's/.*\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\).*/\1/p' | head -1)
+mkdir -p "$ROOT/build/ios"
+{
+  echo "commit: $(git -C "$ROOT" rev-parse HEAD)"
+  echo "macOS: $(sw_vers -productVersion) ($(uname -m))"
+  echo "xcodebuild: $(xcodebuild -version | tr '\n' ' ')"
+  echo "swift: $(xcrun swift --version 2>&1 | head -1)"
+  echo "xcodegen: ${xcodegen_version:-unknown}"
+  echo "destination: $dest"
+} | tee "$ROOT/build/ios/build-info.txt"
+[[ "${xcode_version%%.*}" -ge $MIN_XCODE_MAJOR ]] || { say "FAIL: Xcode $xcode_version < $MIN_XCODE_MAJOR.0 (swift-protobuf 1.42.1 needs Swift 6.2+)"; exit $EXIT_BLOCKED; }
+[[ "$xcode_version" == "$PINNED_XCODE" ]] || say "WARNING: Xcode $xcode_version differs from the pinned $PINNED_XCODE (record this in TEST_RESULTS)"
+[[ "$xcodegen_version" == "$PINNED_XCODEGEN" ]] || say "WARNING: XcodeGen ${xcodegen_version:-unknown} differs from the pinned $PINNED_XCODEGEN"
+
 cd "$ROOT/apps/ios"
 xcodegen generate
 case "$dest" in
-  simulator) xcodebuild -project SimCompanion.xcodeproj -scheme SimCompanion -configuration Debug -destination 'generic/platform=iOS Simulator' build ;;
-  device) xcodebuild -project SimCompanion.xcodeproj -scheme SimCompanion -configuration Debug -destination 'generic/platform=iOS' build ;;
-  *) say "unknown destination: $dest"; exit $EXIT_USAGE;;
+  simulator) platform='generic/platform=iOS Simulator' ;;
+  device)    platform='generic/platform=iOS' ;;
 esac
+xcodebuild -project SimCompanion.xcodeproj -scheme SimCompanion -configuration Debug \
+  -destination "$platform" -derivedDataPath "$ROOT/build/ios/DerivedData" \
+  CODE_SIGNING_ALLOWED=NO build
+
+# The app must resolve the same swift-protobuf revision as the Linux-tested package.
+want=$(sed -n 's/.*"revision" : "\([0-9a-f]*\)".*/\1/p' Package.resolved | head -1)
+got=$(find SimCompanion.xcodeproj -name Package.resolved -exec sed -n 's/.*"revision" : "\([0-9a-f]*\)".*/\1/p' {} \; | head -1)
+if [[ -n "$got" && "$got" != "$want" ]]; then
+  say "FAIL: Xcode resolved swift-protobuf $got, Package.resolved pins $want"; exit $EXIT_FAIL
+fi
+say "OK: iOS $dest Debug build (unsigned); swift-protobuf revision ${got:-not recorded by Xcode} (pinned $want)"

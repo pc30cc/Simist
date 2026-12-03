@@ -14,6 +14,17 @@
 - allowed_next_tasks: WP-B01 completion (envelope validation, Swift protobuf), WP-B02 spike (snow+UniFFI host interop), WP-B03 code (needs devices to accept), WP-C research spikes
 - forbidden_dependent_tasks: Phase F commerce/backend/website; full-calling UI or copy; any store submission
 
-## G1 — secure local communication: **BLOCKED** (no devices; WP-B02/B03 not implemented)
-## G2-CONTROL / G2-MEDIA / G2-LIFECYCLE: **BLOCKED** (devices); G2-MEDIA documentation finding unfavourable (ADR-0006)
+## G1 — secure local communication: **BLOCKED** (not by hardware alone)
+- authenticated pairing / secure session (WP-B02): **not implemented** (ADR-0005 candidate only)
+- BLE transport (WP-B03): **not implemented**
+- Hello/version negotiation (B01b): **not implemented**
+- Android APK and iOS app: **never built** (D12; no Mac)
+- physical devices: **absent** (D02)
+- Already accepted host-side work (LF1, EV1 rev 2, differential) is a prerequisite, not G1 evidence.
+
+## G2-CONTROL / G2-MEDIA / G2-LIFECYCLE: **BLOCKED**
+- implementation: C01–C04 not started
+- devices: absent
+- G2-MEDIA: no supported production path for genuine bidirectional cellular media has been
+  established (ADR-0006 rev 2); LAB-001 requires D04
 ## G3–G7: not started

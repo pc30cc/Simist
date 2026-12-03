@@ -19,5 +19,7 @@ Build/test only (not shipped):
 - Swift toolchain 6.4.3 / Swift Testing — Apache-2.0 with Runtime Library Exception [upstream]
 
 - protoc-gen-swift 1.42.1 — Apache-2.0 [same checkout]
+- Swift toolchain 6.3.3 (Linux, Xcode 26.6 proxy builds) — Apache-2.0 with Runtime Library Exception [upstream]
+- protobuf (Python, official runtime) 7.36.2 — differential tests only, installed into a build-directory venv, never shipped — BSD-3-Clause [upstream PyPI metadata, re-check before distribution]
 
-Candidates not yet added: snow (Apache-2.0 OR MIT), uniffi (MPL-2.0).
+Candidates not yet added (ADR-0005 candidate A, not accepted): snow (Apache-2.0 OR MIT), uniffi (MPL-2.0), JNA (LGPL-2.1 OR Apache-2.0).

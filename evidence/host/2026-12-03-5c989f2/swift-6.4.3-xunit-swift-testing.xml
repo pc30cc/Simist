@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="14" failures="0" skipped="0" time="0.799737919">
+    <testcase classname="SimCompanionProtocolTests.ConstantsTests" name="matchConstantsJSON()" time="0.15620365"/>
+    <testcase classname="SimCompanionProtocolTests.EnvelopeVectorTests" name="vector(_:)" time="0.466400865"/>
+    <testcase classname="SimCompanionProtocolTests.EnvelopeVectorTests" name="vectorFileHasFullSet()" time="0.467171585"/>
+    <testcase classname="SimCompanionProtocolTests.LinkFramingPropertyTests" name="randomRecordsRoundTrip()" time="0.504221675"/>
+    <testcase classname="SimCompanionProtocolTests.LinkFramingPropertyTests" name="encoderRejectsCallerErrors()" time="0.156108638"/>
+    <testcase classname="SimCompanionProtocolTests.LinkFramingPropertyTests" name="sequenceWrapsFrom65535ToZero()" time="0.470564133"/>
+    <testcase classname="SimCompanionProtocolTests.LinkFramingPropertyTests" name="arbitraryInputStaysWithinBudget()" time="0.470926425"/>
+    <testcase classname="SimCompanionProtocolTests.EnvelopeReceiverPropertyTests" name="failedStateIsSticky()" time="0.470568403"/>
+    <testcase classname="SimCompanionProtocolTests.EnvelopeReceiverPropertyTests" name="sequenceIsStrictlyIncreasingUnsigned()" time="0.470556616"/>
+    <testcase classname="SimCompanionProtocolTests.EnvelopeReceiverPropertyTests" name="builtEnvelopeIsAccepted()" time="0.470575214"/>
+    <testcase classname="SimCompanionProtocolTests.EnvelopeReceiverPropertyTests" name="mutatedAndRandomInputsNeverCrashAndFailClosed()" time="0.798866414"/>
+    <testcase classname="SimCompanionProtocolTests.EnvelopeReceiverPropertyTests" name="initializerValidatesInputs()" time="0.470549593"/>
+    <testcase classname="SimCompanionProtocolTests.LinkFramingVectorTests" name="vectorFileHasFullSet()" time="0.470582731"/>
+    <testcase classname="SimCompanionProtocolTests.LinkFramingVectorTests" name="vector(_:)" time="0.15630486"/>
+  </testsuite>
+  <testsuite name="TestResults" errors="0" tests="10" failures="0" skipped="0" time="0.002481648">
+    <testcase classname="SimCompanionCoreTests.IOSCapabilityEvaluatorTests" name="forceQuitRecoveryOnIOS26IsNotClaimed()" time="0.000765156"/>
+    <testcase classname="SimCompanionCoreTests.IOSCapabilityEvaluatorTests" name="implementedWithoutPathChecksIsUnknown()" time="0.000872536"/>
+    <testcase classname="SimCompanionCoreTests.IOSCapabilityEvaluatorTests" name="simulatorCannotProvideBluetooth()" time="0.000789125"/>
+    <testcase classname="SimCompanionCoreTests.IOSCapabilityEvaluatorTests" name="belowMinimumOSIsUnavailable()" time="0.000828516"/>
+    <testcase classname="SimCompanionCoreTests.IOSCapabilityEvaluatorTests" name="forceQuitRecoveryUnavailableBeforeIOS26WithSource()" time="0.000834194"/>
+    <testcase classname="SimCompanionCoreTests.IOSCapabilityEvaluatorTests" name="matchesWireSchemaEnum()" time="0.001759686"/>
+    <testcase classname="SimCompanionCoreTests.IOSCapabilityEvaluatorTests" name="everyFlagReportedOnce()" time="0.000841227"/>
+    <testcase classname="SimCompanionCoreTests.IOSCapabilityEvaluatorTests" name="gatewayOwnedFlagsAreNotEvaluatedLocally()" time="0.000665264"/>
+    <testcase classname="SimCompanionCoreTests.IOSCapabilityEvaluatorTests" name="wifiAwareNeedsIOS26()" time="0.000710695"/>
+    <testcase classname="SimCompanionCoreTests.IOSCapabilityEvaluatorTests" name="diagnosticsOnlyBuildNeverClaimsWorkingFeature()" time="0.000683811"/>
+  </testsuite>
+</testsuites>
