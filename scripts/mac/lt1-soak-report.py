@@ -29,9 +29,14 @@ def ios_lines(path):
 
 
 def android_lines(path):
+    # A restarted logcat replays its ring buffer into the same file (capture-lt1.sh before the -T fix; seen
+    # 2026-12-04, capture 20261204-163527): an identical line (same time to the millisecond, process id and text)
+    # is the same log entry printed again, so only its first copy counts.
+    seen = set()
     for line in Path(path).read_text(errors="replace").splitlines():
         m = re.match(r"^\d\d-\d\d (\d\d:\d\d:\d\d\.\d+) I/SCLinkTest\(\s*\d+\): (.*)$", line)
-        if m:
+        if m and line not in seen:
+            seen.add(line)
             yield tod(m.group(1)), m.group(2)
 
 

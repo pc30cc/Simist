@@ -36,9 +36,14 @@ def read(path, rx):
     out = []
     if not path.exists():
         return out
+    # A restarted logcat replays its ring buffer into the same file (capture-lt1.sh before the -T fix; seen
+    # 2026-12-04, capture 20261204-163527): an identical line (same time to the millisecond, process id and text)
+    # is the same log entry printed again, so only its first copy counts.
+    seen = set()
     for line in path.read_text(errors="replace").splitlines():
         m = rx.match(line)
-        if m:
+        if m and line not in seen:
+            seen.add(line)
             g = m.groups()
             out.append((secs(*g[:3]), g[-1]))
     return out

@@ -4,6 +4,12 @@
 # that contain "LT1 ", "LK1 " or "DIAG1 " only; everything else (other processes, framework logs, and the
 # relay's own header, which names the device) is dropped before anything is written.
 #
+# The first logcat prints the phone's whole log buffer (older runs too; the reports cut cases by time). A restarted
+# logcat must not do that again: on 2026-12-04 (capture 20261204-163527) the stream ended mid-run, the restart
+# replayed the buffer into the same file and the gateway's lines of the run were counted twice. A restart now asks
+# only for lines since the last captured line's time (`-T`, the phone's own clock); the one line at that time comes
+# again, and the reports drop identical lines.
+#
 # The iPhone relay is watched: on 2026-12-04 a long-running `idevicesyslog -p SimCompanion` kept
 # running but delivered nothing for 25 minutes. The relay now runs unfiltered into awk, which
 # writes only our lines and refreshes a heartbeat; when the heartbeat is older than 30 s the relay
@@ -25,7 +31,7 @@ PIDS=$OUT/.lt1-capture.pids
 
 # Stop an earlier capture: its watchdog loops first, then its streams.
 [[ -f $PIDS ]] && kill $(cat $PIDS) 2>/dev/null
-pkill -f "logcat -v time -s SCLinkTest" 2>/dev/null
+pkill -f "logcat -v time.*-s SCLinkTest" 2>/dev/null
 pkill -f "idevicesyslog --no-colors" 2>/dev/null
 sleep 1
 : > $IOS_LOG
@@ -36,8 +42,14 @@ note() { print -r -- "$(date '+%b %e %H:%M:%S') capture: $1" >> $STATUS; }
 (
   # Android watchdog
   END=$((SECONDS + MIN * 60))
+  ALOG=$OUT/lt1-android-$STAMP.log
   while (( SECONDS < END )); do
-    $ADB logcat -v time -s SCLinkTest:I >> $OUT/lt1-android-$STAMP.log 2>&1 &
+    since=$(grep -o '^[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]\.[0-9]*' $ALOG 2>/dev/null | tail -1)
+    if [[ -n $since ]]; then
+      $ADB logcat -v time -T "$since" -s SCLinkTest:I >> $ALOG 2>&1 &
+    else
+      $ADB logcat -v time -s SCLinkTest:I >> $ALOG 2>&1 &
+    fi
     LC=$!
     while (( SECONDS < END )) && kill -0 $LC 2>/dev/null; do sleep 5; done
     kill $LC 2>/dev/null
