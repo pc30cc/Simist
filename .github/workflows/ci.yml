@@ -1,0 +1,160 @@
+# Build and test on GitHub-hosted standard runners (owner decision D19, item 2; docs/CI.md).
+# Covered: protocol vectors + Kotlin + Swift (Linux) + differential tests, the Rust secure session (cargo test,
+# cargo deny, binding check, Kotlin binding tests), the Android debug build with unit tests and lint, the iOS
+# xcframework + Swift package tests on macOS and the unsigned iOS simulator build.
+# Not covered, by design: signing, release builds, store uploads, release keys, device tests. No secrets are used.
+name: ci
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['docs/**', 'evidence/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['docs/**', 'evidence/**', '**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  RUST_VERSION: '1.97.0'
+  SWIFT_LINUX_URL: https://download.swift.org/swift-6.3.3-release/ubuntu2404/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE-ubuntu24.04.tar.gz
+  SWIFT_LINUX_SHA256: da8272a5fddccd65b1529ed0e52e04526e2eadd4237d58d6220efeb973c6cd19
+  CARGO_DENY_URL: https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz
+  CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  host:
+    name: host tests (protocol, Kotlin, Swift Linux, differential, secure session)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Rust ${{ env.RUST_VERSION }} and cargo-deny 0.22.3 (checksum pinned)
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          curl -sSfL -o "$RUNNER_TEMP/cargo-deny.tgz" "$CARGO_DENY_URL"
+          echo "$CARGO_DENY_SHA256  $RUNNER_TEMP/cargo-deny.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cargo-deny.tgz" -C "$RUNNER_TEMP"
+          install -m 0755 "$RUNNER_TEMP"/cargo-deny-*/cargo-deny "$HOME/.cargo/bin/cargo-deny"
+          cargo --version; cargo deny --version
+      - name: Swift 6.3.3 for Linux (checksum pinned)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libncurses-dev libz3-dev libedit2 libpython3-dev \
+            libxml2-dev libcurl4-openssl-dev libsqlite3-0 zlib1g-dev
+          curl -sSfL -o "$RUNNER_TEMP/swift.tgz" "$SWIFT_LINUX_URL"
+          echo "$SWIFT_LINUX_SHA256  $RUNNER_TEMP/swift.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/swift" && tar -xzf "$RUNNER_TEMP/swift.tgz" -C "$RUNNER_TEMP/swift" --strip-components=1
+          rm "$RUNNER_TEMP/swift.tgz"
+          echo "$RUNNER_TEMP/swift/usr/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/swift/usr/bin/swift" --version
+      - name: Protocol vectors, Kotlin, Swift, differential (scripts/test-protocol.sh)
+        run: scripts/test-protocol.sh
+      - name: Secure session (cargo test, cargo deny, bindings check, Kotlin binding tests)
+        run: |
+          scripts/test-secure-session.sh
+          scripts/generate-secure-bindings.sh --check
+          (cd apps/android && ./gradlew --max-workers=2 :securesession:test)
+      - name: Keep test reports (7 days)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: host-test-reports
+          path: |
+            apps/android/*/build/test-results/
+            apps/android/*/build/reports/tests/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  android:
+    name: Android debug build, unit tests, lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Rust ${{ env.RUST_VERSION }} (the JVM tests build the host secure-session library)
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+      - name: Android SDK packages (as docs/workstreams/WS-T.md section 4)
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-37.2" "build-tools;36.0.0" "platform-tools" > /dev/null
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+      - name: Build, test and lint the gateway app (development debug; no Rust .so, no signing)
+        run: |
+          cd apps/android
+          ./gradlew --max-workers=2 :app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug
+          sha256sum app/build/outputs/apk/development/debug/app-development-debug.apk
+      - name: Keep test and lint reports (7 days)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-reports
+          path: |
+            apps/android/app/build/test-results/
+            apps/android/app/build/reports/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  ios-simulator:
+    name: iOS xcframework, Swift tests on macOS, simulator build
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain versions
+        run: |
+          xcodebuild -version
+          sw_vers -productVersion; uname -m
+      - name: Rust ${{ env.RUST_VERSION }} with the Apple targets
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          rustup target add --toolchain "$RUST_VERSION" aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+      - name: XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen --version
+      - name: Secure-session xcframework and its Swift binding tests
+        run: scripts/mac/build-secure-xcframework.sh --test
+      - name: Swift package tests on macOS (apps/ios)
+        run: cd apps/ios && swift test
+      - name: iOS simulator build (Debug, unsigned)
+        run: scripts/build-ios.sh simulator debug
+      - name: Keep the build record (7 days)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-build-info
+          path: build/ios/build-info.txt
+          retention-days: 7
+          if-no-files-found: ignore
