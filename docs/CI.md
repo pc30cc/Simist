@@ -46,5 +46,14 @@ made the repository **public** ("ریپو پابلیک کردم").
 - Run 2 on c500018 (TR #128): all three jobs success (host 8 min 24 s, android 2 min 31 s, ios-simulator 8 min 15 s).
 - Run 3 on 6347b04 (TR #132): all three jobs success (host 5 min 37 s, android 2 min 6 s, ios-simulator 8 min 3 s);
   the iOS app's key-lifetime and replay-probe changes compile.
+- Run on the WS-L branch, 8955d95 (Actions 47402290032; TR #139): all three jobs success; the ios-simulator job
+  compiles `L2CAPChannelTransport.swift`.
+- Run 5 on cdc69ec (Actions 47402412280; TR #136): all three jobs success.
+- Run on e13811f (Actions 47403962016, scripts only): all three jobs success (host 6 min 52 s, android 2 min 14 s,
+  ios-simulator 8 min 49 s).
+- Run on ab6f0c7 (Actions 47405816466; TR #141): android and ios-simulator success (the iOS transport's flushed close
+  compiles); host **cancelled** by the next push, as configured.
+- Run on 158231c (Actions 47407121923; TR #141): all three jobs success (host 8 min 27 s, android 2 min 22 s,
+  ios-simulator 7 min 24 s): ab6f0c7 and the WS-L merge together.
 - Logs: once the repository was public, the job logs could be read with `gh api repos/pc30cc/Simist/actions/jobs/<id>/logs`
   from this session; results are recorded from those logs and the check-runs API.
