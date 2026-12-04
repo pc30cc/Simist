@@ -192,6 +192,10 @@ public final class LinkDriver {
     private let machine = LinkStateMachine()
     public var state: LinkState { machine.state }
 
+    /// The current session's id (first 16 bytes of its handshake hash), or nil without a session. The L2CAP channel
+    /// managers bind each channel's prologue to it (LINK.md 5.3). Read on the driver's context, e.g. in `linkReady`.
+    public var currentSessionID: [UInt8]? { session?.sessionID }
+
     private let outboundDirection: SCv1_Direction
     private let roleNumber: Int
 

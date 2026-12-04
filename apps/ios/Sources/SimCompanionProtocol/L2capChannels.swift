@@ -93,6 +93,19 @@ private func releaseBody(_ offerId: [UInt8], _ reason: SCv1_L2capReleaseReason) 
     }
 }
 
+/// The channel keyring over the control session's keyring: a channel handshake is the keyring's RECONNECT, i.e.
+/// Noise KK with the pinned peer, over the channel prologue (LINK.md 5.3). Both apps' keyrings read the static private
+/// key for each such handshake and zero their copy once the handshake object exists (D19 item 4); a RECONNECT has no
+/// pairing-window side effect, and nothing here reports a channel failure to the keyring, so a failed channel is never
+/// counted against a pairing window and never changes a pin. Nil (no pin, key unreadable) refuses the channel.
+public final class ControlChannelKeyring: ChannelKeyring {
+    private let control: NoiseKeyring
+    public init(_ control: NoiseKeyring) { self.control = control }
+    public func newChannelHandshake(initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+        try control.newHandshake(mode: .reconnect, initiator: initiator, prologue: prologue)
+    }
+}
+
 /// The bind envelope: EV1 with the control session's id, on the purpose's LF1 channel, sequence 1 of the channel.
 enum ChannelEnvelopes {
     static func bind(sessionId: [UInt8], minor: Int, purpose: ChannelPurpose, bindOfferId: [UInt8], messageId: [UInt8],

@@ -205,6 +205,12 @@ class LinkDriver(
     private val machine = LinkStateMachine()
     val state: LinkState get() = machine.state
 
+    /**
+     * A copy of the current session's id (first 16 bytes of its handshake hash), or null without a session. The L2CAP
+     * channel managers bind each channel's prologue to it (LINK.md 5.3). Read on the driver's context, e.g. in onReady.
+     */
+    val currentSessionId: ByteArray? get() = session?.sessionId?.copyOf()
+
     private val outboundDirection = when (localRole) {
         PeerRole.PEER_ROLE_ANDROID_GATEWAY -> Direction.DIRECTION_GATEWAY_TO_COMPANION
         PeerRole.PEER_ROLE_IOS_COMPANION -> Direction.DIRECTION_COMPANION_TO_GATEWAY

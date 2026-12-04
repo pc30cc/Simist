@@ -289,7 +289,12 @@ class L2capChannelsTest {
 
     private fun random(n: Int) = ByteArray(n) { (rnd++ and 0xff).toByte() }
 
-    private fun pair(minor: Int = 1, companionSid: ByteArray = sid): Pair2 {
+    private fun pair(
+        minor: Int = 1,
+        companionSid: ByteArray = sid,
+        gatewayKeyring: ChannelKeyring? = null,
+        companionKeyring: ChannelKeyring? = null,
+    ): Pair2 {
         val w = World()
         val ports = FakePorts(w)
         val gc = Control(w, "gateway")
@@ -297,8 +302,8 @@ class L2capChannelsTest {
         val gk = CountingKeyring()
         val ck = CountingKeyring()
         val log = mutableListOf<String>()
-        val g = L2capGatewayChannels(w, ::random, gk, ports, gc) { log += "G $it" }
-        val c = L2capCompanionChannels(w, ::random, ck, ports, cc) { log += "C $it" }
+        val g = L2capGatewayChannels(w, ::random, gatewayKeyring ?: gk, ports, gc) { log += "G $it" }
+        val c = L2capCompanionChannels(w, ::random, companionKeyring ?: ck, ports, cc) { log += "C $it" }
         gc.deliver = { c.onEnvelope(it) }
         cc.deliver = { g.onEnvelope(it) }
         g.startSession(sid, minor)
@@ -396,6 +401,28 @@ class L2capChannelsTest {
         }
         assertEquals(3, p.gKeys.reads)
         assertEquals(3, p.cKeys.reads)
+    }
+
+    @Test
+    fun theControlKeyringsRunTheChannelAsKkAndAFailureCountsNothing() {
+        val gk = ToyNoiseKeyring(7).also { it.pinned = true }
+        val ck = ToyNoiseKeyring(7).also { it.pinned = true }
+        val p = pair(gatewayKeyring = ControlChannelKeyring(gk), companionKeyring = ControlChannelKeyring(ck))
+        val first = p.openBulk(Recorder("g"), Recorder("c"))
+        assertTrue(first.bound)
+        val stale = first.offerId
+        first.release()
+        p.world.drain()
+        p.companion.useOfferIdOnceForTest(stale)
+        val gh = Recorder("g2")
+        p.openBulk(gh, Recorder("c2"))
+        assertEquals("OPEN_FAILED", reason(gh.end))
+        assertEquals(listOf(NoiseMode.RECONNECT, NoiseMode.RECONNECT), gk.modes, "a channel handshake is the keyring's KK")
+        assertEquals(listOf(NoiseMode.RECONNECT, NoiseMode.RECONNECT), ck.modes)
+        assertTrue(gk.failures.isEmpty() && ck.failures.isEmpty(), "a failed channel is not reported to the pairing keyring")
+        assertTrue(gk.confirmations.isEmpty() && gk.pinned && ck.pinned)
+        val expected = (ChannelPrologue.build(sid, stale, 1) as ChannelPrologueResult.Built).prologue
+        assertTrue(ck.prologues.last().contentEquals(expected))
     }
 
     // ---- refusals and failures (ADR-0008 sections 2-6) -------------------------------------------------------------

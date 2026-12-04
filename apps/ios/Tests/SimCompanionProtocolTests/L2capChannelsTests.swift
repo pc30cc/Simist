@@ -329,7 +329,8 @@ private final class Pair {
     var log: [String] = []
     private var rnd = 0
 
-    init(minor: Int = 1, companionSid: [UInt8] = sid) {
+    init(minor: Int = 1, companionSid: [UInt8] = sid, gatewayKeyring: ChannelKeyring? = nil,
+         companionKeyring: ChannelKeyring? = nil) {
         ports = FakePorts(world)
         gControl = Control(world)
         cControl = Control(world)
@@ -339,10 +340,10 @@ private final class Pair {
                 return UInt8(truncatingIfNeeded: self.rnd)
             }
         }
-        gateway = L2capGatewayChannels(clock: world, random: random, keyring: gKeys, servers: ports,
+        gateway = L2capGatewayChannels(clock: world, random: random, keyring: gatewayKeyring ?? gKeys, servers: ports,
                                        control: { [unowned self] f in self.gControl.send(f) },
                                        log: { [unowned self] l in self.log.append("G \(l)") })
-        companion = L2capCompanionChannels(clock: world, random: random, keyring: cKeys, connector: ports,
+        companion = L2capCompanionChannels(clock: world, random: random, keyring: companionKeyring ?? cKeys, connector: ports,
                                            control: { [unowned self] f in self.cControl.send(f) },
                                            log: { [unowned self] l in self.log.append("C \(l)") })
         gControl.deliver = { [unowned self] e in self.companion.receive(e) }
@@ -441,6 +442,29 @@ private func failedReason(_ r: L2capGatewayChannels.OpenResult) -> String? {
             p.world.drain()
         }
         #expect(p.gKeys.reads == 3 && p.cKeys.reads == 3)
+    }
+
+    @Test func theControlKeyringsRunTheChannelAsKkAndAFailureCountsNothing() {
+        let gk = ToyNoiseKeyring(secret: 7)
+        gk.pinned = true
+        let ck = ToyNoiseKeyring(secret: 7)
+        ck.pinned = true
+        let p = Pair(gatewayKeyring: ControlChannelKeyring(gk), companionKeyring: ControlChannelKeyring(ck))
+        let first = p.openBulk(Recorder(), Recorder())
+        #expect(first.bound)
+        let stale = first.offerId
+        first.release()
+        p.world.drain()
+        p.companion.useOfferIdOnceForTest(stale)
+        let gh = Recorder()
+        p.openBulk(gh, Recorder())
+        // OPEN_FAILED at message 1; the toy's 8-bit prologue tag may let it through to the bind check instead.
+        #expect(gh.boundCount == 0 && ["OPEN_FAILED", "BIND_REFUSED"].contains(gh.reason ?? ""))
+        #expect(gk.modes.map(\.name) == ["RECONNECT", "RECONNECT"], "a channel handshake is the keyring's KK")
+        #expect(ck.modes.map(\.name) == ["RECONNECT", "RECONNECT"])
+        #expect(gk.failures.isEmpty && ck.failures.isEmpty, "a failed channel is not reported to the pairing keyring")
+        #expect(gk.confirmations.isEmpty && gk.pinned && ck.pinned)
+        #expect(ck.prologues.last == (try? ChannelPrologue.build(controlSessionId: sid, offerId: stale, purpose: 1).get()))
     }
 
     // ---- refusals and failures (ADR-0008 sections 2-6) ----
