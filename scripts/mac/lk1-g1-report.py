@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Check the G1 device run (lk1-g1-run.sh; docs/GATES.md G1 open items 1 and 2).
 
-Usage: lk1-g1-report.py LOG_DIR STAMP
+Usage: lk1-g1-report.py LOG_DIR STAMP [--from P2]
+
+With --from P2 (a run with lk1-g1-run.sh --keep-pairing) only P2-P5 are expected; P0 and P1 are reported as skipped.
 
 Reads lt1-ios-STAMP.log (iPhone, "LK1 " lines), lt1-android-STAMP.log (gateway, SCLinkTest tag) and lk1-g1-STAMP.log
 (the run's actions), with the line parsers of lk1-qronly-report.py. Each case runs from its "Pn start" line to the
@@ -101,10 +103,15 @@ def expect(name, gw, io, gx, ix):
 
 
 def main():
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    first = 0
+    if len(args) == 4 and args[2] == "--from" and re.fullmatch(r"P[0-5]", args[3]):
+        first = int(args[3][1])
+        args = args[:2]
+    if len(args) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    d, stamp = Path(sys.argv[1]), sys.argv[2]
+    d, stamp = Path(args[0]), args[1]
     ios = q.read(d / f"lt1-ios-{stamp}.log", q.IOS)
     gw = q.read(d / f"lt1-android-{stamp}.log", q.AND)
     acts = q.read(d / f"lk1-g1-{stamp}.log", q.ACT)
@@ -123,11 +130,13 @@ def main():
             s.pop("t_consumed"), s.pop("t_stored")
         cases[name] = {"result": "PASS" if all(checks.values()) else "FAIL", "checks": checks,
                        "gateway": g | gx, "ios": o | ix}
-    wanted = [f"P{i}" for i in range(0, 6)]
+    wanted = [f"P{i}" for i in range(first, 6)]
+    skipped = [f"P{i}" for i in range(0, first)]
+    unexpected = [n for n in skipped if n in cases]
     missing = [n for n in wanted if n not in cases]
-    ok = not missing and all(c["result"] == "PASS" for c in cases.values()) and leak == 0
-    print(json.dumps({"stamp": stamp, "cases": cases, "missing_cases": missing, "leak_check": leak,
-                      "result": "PASS" if ok else "FAIL"}, indent=2))
+    ok = not missing and not unexpected and all(c["result"] == "PASS" for c in cases.values()) and leak == 0
+    print(json.dumps({"stamp": stamp, "cases": cases, "skipped_cases": skipped, "missing_cases": missing,
+                      "unexpected_cases": unexpected, "leak_check": leak, "result": "PASS" if ok else "FAIL"}, indent=2))
     return 0 if ok else 1
 
 

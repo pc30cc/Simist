@@ -19,6 +19,10 @@
 #       SHUTDOWN from the iPhone, new RECONNECT to READY each time), never a PAIRING, never a failed handshake.
 #   P5  the iPhone relaunched with no argument: READY with the default lifetime (1 hour). The phones stay PAIRED.
 #
+# --keep-pairing (first argument): the phones are already paired by a person (e.g. by hand, TEST_RESULTS #135) and the
+# pairing is kept: P0 and P1 are skipped (logged as skipped), the run starts at P2. Check with
+# `lk1-g1-report.py LOG_DIR STAMP --from P2`.
+#
 # The QR is read by the person's camera only: this script takes no screenshot and never sees the QR text; the last
 # step counts the QR prefix in the logs (must be 0). Never locks or turns off a screen and sends no key event. It
 # force-stops and restarts both apps and changes their pairing (P0): only in a session agreed with the owner, while
@@ -62,9 +66,13 @@ screen() {
   act "gateway screen: $k"
 }
 
+KEEP=0
+[[ ${1:-} == --keep-pairing ]] && KEEP=1
 act "G1 device run begins (capture $STAMP)"
+(( KEEP )) && act "keep-pairing: P0 and P1 skipped, the stored pairing made by a person is kept"
 screen
 
+if (( ! KEEP )); then
 act "P0 start"
 gw_restart P0 --ez sc_link_test true --es sc_link_mode session --ez sc_pairing_unpair true --ez sc_pairing_open true
 sleep 4
@@ -82,6 +90,7 @@ while (( waited < 180 )); do
 done
 if (( now > before )); then act "P1 PAIRED seen on the iPhone after ${waited} s"; else act "P1 no PAIRED within 180 s"; fi
 sleep 20
+fi
 
 act "P2 start"
 gw_restart P2 --ez sc_link_test true --es sc_link_mode session
