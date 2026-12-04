@@ -1,0 +1,70 @@
+{
+ "stamp": "20261204-133047",
+ "iphone": {
+  "lk1_lines": 46,
+  "ready": [],
+  "pong_rtt_ms": {
+   "n": 46,
+   "min": 42.4,
+   "median": 70.6,
+   "max": 178.5
+  },
+  "transitions": [],
+  "error_like_lines": []
+ },
+ "gateway": {
+  "lk1_lines": 0,
+  "ready": [],
+  "pong_rtt_ms": {
+   "n": 0
+  },
+  "transitions": [],
+  "error_like_lines": []
+ },
+ "actions": [
+  {
+   "at": "13:31:00.883",
+   "action": "gateway background run begins (capture 20261204-133047, stay_on_while_plugged_in=7)"
+  },
+  {
+   "at": "13:31:01.200",
+   "action": "gateway screen: isKeyguardShowing=false mWakefulness=Awake"
+  },
+  {
+   "at": "13:31:01.238",
+   "action": "G1 gateway home"
+  },
+  {
+   "at": "13:32:31.752",
+   "action": "gateway screen: isKeyguardShowing=false mWakefulness=Awake"
+  },
+  {
+   "at": "13:34:01.809",
+   "action": "G1 gateway front"
+  },
+  {
+   "at": "13:34:32.305",
+   "action": "gateway screen: isKeyguardShowing=false mWakefulness=Awake"
+  },
+  {
+   "at": "13:34:32.343",
+   "action": "gateway background run ends"
+  }
+ ],
+ "cases": [
+  {
+   "action": "G1 gateway home",
+   "at": "13:31:01.238",
+   "iphone_changes": [],
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "recovery_from": "13:34:01.809"
+  }
+ ]
+}

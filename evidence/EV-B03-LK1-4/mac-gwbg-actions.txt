@@ -1,0 +1,7 @@
+13:31:00.883 gateway background run begins (capture 20261204-133047, stay_on_while_plugged_in=7)
+13:31:01.200 gateway screen: isKeyguardShowing=false mWakefulness=Awake
+13:31:01.238 G1 gateway home
+13:32:31.752 gateway screen: isKeyguardShowing=false mWakefulness=Awake
+13:34:01.809 G1 gateway front
+13:34:32.305 gateway screen: isKeyguardShowing=false mWakefulness=Awake
+13:34:32.343 gateway background run ends

@@ -5,8 +5,8 @@ Usage: lk1-session-report.py LOG_DIR STAMP [ACTIONS]
 
 Reads lt1-ios-STAMP.log (iPhone, "LK1 " lines), lt1-android-STAMP.log (gateway, SCLinkTest tag)
 and, if present, ACTIONS-STAMP.log (default lk1-actions, written by lk1-reconnect-run.sh; lk1-stall
-for lk1-stall-run.sh). Prints JSON: READY sessions on both sides, the Ping/Pong round trips, every
-LK1 state change, error-like lines, and for each disruptive action (relaunch, force-stop, pause)
+for lk1-stall-run.sh; lk1-gwbg for lk1-gateway-bg-run.sh). Prints JSON: READY sessions on both sides, the Ping/Pong round trips, every
+LK1 state change, error-like lines, and for each disruptive action (relaunch, force-stop, pause, gateway sent home)
 how long each side took to notice it and to be READY again, with the iPhone's state changes in
 between. A case's recovery is timed from the gateway's restart or resume when there is one. Times are the devices' and the
 Mac's wall clocks, which are not synchronised: cross-device intervals are approximate (about
@@ -91,12 +91,12 @@ def main():
     actions = read(d / f"{prefix}-{stamp}.log", ACT)
 
     # Each disruptive action, until the next one.
-    disruptive = [(t, x) for t, _, x in actions if re.search(r"relaunch$|force-stop|pause \d+ s$", x)]
+    disruptive = [(t, x) for t, _, x in actions if re.search(r"relaunch$|force-stop|pause \d+ s$|gateway home$", x)]
     cases = []
     ends = [t for t, _, x in actions if x.endswith("run ends")]
     for i, (t0, what) in enumerate(disruptive):
         t_end = disruptive[i + 1][0] if i + 1 < len(disruptive) else next((t for t in ends if t > t0), None)
-        start = next((t for t, _, x in actions if t >= t0 and (t_end is None or t < t_end) and (x.endswith(" start") or x.endswith(" resumed"))), None)
+        start = next((t for t, _, x in actions if t >= t0 and (t_end is None or t < t_end) and (x.endswith(" start") or x.endswith(" resumed") or x.endswith(" front"))), None)
         case = {"action": what, "at": hms(t0)}
         case["iphone_changes"] = [f"{hms(t)} {c}" for t, c in ios["_transitions"] if t >= t0 - 0.5 and (t_end is None or t < t_end)]
         for name, s in (("iphone", ios), ("gateway", gw)):

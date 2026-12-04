@@ -1,0 +1,42 @@
+{
+  "evidence_id": "EV-B03-LK1-4",
+  "requirement_ids": [
+    "B03",
+    "B04",
+    "LINK.md section 5.1"
+  ],
+  "status": "PASS: with the gateway app behind the launcher for 180 s (its LinkTestService foreground service holding the session) the LK1 session stayed READY on both sides with no state change, Pongs kept arriving every ~5 s, and the app came back to the front without restarting the session",
+  "scope_warning": "UNAUTHENTICATED development LK1 session (DevelopmentNoAuthentication, ADR-0005 not implemented) carrying only protocol control messages and capability reports. Transport/lifecycle evidence for B03/B04 only; NOT G1 evidence. Capability reports state what each phone's local checks found; they prove no feature.",
+  "source_commits": {
+    "ios": "c61b450 (signed Debug build, devicectl install, TEST_RESULTS #88), the same app process as EV-B03-LK1-3",
+    "android": "c61b450 (APK sha256 ee74bff5df971b67b6da4860633956a29647878d405d72be28e3b017ccc96f9e, TEST_RESULTS #88), the same app process as EV-B03-LK1-3",
+    "scripts": "capture-lt1.sh as fixed in a9839b2; lk1-gateway-bg-run.sh and lk1-session-report.py (lk1-gwbg actions) as committed with this record"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7), gateway app behind the launcher for 180 s then on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 13:30:47 to 13:34:45 (device and Mac clocks)",
+  "procedure": "Right after EV-B03-LK1-3, in the same app processes and LK1 session (session 2 of the iPhone, READY since 13:23:26): capture-lt1.sh 60 restarted (stamp 20261204-133047, the fixed script of a9839b2); lk1-gateway-bg-run.sh: it checked that the gateway's screen cannot turn off (stay_on_while_plugged_in=7, USB powered), sent 'input keyevent KEYCODE_HOME' (a navigation key, not a lock), waited 180 s, then 'am start -n <package>/<MainActivity>' with no extras (am: 'its current task has been brought to the front', so the session was not restarted), and recorded isKeyguardShowing and mWakefulness before, in the middle and after. Nothing was done on the iPhone, whose app stayed on screen and pinged every 5 s.",
+  "observed": {
+    "session": "No LK1 state change on either side from 13:30:47 to 13:34:45: the iPhone's lines in the window are only Pongs of session 2 (n=118..163, contiguous, none lost); the gateway wrote no SCLinkTest line in the window (no state change, no 'link quality dropped', no disconnect).",
+    "pongs_in_background": "36 Pongs while the gateway was behind the launcher (13:31:01.2-13:34:01.8): 42.4-108.8 ms (median 71.0); the largest gap between two Pongs in the whole window 5.25 s (ping interval 5 s).",
+    "pongs_after": "8 Pongs after it came back (to 13:34:45): 48.6-178.5 ms (median 69.8).",
+    "screen": "isKeyguardShowing=false and mWakefulness=Awake at 13:31:01, 13:32:31 and 13:34:32."
+  },
+  "limitations": [
+    "Unauthenticated; protocol control messages only; one desk, phones about 1 m apart; USB power, so no Doze and the screen stayed on (stay_on_while_plugged_in): this is the app-in-background case only, not screen-off, locked or Doze (owner's instruction not to lock the screens).",
+    "The iPhone app stayed in the foreground: an iPhone background run was not done because leaving the app re-enables the iPhone's auto-lock, which could lock the screen, and the iPhone's auto-lock setting cannot be read from the Mac. The app also does not declare the bluetooth-central background mode yet.",
+    "One run of 180 s.",
+    "android-logcat.txt is empty because the gateway wrote no line in the window; the capture was running (its file holds the Android buffer up to this process's last line, 13:23:26.768, and adb logcat was still running at 13:35).",
+    "Device and Mac clocks are not synchronised: cross-device intervals are approximate (about +-0.1 s)."
+  ],
+  "artifacts": [
+    "evidence/EV-B03-LK1-4/android-logcat.txt (sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; SCLinkTest lines of the gateway from 13:30:47 to 13:34:45: none)",
+    "evidence/EV-B03-LK1-4/capture-status.txt (sha256 2dec2449d44563037495b5163fc7adea6e86c53d8938e79acf8445226b20eba6; capture-lt1.sh status: started; no relay restart)",
+    "evidence/EV-B03-LK1-4/gwbg-report.json (sha256 9578432763216e2f7d8cfc538d1c36170cb0b995aff464852b0a3f8a95df6484; lk1-session-report.py output with ACTIONS=lk1-gwbg, produced in the container from the files above)",
+    "evidence/EV-B03-LK1-4/ios-syslog.txt (sha256 65fae12d8d68a30a223ead970933e719e906f8f274073d5c7f9d9499998e4794; LK1 lines of the app from 13:30:47 to 13:34:45, process name removed)",
+    "evidence/EV-B03-LK1-4/mac-gwbg-actions.txt (sha256 aec325c7fb4683d7be37eec9c82b87fffd2331220902fbc7e7cecf664b0f598f; lk1-gateway-bg-run.sh action log with the screen checks)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 0d86b2e6b6bc8284c9a1267b811c8b151aea1b6539f6f835c76e1079d45c19e3 on both sides); the four log files are byte-identical to the Mac's excerpts; the report was produced in the container from them.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs or team ids; only protocol control messages with random nonces and capability keys. pid values are our own apps' process ids.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}

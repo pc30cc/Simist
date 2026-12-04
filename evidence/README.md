@@ -18,7 +18,8 @@ Device records so far:
   reconnect PASS; gateway force-stop reconnect FAIL, the zombie-link defect, fixed in 2cae74e);
 - `EV-B03-LK1-2.json` (the same run with the fix and with capability reports exchanged, plus the hung-gateway
   liveness run that found the gateway's false DEGRADED after its own pause);
-- `EV-B03-LK1-3.json` (the hung-gateway liveness run again with that fix, c61b450). All LK1 sessions are
+- `EV-B03-LK1-3.json` (the hung-gateway liveness run again with that fix, c61b450);
+- `EV-B03-LK1-4.json` (the same session with the gateway app behind the launcher for 180 s). All LK1 sessions are
   UNAUTHENTICATED development sessions.
 
 None of these is G1/G2 evidence.

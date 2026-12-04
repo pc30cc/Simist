@@ -26,7 +26,8 @@
     relaunches (×6) and after gateway force-stops of 15 s (×3) and 120 s (×1). The force-stop cases first FAILED
     (the LE link outlived the gateway process, TR #82) and pass since the fix (2cae74e, TR #86;
     `evidence/EV-B03-LK1-1.json`, `EV-B03-LK1-2.json`). Liveness with a hung (SIGSTOP) gateway PASS (TR #87); the gateway's false DEGRADED after
-    its own pause was fixed in c61b450 and re-checked on the phones (TR #88, `EV-B03-LK1-3.json`).
+    its own pause was fixed in c61b450 and re-checked on the phones (TR #88, `EV-B03-LK1-3.json`). The session stays READY with the
+    gateway app in the background for 180 s (TR #89).
   - The owner set the development direction (D04, 2026-12-04): build the full feature set, including the
     debugging-assisted call-audio helper route. It is our own implementation; see BACKLOG "Plan".
 - **Spec:** `docs/MASTER_SPEC.txt`, sha256 `7c63619712f32d53c9436d5e35bece4dc4a231e8fad31e24eb503598b22eea1a`.
@@ -90,7 +91,7 @@
    - B02 secure-session **decision done** (ADR-0005 rev 3: candidate A, `snow` ≥ 0.10.2); the crypto
      implementation spike is deferred to after B03 so no Rust/NDK toolchain is added before the link is proven;
    - **B03 BLE link (in progress)**: the GATT adapters and the LK1 driver over GATT are done and run on the phones
-     (unauthenticated; TR #82, #86–#88). Next: a locked-screen / Doze run and range check (B04, R20; needs the
+     (unauthenticated; TR #82, #86–#89). Next: a locked-screen / Doze run and range check (B04, R20; needs the
      owner's go-ahead to lock the screens), then L2CAP CoC;
    - **B02 FFI spike** (`snow` ≥ 0.10.2, ADR-0005 checklist items 3–7) now that the link is proven, so that the
      handshake slot can hold real authentication;
