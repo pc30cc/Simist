@@ -1,8 +1,9 @@
 # LK1 — Link lifecycle (version negotiation's host, the transport's manager)
 
 Status: **DOCUMENTED + host-implemented** (2026-12-04). The pure state machine and its constants
-are implemented and host-tested in Kotlin (`:protocol`) and Swift (`SimCompanionProtocol`). No
-real BLE transport is wired yet (B03 device work; blocked on the iOS app reaching the iPhone, D14).
+(control plane), and the `UnitTransport` / `RecordLink` data plane, are implemented and host-tested
+in Kotlin (`:protocol`) and Swift (`SimCompanionProtocol`). No real BLE transport is wired yet
+(B03 device work; blocked on the iOS app reaching the iPhone, D14).
 
 This document is the single description of the link lifecycle. It is the contract the platform
 transports (Android GATT server / iOS CoreBluetooth central, later L2CAP CoC) and the UI implement
@@ -130,11 +131,24 @@ The driver owns the transport and the clock. For each state it must:
 - **Never** make a trust/authorization decision in the transport; expose the real payload limit
   (effective MTU) and backpressure, and report link state and errors upward.
 
-The transport interface itself (`start/stop discovery; connect/cancel; payload limit; read/write
-bounded records; readiness/backpressure; link state + errors; close; diagnostics`) and an in-memory
-loopback transport that drives LF1 records through this state machine are the **next host slice
-(B03-2)**; the device transports (Android GATT server, iOS CoreBluetooth central, then L2CAP CoC)
-follow once the iOS app can deploy (D14).
+The spec's transport responsibilities (`start/stop discovery; connect/cancel; payload limit;
+read/write bounded records; readiness/backpressure; link state + errors; close; diagnostics`) are
+split across two planes:
+
+- **Control plane** — discovery, connect/cancel, link state and errors: the driver plus
+  `LinkStateMachine` (sections 2–4).
+- **Data plane** — implemented: `UnitTransport` carries bounded units and exposes the payload limit
+  (`maxUnitBytes`, the effective MTU); `RecordLink` fragments outgoing records into LF1 units sized
+  to it and reassembles incoming units into records with `LinkReassembler`, reporting LF1 errors
+  upward. A `RecordLink` is created when the link reaches READY and discarded when the session ends,
+  so per-channel record sequence numbers restart at 0 with every session. A record the encoder
+  rejects (empty or too large) sends nothing and does not advance the sequence.
+- **Not yet modelled:** readiness/backpressure. The in-memory loopback needs none; each device
+  adapter adds flow control its platform requires (GATT write-without-response readiness, L2CAP
+  stream partial writes), with bounded queues, before it carries real traffic.
+
+The device transports (Android GATT server, iOS CoreBluetooth central, then L2CAP CoC) implement
+`UnitTransport` and follow once the iOS app can deploy (D14).
 
 ## 6. Mapping to the transports (design, not yet built)
 
@@ -161,3 +175,9 @@ follow once the iOS app can deploy (D14).
   indication.
 - Constants parity: `ConstantsTest.link` (Kotlin) and `ConstantsTests` (Swift) assert the state and
   phase names and every timeout/reconnect value equal `constants.json → link`.
+- Data plane: Kotlin `RecordLinkTest` (8 tests) and Swift `RecordLinkTests` (8 tests) over an
+  in-memory loopback `UnitTransport`: a small record in one unit; a 5 000-byte record fragmented at a
+  32-byte MTU (every unit ≤ MTU) and reassembled; 50 sequential records in order; all three channels;
+  both directions independently; the per-channel sequence wrapping past 0xFFFF (65 539 records, no
+  desync); a rejected record (empty / too large) that leaves the sequence untouched; and a malformed
+  unit surfacing `UNSUPPORTED_VERSION`.

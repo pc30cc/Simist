@@ -36,6 +36,9 @@ MUTATIONS=(
   "K4|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/VersionNegotiation.kt|listOf(local, peer).filter { it.maxProtocolMajor == hi }.minOf|listOf(local, peer).minOf|kotlin_suite"
   "S4|apps/ios/Sources/SimCompanionProtocol/VersionNegotiation.swift|[local, peer].filter { \$0.maxProtocolMajor == hi }.map|[local, peer].map|swift_suite"
   "P3|packages/test-vectors/generator/gen_negotiation_vectors.py|for o in (local, peer) if o[\"max_protocol_major\"] == hi)|for o in (local, peer))|vector_check"
+  # RecordLink: advancing the sequence before encode validates the record desyncs the link after a rejected record.
+  "K5|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/RecordLink.kt|val units = LinkFraming.encode(channel, seq, record, transport.maxUnitBytes)|nextSeq[channel.wire] = (seq + 1) and 0xFFFF; val units = LinkFraming.encode(channel, seq, record, transport.maxUnitBytes)|kotlin_suite"
+  "S5|apps/ios/Sources/SimCompanionProtocol/RecordLink.swift|let units = try LinkFraming.encode(|nextSeq[channel] = (seq + 1) & 0xFFFF; let units = try LinkFraming.encode(|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
