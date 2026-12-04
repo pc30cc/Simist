@@ -34,6 +34,8 @@ final class MainQueueLinkClock: LinkClock {
 final class CentralLinkPort: LinkPort {
     weak var driver: LinkDriver?
     var onLine: ((String) -> Void)?
+    /// L2CAP channels (ADR-0008; WS-W): opens channels on the ready control link's peripheral.
+    var l2cap: CentralL2capConnector?
 
     private var current: BLECentralTransport?
     private var connected = false
@@ -49,6 +51,10 @@ final class CentralLinkPort: LinkPort {
         t.onPhase = { [weak self, weak t] phase, detail in
             guard let self, let t, self.current === t else { return }
             self.phase(phase, detail, of: t)
+        }
+        t.onL2CAPChannel = { [weak self, weak t] channel, error in
+            guard let self, let t, self.current === t else { return }
+            self.l2cap?.opened(channel, error)
         }
         current = t
         t.start()
@@ -73,6 +79,7 @@ final class CentralLinkPort: LinkPort {
         guard let t = current else { return }
         current = nil
         connected = false
+        l2capGone()
         // Outside the CoreBluetooth callback that may have led here. `close`, not `stop`: the units already queued
         // (often a Close record) reach the gateway before the link drops.
         later { t.close() }
@@ -80,6 +87,11 @@ final class CentralLinkPort: LinkPort {
 
     func eraseTrust() {
         onLine?("revoke: no pairing material is stored by this development session")
+    }
+
+    private func l2capGone() {
+        l2cap?.transport = nil
+        l2cap?.linkGone()
     }
 
     /// Runs `work` on the main queue after the current callback returns.
@@ -95,9 +107,11 @@ final class CentralLinkPort: LinkPort {
             driver?.peerFound()
         case .ready:
             connected = true
+            l2cap?.transport = t
             driver?.connected(t)
         case .disconnected, .failed:
             current = nil
+            l2capGone()
             if connected {
                 connected = false
                 driver?.linkLost(t)
@@ -109,6 +123,7 @@ final class CentralLinkPort: LinkPort {
             if connected {
                 current = nil
                 connected = false
+                l2capGone()
                 driver?.linkLost(t)
             }
         default:

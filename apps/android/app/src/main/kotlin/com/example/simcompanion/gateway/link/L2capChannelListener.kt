@@ -7,12 +7,11 @@ import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.SystemClock
+import android.os.Handler
 import com.example.simcompanion.protocol.BoundedUnitQueue
-import com.example.simcompanion.protocol.ChannelOffer
-import com.example.simcompanion.protocol.ChannelPurpose
-import com.example.simcompanion.protocol.L2capOfferBook
-import com.example.simcompanion.protocol.OfferOpenResult
+import com.example.simcompanion.protocol.ChannelStream
+import com.example.simcompanion.protocol.L2capServer
+import com.example.simcompanion.protocol.L2capServerPort
 import com.example.simcompanion.protocol.ProtocolLimits
 import com.example.simcompanion.protocol.StreamDeframer
 import com.example.simcompanion.protocol.StreamFraming
@@ -21,103 +20,117 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /*
- * The gateway's side of L2CAP CoC channels (ADR-0008 PROPOSED; LINK.md 5.3 and 6). NOT WIRED: nothing in the app
- * creates it yet, and it has never run on a phone (compiled only). It moves bytes: one listener per offer, one accept,
- * LS1 framing. The channel's Noise session is ChannelAuthenticator's (:protocol) over PinnedChannelKeyring
- * (:securesession); the bind check is the offer book's.
+ * The gateway's side of L2CAP CoC channels (ADR-0008 PROPOSED; LINK.md 5.3 and 6): the platform ports of
+ * L2capGatewayChannels (:protocol), which owns offers, the channel handshake, the bind check and every decision.
+ * This file only moves bytes: one listener per offer, one accept, LS1 framing. Every callback is posted to the link
+ * Handler, the managers' serialized context. Wired by GatewayLinkSession (WS-W); never run on a phone yet.
+ *
+ * Records reach the manager posted, so the LS1 limit switch at the end of the channel handshake happens on the link
+ * thread, not inside the reader's feed. That is exact enough here: the gateway is the KK responder and finishes its
+ * handshake in the same Handler task that queues message 2, before the companion can answer it, and the companion's
+ * first record (the bind, < 256 bytes) is within the handshake limit anyway.
  */
 
 /**
- * Opens one insecure LE CoC listener per offer of [offers] (security comes from the channel's Noise session, not from
- * LE pairing or bonding). The listener accepts one connection on a worker thread, with the offer's remaining validity
- * as timeout, and its server socket is closed after that accept, on expiry, on [release] or on [closeAll]: no PSM stays
- * open without an offer. [now] must be the monotonic clock the book was built with.
+ * Opens insecure LE CoC listeners (security comes from the channel's Noise session, not from LE pairing or bonding)
+ * after a BLUETOOTH_CONNECT check. The manager closes each when its offer is used, expires, is released or the control
+ * session ends: no PSM stays open without an offer.
  */
-class L2capChannelListener(
-    private val context: Context,
-    private val offers: L2capOfferBook,
-    private val now: () -> Long = { SystemClock.elapsedRealtime() },
-    private val onEvent: (Event) -> Unit,
-) {
-    sealed interface Event {
-        /** A channel connected to [offer]'s listener; run the channel handshake on [channel]. */
-        class Accepted(val offer: ChannelOffer, val channel: L2capStreamChannel) : Event
-
-        /** [offer]'s listener closed without a connection (expired, released, failed). */
-        class ListenerClosed(val offer: ChannelOffer, val reason: String) : Event
-    }
-
-    sealed interface ListenResult {
-        /** Send `l2cap_offer` for [offer] on control now. */
-        class Offered(val offer: ChannelOffer) : ListenResult
-        data class Failed(val reason: String) : ListenResult
-    }
-
-    private val listeners = HashMap<String, BluetoothServerSocket>()
-
-    /** Listens for one channel of [purpose] and records the offer; the caller then sends `l2cap_offer`. */
+class AndroidL2capServers(private val context: Context, private val handler: Handler) : L2capServerPort {
     @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT is checked just below
-    fun listen(purpose: ChannelPurpose, validForMs: Int): ListenResult {
+    override fun listen(): L2capServerPort.Listen {
         if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            return ListenResult.Failed("BLUETOOTH_CONNECT not granted")
+            return L2capServerPort.Listen.Failed("BLUETOOTH_CONNECT not granted")
         }
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-            ?: return ListenResult.Failed("no Bluetooth adapter")
+            ?: return L2capServerPort.Listen.Failed("no Bluetooth adapter")
         val server = try {
             adapter.listenUsingInsecureL2capChannel()
         } catch (e: IOException) {
-            return ListenResult.Failed("listen failed: ${e.javaClass.simpleName}")
+            return L2capServerPort.Listen.Failed("listen failed: ${e.javaClass.simpleName}")
         }
-        val offer = when (val r = offers.open(purpose.wire, server.psm, validForMs)) {
-            is OfferOpenResult.Opened -> r.offer
-            is OfferOpenResult.Refused -> {
-                closeQuietly(server)
-                return ListenResult.Failed("offer refused: ${r.refusal}")
+        return L2capServerPort.Listen.Listening(AndroidL2capServer(server, handler))
+    }
+}
+
+/** One listener: [acceptOne] blocks a worker thread for at most the timeout; the server socket closes after it. */
+private class AndroidL2capServer(private val socket: BluetoothServerSocket, private val handler: Handler) : L2capServer {
+    override val psm: Int = socket.psm
+
+    /** Set on the link thread by [close]; read there by the posted result, so a closed listener reports nothing. */
+    private var closedByOwner = false
+
+    override fun acceptOne(timeoutMs: Long, onAccepted: (ChannelStream) -> Unit, onFailed: (String) -> Unit) {
+        Thread({
+            val result: Any = try {
+                if (timeoutMs <= 0) throw IOException("expired")
+                socket.accept(timeoutMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            } catch (e: IOException) {
+                "accept ended: ${e.javaClass.simpleName}"
+            } finally {
+                closeQuietly() // one accept only, whatever happened
             }
+            handler.post {
+                when {
+                    result is BluetoothSocket && closedByOwner -> closeQuietly(result)
+                    result is BluetoothSocket -> onAccepted(HandlerChannelStream(L2capStreamChannel(result), handler))
+                    !closedByOwner -> onFailed(result.toString())
+                }
+            }
+        }, "sc-l2cap-accept").apply { isDaemon = true }.start()
+    }
+
+    override fun close() {
+        closedByOwner = true
+        closeQuietly()
+    }
+
+    private fun closeQuietly() {
+        try {
+            socket.close()
+        } catch (_: IOException) {
         }
-        synchronized(listeners) { listeners[key(offer.offerId)] = server }
-        Thread({ acceptOne(offer, server) }, "sc-l2cap-accept").apply { isDaemon = true }.start()
-        return ListenResult.Offered(offer)
     }
 
-    /** Closes [offerId]'s listener if it still listens (the offer was released). The book is the caller's. */
-    fun release(offerId: ByteArray) {
-        synchronized(listeners) { listeners.remove(key(offerId)) }?.let(::closeQuietly)
-    }
-
-    /** The control session ended: every listener closes. */
-    fun closeAll() {
-        val all = synchronized(listeners) { listeners.values.toList().also { listeners.clear() } }
-        all.forEach(::closeQuietly)
-    }
-
-    private fun acceptOne(offer: ChannelOffer, server: BluetoothServerSocket) {
-        val remaining = offer.expiresAt - now()
-        val socket = try {
-            if (remaining <= 0) throw IOException("expired")
-            server.accept(remaining.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-        } catch (e: IOException) {
-            null
-        } finally {
-            closeQuietly(server) // one accept only, whatever happened
-            synchronized(listeners) { listeners.remove(key(offer.offerId)) }
-        }
-        if (socket == null) {
-            offers.expire()
-            onEvent(Event.ListenerClosed(offer, if (offer.expiresAt <= now()) "expired" else "closed"))
-            return
-        }
-        onEvent(Event.Accepted(offer, L2capStreamChannel(socket)))
-    }
-
-    private fun closeQuietly(s: BluetoothServerSocket) {
+    private fun closeQuietly(s: BluetoothSocket) {
         try {
             s.close()
         } catch (_: IOException) {
         }
     }
+}
 
-    private fun key(id: ByteArray) = id.joinToString("") { "%02x".format(it) }
+/**
+ * [L2capStreamChannel] as the manager's [ChannelStream]: records and the end are posted to [handler], in order; after
+ * a local [close] nothing more is delivered.
+ */
+class HandlerChannelStream(private val channel: L2capStreamChannel, private val handler: Handler) : ChannelStream {
+    private var closedLocally = false // link thread only
+
+    override fun start(onRecord: (ByteArray) -> Unit, onClosed: (String?) -> Unit) {
+        channel.start(
+            { r -> handler.post { if (!closedLocally) onRecord(r) } },
+            { why ->
+                handler.post {
+                    if (!closedLocally) {
+                        closedLocally = true
+                        onClosed(why)
+                    }
+                }
+            },
+        )
+    }
+
+    override fun handshakeFinished() = channel.handshakeFinished()
+
+    override fun send(record: ByteArray): Boolean = channel.send(record)
+
+    override fun close() {
+        closedLocally = true
+        channel.close()
+    }
+
+    override fun describe(): String = channel.describe()
 }
 
 /**
@@ -144,6 +157,13 @@ class L2capStreamChannel internal constructor(
         this.onClosed = onClosed
         Thread(::readLoop, "sc-l2cap-read").apply { isDaemon = true }.start()
         Thread(::writeLoop, "sc-l2cap-write").apply { isDaemon = true }.start()
+    }
+
+    /** The LE CoC packet sizes the stack reports (diagnostics; null when it does not). */
+    fun describe(): String = try {
+        "le_coc_tx_mtu=${socket.maxTransmitPacketSize} le_coc_rx_mtu=${socket.maxReceivePacketSize}"
+    } catch (e: RuntimeException) {
+        "le_coc_mtu=unknown"
     }
 
     /** The channel handshake finished: records up to max_record_bytes from now on (both directions). */

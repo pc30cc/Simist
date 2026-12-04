@@ -61,6 +61,13 @@ final class LinkSessionModel {
     @ObservationIgnored private(set) lazy var phone = PhoneCenter(commands: commands)
 
     @ObservationIgnored private var driver: LinkDriver?
+    /// L2CAP channels next to the authenticated control session (ADR-0008; WS-W), for other workstreams (WS-A's audio):
+    /// `setAcceptor(purpose) { offer in handler }` on the main queue. Nil without an authenticated session keyring.
+    /// No channel is opened or kept while the app is in the background (ADR-0008 decision 7); a channel failure never
+    /// ends the control session.
+    @ObservationIgnored private(set) var channels: L2capCompanionChannels?
+    @ObservationIgnored private var appInFront = true
+    @ObservationIgnored private var probeEcho: AnyObject?
     @ObservationIgnored private var port: CentralLinkPort?
     @ObservationIgnored private let events = DriverEvents()
     @ObservationIgnored private var pingTask: Task<Void, Never>?
@@ -108,6 +115,15 @@ final class LinkSessionModel {
         }
         // `CMD …` lines carry ids, kinds, states and counts only (SIM-CONTROL-1 reads them; never a number or text).
         commands.onLog = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
+        // ADR-0008 decision 7: no channel in the background (the GATT control link keeps its own rules).
+        _ = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil,
+                                                   queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.setAppInFront(false) }
+        }
+        _ = NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil,
+                                                   queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.setAppInFront(true) }
+        }
         if KeychainTrustStore.hasStoredTrust(log: { [weak self] l in self?.note("LK1 \(l)") }) { pairing = makePairing() }
         phone.onLog = { [weak self] l in self?.note("LK1 \(l)") }
     }
@@ -241,7 +257,10 @@ final class LinkSessionModel {
         // Session lifetime (LINK.md 5.1, D19 item 4): an authenticated session is renewed by a new RECONNECT handshake
         // (fresh session keys, no QR) once it is max_session_age_ms old and no operation uses it.
         let renewal: SessionRenewalPolicy? = keyring == nil ? nil : SessionRenewalPolicy(maxSessionAgeMs: Self.sessionMaxAgeMs) { [weak self] in
-            MainActor.assumeIsolated { self.map { $0.operationsInUse == 0 && $0.commands.inUse == 0 } ?? false }
+            // A channel from a taken offer counts as in use (LINK.md 5.3): renewal waits, never cuts a transfer.
+            MainActor.assumeIsolated {
+                self.map { $0.operationsInUse == 0 && $0.commands.inUse == 0 && !($0.channels?.inUse() ?? false) } ?? false
+            }
         }
         if renewal != nil && Self.sessionMaxAgeMs != Int64(LinkPolicy.sessionMaxAgeMs) {
             note("LK1 session lifetime \(Self.sessionMaxAgeMs) ms (debug argument)")
@@ -251,6 +270,26 @@ final class LinkSessionModel {
                                 capabilities: { Self.localReports() }, sessionRenewal: renewal, listener: events)
         port.driver = driver
         port.onLine = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
+        if let keyring {
+            // Channels only next to an authenticated session: KK with the same pinned keys, key read per handshake.
+            let connector = CentralL2capConnector()
+            port.l2cap = connector
+            let ch = L2capCompanionChannels(
+                clock: MainQueueLinkClock(), random: { n in (0..<n).map { _ in UInt8.random(in: 0...255) } },
+                keyring: ControlChannelKeyring(keyring), connector: connector,
+                control: { [weak self] fill in MainActor.assumeIsolated { self?.driver?.send(.control, fill) ?? false } },
+                log: { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } })
+            ch.setForeground(appInFront)
+            channels = ch
+            #if DEBUG
+            if L2capProbeEcho.requested {
+                let echo = L2capProbeEcho { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
+                echo.install(on: ch)
+                probeEcho = echo
+                note("LK1 L2CAP probe echo enabled (debug argument)\(echo.stale ? ", stale step" : "")")
+            }
+            #endif
+        }
         self.port = port
         self.driver = driver
         if noiseKeyring != nil {
@@ -270,6 +309,9 @@ final class LinkSessionModel {
         pingTask?.cancel()
         pingTask = nil
         activeKeyring = nil
+        channels?.endSession()
+        channels = nil
+        probeEcho = nil
         let d = driver
         driver = nil
         port = nil
@@ -283,6 +325,8 @@ final class LinkSessionModel {
 
     private func status(_ s: LinkState, _ indication: LinkIndication?) {
         state = s.rawValue
+        // No channel outlives its control session (LINK.md 5.3).
+        if s != .ready && s != .degraded { channels?.endSession() }
         note("LK1 state \(s.rawValue)")
         switch s {
         case .ready:
@@ -321,6 +365,9 @@ final class LinkSessionModel {
         guard case let .agreed(major, minor, sendMax, _) = a else { return }
         let auth = authenticated ? "authenticated" : "UNAUTHENTICATED"
         agreed = "\(major).\(minor) (\(auth))"
+        if authenticated, let sid = driver?.currentSessionID {
+            channels?.startSession(controlSessionId: sid, agreedMinor: Int(minor))
+        }
         // Commands only for the stored pairing's sessions: never debug fixture keys, never unauthenticated.
         let pairedSession = authenticated && pairing != nil && activeKeyring === pairing?.keyring
         commands.sessionReady(minor: minor, authenticated: pairedSession, send: { [weak self] fill in
@@ -341,6 +388,7 @@ final class LinkSessionModel {
 
     private func envelope(_ e: SCv1_Envelope) {
         // Catalogue answers and events go to the command client; never logged (they may carry numbers and texts).
+        if channels?.receive(e) == true { return } // l2cap_offer / l2cap_release (ADR-0008)
         phone.observe(e) // before the client: sync pages, SMS events, missed calls and ENDED causes (never logged)
         if commands.receive(e) { return }
         guard case .pong(let p)? = e.body else {
@@ -402,6 +450,13 @@ final class LinkSessionModel {
             outstanding[nonce] = sentAt
             if outstanding.count > 64 { outstanding.removeAll() }   // a peer that never answers
         }
+    }
+
+    private func setAppInFront(_ inFront: Bool) {
+        appInFront = inFront
+        guard let channels else { return }
+        channels.setForeground(inFront)
+        note("LK1 L2CAP app \(inFront ? "in front: offers accepted" : "in the background: no channel opened or kept")")
     }
 
     private func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }

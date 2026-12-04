@@ -175,6 +175,21 @@ MUTATIONS=(
   "S46|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|digits.allSatisfy({ \"0123456789*#\".contains(\$0) })|true|swift_suite"
   "S47|apps/ios/Sources/SimCompanionPhone/DeliveryStatus.swift|case .outcomeUnknown: return .unknown(.outcomeUnknown)|case .outcomeUnknown: return .sent|swift_suite"
   "S48|apps/ios/Sources/SimCompanionPhone/MessageText.swift|guard !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,|guard true,|swift_suite"
+  # WS-W L2CAP channel managers (ADR-0008, LINK.md 5.3): a first record that is not l2cap_bind is taken as the bind ...
+  "K41|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capChannels.kt|if (e.bodyCase != Envelope.BodyCase.L2CAP_BIND) return refuseBind(|if (false) return refuseBind(|kotlin_suite"
+  "S49|apps/ios/Sources/SimCompanionProtocol/L2capChannels.swift|guard case .l2CapBind(let b)? = e.body else {|guard case let b = e.l2CapBind, true else {|swift_suite"
+  # ... the end of the control session leaves channels open ...
+  "K42|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capChannels.kt|for (c in all) c.finish(|for (c in all.take(0)) c.finish(|kotlin_suite"
+  "S50|apps/ios/Sources/SimCompanionProtocol/L2capChannels.swift|for c in all { c.finish(|for c in all.prefix(0) { c.finish(|swift_suite"
+  # ... the iPhone keeps its channels in the background (ADR-0008 decision 7) ...
+  "K43|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capChannels.kt|        if (inFront) return|        return|kotlin_suite"
+  "S51|apps/ios/Sources/SimCompanionProtocol/L2capChannels.swift|        guard !inFront else { return }|        return|swift_suite"
+  # ... a taken channel does not count as in use (renewal would cut a transfer) ...
+  "K44|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capChannels.kt|fun inUse(): Boolean = check.inUse()|fun inUse(): Boolean = false|kotlin_suite"
+  "S52|apps/ios/Sources/SimCompanionProtocol/L2capChannels.swift|public func inUse() -> Bool { check.inUse() }|public func inUse() -> Bool { false }|swift_suite"
+  # ... or an offer that expires during the channel handshake keeps its channel.
+  "K45|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capChannels.kt|for (o in book.expire()) {|for (o in book.expire().take(0)) {|kotlin_suite"
+  "S53|apps/ios/Sources/SimCompanionProtocol/L2capChannels.swift|for o in book.expire() {|for o in book.expire().prefix(0) {|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
