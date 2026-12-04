@@ -176,6 +176,11 @@ enum CapabilityId {
   CAPABILITY_ID_LOCAL_WIFI = 21;
   CAPABILITY_ID_BLE_AUDIO_TRANSPORT = 22;
   CAPABILITY_ID_WIFI_AWARE = 23;
+  // minor 1 (WS-C, WS-P open question 2): catalogue families without a 1.0 capability id
+  CAPABILITY_ID_CONTACTS_READ = 24;
+  CAPABILITY_ID_CALL_LOG_READ = 25;
+  CAPABILITY_ID_USSD = 26;
+  CAPABILITY_ID_L2CAP_CHANNEL = 27;
 }
 
 // Runtime state computed on-device. Deliberately has NO "verified" value: functional
@@ -233,6 +238,7 @@ enum ErrorCode {
   ERROR_CODE_NO_SERVICE = 18;
   ERROR_CODE_EMERGENCY_NUMBER_REFUSED = 19; // never through the remote executor (spec §16)
   ERROR_CODE_INVALID_TARGET = 20;          // number/code the gateway's platform rejects
+  ERROR_CODE_CONSENT_REQUIRED = 21;        // a separately consented capability (USSD) without consent (WS-C)
 }
 
 enum ErrorCategory {

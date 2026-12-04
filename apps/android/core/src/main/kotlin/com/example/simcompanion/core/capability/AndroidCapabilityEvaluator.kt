@@ -67,6 +67,14 @@ object AndroidCapabilityEvaluator {
                     true -> Unit
                 }
             }
+            CapabilityId.CONTACTS_READ -> Unit
+            CapabilityId.CALL_LOG_READ, CapabilityId.USSD -> {
+                if (!f.hasTelephonyCalling) missing += "feature_missing:telephony_calling"
+            }
+            CapabilityId.L2CAP_CHANNEL -> {
+                if (!f.hasBluetoothLe) missing += "feature_missing:bluetooth_le"
+                if (!f.bluetoothAdapterPresent) missing += "bluetooth_adapter_missing"
+            }
             CapabilityId.SMS_RECEIVE, CapabilityId.SMS_HISTORY_READ, CapabilityId.SMS_SEND -> {
                 if (!f.hasTelephonyMessaging) missing += "feature_missing:telephony_messaging"
             }
