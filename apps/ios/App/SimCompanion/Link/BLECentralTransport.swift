@@ -32,10 +32,11 @@ final class BLECentralTransport: NSObject, UnitTransport {
         case failed = "FAILED"
     }
 
-    static let service = CBUUID(string: BleIdentifiers.serviceUUID)
-    static let companionToGateway = CBUUID(string: BleIdentifiers.characteristicCompanionToGatewayUUID)
-    static let gatewayToCompanion = CBUUID(string: BleIdentifiers.characteristicGatewayToCompanionUUID)
-    static let discoveryInfo = CBUUID(string: BleIdentifiers.characteristicDiscoveryInfoUUID)
+    // Computed: CBUUID is not Sendable, so it cannot be a global stored constant in Swift 6.
+    static var service: CBUUID { CBUUID(string: BleIdentifiers.serviceUUID) }
+    static var companionToGateway: CBUUID { CBUUID(string: BleIdentifiers.characteristicCompanionToGatewayUUID) }
+    static var gatewayToCompanion: CBUUID { CBUUID(string: BleIdentifiers.characteristicGatewayToCompanionUUID) }
+    static var discoveryInfo: CBUUID { CBUUID(string: BleIdentifiers.characteristicDiscoveryInfoUUID) }
     /// ATT attribute values are at most 512 bytes, whatever the MTU.
     static let maxAttributeValueBytes = 512
     static let defaultUnitBytes = 20
