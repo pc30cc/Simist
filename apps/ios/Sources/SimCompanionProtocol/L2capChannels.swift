@@ -203,9 +203,8 @@ public final class L2capGatewayChannels {
         guard sessionId != nil else { return }
         expiryTimer?.cancel()
         expiryTimer = nil
-        for c in Array(channels.values) {
-            c.finish(ChannelEnd(reason: .sessionEnded, byPeer: false, detail: "control session ended"), sendRelease: false)
-        }
+        let all = Array(channels.values)
+        for c in all { c.finish(ChannelEnd(reason: .sessionEnded, byPeer: false, detail: "control session ended"), sendRelease: false) }
         _ = book.endSession()
         channels.removeAll()
         sessionId = nil
