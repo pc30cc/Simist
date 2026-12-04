@@ -1,0 +1,700 @@
+package com.example.simcompanion.gateway.command
+
+import android.telecom.Call
+import android.telecom.DisconnectCause as TelecomCause
+import com.example.simcompanion.gateway.telephony.FakeAccess
+import com.example.simcompanion.gateway.telephony.FakeCall
+import com.example.simcompanion.gateway.telephony.FakeClock
+import com.example.simcompanion.gateway.telephony.FakeSims
+import com.example.simcompanion.gateway.telephony.ManualScheduler
+import com.example.simcompanion.gateway.telephony.MemoryJournalStore
+import com.example.simcompanion.gateway.telephony.MemoryKeyValueStore
+import com.example.simcompanion.gateway.telephony.RecordingLog
+import com.example.simcompanion.gateway.telephony.Synthetic
+import com.example.simcompanion.gateway.telephony.calllog.CallLogEntry
+import com.example.simcompanion.gateway.telephony.calllog.CallLogType
+import com.example.simcompanion.gateway.telephony.calls.CallCommandExecutor
+import com.example.simcompanion.gateway.telephony.calls.CallPlacer
+import com.example.simcompanion.gateway.telephony.calls.CallRegistry
+import com.example.simcompanion.gateway.telephony.calls.CallTimeouts
+import com.example.simcompanion.gateway.telephony.calls.MissedCallTracker
+import com.example.simcompanion.gateway.telephony.common.LogField
+import com.example.simcompanion.gateway.telephony.common.TelephonyPermission
+import com.example.simcompanion.gateway.telephony.common.TelephonyRole
+import com.example.simcompanion.gateway.telephony.contacts.ContactPhone
+import com.example.simcompanion.gateway.telephony.contacts.ContactRecord
+import com.example.simcompanion.gateway.telephony.contacts.PhoneKind
+import com.example.simcompanion.gateway.telephony.device.BatteryBucket
+import com.example.simcompanion.gateway.telephony.device.DeviceStatus
+import com.example.simcompanion.gateway.telephony.device.ServiceBucket
+import com.example.simcompanion.gateway.telephony.device.SignalBucket
+import com.example.simcompanion.gateway.telephony.device.SimStatus
+import com.example.simcompanion.gateway.telephony.fingerprinter
+import com.example.simcompanion.gateway.telephony.journal.JournalPolicy
+import com.example.simcompanion.gateway.telephony.journal.OperationJournal
+import com.example.simcompanion.gateway.telephony.sms.SmsBox
+import com.example.simcompanion.gateway.telephony.sms.SmsMessage
+import com.example.simcompanion.gateway.telephony.sms.SmsSendExecutor
+import com.example.simcompanion.gateway.telephony.sms.SmsTimeouts
+import com.example.simcompanion.gateway.telephony.sms.SmsTransport
+import com.example.simcompanion.gateway.telephony.ussd.UssdExecutor
+import com.example.simcompanion.gateway.telephony.ussd.UssdTransport
+import com.example.simcompanion.protocol.EnvelopeReceiver
+import com.example.simcompanion.protocol.EnvelopeVerdict
+import com.example.simcompanion.protocol.v1.PeerRole
+import com.example.simcompanion.protocol.LinkState
+import com.example.simcompanion.protocol.v1.CallAction
+import com.example.simcompanion.protocol.v1.CallCommand
+import com.example.simcompanion.protocol.v1.CallDial
+import com.example.simcompanion.protocol.v1.CallStatus
+import com.example.simcompanion.protocol.v1.CatalogueFeature
+import com.example.simcompanion.protocol.v1.Channel
+import com.example.simcompanion.protocol.v1.Direction
+import com.example.simcompanion.protocol.v1.Envelope
+import com.example.simcompanion.protocol.v1.ErrorCode
+import com.example.simcompanion.protocol.v1.IdRange
+import com.example.simcompanion.protocol.v1.OperationKind
+import com.example.simcompanion.protocol.v1.OperationState
+import com.example.simcompanion.protocol.v1.ReconcileRequest
+import com.example.simcompanion.protocol.v1.SmsModify
+import com.example.simcompanion.protocol.v1.SmsModifyAction
+import com.example.simcompanion.protocol.v1.SmsSend
+import com.example.simcompanion.protocol.v1.StatusRequest
+import com.example.simcompanion.protocol.v1.SyncDataset
+import com.example.simcompanion.protocol.v1.SyncRequest
+import com.example.simcompanion.protocol.v1.UssdEndReason
+import com.example.simcompanion.protocol.v1.UssdRequest
+import com.google.protobuf.ByteString
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+/**
+ * The gateway command router over the WS-T executors with host fakes (no Android framework, no device, no SIM).
+ * Synthetic data only: numbers in the fictional +1 000 000 000x range, made-up texts.
+ */
+class CommandRouterTest {
+    private val clock = FakeClock()
+    private val scheduler = ManualScheduler(clock)
+    private val telLog = RecordingLog()
+    private val cmdLog = RecordingCommandLog()
+    private val journalStore = MemoryJournalStore()
+    private val store = MemoryKeyValueStore()
+    private val access = FakeAccess(roles = mutableSetOf(TelephonyRole.DIALER))
+    private val sims = FakeSims()
+    private val random = Random(42)
+    private val bytes = { n: Int -> random.nextBytes(n) }
+
+    private var ids = 0
+    private val live = ArrayList<FakeCall>()
+    private val registry = CallRegistry({ "call-${++ids}" }, telLog).also { r -> r.liveCalls = { live.toList() } }
+    private val missed = MissedCallTracker().also { registry.addObserver(it) }
+    private val journal = OperationJournal(journalStore, clock, telLog)
+
+    private val placed = ArrayList<String>()
+    private val placer = CallPlacer { n, _, _ -> placed += n }
+    private val calls = CallCommandExecutor(registry, journal, fingerprinter(), access, sims, placer,
+        { it == "112" || it == "911" }, scheduler, clock, telLog, CallTimeouts())
+
+    private val smsSent = ArrayList<Triple<Int, String, List<String>>>()
+    private var lastRequestCode = 0
+    private val smsTransport = object : SmsTransport {
+        override fun divide(subscriptionId: Int, body: String) = body.chunked(160)
+        override fun send(subscriptionId: Int, destination: String, parts: List<String>, requestCode: Int) {
+            smsSent += Triple(subscriptionId, destination, parts)
+            lastRequestCode = requestCode
+        }
+    }
+    private val sms = SmsSendExecutor(journal, fingerprinter(), access, sims, smsTransport, scheduler, clock, telLog, SmsTimeouts())
+
+    private var consent = false
+    private val ussdSent = ArrayList<String>()
+    private var ussdAnswer: ((CharSequence) -> Unit)? = null
+    private val ussd = UssdExecutor(journal, fingerprinter(), access, sims, object : UssdTransport {
+        override fun send(subscriptionId: Int, code: String, onResponse: (CharSequence) -> Unit, onFailure: (Int) -> Unit) {
+            ussdSent += code
+            ussdAnswer = onResponse
+        }
+    }, scheduler, telLog, { consent })
+
+    private val data = FakeData()
+    private var auth: PairingAuthorization = PairingAuthorization.Authorized("peer-key-hash-1")
+    private val epochs = AuthorizationEpochs(store, { bytes(16) }, cmdLog)
+
+    private val router = CommandRouter(calls, registry, missed, sms, ussd, journal, access, data, { auth }, epochs,
+        SimRefs(store, bytes), CallRefs(bytes), EventSequence(store), { clock.elapsed }, { clock.wall }, scheduler, cmdLog)
+
+    private val out = ArrayList<Envelope>()
+    private var linkUp = true
+    private val session = ByteString.copyFrom(ByteArray(16) { 7 })
+    /** The companion's EV1 + catalogue pipeline: everything the router sends must pass it. */
+    private val companionReceiver = EnvelopeReceiver(PeerRole.PEER_ROLE_IOS_COMPANION, session.toByteArray())
+    /** The gateway's pipeline, so every test command is one the router could really receive. */
+    private val gatewayReceiver = EnvelopeReceiver(PeerRole.PEER_ROLE_ANDROID_GATEWAY, session.toByteArray())
+    private var inSeq = 0L
+    private var outSeq = 0L
+
+    init {
+        router.attach({ it() }) { ch, fill ->
+            if (!linkUp) return@attach false
+            val b = Envelope.newBuilder().setProtocolMajor(1).setProtocolMinor(1)
+                .setMessageId(ByteString.copyFrom(bytes(16))).setSessionId(session)
+                .setDirection(Direction.DIRECTION_GATEWAY_TO_COMPANION).setChannel(Channel.forNumber(ch.wire))
+                .setSequence(++outSeq)
+            fill(b)
+            val e = b.build()
+            val v = companionReceiver.accept(ch.wire, e.toByteArray())
+            assertTrue("outbound ${e.bodyCase} rejected: $v", v is EnvelopeVerdict.Accepted)
+            out += e
+            true
+        }
+    }
+
+    // ---- helpers ----
+
+    private fun ready(authenticated: Boolean = true, minor: Int = 1) {
+        router.onLinkState(LinkState.NEGOTIATING)
+        router.onLinkState(LinkState.READY)
+        router.onReady(minor, 66_560, authenticated)
+    }
+
+    private fun op(n: Int) = ByteString.copyFrom(ByteArray(16) { (n * 31 + it).toByte() })
+
+    private fun cmd(op: ByteString? = null, sentMs: Long? = null, ttl: Int = 10_000, fill: (Envelope.Builder) -> Unit): Envelope {
+        val b = Envelope.newBuilder().setProtocolMajor(1).setProtocolMinor(1)
+            .setMessageId(ByteString.copyFrom(bytes(16))).setSessionId(session)
+            .setDirection(Direction.DIRECTION_COMPANION_TO_GATEWAY).setChannel(Channel.CHANNEL_CONTROL).setSequence(++inSeq)
+            .setSentSessionMs(sentMs ?: 0).setTtlMs(ttl)
+        op?.let { b.setOperationId(it) }
+        fill(b)
+        val e = b.build()
+        val v = gatewayReceiver.accept(Channel.CHANNEL_CONTROL_VALUE, e.toByteArray())
+        assertTrue("inbound ${e.bodyCase} must be valid: $v", v is EnvelopeVerdict.Accepted)
+        return e
+    }
+
+    private fun simRef(): ByteString = out.last { it.hasDeviceStatus() }.deviceStatus.simsList.first().simRef
+
+    private fun smsSend(op: ByteString, to: String = Synthetic.NUMBER_A, body: String = Synthetic.BODY, sim: ByteString = simRef(), sentMs: Long? = null) =
+        cmd(op, sentMs) { it.setSmsSend(SmsSend.newBuilder().setSimRef(sim).setDestination(to).setBody(body).setRequestDeliveryReport(true)) }
+
+    private fun updates() = out.filter { it.hasOperationUpdate() }.map { it.operationUpdate }
+    private fun errors() = out.filter { it.hasError() }.map { it.error }
+
+    private fun ringing(): Pair<FakeCall, ByteString> {
+        val c = FakeCall(Call.STATE_RINGING, Call.Details.DIRECTION_INCOMING)
+        live += c
+        registry.onAdded(c)
+        return c to out.last { it.hasCallState() }.callState.callRef
+    }
+
+    private fun FakeCall.becomes(state: Int, cause: Int? = null) {
+        this.state = state
+        this.disconnectCode = cause
+        registry.onChanged(this)
+    }
+
+    private fun callCommand(op: ByteString, ref: ByteString, action: CallAction, digits: String = "") =
+        cmd(op) { it.setCallCommand(CallCommand.newBuilder().setCallRef(ref).setAction(action).setDtmfDigits(digits)) }
+
+    // ---- authorization ----
+
+    @Test fun anUnauthenticatedSessionRunsNothingAndSendsNothing() {
+        ready(authenticated = false)
+        val e = cmd(op(1)) { it.setSmsSend(SmsSend.newBuilder().setSimRef(ByteString.copyFrom(ByteArray(12))).setDestination(Synthetic.NUMBER_A).setBody("x")) }
+        assertTrue("consumed, never passed on", router.onEnvelope(e))
+        assertTrue(smsSent.isEmpty())
+        assertTrue(out.isEmpty())
+        assertTrue(journal.all().isEmpty())
+        assertTrue(cmdLog.all.contains("UNAUTHORIZED_BODY"))
+    }
+
+    @Test fun aMinorZeroSessionRunsNothing() {
+        ready(minor = 0)
+        assertTrue(router.onEnvelope(cmd { it.setStatusRequest(StatusRequest.getDefaultInstance()) }.toBuilder().setProtocolMinor(1).build()))
+        assertTrue(out.isEmpty())
+    }
+
+    @Test fun withoutAPairingNothingRunsAndTheEpochIsRevoked() {
+        ready()
+        assertNotNull(store.strings[AuthorizationEpochs.KEY]?.singleOrNull())
+        val e = smsSend(op(1))
+        auth = PairingAuthorization.None // unpaired while the session lasted
+        out.clear()
+        router.onEnvelope(e)
+        assertTrue(smsSent.isEmpty())
+        assertTrue(out.isEmpty())
+        assertTrue(store.strings[AuthorizationEpochs.KEY].isNullOrEmpty())
+    }
+
+    @Test fun aPendingPairingActivatesOnceCommitted() {
+        auth = PairingAuthorization.Pending
+        ready()
+        assertTrue(out.isEmpty())
+        auth = PairingAuthorization.Authorized("peer-key-hash-1")
+        scheduler.advance(CommandRouter.ACTIVATION_RETRY_MS)
+        assertTrue(out.any { it.hasDeviceStatus() })
+        assertTrue(out.any { it.hasCallSnapshot() })
+    }
+
+    @Test fun nonCatalogueBodiesAreNotConsumed() {
+        ready()
+        assertFalse(router.onEnvelope(cmd { it.setPing(com.example.simcompanion.protocol.v1.Ping.newBuilder().setNonce(ByteString.copyFrom(ByteArray(8)))) }))
+    }
+
+    // ---- status ----
+
+    @Test fun readyAndStatusRequestSendDeviceStatusAndCallSnapshot() {
+        ready()
+        val s = out.first { it.hasDeviceStatus() }.deviceStatus
+        assertEquals(1, s.simsCount)
+        assertEquals(60, s.batteryPercent)
+        assertTrue(s.simsList[0].defaultForSms)
+        assertTrue(s.featuresList.containsAll(listOf(CatalogueFeature.CATALOGUE_FEATURE_SMS_SEND, CatalogueFeature.CATALOGUE_FEATURE_CALL_CONTROL)))
+        assertFalse("no USSD without consent", CatalogueFeature.CATALOGUE_FEATURE_USSD in s.featuresList)
+        assertFalse("SMS_MODIFY never served", CatalogueFeature.CATALOGUE_FEATURE_SMS_MODIFY in s.featuresList)
+        val req = cmd { it.setStatusRequest(StatusRequest.getDefaultInstance()) }
+        out.clear()
+        router.onEnvelope(req)
+        assertEquals(listOf(true, true), listOf(out[0].hasDeviceStatus(), out[1].hasCallSnapshot()))
+        assertTrue(out.all { it.correlationId == req.messageId })
+        assertTrue(out[0].deviceStatus.revision > s.revision)
+    }
+
+    @Test fun simRefsAreStableAndOpaque() {
+        ready()
+        val a = simRef()
+        out.clear()
+        router.onEnvelope(cmd { it.setStatusRequest(StatusRequest.getDefaultInstance()) })
+        assertEquals(a, simRef())
+        assertFalse(a.toByteArray().contentEquals(Synthetic.SUB_A.toString().toByteArray()))
+    }
+
+    // ---- SMS ----
+
+    @Test fun smsSendIsSubmittedOnceAndFollowedToDelivery() {
+        ready()
+        val e = smsSend(op(1))
+        router.onEnvelope(e)
+        assertEquals(1, smsSent.size)
+        assertEquals(Synthetic.SUB_A, smsSent[0].first)
+        val first = out.last()
+        assertEquals(e.messageId, first.correlationId)
+        assertEquals(OperationState.OPERATION_STATE_SUBMITTED, first.operationUpdate.state)
+        assertEquals(OperationKind.OPERATION_KIND_SMS_SEND, first.operationUpdate.kind)
+        sms.onSent(lastRequestCode, 0, 1, null)
+        val sent = updates().last()
+        assertEquals(OperationState.OPERATION_STATE_SENT_REPORTED, sent.state)
+        assertTrue(sent.revision > first.operationUpdate.revision)
+        assertEquals(1, sent.segmentsSent)
+        sms.onDelivery(lastRequestCode, 0, 1, com.example.simcompanion.gateway.telephony.sms.DeliveryStatus.Delivered)
+        val delivered = updates().last()
+        assertEquals(OperationState.OPERATION_STATE_DELIVERY_REPORTED, delivered.state)
+        assertTrue(delivered.revision > sent.revision)
+        assertEquals(1, delivered.segmentsDelivered)
+    }
+
+    @Test fun aDuplicateOperationIdIsNotResentAndAnswersTheRecordedState() {
+        ready()
+        router.onEnvelope(smsSend(op(1)))
+        router.onEnvelope(smsSend(op(1)))
+        assertEquals("sent once", 1, smsSent.size)
+        val u = updates().last()
+        assertTrue(u.duplicate)
+        assertEquals(OperationState.OPERATION_STATE_SUBMITTED, u.state)
+    }
+
+    @Test fun theSameIdWithAnotherIntentIsAConflict() {
+        ready()
+        router.onEnvelope(smsSend(op(1)))
+        router.onEnvelope(smsSend(op(1), body = "another synthetic text"))
+        assertEquals(1, smsSent.size)
+        assertEquals(ErrorCode.ERROR_CODE_OPERATION_CONFLICT, errors().last().code)
+        assertEquals(op(1), errors().last().operationId)
+    }
+
+    @Test fun theSameIdUnderAnotherKindIsAConflict() {
+        ready()
+        router.onEnvelope(smsSend(op(1)))
+        router.onEnvelope(cmd(op(1)) { it.setCallDial(CallDial.newBuilder().setSimRef(simRef()).setNumber(Synthetic.NUMBER_B)) })
+        assertTrue(placed.isEmpty())
+        assertEquals(ErrorCode.ERROR_CODE_OPERATION_CONFLICT, errors().last().code)
+    }
+
+    @Test fun aStaleCommandIsRefusedAndNotExecuted() {
+        ready()
+        clock.advance(60_000) // the gateway's session clock is now at 60 s
+        router.onEnvelope(smsSend(op(1), sentMs = 1_000))
+        assertTrue(smsSent.isEmpty())
+        val u = updates().last()
+        assertEquals(OperationState.OPERATION_STATE_REFUSED, u.state)
+        assertEquals(ErrorCode.ERROR_CODE_COMMAND_EXPIRED, u.errorCode)
+        // The refusal is journaled: a later copy of the same id answers the same and still sends nothing.
+        router.onEnvelope(smsSend(op(1), sentMs = 60_000))
+        assertTrue(smsSent.isEmpty())
+        assertTrue(updates().last().duplicate)
+    }
+
+    @Test fun aCommandFromTheFutureIsRefused() {
+        ready()
+        router.onEnvelope(smsSend(op(1), sentMs = 50_000))
+        assertTrue(smsSent.isEmpty())
+        assertEquals(ErrorCode.ERROR_CODE_COMMAND_EXPIRED, updates().last().errorCode)
+    }
+
+    @Test fun anUnknownSimRefIsRefusedWithoutSending() {
+        ready()
+        router.onEnvelope(smsSend(op(1), sim = ByteString.copyFrom(ByteArray(12) { 9 })))
+        assertTrue(smsSent.isEmpty())
+        assertEquals(ErrorCode.ERROR_CODE_SIM_UNAVAILABLE, updates().last().errorCode)
+    }
+
+    @Test fun smsModifyIsRefusedWithoutTheSmsRole() {
+        ready()
+        router.onEnvelope(cmd(op(2)) { it.setSmsModify(SmsModify.newBuilder().setAction(SmsModifyAction.SMS_MODIFY_ACTION_DELETE).addIds(5)) })
+        val u = updates().last()
+        assertEquals(OperationState.OPERATION_STATE_REFUSED, u.state)
+        assertEquals(ErrorCode.ERROR_CODE_ROLE_REQUIRED, u.errorCode)
+        assertEquals(OperationKind.OPERATION_KIND_SMS_DELETE, u.kind)
+    }
+
+    @Test fun aNewSmsIsAnEventWithAnIncreasingSequence() {
+        ready()
+        data.sink!!.onSms(sms(10))
+        data.sink!!.onSms(sms(11))
+        val ev = out.filter { it.hasSmsEvent() }.map { it.smsEvent }
+        assertEquals(listOf(1L, 2L), ev.map { it.eventSeq })
+        assertEquals(10L, ev[0].message.id)
+    }
+
+    @Test fun eventsAreNotSubscribedWhileNoSessionIsReady() {
+        ready()
+        assertNotNull(data.sink)
+        router.onLinkState(LinkState.RECONNECTING)
+        assertEquals(null, data.sink)
+    }
+
+    // ---- calls ----
+
+    @Test fun incomingCallIsAnsweredFromTheCompanionAndCompletesWhenObserved() {
+        ready()
+        val (c, ref) = ringing()
+        val st = out.last { it.hasCallState() }.callState
+        assertEquals(CallStatus.CALL_STATUS_RINGING_IN, st.status)
+        assertTrue(CallAction.CALL_ACTION_ANSWER in st.supportedActionsList)
+        router.onEnvelope(callCommand(op(3), ref, CallAction.CALL_ACTION_ANSWER))
+        assertEquals(listOf("answer"), c.actions)
+        assertEquals(OperationState.OPERATION_STATE_SUBMITTED, updates().last().state)
+        c.becomes(Call.STATE_ACTIVE)
+        val done = updates().last()
+        assertEquals(OperationState.OPERATION_STATE_COMPLETED, done.state)
+        assertEquals(OperationKind.OPERATION_KIND_CALL_ANSWER, done.kind)
+        assertEquals(ref, done.callRef)
+    }
+
+    @Test fun rejectEndHoldUnholdAndDtmfMapToTheExecutor() {
+        ready()
+        val (c, ref) = ringing()
+        router.onEnvelope(callCommand(op(4), ref, CallAction.CALL_ACTION_REJECT))
+        assertEquals(listOf("reject"), c.actions)
+        c.becomes(Call.STATE_DISCONNECTED, TelecomCause.REJECTED)
+        assertEquals(OperationState.OPERATION_STATE_COMPLETED, updates().last().state)
+
+        val (d, ref2) = ringing()
+        d.becomes(Call.STATE_ACTIVE)
+        router.onEnvelope(callCommand(op(5), ref2, CallAction.CALL_ACTION_HOLD))
+        d.becomes(Call.STATE_HOLDING)
+        router.onEnvelope(callCommand(op(6), ref2, CallAction.CALL_ACTION_UNHOLD))
+        d.becomes(Call.STATE_ACTIVE)
+        router.onEnvelope(callCommand(op(7), ref2, CallAction.CALL_ACTION_DTMF, "5"))
+        router.onEnvelope(callCommand(op(8), ref2, CallAction.CALL_ACTION_END))
+        assertEquals(listOf("hold", "unhold", "dtmf-start", "disconnect"), d.actions)
+        val kinds = updates().map { it.kind }.toSet()
+        assertTrue(kinds.containsAll(listOf(OperationKind.OPERATION_KIND_CALL_HOLD, OperationKind.OPERATION_KIND_CALL_UNHOLD,
+            OperationKind.OPERATION_KIND_CALL_DTMF, OperationKind.OPERATION_KIND_CALL_END)))
+    }
+
+    @Test fun aDtmfStringIsRefusedNotSplit() {
+        ready()
+        val (c, ref) = ringing()
+        c.becomes(Call.STATE_ACTIVE)
+        router.onEnvelope(callCommand(op(9), ref, CallAction.CALL_ACTION_DTMF, "123"))
+        assertTrue(c.actions.isEmpty())
+        assertEquals(ErrorCode.ERROR_CODE_INVALID_TARGET, updates().last().errorCode)
+    }
+
+    @Test fun anUnknownCallRefNeverReachesAnotherCall() {
+        ready()
+        val (c, _) = ringing()
+        router.onEnvelope(callCommand(op(10), ByteString.copyFrom(ByteArray(12) { 3 }), CallAction.CALL_ACTION_ANSWER))
+        assertTrue(c.actions.isEmpty())
+        assertEquals(ErrorCode.ERROR_CODE_TARGET_NOT_FOUND, updates().last().errorCode)
+    }
+
+    @Test fun aCommandForAnEndedCallIsRefused() {
+        ready()
+        val (c, ref) = ringing()
+        c.becomes(Call.STATE_DISCONNECTED, TelecomCause.REMOTE)
+        router.onEnvelope(callCommand(op(11), ref, CallAction.CALL_ACTION_ANSWER))
+        assertTrue(c.actions.isEmpty())
+        assertEquals(ErrorCode.ERROR_CODE_TARGET_NOT_FOUND, updates().last().errorCode)
+    }
+
+    @Test fun dialPlacesOnceAndReportsTheCall() {
+        ready()
+        val e = cmd(op(12)) { it.setCallDial(CallDial.newBuilder().setSimRef(simRef()).setNumber(Synthetic.NUMBER_B)) }
+        router.onEnvelope(e)
+        router.onEnvelope(e)
+        assertEquals(listOf(Synthetic.NUMBER_B), placed)
+        val c = FakeCall(Call.STATE_DIALING, Call.Details.DIRECTION_OUTGOING, number = Synthetic.NUMBER_B,
+            operationIdExtra = op(12).toByteArray().hex())
+        live += c
+        registry.onAdded(c)
+        val u = updates().last()
+        assertEquals(OperationKind.OPERATION_KIND_CALL_DIAL, u.kind)
+        assertEquals(OperationState.OPERATION_STATE_COMPLETED, u.state)
+        val st = out.last { it.hasCallState() }.callState
+        assertEquals(op(12), st.operationId)
+        assertEquals(st.callRef, u.callRef)
+    }
+
+    @Test fun anEmergencyNumberIsRefusedWithoutDialing() {
+        ready()
+        router.onEnvelope(cmd(op(13)) { it.setCallDial(CallDial.newBuilder().setSimRef(simRef()).setNumber("112")) })
+        assertTrue(placed.isEmpty())
+        val u = updates().last()
+        assertEquals(OperationState.OPERATION_STATE_REFUSED, u.state)
+        assertEquals(ErrorCode.ERROR_CODE_EMERGENCY_NUMBER_REFUSED, u.errorCode)
+    }
+
+    @Test fun aDialWithoutAnObservedCallEndsAsOutcomeUnknownAndIsNeverRedialed() {
+        ready()
+        val e = cmd(op(14)) { it.setCallDial(CallDial.newBuilder().setSimRef(simRef()).setNumber(Synthetic.NUMBER_B)) }
+        router.onEnvelope(e)
+        scheduler.advance(16_000) // the executor's place deadline expires the operation
+        scheduler.advance(1_000) // the router's next poll of the journal sends it
+        assertEquals(OperationState.OPERATION_STATE_OUTCOME_UNKNOWN, updates().last().state)
+        router.onEnvelope(e)
+        assertEquals(1, placed.size)
+    }
+
+    @Test fun aMissedCallIsReported() {
+        ready()
+        val (c, ref) = ringing()
+        c.becomes(Call.STATE_DISCONNECTED, TelecomCause.MISSED)
+        val m = out.last { it.hasMissedCall() }.missedCall
+        assertEquals(ref, m.callRef)
+        assertEquals(Synthetic.NUMBER_A, m.number)
+    }
+
+    @Test fun updatesWaitForTheNextSessionWhenTheLinkIsDown() {
+        ready()
+        val (c, ref) = ringing()
+        router.onEnvelope(callCommand(op(15), ref, CallAction.CALL_ACTION_ANSWER))
+        router.onLinkState(LinkState.RECONNECTING)
+        c.becomes(Call.STATE_ACTIVE)
+        assertEquals(OperationState.OPERATION_STATE_SUBMITTED, updates().last().state)
+        ready()
+        assertEquals(OperationState.OPERATION_STATE_COMPLETED, updates().last().state)
+        assertEquals("never executed again", listOf("answer"), c.actions)
+    }
+
+    // ---- USSD ----
+
+    @Test fun ussdWithoutConsentIsRefused() {
+        ready()
+        router.onEnvelope(cmd(op(16)) { it.setUssdRequest(UssdRequest.newBuilder().setSimRef(simRef()).setCode("*100#")) })
+        assertTrue(ussdSent.isEmpty())
+        assertEquals(ErrorCode.ERROR_CODE_CONSENT_REQUIRED, updates().last().errorCode)
+    }
+
+    @Test fun ussdWithConsentAnswersOnceWithTheText() {
+        consent = true
+        ready()
+        router.onEnvelope(cmd(op(17)) { it.setUssdRequest(UssdRequest.newBuilder().setSimRef(simRef()).setCode("*100#")) })
+        assertEquals(listOf("*100#"), ussdSent)
+        assertEquals(OperationState.OPERATION_STATE_SUBMITTED, updates().last().state)
+        ussdAnswer!!("synthetic balance text")
+        assertEquals("synthetic balance text", out.last { it.hasUssdResponse() }.ussdResponse.text)
+        assertEquals(UssdEndReason.USSD_END_REASON_COMPLETED, out.last { it.hasUssdSessionEnded() }.ussdSessionEnded.reason)
+        assertEquals(OperationState.OPERATION_STATE_COMPLETED, updates().last().state)
+    }
+
+    // ---- sync ----
+
+    @Test fun smsPagesFollowTheCursor() {
+        data.sms += (1L..5L).map { sms(it) }
+        ready()
+        val first = cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_SMS).setPageSize(2)) }
+        router.onEnvelope(first)
+        val p1 = out.last().smsPage
+        assertEquals(first.messageId, out.last().correlationId)
+        assertEquals(listOf(1L, 2L), p1.messagesList.map { it.id })
+        assertTrue(p1.hasMore)
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_SMS).setPageSize(10).setCursor(p1.nextCursor)) })
+        val p2 = out.last().smsPage
+        assertEquals(listOf(3L, 4L, 5L), p2.messagesList.map { it.id })
+        assertFalse(p2.hasMore)
+    }
+
+    @Test fun aForeignCursorIsInvalid() {
+        ready()
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_SMS).setPageSize(2)
+            .setCursor(ByteString.copyFrom(ByteArray(16) { 1 }))) })
+        assertEquals(ErrorCode.ERROR_CODE_CURSOR_INVALID, errors().last().code)
+    }
+
+    @Test fun fetchIdsReturnsExactlyThoseIds() {
+        data.sms += (1L..9L).map { sms(it) }
+        ready()
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_SMS).setPageSize(10)
+            .addFetchIds(IdRange.newBuilder().setFirst(2).setLast(3)).addFetchIds(IdRange.newBuilder().setFirst(7).setLast(7))) })
+        assertEquals(listOf(2L, 3L, 7L), out.last().smsPage.messagesList.map { it.id })
+    }
+
+    @Test fun contactsAndCallLogPage() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        data.contacts += ContactRecord(4, "Synthetic Contact", listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null)), false)
+        data.callLog += CallLogEntry(8, Synthetic.NUMBER_B, null, 5_000, 30, CallLogType.MISSED, Synthetic.SUB_A)
+        ready()
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS).setPageSize(10)) })
+        assertEquals(4L, out.last().contactsPage.contactsList.single().id)
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CALL_LOG).setPageSize(10)) })
+        val e = out.last().callLogPage.entriesList.single()
+        assertEquals(8L, e.id)
+        assertEquals(Synthetic.NUMBER_B, e.number)
+    }
+
+    @Test fun syncWithoutPermissionIsRefused() {
+        access.permissions -= TelephonyPermission.READ_SMS
+        ready()
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_SMS).setPageSize(2)) })
+        assertEquals(ErrorCode.ERROR_CODE_PERMISSION_REVOKED, errors().last().code)
+    }
+
+    @Test fun reconcileListsRemovedAndMissing() {
+        data.sms += listOf(1L, 2L, 4L, 5L).map { sms(it) }
+        ready()
+        router.onEnvelope(cmd { it.setReconcileRequest(ReconcileRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_SMS)
+            .setWindow(IdRange.newBuilder().setFirst(1).setLast(5))
+            .addHeld(IdRange.newBuilder().setFirst(1).setLast(3))) })
+        val r = out.last().reconcileResult
+        assertEquals(listOf(3L to 3L), r.removedList.map { it.first to it.last })
+        assertEquals(listOf(4L to 5L), r.missingList.map { it.first to it.last })
+    }
+
+    // ---- epochs ----
+
+    @Test fun anOldPairingsOperationNeverRunsOrReplaysInANewPairing() {
+        ready()
+        router.onEnvelope(smsSend(op(20)))
+        assertEquals(1, smsSent.size)
+        val epoch1 = store.strings[AuthorizationEpochs.KEY]!!.single()
+        // Unpair (the router sees no pairing), then a new pairing of the same iPhone.
+        auth = PairingAuthorization.None
+        router.onEnvelope(smsSend(op(21)))
+        router.onLinkState(LinkState.RECONNECTING)
+        router.onPairingConfirmed()
+        auth = PairingAuthorization.Authorized("peer-key-hash-1")
+        out.clear()
+        ready()
+        assertFalse("a new epoch", store.strings[AuthorizationEpochs.KEY]!!.single() == epoch1)
+        router.onEnvelope(smsSend(op(20)))
+        assertEquals("not sent again", 1, smsSent.size)
+        assertEquals(ErrorCode.ERROR_CODE_PEER_UNPAIRED, errors().last().code)
+        assertTrue("not a replay of the old state", updates().isEmpty())
+        router.onEnvelope(smsSend(op(22)))
+        assertEquals("a new operation runs", 2, smsSent.size)
+    }
+
+    @Test fun aNewPairingStartsANewEpochEvenForTheSameKey() {
+        val e1 = epochs.current("k")
+        assertEquals(e1, epochs.current("k"))
+        val e2 = epochs.beginPairing("k")
+        assertFalse(e1 == e2)
+        assertFalse(e2 == epochs.current("other-key"))
+    }
+
+    // ---- privacy ----
+
+    @Test fun noNumberTextOrDigitReachesTheLogs() {
+        consent = true
+        ready()
+        router.onEnvelope(smsSend(op(30), body = Synthetic.PERSIAN_LONG))
+        router.onEnvelope(cmd(op(31)) { it.setCallDial(CallDial.newBuilder().setSimRef(simRef()).setNumber(Synthetic.NUMBER_B)) })
+        val (c, ref) = ringing()
+        c.becomes(Call.STATE_ACTIVE)
+        router.onEnvelope(callCommand(op(32), ref, CallAction.CALL_ACTION_DTMF, "7"))
+        router.onEnvelope(cmd(op(33)) { it.setUssdRequest(UssdRequest.newBuilder().setSimRef(simRef()).setCode("*100#")) })
+        ussdAnswer!!("synthetic balance text")
+        data.sink!!.onSms(sms(40))
+        val logs = cmdLog.all + "\n" + telLog.all
+        for (secret in listOf(Synthetic.NUMBER_A, Synthetic.NUMBER_B, "0000000001", "0000000002", Synthetic.BODY,
+            Synthetic.PERSIAN_LONG.take(10), "*100#", "synthetic balance", "=7")) {
+            assertFalse("log contains $secret", logs.contains(secret))
+        }
+    }
+
+    // ---- freshness policy ----
+
+    @Test fun freshnessUsesTheSessionClockTtlAndHorizon() {
+        val p = CommandPolicy()
+        assertTrue(p.horizonMs < JournalPolicy().retentionMillis)
+        assertTrue(p.isFresh(1_000, 5_000, 6_000))
+        assertTrue(p.isFresh(1_000, 5_000, 8_000)) // within tolerance
+        assertFalse(p.isFresh(1_000, 5_000, 8_001))
+        assertTrue(p.isFresh(0, 0, 31_000)) // ttl 0 = horizon
+        assertFalse(p.isFresh(0, 0, 32_001))
+        assertFalse(p.isFresh(0, 600_000, 33_000)) // a ttl over the horizon is clamped
+        assertFalse(p.isFresh(10_000, 5_000, 7_000)) // from the future beyond tolerance
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun aHorizonAsLongAsTheRetentionIsRejected() {
+        CommandPolicy(horizonMs = JournalPolicy().retentionMillis)
+    }
+
+    @Test fun cursorsAreBoundToEpochAndDataset() {
+        val epoch = "0123456789abcdef0123456789abcdef"
+        val c = SyncCursor.encode(1, epoch, 77)
+        assertEquals(77L, SyncCursor.decode(c, 1, epoch))
+        assertEquals(null, SyncCursor.decode(c, 2, epoch))
+        assertEquals(null, SyncCursor.decode(c, 1, "f" + epoch.drop(1)))
+        assertEquals(0L, SyncCursor.decode(ByteArray(0), 1, epoch))
+    }
+
+    private fun sms(id: Long) = SmsMessage(id, 1, Synthetic.NUMBER_A, Synthetic.BODY, 1_000 + id, SmsBox.INBOX, false, Synthetic.SUB_A)
+
+    private inner class FakeData : GatewayData {
+        val sms = ArrayList<SmsMessage>()
+        val callLog = ArrayList<CallLogEntry>()
+        val contacts = ArrayList<ContactRecord>()
+        var sink: GatewayData.Sink? = null
+        override fun deviceStatus() = DeviceStatus(
+            sims = listOf(SimStatus(Synthetic.SUB_A, 0, "SIM 1", "Synthetic Carrier", "zz", false, SignalBucket.GOOD, "LTE",
+                ServiceBucket.IN_SERVICE, false)),
+            defaultVoiceSubscriptionId = Synthetic.SUB_A, defaultSmsSubscriptionId = Synthetic.SUB_A,
+            battery = BatteryBucket.MEDIUM, charging = false, rolesHeld = access.roles.toSet(),
+            permissionsGranted = access.permissions.toSet())
+        override fun smsAfter(afterId: Long, limit: Int) = sms.filter { it.providerId > afterId }.take(limit)
+        override fun smsIds() = sms.map { it.providerId }
+        override fun callLogAfter(afterId: Long, limit: Int) =
+            if (afterId <= 0) callLog.takeLast(limit) else callLog.filter { it.providerId > afterId }.take(limit)
+        override fun callLogIds() = callLog.map { it.providerId }
+        override fun contacts() = contacts
+        override fun ussdConsent() = consent
+        override fun subscribe(sink: GatewayData.Sink) { this.sink = sink }
+        override fun unsubscribe() { sink = null }
+    }
+}
+
+class RecordingCommandLog : CommandLog {
+    val lines = ArrayList<String>()
+    override fun event(event: CommandEvent, vararg fields: LogField) {
+        lines += event.name + " " + fields.joinToString(" ")
+    }
+    val all: String get() = lines.joinToString("\n")
+}
