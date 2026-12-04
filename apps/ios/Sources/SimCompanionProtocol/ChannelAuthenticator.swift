@@ -6,7 +6,7 @@
 
 /// Hands out KK handshakes with this side's static key and the pinned peer key (a channel-only keyring).
 public protocol ChannelKeyring: AnyObject {
-    /// A KK handshake over `prologue`, or nil when no peer key is pinned.
+    /// A KK handshake over `prologue`, or nil when no peer key is pinned or the private key cannot be read.
     func newChannelHandshake(initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine?
 }
 
@@ -64,7 +64,7 @@ public struct ChannelAuthenticator {
                 case .failure(let e): return fail("no channel prologue: \(e.rawValue)")
                 }
                 guard let e = try keyring.newChannelHandshake(initiator: initiator, prologue: p) else {
-                    return fail("no pinned peer key")
+                    return fail("no keys for CHANNEL")
                 }
                 engine = e
                 if initiator { send(try e.writeMessage([])) }

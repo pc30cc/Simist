@@ -25,8 +25,8 @@ class ChannelAuthenticatorBindingTest {
     private val controlSessionId = ByteArray(16) { (0x10 + it).toByte() }
     private val offerId = ByteArray(16) { (0xA0 + it).toByte() }
 
-    private fun companion(peer: ByteArray? = gatewayKeys.publicKey) = PinnedChannelKeyring(companionKeys.privateKey) { peer }
-    private fun gateway(peer: ByteArray? = companionKeys.publicKey) = PinnedChannelKeyring(gatewayKeys.privateKey) { peer }
+    private fun companion(peer: ByteArray? = gatewayKeys.publicKey) = PinnedChannelKeyring({ companionKeys.privateKey.copyOf() }) { peer }
+    private fun gateway(peer: ByteArray? = companionKeys.publicKey) = PinnedChannelKeyring({ gatewayKeys.privateKey.copyOf() }) { peer }
 
     private class Result(var companion: ChannelHandshakeResult? = null, var gateway: ChannelHandshakeResult? = null, val wire: MutableList<ByteArray> = mutableListOf())
 
@@ -97,10 +97,10 @@ class ChannelAuthenticatorBindingTest {
     @Test
     fun anotherKeyOrNoPinFails() {
         val stranger = generateStaticKeypair()
-        val r = run(PinnedChannelKeyring(stranger.privateKey) { gatewayKeys.publicKey }, gateway())
+        val r = run(PinnedChannelKeyring({ stranger.privateKey.copyOf() }) { gatewayKeys.publicKey }, gateway())
         assertTrue(r.gateway is ChannelHandshakeResult.Failure, "${r.gateway}")
         val unpaired = run(companion(peer = null), gateway())
-        assertEquals(ChannelHandshakeResult.Failure("no pinned peer key"), unpaired.companion)
+        assertEquals(ChannelHandshakeResult.Failure("no keys for CHANNEL"), unpaired.companion)
         assertNull(unpaired.gateway)
     }
 
@@ -114,5 +114,34 @@ class ChannelAuthenticatorBindingTest {
         var res: ChannelHandshakeResult? = null
         ChannelAuthenticator(gateway()).start(false, controlSessionId, offerId, 1, {}) { res = it }.onRecord(m1)
         assertTrue(res is ChannelHandshakeResult.Failure, "$res")
+    }
+
+    @Test
+    fun eachHandshakeReadsThePrivateKeyOnceAndTheKeyringZeroesThatCopy() {
+        // DECISIONS D19 item 4: one copy per channel handshake, zeroed once the handshake object exists (our copy only;
+        // the copies inside the binding and snow are RA-001's residual).
+        val handedOut = mutableListOf<ByteArray>()
+        fun counting(k: ByteArray): () -> ByteArray? = { k.copyOf().also { handedOut += it } }
+        val co = PinnedChannelKeyring(counting(companionKeys.privateKey)) { gatewayKeys.publicKey }
+        val gw = PinnedChannelKeyring(counting(gatewayKeys.privateKey)) { companionKeys.publicKey }
+        repeat(2) {
+            val r = run(co, gw)
+            assertTrue(r.companion is ChannelHandshakeResult.Success && r.gateway is ChannelHandshakeResult.Success, "${r.companion} ${r.gateway}")
+        }
+        assertEquals(4, handedOut.size, "one read per side and channel handshake")
+        assertTrue(handedOut.all { k -> k.all { it.toInt() == 0 } }, "every copy was zeroed")
+    }
+
+    @Test
+    fun aPrivateKeyThatCannotBeReadRefusesTheChannel() {
+        val r = run(PinnedChannelKeyring({ null }) { gatewayKeys.publicKey }, gateway())
+        assertEquals(ChannelHandshakeResult.Failure("no keys for CHANNEL"), r.companion)
+        assertNull(r.gateway)
+        var res: ChannelHandshakeResult? = null
+        val m1 = NoiseHandshake.reconnect(true, companionKeys.privateKey, gatewayKeys.publicKey,
+            (ChannelPrologue.build(controlSessionId, offerId, 1) as ChannelPrologueResult.Built).prologue).writeMessage(ByteArray(0))
+        ChannelAuthenticator(PinnedChannelKeyring({ null }) { companionKeys.publicKey }).start(false, controlSessionId, offerId, 1, {}) { res = it }
+            .onRecord(m1)
+        assertEquals(ChannelHandshakeResult.Failure("no keys for CHANNEL"), res)
     }
 }

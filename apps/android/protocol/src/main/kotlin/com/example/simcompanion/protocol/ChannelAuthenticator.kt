@@ -10,7 +10,7 @@ package com.example.simcompanion.protocol
 
 /** Hands out KK handshakes with this side's static key and the pinned peer key (a channel-only keyring). */
 interface ChannelKeyring {
-    /** A KK handshake over [prologue], or null when no peer key is pinned. */
+    /** A KK handshake over [prologue], or null when no peer key is pinned or the private key cannot be read. */
     fun newChannelHandshake(initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine?
 }
 
@@ -57,7 +57,7 @@ class ChannelAuthenticator(private val keyring: ChannelKeyring) {
                 if (prologue !is ChannelPrologueResult.Built) {
                     return@step fail("no channel prologue: ${(prologue as ChannelPrologueResult.Rejected).error}")
                 }
-                val e = keyring.newChannelHandshake(initiator, prologue.prologue) ?: return@step fail("no pinned peer key")
+                val e = keyring.newChannelHandshake(initiator, prologue.prologue) ?: return@step fail("no keys for CHANNEL")
                 engine = e
                 if (initiator) send(e.writeMessage(EMPTY))
             }

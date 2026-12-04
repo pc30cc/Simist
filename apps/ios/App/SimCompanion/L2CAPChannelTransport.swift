@@ -12,19 +12,23 @@ import SimCompanionSecure
 // `peripheral(_:didOpen:error:)` to `channelOpened(_:error:)`; the offer comes from `L2capOfferCheck.take`.
 
 /// KK handshakes for channels with this side's static key and the gateway key pinned by the pairing (a channel-only
-/// keyring). `peerPublic` returns the current pin; nil means unpaired, so no channel opens.
+/// keyring). `localPrivateKey` reads the static private key for one channel handshake (DECISIONS D19 item 4); that
+/// copy is zeroed once the handshake object exists, so no private key is held between handshakes, and nil refuses the
+/// handshake (our copy only; the binding's and snow's copies are RA-001's). `peerPublic` returns the current pin; nil
+/// means unpaired, so no channel opens.
 final class PinnedChannelKeyring: ChannelKeyring {
-    private let localPrivate: Data
+    private let localPrivateKey: () -> Data?
     private let peerPublic: () -> Data?
 
-    init(localPrivate: Data, peerPublic: @escaping () -> Data?) {
-        self.localPrivate = localPrivate
+    init(localPrivateKey: @escaping () -> Data?, peerPublic: @escaping () -> Data?) {
+        self.localPrivateKey = localPrivateKey
         self.peerPublic = peerPublic
     }
 
     func newChannelHandshake(initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
-        guard let peer = peerPublic() else { return nil }
-        return UniffiNoiseEngine(try NoiseHandshake.reconnect(initiator: initiator, localPrivate: localPrivate,
+        guard let peer = peerPublic(), var key = localPrivateKey() else { return nil }
+        defer { key.resetBytes(in: 0..<key.count) }
+        return UniffiNoiseEngine(try NoiseHandshake.reconnect(initiator: initiator, localPrivate: key,
                                                               peerPublic: peer, prologue: Data(prologue)))
     }
 }

@@ -10,16 +10,20 @@ import com.example.simcompanion.protocol.NoiseHandshakeEngine
  */
 
 /**
- * KK handshakes for L2CAP channels with this side's static key and the peer key pinned by the pairing. [peerPublic]
- * returns the current pin (null: unpaired, no channel can be opened); pass the keyring's own pin so an unpair takes
- * effect at once, e.g. `PinnedChannelKeyring(localPrivate) { keyring.pinnedPeer }`.
+ * KK handshakes for L2CAP channels with this side's static key and the peer key pinned by the pairing.
+ * [localPrivateKey] reads the static private key for one channel handshake (DECISIONS D19 item 4): a new copy, zeroed
+ * here once the handshake object exists, so this keyring holds no private key between handshakes; null refuses the
+ * handshake. (Our copy only: the copies inside the binding and `snow` are RA-001's.) [peerPublic] returns the current
+ * pin (null: unpaired, no channel can be opened); pass the control keyring's own pin so an unpair takes effect at once,
+ * e.g. `PinnedChannelKeyring(keySource) { keyring.pinnedPeer }`.
  */
 class PinnedChannelKeyring(
-    private val localPrivate: ByteArray,
+    private val localPrivateKey: () -> ByteArray?,
     private val peerPublic: () -> ByteArray?,
 ) : ChannelKeyring {
     override fun newChannelHandshake(initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? {
         val peer = peerPublic() ?: return null
-        return UniffiNoiseEngine(NoiseHandshake.reconnect(initiator, localPrivate, peer, prologue))
+        val h = withLocalKey(localPrivateKey) { k -> NoiseHandshake.reconnect(initiator, k, peer, prologue) } ?: return null
+        return UniffiNoiseEngine(h)
     }
 }

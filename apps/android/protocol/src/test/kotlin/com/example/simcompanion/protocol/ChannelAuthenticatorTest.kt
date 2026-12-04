@@ -99,7 +99,7 @@ class ChannelAuthenticatorTest {
         var r: ChannelHandshakeResult? = null
         var sent = 0
         ChannelAuthenticator(ToyChannelKeyring(1, pinned = false)).start(true, sid, offer, 1, { sent++ }) { r = it }
-        assertEquals(ChannelHandshakeResult.Failure("no pinned peer key"), r)
+        assertEquals(ChannelHandshakeResult.Failure("no keys for CHANNEL"), r)
         ChannelAuthenticator(ToyChannelKeyring(1)).start(true, sid.copyOf(15), offer, 1, { sent++ }) { r = it }
         assertEquals(ChannelHandshakeResult.Failure("no channel prologue: BAD_SESSION_ID"), r)
         ChannelAuthenticator(ToyChannelKeyring(1)).start(true, sid, offer, 3, { sent++ }) { r = it }
