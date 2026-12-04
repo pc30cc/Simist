@@ -53,6 +53,13 @@ final class LinkSessionModel {
     @ObservationIgnored private let events = DriverEvents()
     @ObservationIgnored private var pingTask: Task<Void, Never>?
     @ObservationIgnored private var outstanding: [Data: UInt64] = [:]
+    /// How many operations use the session now (a call, a command waiting for its result, a transfer). While above zero
+    /// the session is not renewed (LINK.md 5.1, DECISIONS D19 item 4: a key change never cuts a call or an operation).
+    /// Operations call `beginUse()` / `endUse()`; diagnostic Pings do not count.
+    @ObservationIgnored private(set) var operationsInUse = 0
+
+    func beginUse() { operationsInUse += 1 }
+    func endUse() { operationsInUse = max(0, operationsInUse - 1) }
     @ObservationIgnored private var lostAt: UInt64?
     @ObservationIgnored private var rtts: [Double] = []
     @ObservationIgnored private var restartsWithoutReady = 0
@@ -185,9 +192,14 @@ final class LinkSessionModel {
                 MainActor.assumeIsolated { self?.note("LK1 \(l)") }
             })
         } ?? DevelopmentNoAuthentication()
+        // Session lifetime (LINK.md 5.1, D19 item 4): an authenticated session is renewed by a new RECONNECT handshake
+        // (fresh session keys, no QR) once it is max_session_age_ms old and no operation uses it.
+        let renewal: SessionRenewalPolicy? = keyring == nil ? nil : SessionRenewalPolicy { [weak self] in
+            MainActor.assumeIsolated { self.map { $0.operationsInUse == 0 } ?? false }
+        }
         let driver = LinkDriver(localRole: .iosCompanion, port: port, clock: MainQueueLinkClock(),
                                 authenticator: authenticator, appVersion: "\(version) (\(build))",
-                                capabilities: { Self.localReports() }, listener: events)
+                                capabilities: { Self.localReports() }, sessionRenewal: renewal, listener: events)
         port.driver = driver
         port.onLine = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
         self.port = port

@@ -31,12 +31,15 @@ class PairingKeyringTest {
     private val gatewayKeys = generateStaticKeypair()
     private val windowChanges = mutableListOf<PairingWindow.State>()
     private val window = PairingWindow(gatewayKeys.publicKey, { now }, { n -> ByteArray(n).also(rng::nextBytes) })
-    private val gateway = GatewayNoiseKeyring(gatewayKeys.privateKey, window) { windowChanges += it }
+    private val gateway = GatewayNoiseKeyring(key(gatewayKeys.privateKey), window) { windowChanges += it }
+
+    /** A key source as the apps have one (D19 item 4): a new copy per handshake, which the keyring zeroes. */
+    private fun key(k: ByteArray): () -> ByteArray? = { k.copyOf() }
 
     private fun companion(text: String?): CompanionNoiseKeyring {
         val attempt = PairingAttempt { now }
         if (text != null) assertTrue(attempt.scan(text) is PairingDecodeResult.Ok)
-        return CompanionNoiseKeyring(generateStaticKeypair().privateKey, attempt)
+        return CompanionNoiseKeyring(key(generateStaticKeypair().privateKey), attempt)
     }
 
     private class Exchange(var companion: HandshakeResult? = null, var gateway: HandshakeResult? = null)
@@ -233,7 +236,7 @@ class PairingKeyringTest {
         val text = gateway.openWindow().encode()
         val co = companion(text)
         runAndConfirm(co, gateway)
-        val fresh = GatewayNoiseKeyring(gatewayKeys.privateKey, window) // a restarted gateway: no pin
+        val fresh = GatewayNoiseKeyring(key(gatewayKeys.privateKey), window) // a restarted gateway: no pin
         repeat(PairingConstants.MAX_FAILURES + 1) {
             assertEquals(HandshakeResult.Failure("cannot run RECONNECT"), run(co, fresh).gateway)
         }
@@ -265,24 +268,52 @@ class PairingKeyringTest {
     @Test
     fun keyringsRestartedFromStoredPinsReconnectWithoutAWindowAndRefuseOtherKeys() {
         val companionKeys = generateStaticKeypair()
-        val co = CompanionNoiseKeyring(companionKeys.privateKey, PairingAttempt { now }.also { assertTrue(it.scan(gateway.openWindow().encode()) is PairingDecodeResult.Ok) })
+        val co = CompanionNoiseKeyring(key(companionKeys.privateKey), PairingAttempt { now }.also { assertTrue(it.scan(gateway.openWindow().encode()) is PairingDecodeResult.Ok) })
         runAndConfirm(co, gateway)
         assertArrayEquals(companionKeys.publicKey, gateway.pinnedPeer)
         assertArrayEquals(gatewayKeys.publicKey, co.pinnedPeer)
         // Both apps restart from their stored trust records: keys and pins only, no window, no scanned QR.
-        val gw2 = GatewayNoiseKeyring(gatewayKeys.privateKey, PairingWindow(gatewayKeys.publicKey, { now }, { n -> ByteArray(n).also(rng::nextBytes) }), gateway.pinnedPeer)
-        val co2 = CompanionNoiseKeyring(companionKeys.privateKey, PairingAttempt { now }, co.pinnedPeer)
+        val gw2 = GatewayNoiseKeyring(key(gatewayKeys.privateKey), PairingWindow(gatewayKeys.publicKey, { now }, { n -> ByteArray(n).also(rng::nextBytes) }), gateway.pinnedPeer)
+        val co2 = CompanionNoiseKeyring(key(companionKeys.privateKey), PairingAttempt { now }, co.pinnedPeer)
         assertEquals(NoiseMode.RECONNECT, co2.initiatorMode())
         val x = run(co2, gw2)
         assertTrue(x.companion is HandshakeResult.Success, "${x.companion}")
         assertTrue(x.gateway is HandshakeResult.Success, "${x.gateway}")
         assertNull(x.gateway.session().confirmationCode)
         // A companion with another key, even one that knows the gateway's public key, is refused.
-        val stranger = CompanionNoiseKeyring(generateStaticKeypair().privateKey, PairingAttempt { now }, gatewayKeys.publicKey)
+        val stranger = CompanionNoiseKeyring(key(generateStaticKeypair().privateKey), PairingAttempt { now }, gatewayKeys.publicKey)
         assertTrue(run(stranger, gw2).gateway is HandshakeResult.Failure)
         // The gateway unpairs: the stored companion is refused from then on.
         gw2.unpair()
         assertEquals(HandshakeResult.Failure("cannot run RECONNECT"), run(co2, gw2).gateway)
+    }
+
+    @Test
+    fun eachHandshakeReadsThePrivateKeyOnceAndTheKeyringZeroesThatCopy() {
+        // DECISIONS D19 item 4: no keyring holds a static private key between handshakes. Every copy a key source hands
+        // out is zeroed once the handshake object exists (the copies inside the binding and snow are RA-001's residual).
+        val handedOut = mutableListOf<ByteArray>()
+        fun counting(k: ByteArray): () -> ByteArray? = { k.copyOf().also { handedOut += it } }
+        val companionKeys = generateStaticKeypair()
+        val gw = GatewayNoiseKeyring(counting(gatewayKeys.privateKey), window)
+        val co = CompanionNoiseKeyring(counting(companionKeys.privateKey), PairingAttempt { now }.also { assertTrue(it.scan(gw.openWindow().encode()) is PairingDecodeResult.Ok) })
+        runAndConfirm(co, gw) // PAIRING
+        val x = run(co, gw) // RECONNECT
+        assertTrue(x.companion is HandshakeResult.Success && x.gateway is HandshakeResult.Success, "$x")
+        assertEquals(4, handedOut.size, "one read per side and handshake")
+        assertTrue(handedOut.all { k -> k.all { it.toInt() == 0 } }, "every copy was zeroed")
+    }
+
+    @Test
+    fun aPrivateKeyThatCannotBeReadRefusesTheHandshake() {
+        // The stored trust became unreadable while the app ran: fail closed, never fall back to a key kept in memory.
+        val companionKeys = generateStaticKeypair()
+        val co = CompanionNoiseKeyring(key(companionKeys.privateKey), PairingAttempt { now }.also { assertTrue(it.scan(gateway.openWindow().encode()) is PairingDecodeResult.Ok) })
+        runAndConfirm(co, gateway)
+        val unreadable = GatewayNoiseKeyring({ null }, PairingWindow(gatewayKeys.publicKey, { now }, { n -> ByteArray(n).also(rng::nextBytes) }), gateway.pinnedPeer)
+        assertEquals(HandshakeResult.Failure("cannot run RECONNECT"), run(co, unreadable).gateway)
+        val coUnreadable = CompanionNoiseKeyring({ null }, PairingAttempt { now }, co.pinnedPeer)
+        assertEquals(HandshakeResult.Failure("no keys for RECONNECT"), run(coUnreadable, gateway).companion)
     }
 
     @Test

@@ -92,6 +92,26 @@ struct KeychainTrustStore {
         return status
     }
 
+    /// The stored private key for one handshake (DECISIONS D19 item 4; mirrors TrustStore.localPrivateKey in
+    /// TrustRecord.kt): a new copy the caller zeroes after use, or nil when no readable companion record with the public
+    /// key `expectedPublic` is stored or the Keychain does not answer. The loaded record is erased before this returns.
+    func localPrivateKey(expectedPublic: [UInt8]) -> Data? {
+        guard case .ok(let r) = load() else { return nil }
+        defer { r.erase() }
+        guard r.localPublic == expectedPublic else { return nil }
+        return Data(r.localPrivate)
+    }
+
+    /// Stores `peer` as the pinned gateway (nil: forgets it) in the stored record with the public key `expectedPublic`,
+    /// reading the private key only for this call (D19 item 4). errSecItemNotFound when no such record is readable.
+    func updatePeer(expectedPublic: [UInt8], peer: [UInt8]?) -> OSStatus {
+        guard case .ok(let r) = load() else { return errSecItemNotFound }
+        defer { r.erase() }
+        guard r.localPublic == expectedPublic, let next = r.withPeer(peer) else { return errSecItemNotFound }
+        defer { next.erase() }
+        return save(next)
+    }
+
     @discardableResult
     func clear() -> OSStatus { SecItemDelete(base as CFDictionary) }
 
@@ -192,6 +212,10 @@ enum InstallCheck {
 /// and the `CompanionNoiseKeyring` the LK1 session authenticates with. A PAIRING's pin is stored when its session
 /// finished key confirmation, and only then: no person compares a code and no switch confirms one (owner, 2026-12-04).
 /// Logs states only: never key material or the QR text.
+///
+/// Key lifetime (DECISIONS D19 item 4): this object keeps only public keys. The companion's static private key is read
+/// from the Keychain for each handshake and zeroed once the handshake object exists, and for each change of the stored
+/// pairing; if the Keychain item can no longer be read while the app runs, handshakes are refused (fail closed).
 @MainActor
 @Observable
 final class CompanionPairing {
@@ -204,7 +228,10 @@ final class CompanionPairing {
 
     @ObservationIgnored let keyring: CompanionNoiseKeyring
     @ObservationIgnored private let flow: PairingFlow
-    @ObservationIgnored private var record: TrustRecord
+    /// This companion's static public key; the private key stays in the Keychain (`store`).
+    @ObservationIgnored private let localPublic: [UInt8]
+    /// Whether the stored trust holds a paired gateway.
+    @ObservationIgnored private var peerStored: Bool
     @ObservationIgnored private let store: KeychainTrustStore
     @ObservationIgnored private let log: (String) -> Void
     @ObservationIgnored private var timeout: Task<Void, Never>?
@@ -232,12 +259,20 @@ final class CompanionPairing {
             return nil
         }
         guard let record = loaded else { return nil }
-        self.record = record
+        defer { record.erase() }
+        let localPublic = record.localPublic
+        self.localPublic = localPublic
+        peerStored = record.peerPublic != nil
         flow = PairingFlow(initial)
         state = initial
         let monotonicMs = { Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1_000_000) }
-        keyring = CompanionNoiseKeyring(localPrivate: Data(record.localPrivate), attempt: PairingAttempt(now: monotonicMs),
-                                        pinnedPeer: record.peerPublic.map { Data($0) })
+        keyring = CompanionNoiseKeyring(
+            localPrivateKey: {
+                let key = store.localPrivateKey(expectedPublic: localPublic)
+                if key == nil { log("pairing: the stored companion key could not be read: handshake refused") }
+                return key
+            },
+            attempt: PairingAttempt(now: monotonicMs), pinnedPeer: record.peerPublic.map { Data($0) })
         log("pairing state \(initial.rawValue); trust in the Keychain (this device only, after first unlock, bound to this install)")
     }
 
@@ -292,6 +327,16 @@ final class CompanionPairing {
         apply(.keyConfirmed)
     }
 
+    /// Stores the paired gateway's key, or forgets it (`peer` nil); the private key is read only for this call.
+    private func storePeer(_ peer: [UInt8]?) {
+        let status = store.updatePeer(expectedPublic: localPublic, peer: peer)
+        if status == errSecSuccess {
+            peerStored = peer != nil
+        } else {
+            log("pairing: the pairing change was not stored (Keychain status \(status))")
+        }
+    }
+
     private func arm(_ after: Duration, _ f: @escaping @MainActor () -> Void) {
         timeout?.cancel()
         deadline = Date().addingTimeInterval(Double(after.components.seconds) + Double(after.components.attoseconds) / 1e18)
@@ -318,17 +363,12 @@ final class CompanionPairing {
                 keyring.attempt.cancel()
             case .forgetPeer:
                 keyring.unpair()
-                if record.peerPublic != nil, let r = record.withPeer(nil) {
-                    record = r
-                    store.save(r)
-                }
+                if peerStored { storePeer(nil) }
             case .closeSession:
                 closeSession()
             case .persistPeer:
-                if let peer = keyring.pinnedPeerKey, let r = record.withPeer([UInt8](peer)) {
-                    record = r
-                    let status = store.save(r)
-                    if status != errSecSuccess { log("pairing: Keychain save status \(status)") }
+                if let peer = keyring.pinnedPeerKey {
+                    storePeer([UInt8](peer))
                 } else {
                     log("pairing: no pinned gateway to store")
                 }
@@ -339,7 +379,7 @@ final class CompanionPairing {
         // A pin that was not stored never outlives the attempt (the keyring pins at key confirmation, just before
         // the session's READY commits it).
         let attemptOver = t.to != .pendingLocalConsent && t.to != .paired
-        if attemptOver && record.peerPublic == nil && keyring.pinned {
+        if attemptOver && !peerStored && keyring.pinned {
             keyring.unpair()
             closeSession()
         }
