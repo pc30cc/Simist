@@ -68,6 +68,18 @@
    is active. The earlier project's 3-minute wake and 30-second LE pulse are not taken. The gateway keeps its existing
    `connectedDevice` foreground service; it opens no listener in the background without an offer.
 
+   **Amendment (coordinator, 2026-12-04; WS-G).** One narrow exemption, for a call only: the MEDIA channel of an active
+   CallKit call is kept when the companion app goes to the background (the screen locks during a call), and a MEDIA
+   offer is accepted in the background while that call is up. The app tells the channel manager with
+   `keepInBackground(MEDIA, true)` when CallKit has a call and `keepInBackground(MEDIA, false)` when it has none (Kotlin
+   and Swift managers, host-tested with the same cases); clearing it in the background releases the channel at once.
+   Only MEDIA can be kept; every other channel is still released and every other offer still declined in the
+   background. The iPhone app declares the documented `UIBackgroundModes` `audio` for this and nothing else: it is used
+   only while CallKit's audio session is active for a call (the audio engine runs between CallKit's `didActivate` and
+   `didDeactivate`, with real call audio). No `voip` mode, no PushKit, no silent audio, no timer, no application
+   keepalive; the LK1 heartbeat rules above are unchanged. Whether iOS actually keeps the L2CAP channel and the GATT link
+   alive with a locked screen during a call is to be measured on the phones, not assumed (G2-MEDIA, ADR-0006).
+
 ## Consequences
 - New host pieces (Kotlin `:protocol`, Swift `SimCompanionProtocol`, Python reference with vectors): LS1 framer and
   deframer with partial reads and limits; the channel prologue builder; a gateway `L2capOfferBook` (open, use, expire,
