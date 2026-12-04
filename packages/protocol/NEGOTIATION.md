@@ -87,3 +87,8 @@ unsigned arithmetic.
 
 `constants.json` → `protocol`: `min_supported_major = 1`, `major = 1`, `minor = 0`. Every build in this
 repository therefore offers `min=1, max=1, max_minor=0`.
+
+Minor 1 (the application message catalogue, `MESSAGES.md`) is defined but not yet advertised: a build
+raises `protocol.minor` to 1 when its apps handle the catalogue (coordinator). Until then the negotiated
+minor is 0 and no catalogue body may be sent; receivers already reject catalogue bodies in a minor-0
+envelope (`BODY_NOT_ALLOWED`).

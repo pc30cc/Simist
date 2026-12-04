@@ -5,6 +5,11 @@ Status: IMPLEMENTED (contract) and host-tested in Kotlin and Swift. Normative fo
 `envelope_rejections`). Vectors: `packages/test-vectors/envelope/envelope-v1.json`
 (generated; do not hand-edit).
 
+Protocol 1.1 (2026-12-04, WS-P): the application message catalogue adds bodies, their admission and their
+rules in `MESSAGES.md`; this file's checks are unchanged and run first. Two 1.0 vectors were changed because
+their "unknown" values became defined: the future body uses field 199 (was 60) and the unknown error code is
+99 (was 13).
+
 Revision 2 (2026-12-03, pre-release; no deployed peers, so no compatibility cost):
 removed byte-equality re-serialization from the vectors, added explicit wire-acceptance
 rules (§3), accepted unknown non-zero values of informational enums (§6), and added the
@@ -78,8 +83,8 @@ and never produced by our senders: a known field with an unexpected wire type, a
 | 9 | `SEQUENCE_REPLAY` | fatal | `sequence == 0` or `sequence <= last_sequence` (unsigned 64-bit) |
 | 10 | `BAD_OPERATION_ID` | fatal | `len(operation_id)` not in {0, `operation_id_bytes`} |
 | 11 | `MISSING_BODY` | message | no body known to this receiver is set (absent, or a body from a newer minor) |
-| 12 | `BODY_NOT_ALLOWED` | message | body not allowed on this channel/direction (§5) |
-| 13 | `INVALID_BODY` | message | body semantics (§7); `field` names the first failing rule |
+| 12 | `BODY_NOT_ALLOWED` | message | body not allowed on this channel/direction (§5); catalogue bodies also by minor (MESSAGES.md §2) |
+| 13 | `INVALID_BODY` | message | body semantics (§7; catalogue bodies MESSAGES.md §4); `field` names the first failing rule |
 
 `field` is empty except for `INVALID_BODY`. Fields not mentioned (e.g. `sent_session_ms`,
 `ttl_ms`) are not validated in EV1: freshness needs the session clock (WP-B04/D01).
@@ -87,6 +92,7 @@ and never produced by our senders: a known field with an unexpected wire type, a
 ## 5. Body admission
 All bodies defined in 1.0 are admitted on `CHANNEL_CONTROL` only. `device_status` is
 admitted only in direction `GATEWAY_TO_COMPANION`. Everything else in either direction.
+Catalogue bodies (minor 1) follow the table in MESSAGES.md §2 and need `protocol_minor >= 1`.
 
 ## 6. Enum values and schema evolution
 
@@ -106,6 +112,9 @@ proto3 enums are open: a receiver sees values added by a newer peer as unknown i
 | `error.code`, `error.category` | show the generic error; no automatic retry |
 | `error.recovery_action` | treat as `NONE` |
 | `device_status.sims.service_state` | display as unknown |
+| `device_status.roles_held`, `device_status.features` (element, minor 1) | ignore that element |
+
+Catalogue enums (minor 1) are classified binding or informational in MESSAGES.md §3.
 
 Adding a value to an informational enum is therefore a minor change. Adding a binding-enum
 value, or giving an existing value a new meaning, requires a major change.
@@ -140,6 +149,7 @@ Definitions: *chars* = Unicode code points. *Control character* = U+0000–U+001
 | device_status | `device_status.sims.sim_ref` | `min_sim_ref_bytes`..`max_sim_ref_bytes` bytes; not repeated |
 | device_status | `device_status.sims.user_label` | <= `max_sim_label_chars` chars, no control characters |
 | device_status | `device_status.sims.service_state` | non-zero |
+| device_status | minor-1 fields | after the rules above: MESSAGES.md §4.1 (`sims.slot_index`, `sims.carrier_name`, `sims.signal_level`, `roles_held`, `features`) |
 | ready, heartbeat, revoke | — | no rules |
 
 Within one element, rules apply in the table's order (e.g. `id` before `state`).
