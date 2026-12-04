@@ -2,6 +2,7 @@ import AVFAudio
 import CallKit
 import Foundation
 import SimCompanionPhone
+import UIKit
 
 /// Media hook (WS-A): CallKit activates the iPhone's audio session for a call here. This build has no call audio
 /// engine (G2-MEDIA is open): the call's audio stays on the Android phone. The media workstream sets
@@ -12,93 +13,189 @@ protocol CallAudioHook: AnyObject {
     func callAudioDidDeactivate(_ session: AVAudioSession)
 }
 
-/// CallKit for the gateway's calls (WS-I). `CallKitPlanner` (SimCompanionPhone, host-tested) decides; this class only
-/// talks to CXProvider / CXCallController. Incoming calls are reported only while the app runs and only for calls the
+/// CallKit for the gateway's calls (WS-I). Design adapted from Tether 1.3.3's CallController (MIT, d1f97d3 = 2tell-old
+/// b5998b5): its provider configuration (two call groups for hold / swap, DTMF, "Show calls in the Phone app" switch on
+/// by default), mirrored actions for what happens on the Android phone, its end reasons, and setting CallKit up again
+/// when iOS restarted its call daemon. `CallKitPlanner` (SimCompanionPhone, host-tested) decides; this class talks to
+/// CXProvider / CXCallController only. Incoming calls are reported only while the app runs and only for calls the
 /// authenticated link reports: no PushKit, no VoIP push, no made-up calls, no silent audio (spec §15, §20).
 /// The provider's delegate queue is the main queue, so every callback runs on the main actor.
 @MainActor
 final class CallController: NSObject {
-    private let provider: CXProvider
-    private let calls = CXCallController()
+    private(set) var provider: CXProvider
+    private var calls = CXCallController()
     /// Set by the media workstream (WS-A). Nil in this build.
     weak var audio: CallAudioHook?
 
     /// Decides what a CallKit action does (the `PhoneCenter`).
     var onAction: ((CallUserAction, UUID) -> Bool)?
-    /// Places the call for a `CXStartCallAction`: returns false when the dial command was refused locally.
+    /// CallKit's start action for [uuid] with the number: returns false when it must fail.
     var startCall: ((UUID, String) -> Bool)?
-    /// Diagnostic lines: kinds and states only, never a number or a digit.
+    /// CallKit forgot every call (reset, or set up again): the planner reports them again.
+    var onReset: (() -> Void)?
+    /// A mirrored action CallKit refused.
+    var onMirrorFailed: ((UUID) -> Void)?
+    /// Whether any call is up (CallKit is set up again only without one).
+    var hasCalls: () -> Bool = { false }
+    /// Diagnostic lines: kinds and states only, never a number, a name or a digit.
     var onLog: ((String) -> Void)?
+    private var rebuildPending = false
+
+    static let phoneRecentsKey = "callsInPhoneRecents"
+    /// On by default, as Tether since 2026-12-01 (calls in the Phone app's Recents as with a SIM in the iPhone); a
+    /// stored "off" is kept.
+    static var callsInPhoneRecents: Bool {
+        get { UserDefaults.standard.object(forKey: phoneRecentsKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: phoneRecentsKey) }
+    }
 
     override init() {
+        provider = CXProvider(configuration: Self.configuration())
+        super.init()
+        provider.setDelegate(self, queue: nil)
+        // An audio-system reset may take CallKit's daemon with it; coming to the front, check that it still knows us.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rebuild("media services were reset") }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkCallKit() }
+        }
+    }
+
+    private static func configuration() -> CXProviderConfiguration {
         let config = CXProviderConfiguration()
         config.supportsVideo = false
         config.maximumCallGroups = 2
         config.maximumCallsPerCallGroup = 1
         config.supportedHandleTypes = [.phoneNumber]
-        // Numbers of the Android phone's calls are not copied into the iPhone's Recents (PROPOSED; WS-I.md Q3).
-        config.includesCallsInRecents = false
-        provider = CXProvider(configuration: config)
-        super.init()
+        config.includesCallsInRecents = callsInPhoneRecents
+        return config
+    }
+
+    /// The "Show calls in the Phone app" switch: CallKit reads the configuration again when it is replaced.
+    func applyRecentsSetting() {
+        let config = provider.configuration
+        config.includesCallsInRecents = Self.callsInPhoneRecents
+        provider.configuration = config
+    }
+
+    // MARK: CallKit set up again (iOS restarted its call daemon under the running app)
+
+    nonisolated static func lostProvider(_ error: Error) -> Bool {
+        let e = error as NSError
+        return e.domain == CXErrorDomainRequestTransaction
+            && e.code == CXErrorCodeRequestTransactionError.Code.unknownCallProvider.rawValue
+    }
+
+    func rebuild(_ why: String) {
+        guard !hasCalls() else {
+            rebuildPending = true
+            onLog?("CALLKIT \(why); set up again after the call")
+            return
+        }
+        rebuildPending = false
+        provider.setDelegate(nil, queue: nil)
+        provider.invalidate()
+        provider = CXProvider(configuration: Self.configuration())
         provider.setDelegate(self, queue: nil)
+        calls = CXCallController()
+        onReset?()
+        onLog?("CALLKIT \(why); provider set up again")
+    }
+
+    /// With no call up: an empty request tells whether CallKit still knows our provider.
+    func checkCallKit() {
+        if rebuildPending && !hasCalls() { rebuild("pending") }
+        guard !hasCalls() else { return }
+        calls.request(CXTransaction(actions: [])) { [weak self] error in
+            guard let error, Self.lostProvider(error) else { return }
+            Task { @MainActor in self?.rebuild("CallKit no longer knew this app's provider") }
+        }
     }
 
     // MARK: Steps from the planner
 
-    func apply(_ steps: [CallKitStep], send: (CallCommandRequest) -> Void) {
+    /// [callerName]: what CallKit shows for a number (a contact's name or the formatted number, with the SIM's name
+    /// when the Android phone has two).
+    func apply(_ steps: [CallKitStep], callerName: (String) -> String, send: (CallCommandRequest) -> Void,
+               ownDial: (UUID) -> Bool) {
         for step in steps {
             switch step {
             case .reportIncoming(let uuid, let handle):
-                let update = CXCallUpdate()
-                if !handle.isEmpty { update.remoteHandle = CXHandle(type: .phoneNumber, value: handle) }
-                update.hasVideo = false
-                update.supportsDTMF = true
-                update.supportsHolding = true
-                update.supportsGrouping = false
-                update.supportsUngrouping = false
+                let update = Self.update(handle, callerName(handle))
                 provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
                     let ok = error == nil
                     Task { @MainActor in self?.onLog?("CALLKIT incoming reported ok=\(ok)") }
                 }
-            case .reportOutgoingConnecting(let uuid):
-                provider.reportOutgoingCall(with: uuid, startedConnectingAt: nil)
-            case .reportOutgoingConnected(let uuid):
-                provider.reportOutgoingCall(with: uuid, connectedAt: nil)
-            case .reportEnded(let uuid, let reason):
-                provider.reportCall(with: uuid, endedAt: nil, reason: Self.reason(reason))
-                onLog?("CALLKIT ended reason=\(reason.rawValue)")
+            case .mirrorStart(let uuid, let handle):
+                let action = CXStartCallAction(call: uuid, handle: CXHandle(type: .phoneNumber, value: handle))
+                request(action, mirrored: true)
+                provider.reportCall(with: uuid, updated: Self.update(handle, callerName(handle)))
+            case .mirrorAnswer(let uuid):
+                request(CXAnswerCallAction(call: uuid), mirrored: true)
             case .requestHeld(let uuid, let held):
-                request(CXSetHeldCallAction(call: uuid, onHold: held))
+                request(CXSetHeldCallAction(call: uuid, onHold: held), mirrored: true)
+            case .reportOutgoingConnecting(let uuid):
+                provider.reportOutgoingCall(with: uuid, startedConnectingAt: Date())
+            case .reportOutgoingConnected(let uuid):
+                provider.reportOutgoingCall(with: uuid, connectedAt: Date())
+                // A call dialled here was answered: one tap of the system's success haptic (Tether's answer cue).
+                if ownDial(uuid) { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            case .reportEnded(let uuid, let reason):
+                provider.reportCall(with: uuid, endedAt: Date(), reason: Self.reason(reason))
+                onLog?("CALLKIT ended reason=\(reason.rawValue)")
+                if rebuildPending && !hasCalls() { rebuild("after the call") }
             case .send(let req):
                 send(req)
             }
         }
     }
 
+    private static func update(_ handle: String, _ name: String) -> CXCallUpdate {
+        let update = CXCallUpdate()
+        if !handle.isEmpty { update.remoteHandle = CXHandle(type: .phoneNumber, value: handle) }
+        update.localizedCallerName = name
+        update.hasVideo = false
+        update.supportsDTMF = true
+        update.supportsHolding = true
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+        return update
+    }
+
     // MARK: Requests from the app's own screens
 
     /// The user dialled in the app: CallKit's start action places the call (`startCall`).
-    func startOutgoing(number: String) {
-        let uuid = UUID()
-        let action = CXStartCallAction(call: uuid, handle: CXHandle(type: .phoneNumber, value: number))
+    func startOutgoing(number: String, name: String?) {
+        let action = CXStartCallAction(call: UUID(), handle: CXHandle(type: .phoneNumber, value: number))
         action.isVideo = false
-        request(action)
+        action.contactIdentifier = name
+        request(action, mirrored: false)
     }
 
-    /// An action on a call CallKit shows, taken on the app's in-call screen: through CallKit, so both stay in step.
+    /// An action on a call CallKit shows, taken on the app's call screen: through CallKit, so both stay in step.
     func requestAction(_ action: CallUserAction, uuid: UUID) {
         switch action {
-        case .answer: request(CXAnswerCallAction(call: uuid))
-        case .end: request(CXEndCallAction(call: uuid))
-        case .setHeld(let held): request(CXSetHeldCallAction(call: uuid, onHold: held))
-        case .dtmf(let digits): request(CXPlayDTMFCallAction(call: uuid, digits: digits, type: .singleTone))
+        case .answer: request(CXAnswerCallAction(call: uuid), mirrored: false)
+        case .end: request(CXEndCallAction(call: uuid), mirrored: false)
+        case .setHeld(let held): request(CXSetHeldCallAction(call: uuid, onHold: held), mirrored: false)
+        case .dtmf(let digits): request(CXPlayDTMFCallAction(call: uuid, digits: digits, type: .singleTone), mirrored: false)
         }
     }
 
-    private func request(_ action: CXCallAction) {
+    private func request(_ action: CXCallAction, mirrored: Bool, retried: Bool = false) {
+        let uuid = action.callUUID
         calls.request(CXTransaction(action: action)) { [weak self] error in
-            let ok = error == nil
-            Task { @MainActor in self?.onLog?("CALLKIT transaction ok=\(ok)") }
+            guard let error else { return }
+            let lost = Self.lostProvider(error)
+            Task { @MainActor in
+                guard let self else { return }
+                self.onLog?("CALLKIT transaction refused lost_provider=\(lost)")
+                if mirrored { self.onMirrorFailed?(uuid) }
+                if lost && !retried { self.rebuild("CallKit no longer knew this app's provider") }
+            }
         }
     }
 
@@ -115,7 +212,9 @@ final class CallController: NSObject {
 
 extension CallController: @preconcurrency CXProviderDelegate {
     func providerDidReset(_ provider: CXProvider) {
+        guard provider === self.provider else { return }
         onLog?("CALLKIT provider reset")
+        onReset?()
     }
 
     func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
@@ -138,7 +237,7 @@ extension CallController: @preconcurrency CXProviderDelegate {
         if onAction?(.dtmf(action.digits), action.callUUID) == true { action.fulfill() } else { action.fail() }
     }
 
-    /// Mute needs the call audio (media workstream); not offered by protocol 1.1. Refused, so the UI never claims it.
+    /// Mute needs the call audio (media workstream); protocol 1.1 has no mute. Refused, so the UI never claims it.
     func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
         action.fail()
     }
@@ -154,11 +253,13 @@ extension CallController: @preconcurrency CXProviderDelegate {
     // MARK: Audio session (media hook)
 
     func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
+        guard provider === self.provider else { return }
         onLog?("CALLKIT audio session activated (no media engine in this build)")
         audio?.callAudioDidActivate(audioSession)
     }
 
     func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
+        guard provider === self.provider else { return }
         onLog?("CALLKIT audio session deactivated")
         audio?.callAudioDidDeactivate(audioSession)
     }

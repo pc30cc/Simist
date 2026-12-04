@@ -62,11 +62,14 @@ public enum PhoneFormat {
 
     /// For display in any language: a number is grouped and wrapped in a left-to-right isolate; an alphanumeric
     /// sender id (or a short code) in a first-strong isolate. Empty in, empty out (the caller shows "unknown").
-    public static func display(_ address: String) -> String {
+    /// [region]: ISO 3166 code whose national plan applies (`format(_:region:)`, adopted from Tether); when no plan
+    /// groups the number, this file's own grouping is used.
+    public static func display(_ address: String, region: String? = nil) -> String {
         guard !address.isEmpty else { return "" }
         let n = dialString(address)
         if n.range(of: #"^\+?[0-9*#]+$"#, options: .regularExpression) != nil {
-            return String(lri) + grouped(n) + String(pdi)
+            let planned = format(n, region: region)
+            return String(lri) + (planned != n ? planned : grouped(n)) + String(pdi)
         }
         return String(fsi) + address + String(pdi)
     }

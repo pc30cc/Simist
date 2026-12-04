@@ -166,6 +166,15 @@ MUTATIONS=(
   # WS-C: the client's use of the session (renewal must wait for pending commands and live calls).
   "S40|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|return calls.count + ops|return ops|swift_suite"
   "S41|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|case .sending, .accepted, .submitted, .sentReported: return true|case .sending: return true|swift_suite"
+  # WS-I: notices only from the authenticated session and once per message; CallKit never rings for an emergency call
+  # or a call that is already up; DTMF keys checked; an unknown outcome never shown as sent; no blank SMS.
+  "S42|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|guard authenticated else { return [] }||swift_suite"
+  "S43|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if ev.kind == .received, isNew, ev.message.box == .inbox, !ev.message.read {|if ev.kind == .received, ev.message.box == .inbox, !ev.message.read {|swift_suite"
+  "S44|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard !c.emergency, c.status|guard c.status|swift_suite"
+  "S45|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if c.direction == .incoming && c.status == .ringingIn {|if c.status != .ringingOut {|swift_suite"
+  "S46|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|digits.allSatisfy({ \"0123456789*#\".contains(\$0) })|true|swift_suite"
+  "S47|apps/ios/Sources/SimCompanionPhone/DeliveryStatus.swift|case .outcomeUnknown: return .unknown(.outcomeUnknown)|case .outcomeUnknown: return .sent|swift_suite"
+  "S48|apps/ios/Sources/SimCompanionPhone/MessageText.swift|guard !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,|guard true,|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
