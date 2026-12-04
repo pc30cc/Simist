@@ -12,6 +12,16 @@ Shipped in app (when built):
 - ZXing core 3.5.4 (Android gateway pairing QR, ADR-0007 PROPOSED) — Apache-2.0 [pom, zxing-parent 3.5.4, read
   2026-12-04]; jar sha256 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13
 
+- Media path (WS-A, 2026-12-04; host-tested only, nothing distributed):
+  - libopus 1.5.2 (iOS companion; vendored in apps/ios/Sources/COpus from 2tell-old b5998b5, unmodified upstream
+    sources) — BSD-3-Clause; the upstream COPYING (copyright notice, licence text and the royalty-free Opus patent
+    licence references) is kept at apps/ios/Sources/COpus/COPYING and must ship with any build that contains it
+    [file in tree]. config/config.h and include/copus_shim.h are not libopus: adapted from Tether 1.3.3 (MIT, below).
+  - Concentus 1.0.2 (Android gateway; io.github.jaredmdobson:concentus, a Java port of libopus) — BSD-3-Clause
+    [upstream; its POM names only "LICENSE" at github.com/lostromb/concentus, re-check before distribution];
+    jar sha256 3584da8a1ac7e0814a03ce3c1b1e70250bf7b07668bc39eea1048796d6471ce3. The Opus patent licences above
+    apply to it as an Opus implementation.
+
 Build/test only (not shipped):
 - protoc 4.36.2 — BSD-3-Clause [pom]
 - protobuf-gradle-plugin 0.10.1 — BSD-3-Clause [upstream, unverified here]
