@@ -58,5 +58,9 @@ made the repository **public** ("ریپو پابلیک کردم").
 - Run on d53cd60 (Actions 47414424457; TR #144): all three jobs success (host 7 min 58 s, android 2 min 50 s,
   ios-simulator 6 min 3 s): the WS-C merge (85cdcfd) and the log-privacy test fix (ab60fd9). The WS-C branch's own
   run on 5fa6819 had failed on that flaky test (#142).
+- Run on c3b0da4 (Actions 47416731428): android and ios-simulator success; host **failure** before any test ran:
+  Maven Central answered HTTP 429 to Gradle (infrastructure, not code). Not re-run: the next push covered it.
+- Run on 8872a74 (Actions 47419199812; TR #145): all three jobs success, the WS-I merge (CallKit, notifications,
+  phone and messages screens compiled by the simulator build).
 - Logs: once the repository was public, the job logs could be read with `gh api repos/pc30cc/Simist/actions/jobs/<id>/logs`
   from this session; results are recorded from those logs and the check-runs API.
