@@ -181,6 +181,13 @@ public final class LinkDriver {
     private var sentReady = false
     private var peerReady = false
 
+    // Liveness while READY/DEGRADED (LINK.md section 5.1).
+    private var livenessTimer: LinkTimer?
+    private var lastReceivedMs: Int64 = 0
+    private var lastSentMs: Int64 = 0
+    /// Message id of the driver's own probe Ping; its Pong is consumed here, not given to the app.
+    private var probeID: Data?
+
     // Reconnect pacing.
     private var attempt = 0
     private var attemptTimer: LinkTimer?
@@ -441,9 +448,60 @@ public final class LinkDriver {
     private func enterReady() {
         attempt = 0
         guard let a = agreed else { return }
+        lastReceivedMs = clock.nowMs()
+        armLiveness()
         listener?.linkReady(
             .agreed(major: a.major, minor: a.minor, sendMaxRecordBytes: a.sendMax, receiveMaxRecordBytes: a.receiveMax),
             peerCapabilities: peerCapabilities, authenticated: session?.authenticated == true)
+    }
+
+    /// One liveness tick every heartbeat interval for this session: send a Heartbeat when nothing
+    /// was sent for an interval; after `LinkPolicy.heartbeatSilenceMs` without a record, feed
+    /// QualityDropped (DEGRADED, then the grace timer) and probe with a Ping. A record received
+    /// while DEGRADED feeds QualityRecovered (`noteReceived`).
+    private func armLiveness() {
+        livenessTimer?.cancel()
+        let epoch = machine.epoch
+        livenessTimer = clock.schedule(afterMs: Int64(LinkPolicy.heartbeatIntervalMs)) { [weak self] in
+            self?.post { [weak self] in self?.livenessTick(epoch) }
+        }
+    }
+
+    private func livenessTick(_ epoch: Int64) {
+        guard epoch == machine.epoch, machine.state == .ready || machine.state == .degraded else { return }
+        let now = clock.nowMs()
+        if now - lastSentMs >= Int64(LinkPolicy.heartbeatIntervalMs) {
+            sendEnvelope(.control) {
+                var h = SCv1_Heartbeat()
+                h.sentSessionMs = UInt64(max(0, now - sessionStartMs))
+                $0.heartbeat = h
+            }
+        }
+        let silent = now - lastReceivedMs
+        if machine.state == .ready && silent >= Int64(LinkPolicy.heartbeatSilenceMs) {
+            diag("no record for \(silent) ms: link quality dropped")
+            feed(.qualityDropped, epoch)
+            let id = Data(random.bytes(ProtocolLimits.messageIdBytes))
+            let nonce = Data(random.bytes(8))
+            if sendEnvelope(.control, {
+                $0.messageID = id
+                var p = SCv1_Ping()
+                p.nonce = nonce
+                $0.ping = p
+            }) {
+                probeID = id
+            }
+        }
+        if epoch == machine.epoch && (machine.state == .ready || machine.state == .degraded) { armLiveness() }
+    }
+
+    /// A record of the current session arrived (READY or DEGRADED).
+    private func noteReceived() {
+        lastReceivedMs = clock.nowMs()
+        if machine.state == .degraded {
+            diag("record received: link quality recovered")
+            feed(.qualityRecovered, machine.epoch)
+        }
     }
 
     private func scheduleReconnect() {
@@ -508,6 +566,9 @@ public final class LinkDriver {
     }
 
     private func resetSessionState() {
+        livenessTimer?.cancel()
+        livenessTimer = nil
+        probeID = nil
         session = nil
         receiver = nil
         agreed = nil
@@ -537,6 +598,7 @@ public final class LinkDriver {
     private func onSessionRecord(_ channel: LinkFraming.Channel, _ bytes: [UInt8]) {
         guard let s = session, var r = receiver else { return }
         guard let plain = s.open(bytes) else { return protocolFailure("record failed authentication") }
+        if machine.state == .ready || machine.state == .degraded { noteReceived() }
         let verdict = r.accept(arrivalChannel: Int(channel.rawValue), payload: plain)
         receiver = r
         switch verdict {
@@ -574,6 +636,10 @@ public final class LinkDriver {
                 dropConnection()
                 feed(.linkLost, machine.epoch)
             }
+        case .heartbeat:
+            break // liveness only, noted on receipt
+        case .pong:
+            if let id = probeID, e.correlationID == id { probeID = nil } else { listener?.linkEnvelope(e) }
         case .hello, .ready, .capabilities:
             diag("\(bodyName(e)) after READY: ignored")
         default:
@@ -685,6 +751,7 @@ public final class LinkDriver {
             return false
         }
         outSequence += 1
+        lastSentMs = clock.nowMs()
         return true
     }
 

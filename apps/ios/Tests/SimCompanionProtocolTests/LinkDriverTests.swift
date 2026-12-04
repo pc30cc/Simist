@@ -44,9 +44,13 @@ private final class FakeClock: LinkClock {
 
 private final class Net {
     var pending: [() -> Void] = []
+    /// Units vanish: the connection stays up while nothing gets through (device run, TEST_RESULTS #82).
+    var blackHole = false
+    /// Delivery pauses; units wait, in order, until it ends.
+    var stalled = false
     func pump() {
         var guardCount = 0
-        while !pending.isEmpty {
+        while !stalled && !pending.isEmpty {
             guardCount += 1
             precondition(guardCount < 100_000, "network did not settle")
             pending.removeFirst()()
@@ -60,11 +64,14 @@ private final class PipeEnd: UnitTransport {
     weak var peer: PipeEnd?
     private var handler: (([UInt8]) -> Void)?
     var closed = false
+    var sentUnits = 0
 
     init(_ net: Net) { self.net = net }
 
     func send(_ unit: [UInt8]) {
         precondition(!closed, "send on a closed transport")
+        sentUnits += 1
+        if net.blackHole { return }
         guard let p = peer else { return }
         net.pending.append { if !p.closed { p.handler?(unit) } }
     }
@@ -83,6 +90,7 @@ private final class PipeEnd: UnitTransport {
 
 private final class Recorder: LinkDriverListener {
     var states: [LinkState] = []
+    var indications: [LinkIndication?] = []
     var ready: NegotiationOutcome?
     var readyCount = 0
     var peerCapabilities: [SCv1_CapabilityReport] = []
@@ -90,7 +98,10 @@ private final class Recorder: LinkDriverListener {
     var envelopes: [SCv1_Envelope] = []
     var diagnostics: [String] = []
 
-    func linkStatus(_ state: LinkState, indication: LinkIndication?) { states.append(state) }
+    func linkStatus(_ state: LinkState, indication: LinkIndication?) {
+        states.append(state)
+        indications.append(indication)
+    }
     func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool) {
         ready = agreed
         readyCount += 1
@@ -214,7 +225,7 @@ private final class World {
                 companion.peerFound()
                 continue
             }
-            if net.pending.isEmpty { return }
+            if net.pending.isEmpty || net.stalled { return }
         }
     }
 
@@ -262,8 +273,7 @@ struct LinkDriverTests {
         })
         #expect(w.companion.send(.control, ping("n1")))
         w.settle()
-        #expect(w.gwRec.envelopes.count == 1)
-        if case .some(.heartbeat) = w.gwRec.envelopes.first?.body {} else { Issue.record("expected the heartbeat only") }
+        #expect(w.gwRec.envelopes.isEmpty, "Heartbeat (liveness) and Ping are the driver's, not the app's")
         let pong = w.coRec.envelopes.first
         #expect(w.coRec.envelopes.count == 1)
         #expect(pong?.pong.nonce == Data("n1".utf8))
@@ -281,6 +291,67 @@ struct LinkDriverTests {
         #expect(w.coRec.envelopes.count == 50)
         #expect(w.gateway.state == .ready)
         #expect(w.gwRec.diagnostics.contains { $0.contains("BODY_NOT_ALLOWED") })
+    }
+
+    // MARK: Liveness (heartbeat)
+
+    @Test func heartbeatsKeepAnIdleSessionReady() {
+        let w = World.ready()
+        let before = w.coEnd!.sentUnits
+        w.advance(120_000)
+        #expect(w.companion.state == .ready)
+        #expect(w.gateway.state == .ready)
+        #expect(!w.coRec.states.contains(.degraded) && !w.gwRec.states.contains(.degraded))
+        #expect(w.coRec.envelopes.isEmpty && w.gwRec.envelopes.isEmpty, "heartbeats are not given to the app")
+        #expect(w.coEnd!.sentUnits - before == 120_000 / LinkPolicy.heartbeatIntervalMs)
+    }
+
+    @Test func appTrafficReplacesHeartbeats() {
+        let w = World.ready()
+        let before = w.coEnd!.sentUnits
+        for _ in 0..<30 {
+            #expect(w.companion.send(.control, ping("p")))
+            w.advance(4_000)
+        }
+        #expect(w.coEnd!.sentUnits - before == 30, "pings only, no heartbeat from the companion")
+        #expect(w.companion.state == .ready)
+    }
+
+    @Test func aDeadLinkThatStaysUpDegradesThenReconnects() {
+        let w = World.ready()
+        w.net.blackHole = true
+        w.advance(Int64(LinkPolicy.heartbeatSilenceMs + 1_000))
+        #expect(w.companion.state == .degraded)
+        #expect(w.gateway.state == .degraded)
+        #expect(w.coRec.diagnostics.contains("no record for \(LinkPolicy.heartbeatSilenceMs) ms: link quality dropped"))
+        #expect(w.coRec.indications.last == LinkIndication.degraded)
+        w.advance(Int64(LinkPolicy.degradedGraceMs))
+        #expect(w.coRec.states.contains(.reconnecting))
+        #expect(w.gwRec.states.contains(.reconnecting))
+        w.net.blackHole = false
+        w.advance(30_000)
+        #expect(w.companion.state == .ready)
+        #expect(w.gateway.state == .ready)
+        #expect(w.coRec.readyCount == 2)
+        #expect(w.gwRec.readyCount == 2)
+    }
+
+    @Test func aStalledLinkRecoversWithoutReconnecting() {
+        let w = World.ready()
+        w.net.stalled = true
+        w.advance(Int64(LinkPolicy.heartbeatSilenceMs + 1_000))
+        #expect(w.companion.state == .degraded)
+        #expect(w.gateway.state == .degraded)
+        w.net.stalled = false
+        w.settle()
+        #expect(w.companion.state == .ready)
+        #expect(w.gateway.state == .ready)
+        #expect(w.coRec.readyCount == 1, "the same session continues")
+        #expect(w.coRec.diagnostics.contains("record received: link quality recovered"))
+        #expect(w.coRec.envelopes.isEmpty && w.gwRec.envelopes.isEmpty, "the probe's Pong is consumed by the driver")
+        w.advance(60_000)
+        #expect(w.companion.state == .ready)
+        #expect(w.coRec.readyCount == 1)
     }
 
     @Test func sendBeforeReadyIsRefused() {

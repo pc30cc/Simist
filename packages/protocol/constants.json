@@ -116,6 +116,11 @@
       "negotiate": 5000,
       "degraded_grace": 20000
     },
+    "heartbeat": {
+      "$comment": "Liveness while READY/DEGRADED (LINK.md section 5.1). A side that has sent nothing for interval_ms sends a Heartbeat; a side that has received no record for silence_ms feeds QualityDropped (READY -> DEGRADED, then degraded_grace). Added 2026-12-04 after a device run in which the gateway app was force-stopped but the LE link stayed up (TEST_RESULTS #82). PROPOSED defaults.",
+      "interval_ms": 5000,
+      "silence_ms": 15000
+    },
     "reconnect": {
       "max_attempts": 6,
       "base_backoff_ms": 500,

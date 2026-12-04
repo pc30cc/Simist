@@ -225,6 +225,9 @@ struct XorShift: RandomNumberGenerator {
         #expect(t["authenticate"] == LinkPolicy.authenticateTimeoutMs)
         #expect(t["negotiate"] == LinkPolicy.negotiateTimeoutMs)
         #expect(t["degraded_grace"] == LinkPolicy.degradedGraceMs)
+        let h = link["heartbeat"] as! [String: Any]
+        #expect(h["interval_ms"] as? Int == LinkPolicy.heartbeatIntervalMs)
+        #expect(h["silence_ms"] as? Int == LinkPolicy.heartbeatSilenceMs)
         let r = link["reconnect"] as! [String: Int]
         #expect(r["max_attempts"] == LinkPolicy.reconnectMaxAttempts)
         #expect(r["base_backoff_ms"] == LinkPolicy.reconnectBaseBackoffMs)

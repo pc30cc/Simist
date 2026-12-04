@@ -7,8 +7,10 @@ import com.example.simcompanion.protocol.v1.Close
 import com.example.simcompanion.protocol.v1.CloseReason
 import com.example.simcompanion.protocol.v1.Direction
 import com.example.simcompanion.protocol.v1.Envelope
+import com.example.simcompanion.protocol.v1.Heartbeat
 import com.example.simcompanion.protocol.v1.Hello
 import com.example.simcompanion.protocol.v1.PeerRole
+import com.example.simcompanion.protocol.v1.Ping
 import com.example.simcompanion.protocol.v1.Pong
 import com.example.simcompanion.protocol.v1.Ready
 import com.google.protobuf.ByteString
@@ -189,6 +191,13 @@ class LinkDriver(
     private var peerCapabilities: List<CapabilityReport> = emptyList()
     private var sentReady = false
     private var peerReady = false
+
+    // Liveness while READY/DEGRADED (LINK.md section 5.1).
+    private var livenessTimer: LinkTimer? = null
+    private var lastReceivedMs = 0L
+    private var lastSentMs = 0L
+    /** Message id of the driver's own probe Ping; its Pong is consumed here, not given to the app. */
+    private var probeId: ByteString? = null
 
     // Reconnect pacing.
     private var attempt = 0
@@ -408,7 +417,55 @@ class LinkDriver(
     private fun enterReady() {
         attempt = 0
         val a = agreed ?: return
+        lastReceivedMs = clock.nowMs()
+        armLiveness()
         listener.onReady(a, peerCapabilities, session?.authenticated == true)
+    }
+
+    /**
+     * One liveness tick every heartbeat interval for this session: send a Heartbeat when nothing
+     * was sent for an interval; after [LinkPolicy.HEARTBEAT_SILENCE_MS] without a record, feed
+     * QualityDropped (DEGRADED, then the grace timer) and probe with a Ping. A record received
+     * while DEGRADED feeds QualityRecovered (see [noteReceived]).
+     */
+    private fun armLiveness() {
+        livenessTimer?.cancel()
+        val epoch = machine.epoch
+        livenessTimer = clock.schedule(LinkPolicy.HEARTBEAT_INTERVAL_MS.toLong()) {
+            post { livenessTick(epoch) }
+        }
+    }
+
+    private fun livenessTick(epoch: Long) {
+        if (epoch != machine.epoch || (machine.state != LinkState.READY && machine.state != LinkState.DEGRADED)) return
+        val now = clock.nowMs()
+        if (now - lastSentMs >= LinkPolicy.HEARTBEAT_INTERVAL_MS) {
+            sendEnvelope(LinkFraming.Channel.CONTROL) {
+                it.setHeartbeat(Heartbeat.newBuilder().setSentSessionMs(now - sessionStartMs))
+            }
+        }
+        val silent = now - lastReceivedMs
+        if (machine.state == LinkState.READY && silent >= LinkPolicy.HEARTBEAT_SILENCE_MS) {
+            diag("no record for $silent ms: link quality dropped")
+            feed(LinkEvent.QualityDropped, epoch)
+            val id = ByteString.copyFrom(random.nextBytes(ProtocolLimits.MESSAGE_ID_BYTES))
+            if (sendEnvelope(LinkFraming.Channel.CONTROL) {
+                    it.setMessageId(id).setPing(Ping.newBuilder().setNonce(ByteString.copyFrom(random.nextBytes(8))))
+                }
+            ) {
+                probeId = id
+            }
+        }
+        if (epoch == machine.epoch && (machine.state == LinkState.READY || machine.state == LinkState.DEGRADED)) armLiveness()
+    }
+
+    /** A record of the current session arrived (READY or DEGRADED). */
+    private fun noteReceived() {
+        lastReceivedMs = clock.nowMs()
+        if (machine.state == LinkState.DEGRADED) {
+            diag("record received: link quality recovered")
+            feed(LinkEvent.QualityRecovered, machine.epoch)
+        }
     }
 
     private fun scheduleReconnect() {
@@ -468,6 +525,9 @@ class LinkDriver(
     }
 
     private fun resetSessionState() {
+        livenessTimer?.cancel()
+        livenessTimer = null
+        probeId = null
         session = null
         receiver = null
         agreed = null
@@ -498,6 +558,7 @@ class LinkDriver(
         val s = session ?: return
         val r = receiver ?: return
         val plain = s.open(bytes) ?: return protocolFailure("record failed authentication")
+        if (machine.state == LinkState.READY || machine.state == LinkState.DEGRADED) noteReceived()
         when (val v = r.accept(channel.wire, plain)) {
             is EnvelopeVerdict.RejectedFatal -> protocolFailure("EV1 ${v.reason}")
             is EnvelopeVerdict.RejectedMessage ->
@@ -526,6 +587,9 @@ class LinkDriver(
                     feed(LinkEvent.LinkLost, machine.epoch)
                 }
             }
+            Envelope.BodyCase.HEARTBEAT -> {} // liveness only, noted on receipt
+            Envelope.BodyCase.PONG ->
+                if (probeId != null && e.correlationId == probeId) probeId = null else listener.onEnvelope(e)
             Envelope.BodyCase.HELLO, Envelope.BodyCase.READY, Envelope.BodyCase.CAPABILITIES ->
                 diag("${e.bodyCase} after READY: ignored")
             else -> listener.onEnvelope(e)
@@ -625,6 +689,7 @@ class LinkDriver(
         }
         r.send(channel, sealed)
         outSequence++
+        lastSentMs = clock.nowMs()
         return true
     }
 

@@ -57,9 +57,13 @@ class LinkDriverTest {
 
     private class Net {
         val pending = ArrayDeque<() -> Unit>()
+        /** Units vanish: the connection stays up while nothing gets through (device run, TEST_RESULTS #82). */
+        var blackHole = false
+        /** Delivery pauses; units wait, in order, until it ends. */
+        var stalled = false
         fun pump() {
             var guard = 0
-            while (pending.isNotEmpty()) {
+            while (!stalled && pending.isNotEmpty()) {
                 check(++guard < 100_000) { "network did not settle" }
                 pending.removeFirst().invoke()
             }
@@ -75,6 +79,7 @@ class LinkDriverTest {
         override fun send(unit: ByteArray) {
             check(!closed) { "send on a closed transport" }
             sentUnits += unit
+            if (net.blackHole) return
             val p = peer
             net.pending.addLast { if (!p.closed) p.handler?.invoke(unit) }
         }
@@ -197,7 +202,7 @@ class LinkDriverTest {
                     companion.onPeerFound()
                     continue
                 }
-                if (net.pending.isEmpty()) return
+                if (net.pending.isEmpty() || net.stalled) return
             }
         }
 
@@ -245,7 +250,7 @@ class LinkDriverTest {
         assertTrue(w.companion.send(LinkFraming.Channel.CONTROL) { it.setHeartbeat(Heartbeat.newBuilder().setSentSessionMs(5)) })
         assertTrue(w.companion.send(LinkFraming.Channel.CONTROL) { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("n1"))) })
         w.settle()
-        assertEquals(listOf(Envelope.BodyCase.HEARTBEAT), w.gwRec.envelopes.map { it.bodyCase }, "Ping is answered by the driver, not the app")
+        assertEquals(emptyList<Envelope>(), w.gwRec.envelopes, "Heartbeat (liveness) and Ping are the driver's, not the app's")
         val pong = w.coRec.envelopes.single()
         assertEquals(Envelope.BodyCase.PONG, pong.bodyCase)
         assertEquals("n1", pong.pong.nonce.toStringUtf8())
@@ -268,6 +273,73 @@ class LinkDriverTest {
         assertEquals(50, w.coRec.envelopes.size)
         assertEquals(LinkState.READY, w.gateway.state)
         assertTrue(w.gwRec.diagnostics.any { "BODY_NOT_ALLOWED" in it })
+    }
+
+    // ---- Liveness (heartbeat) ----
+
+    @Test
+    fun heartbeatsKeepAnIdleSessionReady() {
+        val w = readyWorld()
+        val before = w.coEnd!!.sentUnits.size
+        w.advance(120_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertFalse(LinkState.DEGRADED in w.coRec.states || LinkState.DEGRADED in w.gwRec.states)
+        assertTrue(w.coRec.envelopes.isEmpty() && w.gwRec.envelopes.isEmpty(), "heartbeats are not given to the app")
+        // One heartbeat per interval when idle (each fits one unit here).
+        assertEquals((120_000 / LinkPolicy.HEARTBEAT_INTERVAL_MS), w.coEnd!!.sentUnits.size - before)
+    }
+
+    @Test
+    fun appTrafficReplacesHeartbeats() {
+        val w = readyWorld()
+        val before = w.coEnd!!.sentUnits.size
+        // A Ping every 4 s: the companion never goes an interval without sending.
+        repeat(30) {
+            w.companion.send(LinkFraming.Channel.CONTROL) { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("p"))) }
+            w.advance(4_000)
+        }
+        assertEquals(30, w.coEnd!!.sentUnits.size - before, "pings only, no heartbeat from the companion")
+        assertEquals(LinkState.READY, w.companion.state)
+    }
+
+    @Test
+    fun aDeadLinkThatStaysUpDegradesThenReconnects() {
+        val w = readyWorld()
+        w.net.blackHole = true
+        w.advance(LinkPolicy.HEARTBEAT_SILENCE_MS + 1_000L)
+        assertEquals(LinkState.DEGRADED, w.companion.state)
+        assertEquals(LinkState.DEGRADED, w.gateway.state)
+        assertTrue(w.coRec.diagnostics.any { it == "no record for ${LinkPolicy.HEARTBEAT_SILENCE_MS} ms: link quality dropped" })
+        assertEquals(LinkIndication.DEGRADED, w.coRec.indications.last())
+        w.advance(LinkPolicy.DEGRADED_GRACE_MS.toLong())
+        assertTrue(LinkState.RECONNECTING in w.coRec.states)
+        assertTrue(LinkState.RECONNECTING in w.gwRec.states)
+        w.net.blackHole = false
+        w.advance(30_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(2, w.coRec.readyCount)
+        assertEquals(2, w.gwRec.readyCount)
+    }
+
+    @Test
+    fun aStalledLinkRecoversWithoutReconnecting() {
+        val w = readyWorld()
+        w.net.stalled = true
+        w.advance(LinkPolicy.HEARTBEAT_SILENCE_MS + 1_000L)
+        assertEquals(LinkState.DEGRADED, w.companion.state)
+        assertEquals(LinkState.DEGRADED, w.gateway.state)
+        w.net.stalled = false
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(1, w.coRec.readyCount, "the same session continues")
+        assertTrue(w.coRec.diagnostics.contains("record received: link quality recovered"))
+        assertTrue(w.coRec.envelopes.isEmpty() && w.gwRec.envelopes.isEmpty(), "the probe's Pong is consumed by the driver")
+        w.advance(60_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(1, w.coRec.readyCount)
     }
 
     @Test

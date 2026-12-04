@@ -191,6 +191,8 @@ class LinkTestController private constructor(private val context: Context) {
             set { it.copy(phase = Phase.ADVERTISING) }
         }
 
+        override fun onNote(line: String) = log(line)
+
         override fun onTransportError(reason: String) {
             fail(reason)
             val s = session

@@ -202,7 +202,16 @@ extension BLECentralTransport: CBPeripheralDelegate {
         if characteristic.isNotifying {
             set(.ready, "unit \(maxUnitBytes) bytes")
             pump()
+        } else if phase == .ready {
+            fail("notifications stopped")
         }
+    }
+
+    /// The gateway's GATT database changed, e.g. its app was stopped while the radio link stayed up
+    /// (TEST_RESULTS #82): the characteristics this link used are gone, so the link is.
+    func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
+        guard invalidatedServices.contains(where: { $0.uuid == Self.service }) else { return }
+        fail("gateway service invalidated")
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {

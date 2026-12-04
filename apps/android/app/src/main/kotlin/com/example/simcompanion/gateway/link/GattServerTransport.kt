@@ -60,6 +60,8 @@ class GattServerTransport(
         fun onMtu(mtu: Int)
         fun onCentralDisconnected()
         fun onTransportError(reason: String)
+        /** Something worth logging that is not an error. */
+        fun onNote(line: String) {}
     }
 
     companion object {
@@ -70,6 +72,14 @@ class GattServerTransport(
         const val MAX_QUEUED_UNITS = 8_192
         const val MAX_QUEUED_BYTES = 262_144
         private const val BUSY_RETRY_MS = 5L
+
+        /**
+         * A central that connects but does not enable notifications within this time is dropped. On
+         * 2026-12-04 the gateway app was force-stopped while the LE link stayed up; the restarted app
+         * was told of the old central, which never subscribed again (TEST_RESULTS #82). A healthy
+         * central subscribes about 1.5 s after connecting (TEST_RESULTS #79).
+         */
+        const val SUBSCRIBE_TIMEOUT_MS = 10_000L
 
         val SERVICE: UUID = UUID.fromString(BleIdentifiers.SERVICE_UUID)
         val COMPANION_TO_GATEWAY: UUID = UUID.fromString(BleIdentifiers.CHARACTERISTIC_COMPANION_TO_GATEWAY_UUID)
@@ -89,6 +99,8 @@ class GattServerTransport(
 
     private var central: BluetoothDevice? = null
     private var subscribed = false
+    /** Counts central connections, so a watchdog armed for one cannot act on a later one. */
+    private var connectionSerial = 0
     private var mtu = DEFAULT_ATT_MTU
     private var inFlight = false
     private var retryScheduled = false
@@ -261,7 +273,7 @@ class GattServerTransport(
             handler.post {
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     serviceReady = true
-                    if (advertisingWanted) startAdvertising()
+                    if (advertisingWanted && central == null) startAdvertising()
                 } else {
                     listener.onTransportError("onServiceAdded status $status")
                 }
@@ -281,6 +293,13 @@ class GattServerTransport(
                             queue.clear()
                             stopAdvertising()
                             listener.onCentralConnected()
+                            val serial = ++connectionSerial
+                            handler.postDelayed({
+                                if (!closed && serial == connectionSerial && central == device && !subscribed) {
+                                    listener.onNote("central did not subscribe within $SUBSCRIBE_TIMEOUT_MS ms: disconnecting it")
+                                    server?.cancelConnection(device)
+                                }
+                            }, SUBSCRIBE_TIMEOUT_MS)
                         } else if (device != central) {
                             server?.cancelConnection(device) // one central at a time
                         }

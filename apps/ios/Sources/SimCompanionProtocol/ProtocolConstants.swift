@@ -47,6 +47,11 @@ public enum LinkPolicy {
     public static let negotiateTimeoutMs = 5_000
     public static let degradedGraceMs = 20_000
 
+    /// READY/DEGRADED liveness: send a Heartbeat after this long without sending anything.
+    public static let heartbeatIntervalMs = 5_000
+    /// READY/DEGRADED liveness: no record for this long feeds QualityDropped.
+    public static let heartbeatSilenceMs = 15_000
+
     public static let reconnectMaxAttempts = 6
     public static let reconnectBaseBackoffMs = 500
     public static let reconnectMaxBackoffMs = 16_000

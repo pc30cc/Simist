@@ -52,6 +52,12 @@ object LinkPolicy {
     const val NEGOTIATE_TIMEOUT_MS: Int = 5_000
     const val DEGRADED_GRACE_MS: Int = 20_000
 
+    /** READY/DEGRADED liveness: send a Heartbeat after this long without sending anything. */
+    const val HEARTBEAT_INTERVAL_MS: Int = 5_000
+
+    /** READY/DEGRADED liveness: no record for this long feeds QualityDropped. */
+    const val HEARTBEAT_SILENCE_MS: Int = 15_000
+
     const val RECONNECT_MAX_ATTEMPTS: Int = 6
     const val RECONNECT_BASE_BACKOFF_MS: Int = 500
     const val RECONNECT_MAX_BACKOFF_MS: Int = 16_000
