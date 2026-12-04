@@ -59,9 +59,18 @@ copy-on-write, the `CFData` the Keychain returns).
 
 Key lifetime in our own memory (D19 item 4): until this round each app held its **static private key** in memory for
 the whole life of the process (gateway: `TrustRecord` + `GatewayNoiseKeyring`; iPhone: `TrustRecord` +
-`CompanionNoiseKeyring`). The change of this round (BACKLOG B02, "key lifetime") reads it from the sealed store /
-Keychain for each handshake and wipes our copy right after the handshake object is built; see section 6 for its
-status. It shortens the time **our** copy exists; it does not remove the copy `snow` makes for each handshake (section 2).
+`CompanionNoiseKeyring`). Since commit 6c7285f (host-tested, not yet on the phones) neither app holds it between
+handshakes: the keyrings take a key source; for each handshake the gateway opens the sealed record
+(`TrustStore.localPrivateKey`) and the iPhone reads the Keychain item (`KeychainTrustStore.localPrivateKey`), the loaded
+record is erased at once, and the keyring zeroes its copy as soon as the handshake object exists (`withLocalKey` /
+`defer resetBytes`). A change of the stored pairing (pair, unpair) loads, changes, saves and erases the record in one
+call (`updatePeer`); the pairing objects keep only the public keys. If the stored key can no longer be read while the
+app runs, the handshake is refused instead of going on with a key kept in memory. Tests:
+`eachHandshakeReadsThePrivateKeyOnceAndTheKeyringZeroesThatCopy`, `aPrivateKeyThatCannotBeReadRefusesTheHandshake`,
+`theStoredPrivateKeyIsReadPerUseAndOnlyForTheExpectedPublicKey`, `aPeerIsStoredAndForgottenThroughTheStoreWithoutKeepingTheRecord`.
+This shortens the time **our** copy exists to one handshake setup; it does not remove the copies the binding makes or
+the copy `snow` keeps in each handshake and drops unwiped (section 2), and the Keychain's returned `CFData` and the
+JVM's own copies are outside it.
 
 ## 4. Who can use what is left (this replaces the earlier blanket sentence)
 ADR-0005 item 5 used to say that an attacker who can read the app's memory "can also read the stored static key from
@@ -101,8 +110,10 @@ the running app". That is too broad. The cases differ:
   exclude everything, `ThisDeviceOnly`, install binding); the QR screen is `FLAG_SECURE`.
 - No key, PSK or QR text in any log (tested; leak checks in every device run).
 - Unpair removes the pairing at once and closes the session (TR #122 R8); the next pairing makes new keys.
-- This round: our copy of the static private key lives only for a handshake (section 6); a session renewal policy for
-  long connections is reviewed in LINK.md §5.1 ("Session lifetime").
+- This round: our copy of the static private key lives only for a handshake setup (section 3, 6c7285f); a session older
+  than one hour is renewed by a new RECONNECT handshake when nothing uses it (LINK.md §5.1 "Session lifetime",
+  e6ab944; deferred while a call or operation runs). Neither is a wipe of `snow`'s freed copies: they shorten how long
+  one set of keys is in use and referenced by our code.
 - The device evidence so far comes from debug builds on the owner's two phones only; no store or public build exists.
 
 ## 6. Exit condition, fallback, and status of this round

@@ -39,3 +39,10 @@ made the repository **public** ("ریپو پابلیک کردم").
 - From this cloud session the Actions API (`/actions/...`) and the account's billing pages are not reachable through
   the session's proxy; run results are read through the commit check-runs API (`repos/pc30cc/Simist/commits/<sha>/
   check-runs`), which gives each job's conclusion and start/end times but not its log.
+
+## Runs (TEST_RESULTS rows, host G)
+- Run 1 on 2628440 (TR #127): host and android success; ios-simulator failed at the x86_64 link of a generic simulator
+  build (the xcframework has one simulator slice). Fixed in c500018 (`build-ios.sh` builds `ARCHS=$(uname -m)`).
+- Run 2 on c500018 (TR #128): all three jobs success (host 8 min 24 s, android 2 min 31 s, ios-simulator 8 min 15 s).
+- Logs: once the repository was public, the job logs could be read with `gh api repos/pc30cc/Simist/actions/jobs/<id>/logs`
+  from this session; results are recorded from those logs and the check-runs API.
