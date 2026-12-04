@@ -126,7 +126,7 @@ MUTATIONS=(
   "R1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|return nowSessionMs <= sentSessionMs + ttl + toleranceMs|return true|app_suite"
   "R2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|if (sentSessionMs > nowSessionMs + toleranceMs) return false||app_suite"
   # ... authorization: commands without an authenticated session, without a pairing, or in the old epoch ...
-  "R3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (!ready || !authenticated || minor < CATALOGUE_MINOR) return null|if (!ready || minor < CATALOGUE_MINOR) return null|app_suite"
+  "R3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|this.authenticated = authenticated|this.authenticated = true|app_suite"
   "R4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|epochs.revoke()|return epochs.current(\"no-pairing\")|app_suite"
   "R5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|pairingConfirmedPending = true|pairingConfirmedPending = false|app_suite"
   "R6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|(it.key.peerId != ctx.peerId |(false |app_suite"
