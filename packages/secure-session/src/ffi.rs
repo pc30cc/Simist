@@ -10,17 +10,22 @@
 //!   cannot retry with the same state.
 //! - `into_session` moves the handshake state into the new session; the handshake object is
 //!   poisoned afterwards (use after close fails, never touches freed state).
-//! - Keys and PSKs cross as byte arrays and are copied on each side; zeroizing the platform copies is
-//!   the caller's job (Kotlin `ByteArray.fill(0)`, Swift `Data.resetBytes`). Item 5 is still open on
-//!   that point for the copies UniFFI makes.
+//! - Keys and PSKs cross as byte arrays and are copied on each side (ADR-0005 checklist item 5). This
+//!   wrapper wipes its own copies (`zeroize`) when it drops them: the private keys and PSKs it is given,
+//!   and the private key it generates. The platform copies are the caller's to wipe (Kotlin
+//!   `ByteArray.fill(0)`, Swift `Data.resetBytes`).
+//!
+//! Not wiped, because this wrapper cannot reach them: snow's state (snow 0.10.3, the newest release,
+//! has no zeroize code and no `Drop` that clears, so the static and ephemeral private keys, the PSK
+//! slot, the chaining key and the transport keys stay in freed memory until it is reused); UniFFI's
+//! transfer buffers (each argument and result crosses in a `RustBuffer` that uniffi_core 0.33.0 frees
+//! without wiping, `try_lift_from_rust_buffer`); and the JVM's and Swift's own copies.
 
 use std::sync::{Arc, Mutex};
 
-use crate::{Handshake, SecureError, Session, KEY_LEN};
+use zeroize::Zeroizing;
 
-fn psk_array(psk: &[u8]) -> Result<[u8; KEY_LEN], SecureError> {
-    psk.try_into().map_err(|_| SecureError::InvalidKey)
-}
+use crate::{secret_key, Handshake, SecureError, Session};
 
 /// A static X25519 key pair. `private_key` belongs in platform key storage (item 6, open).
 #[derive(uniffi::Record)]
@@ -33,6 +38,7 @@ pub struct StaticKeypair {
 pub fn generate_static_keypair() -> Result<StaticKeypair, SecureError> {
     let (private_key, public_key) = crate::generate_static_keypair()?;
     Ok(StaticKeypair {
+        // This Vec crosses to the caller in a RustBuffer that UniFFI frees without wiping.
         private_key: private_key.to_vec(),
         public_key: public_key.to_vec(),
     })
@@ -87,10 +93,11 @@ impl NoiseHandshake {
         psk: Vec<u8>,
         prologue: Vec<u8>,
     ) -> Result<Arc<Self>, SecureError> {
+        let (local_private, psk) = (Zeroizing::new(local_private), Zeroizing::new(psk));
         Ok(Self::wrap(Handshake::pairing_initiator(
             &local_private,
             &gateway_public,
-            &psk_array(&psk)?,
+            &*secret_key(&psk)?,
             &prologue,
         )?))
     }
@@ -102,9 +109,10 @@ impl NoiseHandshake {
         psk: Vec<u8>,
         prologue: Vec<u8>,
     ) -> Result<Arc<Self>, SecureError> {
+        let (local_private, psk) = (Zeroizing::new(local_private), Zeroizing::new(psk));
         Ok(Self::wrap(Handshake::pairing_responder(
             &local_private,
-            &psk_array(&psk)?,
+            &*secret_key(&psk)?,
             &prologue,
         )?))
     }
@@ -117,6 +125,7 @@ impl NoiseHandshake {
         peer_public: Vec<u8>,
         prologue: Vec<u8>,
     ) -> Result<Arc<Self>, SecureError> {
+        let local_private = Zeroizing::new(local_private);
         Ok(Self::wrap(Handshake::reconnect(
             initiator,
             &local_private,
@@ -225,18 +234,20 @@ pub fn vector_testing_handshake(
     }
     #[cfg(feature = "vector-testing")]
     {
+        let local_private = Zeroizing::new(local_private);
+        let ephemeral_private = Zeroizing::new(ephemeral_private);
         let pattern = match pattern.as_str() {
             crate::PAIRING_PATTERN => crate::PAIRING_PATTERN,
             crate::RECONNECT_PATTERN => crate::RECONNECT_PATTERN,
             _ => return Err(SecureError::InvalidKey),
         };
-        let psk = psk.map(|p| psk_array(&p)).transpose()?;
+        let psk = psk.map(|p| secret_key(&Zeroizing::new(p))).transpose()?;
         let setup = crate::Setup {
             pattern,
             initiator,
             local_private: &local_private,
             remote_public: remote_public.as_deref(),
-            psk3: psk.as_ref(),
+            psk3: psk.as_deref(),
             prologue: &prologue,
         };
         let b = setup

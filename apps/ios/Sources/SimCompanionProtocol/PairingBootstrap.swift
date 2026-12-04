@@ -65,11 +65,25 @@ public final class PairingBootstrap: CustomStringConvertible {
         self.psk = psk
     }
 
-    /// The 74-byte payload of PAIRING.md section 1.
-    public func payload() -> [UInt8] { [PairingConstants.format, 0] + attemptId + gatewayStaticPublic + psk }
+    /// The 74-byte payload of PAIRING.md section 1 (holds the PSK: the caller zeroes it after use). Built in one
+    /// buffer, so no intermediate array holds the PSK.
+    public func payload() -> [UInt8] {
+        var out = [UInt8]()
+        out.reserveCapacity(PairingConstants.payloadBytes)
+        out.append(PairingConstants.format)
+        out.append(0)
+        out.append(contentsOf: attemptId)
+        out.append(contentsOf: gatewayStaticPublic)
+        out.append(contentsOf: psk)
+        return out
+    }
 
     /// The QR text: `SCPB:` + base32 of `payload()`.
-    public func encode() -> String { PairingConstants.textPrefix + Base32.encode(payload()) }
+    public func encode() -> String {
+        var p = payload()
+        defer { for i in p.indices { p[i] = 0 } }
+        return PairingConstants.textPrefix + Base32.encode(p)
+    }
 
     /// What the PAIRING prologue carries after the mode byte (PAIRING.md section 5).
     public func binding() -> [UInt8] { Self.binding(format: PairingConstants.format, flags: 0, attemptId: attemptId) }
@@ -148,7 +162,10 @@ enum Base32 {
         var value = 0
         var bits = 0
         for c in text {
-            guard let i = alphabet.firstIndex(of: c) else { return nil }
+            guard let i = alphabet.firstIndex(of: c) else {
+                for j in out.indices { out[j] = 0 }
+                return nil
+            }
             value = (value << 5) | i
             bits += 5
             if bits >= 8 {
@@ -157,7 +174,11 @@ enum Base32 {
                 value &= (1 << bits) - 1
             }
         }
-        return value == 0 ? out : nil
+        if value != 0 {
+            for j in out.indices { out[j] = 0 }
+            return nil
+        }
+        return out
     }
 }
 

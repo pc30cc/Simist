@@ -45,6 +45,8 @@ debug-fixture Noise run; no build has been distributed):
   apps/android/securesession/src/main/kotlin/com/example/simcompanion/securesession/sc_secure_session.kt,
   packages/secure-session/swift/Sources/SimCompanionSecure/SimCompanionSecureFFI.swift,
   packages/secure-session/swift/ffi/include/{sc_secure_sessionFFI.h,module.modulemap}.
+- zeroize 1.9.2 — Apache-2.0 OR MIT [cargo]; a direct dependency since the zeroization change (ADR-0005 item 5,
+  2026-12-04), feature `alloc` only: wipes the wrapper's copies of private keys and PSKs when they are dropped.
 - Other crates in the library (cargo tree, aarch64-apple-ios / aarch64-linux-android): anyhow, bitflags, equivalent,
   errno, fastrand, getrandom 0.4, hashbrown, heck, indexmap, once_cell, static_assertions, tempfile — MIT OR
   Apache-2.0 [cargo]; bytes — MIT [cargo]; rustix (and linux-raw-sys on Android) — Apache-2.0 WITH LLVM-exception

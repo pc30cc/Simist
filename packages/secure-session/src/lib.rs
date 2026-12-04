@@ -13,6 +13,7 @@
 //! surface for Kotlin and Swift (items 4 and 5).
 
 use snow::{params::NoiseParams, Builder, HandshakeState, TransportState};
+use zeroize::{Zeroize, Zeroizing};
 
 pub mod ffi;
 
@@ -75,9 +76,23 @@ impl From<snow::Error> for SecureError {
 
 /// A new static X25519 key pair `(private, public)`. The private half belongs in platform key
 /// storage (Android Keystore-protected storage, iOS Keychain; checklist item 6, open).
-pub fn generate_static_keypair() -> Result<([u8; KEY_LEN], [u8; KEY_LEN]), SecureError> {
-    let kp = Builder::new(params(PAIRING_PATTERN)?).generate_keypair()?;
-    Ok((key(&kp.private)?, key(&kp.public)?))
+/// The private half is wiped when the returned value is dropped, and snow's copy before this returns.
+pub fn generate_static_keypair() -> Result<(Zeroizing<[u8; KEY_LEN]>, [u8; KEY_LEN]), SecureError> {
+    let mut kp = Builder::new(params(PAIRING_PATTERN)?).generate_keypair()?;
+    let private = secret_key(&kp.private);
+    kp.private.zeroize();
+    Ok((private?, key(&kp.public)?))
+}
+
+/// A copy of a private key or PSK that is wiped when dropped. Copied in place, so no unwiped
+/// temporary holds the bytes.
+pub(crate) fn secret_key(bytes: &[u8]) -> Result<Zeroizing<[u8; KEY_LEN]>, SecureError> {
+    if bytes.len() != KEY_LEN {
+        return Err(SecureError::InvalidKey);
+    }
+    let mut out = Zeroizing::new([0u8; KEY_LEN]);
+    out.copy_from_slice(bytes);
+    Ok(out)
 }
 
 /// Errors while reading what the peer sent: anything but a state error means the input was bad.

@@ -840,6 +840,7 @@ dependencies = [
  "serde_json",
  "snow",
  "uniffi",
+ "zeroize",
 ]
 
 [[package]]

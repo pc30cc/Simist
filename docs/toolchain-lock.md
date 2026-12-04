@@ -60,6 +60,8 @@ Foundation. A Linux pass is never reported as an iOS build.
   (ADR-0005, PROPOSED). Spike: host tests (`scripts/test-secure-session.sh`), linked into the development Debug
   builds of both apps since 561d1a4 (debug fixture keys only).
   Toolchain used: rustc 1.97.0 / cargo 1.97.0 (container), cargo-deny 0.22.3 (`cargo install --locked`).
+- `zeroize` **=1.9.2** (exact pin, default features off, `alloc`) — wipes the wrapper's own copies of private keys
+  and PSKs on drop (ADR-0005 item 5).
 - `uniffi` **=0.33.0** (exact pin; proc-macro mode, default features off except `macro-scaffolding`; the
   `uniffi-bindgen` tool behind feature `bindgen`). Bindings: `scripts/generate-secure-bindings.sh [--check]`.
 - JNA **5.19.1** (`apps/android/gradle/libs.versions.toml`) — the `:securesession` JVM module (Kotlin binding).

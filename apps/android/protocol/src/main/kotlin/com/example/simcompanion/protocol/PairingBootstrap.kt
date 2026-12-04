@@ -49,11 +49,25 @@ class PairingBootstrap(attemptId: ByteArray, gatewayStaticPublic: ByteArray, psk
     val gatewayStaticPublic: ByteArray get() = key.copyOf()
     val psk: ByteArray get() = secret.copyOf()
 
-    /** The 74-byte payload of PAIRING.md section 1. */
-    fun payload(): ByteArray = byteArrayOf(PairingConstants.FORMAT.toByte(), 0) + attempt + key + secret
+    /** The 74-byte payload of PAIRING.md section 1 (holds the PSK: the caller zeroes it after use). */
+    fun payload(): ByteArray {
+        val out = ByteArray(PairingConstants.PAYLOAD_BYTES)
+        out[0] = PairingConstants.FORMAT.toByte()
+        attempt.copyInto(out, 2)
+        key.copyInto(out, 2 + attempt.size)
+        secret.copyInto(out, 2 + attempt.size + key.size)
+        return out
+    }
 
     /** The QR text: `SCPB:` + base32 of [payload]. */
-    fun encode(): String = PairingConstants.TEXT_PREFIX + Base32.encode(payload())
+    fun encode(): String {
+        val p = payload()
+        try {
+            return PairingConstants.TEXT_PREFIX + Base32.encode(p)
+        } finally {
+            p.fill(0)
+        }
+    }
 
     /** What the PAIRING prologue carries after the mode byte (PAIRING.md section 5). */
     fun binding(): ByteArray = binding(PairingConstants.FORMAT, 0, attempt)
@@ -74,19 +88,24 @@ class PairingBootstrap(attemptId: ByteArray, gatewayStaticPublic: ByteArray, psk
             if (!text.startsWith(PairingConstants.TEXT_PREFIX)) return reject(PairingRejection.BAD_PREFIX)
             val data = Base32.decode(text.substring(PairingConstants.TEXT_PREFIX.length))
                 ?: return reject(PairingRejection.BAD_ENCODING)
-            if (data.isEmpty() || data[0].toInt() != PairingConstants.FORMAT) return reject(PairingRejection.UNSUPPORTED_FORMAT)
-            if (data.size != PairingConstants.PAYLOAD_BYTES) return reject(PairingRejection.BAD_LENGTH)
-            if (data[1].toInt() != 0) return reject(PairingRejection.RESERVED_FLAGS)
-            val k0 = 2 + PairingConstants.ATTEMPT_ID_BYTES
-            val p0 = k0 + PairingConstants.KEY_BYTES
-            val key = data.copyOfRange(k0, p0)
-            val psk = data.copyOfRange(p0, data.size)
-            if (key.allZero()) return reject(PairingRejection.BAD_GATEWAY_KEY)
-            if (psk.allZero()) return reject(PairingRejection.WEAK_PSK)
-            val ok = PairingDecodeResult.Ok(PairingBootstrap(data.copyOfRange(2, k0), key, psk))
-            psk.fill(0)
-            data.fill(0)
-            return ok
+            try {
+                if (data.isEmpty() || data[0].toInt() != PairingConstants.FORMAT) return reject(PairingRejection.UNSUPPORTED_FORMAT)
+                if (data.size != PairingConstants.PAYLOAD_BYTES) return reject(PairingRejection.BAD_LENGTH)
+                if (data[1].toInt() != 0) return reject(PairingRejection.RESERVED_FLAGS)
+                val k0 = 2 + PairingConstants.ATTEMPT_ID_BYTES
+                val p0 = k0 + PairingConstants.KEY_BYTES
+                val key = data.copyOfRange(k0, p0)
+                if (key.allZero()) return reject(PairingRejection.BAD_GATEWAY_KEY)
+                val psk = data.copyOfRange(p0, data.size)
+                try {
+                    if (psk.allZero()) return reject(PairingRejection.WEAK_PSK)
+                    return PairingDecodeResult.Ok(PairingBootstrap(data.copyOfRange(2, k0), key, psk))
+                } finally {
+                    psk.fill(0)
+                }
+            } finally {
+                data.fill(0) // on every path: a rejected payload may still hold a PSK
+            }
         }
 
         /** PAIRING.md section 6: `uint32_be(hash[16..20]) mod 10^6`, six digits. */
@@ -131,7 +150,7 @@ internal object Base32 {
         var bits = 0
         for (c in text) {
             val i = ALPHABET.indexOf(c)
-            if (i < 0) return null
+            if (i < 0) return null.also { out.fill(0) }
             value = (value shl 5) or i
             bits += 5
             if (bits >= 8) {
@@ -140,7 +159,7 @@ internal object Base32 {
                 value = value and ((1 shl bits) - 1)
             }
         }
-        if (value != 0) return null
+        if (value != 0) return null.also { out.fill(0) }
         return out
     }
 }
@@ -165,11 +184,14 @@ class PairingWindow(
     @Synchronized
     fun open(): PairingBootstrap {
         close(State.CANCELLED)
-        val b = PairingBootstrap(
-            random(PairingConstants.ATTEMPT_ID_BYTES),
-            gatewayStaticPublic,
-            random(PairingConstants.PSK_BYTES).also { check(it.any { b -> b.toInt() != 0 }) { "random source returned zeros" } },
-        )
+        val attemptId = random(PairingConstants.ATTEMPT_ID_BYTES)
+        val psk = random(PairingConstants.PSK_BYTES)
+        val b = try {
+            check(psk.any { it.toInt() != 0 }) { "random source returned zeros" }
+            PairingBootstrap(attemptId, gatewayStaticPublic, psk)
+        } finally {
+            psk.fill(0) // the bootstrap holds its own copy
+        }
         current = b
         expiresAt = now() + PairingConstants.WINDOW_MS
         failures = 0

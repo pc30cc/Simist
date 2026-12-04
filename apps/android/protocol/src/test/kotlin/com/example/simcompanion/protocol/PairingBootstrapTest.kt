@@ -258,6 +258,29 @@ class PairingBootstrapTest {
     }
 
     @Test
+    fun aWindowZeroesTheRandomBytesItCopiedThePskFrom() {
+        // ADR-0005 item 5: the window keeps one copy of the PSK (its bootstrap's), not the random source's array.
+        val drawn = mutableListOf<ByteArray>()
+        val w = PairingWindow(gatewayKey, { 0L }, { n -> ByteArray(n) { (it + 1).toByte() }.also { drawn += it } })
+        val b = w.open()
+        assertEquals(listOf(8, 32), drawn.map { it.size }, "attempt id first, then the PSK")
+        assertArrayEquals(ByteArray(32), drawn[1], "the PSK source array is zeroed")
+        assertArrayEquals(ByteArray(32) { (it + 1).toByte() }, b.psk, "the bootstrap keeps the PSK")
+        assertArrayEquals(ByteArray(8) { (it + 1).toByte() }, b.attemptId)
+    }
+
+    @Test
+    fun thePayloadAndTheQrTextAreUnchangedByTheirZeroing() {
+        val b = PairingBootstrap(ByteArray(8) { 1 }, ByteArray(32) { 2 }, ByteArray(32) { 3 })
+        assertArrayEquals(byteArrayOf(1, 0) + ByteArray(8) { 1 } + ByteArray(32) { 2 } + ByteArray(32) { 3 }, b.payload())
+        val text = b.encode()
+        assertArrayEquals(ByteArray(32) { 3 }, b.psk, "encode() zeroes its payload copy, not the PSK")
+        val d = PairingBootstrap.decode(text)
+        assertTrue(d is PairingDecodeResult.Ok)
+        assertArrayEquals(b.payload(), (d as PairingDecodeResult.Ok).bootstrap.payload())
+    }
+
+    @Test
     fun aWindowRefusesARandomSourceThatGivesZeros() {
         val w = PairingWindow(gatewayKey, { 0L }, { n -> ByteArray(n) })
         assertThrows<IllegalStateException> { w.open() }

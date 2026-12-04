@@ -76,10 +76,15 @@ struct KeychainTrustStore {
     func save(_ record: TrustRecord) -> OSStatus {
         guard let installId, installId.count == InstallBinding.idBytes else { return errSecParam }
         var bytes = record.encode()
-        defer { for i in bytes.indices { bytes[i] = 0 } }
-        let attributes: [String: Any] = [kSecValueData as String: Data(bytes),
-                                         kSecAttrGeneric as String: Data(installId),
-                                         kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        var value = Data(bytes)
+        for i in bytes.indices { bytes[i] = 0 }
+        defer { value.resetBytes(in: 0..<value.count) } // best effort: Security may have copied it
+        return Self.write(base, [kSecValueData as String: value, kSecAttrGeneric as String: Data(installId),
+                                 kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly])
+    }
+
+    /// Update or add; the dictionaries (and their references to the record's bytes) end with this call.
+    private static func write(_ base: [String: Any], _ attributes: [String: Any]) -> OSStatus {
         var status = SecItemUpdate(base as CFDictionary, attributes as CFDictionary)
         if status == errSecItemNotFound {
             status = SecItemAdd(base.merging(attributes) { _, new in new } as CFDictionary, nil)
@@ -237,8 +242,12 @@ final class CompanionPairing {
     }
 
     private static func newRecord(_ store: KeychainTrustStore, _ log: (String) -> Void, _ why: String) -> TrustRecord? {
-        guard let kp = try? generateStaticKeypair(),
-              let r = TrustRecord(role: .companion, localPrivate: [UInt8](kp.privateKey), localPublic: [UInt8](kp.publicKey)) else {
+        guard var kp = try? generateStaticKeypair() else {
+            log("pairing: could not make a companion key")
+            return nil
+        }
+        defer { kp.privateKey.resetBytes(in: 0..<kp.privateKey.count) } // the record keeps its own copy
+        guard let r = TrustRecord(role: .companion, localPrivate: [UInt8](kp.privateKey), localPublic: [UInt8](kp.publicKey)) else {
             log("pairing: could not make a companion key")
             return nil
         }

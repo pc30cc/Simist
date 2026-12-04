@@ -133,6 +133,19 @@ private func cases(_ root: [String: Any], _ key: String) -> [[String: Any]] {
         #expect(b.gatewayStaticPublic == [UInt8](repeating: 2, count: 32))
     }
 
+    @Test func thePayloadAndTheQrTextAreUnchangedByTheirZeroing() throws {
+        // ADR-0005 item 5: payload() is built in one buffer and encode() zeroes its copy after use.
+        let b = try #require(PairingBootstrap(attemptId: [UInt8](repeating: 1, count: 8),
+                                              gatewayStaticPublic: [UInt8](repeating: 2, count: 32),
+                                              psk: [UInt8](repeating: 3, count: 32)))
+        let expected: [UInt8] = [1, 0] + [UInt8](repeating: 1, count: 8) + [UInt8](repeating: 2, count: 32)
+            + [UInt8](repeating: 3, count: 32)
+        #expect(b.payload() == expected)
+        let text = b.encode()
+        #expect(b.psk == [UInt8](repeating: 3, count: 32), "encode() zeroes its payload copy, not the PSK")
+        #expect(PairingBootstrap.decode(text).bootstrap?.payload() == expected)
+    }
+
     @Test func theInitializerRefusesBadFields() {
         let one = [UInt8](repeating: 1, count: 32)
         #expect(PairingBootstrap(attemptId: [UInt8](repeating: 0, count: 7), gatewayStaticPublic: one, psk: one) == nil)

@@ -141,10 +141,7 @@ class GatewayPairing(
             PairingAction.ERASE_ATTEMPT -> keyring.window.cancel()
             PairingAction.FORGET_PEER -> {
                 keyring.unpair()
-                if (record.peerPublic != null) {
-                    record = record.withPeer(null)
-                    store.save(record)
-                }
+                if (record.peerPublic != null) replaceRecord(record.withPeer(null))
             }
             PairingAction.CLOSE_SESSION -> closeSession()
             PairingAction.PERSIST_PEER -> {
@@ -152,8 +149,7 @@ class GatewayPairing(
                 if (peer == null) {
                     log("pairing: no pinned companion to store")
                 } else {
-                    record = record.withPeer(peer)
-                    store.save(record)
+                    replaceRecord(record.withPeer(peer))
                 }
             }
             PairingAction.CLEAR_TRUST -> store.clear()
@@ -175,6 +171,14 @@ class GatewayPairing(
             verifying = pending && _ui.value.verifying,
         )
         return t
+    }
+
+    /** Stores [next] and zeroes the replaced record's copy of the private key ([TrustRecord.withPeer] copies it). */
+    private fun replaceRecord(next: TrustRecord) {
+        val old = record
+        record = next
+        store.save(next)
+        old.erase()
     }
 
     private fun publish(

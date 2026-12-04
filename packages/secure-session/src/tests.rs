@@ -143,8 +143,8 @@ fn published_vectors_replay_through_the_wrapper() {
 }
 
 struct Keys {
-    gateway: ([u8; KEY_LEN], [u8; KEY_LEN]),
-    companion: ([u8; KEY_LEN], [u8; KEY_LEN]),
+    gateway: (Zeroizing<[u8; KEY_LEN]>, [u8; KEY_LEN]),
+    companion: (Zeroizing<[u8; KEY_LEN]>, [u8; KEY_LEN]),
     psk: [u8; KEY_LEN],
 }
 
@@ -165,8 +165,8 @@ const PROLOGUE: &[u8] = b"simcompanion test prologue v0";
 /// Runs a pairing to the end, returning both sides; panics on any error.
 fn pair(k: &Keys) -> (Handshake, Handshake, Vec<Vec<u8>>) {
     let mut c =
-        Handshake::pairing_initiator(&k.companion.0, &k.gateway.1, &k.psk, PROLOGUE).unwrap();
-    let mut g = Handshake::pairing_responder(&k.gateway.0, &k.psk, PROLOGUE).unwrap();
+        Handshake::pairing_initiator(&k.companion.0[..], &k.gateway.1, &k.psk, PROLOGUE).unwrap();
+    let mut g = Handshake::pairing_responder(&k.gateway.0[..], &k.psk, PROLOGUE).unwrap();
     let m1 = c.write_message(b"").unwrap();
     g.read_message(&m1).unwrap();
     let m2 = g.write_message(b"").unwrap();
@@ -197,8 +197,8 @@ fn pairing_then_reconnect_with_the_pinned_keys() {
     }
 
     // Reconnect: KK with the keys pinned during pairing.
-    let mut c2 = Handshake::reconnect(true, &k.companion.0, &k.gateway.1, PROLOGUE).unwrap();
-    let mut g2 = Handshake::reconnect(false, &k.gateway.0, &k.companion.1, PROLOGUE).unwrap();
+    let mut c2 = Handshake::reconnect(true, &k.companion.0[..], &k.gateway.1, PROLOGUE).unwrap();
+    let mut g2 = Handshake::reconnect(false, &k.gateway.0[..], &k.companion.1, PROLOGUE).unwrap();
     let m1 = c2.write_message(b"").unwrap();
     g2.read_message(&m1).unwrap();
     let m2 = g2.write_message(b"").unwrap();
@@ -217,8 +217,8 @@ fn wrong_psk_is_rejected_at_message_3_and_poisons_the_gateway() {
     let mut other = k.psk;
     other[0] ^= 1;
     let mut c =
-        Handshake::pairing_initiator(&k.companion.0, &k.gateway.1, &other, PROLOGUE).unwrap();
-    let mut g = Handshake::pairing_responder(&k.gateway.0, &k.psk, PROLOGUE).unwrap();
+        Handshake::pairing_initiator(&k.companion.0[..], &k.gateway.1, &other, PROLOGUE).unwrap();
+    let mut g = Handshake::pairing_responder(&k.gateway.0[..], &k.psk, PROLOGUE).unwrap();
     g.read_message(&c.write_message(b"").unwrap()).unwrap();
     c.read_message(&g.write_message(b"").unwrap()).unwrap();
     let m3 = c.write_message(b"").unwrap();
@@ -234,13 +234,31 @@ fn wrong_psk_is_rejected_at_message_3_and_poisons_the_gateway() {
 }
 
 #[test]
+fn secret_copies_are_exact_and_wiped_on_drop() {
+    // ADR-0005 item 5: the wrapper's own copies of private keys and PSKs are `Zeroizing` (wiped when
+    // dropped); the type annotations fail to compile if either becomes a plain array again.
+    let (private, public): (Zeroizing<[u8; KEY_LEN]>, [u8; KEY_LEN]) =
+        generate_static_keypair().unwrap();
+    assert_ne!(*private, [0u8; KEY_LEN]);
+    assert_ne!(public, [0u8; KEY_LEN]);
+    let copy: Zeroizing<[u8; KEY_LEN]> = crate::secret_key(&[7u8; KEY_LEN]).unwrap();
+    assert_eq!(*copy, [7u8; KEY_LEN]);
+    for len in [0, KEY_LEN - 1, KEY_LEN + 1] {
+        assert_eq!(
+            crate::secret_key(&vec![7u8; len]).err(),
+            Some(SecureError::InvalidKey)
+        );
+    }
+}
+
+#[test]
 fn wrong_gateway_key_from_the_qr_is_rejected() {
     let k = keys();
     let impostor = generate_static_keypair().unwrap();
     // The companion expects the gateway key from the QR code; an impostor answers.
     let mut c =
-        Handshake::pairing_initiator(&k.companion.0, &k.gateway.1, &k.psk, PROLOGUE).unwrap();
-    let mut g = Handshake::pairing_responder(&impostor.0, &k.psk, PROLOGUE).unwrap();
+        Handshake::pairing_initiator(&k.companion.0[..], &k.gateway.1, &k.psk, PROLOGUE).unwrap();
+    let mut g = Handshake::pairing_responder(&impostor.0[..], &k.psk, PROLOGUE).unwrap();
     // Message 1 is encrypted to the expected gateway key (es), so the impostor cannot read it.
     assert_eq!(
         g.read_message(&c.write_message(b"").unwrap()),
@@ -252,15 +270,15 @@ fn wrong_gateway_key_from_the_qr_is_rejected() {
 fn old_pinned_key_after_unpair_is_rejected_on_reconnect() {
     let k = keys();
     let rotated = generate_static_keypair().unwrap(); // the companion re-keyed after unpair
-    let mut c = Handshake::reconnect(true, &rotated.0, &k.gateway.1, PROLOGUE).unwrap();
-    let mut g = Handshake::reconnect(false, &k.gateway.0, &k.companion.1, PROLOGUE).unwrap();
+    let mut c = Handshake::reconnect(true, &rotated.0[..], &k.gateway.1, PROLOGUE).unwrap();
+    let mut g = Handshake::reconnect(false, &k.gateway.0[..], &k.companion.1, PROLOGUE).unwrap();
     assert_eq!(
         g.read_message(&c.write_message(b"").unwrap()),
         Err(SecureError::Rejected)
     );
     // And the other way: the gateway still pins a key the companion no longer has.
-    let mut c = Handshake::reconnect(true, &k.companion.0, &k.gateway.1, PROLOGUE).unwrap();
-    let mut g = Handshake::reconnect(false, &rotated.0, &k.companion.1, PROLOGUE).unwrap();
+    let mut c = Handshake::reconnect(true, &k.companion.0[..], &k.gateway.1, PROLOGUE).unwrap();
+    let mut g = Handshake::reconnect(false, &rotated.0[..], &k.companion.1, PROLOGUE).unwrap();
     assert_eq!(
         g.read_message(&c.write_message(b"").unwrap()),
         Err(SecureError::Rejected)
@@ -270,8 +288,9 @@ fn old_pinned_key_after_unpair_is_rejected_on_reconnect() {
 #[test]
 fn prologue_mismatch_is_rejected() {
     let k = keys();
-    let mut c = Handshake::pairing_initiator(&k.companion.0, &k.gateway.1, &k.psk, b"v0").unwrap();
-    let mut g = Handshake::pairing_responder(&k.gateway.0, &k.psk, b"v1").unwrap();
+    let mut c =
+        Handshake::pairing_initiator(&k.companion.0[..], &k.gateway.1, &k.psk, b"v0").unwrap();
+    let mut g = Handshake::pairing_responder(&k.gateway.0[..], &k.psk, b"v1").unwrap();
     assert_eq!(
         g.read_message(&c.write_message(b"").unwrap()),
         Err(SecureError::Rejected)
@@ -291,7 +310,7 @@ fn every_bit_flip_in_every_handshake_message_is_rejected() {
             let cs = Setup {
                 pattern: PAIRING_PATTERN,
                 initiator: true,
-                local_private: &k.companion.0,
+                local_private: &k.companion.0[..],
                 remote_public: Some(&k.gateway.1),
                 psk3: Some(&k.psk),
                 prologue: PROLOGUE,
@@ -299,7 +318,7 @@ fn every_bit_flip_in_every_handshake_message_is_rejected() {
             let gs = Setup {
                 pattern: PAIRING_PATTERN,
                 initiator: false,
-                local_private: &k.gateway.0,
+                local_private: &k.gateway.0[..],
                 remote_public: None,
                 psk3: Some(&k.psk),
                 prologue: PROLOGUE,
@@ -382,7 +401,7 @@ fn truncated_handshake_messages_are_rejected() {
     let k = keys();
     let (_, _, msgs) = pair(&k);
     for cut in 0..msgs[0].len() {
-        let mut g = Handshake::pairing_responder(&k.gateway.0, &k.psk, PROLOGUE).unwrap();
+        let mut g = Handshake::pairing_responder(&k.gateway.0[..], &k.psk, PROLOGUE).unwrap();
         assert!(
             g.read_message(&msgs[0][..cut]).is_err(),
             "message 1 cut at {cut} accepted"
@@ -397,7 +416,7 @@ fn replayed_message_1_cannot_finish_a_handshake() {
     // An observer replays the first message to the gateway. The gateway answers, but only the
     // original companion (who holds that ephemeral key) could read the answer and finish; the
     // replayed run cannot be completed with the recorded message 3, because message 2 differs.
-    let mut g = Handshake::pairing_responder(&k.gateway.0, &k.psk, PROLOGUE).unwrap();
+    let mut g = Handshake::pairing_responder(&k.gateway.0[..], &k.psk, PROLOGUE).unwrap();
     g.read_message(&msgs[0]).unwrap();
     let m2 = g.write_message(b"").unwrap();
     assert_ne!(m2, msgs[1], "a fresh gateway ephemeral key");
@@ -444,15 +463,16 @@ fn limits_and_misuse_are_errors_not_panics() {
         Some(SecureError::InvalidKey)
     );
     assert_eq!(
-        Handshake::reconnect(true, &k.companion.0, &k.gateway.1[..5], PROLOGUE).err(),
+        Handshake::reconnect(true, &k.companion.0[..], &k.gateway.1[..5], PROLOGUE).err(),
         Some(SecureError::InvalidKey)
     );
     // The responder writing first is out of turn, and poisons it.
-    let mut g = Handshake::pairing_responder(&k.gateway.0, &k.psk, PROLOGUE).unwrap();
+    let mut g = Handshake::pairing_responder(&k.gateway.0[..], &k.psk, PROLOGUE).unwrap();
     assert_eq!(g.write_message(b""), Err(SecureError::OutOfTurn));
     assert!(g.is_poisoned());
     // A session before the end of the handshake.
-    let c = Handshake::pairing_initiator(&k.companion.0, &k.gateway.1, &k.psk, PROLOGUE).unwrap();
+    let c =
+        Handshake::pairing_initiator(&k.companion.0[..], &k.gateway.1, &k.psk, PROLOGUE).unwrap();
     assert_eq!(c.into_session().err(), Some(SecureError::NotFinished));
     // Oversized records: refused without consuming a nonce.
     let (c, g, _) = pair(&k);

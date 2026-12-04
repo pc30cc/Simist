@@ -36,8 +36,15 @@ public final class TrustRecord: CustomStringConvertible {
         TrustRecord(role: role, localPrivate: localPrivate, localPublic: localPublic, peerPublic: peer)
     }
 
+    /// Holds the private key: the caller zeroes it after use. Built in one buffer, so no intermediate array holds it.
     public func encode() -> [UInt8] {
-        [Self.version, role.rawValue, peerPublic == nil ? 0 : Self.flagPeer] + localPrivate + localPublic + (peerPublic ?? [])
+        var out = [UInt8]()
+        out.reserveCapacity(Self.headerBytes + 3 * Self.keyBytes)
+        out.append(contentsOf: [Self.version, role.rawValue, peerPublic == nil ? 0 : Self.flagPeer])
+        out.append(contentsOf: localPrivate)
+        out.append(contentsOf: localPublic)
+        out.append(contentsOf: peerPublic ?? [])
+        return out
     }
 
     /// Best effort: zeroes this object's copy of the private key.

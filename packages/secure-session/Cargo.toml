@@ -31,6 +31,9 @@ bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
 # bindgen tool, not by the library the apps link.
 uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }
 snow = { version = "=0.10.3", default-features = false, features = ["default-resolver", "use-chacha20poly1305", "use-sha2", "use-curve25519", "use-getrandom", "std"] }
+# Wipes this wrapper's own copies of private keys and PSKs when they are dropped (ADR-0005 checklist item 5).
+# snow 0.10.3 itself does not wipe its key state; see src/ffi.rs.
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 serde_json = "1"
