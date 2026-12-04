@@ -24,3 +24,10 @@
 "linktest.section.log" = "Log";
 "linktest.phase" = "State";
 "linktest.unit" = "Unit size (bytes)";
+"tab.linksession" = "LK1 session";
+"linksession.title" = "LK1 session";
+"linksession.notice" = "Development test. This session runs the real link lifecycle (version negotiation, reconnect) but it is NOT authenticated or encrypted: the pairing handshake is not built yet. It carries only protocol test messages (pings), no messages or calls.";
+"linksession.ready" = "Sessions reached READY";
+"linksession.agreed" = "Agreed protocol";
+"linksession.pings" = "Pings answered";
+"linksession.rtt" = "Last round trip";

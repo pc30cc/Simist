@@ -3,6 +3,9 @@ import SwiftUI
 @main
 struct SimCompanionApp: App {
     @Environment(\.scenePhase) private var scenePhase
+    #if DEBUG
+    @State private var tab = LinkSessionView.launchedForSession ? 1 : 0
+    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -20,11 +23,17 @@ struct SimCompanionApp: App {
     @ViewBuilder private var content: some View {
         #if DEBUG
         // Debug builds only: the unauthenticated BLE link test (LT1) comes first.
-        TabView {
+        // Launched with `-sc_link_mode session`, the LK1 session tab opens first instead.
+        TabView(selection: $tab) {
             LinkTestView()
                 .tabItem { Label("tab.linktest", systemImage: "antenna.radiowaves.left.and.right") }
+                .tag(0)
+            LinkSessionView()
+                .tabItem { Label("tab.linksession", systemImage: "link") }
+                .tag(1)
             DiagnosticsView()
                 .tabItem { Label("tab.diagnostics", systemImage: "stethoscope") }
+                .tag(2)
         }
         #else
         DiagnosticsView()

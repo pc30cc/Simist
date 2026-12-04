@@ -1,0 +1,197 @@
+import Foundation
+import Observation
+import os
+import SimCompanionProtocol
+import UIKit
+
+/// Forwards `LinkDriver` events to closures. The driver runs on the main queue, so the closures
+/// may enter the main actor with `MainActor.assumeIsolated`.
+private final class DriverEvents: LinkDriverListener {
+    var status: ((LinkState, LinkIndication?) -> Void)?
+    var ready: ((NegotiationOutcome, Bool) -> Void)?
+    var envelope: ((SCv1_Envelope) -> Void)?
+    var line: ((String) -> Void)?
+
+    func linkStatus(_ state: LinkState, indication: LinkIndication?) { status?(state, indication) }
+    func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool) {
+        ready?(agreed, authenticated)
+    }
+    func linkEnvelope(_ envelope: SCv1_Envelope) { self.envelope?(envelope) }
+    func linkDiagnostic(_ line: String) { self.line?(line) }
+}
+
+/// Companion side of the development LK1 session (LINK.md section 5.1), debug builds only.
+///
+/// `LinkDriver` runs the lifecycle over GATT: discovery, connection, the handshake slot, NV1 and
+/// READY, then reconnects after a loss. The handshake slot holds `DevelopmentNoAuthentication`,
+/// which is NOT authentication (ADR-0005 / B02 is not implemented): the session is a transport
+/// test, never G1 evidence. While READY the model sends a Ping every few seconds and logs the
+/// round trip. Lines use a stable `LK1` prefix (public, no personal data) for the Mac's log capture.
+@MainActor
+@Observable
+final class LinkSessionModel {
+    private(set) var state = LinkState.disconnected.rawValue
+    private(set) var running = false
+    private(set) var readySessions = 0
+    private(set) var agreed: String?
+    private(set) var pingsSent = 0
+    private(set) var pongs = 0
+    private(set) var lastRttMs: Double?
+    private(set) var log: [String] = []
+
+    static let pingInterval: Duration = .seconds(5)
+
+    @ObservationIgnored private var driver: LinkDriver?
+    @ObservationIgnored private var port: CentralLinkPort?
+    @ObservationIgnored private let events = DriverEvents()
+    @ObservationIgnored private var pingTask: Task<Void, Never>?
+    @ObservationIgnored private var outstanding: [Data: UInt64] = [:]
+    @ObservationIgnored private var lostAt: UInt64?
+    @ObservationIgnored private var rtts: [Double] = []
+    @ObservationIgnored private var restartsWithoutReady = 0
+    /// About five minutes of looking (30 s discovery or ~90 s of reconnect attempts per round).
+    static let maxRestartsWithoutReady = 10
+    @ObservationIgnored private let logger = Logger(subsystem: "com.example.simcompanion.companion", category: "linksession")
+
+    init() {
+        events.status = { [weak self] s, i in MainActor.assumeIsolated { self?.status(s, i) } }
+        events.ready = { [weak self] a, auth in MainActor.assumeIsolated { self?.ready(a, auth) } }
+        events.envelope = { [weak self] e in MainActor.assumeIsolated { self?.envelope(e) } }
+        events.line = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
+    }
+
+    func start() {
+        guard !running else { return }
+        running = true
+        restartsWithoutReady = 0
+        readySessions = 0
+        pingsSent = 0
+        pongs = 0
+        rtts = []
+        lastRttMs = nil
+        UIApplication.shared.isIdleTimerDisabled = true
+        let port = CentralLinkPort()
+        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0"
+        let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
+        let driver = LinkDriver(localRole: .iosCompanion, port: port, clock: MainQueueLinkClock(),
+                                authenticator: DevelopmentNoAuthentication(), appVersion: "\(version) (\(build))",
+                                listener: events)
+        port.driver = driver
+        port.onLine = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
+        self.port = port
+        self.driver = driver
+        note("LK1 start: development session, NOT authenticated")
+        lostAt = now()
+        driver.start()
+    }
+
+    func stop() {
+        guard running else { return }
+        running = false   // before the driver reports DISCONNECTED, so it is not restarted
+        pingTask?.cancel()
+        pingTask = nil
+        let d = driver
+        driver = nil
+        port = nil
+        d?.stop()
+        state = LinkState.disconnected.rawValue
+        UIApplication.shared.isIdleTimerDisabled = false
+        note("LK1 stopped")
+    }
+
+    // MARK: Driver events
+
+    private func status(_ s: LinkState, _ indication: LinkIndication?) {
+        state = s.rawValue
+        note("LK1 state \(s.rawValue)")
+        switch s {
+        case .ready:
+            startPings()
+        case .reconnecting, .disconnected:
+            pingTask?.cancel()
+            pingTask = nil
+            outstanding.removeAll()
+            if lostAt == nil { lostAt = now() }
+            if s == .disconnected && running {
+                // The companion's user asked for a session: look again rather than stay idle, for a while.
+                restartsWithoutReady += 1
+                if restartsWithoutReady > Self.maxRestartsWithoutReady {
+                    note("LK1 giving up after \(Self.maxRestartsWithoutReady) rounds without READY")
+                    stop()
+                } else {
+                    note("LK1 restarting discovery (round \(restartsWithoutReady))")
+                    driver?.start()
+                }
+            }
+        default:
+            break
+        }
+    }
+
+    private func ready(_ a: NegotiationOutcome, _ authenticated: Bool) {
+        readySessions += 1
+        restartsWithoutReady = 0
+        guard case let .agreed(major, minor, sendMax, _) = a else { return }
+        let auth = authenticated ? "authenticated" : "UNAUTHENTICATED"
+        agreed = "\(major).\(minor) (\(auth))"
+        var line = "LK1 READY v\(major).\(minor) send_limit=\(sendMax) B \(auth) session=\(readySessions)"
+        if let t = lostAt { line += String(format: " after %.0f ms", Double(now() - t) / 1e6) }
+        lostAt = nil
+        note(line)
+    }
+
+    private func envelope(_ e: SCv1_Envelope) {
+        guard case .pong(let p)? = e.body else {
+            note("LK1 envelope received: \(e.body.map { String(describing: $0).prefix(24) } ?? "none")")
+            return
+        }
+        guard let sent = outstanding.removeValue(forKey: p.nonce) else {
+            note("LK1 unexpected pong")
+            return
+        }
+        pongs += 1
+        let ms = Double(now() - sent) / 1e6
+        lastRttMs = ms
+        rtts.append(ms)
+        if rtts.count > 1_000 { rtts.removeFirst(rtts.count - 1_000) }
+        let sorted = rtts.sorted()
+        let median = sorted[sorted.count / 2]
+        note(String(format: "LK1 PONG n=%d rtt=%.1f ms median=%.1f ms session=%d", pongs, ms, median, readySessions))
+    }
+
+    // MARK: Pings
+
+    private func startPings() {
+        pingTask?.cancel()
+        pingTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                self?.sendPing()
+                try? await Task.sleep(for: Self.pingInterval)
+            }
+        }
+    }
+
+    private func sendPing() {
+        guard let driver else { return }
+        let nonce = Data((0..<8).map { _ in UInt8.random(in: 0...255) })
+        let sentAt = now()
+        let ok = driver.send(.control) { e in
+            var p = SCv1_Ping()
+            p.nonce = nonce
+            e.ping = p
+        }
+        if ok {
+            pingsSent += 1
+            outstanding[nonce] = sentAt
+            if outstanding.count > 64 { outstanding.removeAll() }   // a peer that never answers
+        }
+    }
+
+    private func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
+
+    private func note(_ line: String) {
+        logger.notice("\(line, privacy: .public)")
+        log.append(line)
+        if log.count > 120 { log.removeFirst(log.count - 120) }
+    }
+}

@@ -1,0 +1,159 @@
+package com.example.simcompanion.gateway.link
+
+import android.os.Handler
+import android.os.SystemClock
+import com.example.simcompanion.protocol.DevelopmentNoAuthentication
+import com.example.simcompanion.protocol.LinkClock
+import com.example.simcompanion.protocol.LinkDriver
+import com.example.simcompanion.protocol.LinkIndication
+import com.example.simcompanion.protocol.LinkPort
+import com.example.simcompanion.protocol.LinkState
+import com.example.simcompanion.protocol.LinkTimer
+import com.example.simcompanion.protocol.NegotiationOutcome
+import com.example.simcompanion.protocol.UnitTransport
+import com.example.simcompanion.protocol.v1.CapabilityReport
+import com.example.simcompanion.protocol.v1.Envelope
+import com.example.simcompanion.protocol.v1.PeerRole
+
+/** [LinkClock] on one [Handler] thread; time is `elapsedRealtime`. */
+class HandlerLinkClock(private val handler: Handler) : LinkClock {
+    override fun nowMs(): Long = SystemClock.elapsedRealtime()
+
+    override fun schedule(delayMs: Long, task: () -> Unit): LinkTimer {
+        val r = Runnable(task)
+        handler.postDelayed(r, delayMs)
+        return LinkTimer { handler.removeCallbacks(r) }
+    }
+}
+
+/**
+ * The gateway's LK1 session over the GATT server (LINK.md section 5.1), development builds only.
+ *
+ * [DevelopmentNoAuthentication] is NOT authentication: until ADR-0005 (B02) is implemented the
+ * session is unauthenticated and the driver says so. The session exchanges only protocol control
+ * messages (Hello, Capabilities, Ready, Ping/Pong, Close); no SMS, call or personal data exists in it.
+ *
+ * Runs entirely on [handler]'s thread, like [GattServerTransport]. Each central subscription gets
+ * its own [ConnectionUnits], so the driver can tell a superseded connection's callbacks apart.
+ */
+class GatewayLinkSession(
+    handler: Handler,
+    private val server: GattServerTransport,
+    appVersion: String,
+    private val events: Events,
+) {
+    interface Events {
+        fun onStatus(state: LinkState, indication: LinkIndication?)
+        fun onReady(major: UInt, minor: UInt, sendLimit: UInt, authenticated: Boolean)
+        fun onLine(line: String)
+    }
+
+    private var current: ConnectionUnits? = null
+
+    private val port = object : LinkPort {
+        override fun startDiscovery() = server.setAdvertising(true)
+        override fun stopDiscovery() = server.setAdvertising(false)
+        override fun openConnection() {} // a peripheral waits for the central
+        override fun closeConnection() {
+            current?.detach()
+            current = null
+            server.disconnectCentral()
+        }
+        override fun eraseTrust() = events.onLine("revoke: no pairing material is stored by this development session")
+    }
+
+    private val driver = LinkDriver(
+        localRole = PeerRole.PEER_ROLE_ANDROID_GATEWAY,
+        port = port,
+        clock = HandlerLinkClock(handler),
+        authenticator = DevelopmentNoAuthentication,
+        appVersion = appVersion,
+        capabilities = { emptyList() },
+        restartDiscoveryWhenIdle = true,
+        listener = object : LinkDriver.Listener {
+            override fun onStatus(state: LinkState, indication: LinkIndication?) = events.onStatus(state, indication)
+            override fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) =
+                events.onReady(agreed.major, agreed.minor, agreed.sendMaxRecordBytes, authenticated)
+            override fun onEnvelope(envelope: Envelope) = events.onLine("LK1 envelope ${envelope.bodyCase} seq=${envelope.sequence}")
+            override fun onDiagnostic(line: String) = events.onLine("LK1 $line")
+        },
+    )
+
+    val state: LinkState get() = driver.state
+
+    init {
+        server.onReceive { unit -> current?.deliver(unit) }
+    }
+
+    fun start() = driver.start()
+
+    fun stop() = driver.stop()
+
+    // ---- GattServerTransport events (same thread) ----
+
+    /** The central enabled notifications: units can flow both ways now. */
+    fun onSubscribed(enabled: Boolean) {
+        if (!enabled) return lost()
+        current?.let { lost() }
+        val u = ConnectionUnits()
+        current = u
+        driver.onConnected(u)
+    }
+
+    fun onCentralDisconnected() = lost()
+
+    fun onTransportError() {
+        val u = current ?: return
+        lost()
+        if (u.attached) server.disconnectCentral()
+    }
+
+    private fun lost() {
+        val u = current ?: return
+        current = null
+        u.detach()
+        driver.onLinkLost(u)
+    }
+
+    /** One central connection's view of the server, as the driver's [UnitTransport]. */
+    private inner class ConnectionUnits : UnitTransport {
+        var attached = true
+            private set
+        private var receive: ((ByteArray) -> Unit)? = null
+
+        override val maxUnitBytes: Int get() = server.maxUnitBytes
+
+        override fun send(unit: ByteArray) {
+            if (!attached) return
+            try {
+                server.send(unit)
+            } catch (e: RuntimeException) {
+                // Queue full or oversized unit: the link cannot stay consistent, so it is dropped.
+                events.onLine("LK1 send failed: ${e.javaClass.simpleName}")
+                server.disconnectCentral()
+            }
+        }
+
+        override fun onReceive(handler: (ByteArray) -> Unit) {
+            receive = handler
+        }
+
+        fun deliver(unit: ByteArray) {
+            if (attached) receive?.invoke(unit)
+        }
+
+        fun detach() {
+            attached = false
+            receive = null
+        }
+
+        override fun close() {
+            if (!attached) return
+            detach()
+            if (current === this) {
+                current = null
+                server.disconnectCentral()
+            }
+        }
+    }
+}

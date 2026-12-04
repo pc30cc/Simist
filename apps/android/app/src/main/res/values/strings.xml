@@ -31,4 +31,6 @@
     <string name="link_test_notification_title">SIM Companion link test running</string>
     <string name="link_test_notification_text">Development Bluetooth test, not authenticated. Tap to open.</string>
     <string name="link_test_log">Log</string>
+    <string name="link_session_start">Start LK1 session</string>
+    <string name="link_session_status">LK1 session (NOT authenticated): %1$s\nREADY sessions: %2$d\nAgreed protocol: %3$s</string>
 </resources>

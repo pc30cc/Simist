@@ -44,6 +44,11 @@ class GattServerTransport(
     private val context: Context,
     private val handler: Handler,
     private val listener: Listener,
+    /**
+     * True: advertise whenever no central is connected (LT1 echo test). False: advertise only while
+     * [setAdvertising] asks for it (the LK1 driver decides, LINK.md section 5.1).
+     */
+    private val autoAdvertise: Boolean = true,
     maxQueuedUnits: Int = MAX_QUEUED_UNITS,
     maxQueuedBytes: Int = MAX_QUEUED_BYTES,
 ) : UnitTransport {
@@ -77,6 +82,8 @@ class GattServerTransport(
     private var server: BluetoothGattServer? = null
     private var advertiser: BluetoothLeAdvertiser? = null
     private var advertising = false
+    private var serviceReady = false
+    private var advertisingWanted = autoAdvertise
     private var gatewayToCompanion: BluetoothGattCharacteristic? = null
     private var discoveryInfo: ByteArray = ByteArray(0)
 
@@ -145,6 +152,19 @@ class GattServerTransport(
 
     override fun onReceive(handler: (ByteArray) -> Unit) {
         receive = handler
+    }
+
+    /**
+     * Advertise or stop (only with `autoAdvertise = false`). A request made before the GATT service
+     * is registered takes effect once it is; while a central is connected nothing is advertised.
+     */
+    fun setAdvertising(on: Boolean) {
+        advertisingWanted = on
+        if (on) {
+            if (serviceReady && central == null) startAdvertising()
+        } else {
+            stopAdvertising()
+        }
     }
 
     /** Drop the current central (e.g. after an LF1 error); advertising resumes on disconnect. */
@@ -239,8 +259,12 @@ class GattServerTransport(
     private val callback = object : BluetoothGattServerCallback() {
         override fun onServiceAdded(status: Int, service: BluetoothGattService) {
             handler.post {
-                if (status == BluetoothGatt.GATT_SUCCESS) startAdvertising()
-                else listener.onTransportError("onServiceAdded status $status")
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    serviceReady = true
+                    if (advertisingWanted) startAdvertising()
+                } else {
+                    listener.onTransportError("onServiceAdded status $status")
+                }
             }
         }
 
@@ -268,7 +292,7 @@ class GattServerTransport(
                             inFlight = false
                             queue.clear()
                             listener.onCentralDisconnected()
-                            startAdvertising()
+                            if (autoAdvertise) startAdvertising()
                         }
                     }
                 }

@@ -61,7 +61,8 @@ struct LinkTestView: View {
         .onAppear {
             // Debug builds start a soak once on first appearance, so opening the app is enough: the
             // device log then records every cycle (the app cannot be launched from the Mac, R19).
-            if !autoStarted {
+            // Not when launched for an LK1 session: both would talk to the same gateway.
+            if !autoStarted && !LinkSessionView.launchedForSession {
                 autoStarted = true
                 model.start(cycles: LinkTestModel.soakCycles)
             }

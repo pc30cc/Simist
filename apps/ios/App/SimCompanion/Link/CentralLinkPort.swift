@@ -1,0 +1,111 @@
+import Foundation
+import SimCompanionProtocol
+
+/// Runs a closure that is only ever invoked on the main queue; lets a non-Sendable closure cross
+/// a `@Sendable` GCD boundary. Every `LinkDriver` input in the app happens on the main queue.
+private final class MainQueueTask: @unchecked Sendable {
+    let run: () -> Void
+    init(_ run: @escaping () -> Void) { self.run = run }
+}
+
+/// `LinkClock` on the main queue; time is the monotonic uptime clock.
+final class MainQueueLinkClock: LinkClock {
+    private struct Timer: LinkTimer {
+        let item: DispatchWorkItem
+        func cancel() { item.cancel() }
+    }
+
+    func nowMs() -> Int64 { Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
+
+    func schedule(afterMs delayMs: Int64, _ task: @escaping () -> Void) -> LinkTimer {
+        let box = MainQueueTask(task)
+        let item = DispatchWorkItem { box.run() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(delayMs)), execute: item)
+        return Timer(item: item)
+    }
+}
+
+/// The companion's `LinkPort` (LINK.md section 5.1): each discovery uses a fresh
+/// `BLECentralTransport`, which connects to the first gateway it finds and reports `ready` once
+/// notifications are enabled. That transport is then the connection's `UnitTransport`, so a
+/// superseded connection's callbacks are told apart by identity.
+///
+/// Main queue only, like `BLECentralTransport`.
+final class CentralLinkPort: LinkPort {
+    weak var driver: LinkDriver?
+    var onLine: ((String) -> Void)?
+
+    private var current: BLECentralTransport?
+    private var connected = false
+
+    func startDiscovery() {
+        if let old = current {
+            // A new discovery replaces any earlier attempt.
+            current = nil
+            DispatchQueue.main.async { old.stop() }
+        }
+        connected = false
+        let t = BLECentralTransport()
+        t.onPhase = { [weak self, weak t] phase, detail in
+            guard let self, let t, self.current === t else { return }
+            self.phase(phase, detail, of: t)
+        }
+        current = t
+        t.start()
+    }
+
+    func stopDiscovery() {
+        // Only a transport that is still looking is stopped; one that found the gateway is connecting.
+        guard let t = current else { return }
+        switch t.phase {
+        case .idle, .waitingForBluetooth, .scanning, .poweredOff:
+            current = nil
+            DispatchQueue.main.async { t.stop() }
+        default:
+            break
+        }
+    }
+
+    /// The transport connects as soon as it finds the gateway, so there is nothing to open.
+    func openConnection() {}
+
+    func closeConnection() {
+        guard let t = current else { return }
+        current = nil
+        connected = false
+        // Outside the CoreBluetooth callback that may have led here.
+        DispatchQueue.main.async { t.stop() }
+    }
+
+    func eraseTrust() {
+        onLine?("revoke: no pairing material is stored by this development session")
+    }
+
+    private func phase(_ p: BLECentralTransport.Phase, _ detail: String?, of t: BLECentralTransport) {
+        onLine?("BLE \(p.rawValue)\(detail.map { " (\($0))" } ?? "")")
+        switch p {
+        case .connecting:
+            driver?.peerFound()
+        case .ready:
+            connected = true
+            driver?.connected(t)
+        case .disconnected, .failed:
+            current = nil
+            if connected {
+                connected = false
+                driver?.linkLost(t)
+            } else {
+                driver?.connectFailed()
+            }
+        case .poweredOff, .unauthorized, .unsupported:
+            // While still looking the transport waits for Bluetooth itself; an open link is gone.
+            if connected {
+                current = nil
+                connected = false
+                driver?.linkLost(t)
+            }
+        default:
+            break
+        }
+    }
+}

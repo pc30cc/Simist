@@ -29,16 +29,17 @@ class LinkTestService : Service() {
     companion object {
         private const val CHANNEL_ID = "link_test"
         private const val NOTIFICATION_ID = 1001
+        private const val EXTRA_MODE = "mode"
 
         /** Call from the visible activity: Android refuses foreground-service starts from the background. */
-        fun start(context: Context) {
+        fun start(context: Context, mode: LinkTestController.Mode = LinkTestController.Mode.ECHO) {
             val controller = LinkTestController.get(context)
             if (!controller.hasPermissions()) {
                 controller.reportError("Bluetooth permissions not granted")
                 return
             }
             try {
-                context.startForegroundService(Intent(context, LinkTestService::class.java))
+                context.startForegroundService(Intent(context, LinkTestService::class.java).putExtra(EXTRA_MODE, mode.name))
             } catch (e: ForegroundServiceStartNotAllowedException) {
                 controller.reportError("foreground service start not allowed")
             }
@@ -59,7 +60,10 @@ class LinkTestService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        controller.start()
+        val mode = intent?.getStringExtra(EXTRA_MODE)
+            ?.let { name -> LinkTestController.Mode.entries.firstOrNull { it.name == name } }
+            ?: LinkTestController.Mode.ECHO
+        controller.start(mode)
         return START_NOT_STICKY
     }
 

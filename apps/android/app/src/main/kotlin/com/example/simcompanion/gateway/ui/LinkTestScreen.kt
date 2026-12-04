@@ -37,6 +37,7 @@ fun LinkTestScreen(
     hasPermissions: Boolean,
     onRequestPermissions: () -> Unit,
     onStart: () -> Unit,
+    onStartSession: () -> Unit,
     onStop: () -> Unit,
 ) {
     val s by state.collectAsState()
@@ -63,6 +64,7 @@ fun LinkTestScreen(
                     Button(onClick = onRequestPermissions) { Text(stringResource(R.string.link_test_grant)) }
                 }
                 Button(onClick = onStart, enabled = hasPermissions) { Text(stringResource(R.string.link_test_start)) }
+                Button(onClick = onStartSession, enabled = hasPermissions) { Text(stringResource(R.string.link_session_start)) }
                 OutlinedButton(onClick = onStop) { Text(stringResource(R.string.link_test_stop)) }
             }
         }
@@ -75,6 +77,16 @@ fun LinkTestScreen(
                     ),
                     modifier = Modifier.padding(12.dp),
                 )
+            }
+        }
+        if (s.mode == LinkTestController.Mode.SESSION) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.link_session_status, s.linkState ?: "–", s.readySessions, s.agreed ?: "–"),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
         }
         s.lastError?.let { err ->

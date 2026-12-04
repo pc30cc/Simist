@@ -6,7 +6,10 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
+import com.example.simcompanion.gateway.BuildConfig
 import com.example.simcompanion.protocol.LinkEchoResponder
+import com.example.simcompanion.protocol.LinkIndication
+import com.example.simcompanion.protocol.LinkState
 import com.example.simcompanion.protocol.ProtocolVersion
 import com.example.simcompanion.protocol.RecordLink
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,7 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Gateway side of the LT1 BLE link test (packages/protocol/LINK.md section 8).
+ * Gateway side of the development BLE link tests: LT1 echo (packages/protocol/LINK.md section 8)
+ * or an LK1 session run by `LinkDriver` (section 5.1), chosen per start with [Mode].
  *
  * DIAGNOSTICS ONLY and development builds only (BuildConfig.LINK_TEST_ENABLED). The GATT link it
  * opens has no ADR-0005 handshake: it is an unauthenticated transport test. Each connected central
@@ -28,8 +32,16 @@ import kotlinx.coroutines.flow.update
 class LinkTestController private constructor(private val context: Context) {
     enum class Phase { IDLE, STARTING, ADVERTISING, CONNECTED, SUBSCRIBED, STOPPED, FAILED }
 
+    /** ECHO: LT1, every record echoed. SESSION: LK1 lifecycle with NV1, unauthenticated (B02 pending). */
+    enum class Mode { ECHO, SESSION }
+
     data class State(
+        val mode: Mode = Mode.ECHO,
         val phase: Phase = Phase.IDLE,
+        /** LK1 state in SESSION mode. */
+        val linkState: String? = null,
+        val readySessions: Int = 0,
+        val agreed: String? = null,
         val mtu: Int = GattServerTransport.DEFAULT_ATT_MTU,
         val maxUnitBytes: Int = GattServerTransport.DEFAULT_ATT_MTU - 3,
         val connections: Int = 0,
@@ -67,6 +79,7 @@ class LinkTestController private constructor(private val context: Context) {
     private var handler: Handler? = null
     private var transport: GattServerTransport? = null
     private var echo: LinkEchoResponder? = null
+    private var session: GatewayLinkSession? = null
     private var echoedBefore = 0L
     private var bytesBefore = 0L
 
@@ -77,7 +90,7 @@ class LinkTestController private constructor(private val context: Context) {
     /** Errors found before the controller runs (permissions, service start refused). */
     fun reportError(reason: String) = fail(reason)
 
-    fun start() {
+    fun start(mode: Mode = Mode.ECHO) {
         if (thread != null) return
         if (!hasPermissions()) {
             fail("Bluetooth permissions not granted")
@@ -89,18 +102,27 @@ class LinkTestController private constructor(private val context: Context) {
         handler = h
         echoedBefore = 0
         bytesBefore = 0
-        _state.value = State(phase = Phase.STARTING)
-        log("start: GATT server, unauthenticated link test")
+        _state.value = State(mode = mode, phase = Phase.STARTING)
+        log("start: GATT server, unauthenticated ${if (mode == Mode.SESSION) "LK1 session" else "LT1 echo"} test")
         h.post {
-            val tr = GattServerTransport(context, h, listener)
+            val tr = GattServerTransport(context, h, listener, autoAdvertise = mode == Mode.ECHO)
             transport = tr
-            if (!tr.start(discoveryInfo())) set { it.copy(phase = Phase.FAILED) }
+            if (mode == Mode.SESSION) {
+                session = GatewayLinkSession(h, tr, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", sessionEvents)
+            }
+            if (!tr.start(discoveryInfo())) {
+                set { it.copy(phase = Phase.FAILED) }
+            } else {
+                session?.start()
+            }
         }
     }
 
     fun stop() {
         val h = handler ?: return
         h.post {
+            session?.stop()
+            session = null
             transport?.close()
             transport = null
             echo = null
@@ -124,6 +146,11 @@ class LinkTestController private constructor(private val context: Context) {
 
         override fun onCentralConnected() {
             val tr = transport ?: return
+            if (session != null) {
+                log("central connected (connection ${state.value.connections + 1})")
+                set { it.copy(phase = Phase.CONNECTED, connections = it.connections + 1, mtu = GattServerTransport.DEFAULT_ATT_MTU, maxUnitBytes = tr.maxUnitBytes) }
+                return
+            }
             // A new session: new RecordLink, so LF1 record sequence numbers restart at 0.
             val responder = LinkEchoResponder(RecordLink(tr))
             responder.onEchoed = { _, _ -> publishCounts() }
@@ -139,6 +166,7 @@ class LinkTestController private constructor(private val context: Context) {
         override fun onSubscribed(enabled: Boolean) {
             log(if (enabled) "notifications enabled" else "notifications disabled")
             set { it.copy(phase = if (enabled) Phase.SUBSCRIBED else Phase.CONNECTED) }
+            session?.onSubscribed(enabled)
         }
 
         override fun onMtu(mtu: Int) {
@@ -148,6 +176,12 @@ class LinkTestController private constructor(private val context: Context) {
         }
 
         override fun onCentralDisconnected() {
+            session?.let {
+                log("central disconnected")
+                it.onCentralDisconnected()
+                set { s -> s.copy(phase = Phase.ADVERTISING) }
+                return
+            }
             echo?.let { e ->
                 echoedBefore += e.recordsEchoed
                 bytesBefore += e.bytesEchoed
@@ -159,8 +193,24 @@ class LinkTestController private constructor(private val context: Context) {
 
         override fun onTransportError(reason: String) {
             fail(reason)
-            transport?.disconnectCentral()
+            val s = session
+            if (s != null) s.onTransportError() else transport?.disconnectCentral()
         }
+    }
+
+    private val sessionEvents = object : GatewayLinkSession.Events {
+        override fun onStatus(state: LinkState, indication: LinkIndication?) {
+            log("LK1 state $state")
+            set { it.copy(linkState = state.name) }
+        }
+
+        override fun onReady(major: UInt, minor: UInt, sendLimit: UInt, authenticated: Boolean) {
+            val auth = if (authenticated) "authenticated" else "UNAUTHENTICATED"
+            log("LK1 READY v$major.$minor send_limit=$sendLimit B $auth session=${state.value.readySessions + 1}")
+            set { it.copy(readySessions = it.readySessions + 1, agreed = "$major.$minor ($auth)") }
+        }
+
+        override fun onLine(line: String) = log(line)
     }
 
     private fun publishCounts() {

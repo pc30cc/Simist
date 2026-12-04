@@ -35,6 +35,12 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** `adb shell am start … --ez sc_link_test true` opens the link test and starts it (development builds). */
         const val EXTRA_LINK_TEST = "sc_link_test"
+
+        /** With EXTRA_LINK_TEST: `--es sc_link_mode session` starts an LK1 session instead of the LT1 echo test. */
+        const val EXTRA_LINK_MODE = "sc_link_mode"
+
+        fun modeOf(intent: Intent): LinkTestController.Mode =
+            if (intent.getStringExtra(EXTRA_LINK_MODE) == "session") LinkTestController.Mode.SESSION else LinkTestController.Mode.ECHO
     }
 
     private var linkTest: LinkTestController? = null
@@ -54,7 +60,7 @@ class MainActivity : ComponentActivity() {
         linkTest = controller
         permissionsGranted = controller?.hasPermissions() == true
         val autoStart = controller != null && intent.getBooleanExtra(EXTRA_LINK_TEST, false)
-        if (autoStart && permissionsGranted) LinkTestService.start(this)
+        if (autoStart && permissionsGranted) LinkTestService.start(this, modeOf(intent))
 
         setContent {
             var tab by rememberSaveable { mutableIntStateOf(if (autoStart) 1 else 0) }
@@ -76,6 +82,7 @@ class MainActivity : ComponentActivity() {
                                         requestPermissions.launch(LinkTestController.REQUIRED_PERMISSIONS + LinkTestController.NOTIFICATION_PERMISSION)
                                     },
                                     onStart = { LinkTestService.start(this@MainActivity) },
+                                    onStartSession = { LinkTestService.start(this@MainActivity, LinkTestController.Mode.SESSION) },
                                     onStop = { LinkTestService.stop(this@MainActivity) },
                                 )
                             } else {
@@ -99,7 +106,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra(EXTRA_LINK_TEST, false) && linkTest?.hasPermissions() == true) {
-            LinkTestService.start(this)
+            LinkTestService.start(this, modeOf(intent))
         }
     }
 
