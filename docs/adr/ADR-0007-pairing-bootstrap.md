@@ -122,6 +122,7 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
 - Devices: EV-B02-PAIR-1 (fixture QR text as a launch argument; P5 FAIL, cause fixed), EV-B02-PAIR-2 (the same
   cases after the fix), EV-B02-PAIRQA-1 / -2 / -3 / -4 (the apps' own pairing: stored keys, the QR read from the
   gateway's screen; -2 found the session still answering after an unpair or a rejected code, fixed in 3fb2653;
-  -3 on 3fb2653 adds Q0, FLAG_SECURE, 9/9 PASS; -4 on 742d3db adds Q9, no session from an unpaired iPhone, 10/10 PASS). A pairing by a person was prepared once
+  -3 on 3fb2653 adds Q0, FLAG_SECURE, 9/9 PASS; -4 on 742d3db adds Q9, no session from an unpaired iPhone, 10/10 PASS; -5 on 522d534 10/10 PASS). EV-B02-AUTHGATE-1
+  (522d534, cases U1–U4, 4/4 PASS): no session without authentication unless a debug build asks for it. A pairing by a person was prepared once
   and not performed (TEST_RESULTS #108). None of them is G1 evidence: no person scanned with the camera or compared
   the codes.

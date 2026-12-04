@@ -33,8 +33,12 @@
     showed the unpaired iPhone offering an unauthenticated session, which the gateway refused (changed 742d3db: no
     such session once a phone has a pairing). Both changes then passed on the phones: QA run 3 on 3fb2653 9/9 and QA
     run 4 on 742d3db 10/10 (TR #109, #110; the iPhone logs the gateway's Close 35–59 ms after its unpair or rejection,
-    no Pong after; a revoked iPhone starts no session). The phones were left unpaired. An automated run is **not G1
-    evidence**: G1 also needs a person to scan with the camera and compare the codes, and ADR-0005/0007 accepted.
+    no Pong after; a revoked iPhone starts no session). A phone that never paired runs the session without
+    authentication only in a debug build and only when asked (522d534); on the phones (TR #112) the iPhone with a
+    stored record ignored that opt-in, the gateway without a pairing or the opt-in started nothing (auth gate run
+    U1–U4 4/4, `EV-B02-AUTHGATE-1`), and QA run 5 on 522d534 passed 10/10. The phones were left unpaired. An
+    automated run is **not G1 evidence**: G1 also needs a person to scan with the camera and compare the codes,
+    and ADR-0005/0007 accepted.
   - B03: the host slices are implemented and host-tested (LK1 link state machine; `UnitTransport`/`RecordLink`
     data plane; `BoundedUnitQueue` backpressure; the LT1 link probe). The GATT adapters are implemented: the
     Android GATT server and the iOS central are built and installed, and the **LT1 link test PASSED on the two
@@ -95,7 +99,7 @@
 | **On real devices** (DEVICE_VERIFIED, transport only) | **LT1 BLE GATT link test PASS** between the iPhone19,7 and the SM-A185N: 3 runs (TR #66, #71), 13/13 steps each, ATT MTU 517 / 512-byte units, 90 031 bytes each way per run, records up to 65 536 B on all channels, byte-equal echoes in order (TR #66, `evidence/EV-B03-LT1-1.json`). **Unauthenticated, synthetic data: not G1 evidence.** The signed iOS app was installed through the lockdown installation service (#58) and opened by hand; it cannot be launched or debugged from this Mac (R19). Gateway in the background: foreground service keeps it unfrozen (#70); a background reconnect is not yet observed. DIAG-001 iOS: **FAIL** on first observation (stale Bluetooth state, #67), fixed build installed, re-check pending |
 | **Implemented and host-tested, new** | NV1 version negotiation (Kotlin + Swift): 25 golden vectors, property tests, mutation smoke. LK1 link lifecycle state machine (Kotlin + Swift): pure/deterministic, session-epoch anti-stale guard, 12 tests each + constants parity. `UnitTransport` + `RecordLink` LF1 data plane (Kotlin + Swift): 8 tests each over an in-memory loopback. Mutation smoke 13/13 (`packages/protocol/LINK.md`; TR #51–#54) |
 | **Lab measurement** | LAB-001 H1 PASS: the gateway phone's shell uid holds `CALL_AUDIO_INTERCEPTION` and `CAPTURE_AUDIO_OUTPUT`, and the telephony TX/RX audio paths exist (`evidence/EV-LAB-001-H1-android-1.json`). Grants only, no call tested |
-| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005 rev 3** recommends candidate A, `snow` ≥ 0.10.2, PROPOSED; the spike runs on the phones and passed all six device cases, TR #90–#105; PB1 pairing, stored keys and the pairing UI are built and run unattended on the phones, TR #102–#110 (ADR-0007, PROPOSED); open: a person-run pairing as evidence, backup/restore tests, zeroization, CI builds and the licence review R22). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the LK1 driver over GATT with reconnect pacing and liveness is built and was run on the phones, unauthenticated
+| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005 rev 3** recommends candidate A, `snow` ≥ 0.10.2, PROPOSED; the spike runs on the phones and passed all six device cases, TR #90–#105; PB1 pairing, stored keys and the pairing UI are built and run unattended on the phones, TR #102–#112 (ADR-0007, PROPOSED); open: a person-run pairing as evidence, backup/restore tests, zeroization, CI builds and the licence review R22). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the LK1 driver over GATT with reconnect pacing and liveness is built and was run on the phones, unauthenticated
 (TR #82, #86); authentication (B02) and L2CAP CoC are pending). Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G1/G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 needs a consenting third line. LAB-001 needs D04 |
 
@@ -103,7 +107,7 @@
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
-| G1 | BLOCKED. The product pairing is built (PB1 QR, stored keys, pairing UI; TR #102–#110) and the authenticated link works between the real phones, but G1 still misses: the owner's acceptance of ADR-0005 and ADR-0007 (both PROPOSED), a recorded pairing in which a person scans the QR with the camera and compares the codes, backup/restore and reinstall checks of the stored keys (ADR-0005 item 6), and the remaining ADR-0005 items (2: the audit report read in full; 5: explicit close and zeroization). Automated runs with fixture keys or a debug auto-confirm are not G1 evidence |
+| G1 | BLOCKED. The product pairing is built (PB1 QR, stored keys, pairing UI; TR #102–#112) and the authenticated link works between the real phones, but G1 still misses: the owner's acceptance of ADR-0005 and ADR-0007 (both PROPOSED), a recorded pairing in which a person scans the QR with the camera and compares the codes, backup/restore and reinstall checks of the stored keys (ADR-0005 item 6), and the remaining ADR-0005 items (2: the audit report read in full; 5: explicit close and zeroization). Automated runs with fixture keys or a debug auto-confirm are not G1 evidence |
 | G2-CONTROL | BLOCKED: C01/C02 not implemented; no SIM in the gateway phone |
 | G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call; third line missing |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented |
@@ -113,6 +117,9 @@
 - All 23 flags: verification = none for features. The Android diagnostics build reported every flag as expected
   on one real phone (EV-DIAG-001-android-1). That is the evaluator's behaviour, not a feature result.
 - Downlink capture and uplink injection are evaluated separately (ADR-0006).
+- Both apps call their capability evaluator with its default build level, DIAGNOSTICS_ONLY, so their diagnostics
+  still report LOCAL_TRANSPORT and SECURE_PAIRING as NOT_IMPLEMENTED (seen in the iPhone's DIAG1 lines of
+  EV-B02-AUTHGATE-1), although the development link and pairing run on the phones. When these rows should change is open (BACKLOG B02).
 
 ## Next actions
 1. **Owner:**
@@ -128,8 +135,7 @@
 2. **Next tasks (BACKLOG "Plan"):**
    - **B02 pairing:** backup/restore and reinstall checks of the stored keys on the phones (ADR-0005 item 6); the
      companion's fallback from RECONNECT to PAIRING when the gateway lost its pin; a refusal signal so the companion
-     need not wait for its 5–15 s timeouts (R23); an explicit opt-in for the unauthenticated development session on a
-     phone that never paired (a phone with a pairing no longer offers it, 742d3db); zeroization (item 5); JNA ABI trimming and R8 rules; the builds as CI jobs; read the full audit report (item 2).
+     need not wait for its 5–15 s timeouts (R23); zeroization (item 5); JNA ABI trimming and R8 rules; the builds as CI jobs; read the full audit report (item 2).
    - **B03 BLE link:** a locked-screen / Doze run and range check (B04, R20; needs the owner's go-ahead to lock the
      screens), then L2CAP CoC;
    - the LAB-001 helper probe (no call needed);

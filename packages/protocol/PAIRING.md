@@ -158,8 +158,10 @@ only Noise handshakes, and the iPhone, while its pairing cannot authenticate (un
 expired attempt, repair needed), starts no session until a QR is scanned (QA case Q9). A phone that has
 never set up pairing runs the session without authentication only in a debug build and only when a debug
 launch argument asks for it (`sc_link_unauthenticated`, for the development link runs); otherwise it starts
-no session until a pairing is begun. A release build never runs a session without authentication
-(`lk1-auth-gate-run.sh` checks this on the phones).
+no session until a pairing is begun. A release build never runs a session without authentication: the
+condition is compiled in (`BuildConfig.DEBUG`, `#if DEBUG`), and no release build has been run on the
+phones yet. `lk1-auth-gate-run.sh` checks the debug rules on the phones (EV-B02-AUTHGATE-1, cases U1–U4);
+the iPhone without any stored record is not in it (removing its Keychain data needs an uninstall).
 
 The state machine (`PairingFlow`, spec §11) and its transitions are tested in Kotlin and Swift
 (`TrustAndPairingFlowTest` / `TrustAndPairingFlowTests`); the Keystore sealing runs on the phone
