@@ -728,6 +728,89 @@ struct NoiseLinkDriverTests {
         #expect(w.companion.state == .ready)
     }
 
+    /// (pause ms, failure number) of every pause the gateway announced.
+    private func gatewayPauses(_ w: World) -> [(Int64, Int)] {
+        w.gwRec.diagnostics.compactMap { line in
+            guard line.hasPrefix("waiting for a new connection in ") else { return nil }
+            let words = line.split(separator: " ")
+            guard words.count >= 10, let ms = Int64(words[6]), let n = Int(words[9]) else { return nil }
+            return (ms, n)
+        }
+    }
+
+    @Test func aFailedHandshakeLeavesTheGatewayWaitingForAFreshConnection() {
+        let (w, _, co) = noiseWorld(gw: 7, co: 8)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .disconnected, "the failed connection is dropped")
+        #expect(gatewayPauses(w).map { $0.0 } == [500] && gatewayPauses(w).map { $0.1 } == [1])
+        #expect(w.advertiseStarts == 1)
+        w.advance(499)
+        #expect(w.advertiseStarts == 1, "not before the pause is over")
+        w.advance(1)
+        #expect(w.advertiseStarts == 2, "advertising again after 500 ms")
+
+        // The companion keeps reconnecting; every attempt fails at the gateway with fresh state, and the gateway's
+        // pause doubles each time up to the backoff cap.
+        w.advance(6 * 30_000)
+        #expect(w.companion.state == .disconnected)
+        let pauses = gatewayPauses(w)
+        #expect(pauses.count >= 3, "\(pauses)")
+        for (i, p) in pauses.enumerated() {
+            #expect(p.1 == i + 1)
+            #expect(p.0 == min(Int64(LinkPolicy.reconnectMaxBackoffMs), Int64(LinkPolicy.reconnectBaseBackoffMs) << Int64(i)))
+        }
+        #expect(w.gwRec.readyCount == 0)
+        #expect(w.gateway.state == .discovering, "still waiting for its companion")
+
+        // The right companion is served, and READY resets the count.
+        co.secret = 7
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .ready)
+        #expect(w.companion.state == .ready)
+        co.secret = 9
+        w.radioLoss()
+        w.advance(30_000)
+        let after = gatewayPauses(w)
+        #expect(after.count > pauses.count && after[pauses.count].0 == 500 && after[pauses.count].1 == 1,
+                "the count starts again after READY: \(after)")
+    }
+
+    @Test func stopDuringThePauseAfterAFailureKeepsTheGatewayStopped() {
+        let (w, _, _) = noiseWorld(gw: 7, co: 8)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.companion.stop()
+        w.gateway.stop()
+        w.advance(60_000)
+        #expect(w.advertiseStarts == 1)
+        #expect(w.gateway.state == .disconnected)
+    }
+
+    @Test func theReportingKeyringNamesEachHandshake() throws {
+        var lines: [String] = []
+        let w = World(gwAuth: NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(ToyNoiseKeyring(secret: 7)) { lines.append("gw \($0)") }),
+                      coAuth: NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(ToyNoiseKeyring(secret: 7)) { lines.append("co \($0)") }))
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.radioLoss()
+        w.advance(30_000)
+        #expect(w.companion.state == .ready)
+        #expect(lines == ["co Noise PAIRING as initiator", "gw Noise PAIRING as responder",
+                          "co Noise RECONNECT as initiator", "gw Noise RECONNECT as responder"])
+        final class NoKeys: NoiseKeyring {
+            func initiatorMode() -> NoiseMode { .pairing }
+            func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? { nil }
+        }
+        let none = ReportingNoiseKeyring(NoKeys()) { lines.append($0) }
+        #expect(try none.newHandshake(mode: .reconnect, initiator: false, prologue: []) == nil)
+        #expect(lines.last == "Noise RECONNECT as responder: no keys for it")
+    }
+
     @Test func aFailedNoiseHandshakeIsDefinitiveAndNeverReachesReady() {
         let (w, _, _) = noiseWorld(gw: 7, co: 8)
         w.gateway.start()

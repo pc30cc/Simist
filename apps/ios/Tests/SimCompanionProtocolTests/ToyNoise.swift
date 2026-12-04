@@ -9,7 +9,8 @@ struct ToyRejected: Error {}
 
 /// A side whose handshakes succeed only against a peer holding the same `secret`.
 final class ToyNoiseKeyring: NoiseKeyring {
-    private let secret: UInt8
+    /// Handshakes succeed only against a peer with the same secret (changeable between handshakes).
+    var secret: UInt8
     var pinned = false
     var modes: [NoiseMode] = []
 

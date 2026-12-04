@@ -150,7 +150,11 @@ class LinkDriver(
     private val capabilities: () -> List<CapabilityReport> = { emptyList() },
     /** Uniform doubles in [0, 1) for jitter, and random bytes for message ids. */
     private val random: kotlin.random.Random = kotlin.random.Random.Default,
-    /** The gateway keeps waiting for its companion: rediscover after a discovery timeout or exhausted reconnects. */
+    /**
+     * The gateway keeps waiting for its companion: rediscover after a discovery timeout or exhausted reconnects, and
+     * after a failed authentication or negotiation (with fresh state, after a pause that doubles with each failure in
+     * a row and is reset at READY).
+     */
     private val restartDiscoveryWhenIdle: Boolean = false,
     private val listener: Listener,
 ) {
@@ -213,17 +217,25 @@ class LinkDriver(
     private var attemptTimer: LinkTimer? = null
     private var attemptRunning = false
 
+    // restartDiscoveryWhenIdle after a failed AUTHENTICATE / NEGOTIATE: failures since the last READY, and the pause.
+    private var idleFailures = 0
+    private var idleTimer: LinkTimer? = null
+
     // ---- Inputs from the app ----
 
     fun start() = post { feed(LinkEvent.StartDiscovery, null) }
 
     /** User disconnect. The Close(USER_DISCONNECT) record is best effort: the connection is dropped right after. */
     fun stop() = post {
+        cancelIdleRestart()
         sendCloseIfOpen(CloseReason.CLOSE_REASON_USER_DISCONNECT)
         feed(LinkEvent.Stop, null)
     }
 
-    fun revoke() = post { feed(LinkEvent.Revoked, null) }
+    fun revoke() = post {
+        cancelIdleRestart()
+        feed(LinkEvent.Revoked, null)
+    }
 
     /**
      * Send an application envelope body once READY (or DEGRADED). [fill] sets the body on the
@@ -349,7 +361,25 @@ class LinkDriver(
         if (!restartDiscoveryWhenIdle || machine.state != LinkState.DISCONNECTED) return
         if (event == LinkEvent.Timeout || event == LinkEvent.ReconnectExhausted) {
             post { if (machine.state == LinkState.DISCONNECTED) feed(LinkEvent.StartDiscovery, null) }
+        } else if (event is LinkEvent.Failed) {
+            // Definitive for that connection, whose state is gone; not for the gateway, which waits for a new
+            // connection with fresh state. The pause (reconnect backoff without jitter) slows repeated failures.
+            idleFailures++
+            val delay = ReconnectBackoff.delayMs(minOf(idleFailures, 31), 0.5)
+            diag("waiting for a new connection in $delay ms (failure $idleFailures in a row)")
+            cancelIdleRestart()
+            idleTimer = clock.schedule(delay) {
+                post {
+                    idleTimer = null
+                    if (machine.state == LinkState.DISCONNECTED) feed(LinkEvent.StartDiscovery, null)
+                }
+            }
         }
+    }
+
+    private fun cancelIdleRestart() {
+        idleTimer?.cancel()
+        idleTimer = null
     }
 
     private fun perform(action: LinkAction) {
@@ -425,6 +455,7 @@ class LinkDriver(
 
     private fun enterReady() {
         attempt = 0
+        idleFailures = 0
         val a = agreed ?: return
         lastReceivedMs = clock.nowMs()
         armLiveness()

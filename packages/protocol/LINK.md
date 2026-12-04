@@ -164,7 +164,7 @@ The GATT transports implement `UnitTransport`: Android `GattServerTransport`
 sides (512 = the ATT maximum attribute value); Android learns the MTU from `onMtuChanged` and uses
 20 bytes until then.
 
-### 5.1 `LinkDriver` (implemented in both languages; run on the phones, unauthenticated: TEST_RESULTS #82, #86–#88)
+### 5.1 `LinkDriver` (implemented in both languages; run on the phones, unauthenticated: TEST_RESULTS #82, #86–#89)
 
 `LinkDriver` (Kotlin `:protocol`, Swift `SimCompanionProtocol`; the two mirror each other) is the
 driver of this section. Platform code supplies a `LinkPort` (central: scan / connect; peripheral:
@@ -210,8 +210,15 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   attempts the driver feeds `ReconnectExhausted`. The counter resets on READY.
 - **Idle restart (gateway).** With `restartDiscoveryWhenIdle` the driver starts discovery again
   after a discovery timeout, after `ReconnectExhausted`, and after a peer's user disconnect, so the
-  gateway keeps waiting for its companion. It does not restart after a local `stop()` or a
-  definitive authentication / negotiation failure.
+  gateway keeps waiting for its companion. After a definitive authentication / negotiation failure
+  it waits for a **new connection with fresh state** after a pause: the reconnect backoff without
+  jitter (`min(16 000, 500 * 2^(n-1))` ms for the n-th failure in a row), reset on READY, and it
+  logs `waiting for a new connection in … ms (failure n in a row)`. The failed connection's state is
+  never reused, so the failure stays definitive for that connection. (Until 2026-12-04 the gateway
+  stayed DISCONNECTED after such a failure: on the phones one refused handshake left it no longer
+  advertising until the app was restarted, TEST_RESULTS #96, so any nearby device could take the
+  gateway out of service with one bad handshake.) It does not restart after a local `stop()` or
+  `revoke()`, which also cancel a pending pause.
 - **Stop.** `stop()` sends Close(USER_DISCONNECT) best effort and drops the connection right after.
 - **Liveness** (`link.heartbeat`, PROPOSED). While READY or DEGRADED the driver checks every
   `interval_ms` (5 000): when it has sent nothing for that long it sends a Heartbeat
@@ -228,6 +235,43 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   not enable notifications within 10 s of connecting (a restarted gateway app inherits the old LE
   link). The iPhone's central fails the connection when notifications are switched off while ready
   or when the gateway service is invalidated (`didModifyServices`).
+
+### 5.2 Noise authenticator (B02 spike; ADR-0005 candidate A, PROPOSED)
+
+`NoiseLinkAuthenticator` (Kotlin `:protocol`, Swift `SimCompanionProtocol`) fills the handshake
+slot. All cryptography is in `packages/secure-session` (a thin Rust wrapper over `snow` =0.10.3),
+reached through its UniFFI bindings; the authenticator only moves handshake messages.
+
+- **Roles.** The companion (central) is the Noise initiator; the gateway is the responder.
+- **Modes.** `1` PAIRING = `Noise_XKpsk3_25519_ChaChaPoly_SHA256` (the companion knows the gateway's
+  static key and the PSK, later from the QR); `2` RECONNECT = `Noise_KK_25519_ChaChaPoly_SHA256`
+  (both static keys pinned after a pairing). The initiator picks RECONNECT when it has a pinned
+  peer key. A responder that cannot run the requested mode (no PSK, no pinned key) fails.
+- **Wire.** Each handshake message is one CONTROL record. The first record is `mode (1 byte) ||
+  Noise message 1`; later records are bare Noise messages. Handshake payloads are empty; a
+  non-empty one fails the handshake. A handshake record on any other channel fails it.
+- **Prologue.** `"SimCompanion LK1 Noise v0"` (ASCII) followed by the mode byte, so a changed mode
+  byte fails the handshake (PROPOSED; ADR-0005 item 3 decides the final contents).
+- **Session.** The session id is the first 16 bytes of the Noise handshake hash (equal on both
+  sides, new for every handshake). Each LF1 record after the handshake is one Noise transport
+  message: `seal` / `open` per record, in order. All channels share one ordered stream, which GATT
+  gives; a transport that could reorder records across channels (L2CAP CoC channels) needs a
+  separate design first. A Noise message carries at most 65 519 B of plaintext, below
+  `max_logical_payload_bytes` (65 536): `seal` returns nothing for a larger envelope and the driver
+  does not send it.
+- **Failure.** Any error (decryption, wrong key or PSK, bad length, unknown mode) is definitive;
+  the handshake state is dropped and never retried (`Failed(AUTHENTICATE)`). With XK the initiator
+  finishes before the responder has checked message 3, so a wrong PSK surfaces at the companion as
+  a link loss, not as a handshake failure. The gateway then waits for a new connection (section 6,
+  idle restart); the companion treats the loss as transient and reconnects with a new handshake. It
+  does not fall back from RECONNECT to PAIRING when the gateway has lost its pin (ADR-0005 item 3).
+- **Diagnostics.** `ReportingNoiseKeyring` wraps a keyring and reports each handshake's mode and
+  role (`Noise RECONNECT as responder`, `…: no keys for it`), never key material.
+- **Ordering.** A handshake result reported from inside `onRecord` takes effect before the next
+  queued record, so a peer's Hello queued right behind its last handshake message is not lost.
+- **Not yet.** Keys and pins live in memory only (debug fixture: launch arguments with synthetic
+  per-run keys); the QR pairing flow, single-use PSKs, Keystore/Keychain storage and unpair are
+  ADR-0005 items 3 and 6.
 
 ## 6. Mapping to the transports (GATT built; L2CAP CoC not yet)
 
@@ -271,8 +315,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   unit surfacing `UNSUPPORTED_VERSION`.
 - `BoundedUnitQueue` (5 tests per language): FIFO order and byte accounting; the unit and byte
   limits reject without changing the queue; order survives 2 000 interleaved rounds; `clear`.
-- `LinkDriver`: Kotlin `LinkDriverTest` (22 tests) and Swift `LinkDriverTests` +
-  `LinkDriverNegotiationTests` (22 tests) with a virtual clock and an in-memory link between a
+- `LinkDriver`: Kotlin `LinkDriverTest` (28 tests + 8 Noise tests) and Swift `LinkDriverTests` +
+  `LinkDriverNegotiationTests` (28 tests) + `NoiseLinkDriverTests` (9) with a virtual clock and an in-memory link between a
   gateway (peripheral) driver and a companion (central) driver: both reach READY through NV1 with
   capabilities exchanged and the session flagged unauthenticated; Ping/Pong and app envelopes;
   BULK bodies refused per message; radio loss → reconnect → a fresh session; user disconnect from
@@ -280,7 +324,11 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   a stale loss from an older connection ignored; revoke; and, against a scripted raw peer, Hello
   first, the agreed send limit enforced locally, NV1 rejection → Close(PROTOCOL_ERROR), Ready or an
   app message before Hello / Ready, an EV1 session mismatch, the negotiate timeout, a per-message
-  EV1 rejection after READY ignored, a malformed record after READY, and a failed handshake.
+  EV1 rejection after READY ignored, a malformed record after READY, and a failed handshake. The
+  Noise tests run `NoiseLinkAuthenticator` over a stand-in engine (not cryptography): READY
+  authenticated, a record right behind the last handshake message, definitive failure, RECONNECT
+  after a radio loss, an envelope that cannot be sealed, the gateway waiting for a fresh connection
+  after failures with a doubling pause (and `stop()` cancelling it), and `ReportingNoiseKeyring`.
 
 ## 8. LT1 — link test (diagnostics only)
 

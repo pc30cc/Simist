@@ -8,8 +8,8 @@ import java.security.MessageDigest
  * through the binding in :securesession (NoiseLinkAuthenticatorTest) and in Rust.
  */
 
-/** A side whose handshakes succeed only against a peer holding the same [secret]. */
-internal class ToyNoiseKeyring(private val secret: Int) : NoiseKeyring {
+/** A side whose handshakes succeed only against a peer holding the same [secret] (changeable between handshakes). */
+internal class ToyNoiseKeyring(var secret: Int) : NoiseKeyring {
     var pinned = false
     val modes = mutableListOf<NoiseMode>()
 

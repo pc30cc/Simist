@@ -39,6 +39,26 @@ public protocol NoiseKeyring: AnyObject {
     func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine?
 }
 
+/// A `NoiseKeyring` that reports each handshake it is asked for: the mode, this side's role and whether it can run
+/// it. Never reports key material. For diagnostics and device evidence. Mirrors the Kotlin class.
+public final class ReportingNoiseKeyring: NoiseKeyring {
+    private let inner: NoiseKeyring
+    private let report: (String) -> Void
+
+    public init(_ inner: NoiseKeyring, report: @escaping (String) -> Void) {
+        self.inner = inner
+        self.report = report
+    }
+
+    public func initiatorMode() -> NoiseMode { inner.initiatorMode() }
+
+    public func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+        let e = try inner.newHandshake(mode: mode, initiator: initiator, prologue: prologue)
+        report("Noise \(mode.name) as \(initiator ? "initiator" : "responder")\(e == nil ? ": no keys for it" : "")")
+        return e
+    }
+}
+
 /// `LinkAuthenticator` over a `NoiseKeyring`. The companion (central) is the initiator.
 ///
 /// Wire: each handshake message is one CONTROL record. The first record is

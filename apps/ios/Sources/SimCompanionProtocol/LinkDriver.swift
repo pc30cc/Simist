@@ -200,6 +200,10 @@ public final class LinkDriver {
     private var attemptTimer: LinkTimer?
     private var attemptRunning = false
 
+    // restartDiscoveryWhenIdle after a failed AUTHENTICATE / NEGOTIATE: failures since the last READY, and the pause.
+    private var idleFailures = 0
+    private var idleTimer: LinkTimer?
+
     public init(localRole: SCv1_PeerRole, port: LinkPort, clock: LinkClock, authenticator: LinkAuthenticator,
                 appVersion: String, capabilities: @escaping () -> [SCv1_CapabilityReport] = { [] },
                 random: LinkRandom = .system, restartDiscoveryWhenIdle: Bool = false,
@@ -232,12 +236,18 @@ public final class LinkDriver {
     /// User disconnect. The Close(USER_DISCONNECT) record is best effort: the connection is dropped right after.
     public func stop() {
         post {
+            self.cancelIdleRestart()
             self.sendCloseIfOpen(.userDisconnect)
             self.feed(.stop, nil)
         }
     }
 
-    public func revoke() { post { self.feed(.revoked, nil) } }
+    public func revoke() {
+        post {
+            self.cancelIdleRestart()
+            self.feed(.revoked, nil)
+        }
+    }
 
     /// Send an application envelope body once READY (or DEGRADED). `fill` sets the body; the
     /// driver sets every binding field. Returns false when the link is not ready or the record
@@ -359,12 +369,31 @@ public final class LinkDriver {
         }
     }
 
-    /// Idle-restart policy, applied after the transition settled.
+    /// Idle-restart policy, applied after the transition settled. A failed AUTHENTICATE / NEGOTIATE is definitive for
+    /// that connection, whose state is gone, not for the gateway: it waits for a new connection with fresh state after
+    /// a pause (the reconnect backoff without jitter) that doubles with each failure in a row and is reset at READY.
     private func afterSettled(_ event: LinkEvent) {
         guard restartDiscoveryWhenIdle, machine.state == .disconnected else { return }
         if event == .timeout || event == .reconnectExhausted {
             post { if self.machine.state == .disconnected { self.feed(.startDiscovery, nil) } }
+        } else if case .failed = event {
+            idleFailures += 1
+            let delay = ReconnectBackoff.delayMs(attempt: min(idleFailures, 31), unitRandom: 0.5)
+            diag("waiting for a new connection in \(delay) ms (failure \(idleFailures) in a row)")
+            cancelIdleRestart()
+            idleTimer = clock.schedule(afterMs: delay) { [weak self] in
+                self?.post {
+                    guard let self else { return }
+                    self.idleTimer = nil
+                    if self.machine.state == .disconnected { self.feed(.startDiscovery, nil) }
+                }
+            }
         }
+    }
+
+    private func cancelIdleRestart() {
+        idleTimer?.cancel()
+        idleTimer = nil
     }
 
     private func perform(_ action: LinkAction) {
@@ -458,6 +487,7 @@ public final class LinkDriver {
 
     private func enterReady() {
         attempt = 0
+        idleFailures = 0
         guard let a = agreed else { return }
         lastReceivedMs = clock.nowMs()
         armLiveness()

@@ -15,6 +15,7 @@ import com.example.simcompanion.protocol.v1.Ready
 import com.google.protobuf.ByteString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.random.Random
@@ -747,6 +748,89 @@ class LinkDriverTest {
         assertTrue(w.gwRec.diagnostics.any { it.startsWith("handshake failed: noise") }, w.gwRec.diagnostics.joinToString("\n"))
         assertEquals(0, w.gwRec.readyCount)
         assertEquals(0, w.coRec.readyCount)
+    }
+
+    private val pause = Regex("waiting for a new connection in (\\d+) ms \\(failure (\\d+) in a row\\)")
+
+    /** (pause ms, failure number) of every pause the gateway announced. */
+    private fun World.gatewayPauses() = gwRec.diagnostics.mapNotNull { pause.find(it) }
+        .map { it.groupValues[1].toLong() to it.groupValues[2].toInt() }
+
+    @Test
+    fun aFailedHandshakeLeavesTheGatewayWaitingForAFreshConnection() {
+        val (w, _, co) = noiseWorld(gwSecret = 7, coSecret = 8)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.DISCONNECTED, w.gateway.state, "the failed connection is dropped")
+        assertEquals(listOf(500L to 1), w.gatewayPauses())
+        assertEquals(1, w.advertiseStarts)
+        w.advance(499)
+        assertEquals(1, w.advertiseStarts, "not before the pause is over")
+        w.advance(1)
+        assertEquals(2, w.advertiseStarts, "advertising again after 500 ms")
+
+        // The companion keeps reconnecting (a lost link while authenticating is transient for it); every attempt
+        // fails at the gateway with fresh state, and the gateway's pause doubles each time up to the backoff cap.
+        w.advance(6 * 30_000L)
+        assertEquals(LinkState.DISCONNECTED, w.companion.state)
+        val pauses = w.gatewayPauses()
+        assertTrue(pauses.size >= 3, "$pauses")
+        pauses.forEachIndexed { i, (ms, n) ->
+            assertEquals(i + 1, n)
+            assertEquals(minOf(LinkPolicy.RECONNECT_MAX_BACKOFF_MS.toLong(), LinkPolicy.RECONNECT_BASE_BACKOFF_MS.toLong() shl i), ms)
+        }
+        assertEquals(0, w.gwRec.readyCount)
+        assertEquals(LinkState.DISCOVERING, w.gateway.state, "still waiting for its companion")
+
+        // The right companion is served, and READY resets the count.
+        co.secret = 7
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(LinkState.READY, w.companion.state)
+        co.secret = 9
+        w.radioLoss()
+        w.advance(30_000)
+        assertEquals(500L to 1, w.gatewayPauses()[pauses.size], "the count starts again after READY")
+    }
+
+    @Test
+    fun stopDuringThePauseAfterAFailureKeepsTheGatewayStopped() {
+        val (w, _, _) = noiseWorld(gwSecret = 7, coSecret = 8)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.companion.stop()
+        w.gateway.stop()
+        w.advance(60_000)
+        assertEquals(1, w.advertiseStarts)
+        assertEquals(LinkState.DISCONNECTED, w.gateway.state)
+    }
+
+    @Test
+    fun theReportingKeyringNamesEachHandshake() {
+        val lines = mutableListOf<String>()
+        val w = World(
+            gwAuth = NoiseLinkAuthenticator(ReportingNoiseKeyring(ToyNoiseKeyring(7)) { lines += "gw $it" }),
+            coAuth = NoiseLinkAuthenticator(ReportingNoiseKeyring(ToyNoiseKeyring(7)) { lines += "co $it" }),
+        )
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.radioLoss()
+        w.advance(30_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(
+            listOf("co Noise PAIRING as initiator", "gw Noise PAIRING as responder", "co Noise RECONNECT as initiator", "gw Noise RECONNECT as responder"),
+            lines,
+        )
+        val none = ReportingNoiseKeyring(object : NoiseKeyring {
+            override fun initiatorMode() = NoiseMode.PAIRING
+            override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? = null
+        }) { lines += it }
+        assertNull(none.newHandshake(NoiseMode.RECONNECT, false, ByteArray(0)))
+        assertEquals("Noise RECONNECT as responder: no keys for it", lines.last())
     }
 
     @Test

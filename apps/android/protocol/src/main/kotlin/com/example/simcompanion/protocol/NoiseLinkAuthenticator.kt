@@ -52,6 +52,19 @@ interface NoiseKeyring {
 }
 
 /**
+ * A [NoiseKeyring] that reports each handshake it is asked for: the mode, this side's role and whether it can run it.
+ * Never reports key material. For diagnostics and device evidence.
+ */
+class ReportingNoiseKeyring(private val inner: NoiseKeyring, private val report: (String) -> Unit) : NoiseKeyring {
+    override fun initiatorMode(): NoiseMode = inner.initiatorMode()
+
+    override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? =
+        inner.newHandshake(mode, initiator, prologue).also {
+            report("Noise $mode as ${if (initiator) "initiator" else "responder"}${if (it == null) ": no keys for it" else ""}")
+        }
+}
+
+/**
  * [LinkAuthenticator] over [NoiseKeyring]. The companion (central) is the initiator.
  *
  * Wire: each handshake message is one CONTROL record. The first record is

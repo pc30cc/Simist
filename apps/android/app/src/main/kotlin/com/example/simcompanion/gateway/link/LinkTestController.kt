@@ -14,6 +14,7 @@ import com.example.simcompanion.protocol.LinkEchoResponder
 import com.example.simcompanion.protocol.LinkIndication
 import com.example.simcompanion.protocol.LinkState
 import com.example.simcompanion.protocol.NoiseLinkAuthenticator
+import com.example.simcompanion.protocol.ReportingNoiseKeyring
 import com.example.simcompanion.protocol.ProtocolVersion
 import com.example.simcompanion.protocol.RecordLink
 import com.example.simcompanion.securesession.InMemoryNoiseKeyring
@@ -132,7 +133,8 @@ class LinkTestController private constructor(private val context: Context) {
                     h, tr, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     capabilities = { LocalCapabilityReports.build(AndroidCapabilityEvaluator.evaluate(PlatformFactsCollector(context).collect())) },
                     events = sessionEvents,
-                    authenticator = keyring?.let { NoiseLinkAuthenticator(it) } ?: DevelopmentNoAuthentication,
+                    authenticator = keyring?.let { k -> NoiseLinkAuthenticator(ReportingNoiseKeyring(k) { log("LK1 $it") }) }
+                        ?: DevelopmentNoAuthentication,
                 )
             }
             if (!tr.start(discoveryInfo())) {

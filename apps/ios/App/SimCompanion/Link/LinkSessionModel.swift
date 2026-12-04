@@ -91,8 +91,11 @@ final class LinkSessionModel {
                 note("LK1 Noise keys set (debug fixture, in memory)")
             }
         }
-        let authenticator: LinkAuthenticator = noiseKeyring.map { NoiseLinkAuthenticator(keyring: $0) }
-            ?? DevelopmentNoAuthentication()
+        let authenticator: LinkAuthenticator = noiseKeyring.map { k in
+            NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(k) { [weak self] l in
+                MainActor.assumeIsolated { self?.note("LK1 \(l)") }
+            })
+        } ?? DevelopmentNoAuthentication()
         let driver = LinkDriver(localRole: .iosCompanion, port: port, clock: MainQueueLinkClock(),
                                 authenticator: authenticator, appVersion: "\(version) (\(build))",
                                 capabilities: { Self.localReports() }, listener: events)
