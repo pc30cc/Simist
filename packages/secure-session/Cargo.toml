@@ -2,16 +2,32 @@
 name = "sc-secure-session"
 version = "0.0.1"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.82"
 publish = false
 description = "SIM Companion secure-session core: a thin wrapper over snow (ADR-0005 candidate A, spike; PROPOSED, not accepted)"
 # Licence of this crate: undecided (owner decision D11). Dependencies: see THIRD_PARTY_NOTICES.
 
 [lib]
 path = "src/lib.rs"
+# lib: Rust tests; cdylib: the .so/.dylib loaded through JNA (Kotlin); staticlib: the iOS xcframework.
+crate-type = ["lib", "cdylib", "staticlib"]
+name = "sc_secure_session"
+
+[[bin]]
+# Generates the Kotlin and Swift bindings from the compiled library (scripts/generate-secure-bindings.sh).
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# Exports a constructor with a fixed ephemeral key so the Kotlin/Swift tests can replay the published
+# vectors through the bindings. Test builds only: never enabled for an app build.
+vector-testing = []
+bindgen = ["uniffi/cli"]
 
 [dependencies]
 # Pinned exactly (ADR-0005 checklist item 1): >= 0.10.2 is required for the 2024 audit fixes.
+uniffi = { version = "=0.33.0" }
 snow = { version = "=0.10.3", default-features = false, features = ["default-resolver", "use-chacha20poly1305", "use-sha2", "use-curve25519", "use-getrandom", "std"] }
 
 [dev-dependencies]

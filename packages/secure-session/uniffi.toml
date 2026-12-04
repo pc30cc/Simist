@@ -1,0 +1,8 @@
+[bindings.kotlin]
+package_name = "com.example.simcompanion.securesession"
+cdylib_name = "sc_secure_session"
+
+[bindings.swift]
+module_name = "SimCompanionSecureFFI"
+ffi_module_name = "sc_secure_sessionFFI"
+ffi_module_filename = "sc_secure_sessionFFI"

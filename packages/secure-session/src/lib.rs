@@ -14,6 +14,10 @@
 
 use snow::{params::NoiseParams, Builder, HandshakeState, TransportState};
 
+pub mod ffi;
+
+uniffi::setup_scaffolding!();
+
 /// First pairing: the initiator (companion) knows the responder's (gateway's) static public key
 /// and both know the one-time PSK, mixed in after the last handshake message (psk3).
 pub const PAIRING_PATTERN: &str = "Noise_XKpsk3_25519_ChaChaPoly_SHA256";
@@ -30,7 +34,7 @@ pub const MAX_MESSAGE_LEN: usize = 65_535;
 pub const MAX_PAYLOAD_LEN: usize = MAX_MESSAGE_LEN - TAG_LEN;
 
 /// Every failure, without detail that could help an attacker; no panic crosses this API.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Error)]
 pub enum SecureError {
     /// A key or PSK has the wrong length or is not usable.
     InvalidKey,
@@ -47,6 +51,14 @@ pub enum SecureError {
     /// The random source or another internal step failed.
     Internal,
 }
+
+impl std::fmt::Display for SecureError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(self, f)
+    }
+}
+
+impl std::error::Error for SecureError {}
 
 impl From<snow::Error> for SecureError {
     fn from(e: snow::Error) -> Self {
@@ -134,7 +146,7 @@ impl Handshake {
         Ok(Self { state: Some(state) })
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "vector-testing"))]
     pub(crate) fn from_state(state: HandshakeState) -> Self {
         Self { state: Some(state) }
     }

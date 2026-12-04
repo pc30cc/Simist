@@ -2,7 +2,9 @@
 # Run: cargo deny --locked check   (needs the RustSec advisory database, fetched from GitHub)
 
 [graph]
-all-features = false
+# All features: the graph includes the uniffi-bindgen build tool (feature `bindgen`), which is never
+# linked into the library, so that its advisories and licences are checked too.
+all-features = true
 
 [advisories]
 # Every RustSec advisory, unmaintained and unsound notices included, fails the check until it has a
@@ -10,12 +12,53 @@ all-features = false
 yanked = "deny"
 unmaintained = "all"
 unsound = "all"
-ignore = []
+ignore = [
+  # Unmaintained notice (not a vulnerability). basic-toml is reached only through askama_derive ->
+  # askama -> uniffi_bindgen, i.e. the build tool behind feature `bindgen`; it is not linked into the
+  # library. Revisit when UniFFI moves off askama 0.16 / basic-toml (recorded 2026-12-04).
+  { id = "RUSTSEC-2026-0374", reason = "build-tool-only path (uniffi_bindgen -> askama); not in the shipped library" },
+]
 
 [licenses]
 # Permissive licences only, as ADR-0005 recorded for snow (Apache-2.0 / MIT).
 allow = ["Apache-2.0", "MIT", "BSD-3-Clause", "Unicode-3.0"]
 confidence-threshold = 0.9
+
+# MPL-2.0 (file-level copyleft) is accepted ONLY for the UniFFI crates, by name and exact version, for
+# the B02 spike (ADR-0005 checklist item 4). Not yet reviewed for distribution: owner/legal review is
+# open (docs/RISKS.md R22). Any other MPL-2.0 crate still fails this check.
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "uniffi@0.33.0"
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "uniffi_core@0.33.0"
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "uniffi_internal_macros@0.33.0"
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "uniffi_macros@0.33.0"
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "uniffi_meta@0.33.0"
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "uniffi_pipeline@0.33.0"
+
+# Build tool only (uniffi-bindgen, feature `bindgen`; not linked into the library).
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "uniffi_bindgen@0.33.0"
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "uniffi_parse_rs@0.33.0"
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "uniffi_udl@0.33.0"
+[[licenses.exceptions]]
+allow = ["Apache-2.0 WITH LLVM-exception"]
+crate = "target-lexicon@0.13.6"
 
 [licenses.private]
 ignore = true   # this crate itself: licence undecided (owner decision D11)

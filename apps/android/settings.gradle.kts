@@ -19,6 +19,9 @@ rootProject.name = "sim-companion-android"
 // Pure JVM modules: build and test on any host with a JDK (no Android SDK needed).
 include(":protocol")
 include(":core")
+// Kotlin binding of the Rust secure-session spike (ADR-0005 candidate A, PROPOSED). Its tests build
+// the host library with cargo first; nothing else depends on it yet.
+include(":securesession")
 
 // The Android application needs an Android SDK. It is included only when one is
 // configured, and scripts/build-android.sh FAILS (exit 3) instead of silently skipping
