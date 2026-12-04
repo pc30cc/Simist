@@ -91,3 +91,18 @@ screen:
     AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
     CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
     IN THE SOFTWARE.
+
+  Files adapted for the LAB-001 shell-uid call-audio helper (WS-M; lab flavor only, never shipped in the
+  development/production flavors — scripts/check-lab-isolation.sh enforces this). Each carries the header
+  `// Adapted from Tether 1.3.3 (MIT, via 2tell-old b5998b5): <original path>`:
+  - apps/android/labhelper/build.gradle.kts            <- android/helper/build.gradle.kts
+  - apps/android/labhelper/.../helper/ShellEnv.kt      <- android/helper/.../helper/ShellEnv.kt
+  - apps/android/labhelper/.../helper/CallAudio.kt     <- android/helper/.../helper/CallAudio.kt (reduced to capture/inject/probe)
+  - apps/android/labhelper/.../helper/HelperAuth.kt    <- android/helper/.../helper/HelperAuth.kt
+  - apps/android/labhelper/.../helper/HelperMain.kt    <- android/helper/.../helper/HelperMain.kt (reduced; adds a peer-uid gate)
+  - apps/android/labhelper/.../helper/Frames.kt        <- android/helper/.../helper/HelperMain.kt (object Frames)
+  - apps/android/labhelper/.../helper/ToneDetector.kt  <- android/helper/.../helper/CallAudio.kt (goertzel only; rest is new)
+  - apps/android/app/src/lab/.../lab/HelperBridge.kt   <- android/app/.../audio/HelperBridge.kt (connect-only; no self-ADB)
+  New, not adapted (no Tether code): PeerUid.kt, SynthPhrase.kt, the ToneDetector scoring, LabCallAudioPort.kt,
+  LabActivity.kt. Not taken: Net.kt and everything in docs/product/2tell-old-comparison.md section 3 (self-ADB, adb
+  tcpip, Wireless-debugging pairing, WRITE_SECURE_SETTINGS, ShareProxy, the APK self-updater, USSD screen automation).

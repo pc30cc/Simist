@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LAB-001 lab flavor only (ADR-0006 R9, D04). Merged into the manifest for the `.lab` flavor; it never reaches the
+  development/production flavors. RECORD_AUDIO is the lab app's own capture permission; the privileged call-audio
+  capture/injection is exercised by the shell-uid helper (started from the tester's computer over USB), not by this
+  app. No self-ADB, no debugging toggles: nothing here turns debugging on or pairs with adbd.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <application>
+        <!-- A separate launcher entry for the lab screen; MainActivity (src/main) stays the normal entry point. -->
+        <activity
+            android:name="com.example.simcompanion.gateway.lab.LabActivity"
+            android:exported="true"
+            android:label="@string/lab_activity_label"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

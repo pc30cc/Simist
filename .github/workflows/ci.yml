@@ -112,6 +112,12 @@ jobs:
           cd apps/android
           ./gradlew --max-workers=2 :app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug
           sha256sum app/build/outputs/apk/development/debug/app-development-debug.apk
+      - name: LAB-001 lab module tests and build (labhelper tests, lab debug APK)
+        run: |
+          cd apps/android
+          ./gradlew --max-workers=2 :labhelper:test :app:assembleLabDebug
+      - name: LAB-001 isolation check (no lab/helper/hidden-API symbols in the development variants)
+        run: scripts/check-lab-isolation.sh
       - name: Keep test and lint reports (7 days)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
