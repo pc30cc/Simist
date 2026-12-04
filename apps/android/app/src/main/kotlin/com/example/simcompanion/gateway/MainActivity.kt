@@ -1,5 +1,6 @@
 package com.example.simcompanion.gateway
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -89,6 +90,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    // `am start … --ez sc_link_test true` on an activity that already exists arrives here, not in
+    // onCreate (observed on the gateway phone after an `adb install -r`, TEST_RESULTS #70).
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_LINK_TEST, false) && linkTest?.hasPermissions() == true) {
+            LinkTestService.start(this)
         }
     }
 
