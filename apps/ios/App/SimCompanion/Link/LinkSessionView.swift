@@ -38,6 +38,8 @@ struct LinkSessionView: View {
                 PairingSection(pairing: model.pairing, scan: { scanning = true }, cancel: model.cancelPairing,
                                unpair: model.unpair)
                 Section {
+                    NavigationLink("calls.open") { PhoneView(phone: model.phone) }
+                    NavigationLink("messages.open") { MessagesView(phone: model.phone) }
                     NavigationLink("commands.dev.open") { CommandDevView(model: model) }
                 }
                 Section("linktest.section.status") {

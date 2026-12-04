@@ -56,6 +56,9 @@ final class LinkSessionModel {
         random: { n in Data((0..<n).map { _ in UInt8.random(in: 0...255) }) })
     private(set) var commandsVersion = 0
     @ObservationIgnored private var commandTick: Task<Void, Never>?
+    /// Calls (CallKit), messages and their notifications on top of the client (WS-I). Sees every gateway envelope
+    /// before the client and every change of the client's model.
+    @ObservationIgnored private(set) lazy var phone = PhoneCenter(commands: commands)
 
     @ObservationIgnored private var driver: LinkDriver?
     @ObservationIgnored private var port: CentralLinkPort?
@@ -97,10 +100,16 @@ final class LinkSessionModel {
                 p.keyConfirmed(code)
             }
         }
-        commands.onChange = { [weak self] in MainActor.assumeIsolated { self?.commandsVersion += 1 } }
+        commands.onChange = { [weak self] in
+            MainActor.assumeIsolated {
+                self?.commandsVersion += 1
+                self?.phone.commandsChanged()
+            }
+        }
         // `CMD …` lines carry ids, kinds, states and counts only (SIM-CONTROL-1 reads them; never a number or text).
         commands.onLog = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
         if KeychainTrustStore.hasStoredTrust(log: { [weak self] l in self?.note("LK1 \(l)") }) { pairing = makePairing() }
+        phone.onLog = { [weak self] l in self?.note("LK1 \(l)") }
     }
 
     private func makePairing() -> CompanionPairing? {
@@ -125,7 +134,10 @@ final class LinkSessionModel {
     }
 
     func cancelPairing() { pairing?.cancel() }
-    func unpair() { pairing?.unpair() }
+    func unpair() {
+        pairing?.unpair()
+        phone.clear() // the Android phone's messages and calls held on this iPhone go with the pairing
+    }
 
     #if DEBUG
     /// Debug launch arguments for unattended device runs: `-sc_pairing_unpair YES` and `-sc_pairing_scan SCPB:…` (the
@@ -329,6 +341,7 @@ final class LinkSessionModel {
 
     private func envelope(_ e: SCv1_Envelope) {
         // Catalogue answers and events go to the command client; never logged (they may carry numbers and texts).
+        phone.observe(e) // before the client: sync pages, SMS events, missed calls and ENDED causes (never logged)
         if commands.receive(e) { return }
         guard case .pong(let p)? = e.body else {
             note("LK1 envelope received: \(e.body.map { String(describing: $0).prefix(24) } ?? "none")")
