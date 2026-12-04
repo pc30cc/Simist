@@ -4,6 +4,10 @@ import android.os.Handler
 import android.os.SystemClock
 import com.example.simcompanion.gateway.command.SessionCommands
 import com.example.simcompanion.protocol.CapabilityReports
+import com.example.simcompanion.protocol.ChannelKeyring
+import com.example.simcompanion.protocol.L2capGatewayChannels
+import com.example.simcompanion.protocol.L2capServerPort
+import com.example.simcompanion.protocol.LinkFraming
 import com.example.simcompanion.protocol.DevelopmentNoAuthentication
 import com.example.simcompanion.protocol.LinkAuthenticator
 import com.example.simcompanion.protocol.LinkClock
@@ -17,6 +21,7 @@ import com.example.simcompanion.protocol.UnitTransport
 import com.example.simcompanion.protocol.v1.CapabilityReport
 import com.example.simcompanion.protocol.v1.Envelope
 import com.example.simcompanion.protocol.v1.PeerRole
+import java.security.SecureRandom
 
 /** [LinkClock] on one [Handler] thread; time is `elapsedRealtime`. */
 class HandlerLinkClock(private val handler: Handler) : LinkClock {
@@ -53,6 +58,13 @@ class GatewayLinkSession(
      * keyring; it also checks the authenticated flag and the pairing itself before running anything.
      */
     private val commands: SessionCommands? = null,
+    /**
+     * L2CAP channels (ADR-0008; WS-W): the channel keyring (ControlChannelKeyring over the session's Noise keyring) and
+     * the listener port. Without both no channel is ever offered; with them, channels exist only next to an
+     * authenticated control session.
+     */
+    channelKeyring: ChannelKeyring? = null,
+    l2capServers: L2capServerPort? = null,
 ) {
     interface Events {
         fun onStatus(state: LinkState, indication: LinkIndication?)
@@ -77,7 +89,7 @@ class GatewayLinkSession(
         override fun eraseTrust() = events.onLine("revoke: no pairing material is stored by this development session")
     }
 
-    private val driver = LinkDriver(
+    private val driver: LinkDriver = LinkDriver(
         localRole = PeerRole.PEER_ROLE_ANDROID_GATEWAY,
         port = port,
         clock = HandlerLinkClock(handler),
@@ -89,15 +101,20 @@ class GatewayLinkSession(
         restartDiscoveryWhenIdle = true,
         listener = object : LinkDriver.Listener {
             override fun onStatus(state: LinkState, indication: LinkIndication?) {
+                // No channel outlives its control session (LINK.md 5.3): listeners and streams close, SESSION_ENDED.
+                if (state != LinkState.READY && state != LinkState.DEGRADED) channels?.endSession()
                 commands?.onLinkState(state)
                 events.onStatus(state, indication)
             }
             override fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {
                 events.onLine("LK1 peer capabilities ${CapabilityReports.summary(peerCapabilities)}: ${LocalCapabilityReports.describe(peerCapabilities)}")
+                val sid = driver.currentSessionId
+                if (channels != null && authenticated && sid != null) channels.startSession(sid, agreed.minor.toInt())
                 events.onReady(agreed.major, agreed.minor, agreed.sendMaxRecordBytes, authenticated)
                 commands?.onReady(agreed.minor.toInt(), agreed.sendMaxRecordBytes.toLong(), authenticated)
             }
             override fun onEnvelope(envelope: Envelope) {
+                if (channels?.onEnvelope(envelope) == true) return
                 if (commands?.onEnvelope(envelope) == true) return
                 events.onLine("LK1 envelope ${envelope.bodyCase} seq=${envelope.sequence}")
             }
@@ -110,6 +127,24 @@ class GatewayLinkSession(
     )
 
     val state: LinkState get() = driver.state
+
+    /**
+     * The L2CAP channels of this control session (ADR-0008), for other workstreams (WS-A's media pump): call
+     * `open(purpose, validForMs, handler)` on the link Handler thread while READY. Null without a channel keyring.
+     * A channel failure never ends the control session.
+     */
+    val channels: L2capGatewayChannels? = if (channelKeyring != null && l2capServers != null) {
+        val rng = SecureRandom()
+        L2capGatewayChannels(
+            HandlerLinkClock(handler),
+            { n -> ByteArray(n).also(rng::nextBytes) },
+            channelKeyring,
+            l2capServers,
+            { fill -> driver.send(LinkFraming.Channel.CONTROL, fill) },
+        ) { events.onLine("LK1 $it") }
+    } else {
+        null
+    }
 
     init {
         server.onReceive { unit -> current?.deliver(unit) }

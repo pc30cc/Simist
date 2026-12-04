@@ -12,6 +12,7 @@ import com.example.simcompanion.gateway.BuildConfig
 import com.example.simcompanion.gateway.PlatformFactsCollector
 import com.example.simcompanion.gateway.command.CommandHost
 import com.example.simcompanion.gateway.pairing.GatewayPairing
+import com.example.simcompanion.protocol.ControlChannelKeyring
 import com.example.simcompanion.protocol.DevelopmentNoAuthentication
 import com.example.simcompanion.protocol.LinkEchoResponder
 import com.example.simcompanion.protocol.LinkIndication
@@ -105,6 +106,14 @@ class LinkTestController private constructor(private val context: Context) {
      */
     @Volatile
     var allowUnauthenticated = false
+
+    /**
+     * Debug builds only, from the launch extra `sc_l2cap_probe` (lk1-l2cap-run.sh): the BULK channel probe to run after
+     * the first authenticated READY ([L2capBulkProbe]). Null (the default and every release build): no probe.
+     */
+    @Volatile
+    var l2capProbe: L2capBulkProbe.Plan? = null
+    private var probe: L2capBulkProbe? = null
 
     /** Use the Noise handshake with [keyring] for the next LK1 sessions (debug fixture; never logs key material). */
     fun useNoise(keyring: NoiseKeyring, what: String = "keys") {
@@ -203,6 +212,9 @@ class LinkTestController private constructor(private val context: Context) {
                     commands = if (keyring != null && fixture == null && keyring === pairing?.keyring) {
                         CommandHost.router(context) { pairing }
                     } else null,
+                    // L2CAP channels (ADR-0008) only next to an authenticated session: KK with the same pinned keys.
+                    channelKeyring = keyring?.let { ControlChannelKeyring(it) },
+                    l2capServers = if (keyring != null) AndroidL2capServers(context, h) else null,
                 )
             }
             if (!tr.start(discoveryInfo())) {
@@ -314,6 +326,13 @@ class LinkTestController private constructor(private val context: Context) {
             val auth = if (authenticated) "authenticated" else "UNAUTHENTICATED"
             log("LK1 READY v$major.$minor send_limit=$sendLimit B $auth session=${state.value.readySessions + 1}")
             set { it.copy(readySessions = it.readySessions + 1, agreed = "$major.$minor ($auth)") }
+            // Debug probe: read at READY (the launch extra may arrive after the session started); once per process.
+            val ch = session?.channels
+            val plan = l2capProbe
+            val h = handler
+            if (BuildConfig.DEBUG && authenticated && ch != null && plan != null && h != null) {
+                (probe ?: L2capBulkProbe(plan, h, ::log).also { probe = it }).start(ch)
+            }
         }
 
         override fun onLine(line: String) = log(line)

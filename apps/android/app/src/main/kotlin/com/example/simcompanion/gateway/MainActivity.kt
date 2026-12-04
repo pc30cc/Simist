@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
+import com.example.simcompanion.gateway.link.L2capBulkProbe
 import com.example.simcompanion.gateway.link.LinkTestController
 import com.example.simcompanion.gateway.link.LinkTestService
 import com.example.simcompanion.gateway.link.NoiseFixture
@@ -54,6 +55,12 @@ class MainActivity : ComponentActivity() {
          * up pairing run the LK1 session without authentication (lk1-reconnect-run.sh). Without it, it starts none.
          */
         const val EXTRA_LINK_UNAUTHENTICATED = "sc_link_unauthenticated"
+
+        /**
+         * Debug builds only, with EXTRA_LINK_TEST: `--es sc_l2cap_probe "count=20,sizes=16:1024:65000,stale=1"` runs the
+         * BULK channel probe after the first authenticated READY (L2capBulkProbe; lk1-l2cap-run.sh).
+         */
+        const val EXTRA_L2CAP_PROBE = "sc_l2cap_probe"
 
         /** Debug builds only: let the QA run screenshot the pairing QR (lk1-pairing-qa-run.sh); otherwise FLAG_SECURE. */
         const val EXTRA_PAIRING_ALLOW_SCREENSHOT = "sc_pairing_allow_screenshot"
@@ -178,6 +185,7 @@ class MainActivity : ComponentActivity() {
     private fun applyLinkExtras(controller: LinkTestController, intent: Intent) {
         if (!intent.getBooleanExtra(EXTRA_LINK_TEST, false)) return
         controller.allowUnauthenticated = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_LINK_UNAUTHENTICATED, false)
+        controller.l2capProbe = if (BuildConfig.DEBUG) L2capBulkProbe.Plan.parse(intent.getStringExtra(EXTRA_L2CAP_PROBE)) else null
     }
 
     private fun applyPairingExtras(controller: LinkTestController, intent: Intent) {
