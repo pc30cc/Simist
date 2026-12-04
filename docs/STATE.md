@@ -5,11 +5,16 @@
   - Phase A is complete (G0 passed).
   - B01 is accepted only for its bounded host-side parts (LF1, EV1 validation).
   - Hello/version negotiation (B01b, NV1) is implemented and host-tested in both languages (2026-12-04).
-  - B02: the library decision is recorded (ADR-0005 rev 3 recommends `snow` ≥ 0.10.2; status PROPOSED). The spike
-    has started (2026-12-04): `packages/secure-session`, a thin Rust wrapper over `snow` =0.10.3 (XKpsk3 pairing,
-    KK reconnect, fail-closed), host-tested only (11 tests incl. the published vectors and the negative cases,
-    cargo-deny clean; TR #90). Not linked into either app; no Kotlin/Swift binding yet, so the apps still run the
-    unauthenticated development session.
+  - B02: the library decision is recorded (ADR-0005 rev 3 recommends `snow` ≥ 0.10.2; status **PROPOSED**). The
+    spike runs end to end (2026-12-04): `packages/secure-session` (Rust wrapper over `snow` =0.10.3, XKpsk3 pairing,
+    KK reconnect, fail-closed; TR #90), UniFFI 0.33.0 bindings for Kotlin (JNA) and Swift with the published vectors
+    replayed through both (TR #91–#93), the Android `.so` (16 KB pages) and the iOS xcframework built on the Mac with
+    isolated toolchains (TR #93, #95), and `NoiseLinkAuthenticator` in the LK1 handshake slot of both apps (TR #94,
+    #95). **First authenticated LK1 sessions between the two phones** over debug fixture keys (TR #96,
+    `evidence/EV-B02-LK1N-1.json`): pairing, KK reconnect and a refused RECONNECT passed; the run also found that
+    the gateway stopped advertising after a refused handshake (fixed in d8b73ea, TR #97; re-run TR #98). These are
+    **not G1 evidence**: there is no product pairing (QR, single-use PSK) and keys live in memory only (ADR-0005
+    items 3 and 6).
   - B03: the host slices are implemented and host-tested (LK1 link state machine; `UnitTransport`/`RecordLink`
     data plane; `BoundedUnitQueue` backpressure; the LT1 link probe). The GATT adapters are implemented: the
     Android GATT server and the iOS central are built and installed, and the **LT1 link test PASSED on the two
@@ -41,8 +46,9 @@
     - differential: 1 278 checks;
     - mutation smoke: 8/8 caught.
   - Native and device results: TEST_RESULTS 2026-12-04 #30–#48.
-  - Latest host results (2026-12-04, TR #88): Kotlin `:protocol` + `:core` 271 tests (container), Swift 100 tests
-    in 14 suites (Mac). Earlier: Kotlin `:protocol` 226 tests, Swift 55 + 10, differential 1 278 / 0,
+  - Latest host results (2026-12-04, TR #97): Kotlin `:protocol` 267 + `:securesession` 15 + `:core` 12 tests
+    (container), Swift 109 tests in 15 suites (container, `/root/swift-6.3.3`), Rust 11 + cargo-deny (TR #90–#92).
+    Before: TR #88: Kotlin 271, Swift 100 in 14 suites (Mac). Earlier: Kotlin `:protocol` 226 tests, Swift 55 + 10, differential 1 278 / 0,
     mutation smoke ****16/16**** (`evidence/host/2026-12-04-56ada88/`); TEST_RESULTS #59, #63, #64.
 - **Repository:** `origin` = github.com/pc30cc/Simist (**private**), branch `main`, pushed (D13 done).
   Licence still undecided (D11).
@@ -50,6 +56,7 @@
   - **Claude Code cloud container (Linux):** Android SDK installed after the owner accepted the licence (D12):
     platforms 37.0/37.2, build-tools 36.0.0.
   - **Owner's Mac via Desktop Commander:** Intel, macOS 26.7.1, Xcode 26.4, XcodeGen 2.46.0, owner's Android SDK.
+    Isolated in `~/simist-work` (no admin rights, TR #93): Rust 1.97.0 (`rust/`), Android NDK r30 (`android-ndk/`).
     See `docs/environment.md`.
   - **Phones** connected to that Mac:
     - Samsung SM-A185N, Android 17, **no SIM**;
@@ -66,7 +73,7 @@
 | **On real devices** (DEVICE_VERIFIED, transport only) | **LT1 BLE GATT link test PASS** between the iPhone19,7 and the SM-A185N: 3 runs (TR #66, #71), 13/13 steps each, ATT MTU 517 / 512-byte units, 90 031 bytes each way per run, records up to 65 536 B on all channels, byte-equal echoes in order (TR #66, `evidence/EV-B03-LT1-1.json`). **Unauthenticated, synthetic data: not G1 evidence.** The signed iOS app was installed through the lockdown installation service (#58) and opened by hand; it cannot be launched or debugged from this Mac (R19). Gateway in the background: foreground service keeps it unfrozen (#70); a background reconnect is not yet observed. DIAG-001 iOS: **FAIL** on first observation (stale Bluetooth state, #67), fixed build installed, re-check pending |
 | **Implemented and host-tested, new** | NV1 version negotiation (Kotlin + Swift): 25 golden vectors, property tests, mutation smoke. LK1 link lifecycle state machine (Kotlin + Swift): pure/deterministic, session-epoch anti-stale guard, 12 tests each + constants parity. `UnitTransport` + `RecordLink` LF1 data plane (Kotlin + Swift): 8 tests each over an in-memory loopback. Mutation smoke 13/13 (`packages/protocol/LINK.md`; TR #51–#54) |
 | **Lab measurement** | LAB-001 H1 PASS: the gateway phone's shell uid holds `CALL_AUDIO_INTERCEPTION` and `CAPTURE_AUDIO_OUTPUT`, and the telephony TX/RX audio paths exist (`evidence/EV-LAB-001-H1-android-1.json`). Grants only, no call tested |
-| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005 rev 3** recommends candidate A, `snow` ≥ 0.10.2; checklist items 1–2 answered as desk work; the Rust spike `packages/secure-session` is host-tested, TR #90; bindings and key storage open). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the LK1 driver over GATT with reconnect pacing and liveness is built and was run on the phones, unauthenticated
+| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005 rev 3** recommends candidate A, `snow` ≥ 0.10.2, PROPOSED; the spike runs on the phones with debug fixture keys, TR #90–#98; pairing/QR, key storage, explicit session close and zeroization, CI builds and the licence review R22 are open). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the LK1 driver over GATT with reconnect pacing and liveness is built and was run on the phones, unauthenticated
 (TR #82, #86); authentication (B02) and L2CAP CoC are pending). Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G1/G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 needs a consenting third line. LAB-001 needs D04 |
 
@@ -74,7 +81,7 @@
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
-| G1 | BLOCKED. Missing: B02 (secure session), so the LK1 link is not authenticated. The unauthenticated GATT transport and the unauthenticated LK1 development session work on the real phones (LT1 PASS, TR #66; LK1 READY and reconnect, TR #86), which is not G1 evidence |
+| G1 | BLOCKED. Missing: the product side of B02: pairing (QR, single-use PSK; ADR-0005 item 3), key storage (item 6) and ADR-0005 acceptance. The LK1 link now authenticates over the Noise handshake between the real phones, but only with debug fixture keys (TR #96, #98), which is not G1 evidence; the transport and lifecycle work on the phones (LT1 TR #66; LK1 TR #86–#89) |
 | G2-CONTROL | BLOCKED: C01/C02 not implemented; no SIM in the gateway phone |
 | G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call; third line missing |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented |
@@ -94,11 +101,10 @@
    - **B03 BLE link (in progress)**: the GATT adapters and the LK1 driver over GATT are done and run on the phones
      (unauthenticated; TR #82, #86–#89). Next: a locked-screen / Doze run and range check (B04, R20; needs the
      owner's go-ahead to lock the screens), then L2CAP CoC;
-   - **B02 spike (started, TR #90)**: next the UniFFI bindings — Kotlin first (JVM host tests in the container,
-     then the Android `.so` with the NDK), then Swift (an xcframework built on the Mac needs a Rust toolchain
-     there: owner go-ahead, see owner actions), the vectors through both bindings and live Kotlin↔Swift
-     handshakes; then the pairing design (ADR-0005 item 3) and key storage (item 6), so that the handshake slot
-     can hold real authentication;
+   - **B02 (spike running on the phones, TR #90–#98)**: next the pairing design (ADR-0005 item 3: who shows the
+     QR, single-use PSK with expiry, prologue contents, the companion's fallback from RECONNECT to PAIRING when
+     the gateway lost its pin), key storage (item 6: Android Keystore, iOS Keychain), explicit session close and
+     zeroization (item 5), trimming the JNA ABIs and R8 rules, and the builds as CI jobs;
    - the LAB-001 helper probe (no call needed);
    - C02 and C01 code.
 ## Resume

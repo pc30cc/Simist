@@ -57,9 +57,21 @@ Foundation. A Linux pass is never reported as an iOS build.
 
 ## Candidates under evaluation
 - Rust `snow` **=0.10.3** (exact pin, `packages/secure-session/Cargo.lock`) — candidate A for the secure session
-  (ADR-0005, PROPOSED). Host spike only (`scripts/test-secure-session.sh`): not linked into either app.
+  (ADR-0005, PROPOSED). Spike: host tests (`scripts/test-secure-session.sh`), linked into the development Debug
+  builds of both apps since 561d1a4 (debug fixture keys only).
   Toolchain used: rustc 1.97.0 / cargo 1.97.0 (container), cargo-deny 0.22.3 (`cargo install --locked`).
-- `uniffi` 0.33.0 — not added yet (FFI is checklist items 4–5).
+- `uniffi` **=0.33.0** (exact pin; proc-macro mode, default features off except `macro-scaffolding`; the
+  `uniffi-bindgen` tool behind feature `bindgen`). Bindings: `scripts/generate-secure-bindings.sh [--check]`.
+- JNA **5.19.1** (`apps/android/gradle/libs.versions.toml`) — the `:securesession` JVM module (Kotlin binding).
+- Mac (owner's, x86_64): rustup-installed Rust **1.97.0** (minimal profile) isolated in `~/simist-work/rust`
+  (`RUSTUP_HOME`, `CARGO_HOME` there; `--no-modify-path`, no admin rights; rustup-init sha256 compared with the
+  `.sha256` file served next to it on static.rust-lang.org, an integrity check only), targets x86_64-apple-darwin,
+  aarch64-apple-ios, x86_64-apple-ios, aarch64-linux-android. `scripts/mac/build-secure-xcframework.sh` and
+  `scripts/mac/build-secure-android.sh` use it through `CARGO`.
+- Mac: Android NDK **r30** (30.0.16248370) isolated in `~/simist-work/android-ndk/android-ndk-r30` (zip SHA-1
+  checked against Google's repository2-3.xml): `aarch64-linux-android33-clang` (API 33 = minSdk), link flag
+  `-z max-page-size=16384`. The `.so` and the xcframework static libraries were byte-identical across builds from
+  different source trees (TEST_RESULTS #95, #98).
 
 ## Rules
 Never use floating versions. Changing a pin requires updating this file and re-running

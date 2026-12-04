@@ -19,8 +19,11 @@ Device records so far:
 - `EV-B03-LK1-2.json` (the same run with the fix and with capability reports exchanged, plus the hung-gateway
   liveness run that found the gateway's false DEGRADED after its own pause);
 - `EV-B03-LK1-3.json` (the hung-gateway liveness run again with that fix, c61b450);
-- `EV-B03-LK1-4.json` (the same session with the gateway app behind the launcher for 180 s). All LK1 sessions are
-  UNAUTHENTICATED development sessions.
+- `EV-B03-LK1-4.json` (the same session with the gateway app behind the launcher for 180 s). The EV-B03-LK1
+  sessions are UNAUTHENTICATED development sessions.
+- `EV-B02-LK1N-1.json` (first LK1 sessions **authenticated by the Noise handshake** between the phones, over debug
+  fixture keys: pairing, KK reconnect after a pause and a refused RECONNECT PASS; then FAIL, the gateway stopped
+  advertising after the refusal, fixed in d8b73ea).
 
 None of these is G1/G2 evidence.
 

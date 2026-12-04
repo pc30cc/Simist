@@ -1,0 +1,20 @@
+14:20:20.062 noise run begins (capture 20261204-142013); fresh fixture keys made (not logged)
+14:20:20.241 gateway screen: isKeyguardShowing=false
+14:20:20.281 N1 start
+14:20:20.467 N1 gateway started with fixture keys
+14:20:23.869 N1 iPhone launched rc=0
+14:21:08.930 N2 pause 60 s
+14:21:09.289 N2 STOP pid=12070 rc=0 
+14:22:09.662 N2 CONT pid=12070 rc=0 
+14:22:09.701 N2 resumed
+14:23:24.757 N3 gateway restart
+14:23:25.017 N3 gateway force-stop
+14:23:28.250 N3 gateway started with fixture keys
+14:24:43.308 N4 start
+14:24:43.734 N4 iPhone launched rc=0
+14:25:28.795 N5 start
+14:25:29.229 N5 iPhone launched rc=0
+14:26:14.290 N6 start
+14:26:14.713 N6 iPhone launched rc=0
+14:26:59.935 gateway screen: isKeyguardShowing=false
+14:26:59.977 noise run ends

@@ -35,8 +35,10 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   `ENVELOPE.md` (EV1 validation), `NEGOTIATION.md` (NV1 version negotiation),
   `LINK.md` (LK1 link lifecycle state machine), `proto/simcompanion/v1/envelope.proto`.
 - `packages/test-vectors/` — Python reference generator + generated vectors (do not hand-edit).
-- `packages/secure-session/` — Rust spike: thin wrapper over `snow` (ADR-0005 candidate A, PROPOSED); host only.
-- `apps/android/` — Gradle: `:protocol`, `:core` (pure JVM), `:app` (needs Android SDK).
+- `packages/secure-session/` — Rust spike: thin wrapper over `snow` (ADR-0005 candidate A, PROPOSED), UniFFI 0.33.0
+  bindings; `swift/` = SwiftPM package `SimCompanionSecure` over the xcframework built on the Mac.
+- `apps/android/` — Gradle: `:protocol`, `:core` (pure JVM), `:securesession` (Kotlin binding + JNA; JVM tests
+  build the host library with cargo), `:app` (needs Android SDK; packs `build/rustJniLibs`).
 - `apps/ios/` — SwiftPM `SimCompanionKit` (Linux-testable) + `App/` + `project.yml` (Xcode).
 - `scripts/` — exit codes: 0 ok, 1 fail, 2 usage, 3 BLOCKED, 4 needs owner.
 - `docs/` — control documents; `evidence/` — sanitized evidence records only.
@@ -47,6 +49,10 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 - `scripts/differential-test.sh` — official Python protobuf vs Kotlin vs Swift on the EV1 corpus.
 - `scripts/mutation-smoke.sh` — planted bugs in a temporary worktree; main tree never touched.
 - `scripts/test-secure-session.sh` — Rust spike: `cargo test` (Noise vectors, negative tests) + `cargo deny check`.
+- `scripts/generate-secure-bindings.sh [--check]` — regenerate/verify the UniFFI Kotlin + Swift bindings.
+- `scripts/mac/build-secure-xcframework.sh [--test]` and `scripts/mac/build-secure-android.sh` — Mac only: the iOS
+  xcframework and the Android arm64-v8a `.so` (16 KB aligned); Rust/NDK in `~/simist-work` (exit 3 if missing).
+  `scripts/mac/lk1-noise-run.sh` — the authenticated LK1 device run over fresh synthetic fixture keys.
 - `scripts/host-evidence.sh <dir>` — machine-readable host results (JUnit/xunit XML, summary.json).
 - `scripts/generate-vectors.sh [--check]` — regenerate/verify LF1 + EV1 + NV1 vectors.
 - `scripts/generate-swift-proto.sh [--check]` — regenerate/verify Swift protobuf code.
