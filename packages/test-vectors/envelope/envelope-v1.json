@@ -869,14 +869,29 @@
           {
            "sim_ref": "0000000000000000",
            "user_label": "سیم ۱",
-           "service_state": 1
+           "service_state": 1,
+           "slot_index": null,
+           "carrier_name": "",
+           "signal_level": null,
+           "roaming": false,
+           "default_for_calls": false,
+           "default_for_sms": false
           },
           {
            "sim_ref": "01010101010101010101010101010101",
            "user_label": "بببببببببببببببببببببببببببببببب",
-           "service_state": 3
+           "service_state": 3,
+           "slot_index": null,
+           "carrier_name": "",
+           "signal_level": null,
+           "roaming": false,
+           "default_for_calls": false,
+           "default_for_sms": false
           }
-         ]
+         ],
+         "roles_held": [],
+         "features": [],
+         "revision": "0"
         }
        }
       }
@@ -918,9 +933,18 @@
           {
            "sim_ref": "090909090909090909090909",
            "user_label": "",
-           "service_state": 1
+           "service_state": 1,
+           "slot_index": null,
+           "carrier_name": "",
+           "signal_level": null,
+           "roaming": false,
+           "default_for_calls": false,
+           "default_for_sms": false
           }
-         ]
+         ],
+         "roles_held": [],
+         "features": [],
+         "revision": "0"
         }
        }
       }
@@ -1581,14 +1605,14 @@
   },
   {
    "name": "msg-future-body",
-   "description": "Body field 60 (future SMS family) is unknown here",
+   "description": "Body field 199 (not defined in this schema) is unknown here",
    "local_role": "IOS_COMPANION",
    "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
    "initial_last_sequence": "0",
    "steps": [
     {
      "arrival_channel": 1,
-     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001e203020801",
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001ba0c020801",
      "expect": {
       "outcome": "REJECT_MESSAGE",
       "reason": "MISSING_BODY",
@@ -2289,7 +2313,7 @@
    "steps": [
     {
      "arrival_channel": 1,
-     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001c2021d080d10072a156572726f722e6f7574636f6d655f756e6b6e6f776e3063",
+     "payload_hex": "08011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001c2021d086310072a156572726f722e6f7574636f6d655f756e6b6e6f776e3063",
      "expect": {
       "outcome": "ACCEPT",
       "body": "error",
@@ -2308,7 +2332,7 @@
        "body": {
         "type": "error",
         "fields": {
-         "code": 13,
+         "code": 99,
          "category": 7,
          "retryable": false,
          "operation_id": "",
@@ -2662,9 +2686,18 @@
           {
            "sim_ref": "0000000000000000",
            "user_label": "",
-           "service_state": 9
+           "service_state": 9,
+           "slot_index": null,
+           "carrier_name": "",
+           "signal_level": null,
+           "roaming": false,
+           "default_for_calls": false,
+           "default_for_sms": false
           }
-         ]
+         ],
+         "roles_held": [],
+         "features": [],
+         "revision": "0"
         }
        }
       }

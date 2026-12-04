@@ -21,7 +21,7 @@ git -C "$ROOT" worktree add --detach "$WT" "$head" >/dev/null 2>&1
 SWIFT_SCRATCH="$ROOT/build/mutation/swift-scratch"   # outside the worktree, reused between runs
 kotlin_suite() { ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test >/dev/null 2>&1 ); }
 swift_suite()  { ( cd "$WT/apps/ios" && "$SW" test --scratch-path "$SWIFT_SCRATCH" >/dev/null 2>&1 ); }
-vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
+vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -94,6 +94,27 @@ MUTATIONS=(
   # ... or the driver leaves an ended session's keys to garbage collection (Kotlin) or to the last reference (Swift).
   "K19|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|                s.close()||kotlin_suite"
   "S22|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            s.close()||swift_suite"
+  # Catalogue (MESSAGES.md): a sensitive command without an operation id is accepted ...
+  "K20|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|if (e.bodyCase in OPERATION_BODIES && e.operationId.size() != ProtocolLimits.OPERATION_ID_BYTES) return \"\$name.operation_id\"||kotlin_suite"
+  "S23|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if operationBodies.contains(name) && e.operationID.count != ProtocolLimits.operationIdBytes { return \"\\(name).operation_id\" }||swift_suite"
+  "P5|packages/test-vectors/generator/catalogue_reference.py|if name in OPERATION_BODIES and not op_ok(e[\"operation_id\"]):|if False:|vector_check"
+  # ... an unknown command action (binding enum) is accepted instead of rejected ...
+  "K21|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|actionValue !in KNOWN_CALL_ACTION -> \"call_command.action\"|actionValue == 0 -> \"call_command.action\"|kotlin_suite"
+  "S24|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if !knownCallAction.contains(b.action.rawValue) { return \"call_command.action\" }|if b.action.rawValue == 0 { return \"call_command.action\" }|swift_suite"
+  # ... a catalogue body is admitted in an envelope of minor 0 ...
+  "K22|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt| && e.protocolMinor.toUInt() >= CatalogueLimits.PROTOCOL_MINOR.toUInt()||kotlin_suite"
+  "S25|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift| && e.protocolMinor >= UInt32(CatalogueLimits.protocolMinor)||swift_suite"
+  "P6|packages/test-vectors/generator/catalogue_reference.py|and minor >= CAT[\"protocol_minor\"])|and True)|vector_check"
+  # ... a cursor one byte over max_cursor_bytes is accepted ...
+  "K23|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|(if (required) 1 else 0)..CatalogueLimits.MAX_CURSOR_BYTES|(if (required) 1 else 0)..CatalogueLimits.MAX_CURSOR_BYTES + 1|kotlin_suite"
+  "S26|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|((required ? 1 : 0)...CatalogueLimits.maxCursorBytes).contains(d.count)|((required ? 1 : 0)...CatalogueLimits.maxCursorBytes + 1).contains(d.count)|swift_suite"
+  # ... id ranges need not be ascending (reconciliation would drop or keep the wrong ids) ...
+  "K24|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|if (prev != null && a <= prev) return false||kotlin_suite"
+  "S27|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if let prev, r.first <= prev { return false }||swift_suite"
+  # ... or a withheld (non-ALLOWED) caller's number is carried.
+  "K25|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|c.number.isNotEmpty() && c.presentationValue != PRESENTATION_ALLOWED -> \"\$p.number\"|false -> \"\$p.number\"|kotlin_suite"
+  "S28|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if !c.number.isEmpty && c.presentation.rawValue != presentationAllowed { return \"\\(p).number\" }||swift_suite"
+  "P7|packages/test-vectors/generator/catalogue_reference.py|if c[\"number\"] and c[\"presentation\"] != PRESENTATION_ALLOWED:|if False:|vector_check"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

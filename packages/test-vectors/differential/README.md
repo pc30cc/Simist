@@ -1,7 +1,8 @@
 # EV1 differential tests
 
-Checks that independent Protobuf implementations agree on the **meaning** of EV1 envelopes
-and on the EV1 verdict (packages/protocol/ENVELOPE.md). Run with:
+Checks that independent Protobuf implementations agree on the **meaning** of EV1 envelopes,
+including the catalogue bodies of protocol 1.1, and on the EV1 + catalogue verdict
+(packages/protocol/ENVELOPE.md, packages/protocol/MESSAGES.md). Run with:
 
 ```bash
 scripts/differential-test.sh [--report <path>]
@@ -26,7 +27,8 @@ authority on Protobuf semantics; the official runtimes are.
 
 ## Corpus
 
-`differential.py corpus` takes **step 0 of every case** of `envelope/envelope-v1.json`, with
+`differential.py corpus` takes **step 0 of every case** of `envelope/envelope-v1.json` and
+`catalogue/catalogue-v1.json` (case names are unique across both files), with
 its receiver context (local role, session id, initial last sequence, arrival channel) and
 expected verdict. Multi-step state (replay, sticky failure) stays covered by the per-language
 vector tests, not here.
@@ -48,7 +50,18 @@ JSON object with keys `protocol_major`, `protocol_minor`, `message_id`, `correla
   `battery_percent` / `charging` (explicit presence) are `null` when absent.
 - `body` is `null` when no oneof member is set, else `{"type": <oneof field name>, "fields": {...}}`
   with every field of that message (repeated fields as arrays, nested messages as objects).
+- Catalogue bodies (MESSAGES.md): every field of the message by its proto name, recursively;
+  repeated fields as arrays; a singular embedded message or an `optional` scalar is `null` when
+  absent. `device_status` adds `roles_held`, `features` (arrays of raw integers), `revision`
+  (decimal string) and, per SIM, `slot_index` / `signal_level` (`null` when absent),
+  `carrier_name`, `roaming`, `default_for_calls`, `default_for_sms`.
 - Unknown fields are not represented.
+
+Mappers: the official Python runtime maps catalogue bodies through its protobuf descriptors
+(`differential.py`, independent of our tables); the hand codec uses tables read from
+`envelope.proto` (`generator/proto_schema.py`); the Kotlin and Swift mappers are generated
+from the same proto by `generator/gen_catalogue_semantics.py` (test support only, checked by
+`scripts/generate-vectors.sh --check`). The validators are hand-written in each language.
 
 SF1 is a test notation for comparing parsed values. It is not a wire format, a hash input,
 or an input to authentication or deduplication.

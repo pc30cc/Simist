@@ -105,11 +105,14 @@ class EnvelopeReceiver(
 
         lastSequence = sequence
         if (e.bodyCase == Envelope.BodyCase.BODY_NOT_SET) return message(EnvelopeRejection.MISSING_BODY, "", e)
-        if (e.channelValue != Channel.CHANNEL_CONTROL.number ||
-            (e.bodyCase == Envelope.BodyCase.DEVICE_STATUS && e.directionValue != Direction.DIRECTION_GATEWAY_TO_COMPANION.number)
-        ) {
-            return message(EnvelopeRejection.BODY_NOT_ALLOWED, "", e)
+        val catalogue = CatalogueValidator.isCatalogue(e.bodyCase)
+        val allowed = if (catalogue) {
+            CatalogueValidator.admitted(e) // MESSAGES.md §2
+        } else {
+            e.channelValue == Channel.CHANNEL_CONTROL.number &&
+                !(e.bodyCase == Envelope.BodyCase.DEVICE_STATUS && e.directionValue != Direction.DIRECTION_GATEWAY_TO_COMPANION.number)
         }
+        if (!allowed) return message(EnvelopeRejection.BODY_NOT_ALLOWED, "", e)
         val field = bodyViolation(e)
         return if (field != null) message(EnvelopeRejection.INVALID_BODY, field, e) else EnvelopeVerdict.Accepted(e)
     }
@@ -156,6 +159,7 @@ class EnvelopeReceiver(
         Envelope.BodyCase.DEVICE_STATUS -> deviceStatusViolation(e)
         Envelope.BodyCase.READY, Envelope.BodyCase.HEARTBEAT, Envelope.BodyCase.REVOKE -> null
         Envelope.BodyCase.BODY_NOT_SET, null -> error("unreachable: body presence checked earlier")
+        else -> CatalogueValidator.violation(e) // catalogue bodies, MESSAGES.md §4
     }
 
     private fun capabilitiesViolation(e: Envelope): String? {
@@ -188,7 +192,7 @@ class EnvelopeReceiver(
             if (!boundedText(s.userLabel, 0, ProtocolLimits.MAX_SIM_LABEL_CHARS)) return "device_status.sims.user_label"
             if (s.serviceStateValue == 0) return "device_status.sims.service_state"
         }
-        return null
+        return CatalogueValidator.deviceStatusExtension(d.simsList, d.rolesHeldValueList, d.featuresValueList)
     }
 
     private companion object {
