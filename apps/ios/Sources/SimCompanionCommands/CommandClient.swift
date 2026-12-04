@@ -74,6 +74,8 @@ public struct TrackedOperation: Equatable, Sendable {
     public let answerDeadlineMs: UInt64
     /// By which a final answer is due.
     public let finalDeadlineMs: UInt64
+    /// The session (counted by `sessionReady`) the command was sent in.
+    public let session: UInt64
     public internal(set) var callRef: Data?
     public internal(set) var segmentCount: UInt32 = 0
     public internal(set) var segmentsSent: UInt32 = 0
@@ -147,6 +149,7 @@ public final class CommandClient {
     private let deadlines: CommandDeadlines
     private var send: CommandSender?
     private var minor: UInt32 = 0
+    private var sessionCount: UInt64 = 0
     private var ready = false
     private var lastStatusRevision: UInt64 = 0
     private var lastEventSeq: UInt64?
@@ -172,6 +175,7 @@ public final class CommandClient {
     public func sessionReady(minor: UInt32, authenticated: Bool, send: @escaping CommandSender) {
         self.minor = minor
         self.ready = true
+        sessionCount += 1
         self.connected = authenticated && minor >= UInt32(CatalogueLimits.protocolMinor)
         self.send = connected ? send : nil
         lastStatusRevision = 0
@@ -185,6 +189,8 @@ public final class CommandClient {
     public func sessionEnded() {
         connected = false
         ready = false
+        // The gateway sends a fresh call_snapshot after the next READY; calls of a lost session are not shown as live.
+        calls.removeAll()
         send = nil
         syncRequests.removeAll()
         changed()
@@ -310,7 +316,8 @@ public final class CommandClient {
         body(&e)
         let now = nowMs()
         var op = TrackedOperation(id: id, kind: kind, intent: OperationIntent.of(e), phase: .sending,
-                                  answerDeadlineMs: now + deadlines.firstAnswerMs, finalDeadlineMs: now + final)
+                                  answerDeadlineMs: now + deadlines.firstAnswerMs, finalDeadlineMs: now + final,
+                                  session: sessionCount)
         op.callRef = callRef
         operations[id] = op
         order.append(id)
@@ -388,6 +395,26 @@ public final class CommandClient {
         case .noAnswer: return "no_answer"
         case .notSent: return "not_sent"
         }
+    }
+
+    // MARK: Use of the session (session renewal, LINK.md 5.1, DECISIONS D19 item 4)
+
+    /// How many things use the session now: every live call (ringing, connecting, active, held: until ENDED or the
+    /// session is lost) and every command of this session still waiting for its result within its own final deadline
+    /// (SMS until its delivery report or deadline). The app's renewal policy renews only while this is 0, so a key
+    /// change never cuts a call, its control or a pending operation. Computed from the model, so a result, an error,
+    /// a deadline or the loss of the session releases it on every path; nothing has to be "ended" by hand.
+    public var inUse: Int {
+        guard connected else { return 0 }
+        let now = nowMs()
+        let ops = operations.values.filter { op in
+            guard op.session == sessionCount, now < op.finalDeadlineMs else { return false }
+            switch op.phase {
+            case .sending, .accepted, .submitted, .sentReported: return true
+            default: return false
+            }
+        }.count
+        return calls.count + ops
     }
 
     // MARK: Deadlines

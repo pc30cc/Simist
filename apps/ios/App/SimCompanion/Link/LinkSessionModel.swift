@@ -67,6 +67,8 @@ final class LinkSessionModel {
     /// Operations call `beginUse()` / `endUse()`; diagnostic Pings do not count.
     @ObservationIgnored private(set) var operationsInUse = 0
 
+    /// Catalogue commands and calls (WS-C) are counted by `commands.inUse` instead (derived from the client's model, so
+    /// a result, an error, a deadline or a lost session releases them without an `endUse()`); the renewal policy asks both.
     func beginUse() { operationsInUse += 1 }
     func endUse() { operationsInUse = max(0, operationsInUse - 1) }
     @ObservationIgnored private var lostAt: UInt64?
@@ -227,7 +229,7 @@ final class LinkSessionModel {
         // Session lifetime (LINK.md 5.1, D19 item 4): an authenticated session is renewed by a new RECONNECT handshake
         // (fresh session keys, no QR) once it is max_session_age_ms old and no operation uses it.
         let renewal: SessionRenewalPolicy? = keyring == nil ? nil : SessionRenewalPolicy(maxSessionAgeMs: Self.sessionMaxAgeMs) { [weak self] in
-            MainActor.assumeIsolated { self.map { $0.operationsInUse == 0 } ?? false }
+            MainActor.assumeIsolated { self.map { $0.operationsInUse == 0 && $0.commands.inUse == 0 } ?? false }
         }
         if renewal != nil && Self.sessionMaxAgeMs != Int64(LinkPolicy.sessionMaxAgeMs) {
             note("LK1 session lifetime \(Self.sessionMaxAgeMs) ms (debug argument)")

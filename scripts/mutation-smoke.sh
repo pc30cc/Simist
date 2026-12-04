@@ -163,6 +163,9 @@ MUTATIONS=(
   # WS-C iPhone client: an operation is never sent again by itself (after a deadline, after a reconnect).
   "S38|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|operations[id]?.phase = .noAnswer|operations[id]?.phase = .noAnswer; if let b = bodies[id] { _ = send?({ e in e.operationID = id; e.body = b.body }) }|swift_suite"
   "S39|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|if connected { needsSync = [.sms, .callLog, .contacts] }|if connected { needsSync = [.sms, .callLog, .contacts]; for id in order { if let b = bodies[id] { _ = send { e in e.operationID = id; e.body = b.body } } } }|swift_suite"
+  # WS-C: the client's use of the session (renewal must wait for pending commands and live calls).
+  "S40|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|return calls.count + ops|return ops|swift_suite"
+  "S41|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|case .sending, .accepted, .submitted, .sentReported: return true|case .sending: return true|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

@@ -34,7 +34,8 @@ let package = Package(
             dependencies: ["SimCompanionProtocol", .product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
         .executableTarget(name: "sc-difftool", dependencies: ["SimCompanionWireSemantics", "SimCompanionProtocol"]),
-        .testTarget(name: "SimCompanionProtocolTests", dependencies: ["SimCompanionProtocol", "SimCompanionWireSemantics"]),
+        .testTarget(name: "SimCompanionProtocolTests",
+                    dependencies: ["SimCompanionProtocol", "SimCompanionWireSemantics", "SimCompanionCommands"]),
         .testTarget(name: "SimCompanionCoreTests", dependencies: ["SimCompanionCore"]),
         .testTarget(name: "SimCompanionCommandsTests", dependencies: ["SimCompanionCommands", "SimCompanionProtocol"]),
     ]

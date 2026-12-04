@@ -1,4 +1,5 @@
 import Foundation
+import SimCompanionCommands
 import Testing
 @testable import SimCompanionProtocol
 
@@ -1186,6 +1187,122 @@ struct NoiseLinkDriverTests {
         #expect(w.companion.state == .ready)
         #expect(counting.made == 2, "renewed once free")
         #expect(counting.closes == [1])
+    }
+
+    /// WS-C: the iPhone's command client on a real driver pair; the renewal policy asks the client whether anything
+    /// uses the session (as LinkSessionModel does). The gateway's answers are sent by its driver.
+    private final class CommandWorld {
+        let counting = CountingClose()
+        var client: CommandClient!
+        let w: World
+        private var fed = 0
+
+        init() {
+            var holder: CommandClient?
+            w = World(coAuth: counting, coRenewal: SessionRenewalPolicy(maxSessionAgeMs: 60_000) { (holder?.inUse ?? 0) == 0 })
+            let clock = w.clock
+            client = CommandClient(nowMs: { UInt64(clock.now) },
+                                   random: { n in Data((0..<n).map { _ in UInt8.random(in: 0...255) }) })
+            holder = client
+            w.gateway.start()
+            w.companion.start()
+            w.settle()
+            let companion = w.companion!
+            client.sessionReady(minor: 1, authenticated: true, send: { fill in companion.send(.control, fill) })
+            var s = SCv1_DeviceStatus()
+            s.revision = 1
+            s.features = [.smsSend, .callEvents, .callControl]
+            var sim = SCv1_SimStatus()
+            sim.simRef = Data(repeating: 0x5A, count: 12)
+            sim.serviceState = .inService
+            s.sims = [sim]
+            gateway { $0.deviceStatus = s }
+        }
+
+        /// The gateway sends one body; the companion's client gets everything its driver passed on.
+        func gateway(_ fill: (inout SCv1_Envelope) -> Void) {
+            let sent = w.gateway.send(.control, fill)
+            #expect(sent)
+            w.settle()
+            feed()
+        }
+
+        func feed() {
+            while fed < w.coRec.envelopes.count {
+                client.receive(w.coRec.envelopes[fed])
+                fed += 1
+            }
+        }
+    }
+
+    @Test func aPendingCommandDefersRenewalUntilItsResult() throws {
+        let c = CommandWorld()
+        let id = try c.client.sendSms(simRef: Data(repeating: 0x5A, count: 12), to: "+10000000001", body: "synthetic").get()
+        c.w.settle()
+        #expect(c.w.gwRec.envelopes.contains { if case .smsSend? = $0.body { return true } else { return false } })
+        var u = SCv1_OperationUpdate()
+        u.operationID = id
+        u.kind = .smsSend
+        u.state = .sentReported
+        u.revision = 320
+        c.gateway { $0.operationUpdate = u }
+        #expect(c.client.inUse == 1, "waiting for the delivery report")
+        c.w.advance(120_000)
+        #expect(c.counting.made == 1, "not renewed while the SMS waits for its result")
+        u.state = .deliveryReported
+        u.revision = 384
+        c.gateway { $0.operationUpdate = u }
+        #expect(c.client.inUse == 0)
+        c.w.advance(10_000)
+        #expect(c.counting.made == 2, "renewed once the result arrived")
+        #expect(c.counting.closes == [1])
+    }
+
+    @Test func aCommandWithoutAnswerReleasesTheSessionAtItsDeadline() throws {
+        let c = CommandWorld()
+        _ = try c.client.sendSms(simRef: Data(repeating: 0x5A, count: 12), to: "+10000000001", body: "synthetic").get()
+        c.w.settle()
+        c.w.advance(150_000)
+        #expect(c.counting.made == 1, "not renewed before the SMS's own deadline (200 s)")
+        c.w.advance(60_000)
+        #expect(c.client.inUse == 0)
+        #expect(c.counting.made == 2, "renewed after the deadline; the SMS was not sent again")
+        #expect(c.w.gwRec.envelopes.filter { if case .smsSend? = $0.body { return true } else { return false } }.count == 1)
+    }
+
+    @Test func anActiveCallDefersRenewalForTheWholeCall() {
+        let c = CommandWorld()
+        var call = SCv1_CallState()
+        call.callRef = Data(repeating: 0x3C, count: 12)
+        call.revision = 1
+        call.direction = .incoming
+        call.status = .active
+        call.presentation = .unknown
+        call.supportedActions = [.end, .hold]
+        c.gateway { $0.callState = call }
+        #expect(c.client.inUse == 1)
+        c.w.advance(600_000)
+        #expect(c.counting.made == 1, "never renewed during the call")
+        #expect(c.w.companion.state == .ready)
+        call.revision = 2
+        call.status = .ended
+        call.endCause = .remote
+        call.supportedActions = []
+        c.gateway { $0.callState = call }
+        #expect(c.client.inUse == 0)
+        c.w.advance(10_000)
+        #expect(c.counting.made == 2, "renewed after the call ended")
+    }
+
+    @Test func aLostSessionReleasesItsUses() throws {
+        let c = CommandWorld()
+        _ = try c.client.sendSms(simRef: Data(repeating: 0x5A, count: 12), to: "+10000000001", body: "synthetic").get()
+        #expect(c.client.inUse == 1)
+        c.client.sessionEnded()
+        #expect(c.client.inUse == 0)
+        let companion = c.w.companion!
+        c.client.sessionReady(minor: 1, authenticated: true, send: { fill in companion.send(.control, fill) })
+        #expect(c.client.inUse == 0, "an operation of a lost session does not hold the new one")
     }
 
     @Test func withoutARenewalPolicyASessionIsNeverRenewed() {
