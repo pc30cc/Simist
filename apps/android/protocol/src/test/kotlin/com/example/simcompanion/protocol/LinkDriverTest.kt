@@ -1114,6 +1114,65 @@ class LinkDriverTest {
         }
     }
 
+    /**
+     * Sessions whose records carry a counter that `open` checks, as Noise transport nonces do: a replayed record fails
+     * to open. Each session (handshake) starts its counters at 0.
+     */
+    private class NonceAuth : LinkAuthenticator {
+        var made = 0
+        override fun start(
+            localRole: PeerRole,
+            send: (LinkFraming.Channel, ByteArray) -> Unit,
+            done: (HandshakeResult) -> Unit,
+        ): Handshake {
+            made++
+            var sent = 0L
+            var expected = 0L
+            done(
+                HandshakeResult.Success(
+                    SecureSession(
+                        DevelopmentNoAuthentication.SESSION_ID.copyOf(), true,
+                        seal = { p -> java.nio.ByteBuffer.allocate(8 + p.size).putLong(sent++).put(p).array() },
+                        open = { c ->
+                            if (c.size < 8 || java.nio.ByteBuffer.wrap(c).long != expected) null
+                            else c.copyOfRange(8, c.size).also { expected++ }
+                        },
+                    ),
+                ),
+            )
+            return object : Handshake {
+                override fun onRecord(channel: LinkFraming.Channel, record: ByteArray) {}
+                override fun cancel() {}
+            }
+        }
+    }
+
+    @Test
+    fun aReplayedRecordIsRefusedAndNothingIsDeliveredTwice() {
+        // GATES.md G1 open item 2: what the debug replay probe shows on the phones.
+        val gwAuth = NonceAuth()
+        val coAuth = NonceAuth()
+        val w = World(gwAuth = gwAuth, coAuth = coAuth)
+        w.companion.replayLastRecordForTest() // no session: nothing to replay
+        w.settle()
+        assertTrue(w.coRec.diagnostics.contains("replay probe: no record sent in this session yet"))
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        assertTrue(w.companion.send(LinkFraming.Channel.CONTROL) { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("r1"))) })
+        w.settle()
+        w.companion.replayLastRecordForTest()
+        w.settle()
+        assertTrue(w.coRec.diagnostics.any { it.startsWith("replay probe: the last sealed record (") }, "${w.coRec.diagnostics}")
+        assertTrue(w.gwRec.diagnostics.contains("protocol failure: record failed authentication"), "${w.gwRec.diagnostics}")
+        w.advance(10_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(2, gwAuth.made, "a new handshake made the new session")
+        assertEquals(listOf("r1"), w.coRec.envelopes.filter { it.hasPong() }.map { it.pong.nonce.toStringUtf8() }, "answered once")
+    }
+
     @Test
     fun anIdleSessionIsRenewedAfterItsMaximumAgeWithANewHandshake() {
         // D19 item 4: a long session gets fresh session keys through a new handshake from the stored pairing; no QR.

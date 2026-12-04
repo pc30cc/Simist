@@ -291,6 +291,24 @@ class LinkDriver(
         feed(LinkEvent.LinkLost, machine.epoch)
     }
 
+    /**
+     * Debug probe for replay rejection on the phones (GATES.md G1, open item 2; the apps call it only in debug builds,
+     * when a test argument asks for it): sends the last record this side sealed in the current session once more, as a
+     * new LF1 record of the same channel. Its Noise nonce is already used, so the peer must refuse it: the record fails
+     * authentication there, the peer drops the session and the link reconnects with a new handshake; nothing is
+     * delivered twice. Logs `replay probe: …`; does nothing when no record was sent in this session.
+     */
+    fun replayLastRecordForTest() = post {
+        val last = lastSealed
+        val r = records
+        if (last == null || r == null || session == null) {
+            diag("replay probe: no record sent in this session yet")
+            return@post
+        }
+        diag("replay probe: the last sealed record (${last.second.size} B, ${last.first}) sent again")
+        r.send(last.first, last.second)
+    }
+
     fun revoke() = post {
         cancelIdleRestart()
         feed(LinkEvent.Revoked, null)
@@ -670,6 +688,7 @@ class LinkDriver(
                 // freeing must never break the teardown; the keys go at collection instead
             }
         }
+        lastSealed = null
         receiver = null
         agreed = null
         peerCapabilities = emptyList()
@@ -797,6 +816,9 @@ class LinkDriver(
     }
 
     /** A protocol violation ends the session: definitive while negotiating, a reconnect once READY. */
+    /** The last record sealed and sent in the current session (ciphertext only), for [replayLastRecordForTest]. */
+    private var lastSealed: Pair<LinkFraming.Channel, ByteArray>? = null
+
     private fun protocolFailure(reason: String) {
         diag("protocol failure: $reason")
         sendCloseIfOpen(CloseReason.CLOSE_REASON_PROTOCOL_ERROR)
@@ -842,6 +864,7 @@ class LinkDriver(
             return false
         }
         r.send(channel, sealed)
+        lastSealed = channel to sealed
         outSequence++
         lastSentMs = clock.nowMs()
         return true

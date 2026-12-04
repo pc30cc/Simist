@@ -129,6 +129,26 @@ final class LinkSessionModel {
     }
     #endif
 
+    /// Debug builds only, for the G1 device run (GATES.md G1 open items 1 and 2), read once per process:
+    /// `-sc_replay_probe_after_pongs N` (N ≥ 1) sends the last sealed record once more after the N-th Pong of the first
+    /// session (`LinkDriver.replayLastRecordForTest()`; the gateway must refuse it); `-sc_session_max_age_ms MS`
+    /// (≥ 10 000) shortens the session lifetime so that one renewal can be watched. Release builds have neither.
+    @ObservationIgnored private var replayProbeAfterPongs: Int = {
+        #if DEBUG
+        return max(0, UserDefaults.standard.integer(forKey: "sc_replay_probe_after_pongs"))
+        #else
+        return 0
+        #endif
+    }()
+
+    static var sessionMaxAgeMs: Int64 {
+        #if DEBUG
+        let ms = Int64(UserDefaults.standard.integer(forKey: "sc_session_max_age_ms"))
+        if ms >= 10_000 { return ms }
+        #endif
+        return Int64(LinkPolicy.sessionMaxAgeMs)
+    }
+
     /// Debug builds only: `-sc_link_unauthenticated YES` (lk1-reconnect-run.sh) lets an iPhone that has never set up
     /// pairing run the LK1 session without authentication. Without it such an iPhone starts no session until a scan; a
     /// release build never runs a session without authentication.
@@ -194,8 +214,11 @@ final class LinkSessionModel {
         } ?? DevelopmentNoAuthentication()
         // Session lifetime (LINK.md 5.1, D19 item 4): an authenticated session is renewed by a new RECONNECT handshake
         // (fresh session keys, no QR) once it is max_session_age_ms old and no operation uses it.
-        let renewal: SessionRenewalPolicy? = keyring == nil ? nil : SessionRenewalPolicy { [weak self] in
+        let renewal: SessionRenewalPolicy? = keyring == nil ? nil : SessionRenewalPolicy(maxSessionAgeMs: Self.sessionMaxAgeMs) { [weak self] in
             MainActor.assumeIsolated { self.map { $0.operationsInUse == 0 } ?? false }
+        }
+        if renewal != nil && Self.sessionMaxAgeMs != Int64(LinkPolicy.sessionMaxAgeMs) {
+            note("LK1 session lifetime \(Self.sessionMaxAgeMs) ms (debug argument)")
         }
         let driver = LinkDriver(localRole: .iosCompanion, port: port, clock: MainQueueLinkClock(),
                                 authenticator: authenticator, appVersion: "\(version) (\(build))",
@@ -292,6 +315,11 @@ final class LinkSessionModel {
         let sorted = rtts.sorted()
         let median = sorted[sorted.count / 2]
         note(String(format: "LK1 PONG n=%d rtt=%.1f ms median=%.1f ms session=%d", pongs, ms, median, readySessions))
+        if replayProbeAfterPongs > 0 && pongs >= replayProbeAfterPongs && readySessions == 1 {
+            replayProbeAfterPongs = 0 // once per process
+            note("LK1 replay probe requested (debug argument)")
+            driver?.replayLastRecordForTest()
+        }
     }
 
     /// This iPhone's evaluator results as the reports it sends in `Capabilities` (NEGOTIATION.md step 4).

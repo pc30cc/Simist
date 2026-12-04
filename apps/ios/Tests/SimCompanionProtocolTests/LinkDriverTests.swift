@@ -752,6 +752,62 @@ private final class CountingClose: LinkAuthenticator {
     }
 }
 
+/// Sessions whose records carry a counter that `open` checks, as Noise transport nonces do: a replayed record fails to
+/// open. Each session (handshake) starts its counters at 0.
+private final class NonceAuth: LinkAuthenticator {
+    var made = 0
+    private final class Idle: LinkHandshake {
+        func onRecord(_ channel: LinkFraming.Channel, _ record: [UInt8]) {}
+        func cancel() {}
+    }
+    private final class Counters { var sent: UInt64 = 0; var expected: UInt64 = 0 }
+    func start(localRole: SCv1_PeerRole, send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+               done: @escaping (HandshakeResult) -> Void) -> LinkHandshake {
+        made += 1
+        let c = Counters()
+        done(.success(SecureSession(
+            sessionID: DevelopmentNoAuthentication.sessionID, authenticated: true,
+            seal: { p in
+                defer { c.sent += 1 }
+                return withUnsafeBytes(of: c.sent.bigEndian) { [UInt8]($0) } + p
+            },
+            open: { r in
+                guard r.count >= 8 else { return nil }
+                let n = r[0..<8].reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+                guard n == c.expected else { return nil }
+                c.expected += 1
+                return Array(r[8...])
+            })))
+        return Idle()
+    }
+}
+
+struct ReplayProbeTests {
+    @Test func aReplayedRecordIsRefusedAndNothingIsDeliveredTwice() {
+        // GATES.md G1 open item 2: what the debug replay probe shows on the phones.
+        let gwAuth = NonceAuth()
+        let w = World(gwAuth: gwAuth, coAuth: NonceAuth())
+        w.companion.replayLastRecordForTest() // no session: nothing to replay
+        w.settle()
+        #expect(w.coRec.diagnostics.contains("replay probe: no record sent in this session yet"))
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.companion.state == .ready)
+        #expect(w.companion.send(.control, ping("r1")))
+        w.settle()
+        w.companion.replayLastRecordForTest()
+        w.settle()
+        #expect(w.coRec.diagnostics.contains { $0.hasPrefix("replay probe: the last sealed record (") })
+        #expect(w.gwRec.diagnostics.contains("protocol failure: record failed authentication"), "\(w.gwRec.diagnostics)")
+        w.advance(10_000)
+        #expect(w.companion.state == .ready)
+        #expect(w.gateway.state == .ready)
+        #expect(gwAuth.made == 2, "a new handshake made the new session")
+        #expect(w.coRec.envelopes.filter { $0.pong.nonce == Data("r1".utf8) }.count == 1, "answered once")
+    }
+}
+
 struct NoiseLinkDriverTests {
     private func noiseWorld(gw gwSecret: UInt8 = 7, co coSecret: UInt8 = 7) -> (World, ToyNoiseKeyring, ToyNoiseKeyring) {
         let gw = ToyNoiseKeyring(secret: gwSecret)
