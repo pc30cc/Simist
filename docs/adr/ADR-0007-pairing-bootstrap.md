@@ -180,9 +180,14 @@ peer before key confirmation, KK reconnects with pinned keys only.
 - EV-B02-KEYSTORE-1 (TEST_RESULTS #113): the gateway's stored record across a restart, a reinstall and a restore of an
   old copy (5/5 PASS). EV-B02-IOSREINSTALL-1 (TEST_RESULTS #115, revision 1 build): the iPhone's old pairing was gone
   after a reinstall, but the log could not show whether the app or iOS removed it; the install binding of decision 9
-  logs it.
+  logs it. EV-B02-IOSREINSTALL-2 (TEST_RESULTS #121, f68ade2, 7/7 PASS, with the owner): after an uninstall and
+  install the app's own install check found the old Keychain item without an install id and deleted it; a second
+  launch found none; the owner paired by the QR alone before and after the reinstall (no code, no button), and both
+  phones reconnected from their stored trust after a restart.
 - Revision 2, host (TEST_RESULTS #116): the flow commits only at key confirmation; a wrong QR (another window, a
   changed attempt id, a wrong PSK, another gateway's key), an expired, cancelled or consumed window, two concurrent
   PAIRINGs on one window and a message 3 after expiry or cancel are all refused and pin nothing; the install binding
-  decisions. Revision 2 on the phones: not run yet (to be coordinated with the owner; the earlier evidence used
-  revision 1 builds).
+  decisions. Revision 2 on the phones (f68ade2, with the owner): EV-B02-QRONLY-1 (TEST_RESULTS #122, R0–R8 9/9:
+  FLAG_SECURE, pairing with no button, consumed / expired / cancelled / wrong QR refused with nothing stored, restart
+  from stored trust, unpair closes the session; QR text never logged) and EV-B02-IOSREINSTALL-2 above (the owner
+  pairing by camera). Not run: backup, same-phone restore and new-phone transfer (TEST_RESULTS "Not executed").

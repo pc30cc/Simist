@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-B02-QRONLY-1",
+  "requirement_ids": [
+    "B02",
+    "QA-001",
+    "QA-002",
+    "ADR-0007 revision 2 (QR only; the pairing stored at key confirmation; atomic window consumption)",
+    "packages/protocol/PAIRING.md sections 3, 6 and 8",
+    "packages/protocol/LINK.md 5.1 (close session)",
+    "DECISIONS D16 (QR only; no auto-confirm or automated confirm button)"
+  ],
+  "status": "PASS (9 of 9 cases, R0-R8, with lk1-qronly-report.py at 4f91808, on the Mac and again in the container from the files below); leak check 0. The apps' own QR-only pairing on f68ade2: no confirm switch or button exists, and none was pressed; each app stored the pairing itself at key confirmation. A consumed, expired, cancelled or wrong QR was refused and stored nothing; a restarted pair reconnected from stored trust; an unpair closed the session at once. QA-run evidence for revision 2; together with EV-B02-IOSREINSTALL-2 (the owner pairing by camera) it covers the rev-2 device runs G1 waited for. Not G1 on its own.",
+  "scope_warning": "Debug builds of f68ade2, driven by debug-only intent extras and launch arguments (open, cancel, unpair, allow screenshots on the gateway; scan and unpair on the iPhone). The QR text was read from the gateway's screen by the Mac (adb screenshot, Vision, the screenshot deleted at once) and handed to the iPhone's scan path as a launch argument in place of its camera; the camera path was exercised by the owner in EV-B02-IOSREINSTALL-2. Nobody touched the phones during this run. The six-digit value is the handshake check of PAIRING.md section 6, logged only.",
+  "source_commits": {
+    "ios": "f68ade2 (SimCompanion.app of TEST_RESULTS #120: SimCompanion.debug.dylib sha256 4f9dd72c5c0fac375c0b8c7279859479ad43ad585623cc369f8e512403368f38, as installed by EV-B02-IOSREINSTALL-2 J4)",
+    "android": "f68ade2 (APK sha256 f5d6057b049fad012fdfa9e0b6ae86aebf2f7c7b04dc1d75450385338840b627, as installed by EV-B02-IOSREINSTALL-2 J0)",
+    "scripts": "capture-lt1.sh b2cceaf (e274f763; 25 min, stamp 20261204-203904); lk1-qronly-run.sh 4f91808 (sha256 prefix e8a72dff) and qr-decode.swift 879b48d (f8d86117), run exit 0; orchestrator run-ir2.sh (after the reinstall run); qronly-report.json made in the container by lk1-qronly-report.py at 4f91808 from the files below (the Mac's run gave the same: PASS, 9 of 9)"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7), gateway app on screen; companion iPhone17,2 (iOS 27.2, USB to the Mac), app on screen; both on one desk; nobody at the phones",
+  "environment_kind": "physical",
+  "window": "2026-12-04 20:39:13 to 20:48:24 (device and Mac clocks)",
+  "procedure": "Mac: capture-lt1.sh 25, then lk1-qronly-run.sh, cases R0-R8 as in its header, hands off. Screens never locked (isKeyguardShowing=false at 20:39:13.354 and 20:48:23.726; KEYCODE_WAKEUP never needed: no 'KEYCODE_WAKEUP sent' line).",
+  "observed": {
+    "start_state": "Both phones PAIRED with each other by the owner (EV-B02-IOSREINSTALL-2 J5/J6), the iPhone's process of J6 in a session.",
+    "R0_flag_secure": "PASS. Gateway restarted (pid 15046) with unpair and open, no screenshot switch: PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION) 20:39:17.537, window OPEN 20:39:17.540; three reads of the screen failed (rc 1, 0 characters); the iPhone's running process tried RECONNECT and was refused ('cannot run RECONNECT'); Cancel PENDING_LOCAL_CONSENT -> UNPAIRED (ERASE_ATTEMPT) 20:39:32.810; no READY, no handshake check.",
+    "qr_reads": "4 of 4 on the first try (R1, R4, R5, R6), 124 characters each, never logged; each screenshot deleted right after decoding. Expected misses: R0 (3, FLAG_SECURE) and R1-after (1, the QR gone after pairing).",
+    "R1_pair": "PASS. Window OPEN 20:39:41.833 (pid 15258); the iPhone (pid 1765) forgot its old pairing and scanned the QR: PAIRING, window CONSUMED 20:39:50.798, READY authenticated (gateway 20:39:50.887; iPhone 20:39:50.907, 1933 ms after its start); both PENDING_LOCAL_CONSENT -> PAIRED (ERASE_ATTEMPT, PERSIST_PEER) (iPhone 20:39:50.907, gateway 20:39:50.947) with no button; handshake check equal on both phones; the QR no longer on the gateway's screen afterwards (read failed).",
+    "R2_consumed_qr": "PASS. The iPhone (pid 1766) forgot its pairing and scanned R1's QR again: the gateway refused 'cannot run PAIRING: no pairing window' (20:40:33.395, 20:40:51.183); no READY; the gateway stayed PAIRED, its window CONSUMED, nothing stored or forgotten.",
+    "R3_restart_unpaired_iphone_and_unpair": "PASS. Gateway restarted (pid 15403): 'pairing state PAIRED' from its stored trust 20:41:10.442. The iPhone relaunched (pid 1767) with no pairing and no scan: 'LK1 not started: pairing UNPAIRED' 20:41:14.600; no handshake after it. Gateway Unpair: PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION) 20:41:34.724.",
+    "R4_expired": "PASS. Window OPEN 20:41:48.712 (pid 15565); PENDING_LOCAL_CONSENT -> EXPIRED_PAIRING_ATTEMPT (ERASE_ATTEMPT) 20:43:48.766 (120.05 s); the iPhone (pid 1769) scanned the QR after 125 s: refused 'no pairing window' three times (20:44:02.709, 20:44:20.768, 20:44:39.364); no READY, nothing stored.",
+    "R5_wrong_qr_and_cancel": "PASS. New window OPEN 20:44:41.045; the iPhone (pid 1770) scanned R4's stale QR (another attempt id and PSK): 'noise Rejected' twice (20:44:50.442, 20:45:08.213), counted; Cancel PENDING_LOCAL_CONSENT -> UNPAIRED (ERASE_ATTEMPT) 20:45:18.755, window CANCELLED; the cancelled window's own QR (pid 1772): refused 'no pairing window' (20:45:23.950, 20:45:42.189); no READY, nothing stored.",
+    "R6_pair_again": "PASS. Window OPEN 20:45:57.485; one more 'noise Rejected' at 20:46:00.239 from R5's iPhone process before it was replaced (a wrong QR, counted, nothing stored); the iPhone (pid 1773) scanned the new QR: window CONSUMED 20:46:17.846, READY authenticated (gateway 20:46:17.950; iPhone 20:46:17.973, 12879 ms after its start, the gateway first finishing the refused attempt); both PAIRED (ERASE_ATTEMPT, PERSIST_PEER) with no button; handshake check equal on both phones and different from R1's.",
+    "R7_restart": "PASS. Gateway restarted (pid 15755): 'pairing state PAIRED' 20:46:49.028, RECONNECT to READY 20:46:51.553 with the iPhone's running process; the iPhone relaunched (pid 1774): install check 'the stored trust belongs to this install', RECONNECT, READY authenticated after 2520 ms (20:46:55.703). No PAIRING, nothing stored or forgotten.",
+    "R8_unpair_during_session": "PASS. Gateway Unpair (intent 20:47:33.085): 'pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)' and 'session closed by this side' 20:47:33.374; iPhone 'peer closed: shutdown' 20:47:33.409 (35 ms); last Pong 20:47:31.280, none after; the iPhone's RECONNECT refused ('cannot run RECONNECT' 20:47:35.865). The iPhone relaunched with its unpair argument and no scan (pid 1775): PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION) 20:47:53.945, 'LK1 not started: pairing REVOKED'; no handshake, no READY.",
+    "pongs": "23 Pong round trips on the iPhone during the run (R1, R6, R7), rtt 38.6-103.8 ms, median 76.2 ms.",
+    "unauthenticated": "No unauthenticated session in any case; no auto-confirm line anywhere (the report checks both in every case).",
+    "leak_check": "0 occurrences of QR text in the capture and action logs (4 QR texts read; checked on the Mac by lk1-qronly-run.sh over the full capture logs with the texts themselves, and here for the prefix 'SCPB:').",
+    "end_state": "Both phones unpaired (R8). The capture ran on until 21:04 with no session; that part was not examined for this record."
+  },
+  "limitations": [
+    "QR read by the Mac from a screenshot, not by the iPhone's camera (the owner's camera pairings are EV-B02-IOSREINSTALL-2 J1 and J5).",
+    "Two PAIRINGs on one QR at the same time are covered by host tests only (one iPhone cannot make them).",
+    "The excerpt ends with the run (20:48:25); the capture status was copied while capture-lt1.sh was still running (one line).",
+    "Device clocks are not synchronised with each other (about +-0.1 s).",
+    "One run; USB power; screens on (owner's instruction)."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-QRONLY-1/android-logcat.txt (sha256 a0f14d88e34f0c99f924db5098375f68079979836ecb257a38e1ceee92e4d64f; SCLinkTest lines 20:39:13-20:48:06, 403 lines, no repeated line)",
+    "evidence/EV-B02-QRONLY-1/capture-status.txt (sha256 79964602cb5f12d70b182c17685a4157e5b9a55e6dde729353229bcfd3c54f35)",
+    "evidence/EV-B02-QRONLY-1/ios-syslog.txt (sha256 780ab11cb24c013e611e016dfd65d4178bb439109c30f9ca4e40c9894a3815e2; 586 lines, 20:39:05-20:47:54; host and process names removed)",
+    "evidence/EV-B02-QRONLY-1/mac-qronly-actions.txt (sha256 9d14267ee22611260c942a26d204fd6cf4aabc901f2dab2fe9b7c41332d7e8fc; 49 lines)",
+    "evidence/EV-B02-QRONLY-1/qronly-report.json (sha256 65d567ca3176b377d012f8b0c57d08a6a0bd59e621cae5fbe58fc007dd1ca0d1; result PASS, R0-R8 PASS)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 db7b7ee65a3923a1ee9cfd89a347dba7ebb135f662ede1e26cdaf4b68b76e3fe on both sides, 10797 bytes of base64); the four log files are byte-identical to the Mac's excerpts.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids, key material or QR text (scanned for 32+ hex digit runs, MAC-address and UUID patterns, 'SCPB', home paths and user names: none). No screenshot was kept; the QR texts lived only in the run script's variables.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac; nobody at the phones (the owner kept hands off, as asked)"
+}

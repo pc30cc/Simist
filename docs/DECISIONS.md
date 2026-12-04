@@ -6,9 +6,9 @@
 | ADR-0002 | Toolchain pins and SDK baselines | ACCEPTED (dev) | 2026-12-03 | high |
 | ADR-0003 | Placeholder `com.example.*` identifiers until D01 | ACCEPTED | 2026-12-03 | high until store registration |
 | ADR-0004 | LF1 fail-closed link framing | ACCEPTED (impl), G1 pending | 2026-12-03 | medium |
-| ADR-0005 | Secure session: candidate A, `snow` (Noise XKpsk3 / KK) + UniFFI; candidate B (TLS 1.3) not chosen | **ACCEPTED (design), owner 2026-12-04**; items 2 and 5 done on the host, 5 with a residual inside `snow` for the owner (TR #118, #119); open: item 1's CI job, item 6's iPhone reinstall run 2; G1 not passed | 2026-12-03 / 2026-12-04 | medium |
+| ADR-0005 | Secure session: candidate A, `snow` (Noise XKpsk3 / KK) + UniFFI; candidate B (TLS 1.3) not chosen | **ACCEPTED (design), owner 2026-12-04**; items 2 and 5 done on the host, 5 with a residual inside `snow` for the owner (TR #118, #119); item 6's iPhone reinstall run 2 passed with the owner (TR #121); open: item 1's CI job and the owner's decision on the residual; G1 not passed | 2026-12-03 / 2026-12-04 | medium |
 | ADR-0006 | Cellular audio research finding (rev 2: P1–P4 separated, injection not inferred from capture) | ACCEPTED (record); scope D04 OPEN | 2026-12-03 | n/a |
-| ADR-0007 | Pairing bootstrap PB1: gateway-shown QR (`SCPB:` + base32 of attempt id, gateway static key, PSK), single-use 120 s window with a five-failure limit, attempt id bound into the PAIRING prologue; revision 2: no code comparison, the pairing is committed at key confirmation, the 6-digit value is a logged handshake check only; the iPhone's record is bound to its install | **ACCEPTED (design), owner 2026-12-04** (D15; revision 2 by D16); G1 not passed | 2026-12-04 | high until the first release |
+| ADR-0007 | Pairing bootstrap PB1: gateway-shown QR (`SCPB:` + base32 of attempt id, gateway static key, PSK), single-use 120 s window with a five-failure limit, attempt id bound into the PAIRING prologue; revision 2: no code comparison, the pairing is committed at key confirmation, the 6-digit value is a logged handshake check only; the iPhone's record is bound to its install | **ACCEPTED (design), owner 2026-12-04** (D15; revision 2 by D16); revision 2 passed on the phones with the owner (TR #121, #122); G1 not passed | 2026-12-04 | high until the first release |
 
 ## Owner decisions (spec §36)
 

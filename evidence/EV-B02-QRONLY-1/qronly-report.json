@@ -1,0 +1,610 @@
+{
+  "stamp": "20261204-203904",
+  "cases": {
+    "R0": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "no handshake-check code": true,
+        "gateway window opened": true,
+        "gateway Cancel: PENDING_LOCAL_CONSENT -> UNPAIRED": true,
+        "QR not readable from a screenshot (FLAG_SECURE): three failed reads": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]",
+          "REVOKED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->UNPAIRED [ERASE_ATTEMPT]"
+        ],
+        "window": [
+          "OPEN"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "cannot run RECONNECT",
+          "cannot run RECONNECT"
+        ],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": []
+      },
+      "ios": {
+        "ready": 0,
+        "states": [],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": []
+      }
+    },
+    "R1": {
+      "result": "PASS",
+      "checks": {
+        "both READY authenticated": true,
+        "PAIRING ran (iPhone initiator, gateway responder)": true,
+        "the gateway's window CONSUMED once": true,
+        "gateway PENDING_LOCAL_CONSENT -> PAIRED, pin stored, no button": true,
+        "iPhone PENDING_LOCAL_CONSENT -> PAIRED, pin stored, no button": true,
+        "one handshake-check code on each phone, equal": true,
+        "gateway stored within 10 s of the window's consumption": true,
+        "the QR is gone from the gateway's screen after pairing": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true
+      },
+      "gateway": {
+        "ready": 1,
+        "states": [
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+        ],
+        "window": [
+          "OPEN",
+          "CONSUMED"
+        ],
+        "codes": [
+          "284758"
+        ],
+        "modes": [
+          "PAIRING responder"
+        ],
+        "failures": [
+          "cannot run RECONNECT"
+        ],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": []
+      },
+      "ios": {
+        "ready": 1,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]",
+          "REVOKED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+        ],
+        "window": [],
+        "codes": [
+          "284758"
+        ],
+        "modes": [
+          "RECONNECT initiator",
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 8,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": []
+      }
+    },
+    "R2": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "no handshake-check code": true,
+        "iPhone forgot its pairing: PAIRED -> REVOKED": true,
+        "the consumed QR refused: no pairing window": true,
+        "the gateway stays PAIRED (nothing stored or forgotten)": true,
+        "the gateway's window stays CONSUMED (no window change)": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window"
+        ],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": []
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "PAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]",
+          "REVOKED->PENDING_LOCAL_CONSENT"
+        ],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "PAIRING initiator",
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": []
+      }
+    },
+    "R3": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "no handshake-check code": true,
+        "the restarted gateway starts PAIRED from its stored trust": true,
+        "the relaunched iPhone starts no session (logged 'not started')": true,
+        "no handshake after the relaunch": true,
+        "gateway Unpair: PAIRED -> REVOKED, peer forgotten": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]"
+        ],
+        "window": [
+          "IDLE"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "cannot run PAIRING: no pairing window"
+        ],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": []
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [
+          "UNPAIRED"
+        ]
+      }
+    },
+    "R4": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "no handshake-check code": true,
+        "gateway attempt expired": true,
+        "gateway refused: no pairing window": true,
+        "nothing stored": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->EXPIRED_PAIRING_ATTEMPT [ERASE_ATTEMPT]"
+        ],
+        "window": [
+          "OPEN",
+          "EXPIRED"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window"
+        ],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": []
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT"
+        ],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "PAIRING initiator",
+          "PAIRING initiator",
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": []
+      }
+    },
+    "R5": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "no handshake-check code": true,
+        "stale QR refused and counted": true,
+        "gateway Cancel: PENDING_LOCAL_CONSENT -> UNPAIRED": true,
+        "cancelled window's own QR refused: no pairing window": true,
+        "nothing stored": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [],
+        "moves": [
+          "EXPIRED_PAIRING_ATTEMPT->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->UNPAIRED [ERASE_ATTEMPT]"
+        ],
+        "window": [
+          "OPEN",
+          "CANCELLED"
+        ],
+        "codes": [],
+        "modes": [
+          "PAIRING responder",
+          "PAIRING responder"
+        ],
+        "failures": [
+          "noise Rejected",
+          "noise Rejected",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window"
+        ],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": []
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "UNPAIRED->PENDING_LOCAL_CONSENT"
+        ],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "PAIRING initiator",
+          "PAIRING initiator",
+          "PAIRING initiator",
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install",
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 2,
+        "not_started": []
+      }
+    },
+    "R6": {
+      "result": "PASS",
+      "checks": {
+        "both READY authenticated": true,
+        "PAIRING ran (iPhone initiator, gateway responder)": true,
+        "the gateway's window CONSUMED once": true,
+        "gateway PENDING_LOCAL_CONSENT -> PAIRED, pin stored, no button": true,
+        "iPhone PENDING_LOCAL_CONSENT -> PAIRED, pin stored, no button": true,
+        "one handshake-check code on each phone, equal": true,
+        "gateway stored within 10 s of the window's consumption": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true
+      },
+      "gateway": {
+        "ready": 1,
+        "states": [],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+        ],
+        "window": [
+          "OPEN",
+          "CONSUMED"
+        ],
+        "codes": [
+          "265735"
+        ],
+        "modes": [
+          "PAIRING responder",
+          "PAIRING responder"
+        ],
+        "failures": [
+          "noise Rejected"
+        ],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": []
+      },
+      "ios": {
+        "ready": 1,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+        ],
+        "window": [],
+        "codes": [
+          "265735"
+        ],
+        "modes": [
+          "PAIRING initiator",
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 6,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": []
+      }
+    },
+    "R7": {
+      "result": "PASS",
+      "checks": {
+        "both start PAIRED from stored trust": true,
+        "both READY authenticated": true,
+        "RECONNECT, no PAIRING": true,
+        "nothing stored or forgotten": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true
+      },
+      "gateway": {
+        "ready": 2,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder",
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": []
+      },
+      "ios": {
+        "ready": 2,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 9,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": []
+      }
+    },
+    "R8": {
+      "result": "PASS",
+      "checks": {
+        "gateway PAIRED -> REVOKED, peer forgotten, session closed": true,
+        "the iPhone's RECONNECT refused": true,
+        "iPhone unpaired: PAIRED -> REVOKED": true,
+        "the relaunched iPhone starts no session (logged 'not started')": true,
+        "no handshake after the relaunch": true,
+        "no READY after the relaunch": true,
+        "the iPhone told: Close(SHUTDOWN)": true,
+        "no Pong after it": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]"
+        ],
+        "window": [],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "cannot run RECONNECT"
+        ],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": []
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "PAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]"
+        ],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 1,
+        "starts": 0,
+        "not_started": [
+          "REVOKED"
+        ]
+      }
+    }
+  },
+  "missing_cases": [],
+  "qr_reads": [
+    "R1",
+    "R4",
+    "R5",
+    "R6"
+  ],
+  "qr_misses": {
+    "R0": 3,
+    "R1-after": 1
+  },
+  "leak_check": 0,
+  "result": "PASS"
+}

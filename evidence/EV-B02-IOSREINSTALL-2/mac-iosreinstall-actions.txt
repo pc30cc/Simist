@@ -1,0 +1,38 @@
+20:34:50.288 iPhone reinstall run 2 begins (capture 20261204-203444)
+20:34:50.396 app debug dylib sha256 4f9dd72c5c0fac37
+20:34:50.634 apk sha256 f5d6057b049fad01
+20:34:50.725 codesign --verify rc=0
+20:34:50.894 gateway screen: isKeyguardShowing=false
+20:34:50.936 J0 start
+20:34:54.305 J0 adb install -r rc=0
+20:34:57.600 J0 devicectl install (update) rc=0
+20:34:58.095 J0 companion app listed: 1
+20:34:58.292 J0 gateway force-stop rc=0
+20:35:01.554 J0 gateway intent (--ez sc_link_test true --es sc_link_mode session) rc=0
+20:35:05.944 J0 iPhone launched () rc=0
+20:35:21.005 J1 start
+20:35:21.233 J1 gateway intent (--ez sc_pairing_unpair true) rc=0
+20:35:21.281 J1: waiting up to 12 min for the person to pair (no switch is sent)
+20:35:46.429 J1 both captures show a move to PAIRED
+20:36:01.483 J2 start
+20:36:01.797 J2 gateway force-stop rc=0
+20:36:05.033 J2 gateway intent (--ez sc_link_test true --es sc_link_mode session) rc=0
+20:36:09.496 J2 iPhone launched () rc=0
+20:36:49.551 J3 start
+20:36:50.131 J3 devicectl uninstall rc=0
+20:36:53.516 J3 companion app listed: 0
+20:36:53.562 J4 start
+20:36:55.817 J4 devicectl install rc=0
+20:36:56.238 J4 companion app listed: 1
+20:36:58.601 J4 iPhone launched () rc=0
+20:37:11.030 J4-again iPhone launched () rc=0
+20:37:21.081 J5 start
+20:37:21.296 J5 gateway intent (--ez sc_pairing_unpair true) rc=0
+20:37:21.344 J5: waiting up to 12 min for the person to pair (no switch is sent)
+20:37:51.504 J5 both captures show a move to PAIRED
+20:38:06.565 J6 start
+20:38:06.846 J6 gateway force-stop rc=0
+20:38:10.086 J6 gateway intent (--ez sc_link_test true --es sc_link_mode session) rc=0
+20:38:14.516 J6 iPhone launched () rc=0
+20:38:54.720 gateway screen: isKeyguardShowing=false
+20:38:54.762 iPhone reinstall run 2 ends

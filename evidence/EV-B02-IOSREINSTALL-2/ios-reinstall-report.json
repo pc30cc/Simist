@@ -1,0 +1,368 @@
+{
+  "stamp": "20261204-203444",
+  "cases": {
+    "J0": {
+      "result": "PASS",
+      "checks": {
+        "adb install -r rc=0": true,
+        "devicectl install (update) rc=0": true,
+        "the earlier build's record deleted by the app (no install id yet), or none stored": true,
+        "an install id written": true,
+        "the iPhone starts no session (not started)": true,
+        "no READY": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "install_check": [],
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "ready": 0,
+        "modes": [],
+        "not_started": 0,
+        "starts": 0,
+        "codes": [],
+        "unauthenticated": 0,
+        "pids": [
+          "13915"
+        ]
+      },
+      "ios": {
+        "install_check": [
+          "stored trust found and deleted by the app: no install id (a new install, restored app data or another phone) (status 0)",
+          "new install id written (excluded from backups)"
+        ],
+        "states": [],
+        "moves": [],
+        "ready": 0,
+        "modes": [],
+        "not_started": 1,
+        "starts": 0,
+        "codes": [],
+        "unauthenticated": 0,
+        "pids": [
+          "1685",
+          "1753"
+        ]
+      },
+      "ios_processes": 2
+    },
+    "J1": {
+      "result": "PASS",
+      "checks": {
+        "the gateway's old pairing removed by its debug switch": true,
+        "the script saw both phones move to PAIRED": true,
+        "PAIRING ran (iPhone initiator)": true,
+        "both stored at key confirmation, no button": true,
+        "both READY authenticated": true,
+        "one handshake-check code on each phone, equal": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "install_check": [],
+        "states": [],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]",
+          "REVOKED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+        ],
+        "ready": 1,
+        "modes": [
+          "PAIRING responder"
+        ],
+        "not_started": 0,
+        "starts": 0,
+        "codes": [
+          "504939"
+        ],
+        "unauthenticated": 0,
+        "pids": [
+          "13915"
+        ]
+      },
+      "ios": {
+        "install_check": [],
+        "states": [
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+        ],
+        "ready": 1,
+        "modes": [
+          "PAIRING initiator"
+        ],
+        "not_started": 0,
+        "starts": 1,
+        "codes": [
+          "504939"
+        ],
+        "unauthenticated": 0,
+        "pids": [
+          "1753"
+        ]
+      },
+      "ios_processes": 1
+    },
+    "J2": {
+      "result": "PASS",
+      "checks": {
+        "both READY authenticated": true,
+        "RECONNECT, no PAIRING": true,
+        "the install check kept the stored trust": true,
+        "nothing deleted": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "install_check": [],
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "ready": 2,
+        "modes": [
+          "RECONNECT responder",
+          "RECONNECT responder"
+        ],
+        "not_started": 0,
+        "starts": 0,
+        "codes": [],
+        "unauthenticated": 0,
+        "pids": [
+          "14066"
+        ]
+      },
+      "ios": {
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "ready": 2,
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator"
+        ],
+        "not_started": 0,
+        "starts": 1,
+        "codes": [],
+        "unauthenticated": 0,
+        "pids": [
+          "1753",
+          "1755"
+        ]
+      },
+      "ios_processes": 2
+    },
+    "J3": {
+      "result": "PASS",
+      "checks": {
+        "devicectl uninstall rc=0": true,
+        "the app is no longer listed": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "install_check": [],
+        "states": [],
+        "moves": [],
+        "ready": 0,
+        "modes": [],
+        "not_started": 0,
+        "starts": 0,
+        "codes": [],
+        "unauthenticated": 0,
+        "pids": [
+          "14066"
+        ]
+      },
+      "ios": {
+        "install_check": [],
+        "states": [],
+        "moves": [],
+        "ready": 0,
+        "modes": [],
+        "not_started": 0,
+        "starts": 0,
+        "codes": [],
+        "unauthenticated": 0,
+        "pids": []
+      },
+      "ios_processes": 0
+    },
+    "J4": {
+      "result": "PASS",
+      "checks": {
+        "devicectl install rc=0": true,
+        "the app is listed again": true,
+        "first launch: the old record found and deleted by the app (no install id)": true,
+        "first launch: a new install id written": true,
+        "first launch: no pairing state loaded, not started": true,
+        "second launch: this install, no stored trust (the item is gone)": true,
+        "second launch: not started": true,
+        "no READY": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "install_check": [],
+        "states": [],
+        "moves": [],
+        "ready": 0,
+        "modes": [],
+        "not_started": 0,
+        "starts": 0,
+        "codes": [],
+        "unauthenticated": 0,
+        "pids": [
+          "14066"
+        ]
+      },
+      "ios": {
+        "install_check": [
+          "stored trust found and deleted by the app: no install id (a new install, restored app data or another phone) (status 0)",
+          "new install id written (excluded from backups)",
+          "this install, no stored trust"
+        ],
+        "states": [],
+        "moves": [],
+        "ready": 0,
+        "modes": [],
+        "not_started": 2,
+        "starts": 0,
+        "codes": [],
+        "unauthenticated": 0,
+        "pids": [
+          "1759",
+          "1760"
+        ]
+      },
+      "ios_processes": 2
+    },
+    "J5": {
+      "result": "PASS",
+      "checks": {
+        "the gateway's old pairing removed by its debug switch": true,
+        "the script saw both phones move to PAIRED": true,
+        "PAIRING ran (iPhone initiator)": true,
+        "both stored at key confirmation, no button": true,
+        "both READY authenticated": true,
+        "one handshake-check code on each phone, equal": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "install_check": [],
+        "states": [],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]",
+          "REVOKED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+        ],
+        "ready": 1,
+        "modes": [
+          "PAIRING responder"
+        ],
+        "not_started": 0,
+        "starts": 0,
+        "codes": [
+          "863047"
+        ],
+        "unauthenticated": 0,
+        "pids": [
+          "14066"
+        ]
+      },
+      "ios": {
+        "install_check": [],
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+        ],
+        "ready": 1,
+        "modes": [
+          "PAIRING initiator"
+        ],
+        "not_started": 0,
+        "starts": 1,
+        "codes": [
+          "863047"
+        ],
+        "unauthenticated": 0,
+        "pids": [
+          "1760"
+        ]
+      },
+      "ios_processes": 1
+    },
+    "J6": {
+      "result": "PASS",
+      "checks": {
+        "both READY authenticated": true,
+        "RECONNECT, no PAIRING": true,
+        "the install check kept the stored trust": true,
+        "nothing deleted": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "install_check": [],
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "ready": 2,
+        "modes": [
+          "RECONNECT responder",
+          "RECONNECT responder"
+        ],
+        "not_started": 0,
+        "starts": 0,
+        "codes": [],
+        "unauthenticated": 0,
+        "pids": [
+          "14236"
+        ]
+      },
+      "ios": {
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "ready": 2,
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator"
+        ],
+        "not_started": 0,
+        "starts": 1,
+        "codes": [],
+        "unauthenticated": 0,
+        "pids": [
+          "1760",
+          "1763"
+        ]
+      },
+      "ios_processes": 2
+    }
+  },
+  "missing_cases": [],
+  "listed": {
+    "J0": "1",
+    "J3": "0",
+    "J4": "1"
+  },
+  "result": "PASS"
+}

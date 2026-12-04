@@ -1,0 +1,56 @@
+{
+  "evidence_id": "EV-B02-IOSREINSTALL-2",
+  "requirement_ids": [
+    "B02",
+    "ADR-0005 item 6 (key-storage integration: reinstall), iOS half",
+    "ADR-0007 revision 2 (QR only; the pairing stored at key confirmation)",
+    "packages/protocol/PAIRING.md section 8 (stored trust record, iOS: bound to a random install id kept in the app's own container and excluded from backups; the app deletes a record that is not this install's)",
+    "DECISIONS D15 (the iPhone app itself makes the pairing unusable after delete and reinstall, and this is tested), D16 (QR only, no auto-confirm)",
+    "QA-001 (pairing by a person)"
+  ],
+  "status": "PASS (7 of 7 cases, J0-J6, with lk1-ios-reinstall-report.py at 4f91808, on the Mac and again in the container from the files below). The follow-up of EV-B02-IOSREINSTALL-1: after devicectl uninstall and install of the same signed app, the app's own install check found the old Keychain record with no install id, logged that it deleted it and wrote a new install id; a second launch logged 'this install, no stored trust', so the item was gone, not only ignored. A person paired the phones by the QR alone (no code comparison, no button, no switch sent by the Mac) before and after the reinstall; both reconnected from their stored trust after a restart. Device evidence for D15's reinstall requirement and D16's QR-only pairing on the iPhone side; ADR-0005 item 6 still lacks a real backup/restore and a device transfer (see limitations). Not G1 on its own.",
+  "scope_warning": "Debug builds of f68ade2, driven by adb and devicectl (install, uninstall, launch) and by one debug switch, the gateway's unpair before each pairing (J1, J5). Both pairings were made by a person with the iPhone's camera and the gateway's 'Pair an iPhone' button; the Mac sent nothing while it waited. The six-digit value in the logs is the handshake check of PAIRING.md section 6, logged only and never shown or compared. No backup, restore or device transfer was run.",
+  "source_commits": {
+    "ios": "f68ade2 (SimCompanion.app of TEST_RESULTS #120: SimCompanion.debug.dylib sha256 4f9dd72c5c0fac375c0b8c7279859479ad43ad585623cc369f8e512403368f38, codesign --verify exit 0 at the start of the run; installed over the earlier build in J0, uninstalled in J3 and installed again in J4)",
+    "android": "f68ade2 (APK of TEST_RESULTS #120, sha256 f5d6057b049fad012fdfa9e0b6ae86aebf2f7c7b04dc1d75450385338840b627; adb install -r exit 0 in J0)",
+    "scripts": "capture-lt1.sh b2cceaf (sha256 prefix e274f763; 50 min, stamp 20261204-203444); lk1-ios-reinstall-run.sh 4f91808 (7e5791d3), run exit 0 with a 12-minute wait; orchestrator run-ir2.sh on the Mac (this run, then the QR-only QA run EV-B02-QRONLY-1); ios-reinstall-report.json made in the container by lk1-ios-reinstall-report.py at 4f91808 from the files below (the Mac's run of the same script also gave PASS, 7 of 7)"
+  },
+  "configuration_id": "companion iPhone17,2 (iOS 27.2, USB to the Mac); gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7); both on one desk, the owner at the phones",
+  "environment_kind": "physical",
+  "window": "2026-12-04 20:34:50 to 20:38:55 (device and Mac clocks); the run 20:34:50.288 to 20:38:54.762",
+  "procedure": "Mac: capture-lt1.sh 50, then lk1-ios-reinstall-run.sh with the f68ade2 SimCompanion.app and APK (cases J0-J6 as in its header). The owner was told before J1 and J5 what to tap. Screens never locked (isKeyguardShowing=false at 20:34:50.894 and 20:38:54.720; no key event sent).",
+  "observed": {
+    "start_state": "Both phones paired with each other by the earlier build (the iPhone's process at 20:34:45 in session 3 with 1210 Pongs); the earlier iOS build wrote no install id.",
+    "J0_update": "PASS. adb install -r exit 0, devicectl install (update) exit 0, the app listed (1). The gateway restarted (pid 13915): 'pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)' 20:35:02.200. First iPhone launch of the new build (pid 1753): 'install check: stored trust found and deleted by the app: no install id (a new install, restored app data or another phone) (status 0)' 20:35:06.440, 'new install id written (excluded from backups)' 20:35:06.441, 'LK1 not started: no pairing; scan the Android phone's pairing code (no session without authentication)' 20:35:06.530. No READY, no unauthenticated session.",
+    "J1_pairing_by_the_person": "PASS. Gateway unpaired by its debug switch: PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION) 20:35:21.437; the Mac then waited and sent nothing. The person tapped 'Pair an iPhone': REVOKED -> PENDING_LOCAL_CONSENT, window OPEN 20:35:36.854; scanned the QR with the iPhone app: UNPAIRED -> PENDING_LOCAL_CONSENT 20:35:41.494. Noise PAIRING (iPhone initiator, gateway responder), window CONSUMED 20:35:43.231, key confirmation on both; READY authenticated (gateway 20:35:43.321; iPhone 20:35:43.342, 1844 ms after its start); both PENDING_LOCAL_CONSENT -> PAIRED (ERASE_ATTEMPT, PERSIST_PEER) (iPhone 20:35:43.342, gateway 20:35:43.365) with no button and no switch. Handshake check equal on both phones (logged only). The script saw both moves to PAIRED at 20:35:46.429.",
+    "J2_restart": "PASS. Gateway force-stop and restart (pid 14066): 'pairing state PAIRED' 20:36:05.644, RECONNECT to READY 20:36:08.071 with the iPhone's running process. The iPhone relaunched (pid 1755): 'install check: the stored trust belongs to this install' 20:36:09.782, 'pairing state PAIRED; trust in the Keychain (this device only, after first unlock, bound to this install)'; RECONNECT, READY authenticated after 2152 ms (20:36:11.951). No PAIRING, nothing deleted.",
+    "J3_uninstall": "PASS. devicectl uninstall exit 0 (20:36:50.131); the app no longer listed (0).",
+    "J4_reinstall": "PASS. devicectl install of the same .app exit 0 (20:36:55.817), listed (1). First launch (pid 1759): 'install check: stored trust found and deleted by the app: no install id (a new install, restored app data or another phone) (status 0)' 20:36:58.920 (the Keychain item had outlived the app; the app deleted it), 'new install id written (excluded from backups)' 20:36:58.920, 'LK1 not started: no pairing' 20:36:58.970; no pairing state loaded. Second launch (pid 1760): 'install check: this install, no stored trust' 20:37:11.295, 'LK1 not started: no pairing' 20:37:11.328. No READY, no unauthenticated session.",
+    "J5_pairing_again": "PASS. Gateway unpaired by its debug switch 20:37:21.501; the Mac sent nothing while waiting. The person: 'Pair an iPhone' (window OPEN 20:37:36.264), allowed the new install's Bluetooth and camera prompts, scanned the QR (iPhone UNPAIRED -> PENDING_LOCAL_CONSENT 20:37:40.368). Noise PAIRING, window CONSUMED 20:37:47.014; READY authenticated (gateway 20:37:47.075; iPhone 20:37:47.094, 6726 ms after its start, most of it the BLE connection, BLE READY 20:37:46.898); both PENDING_LOCAL_CONSENT -> PAIRED (ERASE_ATTEMPT, PERSIST_PEER) (iPhone 20:37:47.093, gateway 20:37:47.171). Handshake check equal on both phones and different from J1's. The script saw both moves at 20:37:51.504.",
+    "J6_restart": "PASS. Gateway restart (pid 14236): 'pairing state PAIRED' 20:38:10.699, RECONNECT to READY 20:38:12.663. The iPhone relaunched (pid 1763): 'install check: the stored trust belongs to this install' 20:38:14.821; RECONNECT, READY authenticated after 1852 ms (20:38:16.664). No PAIRING, nothing deleted.",
+    "pongs": "28 Pong round trips on the iPhone during the run (the new build's processes), rtt 42.8-104.7 ms, median 76.7 ms.",
+    "no_switches": "0 auto-confirm, fixture or scan-argument lines in any log; the only debug switches were the gateway's unpair at J1 and J5, before the person paired. Rev 2 has no confirm switch.",
+    "end_state": "The phones were left PAIRED with each other (the J5 pairing); the QR-only QA run (EV-B02-QRONLY-1) followed in the same orchestrator."
+  },
+  "backup_restore_transfer": {
+    "backup": "NOT RUN. By design the iPhone's record is a Keychain item with kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly (not migrated to another device by a backup) and the install id is a file in the app's container with isExcludedFromBackup set; no iCloud or Finder backup was made in this run.",
+    "same_phone_restore": "NOT RUN as a restore. J3-J4 show the closest case that was run: the app's data gone, the Keychain item left behind; the app found it without an install id and deleted it. A restore of app data without the excluded install id would meet the same check (the log line names 'restored app data'), but this was not executed.",
+    "new_phone_transfer": "NOT RUN. A ThisDeviceOnly item is not carried to another phone, and the install id is not in a backup; a transfer was not executed."
+  },
+  "limitations": [
+    "No backup, same-phone restore or device transfer was executed (see backup_restore_transfer).",
+    "One run, one iPhone, one gateway; USB power; screens on (owner's instruction).",
+    "Debug builds; the gateway's unpair before each pairing was a debug switch.",
+    "J0's deletion of the earlier build's record is the expected one-time effect of moving from a build that wrote no install id; a store build has no such earlier build."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-IOSREINSTALL-2/android-logcat.txt (sha256 8ed363b993892c49e2a39a0ddeb3dbfc9407aea9b7a7c32b3ea45f6657ab7072; SCLinkTest lines 20:35:02-20:38:16, 156 lines, no repeated line)",
+    "evidence/EV-B02-IOSREINSTALL-2/capture-status.txt (sha256 54efb9c8d7f90f547a904f1b9ba27265558eee49e132489ec03bfd3a7b080afa)",
+    "evidence/EV-B02-IOSREINSTALL-2/ios-syslog.txt (sha256 759558cdab4ceb57ce4c6e5213092c357db316fd76b3c8d520b86f92a858c2a8; 344 lines, 20:34:45-20:39:02; host and process names removed)",
+    "evidence/EV-B02-IOSREINSTALL-2/mac-iosreinstall-actions.txt (sha256 8011038afc2c6804f83de71d113bc9b472b3535db49121e45024db135731fa63; 38 lines)",
+    "evidence/EV-B02-IOSREINSTALL-2/ios-reinstall-report.json (sha256 c71c5c76d4b4b7d74a1c21f6e98037c2236c2e8f1af1eca7640f6d23f114a6e1; result PASS, every case PASS)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 742899eb675cfc565b028802a9655e4991126a721aa5779e2e193f20d23c09da on both sides, 7521 bytes of base64); the four log files are byte-identical to the Mac's excerpts.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids, key material or QR text (scanned for 32+ hex digit runs, MAC-address and UUID patterns, 'SCPB:', home paths and user names: none). devicectl's JSON output was read for one count and deleted on the Mac.",
+  "operator": "The owner at the phones (J1 and J5: 'Pair an iPhone', camera scan, Bluetooth and camera prompts of the new install); the Claude Code session via Desktop Commander on the owner's Mac (installs, uninstall, launches, capture)"
+}

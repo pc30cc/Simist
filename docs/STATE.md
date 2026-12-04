@@ -55,9 +55,11 @@
     who sees the QR within its 2 minutes and is in range can pair first; a substituted QR) is in ADR-0007. The iPhone
     binds its Keychain record to a random install id in its own container (excluded from backups) and, once per launch,
     deletes a record that is not this install's and logs it. Both apps are portrait only (8dec43f). Host-tested (TR
-    #116) and built on the Mac (TR #117); **not installed yet**: the rev-2 device runs (`lk1-qronly-run.sh` R0–R8,
-    `lk1-ios-reinstall-run.sh` J0–J6 with a person) wait for the owner. Installing it deletes the iPhone's current
-    pairing (written before the binding), so the phones must be paired once more.
+    #116), built on the Mac (TR #117, #120) and **run on the phones with the owner on f68ade2**: iPhone reinstall run 2
+    J0–J6 **7/7** (TR #121, `EV-B02-IOSREINSTALL-2`: after an uninstall and install the app itself found the old
+    Keychain item, deleted it and logged it; the owner paired by the QR alone before and after, no code, no button)
+    and the QR-only QA run R0–R8 **9/9** (TR #122, `EV-B02-QRONLY-1`: consumed, expired, cancelled and wrong QRs
+    refused and nothing stored; FLAG_SECURE; unpair closes the session; leak check 0). The phones are left unpaired.
   - B03: the host slices are implemented and host-tested (LK1 link state machine; `UnitTransport`/`RecordLink`
     data plane; `BoundedUnitQueue` backpressure; the LT1 link probe). The GATT adapters are implemented: the
     Android GATT server and the iOS central are built and installed, and the **LT1 link test PASSED on the two
@@ -126,7 +128,7 @@
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
-| G1 | BLOCKED. The product pairing is built (PB1 QR, stored keys, pairing UI; TR #102–#113) and the authenticated link works between the real phones; **a person paired them** with revision 1 (camera scan, codes compared and confirmed, reconnect from stored trust after a restart; TR #114, `EV-B02-PAIRHUMAN-1`), and the gateway's stored key passed its reinstall/restore checks (TR #113). The owner accepted the design of ADR-0005 and ADR-0007 (D15, design only, not G1) and asked for QR-only pairing (D16, ADR-0007 rev 2, host-tested and built: TR #116, #117). G1 still misses: **revision 2 on the phones** (a person pairs by the QR alone; the QA run R0–R8), **the second iPhone reinstall run** that shows the app's own install binding (J0–J6, with the owner), the backup / same-phone restore / new-phone transfer report (D15), and the owner's decision on the one ADR-0005 residual: `snow` itself does not wipe its key state (TOB-SNOW-8; item 5). ADR-0005 items 1, 2 and 5 are otherwise done on the host (TR #118, #119): the `snow =0.10.3` lock and the advisories rechecked, the Trail of Bits report and fix review read in full, zeroization of the wrapper's and the apps' own copies and an explicit close of each session; the QR's PSK is 32 bytes from `SecureRandom` on the gateway, new for each window, and a window refuses an all-zero source (tested). Automated runs with fixture keys or a debug auto-confirm are not G1 evidence |
+| G1 | BLOCKED. The product pairing is built (PB1 QR, stored keys, pairing UI; TR #102–#113) and the authenticated link works between the real phones; **a person paired them** with revision 1 (camera scan, codes compared and confirmed, reconnect from stored trust after a restart; TR #114, `EV-B02-PAIRHUMAN-1`), and the gateway's stored key passed its reinstall/restore checks (TR #113). The owner accepted the design of ADR-0005 and ADR-0007 (D15, design only, not G1) and asked for QR-only pairing (D16, ADR-0007 rev 2, host-tested and built: TR #116, #117). **Revision 2 passed on the phones with the owner (f68ade2):** the owner paired twice by the QR alone, and the iPhone app itself deleted its old pairing after a reinstall (TR #121, J0–J6 7/7); the QR-only QA run R0–R8 9/9 (TR #122). Backup, same-phone restore and new-phone transfer were not run (reported separately: TEST_RESULTS "Not executed"; by design neither app's pairing survives them). G1 still misses the owner's decision on the one ADR-0005 residual: `snow` itself does not wipe its key state (TOB-SNOW-8; item 5). ADR-0005 items 1, 2 and 5 are otherwise done on the host (TR #118, #119): the `snow =0.10.3` lock and the advisories rechecked, the Trail of Bits report and fix review read in full, zeroization of the wrapper's and the apps' own copies and an explicit close of each session; the QR's PSK is 32 bytes from `SecureRandom` on the gateway, new for each window, and a window refuses an all-zero source (tested). Automated runs with fixture keys or a debug auto-confirm are not G1 evidence |
 | G2-CONTROL | BLOCKED: C01/C02 not implemented; no SIM in the gateway phone |
 | G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call; third line missing |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented |
@@ -145,16 +147,17 @@
    - ADR-0005 and ADR-0007: design accepted (2026-12-04, D15). Nothing more to decide there now.
    - Keep both phones connected to the Mac. The screens were not locked or turned off (your instruction); a
      locked-screen / Doze run of the LK1 session needs your go-ahead.
-   - **The revision 2 device run, with you (about 20 minutes):** both apps of f68ade2 (QR only, install binding, zeroization; TR #120) are built on the Mac and not
-     installed. When you say you are at the phones and free: I install them (this deletes the iPhone's current
-     pairing), run the automatic QR-only checks (R0–R8, about 12 minutes, no touching the phones), then the reinstall
-     run (J0–J6), in which you pair twice by scanning the QR (no code to compare) and allow the Bluetooth and camera
-     prompts after the reinstall. Until then nothing on the phones is changed (D15).
+   - The revision 2 device runs were done with you on 2026-12-04 (TR #121, #122, both PASS); the f68ade2 apps are
+     installed and the phones are left unpaired (pair again by the QR when you want them paired).
+   - **To decide for G1:** accept or not the ADR-0005 residual (the `snow` library does not wipe its own key state,
+     TOB-SNOW-8; options in ADR-0005 item 5); and whether the builds may run as GitHub Actions jobs (item 1's CI job;
+     it uses the repository's Actions minutes). Optional: a real backup / restore / transfer run (needs your accounts
+     and, for a transfer, a second phone of each kind).
    - A SIM in the gateway phone, when you decide. Until then SMS/call/audio code is built and host-tested only.
 2. **Next tasks (BACKLOG "Plan"):**
-   - **B02 (owner's conditions, D15/D16):** the revision 2 device runs with the owner (QR-only QA R0–R8, reinstall
-     run 2 J0–J6); backup, restore on the same phone and transfer to a new phone reported separately; the owner's
-     decision on the zeroization residual inside `snow` (ADR-0005 item 5). Done on the host: the `snow` lock and
+   - **B02 (owner's conditions, D15/D16):** the revision 2 device runs **done** (TR #121, #122); backup, same-phone
+     restore and new-phone transfer reported separately (not run); open: the owner's decision on the zeroization
+     residual inside `snow` (ADR-0005 item 5) and item 1's CI job. Done on the host: the `snow` lock and
      advisories, the audit report, zeroization of our own copies, explicit close, the PSK from `SecureRandom` (TR #118,
      #119).
    - **B02 pairing:** the

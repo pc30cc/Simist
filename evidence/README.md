@@ -60,9 +60,16 @@ Device records so far:
 - `EV-B02-IOSREINSTALL-1.json` (the iPhone app uninstalled and installed again on 522d534: the old pairing was gone at
   the first launch, the debug opt-in ran only on the iPhone without a record, a person paired again; gap: the log does
   not show whether the app or iOS removed the Keychain item).
+- `EV-B02-IOSREINSTALL-2.json` (ADR-0007 revision 2 on f68ade2, with the owner, cases J0–J6: 7 of 7 PASS; after an
+  uninstall and install the app's own install check found the old Keychain item without an install id and deleted
+  it, a second launch found none; the owner paired by the QR alone before and after, no code, no button; both
+  reconnected from stored trust after a restart).
+- `EV-B02-QRONLY-1.json` (the QR-only pairing QA run on f68ade2, hands off, cases R0–R8: 9 of 9 PASS; FLAG_SECURE;
+  consumed, expired, cancelled and wrong QRs refused with nothing stored; no confirm switch exists; unpair closes the
+  session; leak check 0).
 
-None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` is the person-run pairing that G1 needs, but G1
-stays BLOCKED until its other conditions are met (docs/STATE.md).
+None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` (revision 1) and `EV-B02-IOSREINSTALL-2` (revision 2) are the
+person-run pairings that G1 needs, but G1 stays BLOCKED until its other conditions are met (docs/STATE.md).
 
 `host/<date>-<commit>/` holds machine-readable **host** (Linux container) results produced by
 `scripts/host-evidence.sh` and `scripts/mutation-smoke.sh`:
