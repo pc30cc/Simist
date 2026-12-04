@@ -1,4 +1,4 @@
-// Adapted from Tether 1.3.3 (MIT, via 2tell-old b5998b5): android/app/src/main/java/app/twotell/audio/HelperBridge.kt
+// Adapted from Tether 1.3.3 (MIT, d1f97d3; same code as 2tell-old b5998b5): android/app/src/main/java/app/tether/audio/HelperBridge.kt
 package com.example.simcompanion.gateway.lab
 
 import android.util.Log

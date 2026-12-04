@@ -1,4 +1,4 @@
-// Adapted from Tether 1.3.3 (MIT, via 2tell-old b5998b5): android/helper/src/main/java/app/twotell/helper/HelperAuth.kt
+// Adapted from Tether 1.3.3 (MIT, d1f97d3; same code as 2tell-old b5998b5): android/helper/src/main/java/app/tether/helper/HelperAuth.kt
 package com.example.simcompanion.lab.helper
 
 import java.io.DataInputStream

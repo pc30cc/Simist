@@ -11,8 +11,8 @@ import kotlin.math.sqrt
  * it is insensitive to gain (energies are ratios), tolerant of additive noise (a ratio, not an absolute level), and
  * finds the phrase at any offset within the search window.
  *
- * The Goertzel single-bin estimator is adapted from Tether 1.3.3 (MIT, via 2tell-old b5998b5):
- * android/helper/src/main/java/app/twotell/helper/CallAudio.kt (goertzel). Everything else here is new lab code.
+ * The Goertzel single-bin estimator is adapted from Tether 1.3.3 (MIT, d1f97d3; same code as 2tell-old b5998b5):
+ * android/helper/src/main/java/app/tether/helper/CallAudio.kt (goertzel). Everything else here is new lab code.
  */
 object ToneDetector {
     data class Score(

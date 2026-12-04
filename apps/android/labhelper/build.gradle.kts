@@ -9,7 +9,7 @@
 // the APK's CLASSPATH. scripts/check-lab-isolation.sh enforces that none of it (and none of the hidden-API names it
 // reaches by reflection) ever reaches the `development`/production variants.
 //
-// Adapted from Tether 1.3.3 (MIT, via 2tell-old b5998b5): android/helper/build.gradle.kts.
+// Adapted from Tether 1.3.3 (MIT, d1f97d3; same code as 2tell-old b5998b5): android/helper/build.gradle.kts.
 // Applied by id (no version): the Android Gradle plugin is already on the build classpath from :app
 // (com.android.application, same artifact). AGP 9 has built-in Kotlin support, so no Kotlin plugin is applied here —
 // exactly as :app does it. This avoids adding aliases to gradle/libs.versions.toml, which this workstream does not own.

@@ -66,7 +66,8 @@ and anything that turns debugging on (FORBIDDEN).
   logs carry events/states/counts and detector scores only.
 
 ### 2.5 Reuse (D18)
-- Adapted from Tether 1.3.3 (MIT, via 2tell-old b5998b5); each adapted file carries the header naming its original, and
+- Adapted from Tether 1.3.3 (MIT, public upstream d1f97d3; same code as 2tell-old b5998b5 per comparison §1 — the
+  coordinator's convention). Each adapted file carries the header naming its original tether path, and
   `THIRD_PARTY_NOTICES` lists them and keeps the MIT notice. New (no Tether code): `PeerUid`, `SynthPhrase`, the
   detector scoring, `LabCallAudioPort`, `LabActivity`.
 
