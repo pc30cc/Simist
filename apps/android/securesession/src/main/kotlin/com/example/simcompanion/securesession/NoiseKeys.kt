@@ -104,10 +104,13 @@ class InMemoryNoiseKeyring(
 class GatewayNoiseKeyring(
     private val localPrivate: ByteArray,
     val window: PairingWindow,
+    /** The companion's static key from the stored trust, if this gateway is already paired. */
+    pinnedPeer: ByteArray? = null,
     private val onWindowChange: (PairingWindow.State) -> Unit = {},
 ) : NoiseKeyring {
+    /** The companion's static key: from a pairing whose message 3 opened, or from the stored trust at start. */
     @Volatile
-    var pinnedPeer: ByteArray? = null
+    var pinnedPeer: ByteArray? = pinnedPeer?.copyOf()
         private set
 
     private var reported: PairingWindow.State? = null
@@ -169,9 +172,11 @@ class GatewayNoiseKeyring(
 class CompanionNoiseKeyring(
     private val localPrivate: ByteArray,
     val attempt: PairingAttempt,
+    /** The gateway's static key from the stored trust, if this companion is already paired. */
+    pinnedPeer: ByteArray? = null,
 ) : NoiseKeyring {
     @Volatile
-    var pinnedPeer: ByteArray? = null
+    var pinnedPeer: ByteArray? = pinnedPeer?.copyOf()
         private set
 
     /** The gateway key of the PAIRING in progress: pinned at confirmation, whatever the attempt holds by then. */

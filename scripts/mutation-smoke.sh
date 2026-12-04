@@ -69,6 +69,15 @@ MUTATIONS=(
   "S14|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|return value == 0 ? out : nil|return out|swift_suite"
   # ... or the reference derives the confirmation code from other bytes of the handshake hash.
   "P4|packages/test-vectors/generator/gen_pairing_vectors.py|handshake_hash[16:20]|handshake_hash[12:16]|vector_check"
+  # The driver logs a confirmation code at the handshake's end, before key confirmation (device run on d2b9f07, P5) ...
+  "K14|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|                pendingCode = result.session.confirmationCode|                pendingCode = result.session.confirmationCode; result.session.confirmationCode?.let { diag(\"pairing confirmation code \$it\") }|kotlin_suite"
+  "S15|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            pendingCode = s.confirmationCode|            pendingCode = s.confirmationCode; if let c = s.confirmationCode { diag(\"pairing confirmation code \\(c)\") }|swift_suite"
+  # ... the pairing state machine stores the peer at key confirmation, before the user compared the codes ...
+  "K15|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingFlow.kt|CODE.matches(e.code) -> PairingState.VERIFYING_PEER to emptyList()|CODE.matches(e.code) -> PairingState.VERIFYING_PEER to listOf(PairingAction.PERSIST_PEER)|kotlin_suite"
+  "S16|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|where isCode(c): return (.verifyingPeer, [])|where isCode(c): return (.verifyingPeer, [.persistPeer])|swift_suite"
+  # ... or a stored trust record with unknown flag bits is accepted (decoding must be fail-closed).
+  "K16|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/TrustRecord.kt|if (flags and FLAG_PEER.inv() != 0) return null||kotlin_suite"
+  "S17|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|let role = Role(rawValue: b[1]), b[2] & ~flagPeer == 0 else|let role = Role(rawValue: b[1]) else|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

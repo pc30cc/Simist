@@ -180,6 +180,29 @@ class PairingKeyringTest {
     }
 
     @Test
+    fun keyringsRestartedFromStoredPinsReconnectWithoutAWindowAndRefuseOtherKeys() {
+        val companionKeys = generateStaticKeypair()
+        val co = CompanionNoiseKeyring(companionKeys.privateKey, PairingAttempt { now }.also { assertTrue(it.scan(gateway.openWindow().encode()) is PairingDecodeResult.Ok) })
+        runAndConfirm(co, gateway)
+        assertArrayEquals(companionKeys.publicKey, gateway.pinnedPeer)
+        assertArrayEquals(gatewayKeys.publicKey, co.pinnedPeer)
+        // Both apps restart from their stored trust records: keys and pins only, no window, no scanned QR.
+        val gw2 = GatewayNoiseKeyring(gatewayKeys.privateKey, PairingWindow(gatewayKeys.publicKey, { now }, { n -> ByteArray(n).also(rng::nextBytes) }), gateway.pinnedPeer)
+        val co2 = CompanionNoiseKeyring(companionKeys.privateKey, PairingAttempt { now }, co.pinnedPeer)
+        assertEquals(NoiseMode.RECONNECT, co2.initiatorMode())
+        val x = run(co2, gw2)
+        assertTrue(x.companion is HandshakeResult.Success, "${x.companion}")
+        assertTrue(x.gateway is HandshakeResult.Success, "${x.gateway}")
+        assertNull(x.gateway.session().confirmationCode)
+        // A companion with another key, even one that knows the gateway's public key, is refused.
+        val stranger = CompanionNoiseKeyring(generateStaticKeypair().privateKey, PairingAttempt { now }, gatewayKeys.publicKey)
+        assertTrue(run(stranger, gw2).gateway is HandshakeResult.Failure)
+        // The gateway unpairs: the stored companion is refused from then on.
+        gw2.unpair()
+        assertEquals(HandshakeResult.Failure("cannot run RECONNECT"), run(co2, gw2).gateway)
+    }
+
+    @Test
     fun aReconnectHasNoConfirmationCode() {
         val co = companion(gateway.openWindow().encode())
         runAndConfirm(co, gateway)
