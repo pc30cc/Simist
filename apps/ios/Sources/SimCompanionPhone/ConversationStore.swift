@@ -94,6 +94,7 @@ public final class ConversationStore {
     /// Upper bounds, so a long history cannot grow memory without limit; the oldest are dropped first.
     public static let maxMessages = 5_000
     public static let maxCallLog = 500
+    public static let maxContacts = 5_000
     static let maxRemembered = 256
 
     public private(set) var messages: [UInt64: SCv1_SmsMessage] = [:]
@@ -102,6 +103,10 @@ public final class ConversationStore {
     /// Missed calls the gateway reported while the link was up (newest last; also in the call log after a sync).
     public private(set) var missedCalls: [SCv1_MissedCall] = []
     private var noticedCalls: [Data] = []
+    /// The Android phone's contacts (`contacts_page`), by gateway id. Memory only, never logged.
+    public private(set) var contacts: [UInt64: SCv1_Contact] = [:]
+    /// `PhoneFormat.matchKey` of each stored number → the contact's name.
+    private var names: [String: String] = [:]
 
     public init() {}
 
@@ -139,6 +144,12 @@ public final class ConversationStore {
                     callLog[k] = nil
                 }
             }
+        case .contactsPage(let p)?:
+            for c in p.contacts { contacts[c.id] = c }
+            if contacts.count > Self.maxContacts {
+                for k in contacts.keys.sorted().prefix(contacts.count - Self.maxContacts) { contacts[k] = nil }
+            }
+            reindexNames()
         case .missedCall(let m)?:
             guard !noticedCalls.contains(m.callRef) else { return [] }
             noticedCalls.append(m.callRef)
@@ -214,8 +225,50 @@ public final class ConversationStore {
     /// The call log, newest first.
     public var recents: [SCv1_CallLogEntry] { callLog.values.sorted(by: Self.olderEntry).reversed() }
 
+    // MARK: Contacts
+
+    /// The name the Android phone's contacts give [number], if one matches (same last ten digits).
+    public func name(for number: String) -> String? {
+        guard !number.isEmpty else { return nil }
+        return names[PhoneFormat.matchKey(number)]
+    }
+
+    /// Contacts for the list: starred first, then by name.
+    public var contactList: [SCv1_Contact] {
+        contacts.values.sorted {
+            if $0.starred != $1.starred { return $0.starred }
+            let a = Self.title($0), b = Self.title($1)
+            return a.localizedCaseInsensitiveCompare(b) == .orderedAscending || (a == b && $0.id < $1.id)
+        }
+    }
+
+    /// The contact's name, else its organization, else its first number.
+    public static func title(_ c: SCv1_Contact) -> String {
+        if !c.displayName.isEmpty { return c.displayName }
+        if !c.organization.isEmpty { return c.organization }
+        return c.phones.first?.number ?? ""
+    }
+
+    /// A stored number without its pause / extension part (`,` or `;` and what follows), as it is dialled.
+    public static func dialPart(_ stored: String) -> String {
+        String(stored.split(whereSeparator: { $0 == "," || $0 == ";" }).first ?? "")
+    }
+
+    private func reindexNames() {
+        names.removeAll()
+        for c in contacts.values.sorted(by: { $0.id < $1.id }) {
+            let t = Self.title(c)
+            for ph in c.phones {
+                let key = PhoneFormat.matchKey(Self.dialPart(ph.number))
+                if key.hasPrefix("n:"), key.count > 2, names[key] == nil { names[key] = t }
+            }
+        }
+    }
+
     /// Unpair or "delete local data": everything goes.
     public func clear() {
+        contacts.removeAll()
+        names.removeAll()
         messages.removeAll()
         outgoing.removeAll()
         callLog.removeAll()

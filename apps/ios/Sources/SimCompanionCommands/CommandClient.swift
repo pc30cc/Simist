@@ -254,8 +254,10 @@ public final class CommandClient {
     }
 
     /// Asks for one page of [dataset] from the stored cursor (not journaled; answers are correlated).
+    /// [sinceMs] (WS-I, additive): `min_timestamp_ms`, the gateway wall-clock time before which SMS and call-log rows
+    /// are skipped (0 = no lower bound; contacts ignore it).
     @discardableResult
-    public func requestSync(_ dataset: SCv1_SyncDataset, pageSize: UInt32 = 50) -> Bool {
+    public func requestSync(_ dataset: SCv1_SyncDataset, pageSize: UInt32 = 50, sinceMs: UInt64 = 0) -> Bool {
         guard connected, let send else { return false }
         let feature: SCv1_CatalogueFeature = dataset == .sms ? .smsSync : dataset == .callLog ? .callLogSync : .contactsSync
         guard serves(feature) else { return false }
@@ -263,6 +265,7 @@ public final class CommandClient {
         r.dataset = dataset
         r.cursor = cursors[dataset] ?? Data()
         r.pageSize = min(max(1, pageSize), UInt32(CatalogueLimits.maxPageItems))
+        if dataset != .contacts { r.minTimestampMs = sinceMs }
         var id = Data()
         let ok = send { e in
             id = e.messageID
