@@ -30,6 +30,8 @@ targets:
         product: SimCompanionCommands
       - package: SimCompanionKit
         product: SimCompanionPhone
+      - package: SimCompanionKit
+        product: SimCompanionMedia
       - package: SimCompanionSecure
         product: SimCompanionSecure
     settings:

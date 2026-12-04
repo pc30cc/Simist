@@ -274,3 +274,52 @@ private final class ClientWorld {
         for s in all { #expect(s.key.hasPrefix("messages.status.")) }
     }
 }
+
+@Suite struct ContactsTests {
+    private func contactsPage(_ cs: [SCv1_Contact]) -> SCv1_Envelope {
+        var p = SCv1_ContactsPage()
+        p.contacts = cs
+        p.nextCursor = Data([1])
+        var e = SCv1_Envelope()
+        e.contactsPage = p
+        return e
+    }
+
+    private func contact(_ id: UInt64, _ name: String, _ numbers: [String], starred: Bool = false) -> SCv1_Contact {
+        var c = SCv1_Contact()
+        c.id = id
+        c.displayName = name
+        c.starred = starred
+        c.phones = numbers.map { n in
+            var ph = SCv1_ContactPhone()
+            ph.number = n
+            ph.type = .mobile
+            return ph
+        }
+        return c
+    }
+
+    @Test func namesResolveAcrossNotationsAndPauses() {
+        let s = ConversationStore()
+        s.observe(contactsPage([contact(1, "Example Person", ["+1 000 000 0001"]), contact(2, "Office Example", ["0000000002,123"])]),
+                  authenticated: true)
+        #expect(s.name(for: "0000000001") == "Example Person")
+        #expect(s.name(for: "+10000000002") == "Office Example")
+        #expect(s.name(for: "+10000000009") == nil)
+        #expect(s.name(for: "") == nil)
+    }
+
+    @Test func listIsStarredFirstThenByNameAndUnauthenticatedPagesAreIgnored() {
+        let s = ConversationStore()
+        s.observe(contactsPage([contact(1, "Zed Example", ["1"])]), authenticated: false)
+        #expect(s.contacts.isEmpty)
+        s.observe(contactsPage([contact(1, "Bea Example", ["+10000000001"]), contact(2, "Zed Example", ["+10000000002"], starred: true),
+                                contact(3, "Adam Example", ["+10000000003"])]), authenticated: true)
+        #expect(s.contactList.map(\.id) == [2, 3, 1])
+        // A later page updates a contact by id.
+        s.observe(contactsPage([contact(3, "Adam Renamed", ["+10000000003"])]), authenticated: true)
+        #expect(s.name(for: "+10000000003") == "Adam Renamed")
+        s.clear()
+        #expect(s.contacts.isEmpty && s.name(for: "+10000000003") == nil)
+    }
+}

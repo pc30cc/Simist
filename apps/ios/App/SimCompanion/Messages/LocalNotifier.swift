@@ -25,18 +25,18 @@ final class LocalNotifier {
         }
     }
 
-    func post(_ notice: PhoneNotice) {
+    /// [title]: the contact's name or the formatted number (resolved by the caller from the Android phone's contacts).
+    func post(_ notice: PhoneNotice, title: String) {
         let content = UNMutableNotificationContent()
+        content.title = title
         switch notice {
-        case .message(_, let address, let body):
-            content.title = address.isEmpty ? String(localized: "messages.notification.unknown_sender")
-                                             : PhoneFormat.display(address)
-            content.body = MessageText.preview(body, maxCharacters: 160)
+        case .message(_, _, let body):
+            // As Tether: the text without its formatting markers.
+            content.body = MessageText.preview(MessageText.plain(body), maxCharacters: 160)
             content.threadIdentifier = "messages"
             content.sound = .default
-        case .missedCall(_, let number):
-            content.title = String(localized: "calls.notification.missed")
-            content.body = number.isEmpty ? String(localized: "calls.unknown_number") : PhoneFormat.display(number)
+        case .missedCall:
+            content.body = String(localized: "calls.notification.missed")
             content.threadIdentifier = "missed-calls"
         }
         let request = UNNotificationRequest(identifier: notice.identifier, content: content, trigger: nil)

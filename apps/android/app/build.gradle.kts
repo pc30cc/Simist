@@ -36,6 +36,27 @@ android {
             versionNameSuffix = "-dev"
             buildConfigField("boolean", "LINK_TEST_ENABLED", "true")
         }
+        // LAB-001 only (ADR-0006 R9, D04): a separate, isolated flavor for the debugging-assisted call-audio
+        // investigation on the owner's test phones. Its own application-id suffix (.lab) so it installs beside the
+        // development build; debug signing only (the `lab` + `release` variant is disabled below — no release, never a
+        // store build). src/lab/** holds the helper bridge (connect-only, no self-ADB) and the lab screen; the
+        // :labhelper classes are packed in through labImplementation so app_process can load them off the APK.
+        create("lab") {
+            dimension = "channel"
+            applicationIdSuffix = ".lab"
+            versionNameSuffix = "-lab"
+            buildConfigField("boolean", "LINK_TEST_ENABLED", "false")
+        }
+    }
+
+    // The `lab` flavor is debug-only: refuse to produce any release variant of it (LAB-001 Isolation: never a store
+    // build, debug signing only). development/production release variants are unaffected.
+    androidComponents {
+        beforeVariants(selector().all()) { variant ->
+            if (variant.productFlavors.any { it.second == "lab" } && variant.buildType == "release") {
+                variant.enable = false
+            }
+        }
     }
 
     buildTypes {
@@ -84,6 +105,11 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.zxing.core) // gateway pairing QR (ADR-0007); Apache-2.0
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // LAB-001: the shell-uid helper classes, packed only into the `.lab` flavor (never development/production). The
+    // lab app does not call them in-process (they run as the shell uid via app_process); it needs HelperAuth/Frames to
+    // talk to the running helper over the loopback socket, and the classes must be in the APK dex for app_process.
+    "labImplementation"(project(":labhelper"))
 
     // WS-T telephony tests. Pinned here rather than in the shared version catalogue (owned by the coordinator, see
     // docs/workstreams/WS-T.md open questions). Test-only, never shipped.

@@ -95,14 +95,15 @@ Comparison and verdicts: `docs/product/2tell-old-comparison.md`; rules and file 
   2tell-old". Three sessions started (rules and ownership in `docs/workstreams/README.md`):
   - **WS-I** (`claude/ws-i-calls-messages`): iPhone CallKit controller, local notifications for SMS and missed calls,
     messages, dialer/recents, in-call and USSD screens over the command client; 2tell's pure phone helpers adopted.
-    Development UI (D17 later).
+    Development UI (D17 later). **Merged**: round 1 8872a74 (TR #145), round 2 "exactly like 2tell-old" c63f9a0 (TR #149).
   - **WS-M** (`claude/ws-m-lab-helper`): the LAB-001 helper adopted from 2tell into a `:labhelper` module run as the
     shell uid and a `lab` flavor (`.lab`) with the helper bridge, started from the Mac over USB adb only (no
     self-ADB, no debugging turned on by the app, no audio stored); synthetic phrase detector; isolation check; H2–H5
-    scripts (D04). Device runs need a live call and a consenting third line.
+    scripts (D04). Device runs need a live call and a consenting third line. **Merged** into main b0ecb17 (TR #147;
+    lab app id corrected to `com.example.simcompanion.gateway.lab` at merge).
   - **WS-A** (`claude/ws-a-media`): MF1 media frames on the L2CAP media channel, Opus (libopus, Concentus,
     MediaCodec), jitter buffer with loss concealment, iPhone audio engine for CallKit, gateway media pump. Host
-    tests only; never G2-MEDIA evidence.
+    tests only; never G2-MEDIA evidence. **Merged** into main eaf76a6 (TR #148).
   - Coordinator: review, merge, glue (CallKit `didActivate` → audio engine; lab bridge → `CallAudioPort`; MF1 over
     the wired L2CAP media channel), Mac builds, device runs with the owner (SIM and third line needed for calls).
 - **Merged 2026-12-04** (TR #123–#125): WS-P (7528ddb) and WS-T (41e2d5f) on `main` after review; the merged tree passes

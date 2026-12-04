@@ -406,5 +406,72 @@
       "ALREADY_USED",
       "EXPIRED"
     ]
+  },
+  "media": {
+    "$comment": "MF1 media frames (FRAMING.md section 7, WS-A, PROPOSED): one MF1 frame is one record on the LF1/LS1 channel `media` (l2cap.purposes.media). Host-tested only; no value here is evidence for G2-MEDIA. opus and jitter values are PROPOSED application defaults; jitter values count 20 ms frames, 'pulls' are playout ticks of one frame.",
+    "frame_format": "MF1",
+    "version": 1,
+    "header_bytes": 12,
+    "byte_order": "big",
+    "min_payload_bytes": 1,
+    "max_payload_bytes": 1275,
+    "timestamp_hz": 48000,
+    "codecs": {
+      "opus": 1
+    },
+    "streams": {
+      "downlink": 1,
+      "uplink": 2
+    },
+    "flag_discontinuity": 1,
+    "reserved_flag_mask": 254,
+    "frame_errors": [
+      "TOO_SHORT",
+      "BAD_VERSION",
+      "UNKNOWN_CODEC",
+      "RESERVED_FLAGS",
+      "BAD_STREAM",
+      "WRONG_STREAM",
+      "EMPTY_PAYLOAD",
+      "PAYLOAD_TOO_LONG",
+      "LENGTH_MISMATCH"
+    ],
+    "opus": {
+      "sample_rate_hz": 16000,
+      "channels": 1,
+      "frame_ms": 20,
+      "frame_samples": 320,
+      "timestamp_ticks_per_frame": 960,
+      "application": "VOIP",
+      "bitrate_bps": 32000,
+      "complexity": 5,
+      "inband_fec": true,
+      "expected_packet_loss_percent": 10,
+      "dtx": false,
+      "max_decoded_samples": 1920
+    },
+    "jitter": {
+      "initial_target_frames": 3,
+      "min_target_frames": 2,
+      "max_target_frames": 10,
+      "capacity_frames": 50,
+      "max_conceal_frames": 5,
+      "drift_slack_frames": 2,
+      "drift_window_pulls": 50,
+      "shrink_after_pulls": 500
+    },
+    "push_results": [
+      "ACCEPTED",
+      "RESET",
+      "LATE",
+      "DUPLICATE"
+    ],
+    "pull_actions": [
+      "BUFFERING",
+      "PLAY",
+      "FEC",
+      "PLC",
+      "STRETCH"
+    ]
   }
 }

@@ -291,6 +291,18 @@ struct CommandClientTests {
         #expect(w.client.needsSync.contains(.sms))
     }
 
+    @Test func syncSinceSetsTheLowerTimeBoundForSmsAndCallLogOnly() {
+        let w = World(features: [.smsSync, .callLogSync, .contactsSync])
+        #expect(w.client.requestSync(.sms, sinceMs: 1_700_000_000_000))
+        #expect(w.link.sent.last!.syncRequest.minTimestampMs == 1_700_000_000_000)
+        #expect(w.client.requestSync(.callLog, sinceMs: 5))
+        #expect(w.link.sent.last!.syncRequest.minTimestampMs == 5)
+        #expect(w.client.requestSync(.sms))
+        #expect(w.link.sent.last!.syncRequest.minTimestampMs == 0) // default: no lower bound, as before
+        #expect(w.client.requestSync(.contacts, sinceMs: 5))
+        #expect(w.link.sent.last!.syncRequest.minTimestampMs == 0) // contacts have no time bound
+    }
+
     @Test func anInvalidCursorRestartsFromTheBeginning() {
         let w = World()
         #expect(w.client.requestSync(.sms))

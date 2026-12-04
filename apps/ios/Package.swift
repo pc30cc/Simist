@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "SimCompanionCore", targets: ["SimCompanionCore"]),
         .library(name: "SimCompanionCommands", targets: ["SimCompanionCommands"]),
         .library(name: "SimCompanionPhone", targets: ["SimCompanionPhone"]),
+        .library(name: "SimCompanionMedia", targets: ["SimCompanionMedia"]),
     ],
     dependencies: [
         // Exact pin (docs/toolchain-lock.md). Generated code in Sources/SimCompanionProtocol/Generated
@@ -31,6 +32,18 @@ let package = Package(
         // The iPhone's calls and messages logic (WS-I): number and text helpers, the conversation store, the CallKit
         // plan, sync pacing. Pure and Linux-testable; CallKit, notifications and SwiftUI stay in App/.
         .target(name: "SimCompanionPhone", dependencies: ["SimCompanionProtocol", "SimCompanionCommands"]),
+        // libopus 1.5.2 (BSD-3-Clause, COPYING kept), vendored from 2tell-old b5998b5: floating point, no assembly
+        // (config/config.h). All 201 .c/.h files are byte-identical to the upstream opus-1.5.2.tar.gz (sha256 65c1d2f7…,
+        // TEST_RESULTS #148); config/config.h and include/copus_shim.h are ours. Builds on Linux and in Xcode. WS-A, FRAMING.md 7.4.
+        .target(name: "COpus", path: "Sources/COpus", exclude: ["COPYING", ".gitattributes"], publicHeadersPath: "include",
+                cSettings: [.headerSearchPath("config"), .headerSearchPath("celt"), .headerSearchPath("silk"),
+                            .headerSearchPath("silk/float"), .headerSearchPath("src"), .define("HAVE_CONFIG_H")],
+                linkerSettings: [.linkedLibrary("m", .when(platforms: [.linux]))]),
+        // The companion's media path (WS-A): MF1 frames, jitter buffer, Opus on libopus, the call media pipeline.
+        // Platform audio (AVAudioEngine, AVAudioSession) is in App/SimCompanion/Audio, built only by Xcode.
+        .target(name: "SimCompanionMedia", dependencies: ["COpus"]),
+        // Cross-language Opus fixtures (scripts/media-cross-test.sh). Test tool, never linked into the app.
+        .executableTarget(name: "sc-opus-tool", dependencies: ["SimCompanionMedia"]),
         // Test support (not a product, never linked into the app): SF1 semantic form used by
         // the vector tests and by the differential tool (scripts/differential-test.sh).
         .target(
@@ -44,5 +57,6 @@ let package = Package(
         .testTarget(name: "SimCompanionCommandsTests", dependencies: ["SimCompanionCommands", "SimCompanionProtocol"]),
         .testTarget(name: "SimCompanionPhoneTests",
                     dependencies: ["SimCompanionPhone", "SimCompanionCommands", "SimCompanionProtocol"]),
+        .testTarget(name: "SimCompanionMediaTests", dependencies: ["SimCompanionMedia"]),
     ]
 )

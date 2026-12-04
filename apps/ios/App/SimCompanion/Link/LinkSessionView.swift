@@ -75,6 +75,7 @@ struct LinkSessionView: View {
             }
             .navigationTitle(Text("linksession.title"))
         }
+        .modifier(CallScreenPresenter(phone: model.phone)) // WS-I: the full-screen call view and its return banner
         .sheet(isPresented: $scanning) {
             PairingScannerView(onText: { text in
                 scanning = false

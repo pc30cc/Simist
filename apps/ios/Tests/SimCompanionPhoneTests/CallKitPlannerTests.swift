@@ -54,17 +54,20 @@ private func noDial(_: Data) -> OperationPhase? { nil }
         #expect(handle.isEmpty)
     }
 
-    @Test func callsNotRingingHereAreNeverReported() {
-        var p = CallKitPlanner(newUUID: UUIDs().next)
-        // Up after a reconnect, started on the Android phone, or an emergency call.
+    @Test func callsUpOnTheAndroidPhoneAreMirroredAsStartedCalls() {
+        let ids = UUIDs()
+        var p = CallKitPlanner(newUUID: ids.next)
         var e = call(refB, .ringingIn, rev: 1)
         e.emergency = true
-        let now = [refA: call(refA, .active, rev: 3, actions: [.end]),
-                   Data(repeating: 9, count: 12): call(Data(repeating: 9, count: 12), .dialing, rev: 1, direction: .outgoing),
-                   refB: e]
-        #expect(p.update(calls: now, dialPhase: noDial).isEmpty)
-        // Even when it later shows another state, an unmanaged call stays out of CallKit.
-        #expect(p.update(calls: [refA: call(refA, .held, rev: 4)], dialPhase: noDial).isEmpty)
+        let steps = p.update(calls: [refA: call(refA, .active, rev: 3, actions: [.end, .hold]), refB: e], dialPhase: noDial)
+        // An emergency call never goes to CallKit; the live call is shown as a started call (nothing is dialled).
+        guard case .mirrorStart(let u, let handle)? = steps.first, steps.count == 1 else { Issue.record("\(steps)"); return }
+        #expect(handle == numberA)
+        #expect(p.isMirroredStart(u))
+        // Progress waits for CallKit's start action, then is replayed.
+        #expect(p.update(calls: [refA: call(refA, .active, rev: 4, actions: [.end, .hold])], dialPhase: noDial).isEmpty)
+        #expect(p.startPerformed(u) == [.reportOutgoingConnecting(u), .reportOutgoingConnected(u)])
+        #expect(p.userAction(.end, uuid: u) == .send([.end(refA)]))
     }
 
     @Test func outgoingCallBindsByOperationAndReportsProgress() {
@@ -115,8 +118,8 @@ private func noDial(_: Data) -> OperationPhase? { nil }
         #expect(p.userAction(.dtmf("1"), uuid: u) == .fail)
         #expect(p.userAction(.answer, uuid: UUID()) == .fail)
         steps = p.update(calls: [refA: call(refA, .active, rev: 2, actions: [.end, .hold, .dtmf])], dialPhase: noDial)
-        #expect(steps.isEmpty)
-        #expect(p.userAction(.answer, uuid: u) == .fail)
+        #expect(steps.isEmpty) // answered in CallKit: no mirrored answer
+        #expect(p.userAction(.answer, uuid: u) == .fulfill) // already active
         #expect(p.userAction(.setHeld(true), uuid: u) == .send([.hold(refA)]))
         #expect(p.userAction(.setHeld(false), uuid: u) == .fulfill) // already active
         #expect(p.userAction(.dtmf("12#"), uuid: u) == .send([.dtmf(refA, "1"), .dtmf(refA, "2"), .dtmf(refA, "#")]))
@@ -128,14 +131,16 @@ private func noDial(_: Data) -> OperationPhase? { nil }
         #expect(p.update(calls: [:], dialPhase: noDial).isEmpty)
     }
 
-    @Test func anIncomingCallAnsweredOnTheAndroidPhoneLeavesCallKit() {
+    @Test func anAnswerOnTheAndroidPhoneIsMirroredIntoCallKit() {
         var p = CallKitPlanner()
         guard case .reportIncoming(let u, _)? = p.update(calls: [refA: call(refA, .ringingIn, rev: 1, actions: [.answer])],
                                                           dialPhase: noDial).first else { Issue.record("no report"); return }
-        #expect(p.update(calls: [refA: call(refA, .active, rev: 2, actions: [.end])], dialPhase: noDial)
-                == [.reportEnded(u, .answeredElsewhere)])
-        #expect(p.update(calls: [refA: call(refA, .held, rev: 3)], dialPhase: noDial).isEmpty)
-        #expect(p.uuid(for: refA) == nil)
+        #expect(p.update(calls: [refA: call(refA, .active, rev: 2, actions: [.end, .hold])], dialPhase: noDial) == [.mirrorAnswer(u)])
+        // CallKit's answer action for it comes back: nothing is sent.
+        #expect(p.userAction(.answer, uuid: u) == .fulfill)
+        #expect(p.update(calls: [refA: call(refA, .held, rev: 3, actions: [.unhold])], dialPhase: noDial) == [.requestHeld(u, true)])
+        #expect(p.userAction(.setHeld(true), uuid: u) == .fulfill)
+        #expect(p.uuid(for: refA) == u)
     }
 
     @Test func endWhileRingingRejects() {
@@ -160,30 +165,63 @@ private func noDial(_: Data) -> OperationPhase? { nil }
         #expect(p.update(calls: [refA: call(refA, .active, rev: 4, actions: [.hold])], dialPhase: noDial) == [.requestHeld(u, false)])
     }
 
-    @Test func endReasons() {
-        let cases: [(SCv1_DisconnectCause, CallEndReason)] = [(.missed, .unanswered), (.answeredElsewhere, .answeredElsewhere),
-                                                             (.rejected, .declinedElsewhere), (.local, .declinedElsewhere),
-                                                             (.busy, .failed), (.error, .failed), (.remote, .remoteEnded),
-                                                             (.canceled, .unanswered), (.other, .remoteEnded)]
-        for (cause, reason) in cases {
+    @Test func endReasonsFollowTether() {
+        // An incoming call that ends while ringing here was not answered (whoever ended it), unless answered elsewhere.
+        for (cause, reason) in [(SCv1_DisconnectCause.missed, CallEndReason.unanswered), (.rejected, .unanswered),
+                                (.local, .unanswered), (.answeredElsewhere, .answeredElsewhere)] {
             var p = CallKitPlanner()
             guard case .reportIncoming(let u, _)? = p.update(calls: [refA: call(refA, .ringingIn, rev: 1)], dialPhase: noDial).first
             else { Issue.record("no report"); continue }
             p.noteEnded(refA, cause: cause)
             #expect(p.update(calls: [:], dialPhase: noDial) == [.reportEnded(u, reason)], "\(cause)")
         }
+        // An answered call: busy / congestion / error fail it, anything else is ended by the far end.
+        for (cause, reason) in [(SCv1_DisconnectCause.busy, CallEndReason.failed), (.error, .failed), (.congestion, .failed),
+                                (.remote, .remoteEnded), (.local, .remoteEnded), (.other, .remoteEnded)] {
+            var p = CallKitPlanner()
+            guard case .reportIncoming(let u, _)? = p.update(calls: [refA: call(refA, .ringingIn, rev: 1, actions: [.answer])],
+                                                              dialPhase: noDial).first else { Issue.record("no report"); continue }
+            _ = p.userAction(.answer, uuid: u)
+            _ = p.update(calls: [refA: call(refA, .active, rev: 2)], dialPhase: noDial)
+            p.noteEnded(refA, cause: cause)
+            #expect(p.update(calls: [:], dialPhase: noDial) == [.reportEnded(u, reason)], "\(cause)")
+        }
     }
 
-    @Test func aLostSessionEndsEveryCallAndTheyAreNotReportedAgain() {
+    @Test func aDialNotFollowedByACallEndsAfterTheWatchdog() {
         var p = CallKitPlanner()
+        let u = UUID()
+        p.outgoingStarted(u, operation: Data(repeating: 3, count: 16), nowMs: 1_000)
+        #expect(p.update(calls: [:], dialPhase: { _ in .completed }, nowMs: 30_999).isEmpty)
+        #expect(p.update(calls: [:], dialPhase: { _ in .completed }, nowMs: 31_000) == [.reportEnded(u, .failed)])
+    }
+
+    @Test func aLostSessionEndsEveryCallAndTheyComeBackAfterTheReconnect() {
+        let ids = UUIDs()
+        var p = CallKitPlanner(newUUID: ids.next)
         guard case .reportIncoming(let u, _)? = p.update(calls: [refA: call(refA, .ringingIn, rev: 1)], dialPhase: noDial).first
         else { Issue.record("no report"); return }
         let v = UUID()
         p.outgoingStarted(v, operation: Data(repeating: 2, count: 16))
         let steps = p.sessionLost()
         #expect(Set(steps.map { "\($0)" }) == Set([CallKitStep.reportEnded(u, .failed), .reportEnded(v, .failed)].map { "\($0)" }))
-        // After the reconnect the same call is still ringing on the gateway: not reported a second time.
-        #expect(p.update(calls: [refA: call(refA, .ringingIn, rev: 2)], dialPhase: noDial).isEmpty)
+        // After the reconnect: still ringing on the Android phone → it rings here again (a new CallKit call).
+        guard case .reportIncoming(let w, _)? = p.update(calls: [refA: call(refA, .ringingIn, rev: 2)], dialPhase: noDial).first
+        else { Issue.record("not reported again"); return }
+        #expect(w != u)
+        // A call the gateway ended is never reported again.
+        p.noteEnded(refA, cause: .remote)
+        _ = p.update(calls: [:], dialPhase: noDial)
+        #expect(p.update(calls: [refA: call(refA, .active, rev: 9)], dialPhase: noDial).isEmpty)
+    }
+
+    @Test func aCallKitResetReportsTheCallsAgain() {
+        var p = CallKitPlanner()
+        _ = p.update(calls: [refA: call(refA, .active, rev: 1, actions: [.end])], dialPhase: noDial)
+        p.callKitReset()
+        #expect(!p.hasCalls)
+        guard case .mirrorStart? = p.update(calls: [refA: call(refA, .active, rev: 2, actions: [.end])], dialPhase: noDial).first
+        else { Issue.record("not reported again"); return }
     }
 
     @Test func withTheRealClientAnsweredCallFlow() throws {
