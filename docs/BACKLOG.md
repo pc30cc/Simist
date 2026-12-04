@@ -99,7 +99,8 @@ Comparison and verdicts: `docs/product/2tell-old-comparison.md`; rules and file 
   - **WS-M** (`claude/ws-m-lab-helper`): the LAB-001 helper adopted from 2tell into a `:labhelper` module run as the
     shell uid and a `lab` flavor (`.lab`) with the helper bridge, started from the Mac over USB adb only (no
     self-ADB, no debugging turned on by the app, no audio stored); synthetic phrase detector; isolation check; H2–H5
-    scripts (D04). Device runs need a live call and a consenting third line.
+    scripts (D04). Device runs need a live call and a consenting third line. **Merged** into main b0ecb17 (TR #147;
+    lab app id corrected to `com.example.simcompanion.gateway.lab` at merge).
   - **WS-A** (`claude/ws-a-media`): MF1 media frames on the L2CAP media channel, Opus (libopus, Concentus,
     MediaCodec), jitter buffer with loss concealment, iPhone audio engine for CallKit, gateway media pump. Host
     tests only; never G2-MEDIA evidence.

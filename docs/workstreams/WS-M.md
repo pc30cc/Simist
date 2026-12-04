@@ -99,6 +99,9 @@ noise cannot reach threshold by a lucky alignment (test `pureNoiseScoresLow` gre
   size / rate contract (16 kHz, 20 ms mono PCM here) matches WS-A's codec expectations before wiring.
 - **Lab app id:** I used `com.example.simcompanion.gateway.dev.lab` as the default in the Mac scripts (the `.lab`
   flavor over the `development` base gives `…gateway.dev.lab`). Confirm, or set `LAB_APP_ID` when running.
+  *Coordinator at merge (TEST_RESULTS #147):* `lab` is a sibling flavor of `development` in the `channel` dimension, so
+  it does not inherit `.dev`; `aapt2 dump badging` of `app-lab-debug.apk` reads `com.example.simcompanion.gateway.lab`.
+  The two Mac scripts and the procedure now use that id.
 - **H4 verdict on line C:** the procedure judges injection on C's own detector (A's `VOICE_UPLINK` can be blind). The
   coordinator needs a way to run the detector on C (a second lab phone, or C plays-then-listens). Noted in the procedure.
 - **Device runs:** H2–H6 need the owner, a live consenting call and (for H4) a detector on C. All exit-4 "needs owner"

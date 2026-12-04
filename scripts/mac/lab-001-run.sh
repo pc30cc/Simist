@@ -13,7 +13,7 @@
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-APPID="${LAB_APP_ID:-com.example.simcompanion.gateway.dev.lab}"
+APPID="${LAB_APP_ID:-com.example.simcompanion.gateway.lab}"
 HELPER_CLASS="com.example.simcompanion.lab.helper.HelperMain"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LOGDIR="${LAB_LOGDIR:-$ROOT/evidence/lab-001/$STAMP}"

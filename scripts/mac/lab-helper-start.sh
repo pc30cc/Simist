@@ -14,7 +14,7 @@
 # Exit codes (CLAUDE.md): 0 ok, 1 fail, 2 usage, 3 BLOCKED (no adb / no USB device), 4 needs owner.
 set -u
 
-APPID="${LAB_APP_ID:-com.example.simcompanion.gateway.dev.lab}"
+APPID="${LAB_APP_ID:-com.example.simcompanion.gateway.lab}"
 PORT="${LAB_PORT:-$(( 47000 + RANDOM % 2000 ))}"
 HELPER_CLASS="com.example.simcompanion.lab.helper.HelperMain"
 

@@ -14,7 +14,7 @@ A PASS here does **not** establish a supported production path (LAB-001, spec §
   real conversation) will be played and detected. No third party is ever recorded.
 
 ## What is installed / started
-1. The owner installs the **lab** debug APK on A: application id `com.example.simcompanion.gateway.dev.lab`
+1. The owner installs the **lab** debug APK on A: application id `com.example.simcompanion.gateway.lab`
    (the `.lab` flavor; debug signing only; it sits beside the normal `.dev` build). This workstream does not sign or
    upload it; the coordinator builds `:app:assembleLabDebug`.
 2. The tester's computer starts the shell-uid helper over **USB adb only**:
