@@ -44,12 +44,15 @@ def camel(name: str, upper_first=False) -> str:
 
 
 def swift_name(name: str) -> str:
-    """swift-protobuf property naming: lowerCamelCase; the words id/url/http/https in caps (not first)."""
+    """swift-protobuf property naming: lowerCamelCase; the words id/url/http/https in caps (not first);
+    a letter after a digit in caps."""
     parts = name.split("_")
     out = parts[0]
     for p in parts[1:]:
         out += p.upper() if p in ("id", "url", "http", "https") else p[:1].upper() + p[1:]
-    return out
+    out = "".join(c.upper() if i and out[i - 1].isdigit() else c for i, c in enumerate(out))  # l2Cap
+    # Names that would clash with presence accessors get a `_p` suffix (has_more -> hasMore_p).
+    return out + "_p" if name.startswith(("has_", "clear_")) else out
 
 
 def fn(msg: str) -> str:

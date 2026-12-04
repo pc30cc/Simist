@@ -81,10 +81,17 @@ public struct EnvelopeReceiver: Sendable {
 
         lastSequence = e.sequence
         guard let body = e.body else { return .rejectedMessage(reason: .missingBody, field: "", messageID: e.messageID) }
-        var allowed = e.channel == .control
-        if case .deviceStatus = body, e.direction != .gatewayToCompanion { allowed = false }
+        let catalogue = CatalogueValidator.name(body)
+        var allowed: Bool
+        if let catalogue {
+            allowed = CatalogueValidator.admitted(catalogue, e)  // MESSAGES.md §2
+        } else {
+            allowed = e.channel == .control
+            if case .deviceStatus = body, e.direction != .gatewayToCompanion { allowed = false }
+        }
         if !allowed { return .rejectedMessage(reason: .bodyNotAllowed, field: "", messageID: e.messageID) }
-        if let field = bodyViolation(body, e) {
+        let violation = catalogue.map { CatalogueValidator.violation($0, body, e) } ?? bodyViolation(body, e)
+        if let field = violation {
             return .rejectedMessage(reason: .invalidBody, field: field, messageID: e.messageID)
         }
         return .accepted(e)
@@ -152,9 +159,11 @@ public struct EnvelopeReceiver: Sendable {
                 if !Self.boundedText(s.userLabel, 0, ProtocolLimits.maxSimLabelChars) { return "device_status.sims.user_label" }
                 if s.serviceState.rawValue == 0 { return "device_status.sims.service_state" }
             }
-            return nil
+            return CatalogueValidator.deviceStatusExtension(d)
         case .ready, .heartbeat, .revoke:
             return nil
+        default:
+            preconditionFailure("catalogue bodies are validated by CatalogueValidator")
         }
     }
 

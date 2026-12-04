@@ -129,9 +129,21 @@ public enum WireSemantics {
                         "sim_ref": .string(hex(s.simRef)),
                         "user_label": .string(s.userLabel),
                         "service_state": e(s.serviceState.rawValue),
+                        "slot_index": s.hasSlotIndex ? u32(s.slotIndex) : .null,
+                        "carrier_name": .string(s.carrierName),
+                        "signal_level": s.hasSignalLevel ? u32(s.signalLevel) : .null,
+                        "roaming": .bool(s.roaming),
+                        "default_for_calls": .bool(s.defaultForCalls),
+                        "default_for_sms": .bool(s.defaultForSms),
                     ])
                 }),
+                "roles_held": .array(d.rolesHeld.map { e($0.rawValue) }),
+                "features": .array(d.features.map { e($0.rawValue) }),
+                "revision": u64(d.revision),
             ])
+        default:
+            guard let (t, f) = CatalogueSemantics.body(b) else { return .null }
+            return .object(["type": .string(t), "fields": f])
         }
         return .object(["type": .string(type), "fields": .object(fields)])
     }
@@ -238,11 +250,20 @@ public enum WireSemantics {
                 x.simRef = try data(str(s["sim_ref"], "sim_ref"))
                 x.userLabel = try str(s["user_label"], "user_label")
                 x.serviceState = SCv1_CellularServiceState(rawValue: try raw(s["service_state"], "service_state"))!
+                if let v = s["slot_index"], v != .null { x.slotIndex = try u32(v, "slot_index") }
+                x.carrierName = try str(s["carrier_name"], "carrier_name")
+                if let v = s["signal_level"], v != .null { x.signalLevel = try u32(v, "signal_level") }
+                guard case .bool(let roaming) = s["roaming"], case .bool(let dv) = s["default_for_calls"],
+                      case .bool(let dsms) = s["default_for_sms"] else { throw WireSemanticsError.badField("sim flags") }
+                (x.roaming, x.defaultForCalls, x.defaultForSms) = (roaming, dv, dsms)
                 return x
             }
+            d.rolesHeld = try array(f?["roles_held"], "roles_held").map { SCv1_GatewayRole(rawValue: try raw($0, "role"))! }
+            d.features = try array(f?["features"], "features").map { SCv1_CatalogueFeature(rawValue: try raw($0, "feature"))! }
+            d.revision = try u64(f?["revision"], "revision")
             m.deviceStatus = d
         case let other:
-            throw WireSemanticsError.badField("body type \(other)")
+            guard try CatalogueSemantics.setBody(&m, other, f) else { throw WireSemanticsError.badField("body type \(other)") }
         }
         return m
     }

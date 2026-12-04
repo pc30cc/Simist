@@ -39,6 +39,7 @@ func bodyName(_ b: SCv1_Envelope.OneOf_Body) -> String {
     case .pong: "pong"
     case .error: "error"
     case .deviceStatus: "device_status"
+    default: CatalogueValidator.name(b) ?? "?"
     }
 }
 
