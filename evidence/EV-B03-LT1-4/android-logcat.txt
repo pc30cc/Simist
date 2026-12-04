@@ -1,0 +1,483 @@
+--------- beginning of main
+12-04 12:12:33.692 I/SCLinkTest( 3292): start: GATT server, unauthenticated link test
+12-04 12:12:34.280 I/SCLinkTest( 3292): advertising service
+12-04 12:12:46.784 I/SCLinkTest( 3292): central connected (session 1)
+12-04 12:12:47.417 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:12:48.292 I/SCLinkTest( 3292): notifications enabled
+12-04 12:12:48.522 I/SCLinkTest( 3292): echoed records=4 bytes=122
+12-04 12:12:48.779 I/SCLinkTest( 3292): echoed records=8 bytes=1967
+12-04 12:12:49.287 I/SCLinkTest( 3292): echoed records=12 bytes=7215
+12-04 12:12:49.289 I/SCLinkTest( 3292): echoed records=16 bytes=7471
+12-04 12:12:49.290 I/SCLinkTest( 3292): echoed records=20 bytes=7727
+12-04 12:12:49.310 I/SCLinkTest( 3292): echoed records=24 bytes=7983
+12-04 12:12:53.101 I/SCLinkTest( 3292): echoed records=28 bytes=90031
+12-04 12:12:55.735 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:12:55.805 I/SCLinkTest( 3292): advertising service
+12-04 12:13:17.515 I/SCLinkTest( 3292): central connected (session 2)
+12-04 12:13:17.911 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:13:18.755 I/SCLinkTest( 3292): notifications enabled
+12-04 12:13:18.987 I/SCLinkTest( 3292): echoed records=32 bytes=90153
+12-04 12:13:19.302 I/SCLinkTest( 3292): echoed records=36 bytes=91998
+12-04 12:13:19.838 I/SCLinkTest( 3292): echoed records=40 bytes=97246
+12-04 12:13:19.871 I/SCLinkTest( 3292): echoed records=44 bytes=97502
+12-04 12:13:19.874 I/SCLinkTest( 3292): echoed records=48 bytes=97758
+12-04 12:13:19.923 I/SCLinkTest( 3292): echoed records=52 bytes=98014
+12-04 12:13:23.999 I/SCLinkTest( 3292): echoed records=56 bytes=180062
+12-04 12:13:26.919 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:13:27.014 I/SCLinkTest( 3292): advertising service
+12-04 12:13:48.162 I/SCLinkTest( 3292): central connected (session 3)
+12-04 12:13:48.553 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:13:49.398 I/SCLinkTest( 3292): notifications enabled
+12-04 12:13:49.639 I/SCLinkTest( 3292): echoed records=60 bytes=180184
+12-04 12:13:49.910 I/SCLinkTest( 3292): echoed records=64 bytes=182029
+12-04 12:13:50.456 I/SCLinkTest( 3292): echoed records=68 bytes=187277
+12-04 12:13:50.458 I/SCLinkTest( 3292): echoed records=72 bytes=187533
+12-04 12:13:50.480 I/SCLinkTest( 3292): echoed records=76 bytes=187789
+12-04 12:13:50.484 I/SCLinkTest( 3292): echoed records=80 bytes=188045
+12-04 12:13:54.669 I/SCLinkTest( 3292): echoed records=84 bytes=270093
+12-04 12:13:57.145 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:13:57.228 I/SCLinkTest( 3292): advertising service
+12-04 12:14:18.722 I/SCLinkTest( 3292): central connected (session 4)
+12-04 12:14:19.350 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:14:20.166 I/SCLinkTest( 3292): notifications enabled
+12-04 12:14:20.407 I/SCLinkTest( 3292): echoed records=88 bytes=270215
+12-04 12:14:20.715 I/SCLinkTest( 3292): echoed records=92 bytes=272060
+12-04 12:14:21.311 I/SCLinkTest( 3292): echoed records=96 bytes=277308
+12-04 12:14:21.315 I/SCLinkTest( 3292): echoed records=100 bytes=277564
+12-04 12:14:21.326 I/SCLinkTest( 3292): echoed records=104 bytes=277820
+12-04 12:14:21.361 I/SCLinkTest( 3292): echoed records=108 bytes=278076
+12-04 12:14:25.731 I/SCLinkTest( 3292): echoed records=112 bytes=360124
+12-04 12:14:28.720 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:14:28.798 I/SCLinkTest( 3292): advertising service
+12-04 12:14:49.899 I/SCLinkTest( 3292): central connected (session 5)
+12-04 12:14:50.298 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:14:51.111 I/SCLinkTest( 3292): notifications enabled
+12-04 12:14:51.414 I/SCLinkTest( 3292): echoed records=116 bytes=360246
+12-04 12:14:51.752 I/SCLinkTest( 3292): echoed records=120 bytes=362091
+12-04 12:14:52.350 I/SCLinkTest( 3292): echoed records=124 bytes=367339
+12-04 12:14:52.351 I/SCLinkTest( 3292): echoed records=128 bytes=367595
+12-04 12:14:52.353 I/SCLinkTest( 3292): echoed records=132 bytes=367851
+12-04 12:14:52.375 I/SCLinkTest( 3292): echoed records=136 bytes=368107
+12-04 12:14:57.607 I/SCLinkTest( 3292): echoed records=140 bytes=450155
+12-04 12:15:00.206 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:15:00.294 I/SCLinkTest( 3292): advertising service
+12-04 12:15:21.026 I/SCLinkTest( 3292): central connected (session 6)
+12-04 12:15:21.422 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:15:22.295 I/SCLinkTest( 3292): notifications enabled
+12-04 12:15:22.568 I/SCLinkTest( 3292): echoed records=144 bytes=450277
+12-04 12:15:23.141 I/SCLinkTest( 3292): echoed records=148 bytes=452122
+12-04 12:15:24.195 I/SCLinkTest( 3292): echoed records=152 bytes=457370
+12-04 12:15:24.197 I/SCLinkTest( 3292): echoed records=156 bytes=457626
+12-04 12:15:24.214 I/SCLinkTest( 3292): echoed records=160 bytes=457882
+12-04 12:15:24.224 I/SCLinkTest( 3292): echoed records=164 bytes=458138
+12-04 12:15:28.553 I/SCLinkTest( 3292): echoed records=168 bytes=540186
+12-04 12:15:31.334 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:15:31.416 I/SCLinkTest( 3292): advertising service
+12-04 12:15:52.990 I/SCLinkTest( 3292): central connected (session 7)
+12-04 12:15:53.389 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:15:54.230 I/SCLinkTest( 3292): notifications enabled
+12-04 12:15:54.473 I/SCLinkTest( 3292): echoed records=172 bytes=540308
+12-04 12:15:54.896 I/SCLinkTest( 3292): echoed records=176 bytes=542153
+12-04 12:15:55.561 I/SCLinkTest( 3292): echoed records=180 bytes=547401
+12-04 12:15:55.565 I/SCLinkTest( 3292): echoed records=184 bytes=547657
+12-04 12:15:55.578 I/SCLinkTest( 3292): echoed records=188 bytes=547913
+12-04 12:15:55.586 I/SCLinkTest( 3292): echoed records=192 bytes=548169
+12-04 12:15:59.526 I/SCLinkTest( 3292): echoed records=196 bytes=630217
+12-04 12:16:02.356 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:16:02.449 I/SCLinkTest( 3292): advertising service
+12-04 12:16:23.838 I/SCLinkTest( 3292): central connected (session 8)
+12-04 12:16:24.224 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:16:25.072 I/SCLinkTest( 3292): notifications enabled
+12-04 12:16:25.310 I/SCLinkTest( 3292): echoed records=200 bytes=630339
+12-04 12:16:25.650 I/SCLinkTest( 3292): echoed records=204 bytes=632184
+12-04 12:16:26.216 I/SCLinkTest( 3292): echoed records=208 bytes=637432
+12-04 12:16:26.302 I/SCLinkTest( 3292): echoed records=212 bytes=637688
+12-04 12:16:26.358 I/SCLinkTest( 3292): echoed records=216 bytes=637944
+12-04 12:16:26.360 I/SCLinkTest( 3292): echoed records=220 bytes=638200
+12-04 12:16:30.848 I/SCLinkTest( 3292): echoed records=224 bytes=720248
+12-04 12:16:34.288 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:16:34.367 I/SCLinkTest( 3292): advertising service
+12-04 12:16:54.859 I/SCLinkTest( 3292): central connected (session 9)
+12-04 12:16:55.251 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:16:56.063 I/SCLinkTest( 3292): notifications enabled
+12-04 12:16:56.344 I/SCLinkTest( 3292): echoed records=228 bytes=720370
+12-04 12:16:56.581 I/SCLinkTest( 3292): echoed records=232 bytes=722215
+12-04 12:16:57.175 I/SCLinkTest( 3292): echoed records=236 bytes=727463
+12-04 12:16:57.178 I/SCLinkTest( 3292): echoed records=240 bytes=727719
+12-04 12:16:57.178 I/SCLinkTest( 3292): echoed records=244 bytes=727975
+12-04 12:16:57.233 I/SCLinkTest( 3292): echoed records=248 bytes=728231
+12-04 12:17:01.329 I/SCLinkTest( 3292): echoed records=252 bytes=810279
+12-04 12:17:04.230 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:17:04.299 I/SCLinkTest( 3292): advertising service
+12-04 12:17:25.801 I/SCLinkTest( 3292): central connected (session 10)
+12-04 12:17:26.197 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:17:27.041 I/SCLinkTest( 3292): notifications enabled
+12-04 12:17:27.280 I/SCLinkTest( 3292): echoed records=256 bytes=810401
+12-04 12:17:27.587 I/SCLinkTest( 3292): echoed records=260 bytes=812246
+12-04 12:17:28.216 I/SCLinkTest( 3292): echoed records=264 bytes=817494
+12-04 12:17:28.221 I/SCLinkTest( 3292): echoed records=268 bytes=817750
+12-04 12:17:28.236 I/SCLinkTest( 3292): echoed records=272 bytes=818006
+12-04 12:17:28.245 I/SCLinkTest( 3292): echoed records=276 bytes=818262
+12-04 12:17:32.732 I/SCLinkTest( 3292): echoed records=280 bytes=900310
+12-04 12:17:35.413 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:17:35.476 I/SCLinkTest( 3292): advertising service
+12-04 12:17:57.043 I/SCLinkTest( 3292): central connected (session 11)
+12-04 12:17:57.437 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:17:58.253 I/SCLinkTest( 3292): notifications enabled
+12-04 12:17:58.521 I/SCLinkTest( 3292): echoed records=284 bytes=900432
+12-04 12:17:58.913 I/SCLinkTest( 3292): echoed records=288 bytes=902277
+12-04 12:18:00.207 I/SCLinkTest( 3292): echoed records=292 bytes=907525
+12-04 12:18:00.233 I/SCLinkTest( 3292): echoed records=296 bytes=907781
+12-04 12:18:00.241 I/SCLinkTest( 3292): echoed records=300 bytes=908037
+12-04 12:18:00.288 I/SCLinkTest( 3292): echoed records=304 bytes=908293
+12-04 12:18:04.745 I/SCLinkTest( 3292): echoed records=308 bytes=990341
+12-04 12:18:07.262 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:18:07.338 I/SCLinkTest( 3292): advertising service
+12-04 12:18:28.937 I/SCLinkTest( 3292): central connected (session 12)
+12-04 12:18:29.329 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:18:30.144 I/SCLinkTest( 3292): notifications enabled
+12-04 12:18:30.387 I/SCLinkTest( 3292): echoed records=312 bytes=990463
+12-04 12:18:30.667 I/SCLinkTest( 3292): echoed records=316 bytes=992308
+12-04 12:18:31.291 I/SCLinkTest( 3292): echoed records=320 bytes=997556
+12-04 12:18:31.348 I/SCLinkTest( 3292): echoed records=324 bytes=997812
+12-04 12:18:31.351 I/SCLinkTest( 3292): echoed records=328 bytes=998068
+12-04 12:18:31.367 I/SCLinkTest( 3292): echoed records=332 bytes=998324
+12-04 12:18:35.678 I/SCLinkTest( 3292): echoed records=336 bytes=1080372
+12-04 12:18:38.460 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:18:38.519 I/SCLinkTest( 3292): advertising service
+12-04 12:18:59.760 I/SCLinkTest( 3292): central connected (session 13)
+12-04 12:19:00.150 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:19:01.000 I/SCLinkTest( 3292): notifications enabled
+12-04 12:19:01.238 I/SCLinkTest( 3292): echoed records=340 bytes=1080494
+12-04 12:19:01.521 I/SCLinkTest( 3292): echoed records=344 bytes=1082339
+12-04 12:19:02.048 I/SCLinkTest( 3292): echoed records=348 bytes=1087587
+12-04 12:19:02.050 I/SCLinkTest( 3292): echoed records=352 bytes=1087843
+12-04 12:19:02.058 I/SCLinkTest( 3292): echoed records=356 bytes=1088099
+12-04 12:19:02.080 I/SCLinkTest( 3292): echoed records=360 bytes=1088355
+12-04 12:19:05.963 I/SCLinkTest( 3292): echoed records=364 bytes=1170403
+12-04 12:19:08.569 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:19:08.634 I/SCLinkTest( 3292): advertising service
+12-04 12:19:30.288 I/SCLinkTest( 3292): central connected (session 14)
+12-04 12:19:30.684 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:19:31.526 I/SCLinkTest( 3292): notifications enabled
+12-04 12:19:31.796 I/SCLinkTest( 3292): echoed records=368 bytes=1170525
+12-04 12:19:32.224 I/SCLinkTest( 3292): echoed records=372 bytes=1172370
+12-04 12:19:33.093 I/SCLinkTest( 3292): echoed records=376 bytes=1177618
+12-04 12:19:33.094 I/SCLinkTest( 3292): echoed records=380 bytes=1177874
+12-04 12:19:33.114 I/SCLinkTest( 3292): echoed records=384 bytes=1178130
+12-04 12:19:33.123 I/SCLinkTest( 3292): echoed records=388 bytes=1178386
+12-04 12:19:37.332 I/SCLinkTest( 3292): echoed records=392 bytes=1260434
+12-04 12:19:40.351 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:19:40.416 I/SCLinkTest( 3292): advertising service
+12-04 12:20:01.306 I/SCLinkTest( 3292): central connected (session 15)
+12-04 12:20:01.974 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:20:02.814 I/SCLinkTest( 3292): notifications enabled
+12-04 12:20:03.057 I/SCLinkTest( 3292): echoed records=396 bytes=1260556
+12-04 12:20:03.423 I/SCLinkTest( 3292): echoed records=400 bytes=1262401
+12-04 12:20:04.020 I/SCLinkTest( 3292): echoed records=404 bytes=1267649
+12-04 12:20:04.023 I/SCLinkTest( 3292): echoed records=408 bytes=1267905
+12-04 12:20:04.034 I/SCLinkTest( 3292): echoed records=412 bytes=1268161
+12-04 12:20:04.047 I/SCLinkTest( 3292): echoed records=416 bytes=1268417
+12-04 12:20:08.385 I/SCLinkTest( 3292): echoed records=420 bytes=1350465
+12-04 12:20:11.314 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:20:11.394 I/SCLinkTest( 3292): advertising service
+12-04 12:20:32.865 I/SCLinkTest( 3292): central connected (session 16)
+12-04 12:20:33.263 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:20:34.078 I/SCLinkTest( 3292): notifications enabled
+12-04 12:20:34.347 I/SCLinkTest( 3292): echoed records=424 bytes=1350587
+12-04 12:20:34.598 I/SCLinkTest( 3292): echoed records=428 bytes=1352432
+12-04 12:20:35.193 I/SCLinkTest( 3292): echoed records=432 bytes=1357680
+12-04 12:20:35.211 I/SCLinkTest( 3292): echoed records=436 bytes=1357936
+12-04 12:20:35.215 I/SCLinkTest( 3292): echoed records=440 bytes=1358192
+12-04 12:20:35.271 I/SCLinkTest( 3292): echoed records=444 bytes=1358448
+12-04 12:20:40.570 I/SCLinkTest( 3292): echoed records=448 bytes=1440496
+12-04 12:20:43.502 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:20:43.556 I/SCLinkTest( 3292): advertising service
+12-04 12:21:04.859 I/SCLinkTest( 3292): central connected (session 17)
+12-04 12:21:05.258 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:21:06.104 I/SCLinkTest( 3292): notifications enabled
+12-04 12:21:06.335 I/SCLinkTest( 3292): echoed records=452 bytes=1440618
+12-04 12:21:06.624 I/SCLinkTest( 3292): echoed records=456 bytes=1442463
+12-04 12:21:07.161 I/SCLinkTest( 3292): echoed records=460 bytes=1447711
+12-04 12:21:07.163 I/SCLinkTest( 3292): echoed records=464 bytes=1447967
+12-04 12:21:07.184 I/SCLinkTest( 3292): echoed records=468 bytes=1448223
+12-04 12:21:07.186 I/SCLinkTest( 3292): echoed records=472 bytes=1448479
+12-04 12:21:10.828 I/SCLinkTest( 3292): echoed records=476 bytes=1530527
+12-04 12:21:13.190 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:21:13.255 I/SCLinkTest( 3292): advertising service
+12-04 12:21:34.955 I/SCLinkTest( 3292): central connected (session 18)
+12-04 12:21:35.381 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:21:36.223 I/SCLinkTest( 3292): notifications enabled
+12-04 12:21:36.473 I/SCLinkTest( 3292): echoed records=480 bytes=1530649
+12-04 12:21:36.747 I/SCLinkTest( 3292): echoed records=484 bytes=1532494
+12-04 12:21:37.278 I/SCLinkTest( 3292): echoed records=488 bytes=1537742
+12-04 12:21:37.283 I/SCLinkTest( 3292): echoed records=492 bytes=1537998
+12-04 12:21:37.293 I/SCLinkTest( 3292): echoed records=496 bytes=1538254
+12-04 12:21:37.304 I/SCLinkTest( 3292): echoed records=500 bytes=1538510
+12-04 12:21:41.186 I/SCLinkTest( 3292): echoed records=504 bytes=1620558
+12-04 12:21:43.638 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:21:43.696 I/SCLinkTest( 3292): advertising service
+12-04 12:22:04.653 I/SCLinkTest( 3292): central connected (session 19)
+12-04 12:22:05.077 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:22:05.922 I/SCLinkTest( 3292): notifications enabled
+12-04 12:22:06.165 I/SCLinkTest( 3292): echoed records=508 bytes=1620680
+12-04 12:22:06.477 I/SCLinkTest( 3292): echoed records=512 bytes=1622525
+12-04 12:22:07.013 I/SCLinkTest( 3292): echoed records=516 bytes=1627773
+12-04 12:22:07.017 I/SCLinkTest( 3292): echoed records=520 bytes=1628029
+12-04 12:22:07.030 I/SCLinkTest( 3292): echoed records=524 bytes=1628285
+12-04 12:22:07.039 I/SCLinkTest( 3292): echoed records=528 bytes=1628541
+12-04 12:22:10.835 I/SCLinkTest( 3292): echoed records=532 bytes=1710589
+12-04 12:22:13.396 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:22:13.455 I/SCLinkTest( 3292): advertising service
+12-04 12:22:34.686 I/SCLinkTest( 3292): central connected (session 20)
+12-04 12:22:35.351 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:22:36.224 I/SCLinkTest( 3292): notifications enabled
+12-04 12:22:36.521 I/SCLinkTest( 3292): echoed records=536 bytes=1710711
+12-04 12:22:36.864 I/SCLinkTest( 3292): echoed records=540 bytes=1712556
+12-04 12:22:37.402 I/SCLinkTest( 3292): echoed records=544 bytes=1717804
+12-04 12:22:37.405 I/SCLinkTest( 3292): echoed records=548 bytes=1718060
+12-04 12:22:37.408 I/SCLinkTest( 3292): echoed records=552 bytes=1718316
+12-04 12:22:37.429 I/SCLinkTest( 3292): echoed records=556 bytes=1718572
+12-04 12:22:41.035 I/SCLinkTest( 3292): echoed records=560 bytes=1800620
+12-04 12:22:43.551 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:22:43.624 I/SCLinkTest( 3292): advertising service
+12-04 12:23:04.488 I/SCLinkTest( 3292): central connected (session 21)
+12-04 12:23:04.918 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:23:05.730 I/SCLinkTest( 3292): notifications enabled
+12-04 12:23:05.970 I/SCLinkTest( 3292): echoed records=564 bytes=1800742
+12-04 12:23:06.270 I/SCLinkTest( 3292): echoed records=568 bytes=1802587
+12-04 12:23:06.784 I/SCLinkTest( 3292): echoed records=572 bytes=1807835
+12-04 12:23:06.813 I/SCLinkTest( 3292): echoed records=576 bytes=1808091
+12-04 12:23:06.821 I/SCLinkTest( 3292): echoed records=580 bytes=1808347
+12-04 12:23:06.839 I/SCLinkTest( 3292): echoed records=584 bytes=1808603
+12-04 12:23:10.485 I/SCLinkTest( 3292): echoed records=588 bytes=1890651
+12-04 12:23:14.055 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:23:14.127 I/SCLinkTest( 3292): advertising service
+12-04 12:23:35.208 I/SCLinkTest( 3292): central connected (session 22)
+12-04 12:23:35.605 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:23:36.392 I/SCLinkTest( 3292): notifications enabled
+12-04 12:23:36.632 I/SCLinkTest( 3292): echoed records=592 bytes=1890773
+12-04 12:23:36.913 I/SCLinkTest( 3292): echoed records=596 bytes=1892618
+12-04 12:23:37.441 I/SCLinkTest( 3292): echoed records=600 bytes=1897866
+12-04 12:23:37.444 I/SCLinkTest( 3292): echoed records=604 bytes=1898122
+12-04 12:23:37.445 I/SCLinkTest( 3292): echoed records=608 bytes=1898378
+12-04 12:23:37.472 I/SCLinkTest( 3292): echoed records=612 bytes=1898634
+12-04 12:23:41.381 I/SCLinkTest( 3292): echoed records=616 bytes=1980682
+12-04 12:23:44.076 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:23:44.155 I/SCLinkTest( 3292): advertising service
+12-04 12:24:04.538 I/SCLinkTest( 3292): central connected (session 23)
+12-04 12:24:04.931 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:24:05.777 I/SCLinkTest( 3292): notifications enabled
+12-04 12:24:06.049 I/SCLinkTest( 3292): echoed records=620 bytes=1980804
+12-04 12:24:06.311 I/SCLinkTest( 3292): echoed records=624 bytes=1982649
+12-04 12:24:06.802 I/SCLinkTest( 3292): echoed records=628 bytes=1987897
+12-04 12:24:06.809 I/SCLinkTest( 3292): echoed records=632 bytes=1988153
+12-04 12:24:06.815 I/SCLinkTest( 3292): echoed records=636 bytes=1988409
+12-04 12:24:06.825 I/SCLinkTest( 3292): echoed records=640 bytes=1988665
+12-04 12:24:10.473 I/SCLinkTest( 3292): echoed records=644 bytes=2070713
+12-04 12:24:12.981 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:24:13.047 I/SCLinkTest( 3292): advertising service
+12-04 12:24:34.394 I/SCLinkTest( 3292): central connected (session 24)
+12-04 12:24:34.813 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:24:35.628 I/SCLinkTest( 3292): notifications enabled
+12-04 12:24:35.868 I/SCLinkTest( 3292): echoed records=648 bytes=2070835
+12-04 12:24:36.178 I/SCLinkTest( 3292): echoed records=652 bytes=2072680
+12-04 12:24:36.773 I/SCLinkTest( 3292): echoed records=656 bytes=2077928
+12-04 12:24:36.777 I/SCLinkTest( 3292): echoed records=660 bytes=2078184
+12-04 12:24:36.781 I/SCLinkTest( 3292): echoed records=664 bytes=2078440
+12-04 12:24:36.884 I/SCLinkTest( 3292): echoed records=668 bytes=2078696
+12-04 12:24:40.501 I/SCLinkTest( 3292): echoed records=672 bytes=2160744
+12-04 12:24:43.045 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:24:43.103 I/SCLinkTest( 3292): advertising service
+12-04 12:25:04.556 I/SCLinkTest( 3292): central connected (session 25)
+12-04 12:25:05.191 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:25:06.006 I/SCLinkTest( 3292): notifications enabled
+12-04 12:25:06.243 I/SCLinkTest( 3292): echoed records=676 bytes=2160866
+12-04 12:25:06.519 I/SCLinkTest( 3292): echoed records=680 bytes=2162711
+12-04 12:25:07.027 I/SCLinkTest( 3292): echoed records=684 bytes=2167959
+12-04 12:25:07.031 I/SCLinkTest( 3292): echoed records=688 bytes=2168215
+12-04 12:25:07.035 I/SCLinkTest( 3292): echoed records=692 bytes=2168471
+12-04 12:25:07.055 I/SCLinkTest( 3292): echoed records=696 bytes=2168727
+12-04 12:25:11.897 I/SCLinkTest( 3292): echoed records=700 bytes=2250775
+12-04 12:25:14.527 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:25:14.578 I/SCLinkTest( 3292): advertising service
+12-04 12:25:35.414 I/SCLinkTest( 3292): central connected (session 26)
+12-04 12:25:35.802 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:25:36.616 I/SCLinkTest( 3292): notifications enabled
+12-04 12:25:36.887 I/SCLinkTest( 3292): echoed records=704 bytes=2250897
+12-04 12:25:37.135 I/SCLinkTest( 3292): echoed records=708 bytes=2252742
+12-04 12:25:37.613 I/SCLinkTest( 3292): echoed records=712 bytes=2257990
+12-04 12:25:37.616 I/SCLinkTest( 3292): echoed records=716 bytes=2258246
+12-04 12:25:37.638 I/SCLinkTest( 3292): echoed records=720 bytes=2258502
+12-04 12:25:37.645 I/SCLinkTest( 3292): echoed records=724 bytes=2258758
+12-04 12:25:41.164 I/SCLinkTest( 3292): echoed records=728 bytes=2340806
+12-04 12:25:43.670 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:25:43.744 I/SCLinkTest( 3292): advertising service
+12-04 12:26:05.244 I/SCLinkTest( 3292): central connected (session 27)
+12-04 12:26:05.638 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:26:06.424 I/SCLinkTest( 3292): notifications enabled
+12-04 12:26:06.666 I/SCLinkTest( 3292): echoed records=732 bytes=2340928
+12-04 12:26:06.970 I/SCLinkTest( 3292): echoed records=736 bytes=2342773
+12-04 12:26:07.477 I/SCLinkTest( 3292): echoed records=740 bytes=2348021
+12-04 12:26:07.481 I/SCLinkTest( 3292): echoed records=744 bytes=2348277
+12-04 12:26:07.491 I/SCLinkTest( 3292): echoed records=748 bytes=2348533
+12-04 12:26:07.502 I/SCLinkTest( 3292): echoed records=752 bytes=2348789
+12-04 12:26:11.055 I/SCLinkTest( 3292): echoed records=756 bytes=2430837
+12-04 12:26:13.418 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:26:13.478 I/SCLinkTest( 3292): advertising service
+12-04 12:26:34.987 I/SCLinkTest( 3292): central connected (session 28)
+12-04 12:26:35.386 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:26:36.200 I/SCLinkTest( 3292): notifications enabled
+12-04 12:26:36.463 I/SCLinkTest( 3292): echoed records=760 bytes=2430959
+12-04 12:26:36.721 I/SCLinkTest( 3292): echoed records=764 bytes=2432804
+12-04 12:26:37.486 I/SCLinkTest( 3292): echoed records=768 bytes=2438052
+12-04 12:26:37.607 I/SCLinkTest( 3292): echoed records=772 bytes=2438308
+12-04 12:26:37.701 I/SCLinkTest( 3292): echoed records=776 bytes=2438564
+12-04 12:26:37.712 I/SCLinkTest( 3292): echoed records=780 bytes=2438820
+12-04 12:26:41.818 I/SCLinkTest( 3292): echoed records=784 bytes=2520868
+12-04 12:26:44.215 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:26:44.269 I/SCLinkTest( 3292): advertising service
+12-04 12:27:05.378 I/SCLinkTest( 3292): central connected (session 29)
+12-04 12:27:05.807 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:27:06.702 I/SCLinkTest( 3292): notifications enabled
+12-04 12:27:07.012 I/SCLinkTest( 3292): echoed records=788 bytes=2520990
+12-04 12:27:07.288 I/SCLinkTest( 3292): echoed records=792 bytes=2522835
+12-04 12:27:07.797 I/SCLinkTest( 3292): echoed records=796 bytes=2528083
+12-04 12:27:07.798 I/SCLinkTest( 3292): echoed records=800 bytes=2528339
+12-04 12:27:07.799 I/SCLinkTest( 3292): echoed records=804 bytes=2528595
+12-04 12:27:07.813 I/SCLinkTest( 3292): echoed records=808 bytes=2528851
+12-04 12:27:11.768 I/SCLinkTest( 3292): echoed records=812 bytes=2610899
+12-04 12:27:15.085 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:27:15.143 I/SCLinkTest( 3292): advertising service
+12-04 12:27:36.314 I/SCLinkTest( 3292): central connected (session 30)
+12-04 12:27:36.704 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:27:37.519 I/SCLinkTest( 3292): notifications enabled
+12-04 12:27:37.761 I/SCLinkTest( 3292): echoed records=816 bytes=2611021
+12-04 12:27:38.041 I/SCLinkTest( 3292): echoed records=820 bytes=2612866
+12-04 12:27:38.637 I/SCLinkTest( 3292): echoed records=824 bytes=2618114
+12-04 12:27:38.640 I/SCLinkTest( 3292): echoed records=828 bytes=2618370
+12-04 12:27:38.642 I/SCLinkTest( 3292): echoed records=832 bytes=2618626
+12-04 12:27:38.661 I/SCLinkTest( 3292): echoed records=836 bytes=2618882
+12-04 12:27:42.210 I/SCLinkTest( 3292): echoed records=840 bytes=2700930
+12-04 12:27:44.575 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:27:44.639 I/SCLinkTest( 3292): advertising service
+12-04 12:28:06.202 I/SCLinkTest( 3292): central connected (session 31)
+12-04 12:28:06.602 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:28:07.411 I/SCLinkTest( 3292): notifications enabled
+12-04 12:28:07.684 I/SCLinkTest( 3292): echoed records=844 bytes=2701052
+12-04 12:28:07.935 I/SCLinkTest( 3292): echoed records=848 bytes=2702897
+12-04 12:28:08.501 I/SCLinkTest( 3292): echoed records=852 bytes=2708145
+12-04 12:28:08.504 I/SCLinkTest( 3292): echoed records=856 bytes=2708401
+12-04 12:28:08.518 I/SCLinkTest( 3292): echoed records=860 bytes=2708657
+12-04 12:28:08.529 I/SCLinkTest( 3292): echoed records=864 bytes=2708913
+12-04 12:28:12.196 I/SCLinkTest( 3292): echoed records=868 bytes=2790961
+12-04 12:28:14.735 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:28:14.788 I/SCLinkTest( 3292): advertising service
+12-04 12:28:36.671 I/SCLinkTest( 3292): central connected (session 32)
+12-04 12:28:37.066 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:28:37.880 I/SCLinkTest( 3292): notifications enabled
+12-04 12:28:38.151 I/SCLinkTest( 3292): echoed records=872 bytes=2791083
+12-04 12:28:38.432 I/SCLinkTest( 3292): echoed records=876 bytes=2792928
+12-04 12:28:38.965 I/SCLinkTest( 3292): echoed records=880 bytes=2798176
+12-04 12:28:38.966 I/SCLinkTest( 3292): echoed records=884 bytes=2798432
+12-04 12:28:38.997 I/SCLinkTest( 3292): echoed records=888 bytes=2798688
+12-04 12:28:38.999 I/SCLinkTest( 3292): echoed records=892 bytes=2798944
+12-04 12:28:42.811 I/SCLinkTest( 3292): echoed records=896 bytes=2880992
+12-04 12:28:45.269 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:28:45.328 I/SCLinkTest( 3292): advertising service
+12-04 12:29:06.840 I/SCLinkTest( 3292): central connected (session 33)
+12-04 12:29:07.234 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:29:08.045 I/SCLinkTest( 3292): notifications enabled
+12-04 12:29:08.286 I/SCLinkTest( 3292): echoed records=900 bytes=2881114
+12-04 12:29:08.593 I/SCLinkTest( 3292): echoed records=904 bytes=2882959
+12-04 12:29:09.106 I/SCLinkTest( 3292): echoed records=908 bytes=2888207
+12-04 12:29:09.109 I/SCLinkTest( 3292): echoed records=912 bytes=2888463
+12-04 12:29:09.111 I/SCLinkTest( 3292): echoed records=916 bytes=2888719
+12-04 12:29:09.128 I/SCLinkTest( 3292): echoed records=920 bytes=2888975
+12-04 12:29:12.800 I/SCLinkTest( 3292): echoed records=924 bytes=2971023
+12-04 12:29:15.284 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:29:15.350 I/SCLinkTest( 3292): advertising service
+12-04 12:29:36.956 I/SCLinkTest( 3292): central connected (session 34)
+12-04 12:29:37.592 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:29:38.437 I/SCLinkTest( 3292): notifications enabled
+12-04 12:29:38.708 I/SCLinkTest( 3292): echoed records=928 bytes=2971145
+12-04 12:29:38.984 I/SCLinkTest( 3292): echoed records=932 bytes=2972990
+12-04 12:29:39.493 I/SCLinkTest( 3292): echoed records=936 bytes=2978238
+12-04 12:29:39.494 I/SCLinkTest( 3292): echoed records=940 bytes=2978494
+12-04 12:29:39.496 I/SCLinkTest( 3292): echoed records=944 bytes=2978750
+12-04 12:29:39.516 I/SCLinkTest( 3292): echoed records=948 bytes=2979006
+12-04 12:29:43.250 I/SCLinkTest( 3292): echoed records=952 bytes=3061054
+12-04 12:29:45.731 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:29:45.796 I/SCLinkTest( 3292): advertising service
+12-04 12:30:07.420 I/SCLinkTest( 3292): central connected (session 35)
+12-04 12:30:07.819 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:30:08.663 I/SCLinkTest( 3292): notifications enabled
+12-04 12:30:08.935 I/SCLinkTest( 3292): echoed records=956 bytes=3061176
+12-04 12:30:09.180 I/SCLinkTest( 3292): echoed records=960 bytes=3063021
+12-04 12:30:09.717 I/SCLinkTest( 3292): echoed records=964 bytes=3068269
+12-04 12:30:09.735 I/SCLinkTest( 3292): echoed records=968 bytes=3068525
+12-04 12:30:09.738 I/SCLinkTest( 3292): echoed records=972 bytes=3068781
+12-04 12:30:09.746 I/SCLinkTest( 3292): echoed records=976 bytes=3069037
+12-04 12:30:13.863 I/SCLinkTest( 3292): echoed records=980 bytes=3151085
+12-04 12:30:16.317 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:30:16.378 I/SCLinkTest( 3292): advertising service
+12-04 12:30:38.144 I/SCLinkTest( 3292): central connected (session 36)
+12-04 12:30:38.539 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:30:39.354 I/SCLinkTest( 3292): notifications enabled
+12-04 12:30:39.623 I/SCLinkTest( 3292): echoed records=984 bytes=3151207
+12-04 12:30:39.872 I/SCLinkTest( 3292): echoed records=988 bytes=3153052
+12-04 12:30:40.498 I/SCLinkTest( 3292): echoed records=992 bytes=3158300
+12-04 12:30:40.510 I/SCLinkTest( 3292): echoed records=996 bytes=3158556
+12-04 12:30:40.512 I/SCLinkTest( 3292): echoed records=1000 bytes=3158812
+12-04 12:30:40.554 I/SCLinkTest( 3292): echoed records=1004 bytes=3159068
+12-04 12:30:44.286 I/SCLinkTest( 3292): echoed records=1008 bytes=3241116
+12-04 12:30:46.658 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:30:46.714 I/SCLinkTest( 3292): advertising service
+12-04 12:31:08.204 I/SCLinkTest( 3292): central connected (session 37)
+12-04 12:31:08.596 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:31:09.443 I/SCLinkTest( 3292): notifications enabled
+12-04 12:31:09.685 I/SCLinkTest( 3292): echoed records=1012 bytes=3241238
+12-04 12:31:09.964 I/SCLinkTest( 3292): echoed records=1016 bytes=3243083
+12-04 12:31:10.501 I/SCLinkTest( 3292): echoed records=1020 bytes=3248331
+12-04 12:31:10.503 I/SCLinkTest( 3292): echoed records=1024 bytes=3248587
+12-04 12:31:10.504 I/SCLinkTest( 3292): echoed records=1028 bytes=3248843
+12-04 12:31:10.524 I/SCLinkTest( 3292): echoed records=1032 bytes=3249099
+12-04 12:31:14.344 I/SCLinkTest( 3292): echoed records=1036 bytes=3331147
+12-04 12:31:16.742 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:31:16.798 I/SCLinkTest( 3292): advertising service
+12-04 12:31:38.250 I/SCLinkTest( 3292): central connected (session 38)
+12-04 12:31:38.674 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:31:39.484 I/SCLinkTest( 3292): notifications enabled
+12-04 12:31:39.729 I/SCLinkTest( 3292): echoed records=1040 bytes=3331269
+12-04 12:31:40.004 I/SCLinkTest( 3292): echoed records=1044 bytes=3333114
+12-04 12:31:40.483 I/SCLinkTest( 3292): echoed records=1048 bytes=3338362
+12-04 12:31:40.484 I/SCLinkTest( 3292): echoed records=1052 bytes=3338618
+12-04 12:31:40.513 I/SCLinkTest( 3292): echoed records=1056 bytes=3338874
+12-04 12:31:40.539 I/SCLinkTest( 3292): echoed records=1060 bytes=3339130
+12-04 12:31:44.238 I/SCLinkTest( 3292): echoed records=1064 bytes=3421178
+12-04 12:31:46.728 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:31:46.775 I/SCLinkTest( 3292): advertising service
+12-04 12:32:08.294 I/SCLinkTest( 3292): central connected (session 39)
+12-04 12:32:08.963 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:32:09.834 I/SCLinkTest( 3292): notifications enabled
+12-04 12:32:10.106 I/SCLinkTest( 3292): echoed records=1068 bytes=3421300
+12-04 12:32:10.413 I/SCLinkTest( 3292): echoed records=1072 bytes=3423145
+12-04 12:32:10.984 I/SCLinkTest( 3292): echoed records=1076 bytes=3428393
+12-04 12:32:10.988 I/SCLinkTest( 3292): echoed records=1080 bytes=3428649
+12-04 12:32:11.006 I/SCLinkTest( 3292): echoed records=1084 bytes=3428905
+12-04 12:32:11.015 I/SCLinkTest( 3292): echoed records=1088 bytes=3429161
+12-04 12:32:14.854 I/SCLinkTest( 3292): echoed records=1092 bytes=3511209
+12-04 12:32:17.311 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:32:17.364 I/SCLinkTest( 3292): advertising service
+12-04 12:32:38.757 I/SCLinkTest( 3292): central connected (session 40)
+12-04 12:32:39.396 I/SCLinkTest( 3292): ATT MTU 517 → unit 512 bytes
+12-04 12:32:40.266 I/SCLinkTest( 3292): notifications enabled
+12-04 12:32:40.541 I/SCLinkTest( 3292): echoed records=1096 bytes=3511331
+12-04 12:32:40.964 I/SCLinkTest( 3292): echoed records=1100 bytes=3513176
+12-04 12:32:41.958 I/SCLinkTest( 3292): echoed records=1104 bytes=3518424
+12-04 12:32:41.959 I/SCLinkTest( 3292): echoed records=1108 bytes=3518680
+12-04 12:32:41.977 I/SCLinkTest( 3292): echoed records=1112 bytes=3518936
+12-04 12:32:41.987 I/SCLinkTest( 3292): echoed records=1116 bytes=3519192
+12-04 12:32:45.622 I/SCLinkTest( 3292): echoed records=1120 bytes=3601240
+12-04 12:32:48.167 I/SCLinkTest( 3292): central disconnected after 28 records / 90031 bytes this session
+12-04 12:32:48.230 I/SCLinkTest( 3292): advertising service

@@ -1,0 +1,819 @@
+{
+ "stamp": "20261204-121229",
+ "state_changes": [],
+ "by_state": {
+  "UNKNOWN": {
+   "cycles": 40,
+   "passed": 40,
+   "failed": 0,
+   "scan_ms": {
+    "n": 40,
+    "min": 25,
+    "median": 120.5,
+    "max": 485
+   },
+   "ready_ms": {
+    "n": 40,
+    "min": 1416.5,
+    "median": 1500.4,
+    "max": 1897.3
+   },
+   "probe_s": {
+    "n": 40,
+    "min": 6.9,
+    "median": 7.6,
+    "max": 9.3
+   },
+   "rt_65536_ms": {
+    "n": 40,
+    "min": 4549.7,
+    "median": 5011.4,
+    "max": 6733.4
+   },
+   "rssi": {
+    "n": 40,
+    "min": -69,
+    "median": -51.0,
+    "max": -49
+   },
+   "failures": [],
+   "gateway_readvertise_ms": {
+    "n": 40,
+    "min": 47.0,
+    "median": 65.0,
+    "max": 95.0
+   }
+  }
+ },
+ "by_observed_gateway_state": {
+  "UNSAMPLED": {
+   "cycles": 40,
+   "passed": 40,
+   "scan_ms": {
+    "n": 40,
+    "min": 25,
+    "median": 120.5,
+    "max": 485
+   }
+  }
+ },
+ "soak_result": [
+  "LT1 SOAK RESULT cycles=40 passed=40 failed=0"
+ ],
+ "cycles_seen": 40,
+ "cycle_headers_missing_from_capture": [
+  11
+ ],
+ "cycles": [
+  {
+   "cycle": 1,
+   "state": "UNKNOWN",
+   "rssi": -69,
+   "scan_ms": 131,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1771.6,
+   "rt_65536_ms": 5023.9,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.35,
+   "start": "12:12:43"
+  },
+  {
+   "cycle": 2,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 216,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1489.0,
+   "rt_65536_ms": 5359.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.05,
+   "start": "12:13:17"
+  },
+  {
+   "cycle": 3,
+   "state": "UNKNOWN",
+   "rssi": -52,
+   "scan_ms": 61,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1477.8,
+   "rt_65536_ms": 5208.3,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.66,
+   "start": "12:13:47"
+  },
+  {
+   "cycle": 4,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 117,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1709.2,
+   "rt_65536_ms": 5894.5,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.5,
+   "start": "12:14:18"
+  },
+  {
+   "cycle": 5,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 59,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1462.1,
+   "rt_65536_ms": 5142.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 9.03,
+   "start": "12:14:49"
+  },
+  {
+   "cycle": 6,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 139,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1511.1,
+   "rt_65536_ms": 5298.1,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.95,
+   "start": "12:15:20"
+  },
+  {
+   "cycle": 7,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 485,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1610.8,
+   "rt_65536_ms": 5299.1,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.01,
+   "start": "12:15:52"
+  },
+  {
+   "cycle": 8,
+   "state": "UNKNOWN",
+   "rssi": -52,
+   "scan_ms": 76,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1523.8,
+   "rt_65536_ms": 6289.1,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 9.13,
+   "start": "12:16:23"
+  },
+  {
+   "cycle": 9,
+   "state": "UNKNOWN",
+   "rssi": -50,
+   "scan_ms": 141,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1440.9,
+   "rt_65536_ms": 5497.5,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.1,
+   "start": "12:16:54"
+  },
+  {
+   "cycle": 10,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 65,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1653.6,
+   "rt_65536_ms": 5599.1,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.32,
+   "start": "12:17:25"
+  },
+  {
+   "cycle": 11,
+   "state": "UNKNOWN",
+   "header_missing": true,
+   "rssi": -51,
+   "scan_ms": 290,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1430.3,
+   "rt_65536_ms": 5565.6,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.95,
+   "start": "12:17:56"
+  },
+  {
+   "cycle": 12,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 33,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1579.7,
+   "rt_65536_ms": 5359.5,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.23,
+   "start": "12:18:28"
+  },
+  {
+   "cycle": 13,
+   "state": "UNKNOWN",
+   "rssi": -50,
+   "scan_ms": 30,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1460.8,
+   "rt_65536_ms": 4872.5,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.48,
+   "start": "12:18:59"
+  },
+  {
+   "cycle": 14,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 163,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1526.2,
+   "rt_65536_ms": 5650.3,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.74,
+   "start": "12:19:29"
+  },
+  {
+   "cycle": 15,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 82,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1897.3,
+   "rt_65536_ms": 5590.3,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.38,
+   "start": "12:20:00"
+  },
+  {
+   "cycle": 16,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 124,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1434.9,
+   "rt_65536_ms": 6733.4,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 9.34,
+   "start": "12:20:32"
+  },
+  {
+   "cycle": 17,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 82,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1527.0,
+   "rt_65536_ms": 4611.0,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.03,
+   "start": "12:21:04"
+  },
+  {
+   "cycle": 18,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 292,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1558.3,
+   "rt_65536_ms": 4964.5,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.36,
+   "start": "12:21:34"
+  },
+  {
+   "cycle": 19,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 124,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1657.5,
+   "rt_65536_ms": 4999.0,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.42,
+   "start": "12:22:04"
+  },
+  {
+   "cycle": 20,
+   "state": "UNKNOWN",
+   "rssi": -50,
+   "scan_ms": 255,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1824.9,
+   "rt_65536_ms": 4733.4,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.24,
+   "start": "12:22:34"
+  },
+  {
+   "cycle": 21,
+   "state": "UNKNOWN",
+   "rssi": -50,
+   "scan_ms": 109,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1476.7,
+   "rt_65536_ms": 5796.3,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.25,
+   "start": "12:23:04"
+  },
+  {
+   "cycle": 22,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 141,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1416.5,
+   "rt_65536_ms": 5236.8,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.6,
+   "start": "12:23:34"
+  },
+  {
+   "cycle": 23,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 155,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1481.7,
+   "rt_65536_ms": 4783.6,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.12,
+   "start": "12:24:04"
+  },
+  {
+   "cycle": 24,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 25,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1462.4,
+   "rt_65536_ms": 4720.9,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.33,
+   "start": "12:24:34"
+  },
+  {
+   "cycle": 25,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 92,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1690.3,
+   "rt_65536_ms": 5626.0,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.43,
+   "start": "12:25:04"
+  },
+  {
+   "cycle": 26,
+   "state": "UNKNOWN",
+   "rssi": -50,
+   "scan_ms": 259,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1444.5,
+   "rt_65536_ms": 4665.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 6.97,
+   "start": "12:25:34"
+  },
+  {
+   "cycle": 27,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 41,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1553.2,
+   "rt_65536_ms": 4549.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 6.91,
+   "start": "12:26:04"
+  },
+  {
+   "cycle": 28,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 98,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1453.3,
+   "rt_65536_ms": 4728.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.93,
+   "start": "12:26:34"
+  },
+  {
+   "cycle": 29,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 173,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1589.6,
+   "rt_65536_ms": 5928.2,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 8.32,
+   "start": "12:27:04"
+  },
+  {
+   "cycle": 30,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 52,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1488.9,
+   "rt_65536_ms": 4605.6,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 6.99,
+   "start": "12:27:35"
+  },
+  {
+   "cycle": 31,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 76,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1484.5,
+   "rt_65536_ms": 4846.2,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.27,
+   "start": "12:28:05"
+  },
+  {
+   "cycle": 32,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 409,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1489.8,
+   "rt_65536_ms": 4878.2,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.32,
+   "start": "12:28:35"
+  },
+  {
+   "cycle": 33,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 39,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1470.9,
+   "rt_65536_ms": 4783.0,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.14,
+   "start": "12:29:06"
+  },
+  {
+   "cycle": 34,
+   "state": "UNKNOWN",
+   "rssi": -53,
+   "scan_ms": 143,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1799.2,
+   "rt_65536_ms": 4871.6,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.23,
+   "start": "12:29:36"
+  },
+  {
+   "cycle": 35,
+   "state": "UNKNOWN",
+   "rssi": -50,
+   "scan_ms": 131,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1481.8,
+   "rt_65536_ms": 5174.6,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.57,
+   "start": "12:30:07"
+  },
+  {
+   "cycle": 36,
+   "state": "UNKNOWN",
+   "rssi": -53,
+   "scan_ms": 264,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1473.5,
+   "rt_65536_ms": 4662.2,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.2,
+   "start": "12:30:37"
+  },
+  {
+   "cycle": 37,
+   "state": "UNKNOWN",
+   "rssi": -49,
+   "scan_ms": 80,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1512.0,
+   "rt_65536_ms": 4779.2,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.24,
+   "start": "12:31:07"
+  },
+  {
+   "cycle": 38,
+   "state": "UNKNOWN",
+   "rssi": -51,
+   "scan_ms": 141,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1483.0,
+   "rt_65536_ms": 4815.3,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.17,
+   "start": "12:31:37"
+  },
+  {
+   "cycle": 39,
+   "state": "UNKNOWN",
+   "rssi": -53,
+   "scan_ms": 99,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1814.7,
+   "rt_65536_ms": 4663.8,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.39,
+   "start": "12:32:07"
+  },
+  {
+   "cycle": 40,
+   "state": "UNKNOWN",
+   "rssi": -52,
+   "scan_ms": 37,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1846.4,
+   "rt_65536_ms": 4785.0,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 7.81,
+   "start": "12:32:38"
+  }
+ ],
+ "gateway_readvertise": [
+  {
+   "at": "12:12:55",
+   "state": "UNKNOWN",
+   "ms": 70.0
+  },
+  {
+   "at": "12:13:27",
+   "state": "UNKNOWN",
+   "ms": 95.0
+  },
+  {
+   "at": "12:13:57",
+   "state": "UNKNOWN",
+   "ms": 83.0
+  },
+  {
+   "at": "12:14:28",
+   "state": "UNKNOWN",
+   "ms": 78.0
+  },
+  {
+   "at": "12:15:00",
+   "state": "UNKNOWN",
+   "ms": 88.0
+  },
+  {
+   "at": "12:15:31",
+   "state": "UNKNOWN",
+   "ms": 82.0
+  },
+  {
+   "at": "12:16:02",
+   "state": "UNKNOWN",
+   "ms": 93.0
+  },
+  {
+   "at": "12:16:34",
+   "state": "UNKNOWN",
+   "ms": 79.0
+  },
+  {
+   "at": "12:17:04",
+   "state": "UNKNOWN",
+   "ms": 69.0
+  },
+  {
+   "at": "12:17:35",
+   "state": "UNKNOWN",
+   "ms": 63.0
+  },
+  {
+   "at": "12:18:07",
+   "state": "UNKNOWN",
+   "ms": 76.0
+  },
+  {
+   "at": "12:18:38",
+   "state": "UNKNOWN",
+   "ms": 59.0
+  },
+  {
+   "at": "12:19:08",
+   "state": "UNKNOWN",
+   "ms": 65.0
+  },
+  {
+   "at": "12:19:40",
+   "state": "UNKNOWN",
+   "ms": 65.0
+  },
+  {
+   "at": "12:20:11",
+   "state": "UNKNOWN",
+   "ms": 80.0
+  },
+  {
+   "at": "12:20:43",
+   "state": "UNKNOWN",
+   "ms": 54.0
+  },
+  {
+   "at": "12:21:13",
+   "state": "UNKNOWN",
+   "ms": 65.0
+  },
+  {
+   "at": "12:21:43",
+   "state": "UNKNOWN",
+   "ms": 58.0
+  },
+  {
+   "at": "12:22:13",
+   "state": "UNKNOWN",
+   "ms": 59.0
+  },
+  {
+   "at": "12:22:43",
+   "state": "UNKNOWN",
+   "ms": 73.0
+  },
+  {
+   "at": "12:23:14",
+   "state": "UNKNOWN",
+   "ms": 72.0
+  },
+  {
+   "at": "12:23:44",
+   "state": "UNKNOWN",
+   "ms": 79.0
+  },
+  {
+   "at": "12:24:13",
+   "state": "UNKNOWN",
+   "ms": 66.0
+  },
+  {
+   "at": "12:24:43",
+   "state": "UNKNOWN",
+   "ms": 58.0
+  },
+  {
+   "at": "12:25:14",
+   "state": "UNKNOWN",
+   "ms": 51.0
+  },
+  {
+   "at": "12:25:43",
+   "state": "UNKNOWN",
+   "ms": 74.0
+  },
+  {
+   "at": "12:26:13",
+   "state": "UNKNOWN",
+   "ms": 60.0
+  },
+  {
+   "at": "12:26:44",
+   "state": "UNKNOWN",
+   "ms": 54.0
+  },
+  {
+   "at": "12:27:15",
+   "state": "UNKNOWN",
+   "ms": 58.0
+  },
+  {
+   "at": "12:27:44",
+   "state": "UNKNOWN",
+   "ms": 64.0
+  },
+  {
+   "at": "12:28:14",
+   "state": "UNKNOWN",
+   "ms": 53.0
+  },
+  {
+   "at": "12:28:45",
+   "state": "UNKNOWN",
+   "ms": 59.0
+  },
+  {
+   "at": "12:29:15",
+   "state": "UNKNOWN",
+   "ms": 66.0
+  },
+  {
+   "at": "12:29:45",
+   "state": "UNKNOWN",
+   "ms": 65.0
+  },
+  {
+   "at": "12:30:16",
+   "state": "UNKNOWN",
+   "ms": 61.0
+  },
+  {
+   "at": "12:30:46",
+   "state": "UNKNOWN",
+   "ms": 56.0
+  },
+  {
+   "at": "12:31:16",
+   "state": "UNKNOWN",
+   "ms": 56.0
+  },
+  {
+   "at": "12:31:46",
+   "state": "UNKNOWN",
+   "ms": 47.0
+  },
+  {
+   "at": "12:32:17",
+   "state": "UNKNOWN",
+   "ms": 53.0
+  },
+  {
+   "at": "12:32:48",
+   "state": "UNKNOWN",
+   "ms": 63.0
+  }
+ ],
+ "diag1": [
+  "DIAG1 facts ios=27.2 bt_auth=notDetermined bt_power=notObserved simulator=false trigger=app-active",
+  "DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=bluetooth_not_yet_requested",
+  "DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=bluetooth_not_yet_requested",
+  "DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=bluetooth_not_yet_requested",
+  "DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=bluetooth_not_yet_requested",
+  "DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=bluetooth_not_yet_requested",
+  "DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=bluetooth_not_yet_requested,requires_accessorysetupkit_eligibility_unknown",
+  "DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=",
+  "DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=",
+  "DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=bluetooth_not_yet_requested",
+  "DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=",
+  "DIAG1 rows=23"
+ ]
+}

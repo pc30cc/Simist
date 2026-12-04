@@ -104,6 +104,11 @@ def main():
             continue
         if cur is None:
             continue
+        if "result" in cur and not text.startswith(("LT1 next cycle", "LT1 SOAK", "LT1 stopped")):
+            # The capture lost this cycle's header line (seen 2026-12-04, TEST_RESULTS #79): start the next
+            # cycle anyway; its RESULT line names it.
+            cur = {"cycle": cur["cycle"] + 1, "start": t, "state": state_at(changes, t), "header_missing": True}
+            cycles.append(cur)
         if (m := re.match(r"LT1 phase SCANNING", text)):
             cur.setdefault("scan_at", t)
         elif (m := re.match(r"LT1 phase CONNECTING \(RSSI (-?\d+) dBm\) after (\d+) ms scanning", text)):
@@ -115,10 +120,13 @@ def main():
             cur["ready_ms"] = round((t - cur.get("connecting_at", t)) * 1000, 1)
         elif (m := re.match(r"LT1 step 12 bulk 65536 B passed ([\d.]+) ms", text)):
             cur["rt_65536_ms"] = float(m.group(1))
-        elif (m := re.match(r"LT1 RESULT (PASS|FAIL) steps=(\d+)/(\d+) .* seconds=([\d.]+)", text)):
+        elif (m := re.match(r"LT1 RESULT (PASS|FAIL) steps=(\d+)/(\d+) .* seconds=([\d.]+)(?: cycle=(\d+)/\d+)?", text)):
             cur["result"] = m.group(1)
             cur["steps"] = f"{m.group(2)}/{m.group(3)}"
             cur["probe_s"] = float(m.group(4))
+            if m.group(5) and int(m.group(5)) != cur["cycle"]:
+                cur["numbering_corrected_from"] = cur["cycle"]
+                cur["cycle"] = int(m.group(5))
         elif (m := re.match(r"LT1 cycle \d+ failed: (.*)$", text)):
             cur["result"] = "FAIL"
             cur["failure"] = m.group(1)
@@ -187,6 +195,7 @@ def main():
         "by_observed_gateway_state": by_observed,
         "soak_result": soak,
         "cycles_seen": len(cycles),
+        "cycle_headers_missing_from_capture": [c["cycle"] for c in cycles if c.get("header_missing")],
         "cycles": [dict({k: v for k, v in c.items() if k not in ("start", "scan_at", "connecting_at")},
                         start=hms(c["start"])) for c in cycles],
         "gateway_readvertise": [{"at": hms(g["at"]), "state": g["state"], "ms": g["readvertise_ms"]} for g in gw],

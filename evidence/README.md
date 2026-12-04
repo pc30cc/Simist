@@ -10,7 +10,9 @@ Device records so far:
 - `EV-B03-LT1-1.json`, `EV-B03-LT1-2.json` (LT1 BLE link test PASS, transport only; the second also records the
   gateway freeze defect and its fix). Each has a folder with the hashed, sanitized log excerpts;
 - `EV-B03-LT1-3.json` (LT1 soak: 40/40 cycles on fresh connections with the gateway off screen, including
-  screen off and behind the lock screen; transport and process lifecycle only).
+  screen off and behind the lock screen; transport and process lifecycle only);
+- `EV-B03-LT1-4.json` (LT1 soak: 40/40 cycles with iPhone17,2, the app installed and launched from the Mac;
+  transport only).
 
 None of these is G1/G2 evidence.
 

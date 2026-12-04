@@ -1,0 +1,37 @@
+{
+  "evidence_id": "EV-B03-LT1-4",
+  "requirement_ids": ["B03", "B04", "R19", "R20"],
+  "status": "PASS: 40/40 LT1 cycles, each on a fresh connection, second iPhone model, app launched from the Mac (transport only)",
+  "scope_warning": "UNAUTHENTICATED GATT link with synthetic data. Transport evidence for B03/B04 only; NOT G1 evidence.",
+  "source_commits": {
+    "ios": "ef042e9 (the signed Debug build of TEST_RESULTS #74, sha256 24326063615f18c76491f8e7fe4e9e2efb7f995679cf133bb77c86c51a6afbeb, installed with devicectl, #79)",
+    "android": "ef042e9 (APK sha256 ecc07029fd4ae08f65d68b70f281ab029d35e5b055f8492cf28843b8b19b9fba, TEST_RESULTS #75)",
+    "scripts": "capture-lt1.sh ef042e9; lt1-soak-report.py as committed with this record (cycle-header gap handling)"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, 'stay awake while charging' on), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 12:12:43 to 12:32:48 (device clocks)",
+  "procedure": "Entirely from the Mac: 'adb shell am start --activity-single-top ... --ez sc_link_test true' (gateway), 'xcrun devicectl device install app' then 'xcrun devicectl device process launch --terminate-existing com.example.simcompanion.companion.dev' (iPhone). The iOS app starts its soak mode when it becomes active: 40 cycles, new connection per cycle, 13-step LT1 probe, 20 s gap. capture-lt1.sh recorded both logs. No gateway state matrix (the owner asked not to lock the screens).",
+  "observed": {
+    "result": "LT1 SOAK RESULT cycles=40 passed=40 failed=0; every cycle 13/13 steps, unit 512 bytes, 90 031 bytes each way. The gateway logged 40 sessions: ATT MTU 517, notifications enabled, 'disconnected after 28 records / 90031 bytes', advertising again (3 601 240 bytes echoed in total).",
+    "all_cycles": "scan-to-connect 25-485 ms (median 120.5); connect-to-READY 1.42-1.90 s (median 1.50); probe 6.91-9.34 s (median 7.58); 65 536 B round trip 4.55-6.73 s (median 5.01); gateway disconnect-to-advertising 47-95 ms (median 65); RSSI -69 to -49 dBm",
+    "comparison": "Against EV-B03-LT1-3 (iPhone19,7, gateway off screen): the probe took about 1.8x as long (median 7.58 s vs 4.19 s) and the 64 KiB round trip about 2.2x (median 5.01 s vs 2.33 s); small control records stayed at about 60 ms. One pair of phones per model, so this is an observation to re-measure, not a conclusion about the model.",
+    "bluetooth_permission": "DIAG1 at app activation (12:12:43.999) read bt_auth=notDetermined; the LT1 transport waited for Bluetooth 2.5 s and was scanning at 12:12:46.424, so the system permission alert was answered on the phone in that time (the Mac did not touch it).",
+    "capture_gap": "The capture lost 4 consecutive iPhone lines (cycle 11's header, start, WAITING_FOR_BLUETOOTH and SCANNING lines); the gateway log shows session 11 normally. lt1-soak-report.py now starts a cycle when a new cycle's lines follow a finished one and takes the number from the RESULT line; it lists such cycles under cycle_headers_missing_from_capture (here: [11])."
+  },
+  "limitations": [
+    "Unauthenticated; synthetic data; one desk; both phones about 1 m apart.",
+    "Both apps on screen the whole time; no gateway background/screen-off and no iPhone background or lock phase.",
+    "The gateway was on USB power, so no Doze.",
+    "android-logcat.txt is limited to 12:12:30 onwards: the device buffer also held the earlier soak (EV-B03-LT1-3)."
+  ],
+  "artifacts": [
+    "evidence/EV-B03-LT1-4/ios-syslog.txt (sha256 47ee11373e5095c3a8ad37d2964bc1cd3556249a030ffcb367f0daf7a5f5af22; LT1/DIAG1 lines of the app, process name removed)",
+    "evidence/EV-B03-LT1-4/android-logcat.txt (sha256 21954299757025063c871b22e997de431e081a5f94cf644acc447b3b31482902; SCLinkTest tag from 12:12:30)",
+    "evidence/EV-B03-LT1-4/capture-status.txt (sha256 8f368d7d38383c27e0b2fc69a3693645b43c75fe2ed29f3ffa7de6d60253cfe1; no relay restart)",
+    "evidence/EV-B03-LT1-4/soak-report.json (sha256 c01bf737a3634d7f4b7b26c04e3f53137fbee42921fb2d379ab20a96be8535bf; scripts/mac/lt1-soak-report.py output)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 be71603888688c9811bf5d5bd8dd1d75263959e469be7ad95ee090c94033040c on both sides); ios-syslog.txt and capture-status.txt are byte-identical to the Mac's files; android-logcat.txt is the Mac file filtered by time.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs or team ids; payloads are deterministic synthetic bytes. pid values are our own app's process ids.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}
