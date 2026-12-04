@@ -1,0 +1,261 @@
+{
+ "stamp": "20261204-131947",
+ "iphone": {
+  "lk1_lines": 103,
+  "ready": [
+   {
+    "at": "13:19:55.719",
+    "pid": 1222,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=1 after 1813 ms"
+   },
+   {
+    "at": "13:23:26.803",
+    "pid": 1222,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=2 after 30618 ms"
+   }
+  ],
+  "pong_rtt_ms": {
+   "n": 46,
+   "min": 40.0,
+   "median": 90.1,
+   "max": 20853.0
+  },
+  "transitions": [
+   {
+    "at": "13:19:53.906",
+    "change": "DISCONNECTED -> DISCOVERING on startDiscovery"
+   },
+   {
+    "at": "13:19:54.104",
+    "change": "DISCOVERING -> CONNECTING on peerFound"
+   },
+   {
+    "at": "13:19:55.624",
+    "change": "CONNECTING -> AUTHENTICATING on connected"
+   },
+   {
+    "at": "13:19:55.624",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "13:19:55.719",
+    "change": "NEGOTIATING -> READY on negotiated"
+   },
+   {
+    "at": "13:21:28.013",
+    "change": "READY -> DEGRADED on qualityDropped"
+   },
+   {
+    "at": "13:21:38.676",
+    "change": "DEGRADED -> READY on qualityRecovered"
+   },
+   {
+    "at": "13:22:35.311",
+    "change": "READY -> DEGRADED on qualityDropped"
+   },
+   {
+    "at": "13:22:56.185",
+    "change": "DEGRADED -> RECONNECTING on timeout"
+   },
+   {
+    "at": "13:23:26.678",
+    "change": "RECONNECTING -> AUTHENTICATING on reconnectSucceeded"
+   },
+   {
+    "at": "13:23:26.679",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "13:23:26.802",
+    "change": "NEGOTIATING -> READY on negotiated"
+   }
+  ],
+  "error_like_lines": [
+   {
+    "at": "13:21:28.013",
+    "line": "LK1 no record for 15166 ms: link quality dropped"
+   },
+   {
+    "at": "13:22:35.311",
+    "line": "LK1 no record for 15023 ms: link quality dropped"
+   }
+  ]
+ },
+ "gateway": {
+  "lk1_lines": 32,
+  "ready": [
+   {
+    "at": "13:19:55.711",
+    "pid": 11129,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=1"
+   },
+   {
+    "at": "13:23:26.768",
+    "pid": 11129,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=2"
+   }
+  ],
+  "pong_rtt_ms": {
+   "n": 0
+  },
+  "transitions": [
+   {
+    "at": "13:19:51.486",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "13:19:55.594",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "13:19:55.596",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "13:19:55.598",
+    "change": "AUTHENTICATING -> NEGOTIATING on Authenticated"
+   },
+   {
+    "at": "13:19:55.710",
+    "change": "NEGOTIATING -> READY on Negotiated"
+   },
+   {
+    "at": "13:23:24.439",
+    "change": "READY -> RECONNECTING on LinkLost"
+   },
+   {
+    "at": "13:23:26.645",
+    "change": "RECONNECTING -> AUTHENTICATING on ReconnectSucceeded"
+   },
+   {
+    "at": "13:23:26.648",
+    "change": "AUTHENTICATING -> NEGOTIATING on Authenticated"
+   },
+   {
+    "at": "13:23:26.765",
+    "change": "NEGOTIATING -> READY on Negotiated"
+   }
+  ],
+  "error_like_lines": []
+ },
+ "actions": [
+  {
+   "at": "13:20:23.735",
+   "action": "stall run begins (capture 20261204-131947)"
+  },
+  {
+   "at": "13:20:23.934",
+   "action": "gateway screen: isKeyguardShowing=false"
+  },
+  {
+   "at": "13:20:23.974",
+   "action": "S1 pause 8 s"
+  },
+  {
+   "at": "13:20:24.308",
+   "action": "S1 STOP pid=11129 rc=0 "
+  },
+  {
+   "at": "13:20:32.743",
+   "action": "S1 CONT pid=11129 rc=0 "
+  },
+  {
+   "at": "13:20:32.784",
+   "action": "S1 resumed"
+  },
+  {
+   "at": "13:21:12.835",
+   "action": "S2 pause 25 s"
+  },
+  {
+   "at": "13:21:13.177",
+   "action": "S2 STOP pid=11129 rc=0 "
+  },
+  {
+   "at": "13:21:38.569",
+   "action": "S2 CONT pid=11129 rc=0 "
+  },
+  {
+   "at": "13:21:38.610",
+   "action": "S2 resumed"
+  },
+  {
+   "at": "13:22:23.665",
+   "action": "S3 pause 60 s"
+  },
+  {
+   "at": "13:22:23.988",
+   "action": "S3 STOP pid=11129 rc=0 "
+  },
+  {
+   "at": "13:23:24.367",
+   "action": "S3 CONT pid=11129 rc=0 "
+  },
+  {
+   "at": "13:23:24.407",
+   "action": "S3 resumed"
+  },
+  {
+   "at": "13:24:39.619",
+   "action": "gateway screen: isKeyguardShowing=false"
+  },
+  {
+   "at": "13:24:39.658",
+   "action": "stall run ends"
+  }
+ ],
+ "cases": [
+  {
+   "action": "S1 pause 8 s",
+   "at": "13:20:23.974",
+   "iphone_changes": [],
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "recovery_from": "13:20:32.784"
+  },
+  {
+   "action": "S2 pause 25 s",
+   "at": "13:21:12.835",
+   "iphone_changes": [
+    "13:21:28.013 READY -> DEGRADED on qualityDropped",
+    "13:21:38.676 DEGRADED -> READY on qualityRecovered"
+   ],
+   "iphone": {
+    "loss_noticed_after_s": 15.18,
+    "ready_again_at": null
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "recovery_from": "13:21:38.610"
+  },
+  {
+   "action": "S3 pause 60 s",
+   "at": "13:22:23.665",
+   "iphone_changes": [
+    "13:22:35.311 READY -> DEGRADED on qualityDropped",
+    "13:22:56.185 DEGRADED -> RECONNECTING on timeout",
+    "13:23:26.678 RECONNECTING -> AUTHENTICATING on reconnectSucceeded",
+    "13:23:26.679 AUTHENTICATING -> NEGOTIATING on authenticated",
+    "13:23:26.802 NEGOTIATING -> READY on negotiated"
+   ],
+   "iphone": {
+    "loss_noticed_after_s": 11.65,
+    "ready_again_at": "13:23:26.803"
+   },
+   "gateway": {
+    "loss_noticed_after_s": 60.77,
+    "ready_again_at": "13:23:26.768"
+   },
+   "recovery_from": "13:23:24.407",
+   "ready_both_after_start_s": 2.4
+  }
+ ]
+}

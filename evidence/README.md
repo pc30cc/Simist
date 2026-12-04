@@ -13,6 +13,13 @@ Device records so far:
   screen off and behind the lock screen; transport and process lifecycle only);
 - `EV-B03-LT1-4.json` (LT1 soak: 40/40 cycles with iPhone17,2, the app installed and launched from the Mac;
   transport only).
+- `EV-DIAG-001-ios-4.json` (PASS on iPhone17,2, four launches, diagnostics build only);
+- `EV-B03-LK1-1.json` (first development LK1 session on the phones: READY, Ping/Pong and iPhone-relaunch
+  reconnect PASS; gateway force-stop reconnect FAIL, the zombie-link defect, fixed in 2cae74e);
+- `EV-B03-LK1-2.json` (the same run with the fix and with capability reports exchanged, plus the hung-gateway
+  liveness run that found the gateway's false DEGRADED after its own pause);
+- `EV-B03-LK1-3.json` (the hung-gateway liveness run again with that fix, c61b450). All LK1 sessions are
+  UNAUTHENTICATED development sessions.
 
 None of these is G1/G2 evidence.
 

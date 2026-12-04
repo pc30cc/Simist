@@ -1,0 +1,50 @@
+{
+  "evidence_id": "EV-B03-LK1-2",
+  "requirement_ids": [
+    "B03",
+    "B04",
+    "LINK.md section 5.1",
+    "R21"
+  ],
+  "status": "PASS: READY, Ping/Pong and capability reports; reconnect after iPhone relaunch x3 and gateway force-stop x4; liveness with a paused gateway: no change under 15 s, DEGRADED then recovered for 25 s, DEGRADED then reconnected for 60 s. One side effect found and fixed afterwards (c61b450)",
+  "scope_warning": "UNAUTHENTICATED development LK1 session (DevelopmentNoAuthentication, ADR-0005 not implemented) carrying only protocol control messages and capability reports. Transport/lifecycle evidence for B03/B04 only; NOT G1 evidence. Capability reports state what each phone's local checks found; they prove no feature.",
+  "source_commits": {
+    "ios": "09571c5 (signed Debug build, devicectl install, TEST_RESULTS #85)",
+    "android": "09571c5 (APK sha256 1862b120d72c3ab76d0b181b3d0caa9d7d320a7a7670cefc9f74eec463e8e89f, TEST_RESULTS #85)",
+    "scripts": "capture-lt1.sh, lk1-reconnect-run.sh and lk1-stall-run.sh as committed in 254f22a; lk1-session-report.py as committed with this record"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 13:03:46 to 13:17:09 (device and Mac clocks)",
+  "procedure": "Both apps built from 09571c5 on the Mac and installed (TEST_RESULTS #85); capture-lt1.sh 180 started; gateway 'am start --activity-single-top ... --ez sc_link_test true --es sc_link_mode session'; iPhone 'xcrun devicectl device process launch --terminate-existing com.example.simcompanion.companion.dev -- -sc_link_mode session'. The iPhone pings every 5 s while READY. Then lk1-reconnect-run.sh: R1 x3 iPhone relaunch, R2 x3 gateway 'am force-stop' for 15 s, R3 force-stop for 120 s (13:04:13-13:12:47). Then lk1-stall-run.sh: the gateway app's process paused with 'run-as <package> kill -STOP <pid>' and resumed with SIGCONT for 8 s (S1), 25 s (S2) and 60 s (S3) (13:12:53-13:17:09). The screens were never locked or turned off; the gateway read isKeyguardShowing=false at the start and the end of both scripts, and mWakefulness=Awake in the reconnect script's two samples.",
+  "observed": {
+    "ready": "9 READY sessions on each side, all NV1 1.0, send limit 66 560 B, UNAUTHENTICATED; the first 2.24 s after the iPhone app started looking.",
+    "capability_reports": "Exchanged on every READY. Gateway -> iPhone: 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3 (CELLULAR_AUDIO_DOWNLINK permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT; CELLULAR_AUDIO_UPLINK no_public_uplink_injection_api_found, injection_api_system_only:CALL_AUDIO_INTERCEPTION; WIFI_AWARE feature_missing:wifi_aware). iPhone -> gateway: 10 reports, NOT_IMPLEMENTED=10 (IOS_FORCE_QUIT_RECOVERY with requires_accessorysetupkit_eligibility_unknown). These match DIAG-001 on both phones; they state local checks only.",
+    "ping_rtt_ms": "74 round trips before the stall run: 36.4-153.7 ms, median 72.9. During the stall run the answers to pings sent while the gateway was paused arrived late (up to 20 458.8 ms), as expected.",
+    "R1": "PASS x3: the gateway saw the loss 0.34-0.36 s after the relaunch; both READY again 2.39-2.74 s after it.",
+    "R2": "PASS x3 (run 1: FAIL): 0.32-0.38 s after the force-stop the iPhone logged 'BLE FAILED (gateway service invalidated)' and went READY -> RECONNECTING; both READY 2.68-3.26 s after the gateway app was started again.",
+    "R3": "PASS: the iPhone noticed the loss after 0.36 s, made its 6 reconnect attempts (backoff 0.57-15.1 s, 10 s each), went DISCONNECTED at 13:11:06.581 (ReconnectExhausted) and restarted discovery (round 1); both READY 2.99 s after the gateway app was started again at 13:11:32.",
+    "S1": "8 s pause: the iPhone stayed READY; the Pong of the ping sent during the pause arrived 5 529 ms after it was sent.",
+    "S2": "25 s pause: 15.2 s after its last received record the iPhone logged 'no record for 15199 ms: link quality dropped' (READY -> DEGRADED, probe ping sent); 0.06 s after the resume it logged 'record received: link quality recovered' (DEGRADED -> READY) and the queued Pongs arrived; no reconnect, same session.",
+    "S3": "60 s pause: READY -> DEGRADED after 15.4 s of silence, DEGRADED -> RECONNECTING 20.6 s later (degraded_grace), reconnect attempts; both READY 2.66 s after the resume (new session).",
+    "side_effect": "On resume after S2 the gateway's own overdue liveness check ran before the iPhone's queued records were processed and reported 'no record for 25432 ms' (READY -> DEGRADED), then recovered 9 ms later; the same check reported 64 332 ms after S3. The silence it measured was its own pause. Fixed in c61b450: a check that runs more than one interval late judges silence at the next check (host tests in both languages; device re-check TEST_RESULTS #88)."
+  },
+  "limitations": [
+    "Unauthenticated; protocol control messages and capability reports only; one desk, phones about 1 m apart; both apps on screen; USB power (no Doze); screens never locked (owner's instruction).",
+    "SIGSTOP of the gateway process models a hung app, not a radio fade; range and interference are not tested.",
+    "Device and Mac clocks are not synchronised: cross-device intervals are approximate (about +-0.1 s).",
+    "The capture and the Android buffer also hold the minutes before 13:03:40; the excerpts start there."
+  ],
+  "artifacts": [
+    "evidence/EV-B03-LK1-2/android-logcat.txt (sha256 fbde1457251280dd9957c6ba3306351f36d7ef29d0c05174554f40c96183974d; SCLinkTest tag, 13:03:40-13:17:15)",
+    "evidence/EV-B03-LK1-2/capture-status.txt (sha256 c637ffe3014df1dabaf2968852cc8921c83c4755416bdfcd260e133ecfbbab8c; no relay restart)",
+    "evidence/EV-B03-LK1-2/ios-syslog.txt (sha256 84d99379d571426aea653d9c30d0a0068d3bc4ce59765b5b4c8f5c9c2759dddd; LK1/DIAG1 lines of the app until 13:17:15, process name removed)",
+    "evidence/EV-B03-LK1-2/mac-actions.txt (sha256 d912300a6c3c86a443f3a51fff5172e6ea354420350cb1aca1456e00f83e7c24; lk1-reconnect-run.sh action log)",
+    "evidence/EV-B03-LK1-2/mac-stall-actions.txt (sha256 d9adeb53264781e092504d1c6041ad0aee1a2a43e67f54d882c01b5432757fd3; lk1-stall-run.sh action log, with the kill exit status)",
+    "evidence/EV-B03-LK1-2/session-report.json (sha256 65211e13ae2e7cc3a6a39cc77dd853223ba5eecf6a30189600fbc7c5c8abc566; lk1-session-report.py output for the reconnect run)",
+    "evidence/EV-B03-LK1-2/stall-report.json (sha256 1439fdfe5ed5fbdf699cc12347dd0133d2f538f379f955be4a46455e7b98d074; lk1-session-report.py output with ACTIONS=lk1-stall)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 a948ab4d0a21fe5743fc3a12e87ec2dfe2d7b2f7e2ab5717e72ed2f7db94e1b5 on both sides); the five log files are byte-identical to the Mac's excerpts; the two reports were produced in the container from them.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs or team ids; only protocol control messages with random nonces and capability keys. pid values are our own apps' process ids.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}

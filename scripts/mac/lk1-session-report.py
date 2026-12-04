@@ -93,8 +93,9 @@ def main():
     # Each disruptive action, until the next one.
     disruptive = [(t, x) for t, _, x in actions if re.search(r"relaunch$|force-stop|pause \d+ s$", x)]
     cases = []
+    ends = [t for t, _, x in actions if x.endswith("run ends")]
     for i, (t0, what) in enumerate(disruptive):
-        t_end = disruptive[i + 1][0] if i + 1 < len(disruptive) else None
+        t_end = disruptive[i + 1][0] if i + 1 < len(disruptive) else next((t for t in ends if t > t0), None)
         start = next((t for t, _, x in actions if t >= t0 and (t_end is None or t < t_end) and (x.endswith(" start") or x.endswith(" resumed"))), None)
         case = {"action": what, "at": hms(t0)}
         case["iphone_changes"] = [f"{hms(t)} {c}" for t, c in ios["_transitions"] if t >= t0 - 0.5 and (t_end is None or t < t_end)]

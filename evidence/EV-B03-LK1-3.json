@@ -1,0 +1,44 @@
+{
+  "evidence_id": "EV-B03-LK1-3",
+  "requirement_ids": [
+    "B03",
+    "LINK.md section 5.1"
+  ],
+  "status": "PASS: the c61b450 fix holds on the phones. After each pause the gateway logged 'liveness check ran N ms late' (7 064, 20 806, 55 742 ms) and no false 'link quality dropped' (run 2, #87: 25 432 and 64 332 ms); the iPhone side behaved as in #87: S1 no change, S2 DEGRADED then recovered in the same session, S3 DEGRADED, RECONNECTING, both READY 2.40 s after the resume",
+  "scope_warning": "UNAUTHENTICATED development LK1 session (DevelopmentNoAuthentication, ADR-0005 not implemented) carrying only protocol control messages and capability reports. Transport/lifecycle evidence for B03/B04 only; NOT G1 evidence. Capability reports state what each phone's local checks found; they prove no feature.",
+  "source_commits": {
+    "ios": "c61b450 (signed Debug build, devicectl install, TEST_RESULTS #88)",
+    "android": "c61b450 (APK sha256 ee74bff5df971b67b6da4860633956a29647878d405d72be28e3b017ccc96f9e, TEST_RESULTS #88)",
+    "scripts": "lk1-stall-run.sh as committed in 254f22a; capture-lt1.sh as committed in 254f22a (its iPhone watchdog stopped at 13:21 on a heartbeat read race, fixed with this record; the relay itself kept running); lk1-session-report.py as committed with EV-B03-LK1-2"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 13:19:47 to 13:24:45 (device and Mac clocks)",
+  "procedure": "Both apps built from c61b450 on the Mac (tarball sha256 df38d410a4c9c9ffc1ffd6a7fe1ed3c5946e8f6d00225e73da211308b3bf1378 on both sides) and installed (TEST_RESULTS #88). One chained Mac command: capture-lt1.sh 60 (new stamp 20261204-131947); gateway 'am start --activity-single-top ... --ez sc_link_test true --es sc_link_mode session'; iPhone 'xcrun devicectl device process launch --terminate-existing com.example.simcompanion.companion.dev -- -sc_link_mode session' (exit 0); 30 s wait; lk1-stall-run.sh: the gateway app's process paused with 'run-as <package> kill -STOP <pid>' and resumed with SIGCONT (rc=0 each time) for 8 s (S1), 25 s (S2) and 60 s (S3). The iPhone pings every 5 s while READY. The screens were never locked or turned off; the gateway read isKeyguardShowing=false at the start and the end of the run.",
+  "observed": {
+    "ready": "READY on both sides at 13:19:55.7, 4.2 s after the gateway session started and 1.8 s after the iPhone app started looking: NV1 1.0, send limit 66 560 B, UNAUTHENTICATED, session 1; session 2 after S3.",
+    "capability_reports": "Exchanged on both READYs, the same as run 2: gateway 19 reports (NOT_IMPLEMENTED 16, UNAVAILABLE 3), iPhone 10 reports (NOT_IMPLEMENTED 10).",
+    "ping_rtt_ms": "46 round trips, none lost (n=1..46). The 39 not delayed by a pause: 40.0-222.1 ms (median 83.7). Pings sent while the gateway was paused were answered on resume, up to 20 853.0 ms later (n=7, 8, 17-21).",
+    "S1": "8 s pause (13:20:24.3-13:20:32.7): no state change on either side. On resume the gateway logged 'LK1 liveness check ran 7064 ms late: this side was paused, silence is judged at the next check'.",
+    "S2": "25 s pause (13:21:13.2-13:21:38.6): the iPhone logged 'no record for 15166 ms: link quality dropped' (READY -> DEGRADED) and 'record received: link quality recovered' (DEGRADED -> READY) 0.07 s after the resume, same session. The gateway logged 'liveness check ran 20806 ms late' and stayed READY: no 'link quality dropped' line (run 2: 'no record for 25432 ms', READY -> DEGRADED -> READY).",
+    "S3": "60 s pause (13:22:24.0-13:23:24.4): the iPhone went READY -> DEGRADED after 15.0 s of silence and DEGRADED -> RECONNECTING 20.9 s later (degraded_grace); reconnect attempts 1 and 2 timed out while the gateway was paused, attempt 3 was waiting. On resume the gateway logged 'liveness check ran 55742 ms late' (no false DEGRADED; run 2: 'no record for 64332 ms'), then READY -> RECONNECTING on LinkLost 8 ms later and 'central disconnected': the iPhone had dropped that connection during the pause. Both READY again 2.40 s after the resume (session 2, gateway 'central connected (connection 2)').",
+    "error_like_lines": "Gateway: none. iPhone: only the two expected 'link quality dropped' lines (S2, S3)."
+  },
+  "limitations": [
+    "Unauthenticated; protocol control messages and capability reports only; one desk, phones about 1 m apart; both apps on screen; USB power (no Doze); screens never locked (owner's instruction).",
+    "SIGSTOP of the gateway process models a hung app, not a radio fade; range and interference are not tested.",
+    "One run of each case; the reconnect cases (R1-R3) were not repeated on c61b450 because the change touches only the liveness check, which R1-R3 do not reach (they end in a transport failure first).",
+    "The capture's iPhone watchdog loop stopped at about 13:21 on a heartbeat read race (zsh 'bad math expression'); the relay it watches kept running and no line was lost (the PONG sequence n=1..46 is complete), but nothing would have restarted it. Fixed in capture-lt1.sh with this record.",
+    "Device and Mac clocks are not synchronised: cross-device intervals are approximate (about +-0.1 s)."
+  ],
+  "artifacts": [
+    "evidence/EV-B03-LK1-3/android-logcat.txt (sha256 dce0331f11f14ab75444f5c9ab380e24b79890a9e10d95e4de6b41fbaea1c900; SCLinkTest tag of the gateway process started at 13:19:51.463, until 13:24:45)",
+    "evidence/EV-B03-LK1-3/capture-status.txt (sha256 871a9ee227c71b56dba93eedbc0bc4936f25625c1a9ca2caa20749c27ba0a897; capture-lt1.sh status: started; no relay restart)",
+    "evidence/EV-B03-LK1-3/ios-syslog.txt (sha256 f5125f7a494ed3fb6bf8609390e782ab678ae081bff41180e2ac2cb87f01356b; LK1 lines of the app until 13:24:45, process name removed)",
+    "evidence/EV-B03-LK1-3/mac-stall-actions.txt (sha256 402fe7482abdff1df5dd5643271973e4be5e4247fe138e1c6aaaf6f93a3f688b; lk1-stall-run.sh action log, with the kill exit status)",
+    "evidence/EV-B03-LK1-3/stall-report.json (sha256 286c100906ba481452dcff427db062ce90f97c02e5e30fa4738cda99d181b90e; lk1-session-report.py output with ACTIONS=lk1-stall, produced in the container from the files above)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 2ad4fce26f99b045dab48c4f8563b9672d99e30ac0b2433fc6babd4879f870cb on both sides); the four log files are byte-identical to the Mac's excerpts; the report was produced in the container from them.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs or team ids; only protocol control messages with random nonces and capability keys. pid values are our own apps' process ids.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}

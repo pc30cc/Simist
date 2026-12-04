@@ -164,7 +164,7 @@ The GATT transports implement `UnitTransport`: Android `GattServerTransport`
 sides (512 = the ATT maximum attribute value); Android learns the MTU from `onMtuChanged` and uses
 20 bytes until then.
 
-### 5.1 `LinkDriver` (implemented in both languages; device run pending)
+### 5.1 `LinkDriver` (implemented in both languages; run on the phones, unauthenticated: TEST_RESULTS #82, #86–#88)
 
 `LinkDriver` (Kotlin `:protocol`, Swift `SimCompanionProtocol`; the two mirror each other) is the
 driver of this section. Platform code supplies a `LinkPort` (central: scan / connect; peripheral:
@@ -213,7 +213,21 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   gateway keeps waiting for its companion. It does not restart after a local `stop()` or a
   definitive authentication / negotiation failure.
 - **Stop.** `stop()` sends Close(USER_DISCONNECT) best effort and drops the connection right after.
-- Heartbeats and degraded-quality detection are not implemented yet (no constants exist for them).
+- **Liveness** (`link.heartbeat`, PROPOSED). While READY or DEGRADED the driver checks every
+  `interval_ms` (5 000): when it has sent nothing for that long it sends a Heartbeat
+  (`sent_session_ms`). When nothing at all has been received for `silence_ms` (15 000) while READY,
+  it feeds `QualityDropped` (DEGRADED, then RECONNECTING after `degraded_grace`) and sends one
+  probe Ping. Any record received while DEGRADED feeds `QualityRecovered`. A check that runs more
+  than one interval late (this process itself was paused or suspended) judges no silence: records
+  may be waiting in the queue behind it, so silence is judged at the next check (TEST_RESULTS #87: without
+  this rule the gateway reported its own 25 s pause as silence; #88: re-checked with it).
+  Heartbeats and the probe's Pong are consumed by the driver, not passed to the app. This catches a link that the
+  radio keeps up after the peer's process died (TEST_RESULTS #82: after `am force-stop` of the
+  gateway app the LE link stayed up and the iPhone stayed READY on a dead link).
+- **Transport guards for the same case.** The gateway's GATT server disconnects a central that does
+  not enable notifications within 10 s of connecting (a restarted gateway app inherits the old LE
+  link). The iPhone's central fails the connection when notifications are switched off while ready
+  or when the gateway service is invalidated (`didModifyServices`).
 
 ## 6. Mapping to the transports (GATT built; L2CAP CoC not yet)
 

@@ -1,0 +1,16 @@
+13:12:53.422 stall run begins (capture 20261204-130346)
+13:12:53.603 gateway screen: isKeyguardShowing=false
+13:12:53.642 S1 pause 8 s
+13:12:54.079 S1 STOP pid=11008 rc=0 
+13:13:02.443 S1 CONT pid=11008 rc=0 
+13:13:02.481 S1 resumed
+13:13:42.536 S2 pause 25 s
+13:13:42.886 S2 STOP pid=11008 rc=0 
+13:14:08.249 S2 CONT pid=11008 rc=0 
+13:14:08.289 S2 resumed
+13:14:53.349 S3 pause 60 s
+13:14:53.698 S3 STOP pid=11008 rc=0 
+13:15:54.045 S3 CONT pid=11008 rc=0 
+13:15:54.086 S3 resumed
+13:17:09.330 gateway screen: isKeyguardShowing=false
+13:17:09.398 stall run ends
