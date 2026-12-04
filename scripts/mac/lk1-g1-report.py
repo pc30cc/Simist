@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Check the G1 device run (lk1-g1-run.sh; docs/GATES.md G1 open items 1 and 2).
 
-Usage: lk1-g1-report.py LOG_DIR STAMP [--from P2]
+Usage: lk1-g1-report.py LOG_DIR STAMP [--from P2 | --p1-at-scan]
 
 With --from P2 (a run with lk1-g1-run.sh --keep-pairing) only P2-P5 are expected; P0 and P1 are reported as skipped.
+
+With --p1-at-scan, P1's window starts at the iPhone's first "Noise PAIRING as initiator" line after "P0 start" when
+that line comes before "P1 start" (the line is printed when the person's scan starts the handshake). For runs of
+lk1-g1-run.sh before the fix of TEST_RESULTS #143, which began P1 10 s after the iPhone's launch: a person who scanned
+sooner had the pairing counted in P0. The expectations are unchanged; the output names the boundary used.
 
 Reads lt1-ios-STAMP.log (iPhone, "LK1 " lines), lt1-android-STAMP.log (gateway, SCLinkTest tag) and lk1-g1-STAMP.log
 (the run's actions), with the line parsers of lk1-qronly-report.py. Each case runs from its "Pn start" line to the
@@ -105,8 +110,12 @@ def expect(name, gw, io, gx, ix):
 def main():
     args = sys.argv[1:]
     first = 0
+    at_scan = False
     if len(args) == 4 and args[2] == "--from" and re.fullmatch(r"P[0-5]", args[3]):
         first = int(args[3][1])
+        args = args[:2]
+    elif len(args) == 3 and args[2] == "--p1-at-scan":
+        at_scan = True
         args = args[:2]
     if len(args) != 2:
         print(__doc__, file=sys.stderr)
@@ -116,6 +125,15 @@ def main():
     gw = q.read(d / f"lt1-android-{stamp}.log", q.AND)
     acts = q.read(d / f"lk1-g1-{stamp}.log", q.ACT)
     starts = [(t, m.group(1)) for t, x, _ in acts if (m := CASE.match(x))]
+    p1_window = "P1 start"
+    if at_scan:
+        at = dict((n, t) for t, n in starts)
+        if "P0" in at and "P1" in at:
+            scan = next((t for t, x, _ in ios if t >= at["P0"] and (m := q.MODE.match(x))
+                         and m.group(1) == "PAIRING" and m.group(2) == "initiator"), None)
+            if scan is not None and scan < at["P1"]:
+                starts = sorted((scan if n == "P1" else t, n) for t, n in starts)
+                p1_window = "the iPhone's first PAIRING line (before P1 start)"
     end = max([e[0] for e in acts + ios + gw] + [0]) + 1
     leak = next((int(m.group(1)) for _, x, _ in acts if (m := LEAK.match(x))), None)
     cases = {}
@@ -135,7 +153,8 @@ def main():
     unexpected = [n for n in skipped if n in cases]
     missing = [n for n in wanted if n not in cases]
     ok = not missing and not unexpected and all(c["result"] == "PASS" for c in cases.values()) and leak == 0
-    print(json.dumps({"stamp": stamp, "cases": cases, "skipped_cases": skipped, "missing_cases": missing,
+    print(json.dumps({"stamp": stamp, "p1_window_starts_at": p1_window, "cases": cases, "skipped_cases": skipped,
+                      "missing_cases": missing,
                       "unexpected_cases": unexpected, "leak_check": leak, "result": "PASS" if ok else "FAIL"}, indent=2))
     return 0 if ok else 1
 

@@ -6,7 +6,8 @@
 # `replayLastRecordForTest` (debug builds). Check it with lk1-g1-report.py LOG_DIR STAMP.
 #
 #   P0  both apps start unpaired: the gateway restarted with its Unpair and a pairing window open (its QR on its
-#       screen), the iPhone relaunched with its own unpair and no scan: it starts no session.
+#       screen), the iPhone relaunched with its own unpair and no scan: it starts no session. P0 ends as soon as the
+#       iPhone has logged "not started", so a quick scan is counted in P1.
 #   P1  the PERSON scans the gateway's QR with the iPhone app's camera (Pair, scan). Nobody presses a confirmation
 #       button and nothing is sent by this script while it waits (up to 180 s for PAIRED in the iPhone's log): one
 #       PAIRING to READY, both PENDING_LOCAL_CONSENT -> PAIRED at key confirmation.
@@ -76,11 +77,20 @@ if (( ! KEEP )); then
 act "P0 start"
 gw_restart P0 --ez sc_link_test true --es sc_link_mode session --ez sc_pairing_unpair true --ez sc_pairing_open true
 sleep 4
+# Counted before the iPhone starts: a person may scan a few seconds after its launch (TEST_RESULTS #143: 6.4 s),
+# before a fixed wait would end. P1 starts as soon as the iPhone has logged "not started" (P0's expectation), so
+# the person's pairing always falls in P1's window.
+before=$(grep -c "pairing PENDING_LOCAL_CONSENT -> PAIRED" $IOSLOG 2>/dev/null)
+notstarted=$(grep -c "LK1 not started" $IOSLOG 2>/dev/null)
 ios P0 -sc_pairing_unpair YES
-sleep 10
+w=0
+while (( w < 40 )); do
+  (( $(grep -c "LK1 not started" $IOSLOG 2>/dev/null) > notstarted )) && break
+  sleep 0.5; w=$(( w + 1 ))
+done
+(( w < 40 )) || act "P0 the iPhone logged no 'not started' within 20 s"
 
 act "P1 start"
-before=$(grep -c "pairing PENDING_LOCAL_CONSENT -> PAIRED" $IOSLOG 2>/dev/null)
 act "P1 waiting up to 180 s for the person's scan (nothing is sent meanwhile)"
 waited=0
 while (( waited < 180 )); do
