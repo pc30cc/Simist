@@ -106,6 +106,7 @@ class ConstantsTest {
         val h = link["heartbeat"]!!.jsonObject
         assertEquals(h["interval_ms"]!!.jsonPrimitive.int, LinkPolicy.HEARTBEAT_INTERVAL_MS)
         assertEquals(h["silence_ms"]!!.jsonPrimitive.int, LinkPolicy.HEARTBEAT_SILENCE_MS)
+        assertEquals(link["session_renewal"]!!.jsonObject["max_session_age_ms"]!!.jsonPrimitive.int, LinkPolicy.SESSION_MAX_AGE_MS)
         val r = link["reconnect"]!!.jsonObject
         assertEquals(r["max_attempts"]!!.jsonPrimitive.int, LinkPolicy.RECONNECT_MAX_ATTEMPTS)
         assertEquals(r["base_backoff_ms"]!!.jsonPrimitive.int, LinkPolicy.RECONNECT_BASE_BACKOFF_MS)

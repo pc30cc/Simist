@@ -142,6 +142,24 @@ object ReconnectBackoff {
 }
 
 /**
+ * Session lifetime (LINK.md section 5.1 "Session lifetime"; DECISIONS D19 item 4). When a READY session is at least
+ * [maxSessionAgeMs] old and [renewNow] says nothing is in use (no call, no pending operation, no transfer), the driver
+ * closes it from this side with Close(SHUTDOWN) and reconnects: the new connection runs a new RECONNECT handshake from
+ * the stored pairing, so the session gets fresh ephemeral and transport keys and nobody scans a QR. While [renewNow]
+ * is false the session simply continues; renewal is retried at each liveness check. Only the companion (the
+ * initiator) is given a policy. This bounds how long one set of session keys is used; it does not wipe the copies
+ * `snow` leaves in freed memory (docs/security/RA-001-snow-key-state.md).
+ */
+class SessionRenewalPolicy(
+    val maxSessionAgeMs: Long = LinkPolicy.SESSION_MAX_AGE_MS.toLong(),
+    val renewNow: () -> Boolean,
+) {
+    init {
+        require(maxSessionAgeMs > 0) { "maxSessionAgeMs must be positive" }
+    }
+}
+
+/**
  * Runs the LK1 lifecycle ([LinkStateMachine]) over a real transport (LINK.md sections 5 and 9):
  * arms the per-state timers, performs the machine's actions through a [LinkPort], runs the
  * handshake through a [LinkAuthenticator], runs NV1 with EV1 envelopes (Hello, Capabilities,
@@ -166,6 +184,8 @@ class LinkDriver(
      * a row and is reset at READY).
      */
     private val restartDiscoveryWhenIdle: Boolean = false,
+    /** Session renewal for long sessions; null (the gateway, tests) means never. */
+    private val sessionRenewal: SessionRenewalPolicy? = null,
     private val listener: Listener,
 ) {
     interface Listener {
@@ -231,6 +251,10 @@ class LinkDriver(
     private var livenessDueMs = 0L
     /** Message id of the driver's own probe Ping; its Pong is consumed here, not given to the app. */
     private var probeId: ByteString? = null
+
+    // Session lifetime ([SessionRenewalPolicy]).
+    private var readyAtMs = 0L
+    private var renewalDeferredLogged = false
 
     // Reconnect pacing.
     private var attempt = 0
@@ -494,6 +518,8 @@ class LinkDriver(
         idleFailures = 0
         val a = agreed ?: return
         lastReceivedMs = clock.nowMs()
+        readyAtMs = lastReceivedMs
+        renewalDeferredLogged = false
         armLiveness()
         pendingCode?.let {
             // Logged here, not at the handshake's end: the initiator finishes XKpsk3 before the responder has
@@ -545,7 +571,25 @@ class LinkDriver(
                 probeId = id
             }
         }
+        if (machine.state == LinkState.READY && renewIfDue(now)) return
         if (epoch == machine.epoch && (machine.state == LinkState.READY || machine.state == LinkState.DEGRADED)) armLiveness()
+    }
+
+    /** [SessionRenewalPolicy]: true when this check closed the session for renewal. */
+    private fun renewIfDue(now: Long): Boolean {
+        val policy = sessionRenewal ?: return false
+        val age = now - readyAtMs
+        if (age < policy.maxSessionAgeMs) return false
+        if (!policy.renewNow()) {
+            if (!renewalDeferredLogged) diag("session renewal due (age $age ms) but deferred: the link is in use")
+            renewalDeferredLogged = true
+            return false
+        }
+        diag("session renewal: age $age ms, nothing in use: closing to reconnect with fresh session keys")
+        sendCloseIfOpen(CloseReason.CLOSE_REASON_SHUTDOWN)
+        dropConnection()
+        feed(LinkEvent.LinkLost, machine.epoch)
+        return true
     }
 
     /** A record of the current session arrived (READY or DEGRADED). */

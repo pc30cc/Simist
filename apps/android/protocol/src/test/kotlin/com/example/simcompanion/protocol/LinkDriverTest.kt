@@ -125,6 +125,7 @@ class LinkDriverTest {
         seed: Int = 7,
         gwAuth: LinkAuthenticator = DevelopmentNoAuthentication,
         coAuth: LinkAuthenticator = DevelopmentNoAuthentication,
+        coRenewal: SessionRenewalPolicy? = null,
     ) {
         val clock = FakeClock()
         val net = Net()
@@ -167,7 +168,7 @@ class LinkDriverTest {
         )
         val companion = LinkDriver(
             PeerRole.PEER_ROLE_IOS_COMPANION, coPort, clock, coAuth, "0.1.0 (1)",
-            random = Random(seed + 1), listener = coRec,
+            random = Random(seed + 1), sessionRenewal = coRenewal, listener = coRec,
         )
 
         private fun connect() {
@@ -1093,6 +1094,83 @@ class LinkDriverTest {
         w.companion.stop()
         w.settle()
         assertEquals(listOf(1, 2), closes, "never twice")
+    }
+
+    /** Counts sessions made and closed (each session's number, in close order). */
+    private class CountingAuth : LinkAuthenticator {
+        val closes = mutableListOf<Int>()
+        var made = 0
+        override fun start(
+            localRole: PeerRole,
+            send: (LinkFraming.Channel, ByteArray) -> Unit,
+            done: (HandshakeResult) -> Unit,
+        ): Handshake {
+            val n = ++made
+            done(HandshakeResult.Success(SecureSession(DevelopmentNoAuthentication.SESSION_ID.copyOf(), true, seal = { it }, open = { it }, close = { closes += n })))
+            return object : Handshake {
+                override fun onRecord(channel: LinkFraming.Channel, record: ByteArray) {}
+                override fun cancel() {}
+            }
+        }
+    }
+
+    @Test
+    fun anIdleSessionIsRenewedAfterItsMaximumAgeWithANewHandshake() {
+        // D19 item 4: a long session gets fresh session keys through a new handshake from the stored pairing; no QR.
+        val auth = CountingAuth()
+        val w = World(coAuth = auth, coRenewal = SessionRenewalPolicy(60_000) { true })
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        w.advance(55_000)
+        assertEquals(1, auth.made, "not renewed before its maximum age")
+        assertEquals(emptyList<Int>(), auth.closes)
+        w.advance(10_000)
+        assertTrue(w.coRec.diagnostics.any { it.startsWith("session renewal: age ") }, "renewal logged")
+        assertTrue(w.gwRec.diagnostics.any { "peer closed: CLOSE_REASON_SHUTDOWN" in it }, "the gateway was told")
+        w.advance(5_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(2, auth.made, "a new handshake made the new session")
+        assertEquals(listOf(1), auth.closes, "the old session was closed once")
+        assertEquals(2, w.coRec.readyCount)
+        // The new session's age counts from its own READY: no second renewal right away.
+        w.advance(50_000)
+        assertEquals(2, auth.made)
+    }
+
+    @Test
+    fun renewalWaitsWhileTheLinkIsInUse() {
+        // D19 item 4: never cut an active call or a connection in use; renew once it is free.
+        var inUse = true
+        val auth = CountingAuth()
+        val w = World(coAuth = auth, coRenewal = SessionRenewalPolicy(60_000) { !inUse })
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.advance(180_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(1, auth.made, "not renewed while in use")
+        assertEquals(1, w.coRec.diagnostics.count { it.startsWith("session renewal due") && it.endsWith("deferred: the link is in use") })
+        inUse = false
+        w.advance(10_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(2, auth.made, "renewed once free")
+        assertEquals(listOf(1), auth.closes)
+    }
+
+    @Test
+    fun withoutARenewalPolicyASessionIsNeverRenewed() {
+        val auth = CountingAuth()
+        val w = World(coAuth = auth)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.advance(2L * LinkPolicy.SESSION_MAX_AGE_MS)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(1, auth.made)
+        assertEquals(1, w.coRec.readyCount)
     }
 
     @Test

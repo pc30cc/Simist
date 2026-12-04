@@ -115,6 +115,13 @@ MUTATIONS=(
   "K25|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|c.number.isNotEmpty() && c.presentationValue != PRESENTATION_ALLOWED -> \"\$p.number\"|false -> \"\$p.number\"|kotlin_suite"
   "S28|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if !c.number.isEmpty && c.presentation.rawValue != presentationAllowed { return \"\\(p).number\" }||swift_suite"
   "P7|packages/test-vectors/generator/catalogue_reference.py|if c[\"number\"] and c[\"presentation\"] != PRESENTATION_ALLOWED:|if False:|vector_check"
+  # Session lifetime (LINK.md 5.1, D19 item 4): a session is renewed while the link is in use (a call or an operation
+  # would be cut) ...
+  "K26|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        if (!policy.renewNow()) {|        if (false) {|kotlin_suite"
+  "S29|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        guard policy.renewNow() else {|        guard true else {|swift_suite"
+  # ... or before it reaches its maximum age.
+  "K27|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        if (age < policy.maxSessionAgeMs) return false||kotlin_suite"
+  "S30|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        guard age >= policy.maxSessionAgeMs else { return false }||swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

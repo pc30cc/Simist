@@ -149,6 +149,24 @@ public extension LinkDriverListener {
     func linkDiagnostic(_ line: String) {}
 }
 
+/// Session lifetime (LINK.md section 5.1 "Session lifetime"; DECISIONS D19 item 4), mirroring SessionRenewalPolicy in
+/// LinkDriver.kt. When a READY session is at least `maxSessionAgeMs` old and `renewNow` says nothing is in use (no
+/// call, no pending operation, no transfer), the driver closes it from this side with Close(SHUTDOWN) and reconnects:
+/// the new connection runs a new RECONNECT handshake from the stored pairing, so the session gets fresh ephemeral and
+/// transport keys and nobody scans a QR. While `renewNow` is false the session simply continues; renewal is retried at
+/// each liveness check. Only the companion (the initiator) is given a policy. This bounds how long one set of session
+/// keys is used; it does not wipe the copies `snow` leaves in freed memory (docs/security/RA-001-snow-key-state.md).
+public struct SessionRenewalPolicy {
+    public let maxSessionAgeMs: Int64
+    public let renewNow: () -> Bool
+
+    public init(maxSessionAgeMs: Int64 = Int64(LinkPolicy.sessionMaxAgeMs), renewNow: @escaping () -> Bool) {
+        precondition(maxSessionAgeMs > 0, "maxSessionAgeMs must be positive")
+        self.maxSessionAgeMs = maxSessionAgeMs
+        self.renewNow = renewNow
+    }
+}
+
 /// Runs the LK1 lifecycle (`LinkStateMachine`) over a real transport: arms the per-state timers,
 /// performs the machine's actions through a `LinkPort`, runs the handshake through a
 /// `LinkAuthenticator`, runs NV1 with EV1 envelopes (Hello, Capabilities, Ready), carries
@@ -167,6 +185,8 @@ public final class LinkDriver {
     private var random: LinkRandom
     /// The gateway keeps waiting for its companion: rediscover after a discovery timeout or exhausted reconnects.
     private let restartDiscoveryWhenIdle: Bool
+    /// Session renewal for long sessions; nil (the gateway, tests) means never.
+    private let sessionRenewal: SessionRenewalPolicy?
     private weak var listener: LinkDriverListener?
 
     private let machine = LinkStateMachine()
@@ -209,6 +229,10 @@ public final class LinkDriver {
     /// Message id of the driver's own probe Ping; its Pong is consumed here, not given to the app.
     private var probeID: Data?
 
+    // Session lifetime (`SessionRenewalPolicy`).
+    private var readyAtMs: Int64 = 0
+    private var renewalDeferredLogged = false
+
     // Reconnect pacing.
     private var attempt = 0
     private var attemptTimer: LinkTimer?
@@ -221,6 +245,7 @@ public final class LinkDriver {
     public init(localRole: SCv1_PeerRole, port: LinkPort, clock: LinkClock, authenticator: LinkAuthenticator,
                 appVersion: String, capabilities: @escaping () -> [SCv1_CapabilityReport] = { [] },
                 random: LinkRandom = .system, restartDiscoveryWhenIdle: Bool = false,
+                sessionRenewal: SessionRenewalPolicy? = nil,
                 listener: LinkDriverListener) {
         switch localRole {
         case .androidGateway:
@@ -240,6 +265,7 @@ public final class LinkDriver {
         self.capabilities = capabilities
         self.random = random
         self.restartDiscoveryWhenIdle = restartDiscoveryWhenIdle
+        self.sessionRenewal = sessionRenewal
         self.listener = listener
     }
 
@@ -521,6 +547,8 @@ public final class LinkDriver {
         idleFailures = 0
         guard let a = agreed else { return }
         lastReceivedMs = clock.nowMs()
+        readyAtMs = lastReceivedMs
+        renewalDeferredLogged = false
         armLiveness()
         if let code = pendingCode {
             // Logged here, not at the handshake's end: the initiator finishes XKpsk3 before the responder has
@@ -577,7 +605,25 @@ public final class LinkDriver {
                 probeID = id
             }
         }
+        if machine.state == .ready && renewIfDue(now) { return }
         if epoch == machine.epoch && (machine.state == .ready || machine.state == .degraded) { armLiveness() }
+    }
+
+    /// `SessionRenewalPolicy`: true when this check closed the session for renewal.
+    private func renewIfDue(_ now: Int64) -> Bool {
+        guard let policy = sessionRenewal else { return false }
+        let age = now - readyAtMs
+        guard age >= policy.maxSessionAgeMs else { return false }
+        guard policy.renewNow() else {
+            if !renewalDeferredLogged { diag("session renewal due (age \(age) ms) but deferred: the link is in use") }
+            renewalDeferredLogged = true
+            return false
+        }
+        diag("session renewal: age \(age) ms, nothing in use: closing to reconnect with fresh session keys")
+        sendCloseIfOpen(.shutdown)
+        dropConnection()
+        feed(.linkLost, machine.epoch)
+        return true
     }
 
     /// A record of the current session arrived (READY or DEGRADED).
