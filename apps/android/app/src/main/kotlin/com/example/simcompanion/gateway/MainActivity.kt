@@ -51,6 +51,12 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_PAIRING_CANCEL = "sc_pairing_cancel"
         const val EXTRA_PAIRING_REJECT = "sc_pairing_reject"
 
+        /**
+         * Debug builds only, with EXTRA_LINK_TEST: `--ez sc_link_unauthenticated true` lets a gateway that has never set
+         * up pairing run the LK1 session without authentication (lk1-reconnect-run.sh). Without it, it starts none.
+         */
+        const val EXTRA_LINK_UNAUTHENTICATED = "sc_link_unauthenticated"
+
         /** Debug builds only: let the QA run screenshot the pairing QR (lk1-pairing-qa-run.sh); otherwise FLAG_SECURE. */
         const val EXTRA_PAIRING_ALLOW_SCREENSHOT = "sc_pairing_allow_screenshot"
 
@@ -85,6 +91,7 @@ class MainActivity : ComponentActivity() {
         val autoStart = controller != null &&
             (intent.getBooleanExtra(EXTRA_LINK_TEST, false) || intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false))
         if (controller != null) applyNoiseFixture(controller, intent)
+        if (controller != null) applyLinkExtras(controller, intent)
         if (autoStart && permissionsGranted && intent.getBooleanExtra(EXTRA_LINK_TEST, false)) LinkTestService.start(this, modeOf(intent))
         if (controller != null) applyPairingExtras(controller, intent)
 
@@ -141,6 +148,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         linkTest?.let { applyNoiseFixture(it, intent) }
+        linkTest?.let { applyLinkExtras(it, intent) }
         if (intent.getBooleanExtra(EXTRA_LINK_TEST, false) && linkTest?.hasPermissions() == true) {
             LinkTestService.start(this, modeOf(intent))
         }
@@ -169,6 +177,12 @@ class MainActivity : ComponentActivity() {
             controller.sessionNeedsRestartForPairing() -> controller.restart(LinkTestController.Mode.SESSION)
         }
         p.begin()
+    }
+
+    /** A link-test launch says whether a gateway without a pairing may run the session without authentication. */
+    private fun applyLinkExtras(controller: LinkTestController, intent: Intent) {
+        if (!intent.getBooleanExtra(EXTRA_LINK_TEST, false)) return
+        controller.allowUnauthenticated = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_LINK_UNAUTHENTICATED, false)
     }
 
     private fun applyPairingExtras(controller: LinkTestController, intent: Intent) {

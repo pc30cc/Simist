@@ -2,8 +2,12 @@
 # Drive LK1 reconnect cases during a development LK1 session (LINK.md section 5.1) and time-stamp
 # every action in lk1-actions-$STAMP.log next to the capture-lt1.sh logs. Run it while
 # capture-lt1.sh is capturing, with the gateway started by
-#   am start --activity-single-top -n …/…MainActivity --ez sc_link_test true --es sc_link_mode session
-# and the iPhone app launched with `devicectl … process launch … -- -sc_link_mode session`.
+#   am start --activity-single-top -n …/…MainActivity --ez sc_link_test true --es sc_link_mode session \
+#     --ez sc_link_unauthenticated true
+# and the iPhone app launched with `devicectl … process launch … -- -sc_link_mode session -sc_link_unauthenticated YES`.
+# The session runs without authentication, so both apps must be debug builds that have never set up pairing: since
+# 742d3db a phone with a pairing runs only Noise, and since the opt-in change neither runs a session without
+# authentication unless these debug arguments ask for it.
 #
 #   R1 ×3  iPhone app relaunched (devicectl --terminate-existing): the gateway must see the loss,
 #          advertise again and reach READY with the new app process.
@@ -28,10 +32,10 @@ ts() { python3 -c 'import datetime; print(datetime.datetime.now().strftime("%H:%
 act() { print -r -- "$(ts) $1" >> $LOG; }
 gw_start() {
   $ADB shell am start --activity-single-top -n $PKG/com.example.simcompanion.gateway.MainActivity \
-    --ez sc_link_test true --es sc_link_mode session > /dev/null 2>&1
+    --ez sc_link_test true --es sc_link_mode session --ez sc_link_unauthenticated true > /dev/null 2>&1
 }
 ios_relaunch() {
-  xcrun devicectl device process launch --device "$DEV" --terminate-existing $APP -- -sc_link_mode session > /dev/null 2>&1
+  xcrun devicectl device process launch --device "$DEV" --terminate-existing $APP -- -sc_link_mode session -sc_link_unauthenticated YES > /dev/null 2>&1
 }
 screen_state() {
   local k w

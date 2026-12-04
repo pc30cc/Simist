@@ -97,6 +97,14 @@ class LinkTestController private constructor(private val context: Context) {
     @Volatile
     private var noiseKeyring: NoiseKeyring? = null
 
+    /**
+     * Debug builds only, from the launch extra `sc_link_unauthenticated` (lk1-reconnect-run.sh): lets SESSION mode run
+     * the LK1 session without authentication when the gateway has neither a pairing nor fixture keys. Without it such a
+     * gateway starts no session until a pairing is begun; a release build never runs a session without authentication.
+     */
+    @Volatile
+    var allowUnauthenticated = false
+
     /** Use the Noise handshake with [keyring] for the next LK1 sessions (debug fixture; never logs key material). */
     fun useNoise(keyring: NoiseKeyring, what: String = "keys") {
         noiseKeyring = keyring
@@ -146,11 +154,20 @@ class LinkTestController private constructor(private val context: Context) {
     /** Errors found before the controller runs (permissions, service start refused). */
     fun reportError(reason: String) = fail(reason)
 
-    fun start(mode: Mode = Mode.ECHO) {
-        if (thread != null) return
+    /** Starts [mode]; false when nothing was started (no permissions, or a session that could not authenticate). */
+    fun start(mode: Mode = Mode.ECHO): Boolean {
+        if (thread != null) return true
         if (!hasPermissions()) {
             fail("Bluetooth permissions not granted")
-            return
+            return false
+        }
+        val fixture = if (mode == Mode.SESSION) noiseKeyring else null
+        val keyring = if (mode == Mode.SESSION) fixture ?: pairing?.keyring else null
+        if (mode == Mode.SESSION && keyring == null && !(BuildConfig.DEBUG && allowUnauthenticated)) {
+            val reason = "no pairing: tap \"Pair an iPhone\" (no session without authentication)"
+            log("LK1 not started: $reason")
+            set { it.copy(mode = mode, auth = Auth.NONE, phase = Phase.IDLE, lastError = reason) }
+            return false
         }
         val t = HandlerThread("sc-gatt").also { it.start() }
         val h = Handler(t.looper)
@@ -158,8 +175,6 @@ class LinkTestController private constructor(private val context: Context) {
         handler = h
         echoedBefore = 0
         bytesBefore = 0
-        val fixture = if (mode == Mode.SESSION) noiseKeyring else null
-        val keyring = if (mode == Mode.SESSION) fixture ?: pairing?.keyring else null
         activeKeyring = keyring
         val auth = when {
             fixture != null -> Auth.NOISE_FIXTURE_KEYS
@@ -191,6 +206,7 @@ class LinkTestController private constructor(private val context: Context) {
                 session?.start()
             }
         }
+        return true
     }
 
     /** Stops the test; [then] runs on the main thread once the link thread has closed the transport. */

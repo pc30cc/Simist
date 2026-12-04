@@ -125,6 +125,17 @@ final class LinkSessionModel {
     }
     #endif
 
+    /// Debug builds only: `-sc_link_unauthenticated YES` (lk1-reconnect-run.sh) lets an iPhone that has never set up
+    /// pairing run the LK1 session without authentication. Without it such an iPhone starts no session until a scan; a
+    /// release build never runs a session without authentication.
+    static var unauthenticatedAllowed: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "sc_link_unauthenticated")
+        #else
+        return false
+        #endif
+    }
+
     func start() {
         guard !running else { return }
         #if DEBUG
@@ -159,6 +170,12 @@ final class LinkSessionModel {
         if keyring == nil, let pairing {
             running = false
             note("LK1 not started: pairing \(pairing.state.rawValue); scan the Android phone's pairing code (no session without authentication)")
+            return
+        }
+        // No pairing at all: the session without authentication is a debug-only test aid, run only when asked for.
+        if keyring == nil && !Self.unauthenticatedAllowed {
+            running = false
+            note("LK1 not started: no pairing; scan the Android phone's pairing code (no session without authentication)")
             return
         }
         UIApplication.shared.isIdleTimerDisabled = true
