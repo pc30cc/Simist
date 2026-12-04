@@ -24,6 +24,12 @@ Device records so far:
 - `EV-B02-LK1N-1.json` (first LK1 sessions **authenticated by the Noise handshake** between the phones, over debug
   fixture keys: pairing, KK reconnect after a pause and a refused RECONNECT PASS; then FAIL, the gateway stopped
   advertising after the refusal, fixed in d8b73ea).
+- `EV-B02-LK1N-2.json` (the same run on a6931f1: that fix holds on the phones, and every case reached its expected
+  outcome, but the wrong-PSK case showed the companion pinning the gateway before key confirmation, and the gateway
+  advertising again only at its discovery timeout after a refusal; both fixed in 80e53c4).
+- `EV-B02-LK1N-3.json` (the same run on 80e53c4: all six cases PASS; with a wrong PSK the companion never confirmed
+  the session, never pinned and retried PAIRING only; key confirmation logged on both phones; the gateway advertised
+  again within 0.1 s of each refused central leaving, or when its pause ended).
 
 None of these is G1/G2 evidence.
 

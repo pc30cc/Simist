@@ -12,9 +12,13 @@
     isolated toolchains (TR #93, #95), and `NoiseLinkAuthenticator` in the LK1 handshake slot of both apps (TR #94,
     #95). **First authenticated LK1 sessions between the two phones** over debug fixture keys (TR #96,
     `evidence/EV-B02-LK1N-1.json`): pairing, KK reconnect and a refused RECONNECT passed; the run also found that
-    the gateway stopped advertising after a refused handshake (fixed in d8b73ea, TR #97; re-run TR #98). These are
-    **not G1 evidence**: there is no product pairing (QR, single-use PSK) and keys live in memory only (ADR-0005
-    items 3 and 6).
+    the gateway stopped advertising after a refused handshake (fixed in d8b73ea, TR #97). Run 2 (TR #98,
+    `EV-B02-LK1N-2.json`) confirmed that fix and found two defects: with a wrong PSK the companion pinned the
+    gateway before key confirmation (XKpsk3's initiator writes the PSK message and cannot know whether it was
+    accepted), and the gateway advertised again only at its discovery timeout after a refusal. Both fixed in
+    80e53c4 (the initiator pins only when the peer's first record opens; TR #100) and **run 3 passed all six cases**
+    (TR #101, `EV-B02-LK1N-3.json`). These are **not G1 evidence**: there is no product pairing (QR, single-use
+    PSK) and keys live in memory only (ADR-0005 items 3 and 6).
   - B03: the host slices are implemented and host-tested (LK1 link state machine; `UnitTransport`/`RecordLink`
     data plane; `BoundedUnitQueue` backpressure; the LT1 link probe). The GATT adapters are implemented: the
     Android GATT server and the iOS central are built and installed, and the **LT1 link test PASSED on the two
@@ -46,9 +50,10 @@
     - differential: 1 278 checks;
     - mutation smoke: 8/8 caught.
   - Native and device results: TEST_RESULTS 2026-12-04 #30–#48.
-  - Latest host results (2026-12-04, TR #97): Kotlin `:protocol` 267 + `:securesession` 15 + `:core` 12 tests
-    (container), Swift 109 tests in 15 suites (container, `/root/swift-6.3.3`), Rust 11 + cargo-deny (TR #90–#92).
-    Before: TR #88: Kotlin 271, Swift 100 in 14 suites (Mac). Earlier: Kotlin `:protocol` 226 tests, Swift 55 + 10, differential 1 278 / 0,
+  - Latest host results (2026-12-04, TR #100): Kotlin `:protocol` 269 + `:securesession` 15 + `:core` 12 tests
+    (container), Swift 111 tests in 15 suites (container `/root/swift-6.3.3`, and on the Mac TR #101),
+    `test-protocol.sh` exit 0 (differential 1 278 / 0), mutation smoke 20/20 (TR #100), Rust 11 + cargo-deny
+    (TR #90–#92). Before: TR #97: Kotlin 267, Swift 109. TR #88: Kotlin 271, Swift 100 in 14 suites (Mac). Earlier: Kotlin `:protocol` 226 tests, Swift 55 + 10, differential 1 278 / 0,
     mutation smoke ****16/16**** (`evidence/host/2026-12-04-56ada88/`); TEST_RESULTS #59, #63, #64.
 - **Repository:** `origin` = github.com/pc30cc/Simist (**private**), branch `main`, pushed (D13 done).
   Licence still undecided (D11).
@@ -73,7 +78,7 @@
 | **On real devices** (DEVICE_VERIFIED, transport only) | **LT1 BLE GATT link test PASS** between the iPhone19,7 and the SM-A185N: 3 runs (TR #66, #71), 13/13 steps each, ATT MTU 517 / 512-byte units, 90 031 bytes each way per run, records up to 65 536 B on all channels, byte-equal echoes in order (TR #66, `evidence/EV-B03-LT1-1.json`). **Unauthenticated, synthetic data: not G1 evidence.** The signed iOS app was installed through the lockdown installation service (#58) and opened by hand; it cannot be launched or debugged from this Mac (R19). Gateway in the background: foreground service keeps it unfrozen (#70); a background reconnect is not yet observed. DIAG-001 iOS: **FAIL** on first observation (stale Bluetooth state, #67), fixed build installed, re-check pending |
 | **Implemented and host-tested, new** | NV1 version negotiation (Kotlin + Swift): 25 golden vectors, property tests, mutation smoke. LK1 link lifecycle state machine (Kotlin + Swift): pure/deterministic, session-epoch anti-stale guard, 12 tests each + constants parity. `UnitTransport` + `RecordLink` LF1 data plane (Kotlin + Swift): 8 tests each over an in-memory loopback. Mutation smoke 13/13 (`packages/protocol/LINK.md`; TR #51–#54) |
 | **Lab measurement** | LAB-001 H1 PASS: the gateway phone's shell uid holds `CALL_AUDIO_INTERCEPTION` and `CAPTURE_AUDIO_OUTPUT`, and the telephony TX/RX audio paths exist (`evidence/EV-LAB-001-H1-android-1.json`). Grants only, no call tested |
-| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005 rev 3** recommends candidate A, `snow` ≥ 0.10.2, PROPOSED; the spike runs on the phones with debug fixture keys, TR #90–#98; pairing/QR, key storage, explicit session close and zeroization, CI builds and the licence review R22 are open). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the LK1 driver over GATT with reconnect pacing and liveness is built and was run on the phones, unauthenticated
+| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005 rev 3** recommends candidate A, `snow` ≥ 0.10.2, PROPOSED; the spike runs on the phones with debug fixture keys and passed all six device cases, TR #90–#101; pairing/QR, key storage, explicit session close and zeroization, CI builds and the licence review R22 are open). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the LK1 driver over GATT with reconnect pacing and liveness is built and was run on the phones, unauthenticated
 (TR #82, #86); authentication (B02) and L2CAP CoC are pending). Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G1/G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 needs a consenting third line. LAB-001 needs D04 |
 
@@ -81,7 +86,7 @@
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
-| G1 | BLOCKED. Missing: the product side of B02: pairing (QR, single-use PSK; ADR-0005 item 3), key storage (item 6) and ADR-0005 acceptance. The LK1 link now authenticates over the Noise handshake between the real phones, but only with debug fixture keys (TR #96, #98), which is not G1 evidence; the transport and lifecycle work on the phones (LT1 TR #66; LK1 TR #86–#89) |
+| G1 | BLOCKED. Missing: the product side of B02: pairing (QR, single-use PSK; ADR-0005 item 3), key storage (item 6) and ADR-0005 acceptance. The LK1 link now authenticates over the Noise handshake between the real phones, but only with debug fixture keys (TR #96, #98, #101), which is not G1 evidence; the transport and lifecycle work on the phones (LT1 TR #66; LK1 TR #86–#89) |
 | G2-CONTROL | BLOCKED: C01/C02 not implemented; no SIM in the gateway phone |
 | G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call; third line missing |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented |
@@ -101,10 +106,11 @@
    - **B03 BLE link (in progress)**: the GATT adapters and the LK1 driver over GATT are done and run on the phones
      (unauthenticated; TR #82, #86–#89). Next: a locked-screen / Doze run and range check (B04, R20; needs the
      owner's go-ahead to lock the screens), then L2CAP CoC;
-   - **B02 (spike running on the phones, TR #90–#98)**: next the pairing design (ADR-0005 item 3: who shows the
+   - **B02 (spike passed on the phones, TR #90–#101)**: next the pairing design (ADR-0005 item 3: who shows the
      QR, single-use PSK with expiry, prologue contents, the companion's fallback from RECONNECT to PAIRING when
-     the gateway lost its pin), key storage (item 6: Android Keystore, iOS Keychain), explicit session close and
-     zeroization (item 5), trimming the JNA ABIs and R8 rules, and the builds as CI jobs;
+     the gateway lost its pin, and a refusal signal so the companion need not wait for its 5–15 s timeouts, R23),
+     key storage (item 6: Android Keystore, iOS Keychain), explicit session close and zeroization (item 5),
+     trimming the JNA ABIs and R8 rules, and the builds as CI jobs;
    - the LAB-001 helper probe (no call needed);
    - C02 and C01 code.
 ## Resume

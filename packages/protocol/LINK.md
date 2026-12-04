@@ -308,10 +308,11 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   in echo mode; in session mode when the driver asked for discovery while that central was still
   connected, as after a refused handshake). Each connection gets a fresh `RecordLink` (sequence
   numbers restart at 0).
-- The gateway cannot count on dropping a central: after a refused handshake the driver closes the
-  connection (`BluetoothGattServer.cancelConnection`), yet on the phones the iPhone stayed
-  connected until its own authenticate or negotiate timeout (EV-B02-LK1N-2). The companion
-  therefore learns of a refusal only by its timeout (15 s authenticating, 5 s negotiating).
+- The gateway cannot drop a central: after a refused handshake it asks to
+  (`BluetoothGattServer.cancelConnection`, logged `disconnecting the central`), yet in every
+  refusal on the phones the iPhone stayed connected until its own timeout, or until its process
+  was ended by a relaunch (EV-B02-LK1N-2, EV-B02-LK1N-3). The companion therefore learns of a refusal only by its timeout (15 s
+  authenticating, 5 s negotiating); telling it sooner would need a protocol signal (RISKS R23).
 - Writes are accepted only from the connected central, only on the companion→gateway
   characteristic, only as single non-prepared writes at offset 0; prepared (long) writes are
   refused because every LF1 unit fits one attribute value.

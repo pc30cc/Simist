@@ -71,7 +71,7 @@ Foundation. A Linux pass is never reported as an iOS build.
 - Mac: Android NDK **r30** (30.0.16248370) isolated in `~/simist-work/android-ndk/android-ndk-r30` (zip SHA-1
   checked against Google's repository2-3.xml): `aarch64-linux-android33-clang` (API 33 = minSdk), link flag
   `-z max-page-size=16384`. The `.so` and the xcframework static libraries were byte-identical across builds from
-  different source trees (TEST_RESULTS #95, #98).
+  different source trees (TEST_RESULTS #95, #98, #101).
 
 ## Rules
 Never use floating versions. Changing a pin requires updating this file and re-running
