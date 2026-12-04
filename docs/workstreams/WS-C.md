@@ -157,6 +157,35 @@ R3 line of `mutation-smoke.sh`) and #16 apply to the pushed code.
 - `scripts/build-ios.sh`, `scripts/test-secure-session.sh` (no change to the secure session), any `scripts/mac/*` run.
 - The emergency case E1 on a phone: never (no safe synthetic number); host tests only.
 
+## 4a. Round 2: merge of `main` and session renewal (coordinator note, 2026-12-04)
+
+- **Merge:** `origin/main` at `158231c` (session renewal D19 item 4, WS-L L2CAP, per-handshake key reads) merged as
+  `2e69251` (merge commit, no rebase, no force-push). One conflict, `scripts/mutation-smoke.sh`: kept main's entries and
+  its `gen_stream_framing_vectors.py` vector check, added `app_suite`, and **renumbered WS-C's entries** R1–R6 →
+  **K35–K40**, C1–C2 → **S38–S39** (main ends at K34/S37/P9). New: **S40, S41**.
+- **Session renewal (D19 item 4):** `CommandClient.inUse` = live calls (until ENDED or session loss) + commands of the
+  current session still waiting for their result within their own final deadline (SMS until its delivery report).
+  `LinkSessionModel`'s renewal policy renews only when `operationsInUse == 0 && commands.inUse == 0`. Being derived
+  from the model, every path releases it (result, error, deadline, session loss); nothing calls `endUse()` by hand.
+  `sessionEnded()` now also clears the live-call list (the gateway sends a fresh snapshot after READY).
+  IMPLEMENTED, AUTOMATED_TEST_VERIFIED: four host tests in `LinkDriverTests.swift` on the real driver pair
+  (`aPendingCommandDefersRenewalUntilItsResult`, `aCommandWithoutAnswerReleasesTheSessionAtItsDeadline` — also checks
+  the SMS is not resent —, `anActiveCallDefersRenewalForTheWholeCall`, `aLostSessionReleasesItsUses`);
+  `SimCompanionProtocolTests` now also depends on `SimCompanionCommands`. The gateway is not given a renewal policy
+  (main's design: only the companion renews), so the router needed no change.
+- **Keys:** WS-C holds no private key. The only key it touches is the pinned companion's **public** key
+  (`keyring.pinnedPeer`, read in `CommandHost.authorization`) to compute the SHA-256 stored with the epoch.
+- **No real SMS, call or SIM** was used: host tests with synthetic data only.
+
+| # | Command | Tree | Result |
+|---|---|---|---|
+| 17 | `git fetch origin main && git merge --no-edit origin/main` | `5b35c83` + `158231c` | CONFLICT in `scripts/mutation-smoke.sh` only; resolved as above → `2e69251` |
+| 18 | `swift build --build-tests` | work | first: compile error in my new test (`#expect` with a non-escaping closure); fixed |
+| 19 | `swift test` (apps/ios) | `97b8594` | **209 tests in 24 suites passed** |
+| 20 | `scripts/test-protocol.sh` | `97b8594` | **exit 0**: vectors fresh, Kotlin 0 failures, Swift 209 tests passed, differential 4017 checks, 0 failures |
+| 21 | `./gradlew --max-workers=2 :protocol:test :core:test :app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug` | `97b8594` | **exit 0**, BUILD SUCCESSFUL in 1m 38s: `:protocol` 666, `:core` 12, `:app` 162 tests, 0 failures, 0 errors; lint 0 errors, 8 warnings |
+| 22 | fresh clone at `97b8594`; Swift scratch warmed with `swift build --build-tests`; Gradle daemons stopped; `scripts/mutation-smoke.sh --json /tmp/mut.json` | `97b8594` | running when this line was committed; the result follows in the next commit |
+
 ## 5. Open questions for the coordinator
 1. **Mac build of the iOS app**: `project.yml` gained the `SimCompanionCommands` product; please `xcodegen generate`
    and build; `CommandDevView` and the `LinkSessionModel` hooks have not been compiled.
