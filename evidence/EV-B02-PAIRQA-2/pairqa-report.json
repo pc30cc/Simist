@@ -1,0 +1,393 @@
+{
+  "stamp": "20261204-165322",
+  "cases": {
+    "Q1": {
+      "result": "PASS",
+      "checks": {
+        "both READY authenticated": true,
+        "one equal confirmation code on each phone": true,
+        "gateway VERIFYING_PEER -> PAIRED, pin stored": true,
+        "iPhone VERIFYING_PEER -> PAIRED, pin stored": true,
+        "PAIRING ran (iPhone initiator)": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 1,
+        "states": [
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->VERIFYING_PEER",
+          "VERIFYING_PEER->PAIRED [PERSIST_PEER]"
+        ],
+        "codes": [
+          "870256"
+        ],
+        "modes": [
+          "PAIRING responder"
+        ],
+        "failures": [
+          "cannot run RECONNECT"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 1,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->VERIFYING_PEER",
+          "VERIFYING_PEER->PAIRED [PERSIST_PEER]"
+        ],
+        "codes": [
+          "870256"
+        ],
+        "modes": [
+          "RECONNECT initiator",
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      }
+    },
+    "Q2": {
+      "result": "PASS",
+      "checks": {
+        "both start PAIRED from stored trust": true,
+        "both READY authenticated": true,
+        "RECONNECT, no PAIRING": true,
+        "no confirmation code": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 2,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder",
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 2,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      }
+    },
+    "Q3": {
+      "result": "FAIL",
+      "checks": {
+        "no READY": true,
+        "no confirmation code": true,
+        "gateway PAIRED -> REVOKED, peer forgotten, session closed": true,
+        "the iPhone's RECONNECT refused": false,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "unauthenticated": 0
+      }
+    },
+    "Q4": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "no confirmation code": true,
+        "gateway attempt expired": true,
+        "gateway refused: no pairing window": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->EXPIRED_PAIRING_ATTEMPT [ERASE_ATTEMPT]"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "cannot run RECONNECT",
+          "cannot run RECONNECT",
+          "cannot run RECONNECT",
+          "cannot run RECONNECT",
+          "cannot run RECONNECT",
+          "cannot run RECONNECT",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "PAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]",
+          "REVOKED->PENDING_LOCAL_CONSENT"
+        ],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator",
+          "RECONNECT initiator",
+          "RECONNECT initiator",
+          "RECONNECT initiator",
+          "RECONNECT initiator",
+          "PAIRING initiator",
+          "PAIRING initiator",
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      }
+    },
+    "Q5": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "no confirmation code": true,
+        "stale QR refused and counted": true,
+        "gateway Cancel: PENDING_LOCAL_CONSENT -> UNPAIRED": true,
+        "cancelled window's own QR refused: no pairing window": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [],
+        "moves": [
+          "EXPIRED_PAIRING_ATTEMPT->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->UNPAIRED [ERASE_ATTEMPT]"
+        ],
+        "codes": [],
+        "modes": [
+          "PAIRING responder",
+          "PAIRING responder"
+        ],
+        "failures": [
+          "noise Rejected",
+          "noise Rejected",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "UNPAIRED->PENDING_LOCAL_CONSENT"
+        ],
+        "codes": [],
+        "modes": [
+          "PAIRING initiator",
+          "PAIRING initiator",
+          "PAIRING initiator",
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      }
+    },
+    "Q6": {
+      "result": "FAIL",
+      "checks": {
+        "both READY authenticated before the decision": true,
+        "one equal confirmation code on each phone": true,
+        "gateway Codes differ: VERIFYING_PEER -> UNPAIRED, peer forgotten, session closed": true,
+        "no READY after the decision": true,
+        "the iPhone's RECONNECT refused after it": false,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 1,
+        "states": [],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->VERIFYING_PEER",
+          "VERIFYING_PEER->UNPAIRED [FORGET_PEER, CLOSE_SESSION]"
+        ],
+        "codes": [
+          "606908"
+        ],
+        "modes": [
+          "PAIRING responder"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 1,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->VERIFYING_PEER",
+          "VERIFYING_PEER->PAIRED [PERSIST_PEER]"
+        ],
+        "codes": [
+          "606908"
+        ],
+        "modes": [
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      }
+    },
+    "Q7": {
+      "result": "PASS",
+      "checks": {
+        "both READY authenticated": true,
+        "one equal confirmation code on each phone": true,
+        "gateway VERIFYING_PEER -> PAIRED, pin stored": true,
+        "iPhone VERIFYING_PEER -> PAIRED, pin stored": true,
+        "PAIRING ran (iPhone initiator)": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 1,
+        "states": [],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->VERIFYING_PEER",
+          "VERIFYING_PEER->PAIRED [PERSIST_PEER]"
+        ],
+        "codes": [
+          "959078"
+        ],
+        "modes": [
+          "PAIRING responder"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 1,
+        "states": [
+          "PAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]",
+          "REVOKED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->VERIFYING_PEER",
+          "VERIFYING_PEER->PAIRED [PERSIST_PEER]"
+        ],
+        "codes": [
+          "959078"
+        ],
+        "modes": [
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      }
+    },
+    "Q8": {
+      "result": "PASS",
+      "checks": {
+        "both start PAIRED from stored trust": true,
+        "both READY authenticated": true,
+        "RECONNECT, no PAIRING": true,
+        "no confirmation code": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 2,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder",
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 2,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "unauthenticated": 0
+      }
+    }
+  },
+  "missing_cases": [],
+  "qr_reads": [
+    "Q1",
+    "Q4",
+    "Q5",
+    "Q6",
+    "Q7"
+  ],
+  "leak_check": 0,
+  "result": "FAIL"
+}

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.simcompanion.protocol.PairingBootstrapTest" tests="58" skipped="0" failures="0" errors="0" timestamp="2026-12-04T14:16:31.881Z" hostname="vm" time="0.071">
+  <properties/>
+  <testcase name="aWindowIsSingleUse()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.003"/>
+  <testcase name="anAttemptHoldsAScannedPayloadForTheWindowLength()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.003"/>
+  <testcase name="noSingleCharacterChangeOfAValidTextDecodesToTheSamePayload()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.015"/>
+  <testcase name="eraseZeroesThePsk()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="reopeningGivesANewAttemptAndPskAndResetsTheFailures()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="zero" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="u32-max" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="999999" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="1000000-wraps" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="leading-zeros" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="sequential-hash" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="other-bytes-ignored" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="randomPayloadsRoundTrip()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.004"/>
+  <testcase name="aConfirmationCodeNeedsAFullHandshakeHash()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="ok-typical" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="ok-all-ff" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="ok-min-nonzero" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="too-long" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="max-length-not-too-long" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="empty" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="prefix-lower-case" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="prefix-other" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="prefix-without-colon" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="leading-space" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="prefix-only" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="body-lower-case" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="padding" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="trailing-newline" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="digit-one" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="digit-eight" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="non-ascii" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="length-mod-8-is-6" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="length-mod-8-is-1" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="nonzero-unused-bits" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="format-0" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="format-2" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="format-2-longer" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="one-byte" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="73-bytes" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="75-bytes" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="flags-1" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="flags-80" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="zero-key" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="zero-key-and-psk" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="zero-psk" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="cancellingErasesThePayload()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="aWindowRefusesARandomSourceThatGivesZeros()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.002"/>
+  <testcase name="typical" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="all-ff" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="min-nonzero" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="constantsMatchConstantsJson()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="aWindowClosesAfterMaxFailures()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="aWindowGivesItsPayloadUntilItExpires()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="toStringNeverShowsThePsk()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="aRejectedScanHoldsNothingAndKeepsAnEarlierPayload()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="everyRejectionHasAVector()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.0"/>
+  <testcase name="theConstructorRefusesBadFields()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <testcase name="confirmationErasesThePskAndKeepsTheGatewayKey()" classname="com.example.simcompanion.protocol.PairingBootstrapTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

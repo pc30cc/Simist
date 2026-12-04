@@ -1,0 +1,30 @@
+{
+ "format": "simcompanion-host-evidence",
+ "format_version": 1,
+ "commit": "3fb26536057e2851120c51081337cc47fa3450ae",
+ "uncommitted_changes_at_run": 10,
+ "environment_kind": "host (Linux container), not a device",
+ "kotlin_junit": {
+  "files": 15,
+  "tests": 361,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0
+ },
+ "swift_xunit": {
+  "swift_version": "6.3.3",
+  "files": 1,
+  "tests": 148,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0
+ },
+ "differential": {
+  "checks": 1278,
+  "passed": true,
+  "corpus_messages": 114,
+  "fixture_only_messages": 10,
+  "failures": 0
+ },
+ "note": "Counts are test functions/cases as reported by each runner; Swift counts a parameterized test once."
+}

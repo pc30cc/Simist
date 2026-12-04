@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.simcompanion.protocol.ConstantsTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-04T14:16:31.100Z" hostname="vm" time="0.036">
+  <properties/>
+  <testcase name="negotiationRejections()" classname="com.example.simcompanion.protocol.ConstantsTest" time="0.002"/>
+  <testcase name="limits()" classname="com.example.simcompanion.protocol.ConstantsTest" time="0.001"/>
+  <testcase name="envelopeRejections()" classname="com.example.simcompanion.protocol.ConstantsTest" time="0.001"/>
+  <testcase name="bleIdentifiers()" classname="com.example.simcompanion.protocol.ConstantsTest" time="0.001"/>
+  <testcase name="link()" classname="com.example.simcompanion.protocol.ConstantsTest" time="0.001"/>
+  <testcase name="linkFraming()" classname="com.example.simcompanion.protocol.ConstantsTest" time="0.002"/>
+  <testcase name="protocolVersion()" classname="com.example.simcompanion.protocol.ConstantsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.simcompanion.protocol.EnvelopeReceiverPropertyTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-04T14:16:31.137Z" hostname="vm" time="0.138">
+  <properties/>
+  <testcase name="builtEnvelopeIsAccepted()" classname="com.example.simcompanion.protocol.EnvelopeReceiverPropertyTest" time="0.003"/>
+  <testcase name="failedStateIsSticky()" classname="com.example.simcompanion.protocol.EnvelopeReceiverPropertyTest" time="0.001"/>
+  <testcase name="constructorValidatesAndCopiesInputs()" classname="com.example.simcompanion.protocol.EnvelopeReceiverPropertyTest" time="0.002"/>
+  <testcase name="mutatedAndRandomInputsNeverThrowAndFailClosed()" classname="com.example.simcompanion.protocol.EnvelopeReceiverPropertyTest" time="0.129"/>
+  <testcase name="sequenceIsStrictlyIncreasingUnsigned()" classname="com.example.simcompanion.protocol.EnvelopeReceiverPropertyTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

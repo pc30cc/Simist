@@ -40,6 +40,8 @@ Device records so far:
 - `EV-B02-PAIRQA-1.json` (QA-001/QA-002 through the apps' own pairing UI and stored keys, the QR read from the
   gateway's screen on the Mac: FAIL, the Mac's QR reader returned the text behind Vision's own diagnostics, fixed in
   879b48d; storage, window expiry, cancel and refusals of the unauthenticated fallback observed).
+- `EV-B02-PAIRQA-2.json` (the same on 7ef7708 with the fixed reader: 5 of 5 QRs read; 6 of 8 cases PASS; Q3 and Q6
+  FAIL: after an unpair or a rejected code the gateway's session kept answering the iPhone's Pings, fixed in 3fb2653).
 
 None of these is G1/G2 evidence.
 

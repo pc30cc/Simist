@@ -1,0 +1,35 @@
+{
+ "checks": 1278,
+ "consumers": [
+  "python",
+  "kotlin",
+  "swift"
+ ],
+ "corpus_messages": 114,
+ "failures": [],
+ "fixture_only_messages": 10,
+ "format": "simcompanion-differential-report",
+ "format_version": 1,
+ "informational_byte_identical_python_kotlin_swift": {
+  "identical": 104,
+  "of": 104
+ },
+ "informational_fixture_bytes_differ_from_official_encoding": [
+  "wire-duplicate-scalar-last-wins",
+  "wire-duplicate-session-last-wins-reject",
+  "wire-embedded-message-merge",
+  "wire-explicit-defaults",
+  "wire-non-minimal-varints",
+  "wire-oneof-last-member-wins",
+  "wire-oneof-last-member-wins-invalid",
+  "wire-repeated-across-occurrences",
+  "wire-reversed-field-order"
+ ],
+ "passed": true,
+ "producers": [
+  "fixture",
+  "python",
+  "kotlin",
+  "swift"
+ ]
+}
