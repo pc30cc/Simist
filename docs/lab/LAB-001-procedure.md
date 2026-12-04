@@ -9,7 +9,8 @@ A PASS here does **not** establish a supported production path (LAB-001, spec §
 ## Devices (spec §19, 3 devices)
 - **A** — the owner's Android gateway test phone, USB-connected to the Mac. Developer options and USB debugging are
   enabled **by the owner, on the phone, by hand** — never scripted (LAB-001 "Owner actions required").
-- **B** — the iPhone companion (not needed until media glue; not used by this procedure).
+- **B** — the iPhone companion: not used by H2–H6; used by the media step after WS-G (section "Call audio on the
+  iPhone" below).
 - **C** — a **consenting** remote line. Its user agrees, out loud at the start, that a synthetic test phrase (not a
   real conversation) will be played and detected. No third party is ever recorded.
 
@@ -39,13 +40,33 @@ A PASS here does **not** establish a supported production path (LAB-001, spec §
   user's way to revoke (unplug USB / turn debugging off on the phone) are noted by hand.
 - **H6 — attack surface.** See the threat notes below; recorded once per device/build.
 
+## Call audio on the iPhone (after WS-G; coordinator, 2026-12-04)
+WS-G wires the lab helper's audio (`LabMediaPort` over the bridge the lab screen connected) to the L2CAP MEDIA channel
+of the authenticated session, and the iPhone plays and captures it through CallKit (`MediaCallAudio`). Only after
+H2–H4 have passed on A, and only with the owner present (D19 item 6), because it changes pairings:
+1. **The lab app has its own stored pairing** (its own application id, so its own Keystore record). The iPhone pairs
+   with it by the QR shown on the lab app, scanned by the owner. The iPhone keeps one pairing (one Keychain record),
+   so the owner first removes its pairing with the `.dev` build in the iPhone app; after the step the owner pairs the
+   iPhone with the `.dev` build again the same way.
+2. **One gateway at a time**: force-stop the `.dev` app on A before the step, so only the lab app serves the link
+   (both builds use the same GATT service).
+3. **Connect the helper before the call** (lab screen, Connect): the gateway offers the MEDIA channel when a call reaches
+   ACTIVE; a helper connected later is used only at the next call state change (WS-G open question 4).
+4. A↔C call with C's consent, the synthetic phrase only. Verdicts as in H3/H4, with B in the path: C's detector for
+   B's uplink, B's own capture for the downlink. **Never a recording; counts and detector scores only.**
+5. Measure, do not assume: with B's screen locked during the call, whether iOS keeps the L2CAP channel and the GATT
+   link (ADR-0008 decision 7 amendment). Only the owner locks B's screen; scripts never lock a screen.
+This is G2-MEDIA evidence only with the spec §19 three-device procedure; a lab run on the owner's phones is a
+feasibility record (LAB-001), never a product claim.
+
 ## What is kept (evidence); never audio
 Kept, sanitized, under `evidence/lab-001/<stamp>/`: the `probe`/`selftest` JSON (SDK, model, uid, audio mode,
 interceptable flag, device list, **detector scores and RMS only**), the H5 event table, device model / Android version
 / security patch / build fingerprint, and the isolation-check result. **Never kept:** any PCM, any recording, any
 real number or conversation. H3/H4 use the in-memory detector score; samples are discarded (LAB-001 "Forbidden":
-no audio is written to any file, log or network other than the authenticated link — and this lab builds no such link,
-so audio stays in memory on the phone).
+no audio is written to any file, log or network other than the authenticated link. Since WS-G the lab build runs
+the authenticated link, so in the media step below the call's audio leaves A only as MEDIA records of the session with
+the paired iPhone; in H2–H6 it stays in memory on the phone).
 
 ## H6 — threat notes for the helper socket design (WS-M)
 The helper is a process running as the **shell uid** that opens a control/audio socket. The design limits who can

@@ -30,11 +30,14 @@ fi
 CLEAN_VARIANTS=(developmentDebug developmentRelease)
 
 # Forbidden symbols in a clean variant's dex.
-#  - lab/helper classes (either package spelling);
+#  - lab/helper classes, in either package: `:labhelper` (com.example.simcompanion.lab.helper) and the app's own lab
+#    sources in src/lab (com.example.simcompanion.gateway.lab: HelperBridge, LabActivity, LabMediaPort,
+#    LabBridgeHolder). The second pattern was missing until the WS-G merge (coordinator, 2026-12-04);
 #  - the app_process launch string;
 #  - the hidden call-audio API names (so even a stray reflection string is caught).
 PATTERNS=(
   'Lcom/example/simcompanion/lab/'
+  'Lcom/example/simcompanion/gateway/lab/'
   'app_process'
   'getCallDownlinkExtractionAudioRecord'
   'getCallUplinkInjectionAudioTrack'
