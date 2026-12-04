@@ -56,7 +56,14 @@ WD_ANDROID=$!
       NR % 500 == 0 { system("date +%s > " hb) }' &
     while (( SECONDS < END )); do
       sleep 10
-      age=$(( $(date +%s) - $(cat $HB 2>/dev/null || echo 0) ))
+      # awk rewrites the heartbeat with `date > $HB`, so a read can land between the truncation
+      # and the write and get an empty string. An empty read means awk is writing it right now
+      # (the relay is alive), so it counts as fresh. Never put an unchecked string in $(( )):
+      # in zsh a bad math expression ends this whole watchdog subshell (seen 2026-12-04 13:21,
+      # capture 20261204-131947: the relay kept running but nothing watched it any more).
+      hb=$(cat $HB 2>/dev/null)
+      [[ $hb == <-> ]] || hb=$(date +%s)
+      age=$(( $(date +%s) - hb ))
       if (( age > 30 )); then note "iPhone relay silent for ${age} s, restarting"; break; fi
     done
     pkill -f "idevicesyslog --no-colors -x$" 2>/dev/null
