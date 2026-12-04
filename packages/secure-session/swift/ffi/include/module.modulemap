@@ -1,0 +1,7 @@
+module sc_secure_sessionFFI {
+    header "sc_secure_sessionFFI.h"
+    export *
+    use "Darwin"
+    use "_Builtin_stdbool"
+    use "_Builtin_stdint"
+}
