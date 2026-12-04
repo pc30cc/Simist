@@ -14,7 +14,7 @@ import com.example.simcompanion.protocol.L2capGatewayChannels
  *
  * After the first authenticated READY the gateway (ADR-0008 device evidence):
  *  1. offers a BULK channel; the iPhone (launched with `-sc_l2cap_probe_echo YES`) opens, authenticates and binds it;
- *     the gateway sends `count` records of the given sizes (synthetic bytes: a 12-byte header "SCPB", index, size,
+ *     the gateway sends `count` records of the given sizes (synthetic bytes: a 12-byte header "SCL2", index, size,
  *     then a counter pattern), at most two in flight; the iPhone echoes each; every echo is compared byte for byte;
  *     then the gateway releases the channel (l2cap_release NOT_NEEDED);
  *  2. with stale=1, offers BULK again; the iPhone (`-sc_l2cap_probe_stale YES`) runs this channel's handshake with the
@@ -62,7 +62,7 @@ class L2capBulkProbe(private val plan: Plan, private val handler: Handler, priva
     private fun now() = SystemClock.elapsedRealtime()
 
     private fun probeRecord(i: Int, size: Int): ByteArray = ByteArray(size).also { b ->
-        b[0] = 'S'.code.toByte(); b[1] = 'C'.code.toByte(); b[2] = 'P'.code.toByte(); b[3] = 'B'.code.toByte()
+        b[0] = 'S'.code.toByte(); b[1] = 'C'.code.toByte(); b[2] = 'L'.code.toByte(); b[3] = '2'.code.toByte()
         for (k in 0 until 4) {
             b[4 + k] = (i ushr (24 - 8 * k)).toByte()
             b[8 + k] = (size ushr (24 - 8 * k)).toByte()
