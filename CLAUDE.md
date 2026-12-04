@@ -60,6 +60,9 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   phones for a pairing by a person (camera scan, code comparison) and checks the stored pairing after a restart.
   `scripts/mac/lk1-auth-gate-run.sh` — no session without authentication unless a debug argument asks for it, and
   never on a phone with a pairing (cases U1–U4); check it with `scripts/mac/lk1-auth-gate-report.py LOG_DIR STAMP`.
+  `scripts/mac/lk1-keystore-run.sh APK` — the gateway's stored record across a restart, a reinstall and a restore of an
+  old copy (cases K1–K5; it uninstalls the app: not while a person uses the phones); check it with
+  `scripts/mac/lk1-keystore-report.py LOG_DIR STAMP`.
 - `scripts/host-evidence.sh <dir>` — machine-readable host results (JUnit/xunit XML, summary.json).
 - `scripts/generate-vectors.sh [--check]` — regenerate/verify LF1 + EV1 + NV1 vectors.
 - `scripts/generate-swift-proto.sh [--check]` — regenerate/verify Swift protobuf code.

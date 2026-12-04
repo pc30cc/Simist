@@ -1,0 +1,71 @@
+12-04 18:29:09.536 I/SCLinkTest( 3814): central connected (connection 5)
+12-04 18:29:13.469 I/SCLinkTest( 4211): LK1 pairing state UNPAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-04 18:29:13.484 I/SCLinkTest( 4211): LK1 pairing UNPAIRED -> PENDING_LOCAL_CONSENT
+12-04 18:29:13.485 I/SCLinkTest( 4211): LK1 pairing window OPEN
+12-04 18:29:13.587 I/SCLinkTest( 4211): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PENDING_LOCAL_CONSENT)
+12-04 18:29:13.671 I/SCLinkTest( 4211): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 18:29:13.671 I/SCLinkTest( 4211): LK1 state DISCOVERING
+12-04 18:29:13.907 I/SCLinkTest( 4211): central connected (connection 1)
+12-04 18:29:14.315 I/SCLinkTest( 4211): ATT MTU 517 → unit 512 bytes
+12-04 18:29:15.101 I/SCLinkTest( 4211): notifications enabled
+12-04 18:29:15.104 I/SCLinkTest( 4211): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 18:29:15.105 I/SCLinkTest( 4211): LK1 state CONNECTING
+12-04 18:29:15.108 I/SCLinkTest( 4211): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 18:29:15.109 I/SCLinkTest( 4211): LK1 state AUTHENTICATING
+12-04 18:29:15.218 I/SCLinkTest( 4211): LK1 Noise PAIRING as responder
+12-04 18:29:15.220 I/SCLinkTest( 4211): LK1 handshake failed: noise Rejected
+12-04 18:29:15.221 I/SCLinkTest( 4211): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 18:29:15.221 I/SCLinkTest( 4211): disconnecting the central
+12-04 18:29:15.223 I/SCLinkTest( 4211): LK1 state DISCONNECTED
+12-04 18:29:15.225 I/SCLinkTest( 4211): LK1 waiting for a new connection in 500 ms (failure 1 in a row)
+12-04 18:29:15.728 I/SCLinkTest( 4211): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 18:29:15.730 I/SCLinkTest( 4211): LK1 state DISCOVERING
+12-04 18:29:23.220 I/SCLinkTest( 4211): LK1 pairing PENDING_LOCAL_CONSENT -> UNPAIRED (ERASE_ATTEMPT)
+12-04 18:29:37.140 I/SCLinkTest( 5100): LK1 not started: no pairing: tap "Pair an iPhone" (no session without authentication)
+12-04 18:29:50.099 I/SCLinkTest( 5786): LK1 pairing: no stored trust: new gateway key
+12-04 18:29:50.106 I/SCLinkTest( 5786): LK1 pairing state UNPAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-04 18:29:50.108 I/SCLinkTest( 5786): LK1 pairing UNPAIRED -> PENDING_LOCAL_CONSENT
+12-04 18:29:50.109 I/SCLinkTest( 5786): LK1 pairing window OPEN
+12-04 18:29:50.171 I/SCLinkTest( 5786): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PENDING_LOCAL_CONSENT)
+12-04 18:29:50.216 I/SCLinkTest( 5786): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 18:29:50.217 I/SCLinkTest( 5786): LK1 state DISCOVERING
+12-04 18:29:50.451 I/SCLinkTest( 5786): central connected (connection 1)
+12-04 18:29:50.862 I/SCLinkTest( 5786): ATT MTU 517 → unit 512 bytes
+12-04 18:29:51.645 I/SCLinkTest( 5786): notifications enabled
+12-04 18:29:51.647 I/SCLinkTest( 5786): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 18:29:51.648 I/SCLinkTest( 5786): LK1 state CONNECTING
+12-04 18:29:51.649 I/SCLinkTest( 5786): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 18:29:51.650 I/SCLinkTest( 5786): LK1 state AUTHENTICATING
+12-04 18:29:51.705 I/SCLinkTest( 5786): LK1 Noise PAIRING as responder
+12-04 18:29:51.709 I/SCLinkTest( 5786): LK1 handshake failed: noise Rejected
+12-04 18:29:51.710 I/SCLinkTest( 5786): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 18:29:51.710 I/SCLinkTest( 5786): disconnecting the central
+12-04 18:29:51.715 I/SCLinkTest( 5786): LK1 state DISCONNECTED
+12-04 18:29:51.717 I/SCLinkTest( 5786): LK1 waiting for a new connection in 500 ms (failure 1 in a row)
+12-04 18:29:52.221 I/SCLinkTest( 5786): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 18:29:52.223 I/SCLinkTest( 5786): LK1 state DISCOVERING
+12-04 18:29:59.787 I/SCLinkTest( 5786): LK1 pairing PENDING_LOCAL_CONSENT -> UNPAIRED (ERASE_ATTEMPT)
+12-04 18:30:08.816 I/SCLinkTest( 6309): LK1 pairing: stored trust unreadable (stored trust does not open): cleared, new gateway key, pairing required
+12-04 18:30:08.824 I/SCLinkTest( 6309): LK1 pairing state REPAIR_REQUIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-04 18:30:08.833 I/SCLinkTest( 6309): LK1 pairing REPAIR_REQUIRED -> PENDING_LOCAL_CONSENT
+12-04 18:30:08.834 I/SCLinkTest( 6309): LK1 pairing window OPEN
+12-04 18:30:09.517 I/SCLinkTest( 6309): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PENDING_LOCAL_CONSENT)
+12-04 18:30:09.591 I/SCLinkTest( 6309): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 18:30:09.592 I/SCLinkTest( 6309): LK1 state DISCOVERING
+12-04 18:30:09.682 I/SCLinkTest( 6309): advertising service
+12-04 18:30:10.123 I/SCLinkTest( 6309): central connected (connection 1)
+12-04 18:30:10.535 I/SCLinkTest( 6309): ATT MTU 517 → unit 512 bytes
+12-04 18:30:11.322 I/SCLinkTest( 6309): notifications enabled
+12-04 18:30:11.323 I/SCLinkTest( 6309): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 18:30:11.323 I/SCLinkTest( 6309): LK1 state CONNECTING
+12-04 18:30:11.324 I/SCLinkTest( 6309): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 18:30:11.325 I/SCLinkTest( 6309): LK1 state AUTHENTICATING
+12-04 18:30:11.390 I/SCLinkTest( 6309): LK1 Noise PAIRING as responder
+12-04 18:30:11.396 I/SCLinkTest( 6309): LK1 handshake failed: noise Rejected
+12-04 18:30:11.397 I/SCLinkTest( 6309): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 18:30:11.397 I/SCLinkTest( 6309): disconnecting the central
+12-04 18:30:11.399 I/SCLinkTest( 6309): LK1 state DISCONNECTED
+12-04 18:30:11.400 I/SCLinkTest( 6309): LK1 waiting for a new connection in 500 ms (failure 1 in a row)
+12-04 18:30:11.900 I/SCLinkTest( 6309): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 18:30:11.904 I/SCLinkTest( 6309): LK1 state DISCOVERING
+12-04 18:30:18.529 I/SCLinkTest( 6309): LK1 pairing PENDING_LOCAL_CONSENT -> UNPAIRED (ERASE_ATTEMPT)
