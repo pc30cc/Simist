@@ -1,6 +1,10 @@
 # ADR-0007 — Pairing bootstrap (PB1): QR contents, transcript binding, pairing window
 
-Status: **PROPOSED** (2026-12-04). Depends on ADR-0005 (PROPOSED). Fills ADR-0005 checklist item 3 in part.
+Status: **ACCEPTED as the design** by the owner (2026-12-04, DECISIONS D15): a one-time QR, valid two minutes, at most
+five attempts, the six-digit code confirmed on both phones. The QR's PSK must be strong and random (32 bytes from the
+CSPRNG); the code is only for the user's comparison, never a key or a secret. G1 is not passed by this acceptance: it
+needs every open item of ADR-0005 and the tests in docs/STATE.md. Was PROPOSED (2026-12-04). Fills ADR-0005 checklist
+item 3 in part.
 Reversibility: medium (QR format; a new format version and prefix can replace it, both apps update together)
 
 ## Context

@@ -1,6 +1,12 @@
 # ADR-0005 — Secure session implementation (WP-B02)
 
-Status: **PROPOSED — candidate under evaluation** (revision 3, 2026-12-04). Nothing is
+Status: **ACCEPTED as the design by the owner (2026-12-04, DECISIONS D15)**: candidate A, `snow`, with the PAIRING
+(XKpsk3) and RECONNECT (KK) patterns below. The owner's conditions: the exact `snow` version locked; the full audit
+review, the dependency security items and zeroization finished; G1 approved only when every remaining technical
+condition and test is complete. The checklist below tracks what is still open. Revision 3 text follows, unchanged
+except for status notes: it was written while the status was PROPOSED.
+
+Revision 3 status line: **PROPOSED — candidate under evaluation** (2026-12-04). Nothing is
 chosen. `snow` + UniFFI is a **candidate**, not a decision. It becomes a decision only when
 every item of the acceptance checklist below is answered with evidence, and the owner has
 no objection. No session code exists yet. Reversibility: medium before first release, low after.

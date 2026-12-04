@@ -1,0 +1,28 @@
+18:48:54.355 iPhone reinstall run begins (capture 20261204-184848)
+18:48:54.452 app debug dylib sha256 b502f714500dde2c
+18:48:54.526 codesign --verify rc=0
+18:48:54.694 gateway screen: isKeyguardShowing=false
+18:48:54.734 I0 start
+18:48:54.913 I0 gateway intent (--ez sc_link_test true --es sc_link_mode session) rc=0
+18:48:58.398 I0 iPhone launched () rc=0
+18:49:13.811 I0 companion app listed: 1
+18:49:13.855 I1 start
+18:49:14.530 I1 devicectl uninstall rc=0
+18:49:17.908 I1 companion app listed: 0
+18:49:17.957 I2 start
+18:49:20.402 I2 devicectl install rc=0
+18:49:20.816 I2 companion app listed: 1
+18:49:23.187 I2 iPhone launched () rc=0
+18:49:35.243 I3 start
+18:49:35.658 I3 iPhone launched (-sc_link_unauthenticated YES) rc=0
+18:50:06.061 I3-again iPhone launched () rc=0
+18:50:16.109 I4 start
+18:50:16.337 I4 gateway intent (--ez sc_link_test true --es sc_link_mode session --ez sc_pairing_unpair true) rc=0
+18:50:16.379 I4: waiting up to 14 min for the person to pair (no switch is sent)
+18:51:21.795 I4 both captures show a move to PAIRED after I4 began
+18:51:36.848 I5 start
+18:51:37.145 I5 gateway force-stop rc=0
+18:51:40.382 I5 gateway intent (--ez sc_link_test true --es sc_link_mode session) rc=0
+18:51:44.834 I5 iPhone launched () rc=0
+18:52:25.050 gateway screen: isKeyguardShowing=false
+18:52:25.093 iPhone reinstall run ends

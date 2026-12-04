@@ -57,6 +57,9 @@ Device records so far:
 - `EV-B02-PAIRHUMAN-1.json` (the pairing by a person on 522d534: camera scan, code 225715 compared and confirmed on
   both phones, both PAIRED; after a restart both reconnect from the stored trust; no switch, no QR text, no
   unauthenticated session).
+- `EV-B02-IOSREINSTALL-1.json` (the iPhone app uninstalled and installed again on 522d534: the old pairing was gone at
+  the first launch, the debug opt-in ran only on the iPhone without a record, a person paired again; gap: the log does
+  not show whether the app or iOS removed the Keychain item).
 
 None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` is the person-run pairing that G1 needs, but G1
 stays BLOCKED until its other conditions are met (docs/STATE.md).

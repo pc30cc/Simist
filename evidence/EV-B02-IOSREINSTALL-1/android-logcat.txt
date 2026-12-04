@@ -1,0 +1,119 @@
+12-04 18:48:58.363 I/SCLinkTest( 6595): central disconnected
+12-04 18:48:58.366 I/SCLinkTest( 6595): LK1 READY -> RECONNECTING on LinkLost
+12-04 18:48:58.367 I/SCLinkTest( 6595): LK1 reconnect attempt 1/6 in 515 ms
+12-04 18:48:58.369 I/SCLinkTest( 6595): LK1 state RECONNECTING
+12-04 18:48:58.411 I/SCLinkTest( 6595): advertising service
+12-04 18:48:59.024 I/SCLinkTest( 6595): central connected (connection 3)
+12-04 18:48:59.434 I/SCLinkTest( 6595): ATT MTU 517 → unit 512 bytes
+12-04 18:49:00.215 I/SCLinkTest( 6595): notifications enabled
+12-04 18:49:00.219 I/SCLinkTest( 6595): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-04 18:49:00.220 I/SCLinkTest( 6595): LK1 state AUTHENTICATING
+12-04 18:49:00.271 I/SCLinkTest( 6595): LK1 Noise RECONNECT as responder
+12-04 18:49:00.282 I/SCLinkTest( 6595): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 18:49:00.284 I/SCLinkTest( 6595): LK1 state NEGOTIATING
+12-04 18:49:00.331 I/SCLinkTest( 6595): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-04 18:49:00.333 I/SCLinkTest( 6595): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 18:49:00.342 I/SCLinkTest( 6595): LK1 local capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3
+12-04 18:49:00.356 I/SCLinkTest( 6595): LK1 NEGOTIATING -> READY on Negotiated
+12-04 18:49:00.357 I/SCLinkTest( 6595): LK1 peer capabilities 10 reports, NOT_IMPLEMENTED=10: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED
+12-04 18:49:00.358 I/SCLinkTest( 6595): LK1 READY v1.0 send_limit=66560 B authenticated session=3
+12-04 18:49:00.358 I/SCLinkTest( 6595): LK1 state READY
+12-04 18:49:14.293 I/SCLinkTest( 6595): central disconnected
+12-04 18:49:14.295 I/SCLinkTest( 6595): LK1 READY -> RECONNECTING on LinkLost
+12-04 18:49:14.297 I/SCLinkTest( 6595): LK1 reconnect attempt 1/6 in 507 ms
+12-04 18:49:14.298 I/SCLinkTest( 6595): LK1 state RECONNECTING
+12-04 18:49:14.348 I/SCLinkTest( 6595): advertising service
+12-04 18:49:24.817 I/SCLinkTest( 6595): LK1 reconnect attempt 1: attempt timed out
+12-04 18:49:24.826 I/SCLinkTest( 6595): LK1 reconnect attempt 2/6 in 1188 ms
+12-04 18:49:26.072 I/SCLinkTest( 6595): advertising service
+12-04 18:49:36.040 I/SCLinkTest( 6595): LK1 reconnect attempt 2: attempt timed out
+12-04 18:49:36.050 I/SCLinkTest( 6595): LK1 reconnect attempt 3/6 in 2297 ms
+12-04 18:49:38.418 I/SCLinkTest( 6595): advertising service
+12-04 18:49:48.376 I/SCLinkTest( 6595): LK1 reconnect attempt 3: attempt timed out
+12-04 18:49:48.384 I/SCLinkTest( 6595): LK1 reconnect attempt 4/6 in 4298 ms
+12-04 18:49:52.748 I/SCLinkTest( 6595): advertising service
+12-04 18:50:01.976 I/SCLinkTest( 6595): central connected (connection 4)
+12-04 18:50:02.373 I/SCLinkTest( 6595): ATT MTU 517 → unit 512 bytes
+12-04 18:50:02.702 I/SCLinkTest( 6595): LK1 reconnect attempt 4: attempt timed out
+12-04 18:50:02.705 I/SCLinkTest( 6595): disconnecting the central
+12-04 18:50:02.716 I/SCLinkTest( 6595): LK1 reconnect attempt 5/6 in 7696 ms
+12-04 18:50:03.278 I/SCLinkTest( 6595): notifications enabled
+12-04 18:50:03.282 I/SCLinkTest( 6595): LK1 connection in RECONNECTING: closed
+12-04 18:50:03.283 I/SCLinkTest( 6595): disconnecting the central
+12-04 18:50:06.074 I/SCLinkTest( 6595): central disconnected
+12-04 18:50:10.481 I/SCLinkTest( 6595): advertising service
+12-04 18:50:16.465 I/SCLinkTest( 6595): LK1 pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)
+12-04 18:50:20.436 I/SCLinkTest( 6595): LK1 reconnect attempt 5: attempt timed out
+12-04 18:50:20.447 I/SCLinkTest( 6595): LK1 reconnect attempt 6/6 in 19012 ms
+12-04 18:50:39.529 I/SCLinkTest( 6595): advertising service
+12-04 18:50:49.505 I/SCLinkTest( 6595): LK1 reconnect attempt 6: attempt timed out
+12-04 18:50:49.514 I/SCLinkTest( 6595): LK1 RECONNECTING -> DISCONNECTED on ReconnectExhausted
+12-04 18:50:49.515 I/SCLinkTest( 6595): LK1 state DISCONNECTED
+12-04 18:50:49.517 I/SCLinkTest( 6595): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 18:50:49.522 I/SCLinkTest( 6595): LK1 state DISCOVERING
+12-04 18:50:49.576 I/SCLinkTest( 6595): advertising service
+12-04 18:51:09.019 I/SCLinkTest( 6595): LK1 pairing REVOKED -> PENDING_LOCAL_CONSENT
+12-04 18:51:09.020 I/SCLinkTest( 6595): LK1 pairing window OPEN
+12-04 18:51:12.296 I/SCLinkTest( 6595): central connected (connection 5)
+12-04 18:51:12.696 I/SCLinkTest( 6595): ATT MTU 517 → unit 512 bytes
+12-04 18:51:13.541 I/SCLinkTest( 6595): notifications enabled
+12-04 18:51:13.545 I/SCLinkTest( 6595): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 18:51:13.547 I/SCLinkTest( 6595): LK1 state CONNECTING
+12-04 18:51:13.549 I/SCLinkTest( 6595): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 18:51:13.551 I/SCLinkTest( 6595): LK1 state AUTHENTICATING
+12-04 18:51:13.629 I/SCLinkTest( 6595): LK1 Noise PAIRING as responder
+12-04 18:51:13.682 I/SCLinkTest( 6595): LK1 pairing window CONSUMED
+12-04 18:51:13.683 I/SCLinkTest( 6595): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 18:51:13.690 I/SCLinkTest( 6595): LK1 state NEGOTIATING
+12-04 18:51:13.693 I/SCLinkTest( 6595): LK1 Noise PAIRING confirmed as responder: first record from the peer opened
+12-04 18:51:13.694 I/SCLinkTest( 6595): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 18:51:13.701 I/SCLinkTest( 6595): LK1 local capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3
+12-04 18:51:13.745 I/SCLinkTest( 6595): LK1 NEGOTIATING -> READY on Negotiated
+12-04 18:51:13.746 I/SCLinkTest( 6595): LK1 pairing confirmation code 446682
+12-04 18:51:13.746 I/SCLinkTest( 6595): LK1 peer capabilities 10 reports, NOT_IMPLEMENTED=10: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED
+12-04 18:51:13.747 I/SCLinkTest( 6595): LK1 READY v1.0 send_limit=66560 B authenticated session=4
+12-04 18:51:13.747 I/SCLinkTest( 6595): LK1 state READY
+12-04 18:51:13.751 I/SCLinkTest( 6595): LK1 pairing PENDING_LOCAL_CONSENT -> VERIFYING_PEER
+12-04 18:51:18.241 I/SCLinkTest( 6595): LK1 pairing VERIFYING_PEER -> PAIRED (PERSIST_PEER)
+12-04 18:51:40.934 I/SCLinkTest( 7042): LK1 pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-04 18:51:41.605 I/SCLinkTest( 7042): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-04 18:51:41.663 I/SCLinkTest( 7042): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 18:51:41.664 I/SCLinkTest( 7042): LK1 state DISCOVERING
+12-04 18:51:41.723 I/SCLinkTest( 7042): advertising service
+12-04 18:51:41.925 I/SCLinkTest( 7042): central connected (connection 1)
+12-04 18:51:42.331 I/SCLinkTest( 7042): ATT MTU 517 → unit 512 bytes
+12-04 18:51:43.119 I/SCLinkTest( 7042): notifications enabled
+12-04 18:51:43.120 I/SCLinkTest( 7042): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 18:51:43.120 I/SCLinkTest( 7042): LK1 state CONNECTING
+12-04 18:51:43.121 I/SCLinkTest( 7042): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 18:51:43.122 I/SCLinkTest( 7042): LK1 state AUTHENTICATING
+12-04 18:51:43.239 I/SCLinkTest( 7042): LK1 Noise RECONNECT as responder
+12-04 18:51:43.249 I/SCLinkTest( 7042): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 18:51:43.267 I/SCLinkTest( 7042): LK1 state NEGOTIATING
+12-04 18:51:43.289 I/SCLinkTest( 7042): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-04 18:51:43.295 I/SCLinkTest( 7042): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 18:51:43.313 I/SCLinkTest( 7042): LK1 local capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3
+12-04 18:51:43.323 I/SCLinkTest( 7042): LK1 NEGOTIATING -> READY on Negotiated
+12-04 18:51:43.324 I/SCLinkTest( 7042): LK1 peer capabilities 10 reports, NOT_IMPLEMENTED=10: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED
+12-04 18:51:43.324 I/SCLinkTest( 7042): LK1 READY v1.0 send_limit=66560 B authenticated session=1
+12-04 18:51:43.324 I/SCLinkTest( 7042): LK1 state READY
+12-04 18:51:44.810 I/SCLinkTest( 7042): central disconnected
+12-04 18:51:44.813 I/SCLinkTest( 7042): LK1 READY -> RECONNECTING on LinkLost
+12-04 18:51:44.814 I/SCLinkTest( 7042): LK1 reconnect attempt 1/6 in 528 ms
+12-04 18:51:44.815 I/SCLinkTest( 7042): LK1 state RECONNECTING
+12-04 18:51:45.393 I/SCLinkTest( 7042): advertising service
+12-04 18:51:45.652 I/SCLinkTest( 7042): central connected (connection 2)
+12-04 18:51:46.059 I/SCLinkTest( 7042): ATT MTU 517 → unit 512 bytes
+12-04 18:51:46.839 I/SCLinkTest( 7042): notifications enabled
+12-04 18:51:46.843 I/SCLinkTest( 7042): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-04 18:51:46.845 I/SCLinkTest( 7042): LK1 state AUTHENTICATING
+12-04 18:51:46.897 I/SCLinkTest( 7042): LK1 Noise RECONNECT as responder
+12-04 18:51:46.908 I/SCLinkTest( 7042): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 18:51:46.911 I/SCLinkTest( 7042): LK1 state NEGOTIATING
+12-04 18:51:46.955 I/SCLinkTest( 7042): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-04 18:51:46.958 I/SCLinkTest( 7042): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 18:51:46.966 I/SCLinkTest( 7042): LK1 local capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3
+12-04 18:51:46.987 I/SCLinkTest( 7042): LK1 NEGOTIATING -> READY on Negotiated
+12-04 18:51:46.988 I/SCLinkTest( 7042): LK1 peer capabilities 10 reports, NOT_IMPLEMENTED=10: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED
+12-04 18:51:46.988 I/SCLinkTest( 7042): LK1 READY v1.0 send_limit=66560 B authenticated session=2
+12-04 18:51:46.988 I/SCLinkTest( 7042): LK1 state READY

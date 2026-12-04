@@ -1,0 +1,46 @@
+{
+  "evidence_id": "EV-B02-IOSREINSTALL-1",
+  "requirement_ids": [
+    "B02",
+    "ADR-0005 item 6 (key-storage integration: reinstall), iOS half",
+    "packages/protocol/PAIRING.md section 8 (stored trust record, iOS: cleared on the first launch after an install; the debug rule for a phone that never set up pairing)",
+    "QA-001 (pairing by a person, after the reinstall)"
+  ],
+  "status": "PASS for what the logs show, with one gap. After devicectl uninstall and install of the same signed app, the first launch found no stored trust ('LK1 not started: no pairing'), so the iPhone's old pairing could not be used; a person then paired the phones again (code 446682 on both, a new companion key) and both reconnected from their stored trust after a restart. Gap: the log does not show WHO removed the old Keychain item. The fresh-install check that clears it runs inside KeychainTrustStore.hasStoredTrust() without logging, so this run cannot tell the app's clearing from iOS deleting the item at uninstall. The owner asked (2026-12-04) that this must not depend on the Keychain's default behaviour but be done and shown by the app; that change and a second run are follow-ups. NOT G1 evidence on its own.",
+  "scope_warning": "Debug build of 522d534, driven by devicectl (uninstall, install, launch) and debug switches (the gateway's unpair; the iPhone's -sc_link_unauthenticated opt-in in I3). A person used the phones in I3 (the Bluetooth prompt of the new install) and I4 (camera scan, code comparison and confirmation). No backup, restore or device transfer was run.",
+  "source_commits": {
+    "ios": "522d534 (SimCompanion.app of TEST_RESULTS #112: SimCompanion.debug.dylib sha256 prefix b502f714, codesign --verify exit 0 before the run; uninstalled and installed again by the run)",
+    "android": "522d534 (APK sha256 6a738bb87ede8ef3cb4cc9a78648017b696383bfe3907af6ff1c0e59187807ae, as installed after TEST_RESULTS #113)",
+    "scripts": "capture-lt1.sh b2cceaf (24 min, stamp 20261204-184848); lk1-ios-reinstall-run.sh (sha256 prefix d77b3bfb, committed in ae48076; zsh -n exit 0 on the Mac), run exit 0"
+  },
+  "configuration_id": "companion iPhone17,2 (iOS 27.2, USB to the Mac); gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7); both on one desk, a person at the phones from I3",
+  "environment_kind": "physical",
+  "window": "2026-12-04 18:48:54 to 18:52:26 (device and Mac clocks); the run 18:48:54.355 to 18:52:25.093",
+  "procedure": "Mac: capture-lt1.sh 24, then lk1-ios-reinstall-run.sh with the installed SimCompanion.app and a 14-minute wait (cases I0-I5 as in its header). Screens never locked (isKeyguardShowing=false at 18:48:54.694 and 18:52:25.050).",
+  "observed": {
+    "I0_before": "PASS. iPhone relaunched (pid 1668): 'pairing state PAIRED; trust in the Keychain' 18:48:58.612; RECONNECT, READY authenticated after 1787 ms (18:49:00.398). devicectl lists the app (1).",
+    "I1_uninstall": "PASS. devicectl uninstall exit 0 (18:49:14.530); the app no longer listed (0).",
+    "I2_install_first_launch": "PASS. devicectl install of the same .app exit 0 (18:49:20.402), listed (1). First launch (pid 1680), session mode, no other argument: 'LK1 not started: no pairing; scan the Android phone's pairing code (no session without authentication)' 18:49:23.469; no 'pairing state' line (no record loaded), no session. The record of I0 (PAIRED) was no longer there. Who removed it is not logged (see status).",
+    "I3_debug_opt_in_without_record": "PASS. Relaunched with -sc_link_unauthenticated YES (pid 1682): 'LK1 start: development session, NOT authenticated' 18:49:35.920, as PAIRING.md section 8 allows for a debug build with no pairing record. iOS asked for Bluetooth (a new install); the person allowed it (the iPhone found the gateway 18:50:01.717). The gateway, still paired with the old iPhone key and in its reconnect cycle, dropped the connection ('connection in RECONNECTING: closed' 18:50:03.282); no READY on either phone. Relaunched without the opt-in (pid 1684): 'LK1 not started: no pairing' 18:50:06.338.",
+    "I4_pairing_by_the_person": "PASS. Gateway unpaired by its debug switch: PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION) 18:50:16.465. The Mac sent nothing from 18:50:16.337 until I5. Gateway 'Pair an iPhone': REVOKED -> PENDING_LOCAL_CONSENT, window OPEN 18:51:09.019. iPhone (pid 1684, the camera scanner; iOS asked for the camera, the person allowed it): 'pairing: no stored trust: new companion key', 'pairing state UNPAIRED', UNPAIRED -> PENDING_LOCAL_CONSENT 18:51:11.932. Window CONSUMED 18:51:13.682; key confirmation on both; READY authenticated (iPhone 1817 ms after its start); code 446682 on both phones (gateway 18:51:13.746, iPhone 18:51:13.749); 'Codes match' by the person: gateway VERIFYING_PEER -> PAIRED (PERSIST_PEER) 18:51:18.241, iPhone 18:51:19.450.",
+    "I5_restart_from_stored_trust": "PASS. Gateway force-stop 18:51:37.145 and restart (pid 7042): 'pairing state PAIRED' 18:51:40.934; READY with the iPhone's running process (session=2 on the iPhone, 18:51:43.359). The iPhone relaunched (pid 1685): 'pairing state PAIRED; trust in the Keychain' 18:51:45.062, RECONNECT, READY authenticated after 1984 ms (18:51:47.019). No PAIRING after the restart.",
+    "pongs": "18 Pong round trips on the iPhone, rtt 42.8-104.3 ms, median 80.7 ms.",
+    "no_switches": "0 auto-confirm, fixture or scan-argument lines; the only debug switches were the I3 opt-in and the I4 gateway unpair, both before the person paired.",
+    "end_state": "The phones were left PAIRED with each other (the new companion key)."
+  },
+  "limitations": [
+    "Who removed the old Keychain item is not logged (KeychainTrustStore.hasStoredTrust() clears on a fresh install without a log line). Follow-up (owner's request, 2026-12-04): the app binds its record to the install itself, logs what it found and removed, and a second reinstall run shows it.",
+    "The fresh-install marker is in UserDefaults, which iOS backs up: a restore of this app's data on the same iPhone could bring the marker back while the Keychain item is still there. Not run; addressed by the follow-up.",
+    "No backup, restore or device transfer was run.",
+    "One run; USB power; screens on (owner's instruction)."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-IOSREINSTALL-1/android-logcat.txt (sha256 2d3e54d074c7ebbad590cd80da73eef1337ac1af31766480c2c80c55cc8da0b5; SCLinkTest lines 18:48:58-18:51:46, 119 lines, no repeated line)",
+    "evidence/EV-B02-IOSREINSTALL-1/capture-status.txt (sha256 cb7dbe21fd12b23542d1b8ab620fd797d01229a49d908f65879864bb51356b96)",
+    "evidence/EV-B02-IOSREINSTALL-1/ios-syslog.txt (sha256 ba7a6342b6429bb2b64b813923b72d9a249b7a8a8de7334e2321fb461567f90f; 310 lines; host and process names removed)",
+    "evidence/EV-B02-IOSREINSTALL-1/mac-iosreinstall-actions.txt (sha256 cf448c95815376753cd7200b7cd30e9c332bdeb95c41afdd3262ad9dfe6ee1ce; 28 lines)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 aa24f1995f5045514ae209e4557051a353c542139bbfc1ded2ef8ce480f2190f on both sides); the four log files are byte-identical to the Mac's excerpts.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids, key material or QR text (scanned for 32+ hex digit runs, MAC-address and UUID patterns, 'SCPB:' followed by base32, home paths and user names: none). devicectl's JSON output was read for one count and deleted on the Mac.",
+  "operator": "A person at the phones (Bluetooth and camera prompts, camera scan, code comparison, confirmation); the Claude Code session via Desktop Commander on the owner's Mac (uninstall, install, launches, capture)"
+}
