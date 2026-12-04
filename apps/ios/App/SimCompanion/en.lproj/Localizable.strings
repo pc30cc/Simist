@@ -10,3 +10,14 @@
 "state.PREREQUISITES_PRESENT" = "Prerequisites present (not tested)";
 "state.NOT_APPLICABLE_ON_THIS_DEVICE" = "Handled by the Android phone";
 "state.UNKNOWN" = "Unknown";
+"tab.linktest" = "BLE link test";
+"tab.diagnostics" = "Diagnostics";
+"linktest.title" = "BLE link test";
+"linktest.notice" = "Development test. This Bluetooth link is NOT authenticated or encrypted by the app. It sends only synthetic test bytes to the Android phone and checks that they come back intact. It is not pairing and proves no feature.";
+"linktest.start" = "Start";
+"linktest.stop" = "Stop";
+"linktest.section.status" = "Status";
+"linktest.section.steps" = "Steps";
+"linktest.section.log" = "Log";
+"linktest.phase" = "State";
+"linktest.unit" = "Unit size (bytes)";

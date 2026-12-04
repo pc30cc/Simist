@@ -4,21 +4,96 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
+import com.example.simcompanion.gateway.link.LinkTestController
 import com.example.simcompanion.gateway.ui.DiagnosticsScreen
+import com.example.simcompanion.gateway.ui.LinkTestScreen
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** `adb shell am start … --ez sc_link_test true` opens the link test and starts it (development builds). */
+        const val EXTRA_LINK_TEST = "sc_link_test"
+    }
+
+    private var linkTest: LinkTestController? = null
+    private var permissionsGranted by mutableStateOf(false)
+
+    private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        permissionsGranted = linkTest?.hasPermissions() == true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val collector = PlatformFactsCollector(this)
+        val controller = if (BuildConfig.LINK_TEST_ENABLED) LinkTestController(applicationContext) else null
+        linkTest = controller
+        permissionsGranted = controller?.hasPermissions() == true
+        val autoStart = controller != null && intent.getBooleanExtra(EXTRA_LINK_TEST, false)
+        if (autoStart && permissionsGranted) controller.start()
+
         setContent {
-            DiagnosticsScreen(
-                loadFacts = { collector.collect() },
-                evaluate = { AndroidCapabilityEvaluator.evaluate(it) },
-                plannedPermissions = collector.plannedPermissions,
-                buildLabel = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-            )
+            var tab by rememberSaveable { mutableIntStateOf(if (autoStart) 1 else 0) }
+            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                        if (controller != null) {
+                            PrimaryTabRow(selectedTabIndex = tab) {
+                                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_diagnostics)) })
+                                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_link_test)) })
+                            }
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (tab == 1 && controller != null) {
+                                LinkTestScreen(
+                                    state = controller.state,
+                                    hasPermissions = permissionsGranted,
+                                    onRequestPermissions = { requestPermissions.launch(LinkTestController.REQUIRED_PERMISSIONS) },
+                                    onStart = { controller.start() },
+                                    onStop = { controller.stop() },
+                                )
+                            } else {
+                                DiagnosticsScreen(
+                                    loadFacts = { collector.collect() },
+                                    evaluate = { AndroidCapabilityEvaluator.evaluate(it) },
+                                    plannedPermissions = collector.plannedPermissions,
+                                    buildLabel = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        permissionsGranted = linkTest?.hasPermissions() == true
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) linkTest?.stop()
+        super.onDestroy()
     }
 }

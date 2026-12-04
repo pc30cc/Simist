@@ -16,4 +16,15 @@
     <string name="state_prerequisites_present">پیش‌نیازها موجود است (آزمایش نشده)</string>
     <string name="state_not_applicable">برای این گوشی کاربرد ندارد</string>
     <string name="state_unknown">نامشخص</string>
+    <!-- آزمون لینک بلوتوث (فقط نسخه‌های توسعه). -->
+    <string name="tab_diagnostics">عیب‌یابی</string>
+    <string name="tab_link_test">آزمون لینک بلوتوث</string>
+    <string name="link_test_title">آزمون لینک بلوتوث (گوشی اندروید)</string>
+    <string name="link_test_notice">آزمون توسعه. این لینک بلوتوث توسط برنامه احراز هویت یا رمزنگاری نمی‌شود و فقط بایت‌های آزمایشی مصنوعی را به آیفون برمی‌گرداند. این جفت‌سازی نیست و هیچ قابلیتی را اثبات نمی‌کند.</string>
+    <string name="link_test_grant">اجازهٔ بلوتوث</string>
+    <string name="link_test_start">شروع</string>
+    <string name="link_test_stop">توقف</string>
+    <string name="link_test_status">وضعیت: %1$s\nATT MTU: %2$d (واحد %3$d بایت)\nاتصال‌ها: %4$d\nرکوردهای برگشتی: %5$d\nبایت‌های برگشتی: %6$d</string>
+    <string name="link_test_last_error">آخرین خطا: %1$s</string>
+    <string name="link_test_log">گزارش</string>
 </resources>

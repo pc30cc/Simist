@@ -10,3 +10,14 @@
 "state.PREREQUISITES_PRESENT" = "پیش‌نیازها موجود است (آزمایش نشده)";
 "state.NOT_APPLICABLE_ON_THIS_DEVICE" = "توسط گوشی اندروید بررسی می‌شود";
 "state.UNKNOWN" = "نامشخص";
+"tab.linktest" = "آزمون لینک بلوتوث";
+"tab.diagnostics" = "عیب‌یابی";
+"linktest.title" = "آزمون لینک بلوتوث";
+"linktest.notice" = "آزمون توسعه. این لینک بلوتوث توسط برنامه احراز هویت یا رمزنگاری نمی‌شود. فقط بایت‌های آزمایشی مصنوعی به گوشی اندروید فرستاده می‌شود و سالم برگشتن آن‌ها بررسی می‌شود. این جفت‌سازی نیست و هیچ قابلیتی را اثبات نمی‌کند.";
+"linktest.start" = "شروع";
+"linktest.stop" = "توقف";
+"linktest.section.status" = "وضعیت";
+"linktest.section.steps" = "مراحل";
+"linktest.section.log" = "گزارش";
+"linktest.phase" = "وضعیت";
+"linktest.unit" = "اندازهٔ واحد (بایت)";

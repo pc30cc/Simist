@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  P00 diagnostics-only build: declares NO permissions. Runtime/role requests are added only
-  with the feature work package that needs them (spec §14 "Request only the permissions
-  required"). allowBackup=false: no data yet, and pairing secrets/caches must later be
-  excluded from backups deliberately (spec §18) rather than by an accidental default.
+  Permissions are added only with the work package that needs them (spec §14 "Request only the
+  permissions required"). B03 (BLE link): BLUETOOTH_ADVERTISE and BLUETOOTH_CONNECT, runtime
+  permissions on API 31+ (minSdk is 33, so the legacy BLUETOOTH/BLUETOOTH_ADMIN are not needed).
+  BLUETOOTH_SCAN is not requested: the gateway is the GATT peripheral and never scans.
+  allowBackup=false: pairing secrets/caches must later be excluded from backups deliberately
+  (spec §18) rather than by an accidental default.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <application
         android:allowBackup="false"

@@ -1,5 +1,6 @@
-// Android gateway app — P00 diagnostics-only shell (WP-A04). No pairing, SMS, telephony or
-// audio code paths exist yet; capability rows report NOT_IMPLEMENTED/UNAVAILABLE honestly.
+// Android gateway app — diagnostics shell (WP-A04) plus the development-only BLE link test (B03).
+// No pairing, SMS, telephony or audio code paths exist yet; capability rows report
+// NOT_IMPLEMENTED/UNAVAILABLE honestly.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -20,6 +21,8 @@ android {
         targetSdk = 36     // Play requirement since 2026-08-31 (see docs/SOURCES.md); 37 deferred, see RISKS R-ANDROID17-OTP
         versionCode = 1
         versionName = "0.0.1-p00"
+        // The unauthenticated BLE link test (LT1, LINK.md section 8) exists only in development builds.
+        buildConfigField("boolean", "LINK_TEST_ENABLED", "false")
     }
 
     // Distribution channels (spec §25). Only `development` exists in P00; store flavors
@@ -31,6 +34,7 @@ android {
             dimension = "channel"
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            buildConfigField("boolean", "LINK_TEST_ENABLED", "true")
         }
     }
 

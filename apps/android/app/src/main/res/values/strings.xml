@@ -17,4 +17,15 @@
     <string name="state_prerequisites_present">Prerequisites present (not tested)</string>
     <string name="state_not_applicable">Not applicable on this phone</string>
     <string name="state_unknown">Unknown</string>
+    <!-- BLE link test (development builds only). -->
+    <string name="tab_diagnostics">Diagnostics</string>
+    <string name="tab_link_test">BLE link test</string>
+    <string name="link_test_title">BLE link test (gateway)</string>
+    <string name="link_test_notice">Development test. This Bluetooth link is NOT authenticated or encrypted by the app, and it only echoes synthetic test bytes back to the iPhone. It is not pairing and proves no feature.</string>
+    <string name="link_test_grant">Allow Bluetooth</string>
+    <string name="link_test_start">Start</string>
+    <string name="link_test_stop">Stop</string>
+    <string name="link_test_status">State: %1$s\nATT MTU: %2$d (unit %3$d bytes)\nConnections: %4$d\nRecords echoed: %5$d\nBytes echoed: %6$d</string>
+    <string name="link_test_last_error">Last error: %1$s</string>
+    <string name="link_test_log">Log</string>
 </resources>

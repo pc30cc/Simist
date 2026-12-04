@@ -1,0 +1,370 @@
+package com.example.simcompanion.gateway.link
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothGattServer
+import android.bluetooth.BluetoothGattServerCallback
+import android.bluetooth.BluetoothGattService
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.BluetoothLeAdvertiser
+import android.content.Context
+import android.os.Handler
+import android.os.ParcelUuid
+import com.example.simcompanion.protocol.BleIdentifiers
+import com.example.simcompanion.protocol.BoundedUnitQueue
+import com.example.simcompanion.protocol.UnitTransport
+import java.util.UUID
+
+/**
+ * The gateway's GATT peripheral (packages/protocol/LINK.md section 6): advertises the service,
+ * serves the three characteristics, and carries LF1 units as one write (companion → gateway) or
+ * one notification (gateway → companion) each.
+ *
+ * Threading: every platform callback is re-posted to [handler]; all state, the [UnitTransport]
+ * calls and the [Listener] calls happen on that one thread. Callers create it there.
+ *
+ * Flow control: Android allows one outstanding notification per connection. Outgoing units wait
+ * in a [BoundedUnitQueue] and are sent one at a time, the next after `onNotificationSent`. A full
+ * queue throws from [send] (the link is then failed, never grown).
+ *
+ * Trust: none. Only one central is served at a time; the central is not identified or authorized
+ * here (the ADR-0005 handshake does that, above this layer). Nothing about the central (address,
+ * name) is logged or reported.
+ */
+@SuppressLint("MissingPermission") // LinkTestController checks BLUETOOTH_CONNECT/ADVERTISE before start()
+class GattServerTransport(
+    private val context: Context,
+    private val handler: Handler,
+    private val listener: Listener,
+    maxQueuedUnits: Int = MAX_QUEUED_UNITS,
+    maxQueuedBytes: Int = MAX_QUEUED_BYTES,
+) : UnitTransport {
+
+    interface Listener {
+        fun onAdvertising(active: Boolean, errorCode: Int?)
+        fun onCentralConnected()
+        fun onSubscribed(enabled: Boolean)
+        fun onMtu(mtu: Int)
+        fun onCentralDisconnected()
+        fun onTransportError(reason: String)
+    }
+
+    companion object {
+        const val DEFAULT_ATT_MTU = 23
+        /** ATT attribute values are at most 512 bytes, whatever the MTU (Core spec Vol 3 Part F 3.2.9). */
+        const val MAX_ATTRIBUTE_VALUE_BYTES = 512
+        /** Enough for the largest LF1 record fragmented at the smallest MTU, with room to spare. */
+        const val MAX_QUEUED_UNITS = 8_192
+        const val MAX_QUEUED_BYTES = 262_144
+        private const val BUSY_RETRY_MS = 5L
+
+        val SERVICE: UUID = UUID.fromString(BleIdentifiers.SERVICE_UUID)
+        val COMPANION_TO_GATEWAY: UUID = UUID.fromString(BleIdentifiers.CHARACTERISTIC_COMPANION_TO_GATEWAY_UUID)
+        val GATEWAY_TO_COMPANION: UUID = UUID.fromString(BleIdentifiers.CHARACTERISTIC_GATEWAY_TO_COMPANION_UUID)
+        val DISCOVERY_INFO: UUID = UUID.fromString(BleIdentifiers.CHARACTERISTIC_DISCOVERY_INFO_UUID)
+        val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+    }
+
+    private val manager: BluetoothManager? = context.getSystemService(BluetoothManager::class.java)
+    private var server: BluetoothGattServer? = null
+    private var advertiser: BluetoothLeAdvertiser? = null
+    private var advertising = false
+    private var gatewayToCompanion: BluetoothGattCharacteristic? = null
+    private var discoveryInfo: ByteArray = ByteArray(0)
+
+    private var central: BluetoothDevice? = null
+    private var subscribed = false
+    private var mtu = DEFAULT_ATT_MTU
+    private var inFlight = false
+    private var retryScheduled = false
+    private val queue = BoundedUnitQueue(maxQueuedUnits, maxQueuedBytes)
+    private var receive: ((ByteArray) -> Unit)? = null
+    private var closed = false
+
+    override val maxUnitBytes: Int get() = minOf(mtu - 3, MAX_ATTRIBUTE_VALUE_BYTES)
+
+    val queuedUnits: Int get() = queue.size
+
+    /**
+     * Open the GATT server and start advertising once the service is registered. [info] is the
+     * discovery-info characteristic's value: public, unauthenticated, no personal data.
+     * Returns false (and reports why) when Bluetooth is unavailable or off.
+     */
+    fun start(info: ByteArray): Boolean {
+        check(!closed) { "transport closed" }
+        val adapter = manager?.adapter
+        if (adapter == null) { listener.onTransportError("no Bluetooth adapter"); return false }
+        if (!adapter.isEnabled) { listener.onTransportError("Bluetooth is off"); return false }
+        discoveryInfo = info.copyOf()
+        val gattServer = manager.openGattServer(context, callback)
+        if (gattServer == null) { listener.onTransportError("openGattServer returned null"); return false }
+        server = gattServer
+        val service = BluetoothGattService(SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY)
+        service.addCharacteristic(
+            BluetoothGattCharacteristic(
+                COMPANION_TO_GATEWAY,
+                BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE,
+                BluetoothGattCharacteristic.PERMISSION_WRITE,
+            ),
+        )
+        val notify = BluetoothGattCharacteristic(
+            GATEWAY_TO_COMPANION,
+            BluetoothGattCharacteristic.PROPERTY_NOTIFY,
+            0,
+        )
+        notify.addDescriptor(
+            BluetoothGattDescriptor(CCCD, BluetoothGattDescriptor.PERMISSION_READ or BluetoothGattDescriptor.PERMISSION_WRITE),
+        )
+        service.addCharacteristic(notify)
+        gatewayToCompanion = notify
+        service.addCharacteristic(
+            BluetoothGattCharacteristic(
+                DISCOVERY_INFO,
+                BluetoothGattCharacteristic.PROPERTY_READ,
+                BluetoothGattCharacteristic.PERMISSION_READ,
+            ),
+        )
+        if (!gattServer.addService(service)) { listener.onTransportError("addService refused"); return false }
+        return true // advertising starts in onServiceAdded
+    }
+
+    override fun send(unit: ByteArray) {
+        check(!closed) { "transport closed" }
+        require(unit.size <= maxUnitBytes) { "unit of ${unit.size} bytes exceeds the payload limit $maxUnitBytes" }
+        queue.offer(unit) // throws TransportOverflowException when full
+        pump()
+    }
+
+    override fun onReceive(handler: (ByteArray) -> Unit) {
+        receive = handler
+    }
+
+    /** Drop the current central (e.g. after an LF1 error); advertising resumes on disconnect. */
+    fun disconnectCentral() {
+        central?.let { server?.cancelConnection(it) }
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        stopAdvertising()
+        central?.let { server?.cancelConnection(it) }
+        server?.close()
+        server = null
+        central = null
+        queue.clear()
+        receive = null
+    }
+
+    private fun pump() {
+        val device = central ?: return
+        val characteristic = gatewayToCompanion ?: return
+        val gattServer = server ?: return
+        while (!inFlight && subscribed && !closed) {
+            val unit = queue.peek() ?: return
+            when (val rc = gattServer.notifyCharacteristicChanged(device, characteristic, false, unit)) {
+                BluetoothStatusCodes.SUCCESS -> {
+                    queue.poll()
+                    inFlight = true
+                }
+                BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY -> {
+                    if (!retryScheduled) {
+                        retryScheduled = true
+                        handler.postDelayed({ retryScheduled = false; pump() }, BUSY_RETRY_MS)
+                    }
+                    return
+                }
+                else -> {
+                    listener.onTransportError("notifyCharacteristicChanged returned $rc")
+                    return
+                }
+            }
+        }
+    }
+
+    private fun startAdvertising() {
+        if (advertising || closed) return
+        val adv = manager?.adapter?.bluetoothLeAdvertiser
+        if (adv == null) { listener.onTransportError("BLE advertising not supported"); return }
+        advertiser = adv
+        val settings = AdvertiseSettings.Builder()
+            .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+            .setConnectable(true)
+            .setTimeout(0)
+            .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM)
+            .build()
+        // No device name and no TX power: only the service UUID (spec §11: discovery is untrusted
+        // and must not expose personal data).
+        val data = AdvertiseData.Builder()
+            .setIncludeDeviceName(false)
+            .setIncludeTxPowerLevel(false)
+            .addServiceUuid(ParcelUuid(SERVICE))
+            .build()
+        advertising = true
+        adv.startAdvertising(settings, data, advertiseCallback)
+    }
+
+    private fun stopAdvertising() {
+        if (!advertising) return
+        advertising = false
+        advertiser?.stopAdvertising(advertiseCallback)
+        listener.onAdvertising(false, null)
+    }
+
+    private val advertiseCallback = object : AdvertiseCallback() {
+        override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
+            handler.post { if (advertising) listener.onAdvertising(true, null) }
+        }
+
+        override fun onStartFailure(errorCode: Int) {
+            handler.post {
+                advertising = false
+                listener.onAdvertising(false, errorCode)
+            }
+        }
+    }
+
+    private fun respond(device: BluetoothDevice, requestId: Int, needed: Boolean, status: Int, value: ByteArray? = null, offset: Int = 0) {
+        if (needed) server?.sendResponse(device, requestId, status, offset, value)
+    }
+
+    private val callback = object : BluetoothGattServerCallback() {
+        override fun onServiceAdded(status: Int, service: BluetoothGattService) {
+            handler.post {
+                if (status == BluetoothGatt.GATT_SUCCESS) startAdvertising()
+                else listener.onTransportError("onServiceAdded status $status")
+            }
+        }
+
+        override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
+            handler.post {
+                if (closed) return@post
+                when (newState) {
+                    BluetoothProfile.STATE_CONNECTED -> {
+                        if (central == null) {
+                            central = device
+                            mtu = DEFAULT_ATT_MTU
+                            subscribed = false
+                            inFlight = false
+                            queue.clear()
+                            stopAdvertising()
+                            listener.onCentralConnected()
+                        } else if (device != central) {
+                            server?.cancelConnection(device) // one central at a time
+                        }
+                    }
+                    BluetoothProfile.STATE_DISCONNECTED -> {
+                        if (device == central) {
+                            central = null
+                            subscribed = false
+                            inFlight = false
+                            queue.clear()
+                            listener.onCentralDisconnected()
+                            startAdvertising()
+                        }
+                    }
+                }
+            }
+        }
+
+        override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
+            handler.post {
+                if (device == central) {
+                    this@GattServerTransport.mtu = mtu
+                    listener.onMtu(mtu)
+                }
+            }
+        }
+
+        override fun onCharacteristicReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic) {
+            handler.post {
+                if (characteristic.uuid != DISCOVERY_INFO) {
+                    respond(device, requestId, true, BluetoothGatt.GATT_READ_NOT_PERMITTED)
+                } else if (offset > discoveryInfo.size) {
+                    respond(device, requestId, true, BluetoothGatt.GATT_INVALID_OFFSET)
+                } else {
+                    respond(device, requestId, true, BluetoothGatt.GATT_SUCCESS, discoveryInfo.copyOfRange(offset, discoveryInfo.size), offset)
+                }
+            }
+        }
+
+        override fun onCharacteristicWriteRequest(
+            device: BluetoothDevice,
+            requestId: Int,
+            characteristic: BluetoothGattCharacteristic,
+            preparedWrite: Boolean,
+            responseNeeded: Boolean,
+            offset: Int,
+            value: ByteArray?,
+        ) {
+            handler.post {
+                when {
+                    device != central -> respond(device, requestId, responseNeeded, BluetoothGatt.GATT_WRITE_NOT_PERMITTED)
+                    characteristic.uuid != COMPANION_TO_GATEWAY -> respond(device, requestId, responseNeeded, BluetoothGatt.GATT_WRITE_NOT_PERMITTED)
+                    preparedWrite || offset != 0 -> respond(device, requestId, responseNeeded, BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED)
+                    value == null || value.isEmpty() -> respond(device, requestId, responseNeeded, BluetoothGatt.GATT_INVALID_ATTRIBUTE_LENGTH)
+                    else -> {
+                        respond(device, requestId, responseNeeded, BluetoothGatt.GATT_SUCCESS)
+                        receive?.invoke(value)
+                    }
+                }
+            }
+        }
+
+        override fun onDescriptorReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, descriptor: BluetoothGattDescriptor) {
+            handler.post {
+                if (descriptor.uuid == CCCD && device == central) {
+                    val v = if (subscribed) BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
+                    respond(device, requestId, true, BluetoothGatt.GATT_SUCCESS, v)
+                } else {
+                    respond(device, requestId, true, BluetoothGatt.GATT_READ_NOT_PERMITTED)
+                }
+            }
+        }
+
+        override fun onDescriptorWriteRequest(
+            device: BluetoothDevice,
+            requestId: Int,
+            descriptor: BluetoothGattDescriptor,
+            preparedWrite: Boolean,
+            responseNeeded: Boolean,
+            offset: Int,
+            value: ByteArray?,
+        ) {
+            handler.post {
+                if (descriptor.uuid != CCCD || descriptor.characteristic?.uuid != GATEWAY_TO_COMPANION || device != central) {
+                    respond(device, requestId, responseNeeded, BluetoothGatt.GATT_WRITE_NOT_PERMITTED)
+                    return@post
+                }
+                val enable = value != null && value.contentEquals(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+                respond(device, requestId, responseNeeded, BluetoothGatt.GATT_SUCCESS)
+                if (enable != subscribed) {
+                    subscribed = enable
+                    listener.onSubscribed(enable)
+                }
+                if (enable) pump()
+            }
+        }
+
+        override fun onNotificationSent(device: BluetoothDevice, status: Int) {
+            handler.post {
+                if (device != central) return@post
+                inFlight = false
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    // A lost unit desynchronizes LF1 reassembly at the peer: fail the link.
+                    listener.onTransportError("notification failed with status $status")
+                    return@post
+                }
+                pump()
+            }
+        }
+    }
+}
