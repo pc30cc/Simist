@@ -53,7 +53,8 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 - `scripts/mac/sc-ios-install.c` — Mac-only tool: install a signed .ipa on the USB iPhone without the developer disk
   image (Xcode 26.4 lacks it for iPhone19,7, R19). `scripts/mac/capture-lt1.sh` — capture LT1/DIAG1 log lines
   (self-healing). `scripts/mac/lt1-gateway-matrix.sh` — drive the gateway through background/screen-off/foreground
-  during an iPhone soak. Start the gateway link test from adb with
+  during an iPhone soak; `scripts/mac/lt1-soak-report.py LOG_DIR STAMP` summarises a soak per scheduled and per
+  sampled gateway state. Start the gateway link test from adb with
   `am start --activity-single-top -n …/…MainActivity --ez sc_link_test true` (plain `am start` misses a running app).
 - Protobuf bytes are never canonical: compare parsed values (SF1), never re-serialized bytes.
 

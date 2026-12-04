@@ -26,7 +26,9 @@ sample() {
   local fr=$(sh_ cat /sys/fs/cgroup/apps/uid_$uid/pid_$pid/cgroup.freeze)
   local top=$(sh_ dumpsys activity activities | grep -m1 topResumedActivity | grep -c simcompanion)
   local screen=$(sh_ dumpsys power | sed -n 's/.*mWakefulness=\([A-Za-z]*\).*/\1/p' | head -1)
-  say "sample procstate=${st:-?} freeze=${fr:-?} on_top=$top screen=${screen:-?}"
+  # A lock screen keeps the activity started by foreground() off the top (seen 2026-12-04, TEST_RESULTS #78).
+  local kg=$(sh_ dumpsys window | sed -n 's/.*isKeyguardShowing=\([a-z]*\).*/\1/p' | head -1)
+  say "sample procstate=${st:-?} freeze=${fr:-?} on_top=$top screen=${screen:-?} keyguard=${kg:-?}"
 }
 
 background() { sh_ input keyevent KEYCODE_WAKEUP; sh_ input keyevent KEYCODE_HOME; say "state BACKGROUND_SCREEN_ON"; }
