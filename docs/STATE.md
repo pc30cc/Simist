@@ -13,8 +13,8 @@
     real phones** (3 runs × 13/13 steps, ATT MTU 517, records up to 65 536 B; `evidence/EV-B03-LT1-1.json`,
     `EV-B03-LT1-2.json`). It is an unauthenticated transport test with synthetic data, not G1 evidence.
   - Device findings fixed the same day: (1) Android froze the gateway app when it was off screen and its Bluetooth
-    callbacks arrived 70 s late (TR #68); the link test now runs in a `connectedDevice` foreground service and stays
-    unfrozen in the background (#70). (2) The iOS Diagnostics screen showed a launch-time Bluetooth state (#67);
+    callbacks arrived 70 s late (TR #68); the link test now runs in a `connectedDevice` foreground service, stays
+    unfrozen in the background (#70) and handles a disconnect there within 14–18 ms (#72, #74). (2) The iOS Diagnostics screen showed a launch-time Bluetooth state (#67);
     fixed and installed, re-check pending.
   - The owner set the development direction (D04, 2026-12-04): build the full feature set, including the
     debugging-assisted call-audio helper route. It is our own implementation; see BACKLOG "Plan".
@@ -69,9 +69,9 @@
 
 ## Next actions
 1. **Owner:**
-   - On the iPhone, in SIM Companion (dev): leave the Android app off screen, press **Start** on the link test once
-     (tests a reconnect while the gateway is in the background), then open the **Diagnostics** tab once (re-checks
-     the fixed DIAG-001 rows). The Mac records both from the device logs.
+   - On the iPhone, open **SIM Companion (dev)** once and leave it on screen for about 17 minutes. It starts a
+     40-cycle link soak by itself and logs the DIAG-001 rows; the Mac switches the gateway between background,
+     screen off and foreground and records everything (#75). Nothing else to tap.
    - A SIM in the gateway phone, when you decide. Until then SMS/call/audio code is built and host-tested only.
 2. **Next tasks (BACKLOG "Plan"):**
    - B02 secure-session **decision done** (ADR-0005 rev 3: candidate A, `snow` ≥ 0.10.2); the crypto

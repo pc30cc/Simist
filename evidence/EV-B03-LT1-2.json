@@ -1,7 +1,11 @@
 {
   "evidence_id": "EV-B03-LT1-2",
-  "requirement_ids": ["B03", "B04 (gateway in the background)", "LT1 (packages/protocol/LINK.md section 8)"],
-  "status": "PASS run 3 (transport only); DEFECT FOUND and fixed: gateway frozen in the background; fix verified for process state, background disconnect delivery not yet observed",
+  "requirement_ids": [
+    "B03",
+    "B04 (gateway in the background)",
+    "LT1 (packages/protocol/LINK.md section 8)"
+  ],
+  "status": "PASS run 3 (transport only); DEFECT FOUND and fixed: gateway frozen in the background; fix verified for process state and for disconnect delivery in the background; reconnect in the background not yet observed",
   "scope_warning": "UNAUTHENTICATED GATT link with synthetic data. Transport and process-lifecycle evidence for B03/B04 only; NOT G1 evidence.",
   "source_commits": {
     "freeze_observed_with": "e062fb5 (gateway APK sha256 c553c4fe..., as EV-B03-LT1-1)",
@@ -24,7 +28,7 @@
       "install": "adb install -r Success; BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT, POST_NOTIFICATIONS granted (POST_NOTIFICATIONS by pm grant)",
       "service": "dumpsys activity services: LinkTestService isForeground=true, types=0x00000010 (connectedDevice), ongoing notification on channel link_test; am_foreground_service_start 10:59:22.771",
       "background": "Home key at 11:00:25 (activity stopped 11:00:26.585). At 11:01:02, 11:01:26 and 11:02:17: procState FGS, cached=false, oom_adj 50-200, cgroup.freeze = 0, link still up",
-      "not_yet_observed": "a disconnect and reconnect while the gateway is in the background"
+      "not_yet_observed": "a new connection accepted while the gateway is in the background (armed: TEST_RESULTS #75)"
     },
     "run_3": {
       "builds": "iOS c781e6e, Android 04e9cf8; gateway in the foreground during this run",
@@ -35,12 +39,17 @@
       "gateway_echoed": "28 records / 90 031 bytes (session 1 of the new process)",
       "small_record_round_trip_ms": "59.4 to 64.1 (1 to 1 000 B)",
       "largest_record": "65 536 B round trip 2 010.8 ms (63.66 KiB/s, both directions counted)"
-    }
+    },
+    "background_disconnects": [
+      "11:23:35.060 LE link dropped (owner pressed Start on the iPhone); gateway activity stopped since 11:00:26; app logged the disconnect at 11:23:35.078 (18 ms), advertising 11:23:35.135",
+      "11:33:01.835 LE link dropped (iPhone app closed by an install); gateway in the background since 11:25:18; app logged it at 11:33:01.849 (14 ms), advertising 11:33:01.957"
+    ]
   },
   "limitations": [
     "Unauthenticated; synthetic data; one desk; foreground run only for run 3.",
     "The background check covers process state (not frozen, foreground-service priority) for about 2 minutes; delivery of a disconnect and a new session while in the background is not yet observed.",
-    "pid values in the logs are process ids of our own app, not device identifiers."
+    "pid values in the logs are process ids of our own app, not device identifiers.",
+    "The iPhone log lines from 11:04 to 11:35 were lost to a stalled capture (TEST_RESULTS #73); the 87 s before the 11:25:02 reconnect is unexplained."
   ],
   "artifacts": [
     "evidence/EV-B03-LT1-2/android-logcat.txt (sha256 86738f4a5918331457040bd135b1e3dac1272c5acdba2b927762e437b546c16e; SCLinkTest tag, 10:47 onward)",
