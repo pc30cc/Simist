@@ -1058,6 +1058,44 @@ class LinkDriverTest {
     }
 
     @Test
+    fun eachSessionIsClosedOnceWhenItEnds() {
+        // ADR-0005 item 5: the driver frees a session's keys when the session ends, not at garbage collection.
+        val closes = mutableListOf<Int>()
+        var made = 0
+        val counting = object : LinkAuthenticator {
+            override fun start(
+                localRole: PeerRole,
+                send: (LinkFraming.Channel, ByteArray) -> Unit,
+                done: (HandshakeResult) -> Unit,
+            ): Handshake {
+                val n = ++made
+                done(HandshakeResult.Success(SecureSession(DevelopmentNoAuthentication.SESSION_ID.copyOf(), true, seal = { it }, open = { it }, close = { closes += n })))
+                return object : Handshake {
+                    override fun onRecord(channel: LinkFraming.Channel, record: ByteArray) {}
+                    override fun cancel() {}
+                }
+            }
+        }
+        val w = World(coAuth = counting)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(emptyList<Int>(), closes, "a live session is not closed")
+        w.radioLoss()
+        w.advance(30_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(2, made)
+        assertEquals(listOf(1), closes, "the first session was closed once, when its link dropped")
+        w.companion.stop()
+        w.settle()
+        assertEquals(listOf(1, 2), closes, "stop closes the second")
+        w.companion.stop()
+        w.settle()
+        assertEquals(listOf(1, 2), closes, "never twice")
+    }
+
+    @Test
     fun anEnvelopeThatCannotBeSealedIsNotSent() {
         var sealCalls = 0
         val refusing = object : LinkAuthenticator {

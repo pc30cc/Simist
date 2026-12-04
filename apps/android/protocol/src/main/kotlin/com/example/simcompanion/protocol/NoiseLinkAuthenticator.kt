@@ -40,6 +40,9 @@ interface NoiseHandshakeEngine {
 interface NoiseTransport {
     fun seal(plaintext: ByteArray): ByteArray
     fun open(ciphertext: ByteArray): ByteArray
+
+    /** Frees the session's keys now; [seal] and [open] fail afterwards. */
+    fun close() {}
 }
 
 /** This side's keys, pinned peer and PSK: which handshakes it can run. Supplied by the app. */
@@ -189,6 +192,7 @@ class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthentica
                             p
                         },
                         confirmationCode = code,
+                        close = { t.close() },
                     ),
                 ),
             )

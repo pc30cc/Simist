@@ -29,6 +29,12 @@ public protocol NoiseHandshakeEngine: AnyObject {
 public protocol NoiseTransport: AnyObject {
     func seal(_ plaintext: [UInt8]) throws -> [UInt8]
     func open(_ ciphertext: [UInt8]) throws -> [UInt8]
+    /// Frees the session's keys now; `seal` and `open` fail afterwards.
+    func close()
+}
+
+public extension NoiseTransport {
+    func close() {}
 }
 
 /// This side's keys, pinned peer and PSK: which handshakes it can run. Supplied by the app.
@@ -206,7 +212,7 @@ public struct NoiseLinkAuthenticator: LinkAuthenticator {
                     keyring.sessionConfirmed(mode: m, initiator: initiator)
                 }
                 return p
-            }, confirmationCode: code)))
+            }, confirmationCode: code, close: { t.close() })))
         }
 
         private func prologueFor(_ mode: NoiseMode) -> [UInt8]? {

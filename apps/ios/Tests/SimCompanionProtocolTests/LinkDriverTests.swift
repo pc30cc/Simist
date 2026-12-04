@@ -733,6 +733,24 @@ private final class RefusingSeal: LinkAuthenticator {
     }
 }
 
+/// Counts the sessions it makes and the ones the driver closes (ADR-0005 item 5).
+private final class CountingClose: LinkAuthenticator {
+    var made = 0
+    var closes: [Int] = []
+    private final class Idle: LinkHandshake {
+        func onRecord(_ channel: LinkFraming.Channel, _ record: [UInt8]) {}
+        func cancel() {}
+    }
+    func start(localRole: SCv1_PeerRole, send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+               done: @escaping (HandshakeResult) -> Void) -> LinkHandshake {
+        made += 1
+        let n = made
+        done(.success(SecureSession(sessionID: DevelopmentNoAuthentication.sessionID, authenticated: true,
+                                    seal: { $0 }, open: { $0 }, close: { [unowned self] in self.closes.append(n) })))
+        return Idle()
+    }
+}
+
 struct NoiseLinkDriverTests {
     private func noiseWorld(gw gwSecret: UInt8 = 7, co coSecret: UInt8 = 7) -> (World, ToyNoiseKeyring, ToyNoiseKeyring) {
         let gw = ToyNoiseKeyring(secret: gwSecret)
@@ -1044,6 +1062,28 @@ struct NoiseLinkDriverTests {
         #expect(refusing.sealCalls >= 1)
         #expect(w.coRec.diagnostics.contains { $0.contains("could not be sealed: not sent") }, "\(w.coRec.diagnostics)")
         #expect(w.companion.state == .negotiating)
+    }
+
+    @Test func eachSessionIsClosedOnceWhenItEnds() {
+        // ADR-0005 item 5: the driver frees a session's keys when the session ends, not when the last reference goes.
+        let counting = CountingClose()
+        let w = World(coAuth: counting)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.companion.state == .ready)
+        #expect(counting.closes.isEmpty, "a live session is not closed")
+        w.radioLoss()
+        w.advance(30_000)
+        #expect(w.companion.state == .ready)
+        #expect(counting.made == 2)
+        #expect(counting.closes == [1], "the first session was closed once, when its link dropped")
+        w.companion.stop()
+        w.settle()
+        #expect(counting.closes == [1, 2], "stop closes the second")
+        w.companion.stop()
+        w.settle()
+        #expect(counting.closes == [1, 2], "never twice")
     }
 
     @Test func theModeByteAndChannelAreChecked() {

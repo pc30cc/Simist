@@ -40,10 +40,11 @@ class UniffiNoiseEngine(
     override fun close() = handshake.close()
 }
 
-/** [NoiseTransport] over a [NoiseSession]. The native session is freed when this is collected. */
+/** [NoiseTransport] over a [NoiseSession]. [close] frees the native session at once (the driver calls it when the session ends). */
 class UniffiNoiseTransport(private val session: NoiseSession) : NoiseTransport {
     override fun seal(plaintext: ByteArray): ByteArray = session.seal(plaintext)
     override fun open(ciphertext: ByteArray): ByteArray = session.open(ciphertext)
+    override fun close() = session.close()
 }
 
 /**

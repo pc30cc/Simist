@@ -65,8 +65,8 @@ MUTATIONS=(
   "K12|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (++failures >= PairingConstants.MAX_FAILURES)|if (++failures > PairingConstants.MAX_FAILURES)|kotlin_suite"
   "S13|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|if failures >= PairingConstants.maxFailures {|if failures > PairingConstants.maxFailures {|swift_suite"
   # ... base32 decoding accepts non-zero unused bits (two texts for one payload) ...
-  "K13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (value != 0) return null||kotlin_suite"
-  "S14|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|return value == 0 ? out : nil|return out|swift_suite"
+  "K13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (value != 0) return null.also { out.fill(0) }||kotlin_suite"
+  "S14|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|        if value != 0 {|        if false {|swift_suite"
   # ... or the reference derives the confirmation code from other bytes of the handshake hash.
   "P4|packages/test-vectors/generator/gen_pairing_vectors.py|handshake_hash[16:20]|handshake_hash[12:16]|vector_check"
   # The driver logs a confirmation code at the handshake's end, before key confirmation (device run on d2b9f07, P5) ...
@@ -89,6 +89,11 @@ MUTATIONS=(
   # ... or a stored trust record with unknown flag bits is accepted (decoding must be fail-closed).
   "K16|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/TrustRecord.kt|if (flags and FLAG_PEER.inv() != 0) return null||kotlin_suite"
   "S17|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|let role = Role(rawValue: b[1]), b[2] & ~flagPeer == 0 else|let role = Role(rawValue: b[1]) else|swift_suite"
+  # Zeroization (ADR-0005 item 5): the window keeps the random array it copied the PSK from ...
+  "K18|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|            psk.fill(0) // the bootstrap holds its own copy||kotlin_suite"
+  # ... or the driver leaves an ended session's keys to garbage collection (Kotlin) or to the last reference (Swift).
+  "K19|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|                s.close()||kotlin_suite"
+  "S22|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            s.close()||swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

@@ -36,13 +36,23 @@ final class UniffiNoiseEngine: NoiseHandshakeEngine {
     func close() {}
 }
 
-/// `NoiseTransport` over a UniFFI `NoiseSession`.
+/// `NoiseTransport` over a UniFFI `NoiseSession`. `close()` drops this object's reference, so the Rust session is freed
+/// at once (the driver calls it when the session ends) rather than when the driver's closures go.
 final class UniffiNoiseTransport: NoiseTransport {
-    private let session: NoiseSession
+    private var session: NoiseSession?
     init(_ session: NoiseSession) { self.session = session }
-    func seal(_ plaintext: [UInt8]) throws -> [UInt8] { Array(try session.seal(plaintext: Data(plaintext))) }
-    func open(_ ciphertext: [UInt8]) throws -> [UInt8] { Array(try session.open(ciphertext: Data(ciphertext))) }
+    func seal(_ plaintext: [UInt8]) throws -> [UInt8] {
+        guard let session else { throw NoiseTransportClosed() }
+        return Array(try session.seal(plaintext: Data(plaintext)))
+    }
+    func open(_ ciphertext: [UInt8]) throws -> [UInt8] {
+        guard let session else { throw NoiseTransportClosed() }
+        return Array(try session.open(ciphertext: Data(ciphertext)))
+    }
+    func close() { session = nil }
 }
+
+struct NoiseTransportClosed: Error {}
 
 /// Keys held in memory for the life of the process: the B02 device spike only. Not the product's key
 /// storage (ADR-0005 item 6: Keychain, open); the PSK is not single-use. After a

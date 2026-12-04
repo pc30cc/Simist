@@ -64,6 +64,11 @@ class SecureSession(
      * only since ADR-0007 rev 2 (never shown or compared by a person); null otherwise. Not secret and not a key.
      */
     val confirmationCode: String? = null,
+    /**
+     * Frees the session's keys (the native Noise session) at once instead of at garbage collection (ADR-0005 item 5).
+     * The driver calls it once, when the session ends; [seal] and [open] are not called afterwards.
+     */
+    val close: () -> Unit = {},
 ) {
     init {
         require(sessionId.size == ProtocolLimits.SESSION_ID_BYTES) { "session id must be ${ProtocolLimits.SESSION_ID_BYTES} bytes" }
@@ -613,7 +618,14 @@ class LinkDriver(
         livenessTimer?.cancel()
         livenessTimer = null
         probeId = null
-        session = null
+        session?.let { s ->
+            session = null
+            try {
+                s.close()
+            } catch (_: Exception) {
+                // freeing must never break the teardown; the keys go at collection instead
+            }
+        }
         receiver = null
         agreed = null
         peerCapabilities = emptyList()

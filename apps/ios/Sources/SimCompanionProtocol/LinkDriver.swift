@@ -40,16 +40,20 @@ public final class SecureSession {
     public let open: ([UInt8]) -> [UInt8]?
     /// After a PAIRING: the 6-digit code both phones show (PAIRING.md section 6); nil otherwise. Not secret.
     public let confirmationCode: String?
+    /// Frees the session's keys (the native Noise session) at once (ADR-0005 item 5). The driver calls it once, when
+    /// the session ends; `seal` and `open` are not called afterwards.
+    public let close: () -> Void
 
     public init(sessionID: [UInt8], authenticated: Bool,
                 seal: @escaping ([UInt8]) -> [UInt8]?, open: @escaping ([UInt8]) -> [UInt8]?,
-                confirmationCode: String? = nil) {
+                confirmationCode: String? = nil, close: @escaping () -> Void = {}) {
         precondition(sessionID.count == ProtocolLimits.sessionIdBytes, "session id must be 16 bytes")
         self.sessionID = sessionID
         self.authenticated = authenticated
         self.seal = seal
         self.open = open
         self.confirmationCode = confirmationCode
+        self.close = close
     }
 }
 
@@ -651,7 +655,10 @@ public final class LinkDriver {
         livenessTimer?.cancel()
         livenessTimer = nil
         probeID = nil
-        session = nil
+        if let s = session {
+            session = nil
+            s.close()
+        }
         receiver = nil
         agreed = nil
         peerCapabilities = []
