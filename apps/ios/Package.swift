@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "SimCompanionProtocol", targets: ["SimCompanionProtocol"]),
         .library(name: "SimCompanionCore", targets: ["SimCompanionCore"]),
         .library(name: "SimCompanionCommands", targets: ["SimCompanionCommands"]),
+        .library(name: "SimCompanionMedia", targets: ["SimCompanionMedia"]),
     ],
     dependencies: [
         // Exact pin (docs/toolchain-lock.md). Generated code in Sources/SimCompanionProtocol/Generated
@@ -27,6 +28,17 @@ let package = Package(
         .target(name: "SimCompanionCore"),
         // The companion's catalogue client (WS-C): typed commands, pending operations, the observable model.
         .target(name: "SimCompanionCommands", dependencies: ["SimCompanionProtocol"]),
+        // libopus 1.5.2 (BSD-3-Clause, COPYING kept), vendored from 2tell-old b5998b5: floating point, no assembly
+        // (config/config.h). Builds on Linux and in Xcode. WS-A, FRAMING.md 7.4.
+        .target(name: "COpus", path: "Sources/COpus", exclude: ["COPYING", ".gitattributes"], publicHeadersPath: "include",
+                cSettings: [.headerSearchPath("config"), .headerSearchPath("celt"), .headerSearchPath("silk"),
+                            .headerSearchPath("silk/float"), .headerSearchPath("src"), .define("HAVE_CONFIG_H")],
+                linkerSettings: [.linkedLibrary("m", .when(platforms: [.linux]))]),
+        // The companion's media path (WS-A): MF1 frames, jitter buffer, Opus on libopus, the call media pipeline.
+        // Platform audio (AVAudioEngine, AVAudioSession) is in App/SimCompanion/Audio, built only by Xcode.
+        .target(name: "SimCompanionMedia", dependencies: ["COpus"]),
+        // Cross-language Opus fixtures (scripts/media-cross-test.sh). Test tool, never linked into the app.
+        .executableTarget(name: "sc-opus-tool", dependencies: ["SimCompanionMedia"]),
         // Test support (not a product, never linked into the app): SF1 semantic form used by
         // the vector tests and by the differential tool (scripts/differential-test.sh).
         .target(
@@ -38,5 +50,6 @@ let package = Package(
                     dependencies: ["SimCompanionProtocol", "SimCompanionWireSemantics", "SimCompanionCommands"]),
         .testTarget(name: "SimCompanionCoreTests", dependencies: ["SimCompanionCore"]),
         .testTarget(name: "SimCompanionCommandsTests", dependencies: ["SimCompanionCommands", "SimCompanionProtocol"]),
+        .testTarget(name: "SimCompanionMediaTests", dependencies: ["SimCompanionMedia"]),
     ]
 )
