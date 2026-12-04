@@ -1,0 +1,47 @@
+{
+  "evidence_id": "EV-B02-PAIR-2",
+  "requirement_ids": [
+    "B02",
+    "ADR-0007 (PROPOSED)",
+    "packages/protocol/PAIRING.md (PB1)",
+    "ADR-0005 items 3 and 7"
+  ],
+  "status": "PASS (7 of 7 cases) with the report of b2cceaf, which counts a log line once. Re-run of EV-B02-PAIR-1 after the code-timing fix (250b3ec): in P5 the wrong-PSK iPhone process logged no confirmation code; the right QR paired with one equal code on each phone. The raw capture holds 405 gateway lines twice (a logcat restart replayed the buffer, see capture_defect); the report as committed before b2cceaf counts them twice and gives FAIL for P1 and P5 (two READYs and two codes on the gateway). NOT G1 evidence (see scope_warning).",
+  "scope_warning": "Debug fixture keys: fresh synthetic X25519 key pairs, PB1 attempt ids and PSKs made with OpenSSL on the Mac for this run; the gateway got its pairing window and the iPhone the PB1 QR text as launch arguments (no camera, no Keystore/Keychain storage, no user confirmation of the code). Held in memory only, never logged (leak check 0). Evidence for PB1 decoding, the pairing window (single use, expiry, failure limit), the prologue binding and the confirmation code on real phones; NOT G1 evidence. Only protocol control messages were carried.",
+  "source_commits": {
+    "ios": "7ef7708 (source tarball sha256 a7e699d384b638926119b38fb0e8775fccc6c658d45495b9f8cfff6b823339aa; Swift 146 tests in 17 suites passed on the Mac; signed Debug build, SimCompanion.debug.dylib sha256 9e0f43bdeada105da2f85f09b55abc27445124d50cef632e3fd2cf6e4beb3508; codesign --verify exit 0; installed with devicectl, exit 0)",
+    "android": "7ef7708 (APK sha256 bd4a18114c4bfff1d204522d61011dd0fe9cd40861b48c5eee997a508a7e5a62, 38 260 328 B, with libsc_secure_session.so arm64-v8a sha256 cc3f7215843323dd5971aa47f59a6751ec2fe98c69152c9d188f13d5fb95b3bd, byte-identical to the earlier builds; zipalign -c -P 16 OK; adb install -r exit 0)",
+    "scripts": "capture-lt1.sh as committed before b2cceaf (sha256 prefix 91b7d712); lk1-pair-run.sh as committed (sha256 prefix 964a110d2dba65ec, unchanged since d2b9f07), exit 0; pair-report.json made in the container by lk1-pair-report.py as committed in b2cceaf"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 16:35:28 to 16:45:35 (device and Mac clocks)",
+  "procedure": "capture-lt1.sh 13 (stamp 20261204-163527); lk1-pair-run.sh with the same cases as EV-B02-PAIR-1: P1 gateway with pairing window W1, iPhone with W1's QR text; P2 the same (used) QR again; P3 W2 and a QR for W2 with a wrong PSK until the window closed; P4 W2's right QR after that; P5 W3, the iPhone first with a wrong PSK, 12.4 s later with the right QR; P6 W4, 125 s wait, then W4's QR; P7 W5 and its QR. Screens never locked (isKeyguardShowing=false at 16:35:34.162 and 16:45:34.850). Packed on the Mac with pack-run.sh pair 20261204-163527 16:35:20 16:45:40.",
+  "observed": {
+    "P1_pairing": "PASS. Window W1 OPEN then CONSUMED; one PAIRING; both READY authenticated (session=1); code 718142 on both phones.",
+    "P2_used_qr": "PASS. Four PAIRING attempts refused with 'cannot run PAIRING: no pairing window'; no READY, no code.",
+    "P3_failure_limit": "PASS. Five 'handshake failed: noise Rejected', then W2 TOO_MANY_FAILURES; two further attempts refused ('no pairing window'); no READY, no code.",
+    "P4_closed_window": "PASS. W2's right QR after the window closed: four attempts refused ('no pairing window'); no READY.",
+    "P5_wrong_then_right": "PASS (FAIL in EV-B02-PAIR-1). Gateway 16:40:45.776, 16:40:48.636, 16:40:56.305 'handshake failed: noise Rejected' (the first from P4's iPhone process, the next two from the wrong-PSK process). The wrong-PSK process (pid 1506) reached 'AUTHENTICATING -> NEGOTIATING on authenticated' twice and left by its 5.2 s timeout; it logged no confirmation code. The right-QR process: W3 CONSUMED 16:41:00.726, 'confirmed' on both, READY authenticated session=1 (gateway 16:41:00.815, iPhone 16:41:00.830, 1 963 ms after the iPhone's start), code 901908 on both phones, each logged after the READY transition.",
+    "P6_expired_window": "PASS. W4 OPEN then EXPIRED; P5's pinned iPhone process tried RECONNECT five times ('cannot run RECONNECT' on the new gateway process), the relaunched iPhone with W4's QR was refused four times ('no pairing window'); no READY, no code.",
+    "P7_pairing": "PASS. One refused attempt from the previous iPhone process, then W5 CONSUMED, code 284342 on both phones, both READY authenticated.",
+    "leak_check": "0 occurrences of fixture key material (keys, PSKs, attempt ids, QR text) in the capture and action logs.",
+    "capture_defect": "capture-status.txt: 'android logcat ended, restarting' at 16:42:09 (Mac clock; the cause, adb or the phone ending the stream, is not known). The restarted logcat printed the phone's whole buffer again into the same file: android-logcat.txt holds 975 lines, 570 distinct; the 405 repeated lines are byte-identical copies of the lines from 16:35:20.116 to 16:42:04.974, and the file's time goes back at line 406. The iPhone log has no repeated line. Fixed in b2cceaf: a restart reads only lines since the last captured line's time (logcat -T), and the four report scripts keep only the first copy of an identical line; no earlier evidence log has a repeated line, and the reports re-run on EV-B02-PAIR-1, -PAIRQA-1 and -LK1N-1..4 are unchanged."
+  },
+  "limitations": [
+    "Debug fixture keys and a QR text passed as a launch argument (see scope_warning): no camera, no stored keys, no user decision on the code.",
+    "The PASS depends on dropping replayed log lines (capture_defect); the raw file is kept unchanged.",
+    "One run; one desk, phones about 1 m apart; USB power, screens on (owner's instruction not to lock them).",
+    "Device and Mac clocks are not synchronised: cross-device intervals are approximate (about +-0.1 s)."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-PAIR-2/android-logcat.txt (sha256 79abc5f1c458ad49ed3f66bdfe4163262602dcba1ab509f62eac9fcb10d255c8; SCLinkTest lines of the run, with the replayed copies)",
+    "evidence/EV-B02-PAIR-2/capture-status.txt (sha256 0384dc730e88ed0c7805bd9cacaf73af6175e998c5ca159d4fbe0e01dc1e9656)",
+    "evidence/EV-B02-PAIR-2/ios-syslog.txt (sha256 c6ba3a3296dadae54b161e2e0bc5086cf5925a21a3f3e4fb94a385c5782c2e47; LK1/DIAG1 lines of the app, host and process names removed)",
+    "evidence/EV-B02-PAIR-2/mac-pair-actions.txt (sha256 e18c46100718f5af1a832045495f4b0ee8a97ea918577b672eea84df29192509; lk1-pair-run.sh action log, no key material)",
+    "evidence/EV-B02-PAIR-2/pair-report.json (sha256 cb69b207e700a947927fa020aae8181f59b3a08d4c2c9f0a584db19a261db004; lk1-pair-report.py of b2cceaf, produced in the container from the files above)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 d0e9f0940c17580bec38b082c11d7b558f1bb0aafec9d7186ee3f4fb8c21b3fa on both sides); the four log files are byte-identical to the Mac's excerpts.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids, key material or QR text (scanned for 32+ hex digit runs, MAC-address and UUID patterns, 'SCPB:' and home paths: none). Only protocol control messages; pids are our own apps' process ids.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}

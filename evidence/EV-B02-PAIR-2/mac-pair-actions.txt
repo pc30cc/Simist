@@ -1,0 +1,31 @@
+16:35:33.985 pairing run begins (capture 20261204-163527); fresh fixture keys, attempt ids and PSKs made (not logged)
+16:35:34.162 gateway screen: isKeyguardShowing=false
+16:35:34.202 P1 start
+16:35:34.464 P1 gateway force-stop
+16:35:37.682 P1 gateway started with pairing window W1 rc=0
+16:35:41.129 P1 iPhone launched rc=0
+16:36:21.191 P2 start
+16:36:21.613 P2 iPhone launched rc=0
+16:37:21.668 P3 start
+16:37:21.974 P3 gateway force-stop
+16:37:25.218 P3 gateway started with pairing window W2 rc=0
+16:37:28.660 P3 iPhone launched rc=0
+16:39:38.723 P4 start
+16:39:39.277 P4 iPhone launched rc=0
+16:40:39.339 P5 start
+16:40:39.614 P5 gateway force-stop
+16:40:42.832 P5 gateway started with pairing window W3 rc=0
+16:40:46.274 P5-wrong-psk iPhone launched rc=0
+16:40:58.694 P5 iPhone launched rc=0
+16:41:38.745 P6 start
+16:41:39.011 P6 gateway force-stop
+16:41:42.236 P6 gateway started with pairing window W4 rc=0
+16:41:42.276 P6 waiting 125 s for the window to expire
+16:43:47.674 P6 iPhone launched rc=0
+16:44:47.729 P7 start
+16:44:47.996 P7 gateway force-stop
+16:44:51.219 P7 gateway started with pairing window W5 rc=0
+16:44:54.656 P7 iPhone launched rc=0
+16:45:34.850 gateway screen: isKeyguardShowing=false
+16:45:35.185 leak check: 0 occurrences of fixture key material in the capture and action logs
+16:45:35.221 pairing run ends

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.simcompanion.protocol.LinkFramingVectorTest" tests="39" skipped="0" failures="0" errors="0" timestamp="2026-12-04T13:52:59.708Z" hostname="vm" time="0.12">
+  <properties/>
+  <testcase name="enc-single-1byte" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.001"/>
+  <testcase name="enc-single-exact-fit" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="enc-two-units" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="enc-many-units-small-mtu" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.001"/>
+  <testcase name="enc-ble-default-att-20" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.001"/>
+  <testcase name="enc-ble-mtu-185" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.002"/>
+  <testcase name="enc-ble-mtu-517-max-record" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.083"/>
+  <testcase name="dec-roundtrip-multi" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.002"/>
+  <testcase name="dec-two-records-seq" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="dec-interleaved-channels" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="dec-seq-increments" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-truncated-header" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.001"/>
+  <testcase name="err-truncated-first-header" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-unsupported-version" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-reserved-flags" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-unknown-channel-0" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-unknown-channel-4" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-first-nonzero-index" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-empty-record" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-record-too-large" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-record-length-u32-max" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-first-empty-fragment" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-first-overflow" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-first-last-short" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-first-complete-without-last" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-orphan-continuation" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-unexpected-seq-first" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-unexpected-seq-continuation" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.001"/>
+  <testcase name="err-fragment-gap" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-fragment-repeat" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-continuation-empty" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-continuation-overflow" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-last-missing-bytes" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-complete-without-last" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-interleaved-first" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-too-many-incomplete" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-reassembly-budget" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <testcase name="err-failed-is-sticky" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.001"/>
+  <testcase name="ok-budget-exact" classname="com.example.simcompanion.protocol.LinkFramingVectorTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

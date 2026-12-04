@@ -1,0 +1,287 @@
+12-04 16:45:45.657 I/SCLinkTest(25700): LK1 pairing state UNPAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-04 16:45:45.742 I/SCLinkTest(25700): LK1 Noise keys set (debug fixture, in memory)
+12-04 16:45:46.386 I/SCLinkTest(25700): start: GATT server, LK1 session, Noise handshake (debug fixture keys)
+12-04 16:45:46.449 I/SCLinkTest(25700): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:45:46.450 I/SCLinkTest(25700): LK1 state DISCOVERING
+12-04 16:45:46.535 I/SCLinkTest(25700): advertising service
+12-04 16:45:47.801 I/SCLinkTest(25700): central connected (connection 1)
+12-04 16:45:48.201 I/SCLinkTest(25700): ATT MTU 517 → unit 512 bytes
+12-04 16:45:48.502 I/SCLinkTest(25700): central disconnected
+12-04 16:45:48.545 I/SCLinkTest(25700): advertising service
+12-04 16:45:49.204 I/SCLinkTest(25700): central connected (connection 2)
+12-04 16:45:49.610 I/SCLinkTest(25700): ATT MTU 517 → unit 512 bytes
+12-04 16:45:50.392 I/SCLinkTest(25700): notifications enabled
+12-04 16:45:50.394 I/SCLinkTest(25700): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:45:50.394 I/SCLinkTest(25700): LK1 state CONNECTING
+12-04 16:45:50.398 I/SCLinkTest(25700): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:45:50.399 I/SCLinkTest(25700): LK1 state AUTHENTICATING
+12-04 16:45:50.451 I/SCLinkTest(25700): LK1 Noise PAIRING as responder
+12-04 16:45:50.542 I/SCLinkTest(25700): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 16:45:50.585 I/SCLinkTest(25700): LK1 state NEGOTIATING
+12-04 16:45:50.586 I/SCLinkTest(25700): LK1 Noise PAIRING confirmed as responder: first record from the peer opened
+12-04 16:45:50.590 I/SCLinkTest(25700): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 16:45:50.605 I/SCLinkTest(25700): LK1 local capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3
+12-04 16:45:50.656 I/SCLinkTest(25700): LK1 NEGOTIATING -> READY on Negotiated
+12-04 16:45:50.657 I/SCLinkTest(25700): LK1 pairing confirmation code 081831
+12-04 16:45:50.658 I/SCLinkTest(25700): LK1 peer capabilities 10 reports, NOT_IMPLEMENTED=10: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED
+12-04 16:45:50.659 I/SCLinkTest(25700): LK1 READY v1.0 send_limit=66560 B authenticated session=1
+12-04 16:45:50.659 I/SCLinkTest(25700): LK1 state READY
+12-04 16:47:34.371 I/SCLinkTest(25700): error: notifyCharacteristicChanged returned 4
+12-04 16:47:34.371 I/SCLinkTest(25700): LK1 liveness check ran 58663 ms late: this side was paused, silence is judged at the next check
+12-04 16:47:34.371 I/SCLinkTest(25700): disconnecting the central
+12-04 16:47:34.374 I/SCLinkTest(25700): LK1 READY -> RECONNECTING on LinkLost
+12-04 16:47:34.376 I/SCLinkTest(25700): LK1 reconnect attempt 1/6 in 477 ms
+12-04 16:47:34.376 I/SCLinkTest(25700): LK1 state RECONNECTING
+12-04 16:47:34.377 I/SCLinkTest(25700): central disconnected
+12-04 16:47:34.879 I/SCLinkTest(25700): advertising service
+12-04 16:47:35.096 I/SCLinkTest(25700): central connected (connection 3)
+12-04 16:47:35.507 I/SCLinkTest(25700): ATT MTU 517 → unit 512 bytes
+12-04 16:47:36.294 I/SCLinkTest(25700): notifications enabled
+12-04 16:47:36.296 I/SCLinkTest(25700): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-04 16:47:36.297 I/SCLinkTest(25700): LK1 state AUTHENTICATING
+12-04 16:47:36.351 I/SCLinkTest(25700): LK1 Noise RECONNECT as responder
+12-04 16:47:36.365 I/SCLinkTest(25700): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 16:47:36.367 I/SCLinkTest(25700): LK1 state NEGOTIATING
+12-04 16:47:36.410 I/SCLinkTest(25700): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-04 16:47:36.414 I/SCLinkTest(25700): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 16:47:36.423 I/SCLinkTest(25700): LK1 local capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3
+12-04 16:47:36.440 I/SCLinkTest(25700): LK1 NEGOTIATING -> READY on Negotiated
+12-04 16:47:36.440 I/SCLinkTest(25700): LK1 peer capabilities 10 reports, NOT_IMPLEMENTED=10: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED
+12-04 16:47:36.441 I/SCLinkTest(25700): LK1 READY v1.0 send_limit=66560 B authenticated session=2
+12-04 16:47:36.441 I/SCLinkTest(25700): LK1 state READY
+12-04 16:48:53.423 I/SCLinkTest(26341): LK1 pairing state UNPAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-04 16:48:53.506 I/SCLinkTest(26341): LK1 Noise keys set (debug fixture, in memory)
+12-04 16:48:54.172 I/SCLinkTest(26341): start: GATT server, LK1 session, Noise handshake (debug fixture keys)
+12-04 16:48:54.243 I/SCLinkTest(26341): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:48:54.244 I/SCLinkTest(26341): LK1 state DISCOVERING
+12-04 16:48:54.338 I/SCLinkTest(26341): advertising service
+12-04 16:48:54.533 I/SCLinkTest(26341): central connected (connection 1)
+12-04 16:48:54.983 I/SCLinkTest(26341): ATT MTU 517 → unit 512 bytes
+12-04 16:48:55.887 I/SCLinkTest(26341): notifications enabled
+12-04 16:48:55.888 I/SCLinkTest(26341): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:48:55.888 I/SCLinkTest(26341): LK1 state CONNECTING
+12-04 16:48:55.890 I/SCLinkTest(26341): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:48:55.890 I/SCLinkTest(26341): LK1 state AUTHENTICATING
+12-04 16:48:55.937 I/SCLinkTest(26341): LK1 Noise RECONNECT as responder: no keys for it
+12-04 16:48:55.937 I/SCLinkTest(26341): LK1 handshake failed: cannot run RECONNECT
+12-04 16:48:55.938 I/SCLinkTest(26341): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:48:55.938 I/SCLinkTest(26341): disconnecting the central
+12-04 16:48:55.942 I/SCLinkTest(26341): LK1 state DISCONNECTED
+12-04 16:48:55.943 I/SCLinkTest(26341): LK1 waiting for a new connection in 500 ms (failure 1 in a row)
+12-04 16:48:56.445 I/SCLinkTest(26341): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:48:56.448 I/SCLinkTest(26341): LK1 state DISCOVERING
+12-04 16:49:11.673 I/SCLinkTest(26341): central disconnected
+12-04 16:49:11.717 I/SCLinkTest(26341): advertising service
+12-04 16:49:13.296 I/SCLinkTest(26341): central connected (connection 2)
+12-04 16:49:13.702 I/SCLinkTest(26341): ATT MTU 517 → unit 512 bytes
+12-04 16:49:14.485 I/SCLinkTest(26341): notifications enabled
+12-04 16:49:14.489 I/SCLinkTest(26341): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:49:14.490 I/SCLinkTest(26341): LK1 state CONNECTING
+12-04 16:49:14.491 I/SCLinkTest(26341): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:49:14.493 I/SCLinkTest(26341): LK1 state AUTHENTICATING
+12-04 16:49:14.538 I/SCLinkTest(26341): LK1 Noise RECONNECT as responder: no keys for it
+12-04 16:49:14.540 I/SCLinkTest(26341): LK1 handshake failed: cannot run RECONNECT
+12-04 16:49:14.541 I/SCLinkTest(26341): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:49:14.542 I/SCLinkTest(26341): disconnecting the central
+12-04 16:49:14.548 I/SCLinkTest(26341): LK1 state DISCONNECTED
+12-04 16:49:14.549 I/SCLinkTest(26341): LK1 waiting for a new connection in 1000 ms (failure 2 in a row)
+12-04 16:49:15.552 I/SCLinkTest(26341): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:49:15.555 I/SCLinkTest(26341): LK1 state DISCOVERING
+12-04 16:49:30.240 I/SCLinkTest(26341): central disconnected
+12-04 16:49:30.289 I/SCLinkTest(26341): advertising service
+12-04 16:49:32.261 I/SCLinkTest(26341): central connected (connection 3)
+12-04 16:49:32.664 I/SCLinkTest(26341): ATT MTU 517 → unit 512 bytes
+12-04 16:49:33.445 I/SCLinkTest(26341): notifications enabled
+12-04 16:49:33.449 I/SCLinkTest(26341): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:49:33.450 I/SCLinkTest(26341): LK1 state CONNECTING
+12-04 16:49:33.451 I/SCLinkTest(26341): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:49:33.452 I/SCLinkTest(26341): LK1 state AUTHENTICATING
+12-04 16:49:33.498 I/SCLinkTest(26341): LK1 Noise RECONNECT as responder: no keys for it
+12-04 16:49:33.499 I/SCLinkTest(26341): LK1 handshake failed: cannot run RECONNECT
+12-04 16:49:33.500 I/SCLinkTest(26341): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:49:33.501 I/SCLinkTest(26341): disconnecting the central
+12-04 16:49:33.506 I/SCLinkTest(26341): LK1 state DISCONNECTED
+12-04 16:49:33.508 I/SCLinkTest(26341): LK1 waiting for a new connection in 2000 ms (failure 3 in a row)
+12-04 16:49:35.512 I/SCLinkTest(26341): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:49:35.515 I/SCLinkTest(26341): LK1 state DISCOVERING
+12-04 16:49:49.198 I/SCLinkTest(26341): central disconnected
+12-04 16:49:49.249 I/SCLinkTest(26341): advertising service
+12-04 16:49:52.873 I/SCLinkTest(26341): central connected (connection 4)
+12-04 16:49:53.274 I/SCLinkTest(26341): ATT MTU 517 → unit 512 bytes
+12-04 16:49:54.056 I/SCLinkTest(26341): notifications enabled
+12-04 16:49:54.059 I/SCLinkTest(26341): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:49:54.061 I/SCLinkTest(26341): LK1 state CONNECTING
+12-04 16:49:54.063 I/SCLinkTest(26341): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:49:54.065 I/SCLinkTest(26341): LK1 state AUTHENTICATING
+12-04 16:49:54.107 I/SCLinkTest(26341): LK1 Noise RECONNECT as responder: no keys for it
+12-04 16:49:54.110 I/SCLinkTest(26341): LK1 handshake failed: cannot run RECONNECT
+12-04 16:49:54.110 I/SCLinkTest(26341): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:49:54.111 I/SCLinkTest(26341): disconnecting the central
+12-04 16:49:54.115 I/SCLinkTest(26341): LK1 state DISCONNECTED
+12-04 16:49:54.117 I/SCLinkTest(26341): LK1 waiting for a new connection in 4000 ms (failure 4 in a row)
+12-04 16:49:58.123 I/SCLinkTest(26341): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:49:58.126 I/SCLinkTest(26341): LK1 state DISCOVERING
+12-04 16:50:08.307 I/SCLinkTest(26341): central disconnected
+12-04 16:50:08.348 I/SCLinkTest(26341): advertising service
+12-04 16:50:08.975 I/SCLinkTest(26341): central connected (connection 5)
+12-04 16:50:09.623 I/SCLinkTest(26341): ATT MTU 517 → unit 512 bytes
+12-04 16:50:10.407 I/SCLinkTest(26341): notifications enabled
+12-04 16:50:10.412 I/SCLinkTest(26341): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:50:10.413 I/SCLinkTest(26341): LK1 state CONNECTING
+12-04 16:50:10.414 I/SCLinkTest(26341): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:50:10.415 I/SCLinkTest(26341): LK1 state AUTHENTICATING
+12-04 16:50:10.477 I/SCLinkTest(26341): LK1 Noise PAIRING as responder
+12-04 16:50:10.554 I/SCLinkTest(26341): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 16:50:10.593 I/SCLinkTest(26341): LK1 state NEGOTIATING
+12-04 16:50:10.595 I/SCLinkTest(26341): LK1 Noise PAIRING confirmed as responder: first record from the peer opened
+12-04 16:50:10.599 I/SCLinkTest(26341): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 16:50:10.619 I/SCLinkTest(26341): LK1 local capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3
+12-04 16:50:10.639 I/SCLinkTest(26341): LK1 NEGOTIATING -> READY on Negotiated
+12-04 16:50:10.640 I/SCLinkTest(26341): LK1 pairing confirmation code 857885
+12-04 16:50:10.640 I/SCLinkTest(26341): LK1 peer capabilities 10 reports, NOT_IMPLEMENTED=10: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED
+12-04 16:50:10.641 I/SCLinkTest(26341): LK1 READY v1.0 send_limit=66560 B authenticated session=1
+12-04 16:50:10.641 I/SCLinkTest(26341): LK1 state READY
+12-04 16:50:57.470 I/SCLinkTest(26519): LK1 pairing state UNPAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-04 16:50:57.556 I/SCLinkTest(26519): LK1 Noise keys set (debug fixture, in memory)
+12-04 16:50:58.221 I/SCLinkTest(26519): start: GATT server, LK1 session, Noise handshake (debug fixture keys)
+12-04 16:50:58.283 I/SCLinkTest(26519): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:50:58.284 I/SCLinkTest(26519): LK1 state DISCOVERING
+12-04 16:50:58.357 I/SCLinkTest(26519): advertising service
+12-04 16:50:58.552 I/SCLinkTest(26519): central connected (connection 1)
+12-04 16:50:58.974 I/SCLinkTest(26519): ATT MTU 517 → unit 512 bytes
+12-04 16:50:59.758 I/SCLinkTest(26519): notifications enabled
+12-04 16:50:59.760 I/SCLinkTest(26519): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:50:59.762 I/SCLinkTest(26519): LK1 state CONNECTING
+12-04 16:50:59.763 I/SCLinkTest(26519): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:50:59.764 I/SCLinkTest(26519): LK1 state AUTHENTICATING
+12-04 16:50:59.814 I/SCLinkTest(26519): LK1 Noise RECONNECT as responder: no keys for it
+12-04 16:50:59.816 I/SCLinkTest(26519): LK1 handshake failed: cannot run RECONNECT
+12-04 16:50:59.817 I/SCLinkTest(26519): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:50:59.818 I/SCLinkTest(26519): disconnecting the central
+12-04 16:50:59.823 I/SCLinkTest(26519): LK1 state DISCONNECTED
+12-04 16:50:59.823 I/SCLinkTest(26519): LK1 waiting for a new connection in 500 ms (failure 1 in a row)
+12-04 16:51:00.327 I/SCLinkTest(26519): notifications disabled
+12-04 16:51:00.332 I/SCLinkTest(26519): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:51:00.332 I/SCLinkTest(26519): LK1 state DISCOVERING
+12-04 16:51:00.356 I/SCLinkTest(26519): central disconnected
+12-04 16:51:00.400 I/SCLinkTest(26519): advertising service
+12-04 16:51:01.482 I/SCLinkTest(26519): central connected (connection 2)
+12-04 16:51:01.884 I/SCLinkTest(26519): ATT MTU 517 → unit 512 bytes
+12-04 16:51:02.664 I/SCLinkTest(26519): notifications enabled
+12-04 16:51:02.668 I/SCLinkTest(26519): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:51:02.668 I/SCLinkTest(26519): LK1 state CONNECTING
+12-04 16:51:02.669 I/SCLinkTest(26519): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:51:02.669 I/SCLinkTest(26519): LK1 state AUTHENTICATING
+12-04 16:51:02.726 I/SCLinkTest(26519): LK1 Noise PAIRING as responder
+12-04 16:51:02.787 I/SCLinkTest(26519): LK1 handshake failed: noise Rejected
+12-04 16:51:02.789 I/SCLinkTest(26519): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:51:02.789 I/SCLinkTest(26519): disconnecting the central
+12-04 16:51:02.794 I/SCLinkTest(26519): LK1 state DISCONNECTED
+12-04 16:51:02.794 I/SCLinkTest(26519): LK1 waiting for a new connection in 1000 ms (failure 2 in a row)
+12-04 16:51:03.798 I/SCLinkTest(26519): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:51:03.800 I/SCLinkTest(26519): LK1 state DISCOVERING
+12-04 16:51:07.949 I/SCLinkTest(26519): central disconnected
+12-04 16:51:07.999 I/SCLinkTest(26519): advertising service
+12-04 16:51:08.894 I/SCLinkTest(26519): central connected (connection 3)
+12-04 16:51:09.298 I/SCLinkTest(26519): ATT MTU 517 → unit 512 bytes
+12-04 16:51:10.079 I/SCLinkTest(26519): notifications enabled
+12-04 16:51:10.084 I/SCLinkTest(26519): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:51:10.086 I/SCLinkTest(26519): LK1 state CONNECTING
+12-04 16:51:10.087 I/SCLinkTest(26519): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:51:10.089 I/SCLinkTest(26519): LK1 state AUTHENTICATING
+12-04 16:51:10.129 I/SCLinkTest(26519): LK1 Noise PAIRING as responder
+12-04 16:51:10.191 I/SCLinkTest(26519): LK1 handshake failed: noise Rejected
+12-04 16:51:10.192 I/SCLinkTest(26519): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:51:10.193 I/SCLinkTest(26519): disconnecting the central
+12-04 16:51:10.200 I/SCLinkTest(26519): LK1 state DISCONNECTED
+12-04 16:51:10.201 I/SCLinkTest(26519): LK1 waiting for a new connection in 2000 ms (failure 3 in a row)
+12-04 16:51:12.202 I/SCLinkTest(26519): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:51:12.205 I/SCLinkTest(26519): LK1 state DISCOVERING
+12-04 16:51:15.422 I/SCLinkTest(26519): central disconnected
+12-04 16:51:15.473 I/SCLinkTest(26519): advertising service
+12-04 16:51:16.891 I/SCLinkTest(26519): central connected (connection 4)
+12-04 16:51:17.303 I/SCLinkTest(26519): ATT MTU 517 → unit 512 bytes
+12-04 16:51:18.087 I/SCLinkTest(26519): notifications enabled
+12-04 16:51:18.092 I/SCLinkTest(26519): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:51:18.094 I/SCLinkTest(26519): LK1 state CONNECTING
+12-04 16:51:18.095 I/SCLinkTest(26519): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:51:18.096 I/SCLinkTest(26519): LK1 state AUTHENTICATING
+12-04 16:51:18.139 I/SCLinkTest(26519): LK1 Noise PAIRING as responder
+12-04 16:51:18.207 I/SCLinkTest(26519): LK1 handshake failed: noise Rejected
+12-04 16:51:18.209 I/SCLinkTest(26519): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:51:18.209 I/SCLinkTest(26519): disconnecting the central
+12-04 16:51:18.214 I/SCLinkTest(26519): LK1 state DISCONNECTED
+12-04 16:51:18.214 I/SCLinkTest(26519): LK1 waiting for a new connection in 4000 ms (failure 4 in a row)
+12-04 16:51:22.218 I/SCLinkTest(26519): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:51:22.221 I/SCLinkTest(26519): LK1 state DISCOVERING
+12-04 16:51:23.429 I/SCLinkTest(26519): central disconnected
+12-04 16:51:23.507 I/SCLinkTest(26519): advertising service
+12-04 16:51:25.301 I/SCLinkTest(26519): central connected (connection 5)
+12-04 16:51:25.708 I/SCLinkTest(26519): ATT MTU 517 → unit 512 bytes
+12-04 16:51:26.487 I/SCLinkTest(26519): notifications enabled
+12-04 16:51:26.490 I/SCLinkTest(26519): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:51:26.491 I/SCLinkTest(26519): LK1 state CONNECTING
+12-04 16:51:26.492 I/SCLinkTest(26519): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:51:26.493 I/SCLinkTest(26519): LK1 state AUTHENTICATING
+12-04 16:51:26.545 I/SCLinkTest(26519): LK1 Noise PAIRING as responder
+12-04 16:51:26.608 I/SCLinkTest(26519): LK1 handshake failed: noise Rejected
+12-04 16:51:26.609 I/SCLinkTest(26519): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:51:26.610 I/SCLinkTest(26519): disconnecting the central
+12-04 16:51:26.614 I/SCLinkTest(26519): LK1 state DISCONNECTED
+12-04 16:51:26.615 I/SCLinkTest(26519): LK1 waiting for a new connection in 8000 ms (failure 5 in a row)
+12-04 16:51:31.832 I/SCLinkTest(26519): central disconnected
+12-04 16:51:34.620 I/SCLinkTest(26519): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:51:34.630 I/SCLinkTest(26519): LK1 state DISCOVERING
+12-04 16:51:34.664 I/SCLinkTest(26519): advertising service
+12-04 16:51:36.646 I/SCLinkTest(26519): central connected (connection 6)
+12-04 16:51:37.046 I/SCLinkTest(26519): ATT MTU 517 → unit 512 bytes
+12-04 16:51:37.832 I/SCLinkTest(26519): notifications enabled
+12-04 16:51:37.836 I/SCLinkTest(26519): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:51:37.837 I/SCLinkTest(26519): LK1 state CONNECTING
+12-04 16:51:37.838 I/SCLinkTest(26519): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:51:37.840 I/SCLinkTest(26519): LK1 state AUTHENTICATING
+12-04 16:51:37.891 I/SCLinkTest(26519): LK1 Noise PAIRING as responder
+12-04 16:51:37.979 I/SCLinkTest(26519): LK1 handshake failed: noise Rejected
+12-04 16:51:37.981 I/SCLinkTest(26519): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:51:37.981 I/SCLinkTest(26519): disconnecting the central
+12-04 16:51:37.986 I/SCLinkTest(26519): LK1 state DISCONNECTED
+12-04 16:51:37.987 I/SCLinkTest(26519): LK1 waiting for a new connection in 16000 ms (failure 6 in a row)
+12-04 16:51:43.153 I/SCLinkTest(26519): central disconnected
+12-04 16:51:53.996 I/SCLinkTest(26519): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:51:54.007 I/SCLinkTest(26519): LK1 state DISCOVERING
+12-04 16:51:54.043 I/SCLinkTest(26519): advertising service
+12-04 16:51:54.253 I/SCLinkTest(26519): central connected (connection 7)
+12-04 16:51:54.658 I/SCLinkTest(26519): ATT MTU 517 → unit 512 bytes
+12-04 16:51:55.439 I/SCLinkTest(26519): notifications enabled
+12-04 16:51:55.443 I/SCLinkTest(26519): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:51:55.444 I/SCLinkTest(26519): LK1 state CONNECTING
+12-04 16:51:55.446 I/SCLinkTest(26519): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:51:55.447 I/SCLinkTest(26519): LK1 state AUTHENTICATING
+12-04 16:51:55.497 I/SCLinkTest(26519): LK1 Noise PAIRING as responder
+12-04 16:51:55.552 I/SCLinkTest(26519): LK1 handshake failed: noise Rejected
+12-04 16:51:55.553 I/SCLinkTest(26519): LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)
+12-04 16:51:55.553 I/SCLinkTest(26519): disconnecting the central
+12-04 16:51:55.558 I/SCLinkTest(26519): LK1 state DISCONNECTED
+12-04 16:51:55.559 I/SCLinkTest(26519): LK1 waiting for a new connection in 16000 ms (failure 7 in a row)
+12-04 16:52:00.608 I/SCLinkTest(26519): central disconnected
+12-04 16:52:11.569 I/SCLinkTest(26519): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 16:52:11.579 I/SCLinkTest(26519): LK1 state DISCOVERING
+12-04 16:52:11.619 I/SCLinkTest(26519): advertising service
+12-04 16:52:16.663 I/SCLinkTest(26519): central connected (connection 8)
+12-04 16:52:17.067 I/SCLinkTest(26519): ATT MTU 517 → unit 512 bytes
+12-04 16:52:17.939 I/SCLinkTest(26519): notifications enabled
+12-04 16:52:17.943 I/SCLinkTest(26519): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 16:52:17.945 I/SCLinkTest(26519): LK1 state CONNECTING
+12-04 16:52:17.946 I/SCLinkTest(26519): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 16:52:17.947 I/SCLinkTest(26519): LK1 state AUTHENTICATING
+12-04 16:52:17.994 I/SCLinkTest(26519): LK1 Noise PAIRING as responder
+12-04 16:52:18.058 I/SCLinkTest(26519): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 16:52:18.093 I/SCLinkTest(26519): LK1 state NEGOTIATING
+12-04 16:52:18.095 I/SCLinkTest(26519): LK1 Noise PAIRING confirmed as responder: first record from the peer opened
+12-04 16:52:18.099 I/SCLinkTest(26519): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 16:52:18.112 I/SCLinkTest(26519): LK1 local capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3
+12-04 16:52:18.142 I/SCLinkTest(26519): LK1 NEGOTIATING -> READY on Negotiated
+12-04 16:52:18.143 I/SCLinkTest(26519): LK1 pairing confirmation code 000545
+12-04 16:52:18.144 I/SCLinkTest(26519): LK1 peer capabilities 10 reports, NOT_IMPLEMENTED=10: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED
+12-04 16:52:18.144 I/SCLinkTest(26519): LK1 READY v1.0 send_limit=66560 B authenticated session=1
+12-04 16:52:18.145 I/SCLinkTest(26519): LK1 state READY

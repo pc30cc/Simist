@@ -1,0 +1,47 @@
+{
+  "evidence_id": "EV-B02-LK1N-5",
+  "requirement_ids": [
+    "B02",
+    "B03",
+    "B04",
+    "ADR-0005 items 3, 4 and 7",
+    "LINK.md sections 5.1, 5.2 and 6"
+  ],
+  "status": "PASS (all six cases reached the outcome of EV-B02-LK1N-3/-4) on 7ef7708, and the wrong-PSK iPhone no longer logs a confirmation code (the EV-B02-PAIR-1 P5 defect, fixed in 250b3ec): each phone logged exactly one code per READY pairing, equal on both sides. NOT G1 evidence (see scope_warning).",
+  "scope_warning": "Debug fixture keys (fresh synthetic X25519 key pairs and PSKs made with OpenSSL on the Mac, launch arguments, memory only, never logged). No QR, no stored keys. NOT G1 evidence. Only protocol control messages were carried.",
+  "source_commits": {
+    "ios": "7ef7708 (same build as EV-B02-PAIR-2: source tarball sha256 a7e699d384b638926119b38fb0e8775fccc6c658d45495b9f8cfff6b823339aa; Swift 146 tests in 17 suites passed on the Mac; SimCompanion.debug.dylib sha256 9e0f43bdeada105da2f85f09b55abc27445124d50cef632e3fd2cf6e4beb3508; codesign --verify exit 0)",
+    "android": "7ef7708 (APK sha256 bd4a18114c4bfff1d204522d61011dd0fe9cd40861b48c5eee997a508a7e5a62, 38 260 328 B; libsc_secure_session.so unchanged, cc3f7215…b3bd)",
+    "scripts": "capture-lt1.sh as committed before b2cceaf (sha256 prefix 91b7d712; the logcat stream did not restart in this capture); lk1-noise-run.sh as committed (sha256 prefix 2bf7327d69891448), exit 0; noise-report.json made in the container by lk1-session-report.py of b2cceaf with ACTIONS=lk1-noise"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 16:45:30 to 16:53:05 (device and Mac clocks; run 16:45:44-16:53:01)",
+  "procedure": "Same as EV-B02-LK1N-3 (N1-N6), started right after EV-B02-PAIR-2 with the gateway force-stopped first (capture-lt1.sh 10, stamp 20261204-164538). Screens never locked (isKeyguardShowing=false at 16:45:44.855 and 16:53:01.196). Packed on the Mac with pack-run.sh noise 20261204-164538 16:45:30 16:53:05.",
+  "observed": {
+    "N1_pairing": "PASS. Both READY authenticated session=1 (gateway 16:45:50.659, iPhone 16:45:50.667, 2.12 s after the launch action); 'confirmed' on both; code 081831 on both phones.",
+    "N2_pause_60s": "PASS. Gateway SIGSTOP 16:46:33.963, SIGCONT 16:47:34.248. iPhone 'no record for 15105 ms', DEGRADED 16:46:47.081, RECONNECTING 16:47:07.342; KK RECONNECT confirmed on both, READY authenticated session=2 (gateway 16:47:36.441, iPhone 16:47:36.479), 2.19 s after the resume. The gateway logged its own late liveness check (58 663 ms) and judged silence only at the next check.",
+    "N3_restarted_gateway": "PASS. The new gateway process (no pin) refused four RECONNECTs ('handshake failed: cannot run RECONNECT' 16:48:55.937, 16:49:14.540, 16:49:33.499, 16:49:54.110); the iPhone left each AUTHENTICATING by its 15 s timeout; no READY.",
+    "N4_pairing_again": "PASS. Relaunched iPhone paired: both READY authenticated session=1 (gateway 16:50:10.641, iPhone 16:50:10.653), 2.33 s after the launch; code 857885 on both.",
+    "N5_wrong_psk": "PASS. The pinned old iPhone process was refused once ('cannot run RECONNECT' 16:50:59.816); the wrong-PSK process made six PAIRING attempts, each refused by the gateway ('noise Rejected' 16:51:02.787, 16:51:10.191, 16:51:18.207, 16:51:26.608, 16:51:37.979, 16:51:55.552); each attempt left NEGOTIATING by the iPhone's 5.2 s timeout; never 'confirmed', never READY, and no confirmation code on the iPhone (in EV-B02-LK1N-4 it logged six).",
+    "N6_pairing": "PASS. Both READY authenticated session=1 (gateway 16:52:18.144, iPhone 16:52:18.157), 2.18 s after the launch; code 000545 on both.",
+    "records_over_the_session": "43 Pong round trips on the iPhone (45.5-110.6 ms, median 85.8); 'confirmed' lines: 4 on each phone (one per READY session).",
+    "confirmation_codes": "Gateway 081831, 857885, 000545; iPhone the same three, nothing else (3 'pairing confirmation code' lines on each phone, each after its READY transition)."
+  },
+  "limitations": [
+    "Debug fixture keys only (see scope_warning).",
+    "As in EV-B02-LK1N-3: the companion learns of a refusal only by its own timeouts (R23).",
+    "One run; one desk; USB power, screens on.",
+    "Device and Mac clocks are not synchronised (about +-0.1 s)."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-LK1N-5/android-logcat.txt (sha256 f586ad7419061a2f56ce244ef834ef78dd2284038ecd084bc2a5c386c2d055e9; no repeated line)",
+    "evidence/EV-B02-LK1N-5/capture-status.txt (sha256 cb848518fa514e5d5fbd36ed613e1ee62b36026fe1ef55aa563b9ab72c2a38de)",
+    "evidence/EV-B02-LK1N-5/ios-syslog.txt (sha256 9a4a2ec435eb6a86d8c5ea68a4e2a59216fa0301baabe3103becffd683bca52b; host and process names removed)",
+    "evidence/EV-B02-LK1N-5/mac-noise-actions.txt (sha256 ac9a941dd52fb869894d8ccc38f640b07805aae6efb49921b14b70ceb7cc22a8; no key material)",
+    "evidence/EV-B02-LK1N-5/noise-report.json (sha256 8d2549ec474af8c76f4334b05b4add795f8aa33db06039400a140c60767c5047)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 9d5946011a384e93534c724b01afc8f58f0f863884fc29ef120fc1304b6e4dc8 on both sides); the four log files are byte-identical to the Mac's excerpts.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids or key material (same scan as EV-B02-PAIR-1: none).",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}

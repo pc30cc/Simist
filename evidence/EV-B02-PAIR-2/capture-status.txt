@@ -1,0 +1,2 @@
+Dec  4 16:35:28 capture: started for 13 min
+Dec  4 16:42:09 capture: android logcat ended, restarting

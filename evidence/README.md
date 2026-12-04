@@ -30,6 +30,16 @@ Device records so far:
 - `EV-B02-LK1N-3.json` (the same run on 80e53c4: all six cases PASS; with a wrong PSK the companion never confirmed
   the session, never pinned and retried PAIRING only; key confirmation logged on both phones; the gateway advertised
   again within 0.1 s of each refused central leaving, or when its pause ended).
+- `EV-B02-LK1N-4.json` (the same six cases on d2b9f07: all PASS; the wrong-PSK iPhone still logged a code for each
+  refused handshake, the defect EV-B02-PAIR-1 found).
+- `EV-B02-LK1N-5.json` (the same six cases on 7ef7708: all PASS, and the wrong-PSK iPhone logs no code since 250b3ec).
+- `EV-B02-PAIR-1.json` (PB1 pairing bootstrap on the phones, cases P1–P7, with a fixture QR text as a launch
+  argument: 6 of 7 PASS; P5 FAIL, the iPhone logged confirmation codes for wrong-PSK handshakes; fixed in 250b3ec).
+- `EV-B02-PAIR-2.json` (the same cases on 7ef7708: 7 of 7 PASS, no code for a refused handshake; a logcat restart
+  replayed the gateway's buffer into the capture, the reports drop repeated lines since b2cceaf).
+- `EV-B02-PAIRQA-1.json` (QA-001/QA-002 through the apps' own pairing UI and stored keys, the QR read from the
+  gateway's screen on the Mac: FAIL, the Mac's QR reader returned the text behind Vision's own diagnostics, fixed in
+  879b48d; storage, window expiry, cancel and refusals of the unauthenticated fallback observed).
 
 None of these is G1/G2 evidence.
 
