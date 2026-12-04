@@ -16,6 +16,9 @@
 "linktest.notice" = "Development test. This Bluetooth link is NOT authenticated or encrypted by the app. It sends only synthetic test bytes to the Android phone and checks that they come back intact. It is not pairing and proves no feature.";
 "linktest.start" = "Start";
 "linktest.stop" = "Stop";
+"linktest.soak" = "Soak (40 runs)";
+"linktest.cycles" = "Cycles";
+"linktest.cycles.value %lld %lld %lld %lld" = "%1$lld of %2$lld — %3$lld passed, %4$lld failed";
 "linktest.section.status" = "Status";
 "linktest.section.steps" = "Steps";
 "linktest.section.log" = "Log";

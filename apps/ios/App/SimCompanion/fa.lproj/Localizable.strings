@@ -16,6 +16,9 @@
 "linktest.notice" = "آزمون توسعه. این لینک بلوتوث توسط برنامه احراز هویت یا رمزنگاری نمی‌شود. فقط بایت‌های آزمایشی مصنوعی به گوشی اندروید فرستاده می‌شود و سالم برگشتن آن‌ها بررسی می‌شود. این جفت‌سازی نیست و هیچ قابلیتی را اثبات نمی‌کند.";
 "linktest.start" = "شروع";
 "linktest.stop" = "توقف";
+"linktest.soak" = "آزمون پیاپی (۴۰ بار)";
+"linktest.cycles" = "دورها";
+"linktest.cycles.value %lld %lld %lld %lld" = "%1$lld از %2$lld — %3$lld موفق، %4$lld ناموفق";
 "linktest.section.status" = "وضعیت";
 "linktest.section.steps" = "مراحل";
 "linktest.section.log" = "گزارش";

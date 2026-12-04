@@ -1,17 +1,69 @@
 #!/bin/zsh
 # Capture LT1 link-test and DIAG1 diagnostics lines from both phones for at most $1 minutes
-# (default 90). Android: logcat tag SCLinkTest only. iPhone: lines from the SimCompanion process
+# (default 90). Android: logcat tag SCLinkTest only. iPhone: lines of the SimCompanion process
 # that contain "LT1 " or "DIAG1 " only; everything else (other processes, framework logs, and the
-# relay's own header, which names the device) is dropped by the filters.
+# relay's own header, which names the device) is dropped before anything is written.
+#
+# The iPhone relay is watched: on 2026-12-04 a long-running `idevicesyslog -p SimCompanion` kept
+# running but delivered nothing for 25 minutes. The relay now runs unfiltered into awk, which
+# writes only our lines and refreshes a heartbeat; when the heartbeat is older than 30 s the relay
+# is restarted and the restart is noted in lt1-ios-$STAMP.status. The Android side is a plain
+# logcat stream, restarted the same way if adb exits.
 MIN=${1:-90}
 OUT=~/simist-work/logs
 ADB=~/Library/Android/sdk/platform-tools/adb
 STAMP=$(date +%Y%m%d-%H%M%S)
+IOS_LOG=$OUT/lt1-ios-$STAMP.log
+STATUS=$OUT/lt1-ios-$STAMP.status
+HB=$OUT/.lt1-ios-heartbeat
+PIDS=$OUT/.lt1-capture.pids
+# Relay line format (checked 2026-12-04): "Mon DD HH:MM:SS.ffffff process(image)[pid] <Level>: text";
+# no field carries the device name.
+
+# Stop an earlier capture: its watchdog loops first, then its streams.
+[[ -f $PIDS ]] && kill $(cat $PIDS) 2>/dev/null
 pkill -f "logcat -v time -s SCLinkTest" 2>/dev/null
 pkill -f "idevicesyslog --no-colors" 2>/dev/null
-$ADB logcat -v time -s SCLinkTest:I > $OUT/lt1-android-$STAMP.log 2>&1 &
-A=$!
-idevicesyslog --no-colors -p SimCompanion 2>/dev/null | grep -E --line-buffered "(LT1|DIAG1) " > $OUT/lt1-ios-$STAMP.log &
+sleep 1
+: > $IOS_LOG
+: > $STATUS
+
+note() { print -r -- "$(date '+%b %e %H:%M:%S') capture: $1" >> $STATUS; }
+
+(
+  # Android watchdog
+  END=$((SECONDS + MIN * 60))
+  while (( SECONDS < END )); do
+    $ADB logcat -v time -s SCLinkTest:I >> $OUT/lt1-android-$STAMP.log 2>&1 &
+    LC=$!
+    while (( SECONDS < END )) && kill -0 $LC 2>/dev/null; do sleep 5; done
+    kill $LC 2>/dev/null
+    (( SECONDS < END )) && { note "android logcat ended, restarting"; sleep 2; }
+  done
+) &
+WD_ANDROID=$!
+
+(
+  # iPhone watchdog
+  END=$((SECONDS + MIN * 60))
+  while (( SECONDS < END )); do
+    date +%s > $HB
+    idevicesyslog --no-colors -x 2>/dev/null | awk -v out="$IOS_LOG" -v hb="$HB" '
+      / SimCompanion\(/ && /(LT1|DIAG1) / { print >> out; fflush(out) }
+      NR % 500 == 0 { system("date +%s > " hb) }' &
+    while (( SECONDS < END )); do
+      sleep 10
+      age=$(( $(date +%s) - $(cat $HB 2>/dev/null || echo 0) ))
+      if (( age > 30 )); then note "iPhone relay silent for ${age} s, restarting"; break; fi
+    done
+    pkill -f "idevicesyslog --no-colors -x$" 2>/dev/null
+    sleep 1
+  done
+  note "capture window ended"
+) &
+WD_IOS=$!
+echo "$WD_ANDROID $WD_IOS" > $PIDS
+
 echo "$STAMP" > $OUT/lt1-current
-( sleep $((MIN*60)); kill $A 2>/dev/null; pkill -f "idevicesyslog --no-colors -p SimCompanion" 2>/dev/null ) &
-echo "capturing to lt1-*-$STAMP.log for $MIN min"
+note "started for $MIN min"
+echo "capturing to lt1-*-$STAMP.log for $MIN min (status: lt1-ios-$STAMP.status)"

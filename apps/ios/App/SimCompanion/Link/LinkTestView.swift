@@ -16,12 +16,17 @@ struct LinkTestView: View {
                     HStack {
                         Button("linktest.start") { model.start() }
                             .buttonStyle(.borderedProminent)
+                        Button("linktest.soak") { model.start(cycles: LinkTestModel.soakCycles) }
+                            .buttonStyle(.bordered)
                         Button("linktest.stop") { model.stop() }
                             .buttonStyle(.bordered)
                     }
                 }
                 Section("linktest.section.status") {
                     LabeledContent("linktest.phase", value: model.phase)
+                    if model.cycleLimit > 1 {
+                        LabeledContent("linktest.cycles", value: String(localized: "linktest.cycles.value \(model.cycle) \(model.cycleLimit) \(model.cyclesPassed) \(model.cyclesFailed)"))
+                    }
                     if let d = model.detail { Text(verbatim: d).font(.caption) }
                     LabeledContent("linktest.unit", value: model.unitBytes > 0 ? "\(model.unitBytes)" : "–")
                     if let info = model.discoveryInfo {
@@ -54,10 +59,11 @@ struct LinkTestView: View {
             .navigationTitle(Text("linktest.title"))
         }
         .onAppear {
-            // Debug builds start the test once on first appearance, so one tap on the app icon runs it.
+            // Debug builds start a soak once on first appearance, so opening the app is enough: the
+            // device log then records every cycle (the app cannot be launched from the Mac, R19).
             if !autoStarted {
                 autoStarted = true
-                model.start()
+                model.start(cycles: LinkTestModel.soakCycles)
             }
         }
     }
