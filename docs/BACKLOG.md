@@ -15,7 +15,7 @@ As of 2026-12-04 (native builds, first device runs, LAB-001 H1, NV1; TEST_RESULT
 | A04 | Native shells/toolchain | A01 | apps/android, apps/ios, scripts/ | diagnostics shells IMPLEMENTED | Android `:app` **BUILD_VERIFIED** (container #32, Mac #37) and **DEVICE_VERIFIED for the diagnostics build** on SM-A185N (DIAG-001, EV-DIAG-001-android-1). iOS app **BUILD_VERIFIED unsigned** (simulator #34, device arch #35, Xcode 26.4). SwiftPM package also passes on macOS (#33). iOS on device BLOCKED (D14, R19) | **no**: iOS has not run on a device. Android part accepted | TR-2026-12-03 #2–#26; TR-2026-12-04 #30–#41 |
 | B01a | Protocol/framing contract: LF1 + EV1 validation | A02 | packages/protocol, test-vectors, :protocol, SimCompanionProtocol | IMPLEMENTED: LF1 framing, envelope.proto v1.0, EV1 validation rev 2 (parsed values, no canonical-bytes rule), Kotlin + Swift receivers, codegen in both languages | AUTOMATED_TEST_VERIFIED on host: LF1 39 vectors; EV1 114 vectors / 120 steps; fuzz/property; differential test (official Python runtime ↔ Kotlin ↔ Swift, 1 278 checks); mutation smoke 8/8 | **yes (bounded host scope)**. Not evidence for G1 | TR-2026-12-03 #2–#29; evidence/host/2026-12-03-5c989f2 |
 | B01b | Hello / version negotiation | B01a | packages/protocol/NEGOTIATION.md, :protocol, SimCompanionProtocol | **IMPLEMENTED**: NV1 pure function in Kotlin and Swift; compatibility policy C1 | AUTOMATED_TEST_VERIFIED on host: 25 NV1 golden vectors (both directions) from an independent Python reference, 20 000-pair property tests in both languages, constants parity, mutation smoke K4/S4/P3 | **yes (bounded host scope)**; not yet wired into a live session (needs B02/B03) | TR-2026-12-04 #45–#48 |
-| B02 | Crypto selection/pairing | A03, B01 | ADR-0005, future packages/crypto-core | **INCOMPLETE**: not implemented; ADR-0005 has candidate A (snow + UniFFI) and B (TLS 1.3), with a 7-item acceptance checklist open | — | no | bounded spike only after checklist items 1–2 (locks, audit scope) |
+| B02 | Crypto selection/pairing | A03, B01 | ADR-0005, future packages/crypto-core | **DIRECTION SET (ADR-0005 rev 3, 2026-12-04):** recommend candidate A (`snow` ≥ 0.10.2); candidate B not recommended (no dependable TLS 1.3 external-PSK on both platforms). Checklist items 1–2 PARTLY answered (lock target + audit/advisory disposition recorded). Not implemented; items 3–7 open | — | no | FFI/xcframework/interop spike sequenced **after B03**; no Rust/NDK toolchain added before the BLE link is proven |
 | B03 | BLE vertical slice | A04, B01, B02 | :app transport, iOS app transport | **not implemented** | — | no | needs B02, native builds (B-1, B-2) and devices (B-3) |
 | B04 | Reconnect and diagnostics | B03 | both apps | not started | — | no | |
 | C01 | SMS permission/role route | A03, B03 | Android gateway | not started | — | no | Play declaration category research done (S12); Bazaar/Myket policy UNKNOWN |
@@ -33,12 +33,15 @@ The owner wants the full feature set of the reviewed open-source project. We bui
 implementation, on our protocol (LF1/EV1/NV1) and the ADR-0005 crypto. The order follows dependencies; items
 marked (device) need the phones.
 
-1. **B02 secure session:** finish ADR-0005 checklist items 1–2 (desk work), choose between candidates A and B,
-   then build host interop vectors. Their custom handshake is not an option (spec §11).
-2. **B03 BLE link:** Android peripheral and iOS central. An L2CAP CoC channel is primary, with GATT write/notify as
-   the fallback. LF1 records run over either. A wake notification and reconnect rules are included. The classic
-   Bluetooth tethering case is a test condition. Host tests use a simulated transport; the device link needs the
-   iOS app on the iPhone (D14).
+1. **B02 secure session:** ADR-0005 checklist items 1–2 **done as desk work (rev 3)**: candidate A (`snow` ≥ 0.10.2)
+   recommended over B (no dependable TLS 1.3 external-PSK on both platforms). Their custom handshake is not an
+   option (spec §11). The crypto **implementation** spike (FFI, packaging, key storage, Kotlin↔Swift interop +
+   negative tests — items 3–7) is deliberately moved to **after B03**, so no Rust/NDK toolchain is added before the
+   transport is proven.
+2. **B03 BLE link (now the next build step):** Android peripheral and iOS central. An L2CAP CoC channel is primary,
+   with GATT write/notify as the fallback. LF1 records run over either. A wake notification and reconnect rules are
+   included. The classic Bluetooth tethering case is a test condition. Host tests use a simulated transport; the
+   device link needs the iOS app on the iPhone (D14).
 3. **LAB-001 helper probe:** an isolated `lab` module started from the Mac with `adb shell app_process`. It reports
    `isPstnCallAudioInterceptable()` and which capture/inject paths open outside a call. A build check proves that
    production variants contain no lab code. Calls, and the self-started helper, come later.
