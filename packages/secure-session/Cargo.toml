@@ -23,11 +23,13 @@ required-features = ["bindgen"]
 # Exports a constructor with a fixed ephemeral key so the Kotlin/Swift tests can replay the published
 # vectors through the bindings. Test builds only: never enabled for an app build.
 vector-testing = []
-bindgen = ["uniffi/cli"]
+bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
 
 [dependencies]
 # Pinned exactly (ADR-0005 checklist item 1): >= 0.10.2 is required for the 2024 audit fixes.
-uniffi = { version = "=0.33.0" }
+# No default features: `cargo-metadata` (cargo_metadata, tempfile, rustix ...) is only needed by the
+# bindgen tool, not by the library the apps link.
+uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }
 snow = { version = "=0.10.3", default-features = false, features = ["default-resolver", "use-chacha20poly1305", "use-sha2", "use-curve25519", "use-getrandom", "std"] }
 
 [dev-dependencies]
