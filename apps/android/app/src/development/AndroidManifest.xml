@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Development flavor only (merged into the main manifest): the LT1 link test keeps running when the
+  app leaves the screen. Without a foreground service Android caches and freezes the process and
+  Bluetooth callbacks wait until the app is opened again (docs/TEST_RESULTS.md #68).
+  connectedDevice is the foreground-service type for a link to a nearby device; its runtime
+  prerequisite here is BLUETOOTH_CONNECT. POST_NOTIFICATIONS lets the ongoing notification show
+  that the test is running; the test does not depend on it. Store flavors get none of this until
+  the gateway's own background service is designed (B04).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <service
+            android:name="com.example.simcompanion.gateway.link.LinkTestService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+    </application>
+</manifest>

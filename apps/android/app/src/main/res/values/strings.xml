@@ -27,5 +27,8 @@
     <string name="link_test_stop">Stop</string>
     <string name="link_test_status">State: %1$s\nATT MTU: %2$d (unit %3$d bytes)\nConnections: %4$d\nRecords echoed: %5$d\nBytes echoed: %6$d</string>
     <string name="link_test_last_error">Last error: %1$s</string>
+    <string name="link_test_channel">Link test</string>
+    <string name="link_test_notification_title">SIM Companion link test running</string>
+    <string name="link_test_notification_text">Development Bluetooth test, not authenticated. Tap to open.</string>
     <string name="link_test_log">Log</string>
 </resources>

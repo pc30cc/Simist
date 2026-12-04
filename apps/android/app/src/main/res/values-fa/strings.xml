@@ -26,5 +26,8 @@
     <string name="link_test_stop">توقف</string>
     <string name="link_test_status">وضعیت: %1$s\nATT MTU: %2$d (واحد %3$d بایت)\nاتصال‌ها: %4$d\nرکوردهای برگشتی: %5$d\nبایت‌های برگشتی: %6$d</string>
     <string name="link_test_last_error">آخرین خطا: %1$s</string>
+    <string name="link_test_channel">آزمون پیوند</string>
+    <string name="link_test_notification_title">آزمون پیوند SIM Companion در حال اجرا</string>
+    <string name="link_test_notification_text">آزمون توسعهٔ بلوتوث، بدون احراز هویت. برای باز کردن لمس کنید.</string>
     <string name="link_test_log">گزارش</string>
 </resources>

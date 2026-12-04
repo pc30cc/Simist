@@ -21,8 +21,11 @@ import kotlinx.coroutines.flow.update
  * opens has no ADR-0005 handshake: it is an unauthenticated transport test. Each connected central
  * gets a fresh [RecordLink] whose records are echoed back by [LinkEchoResponder]; the gateway reads,
  * stores and forwards nothing else. Nothing identifying the central is logged.
+ *
+ * One instance per process ([get]), run by [LinkTestService] so that it keeps working while the
+ * app is not on screen; the activity only observes [state] and starts or stops the service.
  */
-class LinkTestController(private val context: Context) {
+class LinkTestController private constructor(private val context: Context) {
     enum class Phase { IDLE, STARTING, ADVERTISING, CONNECTED, SUBSCRIBED, STOPPED, FAILED }
 
     data class State(
@@ -40,6 +43,16 @@ class LinkTestController(private val context: Context) {
         const val TAG = "SCLinkTest"
         private const val MAX_LOG_LINES = 60
         val REQUIRED_PERMISSIONS = arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT)
+
+        /** Requested with the Bluetooth permissions so the service notification is visible; not required. */
+        const val NOTIFICATION_PERMISSION = Manifest.permission.POST_NOTIFICATIONS
+
+        @Volatile private var instance: LinkTestController? = null
+
+        fun get(context: Context): LinkTestController =
+            instance ?: synchronized(this) {
+                instance ?: LinkTestController(context.applicationContext).also { instance = it }
+            }
 
         /** Public, unauthenticated discovery-info value: protocol identifiers only, no personal data. */
         fun discoveryInfo(): ByteArray =
@@ -60,6 +73,9 @@ class LinkTestController(private val context: Context) {
     fun hasPermissions(): Boolean = REQUIRED_PERMISSIONS.all {
         context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
     }
+
+    /** Errors found before the controller runs (permissions, service start refused). */
+    fun reportError(reason: String) = fail(reason)
 
     fun start() {
         if (thread != null) return

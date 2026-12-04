@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.link.LinkTestController
+import com.example.simcompanion.gateway.link.LinkTestService
 import com.example.simcompanion.gateway.ui.DiagnosticsScreen
 import com.example.simcompanion.gateway.ui.LinkTestScreen
 
@@ -46,11 +47,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val collector = PlatformFactsCollector(this)
-        val controller = if (BuildConfig.LINK_TEST_ENABLED) LinkTestController(applicationContext) else null
+        // The controller is process-wide and runs inside LinkTestService (a foreground service), so
+        // the link test keeps working when this activity is not on screen.
+        val controller = if (BuildConfig.LINK_TEST_ENABLED) LinkTestController.get(applicationContext) else null
         linkTest = controller
         permissionsGranted = controller?.hasPermissions() == true
         val autoStart = controller != null && intent.getBooleanExtra(EXTRA_LINK_TEST, false)
-        if (autoStart && permissionsGranted) controller.start()
+        if (autoStart && permissionsGranted) LinkTestService.start(this)
 
         setContent {
             var tab by rememberSaveable { mutableIntStateOf(if (autoStart) 1 else 0) }
@@ -68,9 +71,11 @@ class MainActivity : ComponentActivity() {
                                 LinkTestScreen(
                                     state = controller.state,
                                     hasPermissions = permissionsGranted,
-                                    onRequestPermissions = { requestPermissions.launch(LinkTestController.REQUIRED_PERMISSIONS) },
-                                    onStart = { controller.start() },
-                                    onStop = { controller.stop() },
+                                    onRequestPermissions = {
+                                        requestPermissions.launch(LinkTestController.REQUIRED_PERMISSIONS + LinkTestController.NOTIFICATION_PERMISSION)
+                                    },
+                                    onStart = { LinkTestService.start(this@MainActivity) },
+                                    onStop = { LinkTestService.stop(this@MainActivity) },
                                 )
                             } else {
                                 DiagnosticsScreen(
@@ -92,8 +97,5 @@ class MainActivity : ComponentActivity() {
         permissionsGranted = linkTest?.hasPermissions() == true
     }
 
-    override fun onDestroy() {
-        if (isFinishing) linkTest?.stop()
-        super.onDestroy()
-    }
+    // No onDestroy stop: the service owns the test's lifetime; the user stops it with Stop.
 }
