@@ -26,6 +26,8 @@ targets:
         product: SimCompanionCore
       - package: SimCompanionKit
         product: SimCompanionProtocol
+      - package: SimCompanionKit
+        product: SimCompanionCommands
       - package: SimCompanionSecure
         product: SimCompanionSecure
     settings:

@@ -49,3 +49,21 @@
 "pairing.cancel" = "Cancel";
 "pairing.unpair" = "Unpair";
 "pairing.seconds_left %lld" = "%lld s left";
+
+/* WS-C command development screen */
+"commands.dev.open" = "Command test (development)";
+"commands.dev.title" = "Command test (development)";
+"commands.dev.notice" = "Development screen for the SIM control tests. Not the final design. Numbers and texts typed here are never logged.";
+"commands.dev.status" = "Android phone";
+"commands.dev.connected" = "Connected for commands";
+"commands.dev.sims" = "SIMs";
+"commands.dev.features" = "Features served";
+"commands.dev.refresh" = "Refresh status";
+"commands.dev.sms" = "SMS and dial";
+"commands.dev.number" = "Number";
+"commands.dev.text" = "Message text";
+"commands.dev.send_sms" = "Send SMS once";
+"commands.dev.dial" = "Place call";
+"commands.dev.calls" = "Calls";
+"commands.dev.operations" = "Operations";
+"commands.dev.duplicate" = "Answered from the gateway's record (not executed again)";
