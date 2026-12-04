@@ -352,6 +352,16 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   refusal on the phones the iPhone stayed connected until its own timeout, or until its process
   was ended by a relaunch (EV-B02-LK1N-2, EV-B02-LK1N-3). The companion therefore learns of a refusal only by its timeout (15 s
   authenticating, 5 s negotiating); telling it sooner would need a protocol signal (RISKS R23).
+  The same held after the gateway ended a session for a replayed record: the iPhone noticed only by its silence
+  timeout and grace, 35 s later (TEST_RESULTS #137, P3). Since then the gateway also removes its LK1 service and
+  registers it again when it drops a central; a connected iPhone sees that as `didModifyServices` and ends the link at
+  once, as after a gateway restart (TEST_RESULTS #86). Advertising resumes once the service is registered again and
+  no central is connected. To be re-checked on the phones.
+- Closing from the iPhone: `cancelPeripheralConnection` does not wait for queued writes without response, and at a
+  session renewal the gateway never received the iPhone's Close(SHUTDOWN) (TEST_RESULTS #137, P4). The iPhone's
+  `close()` therefore writes the units still queued, then reads the discovery-info characteristic once as a barrier
+  (ATT answers requests in order, after the earlier writes), and disconnects on its answer, on a disconnect or service
+  change, or after 1 000 ms at most. To be re-checked on the phones.
 - Writes are accepted only from the connected central, only on the companion→gateway
   characteristic, only as single non-prepared writes at offset 0; prepared (long) writes are
   refused because every LF1 unit fits one attribute value.

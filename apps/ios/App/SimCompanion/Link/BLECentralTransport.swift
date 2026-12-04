@@ -14,6 +14,12 @@ import SimCompanionProtocol
 /// reports `canSendWriteWithoutResponse`; `peripheralIsReady(toSendWriteWithoutResponse:)` resumes
 /// the drain. A full queue fails the link instead of growing.
 ///
+/// Closing: `close()` on an open link first lets the queued units reach the gateway (a Close record is usually the
+/// last one), then disconnects. `cancelPeripheralConnection` does not wait for writes without response: at a session
+/// renewal the gateway never saw the iPhone's Close(SHUTDOWN) (TEST_RESULTS #137, P4). After the queue drains, one
+/// read of the discovery-info characteristic is the barrier: ATT handles requests in order, so its answer means the
+/// earlier writes were received. A disconnect, a service change or `closeFlushTimeoutMs` ends the wait as well.
+///
 /// Trust: none. The first peripheral advertising the service is used; it is not authorized here
 /// (the ADR-0005 handshake does that, above this layer). Its identifier and name are not logged.
 final class BLECentralTransport: NSObject, UnitTransport {
@@ -40,6 +46,8 @@ final class BLECentralTransport: NSObject, UnitTransport {
     /// ATT attribute values are at most 512 bytes, whatever the MTU.
     static let maxAttributeValueBytes = 512
     static let defaultUnitBytes = 20
+    /// The longest `close()` waits for the queued units to reach the gateway before it disconnects anyway.
+    static let closeFlushTimeoutMs = 1_000
 
     var onPhase: ((Phase, String?) -> Void)?
     var onDiscoveryInfo: (([UInt8]) -> Void)?
@@ -49,6 +57,10 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private var peripheral: CBPeripheral?
     private var writeCharacteristic: CBCharacteristic?
     private var notifyCharacteristic: CBCharacteristic?
+    private var infoCharacteristic: CBCharacteristic?
+    /// Set while `close()` waits for the queued units to go out; `nil` otherwise.
+    private var closeFlush: DispatchWorkItem?
+    private var barrierSent = false
     private var queue = BoundedUnitQueue(maxUnits: 8_192, maxBytes: 262_144)
     private var receive: (([UInt8]) -> Void)?
     private var wanted = false
@@ -72,6 +84,9 @@ final class BLECentralTransport: NSObject, UnitTransport {
     }
 
     func stop() {
+        closeFlush?.cancel()
+        closeFlush = nil
+        barrierSent = false
         wanted = false
         central?.stopScan()
         if let p = peripheral { central?.cancelPeripheralConnection(p) }
@@ -80,6 +95,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
     }
 
     func send(_ unit: [UInt8]) {
+        guard closeFlush == nil else { return } // closing: nothing new after the last record
         do {
             try queue.offer(unit)
         } catch {
@@ -91,12 +107,27 @@ final class BLECentralTransport: NSObject, UnitTransport {
 
     func onReceive(_ handler: @escaping ([UInt8]) -> Void) { receive = handler }
 
+    /// Ends the link after the queued units have reached the gateway (see "Closing" above). Idempotent.
     func close() {
-        stop()
         receive = nil
+        guard closeFlush == nil else { return }
+        guard phase == .ready, peripheral != nil, infoCharacteristic != nil else { return stop() }
+        wanted = false
+        central?.stopScan()
+        // Strong reference: the transport stays alive until the flush ends, even when nothing else holds it.
+        let task = MainQueueTask { [self] in finishClose() }
+        let item = DispatchWorkItem { task.run() }
+        closeFlush = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Self.closeFlushTimeoutMs), execute: item)
+        pump()
     }
 
     // MARK: - Internals
+
+    private func finishClose() {
+        guard closeFlush != nil else { return }
+        stop()
+    }
 
     private func set(_ p: Phase, _ detail: String? = nil) {
         phase = p
@@ -104,6 +135,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
     }
 
     private func fail(_ reason: String) {
+        if closeFlush != nil { return finishClose() } // the link ended while closing: nothing left to wait for
         if let p = peripheral { central?.cancelPeripheralConnection(p) }
         resetLink()
         set(.failed, reason)
@@ -114,6 +146,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
         peripheral = nil
         writeCharacteristic = nil
         notifyCharacteristic = nil
+        infoCharacteristic = nil
         queue.clear()
     }
 
@@ -128,6 +161,10 @@ final class BLECentralTransport: NSObject, UnitTransport {
         while let unit = queue.peek(), p.canSendWriteWithoutResponse {
             p.writeValue(Data(unit), for: c, type: .withoutResponse)
             queue.poll()
+        }
+        if closeFlush != nil, queue.peek() == nil, !barrierSent, let info = infoCharacteristic {
+            barrierSent = true
+            p.readValue(for: info)
         }
     }
 }
@@ -168,6 +205,7 @@ extension BLECentralTransport: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         guard peripheral == self.peripheral else { return }
+        if closeFlush != nil { return finishClose() }
         resetLink()
         set(.disconnected, error.map { $0.localizedDescription })
     }
@@ -191,7 +229,10 @@ extension BLECentralTransport: CBPeripheralDelegate {
         }
         writeCharacteristic = w
         notifyCharacteristic = n
-        if let info = chars.first(where: { $0.uuid == Self.discoveryInfo }) { peripheral.readValue(for: info) }
+        if let info = chars.first(where: { $0.uuid == Self.discoveryInfo }) {
+            infoCharacteristic = info
+            peripheral.readValue(for: info)
+        }
         set(.subscribing)
         peripheral.setNotifyValue(true, for: n)
     }
@@ -215,6 +256,11 @@ extension BLECentralTransport: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        if closeFlush != nil {
+            // The barrier's answer (or its error): the gateway has handled every earlier write.
+            if barrierSent && characteristic.uuid == Self.discoveryInfo { finishClose() }
+            return
+        }
         guard error == nil, let value = characteristic.value else { return }
         switch characteristic.uuid {
         case Self.gatewayToCompanion: receive?([UInt8](value))

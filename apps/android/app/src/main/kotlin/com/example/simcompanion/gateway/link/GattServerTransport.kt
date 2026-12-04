@@ -126,6 +126,13 @@ class GattServerTransport(
         val gattServer = manager.openGattServer(context, callback)
         if (gattServer == null) { listener.onTransportError("openGattServer returned null"); return false }
         server = gattServer
+        val service = buildService()
+        if (!gattServer.addService(service)) { listener.onTransportError("addService refused"); return false }
+        return true // advertising starts in onServiceAdded
+    }
+
+    /** The LK1 GATT service: companion-to-gateway writes, gateway-to-companion notifications, discovery info. */
+    private fun buildService(): BluetoothGattService {
         val service = BluetoothGattService(SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY)
         service.addCharacteristic(
             BluetoothGattCharacteristic(
@@ -151,8 +158,7 @@ class GattServerTransport(
                 BluetoothGattCharacteristic.PERMISSION_READ,
             ),
         )
-        if (!gattServer.addService(service)) { listener.onTransportError("addService refused"); return false }
-        return true // advertising starts in onServiceAdded
+        return service
     }
 
     override fun send(unit: ByteArray) {
@@ -188,7 +194,24 @@ class GattServerTransport(
         central?.let {
             listener.onNote("disconnecting the central")
             server?.cancelConnection(it)
+            resetService()
         }
+    }
+
+    /**
+     * Remove the LK1 service and register it again. `cancelConnection` alone did not drop the iPhone: after the
+     * gateway ended a session for a replayed record, the iPhone kept the link and only noticed by its own silence
+     * timeout and grace, 35 s later (TEST_RESULTS #137; also EV-B02-LK1N-2). A service change reaches a connected
+     * iPhone as `didModifyServices`, which ends its link at once (the same path as the gateway restart of #86). The
+     * discovery info and advertising state are kept; advertising resumes in onServiceAdded or at the disconnect.
+     */
+    private fun resetService() {
+        val s = server ?: return
+        val old = s.getService(SERVICE) ?: return
+        serviceReady = false
+        s.removeService(old)
+        if (s.addService(buildService())) listener.onNote("GATT service registered again so the central sees the change")
+        else listener.onTransportError("addService refused")
     }
 
     override fun close() {
@@ -319,8 +342,9 @@ class GattServerTransport(
                             queue.clear()
                             listener.onCentralDisconnected()
                             // Wanted while a central was connected (the driver's discovery after a refused handshake,
-                            // EV-B02-LK1N-2 N3) or always (autoAdvertise): advertise now, not at the next request.
-                            if (advertisingWanted) startAdvertising()
+                            // EV-B02-LK1N-2 N3) or always (autoAdvertise): advertise now, not at the next request. Not while
+                            // resetService waits for onServiceAdded, which starts advertising itself.
+                            if (advertisingWanted && serviceReady) startAdvertising()
                         }
                     }
                 }
