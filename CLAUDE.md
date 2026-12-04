@@ -55,7 +55,7 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   `scripts/mac/lk1-noise-run.sh` — the authenticated LK1 device run over fresh synthetic fixture keys.
   `scripts/mac/lk1-pair-run.sh` — the PB1 pairing device run (fixture QR text, cases P1–P7); check it with
   `scripts/mac/lk1-pair-report.py LOG_DIR STAMP`. `scripts/mac/lk1-pairing-qa-run.sh` — QA-001/QA-002 through the
-  apps' own pairing (stored keys, the QR read from the gateway's screen by `qr-decode.swift`, cases Q1–Q8); check it
+  apps' own pairing (stored keys, the QR read from the gateway's screen by `qr-decode.swift`, cases Q0–Q9); check it
   with `scripts/mac/lk1-pairing-qa-report.py LOG_DIR STAMP`. `scripts/mac/lk1-pairing-human-run.sh` — prepares the
   phones for a pairing by a person (camera scan, code comparison) and checks the stored pairing after a restart.
 - `scripts/host-evidence.sh <dir>` — machine-readable host results (JUnit/xunit XML, summary.json).

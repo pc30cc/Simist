@@ -94,5 +94,34 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
   the gateway's QR from a screenshot on the Mac instead. That proves the gateway's QR and the handshake but not the
   iPhone's camera path.
 
+## Implementation notes (2026-12-04, still PROPOSED)
+- **QR rendering (gateway):** ZXing core 3.5.4 (Apache-2.0, THIRD_PARTY_NOTICES; encoder only), ECC level M,
+  4-module quiet zone, drawn without filtering. The iPhone scans with AVFoundation (no third-party code).
+- **Code timing:** each phone shows the code only at READY, after key confirmation (PAIRING.md section 6). The
+  first device run showed the iPhone computing codes for wrong-PSK handshakes when the driver reported the code at
+  the handshake's end (EV-B02-PAIR-1, P5); fixed in both drivers.
+- **No product data before the user's decision:** while VERIFYING_PEER the session is authenticated but carries
+  only protocol control messages (Hello, Ping, capabilities); trust is stored only on the user's confirmation
+  (PAIRING.md section 8).
+- **Debug-only automation:** both apps accept debug launch arguments / intent extras that open, scan, confirm,
+  reject, cancel or unpair, for unattended device runs (`lk1-pairing-qa-run.sh`). They exist only in debug builds;
+  an auto-confirmed run proves the handshake, storage and state machine, not a person comparing codes.
+- **Screenshots of the QR:** while the QR is on screen the gateway's window is `FLAG_SECURE` (screenshots, screen
+  recorders and the recents thumbnail get a blank frame), so another app cannot capture the PSK. Debug builds accept
+  the extra `sc_pairing_allow_screenshot` that leaves it off, so the QA run can read the QR from a screenshot; its
+  case Q0 opens the window without the extra and expects three failed reads.
+- **Closing a session (decision 10, and a rejected or expired code):** the gateway sends Close(SHUTDOWN) and drops
+  the session keys at once (`LinkDriver.closeSession`, LINK.md 5.1). Asking Android to disconnect the iPhone was not
+  enough: on the phones the session kept answering for 41 s after an unpair (EV-B02-PAIRQA-2, fixed in 3fb2653).
+- **No session without authentication once paired:** a phone that has a pairing never offers or accepts the
+  development session without authentication; an iPhone whose pairing cannot authenticate starts no session until a
+  QR is scanned (742d3db; QA case Q9).
+
 ## Evidence
-None yet. Implementation and host tests follow this ADR (TEST_RESULTS from #102).
+- Host: TEST_RESULTS #102 onward (vectors, codec, window, attempt, flow, trust record; mutation smoke).
+- Devices: EV-B02-PAIR-1 (fixture QR text as a launch argument; P5 FAIL, cause fixed), EV-B02-PAIR-2 (the same
+  cases after the fix), EV-B02-PAIRQA-1 / -2 / -3 / -4 (the apps' own pairing: stored keys, the QR read from the
+  gateway's screen; -2 found the session still answering after an unpair or a rejected code, fixed in 3fb2653;
+  -3 on 3fb2653 adds Q0, FLAG_SECURE, 9/9 PASS; -4 on 742d3db adds Q9, no session from an unpaired iPhone, 10/10 PASS). A pairing by a person was prepared once
+  and not performed (TEST_RESULTS #108). None of them is G1 evidence: no person scanned with the camera or compared
+  the codes.
