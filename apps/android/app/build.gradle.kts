@@ -10,6 +10,9 @@ android {
     // decision D01 (brand/package). Do not change without ADR-0003 follow-up.
     namespace = "com.example.simcompanion.gateway"
     compileSdk = 37
+    // Compose BOM 2026.12.00 (androidx.compose 1.13.1) requires compileSdk >= 37.1 (AAR metadata);
+    // 37.2 is the latest stable platform (sdkmanager list, 2026-12-04). Does not change targetSdk.
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.example.simcompanion.gateway"
