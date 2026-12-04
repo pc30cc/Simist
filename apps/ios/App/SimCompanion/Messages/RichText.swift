@@ -15,7 +15,7 @@ final class RichTextCache {
     struct Entry { let text: AttributedString; let parsed: ParsedMessage }
     private var cache: [String: Entry] = [:]
     /// Internal schemes the bubbles handle themselves (see `RichTextAction`).
-    static let codeScheme = "sc-code", phoneScheme = "sc-phone", addressScheme = "sc-address"
+    nonisolated static let codeScheme = "sc-code", phoneScheme = "sc-phone", addressScheme = "sc-address"
 
     func entry(id: String, body: String, mine: Bool) -> Entry {
         let key = "\(id)|\(mine ? 1 : 0)|\(body.count)|\(body.hashValue)"
