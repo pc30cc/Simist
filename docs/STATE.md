@@ -5,7 +5,10 @@
   - Phase A is complete (G0 passed).
   - B01 is accepted only for its bounded host-side parts (LF1, EV1 validation).
   - Hello/version negotiation (B01b, NV1) is implemented and host-tested in both languages (2026-12-04).
-  - B02/B03 are not implemented.
+  - B02: the library decision is recorded (ADR-0005 rev 3 recommends `snow` ≥ 0.10.2; status PROPOSED); no
+    session code yet — the crypto spike is sequenced after B03.
+  - B03: the host slices are implemented and host-tested (LK1 link state machine; `UnitTransport`/`RecordLink`
+    data plane). No device transport yet.
   - The owner set the development direction (D04, 2026-12-04): build the full feature set, including the
     debugging-assisted call-audio helper route. It is our own implementation; see BACKLOG "Plan".
 - **Spec:** `docs/MASTER_SPEC.txt`, sha256 `7c63619712f32d53c9436d5e35bece4dc4a231e8fad31e24eb503598b22eea1a`.
@@ -16,6 +19,8 @@
     - differential: 1 278 checks;
     - mutation smoke: 8/8 caught.
   - Native and device results: TEST_RESULTS 2026-12-04 #30–#48.
+  - Latest host results (2026-12-04): Kotlin `:protocol` 218 tests, Swift 41 + 10, differential 1 278 / 0,
+    mutation smoke **13/13** (`evidence/host/2026-12-04-d1cdc1a/`); TEST_RESULTS #49–#54.
 - **Repository:** `origin` = github.com/pc30cc/Simist (**private**), branch `main`, pushed (D13 done).
   Licence still undecided (D11).
 - **Hosts:**
