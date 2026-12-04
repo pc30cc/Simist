@@ -15,7 +15,7 @@
   - Device findings fixed the same day: (1) Android froze the gateway app when it was off screen and its Bluetooth
     callbacks arrived 70 s late (TR #68); the link test now runs in a `connectedDevice` foreground service, stays
     unfrozen in the background (#70) and handles a disconnect there within 14–18 ms (#72, #74). (2) The iOS Diagnostics screen showed a launch-time Bluetooth state (#67);
-    fixed and installed, re-check pending.
+    fixed, and the re-check PASSED: all 23 iOS rows as expected (#77, `evidence/EV-DIAG-001-ios-3.json`).
   - The owner set the development direction (D04, 2026-12-04): build the full feature set, including the
     debugging-assisted call-audio helper route. It is our own implementation; see BACKLOG "Plan".
 - **Spec:** `docs/MASTER_SPEC.txt`, sha256 `7c63619712f32d53c9436d5e35bece4dc4a231e8fad31e24eb503598b22eea1a`.

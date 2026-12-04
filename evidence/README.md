@@ -4,7 +4,8 @@ Sanitized execution evidence only. Device evidence uses the spec §30 JSON forma
 Device records so far:
 - `EV-DIAG-001-android-1.json` (DEVICE_VERIFIED, diagnostics build only);
 - `EV-DIAG-001-ios-1.json` (BLOCKED: no install possible then);
-- `EV-DIAG-001-ios-2.json` (FAIL: stale Bluetooth state on the Diagnostics screen; fixed, re-check pending);
+- `EV-DIAG-001-ios-2.json` (FAIL: stale Bluetooth state on the Diagnostics screen; fixed);
+- `EV-DIAG-001-ios-3.json` (PASS with the fixed build: all 23 rows as expected, diagnostics build only);
 - `EV-LAB-001-H1-android-1.json` (DEVICE_VERIFIED: shell-uid permission grants only);
 - `EV-B03-LT1-1.json`, `EV-B03-LT1-2.json` (LT1 BLE link test PASS, transport only; the second also records the
   gateway freeze defect and its fix). Each has a folder with the hashed, sanitized log excerpts.

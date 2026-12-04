@@ -1,0 +1,27 @@
+{
+  "evidence_id": "EV-DIAG-001-ios-3",
+  "requirement_ids": ["DIAG-001 (iOS)", "A04"],
+  "status": "PASS (diagnostics build only; no feature tested)",
+  "resolves": "the re-observation left pending in EV-DIAG-001-ios-2 (stale Bluetooth snapshot, fixed in c781e6e)",
+  "source_commit": "ef042e9",
+  "build_id": "signed Debug ipa sha256 24326063615f18c76491f8e7fe4e9e2efb7f995679cf133bb77c86c51a6afbeb, installed 2026-12-04 ~11:33 (TEST_RESULTS #74)",
+  "configuration_id": "iPhone19,7, iOS 27.2.1; app opened by the owner (cannot be launched from the Mac, TEST_RESULTS #76)",
+  "environment_kind": "physical",
+  "procedure": "tests/procedures/DIAG-001.md (v1), iOS companion steps; rows read from the DIAG1 log lines (scripts/mac/capture-lt1.sh)",
+  "expected": "23 rows. Rows owned by the gateway: NOT_APPLICABLE_ON_THIS_DEVICE with evaluated_by_android_gateway. Other rows NOT_IMPLEMENTED; a Bluetooth finding only when Bluetooth is not allowed; IOS_FORCE_QUIT_RECOVERY adds requires_accessorysetupkit_eligibility_unknown.",
+  "observed": {
+    "time": "11:43:48.588 (device clock), trigger=app-active",
+    "facts": "ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false",
+    "rows": "23 rows: 13 NOT_APPLICABLE_ON_THIS_DEVICE with evaluated_by_android_gateway (SMS_RECEIVE, SMS_HISTORY_READ, SMS_SEND, CALL_STATE_OBSERVE, CALL_ANSWER, CALL_REJECT, CALL_END, CALL_OUTGOING, DTMF, DUAL_SIM_SELECT, CELLULAR_AUDIO_DOWNLINK, CELLULAR_AUDIO_UPLINK, ANDROID_REBOOT_RECOVERY); 10 NOT_IMPLEMENTED, none with a Bluetooth finding; IOS_FORCE_QUIT_RECOVERY with requires_accessorysetupkit_eligibility_unknown",
+    "matches_expected": true
+  },
+  "limitations": [
+    "Observed through the launch-time DIAG1 lines (trigger=app-active), not by reading the Diagnostics tab on screen; the tab uses the same evaluator and re-reads on appear (c781e6e).",
+    "bt_power is notObserved because the diagnostics path does not create a Bluetooth manager; the LT1 soak that started in the same second connected, so the radio was on."
+  ],
+  "artifacts": [
+    "evidence/EV-DIAG-001-ios-3/diag1-app-active.txt (sha256 9d74c28ebe35129411f2662cc9c8133b78b0910c342f91f9c81a35fc1f25cce3; DIAG1 lines, process name removed; same hash on the Mac and in the repo)"
+  ],
+  "privacy": "OS version, Bluetooth states and capability keys only.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac; the owner opened the app"
+}

@@ -20,7 +20,8 @@ sh_() { $ADB shell "$@" 2>/dev/null | tr -d '\r'; }
 
 sample() {
   local pid=$(sh_ pidof $PKG)
-  local uid=$(sh_ dumpsys package $PKG | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1)
+  # Android 17 prints appId=, older releases userId=.
+  local uid=$(sh_ dumpsys package $PKG | sed -nE 's/.*(userId|appId)=([0-9]+).*/\2/p' | head -1)
   local st=$(sh_ dumpsys activity processes | grep -A8 "$pid:$PKG" | grep -m1 'state:' | sed -E 's/.*cur=([A-Z_]+).*/\1/')
   local fr=$(sh_ cat /sys/fs/cgroup/apps/uid_$uid/pid_$pid/cgroup.freeze)
   local top=$(sh_ dumpsys activity activities | grep -m1 topResumedActivity | grep -c simcompanion)
