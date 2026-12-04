@@ -131,12 +131,12 @@ def expect(name, gw, io, after):
     if name in ("Q2", "Q8"):
         return restarted(gw, io)
     if name == "Q3":
-        g, o = after
+        g, o, oa = after
         return no_session(g, o) | {
             "gateway PAIRED -> REVOKED, peer forgotten, session closed":
                 "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]" in gw["moves"],
             "the iPhone's RECONNECT refused": any(f.startswith(NO_PIN) for f in g["failures"]),
-        } | closed(o)
+        } | closed(o, oa)
     if name == "Q4":
         return no_session(gw, io) | {
             "gateway attempt expired": "PENDING_LOCAL_CONSENT->EXPIRED_PAIRING_ATTEMPT [ERASE_ATTEMPT]" in gw["moves"],
@@ -150,7 +150,7 @@ def expect(name, gw, io, after):
             "cancelled window's own QR refused: no pairing window": NO_WINDOW in gw["failures"],
         }
     if name == "Q6":
-        g, o = after
+        g, o, oa = after
         return {
             "both READY authenticated before the decision": gw["ready"] - g["ready"] >= 1 and io["ready"] - o["ready"] >= 1,
             "one equal confirmation code on each phone": len(gw["codes"]) == 1 and gw["codes"] == io["codes"],
@@ -158,9 +158,9 @@ def expect(name, gw, io, after):
                 "VERIFYING_PEER->UNPAIRED [FORGET_PEER, CLOSE_SESSION]" in gw["moves"],
             "no READY after the decision": g["ready"] == 0 and o["ready"] == 0,
             "the iPhone's RECONNECT refused after it": any(f.startswith(NO_PIN) for f in g["failures"]),
-        } | closed(o)
+        } | closed(o, oa)
     if name == "Q9":
-        g, o = after
+        g, o, _ = after
         return {
             "gateway PAIRED -> REVOKED, peer forgotten, session closed":
                 "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]" in gw["moves"],
@@ -174,9 +174,10 @@ def expect(name, gw, io, after):
     return {}
 
 
-def closed(o):
-    # Lines from 1 s after the gateway's action: a Pong already on its way may arrive just before the Close.
-    return {"the iPhone told: Close(SHUTDOWN)": o["closed_by_peer"] >= 1, "no Pong after it": o["pongs"] == 0}
+def closed(o, oa):
+    # The Close is counted from the gateway's action on (it arrives within ~0.1 s); Pongs from 1 s after it, since a
+    # Pong already on its way may arrive just before the Close.
+    return {"the iPhone told: Close(SHUTDOWN)": oa["closed_by_peer"] >= 1, "no Pong after it": o["pongs"] == 0}
 
 
 AFTER = {"Q3": "Q3 gateway intent", "Q6": "Q6-codes-differ gateway intent", "Q9": "Q9 iPhone launched"}
@@ -202,8 +203,10 @@ def main():
         after = None
         if name in AFTER:
             ta = next((t for t, x in acts if t0 <= t < t1 and x.startswith(AFTER[name])), t0)
-            # Lines from 1 s after the action: what the phones did once it had been handled.
-            after = (summary([e for e in gw if ta + 1 <= e[0] < t1]), summary([e for e in ios if ta + 1 <= e[0] < t1]))
+            # Lines from 1 s after the action: what the phones did once it had been handled; and the iPhone's lines
+            # from the action itself, for the Close that answers it at once.
+            after = (summary([e for e in gw if ta + 1 <= e[0] < t1]), summary([e for e in ios if ta + 1 <= e[0] < t1]),
+                     summary([e for e in ios if ta - 0.5 <= e[0] < t1]))
         checks = expect(name, g, o, after)
         if name == "Q0":
             checks["QR not readable from a screenshot (FLAG_SECURE): three failed reads"] = (
