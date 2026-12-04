@@ -55,5 +55,8 @@ made the repository **public** ("ریپو پابلیک کردم").
   compiles); host **cancelled** by the next push, as configured.
 - Run on 158231c (Actions 47407121923; TR #141): all three jobs success (host 8 min 27 s, android 2 min 22 s,
   ios-simulator 7 min 24 s): ab6f0c7 and the WS-L merge together.
+- Run on d53cd60 (Actions 47414424457; TR #144): all three jobs success (host 7 min 58 s, android 2 min 50 s,
+  ios-simulator 6 min 3 s): the WS-C merge (85cdcfd) and the log-privacy test fix (ab60fd9). The WS-C branch's own
+  run on 5fa6819 had failed on that flaky test (#142).
 - Logs: once the repository was public, the job logs could be read with `gh api repos/pc30cc/Simist/actions/jobs/<id>/logs`
   from this session; results are recorded from those logs and the check-runs API.

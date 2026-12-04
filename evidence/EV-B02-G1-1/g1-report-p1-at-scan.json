@@ -1,0 +1,463 @@
+{
+  "stamp": "20261204-230244",
+  "p1_window_starts_at": "the iPhone's first PAIRING line (before P1 start)",
+  "cases": {
+    "P0": {
+      "result": "PASS",
+      "checks": {
+        "no stored key unreadable": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true,
+        "the iPhone starts no session (unpaired)": true,
+        "the gateway's window opened": true
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]",
+          "REVOKED->PENDING_LOCAL_CONSENT"
+        ],
+        "window": [
+          "OPEN"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "PAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [
+          "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]",
+          "REVOKED->PENDING_LOCAL_CONSENT"
+        ],
+        "window": [],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": [
+          "REVOKED"
+        ],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      }
+    },
+    "P1": {
+      "result": "PASS",
+      "checks": {
+        "no stored key unreadable": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true,
+        "both READY authenticated": true,
+        "PAIRING ran (iPhone initiator, gateway responder)": true,
+        "the gateway's window CONSUMED once": true,
+        "gateway PENDING_LOCAL_CONSENT -> PAIRED, pin stored, no button": true,
+        "iPhone PENDING_LOCAL_CONSENT -> PAIRED, pin stored, no button": true,
+        "one handshake-check code on each phone, equal": true,
+        "gateway stored within 10 s of the window's consumption": true
+      },
+      "gateway": {
+        "ready": 1,
+        "states": [],
+        "moves": [
+          "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+        ],
+        "window": [
+          "CONSUMED"
+        ],
+        "codes": [
+          "000001"
+        ],
+        "modes": [
+          "PAIRING responder"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      },
+      "ios": {
+        "ready": 1,
+        "states": [],
+        "moves": [
+          "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+        ],
+        "window": [],
+        "codes": [
+          "000001"
+        ],
+        "modes": [
+          "PAIRING initiator"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 40,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      }
+    },
+    "P2": {
+      "result": "PASS",
+      "checks": {
+        "no stored key unreadable": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true,
+        "both start PAIRED from stored trust": true,
+        "both READY authenticated": true,
+        "RECONNECT, no PAIRING": true,
+        "nothing stored or forgotten": true
+      },
+      "gateway": {
+        "ready": 2,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder",
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      },
+      "ios": {
+        "ready": 2,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 9,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      }
+    },
+    "P3": {
+      "result": "PASS",
+      "checks": {
+        "no stored key unreadable": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true,
+        "the iPhone sent one replayed record": true,
+        "the gateway refused it: record failed authentication": true,
+        "the link came back: at least two authenticated READY on the iPhone": true,
+        "RECONNECT only, no handshake failure": true,
+        "no Pong answered twice": true
+      },
+      "gateway": {
+        "ready": 2,
+        "states": [],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder",
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 1,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      },
+      "ios": {
+        "ready": 2,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 12,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [
+          77
+        ],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      }
+    },
+    "P4": {
+      "result": "FAIL",
+      "checks": {
+        "no stored key unreadable": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true,
+        "the debug lifetime was used (60 000 ms)": false,
+        "at least two renewals, each at an age of 60 s or more": true,
+        "the gateway was told each time: Close(SHUTDOWN)": true,
+        "a new READY after each renewal": true,
+        "RECONNECT only, no handshake failure": true,
+        "nothing stored or forgotten": true
+      },
+      "gateway": {
+        "ready": 4,
+        "states": [],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder",
+          "RECONNECT responder",
+          "RECONNECT responder",
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 3,
+        "starts": 0,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 3,
+        "lifetime_arg": []
+      },
+      "ios": {
+        "ready": 4,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator",
+          "RECONNECT initiator",
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 38,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [
+          61325,
+          61432,
+          61691
+        ],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      }
+    },
+    "P5": {
+      "result": "PASS",
+      "checks": {
+        "no stored key unreadable": true,
+        "no unauthenticated session": true,
+        "no auto-confirm anywhere": true,
+        "READY authenticated with the default lifetime": true,
+        "RECONNECT only": true
+      },
+      "gateway": {
+        "ready": 1,
+        "states": [],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      },
+      "ios": {
+        "ready": 1,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 8,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": [],
+        "key_unreadable": 0,
+        "replay_sent": [],
+        "replay_refused": 0,
+        "unexpected_pong": 0,
+        "renewals": [],
+        "renewal_deferred": 0,
+        "peer_shutdown": 0,
+        "lifetime_arg": []
+      }
+    }
+  },
+  "skipped_cases": [],
+  "missing_cases": [],
+  "unexpected_cases": [],
+  "leak_check": 0,
+  "result": "FAIL"
+}

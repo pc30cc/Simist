@@ -67,6 +67,10 @@ Device records so far:
 - `EV-B02-QRONLY-1.json` (the QR-only pairing QA run on f68ade2, hands off, cases R0–R8: 9 of 9 PASS; FLAG_SECURE;
   consumed, expired, cancelled and wrong QRs refused with nothing stored; no confirm switch exists; unpair closes the
   session; leak check 0).
+- `EV-B02-G1-1.json` (the full G1 run on ab6f0c7 with the owner, P0–P5: the owner's QR pairing by camera, unpair,
+  restart, replay refused, three renewals, default lifetime. Run report FAIL from a run-script timing defect (P0/P1)
+  and a capture gap (P4's lifetime line); with `--p1-at-scan` every case passes except that one log-line check; the
+  handshake check pseudonymized).
 
 None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` (revision 1) and `EV-B02-IOSREINSTALL-2` (revision 2) are the
 person-run pairings that G1 needs, but G1 stays BLOCKED until its other conditions are met (docs/STATE.md).

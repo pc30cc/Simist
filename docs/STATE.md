@@ -77,8 +77,8 @@
       Neither is a wipe of `snow`'s internal copies (RA-001).
     - **Replay probe** for the phones (0328e9a): a debug build re-sends its last sealed record; host tests show it
       refused and the link reconnecting.
-    - **G1 assessed: NOT PASSED** (GATES.md). The device evidence is from f68ade2. The G1 run of the current main
-      (`scripts/mac/lk1-g1-run.sh`, P0–P5, with a person scanning the QR) is prepared and needs the owner.
+    - **G1 PASSED on 2026-12-04** (GATES.md; integration lead, owner review pending), within RA-001's limit: the full
+      G1 run on ab6f0c7 with the owner's QR pairing by camera (TR #143, EV-B02-G1-1) and the run of TR #140.
   - B03: the host slices are implemented and host-tested (LK1 link state machine; `UnitTransport`/`RecordLink`
     data plane; `BoundedUnitQueue` backpressure; the LT1 link probe). The GATT adapters are implemented: the
     Android GATT server and the iOS central are built and installed, and the **LT1 link test PASSED on the two
@@ -141,14 +141,14 @@
 | **Lab measurement** | LAB-001 H1 PASS: the gateway phone's shell uid holds `CALL_AUDIO_INTERCEPTION` and `CAPTURE_AUDIO_OUTPUT`, and the telephony TX/RX audio paths exist (`evidence/EV-LAB-001-H1-android-1.json`). Grants only, no call tested |
 | **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005**: candidate A, `snow` =0.10.3, design ACCEPTED by the owner 2026-12-04; the spike runs on the phones and passed all six device cases, TR #90–#105; PB1 pairing, stored keys and the pairing UI are built and run unattended on the phones, TR #102–#113, and a person paired the phones with them, TR #114 (ADR-0007, design ACCEPTED); the iPhone's reinstall run, TR #115; the app's own install binding on the iPhone, QR-only pairing (ADR-0007 rev 2) and zeroization are built and host-tested, TR #116–#119; open: their device runs with the owner, CI builds and the licence review R22). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the LK1 driver over GATT with reconnect pacing and liveness is built and was run on the phones, unauthenticated
 (TR #82, #86); authentication (B02) and L2CAP CoC are pending). Reconnect (B04). SMS / calls / media (C01–C03) |
-| **Physical tests still blocked** | Every G1/G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 needs a consenting third line. LAB-001 needs D04 |
+| **Physical tests still blocked** | Every G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 and LAB-001 H2–H4 need a live call with a consenting third line (D04 authorizes the lab) |
 
 ## Gates
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
-| G1 | **NOT PASSED** (assessed 2026-12-04, `docs/GATES.md` G1). Passed on the phones with the owner on f68ade2: pairing by the QR alone, the app's own reinstall check, the QR-only QA run (TR #121, #122). On the phones on 6083737 with the owner's pairing kept (TR #137): restart to RECONNECT after an update and the default lifetime PASS; a replayed record refused; three session renewals with new authenticated sessions. Two findings failed that run: the iPhone noticed the dropped session 35.7 s after the replay, and the gateway never received the iPhone's Close at a renewal; both fixed in ab6f0c7 (TR #138) and **re-run on the phones on ab6f0c7: P2–P5 all PASS** (TR #140: a new session 2.6 s after a refused replay; the Close received at 3 of 3 renewals). Open: only a pairing by a person by QR and an unpair on the current build (P0/P1, the owner). Backup, same-phone restore and new-phone transfer not run (reported separately). **Accepted exception, shown separately, not a pass:** `snow` does not wipe its own key state (RA-001, D19 item 3) |
-| G2-CONTROL | BLOCKED: C01/C02 not implemented; no SIM in the gateway phone |
+| G1 | **PASSED** (2026-12-04, `docs/GATES.md` G1; integration lead, **owner review pending**), within RA-001's limit. Every case of the G1 run has an automated PASS on ab6f0c7: the owner unpaired-and-paired the phones by scanning the QR with the iPhone's camera (TR #143 P0/P1, report `--p1-at-scan`: the run script began P1 too late for the quick scan, fixed in c3b0da4), restart from stored trust with the key read per handshake (P2), a replayed record refused and a new session 2.5–2.6 s later (P3), three renewals with Close received 3 of 3 (P4, TR #140; in #143 one log line was missing from the capture), default lifetime (P5). Backup, same-phone restore and new-phone transfer not run (reported separately). **Accepted exception, shown separately, not a pass:** `snow` does not wipe its own key state (RA-001, D19 item 3) |
+| G2-CONTROL | BLOCKED: no SIM in the gateway phone. C01/C02 are implemented and host-tested on the gateway and wired to the link's catalogue commands (WS-T, WS-C merged, TR #124, #142); the iPhone's calls and messages screens are in WS-I |
 | G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call; third line missing |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented |
 | G3–G7 | not started |
@@ -163,16 +163,18 @@
 
 ## Next actions
 1. **Owner:**
-   - **One QR scan on the current build** (about 5 minutes at the phones), when you choose: the phones are unpaired and
-     paired again by **you scanning the gateway's QR with the iPhone** (`scripts/mac/lk1-g1-run.sh`, P0/P1; the rest
-     runs by itself). Your pairing of 2026-12-04 21:55 (TR #135) was made on f68ade2 and is kept by the update runs.
+   - Review the G1 result (GATES.md G1, TR #143). Done on 2026-12-04 23:03: your QR scan on ab6f0c7; the phones stay
+     paired by it.
    - **A licence** for the now-public repository (D11): until then no LICENSE file is added.
    - A SIM in the gateway phone, when you decide (G2-CONTROL: real SMS and call control; G2-MEDIA needs a third line).
    - Optional: a real backup / restore / transfer run (your accounts; a second phone of each kind for a transfer).
    - Decided on 2026-12-04 (D19): QR-only pairing, CI, the `snow` exception (RA-001), the key lifetime, the admin panel
      scope. Nothing else is waiting on you.
 2. **Next tasks (BACKLOG "Plan"):**
-   - Merge WS-C (catalogue commands on the SIM adapters) after review (WS-L merged, TR #139).
+   - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
+     audio like 2tell-old": WS-I (iPhone CallKit, notifications, messages), WS-M (LAB-001 lab helper, `.lab` flavor),
+     WS-A (MF1 media frames, Opus, jitter buffer, iPhone audio engine); then glue them and build on the Mac. WS-C is
+     merged (TR #142, CI #144).
    - Done: WS-L merged (TR #139); the re-run on ab6f0c7 passed (TR #140). Next: wire the L2CAP channel (driver,
      `didOpen` forwarding, renewal policy reading `inUse()`), then measure it on the phones with the owner.
    - B02: the companion's fallback from RECONNECT to PAIRING when the gateway lost its pin; a refusal signal (R23);

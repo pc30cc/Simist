@@ -1,0 +1,22 @@
+23:03:03.057 G1 device run begins (capture 20261204-230244)
+23:03:03.257 gateway screen: isKeyguardShowing=false
+23:03:03.299 P0 start
+23:03:03.574 P0 gateway force-stop
+23:03:06.825 P0 gateway intent (--ez sc_link_test true --es sc_link_mode session --ez sc_pairing_unpair true --ez sc_pairing_open true) rc=0
+23:03:11.200 P0 iPhone launched (-sc_pairing_unpair YES) rc=0
+23:03:21.259 P1 start
+23:03:21.304 P1 waiting up to 180 s for the person's scan (nothing is sent meanwhile)
+23:06:21.801 P1 no PAIRED within 180 s
+23:06:41.850 P2 start
+23:06:42.116 P2 gateway force-stop
+23:06:45.357 P2 gateway intent (--ez sc_link_test true --es sc_link_mode session) rc=0
+23:06:49.819 P2 iPhone launched rc=0
+23:07:29.882 P3 start
+23:07:30.311 P3 iPhone launched (-sc_replay_probe_after_pongs 5) rc=0
+23:08:30.369 P4 start
+23:08:30.806 P4 iPhone launched (-sc_session_max_age_ms 60000) rc=0
+23:11:50.871 P5 start
+23:11:51.302 P5 iPhone launched rc=0
+23:12:21.519 gateway screen: isKeyguardShowing=false
+23:12:21.571 leak check: 0 occurrences of the QR prefix in the capture and action logs
+23:12:21.606 G1 device run ends

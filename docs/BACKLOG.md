@@ -47,9 +47,11 @@ marked (device) need the phones.
    old Keychain item itself; the owner paired by the QR alone twice) and the QR-only QA run, R0–R8 9/9 (TR #122).
    D19 (2026-12-04): the `snow` key state is an accepted limited exception, not a fix (RA-001); CI runs the builds
    (TR #127, #128); session renewal, keys read per handshake and the replay probe are host-tested (TR #130, #131).
-   **G1: NOT PASSED** (GATES.md). On the phones (TR #137, 6083737): the replay refused, renewal working, two findings;
-   fixed in ab6f0c7 and re-run on the phones: P2–P5 all PASS (TR #140). Open: a pairing by a person on the current
-   build (P0/P1, owner), the owner/legal licence review (R22). Backup, same-phone restore and new-phone transfer were not run (reported
+   **G1: PASSED 2026-12-04** (GATES.md; integration lead, owner review pending; within RA-001's limit). On the
+   phones (TR #137, 6083737): the replay refused, renewal working, two findings; fixed in ab6f0c7 and re-run: P2–P5
+   all PASS (TR #140); the full run with the owner's QR scan on ab6f0c7 (TR #143, EV-B02-G1-1; the run script's P1
+   timing fixed in c3b0da4). Open: the owner/legal licence review (R22); a re-run of the fixed G1 script at a later
+   owner session (not a condition). Backup, same-phone restore and new-phone transfer were not run (reported
    separately, TEST_RESULTS "Not executed").
 2. **B03 BLE link (in progress):** host slices **done and host-tested** (`LINK.md`): LK1 state machine,
    `UnitTransport` + `RecordLink`, `BoundedUnitQueue` backpressure and the LT1 link probe. **GATT adapters built
@@ -87,7 +89,22 @@ Comparison and verdicts: `docs/product/2tell-old-comparison.md`; rules and file 
   device measurements of ADR-0008 with the owner.
 - **WS-C** (own session, branch `claude/ws-c-commands`): catalogue commands wired to the gateway's SIM adapters
   (host tests with synthetic data only). Asked to hold the link "in use" from a command's send to its final
-  result and for a whole call (`LinkSessionModel.beginUse()/endUse()`), with tests. Not merged yet.
+  result and for a whole call (`LinkSessionModel.beginUse()/endUse()`), with tests. **Merged 2026-12-04** (8e719ed,
+  merge 85cdcfd, test fix ab60fd9; TR #142, CI TR #144).
+- **Owner request 2026-12-04, after the QR pairing:** "call control, messages and two-way audio exactly like
+  2tell-old". Three sessions started (rules and ownership in `docs/workstreams/README.md`):
+  - **WS-I** (`claude/ws-i-calls-messages`): iPhone CallKit controller, local notifications for SMS and missed calls,
+    messages, dialer/recents, in-call and USSD screens over the command client; 2tell's pure phone helpers adopted.
+    Development UI (D17 later).
+  - **WS-M** (`claude/ws-m-lab-helper`): the LAB-001 helper adopted from 2tell into a `:labhelper` module run as the
+    shell uid and a `lab` flavor (`.lab`) with the helper bridge, started from the Mac over USB adb only (no
+    self-ADB, no debugging turned on by the app, no audio stored); synthetic phrase detector; isolation check; H2–H5
+    scripts (D04). Device runs need a live call and a consenting third line.
+  - **WS-A** (`claude/ws-a-media`): MF1 media frames on the L2CAP media channel, Opus (libopus, Concentus,
+    MediaCodec), jitter buffer with loss concealment, iPhone audio engine for CallKit, gateway media pump. Host
+    tests only; never G2-MEDIA evidence.
+  - Coordinator: review, merge, glue (CallKit `didActivate` → audio engine; lab bridge → `CallAudioPort`; MF1 over
+    the wired L2CAP media channel), Mac builds, device runs with the owner (SIM and third line needed for calls).
 - **Merged 2026-12-04** (TR #123–#125): WS-P (7528ddb) and WS-T (41e2d5f) on `main` after review; the merged tree passes
   every host suite. Open questions carried here: protocol `minor` stays 0 until the apps handle the catalogue (WS-P Q1);
   `CapabilityId` values for contacts, call log, USSD and L2CAP (Q2, needs `:core` too); the L2CAP bind placement is

@@ -1,0 +1,16 @@
+23:02:44
+gateway shows our app: not in use by a person
+HEAD ab6f0c721bf5
+capture-lt1.sh sha256 e274f7639eb0555e
+lk1-g1-run.sh sha256 818d10b6a5b48983
+lk1-g1-report.py sha256 7a9e3e0f3c92ce26
+app debug dylib sha256 db940d62e3263f1c
+apk sha256 aba6d31239df6765
+capturing to lt1-*-20261204-230244.log for 25 min (status: lt1-ios-20261204-230244.status)
+capture stamp 20261204-230244
+adb install -r rc=0
+devicectl install (update) rc=0
+G1 run start 23:03:03
+g1 run exit=0 23:12:21
+report exit=1
+run done

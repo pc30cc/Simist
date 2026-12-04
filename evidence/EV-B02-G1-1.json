@@ -1,0 +1,48 @@
+{
+ "evidence_id": "EV-B02-G1-1",
+ "requirement_ids": [
+  "G1 (docs/GATES.md, open item 1: a pairing by a person by QR and an unpair on the current build)",
+  "B02",
+  "ADR-0007 revision 2 (QR only)",
+  "LINK.md 5.1 (session lifetime and renewal, D19 item 4)",
+  "DECISIONS D15, D16, D19"
+ ],
+ "status": "Run report (lk1-g1-report.py, default windows): FAIL (P0, P1, P4). The product behaved as expected in every case; the failures are of the measurement: (1) the person scanned 6.4 s after the iPhone's launch, before the run script's fixed 10 s wait ended, so the pairing was counted in P0 and P1 waited 180 s for nothing (script defect, fixed in c3b0da4); (2) four consecutive iPhone lines at P4's launch, including 'session lifetime 60000 ms (debug argument)', are missing from the capture. With --p1-at-scan (P1 cut at the iPhone's first PAIRING line; expectations unchanged): P0, P1, P2, P3, P5 PASS; P4 FAIL on that one log-line check only (three renewals at ages 61 325 / 61 432 / 61 691 ms, impossible with the default one-hour lifetime; P4 passed every check on the same build in TEST_RESULTS #140). Leak check 0.",
+ "scope_warning": "Debug builds of ab6f0c7 driven by debug-only intent extras and launch arguments (gateway unpair and open window; iPhone unpair, replay probe, 60 s session lifetime). The QR was read by the iPhone's camera held by the owner; nobody pressed a confirmation button (none exists). The six-digit handshake check of PAIRING.md section 6 is replaced by the pseudonym 000001 in the excerpts (one distinct value, equal on both phones).",
+ "source_commits": {
+  "ios": "ab6f0c7 (SimCompanion.debug.dylib sha256 prefix db940d62e3263f1c, TEST_RESULTS #140's build, installed again as an update)",
+  "android": "ab6f0c7 (APK sha256 prefix aba6d31239df6765, installed again with adb install -r)",
+  "scripts": "capture-lt1.sh (e274f763), lk1-g1-run.sh (818d10b6, the version before c3b0da4), lk1-g1-report.py (7a9e3e0f on the Mac: FAIL); both reports in this folder made in the container from the excerpts by lk1-g1-report.py at c3b0da4 (6cc13ac5), default and --p1-at-scan, the same per-case results as on the Mac"
+ },
+ "configuration_id": "gateway SM-A185N (Android 17, no SIM, USB power, gateway app on screen); companion iPhone17,2 (iOS 27.2.1, USB to the Mac, app on screen); the owner at the phones for the scan, then hands off",
+ "environment_kind": "physical",
+ "window": "2026-12-04 23:03:03 to 23:12:21 (Mac clock; device clocks about +-0.1 s)",
+ "procedure": "Mac orchestrator run-g1full-ab6f0c7.sh: runs only if the gateway shows our app; capture-lt1.sh 25; both apps installed as updates; lk1-g1-run.sh (P0-P5 in its header); report. Screens never locked (isKeyguardShowing=false at 23:03:03.257 and 23:12:21.519).",
+ "observed": {
+  "P0_unpair": "Gateway restarted with unpair and open: PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION) 23:03:07.409, window OPEN 23:03:07.412. iPhone relaunched with its unpair 23:03:11.2: PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION) 23:03:11.484, 'not started: pairing REVOKED' 23:03:11.484; no session.",
+  "P1_person_pairs_by_QR": "The owner scanned the gateway's QR with the iPhone's camera: iPhone REVOKED -> PENDING_LOCAL_CONSENT 23:03:15.951; Noise PAIRING as initiator 23:03:17.596 (gateway responder 23:03:17.703); window CONSUMED 23:03:17.766; both READY authenticated (gateway 23:03:17.856, iPhone 23:03:17.878, 1 913 ms after its start); both PENDING_LOCAL_CONSENT -> PAIRED (ERASE_ATTEMPT, PERSIST_PEER) with no button (iPhone 23:03:17.878, gateway 23:03:17.915, 149 ms after the consumption); handshake check equal. The run script's 'P1 start' came at 23:03:21.259, 3.4 s later, and its wait ended with 'no PAIRED within 180 s' (23:06:21.801).",
+  "P2_restart": "PASS. Both restarted from stored trust: RECONNECT, READY authenticated (iPhone 1 874 ms), no key unreadable, nothing stored or forgotten.",
+  "P3_replay": "PASS. The iPhone re-sent its last sealed record (77 B, control) 23:07:53.111; the gateway refused it ('record failed authentication' 23:07:53.153), registered its GATT service again 23:07:53.168; the iPhone logged BLE FAILED (gateway service invalidated) 23:07:53.200 and was READY in a new authenticated session at 23:07:55.694 (2.5 s after the refusal); no Pong answered twice.",
+  "P4_renewal": "Three renewals at ages 61 325, 61 432, 61 691 ms; the gateway logged peer closed: CLOSE_REASON_SHUTDOWN at each (3 of 3: 23:09:34.079, 23:10:37.739, 23:11:42.238); each a new authenticated READY on the iPhone in 2 217, 2 767, 2 479 ms; RECONNECT only; nothing stored or forgotten. Report check 'the debug lifetime was used (60 000 ms)' FAIL: the line is not in the capture (with three other lines of the app's start: 'start: session', 'DISCONNECTED -> DISCOVERING', 'BLE WAITING_FOR_BLUETOOTH').",
+  "P5_default_lifetime": "PASS. READY authenticated in 2 038 ms, no lifetime argument, no renewal, RECONNECT only.",
+  "phones_after": "Paired with each other by the owner's scan of this run; the iPhone's last process in a session."
+ },
+ "limitations": [
+  "The run's own report is FAIL; the --p1-at-scan report is a re-cut of the same logs with unchanged expectations, made after the run (c3b0da4). The fixed run script starts P1 once the iPhone has logged 'not started'; it has not run on the phones yet.",
+  "P4's lifetime-argument line is missing from the iPhone capture (a gap of four consecutive lines at the app's start); the iPhone capture's status shows no relay restart. The Android logcat stream was restarted twice during P4 (23:08:51, 23:09:13); repeated lines are counted once.",
+  "One support pair; debug builds; USB power; screens on (owner's instruction).",
+  "Backup, same-phone restore and new-phone transfer were not part of this run (reported separately)."
+ ],
+ "artifacts": [
+  "evidence/EV-B02-G1-1/android-logcat.txt (sha256 94d4dab06798cbcb9374ee8c1e2bdfcd70e312e9edfc37f5fb57330ee4e231d5; SCLinkTest lines 23:02:40-23:12:30, 229 lines, repeated lines removed, the handshake check pseudonymized)",
+  "evidence/EV-B02-G1-1/ios-syslog.txt (sha256 b73060926bff2aaf588831e6842af8f36953f9ff98df675d047c812108183995; LK1 lines 23:02:47-23:12:30, 353 lines, process names removed, the handshake check pseudonymized)",
+  "evidence/EV-B02-G1-1/mac-g1-actions.txt (sha256 a0f6319002063ad59dbb5c3d2c9693603724d3416f380a5d6ce13f922eed5ce4; 22 lines, as on the Mac)",
+  "evidence/EV-B02-G1-1/mac-run-status.txt (sha256 c8d0481e44501afb766299f9e52ed12fda717b9d153c5cbcd99d3eb47c1a62d6)",
+  "evidence/EV-B02-G1-1/capture-status.txt (sha256 82585ef522810208b9aac4be3a92f4fb770cdc0cce9d5540da09f3c68cd1fbcf; copied while the capture was still running)",
+  "evidence/EV-B02-G1-1/g1-report-default.json (sha256 9d604134517ae55b53506dffda05e2e97a114232b0d5e8dee885e8874ca4c17b; FAIL: P0, P1, P4)",
+  "evidence/EV-B02-G1-1/g1-report-p1-at-scan.json (sha256 a0c893ba820286410aec01547d5e3e4088115c5867dff1fc9f4e7fb9b3ca06b5; FAIL: P4's lifetime-line check only)"
+ ],
+ "hash_parity": "Moved from the Mac as one tar.xz (sha256 05450044403ac14e2ddd266aa08d54cbdda15b4a7474d127e0a4dddc92faf65b on both sides, 8 653 bytes of base64); the five text files carry the hashes the Mac printed.",
+ "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids, key material or QR text (scanned for 32+ hex digit runs, MAC-address and UUID patterns, 'SCPB', home paths and host names: none). The handshake check is a pseudonym. No screenshot was taken.",
+ "operator": "Claude Code session via Desktop Commander on the owner's Mac; the owner scanned the QR and then kept hands off"
+}
