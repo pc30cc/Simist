@@ -35,6 +35,9 @@ private func key(_ seed: Int) -> [UInt8] { (0..<32).map { UInt8(truncatingIfNeed
             with { $0[2] = 0 }, with { $0[2] = 3 }, with { $0[2] = 0x81 },
             with { for i in 3..<35 { $0[i] = 0 } }, with { for i in 35..<67 { $0[i] = 0 } }, with { for i in 67..<99 { $0[i] = 0 } },
             { var b = Array(good.prefix(67)); b[2] = 1; return b }(),
+            // An unpinned record whose only fault is a reserved flag bit: refused on the flags, not on the length.
+            { var b = Array(good.prefix(67)); b[2] = 2; return b }(),
+            { var b = Array(good.prefix(67)); b[2] = 0x80; return b }(),
         ]
         for (i, b) in bad.enumerated() { #expect(TrustRecord.decode(b) == nil, "case \(i)") }
     }

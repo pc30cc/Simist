@@ -52,6 +52,9 @@ class TrustAndPairingFlowTest {
             good.copyOf().also { it.fill(0, 35, 67) }, // zero public key
             good.copyOf().also { it.fill(0, 67, 99) }, // zero peer key
             good.copyOf(67).also { it[2] = 1 }, // says peer, has none
+            // An unpinned record whose only fault is a reserved flag bit: refused on the flags, not on the length.
+            good.copyOf(67).also { it[2] = 2 },
+            good.copyOf(67).also { it[2] = 0x80.toByte() },
         )
         for ((i, b) in bad.withIndex()) assertNull(TrustRecord.decode(b), "case $i")
     }
