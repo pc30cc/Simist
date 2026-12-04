@@ -37,7 +37,11 @@ let package = Package(
         // TEST_RESULTS #148); config/config.h and include/copus_shim.h are ours. Builds on Linux and in Xcode. WS-A, FRAMING.md 7.4.
         .target(name: "COpus", path: "Sources/COpus", exclude: ["COPYING", ".gitattributes"], publicHeadersPath: "include",
                 cSettings: [.headerSearchPath("config"), .headerSearchPath("celt"), .headerSearchPath("silk"),
-                            .headerSearchPath("silk/float"), .headerSearchPath("src"), .define("HAVE_CONFIG_H")],
+                            .headerSearchPath("silk/float"), .headerSearchPath("src"), .define("HAVE_CONFIG_H"),
+                            // Optimised in every configuration: the Debug app installed on the phones would otherwise
+                            // run libopus at -Onone ("opus will be very slow", TEST_RESULTS #150), too slow for a call's
+                            // 20 ms frames. Allowed because this package is local (never resolved as a dependency).
+                            .unsafeFlags(["-O2"])],
                 linkerSettings: [.linkedLibrary("m", .when(platforms: [.linux]))]),
         // The companion's media path (WS-A): MF1 frames, jitter buffer, Opus on libopus, the call media pipeline.
         // Platform audio (AVAudioEngine, AVAudioSession) is in App/SimCompanion/Audio, built only by Xcode.
