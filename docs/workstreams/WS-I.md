@@ -5,7 +5,7 @@
   device.
 - **Status words:** the `SimCompanionPhone` target is **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only**
   (Linux, Swift 6.3.3). The App code (`App/SimCompanion/Calls/**`, `Messages/**`, the hooks) is **IMPLEMENTED** and
-  **BUILD_VERIFIED only by the branch CI's iOS simulator build** (see §4); never run. **Nothing is DEVICE_VERIFIED.
+  **BUILD_VERIFIED by the branch CI's iOS simulator build** (§4); never run. **Nothing is DEVICE_VERIFIED.
   G2-CONTROL and G2-MEDIA are untouched; call audio is not built (WS-A).**
 
 ## 1. What was built
@@ -17,12 +17,12 @@
 | `DeliveryStatus`: operation phase → sending / accepted / submitted / sent (reported) / delivered (reported) / partial / failed / not sent / outcome unknown; rows without an operation from the gateway's box. Never "success", an unknown outcome never shown as sent | same | IMPLEMENTED, AUTOMATED_TEST_VERIFIED |
 | `CallKitPlanner`: `call_ref` ↔ CallKit UUID; which calls CallKit sees; CallKit actions → commands; end reasons; session loss | same | IMPLEMENTED, AUTOMATED_TEST_VERIFIED |
 | `SyncPacer`: one `sync_request` per dataset in flight, 15 s time-out, at most 20 automatic pages per session and dataset ("load more" resets) | same | IMPLEMENTED, AUTOMATED_TEST_VERIFIED |
-| `CallController` (CXProvider + CXCallController): executes the planner's steps; `CXStartCallAction` → `call_dial`; answer / end / hold / DTMF from the CallKit UI → commands; mute and grouping refused; **audio hook** `CallAudioHook` called from `provider(_:didActivate:)` / `didDeactivate` (no engine: WS-A) | `apps/ios/App/SimCompanion/Calls/CallController.swift` | IMPLEMENTED, BUILD (CI) |
-| `PhoneCenter` (@MainActor, @Observable): sees every gateway envelope before the client (store, ENDED causes for CallKit, page arrivals), every change of the client (CallKit steps, sync), dial / act / send / USSD for the screens | `Calls/PhoneCenter.swift` | IMPLEMENTED, BUILD (CI) |
-| `LocalNotifier` (UNUserNotificationCenter): received SMS and missed calls; asks permission when the phone or messages screen opens; shown in the foreground too | `Messages/LocalNotifier.swift` | IMPLEMENTED, BUILD (CI) |
-| Screens (development quality, D17 later): phone (dialer with SIM choice, live calls, missed calls, call log), in-call (actions the gateway offers now, keypad), USSD sheet, messages (conversations, thread with delivery state, compose with parts counter, new message) | `Calls/PhoneView.swift`, `InCallView.swift`, `UssdSheet.swift`, `Messages/MessagesView.swift` | IMPLEMENTED, BUILD (CI) |
+| `CallController` (CXProvider + CXCallController): executes the planner's steps; `CXStartCallAction` → `call_dial`; answer / end / hold / DTMF from the CallKit UI → commands; mute and grouping refused; **audio hook** `CallAudioHook` called from `provider(_:didActivate:)` / `didDeactivate` (no engine: WS-A) | `apps/ios/App/SimCompanion/Calls/CallController.swift` | IMPLEMENTED, BUILD_VERIFIED (CI simulator) |
+| `PhoneCenter` (@MainActor, @Observable): sees every gateway envelope before the client (store, ENDED causes for CallKit, page arrivals), every change of the client (CallKit steps, sync), dial / act / send / USSD for the screens | `Calls/PhoneCenter.swift` | IMPLEMENTED, BUILD_VERIFIED (CI simulator) |
+| `LocalNotifier` (UNUserNotificationCenter): received SMS and missed calls; asks permission when the phone or messages screen opens; shown in the foreground too | `Messages/LocalNotifier.swift` | IMPLEMENTED, BUILD_VERIFIED (CI simulator) |
+| Screens (development quality, D17 later): phone (dialer with SIM choice, live calls, missed calls, call log), in-call (actions the gateway offers now, keypad), USSD sheet, messages (conversations, thread with delivery state, compose with parts counter, new message) | `Calls/PhoneView.swift`, `InCallView.swift`, `UssdSheet.swift`, `Messages/MessagesView.swift` | IMPLEMENTED, BUILD_VERIFIED (CI simulator) |
 | Strings: 77 `calls.` / `messages.` keys in en and fa | `App/SimCompanion/{en,fa}.lproj/Localizable.strings` | IMPLEMENTED (key parity checked by a script, §3) |
-| Hooks (smallest change): `LinkSessionModel.phone` (lazy), `phone.observe(e)` before `commands.receive(e)`, `phone.commandsChanged()` in the client's `onChange`, `phone.clear()` in `unpair()`; two links in `LinkSessionView`; `SimCompanionPhone` product in `project.yml` | `Link/LinkSessionModel.swift`, `Link/LinkSessionView.swift`, `apps/ios/project.yml`, `apps/ios/Package.swift` | IMPLEMENTED, BUILD (CI) |
+| Hooks (smallest change): `LinkSessionModel.phone` (lazy), `phone.observe(e)` before `commands.receive(e)`, `phone.commandsChanged()` in the client's `onChange`, `phone.clear()` in `unpair()`; two links in `LinkSessionView`; `SimCompanionPhone` product in `project.yml` | `Link/LinkSessionModel.swift`, `Link/LinkSessionView.swift`, `apps/ios/project.yml`, `apps/ios/Package.swift` | IMPLEMENTED, BUILD_VERIFIED (CI simulator) |
 
 No change to `SimCompanionCommands`, `packages/**`, Android, the link driver, authenticator, pairing or transports.
 No Info.plist key was needed (CallKit and local notifications need none; **no `voip` background mode, no PushKit**).
@@ -114,7 +114,8 @@ the end are shown from the operation; no interactive menus; the code and the ans
 | 4 | `swift build --build-tests` | work | first: compile errors in my tests (non-Sendable global closure; internal memberwise inits used from tests); fixed (public inits, a function instead of a global closure) |
 | 5 | `swift test --filter SimCompanionPhoneTests` | work | 45 tests in 7 suites passed; after adding "answered on the Android phone": 1 test failed (my hold test had not answered in CallKit first — the new rule correctly ended it), test fixed → **46 tests in 7 suites passed** |
 | 6 | `swift test` (all of `apps/ios`) | `55e01e1` | **255 tests in 31 suites passed** (209 before + 46 WS-I) |
-| 7 | `scripts/test-protocol.sh` | `55e01e1` | **exit 3 (BLOCKED)**: vectors fresh (framing 39, envelope 114/120, negotiation 25, pairing, catalogue 229, mappers 23/28, stream framing); Gradle could not resolve the plugin `com.google.protobuf` 0.10.1 from the plugin portal in this container (network), so Kotlin did not run and protoc was not fetched → differential BLOCKED; Swift 255 tests passed |
+| 7a | `scripts/test-protocol.sh` | `55e01e1` | first two runs **exit 3 (BLOCKED)**: vectors fresh (framing 39, envelope 114/120, negotiation 25, pairing, catalogue 229, mappers 23/28, stream framing); Gradle could not resolve the plugin `com.google.protobuf` 0.10.1 from the plugin portal in this container (network), so Kotlin did not run and protoc was not fetched → differential BLOCKED; Swift 255 tests passed. `./gradlew :protocol:help --info` showed the cause: Maven Central HTTP 429 (as WS-C saw) |
+| 7b | same, retried in a loop (60 s apart) | `55e01e1` | **exit 0** on the next attempt: vectors fresh; Kotlin `:protocol` + `:core` passed; Swift generated code up to date; Swift 255 tests passed; differential 4017 checks, 0 failures, 332/332 byte-identical (informational) |
 | 8 | key-parity script (Python): every `calls.`/`messages.` key used in App and SimCompanionPhone defined in en and fa; en and fa key sets equal | `55e01e1` | 77 keys used, 0 missing; 147 keys in each file, no duplicates |
 
 (#9 onward: see §4.)
@@ -123,7 +124,10 @@ the end are shown from the operation; no interactive menus; the code and the ans
 
 | Run | Commit | Result |
 |---|---|---|
-| (filled in below) | | |
+| 47417365744 (`ci`, push) | `55e01e1` (all code of this branch) | **success**, all three jobs: "iOS xcframework, Swift tests on macOS, simulator build" (macOS: 255 Swift tests passed; `scripts/build-ios.sh simulator debug` → `** BUILD SUCCEEDED **`, the log lists `PhoneCenter.swift`, `CallController.swift`, `MessagesView.swift` among the compiled files, no warning in `Calls/` or `Messages/`); "Android debug build, unit tests, lint"; "host tests" |
+
+So the App code is **BUILD_VERIFIED (simulator, Debug, unsigned, CI)**; it has never run. Later commits change only this
+record (docs are ignored by the CI trigger).
 
 ## 5. Not run, and why
 - Anything on a phone (D15): CallKit ringing, notifications, the screens, a real SMS or call. Host tests and the
