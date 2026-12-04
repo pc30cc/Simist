@@ -1,0 +1,25 @@
+Dec  4 10:47:49.480243 <Notice>: DIAG1 facts ios=27.2 bt_auth=notDetermined bt_power=notObserved simulator=false
+Dec  4 10:47:49.480259 <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=bluetooth_not_yet_requested
+Dec  4 10:47:49.480288 <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=bluetooth_not_yet_requested
+Dec  4 10:47:49.480290 <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480293 <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480295 <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480297 <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480299 <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480343 <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480372 <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480380 <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480399 <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480407 <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480413 <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480418 <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480423 <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=bluetooth_not_yet_requested
+Dec  4 10:47:49.480429 <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=bluetooth_not_yet_requested
+Dec  4 10:47:49.480434 <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=bluetooth_not_yet_requested
+Dec  4 10:47:49.480439 <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=bluetooth_not_yet_requested,requires_accessorysetupkit_eligibility_unknown
+Dec  4 10:47:49.480444 <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 10:47:49.480448 <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 10:47:49.480453 <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 10:47:49.480458 <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=bluetooth_not_yet_requested
+Dec  4 10:47:49.480463 <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 10:47:49.480467 <Notice>: DIAG1 rows=23

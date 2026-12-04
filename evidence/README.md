@@ -3,10 +3,13 @@
 Sanitized execution evidence only. Device evidence uses the spec §30 JSON format (`EV-*.json`).
 Device records so far:
 - `EV-DIAG-001-android-1.json` (DEVICE_VERIFIED, diagnostics build only);
-- `EV-DIAG-001-ios-1.json` (BLOCKED);
-- `EV-LAB-001-H1-android-1.json` (DEVICE_VERIFIED: shell-uid permission grants only).
+- `EV-DIAG-001-ios-1.json` (BLOCKED: no install possible then);
+- `EV-DIAG-001-ios-2.json` (FAIL: stale Bluetooth state on the Diagnostics screen; fixed, re-check pending);
+- `EV-LAB-001-H1-android-1.json` (DEVICE_VERIFIED: shell-uid permission grants only);
+- `EV-B03-LT1-1.json`, `EV-B03-LT1-2.json` (LT1 BLE link test PASS, transport only; the second also records the
+  gateway freeze defect and its fix). Each has a folder with the hashed, sanitized log excerpts.
 
-Neither is G1/G2 evidence.
+None of these is G1/G2 evidence.
 
 `host/<date>-<commit>/` holds machine-readable **host** (Linux container) results produced by
 `scripts/host-evidence.sh` and `scripts/mutation-smoke.sh`:

@@ -1,0 +1,26 @@
+{
+  "evidence_id": "EV-DIAG-001-ios-2",
+  "requirement_ids": ["DIAG-001 (iOS)", "A04"],
+  "status": "FAIL (defect found and fixed); re-observation with the fixed build pending",
+  "source_commit": "e062fb5 (observed); fix c781e6e",
+  "build_ids": {
+    "observed": "signed Debug ipa sha256 451f17f96308520fec5e60606d6bc883160f84d7a4624f8ebad87f031c2ec92a",
+    "fixed": "signed Debug ipa sha256 9d5bc582fc3a126c4620405f47fd27726dde7023b2447c7d19807044b65f102c, installed 2026-12-04 ~10:53 (InstallComplete, verify: SignerIdentity present)"
+  },
+  "configuration_id": "iPhone19,7, iOS 27.2.1; Diagnostics tab opened by the owner",
+  "environment_kind": "physical",
+  "expected": "23 rows. Rows owned by the gateway: NOT_APPLICABLE_ON_THIS_DEVICE, finding evaluated_by_android_gateway. Bluetooth rows: NOT_IMPLEMENTED with the finding that matches the CURRENT Bluetooth authorization (none when allowed). IOS_FORCE_QUIT_RECOVERY adds requires_accessorysetupkit_eligibility_unknown.",
+  "observed": {
+    "time": "10:47:49 (device clock)",
+    "facts": "ios=27.2 bt_auth=notDetermined bt_power=notObserved simulator=false",
+    "rows": "23 rows; 13 gateway-owned rows as expected; 7 Bluetooth rows NOT_IMPLEMENTED with bluetooth_not_yet_requested; AIRPODS_ROUTE, LOCAL_WIFI, WIFI_AWARE NOT_IMPLEMENTED without findings",
+    "contradiction": "the same app had been allowed Bluetooth about 87 s earlier (LT1 left WAITING_FOR_BLUETOOTH at 10:46:22.579 and completed two runs, EV-B03-LT1-1)"
+  },
+  "root_cause": "DiagnosticsView read the platform facts once, as the @State initial value; the TabView builds that view at launch (10:46:20), before the Bluetooth alert was answered, and onAppear logged the stale snapshot",
+  "fix": "c781e6e: facts are re-read on appear, on pull-to-refresh and when the app becomes active; the DIAG1 line names the trigger. Host test IOSCapabilityEvaluatorTests.bluetoothFindingFollowsTheCurrentAuthorization",
+  "artifacts": [
+    "evidence/EV-DIAG-001-ios-2/run1-stale-snapshot.txt (sha256 ab6d1acc346a5914ccb93fbf499e63bc65042310da8602e1d5d92d8eb3dfc6cc; DIAG1 lines, process name removed)"
+  ],
+  "privacy": "OS version, Bluetooth states and capability keys only.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac; the owner opened the tab"
+}

@@ -1,0 +1,51 @@
+{
+  "evidence_id": "EV-B03-LT1-2",
+  "requirement_ids": ["B03", "B04 (gateway in the background)", "LT1 (packages/protocol/LINK.md section 8)"],
+  "status": "PASS run 3 (transport only); DEFECT FOUND and fixed: gateway frozen in the background; fix verified for process state, background disconnect delivery not yet observed",
+  "scope_warning": "UNAUTHENTICATED GATT link with synthetic data. Transport and process-lifecycle evidence for B03/B04 only; NOT G1 evidence.",
+  "source_commits": {
+    "freeze_observed_with": "e062fb5 (gateway APK sha256 c553c4fe..., as EV-B03-LT1-1)",
+    "fix": "04e9cf8 (LinkTestService, foreground service type connectedDevice)",
+    "ios_run_3": "c781e6e (ipa sha256 9d5bc582fc3a126c4620405f47fd27726dde7023b2447c7d19807044b65f102c)",
+    "android_run_3": "04e9cf8 (APK 35 251 018 bytes, sha256 1bd3940fbfd9c23f3397dd7fac3cdfeea4c3a8338109c487a57add693628aa51, Mac debug key)"
+  },
+  "configuration_id": "as EV-B03-LT1-1: gateway SM-A185N (Android 17 / API 37), companion iPhone19,7 (iOS 27.2.1), on one desk next to the Mac",
+  "environment_kind": "physical",
+  "observed": {
+    "freeze_defect": {
+      "trigger": "installing the fixed iOS build closed the iPhone app while it was still connected to the gateway (session 2 of EV-B03-LT1-1)",
+      "bluetooth_stack": "LE ACL disconnected at 10:53:18.981, reason 0x13 REMOTE_USER_TERMINATED_CONNECTION (dumpsys bluetooth_manager; addresses not recorded)",
+      "gateway_app": "no log line; the app was not on screen: process cached (oom_adj 900, procState LAST) and cgroup.freeze = 1",
+      "after_unfreeze": "am start brought the app to the front at 10:54:29; the queued callbacks then arrived: notifications disabled 10:54:29.121, central disconnected 10:54:29.132, advertising 10:54:29.377",
+      "impact": "disconnect delivered 70 s late; the gateway did not advertise in between, so no iPhone could reconnect",
+      "cause": "Android's cached apps freezer: the GATT server lived in an ordinary app process with no foreground service"
+    },
+    "fix_check": {
+      "install": "adb install -r Success; BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT, POST_NOTIFICATIONS granted (POST_NOTIFICATIONS by pm grant)",
+      "service": "dumpsys activity services: LinkTestService isForeground=true, types=0x00000010 (connectedDevice), ongoing notification on channel link_test; am_foreground_service_start 10:59:22.771",
+      "background": "Home key at 11:00:25 (activity stopped 11:00:26.585). At 11:01:02, 11:01:26 and 11:02:17: procState FGS, cached=false, oom_adj 50-200, cgroup.freeze = 0, link still up",
+      "not_yet_observed": "a disconnect and reconnect while the gateway is in the background"
+    },
+    "run_3": {
+      "builds": "iOS c781e6e, Android 04e9cf8; gateway in the foreground during this run",
+      "sequence": "iPhone app opened by hand, SCANNING from 10:59:07.519; the gateway app was opened by hand and its link test started at 10:59:22.773; advertising 22.862; CONNECTING 22.845 (RSSI -49 dBm); READY 24.478 (1.6 s after the gateway started advertising)",
+      "att_mtu": 517,
+      "unit_bytes": 512,
+      "result": "PASS 13/13, 90 031 bytes each way, probe 3.40 s",
+      "gateway_echoed": "28 records / 90 031 bytes (session 1 of the new process)",
+      "small_record_round_trip_ms": "59.4 to 64.1 (1 to 1 000 B)",
+      "largest_record": "65 536 B round trip 2 010.8 ms (63.66 KiB/s, both directions counted)"
+    }
+  },
+  "limitations": [
+    "Unauthenticated; synthetic data; one desk; foreground run only for run 3.",
+    "The background check covers process state (not frozen, foreground-service priority) for about 2 minutes; delivery of a disconnect and a new session while in the background is not yet observed.",
+    "pid values in the logs are process ids of our own app, not device identifiers."
+  ],
+  "artifacts": [
+    "evidence/EV-B03-LT1-2/android-logcat.txt (sha256 86738f4a5918331457040bd135b1e3dac1272c5acdba2b927762e437b546c16e; SCLinkTest tag, 10:47 onward)",
+    "evidence/EV-B03-LT1-2/ios-syslog.txt (sha256 e91ab508a7e50fc685f4e928c5048cb609c98023c1c27cb1bd7a8b8d6b5c41bb; LT1 lines from 10:55 onward, process name removed)"
+  ],
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs or team ids. Payloads are deterministic synthetic bytes.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac; the owner opened both apps and started the link test"
+}
