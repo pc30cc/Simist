@@ -21,6 +21,13 @@ git -C "$ROOT" worktree add --detach "$WT" "$head" >/dev/null 2>&1
 SWIFT_SCRATCH="$ROOT/build/mutation/swift-scratch"   # outside the worktree, reused between runs
 kotlin_suite() { ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test >/dev/null 2>&1 ); }
 swift_suite()  { ( cd "$WT/apps/ios" && "$SW" test --scratch-path "$SWIFT_SCRATCH" >/dev/null 2>&1 ); }
+# The gateway router's JVM tests (WS-C) need the Android SDK (`:app`); without it the R entries are BLOCKED.
+SDK=$(android_sdk_dir || true)
+app_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*CommandRouterTest*' >/dev/null 2>&1 )
+}
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 
 # id | file | exact text | replacement | suite
@@ -115,17 +122,30 @@ MUTATIONS=(
   "K25|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|c.number.isNotEmpty() && c.presentationValue != PRESENTATION_ALLOWED -> \"\$p.number\"|false -> \"\$p.number\"|kotlin_suite"
   "S28|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if !c.number.isEmpty && c.presentation.rawValue != presentationAllowed { return \"\\(p).number\" }||swift_suite"
   "P7|packages/test-vectors/generator/catalogue_reference.py|if c[\"number\"] and c[\"presentation\"] != PRESENTATION_ALLOWED:|if False:|vector_check"
+  # WS-C gateway command router (gateway/command): freshness on the session clock ...
+  "R1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|return nowSessionMs <= sentSessionMs + ttl + toleranceMs|return true|app_suite"
+  "R2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|if (sentSessionMs > nowSessionMs + toleranceMs) return false||app_suite"
+  # ... authorization: commands without an authenticated session, without a pairing, or in the old epoch ...
+  "R3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (!ready || !authenticated || minor < CATALOGUE_MINOR) return null|if (!ready || minor < CATALOGUE_MINOR) return null|app_suite"
+  "R4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|epochs.revoke()|return epochs.current(\"no-pairing\")|app_suite"
+  "R5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|pairingConfirmedPending = true|pairingConfirmedPending = false|app_suite"
+  "R6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|(it.key.peerId != ctx.peerId |(false |app_suite"
+  # WS-C iPhone client: an operation is never sent again by itself (after a deadline, after a reconnect).
+  "C1|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|operations[id]?.phase = .noAnswer|operations[id]?.phase = .noAnswer; if let b = bodies[id] { _ = send?({ e in e.operationID = id; e.body = b.body }) }|swift_suite"
+  "C2|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|if connected { needsSync = [.sms, .callLog, .contacts] }|if connected { needsSync = [.sms, .callLog, .contacts]; for id in order { if let b = bodies[id] { _ = send { e in e.operationID = id; e.body = b.body } } } }|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check; do
+for s in kotlin_suite swift_suite vector_check app_suite; do
+  if [[ $s == app_suite && -z "$SDK" ]]; then say "   app_suite: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
 
 results=()
 status=0
+blocked_any=false
 for m in "${MUTATIONS[@]}"; do
   IFS='|' read -r id file from to suite <<<"$m"
   n=$(grep -cF -- "$from" "$WT/$file" || true)
@@ -138,6 +158,12 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
+  if [[ $suite == app_suite && -z "$SDK" ]]; then
+    git -C "$WT" checkout -q -- "$file"
+    say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
+    results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")
+    continue
+  fi
   if $suite; then caught=false; status=$EXIT_FAIL; else caught=true; fi
   git -C "$WT" checkout -q -- "$file"
   if [[ -z "$(git -C "$WT" status --porcelain=v1 --untracked-files=no)" ]]; then reverted=true; else reverted=false; status=$EXIT_FAIL; fi
@@ -154,4 +180,5 @@ main_untouched=$([[ "$before" == "$after" ]] && echo true || echo false)
 } | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin), indent=1))' > "$OUT"
 say "main working tree unchanged: $main_untouched"
 say "result: $OUT"
+[[ $status == 0 && $blocked_any == true ]] && status=$EXIT_BLOCKED
 exit $status

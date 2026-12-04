@@ -610,6 +610,21 @@ class CommandRouterTest {
         assertEquals("a new operation runs", 2, smsSent.size)
     }
 
+    @Test fun aRepairingWithoutAnObservedUnpairStillStartsANewEpoch() {
+        ready()
+        router.onEnvelope(smsSend(op(40)))
+        assertEquals(1, smsSent.size)
+        // The same iPhone pairs again (a PAIRING session reached key confirmation); the router never saw "no pairing".
+        router.onLinkState(LinkState.RECONNECTING)
+        router.onLinkState(LinkState.NEGOTIATING)
+        router.onPairingConfirmed()
+        router.onLinkState(LinkState.READY)
+        router.onReady(1, 66_560, true)
+        router.onEnvelope(smsSend(op(40)))
+        assertEquals("not sent again", 1, smsSent.size)
+        assertEquals(ErrorCode.ERROR_CODE_PEER_UNPAIRED, errors().last().code)
+    }
+
     @Test fun aNewPairingStartsANewEpochEvenForTheSameKey() {
         val e1 = epochs.current("k")
         assertEquals(e1, epochs.current("k"))
