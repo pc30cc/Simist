@@ -8,7 +8,7 @@ import AVFoundation
 enum CallAudioSession {
     /// playAndRecord + voiceChat (the system's voice processing and call routing), Bluetooth HFP allowed.
     static func configureForCall(_ session: AVAudioSession = .sharedInstance()) throws {
-        try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
+        try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
         // 10 ms I/O keeps the capture chunks below one 20 ms media frame; the system may choose otherwise.
         try session.setPreferredIOBufferDuration(0.01)
     }

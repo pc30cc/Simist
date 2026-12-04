@@ -102,7 +102,10 @@ final class CallAudioEngine: @unchecked Sendable {
         if configObserver == nil {
             configObserver = NotificationCenter.default.addObserver(
                 forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil
-            ) { [weak self] _ in self?.queue.async { self?.restartAfterConfigurationChange() } }
+            ) { [weak self] _ in
+                guard let engine = self else { return }
+                engine.queue.async { [weak engine] in engine?.restartAfterConfigurationChange() }
+            }
         }
     }
 
