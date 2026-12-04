@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -15,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -26,7 +28,11 @@ import androidx.compose.ui.unit.dp
 import com.example.simcompanion.gateway.R
 import com.example.simcompanion.gateway.link.LinkTestController
 import com.example.simcompanion.gateway.pairing.GatewayPairing
+import com.example.simcompanion.protocol.PairingState
 import kotlinx.coroutines.flow.StateFlow
+
+/** The pairing card's index in the list: title, notice, buttons, pairing. */
+private const val PAIRING_ITEM = 3
 
 /** The pairing card's actions (ADR-0007). */
 class PairingActions(
@@ -55,7 +61,15 @@ fun LinkTestScreen(
     val s by state.collectAsState()
     val p by pairing.collectAsState()
     val pairingUi = p?.ui?.collectAsState()?.value
+    val list = rememberLazyListState()
+    // While a QR or a code is shown, bring the pairing card into view.
+    LaunchedEffect(pairingUi?.state) {
+        if (pairingUi?.state == PairingState.PENDING_LOCAL_CONSENT || pairingUi?.state == PairingState.VERIFYING_PEER) {
+            list.animateScrollToItem(PAIRING_ITEM)
+        }
+    }
     LazyColumn(
+        state = list,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
