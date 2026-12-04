@@ -14,17 +14,26 @@ guard args.count == 2 else {
     FileHandle.standardError.write(Data("usage: qr-decode IMAGE.png\n".utf8))
     exit(2)
 }
+// Vision's model runtime writes its own diagnostics to stdout and stderr (seen on an Intel Mac: "E5RT encountered an
+// STL exception…", no newline), which would end up in the caller's variable in front of the QR text. Keep copies of
+// both, point the real descriptors at /dev/null while Vision runs, and write only our own output to the copies.
+let out = FileHandle(fileDescriptor: dup(STDOUT_FILENO), closeOnDealloc: true)
+let err = FileHandle(fileDescriptor: dup(STDERR_FILENO), closeOnDealloc: true)
+let devNull = open("/dev/null", O_WRONLY)
+dup2(devNull, STDOUT_FILENO)
+dup2(devNull, STDERR_FILENO)
+
 let request = VNDetectBarcodesRequest()
 request.symbologies = [.qr]
 do {
     try VNImageRequestHandler(url: URL(fileURLWithPath: args[1]), options: [:]).perform([request])
 } catch {
-    FileHandle.standardError.write(Data("qr-decode: the image could not be read\n".utf8))
+    err.write(Data("qr-decode: the image could not be read\n".utf8))
     exit(2)
 }
 for observation in request.results ?? [] {
     if let text = observation.payloadStringValue, text.hasPrefix("SCPB:") {
-        print(text)
+        out.write(Data((text + "\n").utf8))
         exit(0)
     }
 }

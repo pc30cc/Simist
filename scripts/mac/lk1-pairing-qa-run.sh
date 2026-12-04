@@ -91,13 +91,13 @@ read_qr() { # read_qr LABEL VAR: screenshot, decode, delete; up to three tries
     $ADB exec-out screencap -p > $TMP/s.png 2>/dev/null
     t=$($TMP/qr-decode $TMP/s.png 2>/dev/null); rc=$?
     rm -f $TMP/s.png
-    if (( rc == 0 && ${#t} == 124 )); then
+    if (( rc == 0 && ${#t} == 124 )) && [[ $t == SCPB:* ]]; then
       typeset -g $2=$t
       QRS+=(${t#SCPB:})
       act "$1 QR read from the gateway screen (try $i, 124 characters, not logged)"
       return 0
     fi
-    act "$1 QR not read (try $i, rc=$rc)"
+    act "$1 QR not read (try $i, rc=$rc, ${#t} characters)"
     sleep 3
   done
   typeset -g $2=""
