@@ -44,5 +44,7 @@ made the repository **public** ("ریپو پابلیک کردم").
 - Run 1 on 2628440 (TR #127): host and android success; ios-simulator failed at the x86_64 link of a generic simulator
   build (the xcframework has one simulator slice). Fixed in c500018 (`build-ios.sh` builds `ARCHS=$(uname -m)`).
 - Run 2 on c500018 (TR #128): all three jobs success (host 8 min 24 s, android 2 min 31 s, ios-simulator 8 min 15 s).
+- Run 3 on 6347b04 (TR #132): all three jobs success (host 5 min 37 s, android 2 min 6 s, ios-simulator 8 min 3 s);
+  the iOS app's key-lifetime and replay-probe changes compile.
 - Logs: once the repository was public, the job logs could be read with `gh api repos/pc30cc/Simist/actions/jobs/<id>/logs`
   from this session; results are recorded from those logs and the check-runs API.

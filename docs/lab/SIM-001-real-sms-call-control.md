@@ -43,7 +43,7 @@ ADR-0006, LAB-001) or G2-LIFECYCLE (background, lock screen, reboot), which are 
 | C1 | iPhone dials LINE-B through the gateway | LINE-B rings; the iPhone shows DIALING → ACTIVE when answered; end from the iPhone ends it on both phones |
 | C2 | LINE-B calls LINE-A | the iPhone shows the incoming call once; answer from the iPhone → ACTIVE on the gateway; end from LINE-B → ENDED on the iPhone |
 | C3 | LINE-B calls, rejected from the iPhone | LINE-B hears rejection or voicemail; call log entry on the gateway |
-| C4 | Missed call (LINE-B hangs up before answer) | one missed-call event on the iPhone |
+| C4 | Missed call (LINE-B hangs up before answer) | one missed-call event on the iPhone; this also shows that Telecom still delivers to `MissedCallReceiver` now that it requires `MODIFY_PHONE_STATE` of its sender (TR #133) |
 | C5 | DTMF from the iPhone during C1 (e.g. to LINE-B's voicemail menu, if it has one) | the gateway sends the tones; nothing else recorded |
 | C6 | Hold / end while the link renews | **with the debug lifetime of 60 s** (`-sc_session_max_age_ms 60000`), a call kept 3 minutes: no renewal while the call is active (D19 item 4); end works throughout; a renewal follows after the call ends |
 | C7 | Link drops during an active call | the call continues on the gateway (the phone stays usable); after reconnect the iPhone shows the call's real state and can end it |
