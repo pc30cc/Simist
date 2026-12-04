@@ -73,7 +73,10 @@ debug-fixture Noise run; no build has been distributed):
 Code reuse permitted by the owner (D18, 2026-12-04; docs/product/2tell-old-comparison.md). Files adapted from it
 carry a header naming the original file. The notice below must be kept in copies and shown on the apps' licences
 screen:
-- Tether 1.3.3 (via the owner's 2tell-old, commit b5998b5) — MIT:
+- Tether 1.3.3 (via the owner's 2tell-old, commit b5998b5; public Tether repository, commit d1f97d3, same code) — MIT.
+  iOS (WS-I): apps/ios/Sources/SimCompanionPhone/TetherPhoneFormat.swift, TetherNumberShape.swift,
+  TetherMessageText.swift, TetherTextTools.swift (from ios/TetherCore/Sources/TetherCore/{PhoneFormat,NumberShape,
+  MessageText,Util}.swift); BubbleShape and the rich-text rendering in apps/ios/App/SimCompanion/Messages/.
     MIT License
 
     Copyright (c) 2026 The Tether authors
