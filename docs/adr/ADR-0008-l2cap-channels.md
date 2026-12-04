@@ -1,6 +1,13 @@
 # ADR-0008 — L2CAP CoC channels next to the GATT control link
 
-- **Status:** PROPOSED (2026-12-04). Host-side design only; nothing of it runs on a phone yet.
+- **Status:** PROPOSED (2026-12-04). Nothing of it has run on a phone yet.
+  - Host pieces (WS-L): LS1, prologue, offer book/check, CHANNEL authenticator: AUTOMATED_TEST_VERIFIED on the host.
+  - Wiring (WS-W, `docs/workstreams/WS-W.md`): channel managers `L2capGatewayChannels` / `L2capCompanionChannels`
+    (Kotlin `:protocol`, Swift `SimCompanionProtocol`; every failure path of decisions 2-6 host-tested in both
+    languages), `l2cap_*` handled in both apps, `peripheral(_:didOpen:error:)` forwarded, a bound channel counted as
+    in use for renewal, no channel opened or kept while the iPhone app is in the background, a debug BULK probe and
+    `scripts/mac/lk1-l2cap-run.sh` / `lk1-l2cap-report.py` for the device evidence below. IMPLEMENTED; host parts
+    AUTOMATED_TEST_VERIFIED, Android app BUILD_VERIFIED, iOS app compiled by CI only. The device run is open.
 - **Context documents:** master spec §10 ("BLE L2CAP CoC", "CoreBluetooth"), §15, §20; `packages/protocol/LINK.md`
   sections 5.2 and 6; `packages/protocol/FRAMING.md` section 5; `packages/protocol/MESSAGES.md` section 5.7
   (`l2cap_offer`, `l2cap_bind`, `l2cap_release`, WS-P); `docs/product/2tell-old-comparison.md` (WS-L, verdict ADAPT
