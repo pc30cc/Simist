@@ -64,6 +64,9 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   `scripts/mac/lk1-ios-reinstall-run.sh APP APK` — iPhone reinstall run 2 (J0–J6: update, a person pairs by QR,
   uninstall/reinstall, the app's own install check; needs the owner), check with
   `scripts/mac/lk1-ios-reinstall-report.py LOG_DIR STAMP`.
+  `scripts/mac/lk1-g1-run.sh` — the G1 device run with the owner (P0–P5: a person pairs by QR, restart on keys read
+  per handshake, replay probe, session renewal with a 60 s debug lifetime); check with
+  `scripts/mac/lk1-g1-report.py LOG_DIR STAMP`. Needs builds with `replayLastRecordForTest` (after 6c7285f).
   `scripts/mac/lk1-auth-gate-run.sh` — no session without authentication unless a debug argument asks for it, and
   never on a phone with a pairing (cases U1–U4); check it with `scripts/mac/lk1-auth-gate-report.py LOG_DIR STAMP`.
   `scripts/mac/lk1-keystore-run.sh APK` — the gateway's stored record across a restart, a reinstall and a restore of an

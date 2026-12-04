@@ -58,6 +58,9 @@ object LinkPolicy {
     /** READY/DEGRADED liveness: no record for this long feeds QualityDropped. */
     const val HEARTBEAT_SILENCE_MS: Int = 15_000
 
+    /** Session lifetime: the companion renews a READY session older than this when nothing is in use (D19 item 4). */
+    const val SESSION_MAX_AGE_MS: Int = 3_600_000
+
     const val RECONNECT_MAX_ATTEMPTS: Int = 6
     const val RECONNECT_BASE_BACKOFF_MS: Int = 500
     const val RECONNECT_MAX_BACKOFF_MS: Int = 16_000

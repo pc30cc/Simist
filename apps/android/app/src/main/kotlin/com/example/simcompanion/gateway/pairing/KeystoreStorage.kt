@@ -57,6 +57,7 @@ class KeystoreSealer(private val alias: String = "sc_trust_wrap_v1") : RecordSea
         "UNKNOWN"
     }
 
+    @Synchronized // the main thread saves while the link thread may open the record for a handshake
     override fun seal(plaintext: ByteArray): ByteArray {
         val c = Cipher.getInstance(TRANSFORMATION)
         c.init(Cipher.ENCRYPT_MODE, key())
@@ -67,6 +68,7 @@ class KeystoreSealer(private val alias: String = "sc_trust_wrap_v1") : RecordSea
         return byteArrayOf(FORMAT) + iv + ct
     }
 
+    @Synchronized
     override fun open(sealed: ByteArray): ByteArray? {
         if (sealed.size < 1 + IV_BYTES + TAG_BYTES || sealed[0] != FORMAT) return null
         return try {

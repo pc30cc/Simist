@@ -149,6 +149,24 @@ public extension LinkDriverListener {
     func linkDiagnostic(_ line: String) {}
 }
 
+/// Session lifetime (LINK.md section 5.1 "Session lifetime"; DECISIONS D19 item 4), mirroring SessionRenewalPolicy in
+/// LinkDriver.kt. When a READY session is at least `maxSessionAgeMs` old and `renewNow` says nothing is in use (no
+/// call, no pending operation, no transfer), the driver closes it from this side with Close(SHUTDOWN) and reconnects:
+/// the new connection runs a new RECONNECT handshake from the stored pairing, so the session gets fresh ephemeral and
+/// transport keys and nobody scans a QR. While `renewNow` is false the session simply continues; renewal is retried at
+/// each liveness check. Only the companion (the initiator) is given a policy. This bounds how long one set of session
+/// keys is used; it does not wipe the copies `snow` leaves in freed memory (docs/security/RA-001-snow-key-state.md).
+public struct SessionRenewalPolicy {
+    public let maxSessionAgeMs: Int64
+    public let renewNow: () -> Bool
+
+    public init(maxSessionAgeMs: Int64 = Int64(LinkPolicy.sessionMaxAgeMs), renewNow: @escaping () -> Bool) {
+        precondition(maxSessionAgeMs > 0, "maxSessionAgeMs must be positive")
+        self.maxSessionAgeMs = maxSessionAgeMs
+        self.renewNow = renewNow
+    }
+}
+
 /// Runs the LK1 lifecycle (`LinkStateMachine`) over a real transport: arms the per-state timers,
 /// performs the machine's actions through a `LinkPort`, runs the handshake through a
 /// `LinkAuthenticator`, runs NV1 with EV1 envelopes (Hello, Capabilities, Ready), carries
@@ -167,6 +185,8 @@ public final class LinkDriver {
     private var random: LinkRandom
     /// The gateway keeps waiting for its companion: rediscover after a discovery timeout or exhausted reconnects.
     private let restartDiscoveryWhenIdle: Bool
+    /// Session renewal for long sessions; nil (the gateway, tests) means never.
+    private let sessionRenewal: SessionRenewalPolicy?
     private weak var listener: LinkDriverListener?
 
     private let machine = LinkStateMachine()
@@ -209,6 +229,10 @@ public final class LinkDriver {
     /// Message id of the driver's own probe Ping; its Pong is consumed here, not given to the app.
     private var probeID: Data?
 
+    // Session lifetime (`SessionRenewalPolicy`).
+    private var readyAtMs: Int64 = 0
+    private var renewalDeferredLogged = false
+
     // Reconnect pacing.
     private var attempt = 0
     private var attemptTimer: LinkTimer?
@@ -221,6 +245,7 @@ public final class LinkDriver {
     public init(localRole: SCv1_PeerRole, port: LinkPort, clock: LinkClock, authenticator: LinkAuthenticator,
                 appVersion: String, capabilities: @escaping () -> [SCv1_CapabilityReport] = { [] },
                 random: LinkRandom = .system, restartDiscoveryWhenIdle: Bool = false,
+                sessionRenewal: SessionRenewalPolicy? = nil,
                 listener: LinkDriverListener) {
         switch localRole {
         case .androidGateway:
@@ -240,6 +265,7 @@ public final class LinkDriver {
         self.capabilities = capabilities
         self.random = random
         self.restartDiscoveryWhenIdle = restartDiscoveryWhenIdle
+        self.sessionRenewal = sessionRenewal
         self.listener = listener
     }
 
@@ -262,6 +288,22 @@ public final class LinkDriver {
     /// after a lost link. Nothing is read from the old connection afterwards, whether or not the radio link really
     /// ends: on the phones the gateway's disconnect request did not drop the iPhone, which kept getting Pongs
     /// (TEST_RESULTS #106).
+    /// Debug probe for replay rejection on the phones (GATES.md G1, open item 2; mirrors LinkDriver.kt, called only in
+    /// debug builds when a test argument asks for it): sends the last record this side sealed in the current session
+    /// once more, as a new LF1 record of the same channel. Its Noise nonce is already used, so the peer must refuse it:
+    /// the record fails authentication there, the peer drops the session and the link reconnects with a new
+    /// handshake; nothing is delivered twice. Logs `replay probe: …`.
+    public func replayLastRecordForTest() {
+        post {
+            guard let last = self.lastSealed, let r = self.records, self.session != nil else {
+                self.diag("replay probe: no record sent in this session yet")
+                return
+            }
+            self.diag("replay probe: the last sealed record (\(last.record.count) B, \(last.channel)) sent again")
+            do { try r.send(last.channel, last.record) } catch { self.diag("replay probe: not sent: \(error)") }
+        }
+    }
+
     public func closeSession() {
         post {
             guard self.transport != nil else { return }
@@ -521,6 +563,8 @@ public final class LinkDriver {
         idleFailures = 0
         guard let a = agreed else { return }
         lastReceivedMs = clock.nowMs()
+        readyAtMs = lastReceivedMs
+        renewalDeferredLogged = false
         armLiveness()
         if let code = pendingCode {
             // Logged here, not at the handshake's end: the initiator finishes XKpsk3 before the responder has
@@ -577,7 +621,25 @@ public final class LinkDriver {
                 probeID = id
             }
         }
+        if machine.state == .ready && renewIfDue(now) { return }
         if epoch == machine.epoch && (machine.state == .ready || machine.state == .degraded) { armLiveness() }
+    }
+
+    /// `SessionRenewalPolicy`: true when this check closed the session for renewal.
+    private func renewIfDue(_ now: Int64) -> Bool {
+        guard let policy = sessionRenewal else { return false }
+        let age = now - readyAtMs
+        guard age >= policy.maxSessionAgeMs else { return false }
+        guard policy.renewNow() else {
+            if !renewalDeferredLogged { diag("session renewal due (age \(age) ms) but deferred: the link is in use") }
+            renewalDeferredLogged = true
+            return false
+        }
+        diag("session renewal: age \(age) ms, nothing in use: closing to reconnect with fresh session keys")
+        sendCloseIfOpen(.shutdown)
+        dropConnection()
+        feed(.linkLost, machine.epoch)
+        return true
     }
 
     /// A record of the current session arrived (READY or DEGRADED).
@@ -659,6 +721,7 @@ public final class LinkDriver {
             session = nil
             s.close()
         }
+        lastSealed = nil
         receiver = nil
         agreed = nil
         peerCapabilities = []
@@ -806,6 +869,9 @@ public final class LinkDriver {
         }
     }
 
+    /// The last record sealed and sent in the current session (ciphertext only), for `replayLastRecordForTest()`.
+    private var lastSealed: (channel: LinkFraming.Channel, record: [UInt8])?
+
     private func sendCloseIfOpen(_ reason: SCv1_CloseReason) {
         guard session != nil, records != nil else { return }
         sendEnvelope(.control) {
@@ -851,6 +917,7 @@ public final class LinkDriver {
             diag("record not sent: \(error)")
             return false
         }
+        lastSealed = (channel, sealed)
         outSequence += 1
         lastSentMs = clock.nowMs()
         return true

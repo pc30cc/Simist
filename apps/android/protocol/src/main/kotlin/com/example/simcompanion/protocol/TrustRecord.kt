@@ -126,5 +126,38 @@ class TrustStore(private val blobs: BlobStore, private val sealer: RecordSealer,
         }
     }
 
+    /**
+     * The stored private key for one handshake (DECISIONS D19 item 4: the app holds no private key between handshakes):
+     * a new copy that the caller zeroes after use. Null when nothing readable of this role is stored or when the stored
+     * public key is not [expectedPublic] (the record was replaced since the caller read it). The loaded record's own copy
+     * is zeroed before this returns.
+     */
+    fun localPrivateKey(expectedPublic: ByteArray): ByteArray? {
+        val r = (load() as? Loaded.Ok)?.record ?: return null
+        try {
+            return if (r.localPublic.contentEquals(expectedPublic)) r.localPrivate else null
+        } finally {
+            r.erase()
+        }
+    }
+
+    /**
+     * Stores [peerPublic] as the pinned peer (null: forgets it) in the stored record whose public key is [expectedPublic],
+     * reading the private key only for this call (D19 item 4). False, and nothing written, when no such record is
+     * readable.
+     */
+    fun updatePeer(expectedPublic: ByteArray, peerPublic: ByteArray?): Boolean {
+        val r = (load() as? Loaded.Ok)?.record ?: return false
+        val next = if (r.localPublic.contentEquals(expectedPublic)) r.withPeer(peerPublic) else null
+        try {
+            if (next == null) return false
+            save(next)
+            return true
+        } finally {
+            r.erase()
+            next?.erase()
+        }
+    }
+
     fun clear() = blobs.delete()
 }

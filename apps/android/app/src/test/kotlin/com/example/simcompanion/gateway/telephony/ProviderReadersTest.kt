@@ -304,6 +304,13 @@ class TelephonyManifestTest {
         assertEquals("android.permission.BROADCAST_SMS", sms.permission)
     }
 
+    @Test fun missedCallReceiverAcceptsOnlyAPrivilegedSender() {
+        val r = app.packageManager.queryBroadcastReceivers(
+            Intent("android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION").setPackage(app.packageName), 0).single().activityInfo
+        assertTrue(r.exported)
+        assertEquals("android.permission.MODIFY_PHONE_STATE", r.permission)
+    }
+
     @Test fun theDialPadHandlesDialAndTelLinks() {
         val dial = app.packageManager.queryIntentActivities(Intent(Intent.ACTION_DIAL).setPackage(app.packageName), 0)
         assertEquals(1, dial.size)

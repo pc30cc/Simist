@@ -21,14 +21,14 @@ git -C "$ROOT" worktree add --detach "$WT" "$head" >/dev/null 2>&1
 SWIFT_SCRATCH="$ROOT/build/mutation/swift-scratch"   # outside the worktree, reused between runs
 kotlin_suite() { ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test >/dev/null 2>&1 ); }
 swift_suite()  { ( cd "$WT/apps/ios" && "$SW" test --scratch-path "$SWIFT_SCRATCH" >/dev/null 2>&1 ); }
-# The gateway router's JVM tests (WS-C) need the Android SDK (`:app`); without it the R entries are BLOCKED.
+# The gateway router's JVM tests (WS-C) need the Android SDK (`:app`); without it the K35-K40 entries are BLOCKED.
 SDK=$(android_sdk_dir || true)
 app_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CommandRouterTest*' >/dev/null 2>&1 )
 }
-vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
+vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -122,17 +122,47 @@ MUTATIONS=(
   "K25|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|c.number.isNotEmpty() && c.presentationValue != PRESENTATION_ALLOWED -> \"\$p.number\"|false -> \"\$p.number\"|kotlin_suite"
   "S28|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if !c.number.isEmpty && c.presentation.rawValue != presentationAllowed { return \"\\(p).number\" }||swift_suite"
   "P7|packages/test-vectors/generator/catalogue_reference.py|if c[\"number\"] and c[\"presentation\"] != PRESENTATION_ALLOWED:|if False:|vector_check"
+  # Session lifetime (LINK.md 5.1, D19 item 4): a session is renewed while the link is in use (a call or an operation
+  # would be cut) ...
+  "K26|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        if (!policy.renewNow()) {|        if (false) {|kotlin_suite"
+  "S29|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        guard policy.renewNow() else {|        guard true else {|swift_suite"
+  # ... or before it reaches its maximum age.
+  "K27|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        if (age < policy.maxSessionAgeMs) return false||kotlin_suite"
+  "S30|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        guard age >= policy.maxSessionAgeMs else { return false }||swift_suite"
+  # LS1 stream framing (FRAMING.md section 5): the limit never switches after the channel handshake ...
+  "K28|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/StreamFraming.kt|        switched = true|        switched = false|kotlin_suite"
+  "S31|apps/ios/Sources/SimCompanionProtocol/StreamFraming.swift|public func handshakeFinished() { switched = true }|public func handshakeFinished() { switched = false }|swift_suite"
+  # ... a zero length is delivered as an empty record ...
+  "K29|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/StreamFraming.kt|if (n < L2capConstants.MIN_RECORD_BYTES) return fail(StreamFramingError.ZERO_LENGTH)||kotlin_suite"
+  "S32|apps/ios/Sources/SimCompanionProtocol/StreamFraming.swift|if n < UInt64(L2capConstants.minRecordBytes) { return fail(.zeroLength) }||swift_suite"
+  "P8|packages/test-vectors/generator/gen_stream_framing_vectors.py|                if length < MIN_RECORD:|                if False:|vector_check"
+  # ... the stream ending inside a record counts as a clean end.
+  "K30|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/StreamFraming.kt|body != null -> fail(StreamFramingError.TRUNCATED_RECORD)|body != null -> null|kotlin_suite"
+  "S33|apps/ios/Sources/SimCompanionProtocol/StreamFraming.swift|if body != nil { return fail(.truncatedRecord) }|if body != nil { state = .ended; return nil }|swift_suite"
+  # L2CAP offers (LINK.md 5.3): a bound offer can be bound again (not single use) ...
+  "K31|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capOffers.kt|if (e.bound) return BindResult.Refused(BindRefusal.ALREADY_USED)||kotlin_suite"
+  "S34|apps/ios/Sources/SimCompanionProtocol/L2capOffers.swift|if e.bound { return .failure(.alreadyUsed) }||swift_suite"
+  # ... an offer lives one tick past valid_for_ms ...
+  "K32|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capOffers.kt|now - start >= validForMs|now - start > validForMs|kotlin_suite"
+  "S35|apps/ios/Sources/SimCompanionProtocol/L2capOffers.swift|now - start >= Int64(validForMs)|now - start > Int64(validForMs)|swift_suite"
+  "P9|packages/test-vectors/generator/gen_stream_framing_vectors.py|now - start >= valid_for|now - start > valid_for|vector_check"
+  # ... a bind for another purpose is accepted ...
+  "K33|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capOffers.kt|purpose != e.offer.purpose.wire -> BindRefusal.PURPOSE_MISMATCH|false -> BindRefusal.PURPOSE_MISMATCH|kotlin_suite"
+  "S36|apps/ios/Sources/SimCompanionProtocol/L2capOffers.swift|} else if purpose != Int(e.offer.purpose.rawValue) {|} else if false {|swift_suite"
+  # ... or the channel prologue does not bind the offer id (a channel to a stale offer would authenticate).
+  "K34|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/ChannelPrologue.kt|controlSessionId + offerId + byteArrayOf(purpose.toByte())|controlSessionId + ByteArray(16) + byteArrayOf(purpose.toByte())|kotlin_suite"
+  "S37|apps/ios/Sources/SimCompanionProtocol/ChannelPrologue.swift|+ controlSessionId + offerId + [UInt8(purpose)]|+ controlSessionId + [UInt8](repeating: 0, count: 16) + [UInt8(purpose)]|swift_suite"
   # WS-C gateway command router (gateway/command): freshness on the session clock ...
-  "R1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|return nowSessionMs <= sentSessionMs + ttl + toleranceMs|return true|app_suite"
-  "R2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|if (sentSessionMs > nowSessionMs + toleranceMs) return false||app_suite"
+  "K35|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|return nowSessionMs <= sentSessionMs + ttl + toleranceMs|return true|app_suite"
+  "K36|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|if (sentSessionMs > nowSessionMs + toleranceMs) return false||app_suite"
   # ... authorization: commands without an authenticated session, without a pairing, or in the old epoch ...
-  "R3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|this.authenticated = authenticated|this.authenticated = true|app_suite"
-  "R4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|epochs.revoke()|return epochs.current(\"no-pairing\")|app_suite"
-  "R5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|pairingConfirmedPending = true|pairingConfirmedPending = false|app_suite"
-  "R6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|(it.key.peerId != ctx.peerId |(false |app_suite"
+  "K37|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|this.authenticated = authenticated|this.authenticated = true|app_suite"
+  "K38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|epochs.revoke()|return epochs.current(\"no-pairing\")|app_suite"
+  "K39|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|pairingConfirmedPending = true|pairingConfirmedPending = false|app_suite"
+  "K40|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|(it.key.peerId != ctx.peerId |(false |app_suite"
   # WS-C iPhone client: an operation is never sent again by itself (after a deadline, after a reconnect).
-  "C1|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|operations[id]?.phase = .noAnswer|operations[id]?.phase = .noAnswer; if let b = bodies[id] { _ = send?({ e in e.operationID = id; e.body = b.body }) }|swift_suite"
-  "C2|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|if connected { needsSync = [.sms, .callLog, .contacts] }|if connected { needsSync = [.sms, .callLog, .contacts]; for id in order { if let b = bodies[id] { _ = send { e in e.operationID = id; e.body = b.body } } } }|swift_suite"
+  "S38|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|operations[id]?.phase = .noAnswer|operations[id]?.phase = .noAnswer; if let b = bodies[id] { _ = send?({ e in e.operationID = id; e.body = b.body }) }|swift_suite"
+  "S39|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|if connected { needsSync = [.sms, .callLog, .contacts] }|if connected { needsSync = [.sms, .callLog, .contacts]; for id in order { if let b = bodies[id] { _ = send { e in e.operationID = id; e.body = b.body } } } }|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

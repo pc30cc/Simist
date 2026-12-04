@@ -3,7 +3,7 @@ import SimCompanionProtocol
 
 /// Runs a closure that is only ever invoked on the main queue; lets a non-Sendable closure cross
 /// a `@Sendable` GCD boundary. Every `LinkDriver` input in the app happens on the main queue.
-private final class MainQueueTask: @unchecked Sendable {
+final class MainQueueTask: @unchecked Sendable {
     let run: () -> Void
     init(_ run: @escaping () -> Void) { self.run = run }
 }
@@ -73,8 +73,9 @@ final class CentralLinkPort: LinkPort {
         guard let t = current else { return }
         current = nil
         connected = false
-        // Outside the CoreBluetooth callback that may have led here.
-        later { t.stop() }
+        // Outside the CoreBluetooth callback that may have led here. `close`, not `stop`: the units already queued
+        // (often a Close record) reach the gateway before the link drops.
+        later { t.close() }
     }
 
     func eraseTrust() {

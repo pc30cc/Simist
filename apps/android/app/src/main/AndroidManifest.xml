@@ -97,10 +97,15 @@
             </intent-filter>
         </service>
 
-        <!-- Telecom sends this only to the default phone app; the extras are validated (count, number shape). -->
+        <!-- Telecom sends this only to the default phone app; the extras are validated (count, number shape). The
+             receiver must be exported for Telecom, so it requires a signature|privileged permission of its sender: no
+             installed app can send a fake missed call (and its PendingIntents) that would reach the iPhone. Telecom
+             runs as the system uid (android.uid.system), which passes every permission check; it finds the receiver
+             with queryBroadcastReceiversAsUser, which ignores this attribute (AOSP MissedCallNotifierImpl). -->
         <receiver
             android:name=".telephony.calls.MissedCallReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.MODIFY_PHONE_STATE">
             <intent-filter>
                 <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
             </intent-filter>

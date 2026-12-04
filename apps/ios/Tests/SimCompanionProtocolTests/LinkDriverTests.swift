@@ -179,7 +179,8 @@ private final class World {
     var companion: LinkDriver!
 
     init(gwAuth: LinkAuthenticator = DevelopmentNoAuthentication(),
-         coAuth: LinkAuthenticator = DevelopmentNoAuthentication()) {
+         coAuth: LinkAuthenticator = DevelopmentNoAuthentication(),
+         coRenewal: SessionRenewalPolicy? = nil) {
         let caps = gwCaps
         gateway = LinkDriver(localRole: .androidGateway, port: gwPort, clock: clock,
                              authenticator: gwAuth, appVersion: "0.1.0 (1)",
@@ -187,7 +188,7 @@ private final class World {
                              listener: gwRec)
         companion = LinkDriver(localRole: .iosCompanion, port: coPort, clock: clock,
                                authenticator: coAuth, appVersion: "0.1.0 (1)",
-                               random: seededRandom(8), listener: coRec)
+                               random: seededRandom(8), sessionRenewal: coRenewal, listener: coRec)
         gwPort.onStart = { [unowned self] in self.advertising = true; self.advertiseStarts += 1 }
         gwPort.onStop = { [unowned self] in self.advertising = false }
         gwPort.onClose = { [unowned self] in if !self.gatewayDisconnectIgnored { self.breakLink(fromGateway: true) } }
@@ -753,6 +754,62 @@ private final class CountingClose: LinkAuthenticator {
     }
 }
 
+/// Sessions whose records carry a counter that `open` checks, as Noise transport nonces do: a replayed record fails to
+/// open. Each session (handshake) starts its counters at 0.
+private final class NonceAuth: LinkAuthenticator {
+    var made = 0
+    private final class Idle: LinkHandshake {
+        func onRecord(_ channel: LinkFraming.Channel, _ record: [UInt8]) {}
+        func cancel() {}
+    }
+    private final class Counters { var sent: UInt64 = 0; var expected: UInt64 = 0 }
+    func start(localRole: SCv1_PeerRole, send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+               done: @escaping (HandshakeResult) -> Void) -> LinkHandshake {
+        made += 1
+        let c = Counters()
+        done(.success(SecureSession(
+            sessionID: DevelopmentNoAuthentication.sessionID, authenticated: true,
+            seal: { p in
+                defer { c.sent += 1 }
+                return withUnsafeBytes(of: c.sent.bigEndian) { [UInt8]($0) } + p
+            },
+            open: { r in
+                guard r.count >= 8 else { return nil }
+                let n = r[0..<8].reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+                guard n == c.expected else { return nil }
+                c.expected += 1
+                return Array(r[8...])
+            })))
+        return Idle()
+    }
+}
+
+struct ReplayProbeTests {
+    @Test func aReplayedRecordIsRefusedAndNothingIsDeliveredTwice() {
+        // GATES.md G1 open item 2: what the debug replay probe shows on the phones.
+        let gwAuth = NonceAuth()
+        let w = World(gwAuth: gwAuth, coAuth: NonceAuth())
+        w.companion.replayLastRecordForTest() // no session: nothing to replay
+        w.settle()
+        #expect(w.coRec.diagnostics.contains("replay probe: no record sent in this session yet"))
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.companion.state == .ready)
+        #expect(w.companion.send(.control, ping("r1")))
+        w.settle()
+        w.companion.replayLastRecordForTest()
+        w.settle()
+        #expect(w.coRec.diagnostics.contains { $0.hasPrefix("replay probe: the last sealed record (") })
+        #expect(w.gwRec.diagnostics.contains("protocol failure: record failed authentication"), "\(w.gwRec.diagnostics)")
+        w.advance(10_000)
+        #expect(w.companion.state == .ready)
+        #expect(w.gateway.state == .ready)
+        #expect(gwAuth.made == 2, "a new handshake made the new session")
+        #expect(w.coRec.envelopes.filter { $0.pong.nonce == Data("r1".utf8) }.count == 1, "answered once")
+    }
+}
+
 struct NoiseLinkDriverTests {
     private func noiseWorld(gw gwSecret: UInt8 = 7, co coSecret: UInt8 = 7) -> (World, ToyNoiseKeyring, ToyNoiseKeyring) {
         let gw = ToyNoiseKeyring(secret: gwSecret)
@@ -1086,6 +1143,61 @@ struct NoiseLinkDriverTests {
         w.companion.stop()
         w.settle()
         #expect(counting.closes == [1, 2], "never twice")
+    }
+
+    @Test func anIdleSessionIsRenewedAfterItsMaximumAgeWithANewHandshake() {
+        // D19 item 4: a long session gets fresh session keys through a new handshake from the stored pairing; no QR.
+        let counting = CountingClose()
+        let w = World(coAuth: counting, coRenewal: SessionRenewalPolicy(maxSessionAgeMs: 60_000) { true })
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.companion.state == .ready)
+        w.advance(55_000)
+        #expect(counting.made == 1, "not renewed before its maximum age")
+        #expect(counting.closes.isEmpty)
+        w.advance(10_000)
+        #expect(w.coRec.diagnostics.contains { $0.hasPrefix("session renewal: age ") }, "renewal logged")
+        #expect(w.gwRec.diagnostics.contains { $0.contains("peer closed: shutdown") }, "the gateway was told")
+        w.advance(5_000)
+        #expect(w.companion.state == .ready)
+        #expect(w.gateway.state == .ready)
+        #expect(counting.made == 2, "a new handshake made the new session")
+        #expect(counting.closes == [1], "the old session was closed once")
+        #expect(w.coRec.readyCount == 2)
+        w.advance(50_000)
+        #expect(counting.made == 2)
+    }
+
+    @Test func renewalWaitsWhileTheLinkIsInUse() {
+        // D19 item 4: never cut an active call or a connection in use; renew once it is free.
+        var inUse = true
+        let counting = CountingClose()
+        let w = World(coAuth: counting, coRenewal: SessionRenewalPolicy(maxSessionAgeMs: 60_000) { !inUse })
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.advance(180_000)
+        #expect(w.companion.state == .ready)
+        #expect(counting.made == 1, "not renewed while in use")
+        #expect(w.coRec.diagnostics.filter { $0.hasPrefix("session renewal due") && $0.hasSuffix("deferred: the link is in use") }.count == 1)
+        inUse = false
+        w.advance(10_000)
+        #expect(w.companion.state == .ready)
+        #expect(counting.made == 2, "renewed once free")
+        #expect(counting.closes == [1])
+    }
+
+    @Test func withoutARenewalPolicyASessionIsNeverRenewed() {
+        let counting = CountingClose()
+        let w = World(coAuth: counting)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.advance(2 * Int64(LinkPolicy.sessionMaxAgeMs))
+        #expect(w.companion.state == .ready)
+        #expect(counting.made == 1)
+        #expect(w.coRec.readyCount == 1)
     }
 
     @Test func theModeByteAndChannelAreChecked() {

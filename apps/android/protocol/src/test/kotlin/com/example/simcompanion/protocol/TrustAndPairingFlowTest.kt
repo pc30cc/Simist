@@ -124,6 +124,39 @@ class TrustAndPairingFlowTest {
         assertThrows<IllegalArgumentException> { store.save(TrustRecord(TrustRecord.Role.COMPANION, priv, pub)) }
     }
 
+    @Test
+    fun theStoredPrivateKeyIsReadPerUseAndOnlyForTheExpectedPublicKey() {
+        // DECISIONS D19 item 4: the gateway keeps only public keys and reads the private key per handshake.
+        val blob = MemoryBlob()
+        val store = TrustStore(blob, FakeSealer(), TrustRecord.Role.GATEWAY)
+        assertNull(store.localPrivateKey(pub), "nothing stored")
+        store.save(TrustRecord(TrustRecord.Role.GATEWAY, priv, pub))
+        val k = store.localPrivateKey(pub)!!
+        assertArrayEquals(priv, k)
+        k.fill(0)
+        assertArrayEquals(priv, store.localPrivateKey(pub), "each call returns a new copy")
+        assertNull(store.localPrivateKey(peer), "another public key: the record was replaced")
+        blob.bytes = byteArrayOf(1, 2, 3)
+        assertNull(store.localPrivateKey(pub), "unreadable: no key")
+    }
+
+    @Test
+    fun aPeerIsStoredAndForgottenThroughTheStoreWithoutKeepingTheRecord() {
+        val blob = MemoryBlob()
+        val store = TrustStore(blob, FakeSealer(), TrustRecord.Role.GATEWAY)
+        assertFalse(store.updatePeer(pub, peer), "nothing stored: nothing written")
+        assertNull(blob.bytes)
+        store.save(TrustRecord(TrustRecord.Role.GATEWAY, priv, pub))
+        assertTrue(store.updatePeer(pub, peer))
+        val paired = (store.load() as TrustStore.Loaded.Ok).record
+        assertArrayEquals(peer, paired.peerPublic)
+        assertArrayEquals(priv, paired.localPrivate, "the private key is kept")
+        assertFalse(store.updatePeer(peer, null), "another public key: refused")
+        assertArrayEquals(peer, (store.load() as TrustStore.Loaded.Ok).record.peerPublic)
+        assertTrue(store.updatePeer(pub, null))
+        assertNull((store.load() as TrustStore.Loaded.Ok).record.peerPublic)
+    }
+
     // --- PairingFlow ---
 
     private fun PairingFlow.go(vararg events: PairingEvent) = events.map { on(it) }

@@ -228,6 +228,7 @@ struct XorShift: RandomNumberGenerator {
         let h = link["heartbeat"] as! [String: Any]
         #expect(h["interval_ms"] as? Int == LinkPolicy.heartbeatIntervalMs)
         #expect(h["silence_ms"] as? Int == LinkPolicy.heartbeatSilenceMs)
+        #expect((link["session_renewal"] as! [String: Any])["max_session_age_ms"] as? Int == LinkPolicy.sessionMaxAgeMs)
         let r = link["reconnect"] as! [String: Int]
         #expect(r["max_attempts"] == LinkPolicy.reconnectMaxAttempts)
         #expect(r["base_backoff_ms"] == LinkPolicy.reconnectBaseBackoffMs)

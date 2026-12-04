@@ -38,13 +38,17 @@ mkdir -p "$ROOT/build/ios"
 
 cd "$ROOT/apps/ios"
 xcodegen generate
+# The secure-session xcframework has one simulator slice, for this Mac's architecture
+# (scripts/mac/build-secure-xcframework.sh); a generic simulator build would also link the other
+# architecture and fail (GitHub Actions run 1 on macos-26: x86_64 link of an arm64-only library).
+arch_args=()
 case "$dest" in
-  simulator) platform='generic/platform=iOS Simulator' ;;
+  simulator) platform='generic/platform=iOS Simulator'; arch_args=(ARCHS="$(uname -m)") ;;
   device)    platform='generic/platform=iOS' ;;
 esac
 xcodebuild -project SimCompanion.xcodeproj -scheme SimCompanion -configuration Debug \
   -destination "$platform" -derivedDataPath "$ROOT/build/ios/DerivedData" \
-  CODE_SIGNING_ALLOWED=NO build
+  ${arch_args[@]+"${arch_args[@]}"} CODE_SIGNING_ALLOWED=NO build
 
 # The app must resolve the same swift-protobuf revision as the Linux-tested package.
 want=$(sed -n 's/.*"revision" : "\([0-9a-f]*\)".*/\1/p' Package.resolved | head -1)

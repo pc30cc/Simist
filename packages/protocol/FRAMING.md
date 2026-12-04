@@ -18,7 +18,7 @@ Constants: `packages/protocol/constants.json` (single source of truth).
 |                                                              |  bounded "link units"
 +--------------------------------------------------------------+
 | Transport: BLE GATT write / notification (one ATT value =    |
-| one link unit). Stream transports use a different framing.   |
+| one link unit). Stream transports use LS1 (section 5).       |
 +--------------------------------------------------------------+
 ```
 
@@ -106,10 +106,63 @@ Budget accounting reserves the *declared* `record_length` of each in-progress
 multi-unit record. Single-unit records are emitted immediately and are bounded by
 `max_record_bytes`.
 
-## 5. Stream transports (not implemented in v1)
+## 5. LS1 — stream framing for L2CAP CoC channels (ADR-0008, PROPOSED)
 
-L2CAP CoC and TCP are byte streams. They will use a separate length-prefixed framing
-(`u32 length || record`, same `max_record_bytes`) designed and vectored when WP-D04 starts.
+Status: IMPLEMENTED on host (Python reference, Kotlin `StreamFraming`, Swift `StreamFraming`) and
+AUTOMATED_TEST_VERIFIED only where a test record says so; not DEVICE_VERIFIED. Constants: `constants.json` → `l2cap`.
+
+An L2CAP CoC channel (and any later byte-stream transport) is a reliable, ordered byte stream with no
+message boundaries. LS1 restores record boundaries. LF1 is **not** used on a channel: one channel carries
+one purpose (LINK.md 5.3), so nothing interleaves and no channel byte or sequence number is needed.
+
+### 5.1 Wire format
+
+```
+record frame = length (u32, big-endian, 4 bytes) || record (length bytes)
+```
+
+- `1 <= length <= limit`. A length of 0 is an error (`ZERO_LENGTH`), never an empty record or a keepalive.
+- `limit` is `l2cap.max_channel_handshake_record_bytes` (256) **until the channel handshake has finished**,
+  then `limits.max_record_bytes` (66 560). A length above the current limit is an error (`TOO_LONG`).
+- Frames follow each other with no padding and no trailer.
+
+### 5.2 Encoder
+
+`encode(record, limit)` returns `u32_be(len(record)) || record`; it refuses an empty record (`ZERO_LENGTH`) and
+a record longer than `limit` (`TOO_LONG`); nothing is written then. The sender writes frames through a bounded
+queue and resumes after a partial write at the first unwritten byte (the platform adapters, LINK.md 6).
+
+### 5.3 Decoder (incremental, fail-closed)
+
+The decoder is fed the chunks the platform reads, in order, of any size including 0 and 1, and is told when
+the stream ended. It delivers each complete record in order, synchronously.
+
+1. **Partial reads accumulate.** A header split over chunks is kept (at most 3 bytes); a record body split
+   over chunks is appended. A chunk may hold the end of one record, any number of whole records and the start
+   of the next.
+2. **The limit is read when a header completes.** The receiver switches the limit (`handshakeFinished()`) while
+   it handles the record that finished its handshake, before the decoder parses the next header, even inside
+   the same chunk. A record already accepted keeps the limit it was accepted under.
+3. **No allocation beyond the allowed length.** The decoder checks the length against `1..limit` as soon as the
+   four header bytes are known and only then reserves the body, of exactly `length` bytes. A forged length
+   (e.g. `0xFFFFFFFF`) is refused before any allocation; at most `4 + limit` bytes are ever buffered.
+4. **End of stream.** At a frame boundary the end is clean (`end`). Inside a header it is `TRUNCATED_HEADER`;
+   after a complete header (also with 0 body bytes) it is `TRUNCATED_RECORD`. The partial record is dropped.
+5. **Fail closed.** The first error ends the decoder: records delivered before it stay delivered, the partial
+   record is dropped, and every later chunk or end signal answers `FAILED`. Bytes or an end signal after a
+   clean end answer `AFTER_END` (trailing bytes after close are never delivered). Any error ends the channel
+   (LINK.md 5.3); it never ends the GATT control session.
+
+Errors (`l2cap.stream_errors`): `ZERO_LENGTH`, `TOO_LONG`, `TRUNCATED_HEADER`, `TRUNCATED_RECORD`, `AFTER_END`,
+`FAILED`.
+
+### 5.4 Vectors
+
+`packages/test-vectors/framing/stream-framing-v1.json` (generator `gen_stream_framing_vectors.py`). A decode case
+gives `handshake_records` (the limit switches after that many records were delivered; `null`: never; `0`:
+switched from the start), `steps` (byte strings, or `"end"`) and the flattened `events`: `{"record": bytes}`,
+`{"end": true}`, `{"error": code}`. The same file carries the channel prologue and the offer scenarios of
+LINK.md 5.3.
 
 ## 6. Test vectors
 

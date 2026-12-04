@@ -103,18 +103,22 @@ final class InMemoryNoiseKeyring: NoiseKeyring {
 /// The companion's keyring over a `PairingAttempt` (PAIRING.md section 4; ADR-0007 PROPOSED), mirroring
 /// CompanionNoiseKeyring in NoiseKeys.kt: a PAIRING uses the scanned payload's gateway key, PSK and PB1 binding; at key
 /// confirmation the gateway key used in that handshake is pinned and the payload erased. Later handshakes are
-/// RECONNECT. The app's `CompanionPairing` stores the pin only once the user confirms the code (PAIRING.md section 8)
-/// and starts the keyring from it at the next launch (`pinnedPeer`).
+/// RECONNECT. The app's `CompanionPairing` stores the pin at key confirmation (PAIRING.md section 8) and starts the
+/// keyring from it at the next launch (`pinnedPeer`).
+///
+/// `localPrivateKey` reads the companion's static private key for one handshake (the app: from the Keychain); the
+/// keyring zeroes that copy once the handshake object exists and holds no private key between handshakes (DECISIONS
+/// D19 item 4). Nil refuses the handshake. The copies the binding and `snow` make are RA-001's residual.
 final class CompanionNoiseKeyring: NoiseKeyring {
-    private let localPrivate: Data
+    private let localPrivateKey: () -> Data?
     let attempt: PairingAttempt
     private let lock = NSLock()
     private var pinnedPeer: Data?
     /// The gateway key of the PAIRING in progress: pinned at confirmation, whatever the attempt holds by then.
     private var pairingWith: Data?
 
-    init(localPrivate: Data, attempt: PairingAttempt, pinnedPeer: Data? = nil) {
-        self.localPrivate = localPrivate
+    init(localPrivateKey: @escaping () -> Data?, attempt: PairingAttempt, pinnedPeer: Data? = nil) {
+        self.localPrivateKey = localPrivateKey
         self.attempt = attempt
         self.pinnedPeer = pinnedPeer
     }
@@ -152,14 +156,16 @@ final class CompanionNoiseKeyring: NoiseKeyring {
             let gateway = Data(b.gatewayStaticPublic)
             var psk = Data(b.psk)
             defer { psk.resetBytes(in: 0..<psk.count) }
-            let h = try NoiseHandshake.pairingInitiator(localPrivate: localPrivate, gatewayPublic: gateway,
-                                                        psk: psk, prologue: p)
+            guard var key = localPrivateKey() else { return nil }
+            defer { key.resetBytes(in: 0..<key.count) }
+            let h = try NoiseHandshake.pairingInitiator(localPrivate: key, gatewayPublic: gateway, psk: psk, prologue: p)
             lock.lock(); pairingWith = gateway; lock.unlock()
             return UniffiNoiseEngine(h)
         case .reconnect:
             lock.lock(); let peer = pinnedPeer; lock.unlock()
-            guard let peer else { return nil }
-            let h = try NoiseHandshake.reconnect(initiator: true, localPrivate: localPrivate, peerPublic: peer, prologue: p)
+            guard let peer, var key = localPrivateKey() else { return nil }
+            defer { key.resetBytes(in: 0..<key.count) }
+            let h = try NoiseHandshake.reconnect(initiator: true, localPrivate: key, peerPublic: peer, prologue: p)
             return UniffiNoiseEngine(h)
         }
     }
@@ -199,7 +205,7 @@ enum NoiseFixture {
         if let qr {
             let attempt = PairingAttempt(now: { Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1_000_000) })
             if let r = attempt.scan(qr).rejection { return .invalid("pairing QR rejected: \(r.rawValue)") }
-            return .pairing(CompanionNoiseKeyring(localPrivate: key, attempt: attempt))
+            return .pairing(CompanionNoiseKeyring(localPrivateKey: { key }, attempt: attempt))
         }
         guard let gw = peer.flatMap(hex32) else { return .invalid("gateway key is not 32 bytes of hex") }
         guard let k = psk.flatMap(hex32) else { return .invalid("PSK is not 32 bytes of hex") }

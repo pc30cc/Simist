@@ -237,6 +237,18 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   Heartbeats and the probe's Pong are consumed by the driver, not passed to the app. This catches a link that the
   radio keeps up after the peer's process died (TEST_RESULTS #82: after `am force-stop` of the
   gateway app the LE link stayed up and the iPhone stayed READY on a dead link).
+- **Session lifetime** (`link.session_renewal`, PROPOSED; DECISIONS D19 item 4). A driver built with a
+  `SessionRenewalPolicy` (the companion, which is the initiator) checks at each liveness tick while READY whether the
+  session is at least `max_session_age_ms` (3 600 000) old. If it is and the app's `renewNow()` says nothing is in use
+  (no call, no command waiting for a result, no transfer), it sends Close(SHUTDOWN), drops the connection and feeds
+  `LinkLost`: the usual reconnect then runs a new RECONNECT handshake (KK with the stored pairing, fresh ephemeral keys,
+  new session keys; no QR). While something is in use the renewal is deferred, never forced; it is logged once
+  (`session renewal due … but deferred: the link is in use`) and retried at the next tick. A driver without a policy
+  (the gateway, the responder) never renews: it follows the companion's Close. Renewal limits how long one set of
+  session keys is used and stays referenced by our code; it is **not** a wipe of the copies `snow` leaves in freed
+  memory (docs/security/RA-001-snow-key-state.md). Tests: `LinkDriverTest` / `LinkDriverTests`,
+  `anIdleSessionIsRenewedAfterItsMaximumAgeWithANewHandshake`, `renewalWaitsWhileTheLinkIsInUse`,
+  `withoutARenewalPolicyASessionIsNeverRenewed`.
 - **Transport guards for the same case.** The gateway's GATT server disconnects a central that does
   not enable notifications within 10 s of connecting (a restarted gateway app inherits the old LE
   link). The iPhone's central fails the connection when notifications are switched off while ready
@@ -313,18 +325,110 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   per-run keys; the QR text reaches the iPhone as a launch argument); the QR display and camera scan, the code
   comparison screens, Keystore/Keychain storage and unpair are ADR-0007 steps P2–P3 and ADR-0005 item 6.
 
-## 6. Mapping to the transports (GATT built; L2CAP CoC not yet)
+### 5.3 Channel sessions (L2CAP CoC; ADR-0008 PROPOSED)
+
+Host pieces: Kotlin `StreamFraming`, `ChannelPrologue`, `L2capOfferBook`, `L2capOfferCheck`, `ChannelAuthenticator`
+(`:protocol`), Swift equivalents (`SimCompanionProtocol`), Python reference `gen_stream_framing_vectors.py`. Not
+wired into the link driver or the apps; nothing of it has run on a phone.
+
+- **Control stays on GATT.** The LK1 session of sections 5.1–5.2 carries the handshake, Hello, heartbeat, commands,
+  events and the `l2cap_offer` / `l2cap_release` messages. A channel is auxiliary: one per purpose (`BULK` = 1,
+  `MEDIA` = 2, `constants.json` → `l2cap.purposes`), opened on demand, closed when its work is done. A channel that
+  fails or closes never ends the control session; bulk work falls back to GATT, media stops.
+- **Offer (gateway, `L2capOfferBook`).** The book belongs to one control session (`startSession` / `endSession`).
+  `open(purpose, psm, valid_for_ms)` with the injected monotonic clock and random source:
+  1. refusals in this order: `NO_SESSION`; `UNKNOWN_PURPOSE`; `BAD_PSM` (outside `catalogue.l2cap_min_psm..
+     l2cap_max_psm`); `BAD_VALIDITY` (outside `1..catalogue.max_l2cap_offer_valid_ms`); `PURPOSE_BUSY` (the purpose
+     has a live open offer or a bound channel); `ID_COLLISION` (three random `offer_id`s in a row were already
+     known in this session);
+  2. else the offer is OPEN with 16 random bytes as `offer_id` and dies at `opened_at + valid_for_ms`. The gateway
+     opens one listener for it and sends `l2cap_offer` on control.
+  - An offer is **expired** when `now - opened_at >= valid_for_ms`, or when the clock reads less than `opened_at`
+    (a monotonic clock that went backwards fails closed). `expire(now)` removes the expired OPEN offers and returns
+    them; the gateway closes their listeners (it may send `l2cap_release{EXPIRED}`).
+  - `bind(now, channel_offer_id, offer_id, purpose)` — `channel_offer_id` is the offer whose listener accepted the
+    channel, `offer_id`/`purpose` come from the `l2cap_bind` record. Checks in order, each with its release reason
+    (`l2cap.bind_refusals`): `NO_SESSION` → `SESSION_ENDED`; the offer ended earlier in this session → `ALREADY_USED`
+    or `EXPIRED` (how it ended); unknown → `UNKNOWN_OFFER`; already bound → `ALREADY_USED`; expired → `EXPIRED`;
+    `offer_id != channel_offer_id` → `OFFER_MISMATCH`; other purpose → `PURPOSE_MISMATCH`; all `BIND_REFUSED` unless
+    named. A bind that reaches an OPEN offer uses it up whatever the outcome (**single use**); on `OK` it is BOUND.
+  - `release(offer_id)` ends an OPEN offer or a BOUND channel (`true`) or does nothing (`false`). `endSession()`
+    returns every OPEN offer and BOUND channel (the gateway closes their listeners and streams, reason
+    `SESSION_ENDED`) and forgets everything, so no offer outlives its control session.
+  - Ended ids are remembered for the session, at most `l2cap.max_tracked_offers` (32), oldest dropped first; a
+    dropped id answers `UNKNOWN_OFFER` (still `BIND_REFUSED`).
+- **Offer check (companion, `L2capOfferCheck`).** Per control session. `receive(now, offer)` rejects in order:
+  `NO_SESSION`, `BAD_OFFER_ID` (not 16 bytes), `BAD_PSM`, `UNKNOWN_PURPOSE`, `BAD_VALIDITY`, `DUPLICATE_OFFER` (the id
+  is pending or ended in this session), `TOO_MANY_OFFERS` (32 pending). An accepted offer is pending until
+  `received_at + valid_for_ms` **by the companion's own monotonic clock** (the same expiry rule). `take(now, id)`
+  hands out a pending offer once (`OK` with `psm` and `purpose`), else `NO_SESSION`, `ALREADY_USED`, `EXPIRED` or
+  `UNKNOWN_OFFER`; `release(id)` drops a pending offer or ends the channel of a taken one (`l2cap_release` either
+  way, or the channel closed). `inUse()` (companion: a taken offer's channel not yet released; gateway: a BOUND
+  channel) feeds the renewal policy below. The PSM is used only from an
+  offer accepted here: never from discovery data or advertising.
+- **Channel prologue (`ChannelPrologue`, 61 bytes).**
+
+      "SimCompanion LK1 Noise v0" || 0x03 || "L2" || control_session_id (16) || offer_id (16) || purpose (1)
+
+  `control_session_id` is the control session's id (first 16 bytes of its handshake hash, section 5.2). Wrong
+  lengths (`BAD_SESSION_ID`, `BAD_OFFER_ID`) or a purpose outside `l2cap.purposes` (`UNKNOWN_PURPOSE`) build no
+  prologue. The gateway builds it from the offer of the listener that accepted the channel; the companion from
+  the offer it took.
+- **Channel handshake (`ChannelAuthenticator`).** Mode `3` CHANNEL = `Noise_KK_25519_ChaChaPoly_SHA256` with the
+  static keys pinned by the pairing; the companion is the initiator, the gateway the responder. It runs through the
+  secure-session binding (`NoiseHandshake.reconnect(initiator, local, pinned_peer, prologue)`; a channel-only keyring,
+  `ChannelKeyring`, hands it out) — no key is derived by our code. Wire: each handshake message is one LS1 record
+  holding the bare Noise message (no mode byte: the channel's mode is fixed and is bound by the prologue); payloads
+  are empty, a non-empty one fails. KK has two messages (companion → gateway, gateway → companion). A channel to a
+  stale or foreign offer, another control session or another key fails when the gateway reads message 1. Any
+  failure closes the channel only; it is not counted against a pairing window and never changes a pin.
+- **After the handshake.** Both sides switch LS1 to `max_record_bytes` (FRAMING.md 5.3). Each LS1 record is one Noise
+  transport message of the **channel's own** cipher state (no shared nonces with control or another channel). The
+  first record, from the companion, is the EV1 envelope with `l2cap_bind{offer_id, purpose}` on the purpose's LF1
+  channel number (`l2cap.purpose_channels`); the gateway sends nothing on the channel before its bind check. After
+  `OK` the channel carries only records of its purpose; on a refusal the gateway closes the channel and sends
+  `l2cap_release{offer_id, reason}` on control.
+- **Timing.** Accept, handshake and bind must finish before the offer expires: the gateway's accept timeout is the
+  offer's remaining validity; a bind after expiry is refused (`EXPIRED`).
+- **Close.** Either side sends `l2cap_release{offer_id, reason}` on control and closes the stream. A stream that ends
+  without a release is `OPEN_FAILED`, or `SESSION_ENDED` when the control session ended. Records delivered stay
+  delivered; an unfinished operation is reported by the operation journal (never resent automatically).
+- **Envelopes on a channel** (PROPOSED, coordinator 2026-12-04). They carry the **control** session's `session_id`,
+  with sequence numbers per LF1 channel as on control (the purpose's channel number), and pass the same EV1 checks;
+  the channel's own handshake hash only names its cipher state. The operation journal stays keyed to the control
+  session.
+- **Expiry message** (PROPOSED). When an open offer expires the gateway sends `l2cap_release{offer_id, EXPIRED}` on
+  control, best-effort; the companion also expires the offer by its own clock. Neither side depends on the message.
+- **Renewal and end of the control session** (PROPOSED; DECISIONS D19). A bound channel counts as "in use" for the
+  control session's `SessionRenewalPolicy` (section 5.1): renewal is deferred while a transfer runs, never forced
+  over it. When the control session ends (renewal `Close(SHUTDOWN)`, an error, an unpair), `endSession` returns every
+  open offer and bound channel; the gateway closes their listeners and streams and both sides close each channel's
+  cipher state (`SecureSession.close`). No channel outlives its control session.
+- **Wiring** (coordinator, later): the iOS `peripheral(_:didOpen:error:)` callback is forwarded to the channel
+  transport when the link is wired; the GATT transport is not changed by the host pieces. LE CoC MTU, credits and
+  background behaviour are measured on the phones with the owner (ADR-0008 open questions).
+
+## 6. Mapping to the transports (GATT built; L2CAP CoC host-built, not run)
 
 - **Carrier**: LF1 units (`FRAMING.md`) are the bounded records the transport carries. Each LF1 unit
-  is sized to the effective MTU and becomes one GATT write/notification (or one L2CAP CoC segment).
+  is sized to the effective MTU and becomes one GATT write/notification. L2CAP CoC channels carry LS1
+  frames instead (FRAMING.md section 5).
   Reassembly to a logical record is LF1's `LinkReassembler`, above the transport.
 - **GATT first** (spec §10): Android advertises `ble.service_uuid` and serves three characteristics
   — `characteristic_discovery_info_uuid` (unauthenticated discovery/capability metadata only),
   `characteristic_companion_to_gateway_uuid` (iOS→Android writes) and
   `characteristic_gateway_to_companion_uuid` (Android→iOS notifications). Authenticated application
   traffic is kept off the discovery characteristic.
-- **L2CAP CoC**: evaluated only after GATT control works; the PSM is exchanged over the authenticated
-  GATT control path, and each channel is bound to the current authenticated pair/session.
+- **L2CAP CoC** (ADR-0008 PROPOSED; section 5.3; host-built adapters, never run): the gateway listens with
+  `BluetoothAdapter.listenUsingInsecureL2capChannel()` only for an open offer (security comes from the channel's
+  Noise session, not from LE pairing or bonding), reads the stack-assigned PSM from the server socket, accepts
+  **one** connection on a worker thread with the offer's remaining validity as timeout, and closes the server socket
+  after that accept or on expiry, release or end of the control session (`L2capChannelListener.kt`). The companion
+  opens the channel with `CBPeripheral.openL2CAPChannel(psm)` on the peripheral of the authenticated control link
+  and drives the channel's input/output streams with a stream delegate on the Bluetooth queue, a bounded send queue
+  and partial writes resumed (`L2CAPChannelTransport.swift`). Both feed LS1 (FRAMING.md section 5), not LF1; the
+  LE CoC MTU and credits are the stacks' (to be measured). BLUETOOTH_CONNECT is checked before listening. While the
+  companion app is in the background it keeps no channel open (ADR-0008 decision 7).
 - Discovery identity is untrusted: a peer is authorized only by the ADR-0005 handshake, never by BLE
   address, name or proximity (spec §11).
 - Advertising carries only the service UUID: no device name, no TX power. A fixed product UUID
@@ -340,6 +444,16 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   refusal on the phones the iPhone stayed connected until its own timeout, or until its process
   was ended by a relaunch (EV-B02-LK1N-2, EV-B02-LK1N-3). The companion therefore learns of a refusal only by its timeout (15 s
   authenticating, 5 s negotiating); telling it sooner would need a protocol signal (RISKS R23).
+  The same held after the gateway ended a session for a replayed record: the iPhone noticed only by its silence
+  timeout and grace, 35 s later (TEST_RESULTS #137, P3). Since then the gateway also removes its LK1 service and
+  registers it again when it drops a central; a connected iPhone sees that as `didModifyServices` and ends the link at
+  once, as after a gateway restart (TEST_RESULTS #86). Advertising resumes once the service is registered again and
+  no central is connected. To be re-checked on the phones.
+- Closing from the iPhone: `cancelPeripheralConnection` does not wait for queued writes without response, and at a
+  session renewal the gateway never received the iPhone's Close(SHUTDOWN) (TEST_RESULTS #137, P4). The iPhone's
+  `close()` therefore writes the units still queued, then reads the discovery-info characteristic once as a barrier
+  (ATT answers requests in order, after the earlier writes), and disconnects on its answer, on a disconnect or service
+  change, or after 1 000 ms at most. To be re-checked on the phones.
 - Writes are accepted only from the connected central, only on the companion→gateway
   characteristic, only as single non-prepared writes at offset 0; prepared (long) writes are
   refused because every LF1 unit fits one attribute value.
