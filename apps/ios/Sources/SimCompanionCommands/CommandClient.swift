@@ -137,6 +137,10 @@ public final class CommandClient {
     /// Called after every change of the model.
     public var onChange: (() -> Void)?
 
+    /// Diagnostic lines for the run logs (`CMD …`): operation id prefixes, kinds, states, revisions, reasons and counts
+    /// only. Never a number, a message text, a name, a digit or a USSD text (spec §23).
+    public var onLog: ((String) -> Void)?
+
     private let nowMs: () -> UInt64
     private let random: (Int) -> Data
     private let store: OperationStore
@@ -149,6 +153,10 @@ public final class CommandClient {
     private var endedCalls: [Data] = []
     /// Sync requests in flight: message id → (dataset, explicit fetch).
     private var syncRequests: [Data: (SCv1_SyncDataset, Bool)] = [:]
+    #if DEBUG
+    /// The body of each command, kept only for the debug gateway tests below.
+    private var bodies: [Data: SCv1_Envelope] = [:]
+    #endif
 
     public init(nowMs: @escaping () -> UInt64, random: @escaping (Int) -> Data, store: OperationStore = MemoryOperationStore(),
                 deadlines: CommandDeadlines = CommandDeadlines()) {
@@ -307,6 +315,9 @@ public final class CommandClient {
         operations[id] = op
         order.append(id)
         store.save(op) // before it leaves this phone (spec §13 step 2)
+        #if DEBUG
+        bodies[id] = e
+        #endif
         let ttl = deadlines.commandTtlMs
         let ok = send { env in
             env.operationID = id
@@ -314,8 +325,69 @@ public final class CommandClient {
             body(&env)
         }
         if !ok { operations[id]?.phase = .notSent(.notConnected) }
+        log(id)
         changed()
         return .success(id)
+    }
+
+    #if DEBUG
+    // MARK: Debug gateway tests (SIM-CONTROL-1 cases X1, X2; debug builds only)
+
+    /// X1: sends operation [id] AGAIN with the same id and intent, to check that the gateway does not execute it twice.
+    /// The only path in this client that repeats an operation; a person triggers it on the development screen.
+    @discardableResult
+    public func debugResendSameOperation(_ id: Data) -> Bool {
+        guard connected, let send, let saved = bodies[id] else { return false }
+        let ttl = deadlines.commandTtlMs
+        let ok = send { env in
+            env.operationID = id
+            env.ttlMs = ttl
+            env.body = saved.body
+        }
+        onLog?("CMD debug resend op=\(Self.prefix(id)) sent=\(ok)")
+        return ok
+    }
+
+    /// X2: an SMS command stamped as sent at the session's start (`sent_session_ms` = 1) with a 1 s ttl, so a gateway
+    /// that checks freshness refuses it (COMMAND_EXPIRED) once the session is older than its horizon.
+    public func debugStaleSms(simRef: Data, to destination: String, body: String) -> Result<Data, CommandIssue> {
+        guard case .success(let number) = Self.destination(destination) else { return .failure(.invalidNumber) }
+        var b = SCv1_SmsSend()
+        b.simRef = simRef
+        b.destination = number
+        b.body = body
+        b.requestDeliveryReport = true
+        let result = start(.smsSend, feature: .smsSend, final: deadlines.smsFinalMs) { e in
+            e.smsSend = b
+            e.sentSessionMs = 1
+            e.ttlMs = 1_000
+        }
+        return result
+    }
+    #endif
+
+    static func prefix(_ id: Data) -> String { id.prefix(4).map { String(format: "%02x", $0) }.joined() }
+
+    private func log(_ id: Data) {
+        guard let op = operations[id], let onLog else { return }
+        onLog("CMD op=\(Self.prefix(id)) kind=\(op.kind.rawValue) phase=\(Self.name(op.phase)) rev=\(op.revision)"
+              + " dup=\(op.duplicate) issue=\(op.phase.issue?.rawValue ?? "-")")
+    }
+
+    static func name(_ p: OperationPhase) -> String {
+        switch p {
+        case .sending: return "sending"
+        case .accepted: return "accepted"
+        case .submitted: return "submitted"
+        case .sentReported: return "sent_reported"
+        case .deliveryReported: return "delivery_reported"
+        case .completed: return "completed"
+        case .failed: return "failed"
+        case .refused: return "refused"
+        case .outcomeUnknown: return "outcome_unknown"
+        case .noAnswer: return "no_answer"
+        case .notSent: return "not_sent"
+        }
     }
 
     // MARK: Deadlines
@@ -331,6 +403,7 @@ public final class CommandClient {
                  .submitted where now >= op.finalDeadlineMs:
                 operations[id]?.phase = .noAnswer
                 any = true
+                log(id)
             default: break
             }
         }
@@ -349,6 +422,7 @@ public final class CommandClient {
             if s.revision == 0 || s.revision > lastStatusRevision {
                 lastStatusRevision = s.revision
                 deviceStatus = s
+                onLog?("CMD status sims=\(s.sims.count) features=\(s.features.map { $0.rawValue }.sorted()) roles=\(s.rolesHeld.count)")
             }
         case .callSnapshot(let s)?:
             var next: [Data: SCv1_CallState] = [:]
@@ -358,10 +432,12 @@ public final class CommandClient {
             calls = next
         case .callState(let c)?: apply(c)
         case .missedCall(let m)?:
+            onLog?("CMD missed ref=\(Self.prefix(m.callRef))")
             missedCalls.append(m)
             if missedCalls.count > 20 { missedCalls.removeFirst(missedCalls.count - 20) }
         case .smsEvent(let ev)?:
             guard sequence(ev.eventSeq) else { return true }
+            onLog?("CMD sms_event seq=\(ev.eventSeq) kind=\(ev.kind)")
             if ev.kind == .received || ev.kind == .changed {
                 recentMessages.append(ev.message)
                 if recentMessages.count > 20 { recentMessages.removeFirst(recentMessages.count - 20) }
@@ -399,7 +475,14 @@ public final class CommandClient {
     }
 
     private func apply(_ u: SCv1_OperationUpdate) {
-        guard var op = operations[u.operationID], u.revision > op.revision else { return } // stale or unknown: dropped
+        guard var op = operations[u.operationID] else { return }
+        if u.revision <= op.revision { // stale: dropped; a duplicate answer only marks the operation
+            if u.duplicate && !op.duplicate {
+                operations[u.operationID]?.duplicate = true
+                log(u.operationID)
+            }
+            return
+        }
         op.revision = u.revision
         op.duplicate = op.duplicate || u.duplicate
         if !u.callRef.isEmpty { op.callRef = u.callRef }
@@ -419,6 +502,7 @@ public final class CommandClient {
         default: op.phase = .outcomeUnknown
         }
         operations[u.operationID] = op
+        log(u.operationID)
     }
 
     private func apply(_ r: SCv1_ErrorReport, correlation: Data) {
@@ -430,6 +514,7 @@ public final class CommandClient {
                 op.phase = .refused(issue)
                 operations[r.operationID] = op
             }
+            onLog?("CMD error op=\(Self.prefix(r.operationID)) issue=\(issue.rawValue)")
             return
         }
         if let (dataset, _) = syncRequests.removeValue(forKey: correlation), r.code == .cursorInvalid {
@@ -441,6 +526,7 @@ public final class CommandClient {
     private func apply(_ c: SCv1_CallState) {
         if endedCalls.contains(c.callRef) { return } // after ENDED, later events for the ref are dropped
         if let old = calls[c.callRef], old.revision >= c.revision { return }
+        onLog?("CMD call ref=\(Self.prefix(c.callRef)) status=\(c.status) rev=\(c.revision) actions=\(c.supportedActions.count)")
         if c.status == .ended {
             calls[c.callRef] = nil
             endedCalls.append(c.callRef)

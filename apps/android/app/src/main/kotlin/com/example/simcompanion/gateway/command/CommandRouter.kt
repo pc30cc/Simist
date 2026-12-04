@@ -500,6 +500,10 @@ class CommandRouter(
         return sendOrLog { b ->
             if (correlation != null) b.setCorrelationId(correlation)
             b.setOperationUpdate(u)
+        }.also { ok ->
+            if (ok) log.event(CommandEvent.UPDATE, LogField.id("op", e.key.operationId.take(8)), LogField.enum("kind", u.kind),
+                LogField.enum("state", u.state), LogField.num("rev", u.revision.toLong()), LogField.flag("dup", duplicate),
+                LogField.enum("error", u.errorCode))
         }
     }
 
@@ -545,6 +549,8 @@ class CommandRouter(
             s.rolesHeld.sortedBy { it.ordinal }.forEach { b.addRolesHeld(WireMapping.role(it)) }
         }
         features().forEach { b.addFeatures(it) }
+        log.event(CommandEvent.STATUS, LogField.num("sims", b.simsCount.toLong()), LogField.num("features", b.featuresCount.toLong()),
+            LogField.num("roles", b.rolesHeldCount.toLong()))
         sendOrLog { if (correlation != null) it.setCorrelationId(correlation); it.setDeviceStatus(b) }
     }
 
@@ -582,7 +588,12 @@ class CommandRouter(
     }
 
     private fun onCall(s: CallSnapshot) {
-        if (active) authorizedEpoch()?.let { epoch -> sendOrLog { it.setCallState(wireCall(s, epoch)) } }
+        if (active) authorizedEpoch()?.let { epoch ->
+            val w = wireCall(s, epoch)
+            log.event(CommandEvent.CALL, LogField.id("ref", w.callRef.toByteArray().hex().take(8)), LogField.enum("status", w.status),
+                LogField.num("rev", w.revision), LogField.num("actions", w.supportedActionsCount.toLong()))
+            sendOrLog { it.setCallState(w) }
+        }
         flushWatched()
     }
 
@@ -597,6 +608,7 @@ class CommandRouter(
             // The tracker has no start time: the time the miss was observed (>= 1).
             .setStartedMs(wallMs().coerceAtLeast(1))
         m.subscriptionId?.let { b.setSimRef(ByteString.copyFrom(simRefs.refFor(epoch, it))) }
+        log.event(CommandEvent.MISSED, LogField.id("ref", b.callRef.toByteArray().hex().take(8)))
         sendOrLog { it.setMissedCall(b) }
     }
 

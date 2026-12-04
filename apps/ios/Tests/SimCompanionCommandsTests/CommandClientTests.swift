@@ -351,4 +351,52 @@ struct CommandClientTests {
         #expect(w.client.operations[id]?.phase == .submitted)
         #expect(w.client.lastError == .operationConflict)
     }
+
+    @Test func logLinesCarryNoNumberTextOrDigit() throws {
+        let w = World()
+        var lines: [String] = []
+        w.client.onLog = { lines.append($0) }
+        let id = try w.client.sendSms(simRef: simRef, to: numberA, body: "synthetic secret text").get()
+        w.update(id, .submitted, rev: 192)
+        w.ringing(actions: [.answer, .dtmf])
+        _ = try w.client.dtmf(callRef: callRef, digit: "7").get()
+        let u = try w.client.ussd(simRef: simRef, code: "*100#").get()
+        var r = SCv1_UssdResponse()
+        r.operationID = u
+        r.text = "synthetic balance"
+        w.client.receive(w.envelope { $0.ussdResponse = r })
+        var ev = SCv1_SmsEvent()
+        ev.kind = .received
+        ev.eventSeq = 1
+        ev.message.address = numberA
+        ev.message.body = "synthetic incoming text"
+        w.client.receive(w.envelope { $0.smsEvent = ev })
+        #expect(!lines.isEmpty)
+        let all = lines.joined(separator: "\n")
+        for secret in [numberA, "0000000001", "synthetic", "*100#", "=7", "digit"] {
+            #expect(!all.contains(secret), "log contains \(secret)")
+        }
+    }
+
+    #if DEBUG
+    @Test func debugResendUsesTheSameIdAndIntent() throws {
+        let w = World()
+        let id = try w.client.sendSms(simRef: simRef, to: numberA, body: "x").get()
+        #expect(w.client.debugResendSameOperation(id))
+        #expect(w.link.sent.count == 2)
+        #expect(w.link.sent[1].operationID == id)
+        #expect(OperationIntent.of(w.link.sent[1]) == OperationIntent.of(w.link.sent[0]))
+        w.update(id, .submitted, rev: 192)
+        w.update(id, .submitted, rev: 192, duplicate: true)
+        #expect(w.client.operations[id]?.duplicate == true)
+    }
+
+    @Test func debugStaleSmsIsStampedAtTheSessionStart() throws {
+        let w = World()
+        w.link.sessionMs = 60_000
+        _ = try w.client.debugStaleSms(simRef: simRef, to: numberA, body: "x").get()
+        #expect(w.link.sent.last?.sentSessionMs == 1)
+        #expect(w.link.sent.last?.ttlMs == 1_000)
+    }
+    #endif
 }

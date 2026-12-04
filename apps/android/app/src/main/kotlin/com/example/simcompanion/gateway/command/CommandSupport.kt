@@ -43,7 +43,7 @@ data class CommandPolicy(
 /** Allowlisted router events (spec §23 "Logs"): only opaque ids, counts, flags and enum names, as `TelephonyLog`. */
 enum class CommandEvent {
     SESSION_ACTIVE, SESSION_INACTIVE, AUTHORIZATION_PENDING, UNAUTHORIZED_BODY, COMMAND, CONFLICT, SEND_FAILED,
-    SYNC, CURSOR_INVALID, EPOCH_NEW, EPOCH_REVOKED, EVENT,
+    SYNC, CURSOR_INVALID, EPOCH_NEW, EPOCH_REVOKED, EVENT, UPDATE, CALL, STATUS, MISSED,
 }
 
 interface CommandLog {

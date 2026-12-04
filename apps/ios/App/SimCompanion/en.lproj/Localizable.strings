@@ -67,3 +67,6 @@
 "commands.dev.calls" = "Calls";
 "commands.dev.operations" = "Operations";
 "commands.dev.duplicate" = "Answered from the gateway's record (not executed again)";
+"commands.dev.gateway_tests" = "Gateway tests (debug)";
+"commands.dev.test_duplicate" = "X1: send the newest operation again (same id)";
+"commands.dev.test_stale" = "X2: send a stale SMS command";

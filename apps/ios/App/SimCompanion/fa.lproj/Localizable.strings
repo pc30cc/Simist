@@ -67,3 +67,6 @@
 "commands.dev.calls" = "تماس‌ها";
 "commands.dev.operations" = "عملیات";
 "commands.dev.duplicate" = "پاسخ از سابقهٔ گوشی اندروید (دوباره اجرا نشد)";
+"commands.dev.gateway_tests" = "آزمون‌های گوشی اندروید (اشکال‌زدایی)";
+"commands.dev.test_duplicate" = "X1: فرستادن دوبارهٔ آخرین عملیات (همان شناسه)";
+"commands.dev.test_stale" = "X2: فرستادن فرمان پیامک کهنه";

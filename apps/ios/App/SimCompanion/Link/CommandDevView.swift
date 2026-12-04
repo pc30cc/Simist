@@ -31,6 +31,16 @@ struct CommandDevView: View {
                 Button("commands.dev.send_sms") { run { client.sendSms(simRef: sim, to: number, body: text) } }
                 Button("commands.dev.dial") { run { client.dial(simRef: sim, number: number) } }
             }
+            #if DEBUG
+            // SIM-CONTROL-1 X1/X2 only: deliberately repeat the newest operation with the same id (the gateway must not
+            // execute it twice) and send an SMS command stamped at the session start (the gateway must refuse it).
+            Section("commands.dev.gateway_tests") {
+                Button("commands.dev.test_duplicate") {
+                    if let id = client.order.last { client.debugResendSameOperation(id) }
+                }
+                Button("commands.dev.test_stale") { run { client.debugStaleSms(simRef: sim, to: number, body: text) } }
+            }
+            #endif
             Section("commands.dev.calls") {
                 ForEach(Array(client.calls.keys).sorted(by: { $0.lexicographicallyPrecedes($1) }), id: \.self) { ref in
                     CallRow(call: client.calls[ref]!, act: { action in run { perform(action, ref) } })

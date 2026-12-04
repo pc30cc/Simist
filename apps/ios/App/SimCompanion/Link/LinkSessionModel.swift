@@ -89,6 +89,8 @@ final class LinkSessionModel {
             }
         }
         commands.onChange = { [weak self] in MainActor.assumeIsolated { self?.commandsVersion += 1 } }
+        // `CMD …` lines carry ids, kinds, states and counts only (SIM-CONTROL-1 reads them; never a number or text).
+        commands.onLog = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
         if KeychainTrustStore.hasStoredTrust(log: { [weak self] l in self?.note("LK1 \(l)") }) { pairing = makePairing() }
     }
 
