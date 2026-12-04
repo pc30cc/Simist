@@ -1,0 +1,20 @@
+18:05:45.205 auth gate run begins (capture 20261204-180539)
+18:05:45.363 gateway screen: isKeyguardShowing=false
+18:05:45.397 U1 start
+18:05:45.791 U1 iPhone launched (-sc_link_mode session -sc_link_unauthenticated YES) rc=0
+18:05:55.843 U2 start
+18:05:56.108 U2 gateway force-stop rc=0
+18:05:56.419 U2 gateway pm clear rc=0
+18:05:56.618 U2 pm grant BLUETOOTH_ADVERTISE rc=0
+18:05:56.775 U2 pm grant BLUETOOTH_CONNECT rc=0
+18:05:56.953 U2 pm grant POST_NOTIFICATIONS rc=0
+18:05:59.183 U2 gateway intent (--ez sc_link_test true --es sc_link_mode session) rc=0
+18:06:14.238 U3 start
+18:06:14.544 U3 gateway force-stop rc=0
+18:06:17.787 U3 gateway intent (--ez sc_link_test true --es sc_link_mode session --ez sc_link_unauthenticated true) rc=0
+18:06:47.837 U4 start
+18:06:48.106 U4 gateway force-stop rc=0
+18:06:51.339 U4 gateway intent (--ez sc_link_test true --es sc_link_mode session --ez sc_pairing_open true) rc=0
+18:07:06.582 U4-cancel gateway intent (--ez sc_pairing_cancel true) rc=0
+18:07:11.803 gateway screen: isKeyguardShowing=false
+18:07:11.842 auth gate run ends

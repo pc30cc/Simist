@@ -47,6 +47,9 @@ Device records so far:
   from a screenshot, FLAG_SECURE).
 - `EV-B02-PAIRQA-4.json` (the same with Q9 on 742d3db: 10 of 10 PASS; an iPhone whose pairing was revoked starts no
   session at all, and the gateway sees no handshake, where 7ef7708 offered an unauthenticated one).
+- `EV-B02-AUTHGATE-1.json` (cases U1–U4 on 522d534: 4 of 4 PASS; an iPhone with a stored pairing record starts no
+  session even with the debug opt-in; a gateway with no pairing starts none without it and does not advertise; with
+  the opt-in it runs the unauthenticated development session; Pair an iPhone runs Noise only).
 
 None of these is G1/G2 evidence.
 

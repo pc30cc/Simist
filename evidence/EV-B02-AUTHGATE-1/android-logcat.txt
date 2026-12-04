@@ -1,0 +1,14 @@
+12-04 18:05:59.841 I/SCLinkTest(32460): LK1 not started: no pairing: tap "Pair an iPhone" (no session without authentication)
+12-04 18:06:18.388 I/SCLinkTest( 2004): start: GATT server, unauthenticated LK1 session test
+12-04 18:06:18.459 I/SCLinkTest( 2004): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 18:06:18.460 I/SCLinkTest( 2004): LK1 state DISCOVERING
+12-04 18:06:19.003 I/SCLinkTest( 2004): advertising service
+12-04 18:06:51.989 I/SCLinkTest( 2995): LK1 pairing: no stored trust: new gateway key
+12-04 18:06:51.996 I/SCLinkTest( 2995): LK1 pairing state UNPAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-04 18:06:51.999 I/SCLinkTest( 2995): LK1 pairing UNPAIRED -> PENDING_LOCAL_CONSENT
+12-04 18:06:51.999 I/SCLinkTest( 2995): LK1 pairing window OPEN
+12-04 18:06:52.684 I/SCLinkTest( 2995): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PENDING_LOCAL_CONSENT)
+12-04 18:06:52.768 I/SCLinkTest( 2995): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 18:06:52.769 I/SCLinkTest( 2995): LK1 state DISCOVERING
+12-04 18:06:52.861 I/SCLinkTest( 2995): advertising service
+12-04 18:07:06.678 I/SCLinkTest( 2995): LK1 pairing PENDING_LOCAL_CONSENT -> UNPAIRED (ERASE_ATTEMPT)

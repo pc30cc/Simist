@@ -1,0 +1,136 @@
+{
+  "stamp": "20261204-180539",
+  "cases": {
+    "U1": {
+      "result": "PASS",
+      "checks": {
+        "the iPhone refuses: 'not started: pairing <state>' despite the opt-in": true,
+        "the iPhone has no unauthenticated session": true,
+        "the iPhone starts no session": true,
+        "no READY on either phone": true
+      },
+      "gateway": {
+        "starts": [],
+        "not_started": [],
+        "advertising": 0,
+        "ready": 0,
+        "moves": [],
+        "new_gateway_key": 0,
+        "unauthenticated": 0
+      },
+      "ios": {
+        "starts": [],
+        "not_started": [
+          "pairing UNPAIRED"
+        ],
+        "advertising": 0,
+        "ready": 0,
+        "moves": [],
+        "new_gateway_key": 0,
+        "unauthenticated": 0
+      }
+    },
+    "U2": {
+      "result": "PASS",
+      "checks": {
+        "the gateway refuses: 'not started: no pairing'": true,
+        "the gateway starts no session": true,
+        "the gateway does not advertise": true,
+        "no unauthenticated session": true,
+        "the iPhone starts no session": true,
+        "no READY on either phone": true
+      },
+      "gateway": {
+        "starts": [],
+        "not_started": [
+          "no pairing"
+        ],
+        "advertising": 0,
+        "ready": 0,
+        "moves": [],
+        "new_gateway_key": 0,
+        "unauthenticated": 0
+      },
+      "ios": {
+        "starts": [],
+        "not_started": [],
+        "advertising": 0,
+        "ready": 0,
+        "moves": [],
+        "new_gateway_key": 0,
+        "unauthenticated": 0
+      }
+    },
+    "U3": {
+      "result": "PASS",
+      "checks": {
+        "the gateway starts the unauthenticated development session": true,
+        "the gateway advertises": true,
+        "the iPhone starts no session": true,
+        "no READY on either phone": true
+      },
+      "gateway": {
+        "starts": [
+          "GATT server, unauthenticated LK1 session test"
+        ],
+        "not_started": [],
+        "advertising": 1,
+        "ready": 0,
+        "moves": [],
+        "new_gateway_key": 0,
+        "unauthenticated": 1
+      },
+      "ios": {
+        "starts": [],
+        "not_started": [],
+        "advertising": 0,
+        "ready": 0,
+        "moves": [],
+        "new_gateway_key": 0,
+        "unauthenticated": 0
+      }
+    },
+    "U4": {
+      "result": "PASS",
+      "checks": {
+        "a new gateway key is made (U2's pm clear removed the stored one)": true,
+        "pairing window opens: UNPAIRED -> PENDING_LOCAL_CONSENT": true,
+        "the Noise session starts on the stored gateway key": true,
+        "Cancel: PENDING_LOCAL_CONSENT -> UNPAIRED": true,
+        "no unauthenticated session": true,
+        "the iPhone starts no session": true,
+        "no READY on either phone": true
+      },
+      "gateway": {
+        "starts": [
+          "GATT server, LK1 session, Noise handshake (stored gateway key, pairing PENDING_LOCAL_CONSENT)"
+        ],
+        "not_started": [],
+        "advertising": 1,
+        "ready": 0,
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->UNPAIRED [ERASE_ATTEMPT]"
+        ],
+        "new_gateway_key": 1,
+        "unauthenticated": 0
+      },
+      "ios": {
+        "starts": [],
+        "not_started": [],
+        "advertising": 0,
+        "ready": 0,
+        "moves": [],
+        "new_gateway_key": 0,
+        "unauthenticated": 0
+      }
+    }
+  },
+  "missing_cases": [],
+  "run_ended": true,
+  "gateway_keyguard": [
+    "false",
+    "false"
+  ],
+  "result": "PASS"
+}

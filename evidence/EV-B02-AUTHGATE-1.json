@@ -1,0 +1,44 @@
+{
+  "evidence_id": "EV-B02-AUTHGATE-1",
+  "requirement_ids": [
+    "B02",
+    "ADR-0007 (PROPOSED)",
+    "packages/protocol/PAIRING.md section 8 (no session without authentication; the debug opt-in)"
+  ],
+  "status": "PASS (4 of 4 cases, U1-U4, with lk1-auth-gate-report.py). On 522d534: the iPhone with a stored pairing record started no session although launched with the debug opt-in; the gateway with no pairing and no opt-in started no session and did not advertise; with the opt-in it ran the unauthenticated development session; Pair an iPhone made a new stored gateway key and ran Noise only. NOT G1 evidence.",
+  "scope_warning": "Debug builds of both apps, driven by debug-only intent extras and launch arguments. The unauthenticated development session of U3 is the debug test aid itself; a release build never runs it, which is a compile-time check (BuildConfig.DEBUG, #if DEBUG) and was not run on the phones. ADR-0005 and ADR-0007 are PROPOSED. Not G1 evidence.",
+  "source_commits": {
+    "ios": "522d534 (source: the 742d3db tarball, sha256 b66521114c8aafdee399801295ab6637b50b7e27c30bcf2c653b48bf1a9b6061, plus the 742d3db..522d534 diff moved as text, sha256 b2a9dce764e9d921696c42c4ad87b67bbb3304da0b77e57c705e40365c16ebf6, applied with git apply; the 180-file manifest hash 0878b7968ff1cc45aae8f437f227b834776e8c5353a928a7b22e47dc830441c3 equals git archive of 522d534 in the container. SimCompanion.debug.dylib sha256 b502f714500dde2c151dc091e8d8e6dfdd36f4b9558ff8cc4b0f40b2f0827686, codesign --verify exit 0, installed with devicectl exit 0)",
+    "android": "522d534 (APK sha256 6a738bb87ede8ef3cb4cc9a78648017b696383bfe3907af6ff1c0e59187807ae, 38 261 167 B; zipalign -P 16 exit 0, adb install -r exit 0)",
+    "scripts": "capture-lt1.sh b2cceaf; lk1-auth-gate-run.sh of 522d534 (sha256 prefix e65862ec), run exit 0; authgate-report.json made in the container by lk1-auth-gate-report.py (added with this record) from the files below"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 18:05:39 to 18:07:12 (device and Mac clocks); the run itself 18:05:45.205 to 18:07:11.842",
+  "procedure": "Mac orchestrator after EV-B02-PAIRQA-4: build of 522d534 with the steps of TEST_RESULTS #103 (installs only after every step passed); capture-lt1.sh 16 (stamp 20261204-180539); lk1-auth-gate-run.sh, cases U1-U4 as in its header; then lk1-pairing-qa-run.sh in the same capture (EV-B02-PAIRQA-5). Screens never locked (isKeyguardShowing=false at 18:05:45.363 and 18:07:11.803; KEYCODE_WAKEUP never needed).",
+  "observed": {
+    "start_state": "Both phones unpaired since EV-B02-PAIRQA-4 Q9; the iPhone still held its stored pairing record (state UNPAIRED, trust in the Keychain).",
+    "U1_iphone_with_record_ignores_opt_in": "PASS. Launched 18:05:45.791 with -sc_link_mode session -sc_link_unauthenticated YES and no scan: 'LK1 pairing state UNPAIRED; trust in the Keychain' then 'LK1 not started: pairing UNPAIRED; scan the Android phone's pairing code (no session without authentication)' at 18:05:46.052. No session start, handshake or READY on the iPhone for the rest of the run.",
+    "U2_gateway_no_pairing_no_opt_in": "PASS. force-stop, pm clear and pm grant (BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT, POST_NOTIFICATIONS), all exit 0; session intent without the opt-in at 18:05:59.183: 'LK1 not started: no pairing: tap \"Pair an iPhone\" (no session without authentication)' at 18:05:59.841; no session start and no 'advertising service' until U3's force-stop 15 s later.",
+    "U3_gateway_opt_in": "PASS. Session intent with --ez sc_link_unauthenticated true at 18:06:17.787: 'start: GATT server, unauthenticated LK1 session test' 18:06:18.388, DISCOVERING, 'advertising service' 18:06:19.003. The iPhone (U1) did not connect: no READY.",
+    "U4_pair_an_iphone": "PASS. Intent with --ez sc_pairing_open true at 18:06:51.339: 'LK1 pairing: no stored trust: new gateway key' 18:06:51.989 (U2's pm clear had removed the stored key), 'pairing state UNPAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)', UNPAIRED -> PENDING_LOCAL_CONSENT and 'window OPEN' 18:06:51.999, 'start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PENDING_LOCAL_CONSENT)' 18:06:52.684, advertising 18:06:52.861; Cancel at 18:07:06.582: PENDING_LOCAL_CONSENT -> UNPAIRED (ERASE_ATTEMPT) 18:07:06.678. No unauthenticated session.",
+    "end_state": "Gateway: a new stored gateway key, no pairing. iPhone: its stored record, UNPAIRED."
+  },
+  "limitations": [
+    "An iPhone with no stored pairing record at all (never paired), with and without the opt-in, was not run on the phone: it needs the app's Keychain data removed, i.e. an uninstall, and a reinstall needs a person for the Bluetooth permission prompt. The check is in the app target (LinkSessionModel.start), which has no host test.",
+    "The gateway checks are in the app module (LinkTestController.start), compiled in the container and on the Mac, without a unit test of their own; this run is their test.",
+    "Release builds were not built or run; the release refusal is a compile-time condition.",
+    "The capture status was copied while capture-lt1.sh was still running for QA5 (one line).",
+    "Device clocks are not synchronised with each other (about +-0.1 s). One run; USB power, screens on (owner's instruction)."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-AUTHGATE-1/android-logcat.txt (sha256 e32881c99574f8fadc2ea9f10714952056183bea6f6b2c69bceb84d3b5c4dd9b; SCLinkTest lines 18:05:59-18:07:06, 14 lines, no repeated line)",
+    "evidence/EV-B02-AUTHGATE-1/capture-status.txt (sha256 3083de16832b04915680d93c7c1284d9b1dc624f628ba64b2bf4d9237d54da7a)",
+    "evidence/EV-B02-AUTHGATE-1/ios-syslog.txt (sha256 f5f65dfc1675e4d74ec839f763d316cc1597b0422f1283aa09b0bc44fc740d53; 29 lines; host and process names removed)",
+    "evidence/EV-B02-AUTHGATE-1/mac-authgate-actions.txt (sha256 05668b324cbae6f4fa9eab5758ab6cc2f6085666a354bf5b274d1815c62810b4)",
+    "evidence/EV-B02-AUTHGATE-1/authgate-report.json (sha256 9e4b32020e8fd268fb28ed7872423296308ec9e5d179c7a4d30cac690b84eda8; PASS: U1-U4)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 15f549feebbecf89fbc404602e08fd71d56cb1fbdf91a005e7b63c4adfc99270 on both sides); the four log files are byte-identical to the Mac's excerpts. The report was checked against a planted failure (a missing refusal, an extra advertisement, an iPhone session start): FAIL, exit 1.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids, key material or QR text (scanned for 32+ hex digit runs, MAC-address and UUID patterns, 'SCPB:', home paths and user names: none).",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}
