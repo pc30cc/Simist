@@ -448,12 +448,14 @@ wired into the link driver or the apps; nothing of it has run on a phone.
   timeout and grace, 35 s later (TEST_RESULTS #137, P3). Since then the gateway also removes its LK1 service and
   registers it again when it drops a central; a connected iPhone sees that as `didModifyServices` and ends the link at
   once, as after a gateway restart (TEST_RESULTS #86). Advertising resumes once the service is registered again and
-  no central is connected. To be re-checked on the phones.
+  no central is connected. On the phones after a refused replayed record: the iPhone saw the change at once and was
+  READY again 2.6 s after the refusal (TEST_RESULTS #140, P3). After a refused handshake: not yet measured.
 - Closing from the iPhone: `cancelPeripheralConnection` does not wait for queued writes without response, and at a
   session renewal the gateway never received the iPhone's Close(SHUTDOWN) (TEST_RESULTS #137, P4). The iPhone's
   `close()` therefore writes the units still queued, then reads the discovery-info characteristic once as a barrier
   (ATT answers requests in order, after the earlier writes), and disconnects on its answer, on a disconnect or service
-  change, or after 1 000 ms at most. To be re-checked on the phones.
+  change, or after 1 000 ms at most. On the phones the gateway then logged the Close at each of three renewals
+  (TEST_RESULTS #140, P4).
 - Writes are accepted only from the connected central, only on the companion→gateway
   characteristic, only as single non-prepared writes at offset 0; prepared (long) writes are
   refused because every LF1 unit fits one attribute value.

@@ -23,9 +23,8 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
 - required_capabilities: B01 (LF1, EV1, NV1), B02 (Noise LK1 over `snow`, PB1 QR pairing, stored keys), B03 (BLE GATT
   link), diagnostics (DIAG1/LT1), on the support pair SM-A185N (Android 17) ↔ iPhone19,7 (iOS 27.2)
 - exact_build: device evidence on **f68ade2** (TR #120–#122) and **6083737** (TR #137: the owner's pairing of #135
-  kept, P2–P5; key read per handshake, renewal and the replay probe on the phones); host and CI evidence on 41e2d5f →
-  ab6f0c7. The two link fixes of ab6f0c7 (TR #138, after the findings of #137) are host-tested only: **not yet on the
-  phones**.
+  kept, P2–P5; key read per handshake, renewal and the replay probe on the phones) and **ab6f0c7** (TR #140: the same
+  run after the two link fixes of TR #138, **P2–P5 all PASS**); host and CI evidence on 41e2d5f → ab6f0c7.
 
 | Phase B item | Physical evidence (real phones, owner present where marked) | Interoperability / security tests (host, CI) |
 |---|---|---|
@@ -35,29 +34,28 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
 | Bounded framing | records up to 65 536 B on the phones (TR #66) | LF1/EV1 limits, fail-closed deframer, fuzz/property tests |
 | Diagnostics | DIAG-001 PASS on both iPhones (TR #77, #83); LT1/DIAG1 lines in every run | capability report tests |
 | Disconnect / reconnect | SIGSTOP 60 s, gateway force-stop and restart, iPhone relaunch (TR #101 N2–N4, N6); restarts to RECONNECT from stored trust (TR #121 J2/J6, #122 R7) | LinkDriver reconnect, liveness and close tests in both languages |
-| Replay rejection | **refused on the phones** (TR #137 P3): the iPhone re-sent a sealed record, the gateway refused it 31 ms later ("record failed authentication"), nothing delivered twice. **Recovery failed the run's check**: the iPhone noticed the dropped session only after 35.7 s (fix ab6f0c7, to re-check) | replayed message 1 and replayed records refused (TR #90, #131); EV1 sequence rules |
-| Session renewal (D19 item 4) | 3 renewals on the phones at ages 61.3–61.7 s (debug lifetime 60 s), each a new authenticated READY in 2.2–2.4 s, no QR, nothing stored or forgotten (TR #137 P4). **The gateway never received the iPhone's Close(SHUTDOWN)** (fix ab6f0c7, to re-check) | renewal tests in both drivers (TR #130) |
+| Replay rejection | **refused on the phones** (TR #137 P3, #140 P3): the iPhone re-sent a sealed record, the gateway refused it ("record failed authentication"), nothing delivered twice, no Pong answered twice. On 6083737 the iPhone noticed the dropped session only after 35.7 s (#137, FAIL); on ab6f0c7 a new authenticated session 2.6 s after the refusal (#140, PASS) | replayed message 1 and replayed records refused (TR #90, #131); EV1 sequence rules |
+| Session renewal (D19 item 4) | 3 renewals per run on the phones at ages 61.3–61.7 s (debug lifetime 60 s), each a new authenticated READY in 2.1–2.8 s, no QR, nothing stored or forgotten (TR #137 P4, #140 P4). On 6083737 the gateway never received the iPhone's Close(SHUTDOWN) (#137, FAIL); on ab6f0c7 it did at each renewal, 3 of 3 (#140, PASS) | renewal tests in both drivers (TR #130) |
 
 - evidence_ids: EV-B03-LT1-1, EV-B02-LK1N-3, EV-B02-PAIRHUMAN-1, EV-B02-IOSREINSTALL-2, EV-B02-QRONLY-1, EV-B02-AUTHGATE-1,
-  gateway key storage K1–K5 (TR #113); G1 device run TR #137; host TR #118, #119, #123–#126, #129–#131, #138; CI runs 1–3, 5 (TR #127, #128, #132, #136)
+  gateway key storage K1–K5 (TR #113); G1 device runs TR #137, #140; host TR #118, #119, #123–#126, #129–#131, #138; CI runs 1–3, 5 (TR #127, #128, #132, #136)
 - tests_executed: listed above. Not evidence for G1: runs with debug fixture keys (TR #96–#105), the debug
   auto-confirm of revision 1, simulators, CI results (build and host evidence only)
 - tests_not_executed / open before G1 can pass:
-  1. Partly done (TR #137 on 6083737): restart to RECONNECT from the stored pairing after an update (P2 PASS), key
-     read per handshake (no key unreadable in any case), renewal observed three times (P4, see the Close finding),
-     default lifetime (P5 PASS). Still open: a pairing by a person by QR on the current build (P0/P1; #137 kept the
-     owner's pairing made on f68ade2) and an unpair on it.
-  2. Partly done (TR #137 P3): the replayed record was refused on the phones and nothing was delivered twice; the
-     fresh RECONNECT came too late for the run's 60 s window (35.7 s before the iPhone even noticed).
+  1. Mostly done (TR #140 on ab6f0c7): restart to RECONNECT from the stored pairing after an update (P2), key read
+     per handshake (no key unreadable in any case), three renewals (P4), default lifetime (P5), all PASS. Still open:
+     a pairing by a person by QR on the current build (P0/P1; #137 and #140 kept the owner's pairing made on f68ade2)
+     and an unpair on it.
+  2. Done (TR #140 P3, ab6f0c7): the replayed record refused on the phones, nothing delivered twice, a fresh
+     authenticated RECONNECT 2.6 s later. (On 6083737 the recovery took too long, #137.)
   3. Done: the CI `ios-simulator` job is green since c500018 (run 1 failed at the x86_64 link, TR #127; run 2 all
      three jobs green, TR #128). CI is build and host evidence only.
   4. Backup, same-phone restore and new-phone transfer: not run on the phones (by design neither app's pairing
      survives them; reported separately in TEST_RESULTS "Not executed").
-  5. Re-run `lk1-g1-run.sh --keep-pairing` on ab6f0c7 or later: P3 must show the link back within the window, and P4
-     the gateway's `peer closed: CLOSE_REASON_SHUTDOWN` at each renewal.
-- result: **NOT PASSED**. Most physical and host evidence is in; open: items 1 and 2 (the parts named), item 5.
-  Item 5 needs no person (the stored pairing is kept); the pairing by a person is one owner run of
-  `scripts/mac/lk1-g1-run.sh` (P0–P5), checked by `scripts/mac/lk1-g1-report.py`.
+  5. Done (TR #140): the re-run on ab6f0c7, P2–P5 all PASS; both findings of #137 fixed on the phones.
+- result: **NOT PASSED**. All physical and host evidence is in except item 1's last part: a pairing by a person by
+  QR (and an unpair) on the current build, one owner run of `scripts/mac/lk1-g1-run.sh` (P0–P5, about 10 minutes),
+  checked by `scripts/mac/lk1-g1-report.py`. Item 4 (backup, restore, transfer) stays reported separately.
 - **Accepted exception, shown separately from the passed tests:** RA-001 (`docs/security/RA-001-snow-key-state.md`,
   D19 item 3): `snow` 0.10.3 does not wipe its own key state when it drops it (TOB-SNOW-8, mcginty/snow#203 open).
   Accepted by the owner, limited to development and internal testing on the owner's phones, review 2027-01-04 and
@@ -66,7 +64,7 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
 - reviewer: integration lead (Claude); owner review pending
 - date: 2026-12-04
 - residual_limitations: debug builds only on the phones; one support pair; the iPhone learns of a refused handshake
-  only by its own timeouts (R23; the service re-registration of ab6f0c7 may shorten this too, to be checked); background, lock screen and reboot behaviour belong to G2-LIFECYCLE and are not
+  only by its own timeouts (R23; after a refused replayed record the iPhone now learns at once, TR #140; after a refused handshake not yet measured); background, lock screen and reboot behaviour belong to G2-LIFECYCLE and are not
   claimed here
 - allowed_next_tasks: the open items above; WS-L host work (L2CAP, ADR-0008 PROPOSED); C01/C02 host work; SIM test
   preparation

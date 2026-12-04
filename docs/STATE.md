@@ -147,7 +147,7 @@
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
-| G1 | **NOT PASSED** (assessed 2026-12-04, `docs/GATES.md` G1). Passed on the phones with the owner on f68ade2: pairing by the QR alone, the app's own reinstall check, the QR-only QA run (TR #121, #122). On the phones on 6083737 with the owner's pairing kept (TR #137): restart to RECONNECT after an update and the default lifetime PASS; a replayed record refused; three session renewals with new authenticated sessions. Two findings failed that run: the iPhone noticed the dropped session 35.7 s after the replay, and the gateway never received the iPhone's Close at a renewal; both fixed in ab6f0c7 (TR #138, host only). Open: (1) the re-run on ab6f0c7 (`lk1-g1-run.sh --keep-pairing`), (2) a pairing by a person by QR and an unpair on the current build (P0/P1). Backup, same-phone restore and new-phone transfer not run (reported separately). **Accepted exception, shown separately, not a pass:** `snow` does not wipe its own key state (RA-001, D19 item 3) |
+| G1 | **NOT PASSED** (assessed 2026-12-04, `docs/GATES.md` G1). Passed on the phones with the owner on f68ade2: pairing by the QR alone, the app's own reinstall check, the QR-only QA run (TR #121, #122). On the phones on 6083737 with the owner's pairing kept (TR #137): restart to RECONNECT after an update and the default lifetime PASS; a replayed record refused; three session renewals with new authenticated sessions. Two findings failed that run: the iPhone noticed the dropped session 35.7 s after the replay, and the gateway never received the iPhone's Close at a renewal; both fixed in ab6f0c7 (TR #138) and **re-run on the phones on ab6f0c7: P2–P5 all PASS** (TR #140: a new session 2.6 s after a refused replay; the Close received at 3 of 3 renewals). Open: only a pairing by a person by QR and an unpair on the current build (P0/P1, the owner). Backup, same-phone restore and new-phone transfer not run (reported separately). **Accepted exception, shown separately, not a pass:** `snow` does not wipe its own key state (RA-001, D19 item 3) |
 | G2-CONTROL | BLOCKED: C01/C02 not implemented; no SIM in the gateway phone |
 | G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call; third line missing |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented |
@@ -172,11 +172,9 @@
    - Decided on 2026-12-04 (D19): QR-only pairing, CI, the `snow` exception (RA-001), the key lifetime, the admin panel
      scope. Nothing else is waiting on you.
 2. **Next tasks (BACKLOG "Plan"):**
-   - Merge WS-L (L2CAP channels, host side) and WS-C (catalogue commands on the SIM adapters) after review; both were
-     asked to merge main, take the key-source pattern and hold the link "in use" during transfers, calls and
-     pending commands.
-   - Mac build of ab6f0c7 and the re-run `lk1-g1-run.sh --keep-pairing` (updates only, the pairing kept): P3 must show
-     the link back within its window, P4 the gateway's `peer closed: CLOSE_REASON_SHUTDOWN` at each renewal.
+   - Merge WS-C (catalogue commands on the SIM adapters) after review (WS-L merged, TR #139).
+   - Done: WS-L merged (TR #139); the re-run on ab6f0c7 passed (TR #140). Next: wire the L2CAP channel (driver,
+     `didOpen` forwarding, renewal policy reading `inUse()`), then measure it on the phones with the owner.
    - B02: the companion's fallback from RECONNECT to PAIRING when the gateway lost its pin; a refusal signal (R23);
      JNA ABI trimming and R8 rules; RA-001's review by 2027-01-04.
    - B03/B04: L2CAP wiring and its measurement on the phones; locked-screen, Doze and reboot runs need the owner.
