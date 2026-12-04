@@ -42,6 +42,9 @@ Device records so far:
   879b48d; storage, window expiry, cancel and refusals of the unauthenticated fallback observed).
 - `EV-B02-PAIRQA-2.json` (the same on 7ef7708 with the fixed reader: 5 of 5 QRs read; 6 of 8 cases PASS; Q3 and Q6
   FAIL: after an unpair or a rejected code the gateway's session kept answering the iPhone's Pings, fixed in 3fb2653).
+- `EV-B02-PAIRQA-3.json` (the same with Q0 on 3fb2653: 9 of 9 PASS; after the unpair and the rejected code the
+  gateway closed its session at once and the iPhone had no Pong after the Close; the pairing screen could not be read
+  from a screenshot, FLAG_SECURE).
 
 None of these is G1/G2 evidence.
 

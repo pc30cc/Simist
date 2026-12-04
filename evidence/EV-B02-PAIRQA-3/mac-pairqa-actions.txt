@@ -1,0 +1,49 @@
+17:22:25.761 qr-decode built rc=0
+17:22:25.803 pairing QA run begins (capture 20261204-172218)
+17:22:25.998 gateway screen: isKeyguardShowing=false
+17:22:26.038 Q0 start
+17:22:26.296 Q0 gateway force-stop
+17:22:29.535 Q0 gateway intent (--ez sc_link_test true --es sc_link_mode session --ez sc_pairing_unpair true --ez sc_pairing_open true) rc=0
+17:22:36.988 Q0 QR not read (try 1, rc=1, 0 characters)
+17:22:41.025 Q0 QR not read (try 2, rc=1, 0 characters)
+17:22:44.916 Q0 QR not read (try 3, rc=1, 0 characters)
+17:22:48.170 Q0-cancel gateway intent (--ez sc_pairing_cancel true) rc=0
+17:22:53.228 Q1 start
+17:22:53.541 Q1 gateway force-stop
+17:22:56.797 Q1 gateway intent (--ez sc_link_test true --es sc_link_mode session --ez sc_pairing_unpair true --ez sc_pairing_open true --ez sc_pairing_autoconfirm true --ez sc_pairing_allow_screenshot true) rc=0
+17:23:03.921 Q1 QR read from the gateway screen (try 1, 124 characters, not logged)
+17:23:04.290 Q1 iPhone launched rc=0
+17:23:44.341 Q2 start
+17:23:44.628 Q2 gateway force-stop
+17:23:47.844 Q2 gateway intent (--ez sc_link_test true --es sc_link_mode session) rc=0
+17:23:52.298 Q2 iPhone launched rc=0
+17:24:32.356 Q3 start
+17:24:32.572 Q3 gateway intent (--ez sc_pairing_unpair true) rc=0
+17:25:17.625 Q4 start
+17:25:17.890 Q4 gateway force-stop
+17:25:21.135 Q4 gateway intent (--ez sc_link_test true --es sc_link_mode session --ez sc_pairing_open true --ez sc_pairing_allow_screenshot true) rc=0
+17:25:28.180 Q4 QR read from the gateway screen (try 1, 124 characters, not logged)
+17:25:28.218 Q4 waiting 125 s for the window to expire
+17:27:33.689 Q4 iPhone launched rc=0
+17:28:13.761 Q5 start
+17:28:14.007 Q5 gateway intent (--ez sc_pairing_open true --ez sc_pairing_allow_screenshot true) rc=0
+17:28:21.138 Q5 QR read from the gateway screen (try 1, 124 characters, not logged)
+17:28:21.582 Q5-stale-qr iPhone launched rc=0
+17:28:51.811 Q5-cancel gateway intent (--ez sc_pairing_cancel true) rc=0
+17:28:55.254 Q5 iPhone launched rc=0
+17:29:30.305 Q6 start
+17:29:30.516 Q6 gateway intent (--ez sc_pairing_open true --ez sc_pairing_allow_screenshot true) rc=0
+17:29:37.530 Q6 QR read from the gateway screen (try 1, 124 characters, not logged)
+17:29:37.960 Q6 iPhone launched rc=0
+17:30:08.189 Q6-codes-differ gateway intent (--ez sc_pairing_reject true) rc=0
+17:30:48.246 Q7 start
+17:30:48.502 Q7 gateway intent (--ez sc_pairing_open true --ez sc_pairing_autoconfirm true --ez sc_pairing_allow_screenshot true) rc=0
+17:30:55.522 Q7 QR read from the gateway screen (try 1, 124 characters, not logged)
+17:30:55.951 Q7 iPhone launched rc=0
+17:31:36.003 Q8 start
+17:31:36.292 Q8 gateway force-stop
+17:31:39.525 Q8 gateway intent (--ez sc_link_test true --es sc_link_mode session) rc=0
+17:31:43.978 Q8 iPhone launched rc=0
+17:32:24.184 gateway screen: isKeyguardShowing=false
+17:32:24.295 leak check: 0 occurrences of QR text in the capture and action logs (5 QR texts read)
+17:32:24.330 pairing QA run ends

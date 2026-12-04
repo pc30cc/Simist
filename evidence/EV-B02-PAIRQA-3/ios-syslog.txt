@@ -1,0 +1,680 @@
+Dec  4 17:23:04.591422 [1557] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:23:04.620487 [1557] <Notice>: LK1 pairing: unpair ignored in UNPAIRED
+Dec  4 17:23:04.620631 [1557] <Notice>: LK1 pairing UNPAIRED -> PENDING_LOCAL_CONSENT
+Dec  4 17:23:04.620810 [1557] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PENDING_LOCAL_CONSENT)
+Dec  4 17:23:04.620840 [1557] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 17:23:04.620884 [1557] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:23:04.621265 [1557] <Notice>: LK1 state DISCOVERING
+Dec  4 17:23:04.627018 [1557] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:23:04.672142 [1557] <Notice>: LK1 BLE SCANNING
+Dec  4 17:23:04.734328 [1557] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 17:23:04.734749 [1557] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 17:23:04.734854 [1557] <Notice>: LK1 state CONNECTING
+Dec  4 17:23:04.762959 [1557] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:23:04.769709 [1557] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 17:23:04.769716 [1557] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:23:04.769727 [1557] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 17:23:04.769749 [1557] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769762 [1557] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769776 [1557] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769792 [1557] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769807 [1557] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769824 [1557] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769884 [1557] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769917 [1557] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769925 [1557] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769965 [1557] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769973 [1557] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769989 [1557] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.769997 [1557] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:23:04.770005 [1557] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:23:04.770027 [1557] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:23:04.770035 [1557] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 17:23:04.770043 [1557] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:04.770055 [1557] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 17:23:04.770063 [1557] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 17:23:04.770171 [1557] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:23:04.770185 [1557] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 17:23:04.770199 [1557] <Notice>: DIAG1 rows=23
+Dec  4 17:23:05.332145 [1557] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:23:05.970802 [1557] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:23:06.151484 [1557] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:23:06.151794 [1557] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 17:23:06.156149 [1557] <Notice>: LK1 Noise PAIRING as initiator
+Dec  4 17:23:06.157774 [1557] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:23:06.301770 [1557] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 17:23:06.302823 [1557] <Notice>: LK1 state NEGOTIATING
+Dec  4 17:23:06.390349 [1557] <Notice>: LK1 Noise PAIRING confirmed as initiator: first record from the peer opened
+Dec  4 17:23:06.391709 [1557] <Notice>: LK1 NV1 agreed 1.0, send limit 66560 B
+Dec  4 17:23:06.423223 [1557] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  4 17:23:06.423296 [1557] <Notice>: LK1 pairing confirmation code 013350
+Dec  4 17:23:06.423468 [1557] <Notice>: LK1 pairing PENDING_LOCAL_CONSENT -> VERIFYING_PEER
+Dec  4 17:23:06.423507 [1557] <Notice>: LK1 pairing code confirmed automatically (debug argument -sc_pairing_autoconfirm)
+Dec  4 17:23:06.437320 [1557] <Notice>: LK1 pairing VERIFYING_PEER -> PAIRED (PERSIST_PEER)
+Dec  4 17:23:06.437465 [1557] <Notice>: LK1 peer capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware]
+Dec  4 17:23:06.437523 [1557] <Notice>: LK1 READY v1.0 send_limit=66560 B authenticated session=1 after 1817 ms
+Dec  4 17:23:06.437557 [1557] <Notice>: LK1 state READY
+Dec  4 17:23:06.480556 [1557] <Notice>: LK1 PONG n=1 rtt=42.7 ms median=42.7 ms session=1
+Dec  4 17:23:11.521251 [1557] <Notice>: LK1 PONG n=2 rtt=69.7 ms median=69.7 ms session=1
+Dec  4 17:23:16.590371 [1557] <Notice>: LK1 PONG n=3 rtt=109.2 ms median=69.7 ms session=1
+Dec  4 17:23:21.751081 [1557] <Notice>: LK1 PONG n=4 rtt=62.6 ms median=69.7 ms session=1
+Dec  4 17:23:26.760555 [1557] <Notice>: LK1 PONG n=5 rtt=66.4 ms median=66.4 ms session=1
+Dec  4 17:23:31.981544 [1557] <Notice>: LK1 PONG n=6 rtt=83.0 ms median=69.7 ms session=1
+Dec  4 17:23:37.081577 [1557] <Notice>: LK1 PONG n=7 rtt=98.1 ms median=69.7 ms session=1
+Dec  4 17:23:42.121702 [1557] <Notice>: LK1 PONG n=8 rtt=55.0 ms median=69.7 ms session=1
+Dec  4 17:23:44.791535 [1557] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  4 17:23:44.792703 [1557] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  4 17:23:44.802762 [1557] <Notice>: LK1 reconnect attempt 1/6 in 397 ms
+Dec  4 17:23:44.803010 [1557] <Notice>: LK1 state RECONNECTING
+Dec  4 17:23:45.208529 [1557] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:23:45.238883 [1557] <Notice>: LK1 BLE SCANNING
+Dec  4 17:23:48.696513 [1557] <Notice>: LK1 BLE CONNECTING (RSSI -49 dBm)
+Dec  4 17:23:49.313836 [1557] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:23:49.951096 [1557] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:23:50.130100 [1557] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:23:50.130254 [1557] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:23:50.130610 [1557] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:23:50.131497 [1557] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:23:50.280982 [1557] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 17:23:50.281804 [1557] <Notice>: LK1 state NEGOTIATING
+Dec  4 17:23:50.295551 [1557] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  4 17:23:50.295746 [1557] <Notice>: LK1 NV1 agreed 1.0, send limit 66560 B
+Dec  4 17:23:50.375164 [1557] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  4 17:23:50.375547 [1557] <Notice>: LK1 peer capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware]
+Dec  4 17:23:50.375771 [1557] <Notice>: LK1 READY v1.0 send_limit=66560 B authenticated session=2 after 5584 ms
+Dec  4 17:23:50.375812 [1557] <Notice>: LK1 state READY
+Dec  4 17:23:50.431819 [1557] <Notice>: LK1 PONG n=9 rtt=42.9 ms median=66.4 ms session=2
+Dec  4 17:23:52.632003 [1558] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)
+Dec  4 17:23:52.632084 [1558] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 17:23:52.632114 [1558] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:23:52.632356 [1558] <Notice>: LK1 state DISCOVERING
+Dec  4 17:23:52.634564 [1558] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:23:52.660286 [1558] <Notice>: LK1 BLE SCANNING
+Dec  4 17:23:52.761919 [1558] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:23:52.768656 [1558] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 17:23:52.768744 [1558] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:23:52.768753 [1558] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 17:23:52.768760 [1558] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768767 [1558] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768773 [1558] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768780 [1558] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768787 [1558] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768794 [1558] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768801 [1558] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768808 [1558] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768815 [1558] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768823 [1558] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768830 [1558] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768837 [1558] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768844 [1558] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:23:52.768851 [1558] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:23:52.768858 [1558] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:23:52.768866 [1558] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 17:23:52.768873 [1558] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:23:52.768893 [1558] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 17:23:52.768901 [1558] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 17:23:52.768908 [1558] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:23:52.768914 [1558] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 17:23:52.768921 [1558] <Notice>: DIAG1 rows=23
+Dec  4 17:23:52.998746 [1558] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 17:23:52.998754 [1558] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 17:23:52.998775 [1558] <Notice>: LK1 state CONNECTING
+Dec  4 17:23:53.633981 [1558] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:23:54.271870 [1558] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:23:54.449907 [1558] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:23:54.450373 [1558] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 17:23:54.454004 [1558] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:23:54.455681 [1558] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:23:54.514224 [1558] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 17:23:54.516258 [1558] <Notice>: LK1 state NEGOTIATING
+Dec  4 17:23:54.516367 [1558] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  4 17:23:54.516940 [1558] <Notice>: LK1 NV1 agreed 1.0, send limit 66560 B
+Dec  4 17:23:54.575155 [1558] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  4 17:23:54.575562 [1558] <Notice>: LK1 peer capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware]
+Dec  4 17:23:54.575724 [1558] <Notice>: LK1 READY v1.0 send_limit=66560 B authenticated session=1 after 1986 ms
+Dec  4 17:23:54.575763 [1558] <Notice>: LK1 state READY
+Dec  4 17:23:54.661466 [1558] <Notice>: LK1 PONG n=1 rtt=58.6 ms median=58.6 ms session=1
+Dec  4 17:23:59.857257 [1558] <Notice>: LK1 PONG n=2 rtt=121.4 ms median=121.4 ms session=1
+Dec  4 17:24:05.041520 [1558] <Notice>: LK1 PONG n=3 rtt=87.7 ms median=87.7 ms session=1
+Dec  4 17:24:10.171881 [1558] <Notice>: LK1 PONG n=4 rtt=75.0 ms median=87.7 ms session=1
+Dec  4 17:24:15.332666 [1558] <Notice>: LK1 PONG n=5 rtt=78.6 ms median=78.6 ms session=1
+Dec  4 17:24:20.582148 [1558] <Notice>: LK1 PONG n=6 rtt=83.8 ms median=83.8 ms session=1
+Dec  4 17:24:25.772432 [1558] <Notice>: LK1 PONG n=7 rtt=79.0 ms median=79.0 ms session=1
+Dec  4 17:24:30.872166 [1558] <Notice>: LK1 PONG n=8 rtt=103.9 ms median=83.8 ms session=1
+Dec  4 17:24:32.821488 [1558] <Notice>: LK1 peer closed: shutdown
+Dec  4 17:24:32.822175 [1558] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  4 17:24:32.822223 [1558] <Notice>: LK1 reconnect attempt 1/6 in 410 ms
+Dec  4 17:24:32.822246 [1558] <Notice>: LK1 state RECONNECTING
+Dec  4 17:24:33.242167 [1558] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:24:33.275252 [1558] <Notice>: LK1 BLE SCANNING
+Dec  4 17:24:33.550370 [1558] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 17:24:34.135383 [1558] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:24:34.774456 [1558] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:24:34.951239 [1558] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:24:34.951569 [1558] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:24:34.952009 [1558] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:24:34.953375 [1558] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:24:50.670683 [1558] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:24:50.673330 [1558] <Notice>: LK1 reconnect attempt 2/6 in 918 ms
+Dec  4 17:24:50.673557 [1558] <Notice>: LK1 state RECONNECTING
+Dec  4 17:24:51.590941 [1558] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:24:51.621147 [1558] <Notice>: LK1 BLE SCANNING
+Dec  4 17:24:51.707929 [1558] <Notice>: LK1 BLE CONNECTING (RSSI -49 dBm)
+Dec  4 17:24:52.434359 [1558] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:24:53.072823 [1558] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:24:53.251560 [1558] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:24:53.251821 [1558] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:24:53.252202 [1558] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:24:53.253548 [1558] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:25:08.984899 [1558] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:25:08.986028 [1558] <Notice>: LK1 reconnect attempt 3/6 in 2130 ms
+Dec  4 17:25:08.986239 [1558] <Notice>: LK1 state RECONNECTING
+Dec  4 17:25:11.214820 [1558] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:25:11.244286 [1558] <Notice>: LK1 BLE SCANNING
+Dec  4 17:25:11.394382 [1558] <Notice>: LK1 BLE CONNECTING (RSSI -48 dBm)
+Dec  4 17:25:12.024022 [1558] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:25:12.662917 [1558] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:25:12.841924 [1558] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:25:12.842155 [1558] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:25:12.842576 [1558] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:25:12.844003 [1558] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:25:18.092468 [1558] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  4 17:25:18.093584 [1558] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on linkLost
+Dec  4 17:25:18.093703 [1558] <Notice>: LK1 reconnect attempt 4/6 in 3832 ms
+Dec  4 17:25:18.094320 [1558] <Notice>: LK1 state RECONNECTING
+Dec  4 17:25:22.107921 [1558] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:25:22.139272 [1558] <Notice>: LK1 BLE SCANNING
+Dec  4 17:25:22.275000 [1558] <Notice>: LK1 BLE CONNECTING (RSSI -47 dBm)
+Dec  4 17:25:22.884078 [1558] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:25:23.523211 [1558] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:25:23.702055 [1558] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:25:23.702377 [1558] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:25:23.702843 [1558] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:25:23.704080 [1558] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:25:39.389842 [1558] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:25:39.390916 [1558] <Notice>: LK1 reconnect attempt 5/6 in 6898 ms
+Dec  4 17:25:39.390967 [1558] <Notice>: LK1 state RECONNECTING
+Dec  4 17:25:46.523700 [1558] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:25:46.554820 [1558] <Notice>: LK1 BLE SCANNING
+Dec  4 17:25:46.657306 [1558] <Notice>: LK1 BLE CONNECTING (RSSI -49 dBm)
+Dec  4 17:25:47.306173 [1558] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:25:47.943821 [1558] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:25:48.122645 [1558] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:25:48.122966 [1558] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:25:48.123302 [1558] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:25:48.124731 [1558] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:26:03.827265 [1558] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:26:03.827941 [1558] <Notice>: LK1 reconnect attempt 6/6 in 19737 ms
+Dec  4 17:26:03.828385 [1558] <Notice>: LK1 state RECONNECTING
+Dec  4 17:26:24.547831 [1558] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:26:24.574402 [1558] <Notice>: LK1 BLE SCANNING
+Dec  4 17:26:24.666557 [1558] <Notice>: LK1 BLE CONNECTING (RSSI -49 dBm)
+Dec  4 17:26:25.316639 [1558] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:26:25.954521 [1558] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:26:26.133287 [1558] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:26:26.133663 [1558] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:26:26.133965 [1558] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:26:26.135087 [1558] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:26:41.837575 [1558] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:26:41.839121 [1558] <Notice>: LK1 state RECONNECTING
+Dec  4 17:26:41.839454 [1558] <Notice>: LK1 RECONNECTING -> DISCONNECTED on reconnectExhausted
+Dec  4 17:26:41.839825 [1558] <Notice>: LK1 state DISCONNECTED
+Dec  4 17:26:41.840112 [1558] <Notice>: LK1 restarting discovery (round 1)
+Dec  4 17:26:41.840151 [1558] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 17:26:41.840315 [1558] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:26:41.848627 [1558] <Notice>: LK1 state DISCOVERING
+Dec  4 17:26:41.887786 [1558] <Notice>: LK1 BLE SCANNING
+Dec  4 17:26:41.915130 [1558] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 17:26:41.915334 [1558] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 17:26:41.916204 [1558] <Notice>: LK1 state CONNECTING
+Dec  4 17:26:42.506779 [1558] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:26:43.144591 [1558] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:26:43.323781 [1558] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:26:43.323985 [1558] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 17:26:43.324466 [1558] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:26:43.325950 [1558] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:26:59.069001 [1558] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:26:59.070628 [1558] <Notice>: LK1 reconnect attempt 1/6 in 544 ms
+Dec  4 17:26:59.070853 [1558] <Notice>: LK1 state RECONNECTING
+Dec  4 17:26:59.630433 [1558] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:26:59.659508 [1558] <Notice>: LK1 BLE SCANNING
+Dec  4 17:26:59.706564 [1558] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 17:27:00.773691 [1558] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:27:01.445288 [1558] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:27:01.624140 [1558] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:27:01.624427 [1558] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:27:01.624852 [1558] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:27:01.626187 [1558] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:27:17.279500 [1558] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:27:17.280143 [1558] <Notice>: LK1 reconnect attempt 2/6 in 1174 ms
+Dec  4 17:27:17.280157 [1558] <Notice>: LK1 state RECONNECTING
+Dec  4 17:27:18.505239 [1558] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:27:18.534397 [1558] <Notice>: LK1 BLE SCANNING
+Dec  4 17:27:18.614214 [1558] <Notice>: LK1 BLE CONNECTING (RSSI -49 dBm)
+Dec  4 17:27:19.254606 [1558] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:27:19.897821 [1558] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:27:20.074576 [1558] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:27:20.074902 [1558] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:27:20.075249 [1558] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:27:20.076705 [1558] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:27:33.961839 [1561] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:27:33.996581 [1561] <Notice>: LK1 pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)
+Dec  4 17:27:33.996604 [1561] <Notice>: LK1 pairing REVOKED -> PENDING_LOCAL_CONSENT
+Dec  4 17:27:33.996631 [1561] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PENDING_LOCAL_CONSENT)
+Dec  4 17:27:33.996645 [1561] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 17:27:33.996651 [1561] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:27:33.996800 [1561] <Notice>: LK1 state DISCOVERING
+Dec  4 17:27:33.998628 [1561] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:27:34.044930 [1561] <Notice>: LK1 BLE SCANNING
+Dec  4 17:27:34.152800 [1561] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:27:34.159776 [1561] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 17:27:34.159788 [1561] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:27:34.159797 [1561] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 17:27:34.159804 [1561] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.159899 [1561] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.159911 [1561] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.159936 [1561] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.159943 [1561] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.159950 [1561] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.159957 [1561] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.159963 [1561] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.159970 [1561] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.159983 [1561] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.159990 [1561] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.160054 [1561] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.160117 [1561] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:27:34.160129 [1561] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:27:34.160136 [1561] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:27:34.160144 [1561] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 17:27:34.160152 [1561] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:27:34.160159 [1561] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 17:27:34.160167 [1561] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 17:27:34.160174 [1561] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:27:34.160181 [1561] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 17:27:34.160188 [1561] <Notice>: DIAG1 rows=23
+Dec  4 17:27:36.177455 [1561] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 17:27:36.178186 [1561] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 17:27:36.178225 [1561] <Notice>: LK1 state CONNECTING
+Dec  4 17:27:37.017816 [1561] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:27:37.656054 [1561] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:27:37.834358 [1561] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:27:37.834741 [1561] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 17:27:37.837803 [1561] <Notice>: LK1 Noise PAIRING as initiator
+Dec  4 17:27:37.839180 [1561] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:27:53.539511 [1561] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:27:53.541072 [1561] <Notice>: LK1 reconnect attempt 1/6 in 474 ms
+Dec  4 17:27:53.541495 [1561] <Notice>: LK1 state RECONNECTING
+Dec  4 17:27:54.033891 [1561] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:27:54.064460 [1561] <Notice>: LK1 BLE SCANNING
+Dec  4 17:27:54.206145 [1561] <Notice>: LK1 BLE CONNECTING (RSSI -47 dBm)
+Dec  4 17:27:54.811647 [1561] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:27:55.446305 [1561] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:27:55.624732 [1561] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:27:55.624948 [1561] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:27:55.625451 [1561] <Notice>: LK1 Noise PAIRING as initiator
+Dec  4 17:27:55.626494 [1561] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:28:11.296404 [1561] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:28:11.297248 [1561] <Notice>: LK1 reconnect attempt 2/6 in 983 ms
+Dec  4 17:28:11.297648 [1561] <Notice>: LK1 state RECONNECTING
+Dec  4 17:28:12.322543 [1561] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:28:12.352562 [1561] <Notice>: LK1 BLE SCANNING
+Dec  4 17:28:12.385466 [1561] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 17:28:12.990606 [1561] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:28:13.625991 [1561] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:28:13.805182 [1561] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:28:13.805336 [1561] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:28:13.805706 [1561] <Notice>: LK1 Noise PAIRING as initiator
+Dec  4 17:28:13.807025 [1561] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:28:21.821269 [1562] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:28:21.854028 [1562] <Notice>: LK1 pairing UNPAIRED -> PENDING_LOCAL_CONSENT
+Dec  4 17:28:21.854186 [1562] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PENDING_LOCAL_CONSENT)
+Dec  4 17:28:21.854255 [1562] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 17:28:21.854282 [1562] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:28:21.854642 [1562] <Notice>: LK1 state DISCOVERING
+Dec  4 17:28:21.860875 [1562] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:28:21.918072 [1562] <Notice>: LK1 BLE SCANNING
+Dec  4 17:28:22.026283 [1562] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:28:22.031017 [1562] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 17:28:22.031025 [1562] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:28:22.031032 [1562] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 17:28:22.031039 [1562] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031067 [1562] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031078 [1562] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031088 [1562] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031098 [1562] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031108 [1562] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031146 [1562] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031164 [1562] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031172 [1562] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031180 [1562] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031225 [1562] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031233 [1562] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031238 [1562] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:28:22.031274 [1562] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:28:22.031286 [1562] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:28:22.031294 [1562] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 17:28:22.031302 [1562] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:22.031309 [1562] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 17:28:22.031316 [1562] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 17:28:22.031324 [1562] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:28:22.031332 [1562] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 17:28:22.031340 [1562] <Notice>: DIAG1 rows=23
+Dec  4 17:28:29.922368 [1562] <Notice>: LK1 BLE CONNECTING (RSSI -49 dBm)
+Dec  4 17:28:29.925868 [1562] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 17:28:29.926193 [1562] <Notice>: LK1 state CONNECTING
+Dec  4 17:28:30.568773 [1562] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:28:31.206955 [1562] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:28:31.385572 [1562] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:28:31.385925 [1562] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 17:28:31.387472 [1562] <Notice>: LK1 Noise PAIRING as initiator
+Dec  4 17:28:31.388754 [1562] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:28:47.129063 [1562] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:28:47.130353 [1562] <Notice>: LK1 reconnect attempt 1/6 in 443 ms
+Dec  4 17:28:47.130401 [1562] <Notice>: LK1 state RECONNECTING
+Dec  4 17:28:47.589930 [1562] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:28:47.620719 [1562] <Notice>: LK1 BLE SCANNING
+Dec  4 17:28:47.711262 [1562] <Notice>: LK1 BLE CONNECTING (RSSI -49 dBm)
+Dec  4 17:28:48.299339 [1562] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:28:48.937157 [1562] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:28:49.115815 [1562] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:28:49.116078 [1562] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:28:49.116593 [1562] <Notice>: LK1 Noise PAIRING as initiator
+Dec  4 17:28:49.117510 [1562] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:28:55.497014 [1563] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:28:55.530877 [1563] <Notice>: LK1 pairing UNPAIRED -> PENDING_LOCAL_CONSENT
+Dec  4 17:28:55.531063 [1563] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PENDING_LOCAL_CONSENT)
+Dec  4 17:28:55.531119 [1563] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 17:28:55.531146 [1563] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:28:55.531648 [1563] <Notice>: LK1 state DISCOVERING
+Dec  4 17:28:55.537591 [1563] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:28:55.587114 [1563] <Notice>: LK1 BLE SCANNING
+Dec  4 17:28:55.703265 [1563] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:28:55.709915 [1563] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 17:28:55.709945 [1563] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:28:55.709962 [1563] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 17:28:55.709970 [1563] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710001 [1563] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710010 [1563] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710029 [1563] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710037 [1563] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710044 [1563] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710055 [1563] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710063 [1563] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710085 [1563] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710118 [1563] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710144 [1563] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710160 [1563] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710167 [1563] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:28:55.710175 [1563] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:28:55.710182 [1563] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:28:55.710190 [1563] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 17:28:55.710197 [1563] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:28:55.710203 [1563] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 17:28:55.710210 [1563] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 17:28:55.710217 [1563] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:28:55.710223 [1563] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 17:28:55.710230 [1563] <Notice>: DIAG1 rows=23
+Dec  4 17:29:05.217877 [1563] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 17:29:05.220669 [1563] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 17:29:05.220722 [1563] <Notice>: LK1 state CONNECTING
+Dec  4 17:29:05.820112 [1563] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:29:06.457208 [1563] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:29:06.637224 [1563] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:29:06.637614 [1563] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 17:29:06.638916 [1563] <Notice>: LK1 Noise PAIRING as initiator
+Dec  4 17:29:06.639950 [1563] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:29:22.363736 [1563] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:29:22.365099 [1563] <Notice>: LK1 reconnect attempt 1/6 in 490 ms
+Dec  4 17:29:22.365226 [1563] <Notice>: LK1 state RECONNECTING
+Dec  4 17:29:22.876684 [1563] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:29:22.908479 [1563] <Notice>: LK1 BLE SCANNING
+Dec  4 17:29:23.004529 [1563] <Notice>: LK1 BLE CONNECTING (RSSI -49 dBm)
+Dec  4 17:29:23.608910 [1563] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:29:24.247998 [1563] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:29:24.426247 [1563] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:29:24.426508 [1563] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:29:24.426992 [1563] <Notice>: LK1 Noise PAIRING as initiator
+Dec  4 17:29:24.427953 [1563] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:29:38.216054 [1564] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:29:38.229814 [1564] <Notice>: LK1 pairing UNPAIRED -> PENDING_LOCAL_CONSENT
+Dec  4 17:29:38.229957 [1564] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PENDING_LOCAL_CONSENT)
+Dec  4 17:29:38.230084 [1564] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 17:29:38.230092 [1564] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:29:38.230387 [1564] <Notice>: LK1 state DISCOVERING
+Dec  4 17:29:38.236314 [1564] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:29:38.300973 [1564] <Notice>: LK1 BLE SCANNING
+Dec  4 17:29:38.403893 [1564] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:29:38.409501 [1564] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 17:29:38.409555 [1564] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:29:38.409561 [1564] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 17:29:38.409564 [1564] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409621 [1564] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409636 [1564] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409644 [1564] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409652 [1564] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409660 [1564] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409668 [1564] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409676 [1564] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409683 [1564] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409690 [1564] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409697 [1564] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409704 [1564] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409712 [1564] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:29:38.409719 [1564] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:29:38.409726 [1564] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:29:38.409738 [1564] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 17:29:38.409745 [1564] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:29:38.409751 [1564] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 17:29:38.409758 [1564] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 17:29:38.409764 [1564] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:29:38.409770 [1564] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 17:29:38.409777 [1564] <Notice>: DIAG1 rows=23
+Dec  4 17:29:40.519365 [1564] <Notice>: LK1 BLE CONNECTING (RSSI -49 dBm)
+Dec  4 17:29:40.520093 [1564] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 17:29:40.520223 [1564] <Notice>: LK1 state CONNECTING
+Dec  4 17:29:41.249350 [1564] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:29:41.888802 [1564] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:29:42.069273 [1564] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:29:42.069746 [1564] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 17:29:42.071286 [1564] <Notice>: LK1 Noise PAIRING as initiator
+Dec  4 17:29:42.072585 [1564] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:29:42.129381 [1564] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 17:29:42.131783 [1564] <Notice>: LK1 state NEGOTIATING
+Dec  4 17:29:42.248913 [1564] <Notice>: LK1 Noise PAIRING confirmed as initiator: first record from the peer opened
+Dec  4 17:29:42.249883 [1564] <Notice>: LK1 NV1 agreed 1.0, send limit 66560 B
+Dec  4 17:29:42.281433 [1564] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  4 17:29:42.281481 [1564] <Notice>: LK1 pairing confirmation code 975605
+Dec  4 17:29:42.281551 [1564] <Notice>: LK1 pairing PENDING_LOCAL_CONSENT -> VERIFYING_PEER
+Dec  4 17:29:42.281629 [1564] <Notice>: LK1 pairing code confirmed automatically (debug argument -sc_pairing_autoconfirm)
+Dec  4 17:29:42.292894 [1564] <Notice>: LK1 pairing VERIFYING_PEER -> PAIRED (PERSIST_PEER)
+Dec  4 17:29:42.293060 [1564] <Notice>: LK1 peer capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware]
+Dec  4 17:29:42.293135 [1564] <Notice>: LK1 READY v1.0 send_limit=66560 B authenticated session=1 after 4063 ms
+Dec  4 17:29:42.293174 [1564] <Notice>: LK1 state READY
+Dec  4 17:29:42.340627 [1564] <Notice>: LK1 PONG n=1 rtt=47.2 ms median=47.2 ms session=1
+Dec  4 17:29:47.408032 [1564] <Notice>: LK1 PONG n=2 rtt=84.2 ms median=84.2 ms session=1
+Dec  4 17:29:52.539695 [1564] <Notice>: LK1 PONG n=3 rtt=69.5 ms median=69.5 ms session=1
+Dec  4 17:29:57.548036 [1564] <Notice>: LK1 PONG n=4 rtt=65.9 ms median=69.5 ms session=1
+Dec  4 17:30:02.769306 [1564] <Notice>: LK1 PONG n=5 rtt=87.8 ms median=69.5 ms session=1
+Dec  4 17:30:07.750218 [1564] <Notice>: LK1 PONG n=6 rtt=59.8 ms median=69.5 ms session=1
+Dec  4 17:30:08.380091 [1564] <Notice>: LK1 peer closed: shutdown
+Dec  4 17:30:08.380564 [1564] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  4 17:30:08.380828 [1564] <Notice>: LK1 reconnect attempt 1/6 in 384 ms
+Dec  4 17:30:08.381041 [1564] <Notice>: LK1 state RECONNECTING
+Dec  4 17:30:08.784306 [1564] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:30:08.813992 [1564] <Notice>: LK1 BLE SCANNING
+Dec  4 17:30:08.966077 [1564] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 17:30:09.569366 [1564] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:30:10.210134 [1564] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:30:10.391547 [1564] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:30:10.391898 [1564] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:30:10.392238 [1564] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:30:10.393559 [1564] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:30:26.088037 [1564] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:30:26.090602 [1564] <Notice>: LK1 reconnect attempt 2/6 in 1190 ms
+Dec  4 17:30:26.090636 [1564] <Notice>: LK1 state RECONNECTING
+Dec  4 17:30:27.288961 [1564] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:30:27.318470 [1564] <Notice>: LK1 BLE SCANNING
+Dec  4 17:30:27.391280 [1564] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 17:30:28.263050 [1564] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:30:28.901531 [1564] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:30:29.080894 [1564] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:30:29.081091 [1564] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:30:29.081574 [1564] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:30:29.082847 [1564] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:30:44.666535 [1564] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on timeout
+Dec  4 17:30:44.667142 [1564] <Notice>: LK1 reconnect attempt 3/6 in 1921 ms
+Dec  4 17:30:44.667381 [1564] <Notice>: LK1 state RECONNECTING
+Dec  4 17:30:46.600718 [1564] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:30:46.629565 [1564] <Notice>: LK1 BLE SCANNING
+Dec  4 17:30:46.778959 [1564] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 17:30:47.393969 [1564] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:30:48.072611 [1564] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:30:48.251298 [1564] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:30:48.251631 [1564] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:30:48.252055 [1564] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:30:48.253366 [1564] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:30:56.210473 [1570] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:30:56.224611 [1570] <Notice>: LK1 pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)
+Dec  4 17:30:56.224853 [1570] <Notice>: LK1 pairing REVOKED -> PENDING_LOCAL_CONSENT
+Dec  4 17:30:56.224939 [1570] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PENDING_LOCAL_CONSENT)
+Dec  4 17:30:56.225011 [1570] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 17:30:56.225047 [1570] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:30:56.225341 [1570] <Notice>: LK1 state DISCOVERING
+Dec  4 17:30:56.248884 [1570] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:30:56.302147 [1570] <Notice>: LK1 BLE SCANNING
+Dec  4 17:30:56.325478 [1570] <Notice>: LK1 BLE CONNECTING (RSSI -49 dBm)
+Dec  4 17:30:56.325539 [1570] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 17:30:56.325601 [1570] <Notice>: LK1 state CONNECTING
+Dec  4 17:30:56.391707 [1570] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:30:56.394905 [1570] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 17:30:56.394915 [1570] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:30:56.394936 [1570] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 17:30:56.394963 [1570] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.394982 [1570] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.394991 [1570] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.394998 [1570] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.395014 [1570] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.395021 [1570] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.395028 [1570] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.395035 [1570] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.395048 [1570] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.395055 [1570] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.395062 [1570] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.395069 [1570] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.395084 [1570] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:30:56.395099 [1570] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:30:56.395106 [1570] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:30:56.395113 [1570] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 17:30:56.395120 [1570] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:30:56.395127 [1570] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 17:30:56.395171 [1570] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 17:30:56.395179 [1570] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:30:56.395186 [1570] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 17:30:56.395193 [1570] <Notice>: DIAG1 rows=23
+Dec  4 17:30:56.973188 [1570] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:30:57.613012 [1570] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:30:57.791738 [1570] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:30:57.792192 [1570] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 17:30:57.793764 [1570] <Notice>: LK1 Noise PAIRING as initiator
+Dec  4 17:30:57.795161 [1570] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:30:57.885347 [1570] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 17:30:57.886207 [1570] <Notice>: LK1 state NEGOTIATING
+Dec  4 17:30:57.972403 [1570] <Notice>: LK1 Noise PAIRING confirmed as initiator: first record from the peer opened
+Dec  4 17:30:57.973440 [1570] <Notice>: LK1 NV1 agreed 1.0, send limit 66560 B
+Dec  4 17:30:58.005729 [1570] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  4 17:30:58.005781 [1570] <Notice>: LK1 pairing confirmation code 188240
+Dec  4 17:30:58.005955 [1570] <Notice>: LK1 pairing PENDING_LOCAL_CONSENT -> VERIFYING_PEER
+Dec  4 17:30:58.006068 [1570] <Notice>: LK1 pairing code confirmed automatically (debug argument -sc_pairing_autoconfirm)
+Dec  4 17:30:58.017752 [1570] <Notice>: LK1 pairing VERIFYING_PEER -> PAIRED (PERSIST_PEER)
+Dec  4 17:30:58.018014 [1570] <Notice>: LK1 peer capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware]
+Dec  4 17:30:58.018048 [1570] <Notice>: LK1 READY v1.0 send_limit=66560 B authenticated session=1 after 1793 ms
+Dec  4 17:30:58.018059 [1570] <Notice>: LK1 state READY
+Dec  4 17:30:58.092941 [1570] <Notice>: LK1 PONG n=1 rtt=51.9 ms median=51.9 ms session=1
+Dec  4 17:31:03.163407 [1570] <Notice>: LK1 PONG n=2 rtt=67.3 ms median=67.3 ms session=1
+Dec  4 17:31:08.202961 [1570] <Notice>: LK1 PONG n=3 rtt=101.6 ms median=67.3 ms session=1
+Dec  4 17:31:13.333589 [1570] <Notice>: LK1 PONG n=4 rtt=74.6 ms median=74.6 ms session=1
+Dec  4 17:31:18.493461 [1570] <Notice>: LK1 PONG n=5 rtt=72.8 ms median=72.8 ms session=1
+Dec  4 17:31:23.623736 [1570] <Notice>: LK1 PONG n=6 rtt=85.9 ms median=74.6 ms session=1
+Dec  4 17:31:28.725841 [1570] <Notice>: LK1 PONG n=7 rtt=45.2 ms median=72.8 ms session=1
+Dec  4 17:31:34.004050 [1570] <Notice>: LK1 PONG n=8 rtt=100.8 ms median=74.6 ms session=1
+Dec  4 17:31:36.465869 [1570] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  4 17:31:36.465998 [1570] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  4 17:31:36.466195 [1570] <Notice>: LK1 reconnect attempt 1/6 in 514 ms
+Dec  4 17:31:36.466230 [1570] <Notice>: LK1 state RECONNECTING
+Dec  4 17:31:37.002917 [1570] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:31:37.031837 [1570] <Notice>: LK1 BLE SCANNING
+Dec  4 17:31:40.325526 [1570] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 17:31:40.927296 [1570] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:31:41.596101 [1570] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:31:41.772570 [1570] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:31:41.772883 [1570] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 17:31:41.773260 [1570] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:31:41.774654 [1570] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:31:41.923439 [1570] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 17:31:41.924256 [1570] <Notice>: LK1 state NEGOTIATING
+Dec  4 17:31:41.954942 [1570] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  4 17:31:41.955180 [1570] <Notice>: LK1 NV1 agreed 1.0, send limit 66560 B
+Dec  4 17:31:42.016130 [1570] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  4 17:31:42.016477 [1570] <Notice>: LK1 peer capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware]
+Dec  4 17:31:42.016676 [1570] <Notice>: LK1 READY v1.0 send_limit=66560 B authenticated session=2 after 5554 ms
+Dec  4 17:31:42.016745 [1570] <Notice>: LK1 state READY
+Dec  4 17:31:42.074044 [1570] <Notice>: LK1 PONG n=9 rtt=56.8 ms median=72.8 ms session=2
+Dec  4 17:31:44.217068 [1572] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:31:44.246542 [1572] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)
+Dec  4 17:31:44.246549 [1572] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 17:31:44.246561 [1572] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 17:31:44.246645 [1572] <Notice>: LK1 state DISCOVERING
+Dec  4 17:31:44.251630 [1572] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:31:44.303137 [1572] <Notice>: LK1 BLE SCANNING
+Dec  4 17:31:44.428854 [1572] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 17:31:44.434026 [1572] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 17:31:44.434034 [1572] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:31:44.434041 [1572] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 17:31:44.434068 [1572] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434077 [1572] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434085 [1572] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434092 [1572] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434099 [1572] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434116 [1572] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434123 [1572] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434152 [1572] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434168 [1572] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434175 [1572] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434182 [1572] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434190 [1572] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434197 [1572] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:31:44.434213 [1572] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:31:44.434221 [1572] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 17:31:44.434228 [1572] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 17:31:44.434234 [1572] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 17:31:44.434240 [1572] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 17:31:44.434264 [1572] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 17:31:44.434271 [1572] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 17:31:44.434278 [1572] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 17:31:44.434285 [1572] <Notice>: DIAG1 rows=23
+Dec  4 17:31:44.640385 [1572] <Notice>: LK1 BLE CONNECTING (RSSI -48 dBm)
+Dec  4 17:31:44.640433 [1572] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 17:31:44.640754 [1572] <Notice>: LK1 state CONNECTING
+Dec  4 17:31:45.276970 [1572] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 17:31:45.914163 [1572] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 17:31:46.093004 [1572] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 17:31:46.093576 [1572] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 17:31:46.095004 [1572] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  4 17:31:46.096712 [1572] <Notice>: LK1 state AUTHENTICATING
+Dec  4 17:31:46.154778 [1572] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 17:31:46.156277 [1572] <Notice>: LK1 state NEGOTIATING
+Dec  4 17:31:46.186581 [1572] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  4 17:31:46.187467 [1572] <Notice>: LK1 NV1 agreed 1.0, send limit 66560 B
+Dec  4 17:31:46.247412 [1572] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  4 17:31:46.247834 [1572] <Notice>: LK1 peer capabilities 19 reports, NOT_IMPLEMENTED=16, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware]
+Dec  4 17:31:46.248006 [1572] <Notice>: LK1 READY v1.0 send_limit=66560 B authenticated session=1 after 2002 ms
+Dec  4 17:31:46.248058 [1572] <Notice>: LK1 state READY
+Dec  4 17:31:46.333809 [1572] <Notice>: LK1 PONG n=1 rtt=58.4 ms median=58.4 ms session=1
+Dec  4 17:31:51.434280 [1572] <Notice>: LK1 PONG n=2 rtt=126.9 ms median=126.9 ms session=1
+Dec  4 17:31:56.534227 [1572] <Notice>: LK1 PONG n=3 rtt=91.4 ms median=91.4 ms session=1
+Dec  4 17:32:01.816074 [1572] <Notice>: LK1 PONG n=4 rtt=132.8 ms median=126.9 ms session=1
+Dec  4 17:32:06.793775 [1572] <Notice>: LK1 PONG n=5 rtt=102.8 ms median=102.8 ms session=1
+Dec  4 17:32:11.864537 [1572] <Notice>: LK1 PONG n=6 rtt=70.4 ms median=102.8 ms session=1
+Dec  4 17:32:17.024659 [1572] <Notice>: LK1 PONG n=7 rtt=94.0 ms median=94.0 ms session=1
+Dec  4 17:32:22.214822 [1572] <Notice>: LK1 PONG n=8 rtt=84.4 ms median=94.0 ms session=1
+Dec  4 17:32:27.405049 [1572] <Notice>: LK1 PONG n=9 rtt=80.0 ms median=91.4 ms session=1
