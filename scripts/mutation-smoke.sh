@@ -44,6 +44,13 @@ MUTATIONS=(
   # BoundedUnitQueue: the byte limit is not enforced (unbounded buffering).
   "S7|apps/ios/Sources/SimCompanionProtocol/BoundedUnitQueue.swift|if queuedBytes + unit.count > maxBytes { throw Overflow.tooManyBytes(limit: maxBytes) }||swift_suite"
   "K6|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/BoundedUnitQueue.kt|if (queuedBytes + unit.size > maxBytes) throw TransportOverflowException(\"more than \$maxBytes queued bytes\")||kotlin_suite"
+  # Noise key confirmation (EV-B02-LK1N-2 N5): the session counts as confirmed when the handshake ends, before any
+  # record from the peer opened (the pairing initiator then pins a gateway that refused its PSK) ...
+  "K7|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|var confirmed = false|var confirmed = true; keyring.sessionConfirmed(m, initiator)|kotlin_suite"
+  "S8|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|var confirmed = false|var confirmed = true; keyring.sessionConfirmed(mode: m, initiator: initiator)|swift_suite"
+  # ... or a record that does not open confirms it.
+  "K8|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|if (p != null && !confirmed) {|if (!confirmed) {|kotlin_suite"
+  "S9|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|guard let p = try? t.open(\$0) else { return nil }|let p = try? t.open(\$0)|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
