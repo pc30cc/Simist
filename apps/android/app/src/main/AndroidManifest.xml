@@ -4,8 +4,9 @@
   permissions required"). B03 (BLE link): BLUETOOTH_ADVERTISE and BLUETOOTH_CONNECT, runtime
   permissions on API 31+ (minSdk is 33, so the legacy BLUETOOTH/BLUETOOTH_ADMIN are not needed).
   BLUETOOTH_SCAN is not requested: the gateway is the GATT peripheral and never scans.
-  allowBackup=false: pairing secrets/caches must later be excluded from backups deliberately
-  (spec §18) rather than by an accidental default.
+  allowBackup=false and dataExtractionRules (res/xml/data_extraction_rules.xml): nothing is backed up or moved
+  to another phone (spec §18, THREAT_MODEL T7); allowBackup=false alone does not stop a device-to-device
+  transfer on Android 12+.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -15,6 +16,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
