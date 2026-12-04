@@ -66,7 +66,8 @@ loss %, DTX, CVBR and bandwidth controls). The libopus sources themselves are up
 | 7 | `./gradlew :app:testDevelopmentDebugUnitTest --tests "…gateway.media.*"` | attempt 1 at first FAILED before compiling: Maven Central HTTP 429 on `zxing core 3.5.4` (the known per-IP limit); the retry loop then passed: GatewayMediaPumpTest **5 tests, 0 failures** |
 | 8 | `ANDROID_HOME=/root/android-sdk ./gradlew --max-workers=2 :core:test :app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug` (head d148ce9) | **exit 0**: `:core` 86 tests, `:app` 167 tests, 0 failures; APK built (`app-development-debug.apk`, 39 185 776 B); lint 0 errors, 8 warnings, **none in `gateway/media`** |
 | 9 | `PATH=/root/swift-6.3.3/usr/bin:$PATH scripts/test-protocol.sh` (head d148ce9) | **exit 0**: vectors fresh; Kotlin `:protocol` + `:core` pass; Swift **226 tests in 28 suites passed**; differential 4 017 checks, 0 failures |
-| 10 | Branch CI (`gh api repos/pc30cc/Simist/actions/runs?branch=claude/ws-a-media`) | see section 4 |
+| 10 | `./gradlew :app:testDevelopmentDebugUnitTest --tests "…gateway.media.*"` after adding `onChannelClosed` | GatewayMediaPumpTest **6 tests, 0 failures** |
+| 11 | Branch CI (`gh api repos/pc30cc/Simist/actions/runs?branch=claude/ws-a-media`) | see section 4 |
 
 Not run: `scripts/mutation-smoke.sh` (no mutants were added for MF1 yet; open item), anything on a Mac or a phone.
 
@@ -80,10 +81,13 @@ Recorded below by run id as it completes; the iOS simulator job is the only comp
    normally keeps running in the background only with `UIBackgroundModes` `audio` (used while the CallKit session is
    active, not to stay awake). Adding it is a project/Info.plist decision for the coordinator and WS-I; spec §15/§20
    forbid it as a keepalive, not for an active call. Not added here.
-2. **Wiring:** create `CallMediaPipeline` when the `MEDIA` channel is bound (its `sendRecord` writes LS1 records to
-   the channel), call `CallAudioSession.configureForCall()` before fulfilling the CallKit action,
-   `CallAudioEngine.start(audioSession:pipeline:)` in `provider(_:didActivate:)`, `stop()` in `didDeactivate`.
-   Gateway: `GatewayMediaPump(port, channel, clock)`, `onMediaRecord` from the channel, `stop()` at call end.
+2. **Wiring (coordinator, at merge with WS-I and WS-W):** iPhone: `MediaCallAudio` (Audio/) has the exact methods of
+   WS-I's `CallAudioHook`; add `extension MediaCallAudio: CallAudioHook {}` and set `CallController.audio`; its
+   `makePipeline` closure builds a `CallMediaPipeline` whose `sendRecord` is WS-W's channel `send(record)`, with
+   WS-W's `onRecord` → `pipeline.receive(record:)` and `onClosed` → nil next time (engine stays off);
+   `prepareSession()` (= `CallAudioSession.configureForCall()`) before fulfilling the CallKit action. Gateway:
+   `GatewayMediaPump(port, MediaRecordChannel { wsw.send(it) }, clock)`, WS-W's `onRecord` → `onMediaRecord`,
+   `onClosed(reason)` → `onChannelClosed(reason)`, `stop()` at call end. No L2CAP code was written here.
 3. **Version catalogue:** `concentus` was added to `gradle/libs.versions.toml` (one version, one library line).
    `scripts/generate-vectors.sh` got the new generator; `apps/ios/project.yml` links `SimCompanionMedia`.
 4. **Mutation smoke** for MF1/jitter (K/S mutants) is not yet added to `scripts/mutation-smoke.sh` (coordinator-owned

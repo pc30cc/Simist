@@ -70,6 +70,13 @@ class GatewayMediaPump(
         log("media pump: stopped | ${statsLine()}")
     }
 
+    /** The media channel closed (released, failed, or its control session ended): the pump stops. */
+    fun onChannelClosed(reason: String) {
+        if (state != State.RUNNING) return
+        log("media pump: channel closed reason=$reason")
+        stop()
+    }
+
     /** A record from the media channel (the channel's thread). Ignored unless RUNNING. */
     fun onMediaRecord(record: ByteArray) {
         if (state != State.RUNNING) return

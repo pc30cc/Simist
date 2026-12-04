@@ -132,4 +132,16 @@ class GatewayMediaPumpTest {
         }
         assertTrue(logs.last().startsWith("media pump: stopped"))
     }
+
+    @Test
+    fun channelClosedStopsThePump() {
+        val port = FakePort()
+        val logs = ArrayList<String>()
+        val pump = GatewayMediaPump(port, { true }, Clock(), log = { logs.add(it) })
+        pump.start()
+        pump.onChannelClosed("RELEASED")
+        assertEquals(GatewayMediaPump.State.STOPPED, pump.state)
+        assertEquals(1, port.stops)
+        assertTrue(logs.any { it == "media pump: channel closed reason=RELEASED" })
+    }
 }
