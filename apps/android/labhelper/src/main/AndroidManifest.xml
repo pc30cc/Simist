@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No components, no permissions. The helper runs as the shell uid via app_process, not as an app; it needs no
+     manifest of its own. The shell's own permissions (CAPTURE_AUDIO_OUTPUT, CALL_AUDIO_INTERCEPTION, …) are what
+     LAB-001 investigates. -->
+<manifest />

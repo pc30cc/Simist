@@ -35,6 +35,9 @@ val sdkDir: String? = run {
 }
 if (sdkDir != null && file(sdkDir).isDirectory) {
     include(":app")
+    // LAB-001 shell-uid call-audio helper (ADR-0006 R9, docs/lab/LAB-001-*). An Android library whose classes run as
+    // the shell uid via app_process; it is packed only into the `.lab` flavor of :app. Needs the Android SDK like :app.
+    include(":labhelper")
 } else {
     logger.warn("ANDROID SDK NOT FOUND: ':app' is excluded from this build (Android app build BLOCKED).")
 }
