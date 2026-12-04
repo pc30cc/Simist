@@ -36,7 +36,6 @@
 "pairing.state" = "State";
 "pairing.state.UNPAIRED" = "Not paired";
 "pairing.state.PENDING_LOCAL_CONSENT" = "Pairing with the scanned code";
-"pairing.state.VERIFYING_PEER" = "Compare the code";
 "pairing.state.PAIRED" = "Paired";
 "pairing.state.EXPIRED_PAIRING_ATTEMPT" = "Pairing attempt expired";
 "pairing.state.REPAIR_REQUIRED" = "Stored pairing lost: pair again";
@@ -47,9 +46,6 @@
 "pairing.scan.denied.title" = "No camera access";
 "pairing.scan.denied.body" = "Allow camera access for SIM Companion in Settings to scan the pairing code.";
 "pairing.waiting" = "Connecting to the Android phone…";
-"pairing.compare" = "Does the Android phone show the same six digits?";
-"pairing.match" = "Codes match";
-"pairing.differ" = "Codes differ";
 "pairing.cancel" = "Cancel";
 "pairing.unpair" = "Unpair";
 "pairing.seconds_left %lld" = "%lld s left";

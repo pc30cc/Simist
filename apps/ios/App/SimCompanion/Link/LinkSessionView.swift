@@ -36,7 +36,7 @@ struct LinkSessionView: View {
                     }
                 }
                 PairingSection(pairing: model.pairing, scan: { scanning = true }, cancel: model.cancelPairing,
-                               confirm: model.confirmPairingCode, reject: model.rejectPairingCode, unpair: model.unpair)
+                               unpair: model.unpair)
                 Section("linktest.section.status") {
                     LabeledContent("linktest.phase", value: model.state)
                     LabeledContent("linksession.ready", value: "\(model.readySessions)")
@@ -85,13 +85,12 @@ struct LinkSessionView: View {
     }
 }
 
-/// Pairing with the Android phone (ADR-0007, development UI): scan its QR, compare the six-digit code, unpair.
+/// Pairing with the Android phone (ADR-0007 rev 2, development UI): scan its QR; the phones pair as soon as the secure
+/// session has checked both keys (no code to compare); unpair.
 private struct PairingSection: View {
     let pairing: CompanionPairing?
     let scan: () -> Void
     let cancel: () -> Void
-    let confirm: () -> Void
-    let reject: () -> Void
     let unpair: () -> Void
 
     var body: some View {
@@ -103,17 +102,6 @@ private struct PairingSection: View {
                 Text("pairing.waiting")
                 Countdown(deadline: pairing?.deadline)
                 Button("pairing.cancel", action: cancel)
-            case .verifyingPeer:
-                let code = pairing?.code ?? ""
-                Text(verbatim: code.count == 6 ? "\(code.prefix(3)) \(code.suffix(3))" : code)
-                    .font(.largeTitle.monospacedDigit().weight(.semibold))
-                    .accessibilityLabel(Text(verbatim: code.map(String.init).joined(separator: " ")))
-                Text("pairing.compare")
-                Countdown(deadline: pairing?.deadline)
-                HStack {
-                    Button("pairing.match", action: confirm).buttonStyle(.borderedProminent)
-                    Button("pairing.differ", action: reject).buttonStyle(.bordered)
-                }
             case .paired:
                 Button("pairing.unpair", role: .destructive, action: unpair)
             default:

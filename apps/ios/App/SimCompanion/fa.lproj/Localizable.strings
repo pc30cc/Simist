@@ -36,7 +36,6 @@
 "pairing.state" = "وضعیت";
 "pairing.state.UNPAIRED" = "جفت نشده";
 "pairing.state.PENDING_LOCAL_CONSENT" = "در حال جفت‌سازی با کد اسکن‌شده";
-"pairing.state.VERIFYING_PEER" = "کد را مقایسه کنید";
 "pairing.state.PAIRED" = "جفت شده";
 "pairing.state.EXPIRED_PAIRING_ATTEMPT" = "مهلت تلاش جفت‌سازی تمام شد";
 "pairing.state.REPAIR_REQUIRED" = "جفت‌سازی ذخیره‌شده از دست رفت: دوباره جفت کنید";
@@ -47,9 +46,6 @@
 "pairing.scan.denied.title" = "دسترسی به دوربین نیست";
 "pairing.scan.denied.body" = "برای اسکن کد جفت‌سازی، در تنظیمات به SIM Companion اجازهٔ دوربین بدهید.";
 "pairing.waiting" = "در حال اتصال به گوشی اندروید…";
-"pairing.compare" = "آیا گوشی اندروید همین شش رقم را نشان می‌دهد؟";
-"pairing.match" = "کدها یکسان‌اند";
-"pairing.differ" = "کدها فرق دارند";
 "pairing.cancel" = "لغو";
 "pairing.unpair" = "لغو جفت‌سازی";
 "pairing.seconds_left %lld" = "%lld ثانیه مانده";

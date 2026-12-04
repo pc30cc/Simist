@@ -4,10 +4,11 @@ import Security
 import SimCompanionProtocol
 import SimCompanionSecure
 
-/// The companion's stored trust (PAIRING.md section 8; ADR-0007 decision 9, PROPOSED): one generic-password Keychain
-/// item, accessible after the first unlock, on this device only (never in backups or on another phone). Keychain items
-/// outlive the app, so the first launch after an install clears it (`clearIfFreshInstall`): a reinstalled app pairs
-/// again. Never logs the record.
+/// The companion's stored trust (PAIRING.md section 8; ADR-0007 decision 9): one generic-password Keychain item,
+/// accessible after the first unlock, on this device only. The item carries, as its non-secret `kSecAttrGeneric`
+/// attribute, the install id it was written under (`InstallIdFile`); the app uses it only for that install
+/// (`InstallCheck`), so whether iOS keeps a Keychain item after the app is deleted, or brings it back with a restore,
+/// does not matter. Never logs the record.
 struct KeychainTrustStore {
     enum Loaded {
         case absent
@@ -20,11 +21,33 @@ struct KeychainTrustStore {
 
     static let service = "com.example.simcompanion.companion.trust"
     static let account = "trust-v1"
-    static let installMarker = "sc_trust_install_marker_v1"
+    /// The UserDefaults marker of builds up to 522d534 (backed up with the app's data, so not a binding): removed.
+    static let legacyInstallMarker = "sc_trust_install_marker_v1"
+
+    /// The install id each save binds the record to; nil only for a store that reads or deletes.
+    let installId: [UInt8]?
 
     private var base: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: Self.service,
          kSecAttrAccount as String: Self.account]
+    }
+
+    /// Whether an item is there and which install id it is bound to: attributes only, never the record.
+    func peek() -> (StoredRecordState, OSStatus) {
+        var q = base
+        q[kSecReturnAttributes as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        switch status {
+        case errSecSuccess:
+            let bound = ((out as? [String: Any])?[kSecAttrGeneric as String] as? Data).map { [UInt8]($0) }
+            return (.present(boundTo: bound), status)
+        case errSecItemNotFound:
+            return (.absent, status)
+        default:
+            return (.unavailable, status)
+        }
     }
 
     func load() -> Loaded {
@@ -48,11 +71,14 @@ struct KeychainTrustStore {
         }
     }
 
+    /// Saves the record bound to `installId`; refuses (errSecParam) without one, so no unbound record is written.
     @discardableResult
     func save(_ record: TrustRecord) -> OSStatus {
+        guard let installId, installId.count == InstallBinding.idBytes else { return errSecParam }
         var bytes = record.encode()
         defer { for i in bytes.indices { bytes[i] = 0 } }
         let attributes: [String: Any] = [kSecValueData as String: Data(bytes),
+                                         kSecAttrGeneric as String: Data(installId),
                                          kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
         var status = SecItemUpdate(base as CFDictionary, attributes as CFDictionary)
         if status == errSecItemNotFound {
@@ -64,38 +90,110 @@ struct KeychainTrustStore {
     @discardableResult
     func clear() -> OSStatus { SecItemDelete(base as CFDictionary) }
 
-    /// After the fresh-install check: is a trust item there (readable or not)?
-    static func hasStoredTrust() -> Bool {
-        let s = KeychainTrustStore()
-        _ = s.clearIfFreshInstall()
-        if case .absent = s.load() { return false }
-        return true
-    }
-
-    /// App data (UserDefaults) goes with the app; Keychain items do not. No marker means a fresh install: clear.
-    func clearIfFreshInstall(_ defaults: UserDefaults = .standard) -> Bool {
-        guard !defaults.bool(forKey: Self.installMarker) else { return false }
-        clear()
-        defaults.set(true, forKey: Self.installMarker)
+    /// After the install check: is a trust item there (readable or not)? True also when the check cannot run yet, so
+    /// that the caller tries to make the pairing (which then reports the Keychain as unavailable).
+    @MainActor
+    static func hasStoredTrust(log: (String) -> Void) -> Bool {
+        guard let id = InstallCheck.run(log: log) else { return true }
+        if case .absent = KeychainTrustStore(installId: id).load() { return false }
         return true
     }
 }
 
-/// The companion's pairing (ADR-0007, PROPOSED; spec §11), mirroring GatewayPairing.kt: its static key and the paired
-/// gateway's key in the Keychain, the `PairingFlow` states, the `PairingAttempt` a scan fills, and the
-/// `CompanionNoiseKeyring` the LK1 session authenticates with. A PAIRING's pin is stored only when the user confirms
-/// that both phones show the same code. Logs states and the code only: never key material or the QR text.
+/// The install id (InstallBinding.swift): 16 random bytes in a file of the app's own container, excluded from
+/// backups and readable after the first unlock. A delete and reinstall removes the container; a restore of a backup
+/// (on this phone or another) does not bring the file back; an app update keeps it.
+struct InstallIdFile {
+    static let name = "sc-install-id-v1"
+    let url: URL?
+
+    init(_ fileManager: FileManager = .default) {
+        url = (try? fileManager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))?
+            .appendingPathComponent(Self.name, isDirectory: false)
+    }
+
+    func read(_ fileManager: FileManager = .default) -> InstallIdState {
+        guard let url else { return .unreadable }
+        guard fileManager.fileExists(atPath: url.path) else { return .absent }
+        guard let data = try? Data(contentsOf: url) else { return .unreadable } // e.g. still protected: before first unlock
+        return .present([UInt8](data))
+    }
+
+    /// Writes a new random id (excluded from backups); nil when it cannot.
+    func writeNew() -> [UInt8]? {
+        guard var url else { return nil }
+        var id = [UInt8](repeating: 0, count: InstallBinding.idBytes)
+        guard SecRandomCopyBytes(kSecRandomDefault, id.count, &id) == errSecSuccess else { return nil }
+        do {
+            try Data(id).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try url.setResourceValues(values)
+            return id
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+    }
+}
+
+/// The app's own check, once per process, before any stored trust is used (DECISIONS D15: not left to the Keychain's
+/// default behaviour). It reads the install id and the Keychain item's binding, decides with `InstallBinding.decide`,
+/// deletes a record that is not this install's, and logs what it found and did. Never logs an id or the record.
+@MainActor
+enum InstallCheck {
+    private static var installId: [UInt8]?
+
+    /// This install's id, or nil while the check cannot decide (logged) or could not write a new id.
+    static func run(store: KeychainTrustStore = KeychainTrustStore(installId: nil), file: InstallIdFile = InstallIdFile(),
+                    log: (String) -> Void) -> [UInt8]? {
+        if let installId { return installId }
+        UserDefaults.standard.removeObject(forKey: KeychainTrustStore.legacyInstallMarker)
+        let id = file.read()
+        let (record, status) = store.peek()
+        var current: [UInt8]?
+        if case .present(let b) = id { current = b }
+        switch InstallBinding.decide(id, record) {
+        case .wait:
+            log("pairing: install check deferred: the install id or the Keychain cannot be read now (Keychain status \(status))")
+            return nil
+        case .keep:
+            log("pairing: install check: the stored trust belongs to this install")
+        case .nothingStored:
+            log("pairing: install check: this install, no stored trust")
+        case .clear(let reason, let newInstallId):
+            if case .present = record {
+                let deleted = store.clear()
+                log("pairing: install check: stored trust found and deleted by the app: \(reason.rawValue) (status \(deleted))")
+            } else {
+                log("pairing: install check: no stored trust; \(reason.rawValue)")
+            }
+            if newInstallId {
+                guard let fresh = file.writeNew() else {
+                    log("pairing: install check: could not write a new install id")
+                    return nil
+                }
+                current = fresh
+                log("pairing: install check: new install id written (excluded from backups)")
+            }
+        }
+        installId = current
+        return current
+    }
+}
+
+/// The companion's pairing (ADR-0007 rev 2; spec §11), mirroring GatewayPairing.kt: its static key and the paired
+/// gateway's key in the Keychain (bound to this install), the `PairingFlow` states, the `PairingAttempt` a scan fills,
+/// and the `CompanionNoiseKeyring` the LK1 session authenticates with. A PAIRING's pin is stored when its session
+/// finished key confirmation, and only then: no person compares a code and no switch confirms one (owner, 2026-12-04).
+/// Logs states only: never key material or the QR text.
 @MainActor
 @Observable
 final class CompanionPairing {
     private(set) var state: PairingState
-    private(set) var code: String?
-    /// When the scanned payload or the code check runs out (for the countdown).
+    /// When the scanned payload runs out (for the countdown).
     private(set) var deadline: Date?
     private(set) var lastProblem: String?
-
-    /// Debug builds only: confirm the code without a tap (unattended device runs); logged when used.
-    @ObservationIgnored var autoConfirm = false
     /// Closes the current link session (the session model stops the driver).
     @ObservationIgnored var closeSession: () -> Void = {}
 
@@ -108,10 +206,10 @@ final class CompanionPairing {
 
     /// Nil when the Keychain does not answer or no key can be made (the error is logged).
     init?(log: @escaping (String) -> Void) {
-        let store = KeychainTrustStore()
+        guard let installId = InstallCheck.run(log: log) else { return nil }
+        let store = KeychainTrustStore(installId: installId)
         self.store = store
         self.log = log
-        if store.clearIfFreshInstall() { log("pairing: first launch after install, stored trust cleared") }
         var initial = PairingState.unpaired
         let loaded: TrustRecord?
         switch store.load() {
@@ -135,7 +233,7 @@ final class CompanionPairing {
         let monotonicMs = { Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1_000_000) }
         keyring = CompanionNoiseKeyring(localPrivate: Data(record.localPrivate), attempt: PairingAttempt(now: monotonicMs),
                                         pinnedPeer: record.peerPublic.map { Data($0) })
-        log("pairing state \(initial.rawValue); trust in the Keychain (this device only, after first unlock)")
+        log("pairing state \(initial.rawValue); trust in the Keychain (this device only, after first unlock, bound to this install)")
     }
 
     private static func newRecord(_ store: KeychainTrustStore, _ log: (String) -> Void, _ why: String) -> TrustRecord? {
@@ -151,7 +249,7 @@ final class CompanionPairing {
 
     /// The keyring is worth a session: paired, or a scanned payload waiting for its PAIRING.
     var canAuthenticate: Bool {
-        state == .paired || state == .pendingLocalConsent || state == .verifyingPeer
+        state == .paired || state == .pendingLocalConsent
     }
 
     /// A QR was scanned (camera or the debug launch argument): hold its payload and start the attempt.
@@ -161,7 +259,7 @@ final class CompanionPairing {
             problem("already paired: unpair first")
             return false
         }
-        if flow.state == .pendingLocalConsent || flow.state == .verifyingPeer { apply(.cancel) }
+        if flow.state == .pendingLocalConsent { apply(.cancel) }
         if let r = keyring.attempt.scan(text).rejection {
             problem("pairing QR rejected: \(r.rawValue)")
             return false
@@ -176,21 +274,13 @@ final class CompanionPairing {
     }
 
     func cancel() { apply(.cancel) }
-    func confirmCode() { apply(.userConfirmed) }
-    func rejectCode() { apply(.userRejected) }
     func unpair() { apply(.unpair) }
 
-    /// The LK1 session of a PAIRING reached READY (key confirmation done on both sides).
-    func keyConfirmed(_ code: String) {
-        guard apply(.keyConfirmed(code: code)) != nil else { return }
-        arm(.milliseconds(PairingConstants.windowMs)) { [weak self] in
-            guard let self, self.flow.state == .verifyingPeer else { return }
-            self.apply(.attemptExpired)
-        }
-        if autoConfirm {
-            log("pairing code confirmed automatically (debug argument -sc_pairing_autoconfirm)")
-            apply(.userConfirmed)
-        }
+    /// The LK1 session of a PAIRING reached READY: the gateway's first transport record opened with the key the QR
+    /// named, so the gateway proved its static key and the PSK. The pairing is committed now (`.persistPeer`).
+    /// `check` is the handshake check (PAIRING.md section 6), already logged by the link: not used here.
+    func keyConfirmed(_ check: String) {
+        apply(.keyConfirmed)
     }
 
     private func arm(_ after: Duration, _ f: @escaping @MainActor () -> Void) {
@@ -237,19 +327,19 @@ final class CompanionPairing {
                 store.clear()
             }
         }
-        // A pin from a PAIRING the user did not confirm never outlives the attempt (the keyring pins at confirmation).
-        let attemptOver = t.to != .pendingLocalConsent && t.to != .verifyingPeer && t.to != .paired
+        // A pin that was not stored never outlives the attempt (the keyring pins at key confirmation, just before
+        // the session's READY commits it).
+        let attemptOver = t.to != .pendingLocalConsent && t.to != .paired
         if attemptOver && record.peerPublic == nil && keyring.pinned {
             keyring.unpair()
             closeSession()
         }
-        if t.to != .pendingLocalConsent && t.to != .verifyingPeer {
+        if t.to != .pendingLocalConsent {
             timeout?.cancel()
             timeout = nil
             deadline = nil
         }
         state = t.to
-        code = t.to == .verifyingPeer ? flow.code : nil
         log("pairing \(t.from.rawValue) -> \(t.to.rawValue)" + (t.actions.isEmpty ? "" : " (\(t.actions.map(\.rawValue).joined(separator: ", ")))"))
         return t
     }

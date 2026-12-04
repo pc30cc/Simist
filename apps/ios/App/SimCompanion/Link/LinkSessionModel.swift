@@ -79,7 +79,7 @@ final class LinkSessionModel {
                 p.keyConfirmed(code)
             }
         }
-        if KeychainTrustStore.hasStoredTrust() { pairing = makePairing() }
+        if KeychainTrustStore.hasStoredTrust(log: { [weak self] l in self?.note("LK1 \(l)") }) { pairing = makePairing() }
     }
 
     private func makePairing() -> CompanionPairing? {
@@ -104,14 +104,12 @@ final class LinkSessionModel {
     }
 
     func cancelPairing() { pairing?.cancel() }
-    func confirmPairingCode() { pairing?.confirmCode() }
-    func rejectPairingCode() { pairing?.rejectCode() }
     func unpair() { pairing?.unpair() }
 
     #if DEBUG
-    /// Debug launch arguments for unattended device runs: `-sc_pairing_unpair YES`, `-sc_pairing_scan SCPB:…` (the text
-    /// the Mac read from the gateway's QR on its screen, handed to the same path as a camera scan) and
-    /// `-sc_pairing_autoconfirm YES`. Read once per process.
+    /// Debug launch arguments for unattended device runs: `-sc_pairing_unpair YES` and `-sc_pairing_scan SCPB:…` (the
+    /// text the Mac read from the gateway's QR on its screen, handed to the same path as a camera scan). No argument
+    /// confirms a pairing: only the session's key confirmation stores one (ADR-0007 rev 2). Read once per process.
     @ObservationIgnored private var pairingArgumentsRead = false
 
     private func applyPairingArguments(_ defaults: UserDefaults = .standard) {
@@ -119,7 +117,6 @@ final class LinkSessionModel {
         pairingArgumentsRead = true
         if defaults.bool(forKey: "sc_pairing_unpair") { pairingForUse()?.unpair() }
         if let text = defaults.string(forKey: "sc_pairing_scan"), let p = pairingForUse() {
-            p.autoConfirm = defaults.bool(forKey: "sc_pairing_autoconfirm")
             p.scanned(text)
         }
     }
