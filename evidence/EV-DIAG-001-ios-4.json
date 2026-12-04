@@ -1,0 +1,26 @@
+{
+  "evidence_id": "EV-DIAG-001-ios-4",
+  "requirement_ids": ["DIAG-001 (iOS)", "A04"],
+  "status": "PASS (diagnostics build only; no feature tested)",
+  "source_commit": "b832e7d (with CentralLinkPort.swift as committed in ad902af)",
+  "build_id": "signed Debug ipa sha256 d2c31f52def096c30971c5d349fb0044cdd7f83c33f268259745cd53554c0dcd, installed with devicectl (TEST_RESULTS #81)",
+  "configuration_id": "iPhone17,2, iOS 27.2.1, USB to the Mac; app launched from the Mac with devicectl (four launches: the first start of the LK1 session and the three R1 relaunches of EV-B03-LK1-1)",
+  "environment_kind": "physical",
+  "procedure": "tests/procedures/DIAG-001.md (v1), iOS companion steps; rows read from the launch-time DIAG1 log lines (scripts/mac/capture-lt1.sh)",
+  "expected": "23 rows per launch. Rows owned by the gateway: NOT_APPLICABLE_ON_THIS_DEVICE with evaluated_by_android_gateway. Other rows NOT_IMPLEMENTED; a Bluetooth finding only when Bluetooth is not allowed; IOS_FORCE_QUIT_RECOVERY adds requires_accessorysetupkit_eligibility_unknown.",
+  "observed": {
+    "times": "12:44:06.447, 12:45:32.884, 12:46:18.406, 12:47:03.903 (device clock), trigger=app-active each time",
+    "facts": "ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false (all four)",
+    "rows": "rows=23 each time; in total 52 NOT_APPLICABLE_ON_THIS_DEVICE with evaluated_by_android_gateway (13 per launch), 40 NOT_IMPLEMENTED (10 per launch), none with a Bluetooth finding; IOS_FORCE_QUIT_RECOVERY with requires_accessorysetupkit_eligibility_unknown each time",
+    "matches_expected": true
+  },
+  "limitations": [
+    "Observed through the launch-time DIAG1 lines, not by reading the Diagnostics tab on screen.",
+    "Second iPhone model (iPhone17,2); the earlier records are from an iPhone19,7."
+  ],
+  "artifacts": [
+    "evidence/EV-DIAG-001-ios-4/diag1-app-active.txt (sha256 a91396b16db74a15f259b26a1d8f75c7edf96f22d6459cb7e00dab2721c32dbc; the 100 DIAG1 lines of the four launches, process name removed)"
+  ],
+  "privacy": "OS version, Bluetooth states and capability keys only.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}

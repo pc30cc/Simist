@@ -19,6 +19,9 @@ HB=$OUT/.lt1-ios-heartbeat
 PIDS=$OUT/.lt1-capture.pids
 # Relay line format (checked 2026-12-04): "Mon DD HH:MM:SS.ffffff process(image)[pid] <Level>: text";
 # no field carries the device name.
+# Only the app's own image (SimCompanion or SimCompanion.debug.dylib) at Notice level, with the
+# message starting with a tag, is kept: framework debug lines that merely contain a tag (seen
+# 2026-12-04: CoreFoundation string-table lookups ending in "LK1 session") are dropped.
 
 # Stop an earlier capture: its watchdog loops first, then its streams.
 [[ -f $PIDS ]] && kill $(cat $PIDS) 2>/dev/null
@@ -49,7 +52,7 @@ WD_ANDROID=$!
   while (( SECONDS < END )); do
     date +%s > $HB
     idevicesyslog --no-colors -x 2>/dev/null | awk -v out="$IOS_LOG" -v hb="$HB" '
-      / SimCompanion\(/ && /(LT1|LK1|DIAG1) / { print >> out; fflush(out) }
+      / SimCompanion\(SimCompanion[.)]/ && /<Notice>: (LT1|LK1|DIAG1) / { print >> out; fflush(out) }
       NR % 500 == 0 { system("date +%s > " hb) }' &
     while (( SECONDS < END )); do
       sleep 10

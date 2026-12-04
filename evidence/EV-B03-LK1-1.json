@@ -1,0 +1,47 @@
+{
+  "evidence_id": "EV-B03-LK1-1",
+  "requirement_ids": [
+    "B03",
+    "B04",
+    "LINK.md section 5.1"
+  ],
+  "status": "PARTIAL: READY, Ping/Pong and iPhone-relaunch reconnect PASS; gateway force-stop reconnect FAIL (defect, fixed in 2cae74e, re-run in EV-B03-LK1-2)",
+  "scope_warning": "UNAUTHENTICATED development LK1 session (DevelopmentNoAuthentication, ADR-0005 not implemented) carrying only protocol control messages. Transport/lifecycle evidence for B03/B04 only; NOT G1 evidence.",
+  "source_commits": {
+    "ios": "b832e7d with CentralLinkPort.swift as committed in ad902af (signed Debug ipa sha256 d2c31f52def096c30971c5d349fb0044cdd7f83c33f268259745cd53554c0dcd, TEST_RESULTS #81)",
+    "android": "b832e7d (APK sha256 52f519070573125506fd08dcc14f5bdc1feb7413c78a7a6f665cbb0eaa419ffc, TEST_RESULTS #81)",
+    "scripts": "capture-lt1.sh ad902af; lk1-reconnect-run.sh and lk1-session-report.py as committed with this record"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 12:43:44 to 12:54:06 (device and Mac clocks)",
+  "procedure": "From the Mac: gateway 'am start --activity-single-top ... --ez sc_link_test true --es sc_link_mode session'; iPhone 'xcrun devicectl device process launch --terminate-existing com.example.simcompanion.companion.dev -- -sc_link_mode session'. The iPhone pings every 5 s while READY. scripts/mac/lk1-reconnect-run.sh then ran R1 x3 (iPhone app relaunch), R2 x3 (gateway am force-stop for 15 s, then started) and R3 (gateway force-stop for 120 s, then started), 45-75 s apart, time-stamping each action. The screens were never locked or turned off (owner's instruction); the gateway read isKeyguardShowing=false mWakefulness=Awake at the start and the end.",
+  "observed": {
+    "ready": "4 READY sessions on each side (first start and after each R1): NV1 1.0, send limit 66 560 B, UNAUTHENTICATED; the iPhone reached READY 1.78-2.19 s after it started looking.",
+    "ping_rtt_ms": {
+      "n": 44,
+      "min": 35.0,
+      "median": 63.7,
+      "max": 205.8
+    },
+    "R1": "PASS x3: the gateway saw the loss 0.42-0.45 s after the relaunch and both sides were READY again 2.61-2.88 s after it.",
+    "R2_R3": "FAIL x4. After 'am force-stop' of the gateway app the iPhone logged nothing more: no state change, no error, its pings simply went unanswered (last PONG 12:47:46.899). Each restarted gateway logged 'central connected (connection 1)' within 1 ms of starting, before it advertised, but the central never subscribed; its LK1 driver timed out in DISCOVERING every 30 s. Reading: the Android Bluetooth stack kept the LE link up after the app process died, so the iPhone never saw a disconnection and stayed READY on a dead link (a zombie session).",
+    "errors": "no error-like LK1 line on either side"
+  },
+  "defect_and_fix": "Three layers, commit 2cae74e: LinkDriver heartbeat (5 s) and silence detection (15 s -> DEGRADED, 20 s grace -> RECONNECTING) in both languages; the gateway disconnects a central that does not subscribe within 10 s; the iPhone fails the connection when notifications stop or the gateway service is invalidated.",
+  "limitations": [
+    "Unauthenticated; protocol control messages only; one desk; phones about 1 m apart; both apps on screen; USB power.",
+    "Device and Mac clocks are not synchronised: cross-device intervals are approximate (about +-0.1 s).",
+    "android-logcat.txt starts at 12:43:40: the device buffer also held earlier runs."
+  ],
+  "artifacts": [
+    "evidence/EV-B03-LK1-1/ios-syslog.txt (sha256 5508b1876e6b466ff8538d216224828f6f469df3e602d58859b460a57ed4bb5d; LK1/DIAG1 lines of the app, process name removed)",
+    "evidence/EV-B03-LK1-1/android-logcat.txt (sha256 92671a69ae85967a83536deee488bbaedb49ce421a256a8ae747ff869c2b6dfb; SCLinkTest tag from 12:43:40)",
+    "evidence/EV-B03-LK1-1/mac-actions.txt (sha256 a2cb0b62ccf6500fba0114367e28febace06874ff363d960580735409a26130e; lk1-reconnect-run.sh action log)",
+    "evidence/EV-B03-LK1-1/capture-status.txt (sha256 c90d3c37add63ea72c34a032785c0d88582de87f9436686367d45128b6d6162d; no relay restart)",
+    "evidence/EV-B03-LK1-1/session-report.json (sha256 aecc5249018dad53e43de86f19ad981bd8e6c6a4a268f320011f50676dc9451c; lk1-session-report.py output)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 72c5bd91aff906b534fb637b148243c7d964f2ccfac515b7a0dc6e9cfabdee8a on both sides).",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs or team ids; only protocol control messages with random nonces. pid values are our own apps' process ids.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}

@@ -1,0 +1,463 @@
+{
+ "stamp": "20261204-124344",
+ "iphone": {
+  "lk1_lines": 124,
+  "ready": [
+   {
+    "at": "12:44:08.113",
+    "pid": 1052,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=1 after 1781 ms"
+   },
+   {
+    "at": "12:45:34.722",
+    "pid": 1054,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=1 after 1989 ms"
+   },
+   {
+    "at": "12:46:20.124",
+    "pid": 1056,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=1 after 1884 ms"
+   },
+   {
+    "at": "12:47:05.922",
+    "pid": 1060,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=1 after 2188 ms"
+   }
+  ],
+  "pong_rtt_ms": {
+   "n": 44,
+   "min": 35.0,
+   "median": 63.7,
+   "max": 205.8
+  },
+  "transitions": [
+   {
+    "at": "12:44:06.332",
+    "change": "DISCONNECTED -> DISCOVERING on startDiscovery"
+   },
+   {
+    "at": "12:44:06.487",
+    "change": "DISCOVERING -> CONNECTING on peerFound"
+   },
+   {
+    "at": "12:44:08.020",
+    "change": "CONNECTING -> AUTHENTICATING on connected"
+   },
+   {
+    "at": "12:44:08.020",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "12:44:08.113",
+    "change": "NEGOTIATING -> READY on negotiated"
+   },
+   {
+    "at": "12:45:32.733",
+    "change": "DISCONNECTED -> DISCOVERING on startDiscovery"
+   },
+   {
+    "at": "12:45:33.146",
+    "change": "DISCOVERING -> CONNECTING on peerFound"
+   },
+   {
+    "at": "12:45:34.659",
+    "change": "CONNECTING -> AUTHENTICATING on connected"
+   },
+   {
+    "at": "12:45:34.660",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "12:45:34.722",
+    "change": "NEGOTIATING -> READY on negotiated"
+   },
+   {
+    "at": "12:46:18.241",
+    "change": "DISCONNECTED -> DISCOVERING on startDiscovery"
+   },
+   {
+    "at": "12:46:18.457",
+    "change": "DISCOVERING -> CONNECTING on peerFound"
+   },
+   {
+    "at": "12:46:20.036",
+    "change": "CONNECTING -> AUTHENTICATING on connected"
+   },
+   {
+    "at": "12:46:20.036",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "12:46:20.124",
+    "change": "NEGOTIATING -> READY on negotiated"
+   },
+   {
+    "at": "12:47:03.734",
+    "change": "DISCONNECTED -> DISCOVERING on startDiscovery"
+   },
+   {
+    "at": "12:47:04.010",
+    "change": "DISCOVERING -> CONNECTING on peerFound"
+   },
+   {
+    "at": "12:47:05.829",
+    "change": "CONNECTING -> AUTHENTICATING on connected"
+   },
+   {
+    "at": "12:47:05.829",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "12:47:05.922",
+    "change": "NEGOTIATING -> READY on negotiated"
+   }
+  ],
+  "error_like_lines": []
+ },
+ "gateway": {
+  "lk1_lines": 81,
+  "ready": [
+   {
+    "at": "12:44:08.079",
+    "pid": 7301,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=1"
+   },
+   {
+    "at": "12:45:34.727",
+    "pid": 7301,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=2"
+   },
+   {
+    "at": "12:46:20.114",
+    "pid": 7301,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=3"
+   },
+   {
+    "at": "12:47:05.902",
+    "pid": 7301,
+    "line": "LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=4"
+   }
+  ],
+  "pong_rtt_ms": {
+   "n": 0
+  },
+  "transitions": [
+   {
+    "at": "12:43:48.046",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "12:44:08.003",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "12:44:08.007",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "12:44:08.009",
+    "change": "AUTHENTICATING -> NEGOTIATING on Authenticated"
+   },
+   {
+    "at": "12:44:08.079",
+    "change": "NEGOTIATING -> READY on Negotiated"
+   },
+   {
+    "at": "12:45:32.461",
+    "change": "READY -> RECONNECTING on LinkLost"
+   },
+   {
+    "at": "12:45:34.640",
+    "change": "RECONNECTING -> AUTHENTICATING on ReconnectSucceeded"
+   },
+   {
+    "at": "12:45:34.643",
+    "change": "AUTHENTICATING -> NEGOTIATING on Authenticated"
+   },
+   {
+    "at": "12:45:34.726",
+    "change": "NEGOTIATING -> READY on Negotiated"
+   },
+   {
+    "at": "12:46:17.969",
+    "change": "READY -> RECONNECTING on LinkLost"
+   },
+   {
+    "at": "12:46:20.019",
+    "change": "RECONNECTING -> AUTHENTICATING on ReconnectSucceeded"
+   },
+   {
+    "at": "12:46:20.022",
+    "change": "AUTHENTICATING -> NEGOTIATING on Authenticated"
+   },
+   {
+    "at": "12:46:20.113",
+    "change": "NEGOTIATING -> READY on Negotiated"
+   },
+   {
+    "at": "12:47:03.464",
+    "change": "READY -> RECONNECTING on LinkLost"
+   },
+   {
+    "at": "12:47:05.816",
+    "change": "RECONNECTING -> AUTHENTICATING on ReconnectSucceeded"
+   },
+   {
+    "at": "12:47:05.820",
+    "change": "AUTHENTICATING -> NEGOTIATING on Authenticated"
+   },
+   {
+    "at": "12:47:05.901",
+    "change": "NEGOTIATING -> READY on Negotiated"
+   },
+   {
+    "at": "12:48:04.860",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "12:48:34.894",
+    "change": "DISCOVERING -> DISCONNECTED on Timeout"
+   },
+   {
+    "at": "12:48:34.909",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "12:49:05.392",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "12:49:35.426",
+    "change": "DISCOVERING -> DISCONNECTED on Timeout"
+   },
+   {
+    "at": "12:49:35.437",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "12:50:06.494",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "12:50:36.526",
+    "change": "DISCOVERING -> DISCONNECTED on Timeout"
+   },
+   {
+    "at": "12:50:36.534",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "12:52:51.507",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "12:53:21.540",
+    "change": "DISCOVERING -> DISCONNECTED on Timeout"
+   },
+   {
+    "at": "12:53:21.552",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "12:53:51.584",
+    "change": "DISCOVERING -> DISCONNECTED on Timeout"
+   },
+   {
+    "at": "12:53:51.586",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "12:54:21.618",
+    "change": "DISCOVERING -> DISCONNECTED on Timeout"
+   },
+   {
+    "at": "12:54:21.621",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   }
+  ],
+  "error_like_lines": []
+ },
+ "actions": [
+  {
+   "at": "12:45:31.636",
+   "action": "run begins (capture 20261204-124344)"
+  },
+  {
+   "at": "12:45:31.998",
+   "action": "gateway screen: isKeyguardShowing=false mWakefulness=Awake"
+  },
+  {
+   "at": "12:45:32.040",
+   "action": "R1.1 iPhone app relaunch"
+  },
+  {
+   "at": "12:45:32.476",
+   "action": "R1.1 relaunch returned exit=0"
+  },
+  {
+   "at": "12:46:17.519",
+   "action": "R1.2 iPhone app relaunch"
+  },
+  {
+   "at": "12:46:17.994",
+   "action": "R1.2 relaunch returned exit=0"
+  },
+  {
+   "at": "12:47:03.046",
+   "action": "R1.3 iPhone app relaunch"
+  },
+  {
+   "at": "12:47:03.485",
+   "action": "R1.3 relaunch returned exit=0"
+  },
+  {
+   "at": "12:47:48.549",
+   "action": "R2.1 gateway force-stop"
+  },
+  {
+   "at": "12:48:03.914",
+   "action": "R2.1 gateway start"
+  },
+  {
+   "at": "12:48:04.135",
+   "action": "R2.1 start returned exit=0"
+  },
+  {
+   "at": "12:48:49.181",
+   "action": "R2.2 gateway force-stop"
+  },
+  {
+   "at": "12:49:04.440",
+   "action": "R2.2 gateway start"
+  },
+  {
+   "at": "12:49:04.672",
+   "action": "R2.2 start returned exit=0"
+  },
+  {
+   "at": "12:49:49.723",
+   "action": "R2.3 gateway force-stop"
+  },
+  {
+   "at": "12:50:04.989",
+   "action": "R2.3 gateway start"
+  },
+  {
+   "at": "12:50:05.232",
+   "action": "R2.3 start returned exit=0"
+  },
+  {
+   "at": "12:50:50.274",
+   "action": "R3 gateway force-stop (120 s)"
+  },
+  {
+   "at": "12:52:50.574",
+   "action": "R3 gateway start"
+  },
+  {
+   "at": "12:52:50.800",
+   "action": "R3 start returned exit=0"
+  },
+  {
+   "at": "12:54:06.215",
+   "action": "gateway screen: isKeyguardShowing=false mWakefulness=Awake"
+  },
+  {
+   "at": "12:54:06.253",
+   "action": "run ends"
+  }
+ ],
+ "cases": [
+  {
+   "action": "R1.1 iPhone app relaunch",
+   "at": "12:45:32.040",
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": "12:45:34.722"
+   },
+   "gateway": {
+    "loss_noticed_after_s": 0.42,
+    "ready_again_at": "12:45:34.727"
+   },
+   "ready_both_after_action_s": 2.69
+  },
+  {
+   "action": "R1.2 iPhone app relaunch",
+   "at": "12:46:17.519",
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": "12:46:20.124"
+   },
+   "gateway": {
+    "loss_noticed_after_s": 0.45,
+    "ready_again_at": "12:46:20.114"
+   },
+   "ready_both_after_action_s": 2.61
+  },
+  {
+   "action": "R1.3 iPhone app relaunch",
+   "at": "12:47:03.046",
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": "12:47:05.922"
+   },
+   "gateway": {
+    "loss_noticed_after_s": 0.42,
+    "ready_again_at": "12:47:05.902"
+   },
+   "ready_both_after_action_s": 2.88
+  },
+  {
+   "action": "R2.1 gateway force-stop",
+   "at": "12:47:48.549",
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway_started_at": "12:48:03.914"
+  },
+  {
+   "action": "R2.2 gateway force-stop",
+   "at": "12:48:49.181",
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway_started_at": "12:49:04.440"
+  },
+  {
+   "action": "R2.3 gateway force-stop",
+   "at": "12:49:49.723",
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway_started_at": "12:50:04.989"
+  },
+  {
+   "action": "R3 gateway force-stop (120 s)",
+   "at": "12:50:50.274",
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway_started_at": "12:52:50.574"
+  }
+ ]
+}

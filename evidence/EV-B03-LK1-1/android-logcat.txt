@@ -1,0 +1,115 @@
+--------- beginning of main
+12-04 12:43:48.023 I/SCLinkTest( 7301): start: GATT server, unauthenticated LK1 session test
+12-04 12:43:48.046 I/SCLinkTest( 7301): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:43:48.046 I/SCLinkTest( 7301): LK1 state DISCOVERING
+12-04 12:43:48.064 I/SCLinkTest( 7301): advertising service
+12-04 12:44:06.697 I/SCLinkTest( 7301): central connected (connection 1)
+12-04 12:44:07.123 I/SCLinkTest( 7301): ATT MTU 517 → unit 512 bytes
+12-04 12:44:08.002 I/SCLinkTest( 7301): notifications enabled
+12-04 12:44:08.003 I/SCLinkTest( 7301): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-04 12:44:08.003 I/SCLinkTest( 7301): LK1 state CONNECTING
+12-04 12:44:08.007 I/SCLinkTest( 7301): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-04 12:44:08.008 I/SCLinkTest( 7301): LK1 state AUTHENTICATING
+12-04 12:44:08.008 I/SCLinkTest( 7301): LK1 session is UNAUTHENTICATED (development build)
+12-04 12:44:08.009 I/SCLinkTest( 7301): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 12:44:08.042 I/SCLinkTest( 7301): LK1 state NEGOTIATING
+12-04 12:44:08.061 I/SCLinkTest( 7301): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 12:44:08.079 I/SCLinkTest( 7301): LK1 NEGOTIATING -> READY on Negotiated
+12-04 12:44:08.079 I/SCLinkTest( 7301): LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=1
+12-04 12:44:08.080 I/SCLinkTest( 7301): LK1 state READY
+12-04 12:45:32.451 I/SCLinkTest( 7301): notifications disabled
+12-04 12:45:32.461 I/SCLinkTest( 7301): LK1 READY -> RECONNECTING on LinkLost
+12-04 12:45:32.463 I/SCLinkTest( 7301): LK1 reconnect attempt 1/6 in 622 ms
+12-04 12:45:32.463 I/SCLinkTest( 7301): LK1 state RECONNECTING
+12-04 12:45:32.482 I/SCLinkTest( 7301): central disconnected
+12-04 12:45:33.134 I/SCLinkTest( 7301): advertising service
+12-04 12:45:33.396 I/SCLinkTest( 7301): central connected (connection 2)
+12-04 12:45:33.801 I/SCLinkTest( 7301): ATT MTU 517 → unit 512 bytes
+12-04 12:45:34.638 I/SCLinkTest( 7301): notifications enabled
+12-04 12:45:34.640 I/SCLinkTest( 7301): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-04 12:45:34.641 I/SCLinkTest( 7301): LK1 state AUTHENTICATING
+12-04 12:45:34.642 I/SCLinkTest( 7301): LK1 session is UNAUTHENTICATED (development build)
+12-04 12:45:34.643 I/SCLinkTest( 7301): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 12:45:34.657 I/SCLinkTest( 7301): LK1 state NEGOTIATING
+12-04 12:45:34.692 I/SCLinkTest( 7301): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 12:45:34.726 I/SCLinkTest( 7301): LK1 NEGOTIATING -> READY on Negotiated
+12-04 12:45:34.727 I/SCLinkTest( 7301): LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=2
+12-04 12:45:34.727 I/SCLinkTest( 7301): LK1 state READY
+12-04 12:46:17.966 I/SCLinkTest( 7301): central disconnected
+12-04 12:46:17.969 I/SCLinkTest( 7301): LK1 READY -> RECONNECTING on LinkLost
+12-04 12:46:17.970 I/SCLinkTest( 7301): LK1 reconnect attempt 1/6 in 455 ms
+12-04 12:46:17.971 I/SCLinkTest( 7301): LK1 state RECONNECTING
+12-04 12:46:18.452 I/SCLinkTest( 7301): advertising service
+12-04 12:46:18.805 I/SCLinkTest( 7301): central connected (connection 3)
+12-04 12:46:19.204 I/SCLinkTest( 7301): ATT MTU 517 → unit 512 bytes
+12-04 12:46:20.017 I/SCLinkTest( 7301): notifications enabled
+12-04 12:46:20.019 I/SCLinkTest( 7301): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-04 12:46:20.020 I/SCLinkTest( 7301): LK1 state AUTHENTICATING
+12-04 12:46:20.021 I/SCLinkTest( 7301): LK1 session is UNAUTHENTICATED (development build)
+12-04 12:46:20.022 I/SCLinkTest( 7301): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 12:46:20.036 I/SCLinkTest( 7301): LK1 state NEGOTIATING
+12-04 12:46:20.074 I/SCLinkTest( 7301): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 12:46:20.113 I/SCLinkTest( 7301): LK1 NEGOTIATING -> READY on Negotiated
+12-04 12:46:20.114 I/SCLinkTest( 7301): LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=3
+12-04 12:46:20.115 I/SCLinkTest( 7301): LK1 state READY
+12-04 12:47:03.462 I/SCLinkTest( 7301): central disconnected
+12-04 12:47:03.464 I/SCLinkTest( 7301): LK1 READY -> RECONNECTING on LinkLost
+12-04 12:47:03.466 I/SCLinkTest( 7301): LK1 reconnect attempt 1/6 in 483 ms
+12-04 12:47:03.467 I/SCLinkTest( 7301): LK1 state RECONNECTING
+12-04 12:47:04.008 I/SCLinkTest( 7301): advertising service
+12-04 12:47:04.265 I/SCLinkTest( 7301): central connected (connection 4)
+12-04 12:47:04.939 I/SCLinkTest( 7301): ATT MTU 517 → unit 512 bytes
+12-04 12:47:05.812 I/SCLinkTest( 7301): notifications enabled
+12-04 12:47:05.816 I/SCLinkTest( 7301): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-04 12:47:05.817 I/SCLinkTest( 7301): LK1 state AUTHENTICATING
+12-04 12:47:05.819 I/SCLinkTest( 7301): LK1 session is UNAUTHENTICATED (development build)
+12-04 12:47:05.820 I/SCLinkTest( 7301): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-04 12:47:05.833 I/SCLinkTest( 7301): LK1 state NEGOTIATING
+12-04 12:47:05.869 I/SCLinkTest( 7301): LK1 NV1 agreed 1.0, send limit 66560 B
+12-04 12:47:05.901 I/SCLinkTest( 7301): LK1 NEGOTIATING -> READY on Negotiated
+12-04 12:47:05.902 I/SCLinkTest( 7301): LK1 READY v1.0 send_limit=66560 B UNAUTHENTICATED session=4
+12-04 12:47:05.903 I/SCLinkTest( 7301): LK1 state READY
+12-04 12:48:04.804 I/SCLinkTest( 8943): start: GATT server, unauthenticated LK1 session test
+12-04 12:48:04.860 I/SCLinkTest( 8943): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:48:04.861 I/SCLinkTest( 8943): LK1 state DISCOVERING
+12-04 12:48:04.861 I/SCLinkTest( 8943): central connected (connection 1)
+12-04 12:48:05.447 I/SCLinkTest( 8943): advertising service
+12-04 12:48:34.894 I/SCLinkTest( 8943): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-04 12:48:34.908 I/SCLinkTest( 8943): LK1 state DISCONNECTED
+12-04 12:48:34.909 I/SCLinkTest( 8943): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:48:34.909 I/SCLinkTest( 8943): LK1 state DISCOVERING
+12-04 12:49:05.301 I/SCLinkTest( 9027): start: GATT server, unauthenticated LK1 session test
+12-04 12:49:05.392 I/SCLinkTest( 9027): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:49:05.393 I/SCLinkTest( 9027): LK1 state DISCOVERING
+12-04 12:49:05.394 I/SCLinkTest( 9027): central connected (connection 1)
+12-04 12:49:05.939 I/SCLinkTest( 9027): advertising service
+12-04 12:49:35.426 I/SCLinkTest( 9027): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-04 12:49:35.436 I/SCLinkTest( 9027): LK1 state DISCONNECTED
+12-04 12:49:35.437 I/SCLinkTest( 9027): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:49:35.437 I/SCLinkTest( 9027): LK1 state DISCOVERING
+12-04 12:50:06.438 I/SCLinkTest( 9633): start: GATT server, unauthenticated LK1 session test
+12-04 12:50:06.494 I/SCLinkTest( 9633): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:50:06.495 I/SCLinkTest( 9633): LK1 state DISCOVERING
+12-04 12:50:06.496 I/SCLinkTest( 9633): central connected (connection 1)
+12-04 12:50:06.603 I/SCLinkTest( 9633): advertising service
+12-04 12:50:36.526 I/SCLinkTest( 9633): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-04 12:50:36.533 I/SCLinkTest( 9633): LK1 state DISCONNECTED
+12-04 12:50:36.534 I/SCLinkTest( 9633): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:50:36.534 I/SCLinkTest( 9633): LK1 state DISCOVERING
+12-04 12:52:51.440 I/SCLinkTest( 9745): start: GATT server, unauthenticated LK1 session test
+12-04 12:52:51.507 I/SCLinkTest( 9745): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:52:51.508 I/SCLinkTest( 9745): LK1 state DISCOVERING
+12-04 12:52:51.508 I/SCLinkTest( 9745): central connected (connection 1)
+12-04 12:52:52.060 I/SCLinkTest( 9745): advertising service
+12-04 12:53:21.540 I/SCLinkTest( 9745): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-04 12:53:21.551 I/SCLinkTest( 9745): LK1 state DISCONNECTED
+12-04 12:53:21.552 I/SCLinkTest( 9745): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:53:21.552 I/SCLinkTest( 9745): LK1 state DISCOVERING
+12-04 12:53:51.584 I/SCLinkTest( 9745): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-04 12:53:51.585 I/SCLinkTest( 9745): LK1 state DISCONNECTED
+12-04 12:53:51.586 I/SCLinkTest( 9745): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:53:51.586 I/SCLinkTest( 9745): LK1 state DISCOVERING
+12-04 12:54:21.618 I/SCLinkTest( 9745): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-04 12:54:21.620 I/SCLinkTest( 9745): LK1 state DISCONNECTED
+12-04 12:54:21.621 I/SCLinkTest( 9745): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-04 12:54:21.622 I/SCLinkTest( 9745): LK1 state DISCOVERING

@@ -1,0 +1,22 @@
+12:45:31.636 run begins (capture 20261204-124344)
+12:45:31.998 gateway screen: isKeyguardShowing=false mWakefulness=Awake
+12:45:32.040 R1.1 iPhone app relaunch
+12:45:32.476 R1.1 relaunch returned exit=0
+12:46:17.519 R1.2 iPhone app relaunch
+12:46:17.994 R1.2 relaunch returned exit=0
+12:47:03.046 R1.3 iPhone app relaunch
+12:47:03.485 R1.3 relaunch returned exit=0
+12:47:48.549 R2.1 gateway force-stop
+12:48:03.914 R2.1 gateway start
+12:48:04.135 R2.1 start returned exit=0
+12:48:49.181 R2.2 gateway force-stop
+12:49:04.440 R2.2 gateway start
+12:49:04.672 R2.2 start returned exit=0
+12:49:49.723 R2.3 gateway force-stop
+12:50:04.989 R2.3 gateway start
+12:50:05.232 R2.3 start returned exit=0
+12:50:50.274 R3 gateway force-stop (120 s)
+12:52:50.574 R3 gateway start
+12:52:50.800 R3 start returned exit=0
+12:54:06.215 gateway screen: isKeyguardShowing=false mWakefulness=Awake
+12:54:06.253 run ends
