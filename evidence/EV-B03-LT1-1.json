@@ -1,0 +1,54 @@
+{
+  "evidence_id": "EV-B03-LT1-1",
+  "requirement_ids": ["B03", "LT1 (packages/protocol/LINK.md section 8)"],
+  "status": "PASS (transport only)",
+  "scope_warning": "UNAUTHENTICATED GATT link with synthetic data. No ADR-0005 handshake, no pairing, no encryption by the app. This is transport evidence for B03 only; it is NOT G1 evidence and proves no product feature.",
+  "source_commit": "e062fb5f2a281af9e5ae14ad40d19c6549f88ae0",
+  "build_ids": {
+    "android": "app-development-debug.apk built on the owner's Mac from 91fc61f (Android sources identical at e062fb5), 35 232 902 bytes, sha256 c553c4fe8b062ced0c405c29d22001fd4f70c1d04d534750d15ab090bdf920d6, Mac debug key",
+    "ios": "signed Debug build (owner's team, Xcode-managed) of a3a20d3 + the DIAG1 change committed in e062fb5 (DiagnosticsView.swift sha256 fe31ebe8... equal on both sides), ipa sha256 451f17f96308520fec5e60606d6bc883160f84d7a4624f8ebad87f031c2ec92a, installed with scripts/mac/sc-ios-install.c"
+  },
+  "configuration_id": "gateway: Samsung SM-A185N, Android 17 / API 37, GATT server + advertiser; companion: iPhone19,7, iOS 27.2.1, CoreBluetooth central; both on the owner's desk next to the Mac (RSSI -53 to -56 dBm); Mac: Intel, macOS 26.7.1, Xcode 26.4",
+  "environment_kind": "physical",
+  "started_at_local": "2026-12-04T10:46:20 (Mac/phone local time)",
+  "procedure": "Gateway app started with `am start ... --ez sc_link_test true` (TEST_RESULTS #61). The owner opened SIM Companion (dev) on the iPhone, allowed Bluetooth, and pressed Start; the iOS app runs LinkProbePlan.standard (13 steps) and the gateway echoes every record (LinkEchoResponder). Logs captured on the Mac with scripts/mac/capture-lt1.sh (our LT1 lines and the SCLinkTest tag only).",
+  "sample_count": 2,
+  "expected": "Both runs: discovery, connection, GATT discovery, subscription, then all 13 steps pass (every echo arrives in order, on its channel, byte-equal), with record sizes 1 B to 65 536 B fragmented into LF1 units of the negotiated size.",
+  "observed": {
+    "run_1": {
+      "connect": "SCANNING 10:46:22.579 -> CONNECTING 22.819 (RSSI -56 dBm) -> DISCOVERING_GATT 23.443 -> SUBSCRIBING 24.146 -> READY 24.325",
+      "att_mtu": 517,
+      "unit_bytes": 512,
+      "result": "PASS 13/13, 90 031 bytes each way, probe 3.06 s",
+      "gateway_echoed": "28 records / 90 031 bytes in session 1",
+      "largest_record": "65 536 B round trip 1 797.5 ms (71.21 KiB/s, both directions counted)"
+    },
+    "run_2": {
+      "trigger": "the owner pressed Start again on the iPhone: the app closed the first connection and started a new one",
+      "reconnect": "gateway saw the disconnect at 10:46:31.812, resumed advertising at 31.910 and accepted the new connection at 32.082 (session 2, fresh RecordLink)",
+      "att_mtu": 517,
+      "unit_bytes": 512,
+      "result": "PASS 13/13, 90 031 bytes each way, probe 3.21 s",
+      "gateway_echoed": "28 records / 90 031 bytes in session 2 (180 062 bytes cumulative)",
+      "largest_record": "65 536 B round trip 1 748.9 ms (73.19 KiB/s, both directions counted)"
+    },
+    "small_record_round_trip_ms": "59.4 to 90.3 (1 to 1 000 B)",
+    "discovery_info": "{\"lt\":1,\"lf\":1,\"pv\":\"1.0\",\"role\":\"gateway\",\"auth\":\"none\"}",
+    "both_sides_agree": "the iOS byte count (90 031 per run) equals the gateway's echoed byte count per session"
+  },
+  "limitations": [
+    "Unauthenticated, unencrypted at the application layer: no ADR-0005 handshake exists yet (B02).",
+    "Short distance on one desk, no interference or range test, two runs only.",
+    "Both apps in the foreground with the screens on; no background, lock-screen or long-duration behaviour tested.",
+    "GATT only; L2CAP CoC not built.",
+    "The LK1 state machine was not driving this link (its AUTHENTICATE phase needs B02).",
+    "The second run is a user-triggered restart, not a radio-loss reconnect.",
+    "KiB/s counts the bytes of both directions over the step's round trip; the echo starts only after the gateway has reassembled the whole record, so it is not a one-way throughput."
+  ],
+  "artifacts": [
+    "evidence/EV-B03-LT1-1/android-logcat.txt (sha256 4c92e401f083e5bd9e1134b634537479f925c55d21af3fa6d9c9326aaa5fb68e; SCLinkTest tag only)",
+    "evidence/EV-B03-LT1-1/ios-syslog.txt (sha256 42c71c1ee090478275cb7ed8a0cb6e3eda67a09c97dbcf93773b53c2af76bb41; LT1 lines of the SimCompanion process; process name removed)"
+  ],
+  "privacy": "No device names, addresses, serials, UDIDs or team ids. Payloads are deterministic synthetic bytes (SplitMix64).",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac; the owner opened the iPhone app and pressed Start"
+}

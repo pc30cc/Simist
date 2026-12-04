@@ -4,8 +4,8 @@ Status: **DOCUMENTED + host-implemented** (2026-12-04). The pure state machine a
 (control plane), the `UnitTransport` / `RecordLink` data plane and the `BoundedUnitQueue` send
 queue are implemented and host-tested in Kotlin (`:protocol`) and Swift (`SimCompanionProtocol`).
 The GATT device adapters (Android `GattServerTransport`, iOS `BLECentralTransport`) and the LT1
-link test (section 8) are implemented in the apps; their device results are in
-`docs/TEST_RESULTS.md`. The state machine is not yet driven by a real transport: the AUTHENTICATE
+link test (section 8) are implemented in the apps; LT1 **passed on the real phones** (iPhone19,7 ↔
+SM-A185N, 2 runs × 13/13, ATT MTU 517; `docs/TEST_RESULTS.md` #66, `evidence/EV-B03-LT1-1.json`). The state machine is not yet driven by a real transport: the AUTHENTICATE
 phase needs ADR-0005 (B02).
 
 This document is the single description of the link lifecycle. It is the contract the platform

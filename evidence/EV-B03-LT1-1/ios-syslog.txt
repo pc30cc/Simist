@@ -1,0 +1,47 @@
+Dec  4 10:46:20.166870 <Notice>: LT1 start: unauthenticated GATT link test, synthetic data
+Dec  4 10:46:20.166877 <Notice>: LT1 phase WAITING_FOR_BLUETOOTH
+Dec  4 10:46:22.579314 <Notice>: LT1 phase SCANNING
+Dec  4 10:46:22.819263 <Notice>: LT1 phase CONNECTING (RSSI -56 dBm)
+Dec  4 10:46:23.442720 <Notice>: LT1 phase DISCOVERING_GATT
+Dec  4 10:46:24.145768 <Notice>: LT1 phase SUBSCRIBING
+Dec  4 10:46:24.206471 <Notice>: LT1 discovery-info {"lt":1,"lf":1,"pv":"1.0","role":"gateway","auth":"none"}
+Dec  4 10:46:24.325212 <Notice>: LT1 phase READY (unit 512 bytes)
+Dec  4 10:46:24.325438 <Notice>: LT1 probe begins: 13 steps, unit 512 bytes
+Dec  4 10:46:24.386391 <Notice>: LT1 step 0 control 1 B passed 60.1 ms 0.03 KiB/s
+Dec  4 10:46:24.446046 <Notice>: LT1 step 1 control 10 B passed 59.4 ms 0.33 KiB/s
+Dec  4 10:46:24.505952 <Notice>: LT1 step 2 control 11 B passed 59.7 ms 0.36 KiB/s
+Dec  4 10:46:24.566252 <Notice>: LT1 step 3 control 100 B passed 60.1 ms 3.25 KiB/s
+Dec  4 10:46:24.626355 <Notice>: LT1 step 4 control 172 B passed 59.7 ms 5.62 KiB/s
+Dec  4 10:46:24.686381 <Notice>: LT1 step 5 control 173 B passed 59.7 ms 5.66 KiB/s
+Dec  4 10:46:24.772510 <Notice>: LT1 step 6 control 500 B passed 85.7 ms 11.39 KiB/s
+Dec  4 10:46:24.842258 <Notice>: LT1 step 7 control 1000 B passed 69.0 ms 28.29 KiB/s
+Dec  4 10:46:24.994326 <Notice>: LT1 step 8 bulk 4096 B passed 149.9 ms 53.38 KiB/s
+Dec  4 10:46:25.084564 <Notice>: LT1 step 9 media 1024 B passed 89.5 ms 22.34 KiB/s
+Dec  4 10:46:25.171525 <Notice>: LT1 step 10 control 16×64 B passed 86.3 ms 23.18 KiB/s
+Dec  4 10:46:25.575217 <Notice>: LT1 step 11 bulk 16384 B passed 396.6 ms 80.68 KiB/s
+Dec  4 10:46:27.386826 <Notice>: LT1 step 12 bulk 65536 B passed 1797.5 ms 71.21 KiB/s
+Dec  4 10:46:27.387017 <Notice>: LT1 RESULT PASS steps=13/13 bytes_each_way=90031 unit=512 seconds=3.06
+Dec  4 10:46:31.778390 <Notice>: LT1 phase IDLE
+Dec  4 10:46:31.779241 <Notice>: LT1 start: unauthenticated GATT link test, synthetic data
+Dec  4 10:46:31.779268 <Notice>: LT1 phase WAITING_FOR_BLUETOOTH
+Dec  4 10:46:31.819027 <Notice>: LT1 phase SCANNING
+Dec  4 10:46:31.868934 <Notice>: LT1 phase CONNECTING (RSSI -53 dBm)
+Dec  4 10:46:32.503092 <Notice>: LT1 phase DISCOVERING_GATT
+Dec  4 10:46:33.266347 <Notice>: LT1 phase SUBSCRIBING
+Dec  4 10:46:33.326556 <Notice>: LT1 discovery-info {"lt":1,"lf":1,"pv":"1.0","role":"gateway","auth":"none"}
+Dec  4 10:46:33.475511 <Notice>: LT1 phase READY (unit 512 bytes)
+Dec  4 10:46:33.475556 <Notice>: LT1 probe begins: 13 steps, unit 512 bytes
+Dec  4 10:46:33.566131 <Notice>: LT1 step 0 control 1 B passed 90.3 ms 0.02 KiB/s
+Dec  4 10:46:33.625936 <Notice>: LT1 step 1 control 10 B passed 59.6 ms 0.33 KiB/s
+Dec  4 10:46:33.715919 <Notice>: LT1 step 2 control 11 B passed 89.7 ms 0.24 KiB/s
+Dec  4 10:46:33.776353 <Notice>: LT1 step 3 control 100 B passed 60.1 ms 3.25 KiB/s
+Dec  4 10:46:33.866361 <Notice>: LT1 step 4 control 172 B passed 89.7 ms 3.74 KiB/s
+Dec  4 10:46:33.926397 <Notice>: LT1 step 5 control 173 B passed 59.8 ms 5.65 KiB/s
+Dec  4 10:46:33.991049 <Notice>: LT1 step 6 control 500 B passed 64.2 ms 15.22 KiB/s
+Dec  4 10:46:34.052375 <Notice>: LT1 step 7 control 1000 B passed 60.7 ms 32.18 KiB/s
+Dec  4 10:46:34.270892 <Notice>: LT1 step 8 bulk 4096 B passed 216.4 ms 36.96 KiB/s
+Dec  4 10:46:34.346450 <Notice>: LT1 step 9 media 1024 B passed 74.9 ms 26.69 KiB/s
+Dec  4 10:46:34.526147 <Notice>: LT1 step 10 control 16×64 B passed 178.9 ms 11.18 KiB/s
+Dec  4 10:46:34.922802 <Notice>: LT1 step 11 bulk 16384 B passed 389.5 ms 82.15 KiB/s
+Dec  4 10:46:36.688466 <Notice>: LT1 step 12 bulk 65536 B passed 1748.9 ms 73.19 KiB/s
+Dec  4 10:46:36.688664 <Notice>: LT1 RESULT PASS steps=13/13 bytes_each_way=90031 unit=512 seconds=3.21

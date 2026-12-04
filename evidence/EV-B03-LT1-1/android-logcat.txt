@@ -1,0 +1,24 @@
+12-04 10:37:17.807 I/SCLinkTest(27922): start: GATT server, unauthenticated link test
+12-04 10:37:18.518 I/SCLinkTest(27922): advertising service
+12-04 10:46:23.103 I/SCLinkTest(27922): central connected (session 1)
+12-04 10:46:23.451 I/SCLinkTest(27922): ATT MTU 517 → unit 512 bytes
+12-04 10:46:24.289 I/SCLinkTest(27922): notifications enabled
+12-04 10:46:24.533 I/SCLinkTest(27922): echoed records=4 bytes=122
+12-04 10:46:24.804 I/SCLinkTest(27922): echoed records=8 bytes=1967
+12-04 10:46:25.105 I/SCLinkTest(27922): echoed records=12 bytes=7215
+12-04 10:46:25.105 I/SCLinkTest(27922): echoed records=16 bytes=7471
+12-04 10:46:25.107 I/SCLinkTest(27922): echoed records=20 bytes=7727
+12-04 10:46:25.127 I/SCLinkTest(27922): echoed records=24 bytes=7983
+12-04 10:46:26.453 I/SCLinkTest(27922): echoed records=28 bytes=90031
+12-04 10:46:31.812 I/SCLinkTest(27922): central disconnected after 28 records / 90031 bytes this session
+12-04 10:46:31.910 I/SCLinkTest(27922): advertising service
+12-04 10:46:32.082 I/SCLinkTest(27922): central connected (session 2)
+12-04 10:46:32.517 I/SCLinkTest(27922): ATT MTU 517 → unit 512 bytes
+12-04 10:46:33.449 I/SCLinkTest(27922): notifications enabled
+12-04 10:46:33.746 I/SCLinkTest(27922): echoed records=32 bytes=90153
+12-04 10:46:34.029 I/SCLinkTest(27922): echoed records=36 bytes=91998
+12-04 10:46:34.382 I/SCLinkTest(27922): echoed records=40 bytes=97246
+12-04 10:46:34.385 I/SCLinkTest(27922): echoed records=44 bytes=97502
+12-04 10:46:34.389 I/SCLinkTest(27922): echoed records=48 bytes=97758
+12-04 10:46:34.404 I/SCLinkTest(27922): echoed records=52 bytes=98014
+12-04 10:46:35.807 I/SCLinkTest(27922): echoed records=56 bytes=180062

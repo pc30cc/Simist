@@ -128,11 +128,12 @@ in this commit. Device identifiers, serials and personal device names are not re
 | 63 | C | `scripts/test-protocol.sh` | 56ada88 | exit 0: vectors fresh, Swift codegen fresh, Swift 55 + 10 tests, Kotlin OK, differential 1 278 checks / 0 failures, selftest 3/3 detected |
 | 64 | C | `scripts/mutation-smoke.sh` | 56ada88 | **16/16 mutations caught and reverted**, `main_tree_status_unchanged: true`, exit 0. New: S6 (`LinkProbe` accepts an echo without comparing its bytes), S7 and K6 (`BoundedUnitQueue` byte limit not enforced). Record: `evidence/host/2026-12-04-56ada88/mutation-smoke.json` |
 | 65 | M | DiagnosticsView `DIAG1` log lines (patched identically on the Mac: sha256 `fe31ebe8…` on both sides); signed build; `sc-ios-install install` + `verify`; `scripts/mac/capture-lt1.sh 180` | a3a20d3 + this change | BUILD SUCCEEDED; ipa `451f17f9…` installed and verified. Capture running for 180 min: Android tag `SCLinkTest`; iPhone `SimCompanion` process lines with `LT1 ` / `DIAG1 ` only. Waiting for the app to be opened on the iPhone |
+| 66 | M | **LT1 device run**: gateway app advertising (#61); the owner opened SIM Companion (dev) on the iPhone, allowed Bluetooth and pressed Start; logs from `scripts/mac/capture-lt1.sh` | e062fb5 (both installed builds match this tree) | **PASS, 2 runs, 13/13 steps each** over a real BLE GATT link between the iPhone19,7 and the SM-A185N. ATT MTU 517, LF1 unit 512 bytes on both sides. Each run: 90 031 bytes each way, records 1 B to 65 536 B on all three channels and a 16-record burst; every echo byte-equal and in order; the gateway's echoed byte count equals the iPhone's. Connect to READY ≈1.5 s; small-record round trip 59–90 ms; 65 536 B round trip 1.80 s and 1.75 s. Run 2 followed a Start press on the iPhone: the gateway re-advertised within 0.1 s and accepted a fresh session. **Unauthenticated, synthetic data: transport evidence only, not G1.** Record: `evidence/EV-B03-LT1-1.json` (logs hashed, equal to the Mac's copies). No `DIAG1` lines yet: the Diagnostics tab was not opened |
 
 ## Not executed (with reason)
-- iOS app launch, DIAG-001 iOS rows and the LT1 device link test: the signed app is installed (#58, #60, #65), but
-  it cannot be launched from the Mac, because launching needs the developer disk image that Xcode 26.4 lacks for
-  this iPhone (#56, R19). It must be opened by hand on the iPhone. Debugging with Xcode stays impossible on this Mac.
+- DIAG-001 iOS rows: the app runs on the iPhone (#66), but its Diagnostics tab has not been opened, so no `DIAG1`
+  lines exist yet. The app cannot be launched from the Mac (no developer disk image for this iPhone in Xcode 26.4,
+  #56, R19); it is opened by hand. Debugging with Xcode stays impossible on this Mac.
 - SMS / call tests of any kind: no SIM in the gateway phone, and SMS/call code is not implemented (C01/C02).
 - LAB-001 H2–H4: need a live consenting call (no SIM in the gateway phone; the owner keeps it without a SIM for now).
 - E-MEDIA-0: needs the third handset / consenting remote line, plus C03 code.

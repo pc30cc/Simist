@@ -9,8 +9,9 @@
     session code yet — the crypto spike is sequenced after B03.
   - B03: the host slices are implemented and host-tested (LK1 link state machine; `UnitTransport`/`RecordLink`
     data plane; `BoundedUnitQueue` backpressure; the LT1 link probe). The GATT adapters are implemented: the
-    Android GATT server is built, installed and **advertising on the gateway phone**; the iOS central is built,
-    signed and **installed on the iPhone**. The LT1 device run waits for the app to be opened on the iPhone.
+    Android GATT server and the iOS central are built and installed, and the **LT1 link test PASSED on the two
+    real phones** (2 runs × 13/13 steps, ATT MTU 517, records up to 65 536 B; `evidence/EV-B03-LT1-1.json`). It
+    is an unauthenticated transport test with synthetic data, not G1 evidence.
   - The owner set the development direction (D04, 2026-12-04): build the full feature set, including the
     debugging-assisted call-audio helper route. It is our own implementation; see BACKLOG "Plan".
 - **Spec:** `docs/MASTER_SPEC.txt`, sha256 `7c63619712f32d53c9436d5e35bece4dc4a231e8fad31e24eb503598b22eea1a`.
@@ -41,17 +42,17 @@
 | **Implemented and host-tested** (AUTOMATED_TEST_VERIFIED) | LF1 framing (Kotlin, Swift); EV1 envelope validation rev 2 (vectors, fuzz, differential vs the official Python runtime, mutation smoke); constants parity; envelope.proto v1.0 codegen; Android and iOS capability evaluators. **Swift package also passes on macOS (Swift 6.3, 24 tests)** |
 | **Native builds** (BUILD_VERIFIED) | Android `:app` APK with the GATT server and link test: container and owner's Mac (#59, #61). iOS app with the CoreBluetooth central: **signed** generic-device Debug build with the owner's team (#55, #60, #65) |
 | **On a real device** (DEVICE_VERIFIED, diagnostics only) | DIAG-001 Android: installed on SM-A185N; all 23 capability rows match the documented expectation (`evidence/EV-DIAG-001-android-1.json`). This proves the app runs and reports honestly. It tests no feature |
-| **On a real device, partial** | iOS: the signed app is **installed** on the iPhone (TR #58, #60, #65) through the lockdown installation service. It cannot be launched from the Mac (no developer disk image for this iPhone in Xcode 26.4, R19); it must be opened by hand. DIAG-001 iOS rows and the LT1 run are recorded from the device log once it is opened. Android: the GATT server opened and **BLE advertising started** on the gateway phone (#61); no central has connected yet |
+| **On real devices** (DEVICE_VERIFIED, transport only) | **LT1 BLE GATT link test PASS** between the iPhone19,7 and the SM-A185N: 2 runs, 13/13 steps each, ATT MTU 517 / 512-byte units, 90 031 bytes each way per run, records up to 65 536 B on all channels, byte-equal echoes in order (TR #66, `evidence/EV-B03-LT1-1.json`). **Unauthenticated, synthetic data: not G1 evidence.** The signed iOS app was installed through the lockdown installation service (#58) and opened by hand; it cannot be launched or debugged from this Mac (R19). DIAG-001 iOS rows: pending (the Diagnostics tab has not been opened) |
 | **Implemented and host-tested, new** | NV1 version negotiation (Kotlin + Swift): 25 golden vectors, property tests, mutation smoke. LK1 link lifecycle state machine (Kotlin + Swift): pure/deterministic, session-epoch anti-stale guard, 12 tests each + constants parity. `UnitTransport` + `RecordLink` LF1 data plane (Kotlin + Swift): 8 tests each over an in-memory loopback. Mutation smoke 13/13 (`packages/protocol/LINK.md`; TR #51–#54) |
 | **Lab measurement** | LAB-001 H1 PASS: the gateway phone's shell uid holds `CALL_AUDIO_INTERCEPTION` and `CAPTURE_AUDIO_OUTPUT`, and the telephony TX/RX audio paths exist (`evidence/EV-LAB-001-H1-android-1.json`). Grants only, no call tested |
-| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005 rev 3** recommends candidate A, `snow` ≥ 0.10.2; checklist items 1–2 answered as desk work; the FFI/interop spike is sequenced after B03). BLE transport (B03: the LK1 **state machine** and the `UnitTransport`/`RecordLink` **data plane** are host-done; readiness/backpressure, the driver, and the device adapters — Android GATT server, iOS CoreBluetooth central, then L2CAP CoC — are pending, the device parts on D14). Reconnect (B04). SMS / calls / media (C01–C03) |
+| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005 rev 3** recommends candidate A, `snow` ≥ 0.10.2; checklist items 1–2 answered as desk work; the FFI/interop spike is sequenced after B03). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the driver that runs LK1 over GATT, radio-loss reconnect pacing and L2CAP CoC are pending). Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G1/G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 needs a consenting third line. LAB-001 needs D04 |
 
 ## Gates
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
-| G1 | BLOCKED. Missing: B02 (secure session) and the authenticated B03 link; the LT1 device run (transport only, not G1 evidence) waits for the iPhone app to be opened |
+| G1 | BLOCKED. Missing: B02 (secure session) and the authenticated B03 link driven by LK1. The unauthenticated GATT transport works on the real phones (LT1 PASS, TR #66), which is not G1 evidence |
 | G2-CONTROL | BLOCKED: C01/C02 not implemented; no SIM in the gateway phone |
 | G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call; third line missing |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented |
@@ -64,15 +65,15 @@
 
 ## Next actions
 1. **Owner:**
-   - On the iPhone, open **SIM Companion (dev)** once and tap **Allow** for Bluetooth. The link test starts by
-     itself; keep the app on screen for about two minutes. Keep the Android phone's app open (it is advertising).
+   - Optional, for DIAG-001 iOS: in SIM Companion (dev) on the iPhone, open the **Diagnostics** tab once (its rows
+     go to the device log, which the Mac records).
    - A SIM in the gateway phone, when you decide. Until then SMS/call/audio code is built and host-tested only.
 2. **Next tasks (BACKLOG "Plan"):**
    - B02 secure-session **decision done** (ADR-0005 rev 3: candidate A, `snow` ≥ 0.10.2); the crypto
      implementation spike is deferred to after B03 so no Rust/NDK toolchain is added before the link is proven;
    - **B03 BLE link (in progress)**: host slices and the **GATT adapters** are done (`LINK.md`); both apps are
-     installed. Next: the LT1 device run (one hand launch on the iPhone), then the LK1 driver over GATT, reconnect
-     pacing, and L2CAP CoC after GATT control works;
+     installed, and the LT1 device run passed (TR #66). Next: the LK1 driver over GATT (up to AUTHENTICATE), radio-
+     loss reconnect with the LK1 backoff, a longer soak and range check, then L2CAP CoC;
    - the LAB-001 helper probe (no call needed);
    - C02 and C01 code.
 ## Resume
