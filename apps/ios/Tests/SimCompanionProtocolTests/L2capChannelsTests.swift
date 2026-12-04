@@ -363,6 +363,17 @@ private final class Pair {
         return c
     }
 
+    @discardableResult
+    func openMedia(_ gh: Recorder, _ ch: Recorder?, validMs: Int = 10_000) -> L2capChannel {
+        if let ch { companion.setAcceptor(.media) { _ in ch } }
+        guard case .offered(let c) = gateway.open(purpose: .media, validForMs: validMs, handler: gh) else {
+            Issue.record("open failed")
+            fatalError()
+        }
+        world.drain()
+        return c
+    }
+
     var allBodiesAreL2cap: Bool {
         (gControl.sent + cControl.sent).allSatisfy {
             switch $0.body {
@@ -731,6 +742,82 @@ private func failedReason(_ r: L2capGatewayChannels.OpenResult) -> String? {
         #expect(gh2.reason == "NOT_NEEDED")
         p.companion.setForeground(true)
         #expect(p.openBulk(Recorder(), Recorder()).bound)
+    }
+
+    // MARK: background exemption (ADR-0008 decision 7, amendment 2026-12-04)
+
+    @Test func aKeptMediaChannelSurvivesTheBackground() {
+        let p = Pair()
+        #expect(p.companion.keepInBackground(.media, true))
+        let mg = Recorder(), mc = Recorder(), bg = Recorder(), bc = Recorder()
+        let media = p.openMedia(mg, mc)
+        p.openBulk(bg, bc)
+        #expect(media.bound)
+        p.companion.setForeground(false)
+        p.world.drain()
+        // BULK goes, MEDIA stays and still carries records both ways.
+        #expect(bc.reason == "NOT_NEEDED" && bg.reason == "NOT_NEEDED")
+        #expect(mc.ends.isEmpty && mg.ends.isEmpty, "the kept MEDIA channel is not released")
+        #expect(media.send([7]))
+        #expect(mc.channel?.send([8, 9]) == true)
+        p.world.drain()
+        #expect(mc.records == [[7]])
+        #expect(mg.records == [[8, 9]])
+        #expect(p.companion.inUse())
+        // The call ends while the app is still in the background: the MEDIA channel is released at once.
+        #expect(p.companion.keepInBackground(.media, false))
+        p.world.drain()
+        #expect(mc.reason == "NOT_NEEDED")
+        #expect(mg.reason == "NOT_NEEDED" && mg.end?.byPeer == true)
+        #expect(!p.companion.inUse())
+        #expect(p.companion.liveChannels == 0)
+    }
+
+    @Test func inTheBackgroundOnlyAKeptMediaOfferIsAccepted() {
+        let p = Pair()
+        p.companion.setForeground(false)
+        // Not kept: a MEDIA offer is declined like any other.
+        let g1 = Recorder(), c1 = Recorder()
+        p.openMedia(g1, c1)
+        #expect(c1.boundCount == 0)
+        #expect(g1.reason == "NOT_NEEDED")
+        // Kept: the MEDIA offer is accepted and bound in the background; a BULK offer is still declined.
+        p.companion.keepInBackground(.media, true)
+        let g2 = Recorder(), c2 = Recorder()
+        #expect(p.openMedia(g2, c2).bound)
+        #expect(c2.boundCount == 1)
+        let g3 = Recorder(), c3 = Recorder()
+        p.openBulk(g3, c3)
+        #expect(c3.boundCount == 0)
+        #expect(g3.reason == "NOT_NEEDED")
+        #expect(p.log.contains { $0.contains("declined: app in the background") })
+    }
+
+    @Test func onlyMediaCanBeKeptInTheBackground() {
+        let p = Pair()
+        #expect(!p.companion.keepInBackground(.bulk, true))
+        #expect(!p.companion.keptInBackground(.bulk))
+        let gh = Recorder(), ch = Recorder()
+        p.openBulk(gh, ch)
+        p.companion.setForeground(false)
+        p.world.drain()
+        #expect(ch.reason == "NOT_NEEDED" && gh.reason == "NOT_NEEDED")
+    }
+
+    @Test func clearingTheKeepInFrontReleasesNothing() {
+        let p = Pair()
+        p.companion.keepInBackground(.media, true)
+        #expect(p.companion.keptInBackground(.media))
+        let mg = Recorder(), mc = Recorder()
+        p.openMedia(mg, mc)
+        p.companion.keepInBackground(.media, false)
+        p.world.drain()
+        #expect(!p.companion.keptInBackground(.media))
+        #expect(mc.ends.isEmpty && mg.ends.isEmpty, "in front a channel lives on without the keep flag")
+        // Without the flag, going to the background now releases it.
+        p.companion.setForeground(false)
+        p.world.drain()
+        #expect(mc.reason == "NOT_NEEDED")
     }
 
     @Test func theCompanionDeclinesASecondChannelOfTheSamePurpose() {

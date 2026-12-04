@@ -479,9 +479,12 @@ class L2capCompanionChannels(
     private val channels = LinkedHashMap<String, CompanionChannel>()
     private var testPrologueOfferId: ByteArray? = null
 
-    /** The app is in front. While false no channel is opened or kept (ADR-0008 decision 7: no keepalive). */
+    /** The app is in front. While false no channel is opened or kept (ADR-0008 decision 7: no keepalive), except a kept MEDIA channel ([keepInBackground]). */
     var foreground: Boolean = true
         private set
+
+    /** Purposes whose channel is kept, and whose offer is accepted, while the app is in the background: MEDIA at most. */
+    private val keptInBackground = HashSet<ChannelPurpose>()
 
     val liveChannels: Int get() = channels.size
 
@@ -496,14 +499,42 @@ class L2capCompanionChannels(
         if (acceptor == null) acceptors.remove(purpose) else acceptors[purpose] = acceptor
     }
 
-    /** The app went to the background (false) or came to the front (true). Going back releases every channel. */
+    /**
+     * The app went to the background (false) or came to the front (true). Going back releases every channel except a
+     * channel of a purpose kept by [keepInBackground].
+     */
     fun setForeground(inFront: Boolean) {
         foreground = inFront
         if (inFront) return
         for (c in channels.values.toList()) {
+            if (c.purpose in keptInBackground) continue
             c.finish(ChannelEnd(L2capReleaseReason.L2CAP_RELEASE_REASON_NOT_NEEDED, false, "app in the background"), sendRelease = true)
         }
     }
+
+    /**
+     * ADR-0008 decision 7, amendment of 2026-12-04: while [keep] is true the channel of [purpose] is kept, and an offer
+     * of it accepted, while the app is in the background. Only [ChannelPurpose.MEDIA] can be kept (false for any other
+     * purpose, which changes nothing): the iPhone app sets it while a CallKit call is up, so the call's audio survives a
+     * locked screen, and clears it when the call ends. Clearing it in the background releases that channel at once.
+     */
+    fun keepInBackground(purpose: ChannelPurpose, keep: Boolean): Boolean {
+        if (purpose != ChannelPurpose.MEDIA) return false
+        if (keep) {
+            keptInBackground += purpose
+            return true
+        }
+        keptInBackground -= purpose
+        if (!foreground) {
+            for (c in channels.values.filter { it.purpose == purpose }) {
+                c.finish(ChannelEnd(L2capReleaseReason.L2CAP_RELEASE_REASON_NOT_NEEDED, false, "app in the background"), sendRelease = true)
+            }
+        }
+        return true
+    }
+
+    /** Whether a channel of [purpose] is kept in the background now ([keepInBackground]). */
+    fun keptInBackground(purpose: ChannelPurpose): Boolean = purpose in keptInBackground
 
     /**
      * Debug probe only (lk1-l2cap-run.sh, "stale offer"): the next channel handshake and bind name [offerId] instead
@@ -562,7 +593,7 @@ class L2capCompanionChannels(
         }
         log("L2CAP offer received purpose=${offer.purpose.name} psm=${offer.psm} valid_ms=${offer.validForMs} offer=${shortId(id)}")
         val declined = when {
-            !foreground -> "app in the background"
+            !foreground && offer.purpose !in keptInBackground -> "app in the background"
             channels.values.any { it.purpose == offer.purpose } -> "a channel of this purpose is open"
             acceptors[offer.purpose] == null -> "no user of this purpose"
             else -> null
