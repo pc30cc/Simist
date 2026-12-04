@@ -61,6 +61,20 @@ marked (device) need the phones.
    verification after a SIM.
 6. **Repository privacy scan:** fail on phone-number-like strings, serials, UDIDs and team ids in tracked files.
 
+## Workstreams after D18 (owner, 2026-12-04: reuse 2tell-old where better, split over sessions)
+Comparison and verdicts: `docs/product/2tell-old-comparison.md`; rules and file ownership: `docs/workstreams/README.md`.
+- **WS-P** (own session, branch `claude/ws-p-catalogue`): the application message catalogue on EV1. It adapts the
+  design of 2tell's message set (sync paging, id reconciliation, send result then delivery, call events, USSD,
+  status) and adds the L2CAP offer. It must land before the telephony adapters are wired to the link.
+- **WS-T** (own session, branch `claude/ws-t-telephony`): Android gateway telephony adapters adapted from 2tell's code
+  (default dialer, `InCallService`, screening, blocking, missed calls; SMS with the operation journal; contacts,
+  call log, SIM status; USSD through `sendUssdRequest` only). Host tests; device runs need a SIM.
+- **Coordinator** (this session): L2CAP CoC and background BLE (2tell's design, our LK1 driver; the PSM sent inside the
+  Noise session), merges, Mac builds and the device runs with the owner.
+- **Later:** the LAB-001 helper (lab module only), media (after LAB-001 H2–H4), the iPhone CallKit and messages UI
+  (after WS-P and WS-T; the final UI waits for its gates and D17), tooling (CI needs the owner's OK for Actions
+  minutes).
+
 ## Product design and features (D17, owner request 2026-12-04; after the core, not started)
 The owner sent 24 screenshots of another companion app as the reference for the look and for the features and
 languages wanted, to be built **after the core is complete** (B02/B03 link and pairing, C01 SMS, C02 calls, and their
