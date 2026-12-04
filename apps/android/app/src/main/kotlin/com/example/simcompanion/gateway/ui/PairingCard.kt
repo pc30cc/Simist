@@ -1,8 +1,12 @@
 package com.example.simcompanion.gateway.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
+import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,7 +48,9 @@ import kotlinx.coroutines.delay
 /**
  * The gateway's pairing (ADR-0007, development UI): start a pairing, show the QR while the window is open, show the
  * confirmation code for the user to compare with the iPhone's, unpair. States are text, never colour only. The QR's
- * accessibility label never contains its text (bootstrap material).
+ * accessibility label never contains its text (bootstrap material). While the QR is shown the window is FLAG_SECURE
+ * (no screenshot, screen recording or non-secure display shows it: it holds the pairing PSK) unless [secureQr] is false,
+ * which only a debug build's QA intent extra sets (MainActivity.EXTRA_PAIRING_ALLOW_SCREENSHOT).
  */
 @Composable
 fun PairingCard(
@@ -55,6 +61,7 @@ fun PairingCard(
     onConfirm: () -> Unit,
     onReject: () -> Unit,
     onUnpair: () -> Unit,
+    secureQr: Boolean = true,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -65,6 +72,7 @@ fun PairingCard(
             when (state) {
                 PairingState.PENDING_LOCAL_CONSENT -> {
                     KeepScreenOn()
+                    if (secureQr) SecureWindow()
                     ui?.qrText?.let { QrImage(it) }
                     Text(stringResource(R.string.pairing_scan_hint))
                     Remaining(ui?.deadline)
@@ -109,6 +117,23 @@ private fun KeepScreenOn() {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
+}
+
+/** FLAG_SECURE on the activity's window while this is composed (the QR is on screen). */
+@Composable
+private fun SecureWindow() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = view.context.findActivity()?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

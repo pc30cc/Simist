@@ -57,6 +57,7 @@ fun LinkTestScreen(
     onStartSession: () -> Unit,
     onStop: () -> Unit,
     pairingActions: PairingActions,
+    secureQr: Boolean = true,
 ) {
     val s by state.collectAsState()
     val p by pairing.collectAsState()
@@ -105,6 +106,7 @@ fun LinkTestScreen(
                 onConfirm = pairingActions.onConfirm,
                 onReject = pairingActions.onReject,
                 onUnpair = pairingActions.onUnpair,
+                secureQr = secureQr,
             )
         }
         item {

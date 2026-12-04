@@ -8,7 +8,7 @@ lk1-pairqa-STAMP.log (the run's actions). Each case runs from its "Qn start" lin
 also checked after their unpair / Codes differ action. Prints JSON: per case, what each phone logged (authenticated
 READY lines, pairing states at start, pairing transitions, confirmation codes, Noise modes, handshake failures) and
 whether the case's expectation (lk1-pairing-qa-run.sh header) held; then the QR reads, the leak count and an overall
-result. Exit 0 when every case passed, 1 otherwise. The phones' and the Mac's clocks are not synchronised (about
+result. Q0 (the QR screen's FLAG_SECURE) is checked when the run has it; runs from before it have Q1-Q8 only. Exit 0 when every case passed, 1 otherwise. The phones' and the Mac's clocks are not synchronised (about
 ±0.1 s); the actions checked are seconds apart.
 """
 import json
@@ -28,6 +28,7 @@ MODE = re.compile(r"^LK1 Noise (PAIRING|RECONNECT) as (initiator|responder)$")
 FAILED = re.compile(r"^LK1 handshake failed: (.*)$")
 UNAUTH = re.compile(r"NOT authenticated|UNAUTHENTICATED|unauthenticated LK1", re.I)
 QR_OK = re.compile(r"^(Q\d) QR read from the gateway screen")
+QR_NOT = re.compile(r"^(Q\d) QR not read")
 LEAK = re.compile(r"^leak check: (\d+) occurrences")
 NO_WINDOW = "cannot run PAIRING: no pairing window"
 NO_PIN = "cannot run RECONNECT"
@@ -98,6 +99,11 @@ def no_session(gw, io):
 
 
 def expect(name, gw, io, after):
+    if name == "Q0":
+        return no_session(gw, io) | {
+            "gateway window opened": any(m.split(" ")[0].endswith("->PENDING_LOCAL_CONSENT") for m in gw["moves"]),
+            "gateway Cancel: PENDING_LOCAL_CONSENT -> UNPAIRED": "PENDING_LOCAL_CONSENT->UNPAIRED [ERASE_ATTEMPT]" in gw["moves"],
+        }
     if name in ("Q1", "Q7"):
         return paired(gw, io)
     if name in ("Q2", "Q8"):
@@ -160,6 +166,9 @@ def main():
             # Lines from 1 s after the action: what the phones did once it had been handled.
             after = (summary([e for e in gw if ta + 1 <= e[0] < t1]), summary([e for e in ios if ta + 1 <= e[0] < t1]))
         checks = expect(name, g, o, after)
+        if name == "Q0":
+            checks["QR not readable from a screenshot (FLAG_SECURE): three failed reads"] = (
+                "Q0" not in qr_reads and sum(1 for _, x in acts if (m := QR_NOT.match(x)) and m.group(1) == "Q0") == 3)
         checks["no unauthenticated session"] = g["unauthenticated"] == 0 and o["unauthenticated"] == 0
         cases[name] = {"result": "PASS" if all(checks.values()) else "FAIL", "checks": checks, "gateway": g, "ios": o}
     wanted = [f"Q{i}" for i in range(1, 9)]

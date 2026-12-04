@@ -51,6 +51,9 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_PAIRING_CANCEL = "sc_pairing_cancel"
         const val EXTRA_PAIRING_REJECT = "sc_pairing_reject"
 
+        /** Debug builds only: let the QA run screenshot the pairing QR (lk1-pairing-qa-run.sh); otherwise FLAG_SECURE. */
+        const val EXTRA_PAIRING_ALLOW_SCREENSHOT = "sc_pairing_allow_screenshot"
+
         private const val STATE_TAB = "tab"
 
         fun modeOf(intent: Intent): LinkTestController.Mode =
@@ -59,6 +62,9 @@ class MainActivity : ComponentActivity() {
 
     private var linkTest: LinkTestController? = null
     private var permissionsGranted by mutableStateOf(false)
+
+    /** False only after a debug build's QA extra: the pairing QR may then be screenshot. */
+    private var secureQr by mutableStateOf(true)
 
     /** 0 diagnostics, 1 link test; a launch extra for the link test or pairing selects 1. */
     private var tab by mutableIntStateOf(0)
@@ -112,6 +118,7 @@ class MainActivity : ComponentActivity() {
                                         onReject = { controller.pairing?.rejectCode() },
                                         onUnpair = { controller.pairing?.unpair() },
                                     ),
+                                    secureQr = secureQr,
                                 )
                             } else {
                                 DiagnosticsScreen(
@@ -166,6 +173,7 @@ class MainActivity : ComponentActivity() {
 
     private fun applyPairingExtras(controller: LinkTestController, intent: Intent) {
         if (!BuildConfig.DEBUG) return
+        if (intent.hasExtra(EXTRA_PAIRING_ALLOW_SCREENSHOT)) secureQr = !intent.getBooleanExtra(EXTRA_PAIRING_ALLOW_SCREENSHOT, false)
         if (intent.getBooleanExtra(EXTRA_PAIRING_CANCEL, false)) controller.pairing?.cancel()
         if (intent.getBooleanExtra(EXTRA_PAIRING_REJECT, false)) controller.pairing?.rejectCode()
         if (intent.getBooleanExtra(EXTRA_PAIRING_UNPAIR, false)) controller.pairing?.unpair()

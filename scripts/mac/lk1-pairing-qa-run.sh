@@ -11,6 +11,9 @@
 # gateway's Cancel, Codes differ and Unpair buttons are pressed by debug extras. The QR texts live only in this shell's
 # variables, are never printed or logged, and the last step counts any occurrence of them in the capture logs.
 #
+#   Q0  screen protection: the gateway opens a window without the debug extra sc_pairing_allow_screenshot: its QR
+#       window is FLAG_SECURE, so the screenshot shows no QR and all three reads fail; then Cancel. Every later
+#       window is opened with that extra (debug builds only), which lets this script read the QR.
 #   Q1  QA-001 pair: both apps unpaired, the gateway opens a window (auto-confirm), the iPhone scans its QR
 #       (auto-confirm): one PAIRING to READY, the same code once on each phone, both PAIRED with the pin stored.
 #   Q2  QA-001 restart: both apps restarted from their stored trust: PAIRED at start, RECONNECT to READY, no code,
@@ -107,9 +110,16 @@ read_qr() { # read_qr LABEL VAR: screenshot, decode, delete; up to three tries
 act "pairing QA run begins (capture $STAMP)"
 screen
 
+act "Q0 start"
+gw_restart Q0 --ez sc_link_test true --es sc_link_mode session --ez sc_pairing_unpair true --ez sc_pairing_open true
+sleep 5
+read_qr Q0 QR0
+gw Q0-cancel --ez sc_pairing_cancel true
+sleep 5
+
 act "Q1 start"
 gw_restart Q1 --ez sc_link_test true --es sc_link_mode session --ez sc_pairing_unpair true --ez sc_pairing_open true \
-  --ez sc_pairing_autoconfirm true
+  --ez sc_pairing_autoconfirm true --ez sc_pairing_allow_screenshot true
 sleep 5
 read_qr Q1 QR1
 ios Q1 -sc_pairing_unpair YES -sc_pairing_scan "$QR1" -sc_pairing_autoconfirm YES
@@ -126,7 +136,8 @@ gw Q3 --ez sc_pairing_unpair true
 sleep 45
 
 act "Q4 start"
-gw_restart Q4 --ez sc_link_test true --es sc_link_mode session --ez sc_pairing_open true
+gw_restart Q4 --ez sc_link_test true --es sc_link_mode session --ez sc_pairing_open true \
+  --ez sc_pairing_allow_screenshot true
 sleep 5
 read_qr Q4 QR4
 act "Q4 waiting 125 s for the window to expire"
@@ -135,7 +146,7 @@ ios Q4 -sc_pairing_unpair YES -sc_pairing_scan "$QR4" -sc_pairing_autoconfirm YE
 sleep 40
 
 act "Q5 start"
-gw Q5 --ez sc_pairing_open true
+gw Q5 --ez sc_pairing_open true --ez sc_pairing_allow_screenshot true
 sleep 5
 read_qr Q5 QR5
 ios Q5-stale-qr -sc_pairing_scan "$QR4" -sc_pairing_autoconfirm YES
@@ -146,7 +157,7 @@ ios Q5 -sc_pairing_scan "$QR5" -sc_pairing_autoconfirm YES
 sleep 35
 
 act "Q6 start"
-gw Q6 --ez sc_pairing_open true
+gw Q6 --ez sc_pairing_open true --ez sc_pairing_allow_screenshot true
 sleep 5
 read_qr Q6 QR6
 ios Q6 -sc_pairing_scan "$QR6" -sc_pairing_autoconfirm YES
@@ -155,7 +166,7 @@ gw Q6-codes-differ --ez sc_pairing_reject true
 sleep 40
 
 act "Q7 start"
-gw Q7 --ez sc_pairing_open true --ez sc_pairing_autoconfirm true
+gw Q7 --ez sc_pairing_open true --ez sc_pairing_autoconfirm true --ez sc_pairing_allow_screenshot true
 sleep 5
 read_qr Q7 QR7
 ios Q7 -sc_pairing_unpair YES -sc_pairing_scan "$QR7" -sc_pairing_autoconfirm YES
