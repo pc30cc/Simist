@@ -2,78 +2,146 @@ import SimCompanionCommands
 import SimCompanionPhone
 import SimCompanionProtocol
 import SwiftUI
+import UIKit
 
-/// Development-quality messages screens (WS-I; final design D17): conversations from the gateway's SMS sync and
-/// events, a thread with delivery states, compose and send. One send per tap; the client never resends. Texts and
-/// numbers are shown, never logged.
+/// Messages (WS-I), development quality (final look D17). Flows and states adapted from Tether 1.3.3's MessagesViews
+/// (MIT, d1f97d3 = 2tell-old b5998b5): conversations with unread marker, name, time and a two-line preview, search,
+/// All / Unread; a thread with bubbles (tail on the last of a run), rich text (links, numbers, one-time codes, sender
+/// formatting, right-to-left isolation), time separators, "Show earlier messages", copy / copy code / call / forward;
+/// compose. One send per tap; the client never resends. Delivery states keep their meanings. Texts are never logged.
+/// Not taken (the catalogue or the SMS role does not allow them yet): delete, mark read, block, mute, reactions.
 struct MessagesView: View {
     let phone: PhoneCenter
     @State private var composing = false
+    @State private var search = ""
+    @State private var unreadOnly = false
 
     var body: some View {
         let _ = phone.version
-        let conversations = phone.store.conversations
+        let all = phone.store.conversations
+        let shown = all.filter(matches)
         List {
             if !phone.commands.connected {
-                Section { Text("messages.not_connected") }
+                Text("messages.not_connected").font(.footnote)
             }
-            if conversations.isEmpty {
-                Section { Text("messages.empty").font(.footnote) }
+            if all.isEmpty {
+                Text("messages.empty").font(.footnote)
             }
-            ForEach(conversations) { c in
+            ForEach(shown) { c in
                 NavigationLink {
                     ThreadView(phone: phone, conversationID: c.id, address: c.address)
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(verbatim: PhoneFormat.display(c.address)).font(.headline)
-                            Spacer()
-                            if c.unread > 0 {
-                                Text("messages.unread \(c.unread)").font(.caption.weight(.semibold))
-                            }
-                        }
-                        Text(verbatim: c.preview).font(.subheadline).lineLimit(1)
-                        Text(verbatim: CallLabels.time(c.lastTimestampMs)).font(.caption)
-                    }
+                    ConversationRow(phone: phone, conversation: c)
                 }
             }
             if phone.reachedHistoryCap(.sms) {
                 Button("messages.more") { phone.loadMore(.sms) }
             }
         }
+        .listStyle(.plain)
+        .searchable(text: $search, prompt: Text("messages.search"))
+        .refreshable { phone.refresh() }
         .navigationTitle(Text("messages.title"))
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("messages.filter", selection: $unreadOnly) {
+                    Text("messages.filter.all").tag(false)
+                    Text("messages.filter.unread").tag(true)
+                }
+                .pickerStyle(.segmented).frame(width: 180)
+            }
             ToolbarItem(placement: .primaryAction) {
-                Button("messages.new") { composing = true }.disabled(!phone.serves(.smsSend))
+                Button { composing = true } label: {
+                    Image(systemName: "square.and.pencil").accessibilityLabel(Text("messages.new"))
+                }
+                .disabled(!phone.serves(.smsSend))
             }
         }
-        .sheet(isPresented: $composing) { NewMessageView(phone: phone) }
+        .sheet(isPresented: $composing) { NewMessageView(phone: phone, number: "") }
         .onAppear { phone.screenOpened() }
+    }
+
+    /// The filter and the search (name, number, or text of the conversation; Tether's SearchText folding).
+    private func matches(_ c: Conversation) -> Bool {
+        if unreadOnly && c.unread == 0 { return false }
+        if search.isEmpty { return true }
+        if SearchText.matches(search, names: [phone.name(for: c.address) ?? ""], numbers: [c.address]) { return true }
+        let q = SearchText.fold(search)
+        return phone.store.thread(c.id).contains { SearchText.fold($0.body).contains(q) }
     }
 }
 
-/// One conversation, oldest first, and the compose field.
+struct ConversationRow: View {
+    let phone: PhoneCenter
+    let conversation: Conversation
+
+    var body: some View {
+        let name = phone.displayName(conversation.address)
+        let last = phone.store.thread(conversation.id).last
+        HStack(spacing: 10) {
+            Circle().fill(conversation.unread > 0 ? Color.blue : Color.clear).frame(width: 10, height: 10)
+                .accessibilityLabel(conversation.unread > 0 ? Text("messages.unread \(conversation.unread)") : Text(verbatim: ""))
+            Avatar(name: phone.name(for: conversation.address) ?? "", size: 46)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: name).font(.body.weight(.semibold)).lineLimit(1)
+                    Spacer()
+                    Text(verbatim: CallLabels.shortTime(conversation.lastTimestampMs)).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Text(verbatim: MessageText.plain(last?.body ?? conversation.preview))
+                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
+                if case .listed(let m)? = last, let sim = phone.simName(m.simRef) {
+                    Label { Text(verbatim: sim) } icon: { Image(systemName: "simcard") }
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// One conversation, oldest first (the newest 100 drawn; "Show earlier messages" adds 100), and the compose bar.
 struct ThreadView: View {
     let phone: PhoneCenter
     let conversationID: String
     let address: String
     @State private var text = ""
     @State private var sim: Data?
+    @State private var shown = 100
+    @State private var forward: String?
 
     var body: some View {
         let _ = phone.version
         let items = phone.store.thread(conversationID)
+        let window = Array(items.suffix(shown))
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 8) {
-                        ForEach(items) { item in
-                            Bubble(item: item, status: status(item), language: phone.language).id(item.id)
+                    LazyVStack(spacing: 4) {
+                        if items.count > window.count {
+                            Button { shown += 100 } label: {
+                                Label("messages.show_earlier", systemImage: "arrow.up.circle")
+                            }
+                            .padding(.vertical, 8)
+                        }
+                        ForEach(Array(window.enumerated()), id: \.element.id) { i, item in
+                            let previous = i > 0 ? window[i - 1] : nil
+                            let next = i + 1 < window.count ? window[i + 1] : nil
+                            if previous == nil || item.timestampMs > previous!.timestampMs + 3_600_000 {
+                                Text(verbatim: CallLabels.transcriptTime(item.timestampMs))
+                                    .font(.caption2).foregroundStyle(.secondary).padding(.top, 10)
+                            }
+                            Bubble(phone: phone, item: item, status: status(item),
+                                   tail: next == nil || next!.isMine != item.isMine,
+                                   showStatus: item.isMine && (next == nil || !next!.isMine || status(item).issue != nil),
+                                   onForward: { forward = item.body })
+                                .id(item.id)
                         }
                     }
                     .padding(.horizontal)
                 }
-                .onAppear { if let last = items.last { proxy.scrollTo(last.id, anchor: .bottom) } }
+                .onAppear { if let last = window.last { proxy.scrollTo(last.id, anchor: .bottom) } }
                 .onChange(of: items.count) { _, _ in if let last = items.last { proxy.scrollTo(last.id, anchor: .bottom) } }
             }
             Divider()
@@ -85,8 +153,19 @@ struct ThreadView: View {
                 Text("messages.cannot_reply").font(.footnote).padding()
             }
         }
-        .navigationTitle(Text(verbatim: PhoneFormat.display(address)))
+        .navigationTitle(Text(verbatim: phone.displayName(address)))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if NumberShape.canReply(to: address) {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { phone.dial(address) } label: { Image(systemName: "phone").accessibilityLabel(Text("calls.action.call")) }
+                        .disabled(!phone.serves(.callDial))
+                }
+            }
+        }
+        .sheet(item: Binding(get: { forward.map { ForwardDraft(text: $0) } }, set: { forward = $0?.text })) { d in
+            NewMessageView(phone: phone, number: "", text: d.text)
+        }
     }
 
     private func status(_ item: ThreadItem) -> DeliveryStatus {
@@ -94,13 +173,24 @@ struct ThreadView: View {
     }
 }
 
-/// A new message to a typed number.
+private struct ForwardDraft: Identifiable {
+    let text: String
+    var id: String { text }
+}
+
+/// A new message to a typed number (also used by Forward and by a contact's message button).
 struct NewMessageView: View {
     let phone: PhoneCenter
     @Environment(\.dismiss) private var dismiss
-    @State private var number = ""
-    @State private var text = ""
+    @State private var number: String
+    @State private var text: String
     @State private var sim: Data?
+
+    init(phone: PhoneCenter, number: String, text: String = "") {
+        self.phone = phone
+        _number = State(initialValue: number)
+        _text = State(initialValue: text)
+    }
 
     var body: some View {
         NavigationStack {
@@ -109,6 +199,9 @@ struct NewMessageView: View {
                     TextField("messages.to", text: $number)
                         .keyboardType(.phonePad)
                         .environment(\.layoutDirection, .leftToRight)
+                    if let name = phone.name(for: number) {
+                        Text(verbatim: name).font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 Composer(phone: phone, text: $text, sim: $sim) {
                     if phone.sendMessage(to: number, body: text, sim: sim) {
@@ -126,7 +219,7 @@ struct NewMessageView: View {
     }
 }
 
-/// The compose field: the text, its SMS parts estimate, the SIM, and the send button (disabled while nothing may be
+/// The compose bar: the text, its SMS parts estimate, the SIM, and the send button (disabled while nothing may be
 /// sent; the field is cleared by a successful send, so a second tap cannot send the same text again by accident).
 private struct Composer: View {
     let phone: PhoneCenter
@@ -141,51 +234,124 @@ private struct Composer: View {
                 Text(verbatim: issue.text(phone.language)).font(.footnote)
             }
             SimPicker(sims: phone.sims, selection: $sim)
-            HStack(alignment: .bottom) {
+            HStack(alignment: .bottom, spacing: 8) {
                 TextField("messages.compose.placeholder", text: $text, axis: .vertical)
                     .lineLimit(1...6)
-                    .textFieldStyle(.roundedBorder)
-                Button("messages.send", action: send)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(MessageText.sendable(text) == nil || !phone.commands.connected || !phone.serves(.smsSend))
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+                    .environment(\.layoutDirection, MessageText.isRightToLeft(text) ? .rightToLeft : .leftToRight)
+                Button(action: send) {
+                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 32))
+                        .accessibilityLabel(Text("messages.send"))
+                }
+                .disabled(MessageText.sendable(text) == nil || !phone.commands.connected || !phone.serves(.smsSend))
             }
             if segments.count > 0 {
-                Text("messages.compose.segments \(segments.count) \(segments.remaining)").font(.caption2)
+                Text("messages.compose.segments \(segments.count) \(segments.remaining)").font(.caption2).foregroundStyle(.secondary)
             }
         }
-        .padding()
+        .padding(.horizontal).padding(.vertical, 8)
+    }
+}
+
+/// Message bubble outline: a rounded rectangle with the small tail Messages draws on the last bubble of a run.
+/// Adapted from Tether 1.3.3 (MIT, d1f97d3; same code as 2tell-old b5998b5): ios/Tether/Views/MessagesViews.swift (BubbleShape).
+struct BubbleShape: Shape {
+    var mine: Bool
+    var tail: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let r: CGFloat = min(18, rect.height / 2)
+        var p = Path(roundedRect: rect, cornerRadius: r, style: .continuous)
+        if tail {
+            // Drawn for the trailing (outgoing) side, then mirrored for incoming bubbles.
+            var t = Path()
+            let x = rect.maxX, y = rect.maxY
+            t.move(to: CGPoint(x: x - r, y: y))
+            t.addLine(to: CGPoint(x: x - 4, y: y))
+            t.addQuadCurve(to: CGPoint(x: x + 6, y: y), control: CGPoint(x: x + 1, y: y + 0.5))
+            t.addQuadCurve(to: CGPoint(x: x, y: y - 9), control: CGPoint(x: x + 0.5, y: y - 2))
+            t.addLine(to: CGPoint(x: x, y: y - r))
+            t.closeSubpath()
+            if !mine {
+                t = t.applying(CGAffineTransform(translationX: rect.minX + rect.maxX, y: 0).scaledBy(x: -1, y: 1))
+            }
+            p = p.union(t)
+        }
+        return p
     }
 }
 
 private struct Bubble: View {
+    @Environment(\.layoutDirection) private var direction
+    let phone: PhoneCenter
     let item: ThreadItem
     let status: DeliveryStatus
-    let language: CommandLanguage
+    let tail: Bool
+    let showStatus: Bool
+    let onForward: () -> Void
 
     var body: some View {
-        // Leading/trailing, never left/right: in Persian the sides mirror as expected.
-        HStack {
-            if item.isMine { Spacer(minLength: 40) }
-            VStack(alignment: item.isMine ? .trailing : .leading, spacing: 2) {
-                Text(verbatim: item.body)
-                    .padding(10)
-                    .background(item.isMine ? Color.accentColor.opacity(0.2) : Color.secondary.opacity(0.15),
-                                in: RoundedRectangle(cornerRadius: 12))
-                HStack(spacing: 6) {
-                    Text(verbatim: CallLabels.time(item.timestampMs))
-                    if item.isMine {
-                        Text(LocalizedStringKey(status.key))
-                        if case .partial(let delivered, let failed, let of) = status {
-                            Text(verbatim: "\(delivered)/\(of) · \(failed)")
-                        }
+        let mine = item.isMine
+        // The shape is drawn in left-to-right coordinates; in right-to-left layouts the sides swap.
+        let onRight = (direction == .leftToRight) == mine
+        let rich = RichTextCache.shared.entry(id: item.id, body: item.body, mine: mine)
+        VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
+            HStack(spacing: 0) {
+                if mine { Spacer(minLength: 60) }
+                Text(rich.text)
+                    // The text's own direction (Persian / English) decides its alignment, whatever the app language.
+                    .environment(\.layoutDirection, rich.parsed.rightToLeft ? .rightToLeft : .leftToRight)
+                    .multilineTextAlignment(.leading)
+                    .padding(.horizontal, 13).padding(.vertical, 8)
+                    .foregroundStyle(mine ? .white : .primary)
+                    .background(mine ? Color.green : Color(.systemGray5), in: BubbleShape(mine: onRight, tail: tail))
+                    .environment(\.openURL, OpenURLAction { url in handle(url) })
+                    .contextMenu { menu(rich.parsed) }
+                if !mine { Spacer(minLength: 60) }
+            }
+            if showStatus {
+                HStack(spacing: 4) {
+                    Text(LocalizedStringKey(status.key))
+                    if case .partial(let delivered, let failed, let of) = status {
+                        Text(verbatim: "\(delivered)/\(of) · \(failed)")
                     }
                 }
-                .font(.caption2)
-                if let issue = status.issue, item.isMine {
-                    Text(verbatim: issue.text(language)).font(.caption2)
+                .font(.caption2).foregroundStyle(.secondary)
+                if let issue = status.issue {
+                    Text(verbatim: issue.text(phone.language)).font(.caption2).foregroundStyle(.red)
                 }
             }
-            if !item.isMine { Spacer(minLength: 40) }
+        }
+    }
+
+    private func handle(_ url: URL) -> OpenURLAction.Result {
+        switch RichTextAction(url) {
+        case .copyCode(let code):
+            UIPasteboard.general.string = code
+            return .handled
+        case .phone(let number):
+            phone.dial(number)
+            return .handled
+        case .system(let u):
+            return .systemAction(u)
+        }
+    }
+
+    @ViewBuilder private func menu(_ parsed: ParsedMessage) -> some View {
+        Button { UIPasteboard.general.string = MessageText.plain(item.body) } label: { Label("messages.copy", systemImage: "doc.on.doc") }
+        Button(action: onForward) { Label("messages.forward", systemImage: "arrowshape.turn.up.right") }
+        ForEach(Array(parsed.entities.enumerated()), id: \.offset) { _, e in
+            switch e.kind {
+            case .code(let c):
+                Button { UIPasteboard.general.string = c } label: { Label("messages.copy_code \(c)", systemImage: "number") }
+            case .link(let url):
+                Button { UIPasteboard.general.url = url } label: { Label("messages.copy_link", systemImage: "link") }
+            case .phone(let n):
+                Button { phone.dial(n) } label: { Label("messages.call \(phone.formatted(n))", systemImage: "phone") }
+            default:
+                EmptyView()
+            }
         }
     }
 }
