@@ -2,9 +2,17 @@
   "$comment": "Single versioned source of truth for wire-level constants. Kotlin and Swift tests assert their constants equal these values. Values are PROPOSED application defaults (master spec section 12), not platform MTU facts.",
   "constants_version": 1,
   "protocol": {
+    "min_supported_major": 1,
     "major": 1,
     "minor": 0
   },
+  "negotiation_rejections": [
+    "INVALID_LOCAL_OFFER",
+    "INVALID_PEER_OFFER",
+    "ROLE_CONFLICT",
+    "PEER_TOO_OLD",
+    "LOCAL_TOO_OLD"
+  ],
   "link_framing": {
     "version": 1,
     "first_header_bytes": 10,

@@ -5,6 +5,8 @@ package com.example.simcompanion.protocol
  * Values are PROPOSED application defaults (master spec §12), not platform facts.
  */
 object ProtocolVersion {
+    /** Lowest major this build implements (NEGOTIATION.md §3, policy C1). */
+    const val MIN_SUPPORTED_MAJOR: Int = 1
     const val MAJOR: Int = 1
     const val MINOR: Int = 0
 }

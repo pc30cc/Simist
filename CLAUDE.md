@@ -32,7 +32,8 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 
 ## Layout
 - `packages/protocol/` — `constants.json` (single source of truth), `FRAMING.md` (LF1),
-  `ENVELOPE.md` (EV1 validation), `proto/simcompanion/v1/envelope.proto`.
+  `ENVELOPE.md` (EV1 validation), `NEGOTIATION.md` (NV1 version negotiation),
+  `proto/simcompanion/v1/envelope.proto`.
 - `packages/test-vectors/` — Python reference generator + generated vectors (do not hand-edit).
 - `apps/android/` — Gradle: `:protocol`, `:core` (pure JVM), `:app` (needs Android SDK).
 - `apps/ios/` — SwiftPM `SimCompanionKit` (Linux-testable) + `App/` + `project.yml` (Xcode).
@@ -45,7 +46,7 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 - `scripts/differential-test.sh` — official Python protobuf vs Kotlin vs Swift on the EV1 corpus.
 - `scripts/mutation-smoke.sh` — planted bugs in a temporary worktree; main tree never touched.
 - `scripts/host-evidence.sh <dir>` — machine-readable host results (JUnit/xunit XML, summary.json).
-- `scripts/generate-vectors.sh [--check]` — regenerate/verify LF1 + EV1 vectors.
+- `scripts/generate-vectors.sh [--check]` — regenerate/verify LF1 + EV1 + NV1 vectors.
 - `scripts/generate-swift-proto.sh [--check]` — regenerate/verify Swift protobuf code.
 - `scripts/build-android.sh development debug` — needs Android SDK (else exit 3).
 - `scripts/build-ios.sh simulator debug` — needs macOS + Xcode (27.2 pinned, 26.0 min) + XcodeGen (else exit 3).

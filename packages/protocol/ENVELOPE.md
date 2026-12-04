@@ -145,7 +145,8 @@ Definitions: *chars* = Unicode code points. *Control character* = U+0000–U+001
 Within one element, rules apply in the table's order (e.g. `id` before `state`).
 
 Version negotiation (choosing the session's protocol from two `Hello` messages) is **not
-part of EV1 and not implemented yet**; EV1 only checks that `Hello` is well formed.
+part of EV1**: EV1 only checks that `Hello` is well formed. Negotiation is NV1, specified in
+`NEGOTIATION.md` and run after EV1 accepts the peer's `Hello`.
 
 ## 8. Authentication covers transmitted bytes
 

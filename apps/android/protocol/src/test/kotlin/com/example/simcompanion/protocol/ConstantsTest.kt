@@ -20,8 +20,17 @@ class ConstantsTest {
 
     @Test
     fun protocolVersion() {
+        assertEquals(i("protocol", "min_supported_major"), ProtocolVersion.MIN_SUPPORTED_MAJOR)
         assertEquals(i("protocol", "major"), ProtocolVersion.MAJOR)
         assertEquals(i("protocol", "minor"), ProtocolVersion.MINOR)
+    }
+
+    @Test
+    fun negotiationRejections() {
+        assertEquals(
+            c["negotiation_rejections"]!!.jsonArray.map { it.jsonPrimitive.content },
+            NegotiationRejection.entries.map { it.name },
+        )
     }
 
     @Test

@@ -21,7 +21,7 @@ git -C "$ROOT" worktree add --detach "$WT" "$head" >/dev/null 2>&1
 SWIFT_SCRATCH="$ROOT/build/mutation/swift-scratch"   # outside the worktree, reused between runs
 kotlin_suite() { ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test >/dev/null 2>&1 ); }
 swift_suite()  { ( cd "$WT/apps/ios" && "$SW" test --scratch-path "$SWIFT_SCRATCH" >/dev/null 2>&1 ); }
-vector_check() { ( cd "$WT" && python3 -I packages/test-vectors/generator/gen_envelope_vectors.py --check >/dev/null 2>&1 ); }
+vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -33,6 +33,9 @@ MUTATIONS=(
   "S3|apps/ios/Sources/SimCompanionProtocol/EnvelopeReceiver.swift|if e.sessionID != sessionID { return fatal(.sessionMismatch) }||swift_suite"
   "P1|packages/test-vectors/generator/gen_envelope_vectors.py|seq == 0 or seq <= self.last_sequence|seq == 0 or seq < self.last_sequence|vector_check"
   "P2|packages/test-vectors/generator/gen_envelope_vectors.py|if b[\"reason\"] == 0:|if False:|vector_check"
+  "K4|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/VersionNegotiation.kt|listOf(local, peer).filter { it.maxProtocolMajor == hi }.minOf|listOf(local, peer).minOf|kotlin_suite"
+  "S4|apps/ios/Sources/SimCompanionProtocol/VersionNegotiation.swift|[local, peer].filter { \$0.maxProtocolMajor == hi }.map|[local, peer].map|swift_suite"
+  "P3|packages/test-vectors/generator/gen_negotiation_vectors.py|for o in (local, peer) if o[\"max_protocol_major\"] == hi)|for o in (local, peer))|vector_check"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

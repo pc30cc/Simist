@@ -1,0 +1,713 @@
+{
+ "format": "simcompanion-negotiation-vectors",
+ "format_version": 1,
+ "contract": "packages/protocol/NEGOTIATION.md (NV1)",
+ "generator": "packages/test-vectors/generator/gen_negotiation_vectors.py",
+ "notes": "Synthetic offers only. `expect` is NV1(local, peer); `expect_swapped` is NV1(peer, local). Numbers are unsigned 32-bit values written in decimal; role 1 = ANDROID_GATEWAY, 2 = IOS_COMPANION.",
+ "cases": [
+  {
+   "id": "current-build-pair",
+   "description": "both sides are this build",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 0,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   },
+   "expect_swapped": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 0,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   }
+  },
+  {
+   "id": "same-major-minor-skew-peer-newer",
+   "description": "peer implements a later minor",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 3,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 0,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   },
+   "expect_swapped": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 0,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   }
+  },
+  {
+   "id": "same-major-minor-skew-local-newer",
+   "description": "local implements a later minor",
+   "local": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 5,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 2,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 2,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   },
+   "expect_swapped": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 2,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   }
+  },
+  {
+   "id": "newer-local-range-includes-old-major",
+   "description": "local 1..2 (minor 0 of 2) vs peer 1 (minor 4): C1 gives 1.4",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 2,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 4,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 4,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   },
+   "expect_swapped": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 4,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   }
+  },
+  {
+   "id": "both-span-two-majors",
+   "description": "both 1..2: highest common major 2, min of minors",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 2,
+    "max_protocol_minor": 7,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 2,
+    "max_protocol_minor": 3,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "AGREED",
+    "major": 2,
+    "minor": 3,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   },
+   "expect_swapped": {
+    "result": "AGREED",
+    "major": 2,
+    "minor": 3,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   }
+  },
+  {
+   "id": "overlap-at-single-major",
+   "description": "local 2..3 vs peer 1..2 -> major 2, only peer's minor binds",
+   "local": {
+    "role": 2,
+    "min_protocol_major": 2,
+    "max_protocol_major": 3,
+    "max_protocol_minor": 1,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 2,
+    "max_protocol_minor": 6,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "AGREED",
+    "major": 2,
+    "minor": 6,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   },
+   "expect_swapped": {
+    "result": "AGREED",
+    "major": 2,
+    "minor": 6,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   }
+  },
+  {
+   "id": "peer-too-old",
+   "description": "peer max 1 < local min 2",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 2,
+    "max_protocol_major": 3,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 9,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "PEER_TOO_OLD"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "LOCAL_TOO_OLD"
+   }
+  },
+  {
+   "id": "local-too-old",
+   "description": "peer min 2 > local max 1",
+   "local": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 1,
+    "min_protocol_major": 2,
+    "max_protocol_major": 2,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "LOCAL_TOO_OLD"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "PEER_TOO_OLD"
+   }
+  },
+  {
+   "id": "peer-too-old-large-majors",
+   "description": "u32 extremes: peer max 4294967294 < local min 4294967295",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 4294967295,
+    "max_protocol_major": 4294967295,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 4294967294,
+    "max_protocol_minor": 4294967295,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "PEER_TOO_OLD"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "LOCAL_TOO_OLD"
+   }
+  },
+  {
+   "id": "agree-at-u32-max-major",
+   "description": "major 4294967295 on both sides, minor u32 max",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 4294967295,
+    "max_protocol_major": 4294967295,
+    "max_protocol_minor": 4294967295,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 4294967295,
+    "max_protocol_minor": 4294967295,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "AGREED",
+    "major": 4294967295,
+    "minor": 4294967295,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   },
+   "expect_swapped": {
+    "result": "AGREED",
+    "major": 4294967295,
+    "minor": 4294967295,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 66560
+   }
+  },
+  {
+   "id": "record-limits-asymmetric",
+   "description": "each side's limit is for what it receives",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 1024
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 0,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 1024
+   },
+   "expect_swapped": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 0,
+    "send_max_record_bytes": 1024,
+    "receive_max_record_bytes": 66560
+   }
+  },
+  {
+   "id": "record-limits-bounds-inclusive",
+   "description": "both limits at the inclusive bounds",
+   "local": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 1024
+   },
+   "expect": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 0,
+    "send_max_record_bytes": 1024,
+    "receive_max_record_bytes": 66560
+   },
+   "expect_swapped": {
+    "result": "AGREED",
+    "major": 1,
+    "minor": 0,
+    "send_max_record_bytes": 66560,
+    "receive_max_record_bytes": 1024
+   }
+  },
+  {
+   "id": "role-conflict-two-gateways",
+   "description": "two gateways",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "ROLE_CONFLICT"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "ROLE_CONFLICT"
+   }
+  },
+  {
+   "id": "role-conflict-two-companions",
+   "description": "two companions",
+   "local": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "ROLE_CONFLICT"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "ROLE_CONFLICT"
+   }
+  },
+  {
+   "id": "invalid-local-min-zero",
+   "description": "local min major 0",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 0,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "INVALID_PEER_OFFER"
+   }
+  },
+  {
+   "id": "invalid-local-min-above-max",
+   "description": "local min > max",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 2,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "INVALID_PEER_OFFER"
+   }
+  },
+  {
+   "id": "invalid-local-role-unspecified",
+   "description": "local role 0",
+   "local": {
+    "role": 0,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "INVALID_PEER_OFFER"
+   }
+  },
+  {
+   "id": "invalid-local-record-too-small",
+   "description": "local max_record_bytes below minimum",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 1023
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "INVALID_PEER_OFFER"
+   }
+  },
+  {
+   "id": "invalid-peer-record-too-large",
+   "description": "peer max_record_bytes above maximum",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66561
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "INVALID_PEER_OFFER"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   }
+  },
+  {
+   "id": "invalid-peer-role-unknown",
+   "description": "peer role 3 (unknown value)",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 3,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "INVALID_PEER_OFFER"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   }
+  },
+  {
+   "id": "invalid-peer-min-above-max",
+   "description": "peer min > max",
+   "local": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 1,
+    "min_protocol_major": 3,
+    "max_protocol_major": 2,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "INVALID_PEER_OFFER"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   }
+  },
+  {
+   "id": "invalid-peer-record-u32-max",
+   "description": "peer max_record_bytes 4294967295",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 4294967295
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "INVALID_PEER_OFFER"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   }
+  },
+  {
+   "id": "both-invalid-local-reported-first",
+   "description": "local checked before peer",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 0,
+    "max_protocol_major": 0,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 0,
+    "max_protocol_major": 0,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   }
+  },
+  {
+   "id": "invalid-offer-before-role",
+   "description": "invalid peer is reported before a role conflict",
+   "local": {
+    "role": 1,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 1,
+    "min_protocol_major": 0,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "INVALID_PEER_OFFER"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "INVALID_LOCAL_OFFER"
+   }
+  },
+  {
+   "id": "role-before-version",
+   "description": "role conflict is reported before a major mismatch",
+   "local": {
+    "role": 2,
+    "min_protocol_major": 1,
+    "max_protocol_major": 1,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "peer": {
+    "role": 2,
+    "min_protocol_major": 5,
+    "max_protocol_major": 6,
+    "max_protocol_minor": 0,
+    "max_record_bytes": 66560
+   },
+   "expect": {
+    "result": "REJECTED",
+    "reason": "ROLE_CONFLICT"
+   },
+   "expect_swapped": {
+    "result": "REJECTED",
+    "reason": "ROLE_CONFLICT"
+   }
+  }
+ ]
+}
