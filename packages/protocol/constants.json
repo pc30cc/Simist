@@ -151,5 +151,184 @@
       "BAD_GATEWAY_KEY",
       "WEAK_PSK"
     ]
+  },
+  "catalogue": {
+    "$comment": "Application message catalogue (packages/protocol/MESSAGES.md). Bodies listed here are admitted only in envelopes with protocol_minor >= protocol_minor. Limits are PROPOSED application defaults. A page must also fit max_logical_payload_bytes: senders stop filling a page before the byte budget.",
+    "protocol_minor": 1,
+    "max_cursor_bytes": 64,
+    "max_page_items": 50,
+    "max_id_ranges": 256,
+    "max_modify_ids": 100,
+    "min_ref_bytes": 8,
+    "max_ref_bytes": 16,
+    "max_sms_body_chars": 4000,
+    "max_sms_segments": 255,
+    "max_address_chars": 64,
+    "max_number_chars": 40,
+    "max_destination_digits": 20,
+    "max_name_chars": 128,
+    "max_label_chars": 32,
+    "max_contact_phones": 16,
+    "max_carrier_name_chars": 64,
+    "max_signal_level": 4,
+    "max_slot_index": 3,
+    "max_roles": 4,
+    "max_features": 32,
+    "max_calls": 4,
+    "max_call_actions": 8,
+    "max_dtmf_digits": 32,
+    "max_ussd_code_chars": 32,
+    "max_ussd_text_chars": 512,
+    "l2cap_min_psm": 128,
+    "l2cap_max_psm": 255,
+    "max_l2cap_offer_valid_ms": 30000,
+    "bodies": {
+      "l2cap_offer": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control"
+        ]
+      },
+      "l2cap_bind": {
+        "direction": "COMPANION_TO_GATEWAY",
+        "channels": [
+          "control",
+          "bulk",
+          "media"
+        ]
+      },
+      "l2cap_release": {
+        "direction": "BOTH",
+        "channels": [
+          "control"
+        ]
+      },
+      "operation_update": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control"
+        ]
+      },
+      "status_request": {
+        "direction": "COMPANION_TO_GATEWAY",
+        "channels": [
+          "control"
+        ]
+      },
+      "sms_page": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control",
+          "bulk"
+        ]
+      },
+      "sms_event": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control"
+        ]
+      },
+      "sms_send": {
+        "direction": "COMPANION_TO_GATEWAY",
+        "channels": [
+          "control"
+        ]
+      },
+      "sms_modify": {
+        "direction": "COMPANION_TO_GATEWAY",
+        "channels": [
+          "control"
+        ]
+      },
+      "call_state": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control"
+        ]
+      },
+      "call_snapshot": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control"
+        ]
+      },
+      "call_command": {
+        "direction": "COMPANION_TO_GATEWAY",
+        "channels": [
+          "control"
+        ]
+      },
+      "call_dial": {
+        "direction": "COMPANION_TO_GATEWAY",
+        "channels": [
+          "control"
+        ]
+      },
+      "missed_call": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control"
+        ]
+      },
+      "sync_request": {
+        "direction": "COMPANION_TO_GATEWAY",
+        "channels": [
+          "control",
+          "bulk"
+        ]
+      },
+      "reconcile_request": {
+        "direction": "COMPANION_TO_GATEWAY",
+        "channels": [
+          "control",
+          "bulk"
+        ]
+      },
+      "reconcile_result": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control",
+          "bulk"
+        ]
+      },
+      "dataset_changed": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control"
+        ]
+      },
+      "contacts_page": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control",
+          "bulk"
+        ]
+      },
+      "call_log_page": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control",
+          "bulk"
+        ]
+      },
+      "ussd_request": {
+        "direction": "COMPANION_TO_GATEWAY",
+        "channels": [
+          "control"
+        ]
+      },
+      "ussd_response": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control"
+        ]
+      },
+      "ussd_session_ended": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control"
+        ]
+      }
+    }
   }
 }

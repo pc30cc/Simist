@@ -1,4 +1,5 @@
-// SIM Companion local protocol — major version 1, minor 0.
+// SIM Companion local protocol — major version 1, minor 1 (minor 1 adds the application message
+// catalogue, packages/protocol/MESSAGES.md; builds advertise it once they implement it).
 // Status: IMPLEMENTED (schema). Carried ONLY inside an authenticated secure record
 // (secure record layer not yet selected: WP-B02). Never parse this from unauthenticated bytes.
 //
@@ -13,9 +14,11 @@
 //    (Kotlin) / its Swift counterpart; limits live in packages/protocol/constants.json.
 //
 // Field-number plan for Envelope.body (families):
-//   20-29 session, 30-39 diagnostics, 40-49 errors, 50-59 device,
-//   60-79 SMS (not yet defined: WP-C01), 80-99 call (WP-C02), 100-119 media (WP-C03),
-//   120-139 data sync (WP-D02), 140-149 commercial (WP-F04).
+//   20-29 session (26-28 L2CAP offer), 30-39 diagnostics, 40-49 errors and operation results,
+//   50-59 device, 60-79 SMS, 80-99 call, 100-119 media (WP-C03), 120-139 data sync,
+//   140-149 commercial (WP-F04), 150-159 carrier services (USSD).
+// Bodies from minor 1 (the catalogue) are admitted only in envelopes with protocol_minor >= 1
+// (MESSAGES.md §2).
 // Undefined family ranges are intentionally left unused (not reserved) until designed.
 
 syntax = "proto3";
@@ -75,6 +78,37 @@ message Envelope {
     ErrorReport error = 40;
 
     DeviceStatus device_status = 50;
+
+    // ---- minor 1: application message catalogue (MESSAGES.md) ----
+    L2capOffer l2cap_offer = 26;
+    L2capBind l2cap_bind = 27;
+    L2capRelease l2cap_release = 28;
+
+    OperationUpdate operation_update = 41;
+
+    StatusRequest status_request = 51;
+
+    SmsPage sms_page = 60;
+    SmsEvent sms_event = 61;
+    SmsSend sms_send = 62;
+    SmsModify sms_modify = 63;
+
+    CallState call_state = 80;
+    CallSnapshot call_snapshot = 81;
+    CallCommand call_command = 82;
+    CallDial call_dial = 83;
+    MissedCall missed_call = 84;
+
+    SyncRequest sync_request = 120;
+    ReconcileRequest reconcile_request = 121;
+    ReconcileResult reconcile_result = 122;
+    DatasetChanged dataset_changed = 123;
+    ContactsPage contacts_page = 124;
+    CallLogPage call_log_page = 125;
+
+    UssdRequest ussd_request = 150;
+    UssdResponse ussd_response = 151;
+    UssdSessionEnded ussd_session_ended = 152;
   }
 }
 
@@ -190,6 +224,15 @@ enum ErrorCode {
   ERROR_CODE_PROTOCOL_INCOMPATIBLE = 10;
   ERROR_CODE_RATE_LIMITED = 11;
   ERROR_CODE_MALFORMED_MESSAGE = 12;
+  // minor 1 (MESSAGES.md §5)
+  ERROR_CODE_OPERATION_CONFLICT = 13;      // operation id reused with a different intent
+  ERROR_CODE_TARGET_NOT_FOUND = 14;        // call ended / message gone / unknown offer
+  ERROR_CODE_CURSOR_INVALID = 15;          // sync cursor unknown or expired: restart and reconcile
+  ERROR_CODE_BUSY = 16;                    // one at a time (e.g. USSD), retry later
+  ERROR_CODE_CARRIER_REJECTED = 17;
+  ERROR_CODE_NO_SERVICE = 18;
+  ERROR_CODE_EMERGENCY_NUMBER_REFUSED = 19; // never through the remote executor (spec §16)
+  ERROR_CODE_INVALID_TARGET = 20;          // number/code the gateway's platform rejects
 }
 
 enum ErrorCategory {
@@ -227,10 +270,14 @@ message ErrorReport {
 // ---------------- device family ----------------
 
 message DeviceStatus {
-  // Battery: absent when unknown. 0..100.
+  // Battery: absent when unknown. 0..100. Minor 1: a bucket, senders round down to a multiple of 5.
   optional uint32 battery_percent = 1;
   optional bool charging = 2;
   repeated SimStatus sims = 3;         // <= 4 entries
+  // minor 1
+  repeated GatewayRole roles_held = 4;        // <= 4, non-zero, unique
+  repeated CatalogueFeature features = 5;     // <= 32, non-zero, unique: what the gateway serves now
+  uint64 revision = 6;                        // 0 = unrevisioned (minor 0 sender); else increasing
 }
 
 enum CellularServiceState {
@@ -247,4 +294,430 @@ message SimStatus {
   bytes sim_ref = 1;
   string user_label = 2;               // <= 32 chars, user-chosen; may be empty
   CellularServiceState service_state = 3;
+  // minor 1
+  optional uint32 slot_index = 4;      // 0..3, physical slot when known
+  string carrier_name = 5;             // <= 64 chars, no control characters; may be empty
+  optional uint32 signal_level = 6;    // 0..4 bucket; absent when unknown
+  bool roaming = 7;
+  bool default_for_calls = 8;
+  bool default_for_sms = 9;
+}
+
+// =====================================================================================
+// Application message catalogue — protocol minor 1. Contract: packages/protocol/MESSAGES.md.
+// Limits: constants.json "catalogue". Every enum's 0 value is UNSPECIFIED. "Binding" enums
+// (command actions, datasets, L2CAP purpose, SMS event kind) must hold a value known to the
+// receiver; unknown values reject the message, so a newer peer's command is never mapped to
+// another operation. All other enums are informational (unknown non-zero values accepted).
+// Opaque references (sim_ref, call_ref) are 8..16 random bytes minted by the gateway; they are
+// never IMSI/ICCID/IMEI/subscription ids/phone numbers.
+// =====================================================================================
+
+// ---------------- device / status ----------------
+
+enum GatewayRole {
+  GATEWAY_ROLE_UNSPECIFIED = 0;
+  GATEWAY_ROLE_DIALER = 1;          // default phone app (InCallService)
+  GATEWAY_ROLE_SMS = 2;             // default SMS app
+  GATEWAY_ROLE_CALL_SCREENING = 3;
+}
+
+// Message families the gateway serves right now (sent in DeviceStatus.features). A companion
+// sends a request of a family only when the latest DeviceStatus lists it; otherwise the
+// gateway answers UNSUPPORTED_CAPABILITY.
+enum CatalogueFeature {
+  CATALOGUE_FEATURE_UNSPECIFIED = 0;
+  CATALOGUE_FEATURE_SMS_SYNC = 1;
+  CATALOGUE_FEATURE_SMS_EVENTS = 2;
+  CATALOGUE_FEATURE_SMS_SEND = 3;
+  CATALOGUE_FEATURE_SMS_MODIFY = 4;
+  CATALOGUE_FEATURE_CALL_EVENTS = 5;
+  CATALOGUE_FEATURE_CALL_CONTROL = 6;
+  CATALOGUE_FEATURE_CALL_DIAL = 7;
+  CATALOGUE_FEATURE_CONTACTS_SYNC = 8;
+  CATALOGUE_FEATURE_CALL_LOG_SYNC = 9;
+  CATALOGUE_FEATURE_USSD = 10;
+  CATALOGUE_FEATURE_L2CAP = 11;
+}
+
+// Companion -> gateway: send a fresh DeviceStatus and CallSnapshot.
+message StatusRequest {}
+
+// ---------------- operations (spec §12 delivery semantics, §13 journal) ----------------
+
+enum OperationKind {
+  OPERATION_KIND_UNSPECIFIED = 0;
+  OPERATION_KIND_SMS_SEND = 1;
+  OPERATION_KIND_SMS_MARK_READ = 2;
+  OPERATION_KIND_SMS_DELETE = 3;
+  OPERATION_KIND_CALL_DIAL = 4;
+  OPERATION_KIND_CALL_ANSWER = 5;
+  OPERATION_KIND_CALL_REJECT = 6;
+  OPERATION_KIND_CALL_END = 7;
+  OPERATION_KIND_CALL_HOLD = 8;
+  OPERATION_KIND_CALL_UNHOLD = 9;
+  OPERATION_KIND_CALL_DTMF = 10;
+  OPERATION_KIND_USSD = 11;
+}
+
+enum OperationState {
+  OPERATION_STATE_UNSPECIFIED = 0;
+  OPERATION_STATE_ACCEPTED = 1;           // COMMAND_ACCEPTED: validated and journaled
+  OPERATION_STATE_SUBMITTED = 2;          // OPERATION_SUBMITTED: platform side effect attempted
+  OPERATION_STATE_COMPLETED = 3;          // OPERATION_OBSERVED: the intended result was observed
+  OPERATION_STATE_SENT_REPORTED = 4;      // SMS_SENT_REPORTED (not proof of delivery)
+  OPERATION_STATE_DELIVERY_REPORTED = 5;  // SMS_DELIVERY_REPORTED
+  OPERATION_STATE_FAILED = 6;             // observed failure after submission
+  OPERATION_STATE_OUTCOME_UNKNOWN = 7;    // submitted, result not trustworthy: never resubmitted
+  OPERATION_STATE_REFUSED = 8;            // not executed (role, permission, expired, conflict, ...)
+}
+
+// Gateway -> companion. One per state change of a journaled operation.
+message OperationUpdate {
+  bytes operation_id = 1;       // exactly 16 bytes: the command envelope's operation_id
+  OperationKind kind = 2;
+  OperationState state = 3;
+  uint32 revision = 4;          // >= 1, strictly increasing per operation; older ones are dropped
+  ErrorCode error_code = 5;     // required for FAILED/REFUSED, 0 for ACCEPTED..DELIVERY_REPORTED
+  bool duplicate = 6;           // answers a repeated operation id with the recorded outcome
+  uint64 sms_id = 7;            // SMS_SEND: the gateway's id of the sent message, 0 = not yet
+  bytes call_ref = 8;           // CALL_DIAL: the call once observed; empty or 8..16 bytes
+  uint32 segment_count = 9;     // SMS_SEND multipart: <= max_sms_segments
+  uint32 segments_sent = 10;    // each <= segment_count; sent + failed <= segment_count
+  uint32 segments_delivered = 11;
+  uint32 segments_failed = 12;
+}
+
+// ---------------- sync (SMS, call log, contacts) ----------------
+
+enum SyncDataset {
+  SYNC_DATASET_UNSPECIFIED = 0;
+  SYNC_DATASET_SMS = 1;
+  SYNC_DATASET_CALL_LOG = 2;
+  SYNC_DATASET_CONTACTS = 3;
+}
+
+// Inclusive range of gateway ids: 1 <= first <= last.
+message IdRange {
+  uint64 first = 1;
+  uint64 last = 2;
+}
+
+// Companion -> gateway. Answered (correlated) by the dataset's page, or ErrorReport.
+message SyncRequest {
+  SyncDataset dataset = 1;
+  bytes cursor = 2;              // 0..max_cursor_bytes; empty = from the start
+  uint32 page_size = 3;          // 1..max_page_items
+  uint64 min_timestamp_ms = 4;   // gateway wall clock; 0 = no lower bound (SMS, call log)
+  repeated IdRange fetch_ids = 5; // explicit fetch; not together with a cursor
+}
+
+// Companion -> gateway: "these are the ids I hold inside window".
+message ReconcileRequest {
+  SyncDataset dataset = 1;
+  IdRange window = 2;
+  repeated IdRange held = 3;     // ascending, non-overlapping, inside window
+}
+
+// Gateway -> companion (correlated): what to drop and what to fetch inside window.
+message ReconcileResult {
+  SyncDataset dataset = 1;
+  IdRange window = 2;
+  repeated IdRange removed = 3;  // held by the companion, gone on the gateway
+  repeated IdRange missing = 4;  // on the gateway, not held: fetch with SyncRequest.fetch_ids
+}
+
+// Gateway -> companion: the dataset changed; sync from the stored cursor.
+message DatasetChanged {
+  SyncDataset dataset = 1;
+  uint64 event_seq = 2;          // >= 1; shared sequence with SmsEvent for gap detection
+}
+
+// ---------------- SMS ----------------
+
+enum SmsBox {
+  SMS_BOX_UNSPECIFIED = 0;
+  SMS_BOX_INBOX = 1;
+  SMS_BOX_SENT = 2;
+  SMS_BOX_DRAFT = 3;
+  SMS_BOX_OUTBOX = 4;
+  SMS_BOX_FAILED = 5;
+  SMS_BOX_QUEUED = 6;
+}
+
+message SmsMessage {
+  uint64 id = 1;                 // gateway id, >= 1, stable while the message exists
+  uint64 thread_id = 2;
+  string address = 3;            // <= max_address_chars, no control characters; may be alphanumeric
+  SmsBox box = 4;
+  string body = 5;               // <= max_sms_body_chars; no control characters but TAB/LF/CR
+  uint64 timestamp_ms = 6;       // gateway wall clock, >= 1
+  bool read = 7;
+  bytes sim_ref = 8;             // empty or 8..16 bytes
+  bytes operation_id = 9;        // empty, or the SmsSend operation that created it
+  uint32 segment_count = 10;     // 0 = unknown; <= max_sms_segments
+}
+
+message SmsPage {
+  repeated SmsMessage messages = 1;  // <= max_page_items, ids unique
+  bytes next_cursor = 2;             // 1..max_cursor_bytes: resume point (also after the last page)
+  bool has_more = 3;
+}
+
+enum SmsEventKind {
+  SMS_EVENT_KIND_UNSPECIFIED = 0;
+  SMS_EVENT_KIND_RECEIVED = 1;
+  SMS_EVENT_KIND_CHANGED = 2;
+  SMS_EVENT_KIND_REMOVED = 3;
+}
+
+message SmsEvent {
+  SmsEventKind kind = 1;
+  SmsMessage message = 2;        // RECEIVED/CHANGED only
+  uint64 removed_id = 3;         // REMOVED only
+  uint64 event_seq = 4;          // >= 1
+}
+
+// Companion -> gateway. Envelope operation_id required. Intent fields: all four.
+message SmsSend {
+  bytes sim_ref = 1;             // 8..16 bytes: explicitly selected SIM
+  string destination = 2;        // ^\+?[0-9]{1,max_destination_digits}$
+  string body = 3;               // 1..max_sms_body_chars
+  bool request_delivery_report = 4;
+}
+
+enum SmsModifyAction {
+  SMS_MODIFY_ACTION_UNSPECIFIED = 0;
+  SMS_MODIFY_ACTION_MARK_READ = 1;
+  SMS_MODIFY_ACTION_DELETE = 2;
+}
+
+// Companion -> gateway. Envelope operation_id required. Needs the default SMS role on the
+// gateway; refused with ROLE_REQUIRED otherwise. Intent: action, set of ids.
+message SmsModify {
+  SmsModifyAction action = 1;
+  repeated uint64 ids = 2;       // 1..max_modify_ids, each >= 1, unique
+}
+
+// ---------------- calls (spec §16) ----------------
+
+enum CallDirection {
+  CALL_DIRECTION_UNSPECIFIED = 0;
+  CALL_DIRECTION_INCOMING = 1;
+  CALL_DIRECTION_OUTGOING = 2;
+}
+
+enum CallStatus {
+  CALL_STATUS_UNSPECIFIED = 0;
+  CALL_STATUS_DIALING = 1;
+  CALL_STATUS_RINGING_IN = 2;
+  CALL_STATUS_RINGING_OUT = 3;
+  CALL_STATUS_CONNECTING = 4;
+  CALL_STATUS_ACTIVE = 5;
+  CALL_STATUS_HELD = 6;
+  CALL_STATUS_ENDING = 7;
+  CALL_STATUS_ENDED = 8;
+  CALL_STATUS_UNKNOWN = 9;
+}
+
+enum NumberPresentation {
+  NUMBER_PRESENTATION_UNSPECIFIED = 0;
+  NUMBER_PRESENTATION_ALLOWED = 1;
+  NUMBER_PRESENTATION_RESTRICTED = 2;
+  NUMBER_PRESENTATION_UNKNOWN = 3;
+  NUMBER_PRESENTATION_PAYPHONE = 4;
+}
+
+enum CallAction {
+  CALL_ACTION_UNSPECIFIED = 0;
+  CALL_ACTION_ANSWER = 1;
+  CALL_ACTION_REJECT = 2;
+  CALL_ACTION_END = 3;
+  CALL_ACTION_HOLD = 4;
+  CALL_ACTION_UNHOLD = 5;
+  CALL_ACTION_DTMF = 6;
+}
+
+enum DisconnectCause {
+  DISCONNECT_CAUSE_UNSPECIFIED = 0;
+  DISCONNECT_CAUSE_LOCAL = 1;
+  DISCONNECT_CAUSE_REMOTE = 2;
+  DISCONNECT_CAUSE_BUSY = 3;
+  DISCONNECT_CAUSE_REJECTED = 4;
+  DISCONNECT_CAUSE_MISSED = 5;
+  DISCONNECT_CAUSE_ERROR = 6;
+  DISCONNECT_CAUSE_CONGESTION = 7;
+  DISCONNECT_CAUSE_ANSWERED_ELSEWHERE = 8;
+  DISCONNECT_CAUSE_CANCELED = 9;
+  DISCONNECT_CAUSE_OTHER = 10;
+}
+
+// Gateway -> companion: the observed state of one call (authoritative, spec §16).
+message CallState {
+  bytes call_ref = 1;                        // 8..16 bytes, never reused for another call
+  uint64 revision = 2;                       // >= 1, strictly increasing per call
+  CallDirection direction = 3;
+  CallStatus status = 4;
+  bytes sim_ref = 5;                         // empty or 8..16 bytes
+  string number = 6;                         // <= max_number_chars of [0-9+*#]; empty unless ALLOWED
+  NumberPresentation presentation = 7;
+  repeated CallAction supported_actions = 8; // <= max_call_actions, unique, non-zero
+  DisconnectCause end_cause = 9;             // non-zero iff status == ENDED
+  uint64 started_ms = 10;                    // gateway wall clock, 0 = unknown
+  uint64 connected_ms = 11;                  // 0 = not connected
+  bytes operation_id = 12;                   // empty, or the CallDial operation
+  bool emergency = 13;                       // then supported_actions is empty
+}
+
+message CallSnapshot {
+  repeated CallState calls = 1;              // <= max_calls, call_ref unique; empty = no calls
+}
+
+// Companion -> gateway. Envelope operation_id required. Intent: call_ref, action, dtmf_digits.
+message CallCommand {
+  bytes call_ref = 1;
+  CallAction action = 2;
+  string dtmf_digits = 3;                    // DTMF only: 1..max_dtmf_digits of [0-9*#A-D]; never logged
+  uint64 expected_revision = 4;              // the revision the user acted on; 0 = not given
+}
+
+// Companion -> gateway. Envelope operation_id required. Intent: sim_ref, number.
+// Never MMI/USSD (no * or #); emergency numbers are refused by the gateway.
+message CallDial {
+  bytes sim_ref = 1;
+  string number = 2;                         // ^\+?[0-9]{1,max_destination_digits}$
+}
+
+message MissedCall {
+  bytes call_ref = 1;
+  string number = 2;
+  NumberPresentation presentation = 3;
+  bytes sim_ref = 4;
+  uint64 started_ms = 5;                     // >= 1
+  uint64 call_log_id = 6;                    // 0 = not known
+}
+
+// ---------------- contacts and call log (read-only, spec §18) ----------------
+
+enum PhoneType {
+  PHONE_TYPE_UNSPECIFIED = 0;
+  PHONE_TYPE_MOBILE = 1;
+  PHONE_TYPE_HOME = 2;
+  PHONE_TYPE_WORK = 3;
+  PHONE_TYPE_MAIN = 4;
+  PHONE_TYPE_OTHER = 5;
+  PHONE_TYPE_CUSTOM = 6;
+}
+
+message ContactPhone {
+  string number = 1;             // 1..max_number_chars of [0-9+*#,;() ./-] (as stored)
+  PhoneType type = 2;
+  string label = 3;              // <= max_label_chars; only with PHONE_TYPE_CUSTOM
+}
+
+message Contact {
+  uint64 id = 1;                 // >= 1, unique in a page
+  string display_name = 2;       // <= max_name_chars, no control characters
+  string organization = 3;       // <= max_name_chars
+  repeated ContactPhone phones = 4; // <= max_contact_phones
+  bool starred = 5;
+  uint64 revision = 6;
+}
+
+message ContactsPage {
+  repeated Contact contacts = 1;
+  bytes next_cursor = 2;
+  bool has_more = 3;
+}
+
+enum CallLogType {
+  CALL_LOG_TYPE_UNSPECIFIED = 0;
+  CALL_LOG_TYPE_INCOMING = 1;
+  CALL_LOG_TYPE_OUTGOING = 2;
+  CALL_LOG_TYPE_MISSED = 3;
+  CALL_LOG_TYPE_VOICEMAIL = 4;
+  CALL_LOG_TYPE_REJECTED = 5;
+  CALL_LOG_TYPE_BLOCKED = 6;
+  CALL_LOG_TYPE_ANSWERED_EXTERNALLY = 7;
+}
+
+message CallLogEntry {
+  uint64 id = 1;
+  string number = 2;
+  NumberPresentation presentation = 3;
+  CallLogType type = 4;
+  uint64 started_ms = 5;         // >= 1
+  uint32 duration_s = 6;
+  bytes sim_ref = 7;
+  bool is_new = 8;
+}
+
+message CallLogPage {
+  repeated CallLogEntry entries = 1;
+  bytes next_cursor = 2;
+  bool has_more = 3;
+}
+
+// ---------------- USSD (system API only: TelephonyManager.sendUssdRequest) ----------------
+
+// Companion -> gateway. Envelope operation_id required. Intent: sim_ref, code.
+message UssdRequest {
+  bytes sim_ref = 1;
+  string code = 2;               // ^[*#][0-9*#]{1,max_ussd_code_chars-2}#$
+}
+
+message UssdResponse {
+  bytes operation_id = 1;        // 16 bytes: the UssdRequest's operation
+  string text = 2;               // <= max_ussd_text_chars; TAB/LF/CR allowed
+}
+
+enum UssdEndReason {
+  USSD_END_REASON_UNSPECIFIED = 0;
+  USSD_END_REASON_COMPLETED = 1;
+  USSD_END_REASON_NETWORK_FAILED = 2;
+  USSD_END_REASON_TIMEOUT = 3;
+  USSD_END_REASON_UNSUPPORTED = 4;
+  USSD_END_REASON_CANCELLED = 5;
+}
+
+message UssdSessionEnded {
+  bytes operation_id = 1;
+  UssdEndReason reason = 2;
+}
+
+// ---------------- L2CAP CoC offer (spec §10) ----------------
+
+enum L2capPurpose {
+  L2CAP_PURPOSE_UNSPECIFIED = 0;
+  L2CAP_PURPOSE_BULK = 1;
+  L2CAP_PURPOSE_MEDIA = 2;
+}
+
+// Gateway -> companion, inside the authenticated session: "a channel for this purpose listens
+// on psm for valid_for_ms". Single use; bound to this session by offer_id.
+message L2capOffer {
+  bytes offer_id = 1;            // 16 random bytes
+  uint32 psm = 2;                // LE dynamic PSM: l2cap_min_psm..l2cap_max_psm
+  L2capPurpose purpose = 3;
+  uint32 valid_for_ms = 4;       // 1..max_l2cap_offer_valid_ms
+}
+
+// Companion -> gateway: claims an offer for the channel it opened (MESSAGES.md §10).
+message L2capBind {
+  bytes offer_id = 1;
+  L2capPurpose purpose = 2;      // must equal the offer's
+}
+
+enum L2capReleaseReason {
+  L2CAP_RELEASE_REASON_UNSPECIFIED = 0;
+  L2CAP_RELEASE_REASON_NOT_NEEDED = 1;
+  L2CAP_RELEASE_REASON_EXPIRED = 2;
+  L2CAP_RELEASE_REASON_OPEN_FAILED = 3;
+  L2CAP_RELEASE_REASON_BIND_REFUSED = 4;
+  L2CAP_RELEASE_REASON_SESSION_ENDED = 5;
+}
+
+message L2capRelease {
+  bytes offer_id = 1;
+  L2capReleaseReason reason = 2;
 }

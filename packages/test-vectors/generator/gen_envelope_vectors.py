@@ -17,6 +17,10 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import catalogue_reference as cat  # noqa: E402  (catalogue rules, MESSAGES.md)
+import proto_schema  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[3]
 CONSTANTS = json.loads((ROOT / "packages/protocol/constants.json").read_text())
 LIM = CONSTANTS["limits"]
@@ -41,8 +45,12 @@ KNOWN = {
     "recovery_action": set(range(1, 9)),
     "service_state": {1, 2, 3, 4},
 }
-BODY_FIELDS = {20: "hello", 21: "capabilities", 22: "ready", 23: "heartbeat", 24: "close",
-               25: "revoke", 30: "ping", 31: "pong", 40: "error", 50: "device_status"}
+PROTO = proto_schema.load()
+BODY_FIELDS = {f.number: f.name for f in PROTO.body}
+V10_BODIES = {"hello", "capabilities", "ready", "heartbeat", "close", "revoke", "ping", "pong", "error",
+              "device_status"}
+CATALOGUE_BODIES = {f.name: f.type_name for f in PROTO.body if f.name not in V10_BODIES}
+assert set(CATALOGUE_BODIES) == set(cat.BODIES), "constants.json catalogue.bodies != envelope.proto bodies"
 ROLE_NAMES = {ROLE_GATEWAY: "ANDROID_GATEWAY", ROLE_COMPANION: "IOS_COMPANION"}
 
 
@@ -247,10 +255,26 @@ SCHEMA = {
                     5: ("safe_user_message_key", "string", False),
                     6: ("recovery_action", "enum", False), 7: ("diagnostic_id", "string", False)},
     "DeviceStatus": {1: ("battery_percent", "u32", False), 2: ("charging", "bool", False),
-                     3: ("sims", "SimStatus", True)},
+                     3: ("sims", "SimStatus", True), 4: ("roles_held", "enum", True),
+                     5: ("features", "enum", True), 6: ("revision", "u64", False)},
     "SimStatus": {1: ("sim_ref", "bytes", False), 2: ("user_label", "string", False),
-                  3: ("service_state", "enum", False)},
+                  3: ("service_state", "enum", False), 4: ("slot_index", "u32", False),
+                  5: ("carrier_name", "string", False), 6: ("signal_level", "u32", False),
+                  7: ("roaming", "bool", False), 8: ("default_for_calls", "bool", False),
+                  9: ("default_for_sms", "bool", False)},
 }
+# Catalogue messages (minor 1): field tables read from envelope.proto (proto_schema.py), so the
+# hand codec cannot silently drift from the schema. Optional scalars and singular messages keep
+# presence (SF1 null when absent).
+CATALOGUE_MESSAGES = PROTO.reachable(sorted(CATALOGUE_BODIES.values()))
+OPTIONAL: set[tuple[str, str]] = {("DeviceStatus", "battery_percent"), ("DeviceStatus", "charging"),
+                                  ("SimStatus", "slot_index"), ("SimStatus", "signal_level")}
+for _m in CATALOGUE_MESSAGES:
+    SCHEMA[_m] = {f.number: (f.name, PROTO.kind(f), f.repeated) for f in PROTO.messages[_m]}
+    OPTIONAL |= {(_m, f.name) for f in PROTO.messages[_m] if f.optional}
+for _f in PROTO.body:
+    if _f.name in CATALOGUE_BODIES:
+        SCHEMA["Envelope"][_f.number] = (_f.name, _f.type_name, False)
 DEFAULTS = {"u32": 0, "u64": 0, "bool": False, "enum": 0, "bytes": b"", "string": ""}
 
 
@@ -273,6 +297,14 @@ def decode(buf: bytes, msg: str = "Envelope", into: Decoded | None = None) -> De
             continue
         name, kind, rep = schema[fn]
         expected_wt = 0 if kind in ("u32", "u64", "bool", "enum") else 2
+        if rep and expected_wt == 0 and wt == 2:      # packed repeated varints (proto3 default)
+            vals, pos = [], 0
+            while pos < len(v):
+                x, pos = read_varint(bytes(v), pos)
+                vals.append(x & 0xFFFFFFFF if kind in ("u32", "enum") else (bool(x) if kind == "bool" else x))
+            out[name].extend(vals)
+            out.present.add(name)
+            continue
         if wt != expected_wt:
             raise Malformed("wire type mismatch (excluded from vectors)")
         if kind in ("u32", "u64", "enum", "bool"):
@@ -342,7 +374,16 @@ def semantic(e: Decoded) -> dict:
             return {"battery_percent": b["battery_percent"] if "battery_percent" in b.present else None,
                     "charging": b["charging"] if "charging" in b.present else None,
                     "sims": [{"sim_ref": _hex(s["sim_ref"]), "user_label": s["user_label"],
-                              "service_state": s["service_state"]} for s in b["sims"]]}
+                              "service_state": s["service_state"],
+                              "slot_index": s["slot_index"] if "slot_index" in s.present else None,
+                              "carrier_name": s["carrier_name"],
+                              "signal_level": s["signal_level"] if "signal_level" in s.present else None,
+                              "roaming": s["roaming"], "default_for_calls": s["default_for_calls"],
+                              "default_for_sms": s["default_for_sms"]} for s in b["sims"]],
+                    "roles_held": list(b["roles_held"]), "features": list(b["features"]),
+                    "revision": str(b["revision"])}
+        if name in CATALOGUE_BODIES:
+            return generic_semantic(CATALOGUE_BODIES[name], b)
         raise AssertionError(name)
 
     return {
@@ -353,6 +394,61 @@ def semantic(e: Decoded) -> dict:
         "sent_session_ms": str(e["sent_session_ms"]), "ttl_ms": e["ttl_ms"],
         "body": None if e.body is None else {"type": e.body, "fields": body_fields(e.body, e[e.body])},
     }
+
+
+def _scalar_sf(kind: str, v):
+    if kind == "u64":
+        return str(v)
+    if kind == "bytes":
+        return _hex(v)
+    return v
+
+
+def generic_semantic(msg: str, d: Decoded) -> dict:
+    """SF1 of a catalogue message: every field by name; repeated -> array; singular message or
+    `optional` scalar -> null when absent."""
+    out = {}
+    for _, (name, kind, rep) in sorted(SCHEMA[msg].items()):
+        v = d[name]
+        if kind in SCHEMA:
+            out[name] = ([generic_semantic(kind, x) for x in v] if rep
+                         else (generic_semantic(kind, v) if name in d.present else None))
+        elif rep:
+            out[name] = [_scalar_sf(kind, x) for x in v]
+        elif (msg, name) in OPTIONAL and name not in d.present:
+            out[name] = None
+        else:
+            out[name] = _scalar_sf(kind, v)
+    return out
+
+
+def encode_sf(msg: str, sf: dict) -> bytes:
+    """Encodes an SF1 dict of `msg` in field-number order (packed repeated varints, defaults
+    omitted except present optionals). Missing keys mean the default."""
+    out = b""
+    for fn, (name, kind, rep) in sorted(SCHEMA[msg].items()):
+        v = sf.get(name)
+        if v is None:
+            continue
+        if kind in SCHEMA:
+            out += b"".join(f_msg(fn, encode_sf(kind, x)) for x in v) if rep else f_msg(fn, encode_sf(kind, v))
+        elif rep:
+            if kind in ("u32", "u64", "bool", "enum"):
+                if v:
+                    out += f_bytes(fn, b"".join(varint(int(x)) for x in v), present=True)
+            else:
+                out += b"".join(f_bytes(fn, bytes.fromhex(x) if kind == "bytes" else x, present=True) for x in v)
+        else:
+            present = (msg, name) in OPTIONAL
+            if kind in ("u32", "u64", "enum"):
+                out += f_varint(fn, int(v), present=present)
+            elif kind == "bool":
+                out += f_varint(fn, int(v), present=present)
+            elif kind == "bytes":
+                out += f_bytes(fn, bytes.fromhex(v))
+            else:
+                out += f_bytes(fn, v)
+    return out
 
 
 def hand_decode_semantic(payload: bytes) -> dict:
@@ -422,9 +518,14 @@ class Receiver:
         if body is None:
             return {"outcome": "REJECT_MESSAGE", "reason": "MISSING_BODY", "field": ""}
         name = body["type"]
-        if e["channel"] != CH_CONTROL or (name == "device_status" and e["direction"] != DIR_G2C):
+        if name in CATALOGUE_BODIES:
+            allowed = cat.admitted(name, e["direction"], e["channel"], e["protocol_minor"])
+        else:
+            allowed = e["channel"] == CH_CONTROL and not (name == "device_status" and e["direction"] != DIR_G2C)
+        if not allowed:
             return {"outcome": "REJECT_MESSAGE", "reason": "BODY_NOT_ALLOWED", "field": ""}
-        field = self._body_violation(name, body["fields"], e)
+        field = (cat.violation(name, body["fields"], e) if name in CATALOGUE_BODIES
+                 else self._body_violation(name, body["fields"], e))
         if field:
             return {"outcome": "REJECT_MESSAGE", "reason": "INVALID_BODY", "field": field}
         return {"outcome": "ACCEPT", "body": name}
@@ -496,6 +597,7 @@ class Receiver:
                     return "device_status.sims.user_label"
                 if s["service_state"] == 0:
                     return "device_status.sims.service_state"
+            return cat.device_status_extension(b)
         return None
 
 
@@ -633,8 +735,8 @@ def build_cases() -> list[dict]:
 
     # --------------------------- per-message rejections ---------------------------
     one("msg-missing-body", "No body", envelope(**G), MESSAGE("MISSING_BODY"))
-    one("msg-future-body", "Body field 60 (future SMS family) is unknown here",
-        envelope(**G, body=(60, f_varint(1, 1))), MESSAGE("MISSING_BODY"))
+    one("msg-future-body", "Body field 199 (not defined in this schema) is unknown here",
+        envelope(**G, body=(199, f_varint(1, 1))), MESSAGE("MISSING_BODY"))
     one("msg-hello-on-bulk", "Session bodies are control-only",
         envelope(**G, channel=CH_BULK, body=hello()), MESSAGE("BODY_NOT_ALLOWED"), arrival=CH_BULK)
     one("msg-device-status-from-companion", "device_status flows gateway->companion only",
@@ -687,7 +789,7 @@ def build_cases() -> list[dict]:
     inv("inv-pong-uncorrelated", "Pong without correlation id", pong(), "pong.correlation_id")
     inv("inv-error-code", "code 0", error(code=0), "error.code")
     one("acc-error-unknown-enums", "Unknown code/category/recovery_action accepted; generic handling",
-        envelope(**G, body=error(code=13, category=7, action=99)), ACCEPT("error"))
+        envelope(**G, body=error(code=99, category=7, action=99)), ACCEPT("error"))
     inv("inv-error-category", "category 0", error(category=0), "error.category")
     inv("inv-error-operation-id", "8-byte operation id", error(operation_id=bytes(8)), "error.operation_id")
     inv("inv-error-key-empty", "Empty key", error(key=""), "error.safe_user_message_key")
