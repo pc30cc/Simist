@@ -52,4 +52,47 @@
     <string name="pairing_verifying_hint">The iPhone scanned the code. Checking the secure connection…</string>
     <string name="pairing_seconds_left">%1$d s left</string>
     <string name="pairing_qr_description">Pairing QR code for the iPhone</string>
+    <!-- Telephony adapters (WS-T): development screens and notifications. Final UI is gated (spec section 07). -->
+    <string name="telephony_dialer_label">Phone (dev)</string>
+    <string name="telephony_dialer_title">Phone (development)</string>
+    <string name="telephony_dev_notice">Development screen for the phone-app role. Plain on purpose: not the final design. Nothing here has been tested with a SIM card.</string>
+    <string name="telephony_role_dialer_held">This app is the default phone app.</string>
+    <string name="telephony_role_dialer_not_held">This app is not the default phone app: calls cannot be answered or controlled from the iPhone.</string>
+    <string name="telephony_role_request">Make it the default phone app</string>
+    <string name="telephony_permissions_grant">Grant phone and SMS permissions (missing: %1$d)</string>
+    <string name="telephony_permission_needed">The phone permission is needed to place a call.</string>
+    <string name="telephony_dialer_number_label">Number</string>
+    <string name="telephony_dialer_call">Call</string>
+    <string name="telephony_dial_failed">Android did not place the call.</string>
+    <string name="telephony_sim_label">SIM %1$d</string>
+    <string name="telephony_no_sim">No active SIM.</string>
+    <string name="telephony_in_call_title">Calls (development)</string>
+    <string name="telephony_no_calls">No call.</string>
+    <string name="telephony_refused">Not done: %1$s</string>
+    <string name="telephony_unknown_caller">Unknown caller</string>
+    <string name="telephony_direction_in">Incoming</string>
+    <string name="telephony_direction_out">Outgoing</string>
+    <string name="telephony_state_ringing">Ringing</string>
+    <string name="telephony_state_dialing">Dialing</string>
+    <string name="telephony_state_connecting">Connecting</string>
+    <string name="telephony_state_active">In call</string>
+    <string name="telephony_state_held">On hold</string>
+    <string name="telephony_state_ended">Ended</string>
+    <string name="telephony_state_unknown">Unknown state</string>
+    <string name="telephony_call_answer">Answer</string>
+    <string name="telephony_call_decline">Decline</string>
+    <string name="telephony_call_end">End</string>
+    <string name="telephony_call_hold">Hold</string>
+    <string name="telephony_call_unhold">Resume</string>
+    <string name="telephony_call_incoming">Incoming call</string>
+    <string name="telephony_call_ongoing">Call in progress</string>
+    <string name="telephony_channel_calls">Calls</string>
+    <string name="telephony_channel_missed">Missed calls</string>
+    <string name="telephony_missed_one">Missed call</string>
+    <string name="telephony_missed_many_text">Open the phone app to see them.</string>
+    <string name="telephony_missed_call_back">Call back</string>
+    <plurals name="telephony_missed_many">
+        <item quantity="one">%1$d missed call</item>
+        <item quantity="other">%1$d missed calls</item>
+    </plurals>
 </resources>

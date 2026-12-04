@@ -1,0 +1,103 @@
+// Adapted from Tether 1.3.3 (MIT, via 2tell-old b5998b5): android/app/src/main/java/app/twotell/data/DeviceRepo.kt
+package com.example.simcompanion.gateway.telephony.calllog
+
+import android.content.ContentResolver
+import android.database.ContentObserver
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.CallLog
+import com.example.simcompanion.gateway.telephony.common.LogField
+import com.example.simcompanion.gateway.telephony.common.TelEvent
+import com.example.simcompanion.gateway.telephony.common.TelephonyLog
+
+enum class CallLogType { INCOMING, OUTGOING, MISSED, VOICEMAIL, REJECTED, BLOCKED, ANSWERED_EXTERNALLY, OTHER;
+    companion object {
+        fun of(type: Int): CallLogType = when (type) {
+            CallLog.Calls.INCOMING_TYPE -> INCOMING
+            CallLog.Calls.OUTGOING_TYPE -> OUTGOING
+            CallLog.Calls.MISSED_TYPE -> MISSED
+            CallLog.Calls.VOICEMAIL_TYPE -> VOICEMAIL
+            CallLog.Calls.REJECTED_TYPE -> REJECTED
+            CallLog.Calls.BLOCKED_TYPE -> BLOCKED
+            CallLog.Calls.ANSWERED_EXTERNALLY_TYPE -> ANSWERED_EXTERNALLY
+            else -> OTHER
+        }
+    }
+}
+
+/**
+ * One row of Android's call log. The call log is Android's complete record (READ_CALL_LOG), distinct from the calls
+ * this app observed (spec §18 "Distinguish complete Android call-log access from application-observed events").
+ */
+data class CallLogEntry(
+    val providerId: Long,
+    val number: String,
+    val cachedName: String?,
+    val dateMillis: Long,
+    val durationSeconds: Long,
+    val type: CallLogType,
+    val subscriptionId: Int?,
+)
+
+/**
+ * Reads the call log (READ_CALL_LOG). Read-only: the original's delete (as default phone app) and its debug
+ * test-row insertion are not taken (spec §18 read-only initial scope).
+ */
+class CallLogReader(
+    private val resolver: ContentResolver,
+    private val subForAccountId: (String?) -> Int?,
+    private val log: TelephonyLog,
+) {
+    private var observer: ContentObserver? = null
+
+    /** Rows with id > [since], oldest first; a full read (since ≤ 0) is the newest [cap], oldest first. */
+    fun since(since: Long, cap: Int = 1000): List<CallLogEntry> {
+        val out = ArrayList<CallLogEntry>()
+        val cols = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE,
+            CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.PHONE_ACCOUNT_ID)
+        val full = since <= 0
+        val args = Bundle().apply {
+            if (!full) {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${CallLog.Calls._ID} > ?")
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(since.toString()))
+            }
+            putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${CallLog.Calls._ID} " + if (full) "DESC" else "ASC")
+            putInt(ContentResolver.QUERY_ARG_LIMIT, cap)
+        }
+        try {
+            resolver.query(CallLog.Calls.CONTENT_URI, cols, args, null)?.use { c ->
+                while (out.size < cap && c.moveToNext()) {
+                    out += CallLogEntry(c.getLong(0), c.getString(1) ?: "", c.getString(2), c.getLong(3), c.getLong(4),
+                        CallLogType.of(c.getInt(5)), subForAccountId(c.getString(6)))
+                }
+            }
+        } catch (e: SecurityException) {
+            log.event(TelEvent.PROVIDER_REFUSED, LogField.flag("callLog", true))
+        }
+        return if (full) out.reversed() else out
+    }
+
+    /** Every call-log id, ascending; null when unreadable. */
+    fun allIds(): List<Long>? = try {
+        resolver.query(CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls._ID), null, null, "${CallLog.Calls._ID} ASC")
+            ?.use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+    } catch (e: SecurityException) {
+        log.event(TelEvent.PROVIDER_REFUSED, LogField.flag("callLog", true))
+        null
+    }
+
+    fun observe(onChange: () -> Unit, handler: Handler = Handler(Looper.getMainLooper())) {
+        if (observer != null) return
+        val o = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) = onChange()
+        }
+        observer = o
+        runCatching { resolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, o) }
+    }
+
+    fun stop() {
+        observer?.let { runCatching { resolver.unregisterContentObserver(it) } }
+        observer = null
+    }
+}
