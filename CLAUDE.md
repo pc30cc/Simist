@@ -50,6 +50,8 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 - `scripts/generate-swift-proto.sh [--check]` — regenerate/verify Swift protobuf code.
 - `scripts/build-android.sh development debug` — needs Android SDK (else exit 3).
 - `scripts/build-ios.sh simulator debug` — needs macOS + Xcode (27.2 pinned, 26.0 min) + XcodeGen (else exit 3).
+- `scripts/mac/sc-ios-install.c` — Mac-only tool: install a signed .ipa on the USB iPhone without the developer disk
+  image (Xcode 26.4 lacks it for iPhone19,7, R19). `scripts/mac/capture-lt1.sh` — capture LT1/DIAG1 log lines.
 - Protobuf bytes are never canonical: compare parsed values (SF1), never re-serialized bytes.
 
 ## Conventions

@@ -92,7 +92,13 @@ Still refused when checked: `protobuf.dev`, `noiseprotocol.org`, `docs.rs`,
   - **Hardware and OS:** **Intel x86_64**, macOS 26.7.1, 22 GiB free disk.
   - **Xcode:** Xcode 26.4 (17E192) with Swift 6.3. `xcode-select` points at the Command Line Tools, so scripts run
     with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (no `sudo`).
-  - **Other tools:** XcodeGen 2.46.0; Android Studio's JBR; an Android SDK in the user's Library; adb 1.0.41.
+  - **Other tools:** XcodeGen 2.46.0; Android Studio's JBR; an Android SDK in the user's Library; adb 1.0.41;
+    libimobiledevice 1.4.0_1 and libplist 2.8.0 from the owner's Homebrew (used as is, nothing upgraded).
+  - **Xcode account:** the owner added their Apple ID (2026-12-04); Xcode-managed signing works with the owner's
+    usual team, passed on the command line only.
+  - **Our tools in `~/simist-work/tools`** (sources in `scripts/mac/`): `sc-ios-install` (installs a signed .ipa
+    through the lockdown installation service; prints no device identifiers) and `capture-lt1.sh` (time-bounded
+    capture of the `SCLinkTest` logcat tag and of the iPhone app's `LT1`/`DIAG1` lines only).
   - **Workspace:** `~/simist-work` only (source tarball, logs). The other folders in the home directory are not
     touched.
   - **Restriction:** Desktop Commander blocks `sudo`.
@@ -102,6 +108,9 @@ Still refused when checked: `protobuf.dev`, `noiseprotocol.org`, `docs.rs`,
   - no Wi-Fi Aware;
   - BLE multiple advertisement supported.
 - **iPhones:** an iPhone19,7 on iOS 27.2.1 is connected by cable (paired, Developer Mode enabled), and a second one
-  is visible over the local network. Xcode 26.4 **cannot mount its developer disk image** (missing variant
-  for that hardware). Xcode 27 needs Apple silicon. The iPhone device path is therefore blocked on this Mac (D14).
+  is visible over the local network; only the cabled one is used. Xcode 26.4 **cannot mount its developer disk
+  image** (missing variant for that hardware), so `devicectl` can neither install nor launch, and there is no
+  debugger or screenshot. Xcode 27 needs Apple silicon. Signed builds install with `sc-ios-install` (lockdown
+  installation service); the app is then opened by hand on the phone. The device log is read with
+  `idevicesyslog`, filtered to our own lines (R19, D14).
 - **Not recorded:** serial numbers, UDIDs and personal device names.

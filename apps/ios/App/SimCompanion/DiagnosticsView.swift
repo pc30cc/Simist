@@ -1,3 +1,4 @@
+import os
 import SimCompanionCore
 import SwiftUI
 
@@ -47,6 +48,19 @@ struct DiagnosticsView: View {
             }
             .navigationTitle(Text("diagnostics.title"))
             .refreshable { facts = PlatformFactsProvider.collect() }
+            .onAppear { logRows() }
         }
+    }
+
+    /// Writes the rows to the device log with a stable `DIAG1` prefix, so DIAG-001 can be recorded
+    /// from the Mac when the screen cannot be captured. Values are OS/Bluetooth states and
+    /// capability keys only: no personal data.
+    private func logRows() {
+        let log = Logger(subsystem: "com.example.simcompanion.companion", category: "diagnostics")
+        log.notice("DIAG1 facts ios=\(facts.osMajor, privacy: .public).\(facts.osMinor, privacy: .public) bt_auth=\(facts.bluetoothAuthorization.rawValue, privacy: .public) bt_power=\(facts.bluetoothPowerState.rawValue, privacy: .public) simulator=\(facts.isSimulator, privacy: .public)")
+        for a in assessments {
+            log.notice("DIAG1 row \(a.id.wireName, privacy: .public) \(a.state.rawValue, privacy: .public) findings=\(a.findings.joined(separator: ","), privacy: .public)")
+        }
+        log.notice("DIAG1 rows=\(assessments.count, privacy: .public)")
     }
 }

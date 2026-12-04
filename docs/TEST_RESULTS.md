@@ -1,7 +1,7 @@
 # Test results (execution records only)
 
 Every entry is an actual run. Host = Claude Code cloud container, Ubuntu 24.04 x86_64
-(see docs/environment.md). No device results exist.
+(see docs/environment.md). Device results are marked with host M (owner's Mac) from 2026-12-04 on.
 
 ## 2026-12-03 — P00 host verification
 
@@ -113,10 +113,26 @@ in this commit. Device identifiers, serials and personal device names are not re
 | 53 | C | manual mutation check in throwaway `git worktree`s of d1cdc1a: K5 (`./gradlew :protocol:test --tests '*RecordLinkTest*'`) and S5 (`swift test --filter RecordLinkTests`) | d1cdc1a | Both mutants **compile** (`compileKotlin` ran; Swift "Build complete!") and **only** `rejectedRecordDoesNotDesyncTheSequence` fails (Kotlin: 8 run, 1 failed; Swift: 3 expectation failures — an LF1 error at the receiver and 1 record instead of 2). So K5/S5 are caught by the regression assertion, not by a compile error. A first draft of S5 had `\&` inside bash double quotes, which would have made the mutant fail to compile; fixed before any run |
 | 54 | C | `scripts/mutation-smoke.sh` | d1cdc1a | **13/13 mutations caught and reverted**, `main_tree_status_unchanged: true`, exit 0. New: K5 (Kotlin) and S5 (Swift) reintroduce the RecordLink sequence-desync bug. Record: `evidence/host/2026-12-04-d1cdc1a/mutation-smoke.json` |
 
+## 2026-12-04 (continued) — signed iOS install, GATT adapters, LT1 link test setup
+
+| # | Host | Command | Commit | Result |
+|---|------|---------|--------|--------|
+| 55 | M | `xcodebuild … -destination generic/platform=iOS DEVELOPMENT_TEAM=<owner's usual team> -allowProvisioningUpdates build` | 9a62168 | **BUILD SUCCEEDED** (exit 0). Xcode-managed signing: "Apple Development" identity of the owner's account and the team's wildcard "iOS Team Provisioning Profile". The Apple ID the owner added to Xcode resolved #44. The team id is passed on the command line only and is not recorded |
+| 56 | M | `xcrun devicectl device install app --device <wired iPhone> SimCompanion.app` | 9a62168 | **FAIL** (exit 1): "Error mounting image: 0xe800010f (kAMDMobileImageMounterPersonalizedBundleMissingVariantError)", variant DeveloperDiskImage, boardID 18, chipID 33120. CoreDevice mounts the developer disk image before it installs, so Xcode 26.4 cannot install on this iPhone either (R19) |
+| 57 | M | `HOMEBREW_NO_AUTO_UPDATE=1 brew install --dry-run ideviceinstaller` | — | "Would upgrade 12 dependencies" (openssl@4, cmake, libimobiledevice, libplist, …). **Not run**: it would change the owner's Homebrew packages |
+| 58 | M | `clang -O2 -Wall … scripts/mac/sc-ios-install.c -limobiledevice-1.0 -lplist-2.0` against the owner's existing Homebrew libimobiledevice 1.4.0_1 / libplist 2.8.0 (source sha256 `451cab56…ee29`); `sc-ios-install install SimCompanion-9a62168.ipa` (sha256 `c8cfd5f5…2ee7`, 1 494 467 bytes); `sc-ios-install verify com.example.simcompanion.companion.dev` | 9a62168 | Compiled without warnings. Install: AFC upload of 1 494 467 bytes, then installation_proxy statuses CreatingStagingDirectory … InstallComplete (100%), "Complete", exit 0. Verify: `com.example.simcompanion.companion.dev` 0.0.1 (1), ApplicationType User, SignerIdentity present. **First install of the signed iOS app on the iPhone.** The lockdown installation service needs no developer disk image. Launching still does, so the app is opened by hand on the phone. Nothing was installed on the Mac |
+| 59 | C | `swift test` (6.4.3); `./gradlew :protocol:test`; `scripts/build-android.sh development debug`; `:app:lintDevelopmentDebug`; `:app:compileDevelopmentDebugKotlin --rerun-tasks` | 91fc61f | Swift **55 tests in 10 suites** (new: `LinkProbeTests` 9 cases incl. MTU 20/182/512, `BoundedUnitQueueTests` 5) + Core 10. Kotlin `:protocol` **226 tests, 0 failures** (new: `BoundedUnitQueueTest` 5, `LinkEchoResponderTest` 3). APK BUILD SUCCESSFUL (35 592 034 bytes). Lint **0 errors**, 5 warnings (4 pre-existing; 1 new `PluralsCandidate` on the test-screen status string). No Kotlin compiler warnings |
+| 60 | M | signed device build as #55, then `sc-ios-install install` + `verify` | 91fc61f → a3a20d3 | 91fc61f: **FAIL** (exit 65), 4 errors "static property … is not concurrency-safe because non-'Sendable' type 'CBUUID'". Fixed in a3a20d3 (computed properties); the Mac copy was patched identically (`BLECentralTransport.swift` sha256 `47c253ee…`, equal on both sides). a3a20d3: **BUILD SUCCEEDED**, no warnings from project sources; ipa `e1bec547…` installed ("Complete") and verified |
+| 61 | M | `./gradlew --no-daemon :app:assembleDevelopmentDebug` (Android Studio JBR, owner's SDK); `adb install -r`; `pm grant … BLUETOOTH_ADVERTISE` / `BLUETOOTH_CONNECT`; `am start -W … --ez sc_link_test true`; `logcat -s SCLinkTest` | 91fc61f | BUILD SUCCESSFUL in 41 s, 48 tasks; APK 35 232 902 bytes, sha256 `c553c4fe…20d6`. Install Success; both permissions `granted=true`; Status ok, TotalTime 1 252 ms. Log: "start: GATT server, unauthenticated link test" (10:37:17.807), "advertising service" (10:37:18.518). **The GATT server opened and BLE advertising started on the gateway phone.** No central had connected when this was recorded |
+| 62 | M | a CoreBluetooth central built as a command-line tool on the Mac, run for 8 s | — | No state callback; `CBManager.authorization` = notDetermined. A command-line process here needs the owner to grant the macOS Bluetooth permission, so the Mac was **not** used as a stand-in central. The tool was deleted |
+| 63 | C | `scripts/test-protocol.sh` | 56ada88 | exit 0: vectors fresh, Swift codegen fresh, Swift 55 + 10 tests, Kotlin OK, differential 1 278 checks / 0 failures, selftest 3/3 detected |
+| 64 | C | `scripts/mutation-smoke.sh` | 56ada88 | **16/16 mutations caught and reverted**, `main_tree_status_unchanged: true`, exit 0. New: S6 (`LinkProbe` accepts an echo without comparing its bytes), S7 and K6 (`BoundedUnitQueue` byte limit not enforced). Record: `evidence/host/2026-12-04-56ada88/mutation-smoke.json` |
+| 65 | M | DiagnosticsView `DIAG1` log lines (patched identically on the Mac: sha256 `fe31ebe8…` on both sides); signed build; `sc-ios-install install` + `verify`; `scripts/mac/capture-lt1.sh 180` | a3a20d3 + this change | BUILD SUCCEEDED; ipa `451f17f9…` installed and verified. Capture running for 180 min: Android tag `SCLinkTest`; iPhone `SimCompanion` process lines with `LT1 ` / `DIAG1 ` only. Waiting for the app to be opened on the iPhone |
+
 ## Not executed (with reason)
-- iOS app on a real iPhone: Xcode has no Apple ID account signed in, so no development profile can be created (#44, D14).
-  Separately, Xcode 26.4's developer disk image cannot be mounted on the connected iPhone model (#39), which limits
-  debugging and launching from Xcode.
+- iOS app launch, DIAG-001 iOS rows and the LT1 device link test: the signed app is installed (#58, #60, #65), but
+  it cannot be launched from the Mac, because launching needs the developer disk image that Xcode 26.4 lacks for
+  this iPhone (#56, R19). It must be opened by hand on the iPhone. Debugging with Xcode stays impossible on this Mac.
 - SMS / call tests of any kind: no SIM in the gateway phone, and SMS/call code is not implemented (C01/C02).
 - LAB-001 H2–H4: need a live consenting call (no SIM in the gateway phone; the owner keeps it without a SIM for now).
 - E-MEDIA-0: needs the third handset / consenting remote line, plus C03 code.

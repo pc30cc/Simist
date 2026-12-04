@@ -1,0 +1,136 @@
+{
+ "format": "simcompanion-mutation-smoke",
+ "format_version": 1,
+ "commit": "56ada88a6ecf7e6760865d4be7f0c78ed99c8848",
+ "main_tree_status_unchanged": true,
+ "mutations": [
+  {
+   "id": "K1",
+   "file": "apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/EnvelopeReceiver.kt",
+   "suite": "kotlin_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "K2",
+   "file": "apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/EnvelopeReceiver.kt",
+   "suite": "kotlin_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "K3",
+   "file": "apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/EnvelopeReceiver.kt",
+   "suite": "kotlin_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "S1",
+   "file": "apps/ios/Sources/SimCompanionProtocol/EnvelopeReceiver.swift",
+   "suite": "swift_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "S2",
+   "file": "apps/ios/Sources/SimCompanionProtocol/EnvelopeReceiver.swift",
+   "suite": "swift_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "S3",
+   "file": "apps/ios/Sources/SimCompanionProtocol/EnvelopeReceiver.swift",
+   "suite": "swift_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "P1",
+   "file": "packages/test-vectors/generator/gen_envelope_vectors.py",
+   "suite": "vector_check",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "P2",
+   "file": "packages/test-vectors/generator/gen_envelope_vectors.py",
+   "suite": "vector_check",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "K4",
+   "file": "apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/VersionNegotiation.kt",
+   "suite": "kotlin_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "S4",
+   "file": "apps/ios/Sources/SimCompanionProtocol/VersionNegotiation.swift",
+   "suite": "swift_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "P3",
+   "file": "packages/test-vectors/generator/gen_negotiation_vectors.py",
+   "suite": "vector_check",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "K5",
+   "file": "apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/RecordLink.kt",
+   "suite": "kotlin_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "S5",
+   "file": "apps/ios/Sources/SimCompanionProtocol/RecordLink.swift",
+   "suite": "swift_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "S6",
+   "file": "apps/ios/Sources/SimCompanionProtocol/LinkProbe.swift",
+   "suite": "swift_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "S7",
+   "file": "apps/ios/Sources/SimCompanionProtocol/BoundedUnitQueue.swift",
+   "suite": "swift_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  },
+  {
+   "id": "K6",
+   "file": "apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/BoundedUnitQueue.kt",
+   "suite": "kotlin_suite",
+   "applied": true,
+   "caught": true,
+   "reverted": true
+  }
+ ]
+}
