@@ -6,7 +6,8 @@
   - B01 is accepted only for its bounded host-side parts (LF1, EV1 validation).
   - Hello/version negotiation (B01b, NV1) is implemented and host-tested in both languages (2026-12-04).
   - B02: **the owner accepted the design of ADR-0005 (`snow`) and ADR-0007 (one-time QR, 120 s, five attempts, code
-    confirmed on both phones) on 2026-12-04** (DECISIONS D15), as the design for further development, not as G1. The
+    confirmed on both phones) on 2026-12-04** (DECISIONS D15), as the design for further development, not as G1;
+    **revision 2 of ADR-0007 (owner, D16) drops the code comparison: QR only.** The
     spike runs end to end (2026-12-04): `packages/secure-session` (Rust wrapper over `snow` =0.10.3, XKpsk3 pairing,
     KK reconnect, fail-closed; TR #90), UniFFI 0.33.0 bindings for Kotlin (JNA) and Swift with the published vectors
     replayed through both (TR #91–#93), the Android `.so` (16 KB pages) and the iOS xcframework built on the Mac with
@@ -46,7 +47,17 @@
     **not G1 evidence**; the person-run pairing is, but G1 also needs the open items of the G1 row. The iPhone's
     reinstall run (TR #115, `EV-B02-IOSREINSTALL-1`): after an uninstall and install the old pairing was gone and a
     person paired again, but the log cannot tell whether the app or iOS removed the Keychain item; the owner asked that
-    the app do it and show it (D15), which is the next change.
+    the app do it and show it (D15).
+    **ADR-0007 revision 2 (owner, D16; 0b507cf):** no code to compare and no confirm button: each app stores the
+    pairing itself when the PAIRING session reaches READY (key confirmation on both sides); the gateway consumes its
+    window atomically, so of two PAIRINGs on one QR only the first can pair and a message 3 after the window closed is
+    refused and pins nothing; the debug confirm switches are removed from both apps. What revision 2 gives up (someone
+    who sees the QR within its 2 minutes and is in range can pair first; a substituted QR) is in ADR-0007. The iPhone
+    binds its Keychain record to a random install id in its own container (excluded from backups) and, once per launch,
+    deletes a record that is not this install's and logs it. Both apps are portrait only (8dec43f). Host-tested (TR
+    #116) and built on the Mac (TR #117); **not installed yet**: the rev-2 device runs (`lk1-qronly-run.sh` R0–R8,
+    `lk1-ios-reinstall-run.sh` J0–J6 with a person) wait for the owner. Installing it deletes the iPhone's current
+    pairing (written before the binding), so the phones must be paired once more.
   - B03: the host slices are implemented and host-tested (LK1 link state machine; `UnitTransport`/`RecordLink`
     data plane; `BoundedUnitQueue` backpressure; the LT1 link probe). The GATT adapters are implemented: the
     Android GATT server and the iOS central are built and installed, and the **LT1 link test PASSED on the two
@@ -107,7 +118,7 @@
 | **On real devices** (DEVICE_VERIFIED, transport only) | **LT1 BLE GATT link test PASS** between the iPhone19,7 and the SM-A185N: 3 runs (TR #66, #71), 13/13 steps each, ATT MTU 517 / 512-byte units, 90 031 bytes each way per run, records up to 65 536 B on all channels, byte-equal echoes in order (TR #66, `evidence/EV-B03-LT1-1.json`). **Unauthenticated, synthetic data: not G1 evidence.** The signed iOS app was installed through the lockdown installation service (#58) and opened by hand; it cannot be launched or debugged from this Mac (R19). Gateway in the background: foreground service keeps it unfrozen (#70); a background reconnect is not yet observed. DIAG-001 iOS: **FAIL** on first observation (stale Bluetooth state, #67), fixed build installed, re-check pending |
 | **Implemented and host-tested, new** | NV1 version negotiation (Kotlin + Swift): 25 golden vectors, property tests, mutation smoke. LK1 link lifecycle state machine (Kotlin + Swift): pure/deterministic, session-epoch anti-stale guard, 12 tests each + constants parity. `UnitTransport` + `RecordLink` LF1 data plane (Kotlin + Swift): 8 tests each over an in-memory loopback. Mutation smoke 13/13 (`packages/protocol/LINK.md`; TR #51–#54) |
 | **Lab measurement** | LAB-001 H1 PASS: the gateway phone's shell uid holds `CALL_AUDIO_INTERCEPTION` and `CAPTURE_AUDIO_OUTPUT`, and the telephony TX/RX audio paths exist (`evidence/EV-LAB-001-H1-android-1.json`). Grants only, no call tested |
-| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005**: candidate A, `snow` =0.10.3, design ACCEPTED by the owner 2026-12-04; the spike runs on the phones and passed all six device cases, TR #90–#105; PB1 pairing, stored keys and the pairing UI are built and run unattended on the phones, TR #102–#113, and a person paired the phones with them, TR #114 (ADR-0007, design ACCEPTED); the iPhone's reinstall run, TR #115; open: the app's own install binding on the iPhone, zeroization, CI builds and the licence review R22). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the LK1 driver over GATT with reconnect pacing and liveness is built and was run on the phones, unauthenticated
+| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005**: candidate A, `snow` =0.10.3, design ACCEPTED by the owner 2026-12-04; the spike runs on the phones and passed all six device cases, TR #90–#105; PB1 pairing, stored keys and the pairing UI are built and run unattended on the phones, TR #102–#113, and a person paired the phones with them, TR #114 (ADR-0007, design ACCEPTED); the iPhone's reinstall run, TR #115; the app's own install binding on the iPhone, QR-only pairing (ADR-0007 rev 2) and zeroization are built and host-tested, TR #116–#119; open: their device runs with the owner, CI builds and the licence review R22). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the LK1 driver over GATT with reconnect pacing and liveness is built and was run on the phones, unauthenticated
 (TR #82, #86); authentication (B02) and L2CAP CoC are pending). Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G1/G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 needs a consenting third line. LAB-001 needs D04 |
 
@@ -115,7 +126,7 @@
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
-| G1 | BLOCKED. The product pairing is built (PB1 QR, stored keys, pairing UI; TR #102–#113) and the authenticated link works between the real phones; **a person paired them** (camera scan, codes compared and confirmed, reconnect from stored trust after a restart; TR #114, `EV-B02-PAIRHUMAN-1`), and the gateway's stored key passed its reinstall/restore checks (TR #113). The owner accepted the design of ADR-0005 and ADR-0007 (2026-12-04, D15: design only, not G1); the iPhone reinstall run removed the old pairing (TR #115) but did not show that the app itself did it. G1 still misses: the app's own install binding on the iPhone and a second reinstall run that shows it (D15), and the remaining ADR-0005 items (2: the audit report read in full; 5: explicit close and zeroization). Automated runs with fixture keys or a debug auto-confirm are not G1 evidence |
+| G1 | BLOCKED. The product pairing is built (PB1 QR, stored keys, pairing UI; TR #102–#113) and the authenticated link works between the real phones; **a person paired them** with revision 1 (camera scan, codes compared and confirmed, reconnect from stored trust after a restart; TR #114, `EV-B02-PAIRHUMAN-1`), and the gateway's stored key passed its reinstall/restore checks (TR #113). The owner accepted the design of ADR-0005 and ADR-0007 (D15, design only, not G1) and asked for QR-only pairing (D16, ADR-0007 rev 2, host-tested and built: TR #116, #117). G1 still misses: **revision 2 on the phones** (a person pairs by the QR alone; the QA run R0–R8), **the second iPhone reinstall run** that shows the app's own install binding (J0–J6, with the owner), the backup / same-phone restore / new-phone transfer report (D15), and the owner's decision on the one ADR-0005 residual: `snow` itself does not wipe its key state (TOB-SNOW-8; item 5). ADR-0005 items 1, 2 and 5 are otherwise done on the host (TR #118, #119): the `snow =0.10.3` lock and the advisories rechecked, the Trail of Bits report and fix review read in full, zeroization of the wrapper's and the apps' own copies and an explicit close of each session; the QR's PSK is 32 bytes from `SecureRandom` on the gateway, new for each window, and a window refuses an all-zero source (tested). Automated runs with fixture keys or a debug auto-confirm are not G1 evidence |
 | G2-CONTROL | BLOCKED: C01/C02 not implemented; no SIM in the gateway phone |
 | G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call; third line missing |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented |
@@ -134,19 +145,21 @@
    - ADR-0005 and ADR-0007: design accepted (2026-12-04, D15). Nothing more to decide there now.
    - Keep both phones connected to the Mac. The screens were not locked or turned off (your instruction); a
      locked-screen / Doze run of the LK1 session needs your go-ahead.
-   - The second iPhone reinstall run (after the app's own install binding is built): I tell you when it is ready
-     and the steps; a few minutes at the phones (Bluetooth and camera prompts, one pairing). While you use the phones
-     by hand, no other test that changes the apps or keys runs (D15).
+   - **The revision 2 device run, with you (about 20 minutes):** both apps of f68ade2 (QR only, install binding, zeroization; TR #120) are built on the Mac and not
+     installed. When you say you are at the phones and free: I install them (this deletes the iPhone's current
+     pairing), run the automatic QR-only checks (R0–R8, about 12 minutes, no touching the phones), then the reinstall
+     run (J0–J6), in which you pair twice by scanning the QR (no code to compare) and allow the Bluetooth and camera
+     prompts after the reinstall. Until then nothing on the phones is changed (D15).
    - A SIM in the gateway phone, when you decide. Until then SMS/call/audio code is built and host-tested only.
 2. **Next tasks (BACKLOG "Plan"):**
-   - **B02 (owner's conditions, D15):** the iPhone app binds its stored pairing to the install itself (not relying
-     on the Keychain's default behaviour), logs it, and a second reinstall run shows it; backup, restore on the same
-     phone and transfer to a new phone reported separately; the exact `snow` lock checked; the full audit report;
-     dependency advisories; zeroization (item 5); the QR's PSK from the CSPRNG and the code used only for comparison,
-     checked in code and tests.
+   - **B02 (owner's conditions, D15/D16):** the revision 2 device runs with the owner (QR-only QA R0–R8, reinstall
+     run 2 J0–J6); backup, restore on the same phone and transfer to a new phone reported separately; the owner's
+     decision on the zeroization residual inside `snow` (ADR-0005 item 5). Done on the host: the `snow` lock and
+     advisories, the audit report, zeroization of our own copies, explicit close, the PSK from `SecureRandom` (TR #118,
+     #119).
    - **B02 pairing:** the
      companion's fallback from RECONNECT to PAIRING when the gateway lost its pin; a refusal signal so the companion
-     need not wait for its 5–15 s timeouts (R23); zeroization (item 5); JNA ABI trimming and R8 rules; the builds as CI jobs; read the full audit report (item 2).
+     need not wait for its 5–15 s timeouts (R23); JNA ABI trimming and R8 rules; the builds as CI jobs.
    - **B03 BLE link:** a locked-screen / Doze run and range check (B04, R20; needs the owner's go-ahead to lock the
      screens), then L2CAP CoC;
    - the LAB-001 helper probe (no call needed);
@@ -157,8 +170,10 @@
   - Swift in `/root/swift-6.4.3` and `/root/swift-6.3.3`;
   - the Android SDK in `/root/android-sdk`;
   - the Python venv in `build/differential`.
-- On the Mac: work only in `~/simist-work`. Fetch the source as a GitHub tarball of the pushed commit (the Mac's
-  git has no access to the private repo). Run builds with
+- On the Mac: work only in `~/simist-work`. The Mac's git has no access to the private repo; the source moves as an
+  earlier tarball plus `git diff OLD NEW -- apps scripts packages` sent as text (bzip2 + base64), `git apply`, and the
+  file-manifest hash checked against `git archive NEW` in the container (src-f68ade2: 742d3db tarball + p522.diff +
+  p0b5.diff + p56.diff + pf68.diff). Run builds with
   `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. Set `SC_SOURCE_COMMIT` for `build-ios.sh`.
 - iOS device: signed build with `DEVELOPMENT_TEAM=<owner's usual team> -allowProvisioningUpdates` (command line
   only), package `Payload/SimCompanion.app` as an .ipa, install with `~/simist-work/tools/sc-ios-install install`

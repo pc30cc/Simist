@@ -47,7 +47,8 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 - `scripts/doctor.sh` — host/toolchain/device report.
 - `scripts/test-protocol.sh` — vector freshness + Kotlin JVM + Swift package + differential tests.
 - `scripts/differential-test.sh` — official Python protobuf vs Kotlin vs Swift on the EV1 corpus.
-- `scripts/mutation-smoke.sh` — planted bugs in a temporary worktree; main tree never touched.
+- `scripts/mutation-smoke.sh` — planted bugs in a temporary worktree; main tree never touched. Run it from a clean
+  clone (`git clone . /tmp/x`) when editing the main tree meanwhile: its "main tree unchanged" check sees any edit.
 - `scripts/test-secure-session.sh` — Rust spike: `cargo test` (Noise vectors, negative tests) + `cargo deny check`.
 - `scripts/generate-secure-bindings.sh [--check]` — regenerate/verify the UniFFI Kotlin + Swift bindings.
 - `scripts/mac/build-secure-xcframework.sh [--test]` and `scripts/mac/build-secure-android.sh` — Mac only: the iOS
@@ -56,8 +57,13 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   `scripts/mac/lk1-pair-run.sh` — the PB1 pairing device run (fixture QR text, cases P1–P7); check it with
   `scripts/mac/lk1-pair-report.py LOG_DIR STAMP`. `scripts/mac/lk1-pairing-qa-run.sh` — QA-001/QA-002 through the
   apps' own pairing (stored keys, the QR read from the gateway's screen by `qr-decode.swift`, cases Q0–Q9); check it
-  with `scripts/mac/lk1-pairing-qa-report.py LOG_DIR STAMP`. `scripts/mac/lk1-pairing-human-run.sh` — prepares the
+  with `scripts/mac/lk1-pairing-qa-report.py LOG_DIR STAMP` (revision 1 builds, code comparison). For ADR-0007
+  revision 2 (QR only, 0b507cf and later): `scripts/mac/lk1-qronly-run.sh` (cases R0–R8, no confirm switch exists),
+  check with `scripts/mac/lk1-qronly-report.py LOG_DIR STAMP`. `scripts/mac/lk1-pairing-human-run.sh` — prepares the
   phones for a pairing by a person (camera scan, code comparison) and checks the stored pairing after a restart.
+  `scripts/mac/lk1-ios-reinstall-run.sh APP APK` — iPhone reinstall run 2 (J0–J6: update, a person pairs by QR,
+  uninstall/reinstall, the app's own install check; needs the owner), check with
+  `scripts/mac/lk1-ios-reinstall-report.py LOG_DIR STAMP`.
   `scripts/mac/lk1-auth-gate-run.sh` — no session without authentication unless a debug argument asks for it, and
   never on a phone with a pairing (cases U1–U4); check it with `scripts/mac/lk1-auth-gate-report.py LOG_DIR STAMP`.
   `scripts/mac/lk1-keystore-run.sh APK` — the gateway's stored record across a restart, a reinstall and a restore of an
