@@ -1,0 +1,55 @@
+{
+  "evidence_id": "EV-B02-PAIRQA-4",
+  "requirement_ids": [
+    "B02",
+    "QA-001",
+    "QA-002",
+    "ADR-0007 decisions 7-10 (PROPOSED)",
+    "packages/protocol/PAIRING.md sections 3, 6 and 8",
+    "packages/protocol/LINK.md 5.1 (close session)"
+  ],
+  "status": "PASS (10 of 10 cases, Q0-Q9, with lk1-pairing-qa-report.py at 4f39ade). The same cases as EV-B02-PAIRQA-3 on 742d3db, plus Q9: after both phones were unpaired, the relaunched iPhone app started no session at all ('LK1 not started: pairing REVOKED'), and the gateway saw no handshake until the capture ended 30 s later (the unpaired iPhone of 7ef7708 had offered an unauthenticated session instead, TEST_RESULTS #108). The session-close fix held again (Q3, Q6, Q9). NOT G1 evidence.",
+  "scope_warning": "Debug builds of both apps, driven by debug-only intent extras and launch arguments (open, scan, auto-confirm, reject, cancel, unpair, allow screenshots). The QR text was read from the gateway's screen by the Mac (screenshot, Vision) and handed to the iPhone as a launch argument, not scanned by its camera; codes were confirmed automatically. ADR-0005 and ADR-0007 are PROPOSED. Not G1 evidence.",
+  "source_commits": {
+    "ios": "742d3db (tarball sha256 b66521114c8aafdee399801295ab6637b50b7e27c30bcf2c653b48bf1a9b6061; SimCompanion.debug.dylib sha256 b0f20957b8b4808c7180f6567e7beb5d6813845a84ed72989d6431d740cba6c2, codesign --verify exit 0, installed with devicectl exit 0)",
+    "android": "742d3db (APK sha256 f51d03aba2cdac6ce0daa54ce46c9341701334f224787d3ee9db82df0f30e43c, byte-identical to the 3fb2653 APK: 742d3db changes no Android code; zipalign -P 16 exit 0, adb install -r exit 0)",
+    "scripts": "capture-lt1.sh b2cceaf; lk1-pairing-qa-run.sh of 742d3db (sha256 prefix ec1cdd65, cases Q0-Q9) and qr-decode.swift of 879b48d (f8d86117), run exit 0; pairqa-report.json made in the container by lk1-pairing-qa-report.py at 4f39ade from the files below"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 17:38:15 to 17:49:20 (device and Mac clocks)",
+  "procedure": "Mac orchestrator after QA3 (EV-B02-PAIRQA-3): build of 742d3db with the steps of TEST_RESULTS #103, installs only after every step passed; capture-lt1.sh 15 (stamp 20261204-173815); lk1-pairing-qa-run.sh, cases Q0-Q9 as in its header. Screens never locked (isKeyguardShowing=false at 17:38:23.047 and 17:49:11.640; KEYCODE_WAKEUP never needed).",
+  "observed": {
+    "start_state": "Both phones were still paired from QA3's Q8; Q0's gateway unpair (PAIRED -> REVOKED 17:38:27.201) and Q1's iPhone unpair argument (PAIRED -> REVOKED 17:39:01.544) cleared that first.",
+    "Q0_flag_secure": "PASS. Window opened 17:38:27.204 without the debug screenshot switch; three reads of the gateway's screen failed (rc 1, 0 characters); Cancel PENDING_LOCAL_CONSENT -> UNPAIRED (ERASE_ATTEMPT) 17:38:45.311; no session.",
+    "qr_reads": "5 of 5 on the first try (Q1, Q4, Q5, Q6, Q7), 124 characters each; the text was never logged; each screenshot was deleted right after decoding.",
+    "Q1_pair": "PASS. Window 17:38:54.404; PAIRING as responder 17:39:03.211, window CONSUMED, key confirmation, READY authenticated 17:39:03.376; code 979172 on both phones (gateway 17:39:03.374, iPhone 17:39:03.360); both VERIFYING_PEER -> PAIRED (PERSIST_PEER).",
+    "Q2_restart": "PASS. Both from the stored trust in PAIRED; RECONNECT to READY (gateway 17:39:47.311 with the previous iPhone process, 17:39:51.428 with the relaunched app; iPhone 1879 ms after its start); no PAIRING, no code.",
+    "Q3_unpair": "PASS. Gateway 17:40:29.773 'pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)' and 'session closed by this side'; iPhone 'peer closed: shutdown' 17:40:29.813; last Pong 17:40:27.443, none after. RECONNECTs refused 'no keys for it' (17:40:31.989, 17:40:50.354, 17:41:10.209, and 6 more during Q4 until the iPhone app was relaunched with its unpair argument).",
+    "Q4_expired": "PASS. Window 17:41:18.777; PENDING_LOCAL_CONSENT -> EXPIRED_PAIRING_ATTEMPT (ERASE_ATTEMPT) 17:43:18.831 (120.05 s); the stale QR refused 'cannot run PAIRING: no pairing window' (17:43:32.658, 17:43:50.480, 17:44:08.658).",
+    "Q5_wrong_qr_and_cancel": "PASS. New window 17:44:11.109; the stale QR of Q4 refused 'noise Rejected' twice (17:44:26.280, 17:44:43.922); Cancel PENDING_LOCAL_CONSENT -> UNPAIRED (ERASE_ATTEMPT) 17:44:48.817; the cancelled window's QR refused 'no pairing window' (17:45:01.427, 17:45:19.338).",
+    "Q6_codes_differ": "PASS. Window 17:45:27.516; PAIRING READY authenticated 17:45:37.016, code 852197 on both phones; the iPhone auto-confirmed (PAIRED 17:45:37.093), the gateway waited; 'Codes differ' on the gateway 17:46:05.196: VERIFYING_PEER -> UNPAIRED (FORGET_PEER, CLOSE_SESSION) and 'session closed by this side'; iPhone 'peer closed: shutdown' 17:46:05.249; last Pong 17:46:02.760, none after; RECONNECTs refused (17:46:07.365, 17:46:25.458, 17:46:44.925).",
+    "Q7_pair_again": "PASS. The iPhone's one-sided pairing of Q6 cleared by its unpair argument (17:46:53.031); code 289054 on both phones (gateway 17:46:54.749, iPhone 17:46:54.730); both PAIRED (PERSIST_PEER).",
+    "Q8_restart": "PASS. Both from stored trust PAIRED; RECONNECT READY (gateway 17:47:39.448 with the previous iPhone process, 17:47:43.106 with the relaunched app; iPhone 2139 ms after its start).",
+    "Q9_unpaired_iphone_starts_nothing": "PASS. Gateway Unpair 17:48:21.186 ('session closed by this side', 'pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)'); iPhone 'peer closed: shutdown' 17:48:21.245; last Pong 17:48:19.173; RECONNECTs refused (17:48:23.269, 17:48:41.452, the old process). The iPhone app relaunched with its unpair argument and no scan: 'pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)' then 'LK1 not started: pairing REVOKED; scan the Android phone's pairing code (no session without authentication)' at 17:48:41.762, and no session start, handshake or READY after it. The gateway kept advertising (DISCOVERING, timeout and restart at 17:49:12.5) and logged no handshake, no 'unknown mode' refusal and no READY until the capture ended. The phones were left unpaired.",
+    "pongs": "40 Pong round trips on the iPhone during the run, rtt 46.2-103.6 ms, median 80.6 ms.",
+    "unauthenticated": "No unauthenticated session in any case.",
+    "leak_check": "0 occurrences of QR text in the capture and action logs (5 QR texts read)."
+  },
+  "limitations": [
+    "QR read by the Mac from a screenshot, not by the iPhone's camera; codes confirmed by debug switches. The pairing by a person has not been performed (TEST_RESULTS #108).",
+    "Q9 covers the iPhone with a pairing that cannot authenticate (REVOKED). An iPhone that never paired (state UNPAIRED, no stored record) still offers the unauthenticated development session; an explicit opt-in for it is open (BACKLOG B02).",
+    "Device clocks are not synchronised with each other (about +-0.1 s).",
+    "One run; USB power, screens on (owner's instruction)."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-PAIRQA-4/android-logcat.txt (sha256 c1466e168afcb8a48f5856d3a5fcc22d0b7489590d5d3e030aecfe06a5c62fc9; SCLinkTest lines 17:38:27-17:49:12, 560 lines, no repeated line)",
+    "evidence/EV-B02-PAIRQA-4/capture-status.txt (sha256 ea9e20d521f43ca65cffae36f5362d562937019c207a20092e70406e96c9980d)",
+    "evidence/EV-B02-PAIRQA-4/ios-syslog.txt (sha256 b1c26a5930281b684597d630a332c728d456fda3c052185d877910cc7f25e956; 738 lines; host and process names removed)",
+    "evidence/EV-B02-PAIRQA-4/mac-pairqa-actions.txt (sha256 6eb7bd2986fc867bf4100b5c51f548a7f03da0aa60cb561a743493275926bbbc)",
+    "evidence/EV-B02-PAIRQA-4/pairqa-report.json (sha256 d047c1b47e36bfe2c75531081eed50318e074eb74cbf5b64f54605325a5aa730; PASS: Q0-Q9)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 5cfa2b26909f1e6fb2b6b5c2e57f05b9bc7f016fb6f225147bfe77f536eff0b1 on both sides); the four log files are byte-identical to the Mac's excerpts.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids, key material or QR text (scanned for 32+ hex digit runs, MAC-address and UUID patterns, 'SCPB:' followed by base32, home paths and user names: none). No screenshot was kept.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}

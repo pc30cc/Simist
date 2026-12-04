@@ -45,6 +45,8 @@ Device records so far:
 - `EV-B02-PAIRQA-3.json` (the same with Q0 on 3fb2653: 9 of 9 PASS; after the unpair and the rejected code the
   gateway closed its session at once and the iPhone had no Pong after the Close; the pairing screen could not be read
   from a screenshot, FLAG_SECURE).
+- `EV-B02-PAIRQA-4.json` (the same with Q9 on 742d3db: 10 of 10 PASS; an iPhone whose pairing was revoked starts no
+  session at all, and the gateway sees no handshake, where 7ef7708 offered an unauthenticated one).
 
 None of these is G1/G2 evidence.
 
