@@ -42,7 +42,7 @@ final class CentralLinkPort: LinkPort {
         if let old = current {
             // A new discovery replaces any earlier attempt.
             current = nil
-            DispatchQueue.main.async { old.stop() }
+            later { old.stop() }
         }
         connected = false
         let t = BLECentralTransport()
@@ -60,7 +60,7 @@ final class CentralLinkPort: LinkPort {
         switch t.phase {
         case .idle, .waitingForBluetooth, .scanning, .poweredOff:
             current = nil
-            DispatchQueue.main.async { t.stop() }
+            later { t.stop() }
         default:
             break
         }
@@ -74,11 +74,17 @@ final class CentralLinkPort: LinkPort {
         current = nil
         connected = false
         // Outside the CoreBluetooth callback that may have led here.
-        DispatchQueue.main.async { t.stop() }
+        later { t.stop() }
     }
 
     func eraseTrust() {
         onLine?("revoke: no pairing material is stored by this development session")
+    }
+
+    /// Runs `work` on the main queue after the current callback returns.
+    private func later(_ work: @escaping () -> Void) {
+        let task = MainQueueTask(work)
+        DispatchQueue.main.async { task.run() }
     }
 
     private func phase(_ p: BLECentralTransport.Phase, _ detail: String?, of t: BLECentralTransport) {

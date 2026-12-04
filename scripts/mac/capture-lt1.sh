@@ -1,7 +1,7 @@
 #!/bin/zsh
-# Capture LT1 link-test and DIAG1 diagnostics lines from both phones for at most $1 minutes
+# Capture LT1/LK1 link-test and DIAG1 diagnostics lines from both phones for at most $1 minutes
 # (default 90). Android: logcat tag SCLinkTest only. iPhone: lines of the SimCompanion process
-# that contain "LT1 " or "DIAG1 " only; everything else (other processes, framework logs, and the
+# that contain "LT1 ", "LK1 " or "DIAG1 " only; everything else (other processes, framework logs, and the
 # relay's own header, which names the device) is dropped before anything is written.
 #
 # The iPhone relay is watched: on 2026-12-04 a long-running `idevicesyslog -p SimCompanion` kept
@@ -49,7 +49,7 @@ WD_ANDROID=$!
   while (( SECONDS < END )); do
     date +%s > $HB
     idevicesyslog --no-colors -x 2>/dev/null | awk -v out="$IOS_LOG" -v hb="$HB" '
-      / SimCompanion\(/ && /(LT1|DIAG1) / { print >> out; fflush(out) }
+      / SimCompanion\(/ && /(LT1|LK1|DIAG1) / { print >> out; fflush(out) }
       NR % 500 == 0 { system("date +%s > " hb) }' &
     while (( SECONDS < END )); do
       sleep 10
