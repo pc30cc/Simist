@@ -1,0 +1,584 @@
+package com.example.simcompanion.protocol
+
+import com.example.simcompanion.protocol.v1.CapabilityId
+import com.example.simcompanion.protocol.v1.CapabilityReport
+import com.example.simcompanion.protocol.v1.CapabilityState
+import com.example.simcompanion.protocol.v1.Channel
+import com.example.simcompanion.protocol.v1.CloseReason
+import com.example.simcompanion.protocol.v1.Direction
+import com.example.simcompanion.protocol.v1.Envelope
+import com.example.simcompanion.protocol.v1.Heartbeat
+import com.example.simcompanion.protocol.v1.Hello
+import com.example.simcompanion.protocol.v1.PeerRole
+import com.example.simcompanion.protocol.v1.Ping
+import com.example.simcompanion.protocol.v1.Ready
+import com.google.protobuf.ByteString
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.random.Random
+
+/** LK1 driver (LINK.md sections 5 and 9) over an in-memory transport with a virtual clock. */
+class LinkDriverTest {
+
+    // ---- Virtual clock ----
+
+    private class FakeClock : LinkClock {
+        private class Entry(val due: Long, val order: Int, val task: () -> Unit) { var cancelled = false }
+
+        var now = 0L
+        private var order = 0
+        private val entries = mutableListOf<Entry>()
+
+        override fun nowMs() = now
+        override fun schedule(delayMs: Long, task: () -> Unit): LinkTimer {
+            val e = Entry(now + delayMs, order++, task)
+            entries += e
+            return LinkTimer { e.cancelled = true }
+        }
+
+        /** Run every timer due within [ms], in time order, calling [between] after each. */
+        fun advance(ms: Long, between: () -> Unit = {}) {
+            val end = now + ms
+            while (true) {
+                val next = entries.filter { !it.cancelled && it.due <= end }
+                    .minWithOrNull(compareBy<Entry>({ it.due }, { it.order })) ?: break
+                entries.remove(next)
+                now = next.due
+                next.task()
+                between()
+            }
+            now = end
+        }
+    }
+
+    // ---- In-memory link: units are delivered when the test pumps the network ----
+
+    private class Net {
+        val pending = ArrayDeque<() -> Unit>()
+        fun pump() {
+            var guard = 0
+            while (pending.isNotEmpty()) {
+                check(++guard < 100_000) { "network did not settle" }
+                pending.removeFirst().invoke()
+            }
+        }
+    }
+
+    private class PipeEnd(private val net: Net, override val maxUnitBytes: Int = 182) : UnitTransport {
+        lateinit var peer: PipeEnd
+        private var handler: ((ByteArray) -> Unit)? = null
+        var closed = false
+        val sentUnits = mutableListOf<ByteArray>()
+
+        override fun send(unit: ByteArray) {
+            check(!closed) { "send on a closed transport" }
+            sentUnits += unit
+            val p = peer
+            net.pending.addLast { if (!p.closed) p.handler?.invoke(unit) }
+        }
+
+        override fun onReceive(handler: (ByteArray) -> Unit) { this.handler = handler }
+        override fun close() { closed = true }
+    }
+
+    private class Recorder : LinkDriver.Listener {
+        val states = mutableListOf<LinkState>()
+        val indications = mutableListOf<LinkIndication?>()
+        var ready: NegotiationOutcome.Agreed? = null
+        var readyCount = 0
+        var peerCapabilities: List<CapabilityReport> = emptyList()
+        var authenticated: Boolean? = null
+        val envelopes = mutableListOf<Envelope>()
+        val diagnostics = mutableListOf<String>()
+
+        override fun onStatus(state: LinkState, indication: LinkIndication?) { states += state; indications += indication }
+        override fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {
+            ready = agreed; readyCount++; this.peerCapabilities = peerCapabilities; this.authenticated = authenticated
+        }
+        override fun onEnvelope(envelope: Envelope) { envelopes += envelope }
+        override fun onDiagnostic(line: String) { diagnostics += line }
+    }
+
+    /** Gateway (peripheral) and companion (central) drivers over one simulated BLE world. */
+    private class World(seed: Int = 7) {
+        val clock = FakeClock()
+        val net = Net()
+        var advertising = false
+        var scanning = false
+        var reportedThisScan = false
+        var reachable = true
+        var gwEnd: PipeEnd? = null
+        var coEnd: PipeEnd? = null
+        var advertiseStarts = 0
+        var connects = 0
+        var gwErased = 0
+        val gwRec = Recorder()
+        val coRec = Recorder()
+
+        val gwPort = object : LinkPort {
+            override fun startDiscovery() { advertising = true; advertiseStarts++ }
+            override fun stopDiscovery() { advertising = false }
+            override fun openConnection() {}
+            override fun closeConnection() { breakLink(fromGateway = true) }
+            override fun eraseTrust() { gwErased++ }
+        }
+        val coPort = object : LinkPort {
+            override fun startDiscovery() { scanning = true; reportedThisScan = false }
+            override fun stopDiscovery() { scanning = false }
+            override fun openConnection() { net.pending.addLast { connect() } }
+            override fun closeConnection() { breakLink(fromGateway = false) }
+            override fun eraseTrust() {}
+        }
+
+        val gwCaps = listOf(
+            CapabilityReport.newBuilder().setId(CapabilityId.CAPABILITY_ID_LOCAL_TRANSPORT)
+                .setState(CapabilityState.CAPABILITY_STATE_PREREQUISITES_PRESENT).build(),
+        )
+        val gateway = LinkDriver(
+            PeerRole.PEER_ROLE_ANDROID_GATEWAY, gwPort, clock, DevelopmentNoAuthentication, "0.1.0 (1)",
+            capabilities = { gwCaps }, random = Random(seed), restartDiscoveryWhenIdle = true, listener = gwRec,
+        )
+        val companion = LinkDriver(
+            PeerRole.PEER_ROLE_IOS_COMPANION, coPort, clock, DevelopmentNoAuthentication, "0.1.0 (1)",
+            random = Random(seed + 1), listener = coRec,
+        )
+
+        private fun connect() {
+            connects++
+            if (!reachable || !advertising) {
+                companion.onConnectFailed()
+                return
+            }
+            val g = PipeEnd(net)
+            val c = PipeEnd(net)
+            g.peer = c
+            c.peer = g
+            gwEnd = g
+            coEnd = c
+            // The peripheral learns of the central when it subscribes, just before the central is told.
+            gateway.onConnected(g)
+            companion.onConnected(c)
+        }
+
+        fun breakLink(fromGateway: Boolean) {
+            val g = gwEnd ?: return
+            val c = coEnd ?: return
+            gwEnd = null
+            coEnd = null
+            if (fromGateway) {
+                net.pending.addLast { companion.onLinkLost(c) }
+            } else {
+                net.pending.addLast { gateway.onLinkLost(g) }
+            }
+        }
+
+        /** The radio drops the connection: both sides are told. */
+        fun radioLoss() {
+            val g = gwEnd ?: return
+            val c = coEnd ?: return
+            gwEnd = null
+            coEnd = null
+            g.close()
+            c.close()
+            gateway.onLinkLost(g)
+            companion.onLinkLost(c)
+        }
+
+        /** Deliver everything in flight, and let the scanner see an advertising gateway. */
+        fun settle() {
+            var guard = 0
+            while (true) {
+                check(++guard < 10_000) { "world did not settle" }
+                net.pump()
+                if (scanning && advertising && reachable && !reportedThisScan && gwEnd == null) {
+                    reportedThisScan = true
+                    companion.onPeerFound()
+                    continue
+                }
+                if (net.pending.isEmpty()) return
+            }
+        }
+
+        fun advance(ms: Long) = clock.advance(ms) { settle() }
+    }
+
+    private fun readyWorld(): World {
+        val w = World()
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(LinkState.READY, w.companion.state)
+        return w
+    }
+
+    // ---- Lifecycle ----
+
+    @Test
+    fun bothRolesReachReadyThroughNv1() {
+        val w = readyWorld()
+        assertEquals(
+            listOf(LinkState.DISCOVERING, LinkState.CONNECTING, LinkState.AUTHENTICATING, LinkState.NEGOTIATING, LinkState.READY),
+            w.coRec.states,
+        )
+        assertEquals(
+            listOf(LinkState.DISCOVERING, LinkState.CONNECTING, LinkState.AUTHENTICATING, LinkState.NEGOTIATING, LinkState.READY),
+            w.gwRec.states,
+        )
+        val agreed = w.coRec.ready!!
+        assertEquals(1u, agreed.major)
+        assertEquals(0u, agreed.minor)
+        assertEquals(ProtocolLimits.MAX_RECORD_BYTES.toUInt(), agreed.sendMaxRecordBytes)
+        assertEquals(w.gwCaps, w.coRec.peerCapabilities, "the companion received the gateway's capabilities")
+        assertEquals(false, w.coRec.authenticated, "DevelopmentNoAuthentication is never an authenticated session")
+        assertEquals(false, w.gwRec.authenticated)
+        assertTrue(w.coRec.diagnostics.any { "UNAUTHENTICATED" in it })
+        assertFalse(w.advertising, "the gateway stops advertising once a central is connected")
+        assertFalse(w.scanning)
+    }
+
+    @Test
+    fun readyCarriesApplicationEnvelopesAndAnswersPing() {
+        val w = readyWorld()
+        assertTrue(w.companion.send(LinkFraming.Channel.CONTROL) { it.setHeartbeat(Heartbeat.newBuilder().setSentSessionMs(5)) })
+        assertTrue(w.companion.send(LinkFraming.Channel.CONTROL) { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("n1"))) })
+        w.settle()
+        assertEquals(listOf(Envelope.BodyCase.HEARTBEAT), w.gwRec.envelopes.map { it.bodyCase }, "Ping is answered by the driver, not the app")
+        val pong = w.coRec.envelopes.single()
+        assertEquals(Envelope.BodyCase.PONG, pong.bodyCase)
+        assertEquals("n1", pong.pong.nonce.toStringUtf8())
+        assertEquals(Direction.DIRECTION_GATEWAY_TO_COMPANION, pong.direction)
+        // Hello, Capabilities, Ready, then Pong: the fourth envelope from the gateway in this session.
+        assertEquals(4L, pong.sequence)
+    }
+
+    @Test
+    fun manyPingsAreAnsweredInOrderAndBulkBodiesAreRefusedPerMessage() {
+        val w = readyWorld()
+        repeat(50) { i ->
+            assertTrue(w.companion.send(LinkFraming.Channel.CONTROL) { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("n$i"))) })
+        }
+        w.settle()
+        assertEquals((0 until 50).map { "n$it" }, w.coRec.envelopes.map { it.pong.nonce.toStringUtf8() })
+        // EV1 v1 defines no body for the BULK channel: rejected per message (BODY_NOT_ALLOWED), session kept.
+        assertTrue(w.companion.send(LinkFraming.Channel.BULK) { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("b"))) })
+        w.settle()
+        assertEquals(50, w.coRec.envelopes.size)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertTrue(w.gwRec.diagnostics.any { "BODY_NOT_ALLOWED" in it })
+    }
+
+    @Test
+    fun sendBeforeReadyIsRefused() {
+        val w = World()
+        assertFalse(w.companion.send(LinkFraming.Channel.CONTROL) { it.setHeartbeat(Heartbeat.getDefaultInstance()) })
+    }
+
+    @Test
+    fun radioLossReconnectsWithAFreshSession() {
+        val w = readyWorld()
+        w.radioLoss()
+        assertEquals(LinkState.RECONNECTING, w.companion.state)
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+        // First attempt: 500 ms +/- 25 %, then scan, connect, handshake, NV1.
+        w.advance(1_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(2, w.coRec.readyCount)
+        assertEquals(2, w.gwRec.readyCount)
+        // Sequence numbers restart with the new session, so a fresh EV1 receiver accepts them.
+        assertTrue(w.companion.send(LinkFraming.Channel.CONTROL) { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("x"))) })
+        w.settle()
+        assertEquals(4L, w.coRec.envelopes.last().sequence)
+    }
+
+    @Test
+    fun gatewayUserDisconnectStopsTheCompanion() {
+        val w = readyWorld()
+        w.gateway.stop()
+        w.settle()
+        // stop() sends Close(USER_DISCONNECT) first, so the companion stops too; a local stop is never undone.
+        assertEquals(LinkState.DISCONNECTED, w.companion.state)
+        assertEquals(LinkState.DISCONNECTED, w.gateway.state)
+        assertFalse(w.advertising)
+    }
+
+    @Test
+    fun companionUserDisconnectLeavesTheGatewayAdvertising() {
+        val w = readyWorld()
+        w.companion.stop()
+        w.settle()
+        assertEquals(LinkState.DISCONNECTED, w.companion.state)
+        assertEquals(LinkState.DISCOVERING, w.gateway.state)
+        assertTrue(w.advertising)
+        assertTrue(w.gwRec.diagnostics.any { "CLOSE_REASON_USER_DISCONNECT" in it })
+    }
+
+    @Test
+    fun reconnectGivesUpAfterSixAttemptsAndTheGatewayKeepsWaiting() {
+        val w = readyWorld()
+        w.reachable = false
+        w.radioLoss()
+        // Worst case: six attempts of backoff (<= 16 s * 1.25) plus a 10 s attempt window each.
+        w.advance(6 * (20_000 + 10_000).toLong())
+        assertEquals(LinkState.DISCONNECTED, w.companion.state)
+        val tries = w.coRec.diagnostics.count { it.startsWith("reconnect attempt") && it.contains(" in ") }
+        assertEquals(LinkPolicy.RECONNECT_MAX_ATTEMPTS, tries)
+        assertTrue(w.gwRec.states.contains(LinkState.DISCONNECTED))
+        assertEquals(LinkState.DISCOVERING, w.gateway.state, "restartDiscoveryWhenIdle re-advertises after exhaustion")
+        // The companion's user starts again once the gateway is back.
+        w.reachable = true
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+    }
+
+    @Test
+    fun discoveryTimeoutStopsTheCompanionButNotTheGateway() {
+        val w = World()
+        w.companion.start()
+        w.advance(LinkPolicy.DISCOVERY_TIMEOUT_MS.toLong())
+        assertEquals(LinkState.DISCONNECTED, w.companion.state)
+        assertFalse(w.scanning)
+
+        w.gateway.start()
+        w.advance(LinkPolicy.DISCOVERY_TIMEOUT_MS.toLong() * 3)
+        assertEquals(LinkState.DISCOVERING, w.gateway.state)
+        assertEquals(4, w.advertiseStarts, "advertising restarts after each discovery timeout")
+    }
+
+    @Test
+    fun staleLinkLossFromAnOlderConnectionIsIgnored() {
+        val w = readyWorld()
+        val old = w.coEnd!!
+        w.radioLoss()
+        w.advance(1_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        w.companion.onLinkLost(old)
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        assertTrue(w.coRec.diagnostics.any { "superseded" in it })
+    }
+
+    @Test
+    fun revokeErasesTrustAndIsTerminal() {
+        val w = readyWorld()
+        w.gateway.revoke()
+        w.settle()
+        assertEquals(LinkState.REVOKED, w.gateway.state)
+        assertEquals(1, w.gwErased)
+        assertEquals(LinkState.RECONNECTING, w.companion.state, "the companion only sees the link drop")
+    }
+
+    // ---- NV1 and EV1 failures against a scripted peer ----
+
+    /** A gateway driver connected to a scripted companion that speaks raw records. */
+    private class Scripted {
+        val clock = FakeClock()
+        val net = Net()
+        val rec = Recorder()
+        var closes = 0
+        val port = object : LinkPort {
+            override fun startDiscovery() {}
+            override fun stopDiscovery() {}
+            override fun openConnection() {}
+            override fun closeConnection() { closes++ }
+            override fun eraseTrust() {}
+        }
+        val driver = LinkDriver(
+            PeerRole.PEER_ROLE_ANDROID_GATEWAY, port, clock, DevelopmentNoAuthentication, "0.1.0 (1)",
+            random = Random(3), listener = rec,
+        )
+        val g = PipeEnd(net)
+        val c = PipeEnd(net)
+        val peer: RecordLink
+        val received = mutableListOf<Envelope>()
+        private var seq = 0L
+
+        init {
+            g.peer = c
+            c.peer = g
+            peer = RecordLink(c)
+            peer.onRecord = { _, bytes -> received += Envelope.parseFrom(bytes) }
+            driver.start()
+            driver.onConnected(g)
+            net.pump()
+        }
+
+        fun send(fill: (Envelope.Builder) -> Unit) {
+            val b = Envelope.newBuilder()
+                .setProtocolMajor(1)
+                .setMessageId(ByteString.copyFrom(Random(seq.toInt()).nextBytes(16)))
+                .setSessionId(ByteString.copyFrom(DevelopmentNoAuthentication.SESSION_ID))
+                .setDirection(Direction.DIRECTION_COMPANION_TO_GATEWAY)
+                .setChannel(Channel.CHANNEL_CONTROL)
+                .setSequence(++seq)
+            fill(b)
+            peer.send(LinkFraming.Channel.CONTROL, b.build().toByteArray())
+            net.pump()
+        }
+
+        fun hello(min: Int = 1, max: Int = 1, minor: Int = 0) = send {
+            it.setHello(
+                Hello.newBuilder().setRole(PeerRole.PEER_ROLE_IOS_COMPANION).setMinProtocolMajor(min)
+                    .setMaxProtocolMajor(max).setMaxProtocolMinor(minor).setAppVersion("9.9").setMaxRecordBytes(4096),
+            )
+        }
+    }
+
+    @Test
+    fun gatewaySendsHelloFirstWithItsOffer() {
+        val s = Scripted()
+        assertEquals(LinkState.NEGOTIATING, s.driver.state)
+        val hello = s.received.single()
+        assertEquals(Envelope.BodyCase.HELLO, hello.bodyCase)
+        assertEquals(1L, hello.sequence)
+        assertEquals(PeerRole.PEER_ROLE_ANDROID_GATEWAY, hello.hello.role)
+        assertEquals(ProtocolLimits.MAX_RECORD_BYTES, hello.hello.maxRecordBytes)
+        assertEquals("0.1.0 (1)", hello.hello.appVersion)
+        assertEquals(ByteString.copyFrom(DevelopmentNoAuthentication.SESSION_ID), hello.sessionId)
+    }
+
+    @Test
+    fun agreedLimitIsThePeersReceiveLimit() {
+        val s = Scripted()
+        s.hello()
+        s.send { it.setReady(Ready.getDefaultInstance()) }
+        assertEquals(LinkState.READY, s.driver.state)
+        assertEquals(4096u, s.rec.ready!!.sendMaxRecordBytes)
+        assertEquals(
+            listOf(Envelope.BodyCase.HELLO, Envelope.BodyCase.CAPABILITIES, Envelope.BodyCase.READY),
+            s.received.map { it.bodyCase },
+        )
+        // A record above the peer's 4096-byte limit is refused locally and nothing is sent.
+        val before = s.received.size
+        val big = ByteString.copyFrom(ByteArray(5_000))
+        assertFalse(s.driver.send(LinkFraming.Channel.CONTROL) { it.setPing(Ping.newBuilder().setNonce(big)) })
+        s.net.pump()
+        assertEquals(before, s.received.size)
+        assertTrue(s.rec.diagnostics.any { "exceeds the peer's limit of 4096 B" in it })
+    }
+
+    @Test
+    fun incompatibleMajorIsClosedWithProtocolError() {
+        val s = Scripted()
+        s.hello(min = 2, max = 2)
+        assertEquals(LinkState.DISCONNECTED, s.driver.state)
+        val close = s.received.last()
+        assertEquals(Envelope.BodyCase.CLOSE, close.bodyCase)
+        assertEquals(CloseReason.CLOSE_REASON_PROTOCOL_ERROR, close.close.reason)
+        assertTrue(s.rec.diagnostics.any { "NV1 rejected: LOCAL_TOO_OLD" in it })
+        assertTrue(s.g.closed)
+    }
+
+    @Test
+    fun readyBeforeHelloIsAProtocolFailure() {
+        val s = Scripted()
+        s.send { it.setReady(Ready.getDefaultInstance()) }
+        assertEquals(LinkState.DISCONNECTED, s.driver.state)
+        assertEquals(CloseReason.CLOSE_REASON_PROTOCOL_ERROR, s.received.last().close.reason)
+    }
+
+    @Test
+    fun applicationMessageBeforeReadyIsAProtocolFailure() {
+        val s = Scripted()
+        s.hello()
+        s.send { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("p"))) }
+        assertEquals(LinkState.DISCONNECTED, s.driver.state)
+    }
+
+    @Test
+    fun ev1ViolationWhileNegotiatingFailsTheSession() {
+        val s = Scripted()
+        // Wrong session id: fatal under EV1.
+        s.send {
+            it.setSessionId(ByteString.copyFrom(ByteArray(16) { 1 }))
+                .setHello(Hello.newBuilder().setRole(PeerRole.PEER_ROLE_IOS_COMPANION).setMinProtocolMajor(1)
+                    .setMaxProtocolMajor(1).setAppVersion("1").setMaxRecordBytes(4096))
+        }
+        assertEquals(LinkState.DISCONNECTED, s.driver.state)
+        assertTrue(s.rec.diagnostics.any { it.startsWith("protocol failure: EV1") })
+    }
+
+    @Test
+    fun silentPeerTimesOutIntoReconnect() {
+        val s = Scripted()
+        s.clock.advance(LinkPolicy.NEGOTIATE_TIMEOUT_MS.toLong() - 1)
+        assertEquals(LinkState.NEGOTIATING, s.driver.state)
+        s.clock.advance(1)
+        assertEquals(LinkState.RECONNECTING, s.driver.state)
+        assertTrue(s.g.closed, "the timed-out connection is dropped")
+    }
+
+    @Test
+    fun ev1MessageRejectionAfterReadyIsIgnored() {
+        val s = Scripted()
+        s.hello()
+        s.send { it.setReady(Ready.getDefaultInstance()) }
+        // A Pong without correlation id is a per-message EV1 rejection: dropped, the session stays up.
+        s.send { it.setPong(com.example.simcompanion.protocol.v1.Pong.newBuilder().setNonce(ByteString.copyFromUtf8("q"))) }
+        assertEquals(LinkState.READY, s.driver.state)
+        assertTrue(s.rec.envelopes.isEmpty())
+    }
+
+    @Test
+    fun malformedRecordAfterReadyReconnects() {
+        val s = Scripted()
+        s.hello()
+        s.send { it.setReady(Ready.getDefaultInstance()) }
+        s.peer.send(LinkFraming.Channel.CONTROL, byteArrayOf(0x7f, 0x01))
+        s.net.pump()
+        assertEquals(LinkState.RECONNECTING, s.driver.state)
+    }
+
+    @Test
+    fun handshakeFailureIsDefinitive() {
+        val failing = object : LinkAuthenticator {
+            override fun start(
+                localRole: PeerRole,
+                send: (LinkFraming.Channel, ByteArray) -> Unit,
+                done: (HandshakeResult) -> Unit,
+            ): Handshake {
+                done(HandshakeResult.Failure("wrong peer"))
+                return object : Handshake {
+                    override fun onRecord(channel: LinkFraming.Channel, record: ByteArray) {}
+                    override fun cancel() {}
+                }
+            }
+        }
+        val rec = Recorder()
+        val net = Net()
+        val d = LinkDriver(
+            PeerRole.PEER_ROLE_ANDROID_GATEWAY,
+            object : LinkPort {
+                override fun startDiscovery() {}
+                override fun stopDiscovery() {}
+                override fun openConnection() {}
+                override fun closeConnection() {}
+                override fun eraseTrust() {}
+            },
+            FakeClock(), failing, "1", listener = rec,
+        )
+        val g = PipeEnd(net)
+        g.peer = PipeEnd(net).also { it.peer = g }
+        d.start()
+        d.onConnected(g)
+        assertEquals(LinkState.DISCONNECTED, d.state)
+        assertTrue(rec.diagnostics.any { "handshake failed: wrong peer" in it })
+    }
+
+    // ---- Backoff ----
+
+    @Test
+    fun backoffDoublesUpToTheCapWithBoundedJitter() {
+        val mid = (1..8).map { ReconnectBackoff.delayMs(it, 0.5) }
+        assertEquals(listOf(500L, 1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 16_000L, 16_000L), mid)
+        assertEquals(375L, ReconnectBackoff.delayMs(1, 0.0))
+        assertEquals(625L, ReconnectBackoff.delayMs(1, 1.0))
+        assertEquals(20_000L, ReconnectBackoff.delayMs(6, 1.0))
+        assertEquals(16_000L, ReconnectBackoff.delayMs(1000, 0.5), "no overflow for large attempt numbers")
+    }
+}

@@ -1,0 +1,632 @@
+package com.example.simcompanion.protocol
+
+import com.example.simcompanion.protocol.v1.Capabilities
+import com.example.simcompanion.protocol.v1.CapabilityReport
+import com.example.simcompanion.protocol.v1.Channel
+import com.example.simcompanion.protocol.v1.Close
+import com.example.simcompanion.protocol.v1.CloseReason
+import com.example.simcompanion.protocol.v1.Direction
+import com.example.simcompanion.protocol.v1.Envelope
+import com.example.simcompanion.protocol.v1.Hello
+import com.example.simcompanion.protocol.v1.PeerRole
+import com.example.simcompanion.protocol.v1.Pong
+import com.example.simcompanion.protocol.v1.Ready
+import com.google.protobuf.ByteString
+
+/** One-shot timers and the time base for [LinkDriver]; injected so host tests control time. */
+interface LinkClock {
+    fun nowMs(): Long
+
+    /** Run [task] once after [delayMs] on the driver's serialized context. */
+    fun schedule(delayMs: Long, task: () -> Unit): LinkTimer
+}
+
+fun interface LinkTimer {
+    fun cancel()
+}
+
+/**
+ * The platform side of [LinkDriver] (LINK.md section 5): one implementation per role and
+ * transport. The driver calls these on its serialized context; the port reports back through
+ * [LinkDriver.onPeerFound], [LinkDriver.onConnected], [LinkDriver.onConnectFailed] and
+ * [LinkDriver.onLinkLost] on the same context.
+ */
+interface LinkPort {
+    /** Central: scan for the service. Peripheral: advertise. */
+    fun startDiscovery()
+    fun stopDiscovery()
+
+    /** Central: connect to the peer last reported by onPeerFound. Peripheral: nothing to do. */
+    fun openConnection()
+
+    /** Drop the current connection, if any. Must not call back into the driver synchronously. */
+    fun closeConnection()
+
+    /** Delete stored pairing material (Revoke). */
+    fun eraseTrust()
+}
+
+/**
+ * The outcome of the AUTHENTICATE phase. [seal] and [open] protect one record each way; [open]
+ * returns null for a record that fails authentication.
+ */
+class SecureSession(
+    val sessionId: ByteArray,
+    /** False only for [DevelopmentNoAuthentication]. */
+    val authenticated: Boolean,
+    val seal: (ByteArray) -> ByteArray,
+    val open: (ByteArray) -> ByteArray?,
+) {
+    init {
+        require(sessionId.size == ProtocolLimits.SESSION_ID_BYTES) { "session id must be ${ProtocolLimits.SESSION_ID_BYTES} bytes" }
+    }
+}
+
+sealed interface HandshakeResult {
+    data class Success(val session: SecureSession) : HandshakeResult
+
+    /** Wrong peer, bad key or a malformed handshake: definitive (LINK.md AUTHENTICATING). */
+    data class Failure(val reason: String) : HandshakeResult
+}
+
+/** A running handshake. Records that arrive while it runs are passed to [onRecord]. */
+interface Handshake {
+    fun onRecord(channel: LinkFraming.Channel, record: ByteArray)
+    fun cancel()
+}
+
+/**
+ * The ADR-0005 handshake (B02). [start] may complete synchronously; the driver queues the result.
+ */
+interface LinkAuthenticator {
+    fun start(
+        localRole: PeerRole,
+        send: (LinkFraming.Channel, ByteArray) -> Unit,
+        done: (HandshakeResult) -> Unit,
+    ): Handshake
+}
+
+/**
+ * NOT authentication. Development builds only, until ADR-0005 (B02) is implemented: it completes
+ * at once, exchanges nothing, uses the all-zero session id as a visible "unauthenticated" marker,
+ * and passes records through unchanged. Sessions built on it are transport tests, never G1
+ * evidence. Production builds must not reference it.
+ */
+object DevelopmentNoAuthentication : LinkAuthenticator {
+    val SESSION_ID = ByteArray(ProtocolLimits.SESSION_ID_BYTES)
+
+    override fun start(
+        localRole: PeerRole,
+        send: (LinkFraming.Channel, ByteArray) -> Unit,
+        done: (HandshakeResult) -> Unit,
+    ): Handshake {
+        done(HandshakeResult.Success(SecureSession(SESSION_ID.copyOf(), authenticated = false, seal = { it }, open = { it })))
+        return object : Handshake {
+            override fun onRecord(channel: LinkFraming.Channel, record: ByteArray) {}
+            override fun cancel() {}
+        }
+    }
+}
+
+/**
+ * Reconnect pacing (LINK.md section 5): attempt n (1-based) waits
+ * `min(max, base * 2^(n-1))` scaled by a uniform factor in `[1 - j, 1 + j]`, j = jitter ratio.
+ */
+object ReconnectBackoff {
+    fun delayMs(attempt: Int, unitRandom: Double): Long {
+        require(attempt >= 1) { "attempt is 1-based" }
+        require(unitRandom in 0.0..1.0) { "unitRandom must be in [0, 1]" }
+        val exp = minOf(attempt - 1, 30)
+        val raw = minOf(LinkPolicy.RECONNECT_MAX_BACKOFF_MS.toLong(), LinkPolicy.RECONNECT_BASE_BACKOFF_MS.toLong() shl exp)
+        val j = LinkPolicy.RECONNECT_JITTER_RATIO_PERCENT / 100.0
+        val factor = 1.0 - j + 2.0 * j * unitRandom
+        return Math.round(raw * factor)
+    }
+}
+
+/**
+ * Runs the LK1 lifecycle ([LinkStateMachine]) over a real transport (LINK.md sections 5 and 9):
+ * arms the per-state timers, performs the machine's actions through a [LinkPort], runs the
+ * handshake through a [LinkAuthenticator], runs NV1 with EV1 envelopes (Hello, Capabilities,
+ * Ready), carries application envelopes once READY, answers Ping, and paces reconnects.
+ *
+ * Not thread-safe: every call, including the port's callbacks and timer tasks, must come from one
+ * serialized context (Android: one Handler thread; iOS: the main queue). Inputs that arrive while
+ * an earlier one is being processed are queued, so re-entrant calls are safe.
+ */
+class LinkDriver(
+    private val localRole: PeerRole,
+    private val port: LinkPort,
+    private val clock: LinkClock,
+    private val authenticator: LinkAuthenticator,
+    private val appVersion: String,
+    private val capabilities: () -> List<CapabilityReport> = { emptyList() },
+    /** Uniform doubles in [0, 1) for jitter, and random bytes for message ids. */
+    private val random: kotlin.random.Random = kotlin.random.Random.Default,
+    /** The gateway keeps waiting for its companion: rediscover after a discovery timeout or exhausted reconnects. */
+    private val restartDiscoveryWhenIdle: Boolean = false,
+    private val listener: Listener,
+) {
+    interface Listener {
+        fun onStatus(state: LinkState, indication: LinkIndication?) {}
+        fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {}
+        fun onEnvelope(envelope: Envelope) {}
+        fun onDiagnostic(line: String) {}
+    }
+
+    private val machine = LinkStateMachine()
+    val state: LinkState get() = machine.state
+
+    private val outboundDirection = when (localRole) {
+        PeerRole.PEER_ROLE_ANDROID_GATEWAY -> Direction.DIRECTION_GATEWAY_TO_COMPANION
+        PeerRole.PEER_ROLE_IOS_COMPANION -> Direction.DIRECTION_COMPANION_TO_GATEWAY
+        else -> throw IllegalArgumentException("local role must be gateway or companion")
+    }
+    private val roleNumber = if (localRole == PeerRole.PEER_ROLE_ANDROID_GATEWAY) {
+        NegotiationOffer.ROLE_ANDROID_GATEWAY
+    } else {
+        NegotiationOffer.ROLE_IOS_COMPANION
+    }
+
+    // Serialized input queue (re-entrancy guard).
+    private val inbox = ArrayDeque<() -> Unit>()
+    private var draining = false
+
+    // Per-state timer.
+    private var stateTimer: LinkTimer? = null
+
+    // Current connection.
+    private var transport: UnitTransport? = null
+    private var records: RecordLink? = null
+    private var handshake: Handshake? = null
+    private var session: SecureSession? = null
+    private var receiver: EnvelopeReceiver? = null
+    private var sessionStartMs = 0L
+    private var outSequence = 0L
+
+    // Negotiation progress for the current session.
+    private var agreed: NegotiationOutcome.Agreed? = null
+    private var peerCapabilities: List<CapabilityReport> = emptyList()
+    private var sentReady = false
+    private var peerReady = false
+
+    // Reconnect pacing.
+    private var attempt = 0
+    private var attemptTimer: LinkTimer? = null
+    private var attemptRunning = false
+
+    // ---- Inputs from the app ----
+
+    fun start() = post { feed(LinkEvent.StartDiscovery, null) }
+
+    /** User disconnect. The Close(USER_DISCONNECT) record is best effort: the connection is dropped right after. */
+    fun stop() = post {
+        sendCloseIfOpen(CloseReason.CLOSE_REASON_USER_DISCONNECT)
+        feed(LinkEvent.Stop, null)
+    }
+
+    fun revoke() = post { feed(LinkEvent.Revoked, null) }
+
+    /**
+     * Send an application envelope body once READY (or DEGRADED). [fill] sets the body on the
+     * builder; the driver sets every binding field. Returns false when the link is not ready or the
+     * record exceeds the peer's negotiated limit.
+     */
+    fun send(channel: LinkFraming.Channel, fill: (Envelope.Builder) -> Unit): Boolean {
+        if (machine.state != LinkState.READY && machine.state != LinkState.DEGRADED) return false
+        return sendEnvelope(channel, fill)
+    }
+
+    // ---- Inputs from the port ----
+
+    /** Central only: the scan found the service. */
+    fun onPeerFound() = post {
+        when {
+            machine.state == LinkState.DISCOVERING -> feed(LinkEvent.PeerFound, machine.epoch)
+            machine.state == LinkState.RECONNECTING && attemptRunning -> {
+                port.stopDiscovery()
+                port.openConnection()
+            }
+            else -> diag("peer found in ${machine.state}: ignored")
+        }
+    }
+
+    /**
+     * A connection is open and units can flow both ways over [t]: the central calls this after service
+     * discovery and enabling notifications; the peripheral when the central has enabled notifications
+     * (a notification sent earlier would be lost).
+     */
+    fun onConnected(t: UnitTransport) = post {
+        when {
+            machine.state == LinkState.DISCOVERING -> {
+                // Peripheral: the central found us and connected in one step.
+                feed(LinkEvent.PeerFound, machine.epoch)
+                adopt(t)
+                feed(LinkEvent.Connected, machine.epoch)
+            }
+            machine.state == LinkState.CONNECTING && transport == null -> {
+                adopt(t)
+                feed(LinkEvent.Connected, machine.epoch)
+            }
+            machine.state == LinkState.RECONNECTING && attemptRunning -> {
+                cancelAttempt()
+                adopt(t)
+                feed(LinkEvent.ReconnectSucceeded, machine.epoch)
+            }
+            else -> {
+                diag("connection in ${machine.state}: closed")
+                t.close()
+            }
+        }
+    }
+
+    /** Central only: the connection attempt failed before it opened. */
+    fun onConnectFailed() = post {
+        when {
+            machine.state == LinkState.CONNECTING -> feed(LinkEvent.Failed(LinkPhase.CONNECT), machine.epoch)
+            machine.state == LinkState.RECONNECTING && attemptRunning -> endAttempt("connect failed")
+            else -> diag("connect failure in ${machine.state}: ignored")
+        }
+    }
+
+    /** The connection carried by [t] is gone. Callbacks for an older connection are ignored. */
+    fun onLinkLost(t: UnitTransport) = post {
+        if (t !== transport) {
+            diag("loss of a superseded connection: ignored")
+            return@post
+        }
+        dropConnection()
+        feed(LinkEvent.LinkLost, machine.epoch)
+    }
+
+    // ---- Machinery ----
+
+    private fun post(input: () -> Unit) {
+        inbox.addLast(input)
+        if (draining) return
+        draining = true
+        try {
+            while (inbox.isNotEmpty()) inbox.removeFirst().invoke()
+        } finally {
+            draining = false
+        }
+    }
+
+    private fun feed(event: LinkEvent, epoch: Long?) {
+        val from = machine.state
+        val out = machine.accept(event, epoch)
+        if (!out.accepted) {
+            diag("$event in $from rejected: ${out.rejection}")
+            return
+        }
+        diag("$from -> ${out.to} on $event")
+        stateTimer?.cancel()
+        stateTimer = null
+        for (action in out.actions) perform(action)
+        armStateTimer()
+        listener.onStatus(out.to, out.indication)
+        afterSettled(event)
+    }
+
+    private fun armStateTimer() {
+        val ms = when (machine.state) {
+            LinkState.DISCOVERING -> LinkPolicy.DISCOVERY_TIMEOUT_MS
+            LinkState.CONNECTING -> LinkPolicy.CONNECT_TIMEOUT_MS
+            LinkState.AUTHENTICATING -> LinkPolicy.AUTHENTICATE_TIMEOUT_MS
+            LinkState.NEGOTIATING -> LinkPolicy.NEGOTIATE_TIMEOUT_MS
+            LinkState.DEGRADED -> LinkPolicy.DEGRADED_GRACE_MS
+            else -> return
+        }
+        val epoch = machine.epoch
+        val armedIn = machine.state
+        stateTimer = clock.schedule(ms.toLong()) {
+            post {
+                if (machine.state == armedIn) feed(LinkEvent.Timeout, epoch)
+            }
+        }
+    }
+
+    /** Idle-restart policy, applied after the transition settled. */
+    private fun afterSettled(event: LinkEvent) {
+        if (!restartDiscoveryWhenIdle || machine.state != LinkState.DISCONNECTED) return
+        if (event == LinkEvent.Timeout || event == LinkEvent.ReconnectExhausted) {
+            post { if (machine.state == LinkState.DISCONNECTED) feed(LinkEvent.StartDiscovery, null) }
+        }
+    }
+
+    private fun perform(action: LinkAction) {
+        when (action) {
+            LinkAction.START_SCAN -> port.startDiscovery()
+            LinkAction.STOP_SCAN -> port.stopDiscovery()
+            LinkAction.OPEN_CONNECTION -> port.openConnection()
+            LinkAction.BEGIN_HANDSHAKE -> beginHandshake()
+            LinkAction.BEGIN_NEGOTIATION -> beginNegotiation()
+            LinkAction.ENTER_READY -> enterReady()
+            LinkAction.SCHEDULE_RECONNECT -> scheduleReconnect()
+            LinkAction.CLEANUP -> cleanup()
+            LinkAction.ERASE_TRUST -> port.eraseTrust()
+        }
+    }
+
+    private fun adopt(t: UnitTransport) {
+        transport = t
+        val r = RecordLink(t)
+        r.onRecord = { channel, bytes -> post { onRecord(t, channel, bytes) } }
+        r.onError = { code -> post { onFramingError(t, code) } }
+        records = r
+    }
+
+    private fun beginHandshake() {
+        val r = records ?: return
+        val epoch = machine.epoch
+        resetSessionState()
+        handshake = authenticator.start(
+            localRole,
+            send = { channel, bytes -> r.send(channel, bytes) },
+            done = { result -> post { onHandshakeDone(epoch, result) } },
+        )
+    }
+
+    private fun onHandshakeDone(epoch: Long, result: HandshakeResult) {
+        if (machine.state != LinkState.AUTHENTICATING || epoch != machine.epoch) {
+            diag("handshake result for a superseded attempt: ignored")
+            return
+        }
+        handshake = null
+        when (result) {
+            is HandshakeResult.Success -> {
+                session = result.session
+                if (!result.session.authenticated) diag("session is UNAUTHENTICATED (development build)")
+                feed(LinkEvent.Authenticated, epoch)
+            }
+            is HandshakeResult.Failure -> {
+                diag("handshake failed: ${result.reason}")
+                feed(LinkEvent.Failed(LinkPhase.AUTHENTICATE), epoch)
+            }
+        }
+    }
+
+    private fun beginNegotiation() {
+        val s = session ?: return
+        receiver = EnvelopeReceiver(localRole, s.sessionId)
+        sessionStartMs = clock.nowMs()
+        outSequence = 0
+        val offer = NegotiationOffer.currentBuild(roleNumber)
+        sendEnvelope(LinkFraming.Channel.CONTROL) {
+            it.setHello(
+                Hello.newBuilder()
+                    .setRole(localRole)
+                    .setMinProtocolMajor(offer.minProtocolMajor.toInt())
+                    .setMaxProtocolMajor(offer.maxProtocolMajor.toInt())
+                    .setMaxProtocolMinor(offer.maxProtocolMinor.toInt())
+                    .setAppVersion(appVersion)
+                    .setMaxRecordBytes(offer.maxRecordBytes.toInt()),
+            )
+        }
+    }
+
+    private fun enterReady() {
+        attempt = 0
+        val a = agreed ?: return
+        listener.onReady(a, peerCapabilities, session?.authenticated == true)
+    }
+
+    private fun scheduleReconnect() {
+        dropConnection()
+        attempt++
+        if (attempt > LinkPolicy.RECONNECT_MAX_ATTEMPTS) {
+            val epoch = machine.epoch
+            post { if (machine.state == LinkState.RECONNECTING) feed(LinkEvent.ReconnectExhausted, epoch) }
+            return
+        }
+        val delay = ReconnectBackoff.delayMs(attempt, random.nextDouble())
+        diag("reconnect attempt $attempt/${LinkPolicy.RECONNECT_MAX_ATTEMPTS} in $delay ms")
+        attemptTimer = clock.schedule(delay) { post { beginAttempt() } }
+    }
+
+    private fun beginAttempt() {
+        if (machine.state != LinkState.RECONNECTING) return
+        attemptRunning = true
+        port.startDiscovery()
+        attemptTimer = clock.schedule(LinkPolicy.CONNECT_TIMEOUT_MS.toLong()) {
+            post { if (machine.state == LinkState.RECONNECTING && attemptRunning) endAttempt("attempt timed out") }
+        }
+    }
+
+    private fun endAttempt(reason: String) {
+        diag("reconnect attempt $attempt: $reason")
+        cancelAttempt()
+        port.stopDiscovery()
+        port.closeConnection()
+        scheduleReconnect()
+    }
+
+    private fun cancelAttempt() {
+        attemptTimer?.cancel()
+        attemptTimer = null
+        attemptRunning = false
+    }
+
+    private fun cleanup() {
+        if (attemptRunning) port.stopDiscovery()
+        cancelAttempt()
+        attempt = 0
+        dropConnection()
+    }
+
+    private fun dropConnection() {
+        handshake?.cancel()
+        handshake = null
+        resetSessionState()
+        val t = transport
+        transport = null
+        records = null
+        if (t != null) {
+            port.closeConnection()
+            t.close()
+        }
+    }
+
+    private fun resetSessionState() {
+        session = null
+        receiver = null
+        agreed = null
+        peerCapabilities = emptyList()
+        sentReady = false
+        peerReady = false
+    }
+
+    // ---- Records ----
+
+    private fun onFramingError(t: UnitTransport, code: LinkFramingError) {
+        if (t !== transport) return
+        diag("LF1 error $code: link dropped")
+        dropConnection()
+        feed(LinkEvent.LinkLost, machine.epoch)
+    }
+
+    private fun onRecord(t: UnitTransport, channel: LinkFraming.Channel, bytes: ByteArray) {
+        if (t !== transport) return
+        when (machine.state) {
+            LinkState.AUTHENTICATING -> handshake?.onRecord(channel, bytes)
+            LinkState.NEGOTIATING, LinkState.READY, LinkState.DEGRADED -> onSessionRecord(channel, bytes)
+            else -> diag("record in ${machine.state}: dropped")
+        }
+    }
+
+    private fun onSessionRecord(channel: LinkFraming.Channel, bytes: ByteArray) {
+        val s = session ?: return
+        val r = receiver ?: return
+        val plain = s.open(bytes) ?: return protocolFailure("record failed authentication")
+        when (val v = r.accept(channel.wire, plain)) {
+            is EnvelopeVerdict.RejectedFatal -> protocolFailure("EV1 ${v.reason}")
+            is EnvelopeVerdict.RejectedMessage ->
+                if (machine.state == LinkState.NEGOTIATING) {
+                    protocolFailure("EV1 ${v.reason} ${v.field} before READY")
+                } else {
+                    diag("EV1 ${v.reason} ${v.field}: message ignored")
+                }
+            is EnvelopeVerdict.Accepted -> onEnvelope(v.envelope)
+        }
+    }
+
+    private fun onEnvelope(e: Envelope) {
+        if (machine.state == LinkState.NEGOTIATING) return onNegotiationEnvelope(e)
+        when (e.bodyCase) {
+            Envelope.BodyCase.PING -> sendEnvelope(LinkFraming.Channel.CONTROL) {
+                it.setCorrelationId(e.messageId).setPong(Pong.newBuilder().setNonce(e.ping.nonce))
+            }
+            Envelope.BodyCase.CLOSE -> {
+                diag("peer closed: ${e.close.reason}")
+                if (e.close.reason == CloseReason.CLOSE_REASON_USER_DISCONNECT) {
+                    feed(LinkEvent.Stop, null)
+                    if (restartDiscoveryWhenIdle) feed(LinkEvent.StartDiscovery, null)
+                } else {
+                    dropConnection()
+                    feed(LinkEvent.LinkLost, machine.epoch)
+                }
+            }
+            Envelope.BodyCase.HELLO, Envelope.BodyCase.READY, Envelope.BodyCase.CAPABILITIES ->
+                diag("${e.bodyCase} after READY: ignored")
+            else -> listener.onEnvelope(e)
+        }
+    }
+
+    private fun onNegotiationEnvelope(e: Envelope) {
+        when (e.bodyCase) {
+            Envelope.BodyCase.HELLO -> {
+                if (agreed != null) return protocolFailure("second Hello")
+                val local = NegotiationOffer.currentBuild(roleNumber)
+                when (val outcome = VersionNegotiation.negotiate(local, NegotiationOffer.from(e.hello))) {
+                    is NegotiationOutcome.Rejected -> {
+                        diag("NV1 rejected: ${outcome.reason}")
+                        sendCloseIfOpen(CloseReason.CLOSE_REASON_PROTOCOL_ERROR)
+                        feed(LinkEvent.Failed(LinkPhase.NEGOTIATE), machine.epoch)
+                    }
+                    is NegotiationOutcome.Agreed -> {
+                        agreed = outcome
+                        diag("NV1 agreed ${outcome.major}.${outcome.minor}, send limit ${outcome.sendMaxRecordBytes} B")
+                        sendEnvelope(LinkFraming.Channel.CONTROL) {
+                            it.setCapabilities(Capabilities.newBuilder().addAllReports(capabilities()))
+                        }
+                        sendEnvelope(LinkFraming.Channel.CONTROL) { it.setReady(Ready.getDefaultInstance()) }
+                        sentReady = true
+                        maybeNegotiated()
+                    }
+                }
+            }
+            Envelope.BodyCase.CAPABILITIES ->
+                if (agreed == null) protocolFailure("Capabilities before Hello") else peerCapabilities = e.capabilities.reportsList
+            Envelope.BodyCase.READY ->
+                if (agreed == null) {
+                    protocolFailure("Ready before Hello")
+                } else {
+                    peerReady = true
+                    maybeNegotiated()
+                }
+            Envelope.BodyCase.CLOSE -> {
+                diag("peer closed during negotiation: ${e.close.reason}")
+                if (e.close.reason == CloseReason.CLOSE_REASON_PROTOCOL_ERROR) {
+                    feed(LinkEvent.Failed(LinkPhase.NEGOTIATE), machine.epoch)
+                } else {
+                    dropConnection()
+                    feed(LinkEvent.LinkLost, machine.epoch)
+                }
+            }
+            else -> protocolFailure("${e.bodyCase} before READY")
+        }
+    }
+
+    private fun maybeNegotiated() {
+        if (sentReady && peerReady && machine.state == LinkState.NEGOTIATING) feed(LinkEvent.Negotiated, machine.epoch)
+    }
+
+    /** A protocol violation ends the session: definitive while negotiating, a reconnect once READY. */
+    private fun protocolFailure(reason: String) {
+        diag("protocol failure: $reason")
+        sendCloseIfOpen(CloseReason.CLOSE_REASON_PROTOCOL_ERROR)
+        if (machine.state == LinkState.NEGOTIATING) {
+            feed(LinkEvent.Failed(LinkPhase.NEGOTIATE), machine.epoch)
+        } else {
+            dropConnection()
+            feed(LinkEvent.LinkLost, machine.epoch)
+        }
+    }
+
+    private fun sendCloseIfOpen(reason: CloseReason) {
+        if (session == null || records == null) return
+        sendEnvelope(LinkFraming.Channel.CONTROL) { it.setClose(Close.newBuilder().setReason(reason)) }
+    }
+
+    private fun sendEnvelope(channel: LinkFraming.Channel, fill: (Envelope.Builder) -> Unit): Boolean {
+        val s = session ?: return false
+        val r = records ?: return false
+        val b = Envelope.newBuilder()
+            .setProtocolMajor(agreed?.major?.toInt() ?: ProtocolVersion.MAJOR)
+            .setProtocolMinor(agreed?.minor?.toInt() ?: ProtocolVersion.MINOR)
+            .setMessageId(ByteString.copyFrom(random.nextBytes(ProtocolLimits.MESSAGE_ID_BYTES)))
+            .setSessionId(ByteString.copyFrom(s.sessionId))
+            .setDirection(outboundDirection)
+            .setChannel(Channel.forNumber(channel.wire))
+            .setSequence(outSequence + 1)
+            .setSentSessionMs(clock.nowMs() - sessionStartMs)
+        fill(b)
+        val plain = b.build().toByteArray()
+        if (plain.size > ProtocolLimits.MAX_LOGICAL_PAYLOAD_BYTES) {
+            diag("envelope of ${plain.size} B exceeds the logical payload limit: not sent")
+            return false
+        }
+        val sealed = s.seal(plain)
+        // Before NV1 agrees only Hello/Close are sent; they are far below the minimum peer limit (1024 B).
+        val limit = agreed?.sendMaxRecordBytes?.toLong() ?: ProtocolLimits.MIN_PEER_MAX_RECORD_BYTES.toLong()
+        if (sealed.size > limit) {
+            diag("record of ${sealed.size} B exceeds the peer's limit of $limit B: not sent")
+            return false
+        }
+        r.send(channel, sealed)
+        outSequence++
+        return true
+    }
+
+    private fun diag(line: String) = listener.onDiagnostic(line)
+}

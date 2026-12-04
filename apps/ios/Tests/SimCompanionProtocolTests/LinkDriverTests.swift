@@ -1,0 +1,569 @@
+import Foundation
+import Testing
+@testable import SimCompanionProtocol
+
+// LK1 driver (LINK.md sections 5 and 9) over an in-memory transport with a virtual clock.
+// Mirrors LinkDriverTest.kt.
+
+private final class FakeClock: LinkClock {
+    private final class Entry: LinkTimer {
+        let due: Int64
+        let order: Int
+        let task: () -> Void
+        var cancelled = false
+        init(due: Int64, order: Int, task: @escaping () -> Void) { self.due = due; self.order = order; self.task = task }
+        func cancel() { cancelled = true }
+    }
+
+    var now: Int64 = 0
+    private var order = 0
+    private var entries: [Entry] = []
+
+    func nowMs() -> Int64 { now }
+    func schedule(afterMs delayMs: Int64, _ task: @escaping () -> Void) -> LinkTimer {
+        let e = Entry(due: now + delayMs, order: order, task: task)
+        order += 1
+        entries.append(e)
+        return e
+    }
+
+    /// Run every timer due within `ms`, in time order, calling `between` after each.
+    func advance(_ ms: Int64, between: () -> Void = {}) {
+        let end = now + ms
+        while true {
+            let due = entries.filter { !$0.cancelled && $0.due <= end }
+            guard let next = due.min(by: { ($0.due, $0.order) < ($1.due, $1.order) }) else { break }
+            entries.removeAll { $0 === next }
+            now = next.due
+            next.task()
+            between()
+        }
+        now = end
+    }
+}
+
+private final class Net {
+    var pending: [() -> Void] = []
+    func pump() {
+        var guardCount = 0
+        while !pending.isEmpty {
+            guardCount += 1
+            precondition(guardCount < 100_000, "network did not settle")
+            pending.removeFirst()()
+        }
+    }
+}
+
+private final class PipeEnd: UnitTransport {
+    let maxUnitBytes = 182
+    private let net: Net
+    weak var peer: PipeEnd?
+    private var handler: (([UInt8]) -> Void)?
+    var closed = false
+
+    init(_ net: Net) { self.net = net }
+
+    func send(_ unit: [UInt8]) {
+        precondition(!closed, "send on a closed transport")
+        guard let p = peer else { return }
+        net.pending.append { if !p.closed { p.handler?(unit) } }
+    }
+
+    func onReceive(_ handler: @escaping ([UInt8]) -> Void) { self.handler = handler }
+    func close() { closed = true }
+
+    static func pair(_ net: Net) -> (PipeEnd, PipeEnd) {
+        let a = PipeEnd(net)
+        let b = PipeEnd(net)
+        a.peer = b
+        b.peer = a
+        return (a, b)
+    }
+}
+
+private final class Recorder: LinkDriverListener {
+    var states: [LinkState] = []
+    var ready: NegotiationOutcome?
+    var readyCount = 0
+    var peerCapabilities: [SCv1_CapabilityReport] = []
+    var authenticated: Bool?
+    var envelopes: [SCv1_Envelope] = []
+    var diagnostics: [String] = []
+
+    func linkStatus(_ state: LinkState, indication: LinkIndication?) { states.append(state) }
+    func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool) {
+        ready = agreed
+        readyCount += 1
+        self.peerCapabilities = peerCapabilities
+        self.authenticated = authenticated
+    }
+    func linkEnvelope(_ envelope: SCv1_Envelope) { envelopes.append(envelope) }
+    func linkDiagnostic(_ line: String) { diagnostics.append(line) }
+}
+
+/// Deterministic randomness (SplitMix64) so jitter and message ids repeat across runs.
+private func seededRandom(_ seed: UInt64) -> LinkRandom {
+    var s = seed
+    func next() -> UInt64 {
+        s &+= 0x9E37_79B9_7F4A_7C15
+        var z = s
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+    return LinkRandom(unit: { Double(next() >> 11) / Double(1 << 53) },
+                      bytes: { n in (0..<n).map { _ in UInt8(truncatingIfNeeded: next()) } })
+}
+
+private final class FakePort: LinkPort {
+    var onStart: () -> Void = {}
+    var onStop: () -> Void = {}
+    var onOpen: () -> Void = {}
+    var onClose: () -> Void = {}
+    var erased = 0
+    func startDiscovery() { onStart() }
+    func stopDiscovery() { onStop() }
+    func openConnection() { onOpen() }
+    func closeConnection() { onClose() }
+    func eraseTrust() { erased += 1 }
+}
+
+/// Gateway (peripheral) and companion (central) drivers over one simulated BLE world.
+private final class World {
+    let clock = FakeClock()
+    let net = Net()
+    var advertising = false
+    var scanning = false
+    var reportedThisScan = false
+    var reachable = true
+    var gwEnd: PipeEnd?
+    var coEnd: PipeEnd?
+    var advertiseStarts = 0
+    let gwRec = Recorder()
+    let coRec = Recorder()
+    let gwPort = FakePort()
+    let coPort = FakePort()
+    let gwCaps: [SCv1_CapabilityReport] = {
+        var r = SCv1_CapabilityReport()
+        r.id = .localTransport
+        r.state = .prerequisitesPresent
+        return [r]
+    }()
+    var gateway: LinkDriver!
+    var companion: LinkDriver!
+
+    init() {
+        let caps = gwCaps
+        gateway = LinkDriver(localRole: .androidGateway, port: gwPort, clock: clock,
+                             authenticator: DevelopmentNoAuthentication(), appVersion: "0.1.0 (1)",
+                             capabilities: { caps }, random: seededRandom(7), restartDiscoveryWhenIdle: true,
+                             listener: gwRec)
+        companion = LinkDriver(localRole: .iosCompanion, port: coPort, clock: clock,
+                               authenticator: DevelopmentNoAuthentication(), appVersion: "0.1.0 (1)",
+                               random: seededRandom(8), listener: coRec)
+        gwPort.onStart = { [unowned self] in self.advertising = true; self.advertiseStarts += 1 }
+        gwPort.onStop = { [unowned self] in self.advertising = false }
+        gwPort.onClose = { [unowned self] in self.breakLink(fromGateway: true) }
+        coPort.onStart = { [unowned self] in self.scanning = true; self.reportedThisScan = false }
+        coPort.onStop = { [unowned self] in self.scanning = false }
+        coPort.onOpen = { [unowned self] in self.net.pending.append { [unowned self] in self.connect() } }
+        coPort.onClose = { [unowned self] in self.breakLink(fromGateway: false) }
+    }
+
+    private func connect() {
+        guard reachable, advertising else {
+            companion.connectFailed()
+            return
+        }
+        let (g, c) = PipeEnd.pair(net)
+        gwEnd = g
+        coEnd = c
+        gateway.connected(g)
+        companion.connected(c)
+    }
+
+    func breakLink(fromGateway: Bool) {
+        guard let g = gwEnd, let c = coEnd else { return }
+        gwEnd = nil
+        coEnd = nil
+        if fromGateway {
+            net.pending.append { [unowned self] in self.companion.linkLost(c) }
+        } else {
+            net.pending.append { [unowned self] in self.gateway.linkLost(g) }
+        }
+    }
+
+    func radioLoss() {
+        guard let g = gwEnd, let c = coEnd else { return }
+        gwEnd = nil
+        coEnd = nil
+        g.close()
+        c.close()
+        gateway.linkLost(g)
+        companion.linkLost(c)
+    }
+
+    func settle() {
+        var guardCount = 0
+        while true {
+            guardCount += 1
+            precondition(guardCount < 10_000, "world did not settle")
+            net.pump()
+            if scanning && advertising && reachable && !reportedThisScan && gwEnd == nil {
+                reportedThisScan = true
+                companion.peerFound()
+                continue
+            }
+            if net.pending.isEmpty { return }
+        }
+    }
+
+    func advance(_ ms: Int64) { clock.advance(ms) { settle() } }
+
+    static func ready() -> World {
+        let w = World()
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        return w
+    }
+}
+
+private func ping(_ nonce: String) -> (inout SCv1_Envelope) -> Void {
+    { e in
+        var p = SCv1_Ping()
+        p.nonce = Data(nonce.utf8)
+        e.ping = p
+    }
+}
+
+struct LinkDriverTests {
+    @Test func bothRolesReachReadyThroughNV1() {
+        let w = World.ready()
+        let path: [LinkState] = [.discovering, .connecting, .authenticating, .negotiating, .ready]
+        #expect(w.coRec.states == path)
+        #expect(w.gwRec.states == path)
+        #expect(w.coRec.ready == .agreed(major: 1, minor: 0, sendMaxRecordBytes: UInt32(ProtocolLimits.maxRecordBytes),
+                                         receiveMaxRecordBytes: UInt32(ProtocolLimits.maxRecordBytes)))
+        #expect(w.coRec.peerCapabilities == w.gwCaps)
+        #expect(w.coRec.authenticated == false, "DevelopmentNoAuthentication is never an authenticated session")
+        #expect(w.gwRec.authenticated == false)
+        #expect(w.coRec.diagnostics.contains { $0.contains("UNAUTHENTICATED") })
+        #expect(!w.advertising)
+        #expect(!w.scanning)
+    }
+
+    @Test func readyCarriesApplicationEnvelopesAndAnswersPing() {
+        let w = World.ready()
+        #expect(w.companion.send(.control) { e in
+            var h = SCv1_Heartbeat()
+            h.sentSessionMs = 5
+            e.heartbeat = h
+        })
+        #expect(w.companion.send(.control, ping("n1")))
+        w.settle()
+        #expect(w.gwRec.envelopes.count == 1)
+        if case .some(.heartbeat) = w.gwRec.envelopes.first?.body {} else { Issue.record("expected the heartbeat only") }
+        let pong = w.coRec.envelopes.first
+        #expect(w.coRec.envelopes.count == 1)
+        #expect(pong?.pong.nonce == Data("n1".utf8))
+        #expect(pong?.direction == .gatewayToCompanion)
+        #expect(pong?.sequence == 4, "Hello, Capabilities, Ready, then Pong")
+    }
+
+    @Test func manyPingsAreAnsweredInOrderAndBulkBodiesAreRefusedPerMessage() {
+        let w = World.ready()
+        for i in 0..<50 { #expect(w.companion.send(.control, ping("n\(i)"))) }
+        w.settle()
+        #expect(w.coRec.envelopes.map { String(decoding: $0.pong.nonce, as: UTF8.self) } == (0..<50).map { "n\($0)" })
+        #expect(w.companion.send(.bulk, ping("b")))
+        w.settle()
+        #expect(w.coRec.envelopes.count == 50)
+        #expect(w.gateway.state == .ready)
+        #expect(w.gwRec.diagnostics.contains { $0.contains("BODY_NOT_ALLOWED") })
+    }
+
+    @Test func sendBeforeReadyIsRefused() {
+        let w = World()
+        #expect(!w.companion.send(.control, ping("x")))
+    }
+
+    @Test func radioLossReconnectsWithAFreshSession() {
+        let w = World.ready()
+        w.radioLoss()
+        #expect(w.companion.state == .reconnecting)
+        #expect(w.gateway.state == .reconnecting)
+        w.advance(1_000)
+        #expect(w.companion.state == .ready)
+        #expect(w.gateway.state == .ready)
+        #expect(w.coRec.readyCount == 2)
+        #expect(w.gwRec.readyCount == 2)
+        #expect(w.companion.send(.control, ping("x")))
+        w.settle()
+        #expect(w.coRec.envelopes.last?.sequence == 4)
+    }
+
+    @Test func gatewayUserDisconnectStopsTheCompanion() {
+        let w = World.ready()
+        w.gateway.stop()
+        w.settle()
+        #expect(w.companion.state == .disconnected)
+        #expect(w.gateway.state == .disconnected)
+        #expect(!w.advertising)
+    }
+
+    @Test func companionUserDisconnectLeavesTheGatewayAdvertising() {
+        let w = World.ready()
+        w.companion.stop()
+        w.settle()
+        #expect(w.companion.state == .disconnected)
+        #expect(w.gateway.state == .discovering)
+        #expect(w.advertising)
+        #expect(w.gwRec.diagnostics.contains { $0.contains("userDisconnect") })
+    }
+
+    @Test func reconnectGivesUpAfterSixAttemptsAndTheGatewayKeepsWaiting() {
+        let w = World.ready()
+        w.reachable = false
+        w.radioLoss()
+        w.advance(6 * (20_000 + 10_000))
+        #expect(w.companion.state == .disconnected)
+        let tries = w.coRec.diagnostics.filter { $0.hasPrefix("reconnect attempt") && $0.contains(" in ") }.count
+        #expect(tries == LinkPolicy.reconnectMaxAttempts)
+        #expect(w.gwRec.states.contains(.disconnected))
+        #expect(w.gateway.state == .discovering, "restartDiscoveryWhenIdle re-advertises after exhaustion")
+        w.reachable = true
+        w.companion.start()
+        w.settle()
+        #expect(w.companion.state == .ready)
+        #expect(w.gateway.state == .ready)
+    }
+
+    @Test func discoveryTimeoutStopsTheCompanionButNotTheGateway() {
+        let w = World()
+        w.companion.start()
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs))
+        #expect(w.companion.state == .disconnected)
+        #expect(!w.scanning)
+        w.gateway.start()
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs) * 3)
+        #expect(w.gateway.state == .discovering)
+        #expect(w.advertiseStarts == 4)
+    }
+
+    @Test func staleLinkLossFromAnOlderConnectionIsIgnored() {
+        let w = World.ready()
+        let old = w.coEnd!
+        w.radioLoss()
+        w.advance(1_000)
+        #expect(w.companion.state == .ready)
+        w.companion.linkLost(old)
+        w.settle()
+        #expect(w.companion.state == .ready)
+        #expect(w.coRec.diagnostics.contains { $0.contains("superseded") })
+    }
+
+    @Test func revokeErasesTrustAndIsTerminal() {
+        let w = World.ready()
+        w.gateway.revoke()
+        w.settle()
+        #expect(w.gateway.state == .revoked)
+        #expect(w.gwPort.erased == 1)
+        #expect(w.companion.state == .reconnecting)
+    }
+
+    @Test func backoffDoublesUpToTheCapWithBoundedJitter() {
+        #expect((1...8).map { ReconnectBackoff.delayMs(attempt: $0, unitRandom: 0.5) }
+                == [500, 1_000, 2_000, 4_000, 8_000, 16_000, 16_000, 16_000])
+        #expect(ReconnectBackoff.delayMs(attempt: 1, unitRandom: 0.0) == 375)
+        #expect(ReconnectBackoff.delayMs(attempt: 1, unitRandom: 1.0) == 625)
+        #expect(ReconnectBackoff.delayMs(attempt: 6, unitRandom: 1.0) == 20_000)
+        #expect(ReconnectBackoff.delayMs(attempt: 1000, unitRandom: 0.5) == 16_000)
+    }
+}
+
+// MARK: NV1 and EV1 failures against a scripted peer
+
+/// A gateway driver connected to a scripted companion that speaks raw records.
+private final class Scripted {
+    let clock = FakeClock()
+    let net: Net
+    let rec = Recorder()
+    let port = FakePort()
+    var driver: LinkDriver!
+    let g: PipeEnd
+    let c: PipeEnd
+    let peer: RecordLink
+    var received: [SCv1_Envelope] = []
+    private var seq: UInt64 = 0
+
+    init() {
+        let n = Net()
+        let pair = PipeEnd.pair(n)
+        net = n
+        g = pair.0
+        c = pair.1
+        peer = RecordLink(transport: pair.1)
+        driver = LinkDriver(localRole: .androidGateway, port: port, clock: clock,
+                            authenticator: DevelopmentNoAuthentication(), appVersion: "0.1.0 (1)",
+                            random: seededRandom(3), listener: rec)
+        peer.onRecord = { [unowned self] _, bytes in self.received.append(try! SCv1_Envelope(serializedBytes: bytes)) }
+        driver.start()
+        driver.connected(g)
+        net.pump()
+    }
+
+    func send(_ fill: (inout SCv1_Envelope) -> Void) {
+        seq += 1
+        var e = SCv1_Envelope()
+        e.protocolMajor = 1
+        e.messageID = Data((0..<16).map { UInt8(truncatingIfNeeded: Int(seq) &* 31 &+ $0) })
+        e.sessionID = Data(DevelopmentNoAuthentication.sessionID)
+        e.direction = .companionToGateway
+        e.channel = .control
+        e.sequence = seq
+        fill(&e)
+        try! peer.send(.control, e.serializedBytes())
+        net.pump()
+    }
+
+    func hello(min: UInt32 = 1, max: UInt32 = 1, minor: UInt32 = 0) {
+        send { e in
+            var h = SCv1_Hello()
+            h.role = .iosCompanion
+            h.minProtocolMajor = min
+            h.maxProtocolMajor = max
+            h.maxProtocolMinor = minor
+            h.appVersion = "9.9"
+            h.maxRecordBytes = 4096
+            e.hello = h
+        }
+    }
+
+    func ready() { send { $0.ready = SCv1_Ready() } }
+}
+
+struct LinkDriverNegotiationTests {
+    @Test func gatewaySendsHelloFirstWithItsOffer() {
+        let s = Scripted()
+        #expect(s.driver.state == .negotiating)
+        #expect(s.received.count == 1)
+        let hello = s.received[0]
+        #expect(hello.sequence == 1)
+        #expect(hello.hello.role == .androidGateway)
+        #expect(hello.hello.maxRecordBytes == UInt32(ProtocolLimits.maxRecordBytes))
+        #expect(hello.hello.appVersion == "0.1.0 (1)")
+        #expect(hello.sessionID == Data(DevelopmentNoAuthentication.sessionID))
+    }
+
+    @Test func agreedLimitIsThePeersReceiveLimit() {
+        let s = Scripted()
+        s.hello()
+        s.ready()
+        #expect(s.driver.state == .ready)
+        if case .some(.agreed(_, _, let sendMax, _)) = s.rec.ready { #expect(sendMax == 4096) } else { Issue.record("not agreed") }
+        #expect(s.received.count == 3)
+        let before = s.received.count
+        #expect(!s.driver.send(.control) { e in
+            var p = SCv1_Ping()
+            p.nonce = Data(count: 5_000)
+            e.ping = p
+        })
+        s.net.pump()
+        #expect(s.received.count == before)
+        #expect(s.rec.diagnostics.contains { $0.contains("exceeds the peer's limit of 4096 B") })
+    }
+
+    @Test func incompatibleMajorIsClosedWithProtocolError() {
+        let s = Scripted()
+        s.hello(min: 2, max: 2)
+        #expect(s.driver.state == .disconnected)
+        #expect(s.received.last?.close.reason == .protocolError)
+        #expect(s.rec.diagnostics.contains { $0.contains("NV1 rejected: LOCAL_TOO_OLD") })
+        #expect(s.g.closed)
+    }
+
+    @Test func readyBeforeHelloIsAProtocolFailure() {
+        let s = Scripted()
+        s.ready()
+        #expect(s.driver.state == .disconnected)
+        #expect(s.received.last?.close.reason == .protocolError)
+    }
+
+    @Test func applicationMessageBeforeReadyIsAProtocolFailure() {
+        let s = Scripted()
+        s.hello()
+        s.send(ping("p"))
+        #expect(s.driver.state == .disconnected)
+    }
+
+    @Test func ev1ViolationWhileNegotiatingFailsTheSession() {
+        let s = Scripted()
+        s.send { e in
+            e.sessionID = Data(repeating: 1, count: 16)
+            var h = SCv1_Hello()
+            h.role = .iosCompanion
+            h.minProtocolMajor = 1
+            h.maxProtocolMajor = 1
+            h.appVersion = "1"
+            h.maxRecordBytes = 4096
+            e.hello = h
+        }
+        #expect(s.driver.state == .disconnected)
+        #expect(s.rec.diagnostics.contains { $0.hasPrefix("protocol failure: EV1") })
+    }
+
+    @Test func silentPeerTimesOutIntoReconnect() {
+        let s = Scripted()
+        s.clock.advance(Int64(LinkPolicy.negotiateTimeoutMs) - 1)
+        #expect(s.driver.state == .negotiating)
+        s.clock.advance(1)
+        #expect(s.driver.state == .reconnecting)
+        #expect(s.g.closed)
+    }
+
+    @Test func ev1MessageRejectionAfterReadyIsIgnored() {
+        let s = Scripted()
+        s.hello()
+        s.ready()
+        s.send { e in
+            var p = SCv1_Pong()
+            p.nonce = Data("q".utf8)
+            e.pong = p
+        }
+        #expect(s.driver.state == .ready)
+        #expect(s.rec.envelopes.isEmpty)
+    }
+
+    @Test func malformedRecordAfterReadyReconnects() throws {
+        let s = Scripted()
+        s.hello()
+        s.ready()
+        try s.peer.send(.control, [0x7F, 0x01])
+        s.net.pump()
+        #expect(s.driver.state == .reconnecting)
+    }
+
+    @Test func handshakeFailureIsDefinitive() {
+        struct Failing: LinkAuthenticator {
+            final class H: LinkHandshake {
+                func onRecord(_ channel: LinkFraming.Channel, _ record: [UInt8]) {}
+                func cancel() {}
+            }
+            func start(localRole: SCv1_PeerRole, send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+                       done: @escaping (HandshakeResult) -> Void) -> LinkHandshake {
+                done(.failure("wrong peer"))
+                return H()
+            }
+        }
+        let rec = Recorder()
+        let net = Net()
+        let d = LinkDriver(localRole: .androidGateway, port: FakePort(), clock: FakeClock(), authenticator: Failing(),
+                           appVersion: "1", listener: rec)
+        let (g, _) = PipeEnd.pair(net)
+        d.start()
+        d.connected(g)
+        #expect(d.state == .disconnected)
+        #expect(rec.diagnostics.contains { $0.contains("handshake failed: wrong peer") })
+    }
+}

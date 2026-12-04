@@ -1,0 +1,697 @@
+import Foundation
+import SwiftProtobuf
+
+// LK1 link driver (packages/protocol/LINK.md sections 5 and 9). Mirrors LinkDriver.kt.
+
+/// One-shot timers and the time base for `LinkDriver`; injected so host tests control time.
+public protocol LinkClock: AnyObject {
+    func nowMs() -> Int64
+    /// Run `task` once after `delayMs` on the driver's serialized context.
+    func schedule(afterMs delayMs: Int64, _ task: @escaping () -> Void) -> LinkTimer
+}
+
+public protocol LinkTimer {
+    func cancel()
+}
+
+/// The platform side of `LinkDriver`: one implementation per role and transport. The driver
+/// calls these on its serialized context; the port reports back through `peerFound()`,
+/// `connected(_:)`, `connectFailed()` and `linkLost(_:)` on the same context.
+public protocol LinkPort: AnyObject {
+    /// Central: scan for the service. Peripheral: advertise.
+    func startDiscovery()
+    func stopDiscovery()
+    /// Central: connect to the peer last reported by `peerFound()`. Peripheral: nothing to do.
+    func openConnection()
+    /// Drop the current connection, if any. Must not call back into the driver synchronously.
+    func closeConnection()
+    /// Delete stored pairing material (Revoke).
+    func eraseTrust()
+}
+
+/// The outcome of the AUTHENTICATE phase. `seal` and `open` protect one record each way; `open`
+/// returns nil for a record that fails authentication.
+public final class SecureSession {
+    public let sessionID: [UInt8]
+    /// False only for `DevelopmentNoAuthentication`.
+    public let authenticated: Bool
+    public let seal: ([UInt8]) -> [UInt8]
+    public let open: ([UInt8]) -> [UInt8]?
+
+    public init(sessionID: [UInt8], authenticated: Bool,
+                seal: @escaping ([UInt8]) -> [UInt8], open: @escaping ([UInt8]) -> [UInt8]?) {
+        precondition(sessionID.count == ProtocolLimits.sessionIdBytes, "session id must be 16 bytes")
+        self.sessionID = sessionID
+        self.authenticated = authenticated
+        self.seal = seal
+        self.open = open
+    }
+}
+
+public enum HandshakeResult {
+    case success(SecureSession)
+    /// Wrong peer, bad key or a malformed handshake: definitive (LINK.md AUTHENTICATING).
+    case failure(String)
+}
+
+/// A running handshake. Records that arrive while it runs are passed to `onRecord`.
+public protocol LinkHandshake: AnyObject {
+    func onRecord(_ channel: LinkFraming.Channel, _ record: [UInt8])
+    func cancel()
+}
+
+/// The ADR-0005 handshake (B02). `start` may complete synchronously; the driver queues the result.
+public protocol LinkAuthenticator {
+    func start(localRole: SCv1_PeerRole,
+               send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+               done: @escaping (HandshakeResult) -> Void) -> LinkHandshake
+}
+
+/// NOT authentication. Development builds only, until ADR-0005 (B02) is implemented: it completes
+/// at once, exchanges nothing, uses the all-zero session id as a visible "unauthenticated" marker,
+/// and passes records through unchanged. Sessions built on it are transport tests, never G1
+/// evidence. Production builds must not reference it.
+public struct DevelopmentNoAuthentication: LinkAuthenticator {
+    public static let sessionID = [UInt8](repeating: 0, count: ProtocolLimits.sessionIdBytes)
+
+    private final class Idle: LinkHandshake {
+        func onRecord(_ channel: LinkFraming.Channel, _ record: [UInt8]) {}
+        func cancel() {}
+    }
+
+    public init() {}
+
+    public func start(localRole: SCv1_PeerRole,
+                      send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+                      done: @escaping (HandshakeResult) -> Void) -> LinkHandshake {
+        done(.success(SecureSession(sessionID: Self.sessionID, authenticated: false, seal: { $0 }, open: { $0 })))
+        return Idle()
+    }
+}
+
+/// Reconnect pacing (LINK.md section 5): attempt n (1-based) waits `min(max, base * 2^(n-1))`
+/// scaled by a uniform factor in `[1 - j, 1 + j]`, j = jitter ratio.
+public enum ReconnectBackoff {
+    public static func delayMs(attempt: Int, unitRandom: Double) -> Int64 {
+        precondition(attempt >= 1, "attempt is 1-based")
+        precondition((0.0...1.0).contains(unitRandom), "unitRandom must be in [0, 1]")
+        let exp = min(attempt - 1, 30)
+        let raw = min(Int64(LinkPolicy.reconnectMaxBackoffMs), Int64(LinkPolicy.reconnectBaseBackoffMs) << Int64(exp))
+        let j = Double(LinkPolicy.reconnectJitterRatioPercent) / 100.0
+        let factor = 1.0 - j + 2.0 * j * unitRandom
+        return Int64((Double(raw) * factor).rounded())
+    }
+}
+
+/// Randomness for `LinkDriver`: uniform doubles in [0, 1) for jitter and bytes for message ids.
+public struct LinkRandom {
+    public var unit: () -> Double
+    public var bytes: (Int) -> [UInt8]
+
+    public init(unit: @escaping () -> Double, bytes: @escaping (Int) -> [UInt8]) {
+        self.unit = unit
+        self.bytes = bytes
+    }
+
+    public static var system: LinkRandom {
+        LinkRandom(unit: { Double.random(in: 0..<1) },
+                   bytes: { n in (0..<n).map { _ in UInt8.random(in: 0...255) } })
+    }
+}
+
+public protocol LinkDriverListener: AnyObject {
+    func linkStatus(_ state: LinkState, indication: LinkIndication?)
+    /// `agreed` is always `.agreed`.
+    func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool)
+    func linkEnvelope(_ envelope: SCv1_Envelope)
+    func linkDiagnostic(_ line: String)
+}
+
+public extension LinkDriverListener {
+    func linkStatus(_ state: LinkState, indication: LinkIndication?) {}
+    func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool) {}
+    func linkEnvelope(_ envelope: SCv1_Envelope) {}
+    func linkDiagnostic(_ line: String) {}
+}
+
+/// Runs the LK1 lifecycle (`LinkStateMachine`) over a real transport: arms the per-state timers,
+/// performs the machine's actions through a `LinkPort`, runs the handshake through a
+/// `LinkAuthenticator`, runs NV1 with EV1 envelopes (Hello, Capabilities, Ready), carries
+/// application envelopes once READY, answers Ping, and paces reconnects.
+///
+/// Not thread-safe: every call, including the port's callbacks and timer tasks, must come from one
+/// serialized context (iOS: the main queue). Inputs that arrive while an earlier one is being
+/// processed are queued, so re-entrant calls are safe.
+public final class LinkDriver {
+    private let localRole: SCv1_PeerRole
+    private let port: LinkPort
+    private let clock: LinkClock
+    private let authenticator: LinkAuthenticator
+    private let appVersion: String
+    private let capabilities: () -> [SCv1_CapabilityReport]
+    private var random: LinkRandom
+    /// The gateway keeps waiting for its companion: rediscover after a discovery timeout or exhausted reconnects.
+    private let restartDiscoveryWhenIdle: Bool
+    private weak var listener: LinkDriverListener?
+
+    private let machine = LinkStateMachine()
+    public var state: LinkState { machine.state }
+
+    private let outboundDirection: SCv1_Direction
+    private let roleNumber: Int
+
+    // Serialized input queue (re-entrancy guard).
+    private var inbox: [() -> Void] = []
+    private var draining = false
+
+    private var stateTimer: LinkTimer?
+
+    // Current connection.
+    private var transport: UnitTransport?
+    private var records: RecordLink?
+    private var handshake: LinkHandshake?
+    private var session: SecureSession?
+    private var receiver: EnvelopeReceiver?
+    private var sessionStartMs: Int64 = 0
+    private var outSequence: UInt64 = 0
+
+    // Negotiation progress for the current session.
+    private var agreed: (major: UInt32, minor: UInt32, sendMax: UInt32, receiveMax: UInt32)?
+    private var peerCapabilities: [SCv1_CapabilityReport] = []
+    private var sentReady = false
+    private var peerReady = false
+
+    // Reconnect pacing.
+    private var attempt = 0
+    private var attemptTimer: LinkTimer?
+    private var attemptRunning = false
+
+    public init(localRole: SCv1_PeerRole, port: LinkPort, clock: LinkClock, authenticator: LinkAuthenticator,
+                appVersion: String, capabilities: @escaping () -> [SCv1_CapabilityReport] = { [] },
+                random: LinkRandom = .system, restartDiscoveryWhenIdle: Bool = false,
+                listener: LinkDriverListener) {
+        switch localRole {
+        case .androidGateway:
+            outboundDirection = .gatewayToCompanion
+            roleNumber = NegotiationOffer.roleAndroidGateway
+        case .iosCompanion:
+            outboundDirection = .companionToGateway
+            roleNumber = NegotiationOffer.roleIOSCompanion
+        default:
+            preconditionFailure("local role must be gateway or companion")
+        }
+        self.localRole = localRole
+        self.port = port
+        self.clock = clock
+        self.authenticator = authenticator
+        self.appVersion = appVersion
+        self.capabilities = capabilities
+        self.random = random
+        self.restartDiscoveryWhenIdle = restartDiscoveryWhenIdle
+        self.listener = listener
+    }
+
+    // MARK: Inputs from the app
+
+    public func start() { post { self.feed(.startDiscovery, nil) } }
+
+    /// User disconnect. The Close(USER_DISCONNECT) record is best effort: the connection is dropped right after.
+    public func stop() {
+        post {
+            self.sendCloseIfOpen(.userDisconnect)
+            self.feed(.stop, nil)
+        }
+    }
+
+    public func revoke() { post { self.feed(.revoked, nil) } }
+
+    /// Send an application envelope body once READY (or DEGRADED). `fill` sets the body; the
+    /// driver sets every binding field. Returns false when the link is not ready or the record
+    /// exceeds the peer's negotiated limit.
+    @discardableResult
+    public func send(_ channel: LinkFraming.Channel, _ fill: (inout SCv1_Envelope) -> Void) -> Bool {
+        guard machine.state == .ready || machine.state == .degraded else { return false }
+        return sendEnvelope(channel, fill)
+    }
+
+    // MARK: Inputs from the port
+
+    /// Central only: the scan found the service.
+    public func peerFound() {
+        post {
+            if self.machine.state == .discovering {
+                self.feed(.peerFound, self.machine.epoch)
+            } else if self.machine.state == .reconnecting && self.attemptRunning {
+                self.port.stopDiscovery()
+                self.port.openConnection()
+            } else {
+                self.diag("peer found in \(self.machine.state.rawValue): ignored")
+            }
+        }
+    }
+
+    /// A connection is open and units can flow both ways over `t`: the central calls this after
+    /// service discovery and enabling notifications; the peripheral when the central has enabled
+    /// notifications (a notification sent earlier would be lost).
+    public func connected(_ t: UnitTransport) {
+        post {
+            if self.machine.state == .discovering {
+                // Peripheral: the central found us and connected in one step.
+                self.feed(.peerFound, self.machine.epoch)
+                self.adopt(t)
+                self.feed(.connected, self.machine.epoch)
+            } else if self.machine.state == .connecting && self.transport == nil {
+                self.adopt(t)
+                self.feed(.connected, self.machine.epoch)
+            } else if self.machine.state == .reconnecting && self.attemptRunning {
+                self.cancelAttempt()
+                self.adopt(t)
+                self.feed(.reconnectSucceeded, self.machine.epoch)
+            } else {
+                self.diag("connection in \(self.machine.state.rawValue): closed")
+                t.close()
+            }
+        }
+    }
+
+    /// Central only: the connection attempt failed before it opened.
+    public func connectFailed() {
+        post {
+            if self.machine.state == .connecting {
+                self.feed(.failed(.connect), self.machine.epoch)
+            } else if self.machine.state == .reconnecting && self.attemptRunning {
+                self.endAttempt("connect failed")
+            } else {
+                self.diag("connect failure in \(self.machine.state.rawValue): ignored")
+            }
+        }
+    }
+
+    /// The connection carried by `t` is gone. Callbacks for an older connection are ignored.
+    public func linkLost(_ t: UnitTransport) {
+        post {
+            guard t === self.transport else {
+                self.diag("loss of a superseded connection: ignored")
+                return
+            }
+            self.dropConnection()
+            self.feed(.linkLost, self.machine.epoch)
+        }
+    }
+
+    // MARK: Machinery
+
+    private func post(_ input: @escaping () -> Void) {
+        inbox.append(input)
+        if draining { return }
+        draining = true
+        defer { draining = false }
+        while !inbox.isEmpty { inbox.removeFirst()() }
+    }
+
+    private func feed(_ event: LinkEvent, _ epoch: Int64?) {
+        let from = machine.state
+        let out = machine.accept(event, eventEpoch: epoch)
+        guard out.accepted else {
+            diag("\(event) in \(from.rawValue) rejected: \(out.rejection?.rawValue ?? "?")")
+            return
+        }
+        diag("\(from.rawValue) -> \(out.to.rawValue) on \(event)")
+        stateTimer?.cancel()
+        stateTimer = nil
+        for action in out.actions { perform(action) }
+        armStateTimer()
+        listener?.linkStatus(out.to, indication: out.indication)
+        afterSettled(event)
+    }
+
+    private func armStateTimer() {
+        let ms: Int
+        switch machine.state {
+        case .discovering: ms = LinkPolicy.discoveryTimeoutMs
+        case .connecting: ms = LinkPolicy.connectTimeoutMs
+        case .authenticating: ms = LinkPolicy.authenticateTimeoutMs
+        case .negotiating: ms = LinkPolicy.negotiateTimeoutMs
+        case .degraded: ms = LinkPolicy.degradedGraceMs
+        default: return
+        }
+        let epoch = machine.epoch
+        let armedIn = machine.state
+        stateTimer = clock.schedule(afterMs: Int64(ms)) { [weak self] in
+            self?.post {
+                guard let self, self.machine.state == armedIn else { return }
+                self.feed(.timeout, epoch)
+            }
+        }
+    }
+
+    /// Idle-restart policy, applied after the transition settled.
+    private func afterSettled(_ event: LinkEvent) {
+        guard restartDiscoveryWhenIdle, machine.state == .disconnected else { return }
+        if event == .timeout || event == .reconnectExhausted {
+            post { if self.machine.state == .disconnected { self.feed(.startDiscovery, nil) } }
+        }
+    }
+
+    private func perform(_ action: LinkAction) {
+        switch action {
+        case .startScan: port.startDiscovery()
+        case .stopScan: port.stopDiscovery()
+        case .openConnection: port.openConnection()
+        case .beginHandshake: beginHandshake()
+        case .beginNegotiation: beginNegotiation()
+        case .enterReady: enterReady()
+        case .scheduleReconnect: scheduleReconnect()
+        case .cleanup: cleanup()
+        case .eraseTrust: port.eraseTrust()
+        }
+    }
+
+    private func adopt(_ t: UnitTransport) {
+        transport = t
+        let r = RecordLink(transport: t)
+        r.onRecord = { [weak self, weak t] channel, bytes in
+            guard let self, let t else { return }
+            self.post { self.onRecord(t, channel, bytes) }
+        }
+        r.onError = { [weak self, weak t] code in
+            guard let self, let t else { return }
+            self.post { self.onFramingError(t, code) }
+        }
+        records = r
+    }
+
+    private func beginHandshake() {
+        guard let r = records else { return }
+        let epoch = machine.epoch
+        resetSessionState()
+        handshake = authenticator.start(
+            localRole: localRole,
+            send: { [weak self] channel, bytes in
+                do { try r.send(channel, bytes) } catch { self?.diag("handshake record not sent: \(error)") }
+            },
+            done: { [weak self] result in
+                guard let self else { return }
+                self.post { self.onHandshakeDone(epoch, result) }
+            })
+    }
+
+    private func onHandshakeDone(_ epoch: Int64, _ result: HandshakeResult) {
+        guard machine.state == .authenticating, epoch == machine.epoch else {
+            diag("handshake result for a superseded attempt: ignored")
+            return
+        }
+        handshake = nil
+        switch result {
+        case .success(let s):
+            session = s
+            if !s.authenticated { diag("session is UNAUTHENTICATED (development build)") }
+            feed(.authenticated, epoch)
+        case .failure(let reason):
+            diag("handshake failed: \(reason)")
+            feed(.failed(.authenticate), epoch)
+        }
+    }
+
+    private func beginNegotiation() {
+        guard let s = session else { return }
+        do {
+            receiver = try EnvelopeReceiver(localRole: localRole, sessionID: s.sessionID)
+        } catch {
+            diag("EV1 receiver not created: \(error)")
+            return
+        }
+        sessionStartMs = clock.nowMs()
+        outSequence = 0
+        let offer = NegotiationOffer.currentBuild(role: roleNumber)
+        let role = localRole
+        let version = appVersion
+        sendEnvelope(.control) {
+            var h = SCv1_Hello()
+            h.role = role
+            h.minProtocolMajor = offer.minProtocolMajor
+            h.maxProtocolMajor = offer.maxProtocolMajor
+            h.maxProtocolMinor = offer.maxProtocolMinor
+            h.appVersion = version
+            h.maxRecordBytes = offer.maxRecordBytes
+            $0.hello = h
+        }
+    }
+
+    private func enterReady() {
+        attempt = 0
+        guard let a = agreed else { return }
+        listener?.linkReady(
+            .agreed(major: a.major, minor: a.minor, sendMaxRecordBytes: a.sendMax, receiveMaxRecordBytes: a.receiveMax),
+            peerCapabilities: peerCapabilities, authenticated: session?.authenticated == true)
+    }
+
+    private func scheduleReconnect() {
+        dropConnection()
+        attempt += 1
+        if attempt > LinkPolicy.reconnectMaxAttempts {
+            let epoch = machine.epoch
+            post { if self.machine.state == .reconnecting { self.feed(.reconnectExhausted, epoch) } }
+            return
+        }
+        let delay = ReconnectBackoff.delayMs(attempt: attempt, unitRandom: random.unit())
+        diag("reconnect attempt \(attempt)/\(LinkPolicy.reconnectMaxAttempts) in \(delay) ms")
+        attemptTimer = clock.schedule(afterMs: delay) { [weak self] in
+            self?.post { self?.beginAttempt() }
+        }
+    }
+
+    private func beginAttempt() {
+        guard machine.state == .reconnecting else { return }
+        attemptRunning = true
+        port.startDiscovery()
+        attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.connectTimeoutMs)) { [weak self] in
+            self?.post {
+                guard let self, self.machine.state == .reconnecting, self.attemptRunning else { return }
+                self.endAttempt("attempt timed out")
+            }
+        }
+    }
+
+    private func endAttempt(_ reason: String) {
+        diag("reconnect attempt \(attempt): \(reason)")
+        cancelAttempt()
+        port.stopDiscovery()
+        port.closeConnection()
+        scheduleReconnect()
+    }
+
+    private func cancelAttempt() {
+        attemptTimer?.cancel()
+        attemptTimer = nil
+        attemptRunning = false
+    }
+
+    private func cleanup() {
+        if attemptRunning { port.stopDiscovery() }
+        cancelAttempt()
+        attempt = 0
+        dropConnection()
+    }
+
+    private func dropConnection() {
+        handshake?.cancel()
+        handshake = nil
+        resetSessionState()
+        let t = transport
+        transport = nil
+        records = nil
+        if let t {
+            port.closeConnection()
+            t.close()
+        }
+    }
+
+    private func resetSessionState() {
+        session = nil
+        receiver = nil
+        agreed = nil
+        peerCapabilities = []
+        sentReady = false
+        peerReady = false
+    }
+
+    // MARK: Records
+
+    private func onFramingError(_ t: UnitTransport, _ code: LinkFramingError) {
+        guard t === transport else { return }
+        diag("LF1 error \(code): link dropped")
+        dropConnection()
+        feed(.linkLost, machine.epoch)
+    }
+
+    private func onRecord(_ t: UnitTransport, _ channel: LinkFraming.Channel, _ bytes: [UInt8]) {
+        guard t === transport else { return }
+        switch machine.state {
+        case .authenticating: handshake?.onRecord(channel, bytes)
+        case .negotiating, .ready, .degraded: onSessionRecord(channel, bytes)
+        default: diag("record in \(machine.state.rawValue): dropped")
+        }
+    }
+
+    private func onSessionRecord(_ channel: LinkFraming.Channel, _ bytes: [UInt8]) {
+        guard let s = session, var r = receiver else { return }
+        guard let plain = s.open(bytes) else { return protocolFailure("record failed authentication") }
+        let verdict = r.accept(arrivalChannel: Int(channel.rawValue), payload: plain)
+        receiver = r
+        switch verdict {
+        case .rejectedFatal(let reason):
+            protocolFailure("EV1 \(reason.rawValue)")
+        case .rejectedMessage(let reason, let field, _):
+            if machine.state == .negotiating {
+                protocolFailure("EV1 \(reason.rawValue) \(field) before READY")
+            } else {
+                diag("EV1 \(reason.rawValue) \(field): message ignored")
+            }
+        case .accepted(let e):
+            onEnvelope(e)
+        }
+    }
+
+    private func onEnvelope(_ e: SCv1_Envelope) {
+        // EV1 accepts only envelopes with a body.
+        guard let body = e.body else { return }
+        if machine.state == .negotiating { return onNegotiationEnvelope(e, body) }
+        switch body {
+        case .ping(let p):
+            sendEnvelope(.control) {
+                $0.correlationID = e.messageID
+                var pong = SCv1_Pong()
+                pong.nonce = p.nonce
+                $0.pong = pong
+            }
+        case .close(let c):
+            diag("peer closed: \(c.reason)")
+            if c.reason == .userDisconnect {
+                feed(.stop, nil)
+                if restartDiscoveryWhenIdle { feed(.startDiscovery, nil) }
+            } else {
+                dropConnection()
+                feed(.linkLost, machine.epoch)
+            }
+        case .hello, .ready, .capabilities:
+            diag("\(bodyName(e)) after READY: ignored")
+        default:
+            listener?.linkEnvelope(e)
+        }
+    }
+
+    private func onNegotiationEnvelope(_ e: SCv1_Envelope, _ body: SCv1_Envelope.OneOf_Body) {
+        switch body {
+        case .hello(let hello):
+            guard agreed == nil else { return protocolFailure("second Hello") }
+            let local = NegotiationOffer.currentBuild(role: roleNumber)
+            switch VersionNegotiation.negotiate(local: local, peer: NegotiationOffer(hello: hello)) {
+            case .rejected(let reason):
+                diag("NV1 rejected: \(reason.rawValue)")
+                sendCloseIfOpen(.protocolError)
+                feed(.failed(.negotiate), machine.epoch)
+            case .agreed(let major, let minor, let sendMax, let receiveMax):
+                agreed = (major, minor, sendMax, receiveMax)
+                diag("NV1 agreed \(major).\(minor), send limit \(sendMax) B")
+                let caps = capabilities()
+                sendEnvelope(.control) {
+                    var c = SCv1_Capabilities()
+                    c.reports = caps
+                    $0.capabilities = c
+                }
+                sendEnvelope(.control) { $0.ready = SCv1_Ready() }
+                sentReady = true
+                maybeNegotiated()
+            }
+        case .capabilities(let c):
+            if agreed == nil { protocolFailure("Capabilities before Hello") } else { peerCapabilities = c.reports }
+        case .ready:
+            if agreed == nil {
+                protocolFailure("Ready before Hello")
+            } else {
+                peerReady = true
+                maybeNegotiated()
+            }
+        case .close(let c):
+            diag("peer closed during negotiation: \(c.reason)")
+            if c.reason == .protocolError {
+                feed(.failed(.negotiate), machine.epoch)
+            } else {
+                dropConnection()
+                feed(.linkLost, machine.epoch)
+            }
+        default:
+            protocolFailure("\(bodyName(e)) before READY")
+        }
+    }
+
+    private func maybeNegotiated() {
+        if sentReady && peerReady && machine.state == .negotiating { feed(.negotiated, machine.epoch) }
+    }
+
+    /// A protocol violation ends the session: definitive while negotiating, a reconnect once READY.
+    private func protocolFailure(_ reason: String) {
+        diag("protocol failure: \(reason)")
+        sendCloseIfOpen(.protocolError)
+        if machine.state == .negotiating {
+            feed(.failed(.negotiate), machine.epoch)
+        } else {
+            dropConnection()
+            feed(.linkLost, machine.epoch)
+        }
+    }
+
+    private func sendCloseIfOpen(_ reason: SCv1_CloseReason) {
+        guard session != nil, records != nil else { return }
+        sendEnvelope(.control) {
+            var c = SCv1_Close()
+            c.reason = reason
+            $0.close = c
+        }
+    }
+
+    @discardableResult
+    private func sendEnvelope(_ channel: LinkFraming.Channel, _ fill: (inout SCv1_Envelope) -> Void) -> Bool {
+        guard let s = session, let r = records else { return false }
+        var e = SCv1_Envelope()
+        e.protocolMajor = agreed?.major ?? UInt32(ProtocolVersion.major)
+        e.protocolMinor = agreed?.minor ?? UInt32(ProtocolVersion.minor)
+        e.messageID = Data(random.bytes(ProtocolLimits.messageIdBytes))
+        e.sessionID = Data(s.sessionID)
+        e.direction = outboundDirection
+        e.channel = SCv1_Channel(rawValue: Int(channel.rawValue)) ?? .unspecified
+        e.sequence = outSequence + 1
+        e.sentSessionMs = UInt64(max(0, clock.nowMs() - sessionStartMs))
+        fill(&e)
+        let plain: [UInt8]
+        do { plain = try e.serializedBytes() } catch {
+            diag("envelope not serialized: \(error)")
+            return false
+        }
+        guard plain.count <= ProtocolLimits.maxLogicalPayloadBytes else {
+            diag("envelope of \(plain.count) B exceeds the logical payload limit: not sent")
+            return false
+        }
+        let sealed = s.seal(plain)
+        // Before NV1 agrees only Hello/Close are sent; they are far below the minimum peer limit (1024 B).
+        let limit = Int(agreed?.sendMax ?? UInt32(ProtocolLimits.minPeerMaxRecordBytes))
+        guard sealed.count <= limit else {
+            diag("record of \(sealed.count) B exceeds the peer's limit of \(limit) B: not sent")
+            return false
+        }
+        do { try r.send(channel, sealed) } catch {
+            diag("record not sent: \(error)")
+            return false
+        }
+        outSequence += 1
+        return true
+    }
+
+    private func bodyName(_ e: SCv1_Envelope) -> String {
+        guard let b = e.body else { return "no body" }
+        return String(describing: b).split(separator: "(").first.map(String.init) ?? "body"
+    }
+
+    private func diag(_ line: String) { listener?.linkDiagnostic(line) }
+}
