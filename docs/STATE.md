@@ -187,7 +187,9 @@
   - Swift in `/root/swift-6.4.3` and `/root/swift-6.3.3`;
   - the Android SDK in `/root/android-sdk`;
   - the Python venv in `build/differential`.
-- On the Mac: work only in `~/simist-work`. The Mac's git has no access to the private repo; the source moves as an
+- On the Mac: work only in `~/simist-work`. Since the repository is public (2026-12-04) the Mac takes the source with
+  `git clone --depth 1` and checks `git rev-parse HEAD` (TR #134: `src-6083737`, `build-6083737.sh`,
+  `run-g1-6083737.sh` prepared). Before that the Mac's git had no access to the private repo; the source moved as an
   earlier tarball plus `git diff OLD NEW -- apps scripts packages` sent as text (bzip2 + base64), `git apply`, and the
   file-manifest hash checked against `git archive NEW` in the container (src-f68ade2: 742d3db tarball + p522.diff +
   p0b5.diff + p56.diff + pf68.diff). Run builds with
