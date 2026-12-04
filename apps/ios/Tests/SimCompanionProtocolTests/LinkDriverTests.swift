@@ -51,6 +51,8 @@ private final class Net {
     var blackHole = false
     /// Delivery pauses; units wait, in order, until it ends.
     var stalled = false
+    /// Units are delivered inside send(): a peer's records can queue up while its driver is busy.
+    var synchronous = false
     func pump() {
         var guardCount = 0
         while !stalled && !pending.isEmpty {
@@ -76,6 +78,10 @@ private final class PipeEnd: UnitTransport {
         sentUnits += 1
         if net.blackHole { return }
         guard let p = peer else { return }
+        if net.synchronous && !net.stalled {
+            if !p.closed { p.handler?(unit) }
+            return
+        }
         net.pending.append { if !p.closed { p.handler?(unit) } }
     }
 
@@ -166,14 +172,15 @@ private final class World {
     var gateway: LinkDriver!
     var companion: LinkDriver!
 
-    init() {
+    init(gwAuth: LinkAuthenticator = DevelopmentNoAuthentication(),
+         coAuth: LinkAuthenticator = DevelopmentNoAuthentication()) {
         let caps = gwCaps
         gateway = LinkDriver(localRole: .androidGateway, port: gwPort, clock: clock,
-                             authenticator: DevelopmentNoAuthentication(), appVersion: "0.1.0 (1)",
+                             authenticator: gwAuth, appVersion: "0.1.0 (1)",
                              capabilities: { caps }, random: seededRandom(7), restartDiscoveryWhenIdle: true,
                              listener: gwRec)
         companion = LinkDriver(localRole: .iosCompanion, port: coPort, clock: clock,
-                               authenticator: DevelopmentNoAuthentication(), appVersion: "0.1.0 (1)",
+                               authenticator: coAuth, appVersion: "0.1.0 (1)",
                                random: seededRandom(8), listener: coRec)
         gwPort.onStart = { [unowned self] in self.advertising = true; self.advertiseStarts += 1 }
         gwPort.onStop = { [unowned self] in self.advertising = false }
@@ -671,5 +678,100 @@ struct LinkDriverNegotiationTests {
         d.connected(g)
         #expect(d.state == .disconnected)
         #expect(rec.diagnostics.contains { $0.contains("handshake failed: wrong peer") })
+    }
+}
+
+// Noise authenticator (ADR-0005 candidate A) with a stand-in engine. Mirrors the Kotlin tests.
+
+private final class RefusingSeal: LinkAuthenticator {
+    var sealCalls = 0
+    private final class Idle: LinkHandshake {
+        func onRecord(_ channel: LinkFraming.Channel, _ record: [UInt8]) {}
+        func cancel() {}
+    }
+    func start(localRole: SCv1_PeerRole, send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+               done: @escaping (HandshakeResult) -> Void) -> LinkHandshake {
+        done(.success(SecureSession(sessionID: DevelopmentNoAuthentication.sessionID, authenticated: true,
+                                    seal: { [unowned self] _ in self.sealCalls += 1; return nil }, open: { $0 })))
+        return Idle()
+    }
+}
+
+struct NoiseLinkDriverTests {
+    private func noiseWorld(gw gwSecret: UInt8 = 7, co coSecret: UInt8 = 7) -> (World, ToyNoiseKeyring, ToyNoiseKeyring) {
+        let gw = ToyNoiseKeyring(secret: gwSecret)
+        let co = ToyNoiseKeyring(secret: coSecret)
+        return (World(gwAuth: NoiseLinkAuthenticator(keyring: gw), coAuth: NoiseLinkAuthenticator(keyring: co)), gw, co)
+    }
+
+    @Test func noiseAuthenticatorReachesReadyWithAnAuthenticatedSession() {
+        let (w, gw, co) = noiseWorld()
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .ready)
+        #expect(w.companion.state == .ready)
+        #expect(w.coRec.authenticated == true)
+        #expect(w.gwRec.authenticated == true)
+        #expect(co.modes == [.pairing])
+        #expect(gw.modes == [.pairing])
+        #expect(!w.coRec.diagnostics.contains { $0.contains("UNAUTHENTICATED") })
+    }
+
+    @Test func aSessionRecordRightBehindTheLastHandshakeMessageIsNotLost() {
+        let (w, _, _) = noiseWorld()
+        w.net.synchronous = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .ready, "\(w.gwRec.diagnostics)")
+        #expect(w.companion.state == .ready)
+    }
+
+    @Test func aFailedNoiseHandshakeIsDefinitiveAndNeverReachesReady() {
+        let (w, _, _) = noiseWorld(gw: 7, co: 8)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.advance(60_000)
+        #expect(w.gwRec.diagnostics.contains { $0.hasPrefix("handshake failed: noise") }, "\(w.gwRec.diagnostics)")
+        #expect(w.gwRec.readyCount == 0)
+        #expect(w.coRec.readyCount == 0)
+    }
+
+    @Test func aReconnectRunsTheReconnectHandshake() {
+        let (w, gw, co) = noiseWorld()
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.radioLoss()
+        w.advance(30_000)
+        #expect(w.companion.state == .ready)
+        #expect(w.coRec.readyCount == 2)
+        #expect(co.modes == [.pairing, .reconnect])
+        #expect(gw.modes == [.pairing, .reconnect])
+    }
+
+    @Test func anEnvelopeThatCannotBeSealedIsNotSent() {
+        let refusing = RefusingSeal()
+        let w = World(coAuth: refusing)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(refusing.sealCalls >= 1)
+        #expect(w.coRec.diagnostics.contains { $0.contains("could not be sealed: not sent") }, "\(w.coRec.diagnostics)")
+        #expect(w.companion.state == .negotiating)
+    }
+
+    @Test func theModeByteAndChannelAreChecked() {
+        // Responder side alone: an unknown mode and a handshake record on BULK both fail definitively.
+        var results: [HandshakeResult] = []
+        let auth = NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 7))
+        let h1 = auth.start(localRole: .androidGateway, send: { _, _ in }, done: { results.append($0) })
+        h1.onRecord(.control, [9, 0, 7])
+        let h2 = auth.start(localRole: .androidGateway, send: { _, _ in }, done: { results.append($0) })
+        h2.onRecord(.bulk, [1, 0, 7])
+        let reasons = results.map { r -> String in if case .failure(let s) = r { return s } else { return "success" } }
+        #expect(reasons == ["unknown mode", "handshake record on bulk"])
     }
 }

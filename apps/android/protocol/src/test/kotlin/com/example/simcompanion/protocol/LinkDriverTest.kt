@@ -64,6 +64,8 @@ class LinkDriverTest {
         var blackHole = false
         /** Delivery pauses; units wait, in order, until it ends. */
         var stalled = false
+        /** Units are delivered inside send(): a peer's records can queue up while its driver is busy. */
+        var synchronous = false
         fun pump() {
             var guard = 0
             while (!stalled && pending.isNotEmpty()) {
@@ -84,6 +86,10 @@ class LinkDriverTest {
             sentUnits += unit
             if (net.blackHole) return
             val p = peer
+            if (net.synchronous && !net.stalled) {
+                if (!p.closed) p.handler?.invoke(unit)
+                return
+            }
             net.pending.addLast { if (!p.closed) p.handler?.invoke(unit) }
         }
 
@@ -110,7 +116,11 @@ class LinkDriverTest {
     }
 
     /** Gateway (peripheral) and companion (central) drivers over one simulated BLE world. */
-    private class World(seed: Int = 7) {
+    private class World(
+        seed: Int = 7,
+        gwAuth: LinkAuthenticator = DevelopmentNoAuthentication,
+        coAuth: LinkAuthenticator = DevelopmentNoAuthentication,
+    ) {
         val clock = FakeClock()
         val net = Net()
         var advertising = false
@@ -145,11 +155,11 @@ class LinkDriverTest {
                 .setState(CapabilityState.CAPABILITY_STATE_PREREQUISITES_PRESENT).build(),
         )
         val gateway = LinkDriver(
-            PeerRole.PEER_ROLE_ANDROID_GATEWAY, gwPort, clock, DevelopmentNoAuthentication, "0.1.0 (1)",
+            PeerRole.PEER_ROLE_ANDROID_GATEWAY, gwPort, clock, gwAuth, "0.1.0 (1)",
             capabilities = { gwCaps }, random = Random(seed), restartDiscoveryWhenIdle = true, listener = gwRec,
         )
         val companion = LinkDriver(
-            PeerRole.PEER_ROLE_IOS_COMPANION, coPort, clock, DevelopmentNoAuthentication, "0.1.0 (1)",
+            PeerRole.PEER_ROLE_IOS_COMPANION, coPort, clock, coAuth, "0.1.0 (1)",
             random = Random(seed + 1), listener = coRec,
         )
 
@@ -689,5 +699,92 @@ class LinkDriverTest {
         assertEquals(625L, ReconnectBackoff.delayMs(1, 1.0))
         assertEquals(20_000L, ReconnectBackoff.delayMs(6, 1.0))
         assertEquals(16_000L, ReconnectBackoff.delayMs(1000, 0.5), "no overflow for large attempt numbers")
+    }
+
+    // ---- Noise authenticator (ADR-0005 candidate A) with a stand-in engine ----
+
+    private fun noiseWorld(gwSecret: Int = 7, coSecret: Int = 7): Triple<World, ToyNoiseKeyring, ToyNoiseKeyring> {
+        val gw = ToyNoiseKeyring(gwSecret)
+        val co = ToyNoiseKeyring(coSecret)
+        return Triple(World(gwAuth = NoiseLinkAuthenticator(gw), coAuth = NoiseLinkAuthenticator(co)), gw, co)
+    }
+
+    @Test
+    fun noiseAuthenticatorReachesReadyWithAnAuthenticatedSession() {
+        val (w, gw, co) = noiseWorld()
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(true, w.coRec.authenticated)
+        assertEquals(true, w.gwRec.authenticated)
+        assertEquals(listOf(NoiseMode.PAIRING), co.modes)
+        assertEquals(listOf(NoiseMode.PAIRING), gw.modes)
+        assertFalse(w.coRec.diagnostics.any { "UNAUTHENTICATED" in it })
+    }
+
+    @Test
+    fun aSessionRecordRightBehindTheLastHandshakeMessageIsNotLost() {
+        // With synchronous delivery the companion's Hello is queued at the gateway behind the last
+        // handshake message, before the gateway has processed it (as on a phone's Bluetooth thread).
+        val (w, _, _) = noiseWorld()
+        w.net.synchronous = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.gateway.state, w.gwRec.diagnostics.joinToString("\n"))
+        assertEquals(LinkState.READY, w.companion.state)
+    }
+
+    @Test
+    fun aFailedNoiseHandshakeIsDefinitiveAndNeverReachesReady() {
+        val (w, _, _) = noiseWorld(gwSecret = 7, coSecret = 8)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.advance(60_000)
+        assertTrue(w.gwRec.diagnostics.any { it.startsWith("handshake failed: noise") }, w.gwRec.diagnostics.joinToString("\n"))
+        assertEquals(0, w.gwRec.readyCount)
+        assertEquals(0, w.coRec.readyCount)
+    }
+
+    @Test
+    fun aReconnectRunsTheReconnectHandshake() {
+        val (w, gw, co) = noiseWorld()
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.radioLoss()
+        w.advance(30_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(2, w.coRec.readyCount)
+        assertEquals(listOf(NoiseMode.PAIRING, NoiseMode.RECONNECT), co.modes)
+        assertEquals(listOf(NoiseMode.PAIRING, NoiseMode.RECONNECT), gw.modes)
+    }
+
+    @Test
+    fun anEnvelopeThatCannotBeSealedIsNotSent() {
+        var sealCalls = 0
+        val refusing = object : LinkAuthenticator {
+            override fun start(
+                localRole: PeerRole,
+                send: (LinkFraming.Channel, ByteArray) -> Unit,
+                done: (HandshakeResult) -> Unit,
+            ): Handshake {
+                done(HandshakeResult.Success(SecureSession(DevelopmentNoAuthentication.SESSION_ID.copyOf(), true, seal = { sealCalls++; null }, open = { it })))
+                return object : Handshake {
+                    override fun onRecord(channel: LinkFraming.Channel, record: ByteArray) {}
+                    override fun cancel() {}
+                }
+            }
+        }
+        val w = World(coAuth = refusing)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertTrue(sealCalls >= 1)
+        assertTrue(w.coRec.diagnostics.any { it.contains("could not be sealed: not sent") }, w.coRec.diagnostics.joinToString("\n"))
+        assertEquals(LinkState.NEGOTIATING, w.companion.state)
     }
 }

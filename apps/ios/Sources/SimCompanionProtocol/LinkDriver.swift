@@ -30,16 +30,17 @@ public protocol LinkPort: AnyObject {
 }
 
 /// The outcome of the AUTHENTICATE phase. `seal` and `open` protect one record each way; `open`
-/// returns nil for a record that fails authentication.
+/// returns nil for a record that fails authentication, `seal` returns nil when the session cannot
+/// protect this record (too large for the record protection, or the session has ended).
 public final class SecureSession {
     public let sessionID: [UInt8]
     /// False only for `DevelopmentNoAuthentication`.
     public let authenticated: Bool
-    public let seal: ([UInt8]) -> [UInt8]
+    public let seal: ([UInt8]) -> [UInt8]?
     public let open: ([UInt8]) -> [UInt8]?
 
     public init(sessionID: [UInt8], authenticated: Bool,
-                seal: @escaping ([UInt8]) -> [UInt8], open: @escaping ([UInt8]) -> [UInt8]?) {
+                seal: @escaping ([UInt8]) -> [UInt8]?, open: @escaping ([UInt8]) -> [UInt8]?) {
         precondition(sessionID.count == ProtocolLimits.sessionIdBytes, "session id must be 16 bytes")
         self.sessionID = sessionID
         self.authenticated = authenticated
@@ -54,7 +55,9 @@ public enum HandshakeResult {
     case failure(String)
 }
 
-/// A running handshake. Records that arrive while it runs are passed to `onRecord`.
+/// A running handshake. Records that arrive while it runs are passed to `onRecord`. A result reported
+/// from inside `onRecord` takes effect before the next record is processed, so a peer's first session
+/// record that follows its last handshake message closely is not lost.
 public protocol LinkHandshake: AnyObject {
     func onRecord(_ channel: LinkFraming.Channel, _ record: [UInt8])
     func cancel()
@@ -170,6 +173,9 @@ public final class LinkDriver {
     private var transport: UnitTransport?
     private var records: RecordLink?
     private var handshake: LinkHandshake?
+    /// Set while `LinkHandshake.onRecord` runs; a result reported meanwhile is kept in `syncResult`.
+    private var inHandshakeRecord = false
+    private var syncResult: HandshakeResult?
     private var session: SecureSession?
     private var receiver: EnvelopeReceiver?
     private var sessionStartMs: Int64 = 0
@@ -400,7 +406,11 @@ public final class LinkDriver {
             },
             done: { [weak self] result in
                 guard let self else { return }
-                self.post { self.onHandshakeDone(epoch, result) }
+                if self.inHandshakeRecord {
+                    self.syncResult = result
+                } else {
+                    self.post { self.onHandshakeDone(epoch, result) }
+                }
             })
     }
 
@@ -573,6 +583,7 @@ public final class LinkDriver {
     }
 
     private func resetSessionState() {
+        syncResult = nil
         livenessTimer?.cancel()
         livenessTimer = nil
         probeID = nil
@@ -596,7 +607,16 @@ public final class LinkDriver {
     private func onRecord(_ t: UnitTransport, _ channel: LinkFraming.Channel, _ bytes: [UInt8]) {
         guard t === transport else { return }
         switch machine.state {
-        case .authenticating: handshake?.onRecord(channel, bytes)
+        case .authenticating:
+            guard let h = handshake else { return }
+            let epoch = machine.epoch
+            inHandshakeRecord = true
+            h.onRecord(channel, bytes)
+            inHandshakeRecord = false
+            if let result = syncResult {
+                syncResult = nil
+                onHandshakeDone(epoch, result)
+            }
         case .negotiating, .ready, .degraded: onSessionRecord(channel, bytes)
         default: diag("record in \(machine.state.rawValue): dropped")
         }
@@ -746,7 +766,10 @@ public final class LinkDriver {
             diag("envelope of \(plain.count) B exceeds the logical payload limit: not sent")
             return false
         }
-        let sealed = s.seal(plain)
+        guard let sealed = s.seal(plain) else {
+            diag("envelope of \(plain.count) B could not be sealed: not sent")
+            return false
+        }
         // Before NV1 agrees only Hello/Close are sent; they are far below the minimum peer limit (1024 B).
         let limit = Int(agreed?.sendMax ?? UInt32(ProtocolLimits.minPeerMaxRecordBytes))
         guard sealed.count <= limit else {

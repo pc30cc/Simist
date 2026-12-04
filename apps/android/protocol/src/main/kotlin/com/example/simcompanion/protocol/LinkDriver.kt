@@ -50,13 +50,14 @@ interface LinkPort {
 
 /**
  * The outcome of the AUTHENTICATE phase. [seal] and [open] protect one record each way; [open]
- * returns null for a record that fails authentication.
+ * returns null for a record that fails authentication, [seal] returns null when the session cannot
+ * protect this record (too large for the record protection, or the session has ended). Neither throws.
  */
 class SecureSession(
     val sessionId: ByteArray,
     /** False only for [DevelopmentNoAuthentication]. */
     val authenticated: Boolean,
-    val seal: (ByteArray) -> ByteArray,
+    val seal: (ByteArray) -> ByteArray?,
     val open: (ByteArray) -> ByteArray?,
 ) {
     init {
@@ -71,7 +72,11 @@ sealed interface HandshakeResult {
     data class Failure(val reason: String) : HandshakeResult
 }
 
-/** A running handshake. Records that arrive while it runs are passed to [onRecord]. */
+/**
+ * A running handshake. Records that arrive while it runs are passed to [onRecord]. A result reported
+ * from inside [onRecord] takes effect before the next record is processed, so a peer's first session
+ * record that follows its last handshake message closely is not lost.
+ */
 interface Handshake {
     fun onRecord(channel: LinkFraming.Channel, record: ByteArray)
     fun cancel()
@@ -181,6 +186,9 @@ class LinkDriver(
     private var transport: UnitTransport? = null
     private var records: RecordLink? = null
     private var handshake: Handshake? = null
+    /** Set while [Handshake.onRecord] runs; a result reported meanwhile is kept in [syncResult]. */
+    private var inHandshakeRecord = false
+    private var syncResult: HandshakeResult? = null
     private var session: SecureSession? = null
     private var receiver: EnvelopeReceiver? = null
     private var sessionStartMs = 0L
@@ -373,7 +381,7 @@ class LinkDriver(
         handshake = authenticator.start(
             localRole,
             send = { channel, bytes -> r.send(channel, bytes) },
-            done = { result -> post { onHandshakeDone(epoch, result) } },
+            done = { result -> if (inHandshakeRecord) syncResult = result else post { onHandshakeDone(epoch, result) } },
         )
     }
 
@@ -532,6 +540,7 @@ class LinkDriver(
     }
 
     private fun resetSessionState() {
+        syncResult = null
         livenessTimer?.cancel()
         livenessTimer = null
         probeId = null
@@ -555,7 +564,17 @@ class LinkDriver(
     private fun onRecord(t: UnitTransport, channel: LinkFraming.Channel, bytes: ByteArray) {
         if (t !== transport) return
         when (machine.state) {
-            LinkState.AUTHENTICATING -> handshake?.onRecord(channel, bytes)
+            LinkState.AUTHENTICATING -> {
+                val h = handshake ?: return
+                val epoch = machine.epoch
+                inHandshakeRecord = true
+                try {
+                    h.onRecord(channel, bytes)
+                } finally {
+                    inHandshakeRecord = false
+                }
+                syncResult?.let { syncResult = null; onHandshakeDone(epoch, it) }
+            }
             LinkState.NEGOTIATING, LinkState.READY, LinkState.DEGRADED -> onSessionRecord(channel, bytes)
             else -> diag("record in ${machine.state}: dropped")
         }
@@ -687,7 +706,10 @@ class LinkDriver(
             diag("envelope of ${plain.size} B exceeds the logical payload limit: not sent")
             return false
         }
-        val sealed = s.seal(plain)
+        val sealed = s.seal(plain) ?: run {
+            diag("envelope of ${plain.size} B could not be sealed: not sent")
+            return false
+        }
         // Before NV1 agrees only Hello/Close are sent; they are far below the minimum peer limit (1024 B).
         val limit = agreed?.sendMaxRecordBytes?.toLong() ?: ProtocolLimits.MIN_PEER_MAX_RECORD_BYTES.toLong()
         if (sealed.size > limit) {
