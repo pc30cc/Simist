@@ -31,6 +31,7 @@ val cargoHostLib = tasks.register<Exec>("cargoHostLib") {
 }
 
 dependencies {
+    api(project(":protocol")) // the Noise interfaces the adapters implement
     implementation(libs.jna)
     testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit.jupiter)
