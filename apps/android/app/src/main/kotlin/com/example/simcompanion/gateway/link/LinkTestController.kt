@@ -114,7 +114,13 @@ class LinkTestController private constructor(private val context: Context) {
     val pairingState: StateFlow<GatewayPairing?> = _pairing.asStateFlow()
     val pairing: GatewayPairing? get() = _pairing.value
 
-    private fun newPairing() = GatewayPairing(context, { log("LK1 $it") }) { handler?.post { transport?.disconnectCentral() } }
+    /** CLOSE_SESSION ends the gateway's own session at once; asking the central to disconnect alone is not enough. */
+    private fun newPairing() = GatewayPairing(context, { log("LK1 $it") }) {
+        handler?.post {
+            val s = session
+            if (s != null) s.endSession() else transport?.disconnectCentral()
+        }
+    }
 
     /** The pairing, made if needed; debug fixture keys are dropped so that the next session uses it. */
     fun pairingForUse(): GatewayPairing {

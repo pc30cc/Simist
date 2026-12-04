@@ -252,6 +252,22 @@ public final class LinkDriver {
         }
     }
 
+    /// End the current session from this side, e.g. when the pairing that authenticated it is cancelled, rejected or
+    /// revoked (PAIRING.md section 8, CLOSE_SESSION). Close(SHUTDOWN) goes first, best effort, so that the peer drops
+    /// the session at once and reconnects; then the session keys are discarded and the connection is dropped, as
+    /// after a lost link. Nothing is read from the old connection afterwards, whether or not the radio link really
+    /// ends: on the phones the gateway's disconnect request did not drop the iPhone, which kept getting Pongs
+    /// (TEST_RESULTS #106).
+    public func closeSession() {
+        post {
+            guard self.transport != nil else { return }
+            self.diag("session closed by this side")
+            self.sendCloseIfOpen(.shutdown)
+            self.dropConnection()
+            self.feed(.linkLost, self.machine.epoch)
+        }
+    }
+
     public func revoke() {
         post {
             self.cancelIdleRestart()

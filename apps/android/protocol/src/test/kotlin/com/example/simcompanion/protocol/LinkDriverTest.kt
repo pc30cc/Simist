@@ -132,6 +132,8 @@ class LinkDriverTest {
         var scanning = false
         var reportedThisScan = false
         var reachable = true
+        /** The gateway's disconnect request is ignored: the radio link stays up (on the phones, TEST_RESULTS #106). */
+        var gatewayDisconnectIgnored = false
         var gwEnd: PipeEnd? = null
         var coEnd: PipeEnd? = null
         var advertiseStarts = 0
@@ -144,7 +146,7 @@ class LinkDriverTest {
             override fun startDiscovery() { advertising = true; advertiseStarts++ }
             override fun stopDiscovery() { advertising = false }
             override fun openConnection() {}
-            override fun closeConnection() { breakLink(fromGateway = true) }
+            override fun closeConnection() { if (!gatewayDisconnectIgnored) breakLink(fromGateway = true) }
             override fun eraseTrust() { gwErased++ }
         }
         val coPort = object : LinkPort {
@@ -427,6 +429,38 @@ class LinkDriverTest {
         assertEquals(LinkState.DISCONNECTED, w.companion.state)
         assertEquals(LinkState.DISCONNECTED, w.gateway.state)
         assertFalse(w.advertising)
+    }
+
+    @Test
+    fun closeSessionEndsTheSessionOnBothSidesEvenWhenTheRadioLinkStays() {
+        val w = readyWorld()
+        w.gatewayDisconnectIgnored = true
+        val old = w.gwEnd!!
+        w.gateway.closeSession()
+        w.settle()
+        // The gateway stopped using the old connection at once; its Close told the companion, which dropped the session
+        // instead of keeping it alive with Pings that the gateway would no longer answer.
+        assertTrue(old.closed)
+        assertTrue(w.gwRec.diagnostics.any { it == "session closed by this side" })
+        assertTrue(w.coRec.diagnostics.any { "peer closed: CLOSE_REASON_SHUTDOWN" in it })
+        assertEquals(LinkState.RECONNECTING, w.companion.state)
+        // A fresh session follows (here the world authenticates nobody; with Noise the gateway decides, PAIRING.md 8).
+        w.advance(1_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(2, w.coRec.readyCount)
+        assertEquals(2, w.gwRec.readyCount)
+    }
+
+    @Test
+    fun closeSessionWithoutAConnectionDoesNothing() {
+        val w = World()
+        w.gateway.start()
+        w.settle()
+        w.gateway.closeSession()
+        w.settle()
+        assertEquals(LinkState.DISCOVERING, w.gateway.state)
+        assertFalse(w.gwRec.diagnostics.any { it == "session closed by this side" })
     }
 
     @Test

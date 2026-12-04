@@ -115,6 +115,14 @@ class GatewayLinkSession(
 
     fun onCentralDisconnected() = lost()
 
+    /**
+     * End the current connection's session now (the pairing's CLOSE_SESSION): Close(SHUTDOWN) to the iPhone, then the
+     * driver discards the session keys and drops the connection (LinkDriver.closeSession). It must not wait for the
+     * disconnect: Android's `cancelConnection` did not drop the connected iPhone, and the gateway kept answering its
+     * Pings for 45 s after an unpair and 40 s after a rejected code (TEST_RESULTS #106, EV-B02-PAIRQA-2).
+     */
+    fun endSession() = driver.closeSession()
+
     fun onTransportError() {
         val u = current ?: return
         lost()

@@ -220,6 +220,12 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   gateway out of service with one bad handshake.) It does not restart after a local `stop()` or
   `revoke()`, which also cancel a pending pause.
 - **Stop.** `stop()` sends Close(USER_DISCONNECT) best effort and drops the connection right after.
+- **Close session.** `closeSession()` ends the current session without stopping the link: Close(SHUTDOWN) best
+  effort, then the session keys are discarded and the connection dropped, as after a link loss (the peer treats the
+  Close as a link loss too and reconnects). The pairing uses it for CLOSE_SESSION (PAIRING.md section 8). Nothing is
+  read from the old connection afterwards, whether or not the radio link ends: on the phones the gateway's request to
+  drop the iPhone left the link up, and the gateway kept answering the iPhone's Pings after an unpair (TEST_RESULTS
+  #106). Tests: `LinkDriverTest` / `LinkDriverTests`, `closeSession…`.
 - **Liveness** (`link.heartbeat`, PROPOSED). While READY or DEGRADED the driver checks every
   `interval_ms` (5 000): when it has sent nothing for that long it sends a Heartbeat
   (`sent_session_ms`). When nothing at all has been received for `silence_ms` (15 000) while READY,
@@ -285,8 +291,12 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   null when it was never known); the gateway's keyring counts PAIRING failures against its pairing window, which
   closes after `max_failures` (PAIRING.md section 3). A refused RECONNECT is not counted.
 - **Confirmation code.** After a PAIRING the session carries `confirmationCode`, six digits from the handshake hash
-  (PAIRING.md section 6), equal on both phones; the driver logs `pairing confirmation code NNNNNN` when the session
-  is READY. A RECONNECT has none. The product shows it on both screens for the user to compare (not built yet).
+  (PAIRING.md section 6), equal on both phones. The driver hands it to the app (`onPairingCode` / `linkPairingCode`)
+  and logs `pairing confirmation code NNNNNN` only on entering READY, after key confirmation, never at the end of
+  the handshake: the XKpsk3 initiator's handshake ends before the responder has checked message 3, so with a wrong
+  PSK the initiator would otherwise show a code the gateway never computed (EV-B02-PAIR-1, P5; tests in
+  `LinkDriverTest` / `LinkDriverTests`, mutations K14 / S15). A RECONNECT has none. Both apps' development pairing
+  screens show it for the user to compare (PairingFlow, PAIRING.md section 8).
 - **Diagnostics.** `ReportingNoiseKeyring` wraps a keyring and reports each handshake's mode and
   role (`Noise RECONNECT as responder`, `…: no keys for it`) and each confirmation (`Noise PAIRING
   confirmed as initiator: first record from the peer opened`), never key material. The gateway's

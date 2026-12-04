@@ -92,9 +92,68 @@ Both phones show a 6-digit code after key confirmation:
 session id is `handshake_hash[0..16]` (LINK.md 5.2), so the two do not share bytes. The user
 confirms on both phones before the state becomes PAIRED (ADR-0007, decision 8).
 
+A phone shows the code only once its session is READY, that is after key confirmation (the peer's
+first transport record opened, LINK.md 5.2), never at the end of its own handshake: the XKpsk3
+initiator finishes its handshake when it writes message 3, before the responder has checked it,
+so with a wrong PSK the iPhone would compute a code the gateway never computed (device run
+EV-B02-PAIR-1, case P5).
+
 ## 7. Tests
 
 The vectors cover encoding (payload fields → text), decoding (text → fields or the rejection of
 section 2, including each check's boundary), the prologue of section 5 and the code of section 6.
 Kotlin and Swift run them, plus the window and attempt rules of sections 3–4 with a fake clock and
 random source.
+
+## 8. Stored trust record (TR1)
+
+What each phone keeps across restarts (ADR-0007 decision 9): its own static X25519 key pair and,
+after a confirmed pairing, the peer's static public key. PSKs, attempt ids, QR texts and
+confirmation codes are never stored.
+
+Encoding, version 1 (`TrustRecord` in Kotlin and Swift):
+
+| Offset | Bytes | Field |
+| --- | --- | --- |
+| 0 | 1 | version = 1 |
+| 1 | 1 | role: 1 gateway, 2 companion |
+| 2 | 1 | flags: bit 0 = a peer is pinned; bits 1–7 reserved, 0 |
+| 3 | 32 | own static private key |
+| 35 | 32 | own static public key |
+| 67 | 32 | peer static public key, present only when bit 0 is set |
+
+Decoding is fail-closed: any other length, version, role or flag value, an all-zero key, or a
+record of the other phone's role is unreadable. An unreadable record is never read as "unpaired":
+the state becomes REPAIR_REQUIRED, the record is deleted (action `CLEAR_TRUST`) and the app makes
+a new static key pair, so the user must pair again.
+
+Storage:
+
+- **Android (gateway).** The record is sealed with AES-256-GCM under a non-exportable Android
+  Keystore key (alias `sc_trust_wrap_v1`; StrongBox when the phone has it, otherwise the phone's
+  default Keystore, whose security level the app logs; no user authentication, because the gateway
+  must answer while its screen is locked). Sealed form: format byte `1` || 12-byte IV chosen by the
+  Keystore || ciphertext and 16-byte tag; associated data `"SimCompanion trust record v1"`. The
+  file is `trust-v1.bin` in the app's no-backup directory. A record that does not open is
+  unreadable.
+- **iOS (companion).** One generic-password Keychain item (service
+  `com.example.simcompanion.companion.trust`, account `trust-v1`,
+  `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so not in backups or migrations). Keychain
+  items survive deleting the app; on the first launch after an install (no marker
+  `sc_trust_install_marker_v1` in the app's own defaults) the app deletes the item before reading
+  it, so a reinstall needs a new pairing. When the Keychain cannot be read at all (for example
+  before the first unlock) the app changes nothing and reports the trust as unavailable.
+
+When it is written: the static key pair when the app sets up its pairing state and finds no
+readable record; the peer key only on the user's confirmation of the code (VERIFYING_PEER → PAIRED,
+action `PERSIST_PEER`), never at key confirmation. Unpair, a rejected or expired code, and cancel
+during VERIFYING_PEER forget the peer (in memory and stored) and close the session. A session that
+ran on a pin that was never stored (the app stopped before the user confirmed) is closed and the
+pin forgotten. On the gateway, closing means the link driver's `closeSession()` (LINK.md section 5.1):
+Close(SHUTDOWN) to the iPhone and the session keys discarded at once, not only a request to the radio
+to drop the iPhone, which on the phones left the session answering Pings (TEST_RESULTS #106); the
+iPhone then reconnects and its RECONNECT is refused. On the iPhone, closing stops its link.
+
+The state machine (`PairingFlow`, spec §11) and its transitions are tested in Kotlin and Swift
+(`TrustAndPairingFlowTest` / `TrustAndPairingFlowTests`); the Keystore sealing runs on the phone
+only (device run EV-B02-PAIRQA).

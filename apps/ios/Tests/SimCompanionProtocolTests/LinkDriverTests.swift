@@ -160,6 +160,8 @@ private final class World {
     var scanning = false
     var reportedThisScan = false
     var reachable = true
+    /// The gateway's disconnect request is ignored: the radio link stays up (on the phones, TEST_RESULTS #106).
+    var gatewayDisconnectIgnored = false
     var gwEnd: PipeEnd?
     var coEnd: PipeEnd?
     var advertiseStarts = 0
@@ -188,7 +190,7 @@ private final class World {
                                random: seededRandom(8), listener: coRec)
         gwPort.onStart = { [unowned self] in self.advertising = true; self.advertiseStarts += 1 }
         gwPort.onStop = { [unowned self] in self.advertising = false }
-        gwPort.onClose = { [unowned self] in self.breakLink(fromGateway: true) }
+        gwPort.onClose = { [unowned self] in if !self.gatewayDisconnectIgnored { self.breakLink(fromGateway: true) } }
         coPort.onStart = { [unowned self] in self.scanning = true; self.reportedThisScan = false }
         coPort.onStop = { [unowned self] in self.scanning = false }
         coPort.onOpen = { [unowned self] in self.net.pending.append { [unowned self] in self.connect() } }
@@ -427,6 +429,36 @@ struct LinkDriverTests {
         #expect(w.companion.state == .disconnected)
         #expect(w.gateway.state == .disconnected)
         #expect(!w.advertising)
+    }
+
+    @Test func closeSessionEndsTheSessionOnBothSidesEvenWhenTheRadioLinkStays() {
+        let w = World.ready()
+        w.gatewayDisconnectIgnored = true
+        let old = w.gwEnd!
+        w.gateway.closeSession()
+        w.settle()
+        // The gateway stopped using the old connection at once; its Close told the companion, which dropped the
+        // session instead of keeping it alive with Pings that the gateway would no longer answer.
+        #expect(old.closed)
+        #expect(w.gwRec.diagnostics.contains("session closed by this side"))
+        #expect(w.coRec.diagnostics.contains { $0.contains("peer closed: shutdown") })
+        #expect(w.companion.state == .reconnecting)
+        // A fresh session follows (here the world authenticates nobody; with Noise the gateway decides, PAIRING.md 8).
+        w.advance(1_000)
+        #expect(w.companion.state == .ready)
+        #expect(w.gateway.state == .ready)
+        #expect(w.coRec.readyCount == 2)
+        #expect(w.gwRec.readyCount == 2)
+    }
+
+    @Test func closeSessionWithoutAConnectionDoesNothing() {
+        let w = World()
+        w.gateway.start()
+        w.settle()
+        w.gateway.closeSession()
+        w.settle()
+        #expect(w.gateway.state == .discovering)
+        #expect(!w.gwRec.diagnostics.contains("session closed by this side"))
     }
 
     @Test func companionUserDisconnectLeavesTheGatewayAdvertising() {
