@@ -45,7 +45,9 @@ android {
             dimension = "channel"
             applicationIdSuffix = ".lab"
             versionNameSuffix = "-lab"
-            buildConfigField("boolean", "LINK_TEST_ENABLED", "false")
+            // The link test runs in lab builds too (WS-G): a call's audio reaches the iPhone over the MEDIA channel of
+            // the authenticated session; the lab flavor is debug-only (no release variant).
+            buildConfigField("boolean", "LINK_TEST_ENABLED", "true")
         }
     }
 

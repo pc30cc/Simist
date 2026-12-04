@@ -11,8 +11,9 @@ import SimCompanionMedia
 /// - `provider(_:didActivate:)`: `engine.start(audioSession:pipeline:)` with the pipeline bound to the call's MEDIA
 ///   channel (records in via `pipeline.receive(record:)`, out via its `sendRecord`);
 /// - `provider(_:didDeactivate:)` and call end: `engine.stop()`.
-/// The engine never activates the audio session, runs only between those two calls, and uses no background audio
-/// mode, silent audio or keepalive (spec §15/§20). Logs carry counts and route port types only.
+/// The engine never activates the audio session and runs only between those two calls; the app's `audio` background
+/// mode serves only that active CallKit session (ADR-0008 decision 7, amendment 2026-12-04): no silent audio, no
+/// keepalive (spec §15/§20). Logs carry counts and route port types only.
 final class CallAudioEngine: @unchecked Sendable {
     enum State: String { case idle, running, stopped }
     enum StartError: Error { case alreadyUsed, noInputFormat, converter, voiceProcessing(Error), engine(Error) }

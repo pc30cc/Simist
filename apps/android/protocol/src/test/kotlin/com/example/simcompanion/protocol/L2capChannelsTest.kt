@@ -319,6 +319,14 @@ class L2capChannelsTest {
         return (r as L2capGatewayChannels.OpenResult.Offered).channel
     }
 
+    private fun Pair2.openMedia(gh: Recorder, ch: Recorder?, validMs: Int = 10_000): L2capChannel {
+        if (ch != null) companion.setAcceptor(ChannelPurpose.MEDIA) { ch }
+        val r = gateway.open(ChannelPurpose.MEDIA, validMs, gh)
+        assertTrue(r is L2capGatewayChannels.OpenResult.Offered, "$r")
+        world.drain()
+        return (r as L2capGatewayChannels.OpenResult.Offered).channel
+    }
+
     private fun reason(e: ChannelEnd?) = e?.reasonName
 
     // ---- happy path -----------------------------------------------------------------------------------------------
@@ -742,6 +750,97 @@ class L2capChannelsTest {
         p.companion.setForeground(true)
         val gh3 = Recorder("g3")
         assertTrue(p.openBulk(gh3, Recorder("c3")).bound)
+    }
+
+    // ---- background exemption (ADR-0008 decision 7, amendment 2026-12-04) ------------------------------------------
+
+    @Test
+    fun aKeptMediaChannelSurvivesTheBackground() {
+        val p = pair()
+        assertTrue(p.companion.keepInBackground(ChannelPurpose.MEDIA, true))
+        val mg = Recorder("mg")
+        val mc = Recorder("mc")
+        val bg = Recorder("bg")
+        val bc = Recorder("bc")
+        val media = p.openMedia(mg, mc)
+        p.openBulk(bg, bc)
+        assertTrue(media.bound)
+        p.companion.setForeground(false)
+        p.world.drain()
+        // BULK goes, MEDIA stays and still carries records both ways.
+        assertEquals("NOT_NEEDED", reason(bc.end))
+        assertEquals("NOT_NEEDED", reason(bg.end))
+        assertTrue(mc.ends.isEmpty() && mg.ends.isEmpty(), "the kept MEDIA channel is not released")
+        assertTrue(media.send(byteArrayOf(7)))
+        assertTrue(mc.channel!!.send(byteArrayOf(8, 9)))
+        p.world.drain()
+        assertTrue(mc.records.single().contentEquals(byteArrayOf(7)))
+        assertTrue(mg.records.single().contentEquals(byteArrayOf(8, 9)))
+        assertTrue(p.companion.inUse())
+        // The call ends while the app is still in the background: the MEDIA channel is released at once.
+        assertTrue(p.companion.keepInBackground(ChannelPurpose.MEDIA, false))
+        p.world.drain()
+        assertEquals("NOT_NEEDED", reason(mc.end))
+        assertEquals("NOT_NEEDED", reason(mg.end))
+        assertTrue(mg.end!!.byPeer)
+        assertFalse(p.companion.inUse())
+        assertEquals(0, p.companion.liveChannels)
+    }
+
+    @Test
+    fun inTheBackgroundOnlyAKeptMediaOfferIsAccepted() {
+        val p = pair()
+        p.companion.setForeground(false)
+        // Not kept: a MEDIA offer is declined like any other.
+        val g1 = Recorder("g1")
+        val c1 = Recorder("c1")
+        p.openMedia(g1, c1)
+        assertEquals(0, c1.bound)
+        assertEquals("NOT_NEEDED", reason(g1.end))
+        // Kept: the MEDIA offer is accepted and bound in the background; a BULK offer is still declined.
+        p.companion.keepInBackground(ChannelPurpose.MEDIA, true)
+        val g2 = Recorder("g2")
+        val c2 = Recorder("c2")
+        assertTrue(p.openMedia(g2, c2).bound)
+        assertEquals(1, c2.bound)
+        val g3 = Recorder("g3")
+        val c3 = Recorder("c3")
+        p.openBulk(g3, c3)
+        assertEquals(0, c3.bound)
+        assertEquals("NOT_NEEDED", reason(g3.end))
+        assertTrue(p.log.any { it.contains("declined: app in the background") })
+    }
+
+    @Test
+    fun onlyMediaCanBeKeptInTheBackground() {
+        val p = pair()
+        assertFalse(p.companion.keepInBackground(ChannelPurpose.BULK, true))
+        assertFalse(p.companion.keptInBackground(ChannelPurpose.BULK))
+        val gh = Recorder("g")
+        val ch = Recorder("c")
+        p.openBulk(gh, ch)
+        p.companion.setForeground(false)
+        p.world.drain()
+        assertEquals("NOT_NEEDED", reason(ch.end))
+        assertEquals("NOT_NEEDED", reason(gh.end))
+    }
+
+    @Test
+    fun clearingTheKeepInFrontReleasesNothing() {
+        val p = pair()
+        p.companion.keepInBackground(ChannelPurpose.MEDIA, true)
+        assertTrue(p.companion.keptInBackground(ChannelPurpose.MEDIA))
+        val mg = Recorder("mg")
+        val mc = Recorder("mc")
+        p.openMedia(mg, mc)
+        p.companion.keepInBackground(ChannelPurpose.MEDIA, false)
+        p.world.drain()
+        assertFalse(p.companion.keptInBackground(ChannelPurpose.MEDIA))
+        assertTrue(mc.ends.isEmpty() && mg.ends.isEmpty(), "in front a channel lives on without the keep flag")
+        // Without the flag, going to the background now releases it.
+        p.companion.setForeground(false)
+        p.world.drain()
+        assertEquals("NOT_NEEDED", reason(mc.end))
     }
 
     @Test

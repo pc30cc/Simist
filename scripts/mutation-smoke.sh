@@ -28,6 +28,12 @@ app_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CommandRouterTest*' >/dev/null 2>&1 )
 }
+# The gateway's call media glue (WS-G), also `:app`: BLOCKED without the Android SDK like app_suite.
+media_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
+}
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 
 # id | file | exact text | replacement | suite
@@ -190,12 +196,31 @@ MUTATIONS=(
   # ... or an offer that expires during the channel handshake keeps its channel.
   "K45|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capChannels.kt|for (o in book.expire()) {|for (o in book.expire().take(0)) {|kotlin_suite"
   "S53|apps/ios/Sources/SimCompanionProtocol/L2capChannels.swift|for o in book.expire() {|for o in book.expire().prefix(0) {|swift_suite"
+  # WS-G, ADR-0008 decision 7 amendment: the kept MEDIA channel is released in the background anyway ...
+  "K46|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capChannels.kt|            if (c.purpose in keptInBackground) continue|            if (false) continue|kotlin_suite"
+  "S54|apps/ios/Sources/SimCompanionProtocol/L2capChannels.swift|for c in Array(channels.values) where !keptInBackgroundPurposes.contains(c.purpose) {|for c in Array(channels.values) where true {|swift_suite"
+  # ... any purpose (BULK) can be kept in the background ...
+  "K47|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capChannels.kt|if (purpose != ChannelPurpose.MEDIA) return false||kotlin_suite"
+  "S55|apps/ios/Sources/SimCompanionProtocol/L2capChannels.swift|guard purpose == .media else { return false }||swift_suite"
+  # ... or a kept MEDIA offer is still declined in the background.
+  "K48|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capChannels.kt|!foreground && offer.purpose !in keptInBackground ->|!foreground ->|kotlin_suite"
+  "S56|apps/ios/Sources/SimCompanionProtocol/L2capChannels.swift|if !foreground && !keptInBackgroundPurposes.contains(offer.purpose) {|if !foreground {|swift_suite"
+  # WS-G gateway glue: offers loop past one retry per call ...
+  "K49|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|if (offers >= MAX_OFFERS_PER_CALL) return|if (false) return|media_suite"
+  # ... the end of the call keeps the channel ...
+  "K50|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|if (release) a.channel?.release()||media_suite"
+  # ... or the channel's records never reach the pump.
+  "K51|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|if (current === this) pump?.onMediaRecord(record)||media_suite"
+  # WS-G iPhone coordinator: the engine starts before CallKit activated the audio session ...
+  "S57|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|let want = callUp && channelBound && audioActive|let want = callUp && channelBound|swift_suite"
+  # ... or a MEDIA offer is accepted without a CallKit call.
+  "S58|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|public var acceptsMediaOffer: Bool { callUp }|public var acceptsMediaOffer: Bool { true }|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check app_suite; do
-  if [[ $s == app_suite && -z "$SDK" ]]; then say "   app_suite: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check app_suite media_suite; do
+  if [[ ($s == app_suite || $s == media_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -215,7 +240,7 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ $suite == app_suite && -z "$SDK" ]]; then
+  if [[ ($suite == app_suite || $suite == media_suite) && -z "$SDK" ]]; then
     git -C "$WT" checkout -q -- "$file"
     say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")

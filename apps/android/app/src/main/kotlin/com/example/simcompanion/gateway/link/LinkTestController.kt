@@ -11,7 +11,11 @@ import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.BuildConfig
 import com.example.simcompanion.gateway.PlatformFactsCollector
 import com.example.simcompanion.gateway.command.CommandHost
+import com.example.simcompanion.gateway.media.CallMediaController
+import com.example.simcompanion.gateway.media.FlavorCallAudioPorts
 import com.example.simcompanion.gateway.pairing.GatewayPairing
+import com.example.simcompanion.gateway.telephony.calls.CallObserver
+import com.example.simcompanion.gateway.telephony.TelephonyGraph
 import com.example.simcompanion.protocol.ControlChannelKeyring
 import com.example.simcompanion.protocol.DevelopmentNoAuthentication
 import com.example.simcompanion.protocol.LinkEchoResponder
@@ -202,6 +206,12 @@ class LinkTestController private constructor(private val context: Context) {
             val tr = GattServerTransport(context, h, listener, autoAdvertise = mode == Mode.ECHO)
             transport = tr
             if (mode == Mode.SESSION) {
+                // A call's audio over the MEDIA channel (WS-G): the stored pairing's sessions only, like commands. The
+                // development flavor has no call audio port, so no MEDIA offer is ever made there.
+                val media = if (keyring != null && fixture == null && keyring === pairing?.keyring) {
+                    CallMediaController(FlavorCallAudioPorts, HandlerLinkClock(h), { task -> h.post(task) }, log = { log("LK1 $it") })
+                        .also { observeCalls(it, h) }
+                } else null
                 session = GatewayLinkSession(
                     h, tr, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     capabilities = { LocalCapabilityReports.build(AndroidCapabilityEvaluator.evaluate(PlatformFactsCollector(context).collect())) },
@@ -215,6 +225,7 @@ class LinkTestController private constructor(private val context: Context) {
                     // L2CAP channels (ADR-0008) only next to an authenticated session: KK with the same pinned keys.
                     channelKeyring = keyring?.let { ControlChannelKeyring(it) },
                     l2capServers = if (keyring != null) AndroidL2capServers(context, h) else null,
+                    media = media,
                 )
             }
             if (!tr.start(discoveryInfo())) {
@@ -226,11 +237,24 @@ class LinkTestController private constructor(private val context: Context) {
         return true
     }
 
+    private var callObserver: CallObserver? = null
+
+    /** The call registry's snapshots go to [media] on the link thread; the calls already live are given first. */
+    private fun observeCalls(media: CallMediaController, h: Handler) {
+        val registry = (context.applicationContext as? TelephonyGraph.Provider)?.telephonyGraph?.callRegistry ?: return
+        val o = CallObserver { snapshot -> h.post { media.onCall(snapshot) } }
+        callObserver = o
+        registry.addObserver(o)
+        for (s in registry.list()) media.onCall(s)
+    }
+
     /** Stops the test; [then] runs on the main thread once the link thread has closed the transport. */
     fun stop(then: (() -> Unit)? = null) {
         val h = handler ?: return
         val t = thread
         h.post {
+            callObserver?.let { o -> (context.applicationContext as? TelephonyGraph.Provider)?.telephonyGraph?.callRegistry?.removeObserver(o) }
+            callObserver = null
             session?.stop()
             session = null
             transport?.close()

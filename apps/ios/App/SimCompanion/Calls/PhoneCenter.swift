@@ -26,6 +26,8 @@ final class PhoneCenter {
     @ObservationIgnored private var planner = CallKitPlanner()
     @ObservationIgnored private var pacer = SyncPacer()
     @ObservationIgnored private let callKit = CallController()
+    /// The call's audio over the MEDIA channel (WS-G); held here, CallKit's `audio` hook is weak.
+    @ObservationIgnored let media = MediaCallAudio()
     @ObservationIgnored private let notifier = LocalNotifier()
     /// Diagnostic lines: kinds, states and counts only (never a number, a text, a name or a digit).
     @ObservationIgnored var onLog: ((String) -> Void)?
@@ -73,6 +75,8 @@ final class PhoneCenter {
         callKit.onMirrorFailed = { [weak self] uuid in self?.planner.mirrorFailed(uuid) }
         callKit.hasCalls = { [weak self] in self?.planner.hasCalls ?? false }
         callKit.onLog = { [weak self] l in self?.onLog?(l) }
+        callKit.audio = media
+        media.onLog = { [weak self] l in self?.onLog?(l) }
         notifier.onLog = { [weak self] l in self?.onLog?(l) }
     }
 
@@ -155,6 +159,7 @@ final class PhoneCenter {
                 ? planner.update(calls: commands.calls, dialPhase: { [commands] in commands.operations[$0]?.phase }, nowMs: nowMs())
                 : planner.sessionLost()
             apply(steps)
+            followMedia()
             followScreen()
             collectUssd()
             if connected { syncIfDue() }
@@ -172,6 +177,9 @@ final class PhoneCenter {
         }, send: { [weak self] req in _ = self?.send(req) }, ownDial: { [weak self] uuid in self?.ownDials.contains(uuid) == true })
         for case .reportEnded(let uuid, _) in steps { ownDials.remove(uuid) }
     }
+
+    /// The media follows CallKit: a MEDIA channel only while a call is up.
+    private func followMedia() { media.setCallUp(planner.hasCalls) }
 
     /// While a call is up, the plan is checked every second (the dial watchdog); nothing is sent by this tick.
     private func armCallTick() {

@@ -3,7 +3,9 @@ package com.example.simcompanion.gateway.link
 import android.os.Handler
 import android.os.SystemClock
 import com.example.simcompanion.gateway.command.SessionCommands
+import com.example.simcompanion.gateway.media.CallMediaController
 import com.example.simcompanion.protocol.CapabilityReports
+import com.example.simcompanion.protocol.ChannelPurpose
 import com.example.simcompanion.protocol.ChannelKeyring
 import com.example.simcompanion.protocol.L2capGatewayChannels
 import com.example.simcompanion.protocol.L2capServerPort
@@ -65,6 +67,11 @@ class GatewayLinkSession(
      */
     channelKeyring: ChannelKeyring? = null,
     l2capServers: L2capServerPort? = null,
+    /**
+     * A call's audio over the MEDIA channel (WS-G): told when an authenticated session with channels is READY and when
+     * it ends. Offers nothing on a build without a call audio port (development).
+     */
+    private val media: CallMediaController? = null,
 ) {
     interface Events {
         fun onStatus(state: LinkState, indication: LinkIndication?)
@@ -102,14 +109,20 @@ class GatewayLinkSession(
         listener = object : LinkDriver.Listener {
             override fun onStatus(state: LinkState, indication: LinkIndication?) {
                 // No channel outlives its control session (LINK.md 5.3): listeners and streams close, SESSION_ENDED.
-                if (state != LinkState.READY && state != LinkState.DEGRADED) channels?.endSession()
+                if (state != LinkState.READY && state != LinkState.DEGRADED) {
+                    media?.onSessionEnded()
+                    channels?.endSession()
+                }
                 commands?.onLinkState(state)
                 events.onStatus(state, indication)
             }
             override fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {
                 events.onLine("LK1 peer capabilities ${CapabilityReports.summary(peerCapabilities)}: ${LocalCapabilityReports.describe(peerCapabilities)}")
                 val sid = driver.currentSessionId
-                if (channels != null && authenticated && sid != null) channels.startSession(sid, agreed.minor.toInt())
+                if (channels != null && authenticated && sid != null) {
+                    channels.startSession(sid, agreed.minor.toInt())
+                    media?.onSessionReady { validForMs, handler -> channels.open(ChannelPurpose.MEDIA, validForMs, handler) }
+                }
                 events.onReady(agreed.major, agreed.minor, agreed.sendMaxRecordBytes, authenticated)
                 commands?.onReady(agreed.minor.toInt(), agreed.sendMaxRecordBytes.toLong(), authenticated)
             }

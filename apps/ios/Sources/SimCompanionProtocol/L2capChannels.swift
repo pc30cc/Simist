@@ -476,8 +476,11 @@ public final class L2capCompanionChannels {
     fileprivate var channels: [String: CompanionChannel] = [:]
     fileprivate var testPrologueOfferId: [UInt8]?
 
-    /// The app is in front. While false no channel is opened or kept (ADR-0008 decision 7: no keepalive).
+    /// The app is in front. While false no channel is opened or kept (ADR-0008 decision 7: no keepalive), except a kept
+    /// MEDIA channel (`keepInBackground`).
     public private(set) var foreground = true
+    /// Purposes whose channel is kept, and whose offer is accepted, while the app is in the background: MEDIA at most.
+    private var keptInBackgroundPurposes: Set<ChannelPurpose> = []
 
     public init(clock: LinkClock, random: @escaping (Int) -> [UInt8], keyring: ChannelKeyring, connector: L2capConnectPort,
                 control: @escaping ControlSender, log: @escaping (String) -> Void = { _ in }) {
@@ -500,14 +503,38 @@ public final class L2capCompanionChannels {
         acceptors[purpose] = acceptor
     }
 
-    /// The app went to the background (false) or came to the front (true). Going back releases every channel.
+    /// The app went to the background (false) or came to the front (true). Going back releases every channel except a
+    /// channel of a purpose kept by `keepInBackground`.
     public func setForeground(_ inFront: Bool) {
         foreground = inFront
         guard !inFront else { return }
-        for c in Array(channels.values) {
+        for c in Array(channels.values) where !keptInBackgroundPurposes.contains(c.purpose) {
             c.finish(ChannelEnd(reason: .notNeeded, byPeer: false, detail: "app in the background"), sendRelease: true)
         }
     }
+
+    /// ADR-0008 decision 7, amendment of 2026-12-04: while `keep` is true the channel of `purpose` is kept, and an offer
+    /// of it accepted, while the app is in the background. Only `.media` can be kept (false for any other purpose, which
+    /// changes nothing): the iPhone app sets it while a CallKit call is up, so the call's audio survives a locked screen,
+    /// and clears it when the call ends. Clearing it in the background releases that channel at once.
+    @discardableResult
+    public func keepInBackground(_ purpose: ChannelPurpose, _ keep: Bool) -> Bool {
+        guard purpose == .media else { return false }
+        if keep {
+            keptInBackgroundPurposes.insert(purpose)
+            return true
+        }
+        keptInBackgroundPurposes.remove(purpose)
+        if !foreground {
+            for c in Array(channels.values) where c.purpose == purpose {
+                c.finish(ChannelEnd(reason: .notNeeded, byPeer: false, detail: "app in the background"), sendRelease: true)
+            }
+        }
+        return true
+    }
+
+    /// Whether a channel of `purpose` is kept in the background now (`keepInBackground`).
+    public func keptInBackground(_ purpose: ChannelPurpose) -> Bool { keptInBackgroundPurposes.contains(purpose) }
 
     /// Debug probe only (lk1-l2cap-run.sh, "stale offer"): the next channel handshake and bind name `offerId` instead
     /// of the offer taken, so the gateway must refuse the channel at message 1. Never used outside the debug probe.
@@ -561,7 +588,7 @@ public final class L2capCompanionChannels {
         }
         log("L2CAP offer received purpose=\(offer.purpose.name.uppercased()) psm=\(offer.psm) valid_ms=\(offer.validForMs) offer=\(shortId(id))")
         var declined: String?
-        if !foreground {
+        if !foreground && !keptInBackgroundPurposes.contains(offer.purpose) {
             declined = "app in the background"
         } else if channels.values.contains(where: { $0.purpose == offer.purpose }) {
             declined = "a channel of this purpose is open"

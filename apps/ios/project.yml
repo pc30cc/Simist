@@ -21,6 +21,14 @@ targets:
     platform: iOS
     sources:
       - path: App/SimCompanion
+    # Written by `xcodegen generate` (not committed) and merged with the generated Info.plist keys below.
+    info:
+      path: Config/SimCompanion-Info.plist
+      properties:
+        # ADR-0008 decision 7, amendment 2026-12-04: used ONLY while CallKit's audio session is active for a call
+        # (MediaCallAudio runs the engine between provider(_:didActivate:) and didDeactivate). No voip, no PushKit, no
+        # silent audio, no timer that keeps the app awake; scripts/build-ios.sh fails if any other mode appears.
+        UIBackgroundModes: [audio]
     dependencies:
       - package: SimCompanionKit
         product: SimCompanionCore
@@ -50,4 +58,6 @@ targets:
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bluetooth connects this iPhone to your paired Android phone nearby."
         # Asked only when the user opens the pairing scanner (ADR-0007).
         INFOPLIST_KEY_NSCameraUsageDescription: "The camera scans the pairing code shown on your Android phone."
+        # Asked when the first call's audio starts on this iPhone (WS-G; the engine taps the microphone during a call only).
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "The microphone carries your voice in calls made through your Android phone."
         CODE_SIGN_STYLE: Automatic

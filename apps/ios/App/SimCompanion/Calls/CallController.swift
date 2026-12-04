@@ -4,13 +4,19 @@ import Foundation
 import SimCompanionPhone
 import UIKit
 
-/// Media hook (WS-A): CallKit activates the iPhone's audio session for a call here. This build has no call audio
-/// engine (G2-MEDIA is open): the call's audio stays on the Android phone. The media workstream sets
-/// `CallController.audio` and starts/stops its engine in these two calls; nothing else in this file changes for it.
+/// Media hook (WS-A, wired by WS-G): CallKit activates the iPhone's audio session for a call here. `PhoneCenter` sets
+/// `CallController.audio` to its `MediaCallAudio`, whose engine runs only while the call's MEDIA channel is bound
+/// (G2-MEDIA is open: without a MEDIA channel, as on every non-lab gateway, the call's audio stays on the Android phone).
 @MainActor
 protocol CallAudioHook: AnyObject {
+    /// Before a start or answer action is fulfilled: the audio session's category and mode for a call.
+    func prepareCallAudio()
     func callAudioDidActivate(_ session: AVAudioSession)
     func callAudioDidDeactivate(_ session: AVAudioSession)
+}
+
+extension CallAudioHook {
+    func prepareCallAudio() {}
 }
 
 /// CallKit for the gateway's calls (WS-I). Design adapted from Tether 1.3.3's CallController (MIT, d1f97d3 = 2tell-old
@@ -24,7 +30,7 @@ protocol CallAudioHook: AnyObject {
 final class CallController: NSObject {
     private(set) var provider: CXProvider
     private var calls = CXCallController()
-    /// Set by the media workstream (WS-A). Nil in this build.
+    /// The call audio (`MediaCallAudio`, owned by `PhoneCenter`; WS-G).
     weak var audio: CallAudioHook?
 
     /// Decides what a CallKit action does (the `PhoneCenter`).
@@ -218,11 +224,21 @@ extension CallController: @preconcurrency CXProviderDelegate {
     }
 
     func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
-        if startCall?(action.callUUID, action.handle.value) == true { action.fulfill() } else { action.fail() }
+        if startCall?(action.callUUID, action.handle.value) == true {
+            audio?.prepareCallAudio()
+            action.fulfill()
+        } else {
+            action.fail()
+        }
     }
 
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-        if onAction?(.answer, action.callUUID) == true { action.fulfill() } else { action.fail() }
+        if onAction?(.answer, action.callUUID) == true {
+            audio?.prepareCallAudio()
+            action.fulfill()
+        } else {
+            action.fail()
+        }
     }
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
@@ -254,7 +270,7 @@ extension CallController: @preconcurrency CXProviderDelegate {
 
     func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
         guard provider === self.provider else { return }
-        onLog?("CALLKIT audio session activated (no media engine in this build)")
+        onLog?("CALLKIT audio session activated")
         audio?.callAudioDidActivate(audioSession)
     }
 

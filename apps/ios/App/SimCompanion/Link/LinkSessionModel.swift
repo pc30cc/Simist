@@ -115,7 +115,8 @@ final class LinkSessionModel {
         }
         // `CMD …` lines carry ids, kinds, states and counts only (SIM-CONTROL-1 reads them; never a number or text).
         commands.onLog = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
-        // ADR-0008 decision 7: no channel in the background (the GATT control link keeps its own rules).
+        // ADR-0008 decision 7: no channel in the background (the GATT control link keeps its own rules), except the
+        // MEDIA channel of a CallKit call that is up (amendment 2026-12-04; MediaCallAudio sets it).
         _ = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil,
                                                    queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.setAppInFront(false) }
@@ -280,6 +281,8 @@ final class LinkSessionModel {
                 control: { [weak self] fill in MainActor.assumeIsolated { self?.driver?.send(.control, fill) ?? false } },
                 log: { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } })
             ch.setForeground(appInFront)
+            // A call's audio over the MEDIA channel (WS-G): accepted only while a CallKit call is up.
+            phone.media.install(on: ch)
             channels = ch
             #if DEBUG
             if L2capProbeEcho.requested {
@@ -456,7 +459,7 @@ final class LinkSessionModel {
         appInFront = inFront
         guard let channels else { return }
         channels.setForeground(inFront)
-        note("LK1 L2CAP app \(inFront ? "in front: offers accepted" : "in the background: no channel opened or kept")")
+        note("LK1 L2CAP app \(inFront ? "in front: offers accepted" : "in the background: no channel opened or kept but a call's MEDIA")")
     }
 
     private func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }

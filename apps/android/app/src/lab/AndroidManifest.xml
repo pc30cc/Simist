@@ -8,8 +8,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The link test's foreground service, as in the development flavor (WS-G: the call media glue needs the link). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
+        <service
+            android:name="com.example.simcompanion.gateway.link.LinkTestService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         <!-- A separate launcher entry for the lab screen; MainActivity (src/main) stays the normal entry point. -->
         <activity
             android:name="com.example.simcompanion.gateway.lab.LabActivity"
