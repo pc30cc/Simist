@@ -60,6 +60,15 @@ class NoiseLinkAuthenticatorTest {
 
     private fun HandshakeResult?.session() = (this as HandshakeResult.Success).session
 
+    /** A pairing followed by one record each way, so that both sides have confirmed the session and pinned. */
+    private fun pair(co: InMemoryNoiseKeyring, gw: InMemoryNoiseKeyring) {
+        val x = run(co, gw)
+        val cs = x.companion.session()
+        val gs = x.gateway.session()
+        assertNotNull(gs.open(cs.seal(byteArrayOf(1))!!))
+        assertNotNull(cs.open(gs.seal(byteArrayOf(2))!!))
+    }
+
     @Test
     fun pairingThenReconnectGiveAuthenticatedSessionsWithEqualIds() {
         val co = companion()
@@ -73,10 +82,12 @@ class NoiseLinkAuthenticatorTest {
         assertEquals(ProtocolLimits.SESSION_ID_BYTES, cs.sessionId.size)
         assertArrayEquals(cs.sessionId, gs.sessionId)
         assertFalse(cs.sessionId.all { it == 0.toByte() })
+        assertArrayEquals(companionKeys.publicKey, gw.pinnedPeer, "the gateway pins the companion's key when message 3 opens")
+        assertNull(co.pinnedPeer, "the companion pins only once a record from the gateway opens")
         val msg = "an envelope".toByteArray()
         assertArrayEquals(msg, gs.open(cs.seal(msg)!!))
+        assertNull(co.pinnedPeer, "sealing confirms nothing")
         assertArrayEquals(msg, cs.open(gs.seal(msg)!!))
-        assertArrayEquals(companionKeys.publicKey, gw.pinnedPeer, "the gateway pins the companion's key")
         assertArrayEquals(gatewayKeys.publicKey, co.pinnedPeer)
 
         val second = run(co, gw)
@@ -94,9 +105,15 @@ class NoiseLinkAuthenticatorTest {
     fun wrongPskFailsAtTheGatewayAndNothingIsPinned() {
         val wrong = psk.copyOf().also { it[31] = (it[31].toInt() xor 0x80).toByte() }
         val gw = gateway()
-        val x = run(companion(psk = wrong), gw)
+        val co = companion(psk = wrong)
+        val x = run(co, gw)
         assertTrue(x.gateway is HandshakeResult.Failure, "${x.gateway}")
         assertNull(gw.pinnedPeer)
+        // XKpsk3: the PSK enters at message 3, which the companion writes, so its own handshake finishes; nothing from
+        // the gateway will ever open in that session, so the companion never pins and pairs again next time.
+        assertTrue(x.companion is HandshakeResult.Success, "${x.companion}")
+        assertNull(co.pinnedPeer)
+        assertEquals(NoiseMode.PAIRING, co.initiatorMode())
     }
 
     @Test
@@ -111,7 +128,7 @@ class NoiseLinkAuthenticatorTest {
     fun changingTheModeByteFailsTheHandshake() {
         val co = companion()
         val gw = gateway()
-        run(co, gw) // pair, so both sides could also run RECONNECT
+        pair(co, gw) // so both sides could also run RECONNECT
         val x = run(co, gw) { from, i, r ->
             if (from == "co" && i == 0) r.copyOf().also { it[0] = NoiseMode.PAIRING.wire.toByte() } else r
         }
@@ -124,7 +141,7 @@ class NoiseLinkAuthenticatorTest {
         val noPsk = run(companion(), gateway(psk = null))
         assertEquals(HandshakeResult.Failure("cannot run PAIRING"), noPsk.gateway)
         val co = companion()
-        run(co, gateway()) // the companion pins; a fresh gateway has no pin
+        pair(co, gateway()) // the companion pins; a fresh gateway has no pin
         val notPaired = run(co, gateway())
         assertEquals(HandshakeResult.Failure("cannot run RECONNECT"), notPaired.gateway)
     }

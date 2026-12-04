@@ -179,9 +179,16 @@ class GattServerTransport(
         }
     }
 
-    /** Drop the current central (e.g. after an LF1 error); advertising resumes on disconnect. */
+    /**
+     * Ask to drop the current central (e.g. after an LF1 error or a refused handshake). Advertising resumes when it
+     * disconnects, if wanted. On the phones the central (iPhone) stayed connected until its own timeout
+     * (EV-B02-LK1N-2), so the note records each request for the device evidence.
+     */
     fun disconnectCentral() {
-        central?.let { server?.cancelConnection(it) }
+        central?.let {
+            listener.onNote("disconnecting the central")
+            server?.cancelConnection(it)
+        }
     }
 
     override fun close() {
@@ -311,7 +318,9 @@ class GattServerTransport(
                             inFlight = false
                             queue.clear()
                             listener.onCentralDisconnected()
-                            if (autoAdvertise) startAdvertising()
+                            // Wanted while a central was connected (the driver's discovery after a refused handshake,
+                            // EV-B02-LK1N-2 N3) or always (autoAdvertise): advertise now, not at the next request.
+                            if (advertisingWanted) startAdvertising()
                         }
                     }
                 }

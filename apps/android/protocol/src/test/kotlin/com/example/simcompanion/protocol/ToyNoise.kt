@@ -8,17 +8,30 @@ import java.security.MessageDigest
  * through the binding in :securesession (NoiseLinkAuthenticatorTest) and in Rust.
  */
 
-/** A side whose handshakes succeed only against a peer holding the same [secret] (changeable between handshakes). */
-internal class ToyNoiseKeyring(var secret: Int) : NoiseKeyring {
+/**
+ * A side whose handshakes succeed only against a peer holding the same [secret] (changeable between handshakes).
+ * Like XKpsk3, a PAIRING also carries [psk] in its third message only, which the initiator writes: a wrong PSK is
+ * seen by the responder alone, after the initiator's handshake has finished. Pins like InMemoryNoiseKeyring: the
+ * responder when its PAIRING finishes, the initiator only at [sessionConfirmed].
+ */
+internal class ToyNoiseKeyring(var secret: Int, var psk: Int = 0) : NoiseKeyring {
     var pinned = false
     val modes = mutableListOf<NoiseMode>()
+    val confirmations = mutableListOf<String>()
 
     override fun initiatorMode() = if (pinned) NoiseMode.RECONNECT else NoiseMode.PAIRING
 
     override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine {
         modes += mode
-        val messages = if (mode == NoiseMode.PAIRING) 3 else 2
-        return ToyEngine(messages, initiator, secret, prologue) { if (mode == NoiseMode.PAIRING) pinned = true }
+        val pairing = mode == NoiseMode.PAIRING
+        return ToyEngine(if (pairing) 3 else 2, initiator, secret, if (pairing) psk else null, prologue) {
+            if (pairing && !initiator) pinned = true
+        }
+    }
+
+    override fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) {
+        confirmations += "$mode ${if (initiator) "initiator" else "responder"}"
+        if (mode == NoiseMode.PAIRING && initiator) pinned = true
     }
 }
 
@@ -26,6 +39,8 @@ internal class ToyEngine(
     private val total: Int,
     private val initiator: Boolean,
     private val secret: Int,
+    /** Carried by message 3 (index 2) only, as in XKpsk3; null for a handshake without a PSK. */
+    private val psk: Int?,
     prologue: ByteArray,
     private val onFinished: () -> Unit,
 ) : NoiseHandshakeEngine {
@@ -34,9 +49,12 @@ internal class ToyEngine(
 
     private fun myTurn() = (index % 2 == 0) == initiator
 
+    private fun header(): ByteArray =
+        byteArrayOf(index.toByte(), secret.toByte()) + (if (psk != null && index == 2) byteArrayOf(psk.toByte()) else ByteArray(0))
+
     override fun writeMessage(payload: ByteArray): ByteArray {
         check(index < total && myTurn()) { "out of turn" }
-        val m = byteArrayOf(index.toByte(), secret.toByte()) + payload
+        val m = header() + payload
         transcript.update(m)
         index++
         return m
@@ -44,10 +62,11 @@ internal class ToyEngine(
 
     override fun readMessage(message: ByteArray): ByteArray {
         check(index < total && !myTurn()) { "out of turn" }
-        require(message.size >= 2 && message[0] == index.toByte() && message[1] == secret.toByte()) { "rejected" }
+        val h = header()
+        require(message.size >= h.size && message.copyOf(h.size).contentEquals(h)) { "rejected" }
         transcript.update(message)
         index++
-        return message.copyOfRange(2, message.size)
+        return message.copyOfRange(h.size, message.size)
     }
 
     override fun isFinished() = index == total

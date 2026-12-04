@@ -7,12 +7,17 @@ import Foundation
 
 struct ToyRejected: Error {}
 
-/// A side whose handshakes succeed only against a peer holding the same `secret`.
+/// A side whose handshakes succeed only against a peer holding the same `secret`. Like XKpsk3, a PAIRING also carries
+/// `psk` in its third message only, which the initiator writes: a wrong PSK is seen by the responder alone, after the
+/// initiator's handshake has finished. Pins like the apps' keyrings: the responder when its PAIRING finishes, the
+/// initiator only at `sessionConfirmed`.
 final class ToyNoiseKeyring: NoiseKeyring {
     /// Handshakes succeed only against a peer with the same secret (changeable between handshakes).
     var secret: UInt8
+    var psk: UInt8 = 0
     var pinned = false
     var modes: [NoiseMode] = []
+    var confirmations: [String] = []
 
     init(secret: UInt8) { self.secret = secret }
 
@@ -20,9 +25,14 @@ final class ToyNoiseKeyring: NoiseKeyring {
 
     func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
         modes.append(mode)
-        return ToyEngine(total: mode == .pairing ? 3 : 2, initiator: initiator, secret: secret, prologue: prologue) {
-            [weak self] in if mode == .pairing { self?.pinned = true }
-        }
+        let pairing = mode == .pairing
+        return ToyEngine(total: pairing ? 3 : 2, initiator: initiator, secret: secret, psk: pairing ? psk : nil,
+                         prologue: prologue) { [weak self] in if pairing && !initiator { self?.pinned = true } }
+    }
+
+    func sessionConfirmed(mode: NoiseMode, initiator: Bool) {
+        confirmations.append("\(mode.name) \(initiator ? "initiator" : "responder")")
+        if mode == .pairing && initiator { pinned = true }
     }
 }
 
@@ -30,35 +40,43 @@ final class ToyEngine: NoiseHandshakeEngine {
     private let total: Int
     private let initiator: Bool
     private let secret: UInt8
+    /// Carried by message 3 (index 2) only, as in XKpsk3; nil for a handshake without a PSK.
+    private let psk: UInt8?
     private let onFinished: () -> Void
     private var index = 0
     private var transcript: [UInt8]
 
-    init(total: Int, initiator: Bool, secret: UInt8, prologue: [UInt8], onFinished: @escaping () -> Void) {
+    init(total: Int, initiator: Bool, secret: UInt8, psk: UInt8?, prologue: [UInt8], onFinished: @escaping () -> Void) {
         self.total = total
         self.initiator = initiator
         self.secret = secret
+        self.psk = psk
         self.transcript = prologue
         self.onFinished = onFinished
     }
 
     private var myTurn: Bool { (index % 2 == 0) == initiator }
 
+    private var header: [UInt8] {
+        [UInt8(index), secret] + (index == 2 ? psk.map { [$0] } ?? [] : [])
+    }
+
     func writeMessage(_ payload: [UInt8]) throws -> [UInt8] {
         guard index < total, myTurn else { throw ToyRejected() }
-        let m = [UInt8(index), secret] + payload
+        let m = header + payload
         transcript += m
         index += 1
         return m
     }
 
     func readMessage(_ message: [UInt8]) throws -> [UInt8] {
-        guard index < total, !myTurn, message.count >= 2, message[0] == UInt8(index), message[1] == secret else {
+        let h = header
+        guard index < total, !myTurn, message.count >= h.count, Array(message.prefix(h.count)) == h else {
             throw ToyRejected()
         }
         transcript += message
         index += 1
-        return Array(message.dropFirst(2))
+        return Array(message.dropFirst(h.count))
     }
 
     func isFinished() -> Bool { index == total }

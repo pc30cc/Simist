@@ -821,8 +821,15 @@ class LinkDriverTest {
         w.radioLoss()
         w.advance(30_000)
         assertEquals(LinkState.READY, w.companion.state)
+        val opened = ": first record from the peer opened"
         assertEquals(
-            listOf("co Noise PAIRING as initiator", "gw Noise PAIRING as responder", "co Noise RECONNECT as initiator", "gw Noise RECONNECT as responder"),
+            listOf(
+                "co Noise PAIRING as initiator", "gw Noise PAIRING as responder",
+                "gw Noise PAIRING confirmed as responder$opened", "co Noise PAIRING confirmed as initiator$opened",
+                // KK: the gateway writes the last handshake message, so its first record reaches the companion first.
+                "co Noise RECONNECT as initiator", "gw Noise RECONNECT as responder",
+                "co Noise RECONNECT confirmed as initiator$opened", "gw Noise RECONNECT confirmed as responder$opened",
+            ),
             lines,
         )
         val none = ReportingNoiseKeyring(object : NoiseKeyring {
@@ -831,6 +838,69 @@ class LinkDriverTest {
         }) { lines += it }
         assertNull(none.newHandshake(NoiseMode.RECONNECT, false, ByteArray(0)))
         assertEquals("Noise RECONNECT as responder: no keys for it", lines.last())
+    }
+
+    @Test
+    fun aWrongPskIsSeenOnlyByTheGatewaySoTheCompanionNeverPinsAndPairsAgain() {
+        // XKpsk3: the PSK enters at message 3, which the companion writes; its own handshake finishes and only the
+        // gateway sees the wrong PSK (EV-B02-LK1N-2 N5). The companion must not pin the gateway then, or it would
+        // only ever try RECONNECT, which a gateway that never paired with it refuses.
+        val (w, gw, co) = noiseWorld()
+        co.psk = 5
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertTrue(w.gwRec.diagnostics.any { it.startsWith("handshake failed: noise") }, "${w.gwRec.diagnostics}")
+        assertFalse(w.coRec.diagnostics.any { it.contains("handshake failed") }, "the companion's handshake finished")
+        assertFalse(co.pinned, "nothing from the gateway opened, so the companion has not pinned it")
+        w.advance(3 * 30_000)
+        assertEquals(0, w.coRec.readyCount + w.gwRec.readyCount)
+        assertTrue(co.modes.size >= 2 && co.modes.all { it == NoiseMode.PAIRING }, "it pairs again, never RECONNECT: ${co.modes}")
+        assertFalse(co.pinned)
+        assertTrue(co.confirmations.isEmpty() && gw.confirmations.isEmpty())
+
+        // With the right PSK it pairs, pins once the gateway's first record opens, and reconnects with RECONNECT.
+        co.psk = 0
+        w.companion.stop()
+        w.companion.start()
+        w.advance(60_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertTrue(co.pinned)
+        assertEquals(listOf("PAIRING initiator"), co.confirmations)
+        w.radioLoss()
+        w.advance(30_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(NoiseMode.RECONNECT, co.modes.last())
+    }
+
+    @Test
+    fun onlyTheFirstRecordThatOpensConfirmsTheSession() {
+        val co = ToyNoiseKeyring(7)
+        val gw = ToyNoiseKeyring(7)
+        val results = mutableMapOf<String, HandshakeResult>()
+        val queue = ArrayDeque<() -> Unit>()
+        lateinit var coRun: Handshake
+        lateinit var gwRun: Handshake
+        gwRun = NoiseLinkAuthenticator(gw).start(PeerRole.PEER_ROLE_ANDROID_GATEWAY, { c, r -> queue.addLast { coRun.onRecord(c, r) } }) {
+            results["gw"] = it
+        }
+        coRun = NoiseLinkAuthenticator(co).start(PeerRole.PEER_ROLE_IOS_COMPANION, { c, r -> queue.addLast { gwRun.onRecord(c, r) } }) {
+            results["co"] = it
+        }
+        while (queue.isNotEmpty()) queue.removeFirst().invoke()
+        val cs = (results["co"] as HandshakeResult.Success).session
+        val gs = (results["gw"] as HandshakeResult.Success).session
+        assertTrue(gw.pinned, "the responder pins when message 3 opens")
+        assertFalse(co.pinned, "the initiator waits for the gateway's first record")
+        assertNull(cs.open(byteArrayOf(9, 1, 2)), "not sealed by the gateway")
+        assertTrue(co.confirmations.isEmpty() && !co.pinned, "a record that does not open confirms nothing")
+        val msg = byteArrayOf(1, 2, 3)
+        assertTrue(msg.contentEquals(cs.open(gs.seal(msg)!!)))
+        assertTrue(msg.contentEquals(cs.open(gs.seal(msg)!!)))
+        assertEquals(listOf("PAIRING initiator"), co.confirmations, "once per session")
+        assertTrue(co.pinned)
+        assertTrue(gw.confirmations.isEmpty(), "the gateway has opened nothing yet")
     }
 
     @Test

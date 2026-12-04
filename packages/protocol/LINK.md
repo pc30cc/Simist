@@ -247,6 +247,15 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   static key and the PSK, later from the QR); `2` RECONNECT = `Noise_KK_25519_ChaChaPoly_SHA256`
   (both static keys pinned after a pairing). The initiator picks RECONNECT when it has a pinned
   peer key. A responder that cannot run the requested mode (no PSK, no pinned key) fails.
+- **Key confirmation and pinning.** A side commits a PAIRING (pins the peer's static key) only
+  once it knows the peer holds the same keys. The responder knows it when XKpsk3 message 3 opens
+  (it proves the initiator's PSK and static key), so it pins when its handshake finishes. The
+  initiator writes message 3 itself, so its finished handshake proves nothing about the PSK: it
+  pins only when the first record the gateway sealed in the new session opens. The authenticator
+  calls `NoiseKeyring.sessionConfirmed(mode, initiator)` once per session, on the first record
+  that opens; a record that fails to open confirms nothing. (EV-B02-LK1N-2 N5 found the companion
+  pinning at the end of its handshake, so after one wrong-PSK pairing it only ever tried
+  RECONNECT, which that gateway refused; fixed with TEST_RESULTS #100.)
 - **Wire.** Each handshake message is one CONTROL record. The first record is `mode (1 byte) ||
   Noise message 1`; later records are bare Noise messages. Handshake payloads are empty; a
   non-empty one fails the handshake. A handshake record on any other channel fails it.
@@ -261,12 +270,16 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   does not send it.
 - **Failure.** Any error (decryption, wrong key or PSK, bad length, unknown mode) is definitive;
   the handshake state is dropped and never retried (`Failed(AUTHENTICATE)`). With XK the initiator
-  finishes before the responder has checked message 3, so a wrong PSK surfaces at the companion as
-  a link loss, not as a handshake failure. The gateway then waits for a new connection (section 6,
-  idle restart); the companion treats the loss as transient and reconnects with a new handshake. It
-  does not fall back from RECONNECT to PAIRING when the gateway has lost its pin (ADR-0005 item 3).
+  finishes before the responder has checked message 3, so a wrong PSK surfaces at the companion
+  not as a handshake failure but as the negotiate timeout (no Hello from the gateway; on the
+  phones 5.2 s, EV-B02-LK1N-2). The gateway waits for a new connection (section 5.1, idle restart);
+  the companion treats the timeout as transient and reconnects with a new handshake, a PAIRING
+  again because nothing confirmed the last one. A refused RECONNECT reaches the companion only as
+  its authenticate timeout (15 s): it does not fall back from RECONNECT to PAIRING when the gateway
+  has lost its pin (ADR-0005 item 3).
 - **Diagnostics.** `ReportingNoiseKeyring` wraps a keyring and reports each handshake's mode and
-  role (`Noise RECONNECT as responder`, `…: no keys for it`), never key material.
+  role (`Noise RECONNECT as responder`, `…: no keys for it`) and each confirmation (`Noise PAIRING
+  confirmed as initiator: first record from the peer opened`), never key material.
 - **Ordering.** A handshake result reported from inside `onRecord` takes effect before the next
   queued record, so a peer's Hello queued right behind its last handshake message is not lost.
 - **Not yet.** Keys and pins live in memory only (debug fixture: launch arguments with synthetic
@@ -291,8 +304,14 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   still lets a nearby observer see that the app is advertising; whether production needs a
   rotating or resolvable identifier is open (to be decided with ADR-0005's pairing design).
 - One central at a time: the gateway stops advertising while a central is connected, cancels any
-  second connection, and resumes advertising on disconnect. Each connection gets a fresh
-  `RecordLink` (sequence numbers restart at 0).
+  second connection, and resumes advertising on disconnect whenever advertising is wanted (always
+  in echo mode; in session mode when the driver asked for discovery while that central was still
+  connected, as after a refused handshake). Each connection gets a fresh `RecordLink` (sequence
+  numbers restart at 0).
+- The gateway cannot count on dropping a central: after a refused handshake the driver closes the
+  connection (`BluetoothGattServer.cancelConnection`), yet on the phones the iPhone stayed
+  connected until its own authenticate or negotiate timeout (EV-B02-LK1N-2). The companion
+  therefore learns of a refusal only by its timeout (15 s authenticating, 5 s negotiating).
 - Writes are accepted only from the connected central, only on the companion→gateway
   characteristic, only as single non-prepared writes at offset 0; prepared (long) writes are
   refused because every LF1 unit fits one attribute value.
@@ -315,8 +334,8 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   unit surfacing `UNSUPPORTED_VERSION`.
 - `BoundedUnitQueue` (5 tests per language): FIFO order and byte accounting; the unit and byte
   limits reject without changing the queue; order survives 2 000 interleaved rounds; `clear`.
-- `LinkDriver`: Kotlin `LinkDriverTest` (28 tests + 8 Noise tests) and Swift `LinkDriverTests` +
-  `LinkDriverNegotiationTests` (28 tests) + `NoiseLinkDriverTests` (9) with a virtual clock and an in-memory link between a
+- `LinkDriver`: Kotlin `LinkDriverTest` (28 tests + 10 Noise tests) and Swift `LinkDriverTests` +
+  `LinkDriverNegotiationTests` (28 tests) + `NoiseLinkDriverTests` (11) with a virtual clock and an in-memory link between a
   gateway (peripheral) driver and a companion (central) driver: both reach READY through NV1 with
   capabilities exchanged and the session flagged unauthenticated; Ping/Pong and app envelopes;
   BULK bodies refused per message; radio loss → reconnect → a fresh session; user disconnect from
@@ -328,7 +347,11 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   Noise tests run `NoiseLinkAuthenticator` over a stand-in engine (not cryptography): READY
   authenticated, a record right behind the last handshake message, definitive failure, RECONNECT
   after a radio loss, an envelope that cannot be sealed, the gateway waiting for a fresh connection
-  after failures with a doubling pause (and `stop()` cancelling it), and `ReportingNoiseKeyring`.
+  after failures with a doubling pause (and `stop()` cancelling it), `ReportingNoiseKeyring`, a wrong
+  PSK seen only by the gateway (the companion never pins and pairs again; with the right PSK it pins
+  and then reconnects with RECONNECT), and key confirmation once per session on the first record that
+  opens. The stand-in carries a PSK in message 3 only, as XKpsk3 does. Kotlin
+  `NoiseLinkAuthenticatorTest` (:securesession) runs the same rules over the real library.
 
 ## 8. LT1 — link test (diagnostics only)
 

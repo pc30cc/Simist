@@ -44,7 +44,10 @@ class UniffiNoiseTransport(private val session: NoiseSession) : NoiseTransport {
  *
  * Initiator (companion): [localPrivate], the gateway's static key [gatewayPublic] and [psk] from the
  * QR. Responder (gateway): [localPrivate] and [psk]. After a successful pairing the peer's static key
- * is pinned and later handshakes use [NoiseMode.RECONNECT]; [unpair] forgets it.
+ * is pinned and later handshakes use [NoiseMode.RECONNECT]; [unpair] forgets it. The responder pins
+ * when its XKpsk3 handshake finishes (message 3 proved the initiator's PSK and static key); the
+ * initiator pins only at [sessionConfirmed], when the gateway's first record opens, because its own
+ * handshake finishes before it can know whether the gateway accepted the PSK.
  */
 class InMemoryNoiseKeyring(
     private val localPrivate: ByteArray,
@@ -70,8 +73,12 @@ class InMemoryNoiseKeyring(
             NoiseMode.RECONNECT -> NoiseHandshake.reconnect(initiator, localPrivate, pinnedPeer ?: return null, prologue)
         }
         return UniffiNoiseEngine(h) { peer ->
-            if (mode == NoiseMode.PAIRING) pinnedPeer = if (initiator) gatewayPublic else peer
+            if (mode == NoiseMode.PAIRING && !initiator) pinnedPeer = peer
         }
+    }
+
+    override fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) {
+        if (mode == NoiseMode.PAIRING && initiator) pinnedPeer = gatewayPublic
     }
 
     fun unpair() {

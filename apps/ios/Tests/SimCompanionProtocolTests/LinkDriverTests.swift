@@ -800,8 +800,12 @@ struct NoiseLinkDriverTests {
         w.radioLoss()
         w.advance(30_000)
         #expect(w.companion.state == .ready)
+        let opened = ": first record from the peer opened"
         #expect(lines == ["co Noise PAIRING as initiator", "gw Noise PAIRING as responder",
-                          "co Noise RECONNECT as initiator", "gw Noise RECONNECT as responder"])
+                          "gw Noise PAIRING confirmed as responder\(opened)", "co Noise PAIRING confirmed as initiator\(opened)",
+                          // KK: the gateway writes the last handshake message, so its first record reaches the companion first.
+                          "co Noise RECONNECT as initiator", "gw Noise RECONNECT as responder",
+                          "co Noise RECONNECT confirmed as initiator\(opened)", "gw Noise RECONNECT confirmed as responder\(opened)"])
         final class NoKeys: NoiseKeyring {
             func initiatorMode() -> NoiseMode { .pairing }
             func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? { nil }
@@ -820,6 +824,69 @@ struct NoiseLinkDriverTests {
         #expect(w.gwRec.diagnostics.contains { $0.hasPrefix("handshake failed: noise") }, "\(w.gwRec.diagnostics)")
         #expect(w.gwRec.readyCount == 0)
         #expect(w.coRec.readyCount == 0)
+    }
+
+    @Test func aWrongPskIsSeenOnlyByTheGatewaySoTheCompanionNeverPinsAndPairsAgain() {
+        // XKpsk3: the PSK enters at message 3, which the companion writes; its own handshake finishes and only the
+        // gateway sees the wrong PSK (EV-B02-LK1N-2 N5). The companion must not pin the gateway then, or it would
+        // only ever try RECONNECT, which a gateway that never paired with it refuses.
+        let (w, gw, co) = noiseWorld()
+        co.psk = 5
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gwRec.diagnostics.contains { $0.hasPrefix("handshake failed: noise") }, "\(w.gwRec.diagnostics)")
+        #expect(!w.coRec.diagnostics.contains { $0.contains("handshake failed") }, "the companion's handshake finished")
+        #expect(!co.pinned, "nothing from the gateway opened, so the companion has not pinned it")
+        w.advance(3 * 30_000)
+        #expect(w.coRec.readyCount + w.gwRec.readyCount == 0)
+        #expect(co.modes.count >= 2 && co.modes.allSatisfy { $0 == .pairing }, "it pairs again, never RECONNECT: \(co.modes)")
+        #expect(!co.pinned)
+        #expect(co.confirmations.isEmpty && gw.confirmations.isEmpty)
+
+        // With the right PSK it pairs, pins once the gateway's first record opens, and reconnects with RECONNECT.
+        co.psk = 0
+        w.companion.stop()
+        w.companion.start()
+        w.advance(60_000)
+        #expect(w.companion.state == .ready)
+        #expect(w.gateway.state == .ready)
+        #expect(co.pinned)
+        #expect(co.confirmations == ["PAIRING initiator"])
+        w.radioLoss()
+        w.advance(30_000)
+        #expect(w.companion.state == .ready)
+        #expect(co.modes.last == .reconnect)
+    }
+
+    @Test func onlyTheFirstRecordThatOpensConfirmsTheSession() throws {
+        let co = ToyNoiseKeyring(secret: 7)
+        let gw = ToyNoiseKeyring(secret: 7)
+        var results: [String: HandshakeResult] = [:]
+        var queue: [() -> Void] = []
+        var coRun: LinkHandshake?
+        var gwRun: LinkHandshake?
+        gwRun = NoiseLinkAuthenticator(keyring: gw).start(localRole: .androidGateway,
+                                                          send: { c, r in queue.append { coRun?.onRecord(c, r) } },
+                                                          done: { results["gw"] = $0 })
+        coRun = NoiseLinkAuthenticator(keyring: co).start(localRole: .iosCompanion,
+                                                          send: { c, r in queue.append { gwRun?.onRecord(c, r) } },
+                                                          done: { results["co"] = $0 })
+        while !queue.isEmpty { queue.removeFirst()() }
+        guard case .success(let cs)? = results["co"], case .success(let gs)? = results["gw"] else {
+            Issue.record("handshake failed: \(results)")
+            return
+        }
+        #expect(gw.pinned, "the responder pins when message 3 opens")
+        #expect(!co.pinned, "the initiator waits for the gateway's first record")
+        #expect(cs.open([9, 1, 2]) == nil, "not sealed by the gateway")
+        #expect(co.confirmations.isEmpty && !co.pinned, "a record that does not open confirms nothing")
+        let msg: [UInt8] = [1, 2, 3]
+        #expect(cs.open(try #require(gs.seal(msg))) == msg)
+        #expect(cs.open(try #require(gs.seal(msg))) == msg)
+        #expect(co.confirmations == ["PAIRING initiator"], "once per session")
+        #expect(co.pinned)
+        #expect(gw.confirmations.isEmpty, "the gateway has opened nothing yet")
     }
 
     @Test func aReconnectRunsTheReconnectHandshake() {

@@ -46,7 +46,9 @@ final class UniffiNoiseTransport: NoiseTransport {
 
 /// Keys held in memory for the life of the process: the B02 device spike only. Not the product's key
 /// storage (ADR-0005 item 6: Keychain, open); the PSK is not single-use (item 3, open). After a
-/// successful pairing the gateway's key is pinned and later handshakes use `.reconnect`.
+/// successful pairing the gateway's key is pinned and later handshakes use `.reconnect`. The pairing
+/// counts only once the gateway's first record opens (`sessionConfirmed`): this side writes XKpsk3's
+/// message 3, which carries the PSK, so its finished handshake does not show the gateway accepted it.
 final class InMemoryNoiseKeyring: NoiseKeyring {
     private let localPrivate: Data
     private let gatewayPublic: Data
@@ -68,13 +70,17 @@ final class InMemoryNoiseKeyring: NoiseKeyring {
         case .pairing:
             let h = try NoiseHandshake.pairingInitiator(localPrivate: localPrivate, gatewayPublic: gatewayPublic,
                                                         psk: psk, prologue: p)
-            return UniffiNoiseEngine(h) { [weak self] _ in self?.pinned = true }
+            return UniffiNoiseEngine(h)
         case .reconnect:
             guard pinned else { return nil }
             let h = try NoiseHandshake.reconnect(initiator: true, localPrivate: localPrivate,
                                                  peerPublic: gatewayPublic, prologue: p)
             return UniffiNoiseEngine(h)
         }
+    }
+
+    func sessionConfirmed(mode: NoiseMode, initiator: Bool) {
+        if mode == .pairing && initiator { pinned = true }
     }
 }
 

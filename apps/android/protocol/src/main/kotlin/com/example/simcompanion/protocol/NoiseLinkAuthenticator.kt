@@ -49,6 +49,15 @@ interface NoiseKeyring {
 
     /** A new handshake for [mode], or null when this side cannot run it (no pinned key, no PSK). */
     fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine?
+
+    /**
+     * Called once per session, when this side first opens a record the peer sealed with the session's keys: the peer
+     * has shown it holds the same keys (key confirmation). The PAIRING initiator must commit (pin the gateway) here and
+     * not when its handshake finishes: in XKpsk3 the PSK enters at message 3, which the initiator itself writes, so a
+     * finished handshake does not tell it whether the responder accepted the PSK. The responder learns that the
+     * initiator holds the PSK and its static key when message 3 opens, so it may commit when its handshake finishes.
+     */
+    fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) {}
 }
 
 /**
@@ -60,8 +69,15 @@ class ReportingNoiseKeyring(private val inner: NoiseKeyring, private val report:
 
     override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? =
         inner.newHandshake(mode, initiator, prologue).also {
-            report("Noise $mode as ${if (initiator) "initiator" else "responder"}${if (it == null) ": no keys for it" else ""}")
+            report("Noise $mode as ${role(initiator)}${if (it == null) ": no keys for it" else ""}")
         }
+
+    override fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) {
+        report("Noise $mode confirmed as ${role(initiator)}: first record from the peer opened")
+        inner.sessionConfirmed(mode, initiator)
+    }
+
+    private fun role(initiator: Boolean) = if (initiator) "initiator" else "responder"
 }
 
 /**
@@ -72,6 +88,7 @@ class ReportingNoiseKeyring(private val inner: NoiseKeyring, private val report:
  * is empty. The prologue is [PROLOGUE] followed by the mode byte, so a changed mode byte fails the
  * handshake. The session id is the first 16 bytes of the Noise handshake hash (equal on both
  * sides, different for every handshake). Any failure is definitive and the handshake state is dropped.
+ * The first record of the session that opens calls [NoiseKeyring.sessionConfirmed] (once).
  */
 class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthenticator {
 
@@ -87,6 +104,7 @@ class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthentica
         private val done: (HandshakeResult) -> Unit,
     ) : Handshake {
         private var engine: NoiseHandshakeEngine? = null
+        private var mode: NoiseMode? = null
         private var over = false
 
         fun begin() {
@@ -96,6 +114,7 @@ class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthentica
                 val e = keyring.newHandshake(mode, initiator = true, prologue(mode))
                     ?: return@step fail("no keys for ${mode.name}")
                 engine = e
+                this.mode = mode
                 send(LinkFraming.Channel.CONTROL, byteArrayOf(mode.wire.toByte()) + e.writeMessage(EMPTY))
             }
         }
@@ -113,6 +132,7 @@ class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthentica
                     e = keyring.newHandshake(mode, initiator = false, prologue(mode))
                         ?: return@step fail("cannot run ${mode.name}")
                     engine = e
+                    this.mode = mode
                     message = record.copyOfRange(1, record.size)
                 }
                 if (e.readMessage(message).isNotEmpty()) return@step fail("unexpected handshake payload")
@@ -129,16 +149,25 @@ class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthentica
 
         private fun complete(e: NoiseHandshakeEngine) {
             val sessionId = e.handshakeHash().copyOf(ProtocolLimits.SESSION_ID_BYTES)
+            val m = checkNotNull(mode)
             val t = e.intoTransport()
             engine = null
             over = true
+            var confirmed = false
             done(
                 HandshakeResult.Success(
                     SecureSession(
                         sessionId,
                         authenticated = true,
                         seal = { p -> try { t.seal(p) } catch (_: Exception) { null } },
-                        open = { c -> try { t.open(c) } catch (_: Exception) { null } },
+                        open = { c ->
+                            val p = try { t.open(c) } catch (_: Exception) { null }
+                            if (p != null && !confirmed) {
+                                confirmed = true
+                                keyring.sessionConfirmed(m, initiator)
+                            }
+                            p
+                        },
                     ),
                 ),
             )
