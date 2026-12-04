@@ -334,5 +334,77 @@
         ]
       }
     }
+  },
+  "l2cap": {
+    "$comment": "L2CAP CoC channels next to the GATT control link (ADR-0008 PROPOSED; FRAMING.md section 5 LS1, LINK.md sections 5.3 and 6). Limits that live elsewhere are referenced, not repeated: the record limit after the channel handshake is limits.max_record_bytes; the control session id is limits.session_id_bytes long; the PSM range and the offer validity are catalogue.l2cap_min_psm, catalogue.l2cap_max_psm and catalogue.max_l2cap_offer_valid_ms. purposes equal the proto enum L2capPurpose; purpose_channels name the LF1 channel (link_framing.channels) whose records a channel of that purpose carries. max_tracked_offers is a PROPOSED application default.",
+    "stream_framing": "LS1",
+    "length_prefix_bytes": 4,
+    "length_byte_order": "big",
+    "min_record_bytes": 1,
+    "max_channel_handshake_record_bytes": 256,
+    "max_record_bytes_ref": "limits.max_record_bytes",
+    "control_session_id_bytes_ref": "limits.session_id_bytes",
+    "catalogue_limits_ref": [
+      "catalogue.l2cap_min_psm",
+      "catalogue.l2cap_max_psm",
+      "catalogue.max_l2cap_offer_valid_ms"
+    ],
+    "channel_mode": 3,
+    "binding_marker": "L2",
+    "offer_id_bytes": 16,
+    "prologue_bytes": 61,
+    "purposes": {
+      "bulk": 1,
+      "media": 2
+    },
+    "purpose_channels": {
+      "bulk": "bulk",
+      "media": "media"
+    },
+    "max_tracked_offers": 32,
+    "stream_errors": [
+      "ZERO_LENGTH",
+      "TOO_LONG",
+      "TRUNCATED_HEADER",
+      "TRUNCATED_RECORD",
+      "AFTER_END",
+      "FAILED"
+    ],
+    "prologue_rejections": [
+      "BAD_SESSION_ID",
+      "BAD_OFFER_ID",
+      "UNKNOWN_PURPOSE"
+    ],
+    "offer_open_refusals": [
+      "NO_SESSION",
+      "UNKNOWN_PURPOSE",
+      "BAD_PSM",
+      "BAD_VALIDITY",
+      "PURPOSE_BUSY",
+      "ID_COLLISION"
+    ],
+    "bind_refusals": {
+      "NO_SESSION": "SESSION_ENDED",
+      "UNKNOWN_OFFER": "BIND_REFUSED",
+      "ALREADY_USED": "BIND_REFUSED",
+      "EXPIRED": "EXPIRED",
+      "OFFER_MISMATCH": "BIND_REFUSED",
+      "PURPOSE_MISMATCH": "BIND_REFUSED"
+    },
+    "offer_check_rejections": [
+      "NO_SESSION",
+      "BAD_OFFER_ID",
+      "BAD_PSM",
+      "UNKNOWN_PURPOSE",
+      "BAD_VALIDITY",
+      "DUPLICATE_OFFER",
+      "TOO_MANY_OFFERS"
+    ],
+    "offer_take_refusals": [
+      "NO_SESSION",
+      "UNKNOWN_OFFER",
+      "ALREADY_USED",
+      "EXPIRED"
+    ]
   }
 }

@@ -21,7 +21,7 @@ git -C "$ROOT" worktree add --detach "$WT" "$head" >/dev/null 2>&1
 SWIFT_SCRATCH="$ROOT/build/mutation/swift-scratch"   # outside the worktree, reused between runs
 kotlin_suite() { ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test >/dev/null 2>&1 ); }
 swift_suite()  { ( cd "$WT/apps/ios" && "$SW" test --scratch-path "$SWIFT_SCRATCH" >/dev/null 2>&1 ); }
-vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
+vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -122,6 +122,29 @@ MUTATIONS=(
   # ... or before it reaches its maximum age.
   "K27|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        if (age < policy.maxSessionAgeMs) return false||kotlin_suite"
   "S30|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        guard age >= policy.maxSessionAgeMs else { return false }||swift_suite"
+  # LS1 stream framing (FRAMING.md section 5): the limit never switches after the channel handshake ...
+  "K28|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/StreamFraming.kt|        switched = true|        switched = false|kotlin_suite"
+  "S31|apps/ios/Sources/SimCompanionProtocol/StreamFraming.swift|public func handshakeFinished() { switched = true }|public func handshakeFinished() { switched = false }|swift_suite"
+  # ... a zero length is delivered as an empty record ...
+  "K29|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/StreamFraming.kt|if (n < L2capConstants.MIN_RECORD_BYTES) return fail(StreamFramingError.ZERO_LENGTH)||kotlin_suite"
+  "S32|apps/ios/Sources/SimCompanionProtocol/StreamFraming.swift|if n < UInt64(L2capConstants.minRecordBytes) { return fail(.zeroLength) }||swift_suite"
+  "P8|packages/test-vectors/generator/gen_stream_framing_vectors.py|                if length < MIN_RECORD:|                if False:|vector_check"
+  # ... the stream ending inside a record counts as a clean end.
+  "K30|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/StreamFraming.kt|body != null -> fail(StreamFramingError.TRUNCATED_RECORD)|body != null -> null|kotlin_suite"
+  "S33|apps/ios/Sources/SimCompanionProtocol/StreamFraming.swift|if body != nil { return fail(.truncatedRecord) }|if body != nil { state = .ended; return nil }|swift_suite"
+  # L2CAP offers (LINK.md 5.3): a bound offer can be bound again (not single use) ...
+  "K31|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capOffers.kt|if (e.bound) return BindResult.Refused(BindRefusal.ALREADY_USED)||kotlin_suite"
+  "S34|apps/ios/Sources/SimCompanionProtocol/L2capOffers.swift|if e.bound { return .failure(.alreadyUsed) }||swift_suite"
+  # ... an offer lives one tick past valid_for_ms ...
+  "K32|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capOffers.kt|now - start >= validForMs|now - start > validForMs|kotlin_suite"
+  "S35|apps/ios/Sources/SimCompanionProtocol/L2capOffers.swift|now - start >= Int64(validForMs)|now - start > Int64(validForMs)|swift_suite"
+  "P9|packages/test-vectors/generator/gen_stream_framing_vectors.py|now - start >= valid_for|now - start > valid_for|vector_check"
+  # ... a bind for another purpose is accepted ...
+  "K33|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/L2capOffers.kt|purpose != e.offer.purpose.wire -> BindRefusal.PURPOSE_MISMATCH|false -> BindRefusal.PURPOSE_MISMATCH|kotlin_suite"
+  "S36|apps/ios/Sources/SimCompanionProtocol/L2capOffers.swift|} else if purpose != Int(e.offer.purpose.rawValue) {|} else if false {|swift_suite"
+  # ... or the channel prologue does not bind the offer id (a channel to a stale offer would authenticate).
+  "K34|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/ChannelPrologue.kt|controlSessionId + offerId + byteArrayOf(purpose.toByte())|controlSessionId + ByteArray(16) + byteArrayOf(purpose.toByte())|kotlin_suite"
+  "S37|apps/ios/Sources/SimCompanionProtocol/ChannelPrologue.swift|+ controlSessionId + offerId + [UInt8(purpose)]|+ controlSessionId + [UInt8](repeating: 0, count: 16) + [UInt8(purpose)]|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

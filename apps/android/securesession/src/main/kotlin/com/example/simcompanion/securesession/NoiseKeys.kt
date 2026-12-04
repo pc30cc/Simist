@@ -105,7 +105,7 @@ class InMemoryNoiseKeyring(
  * (DECISIONS D19 item 4): the keyrings below hold no private key between handshakes. Null when [source] cannot read it.
  * The copies the binding and `snow` make are outside this wipe (docs/security/RA-001-snow-key-state.md).
  */
-private inline fun <T> withLocalKey(source: () -> ByteArray?, use: (ByteArray) -> T): T? {
+internal inline fun <T> withLocalKey(source: () -> ByteArray?, use: (ByteArray) -> T): T? {
     val key = source() ?: return null
     try {
         return use(key)
