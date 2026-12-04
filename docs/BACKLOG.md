@@ -95,7 +95,7 @@ Comparison and verdicts: `docs/product/2tell-old-comparison.md`; rules and file 
   2tell-old". Three sessions started (rules and ownership in `docs/workstreams/README.md`):
   - **WS-I** (`claude/ws-i-calls-messages`): iPhone CallKit controller, local notifications for SMS and missed calls,
     messages, dialer/recents, in-call and USSD screens over the command client; 2tell's pure phone helpers adopted.
-    Development UI (D17 later).
+    Development UI (D17 later). **Merged**: round 1 8872a74 (TR #145), round 2 "exactly like 2tell-old" c63f9a0 (TR #149).
   - **WS-M** (`claude/ws-m-lab-helper`): the LAB-001 helper adopted from 2tell into a `:labhelper` module run as the
     shell uid and a `lab` flavor (`.lab`) with the helper bridge, started from the Mac over USB adb only (no
     self-ADB, no debugging turned on by the app, no audio stored); synthetic phrase detector; isolation check; H2–H5

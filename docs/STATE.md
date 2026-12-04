@@ -172,7 +172,7 @@
      scope. Nothing else is waiting on you.
 2. **Next tasks (BACKLOG "Plan"):**
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
-     audio like 2tell-old": WS-I phase 2 (WS-I phase 1 merged, TR #145), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
+     audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
      flavor `com.example.simcompanion.gateway.lab`; its H2–H5 runs need a live call with the owner),
      WS-A (merged, TR #148: MF1, Opus, jitter buffer, iPhone audio engine, gateway pump; host only); then glue them and build on the Mac. WS-C is
      merged (TR #142, CI #144).
