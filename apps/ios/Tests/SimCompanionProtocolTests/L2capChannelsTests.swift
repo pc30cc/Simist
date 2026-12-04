@@ -554,6 +554,8 @@ private func failedReason(_ r: L2capGatewayChannels.OpenResult) -> String? {
         #expect(p.ports.openServers == 0)
         p.world.advance(2_000)
         #expect(gh.reason == "EXPIRED" && ch.reason == "EXPIRED")
+        #expect(gh.end?.byPeer == false, "the gateway expires the offer by its own clock, not only on the companion's release")
+        #expect(p.gControl.releases().contains("EXPIRED"))
         #expect(gh.boundCount == 0)
         for (c, g) in p.ports.pipes { c.releaseHeld(); g.releaseHeld() }
         p.world.drain()

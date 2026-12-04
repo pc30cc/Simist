@@ -527,6 +527,8 @@ class L2capChannelsTest {
         assertEquals(0, p.ports.openServers)
         p.world.advance(2_000)
         assertEquals("EXPIRED", reason(gh.end))
+        assertFalse(gh.end!!.byPeer, "the gateway expires the offer by its own clock, not only on the companion's release")
+        assertTrue(p.gControl.releases().contains("EXPIRED"))
         assertEquals("EXPIRED", reason(ch.end))
         assertEquals(0, gh.bound)
         // Bytes that arrive afterwards bind nothing.

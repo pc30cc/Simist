@@ -53,11 +53,35 @@
 
 ## 2. Commands run and their real results (2026-12-04, Linux cloud container, no device, no Mac)
 
-Filled in section 3 below.
+| # | Command | Result |
+|---|---|---|
+| 1 | Swift 6.3.3 (Ubuntu 24.04) from download.swift.org into `/root/swift-6.3.3`; Android commandlinetools + `sdkmanager --sdk_root=/root/android-sdk "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"` | installed. The download's `sdk.log` was first written into `apps/android/` (a background command's working directory); deleted before any commit, nothing of it committed |
+| 2 | `./gradlew :protocol:test --tests '*L2capChannelsTest*'` (first run) | 23/32 passed; the 9 failures were all the test's hand-written companion (the managed companion declined the offer first); harness fixed → **32/32** |
+| 3 | `swift build --build-tests && swift test --filter L2capChannelsTests` (first run) | build error (`serializedBytes` generic inference) fixed; then 31/32: the stale-offer case was refused at the bind check (`OFFER_MISMATCH`) instead of message 1, because the Swift toy engine binds the prologue with an 8-bit tag that two offer ids shared. The test keyring now carries a 64-bit prologue digest (still not cryptography) → **32/32** |
+| 4 | both suites after `ControlChannelKeyring` (+1 test each) | Kotlin **33/33**, Swift **33/33** |
+| 5 | `./gradlew :app:compileDevelopmentDebugKotlin` after the gateway wiring | first: 3 errors (recursive type inference on `driver`; fixed with an explicit type) → compiles |
+| 6 | `./gradlew :app:testDevelopmentDebugUnitTest --tests '*L2capBulkProbePlanTest*'` (pre-merge) | FAILED before tests: Maven Central HTTP 429 (`snakeyaml-2.7.pom`); passed later in row 9 |
+| 7 | `lk1-l2cap-report.py` on synthetic log lines (scratchpad) | one passing run → PASS (after fixing a greedy regex for the release suffix); the same with "stale NOT refused" → FAIL with the two expected checks. Synthetic lines only, not evidence |
+| 8 | `git merge origin/main` (babd703: WS-M, WS-A) | one conflict, `scripts/mutation-smoke.sh` (main had taken S42–S48 for WS-I); WS-W's Swift entries renumbered **S49–S53**, K41–K45 kept; merge commit 82a64c1 |
+| 9 | on 82a64c1: `scripts/test-protocol.sh` | **exit 0** in 3m03s: vectors fresh, Kotlin passed, Swift **323 tests in 40 suites** passed, differential **4017 checks, 0 failures**, selftests detected |
+| 10 | on 82a64c1: `scripts/generate-vectors.sh --check` | **exit 0**, all generators up to date (incl. stream framing and media) |
+| 11 | on 82a64c1: `ANDROID_HOME=/root/android-sdk ./gradlew --no-daemon -q --max-workers=2 :protocol:test :core:test :app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:assembleLabDebug` | **OK on attempt 1**; JUnit XML: `:protocol` **699**, `:core` **86**, `:app` **170** (incl. `L2capBulkProbePlanTest` 2) tests, 0 failures/errors; both debug APKs built |
+| 12 | on 82a64c1: `ANDROID_HOME=/root/android-sdk scripts/check-lab-isolation.sh` | **exit 0**: `LAB ISOLATION: OK` (developmentDebug, developmentRelease) |
+| 13 | branch CI `gh api repos/pc30cc/Simist/actions/runs?branch=claude/ws-w-l2cap-wiring` | run 47425548035 (7a49973) cancelled by the next push; run **47426046131 (1597440): 3/3 jobs success**; run **47427608959 (82a64c1): 3/3 jobs success** — host tests, Android build/unit tests/lint, iOS xcframework + Swift tests on macOS + **simulator build, which compiles the App wiring** |
+| 14 | `git clone . <scratch>/mclone && scripts/mutation-smoke.sh --json …` on a fresh clone of **82a64c1** | finished in 28m13s, main tree unchanged: true; **107 mutations, 105 caught**. WS-W's K41–K44 and S49–S52 caught; **K45 and S53 (gateway expiry timer off) not caught** (section 3) |
+| 15 | after the test fix cfad5e5: `swift test --filter L2capChannelsTests`, `./gradlew :protocol:test --tests '*L2capChannelsTest*'`, then the same with the K45 and S53 mutations applied by hand | unmutated: Swift 33/33, Kotlin pass; mutated: Swift fails (2 issues), Kotlin fails: both mutations now caught. The full mutation smoke was not re-run after cfad5e5 |
 
 ## 3. Results
 
-(see below)
+- **Host:** the channel managers are AUTOMATED_TEST_VERIFIED in both languages (33 scenario tests each), and the full
+  host suite passes on the merged head 82a64c1 (rows 9–12). CI is green on 82a64c1 (row 13), including the iOS app
+  compile; that is build evidence only.
+- **Mutation smoke:** 105 of 107 caught on 82a64c1. **K45/S53** survived: in
+  `anOfferThatExpiresDuringTheHandshakeEndsTheChannel` the companion's own deadline also fires and sends
+  `l2cap_release{EXPIRED}`, so the gateway still ended with EXPIRED, but "by peer". The test only checked the reason.
+  The code was right; the test was weak. **cfad5e5** (test-only) adds two checks in both languages: the gateway's end
+  is not by peer, and the gateway sent `l2cap_release{EXPIRED}`. With them both mutations are caught (row 15).
+- **Device:** nothing run; `lk1-l2cap-run.sh` is for the coordinator with the owner.
 
 ## 4. Not run / not verified, and why
 - **Any device run** (ADR-0008 evidence: offer, bind, bulk transfer, refused stale offer, release, control unaffected,
