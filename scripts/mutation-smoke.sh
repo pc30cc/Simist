@@ -39,6 +39,11 @@ MUTATIONS=(
   # RecordLink: advancing the sequence before encode validates the record desyncs the link after a rejected record.
   "K5|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/RecordLink.kt|val units = LinkFraming.encode(channel, seq, record, transport.maxUnitBytes)|nextSeq[channel.wire] = (seq + 1) and 0xFFFF; val units = LinkFraming.encode(channel, seq, record, transport.maxUnitBytes)|kotlin_suite"
   "S5|apps/ios/Sources/SimCompanionProtocol/RecordLink.swift|let units = try LinkFraming.encode(|nextSeq[channel] = (seq + 1) & 0xFFFF; let units = try LinkFraming.encode(|swift_suite"
+  # LT1 probe: an echo is accepted without comparing its bytes.
+  "S6|apps/ios/Sources/SimCompanionProtocol/LinkProbe.swift|guard bytes == expected[received] else { return fail(.mismatch(record: received)) }||swift_suite"
+  # BoundedUnitQueue: the byte limit is not enforced (unbounded buffering).
+  "S7|apps/ios/Sources/SimCompanionProtocol/BoundedUnitQueue.swift|if queuedBytes + unit.count > maxBytes { throw Overflow.tooManyBytes(limit: maxBytes) }||swift_suite"
+  "K6|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/BoundedUnitQueue.kt|if (queuedBytes + unit.size > maxBytes) throw TransportOverflowException(\"more than \$maxBytes queued bytes\")||kotlin_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

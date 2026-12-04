@@ -1,9 +1,12 @@
 # LK1 — Link lifecycle (version negotiation's host, the transport's manager)
 
 Status: **DOCUMENTED + host-implemented** (2026-12-04). The pure state machine and its constants
-(control plane), and the `UnitTransport` / `RecordLink` data plane, are implemented and host-tested
-in Kotlin (`:protocol`) and Swift (`SimCompanionProtocol`). No real BLE transport is wired yet
-(B03 device work; blocked on the iOS app reaching the iPhone, D14).
+(control plane), the `UnitTransport` / `RecordLink` data plane and the `BoundedUnitQueue` send
+queue are implemented and host-tested in Kotlin (`:protocol`) and Swift (`SimCompanionProtocol`).
+The GATT device adapters (Android `GattServerTransport`, iOS `BLECentralTransport`) and the LT1
+link test (section 8) are implemented in the apps; their device results are in
+`docs/TEST_RESULTS.md`. The state machine is not yet driven by a real transport: the AUTHENTICATE
+phase needs ADR-0005 (B02).
 
 This document is the single description of the link lifecycle. It is the contract the platform
 transports (Android GATT server / iOS CoreBluetooth central, later L2CAP CoC) and the UI implement
@@ -143,14 +146,24 @@ split across two planes:
   upward. A `RecordLink` is created when the link reaches READY and discarded when the session ends,
   so per-channel record sequence numbers restart at 0 with every session. A record the encoder
   rejects (empty or too large) sends nothing and does not advance the sequence.
-- **Not yet modelled:** readiness/backpressure. The in-memory loopback needs none; each device
-  adapter adds flow control its platform requires (GATT write-without-response readiness, L2CAP
-  stream partial writes), with bounded queues, before it carries real traffic.
+- **Readiness / backpressure:** `BoundedUnitQueue` (both languages) holds outgoing units with hard
+  limits on count and bytes (adapters use 8 192 units / 256 KiB: one maximum record fragmented at
+  the smallest MTU fits with room to spare). A full queue throws and enqueues nothing; the adapter
+  then fails the link rather than buffering without limit. Each adapter drains it at its
+  platform's pace: the Android GATT server keeps **one notification in flight** and sends the next
+  on `onNotificationSent` (retrying after 5 ms when the stack reports busy); the iOS central
+  writes **while `canSendWriteWithoutResponse`** and resumes on
+  `peripheralIsReady(toSendWriteWithoutResponse:)`. A notification that completes with an error
+  fails the link, because a lost unit would desynchronize LF1 reassembly at the peer. L2CAP
+  stream partial writes will need the same treatment.
 
-The device transports (Android GATT server, iOS CoreBluetooth central, then L2CAP CoC) implement
-`UnitTransport` and follow once the iOS app can deploy (D14).
+The GATT transports implement `UnitTransport`: Android `GattServerTransport`
+(`apps/android/app/.../gateway/link/`) and iOS `BLECentralTransport`
+(`apps/ios/App/SimCompanion/Link/`). The effective unit size is `min(ATT_MTU - 3, 512)` on both
+sides (512 = the ATT maximum attribute value); Android learns the MTU from `onMtuChanged` and uses
+20 bytes until then.
 
-## 6. Mapping to the transports (design, not yet built)
+## 6. Mapping to the transports (GATT built; L2CAP CoC not yet)
 
 - **Carrier**: LF1 units (`FRAMING.md`) are the bounded records the transport carries. Each LF1 unit
   is sized to the effective MTU and becomes one GATT write/notification (or one L2CAP CoC segment).
@@ -164,6 +177,15 @@ The device transports (Android GATT server, iOS CoreBluetooth central, then L2CA
   GATT control path, and each channel is bound to the current authenticated pair/session.
 - Discovery identity is untrusted: a peer is authorized only by the ADR-0005 handshake, never by BLE
   address, name or proximity (spec §11).
+- Advertising carries only the service UUID: no device name, no TX power. A fixed product UUID
+  still lets a nearby observer see that the app is advertising; whether production needs a
+  rotating or resolvable identifier is open (to be decided with ADR-0005's pairing design).
+- One central at a time: the gateway stops advertising while a central is connected, cancels any
+  second connection, and resumes advertising on disconnect. Each connection gets a fresh
+  `RecordLink` (sequence numbers restart at 0).
+- Writes are accepted only from the connected central, only on the companion→gateway
+  characteristic, only as single non-prepared writes at offset 0; prepared (long) writes are
+  refused because every LF1 unit fits one attribute value.
 
 ## 7. Tests (host)
 
@@ -181,3 +203,35 @@ The device transports (Android GATT server, iOS CoreBluetooth central, then L2CA
   both directions independently; the per-channel sequence wrapping past 0xFFFF (65 539 records, no
   desync); a rejected record (empty / too large) that leaves the sequence untouched; and a malformed
   unit surfacing `UNSUPPORTED_VERSION`.
+- `BoundedUnitQueue` (5 tests per language): FIFO order and byte accounting; the unit and byte
+  limits reject without changing the queue; order survives 2 000 interleaved rounds; `clear`.
+
+## 8. LT1 — link test (diagnostics only)
+
+LT1 checks that LF1 records cross a real transport intact, in order, in both directions, at every
+fragmentation boundary. It is **not** a session: it runs without the ADR-0005 handshake, carries
+only synthetic bytes, and is enabled only in development builds (Android `development` flavor,
+`BuildConfig.LINK_TEST_ENABLED`; iOS `DEBUG`). Its results are transport evidence, never G1 evidence.
+
+- **Roles.** The companion (iOS central) runs `LinkProbe` (Swift); the gateway (Android peripheral)
+  runs `LinkEchoResponder` (Kotlin), which sends every record back unchanged on the channel it
+  arrived on and interprets nothing.
+- **Payload.** Record `j` of step `i` is `payload(size, seed = i << 32 | j)`: one byte per
+  SplitMix64 output (the low byte), so the prober can verify an echo from its size and seed alone.
+- **Plan** (`LinkProbePlan.standard`, 13 steps): control 1, 10, 11, 100, 172, 173, 500, 1 000;
+  bulk 4 096; media 1 024; a control burst of 16 × 64; bulk 16 384; bulk 65 536 (the largest
+  logical payload). 10/11 straddle the first-unit boundary at the default MTU (20-byte units) and
+  172/173 at a 182-byte unit.
+- **Verdict.** A step passes when all its echoes arrive in order, on the same channel, byte-equal.
+  A mismatch, wrong channel, unexpected record, LF1 error, transport failure or the driver's
+  per-step timeout (10 s + 1 s per KB sent) ends the whole probe: after a lost or corrupted
+  record the link is not trustworthy. The probe reports per-step elapsed time (first send → last
+  echo) from an injected clock.
+- **Logging.** The iOS model logs `LT1 …` lines (public, no personal data); the Android side logs
+  under the tag `SCLinkTest`. Neither logs the peer's address or name.
+- **Host tests.** Swift `LinkProbeTests` (9): the standard plan over a synchronous (re-entrant)
+  loopback at MTU 20/182/512 and over a deferred loopback; injected-clock timing; corrupted echo;
+  wrong channel; dropped echo → timeout, stale timers ignored; malformed unit; transport failure;
+  payload determinism with a SplitMix64 golden prefix. Kotlin `LinkEchoResponderTest` (3): echoes
+  every size up to 65 536 at MTU 20 on all channels; overflow fails once and stops; an LF1 error
+  fails once and later records are ignored.
