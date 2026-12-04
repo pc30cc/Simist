@@ -4,7 +4,10 @@
 - **Phase:**
   - Phase A is complete (G0 passed).
   - B01 is accepted only for its bounded host-side parts (LF1, EV1 validation).
-  - Hello/version negotiation (B01b) is unfinished. B02/B03 are not implemented.
+  - Hello/version negotiation (B01b, NV1) is implemented and host-tested in both languages (2026-12-04).
+  - B02/B03 are not implemented.
+  - The owner set the development direction (D04, 2026-12-04): build the full feature set, including the
+    debugging-assisted call-audio helper route. It is our own implementation; see BACKLOG "Plan".
 - **Spec:** `docs/MASTER_SPEC.txt`, sha256 `7c63619712f32d53c9436d5e35bece4dc4a231e8fad31e24eb503598b22eea1a`.
 - **Last verified commit:** see `git log`.
   - Host evidence: `evidence/host/2026-12-03-5c989f2/` (TEST_RESULTS 2026-12-03 #17–#29). It contains:
@@ -12,7 +15,7 @@
     - Swift: 24 tests (Linux 6.4.3 and 6.3.3);
     - differential: 1 278 checks;
     - mutation smoke: 8/8 caught.
-  - Native and device results: TEST_RESULTS 2026-12-04 #30–#41.
+  - Native and device results: TEST_RESULTS 2026-12-04 #30–#48.
 - **Repository:** `origin` = github.com/pc30cc/Simist (**private**), branch `main`, pushed (D13 done).
   Licence still undecided (D11).
 - **Hosts:**
@@ -31,17 +34,19 @@
 | **Implemented and host-tested** (AUTOMATED_TEST_VERIFIED) | LF1 framing (Kotlin, Swift); EV1 envelope validation rev 2 (vectors, fuzz, differential vs the official Python runtime, mutation smoke); constants parity; envelope.proto v1.0 codegen; Android and iOS capability evaluators. **Swift package also passes on macOS (Swift 6.3, 24 tests)** |
 | **Native builds** (BUILD_VERIFIED) | Android `:app` diagnostics APK: container (#32) and owner's Mac (#37). iOS app: simulator and generic-device Debug builds, **unsigned**, Xcode 26.4 (#34, #35) |
 | **On a real device** (DEVICE_VERIFIED, diagnostics only) | DIAG-001 Android: installed on SM-A185N; all 23 capability rows match the documented expectation (`evidence/EV-DIAG-001-android-1.json`). This proves the app runs and reports honestly. It tests no feature |
-| **Blocked on device** | DIAG-001 iOS: no signing team (D14), and Xcode 26.4's developer disk image has no variant for iPhone19,7. Xcode 27 needs Apple silicon, and this Mac is Intel (R19). Record: `evidence/EV-DIAG-001-ios-1.json` |
-| **Incomplete implementation** | Hello/version negotiation (B01b). Secure session / pairing (B02: ADR-0005 candidates only). BLE transport (B03). Reconnect (B04). SMS / calls / media (C01–C03) |
+| **Blocked on device** | DIAG-001 iOS: the team is now known (the owner's usual team for this iPhone), but Xcode has **no Apple ID account signed in**, so no profile can be created (TR #44). Separately, Xcode 26.4's developer disk image has no variant for iPhone19,7, which limits debug/launch from Xcode (R19). Record: `evidence/EV-DIAG-001-ios-1.json` |
+| **Implemented and host-tested, new** | NV1 version negotiation (Kotlin + Swift): 25 golden vectors, property tests, mutation smoke |
+| **Lab measurement** | LAB-001 H1 PASS: the gateway phone's shell uid holds `CALL_AUDIO_INTERCEPTION` and `CAPTURE_AUDIO_OUTPUT`, and the telephony TX/RX audio paths exist (`evidence/EV-LAB-001-H1-android-1.json`). Grants only, no call tested |
+| **Incomplete implementation** | Secure session / pairing (B02: ADR-0005 candidates only). BLE transport (B03). Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G1/G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 needs a consenting third line. LAB-001 needs D04 |
 
 ## Gates
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
-| G1 | BLOCKED. Missing: B01b, B02 and B03 implementation; the iOS app on a device (D14) |
+| G1 | BLOCKED. Missing: B02 and B03 implementation; the iOS app on a device (Xcode account, D14) |
 | G2-CONTROL | BLOCKED: C01/C02 not implemented; no SIM in the gateway phone |
-| G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). Third-party Tether report noted (X13). LAB-001 needs D04; third line missing |
+| G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call; third line missing |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented |
 | G3–G7 | not started |
 
@@ -52,19 +57,14 @@
 
 ## Next actions
 1. **Owner:**
-   - **D14:** choose the Apple Developer team for local signing, and the iPhone/Mac pair for device runs. Either
-     an Apple silicon Mac with Xcode 27.2, or an iPhone model that Xcode 26.4 supports, connected to this Mac.
-   - **D02:** a test SIM (consenting line) in the gateway phone; later, the third handset.
-   - **D04:** whether LAB-001 may start. Its first step (H1) is one read-only `dumpsys` command on the gateway
-     phone.
-2. **Smallest executable task without new authorization:** Hello/version negotiation (B01b). That means a pure
-   negotiation function in Kotlin and Swift, version-pair golden vectors, and differential coverage.
-3. **After D14:**
-   - install the signed iOS diagnostics app;
-   - record `EV-DIAG-001-ios-2`.
-4. **After B01b + B02:** start the B03 BLE slice. Tether's L2CAP-primary / GATT-fallback design is an input to
-   evaluate, not to copy (`docs/product/tether-review.md`).
-
+   - Sign in to Xcode on the Mac (Settings → Accounts) with the Apple ID of your usual team. Alternatively, run
+     the app once from Xcode with that team. After that, the iOS install proceeds from the command line.
+   - A SIM in the gateway phone, when you decide. Until then SMS/call/audio code is built and host-tested only.
+2. **Next tasks (BACKLOG "Plan"):**
+   - B02 secure-session decision (ADR-0005 checklist 1–2), then host interop;
+   - B03 BLE link (L2CAP + GATT fallback);
+   - the LAB-001 helper probe (no call needed);
+   - C02 and C01 code.
 ## Resume
 - Use Prompt P10 (spec §37).
 - Run `scripts/doctor.sh` first: tools installed in this session may be gone. They were:

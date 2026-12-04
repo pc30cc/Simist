@@ -3,7 +3,8 @@
 Sanitized execution evidence only. Device evidence uses the spec §30 JSON format (`EV-*.json`).
 Device records so far:
 - `EV-DIAG-001-android-1.json` (DEVICE_VERIFIED, diagnostics build only);
-- `EV-DIAG-001-ios-1.json` (BLOCKED).
+- `EV-DIAG-001-ios-1.json` (BLOCKED);
+- `EV-LAB-001-H1-android-1.json` (DEVICE_VERIFIED: shell-uid permission grants only).
 
 Neither is G1/G2 evidence.
 

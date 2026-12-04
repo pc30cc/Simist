@@ -5,7 +5,7 @@ A WP is **accepted** only when its acceptance criteria are met *in the required
 environment*; no WP that needs devices can be accepted while devices are absent.
 Evidence refers to `docs/TEST_RESULTS.md` (TR-date-#) and `evidence/` records (EV-…).
 
-As of 2026-12-04 (native builds + first device run; TEST_RESULTS 2026-12-04 #30–#41). IMPL vocabulary: IMPLEMENTED (host-tested), INCOMPLETE, NOT BUILT, BLOCKED (hardware).
+As of 2026-12-04 (native builds, first device runs, LAB-001 H1, NV1; TEST_RESULTS 2026-12-04 #30–#48). IMPL vocabulary: IMPLEMENTED (host-tested), INCOMPLETE, NOT BUILT, BLOCKED (hardware).
 
 | WP | Title | Depends | Module / owner | IMPL | VER | Accepted | Evidence / note |
 |----|-------|---------|----------------|------|-----|----------|-----------------|
@@ -14,13 +14,13 @@ As of 2026-12-04 (native builds + first device run; TEST_RESULTS 2026-12-04 #30�
 | A03 | Current-source feasibility matrix | A01 | docs/FEASIBILITY.md, SOURCES.md, ADR-0006 | DOCUMENTED | n/a (research) | **yes (documentation)**; device confirmation pending | downlink/uplink/control/wake separated; S06/S08/S11/S33 still UNVERIFIED |
 | A04 | Native shells/toolchain | A01 | apps/android, apps/ios, scripts/ | diagnostics shells IMPLEMENTED | Android `:app` **BUILD_VERIFIED** (container #32, Mac #37) and **DEVICE_VERIFIED for the diagnostics build** on SM-A185N (DIAG-001, EV-DIAG-001-android-1). iOS app **BUILD_VERIFIED unsigned** (simulator #34, device arch #35, Xcode 26.4). SwiftPM package also passes on macOS (#33). iOS on device BLOCKED (D14, R19) | **no**: iOS has not run on a device. Android part accepted | TR-2026-12-03 #2–#26; TR-2026-12-04 #30–#41 |
 | B01a | Protocol/framing contract: LF1 + EV1 validation | A02 | packages/protocol, test-vectors, :protocol, SimCompanionProtocol | IMPLEMENTED: LF1 framing, envelope.proto v1.0, EV1 validation rev 2 (parsed values, no canonical-bytes rule), Kotlin + Swift receivers, codegen in both languages | AUTOMATED_TEST_VERIFIED on host: LF1 39 vectors; EV1 114 vectors / 120 steps; fuzz/property; differential test (official Python runtime ↔ Kotlin ↔ Swift, 1 278 checks); mutation smoke 8/8 | **yes (bounded host scope)**. Not evidence for G1 | TR-2026-12-03 #2–#29; evidence/host/2026-12-03-5c989f2 |
-| B01b | Hello / version negotiation | B01a | same | **INCOMPLETE**: EV1 checks Hello syntax only; no negotiation function, no NEGOTIATING state handling, no version-pair golden vectors (spec §10 schema evolution) | — | **no** (until negotiation + version-pair vectors pass in both languages) | next smallest task |
+| B01b | Hello / version negotiation | B01a | packages/protocol/NEGOTIATION.md, :protocol, SimCompanionProtocol | **IMPLEMENTED**: NV1 pure function in Kotlin and Swift; compatibility policy C1 | AUTOMATED_TEST_VERIFIED on host: 25 NV1 golden vectors (both directions) from an independent Python reference, 20 000-pair property tests in both languages, constants parity, mutation smoke K4/S4/P3 | **yes (bounded host scope)**; not yet wired into a live session (needs B02/B03) | TR-2026-12-04 #45–#48 |
 | B02 | Crypto selection/pairing | A03, B01 | ADR-0005, future packages/crypto-core | **INCOMPLETE**: not implemented; ADR-0005 has candidate A (snow + UniFFI) and B (TLS 1.3), with a 7-item acceptance checklist open | — | no | bounded spike only after checklist items 1–2 (locks, audit scope) |
 | B03 | BLE vertical slice | A04, B01, B02 | :app transport, iOS app transport | **not implemented** | — | no | needs B02, native builds (B-1, B-2) and devices (B-3) |
 | B04 | Reconnect and diagnostics | B03 | both apps | not started | — | no | |
 | C01 | SMS permission/role route | A03, B03 | Android gateway | not started | — | no | Play declaration category research done (S12); Bazaar/Myket policy UNKNOWN |
 | C02 | Telecom control | A03, B03 | Android gateway | not started | — | no | ROLE_DIALER obligations (S03) |
-| C03 | Cellular media experiment | A03 (+B03) | test-only flavor | not started | — | no | ADR-0006 rev 2: no supported production path established. Third-party Tether report (X13) of the R9 route on one Samsung; LAB-001 (proposal, prior art added) needs D04; E-MEDIA-0 needs a SIM + third line |
+| C03 | Cellular media experiment | A03 (+B03) | `lab` module (isolated) | LAB-001 **started** (D04 direction 2026-12-04) | H1 PASS on the gateway phone (EV-LAB-001-H1-android-1); H2–H4 need a live call | no | next: shell-uid probe without a call; real-call tests after a SIM is inserted |
 | C04 | iOS lifecycle experiment | B04, C02 (+C03) | iOS app | not started | — | no | TN3115 rules recorded (S05) |
 | C05 | Feasibility decision | C01–C04 | owner + lead | not started | — | no | |
 | D01–D05 | Reliability | see §35 | — | not started | — | no | blocked by B/C |
@@ -28,23 +28,32 @@ As of 2026-12-04 (native builds + first device run; TEST_RESULTS 2026-12-04 #30�
 | F01–F07 | Commerce/backend/website | G2+G3+G4 | — | **forbidden** (spec §07) | — | no | |
 | G01–G03, H01 | Release/pilot/ops | see §35 | — | not started | — | no | |
 
-## Immediate eligible tasks (no new authorization needed)
-1. B01b (smallest): Hello/version negotiation function in Kotlin and Swift + version-pair
-   golden vectors (spec §10 "golden vectors for supported version pairs") + differential coverage.
-2. ADR-0005 checklist items 1–2 (desk work): lock versions, read the snow audit scope and
-   advisories; compare against candidate B. No Rust code before that.
-3. B03 design notes (desk work): L2CAP CoC primary + GATT fallback, wake notification and the classic-tethering
-   case as test conditions (inputs from the Tether review, to be verified on our devices).
-4. Repository privacy scan script (idea from the Tether review): fail on phone-number-like strings, serials and
-   UDIDs in tracked files.
+## Plan following the owner's direction of 2026-12-04 (independent implementation)
+The owner wants the full feature set of the reviewed open-source project. We build it as our own
+implementation, on our protocol (LF1/EV1/NV1) and the ADR-0005 crypto. The order follows dependencies; items
+marked (device) need the phones.
+
+1. **B02 secure session:** finish ADR-0005 checklist items 1–2 (desk work), choose between candidates A and B,
+   then build host interop vectors. Their custom handshake is not an option (spec §11).
+2. **B03 BLE link:** Android peripheral and iOS central. An L2CAP CoC channel is primary, with GATT write/notify as
+   the fallback. LF1 records run over either. A wake notification and reconnect rules are included. The classic
+   Bluetooth tethering case is a test condition. Host tests use a simulated transport; the device link needs the
+   iOS app on the iPhone (D14).
+3. **LAB-001 helper probe:** an isolated `lab` module started from the Mac with `adb shell app_process`. It reports
+   `isPstnCallAudioInterceptable()` and which capture/inject paths open outside a call. A build check proves that
+   production variants contain no lab code. Calls, and the self-started helper, come later.
+4. **C02 call control:** default-dialer role, `InCallService`, call state, and answer/reject/end/DTMF intents (code +
+   host tests). Device verification after a SIM.
+5. **C01 SMS:** read, observe and send through the system provider, with the operation journal (spec §13). Device
+   verification after a SIM.
+6. **Repository privacy scan:** fail on phone-number-like strings, serials, UDIDs and team ids in tracked files.
 
 ## Blocked tasks and the exact unblocking input
 | Task | Blocker | Input needed |
 |------|---------|--------------|
-| iOS app on a device (DIAG-001 iOS, B03, G1) | no signing team; Xcode 26.4 developer disk image lacks iPhone19,7; Xcode 27 needs Apple silicon (R19) | **D14**: team choice, plus an Apple silicon Mac with Xcode 27.2 **or** a supported older iPhone on this Mac |
-| SMS / call tests (C01, C02) | no SIM in the gateway phone | test SIM on a consenting line (D02) |
+| iOS app on the iPhone (DIAG-001 iOS, B03 device link, G1) | Xcode has no Apple ID account signed in, so no development profile can be created for the new bundle id (TR #44) | owner signs in to Xcode → Settings → Accounts with the Apple ID of their usual team, **or** runs the app once from Xcode with that team selected |
+| SMS / call device tests (C01, C02), LAB-001 H2–H4 | no SIM in the gateway phone (owner's choice for now) | a test SIM on a consenting line, when the owner decides |
 | E-MEDIA-0, G2-MEDIA | no third handset / remote line | D02 |
-| LAB-001 (from H1, a read-only check) | policy | owner decision **D04** |
 
 ## Estimates (after A01/A03, spec §35 "Scheduling")
 Research uncertainty dominates; no launch date is given.
@@ -55,5 +64,5 @@ Research uncertainty dominates; no launch date is given.
 | B02 host interop | 2–4 sessions | none | medium | ADR-0005 checklist |
 | B03–B04 on devices | 3–6 sessions | device access | medium-low | B-1, B-2, B-3 |
 | C01–C02 | 3–5 sessions | test SIM/line | medium-low | store policy |
-| C03 | Cellular media experiment | A03 (+B03) | test-only flavor | not started | — | no | ADR-0006 rev 2: no supported production path established. Third-party Tether report (X13) of the R9 route on one Samsung; LAB-001 (proposal, prior art added) needs D04; E-MEDIA-0 needs a SIM + third line |
+| C03 | Cellular media experiment | A03 (+B03) | `lab` module (isolated) | LAB-001 **started** (D04 direction 2026-12-04) | H1 PASS on the gateway phone (EV-LAB-001-H1-android-1); H2–H4 need a live call | no | next: shell-uid probe without a call; real-call tests after a SIM is inserted |
 | C04 | 2–4 sessions | devices, iOS 26 | low | S05 note 5 scope |

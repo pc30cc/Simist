@@ -1,8 +1,11 @@
 # LAB-001 — Debugging-assisted call-audio investigation (proposal)
 
-Status: **PROPOSED — NOT STARTED.** Requires owner decision **D04** (written authorization for
-this lab) and actions by the device owner on owned test devices. Nothing in this file has
-been built or run. It is a research proposal under spec §19 item 4, not a product plan.
+Status: **STARTED 2026-12-04** under the owner's development direction recorded as D04 (DECISIONS.md).
+- **H1: PASS** on the gateway test phone (`evidence/EV-LAB-001-H1-android-1.json`).
+- **H2–H4:** not run. They need a live consenting call, and the gateway phone has no SIM yet.
+- **H5/H6:** not run.
+
+This remains research under spec §19 item 4. A PASS here does not establish a production path.
 
 ## Question
 On a specific, owned Android test phone, can code running with the **shell uid** (started by

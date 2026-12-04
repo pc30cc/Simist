@@ -16,9 +16,19 @@
 | D01 | Brand/domain/package ids | OPEN | no (placeholders) |
 | D02 | Test devices (Android, iPhone, third handset) and access path | **PARTLY ANSWERED 2026-12-04**: the owner's Mac is reachable over Desktop Commander, and an Android phone and an iPhone are connected to it. Still open: a test SIM in the gateway phone (the slot reads ABSENT), the third handset / consenting remote line, and an iPhone this Mac's Xcode can deploy to (D14) | **yes for G1/G2** |
 | D03 | Minimum OS after evidence | OPEN | no |
-| D04 | Media architecture / helper / accessory / SMS-control pivot | OPEN. New input 2026-12-04: the open-source Tether project reports that a shell-uid helper works on one Samsung Android 17 phone ([3P], docs/product/tether-review.md). LAB-001 H1, a read-only `dumpsys` check, is **not run** without D04 | yes for full-calling scope (after E-MEDIA-0) |
+| D04 | Media architecture / helper / accessory / SMS-control pivot | **DEVELOPMENT DIRECTION SET 2026-12-04**. The owner: "تو کامل با توجه به اون ریپوی تتر تمام کارهارو انجام بدی" (do all the work following that open-source project's approach). We read this as authorization to develop and test the debugging-assisted shell-uid helper route (ADR-0006 R9, LAB-001) on the owner's test devices, isolated from production flavors as spec §19/§22 require. LAB-001 H1 has run and **passed** on the gateway phone (EV-LAB-001-H1-android-1). Still OPEN: whether a helper-based product is distributed, and through which channels (store eligibility unknown), after H2–H4 and E-MEDIA-0 | production decision: yes, after evidence |
 | D05–D10 | Offline period, merchant identity, prices, auth, hosting, support policy | OPEN | no (Phase F) |
 | D11 | Repository visibility / license | Visibility: **private** (owner, 2026-12-04; `gh api` reports `"private":true`). Licence: OPEN, no licence file | no |
 | D12 | Accept Android SDK License in this cloud container | **ACCEPTED by the owner 2026-12-04**: "Android SDK License Agreement را برای نصب پکیج‌ها در این کانتینر می‌پذیرید" (owner's message). Applied as license hash `24333f8a63b6825ea9c5514f83c2829b004d1fee` in `/root/android-sdk/licenses`. Container packages: platforms;android-37.0, platforms;android-37.2, build-tools;36.0.0, platform-tools. The owner's Mac already had the same hash accepted, and `platforms;android-37.2` was added there (additive) | no |
 | D13 | Git remote for this repository | **DONE 2026-12-04**: `origin` = github.com/pc30cc/Simist (private), `main` pushed | no |
-| D14 | iOS signing team and the iPhone/Mac pair for device runs (new) | OPEN. Two Apple Developer teams are present on the Mac. The wired iPhone (iPhone19,7, iOS 27.2.1) cannot mount Xcode 26.4's developer disk image. Xcode 27 needs an Apple silicon Mac, and this Mac is Intel | **yes for iOS device runs (DIAG-001 iOS, B03, G1)** |
+| D14 | iOS signing team and the iPhone/Mac pair for device runs | **PARTLY ANSWERED 2026-12-04**. The owner: install "like my other apps" on this iPhone with this Xcode. The team is therefore the one whose existing development profiles already include this iPhone. It is passed only on the Mac command line and never committed. **Blocked:** Xcode on the Mac has no Apple ID account signed in, so `xcodebuild -allowProvisioningUpdates` fails with "No Accounts" and cannot create a profile for the new bundle id. We do not use or search for stored keys. The developer disk image limit (R19) affects debugging/launching from Xcode, not necessarily installation | **yes for iOS device runs** |
+
+## Policy: open-source code and ideas (2026-12-04)
+- Ideas, architecture and published measurements from open-source projects may inform our design.
+  Our code is written independently, in our own architecture and protocol (LF1/EV1/NV1, ADR-0005 crypto).
+- If code is ever reused, its licence notice is kept, as the licence requires (MIT: copyright and permission
+  notice in copies). It goes into a third-party notices file and the app's licences screen. Removing such notices
+  is not an option.
+- Internal research notes keep their sources (spec §38 source register). The repository is private. Product, UI,
+  store listing and marketing never name or compare with another product without hands-on tests and an owner
+  decision.

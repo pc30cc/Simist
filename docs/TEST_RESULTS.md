@@ -93,10 +93,24 @@ in this commit. Device identifiers, serials and personal device names are not re
 | 40 | C | `git clone --depth 1 https://github.com/amirwmr/tether` (read-only) and a documentation review | — | see `docs/product/tether-review.md`. Nothing built, run or copied |
 | 41 | M | `scripts/doctor.sh` (first run: Xcode wrongly reported missing; the output printed the adb serial and device names) → fixed script (copied to the Mac, sha256 `a4337ae9…aef66`, identical to this commit's) re-run | this commit | exit 0. First run had two defects: (a) `xcodebuild -version \| head -1` under `pipefail` gave a false "[missing] xcodebuild"; (b) serials and device names were printed. Fixed version: `[ok] xcodebuild: Xcode 26.4`; "iOS app build: possible"; Android device `model:SM_A185N`; iPhones listed by OS version only (27.2.1); 22 simulators. **Not committed:** the first run's output |
 
+## 2026-12-04 (continued) — LAB-001 H1, iOS signing attempt, NV1 negotiation
+
+| # | Host | Command | Commit | Result |
+|---|------|---------|--------|--------|
+| 42 | M | `adb shell dumpsys package com.android.shell` (grant lines), `dumpsys media.audio_policy` (device names), `settings get global …` | 0aa0f00 (no project code) | **LAB-001 H1 PASS** on SM-A185N (Android 17, build CP2A.260605.016): the shell uid holds `CALL_AUDIO_INTERCEPTION`, `CAPTURE_AUDIO_OUTPUT`, `CAPTURE_VOICE_COMMUNICATION_OUTPUT`, `MODIFY_PHONE_STATE`, `MODIFY_AUDIO_ROUTING`, `CONTROL_INCALL_EXPERIENCE` and others. The audio policy exposes `TELEPHONY_TX` / `TELEPHONY_RX` and `incall_music_uplink`. Record: `evidence/EV-LAB-001-H1-android-1.json`. Grants only: H2–H4 need a live consenting call |
+| 43 | M | `xcrun devicectl manage ddis --help`, `list preferredDDI` | — | the host DDI is 17E192 (Xcode 26.4). `ddis update` only installs DDIs from a local directory of candidates. There is no Apple download for a single DDI, and `/Library/Developer/DeveloperDiskImages` is root-owned (`sudo` is unavailable). Nothing was installed |
+| 44 | M | `xcodebuild … -destination generic/platform=iOS DEVELOPMENT_TEAM=<owner's usual team> -allowProvisioningUpdates build` | f41176a | **FAIL** (exit 65): "No Accounts: Add a new account in Accounts settings" and "No profiles for 'com.example.simcompanion.companion.dev' were found". Xcode has no Apple ID account signed in (`com.apple.dt.Xcode` lists none), so it cannot create a development profile for a new bundle id. No stored key or credential was searched for or used |
+| 45 | C | `scripts/generate-vectors.sh --check` | 4ef8215 (tree identical; run just before the commit) | LF1 39, EV1 114/120 and **NV1 25 cases** up to date. The NV1 generator self-checks against a hand-written expectation table and the symmetry property |
+| 46 | C | `./gradlew :protocol:test` | 4ef8215 | **197 tests, 0 failures**. New: `NegotiationTest` (25 vector cases × both directions, every reason, unsigned Hello conversion, a 20 000-pair seeded property test) and `ConstantsTest.negotiationRejections`. During development the property test's own threshold first failed (375, then 2 447 agreeing pairs from a role-uniform generator). The generator was changed to mostly opposite roles and the threshold set to >1 500 with all reasons required. No implementation change |
+| 47 | C | `swift test` with Swift 6.4.3; `swift test --scratch-path <fresh>` with Swift 6.3.3 | 4ef8215 | 6.4.3: "21 tests in 6 suites passed" + "10 tests in 1 suite passed". 6.3.3 fresh build: "31 tests in 7 suites passed", 0 warnings |
+| 48 | C | `scripts/test-protocol.sh` | 4ef8215 | exit 0: vectors fresh, Kotlin OK, Swift codegen fresh, Swift tests pass, differential 1 278 checks / 0 failures, selftest 3/3 detected |
+| 49 | C | `scripts/mutation-smoke.sh` | 4ef8215 | **11/11 mutations caught and reverted**, `main_tree_status_unchanged: true`. The suite plants each bug in a throwaway `git worktree` of HEAD; the main tree's `git status --porcelain` is hashed before and after and was identical. New this commit: K4 (Kotlin), S4 (Swift) and P3 (Python generator) each delete the `maxProtocolMajor == hi` filter in the NV1 minor-selection step, and each is caught by `NegotiationTest`/`NegotiationTests`/the vector `--check`. Record: `evidence/host/2026-12-04-4ef8215/mutation-smoke.json`. A first run read `main_tree_status_unchanged: false` only because doc edits were added to the working tree while it ran; this run was made with a quiet tree and the result is clean |
+
 ## Not executed (with reason)
-- iOS app on a real iPhone: no signing team chosen (D14). Xcode 26.4's developer disk image cannot be mounted on the
-  connected iPhone model (#39).
+- iOS app on a real iPhone: Xcode has no Apple ID account signed in, so no development profile can be created (#44, D14).
+  Separately, Xcode 26.4's developer disk image cannot be mounted on the connected iPhone model (#39), which limits
+  debugging and launching from Xcode.
 - SMS / call tests of any kind: no SIM in the gateway phone, and SMS/call code is not implemented (C01/C02).
-- LAB-001 (including the read-only H1 `dumpsys` check): needs D04.
+- LAB-001 H2–H4: need a live consenting call (no SIM in the gateway phone; the owner keeps it without a SIM for now).
 - E-MEDIA-0: needs the third handset / consenting remote line, plus C03 code.
 - Android `:app` unit tests: none exist yet (NO-SOURCE).

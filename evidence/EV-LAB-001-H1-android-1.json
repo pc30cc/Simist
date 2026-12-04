@@ -1,0 +1,21 @@
+{
+  "evidence_id": "EV-LAB-001-H1-android-1",
+  "requirement_ids": ["LAB-001/H1", "ADR-0006/R9"],
+  "status": "DEVICE_VERIFIED",
+  "source_commit": "0aa0f00 (no project code involved: read-only adb shell queries)",
+  "build_ids": {"android": "n/a (no app involved)", "ios": "n/a"},
+  "configuration_id": "android/samsung/SM-A185N (a18ks)/android-17/api-37/build CP2A.260605.016 A185NKSS1AZJ1/user/release-keys/security-patch-2026-10-05/soc-s5e8365",
+  "environment_kind": "physical",
+  "started_at_utc": "2026-12-04T06:13:53Z",
+  "procedure": "docs/lab/LAB-001-debugging-assisted-call-audio.md H1: `adb shell dumpsys package com.android.shell` (permission grant lines only), `adb shell dumpsys media.audio_policy` (device/output names only), `settings get global development_settings_enabled|adb_enabled|adb_wifi_enabled`",
+  "sample_count": 1,
+  "expected": "Unknown before the run (hypothesis H1: the shell uid holds CAPTURE_AUDIO_OUTPUT and CALL_AUDIO_INTERCEPTION on this OEM build).",
+  "observed": "H1 PASS. com.android.shell granted=true for: CALL_AUDIO_INTERCEPTION, CAPTURE_AUDIO_OUTPUT, CAPTURE_VOICE_COMMUNICATION_OUTPUT, CAPTURE_MEDIA_OUTPUT, MODIFY_PHONE_STATE, MODIFY_AUDIO_ROUTING, MODIFY_AUDIO_SETTINGS_PRIVILEGED, CONTROL_INCALL_EXPERIENCE, READ_PRIVILEGED_PHONE_STATE, WRITE_SECURE_SETTINGS, MANAGE_ROLE_HOLDERS, BLUETOOTH_PRIVILEGED, RECORD_AUDIO (SYSTEM_FIXED). Audio policy lists AUDIO_DEVICE_OUT_TELEPHONY_TX, AUDIO_DEVICE_IN_TELEPHONY_RX and an `incall_music_uplink` output with AUDIO_OUTPUT_FLAG_INCALL_MUSIC. Developer options, USB debugging and Wireless debugging were already enabled by the owner (1/1/1).",
+  "limitations": [
+    "Permission grants only. Says nothing about whether the hidden APIs work, whether isPstnCallAudioInterceptable() is true, or whether injected audio reaches a remote party (H2-H4 need a live consenting call; the gateway phone has no SIM).",
+    "Only a process running as the shell uid gets these permissions; an installed app does not (ADR-0006).",
+    "One phone, one build. Not evidence for G2-MEDIA."
+  ],
+  "artifacts": ["Permission and audio-policy lines transcribed above; full dumpsys output not kept"],
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac; owner direction of 2026-12-04 recorded under D04"
+}

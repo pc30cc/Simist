@@ -81,6 +81,11 @@ These are kept separate from our evidence and have not been reproduced by us.
       gateway microphone out;
     - `MODE_CALL_REDIRECT` silenced the downlink on real calls.
 
+  **Own measurement, 2026-12-04 (EV-LAB-001-H1-android-1):** on our gateway test phone (Samsung SM-A185N, Android 17),
+  the shell uid holds `CALL_AUDIO_INTERCEPTION`, `CAPTURE_AUDIO_OUTPUT` and `MODIFY_PHONE_STATE`, and the audio
+  policy exposes `TELEPHONY_TX`/`TELEPHONY_RX` and `incall_music_uplink`. That is LAB-001 H1 PASS. Whether the
+  APIs work in a live call (H2–H4) is still untested.
+
   This is the strongest third-party indication so far that P1 and P3 **can** be reached through R9 on some OEM
   builds. It does **not** change this ADR's conclusion (no supported production path for a store-installed app),
   the capability flags, or the status of R9 for our devices. Those questions remain LAB-001 hypotheses H1–H4,
