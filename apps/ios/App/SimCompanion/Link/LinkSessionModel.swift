@@ -55,7 +55,7 @@ final class LinkSessionModel {
     @ObservationIgnored private var rtts: [Double] = []
     @ObservationIgnored private var restartsWithoutReady = 0
     /// Debug fixture keys, read once per process so a pairing pin survives stop/start.
-    @ObservationIgnored private var noiseKeyring: InMemoryNoiseKeyring?
+    @ObservationIgnored private var noiseKeyring: NoiseKeyring?
     @ObservationIgnored private var noiseFixtureRead = false
     /// About five minutes of looking (30 s discovery or ~90 s of reconnect attempts per round).
     static let maxRestartsWithoutReady = 10
@@ -89,6 +89,9 @@ final class LinkSessionModel {
             case .keys(let k):
                 noiseKeyring = k
                 note("LK1 Noise keys set (debug fixture, in memory)")
+            case .pairing(let k):
+                noiseKeyring = k
+                note("LK1 Noise pairing QR keys set (debug fixture, in memory): payload held \(PairingConstants.windowMs / 1000) s")
             }
         }
         let authenticator: LinkAuthenticator = noiseKeyring.map { k in

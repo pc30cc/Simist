@@ -37,6 +37,13 @@ public protocol NoiseKeyring: AnyObject {
     func initiatorMode() -> NoiseMode
     /// A new handshake for `mode`, or nil when this side cannot run it (no pinned key, no PSK).
     func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine?
+    /// The PB1 binding of the pairing this side can run now (`PairingBootstrap.binding()`: marker, format, flags,
+    /// attempt id; PAIRING.md section 5), or nil when it has no pairing bootstrap (gateway: no open window; companion:
+    /// no scanned payload). A PAIRING handshake's prologue carries it, so both sides must hold the same attempt.
+    func pairingBinding() -> [UInt8]?
+    /// A handshake in `mode` (nil: the mode byte was not understood) failed or was refused. The gateway's pairing
+    /// window counts these.
+    func handshakeFailed(mode: NoiseMode?, initiator: Bool)
     /// Called once per session, when this side first opens a record the peer sealed with the session's keys: the peer
     /// has shown it holds the same keys (key confirmation). The PAIRING initiator must commit (pin the gateway) here and
     /// not when its handshake finishes: in XKpsk3 the PSK enters at message 3, which the initiator itself writes, so a
@@ -47,6 +54,7 @@ public protocol NoiseKeyring: AnyObject {
 
 public extension NoiseKeyring {
     func sessionConfirmed(mode: NoiseMode, initiator: Bool) {}
+    func handshakeFailed(mode: NoiseMode?, initiator: Bool) {}
 }
 
 /// A `NoiseKeyring` that reports each handshake it is asked for: the mode, this side's role and whether it can run
@@ -68,9 +76,15 @@ public final class ReportingNoiseKeyring: NoiseKeyring {
         return e
     }
 
+    public func pairingBinding() -> [UInt8]? { inner.pairingBinding() }
+
     public func sessionConfirmed(mode: NoiseMode, initiator: Bool) {
         report("Noise \(mode.name) confirmed as \(Self.role(initiator)): first record from the peer opened")
         inner.sessionConfirmed(mode: mode, initiator: initiator)
+    }
+
+    public func handshakeFailed(mode: NoiseMode?, initiator: Bool) {
+        inner.handshakeFailed(mode: mode, initiator: initiator)
     }
 
     private static func role(_ initiator: Bool) -> String { initiator ? "initiator" : "responder" }
@@ -81,14 +95,18 @@ public final class ReportingNoiseKeyring: NoiseKeyring {
 /// Wire: each handshake message is one CONTROL record. The first record is
 /// `mode (1 byte) || Noise message 1`; later records are bare Noise messages; every handshake payload
 /// is empty. The prologue is `prologueBase` followed by the mode byte, so a changed mode byte fails
-/// the handshake. The session id is the first 16 bytes of the Noise handshake hash. Any failure is
-/// definitive and the handshake state is dropped. The first record of the session that opens calls
-/// `NoiseKeyring.sessionConfirmed` (once).
+/// the handshake; a PAIRING prologue also carries the keyring's PB1 binding (PAIRING.md section 5), so
+/// both sides must hold the same pairing attempt. The session id is the first 16 bytes of the Noise
+/// handshake hash. Any failure is definitive and the handshake state is dropped. The first record of
+/// the session that opens calls `NoiseKeyring.sessionConfirmed` (once). After a PAIRING the session
+/// carries the confirmation code of PAIRING.md section 6.
 public struct NoiseLinkAuthenticator: LinkAuthenticator {
-    /// Prologue prefix (PROPOSED, ADR-0005 item 3); the mode byte follows it.
+    /// Prologue prefix (PROPOSED, ADR-0005 item 3); the mode byte follows it, then a PAIRING's PB1 binding.
     public static let prologueBase: [UInt8] = Array("SimCompanion LK1 Noise v0".utf8)
 
-    public static func prologue(_ mode: NoiseMode) -> [UInt8] { prologueBase + [mode.rawValue] }
+    public static func prologue(_ mode: NoiseMode, binding: [UInt8] = []) -> [UInt8] {
+        prologueBase + [mode.rawValue] + binding
+    }
 
     private let keyring: NoiseKeyring
 
@@ -124,12 +142,12 @@ public struct NoiseLinkAuthenticator: LinkAuthenticator {
             guard initiator else { return }
             step {
                 let mode = keyring.initiatorMode()
-                guard let e = try keyring.newHandshake(mode: mode, initiator: true,
-                                                       prologue: NoiseLinkAuthenticator.prologue(mode)) else {
+                self.mode = mode
+                guard let prologue = prologueFor(mode) else { return fail("no pairing bootstrap for \(mode.name)") }
+                guard let e = try keyring.newHandshake(mode: mode, initiator: true, prologue: prologue) else {
                     return fail("no keys for \(mode.name)")
                 }
                 engine = e
-                self.mode = mode
                 send(.control, [mode.rawValue] + (try e.writeMessage([])))
             }
         }
@@ -146,13 +164,15 @@ public struct NoiseLinkAuthenticator: LinkAuthenticator {
                     // Responder: the first record names the mode.
                     guard !initiator, let first = record.first else { return fail("unexpected first record") }
                     guard let mode = NoiseMode(rawValue: first) else { return fail("unknown mode") }
-                    guard let created = try keyring.newHandshake(mode: mode, initiator: false,
-                                                                 prologue: NoiseLinkAuthenticator.prologue(mode)) else {
+                    self.mode = mode
+                    guard let prologue = prologueFor(mode) else {
+                        return fail("cannot run \(mode.name): no pairing window")
+                    }
+                    guard let created = try keyring.newHandshake(mode: mode, initiator: false, prologue: prologue) else {
                         return fail("cannot run \(mode.name)")
                     }
                     e = created
                     engine = created
-                    self.mode = mode
                     message = Array(record.dropFirst())
                 }
                 guard try e.readMessage(message).isEmpty else { return fail("unexpected handshake payload") }
@@ -168,9 +188,11 @@ public struct NoiseLinkAuthenticator: LinkAuthenticator {
         }
 
         private func complete(_ e: NoiseHandshakeEngine) throws {
-            let sessionID = Array(try e.handshakeHash().prefix(ProtocolLimits.sessionIdBytes))
+            let hash = try e.handshakeHash()
+            let sessionID = Array(hash.prefix(ProtocolLimits.sessionIdBytes))
             guard sessionID.count == ProtocolLimits.sessionIdBytes else { return fail("short handshake hash") }
             guard let m = mode else { return fail("no mode") }
+            let code = m == .pairing ? PairingBootstrap.confirmationCode(handshakeHash: hash) : nil
             let t = try e.intoTransport()
             engine = nil
             over = true
@@ -184,7 +206,16 @@ public struct NoiseLinkAuthenticator: LinkAuthenticator {
                     keyring.sessionConfirmed(mode: m, initiator: initiator)
                 }
                 return p
-            })))
+            }, confirmationCode: code)))
+        }
+
+        private func prologueFor(_ mode: NoiseMode) -> [UInt8]? {
+            switch mode {
+            case .reconnect: return NoiseLinkAuthenticator.prologue(mode)
+            case .pairing:
+                guard let b = keyring.pairingBinding(), b.count == PairingConstants.bindingBytes else { return nil }
+                return NoiseLinkAuthenticator.prologue(mode, binding: b)
+            }
         }
 
         private func step(_ body: () throws -> Void) {
@@ -196,6 +227,7 @@ public struct NoiseLinkAuthenticator: LinkAuthenticator {
             over = true
             engine?.close()
             engine = nil
+            keyring.handshakeFailed(mode: mode, initiator: initiator)
             done(.failure(reason))
         }
     }

@@ -21,7 +21,7 @@ git -C "$ROOT" worktree add --detach "$WT" "$head" >/dev/null 2>&1
 SWIFT_SCRATCH="$ROOT/build/mutation/swift-scratch"   # outside the worktree, reused between runs
 kotlin_suite() { ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test >/dev/null 2>&1 ); }
 swift_suite()  { ( cd "$WT/apps/ios" && "$SW" test --scratch-path "$SWIFT_SCRATCH" >/dev/null 2>&1 ); }
-vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
+vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -51,6 +51,24 @@ MUTATIONS=(
   # ... or a record that does not open confirms it.
   "K8|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|if (p != null && !confirmed) {|if (!confirmed) {|kotlin_suite"
   "S9|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|guard let p = try? t.open(\$0) else { return nil }|let p = try? t.open(\$0)|swift_suite"
+  # PB1 pairing (PAIRING.md): the PAIRING prologue does not carry the attempt id's binding (a QR of another attempt
+  # would pair) ...
+  "K9|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|?.let { prologue(mode, it) }|?.let { prologue(mode) }|kotlin_suite"
+  "S10|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|return NoiseLinkAuthenticator.prologue(mode, binding: b)|return NoiseLinkAuthenticator.prologue(mode)|swift_suite"
+  # ... the window is not used up by a pairing (the PSK is not single-use) ...
+  "K10|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (bootstrap() != null) close(State.CONSUMED)||kotlin_suite"
+  "S11|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|        close(.consumed)||swift_suite"
+  # ... the window outlives window_ms by one tick ...
+  "K11|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (current != null && now() >= expiresAt) close(State.EXPIRED)|if (current != null && now() > expiresAt) close(State.EXPIRED)|kotlin_suite"
+  "S12|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|if current != nil && now() >= expiresAt { close(.expired) }|if current != nil && now() > expiresAt { close(.expired) }|swift_suite"
+  # ... allows one failure more than max_failures ...
+  "K12|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (++failures >= PairingConstants.MAX_FAILURES)|if (++failures > PairingConstants.MAX_FAILURES)|kotlin_suite"
+  "S13|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|if failures >= PairingConstants.maxFailures {|if failures > PairingConstants.maxFailures {|swift_suite"
+  # ... base32 decoding accepts non-zero unused bits (two texts for one payload) ...
+  "K13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (value != 0) return null||kotlin_suite"
+  "S14|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|return value == 0 ? out : nil|return out|swift_suite"
+  # ... or the reference derives the confirmation code from other bytes of the handshake hash.
+  "P4|packages/test-vectors/generator/gen_pairing_vectors.py|handshake_hash[16:20]|handshake_hash[12:16]|vector_check"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

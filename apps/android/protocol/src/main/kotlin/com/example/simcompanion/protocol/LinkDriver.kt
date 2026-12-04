@@ -59,6 +59,8 @@ class SecureSession(
     val authenticated: Boolean,
     val seal: (ByteArray) -> ByteArray?,
     val open: (ByteArray) -> ByteArray?,
+    /** After a PAIRING: the 6-digit code both phones show (PAIRING.md section 6); null otherwise. Not secret. */
+    val confirmationCode: String? = null,
 ) {
     init {
         require(sessionId.size == ProtocolLimits.SESSION_ID_BYTES) { "session id must be ${ProtocolLimits.SESSION_ID_BYTES} bytes" }
@@ -425,6 +427,7 @@ class LinkDriver(
             is HandshakeResult.Success -> {
                 session = result.session
                 if (!result.session.authenticated) diag("session is UNAUTHENTICATED (development build)")
+                result.session.confirmationCode?.let { diag("pairing confirmation code $it") }
                 feed(LinkEvent.Authenticated, epoch)
             }
             is HandshakeResult.Failure -> {

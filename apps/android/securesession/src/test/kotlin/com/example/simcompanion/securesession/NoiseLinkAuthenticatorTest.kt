@@ -139,7 +139,7 @@ class NoiseLinkAuthenticatorTest {
     @Test
     fun theGatewayRefusesWhatItCannotRun() {
         val noPsk = run(companion(), gateway(psk = null))
-        assertEquals(HandshakeResult.Failure("cannot run PAIRING"), noPsk.gateway)
+        assertEquals(HandshakeResult.Failure("cannot run PAIRING: no pairing window"), noPsk.gateway)
         val co = companion()
         pair(co, gateway()) // the companion pins; a fresh gateway has no pin
         val notPaired = run(co, gateway())

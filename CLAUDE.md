@@ -53,6 +53,8 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 - `scripts/mac/build-secure-xcframework.sh [--test]` and `scripts/mac/build-secure-android.sh` — Mac only: the iOS
   xcframework and the Android arm64-v8a `.so` (16 KB aligned); Rust/NDK in `~/simist-work` (exit 3 if missing).
   `scripts/mac/lk1-noise-run.sh` — the authenticated LK1 device run over fresh synthetic fixture keys.
+  `scripts/mac/lk1-pair-run.sh` — the PB1 pairing device run (fixture QR text, cases P1–P7); check it with
+  `scripts/mac/lk1-pair-report.py LOG_DIR STAMP`.
 - `scripts/host-evidence.sh <dir>` — machine-readable host results (JUnit/xunit XML, summary.json).
 - `scripts/generate-vectors.sh [--check]` — regenerate/verify LF1 + EV1 + NV1 vectors.
 - `scripts/generate-swift-proto.sh [--check]` — regenerate/verify Swift protobuf code.

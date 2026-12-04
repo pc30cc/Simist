@@ -38,14 +38,18 @@ public final class SecureSession {
     public let authenticated: Bool
     public let seal: ([UInt8]) -> [UInt8]?
     public let open: ([UInt8]) -> [UInt8]?
+    /// After a PAIRING: the 6-digit code both phones show (PAIRING.md section 6); nil otherwise. Not secret.
+    public let confirmationCode: String?
 
     public init(sessionID: [UInt8], authenticated: Bool,
-                seal: @escaping ([UInt8]) -> [UInt8]?, open: @escaping ([UInt8]) -> [UInt8]?) {
+                seal: @escaping ([UInt8]) -> [UInt8]?, open: @escaping ([UInt8]) -> [UInt8]?,
+                confirmationCode: String? = nil) {
         precondition(sessionID.count == ProtocolLimits.sessionIdBytes, "session id must be 16 bytes")
         self.sessionID = sessionID
         self.authenticated = authenticated
         self.seal = seal
         self.open = open
+        self.confirmationCode = confirmationCode
     }
 }
 
@@ -453,6 +457,7 @@ public final class LinkDriver {
         case .success(let s):
             session = s
             if !s.authenticated { diag("session is UNAUTHENTICATED (development build)") }
+            if let code = s.confirmationCode { diag("pairing confirmation code \(code)") }
             feed(.authenticated, epoch)
         case .failure(let reason):
             diag("handshake failed: \(reason)")

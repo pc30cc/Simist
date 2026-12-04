@@ -118,12 +118,16 @@ class MainActivity : ComponentActivity() {
         permissionsGranted = linkTest?.hasPermissions() == true
     }
 
-    /** B02 spike debug fixture: Noise keys from launch extras (NoiseFixture), development builds only. */
+    /** B02 spike debug fixture: Noise keys, or a PB1 pairing window, from launch extras (NoiseFixture), development builds only. */
     private fun applyNoiseFixture(controller: LinkTestController, intent: Intent) {
-        when (val f = NoiseFixture.read(intent)) {
+        when (val f = NoiseFixture.read(intent) { controller.note("LK1 pairing window $it") }) {
             NoiseFixture.Outcome.Absent -> Unit
             is NoiseFixture.Outcome.Invalid -> controller.reportError("Noise fixture refused: ${f.reason}")
             is NoiseFixture.Outcome.Keys -> controller.useNoise(f.keyring)
+            is NoiseFixture.Outcome.Pairing -> {
+                controller.useNoise(f.keyring, "pairing window keys")
+                f.keyring.openWindow()
+            }
         }
     }
 

@@ -4,6 +4,10 @@ import com.example.simcompanion.protocol.NoiseHandshakeEngine
 import com.example.simcompanion.protocol.NoiseKeyring
 import com.example.simcompanion.protocol.NoiseMode
 import com.example.simcompanion.protocol.NoiseTransport
+import com.example.simcompanion.protocol.PairingAttempt
+import com.example.simcompanion.protocol.PairingBootstrap
+import com.example.simcompanion.protocol.PairingConstants
+import com.example.simcompanion.protocol.PairingWindow
 
 /*
  * Adapters from the generated UniFFI binding (sc_secure_session.kt) to the :protocol Noise
@@ -47,12 +51,14 @@ class UniffiNoiseTransport(private val session: NoiseSession) : NoiseTransport {
  * is pinned and later handshakes use [NoiseMode.RECONNECT]; [unpair] forgets it. The responder pins
  * when its XKpsk3 handshake finishes (message 3 proved the initiator's PSK and static key); the
  * initiator pins only at [sessionConfirmed], when the gateway's first record opens, because its own
- * handshake finishes before it can know whether the gateway accepted the PSK.
+ * handshake finishes before it can know whether the gateway accepted the PSK. The PAIRING prologue carries the PB1
+ * binding of [attemptId] (PAIRING.md section 5); both sides must use the same one.
  */
 class InMemoryNoiseKeyring(
     private val localPrivate: ByteArray,
     private val gatewayPublic: ByteArray? = null,
     private val psk: ByteArray? = null,
+    private val attemptId: ByteArray = ByteArray(PairingConstants.ATTEMPT_ID_BYTES),
 ) : NoiseKeyring {
     @Volatile
     var pinnedPeer: ByteArray? = null
@@ -77,8 +83,129 @@ class InMemoryNoiseKeyring(
         }
     }
 
+    override fun pairingBinding(): ByteArray? = if (psk == null) null else PairingBootstrap.binding(PairingConstants.FORMAT, 0, attemptId)
+
     override fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) {
         if (mode == NoiseMode.PAIRING && initiator) pinnedPeer = gatewayPublic
+    }
+
+    fun unpair() {
+        pinnedPeer = null
+    }
+}
+
+/**
+ * The gateway's keyring over a [PairingWindow] (PAIRING.md section 3; ADR-0007 PROPOSED): a PAIRING runs only while the
+ * window is open, with its PSK and PB1 binding; the first PAIRING whose message 3 opens consumes the window, and failed
+ * PAIRINGs count towards its limit. The pinned companion key is held in memory (storage: ADR-0005 item 6, open).
+ * [onWindowChange] reports each new window state seen by this keyring (opened through [openWindow], consumed, closed
+ * by failures, or found expired or cancelled when a PAIRING needs it), for diagnostics: never key material.
+ */
+class GatewayNoiseKeyring(
+    private val localPrivate: ByteArray,
+    val window: PairingWindow,
+    private val onWindowChange: (PairingWindow.State) -> Unit = {},
+) : NoiseKeyring {
+    @Volatile
+    var pinnedPeer: ByteArray? = null
+        private set
+
+    private var reported: PairingWindow.State? = null
+
+    /** Opens a new pairing window (PAIRING.md section 3): its payload is what the QR shows. */
+    fun openWindow(): PairingBootstrap = window.open().also { report() }
+
+    @Synchronized
+    private fun report() {
+        val s = window.state
+        if (s != reported) {
+            reported = s
+            onWindowChange(s)
+        }
+    }
+
+    override fun initiatorMode(): NoiseMode = NoiseMode.RECONNECT // the gateway is never the initiator
+
+    override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? {
+        if (initiator) return null
+        val h = when (mode) {
+            NoiseMode.PAIRING -> {
+                val psk = window.bootstrap()?.psk ?: return null
+                try {
+                    NoiseHandshake.pairingResponder(localPrivate, psk, prologue)
+                } finally {
+                    psk.fill(0)
+                }
+            }
+            NoiseMode.RECONNECT -> NoiseHandshake.reconnect(false, localPrivate, pinnedPeer ?: return null, prologue)
+        }
+        return UniffiNoiseEngine(h) { peer ->
+            if (mode == NoiseMode.PAIRING) {
+                pinnedPeer = peer
+                window.paired()
+                report()
+            }
+        }
+    }
+
+    override fun pairingBinding(): ByteArray? = window.bootstrap()?.binding().also { report() }
+
+    override fun handshakeFailed(mode: NoiseMode?, initiator: Boolean) {
+        if (mode != NoiseMode.PAIRING) return
+        window.handshakeFailed()
+        report()
+    }
+
+    fun unpair() {
+        pinnedPeer = null
+    }
+}
+
+/**
+ * The companion's keyring over a [PairingAttempt] (PAIRING.md section 4; ADR-0007 PROPOSED): a PAIRING uses the scanned
+ * payload's gateway key, PSK and PB1 binding; at key confirmation the gateway key used in that handshake is pinned and
+ * the payload erased. Later handshakes are RECONNECT. Pins are held in memory (storage: ADR-0005 item 6, open).
+ */
+class CompanionNoiseKeyring(
+    private val localPrivate: ByteArray,
+    val attempt: PairingAttempt,
+) : NoiseKeyring {
+    @Volatile
+    var pinnedPeer: ByteArray? = null
+        private set
+
+    /** The gateway key of the PAIRING in progress: pinned at confirmation, whatever the attempt holds by then. */
+    @Volatile
+    private var pairingWith: ByteArray? = null
+
+    override fun initiatorMode(): NoiseMode = if (pinnedPeer != null) NoiseMode.RECONNECT else NoiseMode.PAIRING
+
+    override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? {
+        if (!initiator) return null
+        val h = when (mode) {
+            NoiseMode.PAIRING -> {
+                val b = attempt.bootstrap() ?: return null
+                val gateway = b.gatewayStaticPublic
+                val psk = b.psk
+                try {
+                    NoiseHandshake.pairingInitiator(localPrivate, gateway, psk, prologue).also { pairingWith = gateway }
+                } finally {
+                    psk.fill(0)
+                }
+            }
+            NoiseMode.RECONNECT -> NoiseHandshake.reconnect(true, localPrivate, pinnedPeer ?: return null, prologue)
+        }
+        return UniffiNoiseEngine(h)
+    }
+
+    override fun pairingBinding(): ByteArray? = attempt.bootstrap()?.binding()
+
+    override fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) {
+        if (mode != NoiseMode.PAIRING || !initiator) return
+        val gateway = pairingWith ?: return
+        pinnedPeer = gateway
+        pairingWith = null
+        attempt.confirmed()
     }
 
     fun unpair() {

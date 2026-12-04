@@ -260,7 +260,11 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   Noise message 1`; later records are bare Noise messages. Handshake payloads are empty; a
   non-empty one fails the handshake. A handshake record on any other channel fails it.
 - **Prologue.** `"SimCompanion LK1 Noise v0"` (ASCII) followed by the mode byte, so a changed mode
-  byte fails the handshake (PROPOSED; ADR-0005 item 3 decides the final contents).
+  byte fails the handshake. A PAIRING prologue then carries the keyring's PB1 binding (`NoiseKeyring.pairingBinding()`,
+  12 bytes: `"PB"`, format, flags, attempt id; PAIRING.md section 5), so a companion holding another pairing
+  attempt's QR fails at message 1. A keyring with no binding (no scanned payload; no open pairing window) cannot run a
+  PAIRING: the companion fails `no pairing bootstrap for PAIRING`, the gateway `cannot run PAIRING: no pairing
+  window`. RECONNECT's prologue is unchanged (PROPOSED: ADR-0005 item 3, ADR-0007).
 - **Session.** The session id is the first 16 bytes of the Noise handshake hash (equal on both
   sides, new for every handshake). Each LF1 record after the handshake is one Noise transport
   message: `seal` / `open` per record, in order. All channels share one ordered stream, which GATT
@@ -277,14 +281,27 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   again because nothing confirmed the last one. A refused RECONNECT reaches the companion only as
   its authenticate timeout (15 s): it does not fall back from RECONNECT to PAIRING when the gateway
   has lost its pin (ADR-0005 item 3).
+- **Failed PAIRINGs count.** Every failure is reported to `NoiseKeyring.handshakeFailed(mode, initiator)` (mode
+  null when it was never known); the gateway's keyring counts PAIRING failures against its pairing window, which
+  closes after `max_failures` (PAIRING.md section 3). A refused RECONNECT is not counted.
+- **Confirmation code.** After a PAIRING the session carries `confirmationCode`, six digits from the handshake hash
+  (PAIRING.md section 6), equal on both phones; the driver logs `pairing confirmation code NNNNNN` when the session
+  is READY. A RECONNECT has none. The product shows it on both screens for the user to compare (not built yet).
 - **Diagnostics.** `ReportingNoiseKeyring` wraps a keyring and reports each handshake's mode and
   role (`Noise RECONNECT as responder`, `…: no keys for it`) and each confirmation (`Noise PAIRING
-  confirmed as initiator: first record from the peer opened`), never key material.
+  confirmed as initiator: first record from the peer opened`), never key material. The gateway's
+  `GatewayNoiseKeyring` reports each new pairing window state (`pairing window OPEN`, `CONSUMED`,
+  `TOO_MANY_FAILURES`, `EXPIRED` when a PAIRING finds it expired).
 - **Ordering.** A handshake result reported from inside `onRecord` takes effect before the next
   queued record, so a peer's Hello queued right behind its last handshake message is not lost.
+- **Keyrings.** `GatewayNoiseKeyring` (responder) runs a PAIRING only while its `PairingWindow` is open, with the
+  window's PSK, and consumes the window when message 3 opens; `CompanionNoiseKeyring` (initiator) runs one with the
+  `PairingAttempt` it scanned and pins the gateway key at key confirmation, erasing the scanned PSK
+  (`apps/android/securesession`, `apps/ios/App/…/SecureNoise.swift`). `InMemoryNoiseKeyring` (the N1–N6 fixture)
+  keeps a reusable PSK and binds the all-zero attempt id.
 - **Not yet.** Keys and pins live in memory only (debug fixture: launch arguments with synthetic
-  per-run keys); the QR pairing flow, single-use PSKs, Keystore/Keychain storage and unpair are
-  ADR-0005 items 3 and 6.
+  per-run keys; the QR text reaches the iPhone as a launch argument); the QR display and camera scan, the code
+  comparison screens, Keystore/Keychain storage and unpair are ADR-0007 steps P2–P3 and ADR-0005 item 6.
 
 ## 6. Mapping to the transports (GATT built; L2CAP CoC not yet)
 

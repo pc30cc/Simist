@@ -835,6 +835,7 @@ class LinkDriverTest {
         val none = ReportingNoiseKeyring(object : NoiseKeyring {
             override fun initiatorMode() = NoiseMode.PAIRING
             override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? = null
+            override fun pairingBinding(): ByteArray? = null
         }) { lines += it }
         assertNull(none.newHandshake(NoiseMode.RECONNECT, false, ByteArray(0)))
         assertEquals("Noise RECONNECT as responder: no keys for it", lines.last())
@@ -901,6 +902,95 @@ class LinkDriverTest {
         assertEquals(listOf("PAIRING initiator"), co.confirmations, "once per session")
         assertTrue(co.pinned)
         assertTrue(gw.confirmations.isEmpty(), "the gateway has opened nothing yet")
+    }
+
+    // ---- PB1 binding in the PAIRING prologue (PAIRING.md section 5) ----
+
+    @Test
+    fun aPairingPrologueCarriesThePb1BindingAndAReconnectPrologueDoesNot() {
+        val (w, gw, co) = noiseWorld()
+        val binding = PairingBootstrap.binding(1, 0, byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
+        gw.binding = binding
+        co.binding = binding
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        val pairing = NoiseLinkAuthenticator.PROLOGUE + byteArrayOf(1) + "PB".toByteArray() + byteArrayOf(1, 0, 1, 2, 3, 4, 5, 6, 7, 8)
+        assertTrue(pairing.contentEquals(co.prologues[0]) && pairing.contentEquals(gw.prologues[0]))
+        w.radioLoss()
+        w.advance(30_000)
+        assertEquals(listOf(NoiseMode.PAIRING, NoiseMode.RECONNECT), co.modes)
+        val reconnect = NoiseLinkAuthenticator.PROLOGUE + byteArrayOf(2)
+        assertTrue(reconnect.contentEquals(co.prologues[1]) && reconnect.contentEquals(gw.prologues[1]))
+    }
+
+    @Test
+    fun aCompanionHoldingAnotherAttemptsPayloadFailsAtTheGatewayAndNeverPins() {
+        val (w, gw, co) = noiseWorld()
+        gw.binding = PairingBootstrap.binding(1, 0, byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
+        co.binding = PairingBootstrap.binding(1, 0, byteArrayOf(1, 2, 3, 4, 5, 6, 7, 9))
+        w.gateway.start()
+        w.companion.start()
+        w.advance(60_000)
+        assertTrue(w.gwRec.diagnostics.any { it.startsWith("handshake failed: noise") }, "${w.gwRec.diagnostics}")
+        assertEquals(0, w.coRec.readyCount + w.gwRec.readyCount)
+        assertFalse(co.pinned || gw.pinned)
+        assertTrue(gw.failures.isNotEmpty() && gw.failures.all { it == "PAIRING responder" }, "${gw.failures}")
+    }
+
+    @Test
+    fun aGatewayWithoutAPairingWindowRefusesPairingAndCountsIt() {
+        val (w, gw, co) = noiseWorld()
+        gw.binding = null
+        w.gateway.start()
+        w.companion.start()
+        w.advance(60_000)
+        assertTrue(w.gwRec.diagnostics.any { it == "handshake failed: cannot run PAIRING: no pairing window" }, "${w.gwRec.diagnostics}")
+        assertTrue(gw.modes.isEmpty(), "no handshake was created")
+        assertEquals(0, w.coRec.readyCount + w.gwRec.readyCount)
+        assertFalse(co.pinned)
+        assertTrue(gw.failures.isNotEmpty() && gw.failures.all { it == "PAIRING responder" })
+    }
+
+    @Test
+    fun aCompanionWithoutAScannedPayloadDoesNotStartAPairing() {
+        val (w, _, co) = noiseWorld()
+        co.binding = null
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertTrue(w.coRec.diagnostics.any { it == "handshake failed: no pairing bootstrap for PAIRING" }, "${w.coRec.diagnostics}")
+        assertTrue(co.modes.isEmpty())
+        assertEquals(listOf("PAIRING initiator"), co.failures.distinct())
+        assertEquals(0, w.coRec.readyCount)
+    }
+
+    @Test
+    fun aBindingOfTheWrongSizeIsNotUsed() {
+        val (w, gw, co) = noiseWorld()
+        co.binding = ByteArray(PairingConstants.BINDING_BYTES - 1)
+        gw.binding = ByteArray(PairingConstants.BINDING_BYTES + 1)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertTrue(w.coRec.diagnostics.any { it == "handshake failed: no pairing bootstrap for PAIRING" }, "${w.coRec.diagnostics}")
+        assertTrue(co.modes.isEmpty() && gw.modes.isEmpty())
+    }
+
+    @Test
+    fun aPairingLogsTheSameConfirmationCodeOnBothSidesAndAReconnectNone() {
+        val (w, _, _) = noiseWorld()
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        val coCodes = w.coRec.diagnostics.filter { it.startsWith("pairing confirmation code ") }
+        val gwCodes = w.gwRec.diagnostics.filter { it.startsWith("pairing confirmation code ") }
+        assertTrue(coCodes.size == 1 && coCodes == gwCodes, "$coCodes $gwCodes")
+        w.radioLoss()
+        w.advance(30_000)
+        assertEquals(2, w.coRec.readyCount)
+        assertEquals(1, w.coRec.diagnostics.count { it.startsWith("pairing confirmation code ") })
     }
 
     @Test

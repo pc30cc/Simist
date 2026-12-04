@@ -51,6 +51,16 @@ interface NoiseKeyring {
     fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine?
 
     /**
+     * The PB1 binding of the pairing this side can run now ([PairingBootstrap.binding]: marker, format, flags, attempt
+     * id; PAIRING.md section 5), or null when it has no pairing bootstrap (gateway: no open window; companion: no
+     * scanned payload). A PAIRING handshake's prologue carries it, so both sides must hold the same attempt.
+     */
+    fun pairingBinding(): ByteArray?
+
+    /** A handshake in [mode] (null: the mode byte was not understood) failed or was refused. The gateway's pairing window counts these. */
+    fun handshakeFailed(mode: NoiseMode?, initiator: Boolean) {}
+
+    /**
      * Called once per session, when this side first opens a record the peer sealed with the session's keys: the peer
      * has shown it holds the same keys (key confirmation). The PAIRING initiator must commit (pin the gateway) here and
      * not when its handshake finishes: in XKpsk3 the PSK enters at message 3, which the initiator itself writes, so a
@@ -72,10 +82,14 @@ class ReportingNoiseKeyring(private val inner: NoiseKeyring, private val report:
             report("Noise $mode as ${role(initiator)}${if (it == null) ": no keys for it" else ""}")
         }
 
+    override fun pairingBinding(): ByteArray? = inner.pairingBinding()
+
     override fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) {
         report("Noise $mode confirmed as ${role(initiator)}: first record from the peer opened")
         inner.sessionConfirmed(mode, initiator)
     }
+
+    override fun handshakeFailed(mode: NoiseMode?, initiator: Boolean) = inner.handshakeFailed(mode, initiator)
 
     private fun role(initiator: Boolean) = if (initiator) "initiator" else "responder"
 }
@@ -86,9 +100,11 @@ class ReportingNoiseKeyring(private val inner: NoiseKeyring, private val report:
  * Wire: each handshake message is one CONTROL record. The first record is
  * `mode (1 byte) || Noise message 1`; later records are bare Noise messages; every handshake payload
  * is empty. The prologue is [PROLOGUE] followed by the mode byte, so a changed mode byte fails the
- * handshake. The session id is the first 16 bytes of the Noise handshake hash (equal on both
+ * handshake; a PAIRING prologue also carries the keyring's PB1 binding (PAIRING.md section 5), so
+ * both sides must hold the same pairing attempt. The session id is the first 16 bytes of the Noise handshake hash (equal on both
  * sides, different for every handshake). Any failure is definitive and the handshake state is dropped.
- * The first record of the session that opens calls [NoiseKeyring.sessionConfirmed] (once).
+ * The first record of the session that opens calls [NoiseKeyring.sessionConfirmed] (once). After a PAIRING the
+ * session carries the confirmation code of PAIRING.md section 6.
  */
 class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthenticator {
 
@@ -111,10 +127,11 @@ class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthentica
             if (!initiator) return
             step {
                 val mode = keyring.initiatorMode()
-                val e = keyring.newHandshake(mode, initiator = true, prologue(mode))
+                this.mode = mode
+                val prologue = prologueFor(mode) ?: return@step fail("no pairing bootstrap for ${mode.name}")
+                val e = keyring.newHandshake(mode, initiator = true, prologue)
                     ?: return@step fail("no keys for ${mode.name}")
                 engine = e
-                this.mode = mode
                 send(LinkFraming.Channel.CONTROL, byteArrayOf(mode.wire.toByte()) + e.writeMessage(EMPTY))
             }
         }
@@ -129,10 +146,11 @@ class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthentica
                     // Responder: the first record names the mode.
                     if (initiator || record.isEmpty()) return@step fail("unexpected first record")
                     val mode = NoiseMode.fromWire(record[0].toInt() and 0xff) ?: return@step fail("unknown mode")
-                    e = keyring.newHandshake(mode, initiator = false, prologue(mode))
+                    this.mode = mode
+                    val prologue = prologueFor(mode) ?: return@step fail("cannot run ${mode.name}: no pairing window")
+                    e = keyring.newHandshake(mode, initiator = false, prologue)
                         ?: return@step fail("cannot run ${mode.name}")
                     engine = e
-                    this.mode = mode
                     message = record.copyOfRange(1, record.size)
                 }
                 if (e.readMessage(message).isNotEmpty()) return@step fail("unexpected handshake payload")
@@ -148,8 +166,10 @@ class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthentica
         }
 
         private fun complete(e: NoiseHandshakeEngine) {
-            val sessionId = e.handshakeHash().copyOf(ProtocolLimits.SESSION_ID_BYTES)
+            val hash = e.handshakeHash()
+            val sessionId = hash.copyOf(ProtocolLimits.SESSION_ID_BYTES)
             val m = checkNotNull(mode)
+            val code = if (m == NoiseMode.PAIRING) PairingBootstrap.confirmationCode(hash) else null
             val t = e.intoTransport()
             engine = null
             over = true
@@ -168,6 +188,7 @@ class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthentica
                             }
                             p
                         },
+                        confirmationCode = code,
                     ),
                 ),
             )
@@ -181,20 +202,28 @@ class NoiseLinkAuthenticator(private val keyring: NoiseKeyring) : LinkAuthentica
             }
         }
 
+        private fun prologueFor(mode: NoiseMode): ByteArray? = when (mode) {
+            NoiseMode.RECONNECT -> prologue(mode)
+            NoiseMode.PAIRING -> keyring.pairingBinding()
+                ?.takeIf { it.size == PairingConstants.BINDING_BYTES }
+                ?.let { prologue(mode, it) }
+        }
+
         private fun fail(reason: String) {
             if (over) return
             over = true
             engine?.close()
             engine = null
+            keyring.handshakeFailed(mode, initiator)
             done(HandshakeResult.Failure(reason))
         }
     }
 
     companion object {
-        /** Prologue prefix (PROPOSED, ADR-0005 item 3); the mode byte follows it. */
+        /** Prologue prefix (PROPOSED, ADR-0005 item 3); the mode byte follows it, then a PAIRING's PB1 binding. */
         val PROLOGUE: ByteArray = "SimCompanion LK1 Noise v0".toByteArray(Charsets.US_ASCII)
         private val EMPTY = ByteArray(0)
 
-        fun prologue(mode: NoiseMode): ByteArray = PROLOGUE + byteArrayOf(mode.wire.toByte())
+        fun prologue(mode: NoiseMode, binding: ByteArray = EMPTY): ByteArray = PROLOGUE + byteArrayOf(mode.wire.toByte()) + binding
     }
 }

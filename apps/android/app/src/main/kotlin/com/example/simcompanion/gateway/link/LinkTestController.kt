@@ -13,11 +13,11 @@ import com.example.simcompanion.protocol.DevelopmentNoAuthentication
 import com.example.simcompanion.protocol.LinkEchoResponder
 import com.example.simcompanion.protocol.LinkIndication
 import com.example.simcompanion.protocol.LinkState
+import com.example.simcompanion.protocol.NoiseKeyring
 import com.example.simcompanion.protocol.NoiseLinkAuthenticator
 import com.example.simcompanion.protocol.ReportingNoiseKeyring
 import com.example.simcompanion.protocol.ProtocolVersion
 import com.example.simcompanion.protocol.RecordLink
-import com.example.simcompanion.securesession.InMemoryNoiseKeyring
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,13 +89,16 @@ class LinkTestController private constructor(private val context: Context) {
 
     /** Debug fixture keys for the B02 spike (NoiseFixture); kept for the process, so a pairing pin survives stop/start. */
     @Volatile
-    private var noiseKeyring: InMemoryNoiseKeyring? = null
+    private var noiseKeyring: NoiseKeyring? = null
 
     /** Use the Noise handshake with [keyring] for the next LK1 sessions (debug fixture; never logs key material). */
-    fun useNoise(keyring: InMemoryNoiseKeyring) {
+    fun useNoise(keyring: NoiseKeyring, what: String = "keys") {
         noiseKeyring = keyring
-        log("LK1 Noise keys set (debug fixture, in memory)")
+        log("LK1 Noise $what set (debug fixture, in memory)")
     }
+
+    /** A diagnostic line from outside the controller (no key material). */
+    fun note(line: String) = log(line)
     private var echoedBefore = 0L
     private var bytesBefore = 0L
 

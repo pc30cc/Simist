@@ -8,6 +8,7 @@
 | ADR-0004 | LF1 fail-closed link framing | ACCEPTED (impl), G1 pending | 2026-12-03 | medium |
 | ADR-0005 | Secure session: candidates A (snow + UniFFI) and B (TLS 1.3), 7-item acceptance checklist open | **PROPOSED (candidate only)** | 2026-12-03 | medium |
 | ADR-0006 | Cellular audio research finding (rev 2: P1–P4 separated, injection not inferred from capture) | ACCEPTED (record); scope D04 OPEN | 2026-12-03 | n/a |
+| ADR-0007 | Pairing bootstrap PB1: gateway-shown QR (`SCPB:` + base32 of attempt id, gateway static key, PSK), single-use 120 s window with a five-failure limit, attempt id bound into the PAIRING prologue, six-digit confirmation code | **PROPOSED** (with ADR-0005) | 2026-12-04 | high until the first release |
 
 ## Owner decisions (spec §36)
 

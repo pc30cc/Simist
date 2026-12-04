@@ -10,21 +10,33 @@ struct ToyRejected: Error {}
 /// A side whose handshakes succeed only against a peer holding the same `secret`. Like XKpsk3, a PAIRING also carries
 /// `psk` in its third message only, which the initiator writes: a wrong PSK is seen by the responder alone, after the
 /// initiator's handshake has finished. Pins like the apps' keyrings: the responder when its PAIRING finishes, the
-/// initiator only at `sessionConfirmed`.
+/// initiator only at `sessionConfirmed`. `binding` is the PB1 binding the PAIRING prologue carries (nil: no pairing
+/// bootstrap); like Noise, a prologue mismatch fails message 1.
 final class ToyNoiseKeyring: NoiseKeyring {
     /// Handshakes succeed only against a peer with the same secret (changeable between handshakes).
     var secret: UInt8
     var psk: UInt8 = 0
+    var binding: [UInt8]? = PairingBootstrap.binding(format: 1, flags: 0,
+                                                     attemptId: [UInt8](repeating: 0, count: PairingConstants.attemptIdBytes))
     var pinned = false
     var modes: [NoiseMode] = []
     var confirmations: [String] = []
+    var failures: [String] = []
+    var prologues: [[UInt8]] = []
 
     init(secret: UInt8) { self.secret = secret }
 
     func initiatorMode() -> NoiseMode { pinned ? .reconnect : .pairing }
 
+    func pairingBinding() -> [UInt8]? { binding }
+
+    func handshakeFailed(mode: NoiseMode?, initiator: Bool) {
+        failures.append("\(mode?.name ?? "nil") \(initiator ? "initiator" : "responder")")
+    }
+
     func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
         modes.append(mode)
+        prologues.append(prologue)
         let pairing = mode == .pairing
         return ToyEngine(total: pairing ? 3 : 2, initiator: initiator, secret: secret, psk: pairing ? psk : nil,
                          prologue: prologue) { [weak self] in if pairing && !initiator { self?.pinned = true } }
@@ -45,6 +57,8 @@ final class ToyEngine: NoiseHandshakeEngine {
     private let onFinished: () -> Void
     private var index = 0
     private var transcript: [UInt8]
+    /// Message 1 carries a tag of the prologue, so a different prologue fails it, as in Noise.
+    private let prologueTag: UInt8
 
     init(total: Int, initiator: Bool, secret: UInt8, psk: UInt8?, prologue: [UInt8], onFinished: @escaping () -> Void) {
         self.total = total
@@ -52,13 +66,14 @@ final class ToyEngine: NoiseHandshakeEngine {
         self.secret = secret
         self.psk = psk
         self.transcript = prologue
+        self.prologueTag = prologue.reduce(UInt8(0)) { $0 &* 31 &+ $1 }
         self.onFinished = onFinished
     }
 
     private var myTurn: Bool { (index % 2 == 0) == initiator }
 
     private var header: [UInt8] {
-        [UInt8(index), secret] + (index == 2 ? psk.map { [$0] } ?? [] : [])
+        [UInt8(index), secret] + (index == 0 ? [prologueTag] : []) + (index == 2 ? psk.map { [$0] } ?? [] : [])
     }
 
     func writeMessage(_ payload: [UInt8]) throws -> [UInt8] {

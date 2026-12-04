@@ -809,6 +809,7 @@ struct NoiseLinkDriverTests {
         final class NoKeys: NoiseKeyring {
             func initiatorMode() -> NoiseMode { .pairing }
             func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? { nil }
+            func pairingBinding() -> [UInt8]? { nil }
         }
         let none = ReportingNoiseKeyring(NoKeys()) { lines.append($0) }
         #expect(try none.newHandshake(mode: .reconnect, initiator: false, prologue: []) == nil)
@@ -887,6 +888,90 @@ struct NoiseLinkDriverTests {
         #expect(co.confirmations == ["PAIRING initiator"], "once per session")
         #expect(co.pinned)
         #expect(gw.confirmations.isEmpty, "the gateway has opened nothing yet")
+    }
+
+    // MARK: PB1 binding in the PAIRING prologue (PAIRING.md section 5)
+
+    @Test func aPairingPrologueCarriesThePb1BindingAndAReconnectPrologueDoesNot() {
+        let (w, gw, co) = noiseWorld()
+        let binding = PairingBootstrap.binding(format: 1, flags: 0, attemptId: [1, 2, 3, 4, 5, 6, 7, 8])
+        gw.binding = binding
+        co.binding = binding
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.companion.state == .ready)
+        let pairing = NoiseLinkAuthenticator.prologueBase + [1] + Array("PB".utf8) + [1, 0, 1, 2, 3, 4, 5, 6, 7, 8]
+        #expect(co.prologues.first == pairing && gw.prologues.first == pairing)
+        w.radioLoss()
+        w.advance(30_000)
+        #expect(co.modes == [.pairing, .reconnect])
+        let reconnect = NoiseLinkAuthenticator.prologueBase + [2]
+        #expect(co.prologues.count == 2 && co.prologues[1] == reconnect && gw.prologues[1] == reconnect)
+    }
+
+    @Test func aCompanionHoldingAnotherAttemptsPayloadFailsAtTheGatewayAndNeverPins() {
+        let (w, gw, co) = noiseWorld()
+        gw.binding = PairingBootstrap.binding(format: 1, flags: 0, attemptId: [1, 2, 3, 4, 5, 6, 7, 8])
+        co.binding = PairingBootstrap.binding(format: 1, flags: 0, attemptId: [1, 2, 3, 4, 5, 6, 7, 9])
+        w.gateway.start()
+        w.companion.start()
+        w.advance(60_000)
+        #expect(w.gwRec.diagnostics.contains { $0.hasPrefix("handshake failed: noise") }, "\(w.gwRec.diagnostics)")
+        #expect(w.coRec.readyCount + w.gwRec.readyCount == 0)
+        #expect(!co.pinned && !gw.pinned)
+        #expect(!gw.failures.isEmpty && gw.failures.allSatisfy { $0 == "PAIRING responder" }, "\(gw.failures)")
+    }
+
+    @Test func aGatewayWithoutAPairingWindowRefusesPairingAndCountsIt() {
+        let (w, gw, co) = noiseWorld()
+        gw.binding = nil
+        w.gateway.start()
+        w.companion.start()
+        w.advance(60_000)
+        #expect(w.gwRec.diagnostics.contains("handshake failed: cannot run PAIRING: no pairing window"),
+                "\(w.gwRec.diagnostics)")
+        #expect(gw.modes.isEmpty, "no handshake was created")
+        #expect(w.coRec.readyCount + w.gwRec.readyCount == 0)
+        #expect(!co.pinned)
+        #expect(!gw.failures.isEmpty && gw.failures.allSatisfy { $0 == "PAIRING responder" })
+    }
+
+    @Test func aCompanionWithoutAScannedPayloadDoesNotStartAPairing() {
+        let (w, _, co) = noiseWorld()
+        co.binding = nil
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.coRec.diagnostics.contains("handshake failed: no pairing bootstrap for PAIRING"), "\(w.coRec.diagnostics)")
+        #expect(co.modes.isEmpty)
+        #expect(Set(co.failures) == ["PAIRING initiator"])
+        #expect(w.coRec.readyCount == 0)
+    }
+
+    @Test func aBindingOfTheWrongSizeIsNotUsed() {
+        let (w, gw, co) = noiseWorld()
+        co.binding = [UInt8](repeating: 0, count: PairingConstants.bindingBytes - 1)
+        gw.binding = [UInt8](repeating: 0, count: PairingConstants.bindingBytes + 1)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.coRec.diagnostics.contains("handshake failed: no pairing bootstrap for PAIRING"), "\(w.coRec.diagnostics)")
+        #expect(co.modes.isEmpty && gw.modes.isEmpty)
+    }
+
+    @Test func aPairingLogsTheSameConfirmationCodeOnBothSidesAndAReconnectNone() {
+        let (w, _, _) = noiseWorld()
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        let coCodes = w.coRec.diagnostics.filter { $0.hasPrefix("pairing confirmation code ") }
+        let gwCodes = w.gwRec.diagnostics.filter { $0.hasPrefix("pairing confirmation code ") }
+        #expect(coCodes.count == 1 && coCodes == gwCodes, "\(coCodes) \(gwCodes)")
+        w.radioLoss()
+        w.advance(30_000)
+        #expect(w.coRec.readyCount == 2)
+        #expect(w.coRec.diagnostics.filter { $0.hasPrefix("pairing confirmation code ") }.count == 1)
     }
 
     @Test func aReconnectRunsTheReconnectHandshake() {
