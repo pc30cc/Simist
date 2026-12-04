@@ -23,6 +23,19 @@ Build/test only (not shipped):
 - protoc-gen-swift 1.42.1 — Apache-2.0 [same checkout]
 - Swift toolchain 6.3.3 (Linux, Xcode 26.6 proxy builds) — Apache-2.0 with Runtime Library Exception [upstream]
 - protobuf (Python, official runtime) 7.36.2 — differential tests only, installed into a build-directory venv, never shipped — BSD-3-Clause [upstream PyPI metadata, re-check before distribution]
+- WS-T telephony unit tests (apps/android/app test classpath only, never shipped; licences from each artifact's
+  Maven POM in the local Gradle cache [pom], 2026-12-04; "parent" = not named in the artifact's own POM):
+  - JUnit 4.13.2 — EPL-1.0 [pom]; hamcrest-core 1.3 — BSD-3-Clause [upstream, parent]
+  - Robolectric 4.18.1 (robolectric, annotations, junit, nativeruntime, pluginapi, plugins-maven-dependency-resolver,
+    resources, sandbox, shadowapi, shadows-framework, utils, utils-reflector) — MIT [pom]. Its native runtime bundle
+    nativeruntime-dist-compat is excluded (WS-T.md). At test time Robolectric fetches the Android framework jar
+    android-all-instrumented (AOSP, Apache-2.0 [upstream]) into ~/.m2.
+  - sqlite4java 1.0.392 — Apache-2.0 [pom]; ICU4J 79.1 — Unicode-3.0 [pom]; Bouncy Castle bcprov-jdk18on 1.86 — Bouncy
+    Castle Licence (MIT-style) [pom]; Conscrypt openjdk-uber 2.8.0 — Apache-2.0 [pom]; ASM 9.11.1 (asm, asm-commons,
+    asm-tree) — BSD-3-Clause [pom]; SnakeYAML 2.7 — Apache-2.0 [pom]; javax.annotation-api 1.3.2 — CDDL-1.1 OR
+    GPL-2.0 with Classpath Exception [pom]; javax.inject 1, test-parameter-injector 1.25, androidx.test monitor 1.8.0,
+    espresso-idling-resource 3.7.0, error_prone_annotations 2.50.0, j2objc-annotations 3.1 — Apache-2.0 [pom]; Guava
+    33.7.2-jre, failureaccess 1.0.3, auto-value-annotations 1.11.1 — Apache-2.0 [upstream, parent].
 
 Host spike only, not linked into either app (ADR-0005 candidate A, PROPOSED; packages/secure-session,
 licences from each crate's Cargo metadata [cargo], 2026-12-04):
