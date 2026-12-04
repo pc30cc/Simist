@@ -328,8 +328,12 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
 ### 5.3 Channel sessions (L2CAP CoC; ADR-0008 PROPOSED)
 
 Host pieces: Kotlin `StreamFraming`, `ChannelPrologue`, `L2capOfferBook`, `L2capOfferCheck`, `ChannelAuthenticator`
-(`:protocol`), Swift equivalents (`SimCompanionProtocol`), Python reference `gen_stream_framing_vectors.py`. Not
-wired into the link driver or the apps; nothing of it has run on a phone.
+(`:protocol`), Swift equivalents (`SimCompanionProtocol`), Python reference `gen_stream_framing_vectors.py`. Wired
+into both apps by WS-W (merged 052449d, TEST_RESULTS #152): the channel managers `L2capGatewayChannels` /
+`L2capCompanionChannels` with `ControlChannelKeyring` (a channel handshake is the keyring's RECONNECT, Noise KK with the
+pinned keys, over the channel prologue), `l2cap_*` routed to them before the command router, `startSession` at an
+authenticated READY and `endSession` when control leaves READY/DEGRADED. The gateway offers; the companion accepts
+through a per-purpose acceptor (no companion → gateway request exists). Nothing of it has run on a phone.
 
 - **Control stays on GATT.** The LK1 session of sections 5.1–5.2 carries the handshake, Hello, heartbeat, commands,
   events and the `l2cap_offer` / `l2cap_release` messages. A channel is auxiliary: one per purpose (`BULK` = 1,
@@ -404,8 +408,8 @@ wired into the link driver or the apps; nothing of it has run on a phone.
   over it. When the control session ends (renewal `Close(SHUTDOWN)`, an error, an unpair), `endSession` returns every
   open offer and bound channel; the gateway closes their listeners and streams and both sides close each channel's
   cipher state (`SecureSession.close`). No channel outlives its control session.
-- **Wiring** (coordinator, later): the iOS `peripheral(_:didOpen:error:)` callback is forwarded to the channel
-  transport when the link is wired; the GATT transport is not changed by the host pieces. LE CoC MTU, credits and
+- **Wiring** (WS-W, merged): the iOS `peripheral(_:didOpen:error:)` callback is forwarded to `CentralL2capConnector`
+  (opens matched by PSM); `L2CAPChannelTransport` is the iPhone `ChannelStream`; the GATT paths are unchanged. LE CoC MTU, credits and
   background behaviour are measured on the phones with the owner (ADR-0008 open questions).
 
 ## 6. Mapping to the transports (GATT built; L2CAP CoC host-built, not run)

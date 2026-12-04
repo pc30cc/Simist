@@ -104,8 +104,15 @@ Comparison and verdicts: `docs/product/2tell-old-comparison.md`; rules and file 
   - **WS-A** (`claude/ws-a-media`): MF1 media frames on the L2CAP media channel, Opus (libopus, Concentus,
     MediaCodec), jitter buffer with loss concealment, iPhone audio engine for CallKit, gateway media pump. Host
     tests only; never G2-MEDIA evidence. **Merged** into main eaf76a6 (TR #148).
+  - **WS-W** (`claude/ws-w-l2cap-wiring`): the L2CAP channels wired into both apps (managers, KK channel handshake over
+    the pinned keys, offer/bind/release, debug BULK probe, `lk1-l2cap-run.sh`). **Merged** 052449d (TR #152).
   - Coordinator: review, merge, glue (CallKit `didActivate` → audio engine; lab bridge → `CallAudioPort`; MF1 over
     the wired L2CAP media channel), Mac builds, device runs with the owner (SIM and third line needed for calls).
+    Done: all four merged; lab bridge → `CallAudioPort` (`LabMediaPort`, 4f732fa); libopus at -O2 (29c80d1, TR #151).
+    Next: the MEDIA channel glue in both apps (the gateway offers MEDIA for an active call in the lab build and runs
+    `GatewayMediaPump` over `LabMediaPort`; the iPhone accepts MEDIA only during a CallKit call and starts
+    `CallAudioEngine` when both the channel and CallKit's audio session are up; ADR-0008 decision 7 amended for a MEDIA
+    channel of an active CallKit call), then the L2CAP device run and the LAB-001 runs with the owner.
 - **Merged 2026-12-04** (TR #123–#125): WS-P (7528ddb) and WS-T (41e2d5f) on `main` after review; the merged tree passes
   every host suite. Open questions carried here: protocol `minor` stays 0 until the apps handle the catalogue (WS-P Q1);
   `CapabilityId` values for contacts, call log, USSD and L2CAP (Q2, needs `:core` too); the L2CAP bind placement is

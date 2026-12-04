@@ -176,8 +176,9 @@
      flavor `com.example.simcompanion.gateway.lab`; its H2–H5 runs need a live call with the owner),
      WS-A (merged, TR #148: MF1, Opus, jitter buffer, iPhone audio engine, gateway pump; host only); then glue them and build on the Mac. WS-C is
      merged (TR #142, CI #144).
-   - Done: WS-L merged (TR #139); the re-run on ab6f0c7 passed (TR #140). Next: wire the L2CAP channel (driver,
-     `didOpen` forwarding, renewal policy reading `inUse()`), then measure it on the phones with the owner.
+   - Done: WS-L merged (TR #139); the re-run on ab6f0c7 passed (TR #140); WS-W wired the channels into both apps
+     (merged 052449d, TR #152). Next: glue the call audio (WS-A) onto the MEDIA channel, then measure the channels on
+     the phones with the owner (`scripts/mac/lk1-l2cap-run.sh`).
    - B02: the companion's fallback from RECONNECT to PAIRING when the gateway lost its pin; a refusal signal (R23);
      JNA ABI trimming and R8 rules; RA-001's review by 2027-01-04.
    - B03/B04: L2CAP wiring and its measurement on the phones; locked-screen, Doze and reboot runs need the owner.
