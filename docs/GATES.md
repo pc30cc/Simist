@@ -71,7 +71,10 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
   secure-link readiness to outside users
 
 ## G2-CONTROL / G2-MEDIA / G2-LIFECYCLE: **BLOCKED**
-- implementation: C01–C04 not started
+- implementation (corrected 2026-12-04, after the WS-T merge, TR #124, #125): C01 SMS and C02 call control are
+  IMPLEMENTED on the gateway and host-tested only (Robolectric and fakes; nothing DEVICE_VERIFIED); their wiring to
+  the link's catalogue commands is in WS-C (not merged); C03 media and C04 lifecycle not started. The real-SIM
+  procedure for G2-CONTROL is prepared, not run: `docs/lab/SIM-001-real-sms-call-control.md`
 - devices: the gateway phone has **no SIM**; there is no third handset / consenting remote line
 - G2-MEDIA: no supported production path for genuine bidirectional cellular media has been
   established (ADR-0006 rev 2); LAB-001 requires D04
