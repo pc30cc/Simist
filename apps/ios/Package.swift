@@ -33,7 +33,8 @@ let package = Package(
         // plan, sync pacing. Pure and Linux-testable; CallKit, notifications and SwiftUI stay in App/.
         .target(name: "SimCompanionPhone", dependencies: ["SimCompanionProtocol", "SimCompanionCommands"]),
         // libopus 1.5.2 (BSD-3-Clause, COPYING kept), vendored from 2tell-old b5998b5: floating point, no assembly
-        // (config/config.h). Builds on Linux and in Xcode. WS-A, FRAMING.md 7.4.
+        // (config/config.h). All 201 .c/.h files are byte-identical to the upstream opus-1.5.2.tar.gz (sha256 65c1d2f7…,
+        // TEST_RESULTS #148); config/config.h and include/copus_shim.h are ours. Builds on Linux and in Xcode. WS-A, FRAMING.md 7.4.
         .target(name: "COpus", path: "Sources/COpus", exclude: ["COPYING", ".gitattributes"], publicHeadersPath: "include",
                 cSettings: [.headerSearchPath("config"), .headerSearchPath("celt"), .headerSearchPath("silk"),
                             .headerSearchPath("silk/float"), .headerSearchPath("src"), .define("HAVE_CONFIG_H")],

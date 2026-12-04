@@ -174,7 +174,7 @@
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I phase 2 (WS-I phase 1 merged, TR #145), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
      flavor `com.example.simcompanion.gateway.lab`; its H2–H5 runs need a live call with the owner),
-     WS-A (MF1 media frames, Opus, jitter buffer, iPhone audio engine); then glue them and build on the Mac. WS-C is
+     WS-A (merged, TR #148: MF1, Opus, jitter buffer, iPhone audio engine, gateway pump; host only); then glue them and build on the Mac. WS-C is
      merged (TR #142, CI #144).
    - Done: WS-L merged (TR #139); the re-run on ab6f0c7 passed (TR #140). Next: wire the L2CAP channel (driver,
      `didOpen` forwarding, renewal policy reading `inUse()`), then measure it on the phones with the owner.

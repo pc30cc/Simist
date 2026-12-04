@@ -103,7 +103,7 @@ Comparison and verdicts: `docs/product/2tell-old-comparison.md`; rules and file 
     lab app id corrected to `com.example.simcompanion.gateway.lab` at merge).
   - **WS-A** (`claude/ws-a-media`): MF1 media frames on the L2CAP media channel, Opus (libopus, Concentus,
     MediaCodec), jitter buffer with loss concealment, iPhone audio engine for CallKit, gateway media pump. Host
-    tests only; never G2-MEDIA evidence.
+    tests only; never G2-MEDIA evidence. **Merged** into main eaf76a6 (TR #148).
   - Coordinator: review, merge, glue (CallKit `didActivate` → audio engine; lab bridge → `CallAudioPort`; MF1 over
     the wired L2CAP media channel), Mac builds, device runs with the owner (SIM and third line needed for calls).
 - **Merged 2026-12-04** (TR #123–#125): WS-P (7528ddb) and WS-T (41e2d5f) on `main` after review; the merged tree passes
