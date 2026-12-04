@@ -182,3 +182,123 @@ Vector case format:
 ```
 
 A decode case produces exactly one event per input unit: `record`, `pending`, or `error`.
+
+## 7. MF1 — media frames on the `media` channel (WS-A, PROPOSED)
+
+Status: IMPLEMENTED on host (Python reference `gen_media_vectors.py`, Kotlin `core/media/MediaFrame.kt`, Swift
+`SimCompanionMedia/MediaFrame.swift`) and AUTOMATED_TEST_VERIFIED only where a test record says so. Nothing of it
+has run on a phone; **no host result here is evidence for G2-MEDIA** (spec §19: synthetic tones, loopback and
+simulators never are). Constants: `constants.json` → `media`.
+
+### 7.1 Layering
+
+One MF1 frame is one record on the channel whose purpose is `MEDIA` (`l2cap.purposes.media`; LF1 channel `media`
+when carried over GATT units, LS1 on an L2CAP channel). The record is already inside the authenticated session
+(ADR-0005, ADR-0008): MF1 adds **no** cryptography, no authentication and no replay protection of its own, and its
+fields are trusted only as far as the bounds below. A media frame never triggers a telephony, SMS, storage or
+licence operation; an invalid frame is counted and dropped, it never ends the channel or the control session.
+
+### 7.2 Wire format
+
+All multi-byte integers are unsigned, big-endian.
+
+| Offset | Size | Field            | Rule |
+|-------:|-----:|------------------|------|
+| 0      | 1    | `version`        | `media.version` (1) |
+| 1      | 1    | `codec`          | `media.codecs`: `1` Opus; 0 and every other value unknown |
+| 2      | 1    | `flags`          | `0x01` DISCONTINUITY (first frame of a new or restarted stream); `0xFE` reserved, must be 0 |
+| 3      | 1    | `stream`         | `media.streams`: `1` downlink (gateway → companion, the far end's voice), `2` uplink (companion → gateway) |
+| 4      | 2    | `sequence`       | +1 per frame of the stream, starts anywhere, wraps mod 65 536 |
+| 6      | 4    | `timestamp`      | capture time of the first sample in `media.timestamp_hz` (48 000) ticks; +960 per 20 ms frame; wraps mod 2³² |
+| 10     | 2    | `payload_length` | `1..media.max_payload_bytes` (1 275, the longest single Opus frame) |
+| 12     | n    | `payload`        | exactly `payload_length` bytes: one Opus packet (RFC 6716), opaque to MF1 |
+
+Header 12 bytes (`media.header_bytes`); the longest frame is 1 287 bytes, well inside `limits.max_record_bytes`.
+
+**Encoder.** Refuses, in this order and producing nothing: `UNKNOWN_CODEC`, `RESERVED_FLAGS`, `BAD_STREAM`,
+`EMPTY_PAYLOAD`, `PAYLOAD_TOO_LONG`. A sequence outside `0..65535` or a timestamp outside `0..2³²−1` is a
+programming error (argument check), not a wire error.
+
+### 7.3 Decoder (strict, fail-closed per frame)
+
+`decode(record, expected_stream)` checks in this order; the first failing check is the error
+(`media.frame_errors`):
+
+1. `TOO_SHORT` — fewer than 12 bytes.
+2. `BAD_VERSION` — `version != 1`.
+3. `UNKNOWN_CODEC` — `codec` not in `media.codecs`.
+4. `RESERVED_FLAGS` — any bit of `0xFE` set.
+5. `BAD_STREAM` — `stream` not in `media.streams`.
+6. `WRONG_STREAM` — `expected_stream` given and different (a gateway accepts only uplink, a companion only
+   downlink).
+7. `EMPTY_PAYLOAD` — `payload_length == 0`.
+8. `PAYLOAD_TOO_LONG` — `payload_length > 1275`; checked from the header, before the body is looked at.
+9. `LENGTH_MISMATCH` — the record holds more or fewer than `12 + payload_length` bytes.
+
+The decoder allocates at most the payload it returns (≤ 1 275 bytes). Errors are counted per code; they never
+end the channel.
+
+### 7.4 Opus profile (PROPOSED defaults, `media.opus`)
+
+16 kHz mono, 20 ms frames (320 samples, 960 timestamp ticks), `OPUS_APPLICATION_VOIP`, voice signal hint,
+32 kbit/s constrained VBR, complexity 5, in-band FEC on with 10 % expected loss, no DTX (a playout buffer would read
+DTX gaps as loss). The decoder accepts up to 120 ms (`max_decoded_samples` 1 920) per packet. iPhone: vendored
+libopus 1.5.2 (`apps/ios/Sources/COpus`). Gateway: Concentus 1.0.2 (a Java port of libopus) for the JVM pump, and a
+MediaCodec Opus adapter in the app (compiled, not run). Implementations are compared by a correlation score on
+synthetic signals, never by bytes (encoders are free to differ).
+
+### 7.5 Jitter buffer (`media.jitter`, both languages, scenario vectors)
+
+The receiver keeps decoded-ready frames in a buffer driven by two calls, both with the injected monotonic clock
+(`now`, ms): `push(frame, now)` on each valid MF1 frame of the expected stream, and `pull(now)` once per 20 ms
+playout tick (the audio device's consumption clock drives the ticks). All counts below are frames.
+
+State: `target` (starts at `initial_target_frames` 3, kept in `min_target_frames..max_target_frames` 2..10), the
+buffer (at most `capacity_frames` 50 = 1 s), `started`, `next` (the extended sequence to play next, unset until the
+first start), `highest` (highest extended sequence seen).
+
+**Extended sequence.** The first frame's sequence is used as is; later ones are unwrapped to the value nearest to
+`highest` (a 16-bit difference of 0x8000 or more counts as negative).
+
+**push** (result in `media.push_results`):
+
+1. A frame with DISCONTINUITY when anything was seen before: forget the buffer, `started`, `next`, `highest`, the
+   depth runs and the arrival estimate (the target stays); result `RESET`.
+2. Extended sequence `< next` → `LATE`: counted, `target += 1` (capped), the clean-pull run restarts, the frame is
+   dropped.
+3. Already buffered → `DUPLICATE`, dropped (does not update the arrival estimate).
+4. `≥ next + capacity_frames` (a jump without the flag) → forget as in 1, result `RESET`, then stored.
+5. Store; if the buffer now holds more than `capacity_frames`, drop the lowest (`overflow`). Result `ACCEPTED`
+   unless 1 or 4 said `RESET`.
+
+The arrival estimate is RFC 3550's interarrival jitter in timestamp ticks × 16 (`jitter_q4`):
+`D = |(now − now_prev) × 48 − (ts − ts_prev)|` (timestamp difference as a signed 32-bit value),
+`jitter_q4 += D − ((jitter_q4 + 8) >> 4)`; it is for logs only and never changes playout.
+
+**pull** (action in `media.pull_actions`):
+
+1. Not started: if the buffer holds `≥ target` frames, start with `next` = the lowest buffered; else `BUFFERING`
+   (silence).
+2. Depth control (clock drift, bursts): a depth `> target + drift_slack_frames` for `drift_window_pulls` (50)
+   pulls in a row drops the head frame (`drift_drops`, `next += 1`); a depth `< target` for 50 pulls in a row,
+   with no concealment running, answers `STRETCH` (one concealed frame, `next` unchanged).
+3. If neither `next` nor `next + 1` is buffered and `max_conceal_frames` (5) frames were already concealed in a
+   row: with an empty buffer this is an **underrun**: `next` goes back by the concealed run (a paused sender's
+   frames may still come), `started = false`, `target += 1`, answer `BUFFERING`; else skip ahead to the lowest
+   buffered (`skipped`, counted as `lost`).
+4. `next` buffered → `PLAY` it. After `shrink_after_pulls` (500) clean plays in a row, `target -= 1` (not below
+   the minimum).
+5. Else `next + 1` buffered → `FEC`: the decoder rebuilds `next` from the in-band FEC of `next + 1` (which stays
+   buffered). Else `PLC`: the decoder's loss concealment. Both advance `next` and count as `lost`.
+
+Logs carry only these counts, sequence numbers, loss and late percentages, depth and target; never samples or
+payload bytes.
+
+### 7.6 Vectors
+
+`packages/test-vectors/media/media-v1.json` (generator `gen_media_vectors.py`): `encode` cases (record bytes or
+the refusal), `decode` cases (frame fields or the error) and `jitter` scenarios: `steps` of
+`{"op":"push","seq","ts","flags","at","expect":result}` and `{"op":"pull","at","expect":{"action","seq","tag"}}`
+(`tag` names the frame played or used for FEC, `s<seq>`), and the `final` counters. Kotlin
+(`apps/android/core`) and Swift (`SimCompanionMedia`) replay every case. Regenerate with
+`scripts/generate-vectors.sh`; never edit by hand.
