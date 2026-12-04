@@ -87,6 +87,30 @@ class ConstantsTest {
     }
 
     @Test
+    fun link() {
+        val link = c["link"]!!.jsonObject
+        assertEquals(
+            link["states"]!!.jsonArray.map { it.jsonPrimitive.content },
+            LinkState.entries.map { it.name },
+        )
+        assertEquals(
+            link["phases"]!!.jsonArray.map { it.jsonPrimitive.content },
+            LinkPhase.entries.map { it.name },
+        )
+        val t = link["timeouts_ms"]!!.jsonObject
+        assertEquals(t["discovery"]!!.jsonPrimitive.int, LinkPolicy.DISCOVERY_TIMEOUT_MS)
+        assertEquals(t["connect"]!!.jsonPrimitive.int, LinkPolicy.CONNECT_TIMEOUT_MS)
+        assertEquals(t["authenticate"]!!.jsonPrimitive.int, LinkPolicy.AUTHENTICATE_TIMEOUT_MS)
+        assertEquals(t["negotiate"]!!.jsonPrimitive.int, LinkPolicy.NEGOTIATE_TIMEOUT_MS)
+        assertEquals(t["degraded_grace"]!!.jsonPrimitive.int, LinkPolicy.DEGRADED_GRACE_MS)
+        val r = link["reconnect"]!!.jsonObject
+        assertEquals(r["max_attempts"]!!.jsonPrimitive.int, LinkPolicy.RECONNECT_MAX_ATTEMPTS)
+        assertEquals(r["base_backoff_ms"]!!.jsonPrimitive.int, LinkPolicy.RECONNECT_BASE_BACKOFF_MS)
+        assertEquals(r["max_backoff_ms"]!!.jsonPrimitive.int, LinkPolicy.RECONNECT_MAX_BACKOFF_MS)
+        assertEquals(r["jitter_ratio_percent"]!!.jsonPrimitive.int, LinkPolicy.RECONNECT_JITTER_RATIO_PERCENT)
+    }
+
+    @Test
     fun bleIdentifiers() {
         assertEquals(s("ble", "service_uuid"), BleIdentifiers.SERVICE_UUID)
         assertEquals(s("ble", "characteristic_companion_to_gateway_uuid"), BleIdentifiers.CHARACTERISTIC_COMPANION_TO_GATEWAY_UUID)

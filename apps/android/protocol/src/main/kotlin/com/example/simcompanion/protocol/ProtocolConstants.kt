@@ -39,3 +39,29 @@ object BleIdentifiers {
     const val CHARACTERISTIC_GATEWAY_TO_COMPANION_UUID: String = "b80e6612-c760-43e8-8488-94ef828e66c1"
     const val CHARACTERISTIC_DISCOVERY_INFO_UUID: String = "b80e6613-c760-43e8-8488-94ef828e66c1"
 }
+
+/**
+ * LK1 link lifecycle policy (constants.json `link`). PROPOSED defaults, not platform facts;
+ * tune with device evidence in B03. The state machine itself ([LinkStateMachine]) owns no
+ * timers — the driver reads these to arm the per-state timeout and to pace reconnect backoff.
+ */
+object LinkPolicy {
+    const val DISCOVERY_TIMEOUT_MS: Int = 30_000
+    const val CONNECT_TIMEOUT_MS: Int = 10_000
+    const val AUTHENTICATE_TIMEOUT_MS: Int = 15_000
+    const val NEGOTIATE_TIMEOUT_MS: Int = 5_000
+    const val DEGRADED_GRACE_MS: Int = 20_000
+
+    const val RECONNECT_MAX_ATTEMPTS: Int = 6
+    const val RECONNECT_BASE_BACKOFF_MS: Int = 500
+    const val RECONNECT_MAX_BACKOFF_MS: Int = 16_000
+    const val RECONNECT_JITTER_RATIO_PERCENT: Int = 25
+
+    /** The timeout the driver arms on entering a timed state, in milliseconds. */
+    fun timeoutMsFor(phase: LinkPhase): Int = when (phase) {
+        LinkPhase.DISCOVERY -> DISCOVERY_TIMEOUT_MS
+        LinkPhase.CONNECT -> CONNECT_TIMEOUT_MS
+        LinkPhase.AUTHENTICATE -> AUTHENTICATE_TIMEOUT_MS
+        LinkPhase.NEGOTIATE -> NEGOTIATE_TIMEOUT_MS
+    }
+}

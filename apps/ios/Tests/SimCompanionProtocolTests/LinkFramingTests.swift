@@ -215,5 +215,20 @@ struct XorShift: RandomNumberGenerator {
         #expect(ble["characteristic_companion_to_gateway_uuid"] == BleIdentifiers.characteristicCompanionToGatewayUUID)
         #expect(ble["characteristic_gateway_to_companion_uuid"] == BleIdentifiers.characteristicGatewayToCompanionUUID)
         #expect(ble["characteristic_discovery_info_uuid"] == BleIdentifiers.characteristicDiscoveryInfoUUID)
+
+        let link = c["link"] as! [String: Any]
+        #expect((link["states"] as! [String]) == LinkState.allCases.map(\.rawValue))
+        #expect((link["phases"] as! [String]) == LinkPhase.allCases.map(\.rawValue))
+        let t = link["timeouts_ms"] as! [String: Int]
+        #expect(t["discovery"] == LinkPolicy.discoveryTimeoutMs)
+        #expect(t["connect"] == LinkPolicy.connectTimeoutMs)
+        #expect(t["authenticate"] == LinkPolicy.authenticateTimeoutMs)
+        #expect(t["negotiate"] == LinkPolicy.negotiateTimeoutMs)
+        #expect(t["degraded_grace"] == LinkPolicy.degradedGraceMs)
+        let r = link["reconnect"] as! [String: Int]
+        #expect(r["max_attempts"] == LinkPolicy.reconnectMaxAttempts)
+        #expect(r["base_backoff_ms"] == LinkPolicy.reconnectBaseBackoffMs)
+        #expect(r["max_backoff_ms"] == LinkPolicy.reconnectMaxBackoffMs)
+        #expect(r["jitter_ratio_percent"] == LinkPolicy.reconnectJitterRatioPercent)
     }
 }

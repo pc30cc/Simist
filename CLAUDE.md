@@ -33,7 +33,7 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
 ## Layout
 - `packages/protocol/` — `constants.json` (single source of truth), `FRAMING.md` (LF1),
   `ENVELOPE.md` (EV1 validation), `NEGOTIATION.md` (NV1 version negotiation),
-  `proto/simcompanion/v1/envelope.proto`.
+  `LINK.md` (LK1 link lifecycle state machine), `proto/simcompanion/v1/envelope.proto`.
 - `packages/test-vectors/` — Python reference generator + generated vectors (do not hand-edit).
 - `apps/android/` — Gradle: `:protocol`, `:core` (pure JVM), `:app` (needs Android SDK).
 - `apps/ios/` — SwiftPM `SimCompanionKit` (Linux-testable) + `App/` + `project.yml` (Xcode).

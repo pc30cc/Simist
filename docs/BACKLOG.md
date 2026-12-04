@@ -16,7 +16,7 @@ As of 2026-12-04 (native builds, first device runs, LAB-001 H1, NV1; TEST_RESULT
 | B01a | Protocol/framing contract: LF1 + EV1 validation | A02 | packages/protocol, test-vectors, :protocol, SimCompanionProtocol | IMPLEMENTED: LF1 framing, envelope.proto v1.0, EV1 validation rev 2 (parsed values, no canonical-bytes rule), Kotlin + Swift receivers, codegen in both languages | AUTOMATED_TEST_VERIFIED on host: LF1 39 vectors; EV1 114 vectors / 120 steps; fuzz/property; differential test (official Python runtime ↔ Kotlin ↔ Swift, 1 278 checks); mutation smoke 8/8 | **yes (bounded host scope)**. Not evidence for G1 | TR-2026-12-03 #2–#29; evidence/host/2026-12-03-5c989f2 |
 | B01b | Hello / version negotiation | B01a | packages/protocol/NEGOTIATION.md, :protocol, SimCompanionProtocol | **IMPLEMENTED**: NV1 pure function in Kotlin and Swift; compatibility policy C1 | AUTOMATED_TEST_VERIFIED on host: 25 NV1 golden vectors (both directions) from an independent Python reference, 20 000-pair property tests in both languages, constants parity, mutation smoke K4/S4/P3 | **yes (bounded host scope)**; not yet wired into a live session (needs B02/B03) | TR-2026-12-04 #45–#48 |
 | B02 | Crypto selection/pairing | A03, B01 | ADR-0005, future packages/crypto-core | **DIRECTION SET (ADR-0005 rev 3, 2026-12-04):** recommend candidate A (`snow` ≥ 0.10.2); candidate B not recommended (no dependable TLS 1.3 external-PSK on both platforms). Checklist items 1–2 PARTLY answered (lock target + audit/advisory disposition recorded). Not implemented; items 3–7 open | — | no | FFI/xcframework/interop spike sequenced **after B03**; no Rust/NDK toolchain added before the BLE link is proven |
-| B03 | BLE vertical slice | A04, B01, B02 | :app transport, iOS app transport | **not implemented** | — | no | needs B02, native builds (B-1, B-2) and devices (B-3) |
+| B03 | BLE vertical slice | A04, B01, B02 | :protocol LK1, :app transport, iOS app transport | **PARTLY**: LK1 link-lifecycle state machine implemented (Kotlin + Swift), pure/deterministic with the session-epoch anti-stale guard and the spec §10 states; `packages/protocol/LINK.md`. Transport-adapter interface, in-memory loopback transport and device adapters (GATT, then L2CAP CoC) not yet built | AUTOMATED_TEST_VERIFIED on host: LK1 12 tests each language + constants parity | **yes (bounded host scope, state machine only)**; device link not started | TR-2026-12-04 #51 |
 | B04 | Reconnect and diagnostics | B03 | both apps | not started | — | no | |
 | C01 | SMS permission/role route | A03, B03 | Android gateway | not started | — | no | Play declaration category research done (S12); Bazaar/Myket policy UNKNOWN |
 | C02 | Telecom control | A03, B03 | Android gateway | not started | — | no | ROLE_DIALER obligations (S03) |
@@ -38,10 +38,12 @@ marked (device) need the phones.
    option (spec §11). The crypto **implementation** spike (FFI, packaging, key storage, Kotlin↔Swift interop +
    negative tests — items 3–7) is deliberately moved to **after B03**, so no Rust/NDK toolchain is added before the
    transport is proven.
-2. **B03 BLE link (now the next build step):** Android peripheral and iOS central. An L2CAP CoC channel is primary,
-   with GATT write/notify as the fallback. LF1 records run over either. A wake notification and reconnect rules are
-   included. The classic Bluetooth tethering case is a test condition. Host tests use a simulated transport; the
-   device link needs the iOS app on the iPhone (D14).
+2. **B03 BLE link (in progress):** the **LK1 link-lifecycle state machine is done and host-tested** (`LINK.md`:
+   spec §10 states, documented transitions, session-epoch anti-stale guard). Next host slice: the transport-adapter
+   interface + an in-memory loopback transport that drives LF1 records through the state machine. Then the device
+   adapters — **GATT first** (Android peripheral/GATT server, iOS central), **L2CAP CoC after GATT control works**
+   (spec §10) — with LF1 units over either, a wake notification and the reconnect rules. The classic Bluetooth
+   tethering case is a test condition. The device link needs the iOS app on the iPhone (D14).
 3. **LAB-001 helper probe:** an isolated `lab` module started from the Mac with `adb shell app_process`. It reports
    `isPstnCallAudioInterceptable()` and which capture/inject paths open outside a call. A build check proves that
    production variants contain no lab code. Calls, and the self-started helper, come later.

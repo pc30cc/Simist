@@ -35,9 +35,9 @@
 | **Native builds** (BUILD_VERIFIED) | Android `:app` diagnostics APK: container (#32) and owner's Mac (#37). iOS app: simulator and generic-device Debug builds, **unsigned**, Xcode 26.4 (#34, #35) |
 | **On a real device** (DEVICE_VERIFIED, diagnostics only) | DIAG-001 Android: installed on SM-A185N; all 23 capability rows match the documented expectation (`evidence/EV-DIAG-001-android-1.json`). This proves the app runs and reports honestly. It tests no feature |
 | **Blocked on device** | DIAG-001 iOS: the team is now known (the owner's usual team for this iPhone), but Xcode has **no Apple ID account signed in**, so no profile can be created (TR #44). Separately, Xcode 26.4's developer disk image has no variant for iPhone19,7, which limits debug/launch from Xcode (R19). Record: `evidence/EV-DIAG-001-ios-1.json` |
-| **Implemented and host-tested, new** | NV1 version negotiation (Kotlin + Swift): 25 golden vectors, property tests, mutation smoke |
+| **Implemented and host-tested, new** | NV1 version negotiation (Kotlin + Swift): 25 golden vectors, property tests, mutation smoke. LK1 link lifecycle state machine (Kotlin + Swift): pure/deterministic, session-epoch anti-stale guard, 12 tests each + constants parity (`packages/protocol/LINK.md`) |
 | **Lab measurement** | LAB-001 H1 PASS: the gateway phone's shell uid holds `CALL_AUDIO_INTERCEPTION` and `CAPTURE_AUDIO_OUTPUT`, and the telephony TX/RX audio paths exist (`evidence/EV-LAB-001-H1-android-1.json`). Grants only, no call tested |
-| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005 rev 3** recommends candidate A, `snow` ≥ 0.10.2; checklist items 1–2 answered as desk work; the FFI/interop spike is sequenced after B03). BLE transport (B03, next build step). Reconnect (B04). SMS / calls / media (C01–C03) |
+| **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005 rev 3** recommends candidate A, `snow` ≥ 0.10.2; checklist items 1–2 answered as desk work; the FFI/interop spike is sequenced after B03). BLE transport (B03: the LK1 link **state machine** is host-done; the transport-adapter interface, an in-memory loopback transport, and the device adapters — Android GATT server, iOS CoreBluetooth central, then L2CAP CoC — are pending, the device parts on D14). Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G1/G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 needs a consenting third line. LAB-001 needs D04 |
 
 ## Gates
@@ -63,8 +63,9 @@
 2. **Next tasks (BACKLOG "Plan"):**
    - B02 secure-session **decision done** (ADR-0005 rev 3: candidate A, `snow` ≥ 0.10.2); the crypto
      implementation spike is deferred to after B03 so no Rust/NDK toolchain is added before the link is proven;
-   - **B03 BLE link (next build step)**: L2CAP CoC primary + GATT fallback, LF1 records over either, host tests on a
-     simulated transport; device link needs the iOS app on the iPhone (D14);
+   - **B03 BLE link (in progress)**: the LK1 link-lifecycle **state machine is host-done** (`LINK.md`); next the
+     transport-adapter interface + an in-memory loopback transport driving LF1 records through it (host), then the
+     device adapters — GATT first, then L2CAP CoC — which need the iOS app on the iPhone (D14);
    - the LAB-001 helper probe (no call needed);
    - C02 and C01 code.
 ## Resume

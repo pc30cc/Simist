@@ -36,3 +36,29 @@ public enum BleIdentifiers {
     public static let characteristicGatewayToCompanionUUID = "b80e6612-c760-43e8-8488-94ef828e66c1"
     public static let characteristicDiscoveryInfoUUID = "b80e6613-c760-43e8-8488-94ef828e66c1"
 }
+
+/// LK1 link lifecycle policy (constants.json `link`). PROPOSED defaults, not platform facts;
+/// tune with device evidence in B03. `LinkStateMachine` owns no timers — the driver reads these
+/// to arm the per-state timeout and to pace reconnect backoff.
+public enum LinkPolicy {
+    public static let discoveryTimeoutMs = 30_000
+    public static let connectTimeoutMs = 10_000
+    public static let authenticateTimeoutMs = 15_000
+    public static let negotiateTimeoutMs = 5_000
+    public static let degradedGraceMs = 20_000
+
+    public static let reconnectMaxAttempts = 6
+    public static let reconnectBaseBackoffMs = 500
+    public static let reconnectMaxBackoffMs = 16_000
+    public static let reconnectJitterRatioPercent = 25
+
+    /// The timeout the driver arms on entering a timed state, in milliseconds.
+    public static func timeoutMs(for phase: LinkPhase) -> Int {
+        switch phase {
+        case .discovery: return discoveryTimeoutMs
+        case .connect: return connectTimeoutMs
+        case .authenticate: return authenticateTimeoutMs
+        case .negotiate: return negotiateTimeoutMs
+        }
+    }
+}
