@@ -143,8 +143,9 @@ split across two planes:
 - **Data plane** — implemented: `UnitTransport` carries bounded units and exposes the payload limit
   (`maxUnitBytes`, the effective MTU); `RecordLink` fragments outgoing records into LF1 units sized
   to it and reassembles incoming units into records with `LinkReassembler`, reporting LF1 errors
-  upward. A `RecordLink` is created when the link reaches READY and discarded when the session ends,
-  so per-channel record sequence numbers restart at 0 with every session. A record the encoder
+  upward. A `RecordLink` is created when a connection opens (the handshake already runs over LF1
+  records) and discarded when the connection ends, so per-channel record sequence numbers restart
+  at 0 with every connection. A record the encoder
   rejects (empty or too large) sends nothing and does not advance the sequence.
 - **Readiness / backpressure:** `BoundedUnitQueue` (both languages) holds outgoing units with hard
   limits on count and bytes (adapters use 8 192 units / 256 KiB: one maximum record fragmented at
@@ -162,6 +163,57 @@ The GATT transports implement `UnitTransport`: Android `GattServerTransport`
 (`apps/ios/App/SimCompanion/Link/`). The effective unit size is `min(ATT_MTU - 3, 512)` on both
 sides (512 = the ATT maximum attribute value); Android learns the MTU from `onMtuChanged` and uses
 20 bytes until then.
+
+### 5.1 `LinkDriver` (implemented in both languages; device run pending)
+
+`LinkDriver` (Kotlin `:protocol`, Swift `SimCompanionProtocol`; the two mirror each other) is the
+driver of this section. Platform code supplies a `LinkPort` (central: scan / connect; peripheral:
+advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) and a
+`LinkAuthenticator`; it reports `peerFound`, `connected(transport)`, `connectFailed` and
+`linkLost(transport)` back.
+
+- **Serialization.** Every input (app call, port callback, timer, record) is queued and processed
+  one at a time on the caller's single context (Android: one Handler thread; iOS: the main queue).
+  Re-entrant calls made while an input is processed are queued behind it.
+- **Timers.** One timer per timed state (DISCOVERING, CONNECTING, AUTHENTICATING, NEGOTIATING,
+  DEGRADED), tagged with the state it was armed in and the epoch; it is cancelled on every accepted
+  transition.
+- **Stale connections.** Callbacks carry the transport they concern; a loss or record from any
+  transport other than the current one is ignored.
+- **`connected`** means units can flow both ways: the central reports it after service discovery
+  and enabling notifications, the peripheral when the central has enabled notifications. A
+  peripheral's `connected` while DISCOVERING implies `PeerFound`.
+- **AUTHENTICATING.** `BEGIN_HANDSHAKE` creates the `RecordLink` and starts the authenticator;
+  records arriving meanwhile go to the handshake. Success yields a `SecureSession` (session id,
+  seal/open for one record each way, `authenticated` flag); failure is definitive.
+  `DevelopmentNoAuthentication` is **not authentication**: development builds only until ADR-0005
+  (B02) is implemented; it completes at once, uses the all-zero session id as a visible marker, and
+  flags the session unauthenticated. Such sessions are transport tests, never G1 evidence.
+- **NEGOTIATING.** `BEGIN_NEGOTIATION` creates an `EnvelopeReceiver` for the session and sends this
+  side's Hello (sequence 1). Hello must be the first message received; on NV1 AGREED the driver
+  sends Capabilities then Ready, and feeds `Negotiated` once its own Ready is sent and the peer's
+  Ready received. NV1 REJECTED, any EV1 rejection, a message other than Hello / Capabilities /
+  Ready / Close, or Capabilities / Ready before Hello: send Close(PROTOCOL_ERROR) and feed
+  `Failed(NEGOTIATE)` (definitive). A peer Close(PROTOCOL_ERROR) is also definitive; any other peer
+  Close is a link loss.
+- **READY.** Ping is answered with Pong (correlation id = the Ping's message id); other bodies go to
+  the app. A per-message EV1 rejection drops that message only; a fatal EV1 rejection, a record
+  that fails `open`, or an LF1 error drops the connection (`LinkLost` → reconnect). Peer
+  Close(USER_DISCONNECT) is a `Stop`; any other Close is a link loss.
+- **Envelopes sent.** Random 16-byte message ids; `sequence` from 1 per session and direction;
+  `sent_session_ms` from the session start; `protocol_major/minor` = the agreed version. A body
+  whose envelope exceeds 65 536 bytes, or whose sealed record exceeds the peer's negotiated receive
+  limit (1 024 bytes before NV1 agrees), is refused locally and nothing is sent.
+- **Reconnect pacing.** Attempt n waits `min(16 000, 500 * 2^(n-1))` ms scaled by a uniform factor in
+  [0.75, 1.25]; each attempt starts discovery and lasts at most `connect` (10 s). An attempt that
+  opens a connection feeds `ReconnectSucceeded` (fresh epoch, fresh handshake); after 6 failed
+  attempts the driver feeds `ReconnectExhausted`. The counter resets on READY.
+- **Idle restart (gateway).** With `restartDiscoveryWhenIdle` the driver starts discovery again
+  after a discovery timeout, after `ReconnectExhausted`, and after a peer's user disconnect, so the
+  gateway keeps waiting for its companion. It does not restart after a local `stop()` or a
+  definitive authentication / negotiation failure.
+- **Stop.** `stop()` sends Close(USER_DISCONNECT) best effort and drops the connection right after.
+- Heartbeats and degraded-quality detection are not implemented yet (no constants exist for them).
 
 ## 6. Mapping to the transports (GATT built; L2CAP CoC not yet)
 
@@ -205,6 +257,16 @@ sides (512 = the ATT maximum attribute value); Android learns the MTU from `onMt
   unit surfacing `UNSUPPORTED_VERSION`.
 - `BoundedUnitQueue` (5 tests per language): FIFO order and byte accounting; the unit and byte
   limits reject without changing the queue; order survives 2 000 interleaved rounds; `clear`.
+- `LinkDriver`: Kotlin `LinkDriverTest` (22 tests) and Swift `LinkDriverTests` +
+  `LinkDriverNegotiationTests` (22 tests) with a virtual clock and an in-memory link between a
+  gateway (peripheral) driver and a companion (central) driver: both reach READY through NV1 with
+  capabilities exchanged and the session flagged unauthenticated; Ping/Pong and app envelopes;
+  BULK bodies refused per message; radio loss → reconnect → a fresh session; user disconnect from
+  either side; six attempts then exhaustion while the gateway keeps advertising; discovery timeouts;
+  a stale loss from an older connection ignored; revoke; and, against a scripted raw peer, Hello
+  first, the agreed send limit enforced locally, NV1 rejection → Close(PROTOCOL_ERROR), Ready or an
+  app message before Hello / Ready, an EV1 session mismatch, the negotiate timeout, a per-message
+  EV1 rejection after READY ignored, a malformed record after READY, and a failed handshake.
 
 ## 8. LT1 — link test (diagnostics only)
 

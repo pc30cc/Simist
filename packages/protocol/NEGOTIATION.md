@@ -19,6 +19,9 @@ Session states (spec §12): `AUTHENTICATING → NEGOTIATING → READY`.
 4. On `AGREED` the side sends `Capabilities`, then `Ready`. On `REJECTED` it sends
    `Close(CLOSE_REASON_PROTOCOL_ERROR)`, shows the update instruction for the reason, and does not
    retry with the same peer until either app version changes.
+5. The session is READY once this side has sent its `Ready` and received the peer's. `Capabilities`
+   or `Ready` received before the peer `Hello`, or any other message before READY, is a protocol
+   failure handled like `REJECTED`. `LinkDriver` implements these steps (LINK.md section 5.1).
 
 ## 2. Inputs
 
