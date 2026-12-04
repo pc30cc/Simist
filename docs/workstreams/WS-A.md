@@ -73,7 +73,14 @@ Not run: `scripts/mutation-smoke.sh` (no mutants were added for MF1 yet; open it
 
 ## 4. CI
 
-Recorded below by run id as it completes; the iOS simulator job is the only compile of `App/SimCompanion/Audio/**`.
+The iOS simulator job is the only compile of `App/SimCompanion/Audio/**` (BUILD_VERIFIED there, never run).
+
+| Run | Head | Result |
+|---|---|---|
+| 47420005507 | 48fba98 | Android job success; the rest cancelled by the next push (concurrency group) |
+| 47421190191 | a0e824d | cancelled by the next push |
+| 47421423377 | 2b99601 | **success**: host tests, Android build/tests/lint, iOS xcframework + Swift tests on macOS (226 tests) + simulator build. The iOS log showed two warnings in my code: `allowBluetooth` deprecated (renamed `allowBluetoothHFP`) and a captured `self` in the configuration-change observer; both fixed in a420f6e |
+| 47422976237 | a420f6e | **success** on all three jobs; no warning or error from `Audio/` or `SimCompanionMedia` in the iOS log |
 
 ## 5. Open questions for the coordinator
 
