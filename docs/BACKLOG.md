@@ -24,7 +24,7 @@ As of 2026-12-04 (native builds, first device runs, LAB-001 H1, NV1; TEST_RESULT
 | C04 | iOS lifecycle experiment | B04, C02 (+C03) | iOS app | not started | — | no | TN3115 rules recorded (S05) |
 | C05 | Feasibility decision | C01–C04 | owner + lead | not started | — | no | |
 | D01–D05 | Reliability | see §35 | — | not started | — | no | blocked by B/C |
-| E01–E03 | UX, l10n, security review | see §35 | — | not started | — | no | final UI forbidden until C05 |
+| E01–E03 | UX, l10n, security review | see §35 | — | not started | — | no | final UI forbidden until C05; owner's design and feature request recorded (D17, section below) |
 | F01–F07 | Commerce/backend/website | G2+G3+G4 | — | **forbidden** (spec §07) | — | no | |
 | G01–G03, H01 | Release/pilot/ops | see §35 | — | not started | — | no | |
 
@@ -58,6 +58,52 @@ marked (device) need the phones.
 5. **C01 SMS:** read, observe and send through the system provider, with the operation journal (spec §13). Device
    verification after a SIM.
 6. **Repository privacy scan:** fail on phone-number-like strings, serials, UDIDs and team ids in tracked files.
+
+## Product design and features (D17, owner request 2026-12-04; after the core, not started)
+The owner sent 24 screenshots of another companion app as the reference for the look and for the features and
+languages wanted, to be built **after the core is complete** (B02/B03 link and pairing, C01 SMS, C02 calls, and their
+gates). Our own design, names, icons, sounds and text: nothing of that app's name, artwork, branding or wording is
+copied (CLAUDE.md). The screenshots are not stored in the repository. Each feature gets a feasibility check before it
+is promised (several touch platform limits), and calling features stay under G2/G2-MEDIA.
+
+- **Look (both apps).** Dark background with a deep navy-to-violet gradient; rounded translucent cards; a primary
+  button with an indigo-to-violet gradient and a soft glow; colourful rounded icon tiles in lists; a floating
+  pill-shaped tab bar (Calls, Contacts, Messages, Settings) with a separate round keypad button; large bold titles;
+  a step indicator ("Step 1 of 2"). iOS: SwiftUI with the current system materials (Liquid Glass on iOS 26+);
+  Android: Compose, Material 3 with a matching custom theme. Portrait only (done, 8dec43f). RTL layouts for Arabic,
+  Persian and Urdu.
+- **Languages (settings list in the screenshots).** English, Arabic (Egypt), Simplified Chinese, Bahasa Indonesia,
+  Persian, Turkish, Urdu. Today: English and Persian (development UI). The owner may send more.
+- **Setup.** Step 1: pair (instructions, Scan, QR only, no code to compare: D16). Step 2: copy data from the Android
+  phone (contacts, call history, messages; each switchable; over the encrypted link, kept only in the app, never on
+  a server; can be turned off or deleted later); progress per item. A result screen with the Android phone's name,
+  model and OS (needs a device label in the authenticated Hello, ADR-0007 decision 8). "Trouble pairing? Share log".
+- **Sample phone (demo mode).** The whole app with synthetic sample data and a banner "sample data" with Leave; a
+  sample incoming call and sample files from Settings. Useful for App Review and for trying the app without a phone.
+- **Guided tour.** About ten steps over the tabs and the main settings, with Skip and Next.
+- **Calls.** Recents from the Android phone (missed in red, info button, search, filter); tap to call back; swipe
+  to call or text; long press for more. **Keypad** with the SIM/carrier picker; calls go out on the Android SIM.
+- **Contacts.** The Android phone's contacts on the iPhone, A–Z index, my card, add contact.
+- **Messages.** SMS threads of the SIM (read, send, unread badge, edit, filter, compose); delivery reports;
+  the one-time code of a text shown on its notification.
+- **Settings: the Android phone.** A card with its name, model, OS, "Connected · Encrypted", link animation,
+  battery and carrier; connection status and call-audio readiness; keep the Android screen off during calls; ring
+  the Android phone to find it (even on silent); pair with another phone; forget this phone.
+- **SIM cards.** Show the line name; default SIM for calls and for messages; show the SIM on incoming calls; a
+  ringtone per SIM.
+- **Hotspot.** Turn on the Android phone's hotspot from the iPhone, which joins it by itself; it turns off after
+  ten minutes away. Feasibility: a normal app cannot switch the system hotspot on recent Android versions (only a
+  local-only hotspot): to be checked.
+- **Photos and files.** Move them between the phones over Wi-Fi (same network); calls stay on Bluetooth.
+- **Copied data.** Turn copying of contacts, calls and messages on or off; delete the copies.
+- **General.** Language; app lock (passcode or Face ID; calls still ring while locked); show caller names; sound
+  effects; text tone (our own set of tones, plus the iPhone default); delivery reports.
+- **Alerts and shortcuts.** Phone getting far away (signal falls fast), out of reach (a minute after the link
+  drops), with or without sound and vibration, low battery, SIM without signal for a minute; also on an Apple Watch;
+  the Android phone's signal and battery in the Dynamic Island and on the lock screen (Live Activity).
+- **Use for calls and texts.** Guide the user to choose the app as the default calling and messaging app in the
+  iPhone's settings, where iOS offers it. Feasibility per iOS version and region: to be checked.
+- **Help and troubleshooting.** The tour, a full guide, connection tests; the app version.
 
 ## Blocked tasks and the exact unblocking input
 | Task | Blocker | Input needed |
