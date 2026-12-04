@@ -107,11 +107,15 @@ class LinkDriverTest {
         var authenticated: Boolean? = null
         val envelopes = mutableListOf<Envelope>()
         val diagnostics = mutableListOf<String>()
+        /** Pairing codes and READYs in call order: "code NNNNNN" / "ready". */
+        val readyAndCodes = mutableListOf<String>()
 
         override fun onStatus(state: LinkState, indication: LinkIndication?) { states += state; indications += indication }
         override fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {
             ready = agreed; readyCount++; this.peerCapabilities = peerCapabilities; this.authenticated = authenticated
+            readyAndCodes += "ready"
         }
+        override fun onPairingCode(code: String) { readyAndCodes += "code $code" }
         override fun onEnvelope(envelope: Envelope) { envelopes += envelope }
         override fun onDiagnostic(line: String) { diagnostics += line }
     }
@@ -859,6 +863,10 @@ class LinkDriverTest {
         assertTrue(co.modes.size >= 2 && co.modes.all { it == NoiseMode.PAIRING }, "it pairs again, never RECONNECT: ${co.modes}")
         assertFalse(co.pinned)
         assertTrue(co.confirmations.isEmpty() && gw.confirmations.isEmpty())
+        // Its finished handshake has a code, but no code is logged or given to the app before key confirmation
+        // (device run on d2b9f07, P5: the companion logged codes of handshakes the gateway had refused).
+        assertFalse(w.coRec.diagnostics.any { it.startsWith("pairing confirmation code") }, "${w.coRec.diagnostics}")
+        assertTrue(w.coRec.readyAndCodes.isEmpty() && w.gwRec.readyAndCodes.isEmpty())
 
         // With the right PSK it pairs, pins once the gateway's first record opens, and reconnects with RECONNECT.
         co.psk = 0
@@ -869,6 +877,8 @@ class LinkDriverTest {
         assertEquals(LinkState.READY, w.gateway.state)
         assertTrue(co.pinned)
         assertEquals(listOf("PAIRING initiator"), co.confirmations)
+        val coCodes = w.coRec.diagnostics.filter { it.startsWith("pairing confirmation code ") }
+        assertTrue(coCodes.size == 1 && coCodes == w.gwRec.diagnostics.filter { it.startsWith("pairing confirmation code ") }, "$coCodes")
         w.radioLoss()
         w.advance(30_000)
         assertEquals(LinkState.READY, w.companion.state)
@@ -987,10 +997,16 @@ class LinkDriverTest {
         val coCodes = w.coRec.diagnostics.filter { it.startsWith("pairing confirmation code ") }
         val gwCodes = w.gwRec.diagnostics.filter { it.startsWith("pairing confirmation code ") }
         assertTrue(coCodes.size == 1 && coCodes == gwCodes, "$coCodes $gwCodes")
+        val code = coCodes.single().removePrefix("pairing confirmation code ")
+        // The app gets the code once, just before READY, on both sides.
+        assertEquals(listOf("code $code", "ready"), w.coRec.readyAndCodes)
+        assertEquals(listOf("code $code", "ready"), w.gwRec.readyAndCodes)
         w.radioLoss()
         w.advance(30_000)
         assertEquals(2, w.coRec.readyCount)
         assertEquals(1, w.coRec.diagnostics.count { it.startsWith("pairing confirmation code ") })
+        assertEquals(listOf("code $code", "ready", "ready"), w.coRec.readyAndCodes, "a RECONNECT has no code")
+        assertEquals(listOf("code $code", "ready", "ready"), w.gwRec.readyAndCodes)
     }
 
     @Test

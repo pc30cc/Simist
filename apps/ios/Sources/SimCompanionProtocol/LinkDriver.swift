@@ -132,9 +132,13 @@ public protocol LinkDriverListener: AnyObject {
     func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool)
     func linkEnvelope(_ envelope: SCv1_Envelope)
     func linkDiagnostic(_ line: String)
+    /// A PAIRING session reached READY: both sides have finished key confirmation. `code` is its confirmation code
+    /// (PAIRING.md section 6) for the app's pairing flow. Called once per such session, just before `linkReady`.
+    func linkPairingCode(_ code: String)
 }
 
 public extension LinkDriverListener {
+    func linkPairingCode(_ code: String) {}
     func linkStatus(_ state: LinkState, indication: LinkIndication?) {}
     func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool) {}
     func linkEnvelope(_ envelope: SCv1_Envelope) {}
@@ -181,6 +185,8 @@ public final class LinkDriver {
     private var inHandshakeRecord = false
     private var syncResult: HandshakeResult?
     private var session: SecureSession?
+    /// The confirmation code of the session being negotiated, reported once at READY.
+    private var pendingCode: String?
     private var receiver: EnvelopeReceiver?
     private var sessionStartMs: Int64 = 0
     private var outSequence: UInt64 = 0
@@ -456,8 +462,8 @@ public final class LinkDriver {
         switch result {
         case .success(let s):
             session = s
+            pendingCode = s.confirmationCode
             if !s.authenticated { diag("session is UNAUTHENTICATED (development build)") }
-            if let code = s.confirmationCode { diag("pairing confirmation code \(code)") }
             feed(.authenticated, epoch)
         case .failure(let reason):
             diag("handshake failed: \(reason)")
@@ -496,6 +502,13 @@ public final class LinkDriver {
         guard let a = agreed else { return }
         lastReceivedMs = clock.nowMs()
         armLiveness()
+        if let code = pendingCode {
+            // Logged here, not at the handshake's end: the initiator finishes XKpsk3 before the responder has
+            // accepted message 3, so its code means nothing until the peer's first record opened (device run P5).
+            pendingCode = nil
+            diag("pairing confirmation code \(code)")
+            listener?.linkPairingCode(code)
+        }
         listener?.linkReady(
             .agreed(major: a.major, minor: a.minor, sendMaxRecordBytes: a.sendMax, receiveMaxRecordBytes: a.receiveMax),
             peerCapabilities: peerCapabilities, authenticated: session?.authenticated == true)

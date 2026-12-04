@@ -163,6 +163,12 @@ class LinkDriver(
     interface Listener {
         fun onStatus(state: LinkState, indication: LinkIndication?) {}
         fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {}
+
+        /**
+         * A PAIRING session reached READY: both sides have finished key confirmation. [code] is its confirmation code
+         * (PAIRING.md section 6) for the app's pairing flow. Called once per such session, just before [onReady].
+         */
+        fun onPairingCode(code: String) {}
         fun onEnvelope(envelope: Envelope) {}
         fun onDiagnostic(line: String) {}
     }
@@ -196,6 +202,9 @@ class LinkDriver(
     private var inHandshakeRecord = false
     private var syncResult: HandshakeResult? = null
     private var session: SecureSession? = null
+
+    /** The confirmation code of the session being negotiated, reported once at READY. */
+    private var pendingCode: String? = null
     private var receiver: EnvelopeReceiver? = null
     private var sessionStartMs = 0L
     private var outSequence = 0L
@@ -426,8 +435,8 @@ class LinkDriver(
         when (result) {
             is HandshakeResult.Success -> {
                 session = result.session
+                pendingCode = result.session.confirmationCode
                 if (!result.session.authenticated) diag("session is UNAUTHENTICATED (development build)")
-                result.session.confirmationCode?.let { diag("pairing confirmation code $it") }
                 feed(LinkEvent.Authenticated, epoch)
             }
             is HandshakeResult.Failure -> {
@@ -462,6 +471,13 @@ class LinkDriver(
         val a = agreed ?: return
         lastReceivedMs = clock.nowMs()
         armLiveness()
+        pendingCode?.let {
+            // Logged here, not at the handshake's end: the initiator finishes XKpsk3 before the responder has
+            // accepted message 3, so its code means nothing until the peer's first record opened (device run P5).
+            pendingCode = null
+            diag("pairing confirmation code $it")
+            listener.onPairingCode(it)
+        }
         listener.onReady(a, peerCapabilities, session?.authenticated == true)
     }
 

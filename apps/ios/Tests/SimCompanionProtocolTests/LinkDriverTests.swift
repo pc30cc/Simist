@@ -106,6 +106,8 @@ private final class Recorder: LinkDriverListener {
     var authenticated: Bool?
     var envelopes: [SCv1_Envelope] = []
     var diagnostics: [String] = []
+    /// Pairing codes and READYs in call order: "code NNNNNN" / "ready".
+    var readyAndCodes: [String] = []
 
     func linkStatus(_ state: LinkState, indication: LinkIndication?) {
         states.append(state)
@@ -116,7 +118,9 @@ private final class Recorder: LinkDriverListener {
         readyCount += 1
         self.peerCapabilities = peerCapabilities
         self.authenticated = authenticated
+        readyAndCodes.append("ready")
     }
+    func linkPairingCode(_ code: String) { readyAndCodes.append("code \(code)") }
     func linkEnvelope(_ envelope: SCv1_Envelope) { envelopes.append(envelope) }
     func linkDiagnostic(_ line: String) { diagnostics.append(line) }
 }
@@ -844,6 +848,10 @@ struct NoiseLinkDriverTests {
         #expect(co.modes.count >= 2 && co.modes.allSatisfy { $0 == .pairing }, "it pairs again, never RECONNECT: \(co.modes)")
         #expect(!co.pinned)
         #expect(co.confirmations.isEmpty && gw.confirmations.isEmpty)
+        // Its finished handshake has a code, but no code is logged or given to the app before key confirmation
+        // (device run on d2b9f07, P5: the companion logged codes of handshakes the gateway had refused).
+        #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("pairing confirmation code") }, "\(w.coRec.diagnostics)")
+        #expect(w.coRec.readyAndCodes.isEmpty && w.gwRec.readyAndCodes.isEmpty)
 
         // With the right PSK it pairs, pins once the gateway's first record opens, and reconnects with RECONNECT.
         co.psk = 0
@@ -854,6 +862,8 @@ struct NoiseLinkDriverTests {
         #expect(w.gateway.state == .ready)
         #expect(co.pinned)
         #expect(co.confirmations == ["PAIRING initiator"])
+        let coCodes = w.coRec.diagnostics.filter { $0.hasPrefix("pairing confirmation code ") }
+        #expect(coCodes.count == 1 && coCodes == w.gwRec.diagnostics.filter { $0.hasPrefix("pairing confirmation code ") }, "\(coCodes)")
         w.radioLoss()
         w.advance(30_000)
         #expect(w.companion.state == .ready)
@@ -968,10 +978,16 @@ struct NoiseLinkDriverTests {
         let coCodes = w.coRec.diagnostics.filter { $0.hasPrefix("pairing confirmation code ") }
         let gwCodes = w.gwRec.diagnostics.filter { $0.hasPrefix("pairing confirmation code ") }
         #expect(coCodes.count == 1 && coCodes == gwCodes, "\(coCodes) \(gwCodes)")
+        let code = String(coCodes.first?.dropFirst("pairing confirmation code ".count) ?? "")
+        // The app gets the code once, just before READY, on both sides.
+        #expect(w.coRec.readyAndCodes == ["code \(code)", "ready"])
+        #expect(w.gwRec.readyAndCodes == ["code \(code)", "ready"])
         w.radioLoss()
         w.advance(30_000)
         #expect(w.coRec.readyCount == 2)
         #expect(w.coRec.diagnostics.filter { $0.hasPrefix("pairing confirmation code ") }.count == 1)
+        #expect(w.coRec.readyAndCodes == ["code \(code)", "ready", "ready"], "a RECONNECT has no code")
+        #expect(w.gwRec.readyAndCodes == ["code \(code)", "ready", "ready"])
     }
 
     @Test func aReconnectRunsTheReconnectHandshake() {
