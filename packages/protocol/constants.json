@@ -4,7 +4,7 @@
   "protocol": {
     "min_supported_major": 1,
     "major": 1,
-    "minor": 0
+    "minor": 1
   },
   "negotiation_rejections": [
     "INVALID_LOCAL_OFFER",

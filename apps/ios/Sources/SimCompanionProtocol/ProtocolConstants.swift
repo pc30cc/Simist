@@ -5,7 +5,7 @@ public enum ProtocolVersion {
     /// Lowest major this build implements (NEGOTIATION.md §3, policy C1).
     public static let minSupportedMajor = 1
     public static let major = 1
-    public static let minor = 0
+    public static let minor = 1
 }
 
 public enum ProtocolLimits {

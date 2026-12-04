@@ -12,27 +12,27 @@
     "role": 1,
     "min_protocol_major": 1,
     "max_protocol_major": 1,
-    "max_protocol_minor": 0,
+    "max_protocol_minor": 1,
     "max_record_bytes": 66560
    },
    "peer": {
     "role": 2,
     "min_protocol_major": 1,
     "max_protocol_major": 1,
-    "max_protocol_minor": 0,
+    "max_protocol_minor": 1,
     "max_record_bytes": 66560
    },
    "expect": {
     "result": "AGREED",
     "major": 1,
-    "minor": 0,
+    "minor": 1,
     "send_max_record_bytes": 66560,
     "receive_max_record_bytes": 66560
    },
    "expect_swapped": {
     "result": "AGREED",
     "major": 1,
-    "minor": 0,
+    "minor": 1,
     "send_max_record_bytes": 66560,
     "receive_max_record_bytes": 66560
    }

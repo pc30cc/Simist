@@ -270,7 +270,9 @@ struct LinkDriverTests {
         let path: [LinkState] = [.discovering, .connecting, .authenticating, .negotiating, .ready]
         #expect(w.coRec.states == path)
         #expect(w.gwRec.states == path)
-        #expect(w.coRec.ready == .agreed(major: 1, minor: 0, sendMaxRecordBytes: UInt32(ProtocolLimits.maxRecordBytes),
+        // Both builds advertise minor 1 (the catalogue, MESSAGES.md; WS-C wired both apps).
+        #expect(ProtocolVersion.minor == 1)
+        #expect(w.coRec.ready == .agreed(major: 1, minor: 1, sendMaxRecordBytes: UInt32(ProtocolLimits.maxRecordBytes),
                                          receiveMaxRecordBytes: UInt32(ProtocolLimits.maxRecordBytes)))
         #expect(w.coRec.peerCapabilities == w.gwCaps)
         #expect(w.coRec.authenticated == false, "DevelopmentNoAuthentication is never an authenticated session")

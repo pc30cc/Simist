@@ -8,7 +8,7 @@ object ProtocolVersion {
     /** Lowest major this build implements (NEGOTIATION.md §3, policy C1). */
     const val MIN_SUPPORTED_MAJOR: Int = 1
     const val MAJOR: Int = 1
-    const val MINOR: Int = 0
+    const val MINOR: Int = 1
 }
 
 object ProtocolLimits {
