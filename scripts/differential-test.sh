@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Differential test of EV1 envelopes across independent protobuf implementations
+# Differential test of EV1 envelopes and the catalogue bodies (MESSAGES.md) across independent protobuf implementations
 # (packages/test-vectors/differential/README.md):
 #   producers: fixture bytes (hand codec), official Python runtime, Kotlin (protobuf-javalite),
 #              Swift (swift-protobuf)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Differential harness for EV1 envelopes (see README.md in this directory).
+"""Differential harness for EV1 envelopes and the catalogue bodies (see README.md in this directory).
 
 Subcommands (all paths explicit; run by scripts/differential-test.sh):
   corpus  <out.json>                         build the shared corpus from envelope-v1.json
@@ -24,7 +24,8 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent / "generator"))
 import gen_envelope_vectors as ref  # noqa: E402  (hand-written reference: SF1 + EV1 validator)
 
-VECTORS = ROOT / "packages/test-vectors/envelope/envelope-v1.json"
+VECTORS = [ROOT / "packages/test-vectors/envelope/envelope-v1.json",
+           ROOT / "packages/test-vectors/catalogue/catalogue-v1.json"]
 PRODUCERS = ["fixture", "python", "kotlin", "swift"]
 CONSUMERS = ["python", "kotlin", "swift"]
 
@@ -46,7 +47,7 @@ def build_corpus() -> dict:
     re-encoded (undecodable payload, or unknown fields that matter, e.g. size padding), so
     only the original fixture bytes are checked for it."""
     messages = []
-    for c in load(VECTORS)["cases"]:
+    for c in [c for v in VECTORS for c in load(v)["cases"]]:
         step = c["steps"][0]
         payload = bytes.fromhex(step["payload_hex"])
         try:
@@ -66,8 +67,10 @@ def build_corpus() -> dict:
                         "arrival_channel": step["arrival_channel"]},
             "expect": expect,
         })
+    names = [m["name"] for m in messages]
+    assert len(names) == len(set(names)), "case names must be unique across vector files"
     return {"format": "simcompanion-differential-corpus", "format_version": 1,
-            "source": "packages/test-vectors/envelope/envelope-v1.json", "messages": messages}
+            "source": [str(v.relative_to(ROOT)) for v in VECTORS], "messages": messages}
 
 
 # --------------------------------------------------------- official runtime
@@ -79,6 +82,72 @@ def pb():
     sys.path.insert(0, gen)
     from simcompanion.v1 import envelope_pb2  # type: ignore
     return envelope_pb2
+
+
+def _fd():
+    from google.protobuf.descriptor import FieldDescriptor
+    return FieldDescriptor
+
+
+def _repeated(f) -> bool:
+    # protobuf >= 6 has `is_repeated` (and no `label`); older runtimes only `label`.
+    r = getattr(f, "is_repeated", None)
+    return r if r is not None else f.label == _fd().LABEL_REPEATED
+
+
+def _scalar_to_sf(f, v):
+    FD = _fd()
+    if f.type == FD.TYPE_UINT64:
+        return str(v)
+    if f.type == FD.TYPE_BYTES:
+        return v.hex()
+    return v  # uint32, bool, string, enum (raw integer, unknown values kept)
+
+
+def _scalar_from_sf(f, v):
+    FD = _fd()
+    if f.type == FD.TYPE_UINT64:
+        return int(v)
+    if f.type == FD.TYPE_BYTES:
+        return bytes.fromhex(v)
+    return v
+
+
+def generic_semantic(msg) -> dict:
+    """Catalogue message -> SF1 through the official runtime's descriptors (independent of the
+    hand codec's tables and of the generated Kotlin/Swift mappers)."""
+    FD = _fd()
+    out = {}
+    for f in msg.DESCRIPTOR.fields:
+        v = getattr(msg, f.name)
+        if _repeated(f):
+            out[f.name] = ([generic_semantic(x) for x in v] if f.type == FD.TYPE_MESSAGE
+                           else [_scalar_to_sf(f, x) for x in v])
+        elif f.type == FD.TYPE_MESSAGE or f.has_presence:
+            out[f.name] = ((generic_semantic(v) if f.type == FD.TYPE_MESSAGE else _scalar_to_sf(f, v))
+                           if msg.HasField(f.name) else None)
+        else:
+            out[f.name] = _scalar_to_sf(f, v)
+    return out
+
+
+def generic_from_semantic(msg, sf: dict) -> None:
+    FD = _fd()
+    msg.SetInParent()
+    for f in msg.DESCRIPTOR.fields:
+        v = sf[f.name]
+        if _repeated(f):
+            if f.type == FD.TYPE_MESSAGE:
+                for x in v:
+                    generic_from_semantic(getattr(msg, f.name).add(), x)
+            else:
+                getattr(msg, f.name).extend(_scalar_from_sf(f, x) for x in v)
+        elif v is None:
+            continue
+        elif f.type == FD.TYPE_MESSAGE:
+            generic_from_semantic(getattr(msg, f.name), v)
+        else:
+            setattr(msg, f.name, _scalar_from_sf(f, v))
 
 
 def official_semantic(m) -> dict:
@@ -112,7 +181,16 @@ def official_semantic(m) -> dict:
         fields = {"battery_percent": d.battery_percent if d.HasField("battery_percent") else None,
                   "charging": d.charging if d.HasField("charging") else None,
                   "sims": [{"sim_ref": s.sim_ref.hex(), "user_label": s.user_label,
-                            "service_state": s.service_state} for s in d.sims]}
+                            "service_state": s.service_state,
+                            "slot_index": s.slot_index if s.HasField("slot_index") else None,
+                            "carrier_name": s.carrier_name,
+                            "signal_level": s.signal_level if s.HasField("signal_level") else None,
+                            "roaming": s.roaming, "default_for_calls": s.default_for_calls,
+                            "default_for_sms": s.default_for_sms} for s in d.sims],
+                  "roles_held": list(d.roles_held), "features": list(d.features),
+                  "revision": str(d.revision)}
+    elif body is not None:
+        fields = generic_semantic(getattr(m, body))
     return {
         "protocol_major": m.protocol_major, "protocol_minor": m.protocol_minor,
         "message_id": m.message_id.hex(), "correlation_id": m.correlation_id.hex(),
@@ -174,6 +252,17 @@ def official_from_semantic(p, s: dict):
         for s2 in f["sims"]:
             x = d.sims.add()
             x.sim_ref, x.user_label, x.service_state = bytes.fromhex(s2["sim_ref"]), s2["user_label"], s2["service_state"]
+            if s2["slot_index"] is not None:
+                x.slot_index = s2["slot_index"]
+            if s2["signal_level"] is not None:
+                x.signal_level = s2["signal_level"]
+            x.carrier_name, x.roaming = s2["carrier_name"], s2["roaming"]
+            x.default_for_calls, x.default_for_sms = s2["default_for_calls"], s2["default_for_sms"]
+        d.roles_held.extend(f["roles_held"])
+        d.features.extend(f["features"])
+        d.revision = int(f["revision"])
+    elif t in ref.CATALOGUE_BODIES:
+        generic_from_semantic(getattr(m, t), f)
     else:
         raise ValueError(t)
     return m
