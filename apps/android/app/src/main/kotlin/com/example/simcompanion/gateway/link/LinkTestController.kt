@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
+import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.BuildConfig
+import com.example.simcompanion.gateway.PlatformFactsCollector
 import com.example.simcompanion.protocol.LinkEchoResponder
 import com.example.simcompanion.protocol.LinkIndication
 import com.example.simcompanion.protocol.LinkState
@@ -108,7 +110,11 @@ class LinkTestController private constructor(private val context: Context) {
             val tr = GattServerTransport(context, h, listener, autoAdvertise = mode == Mode.ECHO)
             transport = tr
             if (mode == Mode.SESSION) {
-                session = GatewayLinkSession(h, tr, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", sessionEvents)
+                session = GatewayLinkSession(
+                    h, tr, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    capabilities = { LocalCapabilityReports.build(AndroidCapabilityEvaluator.evaluate(PlatformFactsCollector(context).collect())) },
+                    events = sessionEvents,
+                )
             }
             if (!tr.start(discoveryInfo())) {
                 set { it.copy(phase = Phase.FAILED) }

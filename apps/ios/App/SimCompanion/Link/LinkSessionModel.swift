@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import os
+import SimCompanionCore
 import SimCompanionProtocol
 import UIKit
 
@@ -8,13 +9,13 @@ import UIKit
 /// may enter the main actor with `MainActor.assumeIsolated`.
 private final class DriverEvents: LinkDriverListener {
     var status: ((LinkState, LinkIndication?) -> Void)?
-    var ready: ((NegotiationOutcome, Bool) -> Void)?
+    var ready: ((NegotiationOutcome, [SCv1_CapabilityReport], Bool) -> Void)?
     var envelope: ((SCv1_Envelope) -> Void)?
     var line: ((String) -> Void)?
 
     func linkStatus(_ state: LinkState, indication: LinkIndication?) { status?(state, indication) }
     func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool) {
-        ready?(agreed, authenticated)
+        ready?(agreed, peerCapabilities, authenticated)
     }
     func linkEnvelope(_ envelope: SCv1_Envelope) { self.envelope?(envelope) }
     func linkDiagnostic(_ line: String) { self.line?(line) }
@@ -38,6 +39,9 @@ final class LinkSessionModel {
     private(set) var pongs = 0
     private(set) var lastRttMs: Double?
     private(set) var log: [String] = []
+    /// The gateway's capability reports from the last READY: what its local checks found, sent over an
+    /// unauthenticated development session. Never proof that a feature works.
+    private(set) var peerCapabilities: [CapabilityReports.Entry] = []
 
     static let pingInterval: Duration = .seconds(5)
 
@@ -55,7 +59,7 @@ final class LinkSessionModel {
 
     init() {
         events.status = { [weak self] s, i in MainActor.assumeIsolated { self?.status(s, i) } }
-        events.ready = { [weak self] a, auth in MainActor.assumeIsolated { self?.ready(a, auth) } }
+        events.ready = { [weak self] a, caps, auth in MainActor.assumeIsolated { self?.ready(a, caps, auth) } }
         events.envelope = { [weak self] e in MainActor.assumeIsolated { self?.envelope(e) } }
         events.line = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
     }
@@ -75,7 +79,7 @@ final class LinkSessionModel {
         let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
         let driver = LinkDriver(localRole: .iosCompanion, port: port, clock: MainQueueLinkClock(),
                                 authenticator: DevelopmentNoAuthentication(), appVersion: "\(version) (\(build))",
-                                listener: events)
+                                capabilities: { Self.localReports() }, listener: events)
         port.driver = driver
         port.onLine = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
         self.port = port
@@ -128,8 +132,12 @@ final class LinkSessionModel {
         }
     }
 
-    private func ready(_ a: NegotiationOutcome, _ authenticated: Bool) {
+    private func ready(_ a: NegotiationOutcome, _ caps: [SCv1_CapabilityReport], _ authenticated: Bool) {
         readySessions += 1
+        peerCapabilities = caps.map(CapabilityReports.read)
+        note("LK1 peer capabilities \(CapabilityReports.summary(caps)): " + peerCapabilities.map { e in
+            CapabilityReports.idName(e.id) + "=" + e.state + (e.prerequisites.isEmpty ? "" : "[" + e.prerequisites.joined(separator: ",") + "]")
+        }.joined(separator: " "))
         restartsWithoutReady = 0
         guard case let .agreed(major, minor, sendMax, _) = a else { return }
         let auth = authenticated ? "authenticated" : "UNAUTHENTICATED"
@@ -157,6 +165,16 @@ final class LinkSessionModel {
         let sorted = rtts.sorted()
         let median = sorted[sorted.count / 2]
         note(String(format: "LK1 PONG n=%d rtt=%.1f ms median=%.1f ms session=%d", pongs, ms, median, readySessions))
+    }
+
+    /// This iPhone's evaluator results as the reports it sends in `Capabilities` (NEGOTIATION.md step 4).
+    /// Raw values are the wire numbers; rows the gateway owns (not applicable here) are left out.
+    nonisolated static func localReports() -> [SCv1_CapabilityReport] {
+        CapabilityReports.build(
+            IOSCapabilityEvaluator.evaluate(PlatformFactsProvider.collect())
+                .filter { $0.state != .notApplicableOnThisDevice }
+                .map { CapabilityReports.Entry(id: $0.id.rawValue, state: $0.state.rawValue, prerequisites: $0.findings) }
+        )
     }
 
     // MARK: Pings

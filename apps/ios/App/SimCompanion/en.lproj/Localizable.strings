@@ -31,3 +31,4 @@
 "linksession.agreed" = "Agreed protocol";
 "linksession.pings" = "Pings answered";
 "linksession.rtt" = "Last round trip";
+"linksession.section.peer" = "Android phone's report (unauthenticated, nothing tested)";

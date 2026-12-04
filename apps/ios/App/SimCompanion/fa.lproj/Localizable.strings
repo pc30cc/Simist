@@ -31,3 +31,4 @@
 "linksession.agreed" = "پروتکل توافق‌شده";
 "linksession.pings" = "پینگ‌های پاسخ‌گرفته";
 "linksession.rtt" = "آخرین رفت‌وبرگشت";
+"linksession.section.peer" = "گزارش گوشی اندروید (بدون احراز هویت، هیچ‌کدام آزمایش نشده)";

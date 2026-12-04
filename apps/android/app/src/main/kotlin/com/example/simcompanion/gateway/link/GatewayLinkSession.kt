@@ -2,6 +2,7 @@ package com.example.simcompanion.gateway.link
 
 import android.os.Handler
 import android.os.SystemClock
+import com.example.simcompanion.protocol.CapabilityReports
 import com.example.simcompanion.protocol.DevelopmentNoAuthentication
 import com.example.simcompanion.protocol.LinkClock
 import com.example.simcompanion.protocol.LinkDriver
@@ -40,6 +41,7 @@ class GatewayLinkSession(
     handler: Handler,
     private val server: GattServerTransport,
     appVersion: String,
+    capabilities: () -> List<CapabilityReport>,
     private val events: Events,
 ) {
     interface Events {
@@ -68,12 +70,16 @@ class GatewayLinkSession(
         clock = HandlerLinkClock(handler),
         authenticator = DevelopmentNoAuthentication,
         appVersion = appVersion,
-        capabilities = { emptyList() },
+        capabilities = {
+            capabilities().also { events.onLine("LK1 local capabilities ${CapabilityReports.summary(it)}") }
+        },
         restartDiscoveryWhenIdle = true,
         listener = object : LinkDriver.Listener {
             override fun onStatus(state: LinkState, indication: LinkIndication?) = events.onStatus(state, indication)
-            override fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) =
+            override fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {
+                events.onLine("LK1 peer capabilities ${CapabilityReports.summary(peerCapabilities)}: ${LocalCapabilityReports.describe(peerCapabilities)}")
                 events.onReady(agreed.major, agreed.minor, agreed.sendMaxRecordBytes, authenticated)
+            }
             override fun onEnvelope(envelope: Envelope) = events.onLine("LK1 envelope ${envelope.bodyCase} seq=${envelope.sequence}")
             override fun onDiagnostic(line: String) = events.onLine("LK1 $line")
         },

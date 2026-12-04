@@ -1,3 +1,4 @@
+import SimCompanionProtocol
 import SwiftUI
 
 /// Development-only LK1 session (companion side). States are text, never colour-only; the notice
@@ -30,6 +31,24 @@ struct LinkSessionView: View {
                     LabeledContent("linksession.agreed", value: model.agreed ?? "–")
                     LabeledContent("linksession.pings", value: "\(model.pongs)/\(model.pingsSent)")
                     LabeledContent("linksession.rtt", value: model.lastRttMs.map { String(format: "%.1f ms", $0) } ?? "–")
+                }
+                if !model.peerCapabilities.isEmpty {
+                    Section("linksession.section.peer") {
+                        ForEach(model.peerCapabilities, id: \.id) { e in
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(verbatim: CapabilityReports.idName(e.id).lowercased())
+                                    Spacer()
+                                    Text(LocalizedStringKey("state.\(e.state)")).font(.subheadline.weight(.semibold))
+                                }
+                                if !e.prerequisites.isEmpty {
+                                    Text(verbatim: e.prerequisites.joined(separator: "\n"))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
                 }
                 Section("linktest.section.log") {
                     ForEach(Array(model.log.reversed().enumerated()), id: \.offset) { _, line in
