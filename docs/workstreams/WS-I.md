@@ -257,3 +257,11 @@ ring for a call already up, DTMF key check, unknown outcome never "sent", no bla
 | 15 | `swift test --filter "SimCompanionPhoneTests\|CommandClientTests"` after `sinceMs` | work | first run 1 test failed (my test's `World` did not serve call-log sync); fixed the test → 84 tests passed |
 | 16 | `swift build` (whole package) | 5ed3c28 | complete, no warning |
 | 17 | key-parity script | 5ed3c28 | 167 keys in en and fa, equal sets, every used key defined (17 round-1 keys no longer used were removed) |
+| 18 | fresh clone at `e02bde5`, Swift scratch warmed, `scripts/mutation-smoke.sh --json …` | e02bde5 | **exit 3**: baseline kotlin/swift/vector suites pass; `app_suite` BLOCKED (no Android SDK in this container) → K35–K40 BLOCKED; **91/91 runnable mutations caught**, all reverted, incl. **S42–S48**; main working tree unchanged: true |
+| 19 | branch CI run 47421368811 | e02bde5 | **failure**: iOS simulator build: 2 errors in `RichText.swift` (main-actor-isolated static scheme constants used from `RichTextAction`); host tests: Maven Central **HTTP 429** (`kotlinx-serialization-json`, `junit-jupiter`), not the code; Android job success |
+| 20 | fix: the scheme constants `nonisolated` | 20953a7 | — |
+| 21 | branch CI run 47423114854 | **20953a7** | **success**, all three jobs: iOS simulator `** BUILD SUCCEEDED **` (Phone, InCall, RichText among the compiled files, no warning in Calls/, Messages/ or SimCompanionPhone), Swift on macOS **273 tests in 35 suites passed**; host tests: Swift Linux 273 passed, differential 4017 checks 0 failures; Android debug build, unit tests, lint success |
+
+Status after round 2: `SimCompanionPhone` (incl. adopted Tether helpers) and the `sinceMs` client API IMPLEMENTED,
+AUTOMATED_TEST_VERIFIED on the host (Linux and macOS CI); the App code IMPLEMENTED, BUILD_VERIFIED (CI simulator); never
+run. Nothing is DEVICE_VERIFIED.
