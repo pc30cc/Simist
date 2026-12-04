@@ -34,12 +34,15 @@ private final class FakeClock: LinkClock {
             let due = entries.filter { !$0.cancelled && $0.due <= end }
             guard let next = due.min(by: { ($0.due, $0.order) < ($1.due, $1.order) }) else { break }
             entries.removeAll { $0 === next }
-            now = next.due
+            now = max(now, next.due)   // an overdue timer (after jump) runs late, at the current time
             next.task()
             between()
         }
         now = end
     }
+
+    /// Time passes while nothing runs: the whole process was paused (SIGSTOP, suspension).
+    func jump(_ ms: Int64) { now += ms }
 }
 
 private final class Net {
@@ -352,6 +355,38 @@ struct LinkDriverTests {
         w.advance(60_000)
         #expect(w.companion.state == .ready)
         #expect(w.coRec.readyCount == 1)
+    }
+
+    @Test func aLateCheckAfterALocalPauseDoesNotDegradeWhileRecordsWait() {
+        // Device run TEST_RESULTS #87: the gateway's process was paused for 25 s; on resume its overdue
+        // liveness check ran before the companion's queued records and reported a silence that was its own.
+        let w = World.ready()
+        w.net.stalled = true
+        w.clock.jump(Int64(LinkPolicy.heartbeatSilenceMs + 10_000))
+        w.advance(0)   // the overdue checks run first, records still queued
+        #expect(w.gateway.state == .ready)
+        #expect(w.companion.state == .ready)
+        #expect(w.gwRec.diagnostics.contains { $0.hasPrefix("liveness check ran") })
+        w.net.stalled = false
+        w.settle()
+        w.advance(60_000)
+        #expect(w.gateway.state == .ready)
+        #expect(w.companion.state == .ready)
+        #expect(w.gwRec.readyCount == 1)
+        #expect(!w.gwRec.diagnostics.contains { $0.contains("link quality dropped") })
+        #expect(!w.coRec.diagnostics.contains { $0.contains("link quality dropped") })
+    }
+
+    @Test func aLateCheckStillCatchesADeadPeerAtTheNextCheck() {
+        let w = World.ready()
+        w.net.blackHole = true
+        w.clock.jump(Int64(LinkPolicy.heartbeatSilenceMs + 10_000))
+        w.advance(0)
+        #expect(w.companion.state == .ready)
+        w.advance(Int64(LinkPolicy.heartbeatIntervalMs))
+        #expect(w.companion.state == .degraded)
+        w.advance(Int64(LinkPolicy.degradedGraceMs))
+        #expect(w.companion.state == .reconnecting)
     }
 
     @Test func sendBeforeReadyIsRefused() {

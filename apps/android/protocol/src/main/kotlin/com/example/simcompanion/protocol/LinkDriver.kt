@@ -196,6 +196,7 @@ class LinkDriver(
     private var livenessTimer: LinkTimer? = null
     private var lastReceivedMs = 0L
     private var lastSentMs = 0L
+    private var livenessDueMs = 0L
     /** Message id of the driver's own probe Ping; its Pong is consumed here, not given to the app. */
     private var probeId: ByteString? = null
 
@@ -431,6 +432,7 @@ class LinkDriver(
     private fun armLiveness() {
         livenessTimer?.cancel()
         val epoch = machine.epoch
+        livenessDueMs = clock.nowMs() + LinkPolicy.HEARTBEAT_INTERVAL_MS
         livenessTimer = clock.schedule(LinkPolicy.HEARTBEAT_INTERVAL_MS.toLong()) {
             post { livenessTick(epoch) }
         }
@@ -445,7 +447,12 @@ class LinkDriver(
             }
         }
         val silent = now - lastReceivedMs
-        if (machine.state == LinkState.READY && silent >= LinkPolicy.HEARTBEAT_SILENCE_MS) {
+        val late = now - livenessDueMs
+        if (late > LinkPolicy.HEARTBEAT_INTERVAL_MS) {
+            // This process itself was paused (frozen app, suspended debugger, TEST_RESULTS #87): the peer's
+            // records may still be waiting in the queue behind this check, so silence is judged next time.
+            diag("liveness check ran $late ms late: this side was paused, silence is judged at the next check")
+        } else if (machine.state == LinkState.READY && silent >= LinkPolicy.HEARTBEAT_SILENCE_MS) {
             diag("no record for $silent ms: link quality dropped")
             feed(LinkEvent.QualityDropped, epoch)
             val id = ByteString.copyFrom(random.nextBytes(ProtocolLimits.MESSAGE_ID_BYTES))

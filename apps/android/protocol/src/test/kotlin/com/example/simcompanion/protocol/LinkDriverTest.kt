@@ -45,12 +45,15 @@ class LinkDriverTest {
                 val next = entries.filter { !it.cancelled && it.due <= end }
                     .minWithOrNull(compareBy<Entry>({ it.due }, { it.order })) ?: break
                 entries.remove(next)
-                now = next.due
+                now = maxOf(now, next.due) // an overdue timer (after jump) runs late, at the current time
                 next.task()
                 between()
             }
             now = end
         }
+
+        /** Time passes while nothing runs: the whole process was paused (SIGSTOP, freezer). */
+        fun jump(ms: Long) { now += ms }
     }
 
     // ---- In-memory link: units are delivered when the test pumps the network ----
@@ -340,6 +343,40 @@ class LinkDriverTest {
         w.advance(60_000)
         assertEquals(LinkState.READY, w.companion.state)
         assertEquals(1, w.coRec.readyCount)
+    }
+
+    @Test
+    fun aLateCheckAfterALocalPauseDoesNotDegradeWhileRecordsWait() {
+        // Device run TEST_RESULTS #87: the gateway's process was paused for 25 s; on resume its overdue
+        // liveness check ran before the companion's queued records and reported a silence that was its own.
+        val w = readyWorld()
+        w.net.stalled = true
+        w.clock.jump(LinkPolicy.HEARTBEAT_SILENCE_MS + 10_000L)
+        w.advance(0) // the overdue checks run first, records still queued
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertTrue(w.gwRec.diagnostics.any { it.startsWith("liveness check ran") })
+        w.net.stalled = false
+        w.settle()
+        w.advance(60_000)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(1, w.gwRec.readyCount)
+        assertFalse(w.gwRec.diagnostics.any { it.contains("link quality dropped") })
+        assertFalse(w.coRec.diagnostics.any { it.contains("link quality dropped") })
+    }
+
+    @Test
+    fun aLateCheckStillCatchesADeadPeerAtTheNextCheck() {
+        val w = readyWorld()
+        w.net.blackHole = true
+        w.clock.jump(LinkPolicy.HEARTBEAT_SILENCE_MS + 10_000L)
+        w.advance(0)
+        assertEquals(LinkState.READY, w.companion.state)
+        w.advance(LinkPolicy.HEARTBEAT_INTERVAL_MS.toLong())
+        assertEquals(LinkState.DEGRADED, w.companion.state)
+        w.advance(LinkPolicy.DEGRADED_GRACE_MS.toLong())
+        assertEquals(LinkState.RECONNECTING, w.companion.state)
     }
 
     @Test

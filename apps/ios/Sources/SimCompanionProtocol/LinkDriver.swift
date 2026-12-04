@@ -185,6 +185,7 @@ public final class LinkDriver {
     private var livenessTimer: LinkTimer?
     private var lastReceivedMs: Int64 = 0
     private var lastSentMs: Int64 = 0
+    private var livenessDueMs: Int64 = 0
     /// Message id of the driver's own probe Ping; its Pong is consumed here, not given to the app.
     private var probeID: Data?
 
@@ -462,6 +463,7 @@ public final class LinkDriver {
     private func armLiveness() {
         livenessTimer?.cancel()
         let epoch = machine.epoch
+        livenessDueMs = clock.nowMs() + Int64(LinkPolicy.heartbeatIntervalMs)
         livenessTimer = clock.schedule(afterMs: Int64(LinkPolicy.heartbeatIntervalMs)) { [weak self] in
             self?.post { [weak self] in self?.livenessTick(epoch) }
         }
@@ -478,7 +480,12 @@ public final class LinkDriver {
             }
         }
         let silent = now - lastReceivedMs
-        if machine.state == .ready && silent >= Int64(LinkPolicy.heartbeatSilenceMs) {
+        let late = now - livenessDueMs
+        if late > Int64(LinkPolicy.heartbeatIntervalMs) {
+            // This process itself was paused (suspended app, frozen process, TEST_RESULTS #87): the peer's
+            // records may still be waiting in the queue behind this check, so silence is judged next time.
+            diag("liveness check ran \(late) ms late: this side was paused, silence is judged at the next check")
+        } else if machine.state == .ready && silent >= Int64(LinkPolicy.heartbeatSilenceMs) {
             diag("no record for \(silent) ms: link quality dropped")
             feed(.qualityDropped, epoch)
             let id = Data(random.bytes(ProtocolLimits.messageIdBytes))
