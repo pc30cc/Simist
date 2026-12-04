@@ -1,0 +1,51 @@
+{
+  "evidence_id": "EV-B02-LK1N-2",
+  "requirement_ids": [
+    "B02",
+    "B03",
+    "B04",
+    "ADR-0005 items 4 and 7",
+    "LINK.md sections 5.1 and 5.2"
+  ],
+  "status": "PARTIAL: N1-N4 and N6 PASS; N5 PASS for its security outcome (a wrong PSK never gave a session) but exposed a defect: the companion pinned the gateway after a PAIRING the gateway had refused, and afterwards only tried RECONNECT. The d8b73ea fix for EV-B02-LK1N-1 is DEVICE_VERIFIED: after every refused handshake the gateway waited 0.5, 1, 2, 4 s and served the next connection. A second, smaller defect: after a refused handshake the gateway did not advertise again until its 30 s discovery timeout. Both fixed in the next commit (TEST_RESULTS #100) and re-run as EV-B02-LK1N-3",
+  "scope_warning": "Debug fixture keys: fresh synthetic X25519 key pairs and PSKs made with OpenSSL on the Mac for this run, passed as launch arguments, held in memory only, never logged. No QR pairing, no single-use PSK, no Keystore/Keychain storage (ADR-0005 items 3 and 6 open; ADR-0005 PROPOSED). Evidence for the secure-session library, its bindings and the LK1 integration on real phones; NOT G1 evidence. Only protocol control messages were carried.",
+  "source_commits": {
+    "ios": "a6931f1 (signed Debug build with the xcframework linked, TEST_RESULTS #98; SimCompanion.debug.dylib sha256 921e8826ec4ee6d56172e0dd36ec3b8ddda6e2ea1414c1ce879ee6d85e1aa953; codesign --verify exit 0; installed with devicectl, exit 0)",
+    "android": "a6931f1 (APK sha256 c0fc7b7fe2df1fb47b43f516de9297b57c91190eafa8f0988a762a8b95935970 with libsc_secure_session.so arm64-v8a, TEST_RESULTS #98; adb install -r exit 0)",
+    "scripts": "capture-lt1.sh as committed; lk1-noise-run.sh as committed in a6931f1 (sha256 prefix 2bf7327d69891448), exit 0; noise-report.json made in the container by lk1-session-report.py as fixed in the next commit (case boundaries at each iPhone launch, 'gateway started' as the restart time)"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 14:39:00 to 14:46:30 (device and Mac clocks)",
+  "procedure": "capture-lt1.sh 15 started (stamp 20261204-143900); lk1-noise-run.sh: fresh fixture keys; N1 gateway started with 'am start --activity-single-top ... --ez sc_link_test true --es sc_link_mode session --es sc_noise_static <hex> --es sc_noise_psk <hex>', iPhone app launched with 'devicectl device process launch --terminate-existing ... -sc_link_mode session -sc_noise_static <hex> -sc_noise_peer <hex> -sc_noise_psk <hex>'; N2 SIGSTOP of the gateway process for 60 s (run-as kill), SIGCONT; N3 gateway 'am force-stop' and started again with its keys; N4 iPhone relaunched with the right keys; N5 gateway force-stopped and started again, then the iPhone relaunched with a wrong PSK; N6 iPhone relaunched with the right keys. 45-75 s between steps. Screens never locked (isKeyguardShowing=false at 14:39:07.388 and 14:46:23.481).",
+  "observed": {
+    "N1_pairing": "PASS. 'LK1 Noise PAIRING as initiator' (iPhone 14:39:12.844) and 'LK1 Noise PAIRING as responder' (gateway 14:39:12.855); both 'READY v1.0 send_limit=66560 B authenticated session=1' (gateway 14:39:13.058, iPhone 14:39:13.086, 1886 ms after its launch).",
+    "records_over_the_session": "43 Pong round trips on the iPhone over sessions 1 and 2 of N1-N2, N4 and N6 (54.5-248.6 ms, median 88.4): each Ping and Pong a sealed Noise transport message opened by the other phone; NV1 and the capability reports (gateway 19, iPhone 10) also went through the sealed sessions.",
+    "N2_pause_60s": "PASS, now with the mode logged: iPhone 'no record for 15261 ms' -> DEGRADED 14:40:09.265, -> RECONNECTING 14:40:29.833, two attempts timed out while the gateway was stopped; after SIGCONT (14:40:56.760) 'LK1 Noise RECONNECT as initiator' (14:40:59.450) and 'as responder' (14:40:59.457), both READY authenticated session=2 (gateway 14:40:59.578, iPhone 14:40:59.634), 2.83 s after the resume.",
+    "N3_restarted_gateway": "PASS. The new gateway process (no pin) refused the iPhone's RECONNECT twice: 'LK1 Noise RECONNECT as responder: no keys for it', 'handshake failed: cannot run RECONNECT', 'waiting for a new connection in 500 ms (failure 1 in a row)' at 14:42:18.321 and 'in 1000 ms (failure 2 in a row)' at 14:42:50.622, each followed by discovery again (14:42:18.825, 14:42:51.625). No READY. The iPhone left AUTHENTICATING only by its authenticate timeout (14:42:34.060, 14:43:06.368).",
+    "N3_advertising_gap": "DEFECT (minor): the gateway's 'disconnecting' of the refused central did not drop it; the iPhone stayed connected until its 15 s timeout ('central disconnected' 14:42:34.051). The driver had asked for discovery at 14:42:18.825 while that central was connected, which GattServerTransport ignores, and its disconnect handler restarts advertising only in echo mode (autoAdvertise). So the gateway advertised again only at its 30 s discovery timeout (14:42:48.905); the iPhone's reconnect attempt 14:42:34.8-14:42:45.3 found nothing. Gaps between the central's disconnect and advertising: 14.9 s (14:42:34.051), 15.4 s (14:43:06.373), 25.8 s (14:44:30.511), 16.4 s (14:45:13.572).",
+    "N4_pairing_again": "PASS. Relaunched iPhone (no pin): 'Noise PAIRING as initiator' 14:43:32.845 / 'as responder' 14:43:32.855, both READY authenticated session=1 (14:43:33.020 gateway, 14:43:33.059 iPhone, 2061 ms after launch).",
+    "N5_wrong_psk": "PASS for the outcome: no READY on either side from 14:44:16 to 14:45:38. Gateway restarted (pid changed, no pin) at 14:44:19.358; the old iPhone process (pinned from N4) was refused ('cannot run RECONNECT', 14:44:22.534, failure 1, 500 ms). The iPhone relaunched with the wrong PSK: 'Noise PAIRING as initiator' 14:44:25.197; the gateway 'Noise PAIRING as responder' 14:44:25.194, 'handshake failed: noise Rejected' 14:44:25.246 (failure 2, 1000 ms).",
+    "N5_defect": "DEFECT: the iPhone's own XKpsk3 handshake finished (it writes message 3, which carries the PSK): 'AUTHENTICATING -> NEGOTIATING on authenticated' 14:44:25.256, then 'NEGOTIATING -> RECONNECTING on timeout' 14:44:30.505 (no Hello from the gateway). The app keyring had pinned the gateway when the handshake finished, so every later attempt was RECONNECT ('Noise RECONNECT as initiator' 14:44:57.851, 14:45:37.122), refused by the gateway ('no keys for it', failures 3 and 4, pauses 2000 and 4000 ms). One wrong-PSK pairing thus locks that companion process out of pairing until it is restarted. Not a confidentiality issue (nothing but protocol control messages was sealed, and only to the gateway's real static key), but a pairing-correctness defect: the initiator must commit only after key confirmation. The Kotlin InMemoryNoiseKeyring had the same rule for the initiator role (not used on the phones).",
+    "N6_pairing": "PASS. iPhone relaunched with the right keys 14:45:38.267 while the gateway was in its 4000 ms pause (until 14:45:41.129); 'Noise PAIRING as initiator' 14:45:42.871 / 'as responder' 14:45:42.868; both READY authenticated session=1 (14:45:43.040 gateway, 14:45:43.081 iPhone, 4619 ms after launch).",
+    "gateway_pauses": "Pauses logged by the gateway: 500 ms (N3 #1), 1000 ms (N3 #2), reset by READY in N4; 500, 1000, 2000, 4000 ms in N5; reset by READY in N6. Matches LINK.md 5.1 (min(16000, 500*2^(n-1)) ms).",
+    "screen": "isKeyguardShowing=false at 14:39:07.388 and 14:46:23.481; the iPhone app stayed on screen."
+  },
+  "fix": "TEST_RESULTS #100: NoiseKeyring.sessionConfirmed(mode, initiator) is called once per session on the first record from the peer that opens; the iPhone app's keyring and the Kotlin InMemoryNoiseKeyring pin as initiator only there (the responder still pins when message 3 opens). GattServerTransport advertises on a central's disconnect whenever advertising is wanted, and logs each request to drop the central.",
+  "limitations": [
+    "Debug fixture keys only (see scope_warning).",
+    "noise-report.json was made with lk1-session-report.py as fixed in the next commit; the committed EV-B02-LK1N-1 report keeps the old case boundaries (its limitation is recorded there).",
+    "One run; one desk, phones about 1 m apart; USB power, screens on (owner's instruction not to lock them).",
+    "Device and Mac clocks are not synchronised: cross-device intervals are approximate (about +-0.1 s)."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-LK1N-2/android-logcat.txt (sha256 1fe3c6027f2502a51690c4fa8c702948a674bd6c012a4a099aef68125bac6978; SCLinkTest lines 14:39:00-14:46:30)",
+    "evidence/EV-B02-LK1N-2/capture-status.txt (sha256 462beb600649dac14eccf05448e8f383be56fbbe5294d2d09f3b9f172484d858; capture started, no relay restart)",
+    "evidence/EV-B02-LK1N-2/ios-syslog.txt (sha256 20436c287406c39df8f436ccaed9cb4da53f0076af6a23be3a395193d9b22055; LK1/DIAG1 lines of the app 14:39:00-14:46:30, process name removed)",
+    "evidence/EV-B02-LK1N-2/mac-noise-actions.txt (sha256 31881c01d5036f33d814be0ba6e3c0bfe6649962db756cf4c23229c47bc028ea; lk1-noise-run.sh action log, no key material)",
+    "evidence/EV-B02-LK1N-2/noise-report.json (sha256 4951d7c5f4941763cc62a27608f82ddbf3549c30b2f88608566f561f3c7f51c1; lk1-session-report.py with ACTIONS=lk1-noise, produced in the container from the files above)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 b0f09cbc6439e36fc50a52ab72a4e92a0e67596eced4369a71c8aa7caff7707b on both sides); the four log files are byte-identical to the Mac's excerpts.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids or key material (scanned for 32+ hex digit runs, MAC-address and UUID patterns: none). Only protocol control messages with random nonces and capability keys; pids are our own apps' process ids.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}

@@ -1,0 +1,731 @@
+{
+ "stamp": "20261204-143900",
+ "iphone": {
+  "lk1_lines": 241,
+  "ready": [
+   {
+    "at": "14:39:13.086",
+    "pid": 1355,
+    "line": "LK1 READY v1.0 send_limit=66560 B authenticated session=1 after 1886 ms"
+   },
+   {
+    "at": "14:40:59.634",
+    "pid": 1355,
+    "line": "LK1 READY v1.0 send_limit=66560 B authenticated session=2 after 29802 ms"
+   },
+   {
+    "at": "14:43:33.059",
+    "pid": 1357,
+    "line": "LK1 READY v1.0 send_limit=66560 B authenticated session=1 after 2061 ms"
+   },
+   {
+    "at": "14:45:43.081",
+    "pid": 1359,
+    "line": "LK1 READY v1.0 send_limit=66560 B authenticated session=1 after 4619 ms"
+   }
+  ],
+  "pong_rtt_ms": {
+   "n": 43,
+   "min": 54.5,
+   "median": 88.4,
+   "max": 248.6
+  },
+  "transitions": [
+   {
+    "at": "14:39:11.228",
+    "change": "DISCONNECTED -> DISCOVERING on startDiscovery"
+   },
+   {
+    "at": "14:39:11.362",
+    "change": "DISCOVERING -> CONNECTING on peerFound"
+   },
+   {
+    "at": "14:39:12.842",
+    "change": "CONNECTING -> AUTHENTICATING on connected"
+   },
+   {
+    "at": "14:39:12.935",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "14:39:13.085",
+    "change": "NEGOTIATING -> READY on negotiated"
+   },
+   {
+    "at": "14:40:09.265",
+    "change": "READY -> DEGRADED on qualityDropped"
+   },
+   {
+    "at": "14:40:29.833",
+    "change": "DEGRADED -> RECONNECTING on timeout"
+   },
+   {
+    "at": "14:40:59.449",
+    "change": "RECONNECTING -> AUTHENTICATING on reconnectSucceeded"
+   },
+   {
+    "at": "14:40:59.542",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "14:40:59.634",
+    "change": "NEGOTIATING -> READY on negotiated"
+   },
+   {
+    "at": "14:42:12.263",
+    "change": "READY -> RECONNECTING on linkLost"
+   },
+   {
+    "at": "14:42:18.321",
+    "change": "RECONNECTING -> AUTHENTICATING on reconnectSucceeded"
+   },
+   {
+    "at": "14:42:34.060",
+    "change": "AUTHENTICATING -> RECONNECTING on timeout"
+   },
+   {
+    "at": "14:42:50.620",
+    "change": "RECONNECTING -> AUTHENTICATING on reconnectSucceeded"
+   },
+   {
+    "at": "14:43:06.368",
+    "change": "AUTHENTICATING -> RECONNECTING on timeout"
+   },
+   {
+    "at": "14:43:30.998",
+    "change": "DISCONNECTED -> DISCOVERING on startDiscovery"
+   },
+   {
+    "at": "14:43:31.101",
+    "change": "DISCOVERING -> CONNECTING on peerFound"
+   },
+   {
+    "at": "14:43:32.844",
+    "change": "CONNECTING -> AUTHENTICATING on connected"
+   },
+   {
+    "at": "14:43:32.936",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "14:43:33.059",
+    "change": "NEGOTIATING -> READY on negotiated"
+   },
+   {
+    "at": "14:44:16.225",
+    "change": "READY -> RECONNECTING on linkLost"
+   },
+   {
+    "at": "14:44:22.539",
+    "change": "RECONNECTING -> AUTHENTICATING on reconnectSucceeded"
+   },
+   {
+    "at": "14:44:23.038",
+    "change": "DISCONNECTED -> DISCOVERING on startDiscovery"
+   },
+   {
+    "at": "14:44:23.124",
+    "change": "DISCOVERING -> CONNECTING on peerFound"
+   },
+   {
+    "at": "14:44:25.195",
+    "change": "CONNECTING -> AUTHENTICATING on connected"
+   },
+   {
+    "at": "14:44:25.256",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "14:44:30.505",
+    "change": "NEGOTIATING -> RECONNECTING on timeout"
+   },
+   {
+    "at": "14:44:57.851",
+    "change": "RECONNECTING -> AUTHENTICATING on reconnectSucceeded"
+   },
+   {
+    "at": "14:45:13.564",
+    "change": "AUTHENTICATING -> RECONNECTING on timeout"
+   },
+   {
+    "at": "14:45:37.122",
+    "change": "RECONNECTING -> AUTHENTICATING on reconnectSucceeded"
+   },
+   {
+    "at": "14:45:38.485",
+    "change": "DISCONNECTED -> DISCOVERING on startDiscovery"
+   },
+   {
+    "at": "14:45:41.211",
+    "change": "DISCOVERING -> CONNECTING on peerFound"
+   },
+   {
+    "at": "14:45:42.867",
+    "change": "CONNECTING -> AUTHENTICATING on connected"
+   },
+   {
+    "at": "14:45:42.961",
+    "change": "AUTHENTICATING -> NEGOTIATING on authenticated"
+   },
+   {
+    "at": "14:45:43.080",
+    "change": "NEGOTIATING -> READY on negotiated"
+   }
+  ],
+  "error_like_lines": [
+   {
+    "at": "14:40:09.265",
+    "line": "LK1 no record for 15261 ms: link quality dropped"
+   },
+   {
+    "at": "14:42:12.261",
+    "line": "LK1 BLE FAILED (gateway service invalidated)"
+   },
+   {
+    "at": "14:44:16.225",
+    "line": "LK1 BLE FAILED (gateway service invalidated)"
+   }
+  ]
+ },
+ "gateway": {
+  "lk1_lines": 145,
+  "ready": [
+   {
+    "at": "14:39:13.058",
+    "pid": 14589,
+    "line": "LK1 READY v1.0 send_limit=66560 B authenticated session=1"
+   },
+   {
+    "at": "14:40:59.578",
+    "pid": 14589,
+    "line": "LK1 READY v1.0 send_limit=66560 B authenticated session=2"
+   },
+   {
+    "at": "14:43:33.020",
+    "pid": 15530,
+    "line": "LK1 READY v1.0 send_limit=66560 B authenticated session=1"
+   },
+   {
+    "at": "14:45:43.040",
+    "pid": 15998,
+    "line": "LK1 READY v1.0 send_limit=66560 B authenticated session=1"
+   }
+  ],
+  "pong_rtt_ms": {
+   "n": 0
+  },
+  "transitions": [
+   {
+    "at": "14:39:07.758",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:39:12.788",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "14:39:12.791",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "14:39:12.940",
+    "change": "AUTHENTICATING -> NEGOTIATING on Authenticated"
+   },
+   {
+    "at": "14:39:13.056",
+    "change": "NEGOTIATING -> READY on Negotiated"
+   },
+   {
+    "at": "14:40:56.823",
+    "change": "READY -> RECONNECTING on LinkLost"
+   },
+   {
+    "at": "14:40:59.394",
+    "change": "RECONNECTING -> AUTHENTICATING on ReconnectSucceeded"
+   },
+   {
+    "at": "14:40:59.478",
+    "change": "AUTHENTICATING -> NEGOTIATING on Authenticated"
+   },
+   {
+    "at": "14:40:59.577",
+    "change": "NEGOTIATING -> READY on Negotiated"
+   },
+   {
+    "at": "14:42:16.600",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:42:18.267",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "14:42:18.270",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "14:42:18.317",
+    "change": "AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:42:18.825",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:42:48.845",
+    "change": "DISCOVERING -> DISCONNECTED on Timeout"
+   },
+   {
+    "at": "14:42:48.849",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:42:50.564",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "14:42:50.567",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "14:42:50.615",
+    "change": "AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:42:51.625",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:43:21.642",
+    "change": "DISCOVERING -> DISCONNECTED on Timeout"
+   },
+   {
+    "at": "14:43:21.645",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:43:32.789",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "14:43:32.793",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "14:43:32.935",
+    "change": "AUTHENTICATING -> NEGOTIATING on Authenticated"
+   },
+   {
+    "at": "14:43:33.019",
+    "change": "NEGOTIATING -> READY on Negotiated"
+   },
+   {
+    "at": "14:44:20.684",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:44:22.474",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "14:44:22.478",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "14:44:22.534",
+    "change": "AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:44:23.038",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:44:25.127",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "14:44:25.127",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "14:44:25.247",
+    "change": "AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:44:26.250",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:44:56.277",
+    "change": "DISCOVERING -> DISCONNECTED on Timeout"
+   },
+   {
+    "at": "14:44:56.282",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:44:57.796",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "14:44:57.798",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "14:44:57.846",
+    "change": "AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:44:59.857",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:45:29.877",
+    "change": "DISCOVERING -> DISCONNECTED on Timeout"
+   },
+   {
+    "at": "14:45:29.881",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:45:37.066",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "14:45:37.069",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "14:45:37.117",
+    "change": "AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:45:41.129",
+    "change": "DISCONNECTED -> DISCOVERING on StartDiscovery"
+   },
+   {
+    "at": "14:45:42.810",
+    "change": "DISCOVERING -> CONNECTING on PeerFound"
+   },
+   {
+    "at": "14:45:42.813",
+    "change": "CONNECTING -> AUTHENTICATING on Connected"
+   },
+   {
+    "at": "14:45:42.959",
+    "change": "AUTHENTICATING -> NEGOTIATING on Authenticated"
+   },
+   {
+    "at": "14:45:43.038",
+    "change": "NEGOTIATING -> READY on Negotiated"
+   }
+  ],
+  "error_like_lines": [
+   {
+    "at": "14:42:18.317",
+    "line": "LK1 handshake failed: cannot run RECONNECT"
+   },
+   {
+    "at": "14:42:18.317",
+    "line": "LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:42:18.321",
+    "line": "LK1 waiting for a new connection in 500 ms (failure 1 in a row)"
+   },
+   {
+    "at": "14:42:50.614",
+    "line": "LK1 handshake failed: cannot run RECONNECT"
+   },
+   {
+    "at": "14:42:50.615",
+    "line": "LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:42:50.622",
+    "line": "LK1 waiting for a new connection in 1000 ms (failure 2 in a row)"
+   },
+   {
+    "at": "14:44:22.534",
+    "line": "LK1 handshake failed: cannot run RECONNECT"
+   },
+   {
+    "at": "14:44:22.534",
+    "line": "LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:44:22.536",
+    "line": "LK1 waiting for a new connection in 500 ms (failure 1 in a row)"
+   },
+   {
+    "at": "14:44:25.246",
+    "line": "LK1 handshake failed: noise Rejected"
+   },
+   {
+    "at": "14:44:25.247",
+    "line": "LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:44:25.249",
+    "line": "LK1 waiting for a new connection in 1000 ms (failure 2 in a row)"
+   },
+   {
+    "at": "14:44:57.845",
+    "line": "LK1 handshake failed: cannot run RECONNECT"
+   },
+   {
+    "at": "14:44:57.846",
+    "line": "LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:44:57.852",
+    "line": "LK1 waiting for a new connection in 2000 ms (failure 3 in a row)"
+   },
+   {
+    "at": "14:45:37.116",
+    "line": "LK1 handshake failed: cannot run RECONNECT"
+   },
+   {
+    "at": "14:45:37.117",
+    "line": "LK1 AUTHENTICATING -> DISCONNECTED on Failed(phase=AUTHENTICATE)"
+   },
+   {
+    "at": "14:45:37.124",
+    "line": "LK1 waiting for a new connection in 4000 ms (failure 4 in a row)"
+   }
+  ]
+ },
+ "actions": [
+  {
+   "at": "14:39:07.210",
+   "action": "noise run begins (capture 20261204-143900); fresh fixture keys made (not logged)"
+  },
+  {
+   "at": "14:39:07.388",
+   "action": "gateway screen: isKeyguardShowing=false"
+  },
+  {
+   "at": "14:39:07.427",
+   "action": "N1 start"
+  },
+  {
+   "at": "14:39:07.616",
+   "action": "N1 gateway started with fixture keys"
+  },
+  {
+   "at": "14:39:10.992",
+   "action": "N1 iPhone launched rc=0"
+  },
+  {
+   "at": "14:39:56.045",
+   "action": "N2 pause 60 s"
+  },
+  {
+   "at": "14:39:56.403",
+   "action": "N2 STOP pid=14589 rc=0 "
+  },
+  {
+   "at": "14:40:56.760",
+   "action": "N2 CONT pid=14589 rc=0 "
+  },
+  {
+   "at": "14:40:56.801",
+   "action": "N2 resumed"
+  },
+  {
+   "at": "14:42:11.862",
+   "action": "N3 gateway restart"
+  },
+  {
+   "at": "14:42:12.126",
+   "action": "N3 gateway force-stop"
+  },
+  {
+   "at": "14:42:15.324",
+   "action": "N3 gateway started with fixture keys"
+  },
+  {
+   "at": "14:43:30.389",
+   "action": "N4 start"
+  },
+  {
+   "at": "14:43:30.805",
+   "action": "N4 iPhone launched rc=0"
+  },
+  {
+   "at": "14:44:15.862",
+   "action": "N5 start"
+  },
+  {
+   "at": "14:44:16.129",
+   "action": "N5 gateway force-stop"
+  },
+  {
+   "at": "14:44:19.358",
+   "action": "N5 gateway started with fixture keys"
+  },
+  {
+   "at": "14:44:22.797",
+   "action": "N5 iPhone launched rc=0"
+  },
+  {
+   "at": "14:45:37.849",
+   "action": "N6 start"
+  },
+  {
+   "at": "14:45:38.267",
+   "action": "N6 iPhone launched rc=0"
+  },
+  {
+   "at": "14:46:23.481",
+   "action": "gateway screen: isKeyguardShowing=false"
+  },
+  {
+   "at": "14:46:23.522",
+   "action": "noise run ends"
+  }
+ ],
+ "cases": [
+  {
+   "action": "N1 iPhone launched rc=0",
+   "at": "14:39:10.992",
+   "iphone_changes": [
+    "14:39:11.228 DISCONNECTED -> DISCOVERING on startDiscovery",
+    "14:39:11.362 DISCOVERING -> CONNECTING on peerFound",
+    "14:39:12.842 CONNECTING -> AUTHENTICATING on connected",
+    "14:39:12.935 AUTHENTICATING -> NEGOTIATING on authenticated",
+    "14:39:13.085 NEGOTIATING -> READY on negotiated"
+   ],
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": "14:39:13.086"
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": "14:39:13.058"
+   },
+   "ready_both_after_action_s": 2.09
+  },
+  {
+   "action": "N2 pause 60 s",
+   "at": "14:39:56.045",
+   "iphone_changes": [
+    "14:40:09.265 READY -> DEGRADED on qualityDropped",
+    "14:40:29.833 DEGRADED -> RECONNECTING on timeout",
+    "14:40:59.449 RECONNECTING -> AUTHENTICATING on reconnectSucceeded",
+    "14:40:59.542 AUTHENTICATING -> NEGOTIATING on authenticated",
+    "14:40:59.634 NEGOTIATING -> READY on negotiated"
+   ],
+   "iphone": {
+    "loss_noticed_after_s": 13.22,
+    "ready_again_at": "14:40:59.634"
+   },
+   "gateway": {
+    "loss_noticed_after_s": 60.78,
+    "ready_again_at": "14:40:59.578"
+   },
+   "recovery_from": "14:40:56.801",
+   "ready_both_after_start_s": 2.83
+  },
+  {
+   "action": "N3 gateway force-stop",
+   "at": "14:42:12.126",
+   "iphone_changes": [
+    "14:42:12.263 READY -> RECONNECTING on linkLost",
+    "14:42:18.321 RECONNECTING -> AUTHENTICATING on reconnectSucceeded",
+    "14:42:34.060 AUTHENTICATING -> RECONNECTING on timeout",
+    "14:42:50.620 RECONNECTING -> AUTHENTICATING on reconnectSucceeded",
+    "14:43:06.368 AUTHENTICATING -> RECONNECTING on timeout"
+   ],
+   "iphone": {
+    "loss_noticed_after_s": 0.14,
+    "ready_again_at": null
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway_started_at": "14:42:15.324"
+  },
+  {
+   "action": "N4 iPhone launched rc=0",
+   "at": "14:43:30.805",
+   "iphone_changes": [
+    "14:43:30.998 DISCONNECTED -> DISCOVERING on startDiscovery",
+    "14:43:31.101 DISCOVERING -> CONNECTING on peerFound",
+    "14:43:32.844 CONNECTING -> AUTHENTICATING on connected",
+    "14:43:32.936 AUTHENTICATING -> NEGOTIATING on authenticated",
+    "14:43:33.059 NEGOTIATING -> READY on negotiated"
+   ],
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": "14:43:33.059"
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": "14:43:33.020"
+   },
+   "ready_both_after_action_s": 2.25
+  },
+  {
+   "action": "N5 gateway force-stop",
+   "at": "14:44:16.129",
+   "iphone_changes": [
+    "14:44:16.225 READY -> RECONNECTING on linkLost",
+    "14:44:22.539 RECONNECTING -> AUTHENTICATING on reconnectSucceeded"
+   ],
+   "iphone": {
+    "loss_noticed_after_s": 0.1,
+    "ready_again_at": null
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway_started_at": "14:44:19.358"
+  },
+  {
+   "action": "N5 iPhone launched rc=0",
+   "at": "14:44:22.797",
+   "iphone_changes": [
+    "14:44:22.539 RECONNECTING -> AUTHENTICATING on reconnectSucceeded",
+    "14:44:23.038 DISCONNECTED -> DISCOVERING on startDiscovery",
+    "14:44:23.124 DISCOVERING -> CONNECTING on peerFound",
+    "14:44:25.195 CONNECTING -> AUTHENTICATING on connected",
+    "14:44:25.256 AUTHENTICATING -> NEGOTIATING on authenticated",
+    "14:44:30.505 NEGOTIATING -> RECONNECTING on timeout",
+    "14:44:57.851 RECONNECTING -> AUTHENTICATING on reconnectSucceeded",
+    "14:45:13.564 AUTHENTICATING -> RECONNECTING on timeout",
+    "14:45:37.122 RECONNECTING -> AUTHENTICATING on reconnectSucceeded"
+   ],
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": null
+   }
+  },
+  {
+   "action": "N6 iPhone launched rc=0",
+   "at": "14:45:38.267",
+   "iphone_changes": [
+    "14:45:38.485 DISCONNECTED -> DISCOVERING on startDiscovery",
+    "14:45:41.211 DISCOVERING -> CONNECTING on peerFound",
+    "14:45:42.867 CONNECTING -> AUTHENTICATING on connected",
+    "14:45:42.961 AUTHENTICATING -> NEGOTIATING on authenticated",
+    "14:45:43.080 NEGOTIATING -> READY on negotiated"
+   ],
+   "iphone": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": "14:45:43.081"
+   },
+   "gateway": {
+    "loss_noticed_after_s": null,
+    "ready_again_at": "14:45:43.040"
+   },
+   "ready_both_after_action_s": 4.81
+  }
+ ]
+}
