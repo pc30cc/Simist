@@ -184,7 +184,7 @@ R3 line of `mutation-smoke.sh`) and #16 apply to the pushed code.
 | 19 | `swift test` (apps/ios) | `97b8594` | **209 tests in 24 suites passed** |
 | 20 | `scripts/test-protocol.sh` | `97b8594` | **exit 0**: vectors fresh, Kotlin 0 failures, Swift 209 tests passed, differential 4017 checks, 0 failures |
 | 21 | `./gradlew --max-workers=2 :protocol:test :core:test :app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug` | `97b8594` | **exit 0**, BUILD SUCCESSFUL in 1m 38s: `:protocol` 666, `:core` 12, `:app` 162 tests, 0 failures, 0 errors; lint 0 errors, 8 warnings |
-| 22 | fresh clone at `97b8594`; Swift scratch warmed with `swift build --build-tests`; Gradle daemons stopped; `scripts/mutation-smoke.sh --json /tmp/mut.json` | `97b8594` | running when this line was committed; the result follows in the next commit |
+| 22 | fresh clone at `97b8594`; Swift scratch warmed with `swift build --build-tests`; Gradle daemons stopped; `scripts/mutation-smoke.sh --json /tmp/mut.json` | `97b8594` | **exit 0**: baseline kotlin/swift/vector/app suites pass; **90/90 mutations caught**, all reverted (incl. WS-C K35–K40, S38–S41); main working tree unchanged: true |
 
 ## 5. Open questions for the coordinator
 1. **Mac build of the iOS app**: `project.yml` gained the `SimCompanionCommands` product; please `xcodegen generate`
