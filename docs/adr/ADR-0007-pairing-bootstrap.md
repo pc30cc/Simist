@@ -123,6 +123,10 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
   cases after the fix), EV-B02-PAIRQA-1 / -2 / -3 / -4 (the apps' own pairing: stored keys, the QR read from the
   gateway's screen; -2 found the session still answering after an unpair or a rejected code, fixed in 3fb2653;
   -3 on 3fb2653 adds Q0, FLAG_SECURE, 9/9 PASS; -4 on 742d3db adds Q9, no session from an unpaired iPhone, 10/10 PASS; -5 on 522d534 10/10 PASS). EV-B02-AUTHGATE-1
-  (522d534, cases U1–U4, 4/4 PASS): no session without authentication unless a debug build asks for it. A pairing by a person was prepared once
-  and not performed (TEST_RESULTS #108). None of them is G1 evidence: no person scanned with the camera or compared
-  the codes.
+  (522d534, cases U1–U4, 4/4 PASS): no session without authentication unless a debug build asks for it. None of them
+  is G1 evidence: no person scanned with the camera or compared the codes. A pairing by a person was prepared once
+  and not performed (TEST_RESULTS #108), then **performed** on 522d534 (TEST_RESULTS #114, EV-B02-PAIRHUMAN-1): camera
+  scan, code compared and confirmed on both phones, both PAIRED, reconnect from the stored trust after a restart. That
+  is the person-run pairing G1 needs; G1 also needs this ADR and ADR-0005 accepted.
+- EV-B02-KEYSTORE-1 (TEST_RESULTS #113): the gateway's stored record across a restart, a reinstall and a restore of an
+  old copy (5/5 PASS).

@@ -1,0 +1,14 @@
+18:32:12.952 pairing by a person begins (capture 20261204-183206)
+18:32:13.112 gateway screen: isKeyguardShowing=false
+18:32:13.151 H0 start
+18:32:13.387 H0 gateway force-stop
+18:32:16.621 H0 gateway intent (--ez sc_link_test true --es sc_link_mode session --ez sc_pairing_unpair true) rc=0
+18:32:21.069 H0 iPhone launched rc=0
+18:32:31.121 H1 start: waiting up to 12 min for the person to pair (no switch is sent)
+18:34:21.626 H1 both captures show the move to PAIRED
+18:34:36.682 H2 start
+18:34:36.954 H2 gateway force-stop
+18:34:40.182 H2 gateway intent (--ez sc_link_test true --es sc_link_mode session) rc=0
+18:34:51.823 H2 iPhone launched rc=0
+18:35:32.015 gateway screen: isKeyguardShowing=false
+18:35:32.051 pairing by a person ends

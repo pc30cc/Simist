@@ -51,8 +51,15 @@ Device records so far:
   session even with the debug opt-in; a gateway with no pairing starts none without it and does not advertise; with
   the opt-in it runs the unauthenticated development session; Pair an iPhone runs Noise only).
 - `EV-B02-PAIRQA-5.json` (cases Q0–Q9 on 522d534, right after the auth gate run: 10 of 10 PASS).
+- `EV-B02-KEYSTORE-1.json` (gateway only, cases K1–K5 on 522d534: 5 of 5 PASS; no ALLOW_BACKUP, the record in
+  `no_backup/`; a restart loads it, a reinstall removes it, an old sealed record written back does not open and the
+  app asks for a new pairing, REPAIR_REQUIRED).
+- `EV-B02-PAIRHUMAN-1.json` (the pairing by a person on 522d534: camera scan, code 225715 compared and confirmed on
+  both phones, both PAIRED; after a restart both reconnect from the stored trust; no switch, no QR text, no
+  unauthenticated session).
 
-None of these is G1/G2 evidence.
+None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` is the person-run pairing that G1 needs, but G1
+stays BLOCKED until its other conditions are met (docs/STATE.md).
 
 `host/<date>-<commit>/` holds machine-readable **host** (Linux container) results produced by
 `scripts/host-evidence.sh` and `scripts/mutation-smoke.sh`:

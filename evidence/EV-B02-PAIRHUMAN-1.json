@@ -1,0 +1,47 @@
+{
+  "evidence_id": "EV-B02-PAIRHUMAN-1",
+  "requirement_ids": [
+    "B02",
+    "QA-001",
+    "ADR-0007 decisions 7-10 (PROPOSED)",
+    "packages/protocol/PAIRING.md sections 3, 6 and 8"
+  ],
+  "status": "PASS. A pairing performed by a person on the real phones: the person opened the gateway's pairing window, scanned its QR with the iPhone's camera, compared the six-digit code (225715 on both phones) and tapped 'Codes match' on both; both apps moved VERIFYING_PEER -> PAIRED (PERSIST_PEER) and, after both were restarted with no pairing switch, reconnected with RECONNECT (KK) from their stored trust to an authenticated READY. No QR text was passed by the Mac, no code was confirmed by a switch, no session ran without authentication. This is the person-run pairing that G1 needs (the first attempt, TEST_RESULTS #108, had nobody pairing); G1 itself stays BLOCKED (see limitations).",
+  "scope_warning": "Debug builds of both apps (522d534). The Mac only prepared the phones (H0: both unpaired by debug switches, both in the LK1 session mode) and restarted them after the pairing (H2); during H1 it sent nothing to either phone and only watched the captures. ADR-0005 and ADR-0007 are PROPOSED.",
+  "source_commits": {
+    "ios": "522d534 (the build of TEST_RESULTS #112: SimCompanion.debug.dylib sha256 b502f714500dde2c151dc091e8d8e6dfdd36f4b9558ff8cc4b0f40b2f0827686)",
+    "android": "522d534 (APK sha256 6a738bb87ede8ef3cb4cc9a78648017b696383bfe3907af6ff1c0e59187807ae, installed again by TEST_RESULTS #113's K4)",
+    "scripts": "capture-lt1.sh b2cceaf (16 min, stamp 20261204-183206); lk1-pairing-human-run.sh 12 (sha256 prefix 22319ff4, as in the repository since 120fd5b; it passes no QR text and no auto-confirm switch), run exit 0"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7); companion iPhone17,2 (iOS 27.2, USB to the Mac, Bluetooth allowed always); both on one desk, held by the person during H1",
+  "environment_kind": "physical",
+  "window": "2026-12-04 18:32:12 to 18:35:33 (device and Mac clocks); the run 18:32:12.952 to 18:35:32.051",
+  "procedure": "Mac: capture-lt1.sh 16, then lk1-pairing-human-run.sh 12 (H0, H1, H2 as in its header). The person was told the steps in chat beforehand. Screens never locked (isKeyguardShowing=false at 18:32:13.112 and 18:35:32.015).",
+  "observed": {
+    "H0_unpaired": "PASS. Gateway force-stop 18:32:13.387, then the session intent with its unpair switch: 'LK1 pairing state UNPAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)' and 'Unpair ignored in UNPAIRED' 18:32:17.249-.261 (the stored gateway key is the one made after TEST_RESULTS #113's K5), Noise session started and advertising. iPhone relaunched with its unpair argument (pid 1646): 'pairing state UNPAIRED; trust in the Keychain', 'unpair ignored in UNPAIRED', 'LK1 not started: pairing UNPAIRED; scan the Android phone's pairing code (no session without authentication)' 18:32:21.353-.369. No handshake from 18:32:21 until the scan.",
+    "H1_pairing_by_the_person": "PASS. The Mac sent nothing from 18:32:21.069 (H0's last action) until H2 started 18:34:36.682. Gateway 'Pair an iPhone': UNPAIRED -> PENDING_LOCAL_CONSENT, window OPEN 18:34:13.017. iPhone, in the same process (pid 1646, not relaunched, so the QR came from its camera scanner): UNPAIRED -> PENDING_LOCAL_CONSENT and 'start: session with the Noise handshake (stored companion key, pairing PENDING_LOCAL_CONSENT)' 18:34:14.257. Noise PAIRING (iPhone initiator, gateway responder): window CONSUMED 18:34:16.066; key confirmation on both phones ('first record from the peer opened', gateway 18:34:16.093, iPhone 18:34:16.126); READY authenticated session=1 (gateway 18:34:16.153; iPhone 18:34:16.160, 1904 ms after its start). Code 225715 on both phones (gateway 18:34:16.153, iPhone 18:34:16.160); both PENDING_LOCAL_CONSENT -> VERIFYING_PEER. The person's 'Codes match': gateway VERIFYING_PEER -> PAIRED (PERSIST_PEER) 18:34:19.796 (3.6 s after the code), iPhone 18:34:21.194 (5.0 s after). The Mac's check saw both moves 18:34:21.626.",
+    "H2_restart_from_stored_trust": "PASS. Gateway force-stop 18:34:36.954 (the iPhone: 'BLE FAILED (gateway service invalidated)' 18:34:37.126, RECONNECTING); gateway restarted without any pairing switch (pid 6595): 'pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)' 18:34:40.814, 'Noise handshake (stored gateway key, pairing PAIRED)'; RECONNECT from the iPhone's running process, READY authenticated 18:34:42.617 (gateway) / session=2 18:34:42.650 (iPhone). The iPhone app relaunched without any argument but the session mode (pid 1647): 'pairing state PAIRED; trust in the Keychain' 18:34:52.089, 'start: session with the Noise handshake (stored companion key, pairing PAIRED)', Noise RECONNECT as initiator, READY authenticated session=1 after 1781 ms 18:34:53.872 (gateway session=2 18:34:53.837). No PAIRING, no window and no code after the restart.",
+    "pongs": "15 Pong round trips on the iPhone (7 before its relaunch, 8 after, last 18:35:29.898), rtt 43.7-117.6 ms, median 80.9 ms.",
+    "no_switches": "0 lines with 'automatically', 'autoconfirm', 'fixture' or the debug confirm/reject switches in the capture and action logs; the only debug switches sent were H0's two unpair switches, before the person began.",
+    "unauthenticated": "No unauthenticated session ('NOT authenticated' / 'unauthenticated': 0 lines in both captures).",
+    "earlier_attempts": "The person first tried at 18:29, while the gateway key-storage run (EV-B02-KEYSTORE-1) was running without their knowing: its force-stop ended their window and its reinstall changed the gateway key, so the iPhone's attempts were refused ('noise Rejected') and the iPhone showed 'connecting' for a long time (the companion gets no refusal signal, R23). Those attempts are recorded in EV-B02-KEYSTORE-1, not here.",
+    "end_state": "The phones were left PAIRED with each other."
+  },
+  "limitations": [
+    "G1 stays BLOCKED: ADR-0005 and ADR-0007 are PROPOSED (owner decision); the iPhone's reinstall check (ADR-0005 item 6, iOS half) is not run; ADR-0005 items 2 (the audit report read in full) and 5 (explicit close and zeroization) are open.",
+    "Debug builds; no release build has been run on the phones.",
+    "The camera scan is inferred from the logs (the iPhone moved to PENDING_LOCAL_CONSENT in its running process with no launch argument and no Mac action); the iPhone does not log the scanner itself, and no screen recording was made (it would show the QR).",
+    "One pairing; one person; USB power; screens on (owner's instruction).",
+    "Device clocks are not synchronised with each other (about +-0.1 s).",
+    "The excerpt ends at 18:35:33; capture-lt1.sh ran on for the rest of its 16 minutes; that part was not examined for this record."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-PAIRHUMAN-1/android-logcat.txt (sha256 34ae69c07fc5e2faff54c958bb588c4f69c70a0a6717310c578debb6b2256bf8; SCLinkTest lines 18:32:17-18:34:53, 85 lines, no repeated line)",
+    "evidence/EV-B02-PAIRHUMAN-1/capture-status.txt (sha256 738bda8e557fe653cccf82d9bb034d7ee5e1bfbefc6dba2581218e9273ec3275)",
+    "evidence/EV-B02-PAIRHUMAN-1/ios-syslog.txt (sha256 e1eb6603f8a33ffca6a306f7e66fe5770fd225d49f0bdb2811d37d7513106388; 142 lines; host and process names removed)",
+    "evidence/EV-B02-PAIRHUMAN-1/mac-pairhuman-actions.txt (sha256 f76559e09dd1494168294e13b67d600c2339ee7ad69b03745693e8bead0797ad; 14 lines)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 22910990556ec4d8ad0539c64730f131134cfa9c3bdeb3a9f94ba9f0719b58c4 on both sides); the four log files are byte-identical to the Mac's excerpts.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids, key material or QR text (scanned for 32+ hex digit runs, MAC-address and UUID patterns, 'SCPB:' followed by base32, home paths and user names: none). The confirmation code is a one-time value of this pairing (PAIRING.md section 6), not a secret after it. No screenshot was taken.",
+  "operator": "A person at the phones (camera scan, code comparison, confirmation); the Claude Code session via Desktop Commander on the owner's Mac (preparation, restart, capture)"
+}
