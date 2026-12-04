@@ -313,7 +313,7 @@ class LinkTestController private constructor(private val context: Context) {
 
         override fun onLine(line: String) = log(line)
 
-        override fun onPairingCode(code: String) {
+        override fun onPairingConfirmed(code: String) {
             if (activeKeyring === pairing?.keyring) pairing?.onKeyConfirmed(code)
         }
     }

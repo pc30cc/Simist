@@ -200,10 +200,16 @@ class PairingWindow(
         if (++failures >= PairingConstants.MAX_FAILURES) close(State.TOO_MANY_FAILURES)
     }
 
-    /** The responder's message 3 opened: the PSK is used up. */
+    /**
+     * The responder's message 3 opened. True when this call consumed the open window (the PSK is used up); false when
+     * the window had closed in the meantime (consumed by another PAIRING, expired, cancelled or closed on failures):
+     * that PAIRING must then be refused, so of two PAIRINGs that finish on one window only the first can pair.
+     */
     @Synchronized
-    fun paired() {
-        if (bootstrap() != null) close(State.CONSUMED)
+    fun paired(): Boolean {
+        if (bootstrap() == null) return false
+        close(State.CONSUMED)
+        return true
     }
 
     @Synchronized

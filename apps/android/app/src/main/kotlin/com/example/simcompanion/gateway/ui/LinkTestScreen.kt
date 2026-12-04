@@ -38,8 +38,6 @@ private const val PAIRING_ITEM = 3
 class PairingActions(
     val onPair: () -> Unit,
     val onCancel: () -> Unit,
-    val onConfirm: () -> Unit,
-    val onReject: () -> Unit,
     val onUnpair: () -> Unit,
 )
 
@@ -63,9 +61,9 @@ fun LinkTestScreen(
     val p by pairing.collectAsState()
     val pairingUi = p?.ui?.collectAsState()?.value
     val list = rememberLazyListState()
-    // While a QR or a code is shown, bring the pairing card into view.
+    // While a QR is shown, bring the pairing card into view.
     LaunchedEffect(pairingUi?.state) {
-        if (pairingUi?.state == PairingState.PENDING_LOCAL_CONSENT || pairingUi?.state == PairingState.VERIFYING_PEER) {
+        if (pairingUi?.state == PairingState.PENDING_LOCAL_CONSENT) {
             list.animateScrollToItem(PAIRING_ITEM)
         }
     }
@@ -103,8 +101,6 @@ fun LinkTestScreen(
                 enabled = hasPermissions,
                 onPair = pairingActions.onPair,
                 onCancel = pairingActions.onCancel,
-                onConfirm = pairingActions.onConfirm,
-                onReject = pairingActions.onReject,
                 onUnpair = pairingActions.onUnpair,
                 secureQr = secureQr,
             )

@@ -162,8 +162,9 @@ enum Base32 {
 }
 
 /// The gateway's pairing window (PAIRING.md section 3). `now` is a monotonic clock in ms; `random` gives secure random
-/// bytes (the app passes SecRandomCopyBytes; tests pass a fixed source). Thread-safe: the UI and the link share it.
-public final class PairingWindow {
+/// bytes (the app passes SecRandomCopyBytes; tests pass a fixed source). Thread-safe: the UI and the link share it
+/// (every mutable field is read and written under `lock`, hence `@unchecked Sendable`).
+public final class PairingWindow: @unchecked Sendable {
     public enum State: String { case idle = "IDLE", open = "OPEN", consumed = "CONSUMED", expired = "EXPIRED",
                                      tooManyFailures = "TOO_MANY_FAILURES", cancelled = "CANCELLED" }
 
@@ -228,11 +229,16 @@ public final class PairingWindow {
         if failures >= PairingConstants.maxFailures { close(.tooManyFailures) }
     }
 
-    /// The responder's message 3 opened: the PSK is used up.
-    public func paired() {
+    /// The responder's message 3 opened. True when this call consumed the open window (the PSK is used up); false when
+    /// the window had closed in the meantime (consumed by another PAIRING, expired, cancelled or closed on failures):
+    /// that PAIRING must then be refused, so of two PAIRINGs that finish on one window only the first can pair.
+    @discardableResult
+    public func paired() -> Bool {
         lock.lock(); defer { lock.unlock() }
         expire()
+        guard current != nil else { return false }
         close(.consumed)
+        return true
     }
 
     public func cancel() {
@@ -252,8 +258,9 @@ public final class PairingWindow {
     }
 }
 
-/// The companion's scanned payload (PAIRING.md section 4). `now` is a monotonic clock in ms. Thread-safe.
-public final class PairingAttempt {
+/// The companion's scanned payload (PAIRING.md section 4). `now` is a monotonic clock in ms. Thread-safe (every
+/// mutable field is read and written under `lock`, hence `@unchecked Sendable`).
+public final class PairingAttempt: @unchecked Sendable {
     public enum State: String { case empty = "EMPTY", held = "HELD", confirmed = "CONFIRMED", expired = "EXPIRED",
                                      cancelled = "CANCELLED" }
 

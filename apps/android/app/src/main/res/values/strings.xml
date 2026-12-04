@@ -40,7 +40,6 @@
     <string name="pairing_state">State: %1$s</string>
     <string name="pairing_state_unpaired">not paired</string>
     <string name="pairing_state_pending">waiting for the iPhone to scan</string>
-    <string name="pairing_state_verifying">compare the code</string>
     <string name="pairing_state_paired">paired</string>
     <string name="pairing_state_expired">pairing attempt expired</string>
     <string name="pairing_state_repair">stored pairing lost: pair again</string>
@@ -50,9 +49,7 @@
     <string name="pairing_cancel">Cancel</string>
     <string name="pairing_unpair">Unpair</string>
     <string name="pairing_scan_hint">Scan this code with SIM Companion on the iPhone. Single use.</string>
-    <string name="pairing_compare_hint">Does the iPhone show the same six digits?</string>
-    <string name="pairing_codes_match">Codes match</string>
-    <string name="pairing_codes_differ">Codes differ</string>
+    <string name="pairing_verifying_hint">The iPhone scanned the code. Checking the secure connection…</string>
     <string name="pairing_seconds_left">%1$d s left</string>
     <string name="pairing_qr_description">Pairing QR code for the iPhone</string>
 </resources>

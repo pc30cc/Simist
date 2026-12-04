@@ -1,10 +1,14 @@
 # ADR-0007 — Pairing bootstrap (PB1): QR contents, transcript binding, pairing window
 
-Status: **ACCEPTED as the design** by the owner (2026-12-04, DECISIONS D15): a one-time QR, valid two minutes, at most
-five attempts, the six-digit code confirmed on both phones. The QR's PSK must be strong and random (32 bytes from the
-CSPRNG); the code is only for the user's comparison, never a key or a secret. G1 is not passed by this acceptance: it
-needs every open item of ADR-0005 and the tests in docs/STATE.md. Was PROPOSED (2026-12-04). Fills ADR-0005 checklist
-item 3 in part.
+Status: **ACCEPTED as the design, revision 2** (owner, 2026-12-04, DECISIONS D15 and D16). The QR is single use,
+valid two minutes and allows at most five attempts. **No person compares a code (revision 2, D16):** the phones pair
+as soon as the PAIRING session finished key confirmation, and only then is the pairing stored. The owner asked for
+this change and said it must not be made by automating the confirm button or by the debug auto-confirm, which is
+removed. The QR's PSK must be strong and random (32 bytes from the CSPRNG). The 6-digit value is still derived but
+only logged, as a handshake check: it is never shown, never compared, never a key. G1 is not passed by this
+acceptance: it needs every open item of ADR-0005 and the tests in docs/STATE.md. Revision 1 (code compared and
+confirmed on both phones) was accepted earlier the same day (D15) and was PROPOSED before that. This ADR fills
+ADR-0005 checklist item 3 in part.
 Reversibility: medium (QR format; a new format version and prefix can replace it, both apps update together)
 
 ## Context
@@ -43,23 +47,31 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
    - The RECONNECT prologue stays `"SimCompanion LK1 Noise v0" || mode`: KK authenticates both pinned keys.
    - Downgrade is prevented because both the mode byte and the format are in the prologue. NV1 then runs inside
      the sealed session, so its messages cannot be altered.
-6. **Key confirmation and commit** (already implemented, TEST_RESULTS #100, EV-B02-LK1N-3):
-   - The responder commits when message 3 opens.
-   - The initiator commits when the gateway's first sealed record opens.
-   - A PAIRING commit consumes the gateway's window and erases the companion's scanned PSK.
-7. **Identity confirmation shown to the user.** Both phones show a 6-digit confirmation code: bytes 16..19 of the
-   Noise handshake hash, read as a big-endian unsigned 32-bit number, modulo 10^6, with leading zeros.
-   - The session id uses bytes 0..15, so the two do not overlap.
-   - The user confirms on both phones before the pairing state becomes PAIRED and the trust is persisted.
-   - The modulo bias is below 2^-12 relative, which is negligible for a display check.
-   - The code does not replace the QR's authentication. It shows that both phones finished the same handshake,
-     which the spec's "understandable device identity confirmation" asks for.
-8. **Pairing states** (spec §11):
-   - `UNPAIRED → PENDING_LOCAL_CONSENT → VERIFYING_PEER → PAIRED`.
-   - PENDING_LOCAL_CONSENT: the user started pairing on this phone (window open, or scanner open).
-   - VERIFYING_PEER: key confirmation done, code shown, waiting for the user.
+6. **Key confirmation and commit** (revision 2):
+   - The responder pins the companion when message 3 opens, **only if that call consumes the open window**
+     (`PairingWindow.paired()` returns true, atomically). A PAIRING whose message 3 opens after the window closed is
+     refused and pins nothing: the window was consumed by another PAIRING (two iPhones with the same QR at once),
+     expired, was cancelled or closed on failures. Its session keys are freed at once.
+   - The initiator pins the gateway when the gateway's first sealed record opens, with the key the QR named.
+   - **The commit point is the PAIRING session's READY** (key confirmation on both sides; LINK.md 5.2). Then each
+     phone stores the peer (PERSIST_PEER) and erases its attempt. Nothing earlier and nothing a person taps stores a
+     peer. A pin from a PAIRING that never reached READY is dropped with its session when the attempt ends.
+7. **The 6-digit value is a handshake check, not a user step.** Bytes 16..19 of the Noise handshake hash, read as a
+   big-endian unsigned 32-bit number, modulo 10^6, with leading zeros (the session id uses bytes 0..15). Both phones
+   log it at READY so device evidence can show they finished the same handshake. It is never shown, never compared by
+   a person, and never used as a key or secret. In revision 1 the user compared it on both phones before PAIRED.
+8. **Pairing states** (spec §11, with the owner's revision 2):
+   - `UNPAIRED → PENDING_LOCAL_CONSENT → PAIRED`.
+   - PENDING_LOCAL_CONSENT: the user started pairing on this phone (window open, or a QR scanned). The spec's
+     VERIFYING_PEER step is the handshake's key confirmation inside this state; no phone waits in a separate state
+     for a person.
    - Exceptional states: `EXPIRED_PAIRING_ATTEMPT` (window or scan expired), `REPAIR_REQUIRED` (a pinned peer
      refuses RECONNECT, or local keys were lost) and `REVOKED` (unpaired).
+   - Spec §11 step 4 asks for "understandable device identity confirmation on both phones". In revision 2 the
+     identity is confirmed by the act of scanning: the QR on the user's own Android screen carries that phone's
+     static key, and the handshake proves it. Both phones then show that they are paired. A device label of the peer
+     (for example its model) on the result screen is a follow-up for the product UI (E01); it needs a field in the
+     authenticated Hello. This deviation from the spec's state list is the owner's decision (D16).
 9. **Storage** (ADR-0005 item 6; implementation follows this ADR):
    - X25519 keys are not a Keystore key type the Noise library can use, so on Android the static private key and
      the pinned peer key are stored encrypted with AES-256-GCM under a non-exportable Android Keystore key, in
@@ -68,9 +80,15 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
    - On iOS they are Keychain items with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. The companion must
      reconnect while its phone is locked (spec §11: decide accessibility against locked-screen requirements), and
      `ThisDeviceOnly` keeps the items out of backups and device migration.
-   - Keychain items survive an app reinstall. The app therefore keeps a marker in its own container and deletes
-     its Keychain items when the marker is missing (a fresh install), so a reinstall needs a new pairing (spec
-     §11).
+   - Keychain items survive an app reinstall on current iOS versions, and a restore of an encrypted backup on the
+     same phone can bring a `ThisDeviceOnly` item back. The app does not rely on either (owner, D15). It keeps a
+     random 16-byte **install id** in a file of its own container that is excluded from backups and readable after
+     the first unlock. Each Keychain save binds the record to that id (the item's non-secret `kSecAttrGeneric`). At
+     launch the app's own check (`InstallCheck`, decided by the host-tested `InstallBinding`) deletes a record whose
+     id is missing, different or absent, logs what it found and deleted, and writes a new id when there is none. So
+     a delete and reinstall, a restore of the app's data (same phone or another) and a record of builds before the
+     binding all need a new pairing; an app update keeps it. Before the first unlock nothing is decided.
+     (Revision 1 used a marker in UserDefaults, which is backed up and could come back with a restore.)
    - PSKs and scanned payloads are never stored. They live in memory for one window and are erased at its end.
 10. **Unpair** deletes the pinned peer key, closes the session and refuses the peer's RECONNECT from then on. The
     companion's own static key is replaced at the next pairing.
@@ -82,17 +100,44 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
   rather than only in app logic.
 - Base32 keeps the QR in alphanumeric mode: 124 characters fit a version 6 code at ECC level M.
 
+## What revision 2 gives up (owner's decision, D16)
+XKpsk3 still authenticates both phones through the QR: the iPhone learns the gateway's static key from it, and the
+PSK proves to the gateway that the iPhone saw this window's QR. The code comparison added a person's check on top,
+and without it these cases are no longer stopped before the pairing is stored:
+- **Someone else uses the QR first.** A person who sees or photographs the QR during its two minutes, and is within
+  Bluetooth range, can pair their own phone before the user's iPhone does. With the comparison, the user would have
+  seen no matching code on their iPhone and rejected it on the gateway. Now that phone is paired. The user notices
+  only afterwards: their own iPhone's pairing fails (the QR is used up) while the gateway shows PAIRED, and the fix
+  is to unpair on the gateway and pair again.
+- **A substituted QR.** If something other than the user's own gateway app shows the QR (another app on the Android
+  phone, or a picture held over the screen), the iPhone pairs with that device. The comparison would have shown no
+  matching code on the real gateway.
+
+What still limits these: FLAG_SECURE (no screenshot, screen recording or screen sharing of the QR), single use (one
+companion per window; a concurrent second PAIRING is refused, decision 6), 120 s, 5 failures, the 10 m Bluetooth
+range, and the iPhone's failure message when its QR was already used. Every other property is unchanged: no pairing
+without the PSK, no pairing with a QR of another window or attempt, no pairing after expiry or cancel, no stored
+peer before key confirmation, KK reconnects with pinned keys only.
+
 ## Alternatives
 - **The iPhone shows the QR, the gateway scans it.** Rejected: it needs the iPhone to be the responder (or an IK/XX
   variant), and the gateway's camera flow is less reliable on low-end phones.
 - **A public-key commitment instead of the key itself.** Rejected for now: it would need an XX-style pattern and an
   extra comparison, without benefit for an on-screen QR the user points the camera at.
 - **A 6-digit manual code.** Not allowed without a vetted PAKE (spec §11). Not offered.
+- **Keep the code comparison (revision 1).** It stops the two cases above before storage, at the cost of a step the
+  owner does not want. Revision 2 keeps the code's derivation and log line, so it can come back without a protocol
+  change if the owner decides so.
+- **Confirm by automating the button or by the debug auto-confirm.** Rejected by the owner: it would keep the extra
+  state and claim a check nobody makes. The debug auto-confirm switches are removed from both apps.
 - **A time stamp in the QR.** Rejected: the clocks are not synchronised and the gateway enforces expiry anyway.
 
 ## Consequences
-- Both apps need a pairing UI: a QR screen on the gateway, a scanner and a confirmation screen on the iPhone, and
-  the code on both. The iPhone needs `NSCameraUsageDescription`.
+- Both apps need a pairing UI: a QR screen on the gateway (which hides the QR and shows that the check is running as
+  soon as the window is consumed) and a scanner on the iPhone. No code screen. The iPhone needs
+  `NSCameraUsageDescription`.
+- Revision 2 removes the iPhone's record of builds up to 522d534 at the first launch of the new build (it has no
+  install binding): the phones must pair again once after that update.
 - The B02 spike's fixture path (keys as launch arguments) must pass an attempt id as well, or a PB1 payload.
 - A real camera scan needs a person holding the iPhone up to the gateway's screen. Automated device runs can decode
   the gateway's QR from a screenshot on the Mac instead. That proves the gateway's QR and the handshake but not the
@@ -101,20 +146,20 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
 ## Implementation notes (2026-12-04, still PROPOSED)
 - **QR rendering (gateway):** ZXing core 3.5.4 (Apache-2.0, THIRD_PARTY_NOTICES; encoder only), ECC level M,
   4-module quiet zone, drawn without filtering. The iPhone scans with AVFoundation (no third-party code).
-- **Code timing:** each phone shows the code only at READY, after key confirmation (PAIRING.md section 6). The
-  first device run showed the iPhone computing codes for wrong-PSK handshakes when the driver reported the code at
-  the handshake's end (EV-B02-PAIR-1, P5); fixed in both drivers.
-- **No product data before the user's decision:** while VERIFYING_PEER the session is authenticated but carries
-  only protocol control messages (Hello, Ping, capabilities); trust is stored only on the user's confirmation
-  (PAIRING.md section 8).
-- **Debug-only automation:** both apps accept debug launch arguments / intent extras that open, scan, confirm,
-  reject, cancel or unpair, for unattended device runs (`lk1-pairing-qa-run.sh`). They exist only in debug builds;
-  an auto-confirmed run proves the handshake, storage and state machine, not a person comparing codes.
+- **Check timing:** each phone logs the 6-digit check only at READY, after key confirmation (PAIRING.md section
+  6). The first device run showed the iPhone computing codes for wrong-PSK handshakes when the driver reported the
+  code at the handshake's end (EV-B02-PAIR-1, P5); fixed in both drivers.
+- **No product data before the commit:** a PAIRING session carries only protocol control messages (Hello, Ping,
+  capabilities) until READY stored the pairing (PAIRING.md section 8).
+- **Debug-only automation (revision 2):** both apps accept debug launch arguments / intent extras that open a window,
+  hand a QR text to the scan path, cancel or unpair, for unattended device runs. None confirms a pairing: the
+  `sc_pairing_autoconfirm` and `sc_pairing_reject` switches of revision 1 are removed. Runs of revision 1 with them
+  proved the handshake, storage and state machine, not a person comparing codes.
 - **Screenshots of the QR:** while the QR is on screen the gateway's window is `FLAG_SECURE` (screenshots, screen
   recorders and the recents thumbnail get a blank frame), so another app cannot capture the PSK. Debug builds accept
   the extra `sc_pairing_allow_screenshot` that leaves it off, so the QA run can read the QR from a screenshot; its
   case Q0 opens the window without the extra and expects three failed reads.
-- **Closing a session (decision 10, and a rejected or expired code):** the gateway sends Close(SHUTDOWN) and drops
+- **Closing a session (decision 10, and, in revision 1, a rejected or expired code):** the gateway sends Close(SHUTDOWN) and drops
   the session keys at once (`LinkDriver.closeSession`, LINK.md 5.1). Asking Android to disconnect the iPhone was not
   enough: on the phones the session kept answering for 41 s after an unpair (EV-B02-PAIRQA-2, fixed in 3fb2653).
 - **No session without authentication once paired:** a phone that has a pairing never offers or accepts the
@@ -133,4 +178,11 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
   scan, code compared and confirmed on both phones, both PAIRED, reconnect from the stored trust after a restart. That
   is the person-run pairing G1 needs; G1 also needs this ADR and ADR-0005 accepted.
 - EV-B02-KEYSTORE-1 (TEST_RESULTS #113): the gateway's stored record across a restart, a reinstall and a restore of an
-  old copy (5/5 PASS).
+  old copy (5/5 PASS). EV-B02-IOSREINSTALL-1 (TEST_RESULTS #115, revision 1 build): the iPhone's old pairing was gone
+  after a reinstall, but the log could not show whether the app or iOS removed it; the install binding of decision 9
+  logs it.
+- Revision 2, host (TEST_RESULTS #116): the flow commits only at key confirmation; a wrong QR (another window, a
+  changed attempt id, a wrong PSK, another gateway's key), an expired, cancelled or consumed window, two concurrent
+  PAIRINGs on one window and a message 3 after expiry or cancel are all refused and pin nothing; the install binding
+  decisions. Revision 2 on the phones: not run yet (to be coordinated with the owner; the earlier evidence used
+  revision 1 builds).

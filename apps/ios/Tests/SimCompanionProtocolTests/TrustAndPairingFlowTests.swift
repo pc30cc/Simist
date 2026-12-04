@@ -58,26 +58,22 @@ private func key(_ seed: Int) -> [UInt8] { (0..<32).map { UInt8(truncatingIfNeed
         #expect(r.withPeer(peer)?.withPeer(nil)?.peerPublic == nil)
     }
 
-    @Test func theHappyPathPersistsOnlyWhenTheUserConfirms() {
+    @Test func keyConfirmationPairsAndPersistsWithoutAnyUserStep() {
+        // ADR-0007 rev 2 (owner, 2026-12-04): no code comparison; key confirmation is the commit point.
         let f = PairingFlow()
         #expect(f.on(.begin) == PairingFlow.Transition(from: .unpaired, to: .pendingLocalConsent, actions: []))
-        let c = f.on(.keyConfirmed(code: "004217"))
-        #expect(c?.to == .verifyingPeer && c?.actions == [])
-        #expect(f.code == "004217")
-        #expect(f.on(.userConfirmed)?.actions == [.persistPeer])
+        #expect(f.on(.keyConfirmed) == PairingFlow.Transition(from: .pendingLocalConsent, to: .paired,
+                                                              actions: [.eraseAttempt, .persistPeer]))
         #expect(f.state == .paired)
-        #expect(f.code == nil)
     }
 
-    @Test func rejectingCancellingOrTimingOutTheCodeForgetsThePeerAndClosesTheSession() {
-        for (e, to) in [(PairingEvent.userRejected, PairingState.unpaired), (.cancel, .unpaired), (.attemptExpired, .expiredPairingAttempt)] {
+    @Test func nothingIsPersistedBeforeKeyConfirmation() {
+        for e in [PairingEvent.cancel, .attemptExpired] {
             let f = PairingFlow()
             f.on(.begin)
-            f.on(.keyConfirmed(code: "123456"))
             let t = f.on(e)
-            #expect(t?.to == to, "\(e)")
-            #expect(t?.actions == [.forgetPeer, .closeSession], "\(e)")
-            #expect(f.code == nil)
+            #expect(t != nil && t?.actions.contains(.persistPeer) == false, "\(e)")
+            #expect(f.on(.keyConfirmed) == nil, "a key confirmation after \(e) pairs nothing")
         }
     }
 
@@ -106,27 +102,18 @@ private func key(_ seed: Int) -> [UInt8] { (0..<32).map { UInt8(truncatingIfNeed
 
     @Test func eventsThatDoNotApplyChangeNothing() {
         let refused: [(PairingState, [PairingEvent])] = [
-            (.unpaired, [.keyConfirmed(code: "123456"), .userConfirmed, .userRejected, .unpair, .cancel, .attemptExpired]),
-            (.pendingLocalConsent, [.begin, .userConfirmed, .userRejected, .unpair, .trustUnreadable,
-                                    .keyConfirmed(code: "12345"), .keyConfirmed(code: "1234567"), .keyConfirmed(code: "12a456"),
-                                    .keyConfirmed(code: "١٢٣٤٥٦")]),
-            (.verifyingPeer, [.begin, .keyConfirmed(code: "123456"), .trustUnreadable]),
-            (.paired, [.begin, .keyConfirmed(code: "123456"), .userConfirmed, .cancel, .attemptExpired]),
-            (.revoked, [.unpair, .userConfirmed, .trustUnreadable]),
+            (.unpaired, [.keyConfirmed, .unpair, .cancel, .attemptExpired]),
+            (.pendingLocalConsent, [.begin, .unpair, .trustUnreadable]),
+            (.paired, [.begin, .keyConfirmed, .cancel, .attemptExpired]),
+            (.expiredPairingAttempt, [.keyConfirmed, .unpair, .cancel, .attemptExpired, .trustUnreadable]),
+            (.repairRequired, [.keyConfirmed, .cancel, .attemptExpired, .trustUnreadable]),
+            (.revoked, [.keyConfirmed, .unpair, .trustUnreadable]),
         ]
         for (s, events) in refused {
             for e in events {
-                let f: PairingFlow
-                if s == .verifyingPeer {
-                    f = PairingFlow()
-                    f.on(.begin)
-                    f.on(.keyConfirmed(code: "123456"))
-                } else {
-                    f = PairingFlow(s)
-                }
-                let before = (f.state, f.code)
+                let f = PairingFlow(s)
                 #expect(f.on(e) == nil, "\(s) + \(e)")
-                #expect(f.state == before.0 && f.code == before.1, "\(s) + \(e)")
+                #expect(f.state == s, "\(s) + \(e)")
             }
         }
     }
@@ -134,7 +121,7 @@ private func key(_ seed: Int) -> [UInt8] { (0..<32).map { UInt8(truncatingIfNeed
     @Test func everyStateIsReachable() {
         var seen: Set<PairingState> = [.unpaired]
         let f = PairingFlow()
-        for e in [PairingEvent.begin, .attemptExpired, .begin, .keyConfirmed(code: "999999"), .userConfirmed, .trustUnreadable, .unpair] {
+        for e in [PairingEvent.begin, .attemptExpired, .begin, .keyConfirmed, .trustUnreadable, .unpair] {
             if let t = f.on(e) { seen.insert(t.to) }
         }
         #expect(seen == Set(PairingState.allCases))

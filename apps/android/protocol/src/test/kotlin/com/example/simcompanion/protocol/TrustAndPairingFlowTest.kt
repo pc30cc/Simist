@@ -129,38 +129,26 @@ class TrustAndPairingFlowTest {
     private fun PairingFlow.go(vararg events: PairingEvent) = events.map { on(it) }
 
     @Test
-    fun theHappyPathPersistsOnlyWhenTheUserConfirms() {
+    fun keyConfirmationPairsAndPersistsWithoutAnyUserStep() {
+        // ADR-0007 rev 2 (owner, 2026-12-04): no code comparison; key confirmation is the commit point.
         val f = PairingFlow()
-        val (begin, confirmed, user) = f.go(PairingEvent.Begin, PairingEvent.KeyConfirmed("004217"), PairingEvent.UserConfirmed)
+        val (begin, confirmed) = f.go(PairingEvent.Begin, PairingEvent.KeyConfirmed)
         assertEquals(PairingFlow.Transition(PairingState.UNPAIRED, PairingState.PENDING_LOCAL_CONSENT, emptyList()), begin)
-        assertEquals(PairingState.VERIFYING_PEER, confirmed!!.to)
-        assertEquals(emptyList<PairingAction>(), confirmed.actions)
-        assertEquals(listOf(PairingAction.PERSIST_PEER), user!!.actions)
+        assertEquals(
+            PairingFlow.Transition(PairingState.PENDING_LOCAL_CONSENT, PairingState.PAIRED,
+                listOf(PairingAction.ERASE_ATTEMPT, PairingAction.PERSIST_PEER)),
+            confirmed,
+        )
         assertEquals(PairingState.PAIRED, f.state)
-        assertNull(f.code)
     }
 
     @Test
-    fun theCodeIsShownOnlyWhileVerifying() {
-        val f = PairingFlow()
-        f.go(PairingEvent.Begin, PairingEvent.KeyConfirmed("000001"))
-        assertEquals("000001", f.code)
-        f.on(PairingEvent.UserRejected)
-        assertNull(f.code)
-    }
-
-    @Test
-    fun rejectingCancellingOrTimingOutTheCodeForgetsThePeerAndClosesTheSession() {
-        for ((e, to) in listOf(
-            PairingEvent.UserRejected to PairingState.UNPAIRED,
-            PairingEvent.Cancel to PairingState.UNPAIRED,
-            PairingEvent.AttemptExpired to PairingState.EXPIRED_PAIRING_ATTEMPT,
-        )) {
+    fun nothingIsPersistedBeforeKeyConfirmation() {
+        for (e in listOf(PairingEvent.Cancel, PairingEvent.AttemptExpired)) {
             val f = PairingFlow()
-            f.go(PairingEvent.Begin, PairingEvent.KeyConfirmed("123456"))
-            val t = f.on(e)!!
-            assertEquals(to, t.to, "$e")
-            assertEquals(listOf(PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION), t.actions, "$e")
+            f.on(PairingEvent.Begin)
+            assertTrue(PairingAction.PERSIST_PEER !in f.on(e)!!.actions, "$e")
+            assertNull(f.on(PairingEvent.KeyConfirmed), "a key confirmation after $e pairs nothing")
         }
     }
 
@@ -194,23 +182,21 @@ class TrustAndPairingFlowTest {
     @Test
     fun eventsThatDoNotApplyChangeNothing() {
         val refused = mapOf(
-            PairingState.UNPAIRED to listOf(PairingEvent.KeyConfirmed("123456"), PairingEvent.UserConfirmed, PairingEvent.UserRejected,
-                PairingEvent.Unpair, PairingEvent.Cancel, PairingEvent.AttemptExpired),
-            PairingState.PENDING_LOCAL_CONSENT to listOf(PairingEvent.Begin, PairingEvent.UserConfirmed, PairingEvent.UserRejected,
-                PairingEvent.Unpair, PairingEvent.TrustUnreadable, PairingEvent.KeyConfirmed("12345"), PairingEvent.KeyConfirmed("1234567"),
-                PairingEvent.KeyConfirmed("12a456")),
-            PairingState.VERIFYING_PEER to listOf(PairingEvent.Begin, PairingEvent.KeyConfirmed("123456"), PairingEvent.TrustUnreadable),
-            PairingState.PAIRED to listOf(PairingEvent.Begin, PairingEvent.KeyConfirmed("123456"), PairingEvent.UserConfirmed,
-                PairingEvent.Cancel, PairingEvent.AttemptExpired),
-            PairingState.REVOKED to listOf(PairingEvent.Unpair, PairingEvent.UserConfirmed, PairingEvent.TrustUnreadable),
+            PairingState.UNPAIRED to listOf(PairingEvent.KeyConfirmed, PairingEvent.Unpair, PairingEvent.Cancel,
+                PairingEvent.AttemptExpired),
+            PairingState.PENDING_LOCAL_CONSENT to listOf(PairingEvent.Begin, PairingEvent.Unpair, PairingEvent.TrustUnreadable),
+            PairingState.PAIRED to listOf(PairingEvent.Begin, PairingEvent.KeyConfirmed, PairingEvent.Cancel,
+                PairingEvent.AttemptExpired),
+            PairingState.EXPIRED_PAIRING_ATTEMPT to listOf(PairingEvent.KeyConfirmed, PairingEvent.Unpair, PairingEvent.Cancel,
+                PairingEvent.AttemptExpired, PairingEvent.TrustUnreadable),
+            PairingState.REPAIR_REQUIRED to listOf(PairingEvent.KeyConfirmed, PairingEvent.Cancel, PairingEvent.AttemptExpired,
+                PairingEvent.TrustUnreadable),
+            PairingState.REVOKED to listOf(PairingEvent.KeyConfirmed, PairingEvent.Unpair, PairingEvent.TrustUnreadable),
         )
         for ((s, events) in refused) for (e in events) {
-            // VERIFYING_PEER is reached through its events, so that it holds a code.
-            val f = if (s != PairingState.VERIFYING_PEER) PairingFlow(s)
-            else PairingFlow().also { it.go(PairingEvent.Begin, PairingEvent.KeyConfirmed("123456")) }
-            val before = f.state to f.code
+            val f = PairingFlow(s)
             assertNull(f.on(e), "$s + $e")
-            assertEquals(before, f.state to f.code, "$s + $e")
+            assertEquals(s, f.state, "$s + $e")
         }
     }
 
@@ -218,8 +204,8 @@ class TrustAndPairingFlowTest {
     fun everyStateIsReachable() {
         val seen = mutableSetOf(PairingState.UNPAIRED)
         val f = PairingFlow()
-        for (e in listOf(PairingEvent.Begin, PairingEvent.AttemptExpired, PairingEvent.Begin, PairingEvent.KeyConfirmed("999999"),
-            PairingEvent.UserConfirmed, PairingEvent.TrustUnreadable, PairingEvent.Unpair)) {
+        for (e in listOf(PairingEvent.Begin, PairingEvent.AttemptExpired, PairingEvent.Begin, PairingEvent.KeyConfirmed,
+            PairingEvent.TrustUnreadable, PairingEvent.Unpair)) {
             seen += f.on(e)!!.to
         }
         assertTrue(seen.containsAll(PairingState.entries), "$seen")

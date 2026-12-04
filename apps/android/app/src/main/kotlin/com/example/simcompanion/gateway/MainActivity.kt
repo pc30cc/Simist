@@ -42,14 +42,12 @@ class MainActivity : ComponentActivity() {
 
         /**
          * Debug extras for unattended device runs (lk1-pairing-qa-run.sh; debug builds): open a pairing window as the Pair
-         * button does (its QR is shown on screen and read from there), confirm the code without a tap (logged), or press
-         * Cancel, Codes differ or Unpair.
+         * button does (its QR is shown on screen and read from there), or press Cancel or Unpair. There is no extra that
+         * confirms a pairing: only a PAIRING session's key confirmation stores one (ADR-0007 rev 2).
          */
         const val EXTRA_PAIRING_OPEN = "sc_pairing_open"
-        const val EXTRA_PAIRING_AUTOCONFIRM = "sc_pairing_autoconfirm"
         const val EXTRA_PAIRING_UNPAIR = "sc_pairing_unpair"
         const val EXTRA_PAIRING_CANCEL = "sc_pairing_cancel"
-        const val EXTRA_PAIRING_REJECT = "sc_pairing_reject"
 
         /**
          * Debug builds only, with EXTRA_LINK_TEST: `--ez sc_link_unauthenticated true` lets a gateway that has never set
@@ -119,10 +117,8 @@ class MainActivity : ComponentActivity() {
                                     onStartSession = { LinkTestService.start(this@MainActivity, LinkTestController.Mode.SESSION) },
                                     onStop = { LinkTestService.stop(this@MainActivity) },
                                     pairingActions = PairingActions(
-                                        onPair = { beginPairing(controller, autoConfirm = false) },
+                                        onPair = { beginPairing(controller) },
                                         onCancel = { controller.pairing?.cancel() },
-                                        onConfirm = { controller.pairing?.confirmCode() },
-                                        onReject = { controller.pairing?.rejectCode() },
                                         onUnpair = { controller.pairing?.unpair() },
                                     ),
                                     secureQr = secureQr,
@@ -165,13 +161,12 @@ class MainActivity : ComponentActivity() {
      * Pair (ADR-0007): open a window on the gateway's stored key and make sure an LK1 session that authenticates with
      * it is running (a running echo test or fixture-key session is restarted).
      */
-    private fun beginPairing(controller: LinkTestController, autoConfirm: Boolean) {
+    private fun beginPairing(controller: LinkTestController) {
         if (!controller.hasPermissions()) {
             controller.reportError("Bluetooth permissions not granted")
             return
         }
         val p = controller.pairingForUse()
-        p.autoConfirm = autoConfirm
         when {
             !controller.isRunning -> LinkTestService.start(this, LinkTestController.Mode.SESSION)
             controller.sessionNeedsRestartForPairing() -> controller.restart(LinkTestController.Mode.SESSION)
@@ -189,11 +184,8 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) return
         if (intent.hasExtra(EXTRA_PAIRING_ALLOW_SCREENSHOT)) secureQr = !intent.getBooleanExtra(EXTRA_PAIRING_ALLOW_SCREENSHOT, false)
         if (intent.getBooleanExtra(EXTRA_PAIRING_CANCEL, false)) controller.pairing?.cancel()
-        if (intent.getBooleanExtra(EXTRA_PAIRING_REJECT, false)) controller.pairing?.rejectCode()
         if (intent.getBooleanExtra(EXTRA_PAIRING_UNPAIR, false)) controller.pairing?.unpair()
-        if (intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false)) {
-            beginPairing(controller, autoConfirm = intent.getBooleanExtra(EXTRA_PAIRING_AUTOCONFIRM, false))
-        }
+        if (intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false)) beginPairing(controller)
     }
 
     override fun onResume() {

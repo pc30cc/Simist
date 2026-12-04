@@ -1,6 +1,7 @@
-# PB1 — Pairing bootstrap payload (QR), window and confirmation code
+# PB1 — Pairing bootstrap payload (QR), window and handshake check
 
-Status: PROPOSED (ADR-0007; ADR-0005 candidate A, PROPOSED). Implemented in Kotlin (`:protocol`
+Status: design ACCEPTED by the owner (ADR-0007 revision 2, DECISIONS D15/D16: no code comparison; the pairing is
+committed at key confirmation); details PROPOSED. Implemented in Kotlin (`:protocol`
 `PairingBootstrap`, `PairingWindow`, `PairingAttempt`) and Swift (`SimCompanionProtocol`, same
 names), checked against golden vectors `packages/test-vectors/pairing/pairing-v1.json` from the
 independent Python reference `gen_pairing_vectors.py`. Constants: `constants.json` → `pairing`.
@@ -56,8 +57,12 @@ accepted: the gateway never produces them, and one accepted spelling keeps decod
   PAIRING handshake starts, so an expired window refuses the handshake (`no keys for it`).
 - `handshakeFailed(now)`: `failures += 1`; at `max_failures` (5, PROPOSED) the window closes as
   `TOO_MANY_FAILURES` and erases the PSK.
-- `paired(now)`: the responder's message 3 opened (key confirmation, LINK.md 5.2). The window closes
-  as `CONSUMED` and erases the PSK: the PSK is single-use.
+- `paired(now)`: the responder's message 3 opened (LINK.md 5.2). If the window is still `OPEN` and not
+  expired, it closes as `CONSUMED`, erases the PSK and returns true: the PSK is single-use. Otherwise it
+  returns false and changes nothing, and the gateway's keyring refuses that PAIRING (it pins nothing and
+  frees the session's keys). This is one atomic step, so of two PAIRINGs that reach message 3 on one window
+  (two iPhones with the same QR) only the first pairs; a message 3 that opens after expiry or cancel is
+  refused although its handshake started inside the window.
 - `cancel()`: closes as `CANCELLED` and erases the PSK.
 - A closed window stays closed; a new `open` gives a new `attempt_id` and PSK.
 
@@ -85,14 +90,16 @@ attempt's payload fails the handshake. The gateway's static key and the PSK are 
 pattern (`Noise_XKpsk3`: `es`, `psk3`). The RECONNECT prologue stays
 `"SimCompanion LK1 Noise v0" || 0x02`.
 
-## 6. Confirmation code
+## 6. Handshake check (formerly the confirmation code)
 
-Both phones show a 6-digit code after key confirmation:
+Both phones derive a 6-digit value after key confirmation:
 `code = uint32_be(handshake_hash[16..20]) mod 1 000 000`, written with leading zeros. The
-session id is `handshake_hash[0..16]` (LINK.md 5.2), so the two do not share bytes. The user
-confirms on both phones before the state becomes PAIRED (ADR-0007, decision 8).
+session id is `handshake_hash[0..16]` (LINK.md 5.2), so the two do not share bytes. Since ADR-0007
+revision 2 it is **logged only** (`pairing confirmation code NNNNNN`, a line the device-run reports
+compare between the phones); it is never shown, never compared by a person, never a key or a secret.
+In revision 1 the user compared it on both phones before the state became PAIRED.
 
-A phone shows the code only once its session is READY, that is after key confirmation (the peer's
+A phone logs the value only once its session is READY, that is after key confirmation (the peer's
 first transport record opened, LINK.md 5.2), never at the end of its own handshake: the XKpsk3
 initiator finishes its handshake when it writes message 3, before the responder has checked it,
 so with a wrong PSK the iPhone would compute a code the gateway never computed (device run
@@ -108,7 +115,7 @@ random source.
 ## 8. Stored trust record (TR1)
 
 What each phone keeps across restarts (ADR-0007 decision 9): its own static X25519 key pair and,
-after a confirmed pairing, the peer's static public key. PSKs, attempt ids, QR texts and
+after a pairing that reached key confirmation, the peer's static public key. PSKs, attempt ids, QR texts and
 confirmation codes are never stored.
 
 Encoding, version 1 (`TrustRecord` in Kotlin and Swift):
@@ -138,18 +145,38 @@ Storage:
   unreadable.
 - **iOS (companion).** One generic-password Keychain item (service
   `com.example.simcompanion.companion.trust`, account `trust-v1`,
-  `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so not in backups or migrations). Keychain
-  items survive deleting the app; on the first launch after an install (no marker
-  `sc_trust_install_marker_v1` in the app's own defaults) the app deletes the item before reading
-  it, so a reinstall needs a new pairing. When the Keychain cannot be read at all (for example
-  before the first unlock) the app changes nothing and reports the trust as unavailable.
+  `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`), **bound to this install** (DECISIONS D15: not left
+  to the Keychain's default behaviour). The app keeps a random 16-byte install id in the file
+  `Application Support/sc-install-id-v1`, written with file protection "until first user
+  authentication" and excluded from backups. Each save stores that id in the item's non-secret
+  `kSecAttrGeneric` attribute (and refuses to save without one). Once per process, before any stored
+  trust is used, the app's install check reads the id file and the item's attributes (never the record)
+  and decides (`InstallBinding.decide`, host-tested):
+
+  | Install id file | Keychain item | Decision |
+  | --- | --- | --- |
+  | missing (or not 16 bytes) | any | delete the item if there is one; write a new id |
+  | present | missing | nothing to change |
+  | present | bound to the same id | use it |
+  | present | bound to another id, or unbound | delete the item |
+  | cannot be read (before the first unlock) | — | change nothing; trust unavailable |
+  | — | the Keychain does not answer | change nothing; trust unavailable |
+
+  It logs which row applied and whether it deleted an item (`pairing: install check: …`), never an id.
+  So a delete and reinstall (the container goes, the item may stay), a restore of a backup on the same
+  phone (the item may come back, the id file does not) and a move to another phone all need a new pairing;
+  an app update keeps it; offloading the app (iOS keeps its data) keeps it. Records of builds up to
+  522d534 carry no binding and are deleted at the first launch of a build with it. The UserDefaults
+  marker of those builds (`sc_trust_install_marker_v1`) is removed: UserDefaults is backed up, so a
+  restore could bring it back together with the item.
 
 When it is written: the static key pair when the app sets up its pairing state and finds no
-readable record; the peer key only on the user's confirmation of the code (VERIFYING_PEER → PAIRED,
-action `PERSIST_PEER`), never at key confirmation. Unpair, a rejected or expired code, and cancel
-during VERIFYING_PEER forget the peer (in memory and stored) and close the session. A session that
-ran on a pin that was never stored (the app stopped before the user confirmed) is closed and the
-pin forgotten. On the gateway, closing means the link driver's `closeSession()` (LINK.md section 5.1):
+readable record; the peer key only when the PAIRING session reached READY (key confirmation on both
+sides, PENDING_LOCAL_CONSENT → PAIRED, actions `ERASE_ATTEMPT` then `PERSIST_PEER`; ADR-0007 revision 2).
+No person's tap and no debug switch stores a peer. Unpair forgets the peer (in memory and stored) and
+closes the session. An attempt that ends before READY (cancel, expiry, too many failures, a refused
+message 3) stores nothing; a session that ran on a pin that was never stored is closed and the pin
+forgotten. On the gateway, closing means the link driver's `closeSession()` (LINK.md section 5.1):
 Close(SHUTDOWN) to the iPhone and the session keys discarded at once, not only a request to the radio
 to drop the iPhone, which on the phones left the session answering Pings (TEST_RESULTS #106); the
 iPhone then reconnects and its RECONNECT is refused. On the iPhone, closing stops its link. Neither

@@ -185,12 +185,47 @@ private func cases(_ root: [String: Any], _ key: String) -> [[String: Any]] {
         let f = Fake()
         let w = window(f)
         let b = try #require(w.open())
-        w.paired()
+        #expect(w.paired(), "the first PAIRING consumes the open window")
         #expect(w.state == .consumed && w.bootstrap() == nil)
         #expect(b.psk == [UInt8](repeating: 0, count: 32))
         w.handshakeFailed()
-        w.paired()
+        #expect(!w.paired(), "a second PAIRING on a consumed window is refused")
         #expect(w.state == .consumed, "a closed window stays closed")
+    }
+
+    @Test func aClosedWindowPairsNothing() throws {
+        // A PAIRING whose message 3 opens after the window closed (expired, cancelled, failures, never opened) is refused.
+        let cases: [(String, (PairingWindow, Fake) -> Void)] = [
+            ("never opened", { _, _ in }),
+            ("expired", { w, f in _ = w.open(); f.now += PairingConstants.windowMs }),
+            ("cancelled", { w, _ in _ = w.open(); w.cancel() }),
+            ("too many failures", { w, _ in _ = w.open(); for _ in 0..<PairingConstants.maxFailures { w.handshakeFailed() } }),
+        ]
+        for (name, close) in cases {
+            let f = Fake()
+            let w = window(f)
+            close(w, f)
+            let before = w.state
+            #expect(!w.paired(), "\(name)")
+            #expect(w.state == before, "\(name): the state is unchanged")
+        }
+    }
+
+    @Test func ofConcurrentPairingsOnOneWindowOnlyOneConsumesIt() throws {
+        let f = Fake()
+        let w = window(f)
+        _ = try #require(w.open())
+        let wins = Counter()
+        DispatchQueue.concurrentPerform(iterations: 8) { _ in if w.paired() { wins.add() } }
+        #expect(wins.value == 1)
+        #expect(w.state == .consumed)
+    }
+
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var n = 0
+        func add() { lock.lock(); n += 1; lock.unlock() }
+        var value: Int { lock.lock(); defer { lock.unlock() }; return n }
     }
 
     @Test func aWindowClosesAfterMaxFailures() throws {

@@ -59,7 +59,10 @@ class SecureSession(
     val authenticated: Boolean,
     val seal: (ByteArray) -> ByteArray?,
     val open: (ByteArray) -> ByteArray?,
-    /** After a PAIRING: the 6-digit code both phones show (PAIRING.md section 6); null otherwise. Not secret. */
+    /**
+     * After a PAIRING: the 6-digit handshake check both phones derive (PAIRING.md section 6), logged for diagnostics
+     * only since ADR-0007 rev 2 (never shown or compared by a person); null otherwise. Not secret and not a key.
+     */
     val confirmationCode: String? = null,
 ) {
     init {
@@ -165,10 +168,11 @@ class LinkDriver(
         fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {}
 
         /**
-         * A PAIRING session reached READY: both sides have finished key confirmation. [code] is its confirmation code
-         * (PAIRING.md section 6) for the app's pairing flow. Called once per such session, just before [onReady].
+         * A PAIRING session reached READY: both sides have finished key confirmation, and the app commits the pairing
+         * (ADR-0007 rev 2: no person compares a code). [code] is the session's 6-digit handshake check (PAIRING.md
+         * section 6), logged for diagnostics only: never shown, never a key. Called once per such session, before [onReady].
          */
-        fun onPairingCode(code: String) {}
+        fun onPairingConfirmed(code: String) {}
         fun onEnvelope(envelope: Envelope) {}
         fun onDiagnostic(line: String) {}
     }
@@ -491,7 +495,7 @@ class LinkDriver(
             // accepted message 3, so its code means nothing until the peer's first record opened (device run P5).
             pendingCode = null
             diag("pairing confirmation code $it")
-            listener.onPairingCode(it)
+            listener.onPairingConfirmed(it)
         }
         listener.onReady(a, peerCapabilities, session?.authenticated == true)
     }

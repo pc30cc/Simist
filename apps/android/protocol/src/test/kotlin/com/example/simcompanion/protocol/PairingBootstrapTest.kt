@@ -185,13 +185,48 @@ class PairingBootstrapTest {
         val f = Fake()
         val w = PairingWindow(gatewayKey, { f.now }, f.random)
         val b = w.open()
-        w.paired()
+        assertTrue(w.paired(), "the first PAIRING consumes the open window")
         assertEquals(PairingWindow.State.CONSUMED, w.state)
         assertNull(w.bootstrap())
         assertArrayEquals(ByteArray(32), b.psk)
         w.handshakeFailed()
-        w.paired()
+        assertFalse(w.paired(), "a second PAIRING on a consumed window is refused")
         assertEquals(PairingWindow.State.CONSUMED, w.state, "a closed window stays closed")
+    }
+
+    @Test
+    fun aClosedWindowPairsNothing() {
+        // A PAIRING whose message 3 opens after the window closed (expired, cancelled, failures, never opened) is refused.
+        val cases = listOf<Pair<String, (PairingWindow, Fake) -> Unit>>(
+            "never opened" to { _, _ -> },
+            "expired" to { w, f -> w.open(); f.now += PairingConstants.WINDOW_MS },
+            "cancelled" to { w, _ -> w.open(); w.cancel() },
+            "too many failures" to { w, _ -> w.open(); repeat(PairingConstants.MAX_FAILURES) { w.handshakeFailed() } },
+        )
+        for ((name, close) in cases) {
+            val f = Fake()
+            val w = PairingWindow(gatewayKey, { f.now }, f.random)
+            close(w, f)
+            val before = w.state
+            assertFalse(w.paired(), name)
+            assertEquals(before, w.state, "$name: the state is unchanged")
+        }
+    }
+
+    @Test
+    fun ofConcurrentPairingsOnOneWindowOnlyOneConsumesIt() {
+        val f = Fake()
+        val w = PairingWindow(gatewayKey, { f.now }, f.random)
+        w.open()
+        val threads = 8
+        val start = java.util.concurrent.CountDownLatch(1)
+        val wins = java.util.concurrent.atomic.AtomicInteger()
+        val pool = (1..threads).map { Thread { start.await(); if (w.paired()) wins.incrementAndGet() } }
+        pool.forEach { it.start() }
+        start.countDown()
+        pool.forEach { it.join() }
+        assertEquals(1, wins.get())
+        assertEquals(PairingWindow.State.CONSUMED, w.state)
     }
 
     @Test

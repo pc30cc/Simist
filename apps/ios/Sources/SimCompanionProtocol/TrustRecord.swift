@@ -59,23 +59,23 @@ public final class TrustRecord: CustomStringConvertible {
     private static func allZero(_ b: [UInt8]) -> Bool { b.allSatisfy { $0 == 0 } }
 }
 
-/// One phone's pairing state (spec §11).
+/// One phone's pairing state (spec §11; ADR-0007 decision 8, revision 2). The spec's VERIFYING_PEER step is the
+/// handshake's key confirmation, which runs inside the session started in PENDING_LOCAL_CONSENT; since revision 2 no
+/// phone waits in a separate state for a person to compare codes (DECISIONS D15, 2026-12-04).
 public enum PairingState: String, CaseIterable {
-    case unpaired = "UNPAIRED", pendingLocalConsent = "PENDING_LOCAL_CONSENT", verifyingPeer = "VERIFYING_PEER",
-         paired = "PAIRED", expiredPairingAttempt = "EXPIRED_PAIRING_ATTEMPT", repairRequired = "REPAIR_REQUIRED",
-         revoked = "REVOKED"
+    case unpaired = "UNPAIRED", pendingLocalConsent = "PENDING_LOCAL_CONSENT", paired = "PAIRED",
+         expiredPairingAttempt = "EXPIRED_PAIRING_ATTEMPT", repairRequired = "REPAIR_REQUIRED", revoked = "REVOKED"
 }
 
 public enum PairingEvent: Equatable {
     /// The user started pairing on this phone: the gateway opened its window, the companion scanned a payload.
     case begin
-    /// The window or the scanned payload expired or closed on failures, or the user did not confirm in time.
+    /// The window or the scanned payload expired or closed on failures.
     case attemptExpired
     case cancel
-    /// A PAIRING session finished key confirmation; the code is shown for the user to compare.
-    case keyConfirmed(code: String)
-    case userConfirmed
-    case userRejected
+    /// A PAIRING session finished key confirmation (LINK.md 5.2): the peer proved the QR's PSK and its static key, this
+    /// phone opened the peer's first transport record, and the session is READY. The peer is stored now.
+    case keyConfirmed
     case unpair
     /// The stored trust is there but cannot be read.
     case trustUnreadable
@@ -87,8 +87,9 @@ public enum PairingAction: String {
          persistPeer = "PERSIST_PEER", clearTrust = "CLEAR_TRUST"
 }
 
-/// The pairing state machine: trust is persisted only when the user confirms the code; a paired phone must unpair
-/// before it pairs again; an event that does not apply is refused (nil) and changes nothing. Not thread-safe.
+/// The pairing state machine (ADR-0007 decision 8, revision 2): trust is persisted only when a PAIRING session finished
+/// key confirmation (`.keyConfirmed`); nothing a person taps and no debug switch stores a peer. A paired phone must
+/// unpair before it pairs again; an event that does not apply is refused (nil) and changes nothing. Not thread-safe.
 public final class PairingFlow {
     public struct Transition: Equatable {
         public let from: PairingState
@@ -97,8 +98,6 @@ public final class PairingFlow {
     }
 
     public private(set) var state: PairingState
-    /// The confirmation code while VERIFYING_PEER, else nil.
-    public private(set) var code: String?
 
     public init(_ initial: PairingState = .unpaired) { state = initial }
 
@@ -107,7 +106,6 @@ public final class PairingFlow {
         let from = state
         guard let (to, actions) = Self.next(from, event) else { return nil }
         state = to
-        if case .keyConfirmed(let c) = event, to == .verifyingPeer { code = c } else { code = nil }
         return Transition(from: from, to: to, actions: actions)
     }
 
@@ -116,19 +114,11 @@ public final class PairingFlow {
         case (.begin, .unpaired), (.begin, .expiredPairingAttempt), (.begin, .revoked), (.begin, .repairRequired):
             return (.pendingLocalConsent, [])
         case (.attemptExpired, .pendingLocalConsent): return (.expiredPairingAttempt, [.eraseAttempt])
-        case (.attemptExpired, .verifyingPeer): return (.expiredPairingAttempt, [.forgetPeer, .closeSession])
         case (.cancel, .pendingLocalConsent): return (.unpaired, [.eraseAttempt])
-        case (.cancel, .verifyingPeer): return (.unpaired, [.forgetPeer, .closeSession])
-        case (.keyConfirmed(let c), .pendingLocalConsent) where isCode(c): return (.verifyingPeer, [])
-        case (.userConfirmed, .verifyingPeer): return (.paired, [.persistPeer])
-        case (.userRejected, .verifyingPeer): return (.unpaired, [.forgetPeer, .closeSession])
-        case (.unpair, .paired), (.unpair, .verifyingPeer), (.unpair, .repairRequired): return (.revoked, [.forgetPeer, .closeSession])
+        case (.keyConfirmed, .pendingLocalConsent): return (.paired, [.eraseAttempt, .persistPeer])
+        case (.unpair, .paired), (.unpair, .repairRequired): return (.revoked, [.forgetPeer, .closeSession])
         case (.trustUnreadable, .unpaired), (.trustUnreadable, .paired): return (.repairRequired, [.clearTrust])
         default: return nil
         }
-    }
-
-    private static func isCode(_ c: String) -> Bool {
-        c.utf8.count == PairingConstants.confirmationCodeDigits && c.utf8.allSatisfy { $0 >= 48 && $0 <= 57 }
     }
 }

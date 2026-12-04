@@ -10,7 +10,6 @@ import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,7 +33,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.example.simcompanion.gateway.R
 import com.example.simcompanion.gateway.pairing.GatewayPairing
@@ -46,8 +44,9 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.delay
 
 /**
- * The gateway's pairing (ADR-0007, development UI): start a pairing, show the QR while the window is open, show the
- * confirmation code for the user to compare with the iPhone's, unpair. States are text, never colour only. The QR's
+ * The gateway's pairing (ADR-0007 rev 2, development UI): start a pairing, show the QR while the window is open, show
+ * that the check is running once an iPhone used it, unpair. No code to compare: the pairing is stored when the secure
+ * session finished key confirmation. States are text, never colour only. The QR's
  * accessibility label never contains its text (bootstrap material). While the QR is shown the window is FLAG_SECURE
  * (no screenshot, screen recording or non-secure display shows it: it holds the pairing PSK) unless [secureQr] is false,
  * which only a debug build's QA intent extra sets (MainActivity.EXTRA_PAIRING_ALLOW_SCREENSHOT).
@@ -58,8 +57,6 @@ fun PairingCard(
     enabled: Boolean,
     onPair: () -> Unit,
     onCancel: () -> Unit,
-    onConfirm: () -> Unit,
-    onReject: () -> Unit,
     onUnpair: () -> Unit,
     secureQr: Boolean = true,
 ) {
@@ -72,25 +69,15 @@ fun PairingCard(
             when (state) {
                 PairingState.PENDING_LOCAL_CONSENT -> {
                     KeepScreenOn()
-                    if (secureQr) SecureWindow()
-                    ui?.qrText?.let { QrImage(it) }
-                    Text(stringResource(R.string.pairing_scan_hint))
-                    Remaining(ui?.deadline)
-                    OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.pairing_cancel)) }
-                }
-                PairingState.VERIFYING_PEER -> {
-                    val code = ui?.code.orEmpty()
-                    Text(
-                        code.chunked(3).joinToString(" "),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    Text(stringResource(R.string.pairing_compare_hint))
-                    Remaining(ui?.deadline)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onConfirm) { Text(stringResource(R.string.pairing_codes_match)) }
-                        OutlinedButton(onClick = onReject) { Text(stringResource(R.string.pairing_codes_differ)) }
+                    if (ui?.verifying == true) {
+                        Text(stringResource(R.string.pairing_verifying_hint))
+                    } else {
+                        if (secureQr) SecureWindow()
+                        ui?.qrText?.let { QrImage(it) }
+                        Text(stringResource(R.string.pairing_scan_hint))
+                        Remaining(ui?.deadline)
                     }
+                    OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.pairing_cancel)) }
                 }
                 PairingState.PAIRED -> OutlinedButton(onClick = onUnpair) { Text(stringResource(R.string.pairing_unpair)) }
                 else -> Button(onClick = onPair, enabled = enabled) { Text(stringResource(R.string.pairing_start)) }
@@ -102,7 +89,6 @@ fun PairingCard(
 private fun stateLabel(s: PairingState) = when (s) {
     PairingState.UNPAIRED -> R.string.pairing_state_unpaired
     PairingState.PENDING_LOCAL_CONSENT -> R.string.pairing_state_pending
-    PairingState.VERIFYING_PEER -> R.string.pairing_state_verifying
     PairingState.PAIRED -> R.string.pairing_state_paired
     PairingState.EXPIRED_PAIRING_ATTEMPT -> R.string.pairing_state_expired
     PairingState.REPAIR_REQUIRED -> R.string.pairing_state_repair

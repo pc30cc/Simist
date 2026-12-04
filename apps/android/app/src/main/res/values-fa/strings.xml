@@ -39,7 +39,6 @@
     <string name="pairing_state">وضعیت: %1$s</string>
     <string name="pairing_state_unpaired">جفت نشده</string>
     <string name="pairing_state_pending">منتظر اسکن آیفون</string>
-    <string name="pairing_state_verifying">کد را مقایسه کنید</string>
     <string name="pairing_state_paired">جفت شده</string>
     <string name="pairing_state_expired">مهلت تلاش جفت‌سازی تمام شد</string>
     <string name="pairing_state_repair">جفت‌سازی ذخیره‌شده از دست رفت: دوباره جفت کنید</string>
@@ -49,9 +48,7 @@
     <string name="pairing_cancel">لغو</string>
     <string name="pairing_unpair">لغو جفت‌سازی</string>
     <string name="pairing_scan_hint">این کد را با SIM Companion روی آیفون اسکن کنید. فقط یک بار قابل استفاده است.</string>
-    <string name="pairing_compare_hint">آیا آیفون همین شش رقم را نشان می‌دهد؟</string>
-    <string name="pairing_codes_match">کدها یکسان‌اند</string>
-    <string name="pairing_codes_differ">کدها فرق دارند</string>
+    <string name="pairing_verifying_hint">آیفون کد را اسکن کرد. در حال بررسی اتصال امن…</string>
     <string name="pairing_seconds_left">%1$d ثانیه مانده</string>
     <string name="pairing_qr_description">کد QR جفت‌سازی برای آیفون</string>
 </resources>

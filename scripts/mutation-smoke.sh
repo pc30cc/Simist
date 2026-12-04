@@ -56,7 +56,7 @@ MUTATIONS=(
   "K9|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|?.let { prologue(mode, it) }|?.let { prologue(mode) }|kotlin_suite"
   "S10|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|return NoiseLinkAuthenticator.prologue(mode, binding: b)|return NoiseLinkAuthenticator.prologue(mode)|swift_suite"
   # ... the window is not used up by a pairing (the PSK is not single-use) ...
-  "K10|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (bootstrap() != null) close(State.CONSUMED)||kotlin_suite"
+  "K10|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|close(State.CONSUMED)||kotlin_suite"
   "S11|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|        close(.consumed)||swift_suite"
   # ... the window outlives window_ms by one tick ...
   "K11|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (current != null && now() >= expiresAt) close(State.EXPIRED)|if (current != null && now() > expiresAt) close(State.EXPIRED)|kotlin_suite"
@@ -72,9 +72,14 @@ MUTATIONS=(
   # The driver logs a confirmation code at the handshake's end, before key confirmation (device run on d2b9f07, P5) ...
   "K14|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|                pendingCode = result.session.confirmationCode|                pendingCode = result.session.confirmationCode; result.session.confirmationCode?.let { diag(\"pairing confirmation code \$it\") }|kotlin_suite"
   "S15|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            pendingCode = s.confirmationCode|            pendingCode = s.confirmationCode; if let c = s.confirmationCode { diag(\"pairing confirmation code \\(c)\") }|swift_suite"
-  # ... the pairing state machine stores the peer at key confirmation, before the user compared the codes ...
-  "K15|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingFlow.kt|CODE.matches(e.code) -> PairingState.VERIFYING_PEER to emptyList()|CODE.matches(e.code) -> PairingState.VERIFYING_PEER to listOf(PairingAction.PERSIST_PEER)|kotlin_suite"
-  "S16|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|where isCode(c): return (.verifyingPeer, [])|where isCode(c): return (.verifyingPeer, [.persistPeer])|swift_suite"
+  # ... the pairing state machine stores a peer from a key confirmation that came after the attempt expired
+  # (ADR-0007 rev 2: key confirmation inside the attempt is the only commit point) ...
+  "K15|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingFlow.kt|PairingState.PENDING_LOCAL_CONSENT -> PairingState.PAIRED to listOf(|PairingState.PENDING_LOCAL_CONSENT, PairingState.EXPIRED_PAIRING_ATTEMPT -> PairingState.PAIRED to listOf(|kotlin_suite"
+  "S16|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|case (.keyConfirmed, .pendingLocalConsent): return|case (.keyConfirmed, .pendingLocalConsent), (.keyConfirmed, .expiredPairingAttempt): return|swift_suite"
+  # ... a PAIRING whose message 3 opens after its window closed (consumed by a concurrent PAIRING, expired,
+  # cancelled) still counts as consuming it, so the keyring would pin its peer ...
+  "K17|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (bootstrap() == null) return false|if (bootstrap() == null) return true|kotlin_suite"
+  "S18|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|guard current != nil else { return false }|guard current != nil else { return true }|swift_suite"
   # ... or a stored trust record with unknown flag bits is accepted (decoding must be fail-closed).
   "K16|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/TrustRecord.kt|if (flags and FLAG_PEER.inv() != 0) return null||kotlin_suite"
   "S17|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|let role = Role(rawValue: b[1]), b[2] & ~flagPeer == 0 else|let role = Role(rawValue: b[1]) else|swift_suite"

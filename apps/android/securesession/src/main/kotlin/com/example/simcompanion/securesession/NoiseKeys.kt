@@ -28,7 +28,12 @@ class UniffiNoiseEngine(
         val peer = handshake.peerStatic()
         val session = handshake.intoSession()
         handshake.close()
-        onFinished(peer)
+        try {
+            onFinished(peer)
+        } catch (e: Exception) {
+            session.close() // a refused PAIRING: free its keys now, not at collection
+            throw e
+        }
         return UniffiNoiseTransport(session)
     }
 
@@ -94,6 +99,9 @@ class InMemoryNoiseKeyring(
     }
 }
 
+/** A PAIRING whose message 3 opened after its window had closed: refused, nothing pinned. */
+class PairingRefused(message: String) : IllegalStateException(message)
+
 /**
  * The gateway's keyring over a [PairingWindow] (PAIRING.md section 3; ADR-0007 PROPOSED): a PAIRING runs only while the
  * window is open, with its PSK and PB1 binding; the first PAIRING whose message 3 opens consumes the window, and failed
@@ -144,9 +152,11 @@ class GatewayNoiseKeyring(
         }
         return UniffiNoiseEngine(h) { peer ->
             if (mode == NoiseMode.PAIRING) {
-                pinnedPeer = peer
-                window.paired()
+                // Consume the window first: only the PAIRING that does so pins its peer; any other is refused.
+                val consumed = window.paired()
                 report()
+                if (!consumed) throw PairingRefused("the pairing window closed before this PAIRING's message 3")
+                pinnedPeer = peer
             }
         }
     }

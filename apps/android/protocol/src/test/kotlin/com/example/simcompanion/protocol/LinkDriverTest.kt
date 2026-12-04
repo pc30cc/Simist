@@ -115,7 +115,7 @@ class LinkDriverTest {
             ready = agreed; readyCount++; this.peerCapabilities = peerCapabilities; this.authenticated = authenticated
             readyAndCodes += "ready"
         }
-        override fun onPairingCode(code: String) { readyAndCodes += "code $code" }
+        override fun onPairingConfirmed(code: String) { readyAndCodes += "code $code" }
         override fun onEnvelope(envelope: Envelope) { envelopes += envelope }
         override fun onDiagnostic(line: String) { diagnostics += line }
     }

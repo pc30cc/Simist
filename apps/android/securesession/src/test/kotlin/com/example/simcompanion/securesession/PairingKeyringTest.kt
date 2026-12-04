@@ -94,6 +94,75 @@ class PairingKeyringTest {
         assertEquals(HandshakeResult.Failure("cannot run PAIRING: no pairing window"), second.gateway)
     }
 
+    /**
+     * Runs several handshakes at once over one FIFO of records, so their messages interleave (each message 1, then
+     * each message 2, then each message 3). [beforeRecord] runs before each delivered record, with its index.
+     */
+    private fun runInterleaved(pairs: List<Pair<NoiseKeyring, NoiseKeyring>>, beforeRecord: (Int) -> Unit = {}): List<Exchange> {
+        val queue = ArrayDeque<() -> Unit>()
+        val out = pairs.map { (co, gw) ->
+            val x = Exchange()
+            lateinit var coRun: Handshake
+            lateinit var gwRun: Handshake
+            gwRun = NoiseLinkAuthenticator(gw).start(PeerRole.PEER_ROLE_ANDROID_GATEWAY, { c, r -> queue.addLast { coRun.onRecord(c, r) } }) {
+                x.gateway = it
+            }
+            coRun = NoiseLinkAuthenticator(co).start(PeerRole.PEER_ROLE_IOS_COMPANION, { c, r -> queue.addLast { gwRun.onRecord(c, r) } }) {
+                x.companion = it
+            }
+            x
+        }
+        var i = 0
+        while (queue.isNotEmpty()) {
+            beforeRecord(i++)
+            queue.removeFirst().invoke()
+        }
+        return out
+    }
+
+    @Test
+    fun ofTwoConcurrentPairingsWithOneQrOnlyTheFirstPairs() {
+        // Two iPhones scanned the same QR and run PAIRING at the same time: both responders start while the window is
+        // open, but only the PAIRING whose message 3 opens first consumes it; the other is refused and pins nothing.
+        val text = gateway.openWindow().encode()
+        val first = companion(text)
+        val second = companion(text)
+        val (a, b) = runInterleaved(listOf(first to gateway, second to gateway))
+        assertTrue(a.gateway is HandshakeResult.Success, "${a.gateway}")
+        assertEquals(HandshakeResult.Failure("noise PairingRefused"), b.gateway)
+        assertEquals(PairingWindow.State.CONSUMED, window.state)
+        assertEquals(listOf(PairingWindow.State.OPEN, PairingWindow.State.CONSUMED), windowChanges)
+        // The gateway pinned the first iPhone; the second never sees a gateway record, so it never confirms or pins.
+        assertNotNull(a.companion.session().open(a.gateway.session().seal(byteArrayOf(7))!!))
+        assertArrayEquals(gatewayKeys.publicKey, first.pinnedPeer)
+        assertNull(second.pinnedPeer)
+        assertEquals(PairingAttempt.State.HELD, second.attempt.state, "the second iPhone never reached key confirmation")
+        // The pin is the first iPhone's: it reconnects, the second cannot.
+        assertTrue(runAndConfirm(first, gateway).gateway is HandshakeResult.Success)
+    }
+
+    @Test
+    fun aMessage3ThatArrivesAfterTheWindowExpiredIsRefused() {
+        // The responder started inside the window, but message 3 (record 2 of the run) opens only after it expired.
+        val text = gateway.openWindow().encode()
+        val co = companion(text)
+        val (x) = runInterleaved(listOf(co to gateway)) { i -> if (i == 2) now += PairingConstants.WINDOW_MS }
+        assertEquals(HandshakeResult.Failure("noise PairingRefused"), x.gateway)
+        assertNull(gateway.pinnedPeer)
+        assertNull(co.pinnedPeer)
+        assertEquals(PairingWindow.State.EXPIRED, window.state)
+    }
+
+    @Test
+    fun aMessage3ThatArrivesAfterTheUserCancelledIsRefused() {
+        val text = gateway.openWindow().encode()
+        val co = companion(text)
+        val (x) = runInterleaved(listOf(co to gateway)) { i -> if (i == 2) window.cancel() }
+        assertEquals(HandshakeResult.Failure("noise PairingRefused"), x.gateway)
+        assertNull(gateway.pinnedPeer)
+        assertEquals(PairingWindow.State.CANCELLED, window.state)
+    }
+
     @Test
     fun aQrFromAnotherWindowFailsAndCounts() {
         val stale = gateway.openWindow().encode()
@@ -101,6 +170,20 @@ class PairingKeyringTest {
         val x = run(companion(stale), gateway)
         assertTrue(x.gateway is HandshakeResult.Failure, "${x.gateway}")
         assertNull(gateway.pinnedPeer)
+        assertEquals(PairingWindow.State.OPEN, window.state, "one failure does not close the window")
+    }
+
+    @Test
+    fun aQrWithAnotherGatewaysKeyFailsAndPinsNothing() {
+        // A substituted QR: the right attempt id and PSK, but another device's static key.
+        val b = gateway.openWindow()
+        val forged = PairingBootstrap(b.attemptId, generateStaticKeypair().publicKey, b.psk)
+        val co = companion(forged.encode())
+        val x = run(co, gateway)
+        assertTrue(x.gateway is HandshakeResult.Failure, "${x.gateway}")
+        assertTrue(x.companion !is HandshakeResult.Success)
+        assertNull(gateway.pinnedPeer)
+        assertNull(co.pinnedPeer)
         assertEquals(PairingWindow.State.OPEN, window.state, "one failure does not close the window")
     }
 

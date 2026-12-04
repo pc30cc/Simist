@@ -52,8 +52,8 @@ class GatewayLinkSession(
         fun onReady(major: UInt, minor: UInt, sendLimit: UInt, authenticated: Boolean)
         fun onLine(line: String)
 
-        /** A PAIRING session reached READY with this confirmation code (LinkDriver.Listener.onPairingCode). */
-        fun onPairingCode(code: String) {}
+        /** A PAIRING session reached READY: key confirmation done (LinkDriver.Listener.onPairingConfirmed). */
+        fun onPairingConfirmed(code: String) {}
     }
 
     private var current: ConnectionUnits? = null
@@ -88,7 +88,7 @@ class GatewayLinkSession(
             }
             override fun onEnvelope(envelope: Envelope) = events.onLine("LK1 envelope ${envelope.bodyCase} seq=${envelope.sequence}")
             override fun onDiagnostic(line: String) = events.onLine("LK1 $line")
-            override fun onPairingCode(code: String) = events.onPairingCode(code)
+            override fun onPairingConfirmed(code: String) = events.onPairingConfirmed(code)
         },
     )
 
