@@ -177,6 +177,9 @@ public final class L2capOfferBook: @unchecked Sendable {
         }
     }
 
+    /// A bound channel exists: "in use" for the control session's SessionRenewalPolicy (LINK.md 5.3).
+    public func inUse() -> Bool { lock.withLock { offers.values.contains { $0.bound } } }
+
     /// Removes and returns the open offers that have expired (their listeners must close).
     public func expire() -> [ChannelOffer] {
         lock.withLock {
@@ -237,6 +240,7 @@ public final class L2capOfferCheck: @unchecked Sendable {
     private let lock = NSLock()
     private var active = false
     private var pending: [[UInt8]: ReceivedOffer] = [:]
+    private var taken: Set<[UInt8]> = []   // channels opened from a taken offer, until released
     private var ended = EndedOffers()
 
     public init(now: @escaping () -> Int64) { self.now = now }
@@ -245,6 +249,7 @@ public final class L2capOfferCheck: @unchecked Sendable {
         lock.withLock {
             active = true
             pending.removeAll()
+            taken.removeAll()
             ended.clear()
         }
     }
@@ -253,9 +258,13 @@ public final class L2capOfferCheck: @unchecked Sendable {
         lock.withLock {
             active = false
             pending.removeAll()
+            taken.removeAll()
             ended.clear()
         }
     }
+
+    /// A channel from a taken offer is open: "in use" for the SessionRenewalPolicy (LINK.md 5.3).
+    public func inUse() -> Bool { lock.withLock { !taken.isEmpty } }
 
     public func receive(offerId: [UInt8], psm: Int, purpose: Int, validForMs: Int) -> Result<ReceivedOffer, OfferCheckRejection> {
         lock.withLock {
@@ -285,14 +294,16 @@ public final class L2capOfferCheck: @unchecked Sendable {
                 return .failure(.expired)
             }
             ended.add(offerId, .alreadyUsed)
+            taken.insert(offerId)
             return .success(o)
         }
     }
 
-    /// The gateway released a pending offer.
+    /// The offer or its channel ended (`l2cap_release` either way, or the channel closed).
     @discardableResult
     public func release(offerId: [UInt8]) -> Bool {
         lock.withLock {
+            if taken.remove(offerId) != nil { return true }
             guard pending.removeValue(forKey: offerId) != nil else { return false }
             ended.add(offerId, .alreadyUsed)
             return true

@@ -362,7 +362,9 @@ wired into the link driver or the apps; nothing of it has run on a phone.
   is pending or ended in this session), `TOO_MANY_OFFERS` (32 pending). An accepted offer is pending until
   `received_at + valid_for_ms` **by the companion's own monotonic clock** (the same expiry rule). `take(now, id)`
   hands out a pending offer once (`OK` with `psm` and `purpose`), else `NO_SESSION`, `ALREADY_USED`, `EXPIRED` or
-  `UNKNOWN_OFFER`; `release(id)` drops a pending offer when the gateway released it. The PSM is used only from an
+  `UNKNOWN_OFFER`; `release(id)` drops a pending offer or ends the channel of a taken one (`l2cap_release` either
+  way, or the channel closed). `inUse()` (companion: a taken offer's channel not yet released; gateway: a BOUND
+  channel) feeds the renewal policy below. The PSM is used only from an
   offer accepted here: never from discovery data or advertising.
 - **Channel prologue (`ChannelPrologue`, 61 bytes).**
 
@@ -391,6 +393,20 @@ wired into the link driver or the apps; nothing of it has run on a phone.
 - **Close.** Either side sends `l2cap_release{offer_id, reason}` on control and closes the stream. A stream that ends
   without a release is `OPEN_FAILED`, or `SESSION_ENDED` when the control session ended. Records delivered stay
   delivered; an unfinished operation is reported by the operation journal (never resent automatically).
+- **Envelopes on a channel** (PROPOSED, coordinator 2026-12-04). They carry the **control** session's `session_id`,
+  with sequence numbers per LF1 channel as on control (the purpose's channel number), and pass the same EV1 checks;
+  the channel's own handshake hash only names its cipher state. The operation journal stays keyed to the control
+  session.
+- **Expiry message** (PROPOSED). When an open offer expires the gateway sends `l2cap_release{offer_id, EXPIRED}` on
+  control, best-effort; the companion also expires the offer by its own clock. Neither side depends on the message.
+- **Renewal and end of the control session** (PROPOSED; DECISIONS D19). A bound channel counts as "in use" for the
+  control session's `SessionRenewalPolicy` (section 5.1): renewal is deferred while a transfer runs, never forced
+  over it. When the control session ends (renewal `Close(SHUTDOWN)`, an error, an unpair), `endSession` returns every
+  open offer and bound channel; the gateway closes their listeners and streams and both sides close each channel's
+  cipher state (`SecureSession.close`). No channel outlives its control session.
+- **Wiring** (coordinator, later): the iOS `peripheral(_:didOpen:error:)` callback is forwarded to the channel
+  transport when the link is wired; the GATT transport is not changed by the host pieces. LE CoC MTU, credits and
+  background behaviour are measured on the phones with the owner (ADR-0008 open questions).
 
 ## 6. Mapping to the transports (GATT built; L2CAP CoC host-built, not run)
 

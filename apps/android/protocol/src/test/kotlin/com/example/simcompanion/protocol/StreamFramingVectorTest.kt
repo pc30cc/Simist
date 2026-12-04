@@ -185,6 +185,7 @@ class StreamFramingVectorTest {
                     }
                     "release" -> assertEquals(expect["released"]!!.jsonPrimitive.boolean, book.release(hex(op.str("offer_id"))), msg)
                     "expire" -> assertEquals(expect.hexList("expired"), book.expire().map { it.offerId.hex() }, msg)
+                    "in_use" -> assertEquals(expect["in_use"]!!.jsonPrimitive.boolean, book.inUse(), msg)
                     else -> error("unknown op $msg")
                 }
             }
@@ -219,6 +220,7 @@ class StreamFramingVectorTest {
                         is OfferTakeResult.Refused -> assertEquals(expect.str("result"), r.refusal.name, msg)
                     }
                     "release" -> assertEquals(expect["released"]!!.jsonPrimitive.boolean, check.release(hex(op.str("offer_id"))), msg)
+                    "in_use" -> assertEquals(expect["in_use"]!!.jsonPrimitive.boolean, check.inUse(), msg)
                     else -> error("unknown op $msg")
                 }
             }

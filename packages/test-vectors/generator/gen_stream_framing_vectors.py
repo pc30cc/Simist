@@ -247,6 +247,10 @@ class OfferBook:
         self.dead.add(offer_id, "ALREADY_USED")
         return True
 
+    def in_use(self) -> bool:
+        """A bound channel counts as "in use" for the control session's renewal policy (LINK.md 5.3)."""
+        return any(o["state"] == "BOUND" for o in self.offers.values())
+
     def expire(self, now: int) -> list[bytes]:
         gone = [k for k, o in self.offers.items()
                 if o["state"] == "OPEN" and expired(now, o["start"], o["valid_for"])]
@@ -262,17 +266,23 @@ class OfferCheck:
     def __init__(self):
         self.active = False
         self.pending: OrderedDict[bytes, dict] = OrderedDict()
+        self.taken: set[bytes] = set()  # channels opened from a taken offer, until released
         self.dead = Dead()
 
     def start_session(self):
         self.active = True
         self.pending.clear()
+        self.taken.clear()
         self.dead = Dead()
 
     def end_session(self):
         self.active = False
         self.pending.clear()
+        self.taken.clear()
         self.dead = Dead()
+
+    def in_use(self) -> bool:
+        return bool(self.taken)
 
     def receive(self, now: int, offer_id: bytes, psm: int, purpose: int, valid_for: int) -> dict:
         if not self.active:
@@ -305,9 +315,14 @@ class OfferCheck:
             self.dead.add(offer_id, "EXPIRED")
             return {"result": "EXPIRED"}
         self.dead.add(offer_id, "ALREADY_USED")
+        self.taken.add(offer_id)
         return {"result": "OK", "psm": o["psm"], "purpose": o["purpose"]}
 
     def release(self, offer_id: bytes) -> bool:
+        """The offer or its channel ended (l2cap_release either way, or the channel closed)."""
+        if offer_id in self.taken:
+            self.taken.discard(offer_id)
+            return True
         if offer_id not in self.pending:
             return False
         del self.pending[offer_id]
@@ -490,9 +505,12 @@ def book_scenarios():
         "open-bind-release": S(
             {"op": "start_session"},
             {"op": "open", "now": 1000, "purpose": 1, "psm": 0x80, "valid_for_ms": 30000, "draws": [X]},
+            {"op": "in_use"},
             {"op": "bind", "now": 2000, "channel_offer_id": X, "offer_id": X, "purpose": 1},
+            {"op": "in_use"},
             {"op": "bind", "now": 2001, "channel_offer_id": X, "offer_id": X, "purpose": 1},
             {"op": "release", "offer_id": X},
+            {"op": "in_use"},
             {"op": "bind", "now": 2002, "channel_offer_id": X, "offer_id": X, "purpose": 1},
             {"op": "release", "offer_id": X},
         ),
@@ -574,7 +592,9 @@ def book_scenarios():
             {"op": "open", "now": 0, "purpose": 1, "psm": 0x80, "valid_for_ms": 30000, "draws": [X]},
             {"op": "open", "now": 0, "purpose": 2, "psm": 0x81, "valid_for_ms": 30000, "draws": [Y]},
             {"op": "bind", "now": 1, "channel_offer_id": Y, "offer_id": Y, "purpose": 2},
+            {"op": "in_use"},
             {"op": "end_session"},
+            {"op": "in_use"},
             {"op": "bind", "now": 2, "channel_offer_id": X, "offer_id": X, "purpose": 1},
             {"op": "start_session"},
             {"op": "bind", "now": 3, "channel_offer_id": X, "offer_id": X, "purpose": 1},
@@ -610,6 +630,8 @@ def book_scenarios():
                 row["expect"] = {"released": book.release(op["offer_id"])}
             elif k == "expire":
                 row["expect"] = {"expired": [x.hex() for x in book.expire(op["now"])]}
+            elif k == "in_use":
+                row["expect"] = {"in_use": book.in_use()}
             rows.append(row)
         out.append({"id": cid, "ops": rows})
     # Tracked-id eviction: bind refusals for ids beyond max_tracked_offers fall back to UNKNOWN_OFFER.
@@ -633,8 +655,13 @@ def check_scenarios():
         "receive-take": [
             {"op": "start_session"},
             {"op": "receive", "now": 10, "offer_id": X, "psm": 0x80, "purpose": 1, "valid_for_ms": 30000},
+            {"op": "in_use"},
             {"op": "take", "now": 20, "offer_id": X},
+            {"op": "in_use"},
             {"op": "take", "now": 21, "offer_id": X},
+            {"op": "release", "offer_id": X},
+            {"op": "in_use"},
+            {"op": "release", "offer_id": X},
             {"op": "receive", "now": 22, "offer_id": X, "psm": 0x80, "purpose": 1, "valid_for_ms": 30000},
         ],
         "no-session": [
@@ -674,7 +701,10 @@ def check_scenarios():
             {"op": "release", "offer_id": X},
             {"op": "take", "now": 1, "offer_id": X},
             {"op": "receive", "now": 1, "offer_id": Y, "psm": 0x80, "purpose": 1, "valid_for_ms": 1000},
+            {"op": "take", "now": 1, "offer_id": Y},
+            {"op": "in_use"},
             {"op": "end_session"},
+            {"op": "in_use"},
             {"op": "take", "now": 2, "offer_id": Y},
             {"op": "start_session"},
             {"op": "take", "now": 3, "offer_id": Y},
@@ -700,6 +730,8 @@ def check_scenarios():
                 row["expect"] = chk.take(op["now"], op["offer_id"])
             elif k == "release":
                 row["expect"] = {"released": chk.release(op["offer_id"])}
+            elif k == "in_use":
+                row["expect"] = {"in_use": chk.in_use()}
             rows.append(row)
         out.append({"id": cid, "ops": rows})
     # Too many pending offers: max_tracked_offers are kept, the next is refused.

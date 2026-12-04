@@ -159,6 +159,10 @@ class L2capOfferBook(private val now: () -> Long, private val random: (Int) -> B
         return true
     }
 
+    /** A bound channel exists: "in use" for the control session's SessionRenewalPolicy (LINK.md 5.3). */
+    @Synchronized
+    fun inUse(): Boolean = offers.values.any { it.bound }
+
     /** Removes and returns the open offers that have expired (their listeners must close). */
     @Synchronized
     fun expire(): List<ChannelOffer> {
@@ -206,12 +210,14 @@ sealed interface OfferTakeResult {
 class L2capOfferCheck(private val now: () -> Long) {
     private var active = false
     private val pending = LinkedHashMap<String, ReceivedOffer>()
+    private val taken = HashSet<String>() // channels opened from a taken offer, until released
     private val ended = EndedOffers()
 
     @Synchronized
     fun startSession() {
         active = true
         pending.clear()
+        taken.clear()
         ended.clear()
     }
 
@@ -219,8 +225,13 @@ class L2capOfferCheck(private val now: () -> Long) {
     fun endSession() {
         active = false
         pending.clear()
+        taken.clear()
         ended.clear()
     }
+
+    /** A channel from a taken offer is open: "in use" for the SessionRenewalPolicy (LINK.md 5.3). */
+    @Synchronized
+    fun inUse(): Boolean = taken.isNotEmpty()
 
     @Synchronized
     fun receive(offerId: ByteArray, psm: Int, purpose: Int, validForMs: Int): OfferCheckResult {
@@ -252,13 +263,15 @@ class L2capOfferCheck(private val now: () -> Long) {
             return OfferTakeResult.Refused(OfferTakeRefusal.EXPIRED)
         }
         ended.add(k, EndedOffers.Ended.ALREADY_USED)
+        taken += k
         return OfferTakeResult.Taken(o)
     }
 
-    /** The gateway released a pending offer. */
+    /** The offer or its channel ended (`l2cap_release` either way, or the channel closed). */
     @Synchronized
     fun release(offerId: ByteArray): Boolean {
         val k = offerId.key()
+        if (taken.remove(k)) return true
         if (pending.remove(k) == null) return false
         ended.add(k, EndedOffers.Ended.ALREADY_USED)
         return true

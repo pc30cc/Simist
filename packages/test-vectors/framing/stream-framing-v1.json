@@ -800,6 +800,12 @@
      }
     },
     {
+     "op": "in_use",
+     "expect": {
+      "in_use": false
+     }
+    },
+    {
      "op": "bind",
      "now": 2000,
      "channel_offer_id": "11a0a1a2a3a4a5a6a7a8a9aaabacadae",
@@ -807,6 +813,12 @@
      "purpose": 1,
      "expect": {
       "result": "OK"
+     }
+    },
+    {
+     "op": "in_use",
+     "expect": {
+      "in_use": true
      }
     },
     {
@@ -825,6 +837,12 @@
      "offer_id": "11a0a1a2a3a4a5a6a7a8a9aaabacadae",
      "expect": {
       "released": true
+     }
+    },
+    {
+     "op": "in_use",
+     "expect": {
+      "in_use": false
      }
     },
     {
@@ -1496,12 +1514,24 @@
      }
     },
     {
+     "op": "in_use",
+     "expect": {
+      "in_use": true
+     }
+    },
+    {
      "op": "end_session",
      "expect": {
       "closed": [
        "11a0a1a2a3a4a5a6a7a8a9aaabacadae",
        "22a0a1a2a3a4a5a6a7a8a9aaabacadae"
       ]
+     }
+    },
+    {
+     "op": "in_use",
+     "expect": {
+      "in_use": false
      }
     },
     {
@@ -2400,6 +2430,12 @@
      }
     },
     {
+     "op": "in_use",
+     "expect": {
+      "in_use": false
+     }
+    },
+    {
      "op": "take",
      "now": 20,
      "offer_id": "51a0a1a2a3a4a5a6a7a8a9aaabacadae",
@@ -2410,11 +2446,37 @@
      }
     },
     {
+     "op": "in_use",
+     "expect": {
+      "in_use": true
+     }
+    },
+    {
      "op": "take",
      "now": 21,
      "offer_id": "51a0a1a2a3a4a5a6a7a8a9aaabacadae",
      "expect": {
       "result": "ALREADY_USED"
+     }
+    },
+    {
+     "op": "release",
+     "offer_id": "51a0a1a2a3a4a5a6a7a8a9aaabacadae",
+     "expect": {
+      "released": true
+     }
+    },
+    {
+     "op": "in_use",
+     "expect": {
+      "in_use": false
+     }
+    },
+    {
+     "op": "release",
+     "offer_id": "51a0a1a2a3a4a5a6a7a8a9aaabacadae",
+     "expect": {
+      "released": false
      }
     },
     {
@@ -2716,8 +2778,30 @@
      }
     },
     {
+     "op": "take",
+     "now": 1,
+     "offer_id": "52a0a1a2a3a4a5a6a7a8a9aaabacadae",
+     "expect": {
+      "result": "OK",
+      "psm": 128,
+      "purpose": 1
+     }
+    },
+    {
+     "op": "in_use",
+     "expect": {
+      "in_use": true
+     }
+    },
+    {
      "op": "end_session",
      "expect": {}
+    },
+    {
+     "op": "in_use",
+     "expect": {
+      "in_use": false
+     }
     },
     {
      "op": "take",

@@ -160,6 +160,7 @@ private func str(_ o: [String: Any], _ k: String) -> String { o[k] as! String }
                     #expect(book.release(offerId: hexBytes(str(op, "offer_id"))) == expect["released"] as? Bool, msg)
                 case "expire":
                     #expect(book.expire().map { hexString($0.offerId) } == expect["expired"] as? [String], msg)
+                case "in_use": #expect(book.inUse() == expect["in_use"] as? Bool, msg)
                 default: Issue.record(msg)
                 }
             }
@@ -197,6 +198,7 @@ private func str(_ o: [String: Any], _ k: String) -> String { o[k] as! String }
                     }
                 case "release":
                     #expect(check.release(offerId: hexBytes(str(op, "offer_id"))) == expect["released"] as? Bool, msg)
+                case "in_use": #expect(check.inUse() == expect["in_use"] as? Bool, msg)
                 default: Issue.record(msg)
                 }
             }
@@ -403,7 +405,7 @@ private final class ToyChannelKeyring: ChannelKeyring {
             .start(initiator: true, controlSessionId: Array(sid.prefix(15)), offerId: offer, purpose: 1, send: { _ in sent += 1 }, done: record)
         _ = ChannelAuthenticator(keyring: ToyChannelKeyring(1))
             .start(initiator: true, controlSessionId: sid, offerId: offer, purpose: 3, send: { _ in sent += 1 }, done: record)
-        #expect(reasons == ["no pinned peer key", "no channel prologue: BAD_SESSION_ID", "no channel prologue: UNKNOWN_PURPOSE"])
+        #expect(reasons == ["no keys for CHANNEL", "no channel prologue: BAD_SESSION_ID", "no channel prologue: UNKNOWN_PURPOSE"])
         #expect(sent == 0)
     }
 
