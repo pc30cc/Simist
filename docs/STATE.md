@@ -60,6 +60,25 @@
     Keychain item, deleted it and logged it; the owner paired by the QR alone before and after, no code, no button)
     and the QR-only QA run R0–R8 **9/9** (TR #122, `EV-B02-QRONLY-1`: consumed, expired, cancelled and wrong QRs
     refused and nothing stored; FLAG_SECURE; unpair closes the session; leak check 0). The phones are left unpaired.
+  - **Owner decision D19 (2026-12-04) and its work, host side** (DECISIONS D19; TR #127–#131):
+    - QR-only pairing stays the product path (no code comparison, no confirm button, no auto-confirm).
+    - **CI** on GitHub-hosted standard runners (`.github/workflows/ci.yml`, `docs/CI.md`): host tests, the Android
+      debug build with unit tests and lint, the iOS xcframework, the Swift tests on macOS and the unsigned simulator
+      build. Run 1 found the simulator build linking x86_64 (fixed c500018); run 2 and later green (TR #127, #128).
+      Build and host evidence only, never device evidence.
+    - **`snow` key state:** accepted as a limited exception for development and internal tests only, **not fixed**:
+      `docs/security/RA-001-snow-key-state.md` (versions, unwiped structures, mitigations, review 2027-01-04 at the
+      latest and before any test with outside users, exit condition and fallback, upstream mcginty/snow#203).
+    - **Key lifetime (our own copies):**
+      - the control session is renewed by Close(SHUTDOWN) and RECONNECT after 1 hour, deferred while the link is in use
+        (e6ab944; LINK.md 5.1);
+      - the static private keys are read from the Keystore/Keychain record for each handshake and our copy is zeroed
+        once the handshake object exists; the pairing objects keep public keys only (6c7285f).
+      Neither is a wipe of `snow`'s internal copies (RA-001).
+    - **Replay probe** for the phones (0328e9a): a debug build re-sends its last sealed record; host tests show it
+      refused and the link reconnecting.
+    - **G1 assessed: NOT PASSED** (GATES.md). The device evidence is from f68ade2. The G1 run of the current main
+      (`scripts/mac/lk1-g1-run.sh`, P0–P5, with a person scanning the QR) is prepared and needs the owner.
   - B03: the host slices are implemented and host-tested (LK1 link state machine; `UnitTransport`/`RecordLink`
     data plane; `BoundedUnitQueue` backpressure; the LT1 link probe). The GATT adapters are implemented: the
     Android GATT server and the iOS central are built and installed, and the **LT1 link test PASSED on the two
@@ -97,8 +116,8 @@
     `:securesession` 26 tests, lint 5 warnings, mutation smoke 37/37 (f580af0), `evidence/host/2026-12-04-b2cceaf/`; Rust 11 + cargo-deny (TR #90–#92). Before:
     TR #100: Kotlin 269 + 15 + 12, Swift 111, mutation smoke 20/20. TR #97: Kotlin 267, Swift 109. TR #88: Kotlin 271, Swift 100 in 14 suites (Mac). Earlier: Kotlin `:protocol` 226 tests, Swift 55 + 10, differential 1 278 / 0,
     mutation smoke ****16/16**** (`evidence/host/2026-12-04-56ada88/`); TEST_RESULTS #59, #63, #64.
-- **Repository:** `origin` = github.com/pc30cc/Simist (**private**), branch `main`, pushed (D13 done).
-  Licence still undecided (D11).
+- **Repository:** `origin` = github.com/pc30cc/Simist, branch `main`, pushed (D13 done). **Made public by the owner
+  on 2026-12-04.** There is still no LICENSE file: the licence is the owner's decision (D11), not chosen here.
 - **Hosts:**
   - **Claude Code cloud container (Linux):** Android SDK installed after the owner accepted the licence (D12):
     platforms 37.0/37.2, build-tools 36.0.0.
@@ -128,7 +147,7 @@
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
-| G1 | BLOCKED. The product pairing is built (PB1 QR, stored keys, pairing UI; TR #102–#113) and the authenticated link works between the real phones; **a person paired them** with revision 1 (camera scan, codes compared and confirmed, reconnect from stored trust after a restart; TR #114, `EV-B02-PAIRHUMAN-1`), and the gateway's stored key passed its reinstall/restore checks (TR #113). The owner accepted the design of ADR-0005 and ADR-0007 (D15, design only, not G1) and asked for QR-only pairing (D16, ADR-0007 rev 2, host-tested and built: TR #116, #117). **Revision 2 passed on the phones with the owner (f68ade2):** the owner paired twice by the QR alone, and the iPhone app itself deleted its old pairing after a reinstall (TR #121, J0–J6 7/7); the QR-only QA run R0–R8 9/9 (TR #122). Backup, same-phone restore and new-phone transfer were not run (reported separately: TEST_RESULTS "Not executed"; by design neither app's pairing survives them). G1 still misses the owner's decision on the one ADR-0005 residual: `snow` itself does not wipe its key state (TOB-SNOW-8; item 5). ADR-0005 items 1, 2 and 5 are otherwise done on the host (TR #118, #119): the `snow =0.10.3` lock and the advisories rechecked, the Trail of Bits report and fix review read in full, zeroization of the wrapper's and the apps' own copies and an explicit close of each session; the QR's PSK is 32 bytes from `SecureRandom` on the gateway, new for each window, and a window refuses an all-zero source (tested). Automated runs with fixture keys or a debug auto-confirm are not G1 evidence |
+| G1 | **NOT PASSED** (assessed 2026-12-04, `docs/GATES.md` G1). Passed on the phones with the owner on f68ade2: pairing by the QR alone, the app's own reinstall check, the QR-only QA run (TR #121, #122). Host only on the current main: session renewal, private keys read per handshake, the replay probe (TR #130, #131), CI green (TR #128). Open: (1) a device run of the current main with the owner (`lk1-g1-run.sh` P0–P5), (2) a replay refused on the phones (its case P3). Backup, same-phone restore and new-phone transfer not run (reported separately). **Accepted exception, shown separately, not a pass:** `snow` does not wipe its own key state (RA-001, D19 item 3) |
 | G2-CONTROL | BLOCKED: C01/C02 not implemented; no SIM in the gateway phone |
 | G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call; third line missing |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented |
@@ -144,29 +163,24 @@
 
 ## Next actions
 1. **Owner:**
-   - ADR-0005 and ADR-0007: design accepted (2026-12-04, D15). Nothing more to decide there now.
-   - Keep both phones connected to the Mac. The screens were not locked or turned off (your instruction); a
-     locked-screen / Doze run of the LK1 session needs your go-ahead.
-   - The revision 2 device runs were done with you on 2026-12-04 (TR #121, #122, both PASS); the f68ade2 apps are
-     installed and the phones are left unpaired (pair again by the QR when you want them paired).
-   - **To decide for G1:** accept or not the ADR-0005 residual (the `snow` library does not wipe its own key state,
-     TOB-SNOW-8; options in ADR-0005 item 5); and whether the builds may run as GitHub Actions jobs (item 1's CI job;
-     it uses the repository's Actions minutes). Optional: a real backup / restore / transfer run (needs your accounts
-     and, for a transfer, a second phone of each kind).
-   - A SIM in the gateway phone, when you decide. Until then SMS/call/audio code is built and host-tested only.
+   - **The G1 device run of the current main** (about 10 minutes at the phones): both apps built from the current main
+     are installed, the phones are unpaired and paired again by **you scanning the gateway's QR with the iPhone**,
+     then restarts, the replay probe and session renewal run by themselves (`scripts/mac/lk1-g1-run.sh`, P0–P5). It
+     installs apps and changes the pairing, so it runs only when you say you are at the phones.
+   - **A licence** for the now-public repository (D11): until then no LICENSE file is added.
+   - A SIM in the gateway phone, when you decide (G2-CONTROL: real SMS and call control; G2-MEDIA needs a third line).
+   - Optional: a real backup / restore / transfer run (your accounts; a second phone of each kind for a transfer).
+   - Decided on 2026-12-04 (D19): QR-only pairing, CI, the `snow` exception (RA-001), the key lifetime, the admin panel
+     scope. Nothing else is waiting on you.
 2. **Next tasks (BACKLOG "Plan"):**
-   - **B02 (owner's conditions, D15/D16):** the revision 2 device runs **done** (TR #121, #122); backup, same-phone
-     restore and new-phone transfer reported separately (not run); open: the owner's decision on the zeroization
-     residual inside `snow` (ADR-0005 item 5) and item 1's CI job. Done on the host: the `snow` lock and
-     advisories, the audit report, zeroization of our own copies, explicit close, the PSK from `SecureRandom` (TR #118,
-     #119).
-   - **B02 pairing:** the
-     companion's fallback from RECONNECT to PAIRING when the gateway lost its pin; a refusal signal so the companion
-     need not wait for its 5–15 s timeouts (R23); JNA ABI trimming and R8 rules; the builds as CI jobs.
-   - **B03 BLE link:** a locked-screen / Doze run and range check (B04, R20; needs the owner's go-ahead to lock the
-     screens), then L2CAP CoC;
-   - the LAB-001 helper probe (no call needed);
-   - C02 and C01 code.
+   - Merge WS-L (L2CAP channels, host side) and WS-C (catalogue commands on the SIM adapters) after review; both were
+     asked to merge main, take the key-source pattern and hold the link "in use" during transfers, calls and
+     pending commands.
+   - Mac builds of the current main (prepared, not installed), then the G1 device run with the owner.
+   - B02: the companion's fallback from RECONNECT to PAIRING when the gateway lost its pin; a refusal signal (R23);
+     JNA ABI trimming and R8 rules; RA-001's review by 2027-01-04.
+   - B03/B04: L2CAP wiring and its measurement on the phones; locked-screen, Doze and reboot runs need the owner.
+   - C01/C02 real SIM tests with the owner (procedures prepared before the SIM arrives).
 ## Resume
 - Use Prompt P10 (spec §37).
 - Run `scripts/doctor.sh` first: tools installed in this session may be gone. They were:
