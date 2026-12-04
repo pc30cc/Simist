@@ -23,6 +23,22 @@ import Testing
         #expect(of(r, .localTransport).findings.contains("bluetooth_not_yet_requested"))
     }
 
+    @Test func bluetoothFindingFollowsTheCurrentAuthorization() {
+        // Device finding (TEST_RESULTS #67): the view showed a launch-time snapshot. The evaluator
+        // itself must report whatever authorization it is given, with no leftover finding.
+        var f = iphone
+        f.bluetoothAuthorization = .allowedAlways
+        let r = IOSCapabilityEvaluator.evaluate(f)
+        for id in [CapabilityId.localTransport, .securePairing, .localMediaTransport, .bleAudioTransport,
+                   .iosLockedDelivery, .iosSuspendedDelivery] {
+            #expect(of(r, id).state == .notImplemented)
+            #expect(of(r, id).findings.isEmpty)
+        }
+        #expect(of(r, .iosForceQuitRecovery).findings == ["requires_accessorysetupkit_eligibility_unknown"])
+        f.bluetoothAuthorization = .denied
+        #expect(of(IOSCapabilityEvaluator.evaluate(f), .localTransport).findings == ["bluetooth_denied"])
+    }
+
     @Test func gatewayOwnedFlagsAreNotEvaluatedLocally() {
         let r = IOSCapabilityEvaluator.evaluate(iphone)
         #expect(of(r, .cellularAudioDownlink).state == .notApplicableOnThisDevice)
