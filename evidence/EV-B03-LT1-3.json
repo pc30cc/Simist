@@ -1,0 +1,47 @@
+{
+  "evidence_id": "EV-B03-LT1-3",
+  "requirement_ids": ["B03", "B04", "R20"],
+  "status": "PASS: 40/40 LT1 cycles, each on a fresh connection, with the gateway app off screen (transport and process lifecycle only)",
+  "scope_warning": "UNAUTHENTICATED GATT link with synthetic data. Transport and process-lifecycle evidence for B03/B04 only; NOT G1 evidence.",
+  "source_commits": {
+    "ios": "ef042e9 (signed Debug ipa sha256 24326063615f18c76491f8e7fe4e9e2efb7f995679cf133bb77c86c51a6afbeb, TEST_RESULTS #74)",
+    "android": "ef042e9 (APK sha256 ecc07029fd4ae08f65d68b70f281ab029d35e5b055f8492cf28843b8b19b9fba, Mac debug key, TEST_RESULTS #75)",
+    "scripts": "capture-lt1.sh ef042e9; lt1-gateway-matrix.sh ed92dee; lt1-soak-report.py f4ebd85 + the revision committed with this record"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, on USB power, 'stay awake while charging' on); companion iPhone19,7 (iOS 27.2.1), app on screen; both on one desk next to the Mac",
+  "environment_kind": "physical",
+  "window": "2026-12-04 11:43:48 to 12:01:22 (device clocks)",
+  "procedure": "The owner opened the iPhone app; soak mode ran 40 cycles (new connection per cycle, 13-step LT1 probe, 20 s gap, 180 s cycle timeout). The Mac ran lt1-gateway-matrix.sh: background (Home) 4 min, screen off (Sleep key) 4 min, 'foreground' (am start) 4 min, background 5 min, sampling procState, screen and top activity every 30 s; a second sampler read cgroup.freeze every 30 s.",
+  "observed": {
+    "result": "LT1 SOAK RESULT cycles=40 passed=40 failed=0; every cycle 13/13 steps, ATT MTU 517 / unit 512, 90 031 bytes each way (3 601 240 bytes each way in total). The gateway logged 40 sessions: connected, MTU 517, notifications enabled, 'disconnected after 28 records / 90031 bytes', advertising again. No other iPhone or gateway log line in the window; no capture restart.",
+    "all_cycles": "scan-to-connect 28-272 ms (median 103); connect-to-READY 1.49-1.77 s (median 1.57); probe 3.48-6.10 s (median 4.19); 65 536 B round trip 1.81-4.00 s (median 2.33); gateway disconnect-to-advertising 29-76 ms (median 42.5); RSSI -75 to -54 dBm",
+    "gateway_conditions": {
+      "note": "The schedule was not what the gateway actually went through: someone used the phone during the soak. Conditions below come from the 30 s samples and from dumpsys power (sleep 11:48:01 by the Mac's Sleep key; wake 11:49:50 with reason code 1, which AOSP defines as the power button; sleep 11:51:03 with reason power_button; wake 11:52:09 by the Mac's Wakeup key).",
+      "background_screen_on_unlocked": "cycles 1-7: 7/7 PASS; scan median 84 ms; probe median 4.18 s; 64 KiB median 2.33 s; procState FGS, not on top, freeze 0",
+      "app_on_top": "cycle 9 sampled on top (procState TOP); cycles 8 and 10 straddle the change: 3/3 PASS; probe median 4.48 s",
+      "screen_off": "cycles 11-14, 18, 19 (whole cycle with the screen off): 6/6 PASS; scan median 123 ms; probe median 5.21 s; 64 KiB median 3.00 s (max 3.70); readvertise median 43.5 ms; procState FGS, freeze 0. Cycle 17: the screen went off during the cycle; PASS, probe 6.10 s, 64 KiB 4.00 s",
+      "background_screen_on_lock_screen": "cycles 15, 16, 20-40: 23/23 PASS; scan median 105 ms; probe median 4.08 s; 64 KiB median 2.23 s; procState FGS, not on top. This includes the scheduled FOREGROUND phase: 'am start' ran behind the secure lock screen (isKeyguardShowing=true at 11:52:36), so the activity never reached the top",
+      "freeze": "cgroup.freeze = 0 in all 32 extra samples (11:46:16-12:01:54); procState FGS or TOP in all 34 matrix samples"
+    },
+    "finding": "With the gateway screen off, the probe took about 25 % longer (median 5.21 s vs 4.08-4.18 s) and the 64 KiB round trip about 30 % longer (median 3.00 s vs 2.23-2.33 s); n = 6, so this is an observation to re-measure, not a conclusion."
+  },
+  "limitations": [
+    "Unauthenticated; synthetic data; one desk; both phones about 1 m apart.",
+    "The gateway was on USB power: Android does not enter Doze or app standby while charging, so 'screen off' here is not Doze. A Doze test needs the phone unplugged or `dumpsys deviceidle force-idle`.",
+    "Screen-off time was 1 min 49 s and 1 min 6 s, not the 4 min scheduled (the power button was pressed twice by a person).",
+    "No visible gateway foreground phase except about 1 min when a person opened the app; the scheduled one ran behind the lock screen.",
+    "The iPhone app stayed on screen the whole time (no iOS background or lock test).",
+    "Samples are 30 s apart; cycles that straddle a change are named as such."
+  ],
+  "artifacts": [
+    "evidence/EV-B03-LT1-3/ios-syslog.txt (sha256 9e7f201cb21921ce0630657a1d2ac0f17e34ddb4a0007f5a1337a53e52b1b346; LT1/DIAG1 lines of the app from 11:32:53, process name removed)",
+    "evidence/EV-B03-LT1-3/android-logcat.txt (sha256 98cf7b5ec886a75565e7e9b88273ea64eb93e225cd351a405ce1045c27b35045; SCLinkTest tag from 11:32:52)",
+    "evidence/EV-B03-LT1-3/gateway-states.txt (sha256 404322086d3c06516985a7a9804b80045cf0b6d813b90ff099b738c38fdf1444; matrix states and samples)",
+    "evidence/EV-B03-LT1-3/gateway-freeze.txt (sha256 33a59efda8a1c0061ddb71bfd79b6659edcf9e0fc0b6da2f36c9884b475c2cc0; extra cgroup.freeze samples)",
+    "evidence/EV-B03-LT1-3/capture-status.txt (sha256 59832ff098f1e4f326f3adbc25b87c4146527bd15e2020f03aba468b0a418bf8; no relay restart)",
+    "evidence/EV-B03-LT1-3/soak-report.json (sha256 3c8cb2d52a04ae406971310862df9b42279032c818866233c20cb79dc506b331; scripts/mac/lt1-soak-report.py output)"
+  ],
+  "hash_parity": "The five log files have the same sha256 on the Mac and in the repo (moved as one tar.gz, sha256 1beaebe65935393c25987459a3878465781170fb1f36949b09a16bb18ee445eb on both sides).",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs or team ids; payloads are deterministic synthetic bytes. pid values are our own app's process ids.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac; the owner opened the iPhone app"
+}

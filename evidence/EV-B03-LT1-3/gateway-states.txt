@@ -1,0 +1,42 @@
+12-04 11:35:26 waiting for LT1 SOAK begins in lt1-ios-20261204-113252.log (max 240 min)
+12-04 11:35:26 state BACKGROUND_SCREEN_ON
+12-04 11:43:53 soak detected
+12-04 11:43:53 state BACKGROUND_SCREEN_ON
+12-04 11:43:54 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:44:25 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:44:56 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:45:27 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:45:58 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:46:29 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:47:00 sample procstate=TOP freeze=? on_top=1 screen=Awake
+12-04 11:47:31 sample procstate=TOP freeze=? on_top=1 screen=Awake
+12-04 11:48:01 state BACKGROUND_SCREEN_OFF
+12-04 11:48:02 sample procstate=FGS freeze=? on_top=0 screen=Dozing
+12-04 11:48:33 sample procstate=FGS freeze=? on_top=0 screen=Dozing
+12-04 11:49:04 sample procstate=FGS freeze=? on_top=0 screen=Dozing
+12-04 11:49:35 sample procstate=FGS freeze=? on_top=0 screen=Dozing
+12-04 11:50:06 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:50:37 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:51:09 sample procstate=FGS freeze=? on_top=0 screen=Dozing
+12-04 11:51:40 sample procstate=FGS freeze=? on_top=0 screen=Dozing
+12-04 11:52:10 state FOREGROUND
+12-04 11:52:11 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:52:42 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:53:13 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:53:44 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:54:15 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:54:46 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:55:17 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:55:48 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:56:19 state BACKGROUND_SCREEN_ON
+12-04 11:56:19 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:56:50 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:57:21 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:57:52 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:58:23 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:58:54 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:59:25 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 11:59:56 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 12:00:27 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 12:00:58 sample procstate=FGS freeze=? on_top=0 screen=Awake
+12-04 12:01:28 schedule done; gateway in the background, screen on

@@ -1,0 +1,1140 @@
+{
+ "stamp": "20261204-113252",
+ "state_changes": [
+  {
+   "at": "11:35:26",
+   "state": "1:BACKGROUND_SCREEN_ON"
+  },
+  {
+   "at": "11:43:53",
+   "state": "2:BACKGROUND_SCREEN_ON"
+  },
+  {
+   "at": "11:48:01",
+   "state": "3:BACKGROUND_SCREEN_OFF"
+  },
+  {
+   "at": "11:52:10",
+   "state": "4:FOREGROUND"
+  },
+  {
+   "at": "11:56:19",
+   "state": "5:BACKGROUND_SCREEN_ON"
+  }
+ ],
+ "by_state": {
+  "1:BACKGROUND_SCREEN_ON": {
+   "cycles": 1,
+   "passed": 1,
+   "failed": 0,
+   "scan_ms": {
+    "n": 1,
+    "min": 127,
+    "median": 127,
+    "max": 127
+   },
+   "ready_ms": {
+    "n": 1,
+    "min": 1560.9,
+    "median": 1560.9,
+    "max": 1560.9
+   },
+   "probe_s": {
+    "n": 1,
+    "min": 4.9,
+    "median": 4.9,
+    "max": 4.9
+   },
+   "rt_65536_ms": {
+    "n": 1,
+    "min": 3167.8,
+    "median": 3167.8,
+    "max": 3167.8
+   },
+   "rssi": {
+    "n": 1,
+    "min": -69,
+    "median": -69,
+    "max": -69
+   },
+   "failures": []
+  },
+  "2:BACKGROUND_SCREEN_ON": {
+   "cycles": 9,
+   "passed": 9,
+   "failed": 0,
+   "scan_ms": {
+    "n": 9,
+    "min": 42,
+    "median": 84,
+    "max": 246
+   },
+   "ready_ms": {
+    "n": 9,
+    "min": 1490.5,
+    "median": 1585.7,
+    "max": 1640.0
+   },
+   "probe_s": {
+    "n": 9,
+    "min": 3.9,
+    "median": 4.2,
+    "max": 5.0
+   },
+   "rt_65536_ms": {
+    "n": 9,
+    "min": 2046.5,
+    "median": 2331.1,
+    "max": 2597.2
+   },
+   "rssi": {
+    "n": 9,
+    "min": -75,
+    "median": -62,
+    "max": -61
+   },
+   "failures": [],
+   "gateway_readvertise_ms": {
+    "n": 10,
+    "min": 37.0,
+    "median": 43.0,
+    "max": 54.0
+   },
+   "gateway_samples": {
+    "procstate": {
+     "FGS": 6,
+     "TOP": 2
+    },
+    "on_top": {
+     "0": 6,
+     "1": 2
+    },
+    "screen": {
+     "Awake": 8
+    },
+    "freeze_extra_sampler": {
+     "freeze=0": 4
+    }
+   }
+  },
+  "3:BACKGROUND_SCREEN_OFF": {
+   "cycles": 9,
+   "passed": 9,
+   "failed": 0,
+   "scan_ms": {
+    "n": 9,
+    "min": 56,
+    "median": 118,
+    "max": 272
+   },
+   "ready_ms": {
+    "n": 9,
+    "min": 1536.9,
+    "median": 1554.7,
+    "max": 1719.7
+   },
+   "probe_s": {
+    "n": 9,
+    "min": 3.6,
+    "median": 5.2,
+    "max": 6.1
+   },
+   "rt_65536_ms": {
+    "n": 9,
+    "min": 2069.0,
+    "median": 3165.5,
+    "max": 4004.6
+   },
+   "rssi": {
+    "n": 9,
+    "min": -73,
+    "median": -57,
+    "max": -55
+   },
+   "failures": [],
+   "gateway_readvertise_ms": {
+    "n": 9,
+    "min": 39.0,
+    "median": 43.0,
+    "max": 76.0
+   },
+   "gateway_samples": {
+    "procstate": {
+     "FGS": 8
+    },
+    "on_top": {
+     "0": 8
+    },
+    "screen": {
+     "Dozing": 6,
+     "Awake": 2
+    },
+    "freeze_extra_sampler": {
+     "freeze=0": 8
+    }
+   }
+  },
+  "4:FOREGROUND": {
+   "cycles": 9,
+   "passed": 9,
+   "failed": 0,
+   "scan_ms": {
+    "n": 9,
+    "min": 29,
+    "median": 102,
+    "max": 206
+   },
+   "ready_ms": {
+    "n": 9,
+    "min": 1525.7,
+    "median": 1599.0,
+    "max": 1768.6
+   },
+   "probe_s": {
+    "n": 9,
+    "min": 3.5,
+    "median": 4.0,
+    "max": 4.4
+   },
+   "rt_65536_ms": {
+    "n": 9,
+    "min": 1814.7,
+    "median": 2146.3,
+    "max": 2514.4
+   },
+   "rssi": {
+    "n": 9,
+    "min": -60,
+    "median": -56,
+    "max": -54
+   },
+   "failures": [],
+   "gateway_readvertise_ms": {
+    "n": 9,
+    "min": 32.0,
+    "median": 38.0,
+    "max": 47.0
+   },
+   "gateway_samples": {
+    "procstate": {
+     "FGS": 8
+    },
+    "on_top": {
+     "0": 8
+    },
+    "screen": {
+     "Awake": 8
+    },
+    "freeze_extra_sampler": {
+     "freeze=0": 8
+    }
+   }
+  },
+  "5:BACKGROUND_SCREEN_ON": {
+   "cycles": 12,
+   "passed": 12,
+   "failed": 0,
+   "scan_ms": {
+    "n": 12,
+    "min": 28,
+    "median": 106.0,
+    "max": 185
+   },
+   "ready_ms": {
+    "n": 12,
+    "min": 1492.9,
+    "median": 1571.6,
+    "max": 1720.5
+   },
+   "probe_s": {
+    "n": 12,
+    "min": 3.8,
+    "median": 4.2,
+    "max": 5.0
+   },
+   "rt_65536_ms": {
+    "n": 12,
+    "min": 1957.7,
+    "median": 2315.8,
+    "max": 2809.7
+   },
+   "rssi": {
+    "n": 12,
+    "min": -60,
+    "median": -57.0,
+    "max": -54
+   },
+   "failures": [],
+   "gateway_readvertise_ms": {
+    "n": 12,
+    "min": 29.0,
+    "median": 43.0,
+    "max": 58.0
+   },
+   "gateway_samples": {
+    "procstate": {
+     "FGS": 10
+    },
+    "on_top": {
+     "0": 10
+    },
+    "screen": {
+     "Awake": 10
+    },
+    "freeze_extra_sampler": {
+     "freeze=0": 12
+    }
+   }
+  },
+  "UNKNOWN": {
+   "gateway_readvertise_ms": {
+    "n": 1,
+    "min": 108.0,
+    "median": 108.0,
+    "max": 108.0
+   }
+  }
+ },
+ "by_observed_gateway_state": {
+  "UNSAMPLED": {
+   "cycles": 1,
+   "passed": 1,
+   "scan_ms": {
+    "n": 1,
+    "min": 127,
+    "median": 127,
+    "max": 127
+   }
+  },
+  "procstate=FGS screen=Awake on_top=0": {
+   "cycles": 29,
+   "passed": 29,
+   "scan_ms": {
+    "n": 29,
+    "min": 28,
+    "median": 102,
+    "max": 206
+   }
+  },
+  "CHANGED BETWEEN SAMPLES: procstate=FGS screen=Awake on_top=0 -> procstate=TOP screen=Awake on_top=1": {
+   "cycles": 1,
+   "passed": 1,
+   "scan_ms": {
+    "n": 1,
+    "min": 246,
+    "median": 246,
+    "max": 246
+   }
+  },
+  "procstate=TOP screen=Awake on_top=1": {
+   "cycles": 1,
+   "passed": 1,
+   "scan_ms": {
+    "n": 1,
+    "min": 143,
+    "median": 143,
+    "max": 143
+   }
+  },
+  "CHANGED BETWEEN SAMPLES: procstate=TOP screen=Awake on_top=1 -> procstate=FGS screen=Dozing on_top=0": {
+   "cycles": 1,
+   "passed": 1,
+   "scan_ms": {
+    "n": 1,
+    "min": 84,
+    "median": 84,
+    "max": 84
+   }
+  },
+  "procstate=FGS screen=Dozing on_top=0": {
+   "cycles": 4,
+   "passed": 4,
+   "scan_ms": {
+    "n": 4,
+    "min": 56,
+    "median": 140.0,
+    "max": 272
+   }
+  },
+  "CHANGED BETWEEN SAMPLES: procstate=FGS screen=Dozing on_top=0 -> procstate=FGS screen=Awake on_top=0": {
+   "cycles": 2,
+   "passed": 2,
+   "scan_ms": {
+    "n": 2,
+    "min": 82,
+    "median": 115.0,
+    "max": 148
+   }
+  },
+  "CHANGED BETWEEN SAMPLES: procstate=FGS screen=Awake on_top=0 -> procstate=FGS screen=Dozing on_top=0": {
+   "cycles": 1,
+   "passed": 1,
+   "scan_ms": {
+    "n": 1,
+    "min": 88,
+    "median": 88,
+    "max": 88
+   }
+  }
+ },
+ "soak_result": [
+  "LT1 SOAK RESULT cycles=40 passed=40 failed=0"
+ ],
+ "cycles_seen": 40,
+ "cycles": [
+  {
+   "cycle": 1,
+   "state": "1:BACKGROUND_SCREEN_ON",
+   "rssi": -69,
+   "scan_ms": 127,
+   "observed": "UNSAMPLED",
+   "ready_ms": 1560.9,
+   "rt_65536_ms": 3167.8,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.87,
+   "start": "11:43:48"
+  },
+  {
+   "cycle": 2,
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "rssi": -62,
+   "scan_ms": 78,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1585.7,
+   "rt_65536_ms": 2331.1,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.18,
+   "start": "11:44:16"
+  },
+  {
+   "cycle": 3,
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "rssi": -75,
+   "scan_ms": 42,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1535.1,
+   "rt_65536_ms": 2449.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.21,
+   "start": "11:44:42"
+  },
+  {
+   "cycle": 4,
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "rssi": -63,
+   "scan_ms": 91,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1640.0,
+   "rt_65536_ms": 2534.0,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.39,
+   "start": "11:45:08"
+  },
+  {
+   "cycle": 5,
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "rssi": -61,
+   "scan_ms": 68,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1490.5,
+   "rt_65536_ms": 2324.2,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.97,
+   "start": "11:45:35"
+  },
+  {
+   "cycle": 6,
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "rssi": -63,
+   "scan_ms": 180,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1555.3,
+   "rt_65536_ms": 2046.5,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.9,
+   "start": "11:46:02"
+  },
+  {
+   "cycle": 7,
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "rssi": -61,
+   "scan_ms": 84,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1602.6,
+   "rt_65536_ms": 2290.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.14,
+   "start": "11:46:28"
+  },
+  {
+   "cycle": 8,
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "rssi": -62,
+   "scan_ms": 246,
+   "observed": "CHANGED BETWEEN SAMPLES: procstate=FGS screen=Awake on_top=0 -> procstate=TOP screen=Awake on_top=1",
+   "ready_ms": 1597.9,
+   "rt_65536_ms": 2115.8,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 5.05,
+   "start": "11:46:54"
+  },
+  {
+   "cycle": 9,
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "rssi": -62,
+   "scan_ms": 143,
+   "observed": "procstate=TOP screen=Awake on_top=1",
+   "ready_ms": 1521.4,
+   "rt_65536_ms": 2597.2,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.48,
+   "start": "11:47:22"
+  },
+  {
+   "cycle": 10,
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "rssi": -61,
+   "scan_ms": 84,
+   "observed": "CHANGED BETWEEN SAMPLES: procstate=TOP screen=Awake on_top=1 -> procstate=FGS screen=Dozing on_top=0",
+   "ready_ms": 1594.7,
+   "rt_65536_ms": 2437.3,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.38,
+   "start": "11:47:49"
+  },
+  {
+   "cycle": 11,
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "rssi": -73,
+   "scan_ms": 98,
+   "observed": "procstate=FGS screen=Dozing on_top=0",
+   "ready_ms": 1545.1,
+   "rt_65536_ms": 3701.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 5.88,
+   "start": "11:48:16"
+  },
+  {
+   "cycle": 12,
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "rssi": -62,
+   "scan_ms": 56,
+   "observed": "procstate=FGS screen=Dozing on_top=0",
+   "ready_ms": 1554.3,
+   "rt_65536_ms": 2566.6,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.63,
+   "start": "11:48:44"
+  },
+  {
+   "cycle": 13,
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "rssi": -63,
+   "scan_ms": 182,
+   "observed": "procstate=FGS screen=Dozing on_top=0",
+   "ready_ms": 1719.7,
+   "rt_65536_ms": 2114.6,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.12,
+   "start": "11:49:12"
+  },
+  {
+   "cycle": 14,
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "rssi": -65,
+   "scan_ms": 148,
+   "observed": "CHANGED BETWEEN SAMPLES: procstate=FGS screen=Dozing on_top=0 -> procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1566.2,
+   "rt_65536_ms": 3165.5,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 5.44,
+   "start": "11:49:39"
+  },
+  {
+   "cycle": 15,
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "rssi": -57,
+   "scan_ms": 145,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1536.9,
+   "rt_65536_ms": 2069.0,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.63,
+   "start": "11:50:07"
+  },
+  {
+   "cycle": 16,
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "rssi": -57,
+   "scan_ms": 118,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1560.5,
+   "rt_65536_ms": 3406.3,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 5.2,
+   "start": "11:50:33"
+  },
+  {
+   "cycle": 17,
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "rssi": -55,
+   "scan_ms": 88,
+   "observed": "CHANGED BETWEEN SAMPLES: procstate=FGS screen=Awake on_top=0 -> procstate=FGS screen=Dozing on_top=0",
+   "ready_ms": 1711.1,
+   "rt_65536_ms": 4004.6,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 6.1,
+   "start": "11:51:01"
+  },
+  {
+   "cycle": 18,
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "rssi": -56,
+   "scan_ms": 272,
+   "observed": "procstate=FGS screen=Dozing on_top=0",
+   "ready_ms": 1542.9,
+   "rt_65536_ms": 2828.4,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.98,
+   "start": "11:51:30"
+  },
+  {
+   "cycle": 19,
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "rssi": -55,
+   "scan_ms": 82,
+   "observed": "CHANGED BETWEEN SAMPLES: procstate=FGS screen=Dozing on_top=0 -> procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1554.7,
+   "rt_65536_ms": 3576.9,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 5.73,
+   "start": "11:51:57"
+  },
+  {
+   "cycle": 20,
+   "state": "4:FOREGROUND",
+   "rssi": -55,
+   "scan_ms": 93,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1625.7,
+   "rt_65536_ms": 1814.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.48,
+   "start": "11:52:25"
+  },
+  {
+   "cycle": 21,
+   "state": "4:FOREGROUND",
+   "rssi": -60,
+   "scan_ms": 102,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1602.4,
+   "rt_65536_ms": 2265.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.06,
+   "start": "11:52:50"
+  },
+  {
+   "cycle": 22,
+   "state": "4:FOREGROUND",
+   "rssi": -56,
+   "scan_ms": 206,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1768.6,
+   "rt_65536_ms": 2171.2,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.17,
+   "start": "11:53:17"
+  },
+  {
+   "cycle": 23,
+   "state": "4:FOREGROUND",
+   "rssi": -57,
+   "scan_ms": 29,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1590.4,
+   "rt_65536_ms": 1836.4,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.96,
+   "start": "11:53:44"
+  },
+  {
+   "cycle": 24,
+   "state": "4:FOREGROUND",
+   "rssi": -60,
+   "scan_ms": 96,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1599.0,
+   "rt_65536_ms": 1902.0,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.63,
+   "start": "11:54:10"
+  },
+  {
+   "cycle": 25,
+   "state": "4:FOREGROUND",
+   "rssi": -58,
+   "scan_ms": 63,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1604.0,
+   "rt_65536_ms": 2238.1,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.97,
+   "start": "11:54:36"
+  },
+  {
+   "cycle": 26,
+   "state": "4:FOREGROUND",
+   "rssi": -56,
+   "scan_ms": 105,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1537.0,
+   "rt_65536_ms": 2514.4,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.4,
+   "start": "11:55:02"
+  },
+  {
+   "cycle": 27,
+   "state": "4:FOREGROUND",
+   "rssi": -54,
+   "scan_ms": 184,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1554.8,
+   "rt_65536_ms": 2146.3,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.91,
+   "start": "11:55:29"
+  },
+  {
+   "cycle": 28,
+   "state": "4:FOREGROUND",
+   "rssi": -55,
+   "scan_ms": 123,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1525.7,
+   "rt_65536_ms": 1938.4,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.52,
+   "start": "11:55:56"
+  },
+  {
+   "cycle": 29,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -57,
+   "scan_ms": 104,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1521.0,
+   "rt_65536_ms": 2260.2,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.44,
+   "start": "11:56:22"
+  },
+  {
+   "cycle": 30,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -56,
+   "scan_ms": 184,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1530.0,
+   "rt_65536_ms": 2052.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.97,
+   "start": "11:56:49"
+  },
+  {
+   "cycle": 31,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -57,
+   "scan_ms": 28,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1570.6,
+   "rt_65536_ms": 1957.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.81,
+   "start": "11:57:16"
+  },
+  {
+   "cycle": 32,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -56,
+   "scan_ms": 75,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1677.9,
+   "rt_65536_ms": 2436.3,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.24,
+   "start": "11:57:42"
+  },
+  {
+   "cycle": 33,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -57,
+   "scan_ms": 67,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1633.0,
+   "rt_65536_ms": 2809.7,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.54,
+   "start": "11:58:08"
+  },
+  {
+   "cycle": 34,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -55,
+   "scan_ms": 59,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1500.0,
+   "rt_65536_ms": 2228.2,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.96,
+   "start": "11:58:35"
+  },
+  {
+   "cycle": 35,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -54,
+   "scan_ms": 125,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1492.9,
+   "rt_65536_ms": 2613.9,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.29,
+   "start": "11:59:02"
+  },
+  {
+   "cycle": 36,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -59,
+   "scan_ms": 143,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1573.3,
+   "rt_65536_ms": 2371.5,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.2,
+   "start": "11:59:28"
+  },
+  {
+   "cycle": 37,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -58,
+   "scan_ms": 58,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1510.3,
+   "rt_65536_ms": 2408.5,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.08,
+   "start": "11:59:55"
+  },
+  {
+   "cycle": 38,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -60,
+   "scan_ms": 108,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1720.5,
+   "rt_65536_ms": 2093.5,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 3.83,
+   "start": "12:00:21"
+  },
+  {
+   "cycle": 39,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -55,
+   "scan_ms": 185,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1572.6,
+   "rt_65536_ms": 2227.8,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.14,
+   "start": "12:00:48"
+  },
+  {
+   "cycle": 40,
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "rssi": -57,
+   "scan_ms": 143,
+   "observed": "procstate=FGS screen=Awake on_top=0",
+   "ready_ms": 1621.3,
+   "rt_65536_ms": 2377.3,
+   "result": "PASS",
+   "steps": "13/13",
+   "probe_s": 4.18,
+   "start": "12:01:15"
+  }
+ ],
+ "gateway_readvertise": [
+  {
+   "at": "11:33:01",
+   "state": "UNKNOWN",
+   "ms": 108.0
+  },
+  {
+   "at": "11:43:55",
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "ms": 37.0
+  },
+  {
+   "at": "11:44:22",
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "ms": 45.0
+  },
+  {
+   "at": "11:44:48",
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "ms": 41.0
+  },
+  {
+   "at": "11:45:14",
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "ms": 51.0
+  },
+  {
+   "at": "11:45:41",
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "ms": 54.0
+  },
+  {
+   "at": "11:46:08",
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "ms": 45.0
+  },
+  {
+   "at": "11:46:34",
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "ms": 50.0
+  },
+  {
+   "at": "11:47:01",
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "ms": 39.0
+  },
+  {
+   "at": "11:47:28",
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "ms": 41.0
+  },
+  {
+   "at": "11:47:55",
+   "state": "2:BACKGROUND_SCREEN_ON",
+   "ms": 41.0
+  },
+  {
+   "at": "11:48:24",
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "ms": 44.0
+  },
+  {
+   "at": "11:48:51",
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "ms": 43.0
+  },
+  {
+   "at": "11:49:18",
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "ms": 42.0
+  },
+  {
+   "at": "11:49:46",
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "ms": 48.0
+  },
+  {
+   "at": "11:50:13",
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "ms": 41.0
+  },
+  {
+   "at": "11:50:40",
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "ms": 40.0
+  },
+  {
+   "at": "11:51:09",
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "ms": 76.0
+  },
+  {
+   "at": "11:51:37",
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "ms": 39.0
+  },
+  {
+   "at": "11:52:05",
+   "state": "3:BACKGROUND_SCREEN_OFF",
+   "ms": 66.0
+  },
+  {
+   "at": "11:52:30",
+   "state": "4:FOREGROUND",
+   "ms": 46.0
+  },
+  {
+   "at": "11:52:56",
+   "state": "4:FOREGROUND",
+   "ms": 38.0
+  },
+  {
+   "at": "11:53:23",
+   "state": "4:FOREGROUND",
+   "ms": 43.0
+  },
+  {
+   "at": "11:53:50",
+   "state": "4:FOREGROUND",
+   "ms": 32.0
+  },
+  {
+   "at": "11:54:16",
+   "state": "4:FOREGROUND",
+   "ms": 38.0
+  },
+  {
+   "at": "11:54:42",
+   "state": "4:FOREGROUND",
+   "ms": 47.0
+  },
+  {
+   "at": "11:55:08",
+   "state": "4:FOREGROUND",
+   "ms": 36.0
+  },
+  {
+   "at": "11:55:35",
+   "state": "4:FOREGROUND",
+   "ms": 32.0
+  },
+  {
+   "at": "11:56:01",
+   "state": "4:FOREGROUND",
+   "ms": 46.0
+  },
+  {
+   "at": "11:56:28",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 48.0
+  },
+  {
+   "at": "11:56:55",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 41.0
+  },
+  {
+   "at": "11:57:22",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 33.0
+  },
+  {
+   "at": "11:57:48",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 29.0
+  },
+  {
+   "at": "11:58:15",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 46.0
+  },
+  {
+   "at": "11:58:42",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 30.0
+  },
+  {
+   "at": "11:59:08",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 58.0
+  },
+  {
+   "at": "11:59:34",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 36.0
+  },
+  {
+   "at": "12:00:01",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 48.0
+  },
+  {
+   "at": "12:00:27",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 33.0
+  },
+  {
+   "at": "12:00:54",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 45.0
+  },
+  {
+   "at": "12:01:21",
+   "state": "5:BACKGROUND_SCREEN_ON",
+   "ms": 48.0
+  }
+ ],
+ "diag1": [
+  "DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active",
+  "DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=",
+  "DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=",
+  "DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=",
+  "DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=",
+  "DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=",
+  "DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown",
+  "DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway",
+  "DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=",
+  "DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=",
+  "DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=",
+  "DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=",
+  "DIAG1 rows=23"
+ ]
+}

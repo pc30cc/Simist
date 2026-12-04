@@ -8,7 +8,9 @@ Device records so far:
 - `EV-DIAG-001-ios-3.json` (PASS with the fixed build: all 23 rows as expected, diagnostics build only);
 - `EV-LAB-001-H1-android-1.json` (DEVICE_VERIFIED: shell-uid permission grants only);
 - `EV-B03-LT1-1.json`, `EV-B03-LT1-2.json` (LT1 BLE link test PASS, transport only; the second also records the
-  gateway freeze defect and its fix). Each has a folder with the hashed, sanitized log excerpts.
+  gateway freeze defect and its fix). Each has a folder with the hashed, sanitized log excerpts;
+- `EV-B03-LT1-3.json` (LT1 soak: 40/40 cycles on fresh connections with the gateway off screen, including
+  screen off and behind the lock screen; transport and process lifecycle only).
 
 None of these is G1/G2 evidence.
 

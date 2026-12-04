@@ -63,16 +63,23 @@ def state_at(changes, t):
 
 
 def observed_at(samples, t):
-    """The gateway state actually sampled nearest to t (procState/screen/on_top), whatever the schedule said:
-    a person may use the phone during a soak, and a lock screen keeps a started activity off the top."""
-    if not samples:
-        return "UNSAMPLED"
-    when, text = min(samples, key=lambda s: abs(s[0] - t))
-    if abs(when - t) > 31:
-        return "UNSAMPLED"
-    f = dict(item.partition("=")[::2] for item in text.split())
+    """The gateway state actually sampled around t, whatever the schedule said: a person may use the phone
+    during a soak, and a lock screen keeps a started activity off the top. Samples are 30 s apart, so when
+    the samples before and after t differ the state at t is not known and both are reported."""
     keys = ("procstate", "screen", "on_top", "keyguard")
-    return " ".join(f"{k}={f[k]}" for k in keys if k in f)
+
+    def describe(text):
+        f = dict(item.partition("=")[::2] for item in text.split())
+        return " ".join(f"{k}={f[k]}" for k in keys if k in f)
+
+    before = [s for s in samples if s[0] <= t]
+    after = [s for s in samples if s[0] > t]
+    if not before or t - before[-1][0] > 31:
+        return "UNSAMPLED"
+    prev = describe(before[-1][1])
+    if after and after[0][0] - t <= 31 and describe(after[0][1]) != prev:
+        return f"CHANGED BETWEEN SAMPLES: {prev} -> {describe(after[0][1])}"
+    return prev
 
 
 def stats(values):
