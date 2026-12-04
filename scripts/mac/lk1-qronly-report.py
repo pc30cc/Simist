@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Check a QR-only pairing QA device run (lk1-qronly-run.sh; ADR-0007 revision 2; spec QA-001, QA-002).
+
+Usage: lk1-qronly-report.py LOG_DIR STAMP
+
+Reads lt1-ios-STAMP.log (iPhone, "LK1 " lines), lt1-android-STAMP.log (gateway, SCLinkTest tag) and
+lk1-qronly-STAMP.log (the run's actions). Each case runs from its "Rn start" line to the next case's; R3 and R8 are
+also checked after their iPhone relaunch / gateway Unpair. Prints JSON: per case, what each phone logged (authenticated
+READY lines, pairing states at start, pairing transitions, the gateway's window changes, handshake-check codes, Noise
+modes, handshake failures, Pongs, Close(SHUTDOWN) from the gateway, session starts, the iPhone's install check) and
+whether the case's expectation (lk1-qronly-run.sh header) held; then the QR reads, the leak count and an overall
+result. Exit 0 when every case passed, 1 otherwise. The phones' and the Mac's clocks are not synchronised (about
+±0.1 s); the actions checked are seconds apart.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+IOS = re.compile(r"^\w{3}\s+\d+ (\d\d):(\d\d):(\d\d\.\d+) \S*\[(\d+)\] <\w+>: (.*)$")
+AND = re.compile(r"^\d\d-\d\d (\d\d):(\d\d):(\d\d\.\d+) \w/SCLinkTest\(\s*(\d+)\): (.*)$")
+ACT = re.compile(r"^(\d\d):(\d\d):(\d\d\.\d+) (.*)$")
+CASE = re.compile(r"^(R\d) start$")
+READY = re.compile(r"^LK1 READY .*authenticated session=\d+")
+STATE = re.compile(r"^LK1 pairing state (\w+);")
+MOVE = re.compile(r"^LK1 pairing (\w+) -> (\w+)(?: \((.*)\))?$")
+WINDOW = re.compile(r"^LK1 pairing window (\w+)$")
+CODE = re.compile(r"^LK1 pairing confirmation code (\d{6})$")
+MODE = re.compile(r"^LK1 Noise (PAIRING|RECONNECT) as (initiator|responder)$")
+FAILED = re.compile(r"^LK1 handshake failed: (.*)$")
+INSTALL = re.compile(r"^LK1 pairing: install check: (.*)$")
+UNAUTH = re.compile(r"NOT authenticated|UNAUTHENTICATED|unauthenticated LK1", re.I)
+AUTOCONFIRM = re.compile(r"auto-?confirm", re.I)
+QR_OK = re.compile(r"^(R\d(?:-after)?) QR read from the gateway screen")
+QR_NOT = re.compile(r"^(R\d(?:-after)?) QR not read")
+LEAK = re.compile(r"^leak check: (\d+) occurrences")
+PONG = re.compile(r"^LK1 PONG ")
+# The iPhone's driver logs a received Close as "peer closed: shutdown" (Swift enum case name).
+CLOSED = re.compile(r"^LK1 peer closed: (shutdown|CLOSE_REASON_SHUTDOWN)$")
+START = re.compile(r"^LK1 start: ")
+NOT_STARTED = re.compile(r"^LK1 not started: pairing (\w+)")
+UNKNOWN_MODE = "unknown mode"
+NO_WINDOW = "cannot run PAIRING: no pairing window"
+NO_PIN = "cannot run RECONNECT"
+STORED = "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
+FORGOTTEN = "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]"
+CANCELLED = "PENDING_LOCAL_CONSENT->UNPAIRED [ERASE_ATTEMPT]"
+EXPIRED = "PENDING_LOCAL_CONSENT->EXPIRED_PAIRING_ATTEMPT [ERASE_ATTEMPT]"
+
+
+def secs(h, m, s):
+    return int(h) * 3600 + int(m) * 60 + float(s)
+
+
+def read(path, rx):
+    out = []
+    if not path.exists():
+        return out
+    # A restarted logcat can replay its ring buffer into the same file: an identical line (same time to the
+    # millisecond, process id and text) is the same log entry printed again, so only its first copy counts.
+    seen = set()
+    for line in path.read_text(errors="replace").splitlines():
+        m = rx.match(line)
+        if m and line not in seen:
+            seen.add(line)
+            g = m.groups()
+            out.append((secs(*g[:3]), g[-1], g[3] if len(g) == 5 else None))
+    return out
+
+
+def summary(lines):
+    s = {"ready": 0, "states": [], "moves": [], "window": [], "codes": [], "modes": [], "failures": [],
+         "install_check": [], "unauthenticated": 0, "autoconfirm": 0, "pongs": 0, "closed_by_peer": 0, "starts": 0,
+         "not_started": [], "t_consumed": None, "t_stored": None}
+    for t, x, _ in lines:
+        if READY.match(x):
+            s["ready"] += 1
+        elif m := STATE.match(x):
+            s["states"].append(m.group(1))
+        elif m := MOVE.match(x):
+            mv = f"{m.group(1)}->{m.group(2)}" + (f" [{m.group(3)}]" if m.group(3) else "")
+            s["moves"].append(mv)
+            if mv == STORED and s["t_stored"] is None:
+                s["t_stored"] = t
+        elif m := WINDOW.match(x):
+            s["window"].append(m.group(1))
+            if m.group(1) == "CONSUMED" and s["t_consumed"] is None:
+                s["t_consumed"] = t
+        elif m := CODE.match(x):
+            s["codes"].append(m.group(1))
+        elif m := MODE.match(x):
+            s["modes"].append(f"{m.group(1)} {m.group(2)}")
+        elif m := FAILED.match(x):
+            s["failures"].append(m.group(1))
+        elif m := INSTALL.match(x):
+            s["install_check"].append(m.group(1))
+        elif PONG.match(x):
+            s["pongs"] += 1
+        elif CLOSED.match(x):
+            s["closed_by_peer"] += 1
+        elif START.match(x):
+            s["starts"] += 1
+        elif m := NOT_STARTED.match(x):
+            s["not_started"].append(m.group(1))
+        if UNAUTH.search(x):
+            s["unauthenticated"] += 1
+        if AUTOCONFIRM.search(x):
+            s["autoconfirm"] += 1
+    return s
+
+
+def counted(gw):
+    return [f for f in gw["failures"] if f != NO_WINDOW and not f.startswith(NO_PIN)]
+
+
+def paired(gw, io):
+    c = {
+        "both READY authenticated": gw["ready"] >= 1 and io["ready"] >= 1,
+        "PAIRING ran (iPhone initiator, gateway responder)": "PAIRING initiator" in io["modes"]
+        and "PAIRING responder" in gw["modes"],
+        "the gateway's window CONSUMED once": gw["window"].count("CONSUMED") == 1,
+        "gateway PENDING_LOCAL_CONSENT -> PAIRED, pin stored, no button": STORED in gw["moves"],
+        "iPhone PENDING_LOCAL_CONSENT -> PAIRED, pin stored, no button": STORED in io["moves"],
+        "one handshake-check code on each phone, equal": len(gw["codes"]) == 1 and gw["codes"] == io["codes"],
+    }
+    if gw["t_consumed"] is not None and gw["t_stored"] is not None:
+        c["gateway stored within 10 s of the window's consumption"] = 0 <= gw["t_stored"] - gw["t_consumed"] <= 10
+    else:
+        c["gateway stored within 10 s of the window's consumption"] = False
+    return c
+
+
+def restarted(gw, io):
+    return {
+        "both start PAIRED from stored trust": "PAIRED" in gw["states"] and "PAIRED" in io["states"],
+        "both READY authenticated": gw["ready"] >= 1 and io["ready"] >= 1,
+        "RECONNECT, no PAIRING": "RECONNECT initiator" in io["modes"] and "RECONNECT responder" in gw["modes"]
+        and not any(m.startswith("PAIRING") for m in gw["modes"] + io["modes"]),
+        "nothing stored or forgotten": not gw["moves"] and not io["moves"],
+    }
+
+
+def no_session(gw, io):
+    return {"no READY": gw["ready"] == 0 and io["ready"] == 0, "no handshake-check code": not gw["codes"] and not io["codes"]}
+
+
+def expect(name, gw, io, after):
+    if name == "R0":
+        return no_session(gw, io) | {
+            "gateway window opened": any(m.split(" ")[0].endswith("->PENDING_LOCAL_CONSENT") for m in gw["moves"]),
+            "gateway Cancel: PENDING_LOCAL_CONSENT -> UNPAIRED": CANCELLED in gw["moves"],
+        }
+    if name in ("R1", "R6"):
+        return paired(gw, io)
+    if name == "R7":
+        return restarted(gw, io)
+    if name == "R2":
+        return no_session(gw, io) | {
+            "iPhone forgot its pairing: PAIRED -> REVOKED": FORGOTTEN in io["moves"],
+            "the consumed QR refused: no pairing window": NO_WINDOW in gw["failures"],
+            "the gateway stays PAIRED (nothing stored or forgotten)": not gw["moves"],
+            "the gateway's window stays CONSUMED (no window change)": not gw["window"],
+        }
+    if name == "R3":
+        g, o, _ = after
+        return no_session(gw, io) | {
+            "the restarted gateway starts PAIRED from its stored trust": "PAIRED" in gw["states"],
+            "the relaunched iPhone starts no session (logged 'not started')": bool(o["not_started"]) and o["starts"] == 0,
+            "no handshake after the relaunch": not o["modes"] and not g["modes"],
+            "gateway Unpair: PAIRED -> REVOKED, peer forgotten": FORGOTTEN in gw["moves"],
+        }
+    if name == "R4":
+        return no_session(gw, io) | {
+            "gateway attempt expired": EXPIRED in gw["moves"],
+            "gateway refused: no pairing window": NO_WINDOW in gw["failures"],
+            "nothing stored": STORED not in gw["moves"] + io["moves"],
+        }
+    if name == "R5":
+        return no_session(gw, io) | {
+            "stale QR refused and counted": len(counted(gw)) >= 1,
+            "gateway Cancel: PENDING_LOCAL_CONSENT -> UNPAIRED": CANCELLED in gw["moves"],
+            "cancelled window's own QR refused: no pairing window": NO_WINDOW in gw["failures"],
+            "nothing stored": STORED not in gw["moves"] + io["moves"],
+        }
+    if name == "R8":
+        g, o, _ = after
+        return {
+            "gateway PAIRED -> REVOKED, peer forgotten, session closed": FORGOTTEN in gw["moves"],
+            "the iPhone's RECONNECT refused": any(f.startswith(NO_PIN) for f in gw["failures"]),
+            "iPhone unpaired: PAIRED -> REVOKED": FORGOTTEN in io["moves"],
+            "the relaunched iPhone starts no session (logged 'not started')": bool(o["not_started"]) and o["starts"] == 0,
+            "no handshake after the relaunch": not o["modes"] and not g["modes"] and UNKNOWN_MODE not in g["failures"],
+            "no READY after the relaunch": g["ready"] == 0 and o["ready"] == 0,
+            # Close(SHUTDOWN) and no Pong after it: checked in main() over the Unpair-to-relaunch span.
+        }
+    return {}
+
+
+AFTER = {"R3": "R3-relaunch iPhone launched", "R8": "R8 gateway intent"}
+AFTER2 = {"R8": "R8 iPhone launched"}
+
+
+def main():
+    if len(sys.argv) != 3:
+        print(__doc__, file=sys.stderr)
+        return 2
+    d, stamp = Path(sys.argv[1]), sys.argv[2]
+    ios = read(d / f"lt1-ios-{stamp}.log", IOS)
+    gw = read(d / f"lt1-android-{stamp}.log", AND)
+    acts = read(d / f"lk1-qronly-{stamp}.log", ACT)
+    starts = [(t, m.group(1)) for t, x, _ in acts if (m := CASE.match(x))]
+    end = max([e[0] for e in acts + ios + gw] + [0]) + 1
+    leak = next((int(m.group(1)) for _, x, _ in acts if (m := LEAK.match(x))), None)
+    qr_reads = sorted({m.group(1) for _, x, _ in acts if (m := QR_OK.match(x))})
+    qr_misses = {}
+    for _, x, _ in acts:
+        if m := QR_NOT.match(x):
+            qr_misses[m.group(1)] = qr_misses.get(m.group(1), 0) + 1
+    cases = {}
+    for i, (t0, name) in enumerate(starts):
+        t1 = starts[i + 1][0] if i + 1 < len(starts) else end
+        g = summary([e for e in gw if t0 <= e[0] < t1])
+        o = summary([e for e in ios if t0 <= e[0] < t1])
+        after = None
+        if name in AFTER:
+            ta = next((t for t, x, _ in acts if t0 <= t < t1 and x.startswith(AFTER[name])), t0)
+            tb = next((t for t, x, _ in acts if t0 <= t < t1 and x.startswith(AFTER2.get(name, "\0"))), t1)
+            # The relaunched app is the process that logged last in the case (devicectl ends the earlier one before
+            # it starts the new one); its first lines can precede the action's timestamp, written once devicectl
+            # returns, so they are picked by process id. The gateway's lines from 1 s after the relaunch.
+            case_ios = [e for e in ios if t0 <= e[0] < t1]
+            pid = case_ios[-1][2] if case_ios else None
+            tr = tb if name == "R8" else ta
+            relaunched = summary([e for e in case_ios if e[2] == pid and e[0] >= tr - 10])
+            after = (summary([e for e in gw if tr + 1 <= e[0] < t1]), relaunched, None)
+            if name == "R8":
+                # The Close from the Unpair on (it arrives within ~0.1 s); Pongs from 1 s after the Unpair to the
+                # relaunch (a Pong already on its way may arrive just before the Close).
+                closes = summary([e for e in ios if ta - 0.5 <= e[0] < tb])["closed_by_peer"]
+                pongs_after_close = summary([e for e in ios if ta + 1 <= e[0] < tb])["pongs"]
+        checks = expect(name, g, o, after)
+        if name == "R8":
+            checks["the iPhone told: Close(SHUTDOWN)"] = closes >= 1
+            checks["no Pong after it"] = pongs_after_close == 0
+        if name == "R0":
+            checks["QR not readable from a screenshot (FLAG_SECURE): three failed reads"] = (
+                "R0" not in qr_reads and qr_misses.get("R0", 0) == 3)
+        if name == "R1":
+            checks["the QR is gone from the gateway's screen after pairing"] = (
+                "R1-after" not in qr_reads and qr_misses.get("R1-after", 0) == 1)
+        checks["no unauthenticated session"] = g["unauthenticated"] == 0 and o["unauthenticated"] == 0
+        checks["no auto-confirm anywhere"] = g["autoconfirm"] == 0 and o["autoconfirm"] == 0
+        for s in (g, o):
+            s.pop("t_consumed"), s.pop("t_stored")
+        cases[name] = {"result": "PASS" if all(checks.values()) else "FAIL", "checks": checks, "gateway": g, "ios": o}
+    wanted = [f"R{i}" for i in range(0, 9)]
+    missing = [n for n in wanted if n not in cases]
+    qr_ok = qr_reads == ["R1", "R4", "R5", "R6"]
+    ok = not missing and all(c["result"] == "PASS" for c in cases.values()) and leak == 0 and qr_ok
+    print(json.dumps({"stamp": stamp, "cases": cases, "missing_cases": missing, "qr_reads": qr_reads,
+                      "qr_misses": qr_misses, "leak_check": leak, "result": "PASS" if ok else "FAIL"}, indent=2))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -80,6 +80,12 @@ MUTATIONS=(
   # cancelled) still counts as consuming it, so the keyring would pin its peer ...
   "K17|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt|if (bootstrap() == null) return false|if (bootstrap() == null) return true|kotlin_suite"
   "S18|apps/ios/Sources/SimCompanionProtocol/PairingBootstrap.swift|guard current != nil else { return false }|guard current != nil else { return true }|swift_suite"
+  # The iPhone keeps a stored pairing written before the install binding existed (no binding) ...
+  "S19|apps/ios/Sources/SimCompanionProtocol/InstallBinding.swift|guard let bound else { return .clear(.unbound, newInstallId: false) }|guard let bound else { return .keep }|swift_suite"
+  # ... keeps a pairing bound to another install (a restored Keychain item, DECISIONS D15) ...
+  "S20|apps/ios/Sources/SimCompanionProtocol/InstallBinding.swift|return equal(bound, mine) ? .keep : .clear(.otherInstall, newInstallId: false)|return .keep|swift_suite"
+  # ... or compares only the last byte of the install ids.
+  "S21|apps/ios/Sources/SimCompanionProtocol/InstallBinding.swift|for i in a.indices {|for i in a.indices.suffix(1) {|swift_suite"
   # ... or a stored trust record with unknown flag bits is accepted (decoding must be fail-closed).
   "K16|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/TrustRecord.kt|if (flags and FLAG_PEER.inv() != 0) return null||kotlin_suite"
   "S17|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|let role = Role(rawValue: b[1]), b[2] & ~flagPeer == 0 else|let role = Role(rawValue: b[1]) else|swift_suite"

@@ -52,4 +52,15 @@ import Testing
         #expect(!InstallBinding.equal(mine, Array(mine.dropLast())))
         #expect(InstallBinding.equal([], []))
     }
+
+    @Test func everyByteOfTheIdCounts() {
+        // An id that differs from this install's in any one byte is another install's, wherever that byte is.
+        for i in 0..<InstallBinding.idBytes {
+            var near = mine
+            near[i] ^= 1
+            #expect(!InstallBinding.equal(mine, near), "byte \(i)")
+            #expect(InstallBinding.decide(.present(mine), .present(boundTo: near)) == .clear(.otherInstall, newInstallId: false),
+                    "byte \(i)")
+        }
+    }
 }
