@@ -63,6 +63,8 @@ Foundation. A Linux pass is never reported as an iOS build.
 - `uniffi` **=0.33.0** (exact pin; proc-macro mode, default features off except `macro-scaffolding`; the
   `uniffi-bindgen` tool behind feature `bindgen`). Bindings: `scripts/generate-secure-bindings.sh [--check]`.
 - JNA **5.19.1** (`apps/android/gradle/libs.versions.toml`) — the `:securesession` JVM module (Kotlin binding).
+- ZXing core **3.5.4** (`apps/android/gradle/libs.versions.toml`, Maven Central, Apache-2.0) — the gateway draws the
+  PB1 pairing QR (ADR-0007, PROPOSED; encoder only, error correction M). Verified 2026-12-04: resolves, compiles.
 - Mac (owner's, x86_64): rustup-installed Rust **1.97.0** (minimal profile) isolated in `~/simist-work/rust`
   (`RUSTUP_HOME`, `CARGO_HOME` there; `--no-modify-path`, no admin rights; rustup-init sha256 compared with the
   `.sha256` file served next to it on static.rust-lang.org, an integrity check only), targets x86_64-apple-darwin,

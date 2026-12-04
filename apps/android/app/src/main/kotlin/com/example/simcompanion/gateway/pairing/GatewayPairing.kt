@@ -1,0 +1,202 @@
+package com.example.simcompanion.gateway.pairing
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import com.example.simcompanion.protocol.PairingAction
+import com.example.simcompanion.protocol.PairingConstants
+import com.example.simcompanion.protocol.PairingEvent
+import com.example.simcompanion.protocol.PairingFlow
+import com.example.simcompanion.protocol.PairingState
+import com.example.simcompanion.protocol.PairingWindow
+import com.example.simcompanion.protocol.TrustRecord
+import com.example.simcompanion.protocol.TrustStore
+import com.example.simcompanion.securesession.GatewayNoiseKeyring
+import com.example.simcompanion.securesession.generateStaticKeypair
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.security.SecureRandom
+
+/**
+ * The gateway's pairing (ADR-0007, PROPOSED; spec §11): its static key and the paired companion's key in the stored
+ * trust ([TrustStore] sealed by [KeystoreSealer] in no-backup storage), the [PairingFlow] states, the [PairingWindow]
+ * whose QR text the screen shows, and the [GatewayNoiseKeyring] the LK1 session authenticates with.
+ *
+ * Every flow event runs on the main thread. The keyring is called from the link thread; its window and pin are
+ * thread-safe. Logs states and the code only: never key material or the QR text.
+ */
+class GatewayPairing(
+    context: Context,
+    private val log: (String) -> Unit,
+    /** Close the current link session (the companion is disconnected; a forgotten peer is refused afterwards). */
+    private val closeSession: () -> Unit,
+) {
+    data class Ui(
+        val state: PairingState = PairingState.UNPAIRED,
+        /** The QR text while the window is open; shown as a QR code only, never logged. */
+        val qrText: String? = null,
+        /** `SystemClock.elapsedRealtime()` at which the window or the code check ends. */
+        val deadline: Long? = null,
+        val code: String? = null,
+        /** Where the Keystore wrapping key lives (diagnostics). */
+        val keyStorage: String? = null,
+    )
+
+    private val main = Handler(Looper.getMainLooper())
+    private val sealer = KeystoreSealer()
+    private val store = TrustStore(FileBlobStore(context.noBackupFilesDir, TRUST_FILE), sealer, TrustRecord.Role.GATEWAY)
+    private val rng = SecureRandom()
+    private val flow: PairingFlow
+    private var record: TrustRecord
+    private val _ui = MutableStateFlow(Ui())
+    val ui: StateFlow<Ui> = _ui.asStateFlow()
+
+    /** Debug builds only: confirm the code without a tap (unattended device runs); logged when used. */
+    @Volatile
+    var autoConfirm = false
+
+    val keyring: GatewayNoiseKeyring
+
+    init {
+        var initial = PairingState.UNPAIRED
+        record = when (val loaded = store.load()) {
+            is TrustStore.Loaded.Ok -> loaded.record.also { if (it.peerPublic != null) initial = PairingState.PAIRED }
+            TrustStore.Loaded.Absent -> newRecord("no stored trust: new gateway key")
+            is TrustStore.Loaded.Unreadable -> {
+                initial = PairingState.REPAIR_REQUIRED // the flow's TrustUnreadable: clear and start over
+                store.clear()
+                newRecord("stored trust unreadable (${loaded.reason}): cleared, new gateway key, pairing required")
+            }
+        }
+        flow = PairingFlow(initial)
+        val window = PairingWindow(record.localPublic, { SystemClock.elapsedRealtime() }, { n -> ByteArray(n).also(rng::nextBytes) })
+        keyring = GatewayNoiseKeyring(record.localPrivate, window, record.peerPublic, ::onWindowChange)
+        val level = sealer.securityLevel()
+        log("pairing state ${flow.state}; trust sealed by a Keystore key ($level)")
+        _ui.value = Ui(state = flow.state, keyStorage = level)
+    }
+
+    private fun newRecord(why: String): TrustRecord {
+        val kp = generateStaticKeypair()
+        return TrustRecord(TrustRecord.Role.GATEWAY, kp.privateKey, kp.publicKey).also {
+            kp.privateKey.fill(0)
+            store.save(it)
+            log("pairing: $why")
+        }
+    }
+
+    /** The user asked to pair: open a window and show its QR. */
+    fun begin() = onMain {
+        if (apply(PairingEvent.Begin) == null) return@onMain
+        graced = false
+        val b = keyring.openWindow()
+        val deadline = SystemClock.elapsedRealtime() + PairingConstants.WINDOW_MS
+        publish(qrText = b.encode(), deadline = deadline)
+        main.postDelayed(windowTimeout, PairingConstants.WINDOW_MS + 50)
+    }
+
+    fun cancel() = onMain { apply(PairingEvent.Cancel) }
+
+    fun confirmCode() = onMain { apply(PairingEvent.UserConfirmed) }
+
+    fun rejectCode() = onMain { apply(PairingEvent.UserRejected) }
+
+    fun unpair() = onMain { apply(PairingEvent.Unpair) }
+
+    /** The LK1 session of a PAIRING reached READY (key confirmation done on both sides). */
+    fun onKeyConfirmed(code: String) = onMain {
+        if (apply(PairingEvent.KeyConfirmed(code)) == null) return@onMain
+        main.removeCallbacks(windowTimeout)
+        publish(code = code, deadline = SystemClock.elapsedRealtime() + PairingConstants.WINDOW_MS)
+        main.postDelayed(codeTimeout, PairingConstants.WINDOW_MS)
+        if (autoConfirm) {
+            log("pairing code confirmed automatically (debug extra sc_pairing_autoconfirm)")
+            apply(PairingEvent.UserConfirmed)
+        }
+    }
+
+    private var graced = false
+
+    /** At the window's end: expire the attempt, unless a PAIRING consumed it just now and is still negotiating. */
+    private val windowTimeout: Runnable = object : Runnable {
+        override fun run() {
+            if (flow.state != PairingState.PENDING_LOCAL_CONSENT) return
+            if (keyring.window.state == PairingWindow.State.CONSUMED && !graced) {
+                graced = true
+                main.postDelayed(this, CONSUMED_GRACE_MS)
+                return
+            }
+            apply(PairingEvent.AttemptExpired)
+        }
+    }
+
+    private val codeTimeout = Runnable { if (flow.state == PairingState.VERIFYING_PEER) apply(PairingEvent.AttemptExpired) }
+
+    private fun onWindowChange(s: PairingWindow.State) {
+        log("pairing window $s")
+        if (s == PairingWindow.State.TOO_MANY_FAILURES || s == PairingWindow.State.EXPIRED) {
+            onMain { if (flow.state == PairingState.PENDING_LOCAL_CONSENT) apply(PairingEvent.AttemptExpired) }
+        }
+    }
+
+    private fun apply(e: PairingEvent): PairingFlow.Transition? {
+        val t = flow.on(e) ?: return null.also { log("pairing: ${e.javaClass.simpleName} ignored in ${flow.state}") }
+        for (a in t.actions) when (a) {
+            PairingAction.ERASE_ATTEMPT -> keyring.window.cancel()
+            PairingAction.FORGET_PEER -> {
+                keyring.unpair()
+                if (record.peerPublic != null) {
+                    record = record.withPeer(null)
+                    store.save(record)
+                }
+            }
+            PairingAction.CLOSE_SESSION -> closeSession()
+            PairingAction.PERSIST_PEER -> {
+                val peer = keyring.pinnedPeer
+                if (peer == null) {
+                    log("pairing: no pinned companion to store")
+                } else {
+                    record = record.withPeer(peer)
+                    store.save(record)
+                }
+            }
+            PairingAction.CLEAR_TRUST -> store.clear()
+        }
+        // A pin from a PAIRING the user did not confirm never outlives the attempt (the keyring pins at message 3).
+        val attemptOver = t.to != PairingState.PENDING_LOCAL_CONSENT && t.to != PairingState.VERIFYING_PEER && t.to != PairingState.PAIRED
+        if (attemptOver && record.peerPublic == null && keyring.pinnedPeer != null) {
+            keyring.unpair()
+            closeSession()
+        }
+        if (t.to != PairingState.VERIFYING_PEER) main.removeCallbacks(codeTimeout)
+        if (t.to != PairingState.PENDING_LOCAL_CONSENT) main.removeCallbacks(windowTimeout)
+        log("pairing ${t.from} -> ${t.to}${if (t.actions.isEmpty()) "" else " (${t.actions.joinToString()})"}")
+        val keep = t.to == PairingState.PENDING_LOCAL_CONSENT || t.to == PairingState.VERIFYING_PEER
+        _ui.value = _ui.value.copy(
+            state = t.to,
+            qrText = if (t.to == PairingState.PENDING_LOCAL_CONSENT) _ui.value.qrText else null,
+            code = if (t.to == PairingState.VERIFYING_PEER) flow.code else null,
+            deadline = if (keep) _ui.value.deadline else null,
+        )
+        return t
+    }
+
+    private fun publish(qrText: String? = _ui.value.qrText, deadline: Long? = _ui.value.deadline, code: String? = _ui.value.code) {
+        _ui.value = _ui.value.copy(state = flow.state, qrText = qrText, deadline = deadline, code = code)
+    }
+
+    companion object {
+        private const val TRUST_FILE = "trust-v1.bin"
+
+        /** How long a window consumed at its very end may wait for its session's READY. */
+        private const val CONSUMED_GRACE_MS = 15_000L
+
+        fun hasStoredTrust(context: Context) = java.io.File(context.noBackupFilesDir, TRUST_FILE).isFile
+    }
+
+    private inline fun onMain(crossinline f: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) f() else main.post { f() }
+    }
+}

@@ -21,7 +21,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,6 +30,7 @@ import com.example.simcompanion.gateway.link.LinkTestService
 import com.example.simcompanion.gateway.link.NoiseFixture
 import com.example.simcompanion.gateway.ui.DiagnosticsScreen
 import com.example.simcompanion.gateway.ui.LinkTestScreen
+import com.example.simcompanion.gateway.ui.PairingActions
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -40,12 +40,28 @@ class MainActivity : ComponentActivity() {
         /** With EXTRA_LINK_TEST: `--es sc_link_mode session` starts an LK1 session instead of the LT1 echo test. */
         const val EXTRA_LINK_MODE = "sc_link_mode"
 
+        /**
+         * Debug extras for unattended device runs (lk1-pairing-qa-run.sh; debug builds): open a pairing window as the Pair
+         * button does (its QR is shown on screen and read from there), confirm the code without a tap (logged), or press
+         * Cancel, Codes differ or Unpair.
+         */
+        const val EXTRA_PAIRING_OPEN = "sc_pairing_open"
+        const val EXTRA_PAIRING_AUTOCONFIRM = "sc_pairing_autoconfirm"
+        const val EXTRA_PAIRING_UNPAIR = "sc_pairing_unpair"
+        const val EXTRA_PAIRING_CANCEL = "sc_pairing_cancel"
+        const val EXTRA_PAIRING_REJECT = "sc_pairing_reject"
+
+        private const val STATE_TAB = "tab"
+
         fun modeOf(intent: Intent): LinkTestController.Mode =
             if (intent.getStringExtra(EXTRA_LINK_MODE) == "session") LinkTestController.Mode.SESSION else LinkTestController.Mode.ECHO
     }
 
     private var linkTest: LinkTestController? = null
     private var permissionsGranted by mutableStateOf(false)
+
+    /** 0 diagnostics, 1 link test; a launch extra for the link test or pairing selects 1. */
+    private var tab by mutableIntStateOf(0)
 
     private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         permissionsGranted = linkTest?.hasPermissions() == true
@@ -60,12 +76,14 @@ class MainActivity : ComponentActivity() {
         val controller = if (BuildConfig.LINK_TEST_ENABLED) LinkTestController.get(applicationContext) else null
         linkTest = controller
         permissionsGranted = controller?.hasPermissions() == true
-        val autoStart = controller != null && intent.getBooleanExtra(EXTRA_LINK_TEST, false)
+        val autoStart = controller != null &&
+            (intent.getBooleanExtra(EXTRA_LINK_TEST, false) || intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false))
         if (controller != null) applyNoiseFixture(controller, intent)
-        if (autoStart && permissionsGranted) LinkTestService.start(this, modeOf(intent))
+        if (autoStart && permissionsGranted && intent.getBooleanExtra(EXTRA_LINK_TEST, false)) LinkTestService.start(this, modeOf(intent))
+        if (controller != null) applyPairingExtras(controller, intent)
 
+        tab = if (autoStart) 1 else savedInstanceState?.getInt(STATE_TAB) ?: 0
         setContent {
-            var tab by rememberSaveable { mutableIntStateOf(if (autoStart) 1 else 0) }
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -79,6 +97,7 @@ class MainActivity : ComponentActivity() {
                             if (tab == 1 && controller != null) {
                                 LinkTestScreen(
                                     state = controller.state,
+                                    pairing = controller.pairingState,
                                     hasPermissions = permissionsGranted,
                                     onRequestPermissions = {
                                         requestPermissions.launch(LinkTestController.REQUIRED_PERMISSIONS + LinkTestController.NOTIFICATION_PERMISSION)
@@ -86,6 +105,13 @@ class MainActivity : ComponentActivity() {
                                     onStart = { LinkTestService.start(this@MainActivity) },
                                     onStartSession = { LinkTestService.start(this@MainActivity, LinkTestController.Mode.SESSION) },
                                     onStop = { LinkTestService.stop(this@MainActivity) },
+                                    pairingActions = PairingActions(
+                                        onPair = { beginPairing(controller, autoConfirm = false) },
+                                        onCancel = { controller.pairing?.cancel() },
+                                        onConfirm = { controller.pairing?.confirmCode() },
+                                        onReject = { controller.pairing?.rejectCode() },
+                                        onUnpair = { controller.pairing?.unpair() },
+                                    ),
                                 )
                             } else {
                                 DiagnosticsScreen(
@@ -110,6 +136,41 @@ class MainActivity : ComponentActivity() {
         linkTest?.let { applyNoiseFixture(it, intent) }
         if (intent.getBooleanExtra(EXTRA_LINK_TEST, false) && linkTest?.hasPermissions() == true) {
             LinkTestService.start(this, modeOf(intent))
+        }
+        linkTest?.let { applyPairingExtras(it, intent) }
+        if (linkTest != null && (intent.getBooleanExtra(EXTRA_LINK_TEST, false) || intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false))) tab = 1
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, tab)
+    }
+
+    /**
+     * Pair (ADR-0007): open a window on the gateway's stored key and make sure an LK1 session that authenticates with
+     * it is running (a running echo test or fixture-key session is restarted).
+     */
+    private fun beginPairing(controller: LinkTestController, autoConfirm: Boolean) {
+        if (!controller.hasPermissions()) {
+            controller.reportError("Bluetooth permissions not granted")
+            return
+        }
+        val p = controller.pairingForUse()
+        p.autoConfirm = autoConfirm
+        when {
+            !controller.isRunning -> LinkTestService.start(this, LinkTestController.Mode.SESSION)
+            controller.sessionNeedsRestartForPairing() -> controller.restart(LinkTestController.Mode.SESSION)
+        }
+        p.begin()
+    }
+
+    private fun applyPairingExtras(controller: LinkTestController, intent: Intent) {
+        if (!BuildConfig.DEBUG) return
+        if (intent.getBooleanExtra(EXTRA_PAIRING_CANCEL, false)) controller.pairing?.cancel()
+        if (intent.getBooleanExtra(EXTRA_PAIRING_REJECT, false)) controller.pairing?.rejectCode()
+        if (intent.getBooleanExtra(EXTRA_PAIRING_UNPAIR, false)) controller.pairing?.unpair()
+        if (intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false)) {
+            beginPairing(controller, autoConfirm = intent.getBooleanExtra(EXTRA_PAIRING_AUTOCONFIRM, false))
         }
     }
 

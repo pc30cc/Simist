@@ -76,5 +76,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.zxing.core) // gateway pairing QR (ADR-0007); Apache-2.0
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

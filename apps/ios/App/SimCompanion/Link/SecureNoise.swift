@@ -93,7 +93,8 @@ final class InMemoryNoiseKeyring: NoiseKeyring {
 /// The companion's keyring over a `PairingAttempt` (PAIRING.md section 4; ADR-0007 PROPOSED), mirroring
 /// CompanionNoiseKeyring in NoiseKeys.kt: a PAIRING uses the scanned payload's gateway key, PSK and PB1 binding; at key
 /// confirmation the gateway key used in that handshake is pinned and the payload erased. Later handshakes are
-/// RECONNECT. Pins are held in memory (storage: ADR-0005 item 6, open).
+/// RECONNECT. The app's `CompanionPairing` stores the pin only once the user confirms the code (PAIRING.md section 8)
+/// and starts the keyring from it at the next launch (`pinnedPeer`).
 final class CompanionNoiseKeyring: NoiseKeyring {
     private let localPrivate: Data
     let attempt: PairingAttempt
@@ -102,14 +103,30 @@ final class CompanionNoiseKeyring: NoiseKeyring {
     /// The gateway key of the PAIRING in progress: pinned at confirmation, whatever the attempt holds by then.
     private var pairingWith: Data?
 
-    init(localPrivate: Data, attempt: PairingAttempt) {
+    init(localPrivate: Data, attempt: PairingAttempt, pinnedPeer: Data? = nil) {
         self.localPrivate = localPrivate
         self.attempt = attempt
+        self.pinnedPeer = pinnedPeer
     }
 
     var pinned: Bool {
         lock.lock(); defer { lock.unlock() }
         return pinnedPeer != nil
+    }
+
+    /// The pinned gateway key (to store once the user confirmed the code).
+    var pinnedPeerKey: Data? {
+        lock.lock(); defer { lock.unlock() }
+        return pinnedPeer
+    }
+
+    /// Forgets the pin and any scanned payload: later handshakes are PAIRING again, after a new scan.
+    func unpair() {
+        lock.lock()
+        pinnedPeer = nil
+        pairingWith = nil
+        lock.unlock()
+        attempt.cancel()
     }
 
     func initiatorMode() -> NoiseMode { pinned ? .reconnect : .pairing }

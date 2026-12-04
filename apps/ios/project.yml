@@ -40,4 +40,6 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "SIM Companion (dev)"
         # Shown only when a later build actually starts Bluetooth use (diagnostics never prompts).
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bluetooth connects this iPhone to your paired Android phone nearby."
+        # Asked only when the user opens the pairing scanner (ADR-0007).
+        INFOPLIST_KEY_NSCameraUsageDescription: "The camera scans the pairing code shown on your Android phone."
         CODE_SIGN_STYLE: Automatic

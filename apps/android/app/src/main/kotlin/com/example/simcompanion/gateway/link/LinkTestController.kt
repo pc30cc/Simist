@@ -5,10 +5,12 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.util.Log
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.BuildConfig
 import com.example.simcompanion.gateway.PlatformFactsCollector
+import com.example.simcompanion.gateway.pairing.GatewayPairing
 import com.example.simcompanion.protocol.DevelopmentNoAuthentication
 import com.example.simcompanion.protocol.LinkEchoResponder
 import com.example.simcompanion.protocol.LinkIndication
@@ -38,11 +40,15 @@ import kotlinx.coroutines.flow.update
 class LinkTestController private constructor(private val context: Context) {
     enum class Phase { IDLE, STARTING, ADVERTISING, CONNECTED, SUBSCRIBED, STOPPED, FAILED }
 
-    /** ECHO: LT1, every record echoed. SESSION: LK1 lifecycle with NV1, unauthenticated (B02 pending). */
+    /** ECHO: LT1, every record echoed (unauthenticated). SESSION: LK1 lifecycle with NV1, authenticated per [Auth]. */
     enum class Mode { ECHO, SESSION }
+
+    /** How the current test authenticates the iPhone. */
+    enum class Auth { NONE, NOISE_FIXTURE_KEYS, NOISE_PAIRED_KEYS }
 
     data class State(
         val mode: Mode = Mode.ECHO,
+        val auth: Auth = Auth.NONE,
         val phase: Phase = Phase.IDLE,
         /** LK1 state in SESSION mode. */
         val linkState: String? = null,
@@ -99,6 +105,31 @@ class LinkTestController private constructor(private val context: Context) {
 
     /** A diagnostic line from outside the controller (no key material). */
     fun note(line: String) = log(line)
+
+    /**
+     * The gateway's pairing (ADR-0007): made when the user starts a pairing, or at launch when trust is stored. While
+     * it exists and no debug fixture keys are set, SESSION mode authenticates with its keyring.
+     */
+    private val _pairing = MutableStateFlow(if (GatewayPairing.hasStoredTrust(context)) newPairing() else null)
+    val pairingState: StateFlow<GatewayPairing?> = _pairing.asStateFlow()
+    val pairing: GatewayPairing? get() = _pairing.value
+
+    private fun newPairing() = GatewayPairing(context, { log("LK1 $it") }) { handler?.post { transport?.disconnectCentral() } }
+
+    /** The pairing, made if needed; debug fixture keys are dropped so that the next session uses it. */
+    fun pairingForUse(): GatewayPairing {
+        noiseKeyring = null
+        return pairing ?: newPairing().also { _pairing.value = it }
+    }
+
+    /** A test (echo or session) is running. */
+    val isRunning: Boolean get() = thread != null
+
+    /** True when the running test is not an LK1 session that authenticates with the pairing's keyring. */
+    fun sessionNeedsRestartForPairing(): Boolean = thread != null && activeKeyring !== pairing?.keyring
+
+    @Volatile
+    private var activeKeyring: Any? = null
     private var echoedBefore = 0L
     private var bytesBefore = 0L
 
@@ -121,11 +152,19 @@ class LinkTestController private constructor(private val context: Context) {
         handler = h
         echoedBefore = 0
         bytesBefore = 0
-        _state.value = State(mode = mode, phase = Phase.STARTING)
-        val keyring = if (mode == Mode.SESSION) noiseKeyring else null
+        val fixture = if (mode == Mode.SESSION) noiseKeyring else null
+        val keyring = if (mode == Mode.SESSION) fixture ?: pairing?.keyring else null
+        activeKeyring = keyring
+        val auth = when {
+            fixture != null -> Auth.NOISE_FIXTURE_KEYS
+            keyring != null -> Auth.NOISE_PAIRED_KEYS
+            else -> Auth.NONE
+        }
+        _state.update { State(mode = mode, auth = auth, phase = Phase.STARTING, log = it.log) }
         when {
             mode != Mode.SESSION -> log("start: GATT server, unauthenticated LT1 echo test")
-            keyring != null -> log("start: GATT server, LK1 session, Noise handshake (debug fixture keys)")
+            fixture != null -> log("start: GATT server, LK1 session, Noise handshake (debug fixture keys)")
+            keyring != null -> log("start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing ${pairing?.ui?.value?.state})")
             else -> log("start: GATT server, unauthenticated LK1 session test")
         }
         h.post {
@@ -148,8 +187,10 @@ class LinkTestController private constructor(private val context: Context) {
         }
     }
 
-    fun stop() {
+    /** Stops the test; [then] runs on the main thread once the link thread has closed the transport. */
+    fun stop(then: (() -> Unit)? = null) {
         val h = handler ?: return
+        val t = thread
         h.post {
             session?.stop()
             session = null
@@ -158,10 +199,16 @@ class LinkTestController private constructor(private val context: Context) {
             echo = null
             log("stopped")
             set { it.copy(phase = Phase.STOPPED) }
-            thread?.quitSafely()
+            t?.quitSafely()
+            then?.let { Handler(Looper.getMainLooper()).post(it) }
         }
         thread = null
         handler = null
+    }
+
+    /** Stops the running test, then starts [mode] (the foreground service keeps running). */
+    fun restart(mode: Mode) {
+        if (thread == null) start(mode) else stop { start(mode) }
     }
 
     private val listener = object : GattServerTransport.Listener {
@@ -243,6 +290,10 @@ class LinkTestController private constructor(private val context: Context) {
         }
 
         override fun onLine(line: String) = log(line)
+
+        override fun onPairingCode(code: String) {
+            if (activeKeyring === pairing?.keyring) pairing?.onKeyConfirmed(code)
+        }
     }
 
     private fun publishCounts() {

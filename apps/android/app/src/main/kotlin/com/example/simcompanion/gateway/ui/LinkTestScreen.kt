@@ -25,22 +25,36 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.example.simcompanion.gateway.R
 import com.example.simcompanion.gateway.link.LinkTestController
+import com.example.simcompanion.gateway.pairing.GatewayPairing
 import kotlinx.coroutines.flow.StateFlow
 
+/** The pairing card's actions (ADR-0007). */
+class PairingActions(
+    val onPair: () -> Unit,
+    val onCancel: () -> Unit,
+    val onConfirm: () -> Unit,
+    val onReject: () -> Unit,
+    val onUnpair: () -> Unit,
+)
+
 /**
- * Development-only BLE link test (gateway side). States are text, never colour-only. The notice
- * says plainly that this link is unauthenticated and carries only synthetic test bytes.
+ * Development-only BLE link test and pairing (gateway side). States are text, never colour-only. The notice says
+ * which tests are unauthenticated and that only synthetic test data is carried.
  */
 @Composable
 fun LinkTestScreen(
     state: StateFlow<LinkTestController.State>,
+    pairing: StateFlow<GatewayPairing?>,
     hasPermissions: Boolean,
     onRequestPermissions: () -> Unit,
     onStart: () -> Unit,
     onStartSession: () -> Unit,
     onStop: () -> Unit,
+    pairingActions: PairingActions,
 ) {
     val s by state.collectAsState()
+    val p by pairing.collectAsState()
+    val pairingUi = p?.ui?.collectAsState()?.value
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -69,6 +83,17 @@ fun LinkTestScreen(
             }
         }
         item {
+            PairingCard(
+                ui = pairingUi,
+                enabled = hasPermissions,
+                onPair = pairingActions.onPair,
+                onCancel = pairingActions.onCancel,
+                onConfirm = pairingActions.onConfirm,
+                onReject = pairingActions.onReject,
+                onUnpair = pairingActions.onUnpair,
+            )
+        }
+        item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     stringResource(
@@ -83,7 +108,17 @@ fun LinkTestScreen(
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        stringResource(R.string.link_session_status, s.linkState ?: "–", s.readySessions, s.agreed ?: "–"),
+                        stringResource(
+                            R.string.link_session_status,
+                            s.linkState ?: "–", s.readySessions, s.agreed ?: "–",
+                            stringResource(
+                                when (s.auth) {
+                                    LinkTestController.Auth.NONE -> R.string.link_auth_none
+                                    LinkTestController.Auth.NOISE_FIXTURE_KEYS -> R.string.link_auth_fixture
+                                    LinkTestController.Auth.NOISE_PAIRED_KEYS -> R.string.link_auth_paired
+                                },
+                            ),
+                        ),
                         modifier = Modifier.padding(12.dp),
                     )
                 }

@@ -9,6 +9,8 @@ Shipped in app (when built):
 - Kotlin standard library 2.4.21 — Apache-2.0 [pom]
 - SwiftProtobuf 1.42.1 (iOS) — Apache-2.0 [LICENSE.txt in the resolved checkout]
 - AndroidX Core/Activity/Lifecycle, Jetpack Compose (BOM 2026.12.00) — Apache-2.0 [upstream, unverified here]
+- ZXing core 3.5.4 (Android gateway pairing QR, ADR-0007 PROPOSED) — Apache-2.0 [pom, zxing-parent 3.5.4, read
+  2026-12-04]; jar sha256 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13
 
 Build/test only (not shipped):
 - protoc 4.36.2 — BSD-3-Clause [pom]

@@ -20,7 +20,7 @@
     <string name="tab_diagnostics">عیب‌یابی</string>
     <string name="tab_link_test">آزمون لینک بلوتوث</string>
     <string name="link_test_title">آزمون لینک بلوتوث (گوشی اندروید)</string>
-    <string name="link_test_notice">آزمون توسعه. این لینک بلوتوث توسط برنامه احراز هویت یا رمزنگاری نمی‌شود و فقط بایت‌های آزمایشی مصنوعی را به آیفون برمی‌گرداند. این جفت‌سازی نیست و هیچ قابلیتی را اثبات نمی‌کند.</string>
+    <string name="link_test_notice">آزمون توسعه. آزمون بازتاب توسط برنامه احراز هویت یا رمزنگاری نمی‌شود. جلسهٔ LK1 فقط پس از جفت‌سازی زیر (یا با کلیدهای آزمایشی اشکال‌زدایی) احراز هویت می‌شود. هر دو فقط داده‌های آزمایشی مصنوعی دارند و هیچ قابلیتی را اثبات نمی‌کنند.</string>
     <string name="link_test_grant">اجازهٔ بلوتوث</string>
     <string name="link_test_start">شروع</string>
     <string name="link_test_stop">توقف</string>
@@ -31,5 +31,27 @@
     <string name="link_test_notification_text">آزمون توسعهٔ بلوتوث، بدون احراز هویت. برای باز کردن لمس کنید.</string>
     <string name="link_test_log">گزارش</string>
     <string name="link_session_start">شروع جلسه LK1</string>
-    <string name="link_session_status">جلسه LK1 (احراز هویت نشده): %1$s\nجلسه‌های READY: %2$d\nپروتکل توافق‌شده: %3$s</string>
+    <string name="link_session_status">جلسه LK1: %1$s\nاحراز هویت: %4$s\nجلسه‌های READY: %2$d\nپروتکل توافق‌شده: %3$s</string>
+    <string name="link_auth_none">ندارد (احراز هویت نشده)</string>
+    <string name="link_auth_fixture">Noise، کلیدهای آزمایشی اشکال‌زدایی</string>
+    <string name="link_auth_paired">Noise، کلیدهای جفت‌شده</string>
+    <string name="pairing_title">جفت‌سازی (توسعه)</string>
+    <string name="pairing_state">وضعیت: %1$s</string>
+    <string name="pairing_state_unpaired">جفت نشده</string>
+    <string name="pairing_state_pending">منتظر اسکن آیفون</string>
+    <string name="pairing_state_verifying">کد را مقایسه کنید</string>
+    <string name="pairing_state_paired">جفت شده</string>
+    <string name="pairing_state_expired">مهلت تلاش جفت‌سازی تمام شد</string>
+    <string name="pairing_state_repair">جفت‌سازی ذخیره‌شده از دست رفت: دوباره جفت کنید</string>
+    <string name="pairing_state_revoked">جفت‌سازی لغو شد</string>
+    <string name="pairing_key_storage">اعتماد ذخیره‌شده با کلید Keystore مهر شده است (%1$s)</string>
+    <string name="pairing_start">جفت کردن آیفون</string>
+    <string name="pairing_cancel">لغو</string>
+    <string name="pairing_unpair">لغو جفت‌سازی</string>
+    <string name="pairing_scan_hint">این کد را با SIM Companion روی آیفون اسکن کنید. فقط یک بار قابل استفاده است.</string>
+    <string name="pairing_compare_hint">آیا آیفون همین شش رقم را نشان می‌دهد؟</string>
+    <string name="pairing_codes_match">کدها یکسان‌اند</string>
+    <string name="pairing_codes_differ">کدها فرق دارند</string>
+    <string name="pairing_seconds_left">%1$d ثانیه مانده</string>
+    <string name="pairing_qr_description">کد QR جفت‌سازی برای آیفون</string>
 </resources>

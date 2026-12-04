@@ -21,7 +21,7 @@
     <string name="tab_diagnostics">Diagnostics</string>
     <string name="tab_link_test">BLE link test</string>
     <string name="link_test_title">BLE link test (gateway)</string>
-    <string name="link_test_notice">Development test. This Bluetooth link is NOT authenticated or encrypted by the app, and it only echoes synthetic test bytes back to the iPhone. It is not pairing and proves no feature.</string>
+    <string name="link_test_notice">Development test. The echo test is NOT authenticated or encrypted by the app. The LK1 session is authenticated only after pairing below (or with debug fixture keys). Both carry synthetic test data only and prove no feature.</string>
     <string name="link_test_grant">Allow Bluetooth</string>
     <string name="link_test_start">Start</string>
     <string name="link_test_stop">Stop</string>
@@ -32,5 +32,27 @@
     <string name="link_test_notification_text">Development Bluetooth test, not authenticated. Tap to open.</string>
     <string name="link_test_log">Log</string>
     <string name="link_session_start">Start LK1 session</string>
-    <string name="link_session_status">LK1 session (NOT authenticated): %1$s\nREADY sessions: %2$d\nAgreed protocol: %3$s</string>
+    <string name="link_session_status">LK1 session: %1$s\nAuthentication: %4$s\nREADY sessions: %2$d\nAgreed protocol: %3$s</string>
+    <string name="link_auth_none">none (NOT authenticated)</string>
+    <string name="link_auth_fixture">Noise, debug fixture keys</string>
+    <string name="link_auth_paired">Noise, paired keys</string>
+    <string name="pairing_title">Pairing (development)</string>
+    <string name="pairing_state">State: %1$s</string>
+    <string name="pairing_state_unpaired">not paired</string>
+    <string name="pairing_state_pending">waiting for the iPhone to scan</string>
+    <string name="pairing_state_verifying">compare the code</string>
+    <string name="pairing_state_paired">paired</string>
+    <string name="pairing_state_expired">pairing attempt expired</string>
+    <string name="pairing_state_repair">stored pairing lost: pair again</string>
+    <string name="pairing_state_revoked">unpaired</string>
+    <string name="pairing_key_storage">Stored trust sealed by a Keystore key (%1$s)</string>
+    <string name="pairing_start">Pair an iPhone</string>
+    <string name="pairing_cancel">Cancel</string>
+    <string name="pairing_unpair">Unpair</string>
+    <string name="pairing_scan_hint">Scan this code with SIM Companion on the iPhone. Single use.</string>
+    <string name="pairing_compare_hint">Does the iPhone show the same six digits?</string>
+    <string name="pairing_codes_match">Codes match</string>
+    <string name="pairing_codes_differ">Codes differ</string>
+    <string name="pairing_seconds_left">%1$d s left</string>
+    <string name="pairing_qr_description">Pairing QR code for the iPhone</string>
 </resources>

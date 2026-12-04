@@ -12,7 +12,9 @@ private final class DriverEvents: LinkDriverListener {
     var ready: ((NegotiationOutcome, [SCv1_CapabilityReport], Bool) -> Void)?
     var envelope: ((SCv1_Envelope) -> Void)?
     var line: ((String) -> Void)?
+    var pairingCode: ((String) -> Void)?
 
+    func linkPairingCode(_ code: String) { pairingCode?(code) }
     func linkStatus(_ state: LinkState, indication: LinkIndication?) { status?(state, indication) }
     func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool) {
         ready?(agreed, peerCapabilities, authenticated)
@@ -57,6 +59,11 @@ final class LinkSessionModel {
     /// Debug fixture keys, read once per process so a pairing pin survives stop/start.
     @ObservationIgnored private var noiseKeyring: NoiseKeyring?
     @ObservationIgnored private var noiseFixtureRead = false
+    /// The companion's pairing (ADR-0007): made when the user scans a pairing QR, or at launch when trust is stored.
+    /// While no debug fixture keys are set, a session authenticates with its keyring once a pairing is under way or done.
+    private(set) var pairing: CompanionPairing?
+    /// The keyring of the running session (nil: not authenticated).
+    @ObservationIgnored private var activeKeyring: AnyObject?
     /// About five minutes of looking (30 s discovery or ~90 s of reconnect attempts per round).
     static let maxRestartsWithoutReady = 10
     @ObservationIgnored private let logger = Logger(subsystem: "com.example.simcompanion.companion", category: "linksession")
@@ -66,10 +73,63 @@ final class LinkSessionModel {
         events.ready = { [weak self] a, caps, auth in MainActor.assumeIsolated { self?.ready(a, caps, auth) } }
         events.envelope = { [weak self] e in MainActor.assumeIsolated { self?.envelope(e) } }
         events.line = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
+        events.pairingCode = { [weak self] code in
+            MainActor.assumeIsolated {
+                guard let self, let p = self.pairing, self.activeKeyring === p.keyring else { return }
+                p.keyConfirmed(code)
+            }
+        }
+        if KeychainTrustStore.hasStoredTrust() { pairing = makePairing() }
     }
+
+    private func makePairing() -> CompanionPairing? {
+        let p = CompanionPairing { [weak self] l in self?.note("LK1 \(l)") }
+        p?.closeSession = { [weak self] in self?.stop() }
+        return p
+    }
+
+    /// The pairing, made if needed; debug fixture keys are dropped so that the next session uses it.
+    private func pairingForUse() -> CompanionPairing? {
+        noiseKeyring = nil
+        noiseFixtureRead = true
+        if pairing == nil { pairing = makePairing() }
+        return pairing
+    }
+
+    /// A pairing QR was scanned: hold its payload and run a session that authenticates with the pairing's keyring.
+    func pair(with text: String) {
+        guard let p = pairingForUse(), p.scanned(text) else { return }
+        if running && activeKeyring !== p.keyring { stop() }
+        start()
+    }
+
+    func cancelPairing() { pairing?.cancel() }
+    func confirmPairingCode() { pairing?.confirmCode() }
+    func rejectPairingCode() { pairing?.rejectCode() }
+    func unpair() { pairing?.unpair() }
+
+    #if DEBUG
+    /// Debug launch arguments for unattended device runs: `-sc_pairing_unpair YES`, `-sc_pairing_scan SCPB:…` (the text
+    /// the Mac read from the gateway's QR on its screen, handed to the same path as a camera scan) and
+    /// `-sc_pairing_autoconfirm YES`. Read once per process.
+    @ObservationIgnored private var pairingArgumentsRead = false
+
+    private func applyPairingArguments(_ defaults: UserDefaults = .standard) {
+        guard !pairingArgumentsRead else { return }
+        pairingArgumentsRead = true
+        if defaults.bool(forKey: "sc_pairing_unpair") { pairingForUse()?.unpair() }
+        if let text = defaults.string(forKey: "sc_pairing_scan"), let p = pairingForUse() {
+            p.autoConfirm = defaults.bool(forKey: "sc_pairing_autoconfirm")
+            p.scanned(text)
+        }
+    }
+    #endif
 
     func start() {
         guard !running else { return }
+        #if DEBUG
+        applyPairingArguments() // before `running`: an unpair argument closes the (not yet running) session
+        #endif
         running = true
         restartsWithoutReady = 0
         readySessions = 0
@@ -94,7 +154,10 @@ final class LinkSessionModel {
                 note("LK1 Noise pairing QR keys set (debug fixture, in memory): payload held \(PairingConstants.windowMs / 1000) s")
             }
         }
-        let authenticator: LinkAuthenticator = noiseKeyring.map { k in
+        let paired: CompanionNoiseKeyring? = (pairing?.canAuthenticate == true) ? pairing?.keyring : nil
+        let keyring: NoiseKeyring? = noiseKeyring ?? paired
+        activeKeyring = keyring
+        let authenticator: LinkAuthenticator = keyring.map { k in
             NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(k) { [weak self] l in
                 MainActor.assumeIsolated { self?.note("LK1 \(l)") }
             })
@@ -106,8 +169,13 @@ final class LinkSessionModel {
         port.onLine = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
         self.port = port
         self.driver = driver
-        note(noiseKeyring == nil ? "LK1 start: development session, NOT authenticated"
-                                 : "LK1 start: session with the Noise handshake (debug fixture keys)")
+        if noiseKeyring != nil {
+            note("LK1 start: session with the Noise handshake (debug fixture keys)")
+        } else if let pairing, paired != nil {
+            note("LK1 start: session with the Noise handshake (stored companion key, pairing \(pairing.state.rawValue))")
+        } else {
+            note("LK1 start: development session, NOT authenticated")
+        }
         lostAt = now()
         driver.start()
     }
@@ -117,6 +185,7 @@ final class LinkSessionModel {
         running = false   // before the driver reports DISCONNECTED, so it is not restarted
         pingTask?.cancel()
         pingTask = nil
+        activeKeyring = nil
         let d = driver
         driver = nil
         port = nil
