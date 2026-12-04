@@ -60,7 +60,7 @@ object NoiseFixture {
         }
         if (attempt == null || public == null) return Outcome.Keys(InMemoryNoiseKeyring(key, psk = psk))
         val window = PairingWindow(public, { SystemClock.elapsedRealtime() }, fixtureRandom(attempt, psk))
-        return Outcome.Pairing(GatewayNoiseKeyring(key, window, onWindowChange = onWindowChange))
+        return Outcome.Pairing(GatewayNoiseKeyring({ key.copyOf() }, window, onWindowChange = onWindowChange))
     }
 
     /** Gives [first] values in order to the calls whose size matches, then SecureRandom. */

@@ -51,6 +51,8 @@ public enum LinkPolicy {
     public static let heartbeatIntervalMs = 5_000
     /// READY/DEGRADED liveness: no record for this long feeds QualityDropped.
     public static let heartbeatSilenceMs = 15_000
+    /// Session lifetime: the companion renews a READY session older than this when nothing is in use (D19 item 4).
+    public static let sessionMaxAgeMs = 3_600_000
 
     public static let reconnectMaxAttempts = 6
     public static let reconnectBaseBackoffMs = 500

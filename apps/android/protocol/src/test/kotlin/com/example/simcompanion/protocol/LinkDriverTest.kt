@@ -125,6 +125,7 @@ class LinkDriverTest {
         seed: Int = 7,
         gwAuth: LinkAuthenticator = DevelopmentNoAuthentication,
         coAuth: LinkAuthenticator = DevelopmentNoAuthentication,
+        coRenewal: SessionRenewalPolicy? = null,
     ) {
         val clock = FakeClock()
         val net = Net()
@@ -167,7 +168,7 @@ class LinkDriverTest {
         )
         val companion = LinkDriver(
             PeerRole.PEER_ROLE_IOS_COMPANION, coPort, clock, coAuth, "0.1.0 (1)",
-            random = Random(seed + 1), listener = coRec,
+            random = Random(seed + 1), sessionRenewal = coRenewal, listener = coRec,
         )
 
         private fun connect() {
@@ -1093,6 +1094,142 @@ class LinkDriverTest {
         w.companion.stop()
         w.settle()
         assertEquals(listOf(1, 2), closes, "never twice")
+    }
+
+    /** Counts sessions made and closed (each session's number, in close order). */
+    private class CountingAuth : LinkAuthenticator {
+        val closes = mutableListOf<Int>()
+        var made = 0
+        override fun start(
+            localRole: PeerRole,
+            send: (LinkFraming.Channel, ByteArray) -> Unit,
+            done: (HandshakeResult) -> Unit,
+        ): Handshake {
+            val n = ++made
+            done(HandshakeResult.Success(SecureSession(DevelopmentNoAuthentication.SESSION_ID.copyOf(), true, seal = { it }, open = { it }, close = { closes += n })))
+            return object : Handshake {
+                override fun onRecord(channel: LinkFraming.Channel, record: ByteArray) {}
+                override fun cancel() {}
+            }
+        }
+    }
+
+    /**
+     * Sessions whose records carry a counter that `open` checks, as Noise transport nonces do: a replayed record fails
+     * to open. Each session (handshake) starts its counters at 0.
+     */
+    private class NonceAuth : LinkAuthenticator {
+        var made = 0
+        override fun start(
+            localRole: PeerRole,
+            send: (LinkFraming.Channel, ByteArray) -> Unit,
+            done: (HandshakeResult) -> Unit,
+        ): Handshake {
+            made++
+            var sent = 0L
+            var expected = 0L
+            done(
+                HandshakeResult.Success(
+                    SecureSession(
+                        DevelopmentNoAuthentication.SESSION_ID.copyOf(), true,
+                        seal = { p -> java.nio.ByteBuffer.allocate(8 + p.size).putLong(sent++).put(p).array() },
+                        open = { c ->
+                            if (c.size < 8 || java.nio.ByteBuffer.wrap(c).long != expected) null
+                            else c.copyOfRange(8, c.size).also { expected++ }
+                        },
+                    ),
+                ),
+            )
+            return object : Handshake {
+                override fun onRecord(channel: LinkFraming.Channel, record: ByteArray) {}
+                override fun cancel() {}
+            }
+        }
+    }
+
+    @Test
+    fun aReplayedRecordIsRefusedAndNothingIsDeliveredTwice() {
+        // GATES.md G1 open item 2: what the debug replay probe shows on the phones.
+        val gwAuth = NonceAuth()
+        val coAuth = NonceAuth()
+        val w = World(gwAuth = gwAuth, coAuth = coAuth)
+        w.companion.replayLastRecordForTest() // no session: nothing to replay
+        w.settle()
+        assertTrue(w.coRec.diagnostics.contains("replay probe: no record sent in this session yet"))
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        assertTrue(w.companion.send(LinkFraming.Channel.CONTROL) { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("r1"))) })
+        w.settle()
+        w.companion.replayLastRecordForTest()
+        w.settle()
+        assertTrue(w.coRec.diagnostics.any { it.startsWith("replay probe: the last sealed record (") }, "${w.coRec.diagnostics}")
+        assertTrue(w.gwRec.diagnostics.contains("protocol failure: record failed authentication"), "${w.gwRec.diagnostics}")
+        w.advance(10_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(2, gwAuth.made, "a new handshake made the new session")
+        assertEquals(listOf("r1"), w.coRec.envelopes.filter { it.hasPong() }.map { it.pong.nonce.toStringUtf8() }, "answered once")
+    }
+
+    @Test
+    fun anIdleSessionIsRenewedAfterItsMaximumAgeWithANewHandshake() {
+        // D19 item 4: a long session gets fresh session keys through a new handshake from the stored pairing; no QR.
+        val auth = CountingAuth()
+        val w = World(coAuth = auth, coRenewal = SessionRenewalPolicy(60_000) { true })
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        w.advance(55_000)
+        assertEquals(1, auth.made, "not renewed before its maximum age")
+        assertEquals(emptyList<Int>(), auth.closes)
+        w.advance(10_000)
+        assertTrue(w.coRec.diagnostics.any { it.startsWith("session renewal: age ") }, "renewal logged")
+        assertTrue(w.gwRec.diagnostics.any { "peer closed: CLOSE_REASON_SHUTDOWN" in it }, "the gateway was told")
+        w.advance(5_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(2, auth.made, "a new handshake made the new session")
+        assertEquals(listOf(1), auth.closes, "the old session was closed once")
+        assertEquals(2, w.coRec.readyCount)
+        // The new session's age counts from its own READY: no second renewal right away.
+        w.advance(50_000)
+        assertEquals(2, auth.made)
+    }
+
+    @Test
+    fun renewalWaitsWhileTheLinkIsInUse() {
+        // D19 item 4: never cut an active call or a connection in use; renew once it is free.
+        var inUse = true
+        val auth = CountingAuth()
+        val w = World(coAuth = auth, coRenewal = SessionRenewalPolicy(60_000) { !inUse })
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.advance(180_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(1, auth.made, "not renewed while in use")
+        assertEquals(1, w.coRec.diagnostics.count { it.startsWith("session renewal due") && it.endsWith("deferred: the link is in use") })
+        inUse = false
+        w.advance(10_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(2, auth.made, "renewed once free")
+        assertEquals(listOf(1), auth.closes)
+    }
+
+    @Test
+    fun withoutARenewalPolicyASessionIsNeverRenewed() {
+        val auth = CountingAuth()
+        val w = World(coAuth = auth)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.advance(2L * LinkPolicy.SESSION_MAX_AGE_MS)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(1, auth.made)
+        assertEquals(1, w.coRec.readyCount)
     }
 
     @Test

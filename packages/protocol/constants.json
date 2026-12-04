@@ -121,6 +121,10 @@
       "interval_ms": 5000,
       "silence_ms": 15000
     },
+    "session_renewal": {
+      "$comment": "Session lifetime (LINK.md section 5.1, DECISIONS D19 item 4, PROPOSED). The companion (the initiator) renews a READY session older than max_session_age_ms when its app says nothing is in use (no call, no pending operation): Close(SHUTDOWN), then a new connection and a new RECONNECT handshake from the stored pairing (fresh ephemeral and transport keys, no QR). Deferred, never forced, while something is in use. Not a wipe of snow's freed copies (docs/security/RA-001-snow-key-state.md).",
+      "max_session_age_ms": 3600000
+    },
     "reconnect": {
       "max_attempts": 6,
       "base_backoff_ms": 500,

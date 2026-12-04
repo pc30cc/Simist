@@ -190,6 +190,15 @@ condition is compiled in (`BuildConfig.DEBUG`, `#if DEBUG`), and no release buil
 phones yet. `lk1-auth-gate-run.sh` checks the debug rules on the phones (EV-B02-AUTHGATE-1, cases U1–U4);
 the iPhone without any stored record is not in it (removing its Keychain data needs an uninstall).
 
+Reading the record (DECISIONS D19 item 4, since 6c7285f): neither app keeps the private key in memory between
+handshakes. At start each reads the record once for its public parts and erases it; for each handshake the keyring
+asks for the private key (gateway: `TrustStore.localPrivateKey`, the sealed file opened again; iPhone:
+`KeychainTrustStore.localPrivateKey`, the Keychain item read again), only if the stored public key is still the one
+read at start, and zeroes that copy once the handshake object exists. Storing or forgetting the peer loads, changes,
+saves and erases the record in one call (`updatePeer`). A record that cannot be read at that moment refuses the
+handshake (fail closed); nothing falls back to a key kept in memory. The copies inside the binding and `snow` are an
+accepted residual (docs/security/RA-001-snow-key-state.md).
+
 The state machine (`PairingFlow`, spec §11) and its transitions are tested in Kotlin and Swift
 (`TrustAndPairingFlowTest` / `TrustAndPairingFlowTests`); the Keystore sealing runs on the phone
 only (device run EV-B02-PAIRQA).

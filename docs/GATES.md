@@ -14,19 +14,61 @@
 - allowed_next_tasks: WP-B01 completion (envelope validation, Swift protobuf), WP-B02 spike (snow+UniFFI host interop), WP-B03 code (needs devices to accept), WP-C research spikes
 - forbidden_dependent_tasks: Phase F commerce/backend/website; full-calling UI or copy; any store submission
 
-## G1 — secure local communication: **BLOCKED** (not by hardware alone)
-- authenticated pairing / secure session (WP-B02): **not implemented** (ADR-0005 candidate only)
-- BLE transport (WP-B03): **not implemented**
-- Hello/version negotiation (B01b): **not implemented**
-- Native builds (2026-12-04):
-  - Android APK: BUILD_VERIFIED in the container and on the owner's Mac. DIAG-001 ran on a real Android phone
-    (diagnostics only).
-  - iOS app: BUILD_VERIFIED unsigned for the simulator and the device architecture (Xcode 26.4), **not
-    installed**. Blocked by the signing team, and by the developer disk image Xcode 26.4 lacks for the connected
-    iPhone (D14, R19).
-- Physical devices: an Android phone and an iPhone are connected to the owner's Mac. They are not yet usable for a
-  two-way G1 test (iOS deployment is blocked; B02/B03 are not implemented).
-- Already accepted host-side work (LF1, EV1 rev 2, differential) is a prerequisite, not G1 evidence.
+## G1 — secure local communication: **NOT PASSED** (assessed 2026-12-04; was BLOCKED)
+Spec §07 Phase B: one real Android-to-iPhone BLE vertical slice, pairing, authenticated messages, bounded framing,
+diagnostics, disconnect/reconnect, replay rejection. Gate G1: physical bidirectional data evidence plus
+interoperability/security tests; simulated transport alone cannot pass. Owner rule (D15): G1 only when truly complete.
+
+- gate_id: G1
+- required_capabilities: B01 (LF1, EV1, NV1), B02 (Noise LK1 over `snow`, PB1 QR pairing, stored keys), B03 (BLE GATT
+  link), diagnostics (DIAG1/LT1), on the support pair SM-A185N (Android 17) ↔ iPhone19,7 (iOS 27.2)
+- exact_build: device evidence on **f68ade2** (TR #120–#122); host and CI evidence on 41e2d5f → 6c7285f. The changes
+  after f68ade2 that touch the link (session renewal e6ab944, private key read per handshake 6c7285f) are host-tested
+  only: **not yet on the phones**.
+
+| Phase B item | Physical evidence (real phones, owner present where marked) | Interoperability / security tests (host, CI) |
+|---|---|---|
+| BLE vertical slice, bidirectional data | LT1 GATT 13/13 ×3, 90 031 B each way, records up to 65 536 B, byte-equal echoes (TR #66, #71; unauthenticated transport only); authenticated LK1 sessions with Pong round trips on every run below | LF1 vectors (39), property and parity tests in Kotlin and Swift |
+| Pairing | QR-only pairing by the owner twice, iPhone app deletes its old pairing after a reinstall, J0–J6 7/7 (TR #121, owner); QR-only QA R0–R8 9/9: consumed, expired, foreign and cancelled QRs refused, unpair closes the session (TR #122) | PB1 vectors; pairing window and attempt tests; mutants; ADR-0007 rev 2 |
+| Authenticated messages | READY `authenticated` on both phones, key confirmation lines, 23–42 Pongs per run over sealed sessions (TR #101, #121, #122); wrong PSK refused six times (TR #101 N5) | Noise vectors through the wrapper, 1 440 bit flips, truncations, replayed message 1, replayed/tampered records (TR #90, #118); EV1 114 cases; differential 4 017 checks / 0 failures |
+| Bounded framing | records up to 65 536 B on the phones (TR #66) | LF1/EV1 limits, fail-closed deframer, fuzz/property tests |
+| Diagnostics | DIAG-001 PASS on both iPhones (TR #77, #83); LT1/DIAG1 lines in every run | capability report tests |
+| Disconnect / reconnect | SIGSTOP 60 s, gateway force-stop and restart, iPhone relaunch (TR #101 N2–N4, N6); restarts to RECONNECT from stored trust (TR #121 J2/J6, #122 R7) | LinkDriver reconnect, liveness and close tests in both languages |
+| Replay rejection | **not exercised on the phones** (no replay injection exists yet) | host only: replayed message 1 and replayed records refused (TR #90); EV1 sequence rules |
+
+- evidence_ids: EV-B03-LT1-1, EV-B02-LK1N-3, EV-B02-PAIRHUMAN-1, EV-B02-IOSREINSTALL-2, EV-B02-QRONLY-1, EV-B02-AUTHGATE-1,
+  gateway key storage K1–K5 (TR #113); host TR #118, #119, #123–#126, #129, #130; CI runs 1–2 (TR #127, #128)
+- tests_executed: listed above. Not evidence for G1: runs with debug fixture keys (TR #96–#105), the debug
+  auto-confirm of revision 1, simulators, CI results (build and host evidence only)
+- tests_not_executed / open before G1 can pass:
+  1. A device run of the current `main` with the owner (session renewal, private key read per handshake, wired into
+     both apps): pair by QR, reconnect after restarts, unpair, and one renewal observed (a debug-only shorter
+     `max_session_age_ms` for that run, never in a release build).
+  2. Replay rejection on the phones: the debug-only probe `replayLastRecordForTest()` (both drivers; host tests
+     `aReplayedRecordIsRefusedAndNothingIsDeliveredTwice`; iPhone launch argument `-sc_replay_probe_after_pongs N`)
+     re-sends one already-sent sealed record; expected: the gateway logs "record failed authentication", drops the
+     session, a fresh RECONNECT follows, no Pong is answered twice.
+  3. Done: the CI `ios-simulator` job is green since c500018 (run 1 failed at the x86_64 link, TR #127; run 2 all
+     three jobs green, TR #128). CI is build and host evidence only.
+  4. Backup, same-phone restore and new-phone transfer: not run on the phones (by design neither app's pairing
+     survives them; reported separately in TEST_RESULTS "Not executed").
+- result: **NOT PASSED**. Most physical and host evidence is in; items 1 and 2 are open. Both are one owner run:
+  `scripts/mac/lk1-g1-run.sh` (P0–P5: a person pairs by QR, restart, replay probe, renewal), checked by
+  `scripts/mac/lk1-g1-report.py`.
+- **Accepted exception, shown separately from the passed tests:** RA-001 (`docs/security/RA-001-snow-key-state.md`,
+  D19 item 3): `snow` 0.10.3 does not wipe its own key state when it drops it (TOB-SNOW-8, mcginty/snow#203 open).
+  Accepted by the owner, limited to development and internal testing on the owner's phones, review 2027-01-04 and
+  before any outside user; **not fixed**. G1 may pass with it only under that limit; it does not extend to public
+  release or outside users.
+- reviewer: integration lead (Claude); owner review pending
+- date: 2026-12-04
+- residual_limitations: debug builds only on the phones; one support pair; the iPhone learns of a refused handshake
+  only by its own timeouts (R23); background, lock screen and reboot behaviour belong to G2-LIFECYCLE and are not
+  claimed here
+- allowed_next_tasks: the open items above; WS-L host work (L2CAP, ADR-0008 PROPOSED); C01/C02 host work; SIM test
+  preparation
+- forbidden_dependent_tasks: D17 visual design and the seven languages (after G1, owner); Phase F; any claim of
+  secure-link readiness to outside users
 
 ## G2-CONTROL / G2-MEDIA / G2-LIFECYCLE: **BLOCKED**
 - implementation: C01–C04 not started

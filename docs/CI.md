@@ -1,0 +1,48 @@
+# Continuous integration (GitHub Actions)
+
+Owner decision D19 item 2 (2026-12-04): automatic builds and tests on GitHub Actions, within the existing quota and
+at no extra cost; not included: paid runs, store publication, release signing keys. Later the same day the owner
+made the repository **public** ("ریپو پابلیک کردم").
+
+## What runs (`.github/workflows/ci.yml`)
+| Job | Runner | Time limit | What it does |
+|---|---|---|---|
+| `host` | `ubuntu-24.04` (x64, standard) | 30 min | `scripts/test-protocol.sh` (vector freshness, Kotlin `:protocol` `:core`, Swift 6.3.3 package tests on Linux, Swift codegen check, differential test with the official Python runtime); `scripts/test-secure-session.sh` (`cargo test --locked --release`, `cargo deny --locked check`); `scripts/generate-secure-bindings.sh --check`; `:securesession:test` |
+| `android` | `ubuntu-24.04` | 30 min | Android SDK `platforms;android-37.2`, `build-tools;36.0.0`; `:app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug`; prints the APK's sha256. The APK is built **without** the Rust `.so` (that library is built on the Mac by `scripts/mac/build-secure-android.sh`) and is not uploaded |
+| `ios-simulator` | `macos-26` (arm64, standard) | 45 min | `scripts/mac/build-secure-xcframework.sh --test` (Rust for macOS, iOS device and iOS simulator arm64; the Swift binding's tests); `swift test` of `apps/ios` on macOS; `scripts/build-ios.sh simulator debug` (unsigned Debug build) with the runner's default Xcode (26.6 on image 20261130; the project pins 27.2 and needs 26.0 or later, so the script warns and the result is recorded with the version) |
+
+- Triggers: a push to `main` or to a workstream branch `claude/**`, a pull request, or a manual run; commits that change
+  only `docs/`, `evidence/` or Markdown files do not start a run. A newer push to the same branch cancels the older
+  run.
+- Permissions: `contents: read` only; the checkout does not keep its token (`persist-credentials: false`); no secrets
+  are used, so a pull request from a fork gets nothing it could leak.
+- Pinned inputs: every action by commit SHA (checkout v7.0.1, setup-java v6.3.0, upload-artifact v7.0.2); Swift 6.3.3
+  and cargo-deny 0.22.3 by sha256; Rust 1.97.0 (`docs/toolchain-lock.md`); JDK 21 (Temurin); Gradle through the
+  committed wrapper; Gradle caches by `setup-java` (`cache: gradle`).
+- Artifacts: test results and lint/test reports only (`host-test-reports`, `android-reports`, `ios-build-info`),
+  **kept 7 days**. No APK, IPA, xcframework, key or log of a device run is uploaded.
+- Never in CI: signing identities, release or store builds, store uploads, release keys, anything on a phone. CI
+  results are host and build evidence only; they are never device or G1/G2 device evidence.
+
+## Quota and cost (GitHub docs, read 2026-12-04 from the `github/docs` sources)
+- Standard GitHub-hosted runners are **free in public repositories** (`content/billing/concepts/product-billing/
+  github-actions.md`: "Public repositories: This usage remains free"). Since the repository is public, these jobs use
+  no paid minutes.
+- For the record, if the repository becomes private again: GitHub Free includes **$12 of compute per month** and 500 MB
+  of artifact storage (`data/reusables/billing/actions-included-quotas.md`); a Linux 2-core minute costs $0.006 and a
+  macOS standard minute $0.062 (`data/reusables/billing/actions-standard-runner-prices.md`), each job rounded up to
+  whole minutes; with no payment method on file, usage is blocked once the included amount is used; with one,
+  further use is billed unless an Actions budget stops it. A private repository would then need the macOS job
+  restricted (manual or twice a month) to stay inside $12.
+- Limits: a job on a GitHub-hosted runner may run at most 6 hours (`content/actions/reference/limits.md`); the jobs
+  here stop much earlier (30/30/45 min). Artifact retention can be 1 to 90 days (upload-artifact README); 7 is used.
+- From this cloud session the Actions API (`/actions/...`) and the account's billing pages are not reachable through
+  the session's proxy; run results are read through the commit check-runs API (`repos/pc30cc/Simist/commits/<sha>/
+  check-runs`), which gives each job's conclusion and start/end times but not its log.
+
+## Runs (TEST_RESULTS rows, host G)
+- Run 1 on 2628440 (TR #127): host and android success; ios-simulator failed at the x86_64 link of a generic simulator
+  build (the xcframework has one simulator slice). Fixed in c500018 (`build-ios.sh` builds `ARCHS=$(uname -m)`).
+- Run 2 on c500018 (TR #128): all three jobs success (host 8 min 24 s, android 2 min 31 s, ios-simulator 8 min 15 s).
+- Logs: once the repository was public, the job logs could be read with `gh api repos/pc30cc/Simist/actions/jobs/<id>/logs`
+  from this session; results are recorded from those logs and the check-runs API.

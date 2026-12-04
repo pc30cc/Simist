@@ -100,6 +100,20 @@ class InMemoryNoiseKeyring(
     }
 }
 
+/**
+ * Reads the static private key from [source] for one handshake and zeroes that copy as soon as [use] returns or throws
+ * (DECISIONS D19 item 4): the keyrings below hold no private key between handshakes. Null when [source] cannot read it.
+ * The copies the binding and `snow` make are outside this wipe (docs/security/RA-001-snow-key-state.md).
+ */
+private inline fun <T> withLocalKey(source: () -> ByteArray?, use: (ByteArray) -> T): T? {
+    val key = source() ?: return null
+    try {
+        return use(key)
+    } finally {
+        key.fill(0)
+    }
+}
+
 /** A PAIRING whose message 3 opened after its window had closed: refused, nothing pinned. */
 class PairingRefused(message: String) : IllegalStateException(message)
 
@@ -109,9 +123,12 @@ class PairingRefused(message: String) : IllegalStateException(message)
  * PAIRINGs count towards its limit. The pinned companion key is held in memory (storage: ADR-0005 item 6, open).
  * [onWindowChange] reports each new window state seen by this keyring (opened through [openWindow], consumed, closed
  * by failures, or found expired or cancelled when a PAIRING needs it), for diagnostics: never key material.
+ *
+ * [localPrivateKey] reads the gateway's static private key for one handshake (the app: from the sealed stored trust):
+ * a new copy, zeroed here once the handshake object exists; null refuses the handshake.
  */
 class GatewayNoiseKeyring(
-    private val localPrivate: ByteArray,
+    private val localPrivateKey: () -> ByteArray?,
     val window: PairingWindow,
     /** The companion's static key from the stored trust, if this gateway is already paired. */
     pinnedPeer: ByteArray? = null,
@@ -144,13 +161,16 @@ class GatewayNoiseKeyring(
             NoiseMode.PAIRING -> {
                 val psk = window.bootstrap()?.psk ?: return null
                 try {
-                    NoiseHandshake.pairingResponder(localPrivate, psk, prologue)
+                    withLocalKey(localPrivateKey) { k -> NoiseHandshake.pairingResponder(k, psk, prologue) }
                 } finally {
                     psk.fill(0)
                 }
             }
-            NoiseMode.RECONNECT -> NoiseHandshake.reconnect(false, localPrivate, pinnedPeer ?: return null, prologue)
-        }
+            NoiseMode.RECONNECT -> {
+                val peer = pinnedPeer ?: return null
+                withLocalKey(localPrivateKey) { k -> NoiseHandshake.reconnect(false, k, peer, prologue) }
+            }
+        } ?: return null
         return UniffiNoiseEngine(h) { peer ->
             if (mode == NoiseMode.PAIRING) {
                 // Consume the window first: only the PAIRING that does so pins its peer; any other is refused.
@@ -179,9 +199,10 @@ class GatewayNoiseKeyring(
  * The companion's keyring over a [PairingAttempt] (PAIRING.md section 4; ADR-0007 PROPOSED): a PAIRING uses the scanned
  * payload's gateway key, PSK and PB1 binding; at key confirmation the gateway key used in that handshake is pinned and
  * the payload erased. Later handshakes are RECONNECT. Pins are held in memory (storage: ADR-0005 item 6, open).
+ * [localPrivateKey] reads the companion's static private key for one handshake, as for [GatewayNoiseKeyring].
  */
 class CompanionNoiseKeyring(
-    private val localPrivate: ByteArray,
+    private val localPrivateKey: () -> ByteArray?,
     val attempt: PairingAttempt,
     /** The gateway's static key from the stored trust, if this companion is already paired. */
     pinnedPeer: ByteArray? = null,
@@ -204,13 +225,17 @@ class CompanionNoiseKeyring(
                 val gateway = b.gatewayStaticPublic
                 val psk = b.psk
                 try {
-                    NoiseHandshake.pairingInitiator(localPrivate, gateway, psk, prologue).also { pairingWith = gateway }
+                    withLocalKey(localPrivateKey) { k -> NoiseHandshake.pairingInitiator(k, gateway, psk, prologue) }
+                        ?.also { pairingWith = gateway }
                 } finally {
                     psk.fill(0)
                 }
             }
-            NoiseMode.RECONNECT -> NoiseHandshake.reconnect(true, localPrivate, pinnedPeer ?: return null, prologue)
-        }
+            NoiseMode.RECONNECT -> {
+                val peer = pinnedPeer ?: return null
+                withLocalKey(localPrivateKey) { k -> NoiseHandshake.reconnect(true, k, peer, prologue) }
+            }
+        } ?: return null
         return UniffiNoiseEngine(h)
     }
 

@@ -237,6 +237,18 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   Heartbeats and the probe's Pong are consumed by the driver, not passed to the app. This catches a link that the
   radio keeps up after the peer's process died (TEST_RESULTS #82: after `am force-stop` of the
   gateway app the LE link stayed up and the iPhone stayed READY on a dead link).
+- **Session lifetime** (`link.session_renewal`, PROPOSED; DECISIONS D19 item 4). A driver built with a
+  `SessionRenewalPolicy` (the companion, which is the initiator) checks at each liveness tick while READY whether the
+  session is at least `max_session_age_ms` (3 600 000) old. If it is and the app's `renewNow()` says nothing is in use
+  (no call, no command waiting for a result, no transfer), it sends Close(SHUTDOWN), drops the connection and feeds
+  `LinkLost`: the usual reconnect then runs a new RECONNECT handshake (KK with the stored pairing, fresh ephemeral keys,
+  new session keys; no QR). While something is in use the renewal is deferred, never forced; it is logged once
+  (`session renewal due … but deferred: the link is in use`) and retried at the next tick. A driver without a policy
+  (the gateway, the responder) never renews: it follows the companion's Close. Renewal limits how long one set of
+  session keys is used and stays referenced by our code; it is **not** a wipe of the copies `snow` leaves in freed
+  memory (docs/security/RA-001-snow-key-state.md). Tests: `LinkDriverTest` / `LinkDriverTests`,
+  `anIdleSessionIsRenewedAfterItsMaximumAgeWithANewHandshake`, `renewalWaitsWhileTheLinkIsInUse`,
+  `withoutARenewalPolicyASessionIsNeverRenewed`.
 - **Transport guards for the same case.** The gateway's GATT server disconnects a central that does
   not enable notifications within 10 s of connecting (a restarted gateway app inherits the old LE
   link). The iPhone's central fails the connection when notifications are switched off while ready

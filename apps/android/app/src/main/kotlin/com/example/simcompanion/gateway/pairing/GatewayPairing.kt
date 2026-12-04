@@ -29,6 +29,11 @@ import java.security.SecureRandom
  *
  * Every flow event runs on the main thread. The keyring is called from the link thread; its window and pin are
  * thread-safe. Logs states and the handshake check only: never key material or the QR text.
+ *
+ * Key lifetime (DECISIONS D19 item 4): this object keeps only public keys. The gateway's static private key is read
+ * from the sealed store for each handshake and zeroed once the handshake object is built ([TrustStore.localPrivateKey]),
+ * and for each change of the stored pairing ([TrustStore.updatePeer]). If the stored trust can no longer be read while
+ * the app runs, handshakes are refused (fail closed) instead of going on with a key held in memory.
  */
 class GatewayPairing(
     context: Context,
@@ -53,7 +58,12 @@ class GatewayPairing(
     private val store = TrustStore(FileBlobStore(context.noBackupFilesDir, TRUST_FILE), sealer, TrustRecord.Role.GATEWAY)
     private val rng = SecureRandom()
     private val flow: PairingFlow
-    private var record: TrustRecord
+
+    /** This gateway's static public key (the QR names it); the private key stays in [store]. */
+    private val localPublic: ByteArray
+
+    /** Whether the stored trust holds a paired companion. */
+    private var peerStored: Boolean
     private val _ui = MutableStateFlow(Ui())
     val ui: StateFlow<Ui> = _ui.asStateFlow()
 
@@ -61,7 +71,7 @@ class GatewayPairing(
 
     init {
         var initial = PairingState.UNPAIRED
-        record = when (val loaded = store.load()) {
+        val record = when (val loaded = store.load()) {
             is TrustStore.Loaded.Ok -> loaded.record.also { if (it.peerPublic != null) initial = PairingState.PAIRED }
             TrustStore.Loaded.Absent -> newRecord("no stored trust: new gateway key")
             is TrustStore.Loaded.Unreadable -> {
@@ -70,14 +80,23 @@ class GatewayPairing(
                 newRecord("stored trust unreadable (${loaded.reason}): cleared, new gateway key, pairing required")
             }
         }
+        localPublic = record.localPublic
+        val peerPublic = record.peerPublic
+        peerStored = peerPublic != null
+        record.erase()
         flow = PairingFlow(initial)
-        val window = PairingWindow(record.localPublic, { SystemClock.elapsedRealtime() }, { n -> ByteArray(n).also(rng::nextBytes) })
-        keyring = GatewayNoiseKeyring(record.localPrivate, window, record.peerPublic, ::onWindowChange)
+        val window = PairingWindow(localPublic, { SystemClock.elapsedRealtime() }, { n -> ByteArray(n).also(rng::nextBytes) })
+        keyring = GatewayNoiseKeyring(::readLocalPrivate, window, peerPublic, ::onWindowChange)
         val level = sealer.securityLevel()
         log("pairing state ${flow.state}; trust sealed by a Keystore key ($level)")
         _ui.value = Ui(state = flow.state, keyStorage = level)
     }
 
+    /** For one handshake, on the link thread: the private key from the sealed store, or null (handshake refused). */
+    private fun readLocalPrivate(): ByteArray? =
+        store.localPrivateKey(localPublic) ?: null.also { log("pairing: the stored gateway key could not be read: handshake refused") }
+
+    /** The record is erased by the caller once its public parts are taken. */
     private fun newRecord(why: String): TrustRecord {
         val kp = generateStaticKeypair()
         return TrustRecord(TrustRecord.Role.GATEWAY, kp.privateKey, kp.publicKey).also {
@@ -141,7 +160,7 @@ class GatewayPairing(
             PairingAction.ERASE_ATTEMPT -> keyring.window.cancel()
             PairingAction.FORGET_PEER -> {
                 keyring.unpair()
-                if (record.peerPublic != null) replaceRecord(record.withPeer(null))
+                if (peerStored) storePeer(null)
             }
             PairingAction.CLOSE_SESSION -> closeSession()
             PairingAction.PERSIST_PEER -> {
@@ -149,7 +168,7 @@ class GatewayPairing(
                 if (peer == null) {
                     log("pairing: no pinned companion to store")
                 } else {
-                    replaceRecord(record.withPeer(peer))
+                    storePeer(peer)
                 }
             }
             PairingAction.CLEAR_TRUST -> store.clear()
@@ -157,7 +176,7 @@ class GatewayPairing(
         // A pin from a PAIRING that did not reach key confirmation never outlives the attempt (the keyring pins at
         // message 3, before the companion has opened a record of this gateway).
         val attemptOver = t.to != PairingState.PENDING_LOCAL_CONSENT && t.to != PairingState.PAIRED
-        if (attemptOver && record.peerPublic == null && keyring.pinnedPeer != null) {
+        if (attemptOver && !peerStored && keyring.pinnedPeer != null) {
             keyring.unpair()
             closeSession()
         }
@@ -173,12 +192,13 @@ class GatewayPairing(
         return t
     }
 
-    /** Stores [next] and zeroes the replaced record's copy of the private key ([TrustRecord.withPeer] copies it). */
-    private fun replaceRecord(next: TrustRecord) {
-        val old = record
-        record = next
-        store.save(next)
-        old.erase()
+    /** Stores the paired companion's key, or forgets it ([peer] null); the private key is read only for this call. */
+    private fun storePeer(peer: ByteArray?) {
+        if (store.updatePeer(localPublic, peer)) {
+            peerStored = peer != null
+        } else {
+            log("pairing: the stored trust could not be read: the pairing change was not stored")
+        }
     }
 
     private fun publish(
