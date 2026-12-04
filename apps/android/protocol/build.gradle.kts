@@ -53,6 +53,8 @@ tasks.test {
     systemProperty("simcompanion.vectorsRoot", vectorsRoot.absolutePath)
     inputs.dir(protocolRoot)
     inputs.dir(vectorsRoot.resolve("framing"))
+    inputs.dir(vectorsRoot.resolve("envelope"))
+    inputs.dir(vectorsRoot.resolve("catalogue"))
     inputs.dir(vectorsRoot.resolve("negotiation"))
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

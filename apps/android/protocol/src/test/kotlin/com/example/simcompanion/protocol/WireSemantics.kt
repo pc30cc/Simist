@@ -111,11 +111,21 @@ object WireSemantics {
                             put("sim_ref", hex(s.simRef))
                             put("user_label", s.userLabel)
                             put("service_state", s.serviceStateValue)
+                            put("slot_index", if (s.hasSlotIndex()) u32(s.slotIndex) else JsonNull)
+                            put("carrier_name", s.carrierName)
+                            put("signal_level", if (s.hasSignalLevel()) u32(s.signalLevel) else JsonNull)
+                            put("roaming", s.roaming)
+                            put("default_for_calls", s.defaultForCalls)
+                            put("default_for_sms", s.defaultForSms)
                         })
                     }
                 })
+                put("roles_held", JsonArray(d.rolesHeldValueList.map { JsonPrimitive(it) }))
+                put("features", JsonArray(d.featuresValueList.map { JsonPrimitive(it) }))
+                put("revision", u64(d.revision))
             }
             Envelope.BodyCase.BODY_NOT_SET, null -> return JsonNull
+            else -> CatalogueSemantics.body(e) ?: error("no SF1 mapping for ${e.bodyCase}")
         }
         return buildJsonObject {
             put("type", type)
@@ -124,69 +134,87 @@ object WireSemantics {
     }
 
     /** Builds a message from SF1 with the generated builders (used by the differential tool). */
-    fun fromSemantic(o: JsonObject): Envelope = envelope {
-        protocolMajor = o.u32("protocol_major")
-        protocolMinor = o.u32("protocol_minor")
-        messageId = o.hexBytes("message_id")
-        correlationId = o.hexBytes("correlation_id")
-        sessionId = o.hexBytes("session_id")
-        directionValue = o.u32("direction")
-        channelValue = o.u32("channel")
-        sequence = o.u64("sequence")
-        operationId = o.hexBytes("operation_id")
-        sentSessionMs = o.u64("sent_session_ms")
-        ttlMs = o.u32("ttl_ms")
-        val b = o["body"]
-        if (b != null && b !is JsonNull) {
-            val f = b.jsonObject["fields"]!!.jsonObject
-            when (val type = b.jsonObject.str("type")) {
-                "hello" -> hello = hello {
-                    roleValue = f.u32("role")
-                    minProtocolMajor = f.u32("min_protocol_major")
-                    maxProtocolMajor = f.u32("max_protocol_major")
-                    maxProtocolMinor = f.u32("max_protocol_minor")
-                    appVersion = f.str("app_version")
-                    maxRecordBytes = f.u32("max_record_bytes")
-                }
-                "capabilities" -> capabilities = capabilities {
-                    f["reports"]!!.jsonArray.forEach { r ->
-                        val ro = r.jsonObject
-                        reports += capabilityReport {
-                            idValue = ro.u32("id")
-                            stateValue = ro.u32("state")
-                            missingPrerequisites += ro["missing_prerequisites"]!!.jsonArray.map { it.jsonPrimitive.content }
+    fun fromSemantic(o: JsonObject): Envelope {
+        var catalogue: Pair<String, JsonObject>? = null
+        val base = envelope {
+            protocolMajor = o.u32("protocol_major")
+            protocolMinor = o.u32("protocol_minor")
+            messageId = o.hexBytes("message_id")
+            correlationId = o.hexBytes("correlation_id")
+            sessionId = o.hexBytes("session_id")
+            directionValue = o.u32("direction")
+            channelValue = o.u32("channel")
+            sequence = o.u64("sequence")
+            operationId = o.hexBytes("operation_id")
+            sentSessionMs = o.u64("sent_session_ms")
+            ttlMs = o.u32("ttl_ms")
+            val b = o["body"]
+            if (b != null && b !is JsonNull) {
+                val f = b.jsonObject["fields"]!!.jsonObject
+                when (val type = b.jsonObject.str("type")) {
+                    "hello" -> hello = hello {
+                        roleValue = f.u32("role")
+                        minProtocolMajor = f.u32("min_protocol_major")
+                        maxProtocolMajor = f.u32("max_protocol_major")
+                        maxProtocolMinor = f.u32("max_protocol_minor")
+                        appVersion = f.str("app_version")
+                        maxRecordBytes = f.u32("max_record_bytes")
+                    }
+                    "capabilities" -> capabilities = capabilities {
+                        f["reports"]!!.jsonArray.forEach { r ->
+                            val ro = r.jsonObject
+                            reports += capabilityReport {
+                                idValue = ro.u32("id")
+                                stateValue = ro.u32("state")
+                                missingPrerequisites += ro["missing_prerequisites"]!!.jsonArray.map { it.jsonPrimitive.content }
+                            }
                         }
                     }
-                }
-                "ready" -> ready = ready {}
-                "revoke" -> revoke = revoke {}
-                "heartbeat" -> heartbeat = heartbeat { sentSessionMs = f.u64("sent_session_ms") }
-                "close" -> close = close { reasonValue = f.u32("reason") }
-                "ping" -> ping = ping { nonce = f.hexBytes("nonce") }
-                "pong" -> pong = pong { nonce = f.hexBytes("nonce") }
-                "error" -> error = errorReport {
-                    codeValue = f.u32("code")
-                    categoryValue = f.u32("category")
-                    retryable = f["retryable"]!!.jsonPrimitive.boolean
-                    operationId = f.hexBytes("operation_id")
-                    safeUserMessageKey = f.str("safe_user_message_key")
-                    recoveryActionValue = f.u32("recovery_action")
-                    diagnosticId = f.str("diagnostic_id")
-                }
-                "device_status" -> deviceStatus = deviceStatus {
-                    f["battery_percent"]!!.let { if (it !is JsonNull) batteryPercent = it.jsonPrimitive.long.toInt() }
-                    f["charging"]!!.let { if (it !is JsonNull) charging = it.jsonPrimitive.boolean }
-                    f["sims"]!!.jsonArray.forEach { s ->
-                        val so = s.jsonObject
-                        sims += simStatus {
-                            simRef = so.hexBytes("sim_ref")
-                            userLabel = so.str("user_label")
-                            serviceStateValue = so.u32("service_state")
-                        }
+                    "ready" -> ready = ready {}
+                    "revoke" -> revoke = revoke {}
+                    "heartbeat" -> heartbeat = heartbeat { sentSessionMs = f.u64("sent_session_ms") }
+                    "close" -> close = close { reasonValue = f.u32("reason") }
+                    "ping" -> ping = ping { nonce = f.hexBytes("nonce") }
+                    "pong" -> pong = pong { nonce = f.hexBytes("nonce") }
+                    "error" -> error = errorReport {
+                        codeValue = f.u32("code")
+                        categoryValue = f.u32("category")
+                        retryable = f["retryable"]!!.jsonPrimitive.boolean
+                        operationId = f.hexBytes("operation_id")
+                        safeUserMessageKey = f.str("safe_user_message_key")
+                        recoveryActionValue = f.u32("recovery_action")
+                        diagnosticId = f.str("diagnostic_id")
                     }
+                    "device_status" -> deviceStatus = deviceStatus {
+                        f["battery_percent"]!!.let { if (it !is JsonNull) batteryPercent = it.jsonPrimitive.long.toInt() }
+                        f["charging"]!!.let { if (it !is JsonNull) charging = it.jsonPrimitive.boolean }
+                        f["sims"]!!.jsonArray.forEach { s ->
+                            val so = s.jsonObject
+                            sims += simStatus {
+                                simRef = so.hexBytes("sim_ref")
+                                userLabel = so.str("user_label")
+                                serviceStateValue = so.u32("service_state")
+                                so["slot_index"]!!.let { if (it !is JsonNull) slotIndex = it.jsonPrimitive.long.toInt() }
+                                carrierName = so.str("carrier_name")
+                                so["signal_level"]!!.let { if (it !is JsonNull) signalLevel = it.jsonPrimitive.long.toInt() }
+                                roaming = so["roaming"]!!.jsonPrimitive.boolean
+                                defaultForCalls = so["default_for_calls"]!!.jsonPrimitive.boolean
+                                defaultForSms = so["default_for_sms"]!!.jsonPrimitive.boolean
+                            }
+                        }
+                        revision = f.u64("revision")
+                    }.toBuilder().apply {
+                        // Repeated open enums (unknown values kept) through the Java builder.
+                        f["roles_held"]!!.jsonArray.forEach { addRolesHeldValue(it.jsonPrimitive.long.toInt()) }
+                        f["features"]!!.jsonArray.forEach { addFeaturesValue(it.jsonPrimitive.long.toInt()) }
+                    }.build()
+                    else -> catalogue = type to f // catalogue bodies: generated mapper, below
                 }
-                else -> throw IllegalArgumentException("unknown body type $type")
             }
         }
+        val (type, fields) = catalogue ?: return base
+        val b = base.toBuilder()
+        require(CatalogueSemantics.setBody(b, type, fields)) { "unknown body type $type" }
+        return b.build()
     }
 }
