@@ -37,6 +37,9 @@ struct LinkSessionView: View {
                 }
                 PairingSection(pairing: model.pairing, scan: { scanning = true }, cancel: model.cancelPairing,
                                unpair: model.unpair)
+                Section {
+                    NavigationLink("commands.dev.open") { CommandDevView(model: model) }
+                }
                 Section("linktest.section.status") {
                     LabeledContent("linktest.phase", value: model.state)
                     LabeledContent("linksession.ready", value: "\(model.readySessions)")

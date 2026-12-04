@@ -12,6 +12,7 @@ let package = Package(
     products: [
         .library(name: "SimCompanionProtocol", targets: ["SimCompanionProtocol"]),
         .library(name: "SimCompanionCore", targets: ["SimCompanionCore"]),
+        .library(name: "SimCompanionCommands", targets: ["SimCompanionCommands"]),
     ],
     dependencies: [
         // Exact pin (docs/toolchain-lock.md). Generated code in Sources/SimCompanionProtocol/Generated
@@ -24,6 +25,8 @@ let package = Package(
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
         .target(name: "SimCompanionCore"),
+        // The companion's catalogue client (WS-C): typed commands, pending operations, the observable model.
+        .target(name: "SimCompanionCommands", dependencies: ["SimCompanionProtocol"]),
         // Test support (not a product, never linked into the app): SF1 semantic form used by
         // the vector tests and by the differential tool (scripts/differential-test.sh).
         .target(
@@ -31,7 +34,9 @@ let package = Package(
             dependencies: ["SimCompanionProtocol", .product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
         .executableTarget(name: "sc-difftool", dependencies: ["SimCompanionWireSemantics", "SimCompanionProtocol"]),
-        .testTarget(name: "SimCompanionProtocolTests", dependencies: ["SimCompanionProtocol", "SimCompanionWireSemantics"]),
+        .testTarget(name: "SimCompanionProtocolTests",
+                    dependencies: ["SimCompanionProtocol", "SimCompanionWireSemantics", "SimCompanionCommands"]),
         .testTarget(name: "SimCompanionCoreTests", dependencies: ["SimCompanionCore"]),
+        .testTarget(name: "SimCompanionCommandsTests", dependencies: ["SimCompanionCommands", "SimCompanionProtocol"]),
     ]
 )

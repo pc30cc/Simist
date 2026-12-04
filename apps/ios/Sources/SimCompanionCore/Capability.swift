@@ -25,6 +25,11 @@ public enum CapabilityId: Int, CaseIterable, Sendable {
     case localWifi
     case bleAudioTransport
     case wifiAware
+    // Protocol minor 1 (WS-C): catalogue families without a 1.0 id (wire 24..27).
+    case contactsRead
+    case callLogRead
+    case ussd
+    case l2capChannel
 
     /// UPPER_SNAKE name as used by the proto schema and the Kotlin enum.
     public var wireName: String {

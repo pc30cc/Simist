@@ -10,6 +10,7 @@ import android.util.Log
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.BuildConfig
 import com.example.simcompanion.gateway.PlatformFactsCollector
+import com.example.simcompanion.gateway.command.CommandHost
 import com.example.simcompanion.gateway.pairing.GatewayPairing
 import com.example.simcompanion.protocol.DevelopmentNoAuthentication
 import com.example.simcompanion.protocol.LinkEchoResponder
@@ -198,6 +199,10 @@ class LinkTestController private constructor(private val context: Context) {
                     events = sessionEvents,
                     authenticator = keyring?.let { k -> NoiseLinkAuthenticator(ReportingNoiseKeyring(k) { log("LK1 $it") }) }
                         ?: DevelopmentNoAuthentication,
+                    // Commands only for the stored pairing's sessions: never debug fixture keys, never unauthenticated.
+                    commands = if (keyring != null && fixture == null && keyring === pairing?.keyring) {
+                        CommandHost.router(context) { pairing }
+                    } else null,
                 )
             }
             if (!tr.start(discoveryInfo())) {

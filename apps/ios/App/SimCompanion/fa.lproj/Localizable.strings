@@ -49,3 +49,24 @@
 "pairing.cancel" = "لغو";
 "pairing.unpair" = "لغو جفت‌سازی";
 "pairing.seconds_left %lld" = "%lld ثانیه مانده";
+
+/* WS-C command development screen */
+"commands.dev.open" = "آزمون فرمان‌ها (توسعه)";
+"commands.dev.title" = "آزمون فرمان‌ها (توسعه)";
+"commands.dev.notice" = "صفحهٔ توسعه برای آزمون‌های کنترل سیم‌کارت. طراحی نهایی نیست. شماره‌ها و متن‌هایی که اینجا وارد می‌شوند هرگز ثبت نمی‌شوند.";
+"commands.dev.status" = "گوشی اندروید";
+"commands.dev.connected" = "آمادهٔ فرمان";
+"commands.dev.sims" = "سیم‌کارت‌ها";
+"commands.dev.features" = "امکانات ارائه‌شده";
+"commands.dev.refresh" = "تازه‌سازی وضعیت";
+"commands.dev.sms" = "پیامک و تماس";
+"commands.dev.number" = "شماره";
+"commands.dev.text" = "متن پیام";
+"commands.dev.send_sms" = "یک بار فرستادن پیامک";
+"commands.dev.dial" = "برقراری تماس";
+"commands.dev.calls" = "تماس‌ها";
+"commands.dev.operations" = "عملیات";
+"commands.dev.duplicate" = "پاسخ از سابقهٔ گوشی اندروید (دوباره اجرا نشد)";
+"commands.dev.gateway_tests" = "آزمون‌های گوشی اندروید (اشکال‌زدایی)";
+"commands.dev.test_duplicate" = "X1: فرستادن دوبارهٔ آخرین عملیات (همان شناسه)";
+"commands.dev.test_stale" = "X2: فرستادن فرمان پیامک کهنه";

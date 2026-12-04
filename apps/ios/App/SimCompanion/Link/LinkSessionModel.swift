@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import os
+import SimCompanionCommands
 import SimCompanionCore
 import SimCompanionProtocol
 import UIKit
@@ -48,6 +49,14 @@ final class LinkSessionModel {
 
     static let pingInterval: Duration = .seconds(5)
 
+    /// The catalogue client (WS-C). It builds commands only on an authenticated session of the stored pairing that
+    /// agreed minor >= 1; [commandsVersion] changes with its model so SwiftUI redraws the development screen.
+    @ObservationIgnored let commands = CommandClient(
+        nowMs: { DispatchTime.now().uptimeNanoseconds / 1_000_000 },
+        random: { n in Data((0..<n).map { _ in UInt8.random(in: 0...255) }) })
+    private(set) var commandsVersion = 0
+    @ObservationIgnored private var commandTick: Task<Void, Never>?
+
     @ObservationIgnored private var driver: LinkDriver?
     @ObservationIgnored private var port: CentralLinkPort?
     @ObservationIgnored private let events = DriverEvents()
@@ -58,6 +67,8 @@ final class LinkSessionModel {
     /// Operations call `beginUse()` / `endUse()`; diagnostic Pings do not count.
     @ObservationIgnored private(set) var operationsInUse = 0
 
+    /// Catalogue commands and calls (WS-C) are counted by `commands.inUse` instead (derived from the client's model, so
+    /// a result, an error, a deadline or a lost session releases them without an `endUse()`); the renewal policy asks both.
     func beginUse() { operationsInUse += 1 }
     func endUse() { operationsInUse = max(0, operationsInUse - 1) }
     @ObservationIgnored private var lostAt: UInt64?
@@ -86,6 +97,9 @@ final class LinkSessionModel {
                 p.keyConfirmed(code)
             }
         }
+        commands.onChange = { [weak self] in MainActor.assumeIsolated { self?.commandsVersion += 1 } }
+        // `CMD …` lines carry ids, kinds, states and counts only (SIM-CONTROL-1 reads them; never a number or text).
+        commands.onLog = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
         if KeychainTrustStore.hasStoredTrust(log: { [weak self] l in self?.note("LK1 \(l)") }) { pairing = makePairing() }
     }
 
@@ -215,7 +229,7 @@ final class LinkSessionModel {
         // Session lifetime (LINK.md 5.1, D19 item 4): an authenticated session is renewed by a new RECONNECT handshake
         // (fresh session keys, no QR) once it is max_session_age_ms old and no operation uses it.
         let renewal: SessionRenewalPolicy? = keyring == nil ? nil : SessionRenewalPolicy(maxSessionAgeMs: Self.sessionMaxAgeMs) { [weak self] in
-            MainActor.assumeIsolated { self.map { $0.operationsInUse == 0 } ?? false }
+            MainActor.assumeIsolated { self.map { $0.operationsInUse == 0 && $0.commands.inUse == 0 } ?? false }
         }
         if renewal != nil && Self.sessionMaxAgeMs != Int64(LinkPolicy.sessionMaxAgeMs) {
             note("LK1 session lifetime \(Self.sessionMaxAgeMs) ms (debug argument)")
@@ -262,6 +276,9 @@ final class LinkSessionModel {
         case .ready:
             startPings()
         case .reconnecting, .disconnected:
+            commands.sessionEnded()
+            commandTick?.cancel()
+            commandTick = nil
             pingTask?.cancel()
             pingTask = nil
             outstanding.removeAll()
@@ -292,6 +309,18 @@ final class LinkSessionModel {
         guard case let .agreed(major, minor, sendMax, _) = a else { return }
         let auth = authenticated ? "authenticated" : "UNAUTHENTICATED"
         agreed = "\(major).\(minor) (\(auth))"
+        // Commands only for the stored pairing's sessions: never debug fixture keys, never unauthenticated.
+        let pairedSession = authenticated && pairing != nil && activeKeyring === pairing?.keyring
+        commands.sessionReady(minor: minor, authenticated: pairedSession, send: { [weak self] fill in
+            MainActor.assumeIsolated { self?.driver?.send(.control, fill) ?? false }
+        })
+        commandTick?.cancel()
+        commandTick = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                self?.commands.tick()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
         var line = "LK1 READY v\(major).\(minor) send_limit=\(sendMax) B \(auth) session=\(readySessions)"
         if let t = lostAt { line += String(format: " after %.0f ms", Double(now() - t) / 1e6) }
         lostAt = nil
@@ -299,6 +328,8 @@ final class LinkSessionModel {
     }
 
     private func envelope(_ e: SCv1_Envelope) {
+        // Catalogue answers and events go to the command client; never logged (they may carry numbers and texts).
+        if commands.receive(e) { return }
         guard case .pong(let p)? = e.body else {
             note("LK1 envelope received: \(e.body.map { String(describing: $0).prefix(24) } ?? "none")")
             return

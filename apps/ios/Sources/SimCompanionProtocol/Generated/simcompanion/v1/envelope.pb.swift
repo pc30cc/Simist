@@ -245,6 +245,12 @@ public nonisolated enum SCv1_CapabilityId: SwiftProtobuf.Enum, Swift.CaseIterabl
   case localWifi // = 21
   case bleAudioTransport // = 22
   case wifiAware // = 23
+
+  /// minor 1 (WS-C, WS-P open question 2): catalogue families without a 1.0 capability id
+  case contactsRead // = 24
+  case callLogRead // = 25
+  case ussd // = 26
+  case l2CapChannel // = 27
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -277,6 +283,10 @@ public nonisolated enum SCv1_CapabilityId: SwiftProtobuf.Enum, Swift.CaseIterabl
     case 21: self = .localWifi
     case 22: self = .bleAudioTransport
     case 23: self = .wifiAware
+    case 24: self = .contactsRead
+    case 25: self = .callLogRead
+    case 26: self = .ussd
+    case 27: self = .l2CapChannel
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -307,6 +317,10 @@ public nonisolated enum SCv1_CapabilityId: SwiftProtobuf.Enum, Swift.CaseIterabl
     case .localWifi: return 21
     case .bleAudioTransport: return 22
     case .wifiAware: return 23
+    case .contactsRead: return 24
+    case .callLogRead: return 25
+    case .ussd: return 26
+    case .l2CapChannel: return 27
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -337,6 +351,10 @@ public nonisolated enum SCv1_CapabilityId: SwiftProtobuf.Enum, Swift.CaseIterabl
     .localWifi,
     .bleAudioTransport,
     .wifiAware,
+    .contactsRead,
+    .callLogRead,
+    .ussd,
+    .l2CapChannel,
   ]
 
 }
@@ -446,6 +464,9 @@ public nonisolated enum SCv1_ErrorCode: SwiftProtobuf.Enum, Swift.CaseIterable {
 
   /// number/code the gateway's platform rejects
   case invalidTarget // = 20
+
+  /// a separately consented capability (USSD) without consent (WS-C)
+  case consentRequired // = 21
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -475,6 +496,7 @@ public nonisolated enum SCv1_ErrorCode: SwiftProtobuf.Enum, Swift.CaseIterable {
     case 18: self = .noService
     case 19: self = .emergencyNumberRefused
     case 20: self = .invalidTarget
+    case 21: self = .consentRequired
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -502,6 +524,7 @@ public nonisolated enum SCv1_ErrorCode: SwiftProtobuf.Enum, Swift.CaseIterable {
     case .noService: return 18
     case .emergencyNumberRefused: return 19
     case .invalidTarget: return 20
+    case .consentRequired: return 21
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -529,6 +552,7 @@ public nonisolated enum SCv1_ErrorCode: SwiftProtobuf.Enum, Swift.CaseIterable {
     .noService,
     .emergencyNumberRefused,
     .invalidTarget,
+    .consentRequired,
   ]
 
 }
@@ -2939,7 +2963,7 @@ nonisolated extension SCv1_CloseReason: SwiftProtobuf._ProtoNameProviding {
 }
 
 nonisolated extension SCv1_CapabilityId: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CAPABILITY_ID_UNSPECIFIED\0\u{1}CAPABILITY_ID_LOCAL_TRANSPORT\0\u{1}CAPABILITY_ID_SECURE_PAIRING\0\u{1}CAPABILITY_ID_SMS_RECEIVE\0\u{1}CAPABILITY_ID_SMS_HISTORY_READ\0\u{1}CAPABILITY_ID_SMS_SEND\0\u{1}CAPABILITY_ID_CALL_STATE_OBSERVE\0\u{1}CAPABILITY_ID_CALL_ANSWER\0\u{1}CAPABILITY_ID_CALL_REJECT\0\u{1}CAPABILITY_ID_CALL_END\0\u{1}CAPABILITY_ID_CALL_OUTGOING\0\u{1}CAPABILITY_ID_DTMF\0\u{1}CAPABILITY_ID_DUAL_SIM_SELECT\0\u{1}CAPABILITY_ID_CELLULAR_AUDIO_DOWNLINK\0\u{1}CAPABILITY_ID_CELLULAR_AUDIO_UPLINK\0\u{1}CAPABILITY_ID_LOCAL_MEDIA_TRANSPORT\0\u{1}CAPABILITY_ID_IOS_LOCKED_DELIVERY\0\u{1}CAPABILITY_ID_IOS_SUSPENDED_DELIVERY\0\u{1}CAPABILITY_ID_IOS_FORCE_QUIT_RECOVERY\0\u{1}CAPABILITY_ID_ANDROID_REBOOT_RECOVERY\0\u{1}CAPABILITY_ID_AIRPODS_ROUTE\0\u{1}CAPABILITY_ID_LOCAL_WIFI\0\u{1}CAPABILITY_ID_BLE_AUDIO_TRANSPORT\0\u{1}CAPABILITY_ID_WIFI_AWARE\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CAPABILITY_ID_UNSPECIFIED\0\u{1}CAPABILITY_ID_LOCAL_TRANSPORT\0\u{1}CAPABILITY_ID_SECURE_PAIRING\0\u{1}CAPABILITY_ID_SMS_RECEIVE\0\u{1}CAPABILITY_ID_SMS_HISTORY_READ\0\u{1}CAPABILITY_ID_SMS_SEND\0\u{1}CAPABILITY_ID_CALL_STATE_OBSERVE\0\u{1}CAPABILITY_ID_CALL_ANSWER\0\u{1}CAPABILITY_ID_CALL_REJECT\0\u{1}CAPABILITY_ID_CALL_END\0\u{1}CAPABILITY_ID_CALL_OUTGOING\0\u{1}CAPABILITY_ID_DTMF\0\u{1}CAPABILITY_ID_DUAL_SIM_SELECT\0\u{1}CAPABILITY_ID_CELLULAR_AUDIO_DOWNLINK\0\u{1}CAPABILITY_ID_CELLULAR_AUDIO_UPLINK\0\u{1}CAPABILITY_ID_LOCAL_MEDIA_TRANSPORT\0\u{1}CAPABILITY_ID_IOS_LOCKED_DELIVERY\0\u{1}CAPABILITY_ID_IOS_SUSPENDED_DELIVERY\0\u{1}CAPABILITY_ID_IOS_FORCE_QUIT_RECOVERY\0\u{1}CAPABILITY_ID_ANDROID_REBOOT_RECOVERY\0\u{1}CAPABILITY_ID_AIRPODS_ROUTE\0\u{1}CAPABILITY_ID_LOCAL_WIFI\0\u{1}CAPABILITY_ID_BLE_AUDIO_TRANSPORT\0\u{1}CAPABILITY_ID_WIFI_AWARE\0\u{1}CAPABILITY_ID_CONTACTS_READ\0\u{1}CAPABILITY_ID_CALL_LOG_READ\0\u{1}CAPABILITY_ID_USSD\0\u{1}CAPABILITY_ID_L2CAP_CHANNEL\0")
 }
 
 nonisolated extension SCv1_CapabilityState: SwiftProtobuf._ProtoNameProviding {
@@ -2947,7 +2971,7 @@ nonisolated extension SCv1_CapabilityState: SwiftProtobuf._ProtoNameProviding {
 }
 
 nonisolated extension SCv1_ErrorCode: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ERROR_CODE_UNSPECIFIED\0\u{1}ERROR_CODE_PERMISSION_REVOKED\0\u{1}ERROR_CODE_ROLE_REQUIRED\0\u{1}ERROR_CODE_SIM_UNAVAILABLE\0\u{1}ERROR_CODE_PEER_UNPAIRED\0\u{1}ERROR_CODE_UNSUPPORTED_CAPABILITY\0\u{1}ERROR_CODE_COMMAND_EXPIRED\0\u{1}ERROR_CODE_OUTCOME_UNKNOWN\0\u{1}ERROR_CODE_STORE_UNAVAILABLE\0\u{1}ERROR_CODE_AUTHENTICATION_FAILED\0\u{1}ERROR_CODE_PROTOCOL_INCOMPATIBLE\0\u{1}ERROR_CODE_RATE_LIMITED\0\u{1}ERROR_CODE_MALFORMED_MESSAGE\0\u{1}ERROR_CODE_OPERATION_CONFLICT\0\u{1}ERROR_CODE_TARGET_NOT_FOUND\0\u{1}ERROR_CODE_CURSOR_INVALID\0\u{1}ERROR_CODE_BUSY\0\u{1}ERROR_CODE_CARRIER_REJECTED\0\u{1}ERROR_CODE_NO_SERVICE\0\u{1}ERROR_CODE_EMERGENCY_NUMBER_REFUSED\0\u{1}ERROR_CODE_INVALID_TARGET\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ERROR_CODE_UNSPECIFIED\0\u{1}ERROR_CODE_PERMISSION_REVOKED\0\u{1}ERROR_CODE_ROLE_REQUIRED\0\u{1}ERROR_CODE_SIM_UNAVAILABLE\0\u{1}ERROR_CODE_PEER_UNPAIRED\0\u{1}ERROR_CODE_UNSUPPORTED_CAPABILITY\0\u{1}ERROR_CODE_COMMAND_EXPIRED\0\u{1}ERROR_CODE_OUTCOME_UNKNOWN\0\u{1}ERROR_CODE_STORE_UNAVAILABLE\0\u{1}ERROR_CODE_AUTHENTICATION_FAILED\0\u{1}ERROR_CODE_PROTOCOL_INCOMPATIBLE\0\u{1}ERROR_CODE_RATE_LIMITED\0\u{1}ERROR_CODE_MALFORMED_MESSAGE\0\u{1}ERROR_CODE_OPERATION_CONFLICT\0\u{1}ERROR_CODE_TARGET_NOT_FOUND\0\u{1}ERROR_CODE_CURSOR_INVALID\0\u{1}ERROR_CODE_BUSY\0\u{1}ERROR_CODE_CARRIER_REJECTED\0\u{1}ERROR_CODE_NO_SERVICE\0\u{1}ERROR_CODE_EMERGENCY_NUMBER_REFUSED\0\u{1}ERROR_CODE_INVALID_TARGET\0\u{1}ERROR_CODE_CONSENT_REQUIRED\0")
 }
 
 nonisolated extension SCv1_ErrorCategory: SwiftProtobuf._ProtoNameProviding {

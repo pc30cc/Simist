@@ -26,9 +26,9 @@ telephony, SMS, storage or a retry, and the session stays open (ENVELOPE.md §2 
 ## 2. Version and admission
 
 - The catalogue is **protocol minor 1** (C1 in NEGOTIATION.md: additive). `constants.json` →
-  `catalogue.protocol_minor = 1`. The build constant `protocol.minor` stays **0** until the apps handle
-  the catalogue: a build advertises `max_protocol_minor = 1` only when it implements these handlers
-  (coordinator, at wiring time). A sender sends a catalogue body only when the negotiated minor is >= 1.
+  `catalogue.protocol_minor = 1`. The build constant `protocol.minor` is **1** since WS-C (2026-12-04): both
+  apps handle the catalogue (gateway `CommandRouter`, companion `SimCompanionCommands`). A sender sends a
+  catalogue body only when the negotiated minor is >= 1.
 - **Admission** (checked in this order of evidence, one verdict `BODY_NOT_ALLOWED`, `field` empty):
   1. the envelope's `channel` is in the body's channel set;
   2. the envelope's `direction` matches the body's flow;
@@ -325,6 +325,12 @@ serialized protobuf bytes is never the identity.
 | `NO_SERVICE` (18) | no cellular service on that SIM | SELECT_SIM / RETRY_LATER |
 | `EMERGENCY_NUMBER_REFUSED` (19) | never through the remote executor | USE_ANDROID_PHONE |
 | `INVALID_TARGET` (20) | number or code the platform rejects | NONE |
+| `CONSENT_REQUIRED` (21) | a separately consented capability (USSD) without the user's consent on the gateway | NONE |
+
+`PEER_UNPAIRED` (4, EV1 1.0) answers, in an `ErrorReport`, a command whose operation id the gateway knows from
+an earlier pairing (another authorization epoch): it neither runs nor replays (WS-C, `docs/workstreams/WS-C.md`).
+An `ErrorReport` (not an `operation_update`) also answers `OPERATION_CONFLICT` and a journal that cannot be
+written (`STORE_UNAVAILABLE`), so the recorded state of the original operation is never overwritten.
 
 Existing codes keep their meaning (`ROLE_REQUIRED`, `PERMISSION_REVOKED`, `SIM_UNAVAILABLE`,
 `UNSUPPORTED_CAPABILITY`, `COMMAND_EXPIRED`, `OUTCOME_UNKNOWN`, `RATE_LIMITED`, …). Errors carry no free

@@ -85,10 +85,11 @@ unsigned arithmetic.
 
 ## 6. Current build
 
-`constants.json` → `protocol`: `min_supported_major = 1`, `major = 1`, `minor = 0`. Every build in this
-repository therefore offers `min=1, max=1, max_minor=0`.
+`constants.json` → `protocol`: `min_supported_major = 1`, `major = 1`, `minor = 1`. Every build in this
+repository therefore offers `min=1, max=1, max_minor=1`.
 
-Minor 1 (the application message catalogue, `MESSAGES.md`) is defined but not yet advertised: a build
-raises `protocol.minor` to 1 when its apps handle the catalogue (coordinator). Until then the negotiated
-minor is 0 and no catalogue body may be sent; receivers already reject catalogue bodies in a minor-0
-envelope (`BODY_NOT_ALLOWED`).
+Minor 1 (the application message catalogue, `MESSAGES.md`) is advertised since WS-C (2026-12-04): the gateway
+routes catalogue commands to its telephony adapters (`gateway/command/CommandRouter.kt`) and the companion has a
+typed client (`apps/ios/Sources/SimCompanionCommands`). Two builds of this repository agree on 1.1. A peer that
+offers minor 0 still agrees on 1.0; then no catalogue body may be sent (the router stays inactive and the client
+refuses to build commands) and receivers reject catalogue bodies in a minor-0 envelope (`BODY_NOT_ALLOWED`).

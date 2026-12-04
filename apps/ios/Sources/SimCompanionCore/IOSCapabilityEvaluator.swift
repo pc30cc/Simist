@@ -43,7 +43,7 @@ public enum IOSCapabilityEvaluator {
     static let gatewayOwned: Set<CapabilityId> = [
         .smsReceive, .smsHistoryRead, .smsSend, .callStateObserve, .callAnswer, .callReject,
         .callEnd, .callOutgoing, .dtmf, .dualSimSelect, .cellularAudioDownlink,
-        .cellularAudioUplink, .androidRebootRecovery,
+        .cellularAudioUplink, .androidRebootRecovery, .contactsRead, .callLogRead, .ussd,
     ]
 
     public static func evaluate(_ f: IOSPlatformFacts,
@@ -62,7 +62,7 @@ public enum IOSCapabilityEvaluator {
 
         let needsBluetooth: Set<CapabilityId> = [.localTransport, .securePairing, .localMediaTransport,
                                                  .bleAudioTransport, .iosLockedDelivery,
-                                                 .iosSuspendedDelivery, .iosForceQuitRecovery]
+                                                 .iosSuspendedDelivery, .iosForceQuitRecovery, .l2capChannel]
         if needsBluetooth.contains(id) {
             if f.isSimulator { missing.append("simulator_has_no_bluetooth") }
             if f.bluetoothAuthorization == .restricted { missing.append("bluetooth_restricted") }

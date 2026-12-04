@@ -1,0 +1,229 @@
+# WS-C — catalogue commands over the authenticated link (gateway router, iPhone client, SIM device-test preparation)
+
+- **Branch:** `claude/ws-c-commands` (from `main` d34da6f). **Rules:** `docs/workstreams/README.md`.
+- **Session:** cloud container (Linux x86_64), 2026-12-04. No Mac, no phones, no SIM: nothing was installed or run on a
+  device.
+- **Status words:** router, client, protocol changes **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only**
+  (JVM, Linux Swift 6.3.3). The iOS app changes (`App/`) are **IMPLEMENTED, NOT BUILT** (Xcode only). SIM-CONTROL-1
+  is **DOCUMENTED, NOT RUN**. **Nothing is DEVICE_VERIFIED; G2-CONTROL is untouched.**
+
+## 1. What was built
+
+| Item | Where | Status |
+|---|---|---|
+| Gateway command router: catalogue envelopes → WS-T executors/readers, results and events back with `LinkDriver.send` | `apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/` (`CommandRouter.kt`, `CommandSupport.kt`, `WireMapping.kt`, `CommandHost.kt`) | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (42 JVM tests) |
+| Wiring, smallest change | `GatewayLinkSession.kt` (new optional `commands` parameter; `onStatus`, `onReady`, `onEnvelope`, `onPairingConfirmed`, `init` attach), `LinkTestController.kt` (passes the router only for the stored pairing's keyring) | IMPLEMENTED (compiled, assembled, linted; not run on a phone) |
+| Protocol minor 1 advertised | `constants.json` `protocol.minor` 1, `ProtocolVersion` (Kotlin, Swift), negotiation vectors regenerated, `LinkDriverTest`/`LinkDriverTests` assert 1.1, NEGOTIATION.md §6, MESSAGES.md §2 | IMPLEMENTED, AUTOMATED_TEST_VERIFIED |
+| `ERROR_CODE_CONSENT_REQUIRED = 21` (USSD without consent) | `envelope.proto`, regenerated `envelope.pb.swift`, MESSAGES.md §7 | IMPLEMENTED |
+| `CapabilityId` 24–27 (`CONTACTS_READ`, `CALL_LOG_READ`, `USSD`, `L2CAP_CHANNEL`) — WS-P Q2 | `envelope.proto`, `:core` `Capability.kt` + evaluator, `SimCompanionCore` `Capability.swift` + evaluator, `CapabilityReports.swift` names | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (`AndroidCapabilityEvaluatorTest` one-to-one check still meaningful and green; iOS: the three telephony ids are gateway-owned, `L2CAP_CHANNEL` needs Bluetooth) |
+| iPhone client `SimCompanionCommands` (Linux-testable SwiftPM target) | `apps/ios/Sources/SimCompanionCommands/` (`CommandClient.swift`, `CommandIssue.swift`), `Package.swift`, `project.yml` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (20 Swift tests) |
+| iPhone development command screen | `apps/ios/App/SimCompanion/Link/CommandDevView.swift`, `LinkSessionModel.swift` (feeds the client), `LinkSessionView.swift` (link), en/fa strings | IMPLEMENTED, NOT BUILT (Xcode); clearly marked "development", final UI waits for D17 |
+| Device test preparation | `scripts/mac/sim-control-run.sh`, `scripts/mac/sim-control-report.py`, `docs/lab/SIM-CONTROL-1.md` | DOCUMENTED, NOT RUN (report checked against synthetic logs only) |
+| Mutation entries R1–R6 (router freshness, authorization, epochs) and C1–C2 (client no-resend) | `scripts/mutation-smoke.sh` | see §3 |
+
+Not built: L2CAP bind/release handling (coordinator), `sms_modify` execution (refused, §2.6), contact/call-log change
+events other than a call-log `dataset_changed`, a USSD consent UI (WS-T Q5), history-sync consent (WS-T Q10).
+
+## 2. Design decisions
+
+### 2.1 Router position and authorization
+- The router (`SessionCommands`) is given to `GatewayLinkSession` only when the session authenticates with the
+  **stored pairing's keyring** (never debug fixture keys, never `DevelopmentNoAuthentication`). Inside, nothing runs
+  unless the session is authenticated **and** agreed minor ≥ 1 **and** `CommandHost.authorization` says
+  `Authorized` (pairing state PAIRED with a pinned companion key). This is re-checked for **every** command, so a
+  pairing removed during a session stops commands at once. A refused body is consumed (logged as `UNAUTHORIZED_BODY`
+  with the body name only) and never reaches an executor; nothing is sent back to an unauthorized peer.
+- Bodies handled: `status_request`, `sms_send`, `sms_modify`, `call_dial`, `call_command`, `ussd_request`,
+  `sync_request`, `reconcile_request`. Everything else (L2CAP, Ping …) is left to the existing path.
+
+### 2.2 Freshness (WS-T Q3)
+- Session clock: both sides start it at the handshake's end (`LinkDriver.beginNegotiation`); the router records its
+  start at `NEGOTIATING`. A command is fresh while `now ≤ sent_session_ms + ttl + 2 s`, with `ttl = ttl_ms` clamped to
+  the **30 s horizon** (0 = horizon); a command stamped more than 2 s in the future is also stale (the clocks
+  disagree). `CommandPolicy` requires horizon < journal retention (7 days) and a test asserts it.
+- A stale command reaches the executor with `fresh = false`; WS-T journals it as `REFUSED STALE_COMMAND` →
+  wire `REFUSED COMMAND_EXPIRED`, so a later copy of the same id answers the same and never runs.
+- The iPhone client sets `ttl_ms = 10 000` on every command (PROPOSED).
+
+### 2.3 Authorization epochs (WS-T Q4) — decided conservatively
+- The journal's peer identity is `e:<epoch>`, a random 16-byte id stored in SharedPreferences `commands` together with
+  the SHA-256 of the pinned companion key (never the key itself).
+- **Every committed pairing starts a new epoch**: `onPairingConfirmed` (a PAIRING session reached key confirmation)
+  marks it, and the next authorized check mints a new epoch — also when the same iPhone pairs again.
+- When the router finds **no pairing** it revokes the epoch; a session whose pinned key differs from the epoch's also
+  gets a new one.
+- An operation id the journal holds under **another epoch** is refused with `ErrorReport PEER_UNPAIRED` before any
+  executor sees it: it neither runs nor returns the old outcome in a new pairing (test
+  `anOldPairingsOperationNeverRunsOrReplaysInANewPairing`, `aRepairingWithoutAnObservedUnpairStillStartsANewEpoch`;
+  mutations R4–R6). Old epochs' entries are content-free and age out with the journal's retention.
+- SIM references and the event sequence are kept per epoch, so they are local to one pairing.
+- Spec §18 "delete the whole journal": with the epoch in the key, an emptied journal cannot make an old id run in the
+  current epoch either, because ids are only accepted fresh in the current session (§2.2) and the client never
+  resends. A journal delete path still does not exist (WS-T); see open question 3.
+
+### 2.4 Operation updates
+- The first update of a command is correlated (`correlation_id` = the command's message id); later ones are pushed
+  when the journal changes: SMS through `SmsSendExecutor.addResultListener`, calls through the `CallRegistry`
+  observer, deadlines through a 1 s poll while operations are followed (at most 30 min, 256 operations).
+- **Revision without storage:** `rank(state) × 64 + SMS segment callbacks`, where `rank` is the longest path from
+  ACCEPTED in WS-T's acyclic state table; every allowed transition increases it, so revisions only grow, also across
+  a gateway restart. A duplicate answer carries the same revision with `duplicate = true`.
+- `OPERATION_CONFLICT` (same id, other intent or other kind), `PEER_UNPAIRED` and `STORE_UNAVAILABLE` are sent as an
+  `ErrorReport` with the operation id, never as an `operation_update`, so the recorded state is not overwritten.
+- Mapping notes: SUBMITTING (persisted just before the platform call) is sent as ACCEPTED; FAILED
+  INTERRUPTED_BEFORE_SUBMIT uses `STORE_UNAVAILABLE` (no better code exists); `EMERGENCY_CHECK_UNAVAILABLE` is sent
+  as `EMERGENCY_NUMBER_REFUSED` (fail closed, recovery USE_ANDROID_PHONE).
+
+### 2.5 Calls, SIMs, numbers
+- `call_ref` and `sim_ref` are 12 random bytes: call refs in memory per call id (bounded), SIM refs persisted per
+  epoch and subscription id. An unknown `call_ref` becomes a call id no call has, so WS-T refuses it
+  (`UNKNOWN_CALL` → `TARGET_NOT_FOUND`), never "the only call"; an unknown `sim_ref` becomes a subscription id no SIM
+  has (`SIM_UNAVAILABLE`), never the default SIM.
+- **DTMF: one digit per command** (WS-T plays one bounded tone); a longer `dtmf_digits` is refused
+  (`INVALID_TARGET`), not split. The iPhone client sends one digit per key press.
+- Numbers are brought inside the catalogue charsets on the way out (observed numbers `[0-9+*#]` ≤ 40, else empty and
+  presentation UNKNOWN); texts lose control characters and are cut at their limits, so the peer's validator never
+  rejects a whole page. Every envelope the router sends in the tests passes the companion's `EnvelopeReceiver`.
+- `CallState.emergency` is always false: WS-T's snapshot has no emergency flag (open question 5).
+
+### 2.6 SMS, sync, events
+- `sms_modify` is refused without a journal entry: `ROLE_REQUIRED` without the default SMS role, else
+  `UNSUPPORTED_CAPABILITY` (WS-T's writer is not journaled and the role is not taken, WS-T Q2). `SMS_MODIFY` is never
+  listed in `features`.
+- `features` follow permissions, the dialer role and USSD consent at the moment of sending.
+- Cursors: 16 bytes (`"SC"`, version, dataset, 4 bytes of the epoch id, last id). Another epoch's or dataset's cursor
+  is `CURSOR_INVALID` (RETRY_LATER). SMS pages run oldest first from id 0 with `min_timestamp_ms`; **call log with an
+  empty cursor returns only the newest page** (`has_more = false`, the "recent calls" scope of spec §18: WS-T's
+  reader has no oldest-first full read); contacts page by contact id. Pages stop before
+  `min(60 000 B, peer record limit − 2 KiB)`. A `fetch_ids` answer's `next_cursor` is a placeholder (the request's
+  resume point); the iPhone client never stores it.
+- `sms_event` (RECEIVED, from WS-T's `SmsObserver`) and `dataset_changed` (call log) share one persisted sequence per
+  epoch; the sequence advances even when a send fails, so the companion sees a gap and syncs. Observers are attached
+  only while a session is active (`SmsObserver`'s cursor does not move without a consumer).
+- `missed_call.started_ms` is the time the miss was observed (WS-T's tracker has no start time).
+- **Deviation:** `sms_send.request_delivery_report` is part of the catalogue intent but not of WS-T's fingerprint
+  (WS-T always asks for delivery reports), so the same id with only that flag changed is answered as a duplicate
+  instead of `OPERATION_CONFLICT`. Nothing runs twice. Open question 4.
+
+### 2.7 iPhone client
+- Builds commands only on an authenticated session with minor ≥ 1 and only for families in the latest
+  `device_status.features`; refuses locally (nothing sent) invalid numbers, star/hash strings (`serviceCodeRefused`:
+  service codes go through USSD only), unknown calls, actions the call does not offer, keys other than `0-9*#`.
+- Each command: a new random 16-byte operation id, `OperationIntent`, stored (`OperationStore`) **before** it is sent,
+  its own first-answer (10 s) and final deadlines (SMS 200 s, dial 25 s, call actions 15 s, DTMF 5 s, USSD 40 s).
+  A passed deadline makes the operation `noAnswer` (outcome unknown); a later gateway update still applies.
+- **Never resends**: not after a reconnect, a deadline, an error or a link that was down (`notSent`). The only repeat
+  path is the debug-only `debugResendSameOperation` for SIM-CONTROL-1 X1 (mutations C1, C2 cover the rule).
+- Unknown operation states map to `outcomeUnknown` (never success). Call events follow revisions; ended refs stay
+  ended; snapshots never revive them. Event-sequence gaps and every new session mark datasets for sync; an invalid
+  cursor clears it.
+- `CommandIssue`: 25 stable reasons (raw values `[a-z_]`) with English and Persian text (refusals, outcome unknown, no
+  answer, role not held, emergency number refused, service code refused, consent required, …).
+- Logs (`LK1 CMD …` on the iPhone, `SC-CMD` on the gateway): operation id prefixes, kinds, states, revisions, reasons,
+  counts. Tests check that no number, text or digit appears.
+
+## 3. Commands and results (all on this container; real outputs)
+
+| # | Command | Tree | Result |
+|---|---|---|---|
+| 1 | `sdkmanager … "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"` (commandlinetools 17093898); Swift 6.3.3 for Ubuntu 24.04 into `/root/swift-6.3.3` | — | both installed (`SDK_OK`, `SWIFT_OK`) |
+| 2 | `./gradlew --max-workers=1 :protocol:compileTestKotlin :core:compileKotlin :app:compileDevelopmentDebugKotlin` (retry loop) | work | attempts 1–3 FAILED: Maven Central HTTP 429 (kotlinx-coroutines-android, zxing core, …), then a compile error in my code (recursive type in an anonymous listener), fixed; later attempts BUILD SUCCESSFUL |
+| 3 | `scripts/generate-vectors.sh` | work | first run: `SELF-CHECK FAILED: current-build-pair` (the hand table still said 1.0); table updated to 1.1; regenerated, 25 negotiation cases |
+| 4 | `scripts/generate-swift-proto.sh` | work | generated 1 file (protoc libprotoc 36.2, swift-protobuf 1.42.1) |
+| 5 | `scripts/test-protocol.sh` | after the protocol changes | **exit 0**: vectors fresh; `:protocol` 585 + `:core` 12 tests, 0 failures; Swift 166 tests in 19 suites passed; differential 4017 checks, 0 failures |
+| 6 | `./gradlew :app:testDevelopmentDebugUnitTest --tests '*CommandRouterTest*'` | work | first run 41 tests, 2 failed (a test Ping without nonce; a test that did not advance to the router's next poll) — both test fixes; then 41/41, later 42/42 |
+| 7 | `swift test --filter CommandClientTests` | work | first builds: compile errors (enum not `Error`, `hasMore_p`, `UNRECOGNIZED`), fixed; 17/17, then 20/20 passed |
+| 8 | `zsh -n scripts/mac/sim-control-run.sh`; `bash -n` same; `python3 -I -m py_compile scripts/mac/sim-control-report.py` | `47051ba` | all exit 0 (zsh 5.9 installed with apt for the check) |
+| 9 | `sim-control-report.py` on synthetic logs (scratchpad) | `47051ba` | good run: exit 0, C0/S1/X1/X2/C3/C5 PASS, others NOT_RUN, E1 HOST_ONLY, privacy clean; broken run (stale command submitted, a number in a log line, `SC_TEST_LINE` set): exit 1, X2 FAIL, privacy 1 line |
+| 10 | **Final:** `./gradlew --max-workers=2 :protocol:test :core:test :app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug` | `e52b567` | exit 0, **BUILD SUCCESSFUL** in 2m 47s, 77 tasks (28 executed). JUnit XML: `:protocol` 585, `:core` 12, `:app` **161** (119 WS-T + 42 router), 0 failures, 0 errors, 0 skipped. APK `app-development-debug.apk` 38,563,121 B (without the Rust `.so`, as in WS-T). Lint: 0 errors, 8 warnings (the same 8 as WS-T reported; the one in a file I touched is the pre-existing `StaticFieldLeak` on `LinkTestController`) |
+| 11 | **Final:** `scripts/test-protocol.sh` | `e52b567` | **exit 0**: framing 39, envelope 114/120, negotiation 25, catalogue 229, mappers 23/28 up to date; Swift generated code up to date; Kotlin `:protocol` + `:core` 0 failures; **Swift 186 tests in 20 suites passed**; differential 4017 checks, 0 failures, 332/332 byte-identical (informational) |
+| 12 | **Final:** `swift test` in `apps/ios` (inside #11 and from the clean clone) | `e52b567` | 186 tests in 20 suites passed (166 earlier + 20 `CommandClientTests`) |
+| 13 | `git clone . <scratch>/mclone && scripts/mutation-smoke.sh --json /tmp/mut.json` | `e52b567` | exit 1: Swift baseline FAILED in the worktree (fresh Swift scratch directory, while my Gradle build ran in parallel); not investigated further at that point |
+| 14 | same, rerun (scratch now populated) | `e52b567` | exit 0, 68/68 "caught" — but **R3 was invalid**: its text contained `\|\|`, which splits on the script's `\|` field separator, so the shell ran `!authenticated` as the suite and "caught" meant nothing. R3 fixed in `2d00f4f` (target `this.authenticated = authenticated`) |
+| 15 | fresh clone at `2d00f4f`, `scripts/mutation-smoke.sh --json /tmp/mut.json` | `2d00f4f` | exit 1: Swift baseline FAILED again on the fresh scratch. A standalone `swift test` on a fresh scratch then passed (186 tests), so the cause is not the code; Gradle/Kotlin daemons held ~5 GB at the time (memory pressure suspected, **not proven**). Daemons stopped (`./gradlew --stop`) |
+| 16 | **Final:** same clone and command | `2d00f4f` | **exit 0**: baseline kotlin/swift/vector/app suites pass; **68/68 mutations caught**, all reverted (60 existing + R1–R6 router freshness/authorization/epochs + C1–C2 client no-resend); main working tree unchanged: true |
+
+Commits after `2d00f4f` change only this record, so #10–#12 (run at `e52b567`, whose code equals `2d00f4f` except the
+R3 line of `mutation-smoke.sh`) and #16 apply to the pushed code.
+
+## 4. Not run, and why
+- Anything on a phone: no Mac, no phones, no SIM in this workstream (D15). SIM-CONTROL-1 is for the coordinator with
+  the owner and a consenting participant. Host tests and fakes are **not** device evidence.
+- The iOS app target (`App/`: `LinkSessionModel` changes, `CommandDevView`): Xcode only; not compiled here. Risk: a
+  compile error the Mac build will show (kept small on purpose).
+- Observed, not resolved: `mutation-smoke.sh`'s Swift baseline failed twice on a fresh Swift scratch directory in a
+  fresh clone (§3 #13, #15) and passed once the scratch existed and the JVM daemons were stopped. On the Mac this may
+  not occur; if it does, run it twice or warm the scratch with one `swift test` first.
+- `scripts/build-ios.sh`, `scripts/test-secure-session.sh` (no change to the secure session), any `scripts/mac/*` run.
+- The emergency case E1 on a phone: never (no safe synthetic number); host tests only.
+
+## 4a. Round 2: merge of `main` and session renewal (coordinator note, 2026-12-04)
+
+- **Merge:** `origin/main` at `158231c` (session renewal D19 item 4, WS-L L2CAP, per-handshake key reads) merged as
+  `2e69251` (merge commit, no rebase, no force-push). One conflict, `scripts/mutation-smoke.sh`: kept main's entries and
+  its `gen_stream_framing_vectors.py` vector check, added `app_suite`, and **renumbered WS-C's entries** R1–R6 →
+  **K35–K40**, C1–C2 → **S38–S39** (main ends at K34/S37/P9). New: **S40, S41**.
+- **Session renewal (D19 item 4):** `CommandClient.inUse` = live calls (until ENDED or session loss) + commands of the
+  current session still waiting for their result within their own final deadline (SMS until its delivery report).
+  `LinkSessionModel`'s renewal policy renews only when `operationsInUse == 0 && commands.inUse == 0`. Being derived
+  from the model, every path releases it (result, error, deadline, session loss); nothing calls `endUse()` by hand.
+  `sessionEnded()` now also clears the live-call list (the gateway sends a fresh snapshot after READY).
+  IMPLEMENTED, AUTOMATED_TEST_VERIFIED: four host tests in `LinkDriverTests.swift` on the real driver pair
+  (`aPendingCommandDefersRenewalUntilItsResult`, `aCommandWithoutAnswerReleasesTheSessionAtItsDeadline` — also checks
+  the SMS is not resent —, `anActiveCallDefersRenewalForTheWholeCall`, `aLostSessionReleasesItsUses`);
+  `SimCompanionProtocolTests` now also depends on `SimCompanionCommands`. The gateway is not given a renewal policy
+  (main's design: only the companion renews), so the router needed no change.
+- **Keys:** WS-C holds no private key. The only key it touches is the pinned companion's **public** key
+  (`keyring.pinnedPeer`, read in `CommandHost.authorization`) to compute the SHA-256 stored with the epoch.
+- **No real SMS, call or SIM** was used: host tests with synthetic data only.
+
+| # | Command | Tree | Result |
+|---|---|---|---|
+| 17 | `git fetch origin main && git merge --no-edit origin/main` | `5b35c83` + `158231c` | CONFLICT in `scripts/mutation-smoke.sh` only; resolved as above → `2e69251` |
+| 18 | `swift build --build-tests` | work | first: compile error in my new test (`#expect` with a non-escaping closure); fixed |
+| 19 | `swift test` (apps/ios) | `97b8594` | **209 tests in 24 suites passed** |
+| 20 | `scripts/test-protocol.sh` | `97b8594` | **exit 0**: vectors fresh, Kotlin 0 failures, Swift 209 tests passed, differential 4017 checks, 0 failures |
+| 21 | `./gradlew --max-workers=2 :protocol:test :core:test :app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug` | `97b8594` | **exit 0**, BUILD SUCCESSFUL in 1m 38s: `:protocol` 666, `:core` 12, `:app` 162 tests, 0 failures, 0 errors; lint 0 errors, 8 warnings |
+| 22 | fresh clone at `97b8594`; Swift scratch warmed with `swift build --build-tests`; Gradle daemons stopped; `scripts/mutation-smoke.sh --json /tmp/mut.json` | `97b8594` | **exit 0**: baseline kotlin/swift/vector/app suites pass; **90/90 mutations caught**, all reverted (incl. WS-C K35–K40, S38–S41); main working tree unchanged: true |
+
+## 5. Open questions for the coordinator
+1. **Mac build of the iOS app**: `project.yml` gained the `SimCompanionCommands` product; please `xcodegen generate`
+   and build; `CommandDevView` and the `LinkSessionModel` hooks have not been compiled.
+2. **Capture of the gateway's command lines**: `capture-lt1.sh` keeps only `SCLinkTest`; `sim-control-run.sh` starts
+   its own `logcat -s SC-CMD:I SC-TEL:I` for the run. Fold that into `capture-lt1.sh` if preferred.
+3. **Journal deletion (spec §18)**: still no "delete local data" path. With epochs, the conservative rule is: a delete
+   of the journal must also revoke the epoch (`AuthorizationEpochs.revoke()`) and require a new pairing before
+   commands run again. Wire it when the delete action exists.
+4. **`request_delivery_report` in the intent** (§2.6): add it to WS-T's SMS fingerprint (a one-line change in
+   `SmsSendExecutor`, outside WS-C's files) or drop it from MESSAGES.md §6. Until then the same id with only that flag
+   changed is a duplicate, not a conflict.
+5. **`CallState.emergency`**: WS-T's `CallSnapshot` has no emergency flag; the router always sends false. A
+   native emergency call on the gateway would show its actions to the companion. Add the flag (Telecom
+   `Call.Details.hasProperty(PROPERTY_EMERGENCY_CALLBACK_MODE)` / `isEmergencyNumber` on the handle) in WS-T.
+6. **Call-log history**: an empty call-log cursor returns only the newest page (§2.6); full history needs an
+   oldest-first reader and the history-sync consent decision (WS-T Q10).
+7. **Horizon and ttl values** (30 s, 2 s tolerance, client ttl 10 s, client deadlines) are PROPOSED; tune with
+   SIM-CONTROL-1 data (radio latency, background delays).
+8. **USSD consent** (WS-T Q5): `features` never lists USSD while `TelephonyGraph.ussdConsent` is false; the router
+   answers `CONSENT_REQUIRED` (new code 21).
+9. **ADR**: the epoch design (§2.3) and the freshness model (§2.2) may deserve an ADR or a section in ENVELOPE.md §9.
+
+### Proposed text for PRIVACY_DATA_MAP.md (coordinator applies)
+> **Gateway, SharedPreferences `commands`** (no backup, no device transfer: `data_extraction_rules.xml`): the current
+> authorization epoch (random 16 bytes) with the SHA-256 of the pinned companion's public key; per epoch, opaque SIM
+> references (12 random bytes ↔ Android subscription id) and the event sequence number. No phone number, message text,
+> contact, call content or key. Deleted with the app's data; a new pairing starts a new epoch and new references.
+> **Gateway, memory only:** call references (random ↔ Telecom call id), the list of operations followed for updates
+> (ids and revisions). **iPhone, memory only (this build):** the command client's operations (kind, intent incl. the
+> number and text the user typed, state), call states, recent received messages (≤ 20) and USSD answers; lost when the
+> app ends; never logged. A persistent `OperationStore` is not implemented yet.
+> **Logs:** `SC-CMD` (gateway) and `LK1 CMD` (iPhone) lines carry operation-id prefixes, kinds, states, revisions,
+> reasons and counts only.
+
+### Proposed text for THREAT_MODEL.md (coordinator applies)
+> **T5 (command abuse):** the gateway's router runs a command only on an authenticated session of the stored pairing
+> (re-checked per command), refuses commands older than the 30 s horizon on the session clock (journaled, so a copy
+> cannot run later), refuses an operation id known from another pairing (PEER_UNPAIRED) or another intent/kind
+> (OPERATION_CONFLICT), and never executes `sms_modify` without the SMS role. The companion never resends. Residual:
+> a compromised paired iPhone can send fresh commands within its pairing (out of scope of the link; mitigated by the
+> gateway's own checks of role, permission, SIM, emergency number and USSD consent at execution time).

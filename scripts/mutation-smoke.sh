@@ -21,6 +21,13 @@ git -C "$ROOT" worktree add --detach "$WT" "$head" >/dev/null 2>&1
 SWIFT_SCRATCH="$ROOT/build/mutation/swift-scratch"   # outside the worktree, reused between runs
 kotlin_suite() { ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test >/dev/null 2>&1 ); }
 swift_suite()  { ( cd "$WT/apps/ios" && "$SW" test --scratch-path "$SWIFT_SCRATCH" >/dev/null 2>&1 ); }
+# The gateway router's JVM tests (WS-C) need the Android SDK (`:app`); without it the K35-K40 entries are BLOCKED.
+SDK=$(android_sdk_dir || true)
+app_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*CommandRouterTest*' >/dev/null 2>&1 )
+}
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 
 # id | file | exact text | replacement | suite
@@ -145,17 +152,33 @@ MUTATIONS=(
   # ... or the channel prologue does not bind the offer id (a channel to a stale offer would authenticate).
   "K34|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/ChannelPrologue.kt|controlSessionId + offerId + byteArrayOf(purpose.toByte())|controlSessionId + ByteArray(16) + byteArrayOf(purpose.toByte())|kotlin_suite"
   "S37|apps/ios/Sources/SimCompanionProtocol/ChannelPrologue.swift|+ controlSessionId + offerId + [UInt8(purpose)]|+ controlSessionId + [UInt8](repeating: 0, count: 16) + [UInt8(purpose)]|swift_suite"
+  # WS-C gateway command router (gateway/command): freshness on the session clock ...
+  "K35|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|return nowSessionMs <= sentSessionMs + ttl + toleranceMs|return true|app_suite"
+  "K36|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|if (sentSessionMs > nowSessionMs + toleranceMs) return false||app_suite"
+  # ... authorization: commands without an authenticated session, without a pairing, or in the old epoch ...
+  "K37|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|this.authenticated = authenticated|this.authenticated = true|app_suite"
+  "K38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|epochs.revoke()|return epochs.current(\"no-pairing\")|app_suite"
+  "K39|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|pairingConfirmedPending = true|pairingConfirmedPending = false|app_suite"
+  "K40|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|(it.key.peerId != ctx.peerId |(false |app_suite"
+  # WS-C iPhone client: an operation is never sent again by itself (after a deadline, after a reconnect).
+  "S38|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|operations[id]?.phase = .noAnswer|operations[id]?.phase = .noAnswer; if let b = bodies[id] { _ = send?({ e in e.operationID = id; e.body = b.body }) }|swift_suite"
+  "S39|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|if connected { needsSync = [.sms, .callLog, .contacts] }|if connected { needsSync = [.sms, .callLog, .contacts]; for id in order { if let b = bodies[id] { _ = send { e in e.operationID = id; e.body = b.body } } } }|swift_suite"
+  # WS-C: the client's use of the session (renewal must wait for pending commands and live calls).
+  "S40|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|return calls.count + ops|return ops|swift_suite"
+  "S41|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|case .sending, .accepted, .submitted, .sentReported: return true|case .sending: return true|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check; do
+for s in kotlin_suite swift_suite vector_check app_suite; do
+  if [[ $s == app_suite && -z "$SDK" ]]; then say "   app_suite: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
 
 results=()
 status=0
+blocked_any=false
 for m in "${MUTATIONS[@]}"; do
   IFS='|' read -r id file from to suite <<<"$m"
   n=$(grep -cF -- "$from" "$WT/$file" || true)
@@ -168,6 +191,12 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
+  if [[ $suite == app_suite && -z "$SDK" ]]; then
+    git -C "$WT" checkout -q -- "$file"
+    say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
+    results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")
+    continue
+  fi
   if $suite; then caught=false; status=$EXIT_FAIL; else caught=true; fi
   git -C "$WT" checkout -q -- "$file"
   if [[ -z "$(git -C "$WT" status --porcelain=v1 --untracked-files=no)" ]]; then reverted=true; else reverted=false; status=$EXIT_FAIL; fi
@@ -184,4 +213,5 @@ main_untouched=$([[ "$before" == "$after" ]] && echo true || echo false)
 } | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin), indent=1))' > "$OUT"
 say "main working tree unchanged: $main_untouched"
 say "result: $OUT"
+[[ $status == 0 && $blocked_any == true ]] && status=$EXIT_BLOCKED
 exit $status

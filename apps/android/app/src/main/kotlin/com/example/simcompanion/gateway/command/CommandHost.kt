@@ -1,0 +1,84 @@
+package com.example.simcompanion.gateway.command
+
+import android.content.Context
+import android.os.SystemClock
+import com.example.simcompanion.gateway.pairing.GatewayPairing
+import com.example.simcompanion.gateway.telephony.TelephonyGraph
+import com.example.simcompanion.gateway.telephony.calllog.CallLogEntry
+import com.example.simcompanion.gateway.telephony.common.PrefsKeyValueStore
+import com.example.simcompanion.gateway.telephony.contacts.ContactRecord
+import com.example.simcompanion.gateway.telephony.device.DeviceStatus
+import com.example.simcompanion.gateway.telephony.sms.SmsMessage
+import com.example.simcompanion.gateway.telephony.telephonyGraph
+import com.example.simcompanion.protocol.PairingState
+import java.security.SecureRandom
+
+/**
+ * Builds the one [CommandRouter] of the process over the telephony graph (WS-T) and the gateway's pairing. Only the
+ * stored pairing's sessions get it (LinkTestController passes it only when the session authenticates with the
+ * pairing's keyring); debug fixture keys and unauthenticated sessions never do.
+ *
+ * Local data (spec §18): SharedPreferences `commands` (epoch id + the pinned key's SHA-256, SIM references, event
+ * sequence) — no number, text or key. Backup and device transfer are excluded by `data_extraction_rules.xml`.
+ */
+object CommandHost {
+    @Volatile
+    private var router: CommandRouter? = null
+
+    fun router(context: Context, pairing: () -> GatewayPairing?): CommandRouter =
+        router ?: synchronized(this) { router ?: build(context.applicationContext, pairing).also { router = it } }
+
+    /** What the pairing says about the current session's authority (read on the link thread). */
+    fun authorization(p: GatewayPairing?): PairingAuthorization {
+        if (p == null) return PairingAuthorization.None
+        val peer = p.keyring.pinnedPeer
+        return when (p.ui.value.state) {
+            PairingState.PAIRED -> if (peer != null) PairingAuthorization.Authorized(sha256Hex(peer)) else PairingAuthorization.None
+            PairingState.PENDING_LOCAL_CONSENT -> if (peer != null) PairingAuthorization.Pending else PairingAuthorization.None
+            else -> PairingAuthorization.None
+        }
+    }
+
+    private fun build(app: Context, pairing: () -> GatewayPairing?): CommandRouter {
+        val g = app.telephonyGraph()
+        val store = PrefsKeyValueStore(app.getSharedPreferences("commands", Context.MODE_PRIVATE))
+        val rng = SecureRandom()
+        val bytes = { n: Int -> ByteArray(n).also(rng::nextBytes) }
+        val log = AndroidCommandLog()
+        return CommandRouter(
+            calls = g.callCommands, registry = g.callRegistry, missed = g.missedCalls, sms = g.smsSender, ussd = g.ussd,
+            journal = g.journal, access = g.access, data = AndroidGatewayData(g),
+            authorization = { authorization(pairing()) },
+            epochs = AuthorizationEpochs(store, { bytes(16) }, log),
+            simRefs = SimRefs(store, bytes), callRefs = CallRefs(bytes), events = EventSequence(store),
+            monotonicMs = SystemClock::elapsedRealtime, wallMs = System::currentTimeMillis,
+            scheduler = g.scheduler, log = log,
+        )
+    }
+}
+
+/** [GatewayData] over the WS-T readers and observers. */
+class AndroidGatewayData(private val g: TelephonyGraph) : GatewayData {
+    override fun deviceStatus(): DeviceStatus? = runCatching { g.deviceStatus.snapshot() }.getOrNull()
+    override fun smsAfter(afterId: Long, limit: Int): List<SmsMessage> = g.smsReader.after(afterId.coerceAtLeast(0), limit)
+    override fun smsIds(): List<Long>? = g.smsReader.allIds()
+    override fun callLogAfter(afterId: Long, limit: Int): List<CallLogEntry> = g.callLog.since(afterId.coerceAtLeast(0), limit)
+    override fun callLogIds(): List<Long>? = g.callLog.allIds()
+    override fun contacts(): List<ContactRecord> = g.contacts.all()
+    override fun ussdConsent(): Boolean = g.ussdConsent
+
+    override fun subscribe(sink: GatewayData.Sink) {
+        g.smsObserver.onNew = sink::onSms
+        runCatching { g.smsObserver.start() }
+        runCatching { g.smsObserver.poll() } // what arrived while no session was up (the cursor did not move)
+        runCatching { g.callLog.observe({ sink.onCallLogChanged() }) }
+        g.deviceStatus.onChange = sink::onDeviceStatusChanged
+    }
+
+    override fun unsubscribe() {
+        g.smsObserver.onNew = null
+        runCatching { g.smsObserver.stop() }
+        runCatching { g.callLog.stop() }
+        g.deviceStatus.onChange = null
+    }
+}

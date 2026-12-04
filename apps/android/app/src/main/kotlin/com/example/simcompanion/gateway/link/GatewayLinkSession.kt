@@ -2,6 +2,7 @@ package com.example.simcompanion.gateway.link
 
 import android.os.Handler
 import android.os.SystemClock
+import com.example.simcompanion.gateway.command.SessionCommands
 import com.example.simcompanion.protocol.CapabilityReports
 import com.example.simcompanion.protocol.DevelopmentNoAuthentication
 import com.example.simcompanion.protocol.LinkAuthenticator
@@ -34,7 +35,8 @@ class HandlerLinkClock(private val handler: Handler) : LinkClock {
  * [authenticator] is either the B02 spike's Noise handshake over debug fixture keys
  * (NoiseLinkAuthenticator, ADR-0005 candidate A, PROPOSED) or [DevelopmentNoAuthentication], which
  * is NOT authentication: the driver then says the session is unauthenticated. The session exchanges only protocol control
- * messages (Hello, Capabilities, Ready, Ping/Pong, Close); no SMS, call or personal data exists in it.
+ * messages (Hello, Capabilities, Ready, Ping/Pong, Close); catalogue bodies go to [commands] (WS-C), which exists only for
+ * the stored pairing's authenticated sessions.
  *
  * Runs entirely on [handler]'s thread, like [GattServerTransport]. Each central subscription gets
  * its own [ConnectionUnits], so the driver can tell a superseded connection's callbacks apart.
@@ -46,6 +48,11 @@ class GatewayLinkSession(
     capabilities: () -> List<CapabilityReport>,
     private val events: Events,
     authenticator: LinkAuthenticator = DevelopmentNoAuthentication,
+    /**
+     * The command router (WS-C, gateway/command): given only for sessions that authenticate with the stored pairing's
+     * keyring; it also checks the authenticated flag and the pairing itself before running anything.
+     */
+    private val commands: SessionCommands? = null,
 ) {
     interface Events {
         fun onStatus(state: LinkState, indication: LinkIndication?)
@@ -81,14 +88,24 @@ class GatewayLinkSession(
         },
         restartDiscoveryWhenIdle = true,
         listener = object : LinkDriver.Listener {
-            override fun onStatus(state: LinkState, indication: LinkIndication?) = events.onStatus(state, indication)
+            override fun onStatus(state: LinkState, indication: LinkIndication?) {
+                commands?.onLinkState(state)
+                events.onStatus(state, indication)
+            }
             override fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {
                 events.onLine("LK1 peer capabilities ${CapabilityReports.summary(peerCapabilities)}: ${LocalCapabilityReports.describe(peerCapabilities)}")
                 events.onReady(agreed.major, agreed.minor, agreed.sendMaxRecordBytes, authenticated)
+                commands?.onReady(agreed.minor.toInt(), agreed.sendMaxRecordBytes.toLong(), authenticated)
             }
-            override fun onEnvelope(envelope: Envelope) = events.onLine("LK1 envelope ${envelope.bodyCase} seq=${envelope.sequence}")
+            override fun onEnvelope(envelope: Envelope) {
+                if (commands?.onEnvelope(envelope) == true) return
+                events.onLine("LK1 envelope ${envelope.bodyCase} seq=${envelope.sequence}")
+            }
             override fun onDiagnostic(line: String) = events.onLine("LK1 $line")
-            override fun onPairingConfirmed(code: String) = events.onPairingConfirmed(code)
+            override fun onPairingConfirmed(code: String) {
+                commands?.onPairingConfirmed()
+                events.onPairingConfirmed(code)
+            }
         },
     )
 
@@ -96,6 +113,7 @@ class GatewayLinkSession(
 
     init {
         server.onReceive { unit -> current?.deliver(unit) }
+        commands?.attach({ task -> handler.post(task) }, { channel, fill -> driver.send(channel, fill) })
     }
 
     fun start() = driver.start()

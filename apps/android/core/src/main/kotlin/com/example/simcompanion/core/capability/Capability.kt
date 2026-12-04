@@ -28,6 +28,11 @@ enum class CapabilityId {
     LOCAL_WIFI,
     BLE_AUDIO_TRANSPORT,
     WIFI_AWARE,
+    // Protocol minor 1 (WS-C): catalogue families without a 1.0 id. Same order as the wire enum (24..27).
+    CONTACTS_READ,
+    CALL_LOG_READ,
+    USSD,
+    L2CAP_CHANNEL,
 }
 
 /**

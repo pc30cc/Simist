@@ -255,7 +255,9 @@ class LinkDriverTest {
         )
         val agreed = w.coRec.ready!!
         assertEquals(1u, agreed.major)
-        assertEquals(0u, agreed.minor)
+        // Both builds advertise minor 1 (the catalogue, MESSAGES.md; WS-C wired both apps).
+        assertEquals(1u, agreed.minor)
+        assertEquals(ProtocolVersion.MINOR.toUInt(), agreed.minor)
         assertEquals(ProtocolLimits.MAX_RECORD_BYTES.toUInt(), agreed.sendMaxRecordBytes)
         assertEquals(w.gwCaps, w.coRec.peerCapabilities, "the companion received the gateway's capabilities")
         assertEquals(false, w.coRec.authenticated, "DevelopmentNoAuthentication is never an authenticated session")

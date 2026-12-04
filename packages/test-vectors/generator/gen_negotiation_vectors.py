@@ -113,7 +113,7 @@ def build_cases() -> list[tuple[str, str, dict, dict]]:
 
 # Hand-written expectations (independent of `negotiate`): (result, major|reason, minor).
 EXPECT = {
-    "current-build-pair": ("AGREED", 1, 0),
+    "current-build-pair": ("AGREED", 1, 1),
     "same-major-minor-skew-peer-newer": ("AGREED", 1, 0),
     "same-major-minor-skew-local-newer": ("AGREED", 1, 2),
     "newer-local-range-includes-old-major": ("AGREED", 1, 4),
