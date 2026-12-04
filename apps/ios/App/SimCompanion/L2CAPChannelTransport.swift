@@ -3,13 +3,13 @@ import Foundation
 import SimCompanionProtocol
 import SimCompanionSecure
 
-// The companion's side of an L2CAP CoC channel (ADR-0008 PROPOSED; LINK.md 5.3 and 6). NOT WIRED: nothing in the app
-// creates it yet, and it has never run on a phone. It cannot be compiled on Linux; the coordinator compiles it on the
-// Mac. It moves bytes only: LS1 framing (StreamDeframer / StreamFraming), no cryptography; the channel's Noise session
-// is ChannelAuthenticator's (SimCompanionProtocol) over `PinnedChannelKeyring` below.
-//
-// Wiring (coordinator): the peripheral's delegate (BLECentralTransport) forwards
-// `peripheral(_:didOpen:error:)` to `channelOpened(_:error:)`; the offer comes from `L2capOfferCheck.take`.
+// The companion's side of an L2CAP CoC channel (ADR-0008 PROPOSED; LINK.md 5.3 and 6): the `ChannelStream` of
+// L2capCompanionChannels (SimCompanionProtocol), which owns the offer check, the channel handshake, the bind and every
+// decision. It cannot be compiled on Linux (CI and the Mac compile it); it has never run on a phone. It moves bytes
+// only: LS1 framing (StreamDeframer / StreamFraming), no cryptography. Wired by WS-W: BLECentralTransport forwards
+// `peripheral(_:didOpen:error:)` to `CentralL2capConnector` (Link/L2capLink.swift), which wraps the opened channel here.
+// The channel keyring is `ControlChannelKeyring` over the session's Noise keyring; `PinnedChannelKeyring` below is an
+// alternative over a raw key source (kept, unused).
 
 /// KK handshakes for channels with this side's static key and the gateway key pinned by the pairing (a channel-only
 /// keyring). `localPrivateKey` reads the static private key for one channel handshake (DECISIONS D19 item 4); that
@@ -35,16 +35,7 @@ final class PinnedChannelKeyring: ChannelKeyring {
 
 /// One L2CAP channel's byte streams, on the Bluetooth queue (the central manager's queue). Every call and every
 /// callback runs on that queue.
-final class L2CAPChannelTransport: NSObject, StreamDelegate {
-    enum Event {
-        /// The channel is open; the channel handshake can start.
-        case opened
-        /// One LS1 record (a handshake message before `handshakeFinished()`, then one sealed record).
-        case record([UInt8])
-        /// The channel ended: `nil` for a clean end of the stream, else why. Sent once.
-        case closed(String?)
-    }
-
+final class L2CAPChannelTransport: NSObject, StreamDelegate, ChannelStream {
     private let queue: DispatchQueue
     private let deframer = StreamDeframer()
     private var sendQueue: BoundedUnitQueue
@@ -54,7 +45,8 @@ final class L2CAPChannelTransport: NSObject, StreamDelegate {
     private var written = 0
     private var finished = false
     private let readBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 4096)
-    var onEvent: ((Event) -> Void)?
+    private var onRecord: (([UInt8]) -> Void)?
+    private var onClosed: ((String?) -> Void)?
 
     /// `queue` must be the queue the CBCentralManager delivers on. The send queue holds at most `maxFrames` frames and
     /// `maxBytes` bytes; beyond that `send` fails and the channel closes (bounded, never buffers without limit).
@@ -65,18 +57,19 @@ final class L2CAPChannelTransport: NSObject, StreamDelegate {
 
     deinit { readBuffer.deallocate() }
 
-    /// Opens the channel of an offer taken from `L2capOfferCheck` on the peripheral of the authenticated control link.
-    func open(on peripheral: CBPeripheral, offer: ReceivedOffer) {
+    /// Holds `channel` (CoreBluetooth closes a channel whose object is released). Called by the connector with the
+    /// channel `peripheral(_:didOpen:error:)` delivered; the streams open in `start`.
+    func attach(_ channel: CBL2CAPChannel) {
         dispatchPrecondition(condition: .onQueue(queue))
-        peripheral.openL2CAPChannel(CBL2CAPPSM(offer.psm))
+        self.channel = channel
     }
 
-    /// Forwarded from `peripheral(_:didOpen:error:)`.
-    func channelOpened(_ channel: CBL2CAPChannel?, error: Error?) {
+    /// Starts the streams on the Bluetooth queue: `onRecord` for each LS1 record, `onClosed` once.
+    func start(onRecord: @escaping ([UInt8]) -> Void, onClosed: @escaping (String?) -> Void) {
         dispatchPrecondition(condition: .onQueue(queue))
-        guard !finished else { return }
-        guard let channel, error == nil else { return finish("open failed: \(error.map { "\($0)" } ?? "no channel")") }
-        self.channel = channel
+        self.onRecord = onRecord
+        self.onClosed = onClosed
+        guard !finished, let channel else { return finish("no channel") }
         for s in [channel.inputStream as Stream, channel.outputStream as Stream] {
             s.delegate = self
         }
@@ -84,8 +77,10 @@ final class L2CAPChannelTransport: NSObject, StreamDelegate {
         CFWriteStreamSetDispatchQueue(channel.outputStream as CFWriteStream, queue)
         channel.inputStream.open()
         channel.outputStream.open()
-        onEvent?(.opened)
     }
+
+    /// Diagnostics: CoreBluetooth does not show the LE CoC MTU; the PSM only.
+    func describe() -> String? { channel.map { "psm=\($0.psm)" } }
 
     /// The channel handshake finished: LS1 accepts records up to max_record_bytes from now on (both directions).
     func handshakeFinished() { deframer.handshakeFinished() }
@@ -105,7 +100,7 @@ final class L2CAPChannelTransport: NSObject, StreamDelegate {
         return true
     }
 
-    /// Closes both streams; no event follows.
+    /// Closes both streams; no callback follows.
     func close() {
         dispatchPrecondition(condition: .onQueue(queue))
         finished = true
@@ -129,7 +124,7 @@ final class L2CAPChannelTransport: NSObject, StreamDelegate {
             if n < 0 { return finish("read failed") }
             if n == 0 { return finish(deframer.end().map { "stream ended: \($0.rawValue)" }) }
             let chunk = Array(UnsafeBufferPointer(start: readBuffer, count: n))
-            if let e = deframer.feed(chunk, onRecord: { [weak self] in self?.onEvent?(.record($0)) }) {
+            if let e = deframer.feed(chunk, onRecord: { [weak self] in self?.onRecord?($0) }) {
                 return finish("LS1 \(e.rawValue)")
             }
         }
@@ -159,7 +154,7 @@ final class L2CAPChannelTransport: NSObject, StreamDelegate {
         guard !finished else { return }
         finished = true
         teardown()
-        onEvent?(.closed(reason))
+        onClosed?(reason)
     }
 
     private func teardown() {

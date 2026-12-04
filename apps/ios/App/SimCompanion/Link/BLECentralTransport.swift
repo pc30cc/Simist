@@ -51,6 +51,9 @@ final class BLECentralTransport: NSObject, UnitTransport {
 
     var onPhase: ((Phase, String?) -> Void)?
     var onDiscoveryInfo: (([UInt8]) -> Void)?
+    /// L2CAP channels (ADR-0008; WS-W): `peripheral(_:didOpen:error:)` of this link's peripheral, forwarded as is.
+    /// The GATT link does not use or wait for it.
+    var onL2CAPChannel: ((CBL2CAPChannel?, Error?) -> Void)?
 
     private(set) var phase: Phase = .idle
     private var central: CBCentralManager?
@@ -106,6 +109,14 @@ final class BLECentralTransport: NSObject, UnitTransport {
     }
 
     func onReceive(_ handler: @escaping ([UInt8]) -> Void) { receive = handler }
+
+    /// Opens an L2CAP channel to `psm` on the connected gateway (ADR-0008); the result arrives through
+    /// `onL2CAPChannel`. False when the GATT link is not ready. The PSM comes only from an authenticated offer.
+    func openL2CAPChannel(psm: Int) -> Bool {
+        guard phase == .ready, closeFlush == nil, let p = peripheral, let v = UInt16(exactly: psm) else { return false }
+        p.openL2CAPChannel(CBL2CAPPSM(v))
+        return true
+    }
 
     /// Ends the link after the queued units have reached the gateway (see "Closing" above). Idempotent.
     func close() {
@@ -271,5 +282,10 @@ extension BLECentralTransport: CBPeripheralDelegate {
 
     func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
         pump()
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didOpen channel: CBL2CAPChannel?, error: Error?) {
+        guard peripheral == self.peripheral else { return }
+        onL2CAPChannel?(channel, error)
     }
 }
