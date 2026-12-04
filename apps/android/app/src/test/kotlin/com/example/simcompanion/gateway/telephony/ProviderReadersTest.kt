@@ -1,0 +1,325 @@
+// Adapted from Tether 1.3.3 (MIT, via 2tell-old b5998b5): android/app/src/test/java/app/twotell/data/SmsRepoTest.kt,
+// android/app/src/test/java/app/twotell/data/DeviceRepoTest.kt and android/app/src/test/java/app/twotell/data/ContactsRepoTest.kt
+package com.example.simcompanion.gateway.telephony
+
+import android.content.ContentProvider
+import android.content.ContentResolver
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.provider.CallLog
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.Telephony
+import com.example.simcompanion.gateway.telephony.calllog.CallLogReader
+import com.example.simcompanion.gateway.telephony.calllog.CallLogType
+import com.example.simcompanion.gateway.telephony.common.Refusal
+import com.example.simcompanion.gateway.telephony.common.TelephonyRole
+import com.example.simcompanion.gateway.telephony.contacts.ContactPhone
+import com.example.simcompanion.gateway.telephony.contacts.ContactsReader
+import com.example.simcompanion.gateway.telephony.contacts.PhoneKind
+import com.example.simcompanion.gateway.telephony.sms.SmsBox
+import com.example.simcompanion.gateway.telephony.sms.SmsMessage
+import com.example.simcompanion.gateway.telephony.sms.SmsObserver
+import com.example.simcompanion.gateway.telephony.sms.SmsProviderReader
+import com.example.simcompanion.gateway.telephony.sms.SmsWriteResult
+import com.example.simcompanion.gateway.telephony.sms.SmsWriter
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/** An in-memory SQLite table behind a fake provider; [denyReads] emulates a revoked permission. */
+abstract class FakeTableProvider(private val table: String, private val schema: String) : ContentProvider() {
+    lateinit var db: SQLiteDatabase
+    var denyReads = false
+    /** The real SMS provider silently ignores writes from an app that is not the default SMS app. */
+    var ignoreWrites = false
+
+    override fun onCreate(): Boolean {
+        db = SQLiteDatabase.create(null)
+        db.execSQL("CREATE TABLE $table ($schema)")
+        return true
+    }
+
+    override fun query(uri: Uri, p: Array<String>?, sel: String?, args: Array<String>?, sort: String?): Cursor {
+        if (denyReads) throw SecurityException("permission denied (test)")
+        return db.query(table, p, sel, args, null, null, sort)
+    }
+
+    override fun query(uri: Uri, p: Array<String>?, q: Bundle?, c: CancellationSignal?): Cursor {
+        if (q == null) return query(uri, p, null, null, null)
+        if (denyReads) throw SecurityException("permission denied (test)")
+        val limit = if (q.containsKey(ContentResolver.QUERY_ARG_LIMIT)) q.getInt(ContentResolver.QUERY_ARG_LIMIT).toString() else null
+        return db.query(table, p, q.getString(ContentResolver.QUERY_ARG_SQL_SELECTION),
+            q.getStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS), null, null,
+            q.getString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER), limit)
+    }
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri = Uri.withAppendedPath(uri, db.insert(table, null, values).toString())
+    override fun update(uri: Uri, v: ContentValues?, sel: String?, args: Array<String>?): Int =
+        if (ignoreWrites) 0 else db.update(table, v, sel, args)
+    override fun delete(uri: Uri, sel: String?, args: Array<String>?): Int = if (ignoreWrites) 0 else db.delete(table, sel, args)
+    override fun getType(uri: Uri): String? = null
+}
+
+class FakeSmsProvider : FakeTableProvider("sms",
+    "_id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id INTEGER, address TEXT, body TEXT, date INTEGER, type INTEGER, read INTEGER, seen INTEGER, sub_id INTEGER")
+
+class FakeCallLogProvider : FakeTableProvider("calls",
+    "_id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT, name TEXT, date INTEGER, duration INTEGER, type INTEGER, subscription_id TEXT")
+
+/** `content://mms-sms/conversations/<thread>`: deletes the thread's rows in the SMS table, as the real provider does. */
+class FakeMmsSmsProvider : ContentProvider() {
+    var sms: FakeSmsProvider? = null
+    override fun onCreate() = true
+    override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<String>?) = 0
+    override fun delete(uri: Uri, s: String?, a: Array<String>?): Int {
+        val p = sms ?: return 0
+        if (p.ignoreWrites) return 0
+        return p.db.delete("sms", "thread_id = ?", arrayOf(uri.lastPathSegment!!))
+    }
+    override fun getType(uri: Uri): String? = null
+}
+
+@RunWith(RobolectricTestRunner::class)
+class SmsProviderTest {
+    private lateinit var sms: FakeSmsProvider
+    private lateinit var reader: SmsProviderReader
+    private val log = RecordingLog()
+    private val resolver get() = RuntimeEnvironment.getApplication().contentResolver
+
+    @Before fun setUp() {
+        sms = Robolectric.setupContentProvider(FakeSmsProvider::class.java, "sms")
+        Robolectric.setupContentProvider(FakeMmsSmsProvider::class.java, "mms-sms").sms = sms
+        reader = SmsProviderReader(resolver, log)
+    }
+
+    private fun row(addr: String, body: String, thread: Long, type: Int = Telephony.Sms.MESSAGE_TYPE_INBOX, read: Boolean = false,
+                    date: Long = 100, sub: Int? = Synthetic.SUB_A): Long = sms.db.insert("sms", null, ContentValues().apply {
+        put("thread_id", thread); put("address", addr); put("body", body); put("date", date); put("type", type)
+        put("read", if (read) 1 else 0); put("seen", 0); put("sub_id", sub)
+    })
+
+    @Test fun sinceReturnsNewestCappedChronologicallyAndIncrementalAscending() {
+        val a = row(Synthetic.NUMBER_A, "first", 1, date = 100)
+        val b = row(Synthetic.NUMBER_A, "second", 1, date = 200)
+        val c = row(Synthetic.NUMBER_B, "third", 2, date = 300, sub = Synthetic.SUB_B)
+        val full = reader.since(0, cap = 2)
+        assertEquals(listOf(b, c), full.map { it.providerId })
+        assertEquals(Synthetic.SUB_B, full[1].subscriptionId)
+        assertEquals(SmsBox.INBOX, full[1].box)
+        assertEquals(listOf(b, c), reader.since(a).map { it.providerId })
+        assertEquals(c, reader.maxId())
+        assertEquals(listOf(a, b, c), reader.allIds())
+    }
+
+    @Test fun aRevokedPermissionReadsAsEmptyOrUnknown() {
+        row(Synthetic.NUMBER_A, "x", 1)
+        sms.denyReads = true
+        assertTrue(reader.since(0).isEmpty())
+        assertNull("null, not empty: an empty list would mark everything read", reader.unreadIds())
+        assertNull(reader.allIds())
+        assertTrue(log.all.contains("PROVIDER_REFUSED"))
+    }
+
+    @Test fun theObserverReportsEachNewRowOnceAndOnlyToAConsumer() {
+        val store = MemoryKeyValueStore()
+        val old = row(Synthetic.NUMBER_A, "history", 1)
+        val observer = SmsObserver(reader, resolver, store, log)
+        val got = ArrayList<SmsMessage>()
+        assertEquals("no consumer: the cursor does not move", 0, observer.poll())
+        observer.onNew = { got += it }
+        observer.poll()
+        assertTrue("history at first start is not reported as new", got.isEmpty())
+        val n1 = row(Synthetic.NUMBER_B, "new one", 2)
+        observer.poll(); observer.poll()
+        assertEquals(listOf(n1), got.map { it.providerId })
+        // A restarted process continues from the stored cursor.
+        val n2 = row(Synthetic.NUMBER_B, "new two", 2)
+        val again = SmsObserver(reader, resolver, store, log).also { it.onNew = { m -> got += m } }
+        again.poll()
+        assertEquals(listOf(n1, n2), got.map { it.providerId })
+        assertTrue(old < n1)
+        assertFalse(log.all.contains("new one"))
+    }
+
+    @Test fun theObserverDoesNotSkipTheFirstRowOfAnEmptyProvider() {
+        val observer = SmsObserver(reader, resolver, MemoryKeyValueStore(), log)
+        val got = ArrayList<Long>()
+        observer.onNew = { got += it.providerId }
+        observer.poll() // cursor 0
+        val first = row(Synthetic.NUMBER_A, "first ever", 1)
+        observer.poll()
+        assertEquals(listOf(first), got)
+    }
+
+    @Test fun writesWithoutTheSmsRoleAreRefusedAndTouchNothing() {
+        val u = row(Synthetic.NUMBER_A, "unread", 1)
+        val writer = SmsWriter(resolver, reader, FakeAccess(roles = mutableSetOf()), log)
+        assertEquals(SmsWriteResult.Refused(Refusal.ROLE_NOT_HELD), writer.markRead(1, u))
+        assertEquals(SmsWriteResult.Refused(Refusal.ROLE_NOT_HELD), writer.delete(listOf(u), null))
+        assertEquals(listOf(u), reader.unreadIds())
+        assertEquals(listOf(u), reader.allIds())
+    }
+
+    @Test fun writesWithTheSmsRoleMarkReadAndDelete() {
+        val u1 = row(Synthetic.NUMBER_A, "in 1", 1)
+        val u2 = row(Synthetic.NUMBER_A, "in 2", 1)
+        row(Synthetic.NUMBER_A, "out", 1, type = Telephony.Sms.MESSAGE_TYPE_SENT)
+        val u3 = row(Synthetic.NUMBER_B, "other", 2)
+        val writer = SmsWriter(resolver, reader, FakeAccess(roles = mutableSetOf(TelephonyRole.SMS)), log)
+        assertEquals(SmsWriteResult.Done(listOf(u1)), writer.markRead(1, u1))
+        assertEquals(listOf(u3, u2), reader.unreadIds())
+        assertEquals(SmsWriteResult.Done(listOf(u3)), writer.delete(emptyList(), threadId = 2))
+        assertEquals(SmsWriteResult.Done(listOf(u1)), writer.delete(listOf(u1), null))
+        sms.ignoreWrites = true
+        assertEquals("the provider ignored the write", SmsWriteResult.ProviderRefused, writer.delete(listOf(u2), null))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+class CallLogReaderTest {
+    @Test fun sinceAndIdsWithSimMapping() {
+        val p = Robolectric.setupContentProvider(FakeCallLogProvider::class.java, CallLog.AUTHORITY)
+        fun row(num: String, type: Int, date: Long, account: String?) = p.db.insert("calls", null, ContentValues().apply {
+            put("number", num); put("name", null as String?); put("date", date); put("duration", 12); put("type", type)
+            put("subscription_id", account)
+        })
+        val c1 = row(Synthetic.NUMBER_A, CallLog.Calls.INCOMING_TYPE, 100, "acct-a")
+        val c2 = row(Synthetic.NUMBER_B, CallLog.Calls.MISSED_TYPE, 200, null)
+        val c3 = row(Synthetic.NUMBER_B, CallLog.Calls.REJECTED_TYPE, 300, "acct-b")
+        val log = RecordingLog()
+        val reader = CallLogReader(RuntimeEnvironment.getApplication().contentResolver,
+            { id -> when (id) { "acct-a" -> Synthetic.SUB_A; "acct-b" -> Synthetic.SUB_B; else -> null } }, log)
+        val newest = reader.since(0, cap = 2)
+        assertEquals(listOf(c2, c3), newest.map { it.providerId })
+        assertEquals(listOf(CallLogType.MISSED, CallLogType.REJECTED), newest.map { it.type })
+        assertEquals(Synthetic.SUB_B, newest[1].subscriptionId)
+        assertEquals(listOf(c2, c3), reader.since(c1).map { it.providerId })
+        assertEquals(Synthetic.SUB_A, reader.since(0).first().subscriptionId)
+        assertEquals(listOf(c1, c2, c3), reader.allIds())
+        p.denyReads = true
+        assertTrue(reader.since(0).isEmpty())
+        assertNull(reader.allIds())
+        assertFalse(log.all.contains("0000000"))
+    }
+}
+
+/** ContactsContract's data rows, raw contacts and phone lookup over one in-memory database. */
+class FakeContactsProvider : ContentProvider() {
+    lateinit var db: SQLiteDatabase
+    var denyReads = false
+
+    override fun onCreate(): Boolean {
+        db = SQLiteDatabase.create(null)
+        db.execSQL("CREATE TABLE data (_id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER, mimetype TEXT, display_name TEXT, data1 TEXT, data2 INTEGER, data3 TEXT, starred INTEGER)")
+        db.execSQL("CREATE TABLE raw_contacts (_id INTEGER PRIMARY KEY, version INTEGER, deleted INTEGER)")
+        return true
+    }
+
+    override fun query(uri: Uri, p: Array<String>?, sel: String?, args: Array<String>?, sort: String?): Cursor? {
+        if (denyReads) throw SecurityException("permission denied (test)")
+        return when (uri.pathSegments.firstOrNull()) {
+            "data" -> db.query("data", p?.map { if (it == "display_name") "display_name" else it }?.toTypedArray(), sel, args,
+                null, null, sort?.replace(" COLLATE LOCALIZED", ""))
+            "raw_contacts" -> db.query("raw_contacts", p, sel, args, null, null, sort)
+            "phone_lookup" -> db.rawQuery("SELECT display_name FROM data WHERE data1 = ? LIMIT 1", arrayOf(uri.lastPathSegment))
+            else -> null
+        }
+    }
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<String>?) = 0
+    override fun delete(uri: Uri, s: String?, a: Array<String>?) = 0
+    override fun getType(uri: Uri): String? = null
+}
+
+@RunWith(RobolectricTestRunner::class)
+class ContactsReaderTest {
+    @Test fun readsPhonesOncePerNumberAndAVersionThatChanges() {
+        val p = Robolectric.setupContentProvider(FakeContactsProvider::class.java, "com.android.contacts")
+        fun phone(contact: Long, name: String, number: String, type: Int, label: String? = null, starred: Int = 0) =
+            p.db.insert("data", null, ContentValues().apply {
+                put("contact_id", contact); put("mimetype", Phone.CONTENT_ITEM_TYPE); put("display_name", name)
+                put("data1", number); put("data2", type); put("data3", label); put("starred", starred)
+            })
+        phone(1, "Test Person B", Synthetic.NUMBER_B, Phone.TYPE_WORK)
+        phone(2, "Test Person A", Synthetic.NUMBER_A, Phone.TYPE_MOBILE, starred = 1)
+        phone(2, "Test Person A", "+1 000 000 0001", Phone.TYPE_HOME) // the same number written differently
+        phone(2, "Test Person A", "7000", Phone.TYPE_CUSTOM, "Studio")
+        p.db.insert("raw_contacts", null, ContentValues().apply { put("_id", 1); put("version", 1); put("deleted", 0) })
+        val reader = ContactsReader(RuntimeEnvironment.getApplication().contentResolver, RecordingLog())
+
+        val all = reader.all()
+        assertEquals(listOf("Test Person A", "Test Person B"), all.map { it.displayName })
+        assertEquals(listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null), ContactPhone("7000", PhoneKind.OTHER, "Studio")),
+            all[0].phones)
+        assertTrue(all[0].starred)
+        assertEquals("Test Person B", reader.nameFor(Synthetic.NUMBER_B))
+        assertNull(reader.nameFor("+10000000009"))
+
+        val v1 = reader.version()
+        p.db.execSQL("UPDATE raw_contacts SET version = 2 WHERE _id = 1")
+        val v2 = reader.version()
+        assertTrue(v1.isNotEmpty() && v1 != v2)
+        p.denyReads = true
+        assertEquals("", reader.version())
+        assertTrue(reader.all().isEmpty())
+        assertNull(reader.nameFor(Synthetic.NUMBER_A))
+    }
+}
+
+/** The merged manifest declares what the default-phone-app role and the SMS route need (resolved by Robolectric). */
+@RunWith(RobolectricTestRunner::class)
+class TelephonyManifestTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+
+    @Test fun inCallServiceIsProtectedAndProvidesTheUi() {
+        val s = app.packageManager.queryIntentServices(Intent("android.telecom.InCallService").setPackage(app.packageName),
+            PackageManager.GET_META_DATA).single().serviceInfo
+        assertEquals("android.permission.BIND_INCALL_SERVICE", s.permission)
+        assertTrue(s.metaData.getBoolean("android.telecom.IN_CALL_SERVICE_UI"))
+        assertFalse(s.metaData.getBoolean("android.telecom.IN_CALL_SERVICE_RINGING"))
+    }
+
+    @Test fun screeningServiceAndSmsReceiverAreProtected() {
+        val screening = app.packageManager.queryIntentServices(
+            Intent("android.telecom.CallScreeningService").setPackage(app.packageName), 0).single().serviceInfo
+        assertEquals("android.permission.BIND_SCREENING_SERVICE", screening.permission)
+        val sms = app.packageManager.queryBroadcastReceivers(
+            Intent("android.provider.Telephony.SMS_RECEIVED").setPackage(app.packageName), 0).single().activityInfo
+        assertEquals("android.permission.BROADCAST_SMS", sms.permission)
+    }
+
+    @Test fun theDialPadHandlesDialAndTelLinks() {
+        val dial = app.packageManager.queryIntentActivities(Intent(Intent.ACTION_DIAL).setPackage(app.packageName), 0)
+        assertEquals(1, dial.size)
+        val tel = app.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Synthetic.NUMBER_A)).setPackage(app.packageName), 0)
+        assertEquals(1, tel.size)
+    }
+
+    @Test fun noForbiddenPermissionIsDeclared() {
+        val declared = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions!!.toSet()
+        for (p in listOf("android.permission.WRITE_SECURE_SETTINGS", "android.permission.REQUEST_INSTALL_PACKAGES",
+            "android.permission.WRITE_SMS", "android.permission.WRITE_CALL_LOG", "android.permission.WRITE_CONTACTS",
+            "android.permission.BIND_ACCESSIBILITY_SERVICE", "android.permission.MANAGE_OWN_CALLS",
+            "android.permission.READ_PHONE_NUMBERS")) {
+            assertFalse(p, p in declared)
+        }
+        assertTrue("android.permission.SEND_SMS" in declared)
+    }
+}

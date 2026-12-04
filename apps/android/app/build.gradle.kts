@@ -1,6 +1,6 @@
 // Android gateway app — diagnostics shell (WP-A04) plus the development-only BLE link test (B03).
-// No pairing, SMS, telephony or audio code paths exist yet; capability rows report
-// NOT_IMPLEMENTED/UNAVAILABLE honestly.
+// Telephony adapters (WS-T, C01/C02) exist under gateway/telephony but are not wired to the link yet; no audio code
+// path exists. Capability rows report NOT_IMPLEMENTED/UNAVAILABLE honestly.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -60,6 +60,12 @@ android {
     // scripts/mac/build-secure-android.sh into build/rustJniLibs (never committed). Without it the app
     // still builds; the Noise debug fixture then reports the library as missing.
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("rustJniLibs").get().asFile)
+
+    // WS-T telephony adapters: JVM unit tests, Robolectric where the Android framework is needed (content providers,
+    // resources). Robolectric reads the merged manifest and resources.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -78,4 +84,14 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.zxing.core) // gateway pairing QR (ADR-0007); Apache-2.0
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // WS-T telephony tests. Pinned here rather than in the shared version catalogue (owned by the coordinator, see
+    // docs/workstreams/WS-T.md open questions). Test-only, never shipped.
+    testImplementation("junit:junit:4.13.2")             // EPL-1.0
+    // nativeruntime-dist-compat (the native SQLite/graphics bundle) is excluded: Maven Central refused it with HTTP 429
+    // "per-IP download limit" in the WS-T cloud session; the tests run Robolectric's LEGACY SQLite mode (sqlite4java)
+    // instead (src/test/resources/robolectric.properties). See docs/workstreams/WS-T.md.
+    testImplementation("org.robolectric:robolectric:4.18.1") { // MIT
+        exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
+    }
 }

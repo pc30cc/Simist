@@ -51,4 +51,47 @@
     <string name="pairing_verifying_hint">آیفون کد را اسکن کرد. در حال بررسی اتصال امن…</string>
     <string name="pairing_seconds_left">%1$d ثانیه مانده</string>
     <string name="pairing_qr_description">کد QR جفت‌سازی برای آیفون</string>
+    <!-- Telephony adapters (WS-T). -->
+    <string name="telephony_dialer_label">تلفن (توسعه)</string>
+    <string name="telephony_dialer_title">تلفن (نسخهٔ توسعه)</string>
+    <string name="telephony_dev_notice">صفحهٔ توسعه برای نقش برنامهٔ تلفن. عمداً ساده است و طراحی نهایی نیست. هیچ‌چیز این صفحه با سیم‌کارت آزمایش نشده است.</string>
+    <string name="telephony_role_dialer_held">این برنامه برنامهٔ پیش‌فرض تلفن است.</string>
+    <string name="telephony_role_dialer_not_held">این برنامه برنامهٔ پیش‌فرض تلفن نیست: تماس‌ها را نمی‌توان از آیفون پاسخ داد یا کنترل کرد.</string>
+    <string name="telephony_role_request">برنامهٔ پیش‌فرض تلفن شود</string>
+    <string name="telephony_permissions_grant">دادن مجوزهای تلفن و پیامک (کم: %1$d)</string>
+    <string name="telephony_permission_needed">برای برقراری تماس، مجوز تلفن لازم است.</string>
+    <string name="telephony_dialer_number_label">شماره</string>
+    <string name="telephony_dialer_call">تماس</string>
+    <string name="telephony_dial_failed">اندروید تماس را برقرار نکرد.</string>
+    <string name="telephony_sim_label">سیم‌کارت %1$d</string>
+    <string name="telephony_no_sim">سیم‌کارت فعالی نیست.</string>
+    <string name="telephony_in_call_title">تماس‌ها (نسخهٔ توسعه)</string>
+    <string name="telephony_no_calls">تماسی نیست.</string>
+    <string name="telephony_refused">انجام نشد: %1$s</string>
+    <string name="telephony_unknown_caller">تماس‌گیرندهٔ ناشناس</string>
+    <string name="telephony_direction_in">ورودی</string>
+    <string name="telephony_direction_out">خروجی</string>
+    <string name="telephony_state_ringing">در حال زنگ</string>
+    <string name="telephony_state_dialing">در حال شماره‌گیری</string>
+    <string name="telephony_state_connecting">در حال اتصال</string>
+    <string name="telephony_state_active">در تماس</string>
+    <string name="telephony_state_held">در انتظار</string>
+    <string name="telephony_state_ended">پایان یافت</string>
+    <string name="telephony_state_unknown">وضعیت نامشخص</string>
+    <string name="telephony_call_answer">پاسخ</string>
+    <string name="telephony_call_decline">رد</string>
+    <string name="telephony_call_end">پایان</string>
+    <string name="telephony_call_hold">نگه‌داشتن</string>
+    <string name="telephony_call_unhold">ادامه</string>
+    <string name="telephony_call_incoming">تماس ورودی</string>
+    <string name="telephony_call_ongoing">تماس در جریان</string>
+    <string name="telephony_channel_calls">تماس‌ها</string>
+    <string name="telephony_channel_missed">تماس‌های از دست رفته</string>
+    <string name="telephony_missed_one">تماس از دست رفته</string>
+    <string name="telephony_missed_many_text">برای دیدن آن‌ها برنامهٔ تلفن را باز کنید.</string>
+    <string name="telephony_missed_call_back">تماس دوباره</string>
+    <plurals name="telephony_missed_many">
+        <item quantity="one">%1$d تماس از دست رفته</item>
+        <item quantity="other">%1$d تماس از دست رفته</item>
+    </plurals>
 </resources>
