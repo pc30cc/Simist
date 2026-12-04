@@ -37,6 +37,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        # Portrait only: the app does not turn with the phone (owner, 2026-12-04).
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_CFBundleDisplayName: "SIM Companion (dev)"
         # Shown only when a later build actually starts Bluetooth use (diagnostics never prompts).
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bluetooth connects this iPhone to your paired Android phone nearby."
