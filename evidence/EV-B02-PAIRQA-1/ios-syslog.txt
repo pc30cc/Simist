@@ -1,0 +1,919 @@
+Dec  4 16:25:02.460297 [1475] <Notice>: LK1 pairing: no stored trust: new companion key
+Dec  4 16:25:02.460304 [1475] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:25:02.460315 [1475] <Notice>: LK1 pairing: unpair ignored in UNPAIRED
+Dec  4 16:25:02.460339 [1475] <Notice>: LK1 pairing: pairing QR rejected: BAD_PREFIX
+Dec  4 16:25:02.460347 [1475] <Notice>: LK1 start: development session, NOT authenticated
+Dec  4 16:25:02.460362 [1475] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 16:25:02.460370 [1475] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:25:02.460521 [1475] <Notice>: LK1 state DISCOVERING
+Dec  4 16:25:02.490863 [1475] <Notice>: LK1 BLE SCANNING
+Dec  4 16:25:02.570248 [1475] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:25:02.575020 [1475] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 16:25:02.575028 [1475] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:25:02.575035 [1475] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 16:25:02.575042 [1475] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575049 [1475] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575064 [1475] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575078 [1475] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575086 [1475] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575092 [1475] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575099 [1475] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575117 [1475] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575125 [1475] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575135 [1475] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575189 [1475] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575197 [1475] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575206 [1475] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:25:02.575214 [1475] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:25:02.575225 [1475] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:25:02.575306 [1475] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 16:25:02.575320 [1475] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:02.575328 [1475] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 16:25:02.575336 [1475] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 16:25:02.575343 [1475] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:25:02.575349 [1475] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 16:25:02.575356 [1475] <Notice>: DIAG1 rows=23
+Dec  4 16:25:02.618851 [1475] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:25:02.618871 [1475] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 16:25:02.618893 [1475] <Notice>: LK1 state CONNECTING
+Dec  4 16:25:03.219728 [1475] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:25:03.918068 [1475] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:25:04.097508 [1475] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:25:04.097909 [1475] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 16:25:04.098204 [1475] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:25:04.098248 [1475] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:25:04.098283 [1475] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:25:04.100060 [1475] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:25:09.332765 [1475] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:25:09.334575 [1475] <Notice>: LK1 reconnect attempt 1/6 in 484 ms
+Dec  4 16:25:09.334783 [1475] <Notice>: LK1 state RECONNECTING
+Dec  4 16:25:09.820700 [1475] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:25:09.852123 [1475] <Notice>: LK1 BLE SCANNING
+Dec  4 16:25:09.943328 [1475] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:25:10.582892 [1475] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:25:11.254977 [1475] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:25:11.431603 [1475] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:25:11.431816 [1475] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:25:11.431947 [1475] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:25:11.432015 [1475] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:25:11.432041 [1475] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:25:11.432953 [1475] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:25:16.661792 [1475] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:25:16.662762 [1475] <Notice>: LK1 reconnect attempt 2/6 in 1129 ms
+Dec  4 16:25:16.663097 [1475] <Notice>: LK1 state RECONNECTING
+Dec  4 16:25:17.836777 [1475] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:25:17.868871 [1475] <Notice>: LK1 BLE SCANNING
+Dec  4 16:25:17.961225 [1475] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:25:18.562307 [1475] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:25:19.292420 [1475] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:25:19.471846 [1475] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:25:19.472074 [1475] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:25:19.472257 [1475] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:25:19.472298 [1475] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:25:19.472319 [1475] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:25:19.472993 [1475] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:25:24.718977 [1475] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:25:24.719542 [1475] <Notice>: LK1 reconnect attempt 3/6 in 1671 ms
+Dec  4 16:25:24.720218 [1475] <Notice>: LK1 state RECONNECTING
+Dec  4 16:25:26.454930 [1475] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:25:26.485378 [1475] <Notice>: LK1 BLE SCANNING
+Dec  4 16:25:26.570761 [1475] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:25:27.157371 [1475] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:25:27.857937 [1475] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:25:28.036914 [1475] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:25:28.037273 [1475] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:25:28.037314 [1475] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:25:28.037433 [1475] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:25:28.037457 [1475] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:25:28.037882 [1475] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:25:33.281263 [1475] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:25:33.281984 [1475] <Notice>: LK1 reconnect attempt 4/6 in 3630 ms
+Dec  4 16:25:33.282553 [1475] <Notice>: LK1 state RECONNECTING
+Dec  4 16:25:37.083674 [1475] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:25:37.112920 [1475] <Notice>: LK1 BLE SCANNING
+Dec  4 16:25:37.176917 [1475] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:25:37.809761 [1475] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:25:38.478046 [1475] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:25:38.660123 [1475] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:25:38.660326 [1475] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:25:38.660426 [1475] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:25:38.660545 [1475] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:25:38.660597 [1475] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:25:38.661239 [1475] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:25:42.647151 [1475] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  4 16:25:42.647821 [1475] <Notice>: LK1 NEGOTIATING -> RECONNECTING on linkLost
+Dec  4 16:25:42.648018 [1475] <Notice>: LK1 reconnect attempt 5/6 in 9676 ms
+Dec  4 16:25:42.652357 [1475] <Notice>: LK1 state RECONNECTING
+Dec  4 16:25:50.391790 [1476] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:25:50.430397 [1476] <Notice>: LK1 start: development session, NOT authenticated
+Dec  4 16:25:50.430432 [1476] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 16:25:50.430454 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:25:50.430632 [1476] <Notice>: LK1 state DISCOVERING
+Dec  4 16:25:50.432984 [1476] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:25:50.504225 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:25:50.633351 [1476] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:25:50.634439 [1476] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 16:25:50.634455 [1476] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:25:50.634463 [1476] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 16:25:50.634471 [1476] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634482 [1476] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634490 [1476] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634498 [1476] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634506 [1476] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634514 [1476] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634522 [1476] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634529 [1476] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634537 [1476] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634548 [1476] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634556 [1476] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634564 [1476] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634571 [1476] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:25:50.634579 [1476] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:25:50.634587 [1476] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:25:50.634595 [1476] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 16:25:50.634602 [1476] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:25:50.634610 [1476] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 16:25:50.634617 [1476] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 16:25:50.634625 [1476] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:25:50.634632 [1476] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 16:25:50.634640 [1476] <Notice>: DIAG1 rows=23
+Dec  4 16:25:50.653071 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:25:50.653096 [1476] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 16:25:50.653113 [1476] <Notice>: LK1 state CONNECTING
+Dec  4 16:25:51.239091 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:25:51.918754 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:25:52.127658 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:25:52.128405 [1476] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 16:25:52.128495 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:25:52.128516 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:25:52.128534 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:25:52.129345 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:25:57.377552 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:25:57.378973 [1476] <Notice>: LK1 reconnect attempt 1/6 in 514 ms
+Dec  4 16:25:57.379513 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:25:57.895363 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:25:57.927922 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:25:58.025003 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:25:58.674060 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:25:59.342690 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:25:59.553995 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:25:59.554176 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:25:59.554237 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:25:59.554275 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:25:59.554290 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:25:59.554540 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:26:04.722002 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:26:04.723018 [1476] <Notice>: LK1 reconnect attempt 2/6 in 941 ms
+Dec  4 16:26:04.723120 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:26:05.693357 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:26:05.722881 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:26:05.890984 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:26:06.480168 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:26:07.126847 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:26:07.306226 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:26:07.306536 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:26:07.306598 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:26:07.306618 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:26:07.306628 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:26:07.306896 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:26:12.531878 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:26:12.532397 [1476] <Notice>: LK1 reconnect attempt 3/6 in 2371 ms
+Dec  4 16:26:12.532428 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:26:15.001218 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:26:15.030984 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:26:15.153916 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:26:15.756215 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:26:16.426331 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:26:16.605273 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:26:16.605631 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:26:16.605681 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:26:16.605795 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:26:16.605836 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:26:16.606384 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:26:21.813283 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:26:21.814449 [1476] <Notice>: LK1 reconnect attempt 4/6 in 4676 ms
+Dec  4 16:26:21.814519 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:26:26.686511 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:26:26.715774 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:26:26.774476 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:26:27.436824 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:26:28.111145 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:26:28.289812 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:26:28.290100 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:26:28.290148 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:26:28.290255 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:26:28.290294 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:26:28.291005 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:26:33.503303 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:26:33.504607 [1476] <Notice>: LK1 reconnect attempt 5/6 in 7640 ms
+Dec  4 16:26:33.505892 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:26:41.450306 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:26:41.480994 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:26:41.546127 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:26:42.185846 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:26:42.885475 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:26:43.064546 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:26:43.064762 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:26:43.064885 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:26:43.064911 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:26:43.064929 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:26:43.065435 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:26:48.279221 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:26:48.279903 [1476] <Notice>: LK1 reconnect attempt 6/6 in 14021 ms
+Dec  4 16:26:48.279939 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:27:02.959608 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:27:02.998288 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:27:03.112471 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:27:03.740298 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:27:04.410893 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:27:04.619547 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:27:04.619890 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:27:04.620005 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:27:04.620044 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:27:04.620070 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:27:04.620795 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:27:09.870643 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:27:09.871410 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:27:09.871931 [1476] <Notice>: LK1 RECONNECTING -> DISCONNECTED on reconnectExhausted
+Dec  4 16:27:09.872231 [1476] <Notice>: LK1 state DISCONNECTED
+Dec  4 16:27:09.872422 [1476] <Notice>: LK1 restarting discovery (round 1)
+Dec  4 16:27:09.872882 [1476] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 16:27:09.873051 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:27:09.882753 [1476] <Notice>: LK1 state DISCOVERING
+Dec  4 16:27:09.902908 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:27:19.730004 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -54 dBm)
+Dec  4 16:27:19.731693 [1476] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 16:27:19.731764 [1476] <Notice>: LK1 state CONNECTING
+Dec  4 16:27:20.345053 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:27:21.015898 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:27:21.195146 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:27:21.195343 [1476] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 16:27:21.195365 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:27:21.195385 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:27:21.195416 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:27:21.195916 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:27:26.402367 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:27:26.403420 [1476] <Notice>: LK1 reconnect attempt 1/6 in 612 ms
+Dec  4 16:27:26.404080 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:27:27.032079 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:27:27.062826 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:27:27.274259 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:27:27.903004 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:27:28.575820 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:27:28.786992 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:27:28.787340 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:27:28.787439 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:27:28.787540 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:27:28.787611 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:27:28.788460 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:27:34.022619 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:27:34.023396 [1476] <Notice>: LK1 reconnect attempt 2/6 in 984 ms
+Dec  4 16:27:34.023539 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:27:35.056680 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:27:35.084592 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:27:35.180572 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:27:35.778634 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:27:36.421430 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:27:36.601579 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:27:36.601872 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:27:36.602059 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:27:36.602100 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:27:36.602128 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:27:36.602669 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:27:41.823679 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:27:41.824395 [1476] <Notice>: LK1 reconnect attempt 3/6 in 1542 ms
+Dec  4 16:27:41.824512 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:27:43.441626 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:27:43.473079 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:27:43.590796 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:27:44.209311 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:27:44.911413 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:27:45.090608 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:27:45.090966 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:27:45.091221 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:27:45.091271 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:27:45.091300 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:27:45.092085 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:27:50.340337 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:27:50.341102 [1476] <Notice>: LK1 reconnect attempt 4/6 in 3100 ms
+Dec  4 16:27:50.341453 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:27:53.552556 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:27:53.583445 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:27:53.689987 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:27:54.498832 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:27:55.171724 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:27:55.350533 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:27:55.350802 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:27:55.350912 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:27:55.351025 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:27:55.351064 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:27:55.351766 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:28:00.563700 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:28:00.564625 [1476] <Notice>: LK1 reconnect attempt 5/6 in 9075 ms
+Dec  4 16:28:00.565695 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:28:10.081323 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:28:10.111065 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:28:10.222633 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:28:10.866407 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:28:11.536950 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:28:11.715837 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:28:11.716216 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:28:11.717168 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:28:11.717306 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:28:11.717556 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:28:11.717649 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:28:16.954052 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:28:16.955095 [1476] <Notice>: LK1 reconnect attempt 6/6 in 13983 ms
+Dec  4 16:28:16.955560 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:28:31.502355 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:28:31.531380 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:28:31.779161 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:28:32.392285 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:28:33.062412 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:28:33.271166 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:28:33.271500 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:28:33.271582 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:28:33.271655 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:28:33.271705 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:28:33.272227 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:28:38.482341 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:28:38.483196 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:28:38.483412 [1476] <Notice>: LK1 RECONNECTING -> DISCONNECTED on reconnectExhausted
+Dec  4 16:28:38.483472 [1476] <Notice>: LK1 state DISCONNECTED
+Dec  4 16:28:38.483897 [1476] <Notice>: LK1 restarting discovery (round 2)
+Dec  4 16:28:38.486071 [1476] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 16:28:38.486549 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:28:38.496309 [1476] <Notice>: LK1 state DISCOVERING
+Dec  4 16:28:38.529588 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:28:49.368656 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:28:49.368675 [1476] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 16:28:49.369180 [1476] <Notice>: LK1 state CONNECTING
+Dec  4 16:28:50.009084 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:28:50.686486 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:28:50.866784 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:28:50.867083 [1476] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 16:28:50.867116 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:28:50.867129 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:28:50.867146 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:28:50.867525 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:28:56.095176 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:28:56.095924 [1476] <Notice>: LK1 reconnect attempt 1/6 in 594 ms
+Dec  4 16:28:56.095988 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:28:56.701334 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:28:56.728645 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:29:06.960415 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:29:07.177272 [1476] <Notice>: LK1 reconnect attempt 1: attempt timed out
+Dec  4 16:29:07.177499 [1476] <Notice>: LK1 reconnect attempt 2/6 in 1017 ms
+Dec  4 16:29:08.207438 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:29:08.250690 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:29:08.359650 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:29:09.276806 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:29:09.956693 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:29:10.126567 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:29:10.126852 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:29:10.126928 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:29:10.126973 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:29:10.127032 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:29:10.127408 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:29:15.366589 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:29:15.367226 [1476] <Notice>: LK1 reconnect attempt 3/6 in 2055 ms
+Dec  4 16:29:15.367359 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:29:17.433549 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:29:17.462212 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:29:26.236124 [1476] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:29:27.070893 [1476] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:29:27.708041 [1476] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:29:27.917325 [1476] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:29:27.917532 [1476] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:29:27.917731 [1476] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:29:27.917797 [1476] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:29:27.917885 [1476] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:29:27.918607 [1476] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:29:33.166060 [1476] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:29:33.166798 [1476] <Notice>: LK1 reconnect attempt 4/6 in 4761 ms
+Dec  4 16:29:33.166821 [1476] <Notice>: LK1 state RECONNECTING
+Dec  4 16:29:38.150958 [1476] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:29:38.180147 [1476] <Notice>: LK1 BLE SCANNING
+Dec  4 16:29:42.994486 [1477] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:29:43.026398 [1477] <Notice>: LK1 pairing: unpair ignored in UNPAIRED
+Dec  4 16:29:43.026433 [1477] <Notice>: LK1 pairing: pairing QR rejected: BAD_PREFIX
+Dec  4 16:29:43.026542 [1477] <Notice>: LK1 start: development session, NOT authenticated
+Dec  4 16:29:43.026599 [1477] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 16:29:43.026606 [1477] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:29:43.026925 [1477] <Notice>: LK1 state DISCOVERING
+Dec  4 16:29:43.055830 [1477] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:29:43.109891 [1477] <Notice>: LK1 BLE SCANNING
+Dec  4 16:29:43.200524 [1477] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:29:43.207378 [1477] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 16:29:43.207399 [1477] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:29:43.207408 [1477] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 16:29:43.207418 [1477] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207433 [1477] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207441 [1477] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207448 [1477] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207455 [1477] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207463 [1477] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207470 [1477] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207477 [1477] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207483 [1477] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207493 [1477] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207501 [1477] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207508 [1477] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207516 [1477] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:29:43.207524 [1477] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:29:43.207531 [1477] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:29:43.207542 [1477] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 16:29:43.207602 [1477] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:29:43.207611 [1477] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 16:29:43.207618 [1477] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 16:29:43.207625 [1477] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:29:43.207645 [1477] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 16:29:43.207652 [1477] <Notice>: DIAG1 rows=23
+Dec  4 16:29:44.028496 [1477] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:29:44.028872 [1477] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 16:29:44.028990 [1477] <Notice>: LK1 state CONNECTING
+Dec  4 16:29:44.664163 [1477] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:29:45.334310 [1477] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:29:45.512762 [1477] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:29:45.512899 [1477] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 16:29:45.512908 [1477] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:29:45.512916 [1477] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:29:45.512924 [1477] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:29:45.513662 [1477] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:29:50.743822 [1477] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:29:50.744997 [1477] <Notice>: LK1 reconnect attempt 1/6 in 465 ms
+Dec  4 16:29:50.745037 [1477] <Notice>: LK1 state RECONNECTING
+Dec  4 16:29:51.233086 [1477] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:29:51.264138 [1477] <Notice>: LK1 BLE SCANNING
+Dec  4 16:30:01.258969 [1477] <Notice>: LK1 reconnect attempt 1: attempt timed out
+Dec  4 16:30:01.259207 [1477] <Notice>: LK1 reconnect attempt 2/6 in 810 ms
+Dec  4 16:30:02.080459 [1477] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:30:02.111062 [1477] <Notice>: LK1 BLE SCANNING
+Dec  4 16:30:02.159764 [1477] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:30:02.754042 [1477] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:30:03.453568 [1477] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:30:03.662443 [1477] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:30:03.662806 [1477] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:30:03.662863 [1477] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:30:03.663025 [1477] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:30:03.663067 [1477] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:30:03.663661 [1477] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:30:08.843098 [1477] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:30:08.844443 [1477] <Notice>: LK1 reconnect attempt 3/6 in 2347 ms
+Dec  4 16:30:08.844707 [1477] <Notice>: LK1 state RECONNECTING
+Dec  4 16:30:11.269723 [1477] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:30:11.300511 [1477] <Notice>: LK1 BLE SCANNING
+Dec  4 16:30:19.770970 [1477] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:30:20.529153 [1477] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:30:21.318119 [1477] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:30:21.497860 [1477] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:30:21.498107 [1477] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:30:21.498160 [1477] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:30:21.498302 [1477] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:30:21.498409 [1477] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:30:21.498968 [1477] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:30:26.675725 [1477] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:30:26.678693 [1477] <Notice>: LK1 reconnect attempt 4/6 in 4932 ms
+Dec  4 16:30:26.679719 [1477] <Notice>: LK1 state RECONNECTING
+Dec  4 16:30:31.810413 [1477] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:30:31.840225 [1477] <Notice>: LK1 BLE SCANNING
+Dec  4 16:30:37.570443 [1477] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:30:38.214139 [1477] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:30:38.853987 [1477] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:30:39.032887 [1477] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:30:39.033087 [1477] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:30:39.033211 [1477] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:30:39.033354 [1477] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:30:39.033383 [1477] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:30:39.033929 [1477] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:30:41.951771 [1486] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:30:41.979754 [1486] <Notice>: LK1 pairing: pairing QR rejected: BAD_PREFIX
+Dec  4 16:30:41.979762 [1486] <Notice>: LK1 start: development session, NOT authenticated
+Dec  4 16:30:41.979769 [1486] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 16:30:41.979776 [1486] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:30:41.979863 [1486] <Notice>: LK1 state DISCOVERING
+Dec  4 16:30:41.981319 [1486] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:30:42.041447 [1486] <Notice>: LK1 BLE SCANNING
+Dec  4 16:30:42.107291 [1486] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:30:42.113206 [1486] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 16:30:42.113282 [1486] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:30:42.113294 [1486] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 16:30:42.113303 [1486] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113310 [1486] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113317 [1486] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113324 [1486] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113344 [1486] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113351 [1486] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113358 [1486] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113364 [1486] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113370 [1486] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113377 [1486] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113384 [1486] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113390 [1486] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113397 [1486] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:30:42.113417 [1486] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:30:42.113424 [1486] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:30:42.113463 [1486] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 16:30:42.113472 [1486] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:30:42.113480 [1486] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 16:30:42.113487 [1486] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 16:30:42.113494 [1486] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:30:42.113500 [1486] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 16:30:42.113507 [1486] <Notice>: DIAG1 rows=23
+Dec  4 16:30:55.138851 [1486] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:30:55.139879 [1486] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 16:30:55.140055 [1486] <Notice>: LK1 state CONNECTING
+Dec  4 16:30:55.734376 [1486] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:30:56.404144 [1486] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:30:56.583080 [1486] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:30:56.583474 [1486] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 16:30:56.583639 [1486] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:30:56.583707 [1486] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:30:56.583812 [1486] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:30:56.585508 [1486] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:31:01.809986 [1486] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:31:01.810655 [1486] <Notice>: LK1 reconnect attempt 1/6 in 552 ms
+Dec  4 16:31:01.810764 [1486] <Notice>: LK1 state RECONNECTING
+Dec  4 16:31:02.379936 [1486] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:31:02.406514 [1486] <Notice>: LK1 BLE SCANNING
+Dec  4 16:31:12.654059 [1486] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:31:12.871126 [1486] <Notice>: LK1 reconnect attempt 1: attempt timed out
+Dec  4 16:31:12.871314 [1486] <Notice>: LK1 reconnect attempt 2/6 in 834 ms
+Dec  4 16:31:13.735528 [1486] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:31:13.763581 [1486] <Notice>: LK1 BLE SCANNING
+Dec  4 16:31:13.876598 [1486] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:31:14.513867 [1486] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:31:15.213543 [1486] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:31:15.393207 [1486] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:31:15.393326 [1486] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:31:15.393391 [1486] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:31:15.393408 [1486] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:31:15.393441 [1486] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:31:15.394003 [1486] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:31:15.902548 [1493] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:31:15.934610 [1493] <Notice>: LK1 pairing: pairing QR rejected: BAD_PREFIX
+Dec  4 16:31:15.934652 [1493] <Notice>: LK1 start: development session, NOT authenticated
+Dec  4 16:31:15.934659 [1493] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 16:31:15.934667 [1493] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:31:15.934824 [1493] <Notice>: LK1 state DISCOVERING
+Dec  4 16:31:15.936538 [1493] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:31:15.995699 [1493] <Notice>: LK1 BLE SCANNING
+Dec  4 16:31:16.098589 [1493] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:31:16.104436 [1493] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 16:31:16.104471 [1493] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:31:16.104504 [1493] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 16:31:16.104513 [1493] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104521 [1493] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104527 [1493] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104534 [1493] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104541 [1493] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104547 [1493] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104554 [1493] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104561 [1493] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104567 [1493] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104574 [1493] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104580 [1493] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104587 [1493] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104594 [1493] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:31:16.104601 [1493] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:31:16.104607 [1493] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:31:16.104614 [1493] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 16:31:16.104620 [1493] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:31:16.104627 [1493] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 16:31:16.104633 [1493] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 16:31:16.104640 [1493] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:31:16.104646 [1493] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 16:31:16.104653 [1493] <Notice>: DIAG1 rows=23
+Dec  4 16:31:31.518934 [1493] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:31:31.519609 [1493] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 16:31:31.519919 [1493] <Notice>: LK1 state CONNECTING
+Dec  4 16:31:32.110361 [1493] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:31:32.809116 [1493] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:31:32.988001 [1493] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:31:32.988390 [1493] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 16:31:32.988578 [1493] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:31:32.988642 [1493] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:31:32.988681 [1493] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:31:32.992115 [1493] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:31:38.205793 [1493] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:31:38.207186 [1493] <Notice>: LK1 reconnect attempt 1/6 in 532 ms
+Dec  4 16:31:38.207348 [1493] <Notice>: LK1 state RECONNECTING
+Dec  4 16:31:38.741959 [1493] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:31:38.772336 [1493] <Notice>: LK1 BLE SCANNING
+Dec  4 16:31:49.106246 [1493] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:31:49.246491 [1493] <Notice>: LK1 reconnect attempt 1: attempt timed out
+Dec  4 16:31:49.246657 [1493] <Notice>: LK1 reconnect attempt 2/6 in 1099 ms
+Dec  4 16:31:50.358849 [1493] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:31:50.390009 [1493] <Notice>: LK1 BLE SCANNING
+Dec  4 16:31:50.591206 [1493] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:31:51.234656 [1493] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:31:51.874139 [1493] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:31:52.053676 [1493] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:31:52.053961 [1493] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:31:52.054015 [1493] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:31:52.054126 [1493] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:31:52.054189 [1493] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:31:52.054806 [1493] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:31:57.298953 [1493] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:31:57.299942 [1493] <Notice>: LK1 reconnect attempt 3/6 in 2170 ms
+Dec  4 16:31:57.300135 [1493] <Notice>: LK1 state RECONNECTING
+Dec  4 16:31:59.547363 [1493] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:31:59.577085 [1493] <Notice>: LK1 BLE SCANNING
+Dec  4 16:32:08.148408 [1493] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:32:08.770248 [1493] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:32:09.439847 [1493] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:32:09.619503 [1493] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:32:09.619535 [1493] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:32:09.619551 [1493] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:32:09.619559 [1493] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:32:09.619569 [1493] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:32:09.619608 [1493] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:32:09.931646 [1494] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:32:09.967964 [1494] <Notice>: LK1 pairing: pairing QR rejected: BAD_PREFIX
+Dec  4 16:32:09.967983 [1494] <Notice>: LK1 start: development session, NOT authenticated
+Dec  4 16:32:09.968006 [1494] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 16:32:09.968025 [1494] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:32:09.968233 [1494] <Notice>: LK1 state DISCOVERING
+Dec  4 16:32:09.970188 [1494] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:32:09.995964 [1494] <Notice>: LK1 BLE SCANNING
+Dec  4 16:32:10.128066 [1494] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:32:10.132697 [1494] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 16:32:10.132740 [1494] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:32:10.132755 [1494] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 16:32:10.132765 [1494] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132773 [1494] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132781 [1494] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132788 [1494] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132881 [1494] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132890 [1494] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132898 [1494] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132958 [1494] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132967 [1494] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132975 [1494] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132982 [1494] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132988 [1494] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.132996 [1494] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:32:10.133003 [1494] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:32:10.133009 [1494] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:32:10.133016 [1494] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 16:32:10.133022 [1494] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:32:10.133029 [1494] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 16:32:10.133036 [1494] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 16:32:10.133043 [1494] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:32:10.133050 [1494] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 16:32:10.133056 [1494] <Notice>: DIAG1 rows=23
+Dec  4 16:32:25.722988 [1494] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:32:25.723039 [1494] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 16:32:25.723118 [1494] <Notice>: LK1 state CONNECTING
+Dec  4 16:32:26.307341 [1494] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:32:26.944479 [1494] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:32:27.129929 [1494] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:32:27.130008 [1494] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 16:32:27.130198 [1494] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:32:27.130219 [1494] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:32:27.130244 [1494] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:32:27.130379 [1494] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:32:32.235891 [1494] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:32:32.237316 [1494] <Notice>: LK1 reconnect attempt 1/6 in 624 ms
+Dec  4 16:32:32.237637 [1494] <Notice>: LK1 state RECONNECTING
+Dec  4 16:32:32.865274 [1494] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:32:32.909928 [1494] <Notice>: LK1 BLE SCANNING
+Dec  4 16:32:43.299563 [1494] <Notice>: LK1 reconnect attempt 1: attempt timed out
+Dec  4 16:32:43.299585 [1494] <Notice>: LK1 reconnect attempt 2/6 in 968 ms
+Dec  4 16:32:44.310846 [1494] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:32:44.341495 [1494] <Notice>: LK1 BLE SCANNING
+Dec  4 16:32:44.434715 [1494] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:32:45.026128 [1494] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:32:45.695106 [1494] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:32:45.904146 [1494] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:32:45.904341 [1494] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:32:45.904470 [1494] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:32:45.904542 [1494] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:32:45.904569 [1494] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:32:45.905253 [1494] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:32:51.093952 [1494] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:32:51.095413 [1494] <Notice>: LK1 reconnect attempt 3/6 in 1869 ms
+Dec  4 16:32:51.100750 [1494] <Notice>: LK1 state RECONNECTING
+Dec  4 16:32:53.050789 [1494] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:32:53.097912 [1494] <Notice>: LK1 BLE SCANNING
+Dec  4 16:33:02.150031 [1494] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:33:02.980224 [1494] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:33:03.492596 [1494] <Notice>: LK1 reconnect attempt 3: attempt timed out
+Dec  4 16:33:03.492794 [1494] <Notice>: LK1 reconnect attempt 4/6 in 3431 ms
+Dec  4 16:33:07.090035 [1494] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:33:07.120984 [1494] <Notice>: LK1 BLE SCANNING
+Dec  4 16:33:07.279854 [1494] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:33:07.974412 [1494] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:33:08.647708 [1494] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:33:08.854341 [1494] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:33:08.854705 [1494] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:33:08.854757 [1494] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:33:08.854782 [1494] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:33:08.854857 [1494] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:33:08.855532 [1494] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:33:14.078014 [1494] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:33:14.079245 [1494] <Notice>: LK1 reconnect attempt 5/6 in 8730 ms
+Dec  4 16:33:14.079861 [1494] <Notice>: LK1 state RECONNECTING
+Dec  4 16:33:23.211677 [1494] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:33:23.240568 [1494] <Notice>: LK1 BLE SCANNING
+Dec  4 16:33:24.968411 [1494] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:33:25.571053 [1494] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:33:26.240732 [1494] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:33:26.419262 [1494] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:33:26.419515 [1494] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:33:26.419631 [1494] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:33:26.419767 [1494] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:33:26.419813 [1494] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:33:26.420475 [1494] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:33:31.654485 [1494] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:33:31.655299 [1494] <Notice>: LK1 reconnect attempt 6/6 in 13882 ms
+Dec  4 16:33:31.655723 [1494] <Notice>: LK1 state RECONNECTING
+Dec  4 16:33:39.243585 [1495] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:33:39.275199 [1495] <Notice>: LK1 pairing: unpair ignored in UNPAIRED
+Dec  4 16:33:39.275268 [1495] <Notice>: LK1 pairing: pairing QR rejected: BAD_PREFIX
+Dec  4 16:33:39.275282 [1495] <Notice>: LK1 start: development session, NOT authenticated
+Dec  4 16:33:39.275289 [1495] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 16:33:39.275301 [1495] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:33:39.275459 [1495] <Notice>: LK1 state DISCOVERING
+Dec  4 16:33:39.281462 [1495] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:33:39.340518 [1495] <Notice>: LK1 BLE SCANNING
+Dec  4 16:33:39.457569 [1495] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:33:39.463824 [1495] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 16:33:39.463840 [1495] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:33:39.463885 [1495] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 16:33:39.463911 [1495] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.463932 [1495] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.463957 [1495] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.463965 [1495] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.463976 [1495] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.463983 [1495] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.463990 [1495] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.463997 [1495] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.464004 [1495] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.464010 [1495] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.464017 [1495] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.464024 [1495] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.464031 [1495] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:33:39.464122 [1495] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:33:39.464142 [1495] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:33:39.464153 [1495] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 16:33:39.464161 [1495] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:33:39.464167 [1495] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 16:33:39.464177 [1495] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 16:33:39.464187 [1495] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:33:39.464194 [1495] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 16:33:39.464201 [1495] <Notice>: DIAG1 rows=23
+Dec  4 16:33:42.518044 [1495] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:33:42.518298 [1495] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 16:33:42.518443 [1495] <Notice>: LK1 state CONNECTING
+Dec  4 16:33:43.181141 [1495] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:33:43.823102 [1495] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:33:44.000380 [1495] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:33:44.000807 [1495] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 16:33:44.000934 [1495] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:33:44.001031 [1495] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:33:44.001091 [1495] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:33:44.002643 [1495] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:33:49.251665 [1495] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:33:49.257781 [1495] <Notice>: LK1 reconnect attempt 1/6 in 618 ms
+Dec  4 16:33:49.257799 [1495] <Notice>: LK1 state RECONNECTING
+Dec  4 16:33:49.896359 [1495] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:33:49.924947 [1495] <Notice>: LK1 BLE SCANNING
+Dec  4 16:34:00.094919 [1495] <Notice>: LK1 BLE CONNECTING (RSSI -50 dBm)
+Dec  4 16:34:00.399656 [1495] <Notice>: LK1 reconnect attempt 1: attempt timed out
+Dec  4 16:34:00.399814 [1495] <Notice>: LK1 reconnect attempt 2/6 in 871 ms
+Dec  4 16:34:01.302342 [1495] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:34:01.331047 [1495] <Notice>: LK1 BLE SCANNING
+Dec  4 16:34:01.439188 [1495] <Notice>: LK1 BLE CONNECTING (RSSI -53 dBm)
+Dec  4 16:34:02.096689 [1495] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:34:02.766495 [1495] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:34:02.977424 [1495] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:34:02.977635 [1495] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:34:02.977738 [1495] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:34:02.977763 [1495] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:34:02.977776 [1495] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:34:02.978035 [1495] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:34:08.219995 [1495] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:34:08.221009 [1495] <Notice>: LK1 reconnect attempt 3/6 in 2103 ms
+Dec  4 16:34:08.221071 [1495] <Notice>: LK1 state RECONNECTING
+Dec  4 16:34:10.335236 [1495] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:34:10.365282 [1495] <Notice>: LK1 BLE SCANNING
+Dec  4 16:34:19.076633 [1495] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:34:19.665368 [1495] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:34:20.273862 [1495] <Notice>: LK1 BLE FAILED (service discovery failed: service missing)
+Dec  4 16:34:20.288298 [1495] <Notice>: LK1 reconnect attempt 3: connect failed
+Dec  4 16:34:20.288334 [1495] <Notice>: LK1 reconnect attempt 4/6 in 4246 ms
+Dec  4 16:34:24.688617 [1495] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:34:24.719040 [1495] <Notice>: LK1 BLE SCANNING
+Dec  4 16:34:24.851616 [1495] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:34:25.496275 [1495] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:34:26.226506 [1495] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:34:26.405799 [1495] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:34:26.406147 [1495] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:34:26.406191 [1495] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:34:26.406251 [1495] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:34:26.406320 [1495] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:34:26.406909 [1495] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:34:27.241663 [1496] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:34:27.266739 [1496] <Notice>: LK1 start: development session, NOT authenticated
+Dec  4 16:34:27.266754 [1496] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  4 16:34:27.266761 [1496] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:34:27.266858 [1496] <Notice>: LK1 state DISCOVERING
+Dec  4 16:34:27.270571 [1496] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:34:27.329952 [1496] <Notice>: LK1 BLE SCANNING
+Dec  4 16:34:27.437428 [1496] <Notice>: LK1 pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)
+Dec  4 16:34:27.443905 [1496] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  4 16:34:27.443914 [1496] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:34:27.443966 [1496] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  4 16:34:27.443976 [1496] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.443983 [1496] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.443991 [1496] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.443999 [1496] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.444006 [1496] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.444013 [1496] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.444020 [1496] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.444028 [1496] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.444035 [1496] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.444042 [1496] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.444048 [1496] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.444134 [1496] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.444143 [1496] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:34:27.444150 [1496] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:34:27.444157 [1496] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  4 16:34:27.444164 [1496] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  4 16:34:27.444171 [1496] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  4 16:34:27.444177 [1496] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  4 16:34:27.444183 [1496] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  4 16:34:27.444190 [1496] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  4 16:34:27.444204 [1496] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  4 16:34:27.444211 [1496] <Notice>: DIAG1 rows=23
+Dec  4 16:34:27.465994 [1496] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm)
+Dec  4 16:34:27.466038 [1496] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  4 16:34:27.466098 [1496] <Notice>: LK1 state CONNECTING
+Dec  4 16:34:28.093639 [1496] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:34:28.762527 [1496] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:34:28.940567 [1496] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:34:28.941044 [1496] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  4 16:34:28.941338 [1496] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:34:28.941509 [1496] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:34:28.941643 [1496] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:34:28.944554 [1496] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:34:34.189585 [1496] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:34:34.190456 [1496] <Notice>: LK1 reconnect attempt 1/6 in 482 ms
+Dec  4 16:34:34.190575 [1496] <Notice>: LK1 state RECONNECTING
+Dec  4 16:34:34.691527 [1496] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:34:34.722247 [1496] <Notice>: LK1 BLE SCANNING
+Dec  4 16:34:34.893890 [1496] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:34:35.516052 [1496] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:34:36.186574 [1496] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:34:36.365643 [1496] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:34:36.365866 [1496] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:34:36.365990 [1496] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:34:36.366017 [1496] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:34:36.366135 [1496] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:34:36.366601 [1496] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:34:41.589945 [1496] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:34:41.591081 [1496] <Notice>: LK1 reconnect attempt 2/6 in 1078 ms
+Dec  4 16:34:41.591413 [1496] <Notice>: LK1 state RECONNECTING
+Dec  4 16:34:42.705958 [1496] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:34:42.737698 [1496] <Notice>: LK1 BLE SCANNING
+Dec  4 16:34:42.895173 [1496] <Notice>: LK1 BLE CONNECTING (RSSI -53 dBm)
+Dec  4 16:34:43.526877 [1496] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:34:44.166889 [1496] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:34:44.375660 [1496] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:34:44.375844 [1496] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:34:44.375924 [1496] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:34:44.375939 [1496] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:34:44.375991 [1496] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:34:44.376526 [1496] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:34:49.589798 [1496] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:34:49.590927 [1496] <Notice>: LK1 reconnect attempt 3/6 in 1851 ms
+Dec  4 16:34:49.592015 [1496] <Notice>: LK1 state RECONNECTING
+Dec  4 16:34:51.499124 [1496] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:34:51.528787 [1496] <Notice>: LK1 BLE SCANNING
+Dec  4 16:34:51.597673 [1496] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:34:52.227555 [1496] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:34:52.956914 [1496] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:34:53.136589 [1496] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:34:53.136835 [1496] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:34:53.136958 [1496] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:34:53.136998 [1496] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:34:53.137026 [1496] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:34:53.137667 [1496] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:34:58.379876 [1496] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:34:58.380806 [1496] <Notice>: LK1 reconnect attempt 4/6 in 4005 ms
+Dec  4 16:34:58.381021 [1496] <Notice>: LK1 state RECONNECTING
+Dec  4 16:35:02.446654 [1496] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  4 16:35:02.477222 [1496] <Notice>: LK1 BLE SCANNING
+Dec  4 16:35:02.592045 [1496] <Notice>: LK1 BLE CONNECTING (RSSI -52 dBm)
+Dec  4 16:35:03.268216 [1496] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  4 16:35:03.906580 [1496] <Notice>: LK1 BLE SUBSCRIBING
+Dec  4 16:35:04.086150 [1496] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  4 16:35:04.086387 [1496] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  4 16:35:04.086552 [1496] <Notice>: LK1 state AUTHENTICATING
+Dec  4 16:35:04.086611 [1496] <Notice>: LK1 session is UNAUTHENTICATED (development build)
+Dec  4 16:35:04.086681 [1496] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  4 16:35:04.087163 [1496] <Notice>: LK1 state NEGOTIATING
+Dec  4 16:35:09.296948 [1496] <Notice>: LK1 NEGOTIATING -> RECONNECTING on timeout
+Dec  4 16:35:09.298564 [1496] <Notice>: LK1 reconnect attempt 5/6 in 7421 ms
+Dec  4 16:35:09.298654 [1496] <Notice>: LK1 state RECONNECTING

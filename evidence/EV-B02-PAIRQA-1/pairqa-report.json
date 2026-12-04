@@ -1,0 +1,338 @@
+{
+  "stamp": "20261204-162430",
+  "cases": {
+    "Q1": {
+      "result": "FAIL",
+      "checks": {
+        "both READY authenticated": false,
+        "one equal confirmation code on each phone": false,
+        "gateway VERIFYING_PEER -> PAIRED, pin stored": false,
+        "iPhone VERIFYING_PEER -> PAIRED, pin stored": false,
+        "PAIRING ran (iPhone initiator)": false,
+        "no unauthenticated session": false
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "unauthenticated": 6
+      }
+    },
+    "Q2": {
+      "result": "FAIL",
+      "checks": {
+        "both start PAIRED from stored trust": false,
+        "both READY authenticated": false,
+        "RECONNECT, no PAIRING": false,
+        "no confirmation code": true,
+        "no unauthenticated session": false
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "unauthenticated": 6
+      }
+    },
+    "Q3": {
+      "result": "FAIL",
+      "checks": {
+        "no READY": true,
+        "no confirmation code": true,
+        "gateway PAIRED -> REVOKED, peer forgotten, session closed": false,
+        "the iPhone's RECONNECT refused": false,
+        "no unauthenticated session": false
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "unknown mode",
+          "unknown mode"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "unauthenticated": 2
+      }
+    },
+    "Q4": {
+      "result": "FAIL",
+      "checks": {
+        "no READY": true,
+        "no confirmation code": true,
+        "gateway attempt expired": true,
+        "gateway refused: no pairing window": false,
+        "no unauthenticated session": false
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED"
+        ],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->EXPIRED_PAIRING_ATTEMPT [ERASE_ATTEMPT]"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "unauthenticated": 14
+      }
+    },
+    "Q5": {
+      "result": "FAIL",
+      "checks": {
+        "no READY": true,
+        "no confirmation code": true,
+        "stale QR refused and counted": true,
+        "gateway Cancel: PENDING_LOCAL_CONSENT -> UNPAIRED": true,
+        "cancelled window's own QR refused: no pairing window": false,
+        "no unauthenticated session": false
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [],
+        "moves": [
+          "EXPIRED_PAIRING_ATTEMPT->PENDING_LOCAL_CONSENT",
+          "PENDING_LOCAL_CONSENT->UNPAIRED [ERASE_ATTEMPT]"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "unauthenticated": 6
+      }
+    },
+    "Q6": {
+      "result": "FAIL",
+      "checks": {
+        "both READY authenticated before the decision": false,
+        "one equal confirmation code on each phone": false,
+        "gateway Codes differ: VERIFYING_PEER -> UNPAIRED, peer forgotten, session closed": false,
+        "no READY after the decision": true,
+        "the iPhone's RECONNECT refused after it": false,
+        "no unauthenticated session": false
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [],
+        "moves": [
+          "UNPAIRED->PENDING_LOCAL_CONSENT"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "unauthenticated": 6
+      }
+    },
+    "Q7": {
+      "result": "FAIL",
+      "checks": {
+        "both READY authenticated": false,
+        "one equal confirmation code on each phone": false,
+        "gateway VERIFYING_PEER -> PAIRED, pin stored": false,
+        "iPhone VERIFYING_PEER -> PAIRED, pin stored": false,
+        "PAIRING ran (iPhone initiator)": false,
+        "no unauthenticated session": false
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [],
+        "moves": [
+          "PENDING_LOCAL_CONSENT->EXPIRED_PAIRING_ATTEMPT [ERASE_ATTEMPT]"
+        ],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "unknown mode",
+          "unknown mode",
+          "unknown mode"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "unauthenticated": 4
+      }
+    },
+    "Q8": {
+      "result": "FAIL",
+      "checks": {
+        "both start PAIRED from stored trust": false,
+        "both READY authenticated": false,
+        "RECONNECT, no PAIRING": false,
+        "no confirmation code": true,
+        "no unauthenticated session": false
+      },
+      "gateway": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode",
+          "unknown mode"
+        ],
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "states": [
+          "UNPAIRED",
+          "UNPAIRED",
+          "UNPAIRED"
+        ],
+        "moves": [],
+        "codes": [],
+        "modes": [],
+        "failures": [],
+        "unauthenticated": 7
+      }
+    }
+  },
+  "missing_cases": [],
+  "qr_reads": [],
+  "leak_check": 0,
+  "result": "FAIL"
+}

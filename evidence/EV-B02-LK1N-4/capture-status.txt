@@ -1,0 +1,2 @@
+Dec  4 16:04:00 capture: started for 10 min
+Dec  4 16:14:02 capture: capture window ended

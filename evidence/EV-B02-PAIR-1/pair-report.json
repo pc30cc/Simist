@@ -1,0 +1,252 @@
+{
+  "stamp": "20261204-155347",
+  "cases": {
+    "P1": {
+      "result": "PASS",
+      "checks": {
+        "both READY authenticated": true,
+        "window OPEN then CONSUMED": true,
+        "window not closed by failures": true,
+        "one equal confirmation code on each phone": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 1,
+        "windows": [
+          "OPEN",
+          "CONSUMED"
+        ],
+        "codes": [
+          "849077"
+        ],
+        "failures": [],
+        "pairing_attempts": 1,
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 1,
+        "windows": [],
+        "codes": [
+          "849077"
+        ],
+        "failures": [],
+        "pairing_attempts": 1,
+        "unauthenticated": 0
+      }
+    },
+    "P2": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "no confirmation code": true,
+        "gateway refused: no pairing window": true,
+        "no window change (stays CONSUMED)": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 0,
+        "windows": [],
+        "codes": [],
+        "failures": [
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window"
+        ],
+        "pairing_attempts": 0,
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "windows": [],
+        "codes": [],
+        "failures": [],
+        "pairing_attempts": 4,
+        "unauthenticated": 0
+      }
+    },
+    "P3": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "window OPEN then TOO_MANY_FAILURES": true,
+        "at least five counted PAIRING failures": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 0,
+        "windows": [
+          "OPEN",
+          "TOO_MANY_FAILURES"
+        ],
+        "codes": [],
+        "failures": [
+          "noise Rejected",
+          "noise Rejected",
+          "noise Rejected",
+          "noise Rejected",
+          "noise Rejected",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window"
+        ],
+        "pairing_attempts": 5,
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "windows": [],
+        "codes": [],
+        "failures": [],
+        "pairing_attempts": 7,
+        "unauthenticated": 0
+      }
+    },
+    "P4": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "no confirmation code": true,
+        "gateway refused: no pairing window": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 0,
+        "windows": [],
+        "codes": [],
+        "failures": [
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window"
+        ],
+        "pairing_attempts": 0,
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "windows": [],
+        "codes": [],
+        "failures": [],
+        "pairing_attempts": 4,
+        "unauthenticated": 0
+      }
+    },
+    "P5": {
+      "result": "FAIL",
+      "checks": {
+        "both READY authenticated": true,
+        "window OPEN then CONSUMED": true,
+        "window not closed by failures": true,
+        "one equal confirmation code on each phone": false,
+        "a counted failure before the pairing": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 1,
+        "windows": [
+          "OPEN",
+          "CONSUMED"
+        ],
+        "codes": [
+          "420636"
+        ],
+        "failures": [
+          "noise Rejected",
+          "noise Rejected",
+          "noise Rejected"
+        ],
+        "pairing_attempts": 4,
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 1,
+        "windows": [],
+        "codes": [
+          "412443",
+          "419210",
+          "420636"
+        ],
+        "failures": [],
+        "pairing_attempts": 4,
+        "unauthenticated": 0
+      }
+    },
+    "P6": {
+      "result": "PASS",
+      "checks": {
+        "no READY": true,
+        "no confirmation code": true,
+        "gateway refused: no pairing window": true,
+        "window OPEN then EXPIRED": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 0,
+        "windows": [
+          "OPEN",
+          "EXPIRED"
+        ],
+        "codes": [],
+        "failures": [
+          "cannot run RECONNECT",
+          "cannot run RECONNECT",
+          "cannot run RECONNECT",
+          "cannot run RECONNECT",
+          "cannot run RECONNECT",
+          "cannot run RECONNECT",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window",
+          "cannot run PAIRING: no pairing window"
+        ],
+        "pairing_attempts": 0,
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 0,
+        "windows": [],
+        "codes": [],
+        "failures": [],
+        "pairing_attempts": 3,
+        "unauthenticated": 0
+      }
+    },
+    "P7": {
+      "result": "PASS",
+      "checks": {
+        "both READY authenticated": true,
+        "window OPEN then CONSUMED": true,
+        "window not closed by failures": true,
+        "one equal confirmation code on each phone": true,
+        "no unauthenticated session": true
+      },
+      "gateway": {
+        "ready": 1,
+        "windows": [
+          "OPEN",
+          "CONSUMED"
+        ],
+        "codes": [
+          "178116"
+        ],
+        "failures": [
+          "noise Rejected"
+        ],
+        "pairing_attempts": 2,
+        "unauthenticated": 0
+      },
+      "ios": {
+        "ready": 1,
+        "windows": [],
+        "codes": [
+          "178116"
+        ],
+        "failures": [],
+        "pairing_attempts": 2,
+        "unauthenticated": 0
+      }
+    }
+  },
+  "missing_cases": [],
+  "leak_check": 0,
+  "result": "FAIL"
+}

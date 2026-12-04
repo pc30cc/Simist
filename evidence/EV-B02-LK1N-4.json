@@ -1,0 +1,47 @@
+{
+  "evidence_id": "EV-B02-LK1N-4",
+  "requirement_ids": [
+    "B02",
+    "B03",
+    "B04",
+    "ADR-0005 items 3, 4 and 7",
+    "LINK.md sections 5.1, 5.2 and 6"
+  ],
+  "status": "PASS (all six cases reached the outcome of EV-B02-LK1N-3) on d2b9f07: regression run of the fixture-key LK1 session after the PB1 changes to the keyrings and the authenticator. NOT G1 evidence (see scope_warning).",
+  "scope_warning": "Debug fixture keys (fresh synthetic X25519 key pairs and PSKs made with OpenSSL on the Mac, launch arguments, memory only, never logged). No QR, no stored keys. NOT G1 evidence. Only protocol control messages were carried.",
+  "source_commits": {
+    "ios": "d2b9f07 (source tarball sha256 83b52b76121cc28a68a4fa57852b3d584ad55cc52840098bbcad14ddfbcd9313; Swift 135 tests in 16 suites passed on the Mac; signed Debug build, SimCompanion.debug.dylib sha256 18247b9bd6dd2963ff6900db8f96fd67da85af01bd81bb323fd585f16c112baf; codesign --verify exit 0; installed with devicectl, exit 0)",
+    "android": "d2b9f07 (APK sha256 1ab18d463dbdf3e7d90d991944b97458340a7e79e24df124e4d6d6f8b0cb3e9c, 37 561 441 B, with libsc_secure_session.so arm64-v8a sha256 cc3f7215843323dd5971aa47f59a6751ec2fe98c69152c9d188f13d5fb95b3bd, byte-identical to the 80e53c4 build; zipalign -c -P 16 OK; adb install -r exit 0)",
+    "scripts": "capture-lt1.sh as committed; lk1-noise-run.sh as committed in a6931f1 (sha256 prefix 2bf7327d69891448), exit 0; noise-report.json made in the container by lk1-session-report.py with ACTIONS=lk1-noise (same output as the Mac's)"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 16:04:00 to 16:14:02 (device and Mac clocks; run 16:04:05-16:11:21)",
+  "procedure": "Same as EV-B02-LK1N-3 (N1-N6), started right after EV-B02-PAIR-1 with the gateway force-stopped first. Screens never locked (isKeyguardShowing=false at 16:04:05.374 and 16:11:21.711).",
+  "observed": {
+    "N1_pairing": "PASS. Both READY authenticated session=1 (gateway 16:04:11.332, iPhone 16:04:11.333, 2.23 s after the launch action).",
+    "N2_pause_60s": "PASS. iPhone DEGRADED 16:05:07.765 ('no record for 15217 ms'), RECONNECTING 16:05:28.323; after SIGCONT (16:05:54.881) KK RECONNECT, both READY authenticated session=2 (gateway 16:05:57.647, iPhone 16:05:57.667), 2.75 s after the resume.",
+    "N3_restarted_gateway": "PASS. The new gateway process (no pin) refused four RECONNECTs ('handshake failed: cannot run RECONNECT' 16:07:16.079, 16:07:34.778, 16:07:54.491, 16:08:16.542; pauses 500, 1000, 2000, 4000 ms); no READY. The refusal text differs from run 3 ('no keys for it') because d2b9f07 moved the refusal into the PB1 keyrings.",
+    "N4_pairing_again": "PASS. Relaunched iPhone paired: both READY authenticated session=1 (gateway 16:08:31.165, iPhone 16:08:31.211), 2.23 s after the launch.",
+    "N5_wrong_psk": "PASS. The pinned old iPhone process refused once ('cannot run RECONNECT' 16:09:19.857, failure 1); the wrong-PSK process made six PAIRING attempts, each refused by the gateway ('noise Rejected' 16:09:22.996 to 16:10:15.235; failures 2-7, pauses 1000 doubling to the 16000 ms cap); the iPhone never logged 'confirmed', never pinned, never reached READY (each attempt left NEGOTIATING by its 5.2 s timeout). On d2b9f07 the wrong-PSK iPhone also logged a 'pairing confirmation code' per attempt: the EV-B02-PAIR-1 P5 defect, fixed in 250b3ec.",
+    "N6_pairing": "PASS. Both READY authenticated session=1 (iPhone 16:10:38.610), 2.12 s after the launch.",
+    "records_over_the_session": "42 Pong round trips on the iPhone (38.4-213.3 ms, median 90.0); 'confirmed' lines: 4 on each phone (one per READY session).",
+    "confirmation_codes": "Gateway: 898118 (N1), 409703 (N4), 757523 (N6), each equal to the iPhone's code of the same pairing. The iPhone logged six more (114929, 670169, 574947, 840401, 256901, 316381) at 16:09:22.986-16:10:15.226, one per wrong-PSK attempt in N5, none of which the gateway computed: the EV-B02-PAIR-1 P5 defect, fixed in 250b3ec. The app showed no code in this run (fixture keys, no pairing UI)."
+  },
+  "limitations": [
+    "Debug fixture keys only (see scope_warning).",
+    "As in EV-B02-LK1N-3: the companion learns of a refusal only by its own timeouts (R23).",
+    "One run; one desk; USB power, screens on.",
+    "Device and Mac clocks are not synchronised (about +-0.1 s)."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-LK1N-4/android-logcat.txt (sha256 55cb3d2c7058e3e425a87e9239e1cd80cac950825826ddaaf08a81760de85f2d)",
+    "evidence/EV-B02-LK1N-4/capture-status.txt (sha256 ac6e6ec537a895432467769cd502adeb6117c70086d7ca22b7b4abf541678db0)",
+    "evidence/EV-B02-LK1N-4/ios-syslog.txt (sha256 6b9baaec0d24fec68d60ee0e51411323516f3c5c52fa0df9c4e788bde2a29261; host and process names removed)",
+    "evidence/EV-B02-LK1N-4/mac-noise-actions.txt (sha256 7969b4ddfa57d6cc78a64524106e3f5289d2bacceca002fc99f938bcb2b2e5ae; no key material)",
+    "evidence/EV-B02-LK1N-4/noise-report.json (sha256 9b5158ae49e7e65b1ae05982aa78779bd54e5b839d6405fedcea7f5f85eab29e)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 a2cf37490a749bee3869eb06f8eaab97cbd970f9effeea69e55af895453d04ee on both sides); the four log files are byte-identical to the Mac's excerpts.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids or key material (same scan as EV-B02-PAIR-1: none).",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}

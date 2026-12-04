@@ -1,0 +1,44 @@
+{
+  "evidence_id": "EV-B02-PAIRQA-1",
+  "requirement_ids": [
+    "B02",
+    "QA-001",
+    "QA-002",
+    "ADR-0007 decisions 7-10 (PROPOSED)",
+    "packages/protocol/PAIRING.md sections 3, 6 and 8"
+  ],
+  "status": "FAIL (no case could run; test-tool defect, not an app defect). The QA script never obtained a QR text: on this Mac, Vision's model runtime writes 'E5RT encountered an STL exception...' (no newline) to stdout even with stderr discarded, so qr-decode's output held that text in front of the QR text and every read failed the 124-character check with rc=0 (Q1, Q4-Q7, 15 reads). The iPhone was launched with an empty QR text, rejected it (BAD_PREFIX) and fell back to its development session (NOT authenticated), which the gateway refused every time. Fixed in 879b48d (qr-decode keeps the runtime's output away from its own; the script also checks the SCPB: prefix); re-run: EV-B02-PAIRQA-2. What the gateway and the trust stores did on their own is recorded below. NOT G1 evidence.",
+  "scope_warning": "Debug builds of both apps, driven by debug-only intent extras and launch arguments (open, scan, auto-confirm, reject, cancel, unpair). No QR reached the iPhone, so no PAIRING ran and no code was shown. Not G1 evidence.",
+  "source_commits": {
+    "ios": "7ef7708 (source tarball sha256 a7e699d384b638926119b38fb0e8775fccc6c658d45495b9f8cfff6b823339aa; Swift 146 tests in 17 suites passed on the Mac; signed Debug build, SimCompanion.debug.dylib sha256 9e0f43bdeada105da2f85f09b55abc27445124d50cef632e3fd2cf6e4beb3508; codesign --verify exit 0; installed with devicectl, exit 0)",
+    "android": "7ef7708 (APK sha256 bd4a18114c4bfff1d204522d61011dd0fe9cd40861b48c5eee997a508a7e5a62, 38 260 328 B, with libsc_secure_session.so arm64-v8a sha256 cc3f7215843323dd5971aa47f59a6751ec2fe98c69152c9d188f13d5fb95b3bd, byte-identical to the 80e53c4 and d2b9f07 builds; ZXing core 3.5.4; zipalign -c -P 16 OK; adb install -r exit 0)",
+    "scripts": "capture-lt1.sh as committed; lk1-pairing-qa-run.sh and qr-decode.swift as committed in e285ddd (sha256 prefixes bea7b13bb9c146c0, 977a21895b1f208d), run exit 0; pairqa-report.json made by lk1-pairing-qa-report.py (e285ddd) on the Mac and again in the container from the files below (byte-identical)"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17 / API 37, no SIM, USB power, stay_on_while_plugged_in=7), gateway app on screen; companion iPhone17,2 (iOS 27.2.1, USB to the Mac), app on screen; both on one desk",
+  "environment_kind": "physical",
+  "window": "2026-12-04 16:24:31 to 16:35:10 (device and Mac clocks)",
+  "procedure": "build-7ef7708.sh after the build and installs: capture-lt1.sh 15 (stamp 20261204-162430); lk1-pairing-qa-run.sh, cases Q1-Q8 as in its header (Q1 pair with auto-confirm on both phones; Q2 restart both; Q3 gateway unpair; Q4 QR read, 125 s wait, stale scan; Q5 new window, stale QR, cancel, cancelled window's QR; Q6 no gateway auto-confirm, then 'Codes differ'; Q7 pair again; Q8 restart both). Screens never locked (isKeyguardShowing=false at 16:24:37.961 and 16:35:07.309; KEYCODE_WAKEUP never needed).",
+  "observed": {
+    "qr_reads": "15 of 15 failed, each 'QR not read (try n, rc=0)'. Diagnosed on the Mac during Q4 with a probe that prints only counts and lengths: Vision found one QR (confidence 1.0, 124 characters, prefix SCPB:); the runtime's diagnostic reached stdout with stderr discarded. The fixed qr-decode read the live QR of Q5 on its first try (rc 0, 124 characters, prefix SCPB:) at 16:30:38; text never printed.",
+    "iphone": "Eight processes. The first (16:25:02.460) made a new static key ('no stored trust: new companion key', the first launch after the install) and stored it in the Keychain; the seven later processes loaded it ('pairing state UNPAIRED; trust in the Keychain (this device only, after first unlock)', no new key). Each rejected the empty QR text ('pairing QR rejected: BAD_PREFIX'; 'unpair ignored in UNPAIRED' where asked) and started its development session, logged 'LK1 start: development session, NOT authenticated'.",
+    "gateway_refused_unauthenticated": "43 'handshake failed: unknown mode' on the gateway: its session runs only Noise (stored key, pairing PENDING_LOCAL_CONSENT or UNPAIRED), so every unauthenticated session from the iPhone was refused, with the usual pauses. No READY on either phone in the whole run.",
+    "gateway_storage": "16:24:42.129 'no stored trust: new gateway key'; 16:24:42.136 'trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)' (this phone has no StrongBox: the key is in its TEE). After each force-stop (Q2 16:25:46.360, Q4 16:27:19.527, Q8 16:34:23.143) the new process opened the stored record: 'pairing state UNPAIRED; trust sealed...', no new key.",
+    "gateway_window_and_flow": "Q1 UNPAIRED -> PENDING_LOCAL_CONSENT, window OPEN (16:24:42.139); Q3 'Unpair ignored in UNPAIRED' (16:26:30.563; Q2's restart had dropped the unconsumed window); Q4 window OPEN 16:27:19.544, PENDING_LOCAL_CONSENT -> EXPIRED_PAIRING_ATTEMPT (ERASE_ATTEMPT) at 16:29:19.598, 120.05 s later; Q5 EXPIRED_PAIRING_ATTEMPT -> PENDING_LOCAL_CONSENT (16:30:23.191), Cancel -> UNPAIRED (ERASE_ATTEMPT) (16:31:12.054); Q6 UNPAIRED -> PENDING_LOCAL_CONSENT (16:31:51.049), 'UserRejected ignored in PENDING_LOCAL_CONSENT' (16:32:40.052: no code to reject); Q7 'Begin ignored in PENDING_LOCAL_CONSENT' (16:33:20.321: Q6's window was still open), which expired at 16:33:51.102 (120.05 s). Every refusal of an event that does not apply left the state unchanged, as PairingFlow requires.",
+    "leak_check": "0 occurrences of QR text in the capture and action logs (0 QR texts read)."
+  },
+  "limitations": [
+    "No PAIRING, RECONNECT, code, PERSIST_PEER, FORGET_PEER or REVOKED could be observed (no QR reached the iPhone).",
+    "The Q2 restart drops an unconsumed pairing window (it lives in memory only, by design: PSKs are never stored); the QA script's Q3 expects a pairing from Q1.",
+    "One run; USB power, screens on (owner's instruction)."
+  ],
+  "artifacts": [
+    "evidence/EV-B02-PAIRQA-1/android-logcat.txt (sha256 61c17e123cf16df38e5c94a22bc589b372c50e485779a60bc3829899c60df388; SCLinkTest lines 16:24:30-16:35:10)",
+    "evidence/EV-B02-PAIRQA-1/capture-status.txt (sha256 8a9f0e740112c43742b815374ef255ab7c47a986c7e01ccfea4633aa81b44261)",
+    "evidence/EV-B02-PAIRQA-1/ios-syslog.txt (sha256 d31ff88db96359787580a1250a0c13c2fc579b01320d7dc68c7ba915a1df2aa9; host and process names removed)",
+    "evidence/EV-B02-PAIRQA-1/mac-pairqa-actions.txt (sha256 8c84ab84e128c449801601fd230ef959dbe93ff7905085201cabec536630f43d)",
+    "evidence/EV-B02-PAIRQA-1/pairqa-report.json (sha256 c021bc6d03fe2934d9a1cd8b30276a74609b7eab99d06fc33f4b1c1f7f2a9e0c; FAIL, every case)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 a322c0427af627d3eb0d6d5c366b1c040bb78a8d882a3917b78831caf7ec81fd on both sides); the four log files are byte-identical to the Mac's excerpts.",
+  "privacy": "No device names, Bluetooth addresses, serials, UDIDs, team ids, key material or QR text (scanned for 32+ hex digit runs, MAC-address and UUID patterns, 'SCPB:' followed by base32, home paths: none). No screenshot was kept: each was deleted right after decoding.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac"
+}
