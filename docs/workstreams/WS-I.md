@@ -1,6 +1,7 @@
 # WS-I — calls and messages on the iPhone (CallKit, notifications, messages, dialer, USSD)
 
-- **Branch:** `claude/ws-i-calls-messages` (from `main` d53cd60). **Rules:** `docs/workstreams/README.md`.
+- **Branch:** `claude/ws-i-calls-messages` (from `main` d53cd60; round 1 merged as 8872a74; round 2 from 8872a74).
+  **Rules:** `docs/workstreams/README.md`. **Round 2 (§7) supersedes round 1 where they differ** (§2.1, §2.2 behaviour, Q3).
 - **Session:** cloud container (Linux x86_64), 2026-12-04. No Mac, no phones, no SIM: nothing was installed or run on a
   device.
 - **Status words:** the `SimCompanionPhone` target is **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only**
@@ -154,3 +155,105 @@ record (docs are ignored by the CI trigger).
    SMS received → notification once, SMS sent → delivered state, USSD answer shown.
 6. **ENDED end cause:** `CallState.end_cause` is read from the envelope before the client drops it; an additive client
    API (keeping the last ENDED state) would remove the need for `PhoneCenter.observe` to look at call states.
+
+## 7. Round 2: "exactly like 2tell-old" (coordinator request, 2026-12-04)
+
+Source: the public Tether repository at `d1f97d3` (Release 1.3.3; 2tell-old b5998b5 is the same code renamed,
+comparison §1), cloned read-only into the scratchpad. `main` 8872a74 merged first (fast-forward of the merge commit).
+
+### 7.1 Adopted code (ADOPT CODE verdict; header `// Adapted from Tether 1.3.3 (MIT, d1f97d3; same code as 2tell-old b5998b5): <path>`)
+
+| Tether file | Here | Changes |
+|---|---|---|
+| `ios/TetherCore/Sources/TetherCore/PhoneFormat.swift` | `Sources/SimCompanionPhone/TetherPhoneFormat.swift` | an extension of our `PhoneFormat` (`format(_:region:)` and the country plans); `allowed` renamed. Our `display(_:region:)` now uses it and falls back to our grouping |
+| `…/NumberShape.swift` | `TetherNumberShape.swift` | extension of our `NumberShape` (which still classifies typed input; stricter: it refuses `*`/`#` as numbers); `isNotAPhoneNumber`, `maskingNonPhones` public |
+| `…/MessageText.swift` | `TetherMessageText.swift` | extension of our `MessageText` (`parse`, `plain`, `isRightToLeft`, `ParsedMessage`: links, e-mail, phones, addresses, one-time codes, `*bold*`/`_italic_`/`~strike~`/`` `code` ``, RTL isolates); `regexCache` `nonisolated(unsafe)` (lock-guarded) for Swift 6 mode. Our `segments`, `sanitized`, `sendable`, `preview` stay |
+| `…/Util.swift` (only `OTPExtractor`, `PhoneNumber`, `SearchText`) | `TetherTextTools.swift` | dependencies of the above; search folding for the lists. Our conversation key stays `PhoneFormat.matchKey` (10 digits, stricter than Tether's 9) |
+| `ios/Tether/Views/RichText.swift` | `App/SimCompanion/Messages/RichText.swift` | keyed by our item ids; our URL schemes; system accent colour |
+| `ios/Tether/Views/MessagesViews.swift` (`BubbleShape` only) | in `Messages/MessagesView.swift` | none (iOS 17 `Path.union` only) |
+
+Tests: `Tests/SimCompanionPhoneTests/TetherHelpersTests.swift` (Swift Testing, 15 tests) written after Tether's
+PhoneFormatTests, PhoneFormatTableTests, MessageTextTests and NumberDetectionTests, **with Tether's realistic-looking
+numbers replaced by synthetic ones** (zero-filled, US 555-01xx, UK drama range); Tether's `OTPRealWorldTests`
+fixtures are not taken (real-world message texts). MIT notice: `THIRD_PARTY_NOTICES` lists the files.
+
+### 7.2 Adapted design (behaviour like Tether; our code)
+
+CallKit (`CallKitPlanner` host-tested, `CallController`, `PhoneCenter`):
+- Provider configuration as Tether: no video, **two call groups × one call** (hold / swap), phone-number handles, DTMF,
+  **"Show calls in the Phone app" switch, default on** (`UserDefaults` `callsInPhoneRecents`, applied by replacing the
+  provider configuration) — this replaces round 1's `includesCallsInRecents = false` (Q3 answered).
+- Caller name: the contact's name (from the Android phone's contacts) or the formatted number, `· SIM name` when the
+  Android phone has two SIMs.
+- **Mirrored actions** (sent nothing): a call dialled or answered on the Android phone, or live after a reconnect, is
+  shown with a mirrored `CXStartCallAction` (round 1 kept these out of CallKit); an answer on the Android phone while
+  ringing here → mirrored `CXAnswerCallAction` (round 1: "answered elsewhere"); hold / resume there → mirrored
+  `CXSetHeldCallAction`. Outgoing progress is reported only after CallKit performed the start action (Tether's rule).
+- End reasons as Tether: an incoming call that ends while still ringing here → unanswered (whoever ended it; answered
+  elsewhere stays answeredElsewhere); busy / congestion / error → failed; otherwise remoteEnded.
+- Dial watchdog 30 s: a dial the gateway accepted but did not follow with a call ends in CallKit (failed).
+- Link lost: CallKit calls end (failed); after the reconnect the gateway's calls are shown again (a ringing one rings
+  again; others as started calls). A call the gateway ended is never shown again.
+- CallKit set up again when iOS restarted its call daemon (transaction error `unknownCallProvider`, media services
+  reset, an empty transaction when the app comes to the front), only with no call up; `providerDidReset` → planner
+  reset → calls reported again.
+- Answer cue: one success haptic when a call dialled here is answered.
+- Full-screen call view (`CallScreenPresenter` on the session screen): opens on dial and on answer; caller, status line
+  ("calling…", mm:ss, On hold), Hold and Keypad controls, Decline / Accept while ringing, End; chevron hides it and a
+  "Touch to return to the call" banner brings it back. Actions on a CallKit call go through CallKit transactions.
+
+Phone / contacts / messages / USSD screens:
+- Phone: Recents | Contacts | Keypad. Recents: newest first, All / Missed, search by name or number (Tether's
+  `SearchText`), type icons, missed in red, SIM badge, duration, short time; tap calls back; context menu Call / Copy;
+  pull to refresh. Keypad: digits with letters, number formatted as typed (country plan of the iPhone's region), hold 0
+  for `+`, paste, delete, SIM choice, name under the number; **a carrier code goes to the USSD sheet** (Tether, owner
+  2026-12-01). Menu: USSD, "Show calls in the Phone app", refresh.
+- Contacts (the catalogue has `contacts_page`, WS-P): list (starred first, search), detail with numbers (type labels),
+  call and message buttons; names resolved in recents, conversations, the thread title, CallKit and notifications.
+- Messages: unread dot, initials avatar, name, short time, two-line plain preview, SIM label, search (name, number,
+  text), All / Unread. Thread: bubbles with Tether's tail on the last bubble of a run, rich text (tap a link → system,
+  a number → call, a code → copy), the text's own direction, time separators after an hour (Tether's transcript time),
+  the newest 100 with "Show earlier messages", delivery state under my last bubble (and any with an issue); context
+  menu Copy / Forward / Copy code / Copy link / Call; call button in the title bar; compose with parts counter.
+- USSD: a conversation (the code sent, the answer, a failure in red), spinner while waiting, code field at the bottom.
+- Notifications: title = contact name or formatted number; body = text without formatting markers (`MessageText.plain`).
+
+### 7.3 Deliberately left out (reason)
+
+| Tether behaviour | Why not |
+|---|---|
+| Re-sending an end the Android phone did not confirm within 2 s (`HangUpGuard.dropAndResend`) | this client never resends (spec §13, WS-C rule; mutation S38/S39) |
+| Mute, speaker, audio route menu, proximity, ringback, busy / failure end tones, "no audio" warnings | call audio is the media workstream (WS-A); protocol 1.1 has no mute. CallKit's mute action is refused |
+| "Answered elsewhere / Move here" between several iPhones | one companion per pairing (ADR-0007) |
+| Delete / clear recents, delete messages / conversations, mark read, block callers, mute threads | `sms_modify` needs the default SMS role and is refused by WS-C's router; call-log delete and blocking are not in the catalogue |
+| Tapback reactions (sent as texts) | sends texts on the user's behalf in a carrier-charged way; not asked for in this round |
+| Contact add / edit, import from iPhone (`ContactImportView`), mirror into iOS Contacts (`ContactsMirror`) | no contact write in the catalogue; writing to iOS Contacts is a privacy decision (Tether had it off by default) |
+| Contact photos, CallKit icon asset | not in the catalogue / no asset yet (D17) |
+| USSD reply field for an open carrier menu | protocol 1.1: one request, one answer (`sendUssdRequest`); menus excluded (MESSAGES.md §5.6) |
+| Debug demo modes, Siri / `INStartCallIntent` from Recents | not needed for development; a tap in iOS Recents opens the app only |
+| `OTPRealWorldTests` fixtures | real-world texts; synthetic data only |
+
+### 7.4 Additive API in `SimCompanionCommands` (listed as required)
+- `CommandClient.requestSync(_:pageSize:sinceMs:)`: new parameter `sinceMs` (default 0) → `sync_request.min_timestamp_ms`
+  for SMS and call log (contacts: always 0). Existing callers unchanged. Test:
+  `syncSinceSetsTheLowerTimeBoundForSmsAndCallLogOnly`. Used by `PhoneCenter`: the first sync without a cursor asks
+  for the last **90 days** (PROPOSED); "Load older" asks for everything; the 20-page cap stays (Q2 answered).
+
+### 7.5 Coordinator answers applied
+Q2 `since` added (the protocol has `min_timestamp_ms`); Q3 Recents on by default with a switch; Q4 memory only stays;
+Q6 mutation entries **S42–S48** (authenticated-only notices, once per message, no CallKit for emergency calls, no
+ring for a call already up, DTMF key check, unknown outcome never "sent", no blank SMS).
+
+### 7.6 Commands and results (round 2)
+
+| # | Command | Tree | Result |
+|---|---|---|---|
+| 9 | `git fetch origin main && git merge --no-edit origin/main` | c401181 + 8872a74 | fast-forward to 8872a74 |
+| 10 | `git clone https://github.com/amirwmr/tether && git checkout d1f97d3` (scratchpad) | — | OK, `Release 1.3.3` |
+| 11 | `swift build --target SimCompanionPhone` with the four adopted files | work | Build complete, no warning |
+| 12 | `swift test --filter SimCompanionPhoneTests` | work | 59 tests in 10 suites passed (46 + 13 adopted-helper tests, first run) |
+| 13 | same after the planner rewrite | work | 61 tests passed (first run after updating the round-1 expectations that round 2 changes on purpose) |
+| 14 | same after contacts | work | 63 tests in 11 suites passed |
+| 15 | `swift test --filter "SimCompanionPhoneTests\|CommandClientTests"` after `sinceMs` | work | first run 1 test failed (my test's `World` did not serve call-log sync); fixed the test → 84 tests passed |
+| 16 | `swift build` (whole package) | 5ed3c28 | complete, no warning |
+| 17 | key-parity script | 5ed3c28 | 167 keys in en and fa, equal sets, every used key defined (17 round-1 keys no longer used were removed) |
