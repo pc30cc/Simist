@@ -152,7 +152,10 @@ ran on a pin that was never stored (the app stopped before the user confirmed) i
 pin forgotten. On the gateway, closing means the link driver's `closeSession()` (LINK.md section 5.1):
 Close(SHUTDOWN) to the iPhone and the session keys discarded at once, not only a request to the radio
 to drop the iPhone, which on the phones left the session answering Pings (TEST_RESULTS #106); the
-iPhone then reconnects and its RECONNECT is refused. On the iPhone, closing stops its link.
+iPhone then reconnects and its RECONNECT is refused. On the iPhone, closing stops its link. Neither
+app falls back to a session without authentication once it has a pairing: the gateway then answers
+only Noise handshakes, and the iPhone, while its pairing cannot authenticate (unpaired, revoked,
+expired attempt, repair needed), starts no session until a QR is scanned (QA case Q9).
 
 The state machine (`PairingFlow`, spec §11) and its transitions are tested in Kotlin and Swift
 (`TrustAndPairingFlowTest` / `TrustAndPairingFlowTests`); the Keystore sealing runs on the phone

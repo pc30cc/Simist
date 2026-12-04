@@ -137,10 +137,6 @@ final class LinkSessionModel {
         pongs = 0
         rtts = []
         lastRttMs = nil
-        UIApplication.shared.isIdleTimerDisabled = true
-        let port = CentralLinkPort()
-        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0"
-        let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
         if !noiseFixtureRead {
             noiseFixtureRead = true
             switch NoiseFixture.read() {
@@ -156,6 +152,19 @@ final class LinkSessionModel {
         }
         let paired: CompanionNoiseKeyring? = (pairing?.canAuthenticate == true) ? pairing?.keyring : nil
         let keyring: NoiseKeyring? = noiseKeyring ?? paired
+        // A stored pairing that cannot authenticate (unpaired, revoked, expired attempt, repair needed) leaves nothing
+        // to connect to: wait for a scan. The development session without authentication is only for a phone that has
+        // never set up pairing; the gateway likewise runs only Noise once it has a pairing. Seen on 2026-12-04
+        // (TEST_RESULTS #108): an unpaired iPhone kept offering an unauthenticated session, refused every ~20 s.
+        if keyring == nil, let pairing {
+            running = false
+            note("LK1 not started: pairing \(pairing.state.rawValue); scan the Android phone's pairing code (no session without authentication)")
+            return
+        }
+        UIApplication.shared.isIdleTimerDisabled = true
+        let port = CentralLinkPort()
+        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0"
+        let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
         activeKeyring = keyring
         let authenticator: LinkAuthenticator = keyring.map { k in
             NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(k) { [weak self] l in

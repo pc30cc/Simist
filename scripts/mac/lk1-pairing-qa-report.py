@@ -4,11 +4,13 @@
 Usage: lk1-pairing-qa-report.py LOG_DIR STAMP
 
 Reads lt1-ios-STAMP.log (iPhone, "LK1 " lines), lt1-android-STAMP.log (gateway, SCLinkTest tag) and
-lk1-pairqa-STAMP.log (the run's actions). Each case runs from its "Qn start" line to the next case's; Q3 and Q6 are
-also checked after their unpair / Codes differ action. Prints JSON: per case, what each phone logged (authenticated
-READY lines, pairing states at start, pairing transitions, confirmation codes, Noise modes, handshake failures) and
-whether the case's expectation (lk1-pairing-qa-run.sh header) held; then the QR reads, the leak count and an overall
-result. Q0 (the QR screen's FLAG_SECURE) is checked when the run has it; runs from before it have Q1-Q8 only. Exit 0 when every case passed, 1 otherwise. The phones' and the Mac's clocks are not synchronised (about
+lk1-pairqa-STAMP.log (the run's actions). Each case runs from its "Qn start" line to the next case's; Q3, Q6 and Q9
+are also checked after their unpair / Codes differ / iPhone relaunch action. Prints JSON: per case, what each phone
+logged (authenticated READY lines, pairing states at start, pairing transitions, confirmation codes, Noise modes,
+handshake failures, Pongs, Close(SHUTDOWN) from the gateway, session starts) and whether the case's expectation
+(lk1-pairing-qa-run.sh header) held; then the QR reads, the leak count and an overall result. Q0 (the QR screen's
+FLAG_SECURE) and Q9 (no session from an unpaired iPhone) are checked when the run has them; older runs have Q1-Q8
+only. Exit 0 when every case passed, 1 otherwise. The phones' and the Mac's clocks are not synchronised (about
 ±0.1 s); the actions checked are seconds apart.
 """
 import json
@@ -30,6 +32,12 @@ UNAUTH = re.compile(r"NOT authenticated|UNAUTHENTICATED|unauthenticated LK1", re
 QR_OK = re.compile(r"^(Q\d) QR read from the gateway screen")
 QR_NOT = re.compile(r"^(Q\d) QR not read")
 LEAK = re.compile(r"^leak check: (\d+) occurrences")
+PONG = re.compile(r"^LK1 PONG ")
+# The iPhone's driver logs a received Close as "peer closed: shutdown" (Swift enum case name).
+CLOSED = re.compile(r"^LK1 peer closed: (shutdown|CLOSE_REASON_SHUTDOWN)$")
+START = re.compile(r"^LK1 start: ")
+NOT_STARTED = re.compile(r"^LK1 not started: pairing (\w+)")
+UNKNOWN_MODE = "unknown mode"
 NO_WINDOW = "cannot run PAIRING: no pairing window"
 NO_PIN = "cannot run RECONNECT"
 
@@ -56,7 +64,8 @@ def read(path, rx):
 
 
 def summary(lines):
-    s = {"ready": 0, "states": [], "moves": [], "codes": [], "modes": [], "failures": [], "unauthenticated": 0}
+    s = {"ready": 0, "states": [], "moves": [], "codes": [], "modes": [], "failures": [], "unauthenticated": 0,
+         "pongs": 0, "closed_by_peer": 0, "starts": 0, "not_started": []}
     for _, x in lines:
         if READY.match(x):
             s["ready"] += 1
@@ -70,6 +79,14 @@ def summary(lines):
             s["modes"].append(f"{m.group(1)} {m.group(2)}")
         elif m := FAILED.match(x):
             s["failures"].append(m.group(1))
+        elif PONG.match(x):
+            s["pongs"] += 1
+        elif CLOSED.match(x):
+            s["closed_by_peer"] += 1
+        elif START.match(x):
+            s["starts"] += 1
+        elif m := NOT_STARTED.match(x):
+            s["not_started"].append(m.group(1))
         if UNAUTH.search(x):
             s["unauthenticated"] += 1
     return s
@@ -119,7 +136,7 @@ def expect(name, gw, io, after):
             "gateway PAIRED -> REVOKED, peer forgotten, session closed":
                 "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]" in gw["moves"],
             "the iPhone's RECONNECT refused": any(f.startswith(NO_PIN) for f in g["failures"]),
-        }
+        } | closed(o)
     if name == "Q4":
         return no_session(gw, io) | {
             "gateway attempt expired": "PENDING_LOCAL_CONSENT->EXPIRED_PAIRING_ATTEMPT [ERASE_ATTEMPT]" in gw["moves"],
@@ -141,11 +158,28 @@ def expect(name, gw, io, after):
                 "VERIFYING_PEER->UNPAIRED [FORGET_PEER, CLOSE_SESSION]" in gw["moves"],
             "no READY after the decision": g["ready"] == 0 and o["ready"] == 0,
             "the iPhone's RECONNECT refused after it": any(f.startswith(NO_PIN) for f in g["failures"]),
+        } | closed(o)
+    if name == "Q9":
+        g, o = after
+        return {
+            "gateway PAIRED -> REVOKED, peer forgotten, session closed":
+                "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]" in gw["moves"],
+            "the iPhone told: Close(SHUTDOWN)": io["closed_by_peer"] >= 1,
+            "the iPhone's RECONNECT refused": any(f.startswith(NO_PIN) for f in gw["failures"]),
+            "iPhone unpaired: PAIRED -> REVOKED": "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]" in io["moves"],
+            "the relaunched iPhone starts no session (logged 'not started')": bool(io["not_started"]) and io["starts"] == 0,
+            "no handshake after the relaunch": not o["modes"] and not g["modes"] and UNKNOWN_MODE not in g["failures"],
+            "no READY after the relaunch": g["ready"] == 0 and o["ready"] == 0,
         }
     return {}
 
 
-AFTER = {"Q3": "Q3 gateway intent", "Q6": "Q6-codes-differ gateway intent"}
+def closed(o):
+    # Lines from 1 s after the gateway's action: a Pong already on its way may arrive just before the Close.
+    return {"the iPhone told: Close(SHUTDOWN)": o["closed_by_peer"] >= 1, "no Pong after it": o["pongs"] == 0}
+
+
+AFTER = {"Q3": "Q3 gateway intent", "Q6": "Q6-codes-differ gateway intent", "Q9": "Q9 iPhone launched"}
 
 
 def main():

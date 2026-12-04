@@ -18,16 +18,21 @@
 #       (auto-confirm): one PAIRING to READY, the same code once on each phone, both PAIRED with the pin stored.
 #   Q2  QA-001 restart: both apps restarted from their stored trust: PAIRED at start, RECONNECT to READY, no code,
 #       no PAIRING.
-#   Q3  unpair on the gateway: PAIRED -> REVOKED, the session closes; the iPhone's RECONNECT is refused from then on.
+#   Q3  unpair on the gateway: PAIRED -> REVOKED, the session closes (Close(SHUTDOWN) to the iPhone, no Pong after
+#       it); the iPhone's RECONNECT is refused from then on.
 #   Q4  QA-002 expired: a new window left 125 s (120 s), then the iPhone scans its QR: EXPIRED_PAIRING_ATTEMPT on the
 #       gateway, its PAIRING refused (no window); no READY.
 #   Q5  QA-002 wrong QR and cancel: a new window; the iPhone holds Q4's stale QR (another attempt id and PSK): refused
 #       and counted, no READY; the gateway's Cancel erases the window; the iPhone then scans the cancelled window's
 #       own QR: refused (no window); no READY.
 #   Q6  codes differ: a new window without auto-confirm; the iPhone scans it (auto-confirm): READY with the same code;
-#       the gateway's Codes differ: VERIFYING_PEER -> UNPAIRED, session closed; the iPhone's RECONNECT is refused.
+#       the gateway's Codes differ: VERIFYING_PEER -> UNPAIRED, session closed (Close(SHUTDOWN), no Pong after it);
+#       the iPhone's RECONNECT is refused.
 #   Q7  pair again (both auto-confirm): PAIRED on both phones.
-#   Q8  QA-001 restart again: RECONNECT to READY from the stored trust; the phones are left paired.
+#   Q8  QA-001 restart again: RECONNECT to READY from the stored trust.
+#   Q9  both unpaired: the gateway's Unpair closes the session (Close(SHUTDOWN), RECONNECT refused); then the iPhone
+#       app is relaunched with its own unpair and no scan: it starts no session at all (no unauthenticated
+#       fallback once it has a pairing), so the gateway sees no handshake. The phones are left unpaired.
 #
 # Never locks or turns off a screen (the gateway keeps its screen on while its QR is shown; if it is off before a
 # screenshot, KEYCODE_WAKEUP wakes it, which never unlocks a phone). The iPhone's devicectl id is read from
@@ -177,6 +182,12 @@ gw_restart Q8 --ez sc_link_test true --es sc_link_mode session
 sleep 4
 ios Q8
 sleep 40
+
+act "Q9 start"
+gw Q9 --ez sc_pairing_unpair true
+sleep 20
+ios Q9 -sc_pairing_unpair YES
+sleep 30
 screen
 
 # Leak count: occurrences of any QR text body, or of the QR prefix, in the capture and action logs.
