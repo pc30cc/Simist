@@ -648,9 +648,12 @@ class CommandRouterTest {
         data.sink!!.onSms(sms(40))
         val logs = cmdLog.all + "\n" + telLog.all
         for (secret in listOf(Synthetic.NUMBER_A, Synthetic.NUMBER_B, "0000000001", "0000000002", Synthetic.BODY,
-            Synthetic.PERSIAN_LONG.take(10), "*100#", "synthetic balance", "=7")) {
+            Synthetic.PERSIAN_LONG.take(10), "*100#", "synthetic balance")) {
             assertFalse("log contains $secret", logs.contains(secret))
         }
+        // The DTMF digit as a whole field value; a bare "=7" would also match hex ids that start with 7 (the Swift twin
+        // of this test failed that way on random ids, CI run 47410312802).
+        assertFalse("log contains the DTMF digit", Regex("=7(\\s|$)", RegexOption.MULTILINE).containsMatchIn(logs))
     }
 
     // ---- freshness policy ----

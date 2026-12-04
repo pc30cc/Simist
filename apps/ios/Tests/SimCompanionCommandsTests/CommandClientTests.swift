@@ -373,9 +373,12 @@ struct CommandClientTests {
         w.client.receive(w.envelope { $0.smsEvent = ev })
         #expect(!lines.isEmpty)
         let all = lines.joined(separator: "\n")
-        for secret in [numberA, "0000000001", "synthetic", "*100#", "=7", "digit"] {
+        for secret in [numberA, "0000000001", "synthetic", "*100#", "digit"] {
             #expect(!all.contains(secret), "log contains \(secret)")
         }
+        // The DTMF digit as a whole field value (`…=7` then a space or the end). A bare "=7" also matched random hex
+        // operation ids such as `op=77d2704b` and failed CI run 47410312802 about once in 16 runs.
+        #expect(all.range(of: "=7( |\n|$)", options: .regularExpression) == nil, "log contains the DTMF digit")
     }
 
     #if DEBUG
