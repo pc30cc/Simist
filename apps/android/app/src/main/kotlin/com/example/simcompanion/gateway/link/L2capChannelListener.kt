@@ -17,6 +17,8 @@ import com.example.simcompanion.protocol.ProtocolLimits
 import com.example.simcompanion.protocol.StreamDeframer
 import com.example.simcompanion.protocol.StreamFraming
 import java.io.IOException
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /*
  * The gateway's side of L2CAP CoC channels (ADR-0008 PROPOSED; LINK.md 5.3 and 6). NOT WIRED: nothing in the app
@@ -129,7 +131,8 @@ class L2capStreamChannel internal constructor(
     maxBytes: Int = 2 * (4 + ProtocolLimits.MAX_RECORD_BYTES),
 ) {
     private val deframer = StreamDeframer()
-    private val lock = Object()
+    private val lock = ReentrantLock()
+    private val ready = lock.newCondition()
     private val queue = BoundedUnitQueue(maxFrames, maxBytes)
     private var closed = false
     private var onRecord: (ByteArray) -> Unit = {}
@@ -144,15 +147,15 @@ class L2capStreamChannel internal constructor(
     }
 
     /** The channel handshake finished: records up to max_record_bytes from now on (both directions). */
-    fun handshakeFinished() = synchronized(lock) { deframer.handshakeFinished() }
+    fun handshakeFinished() = lock.withLock { deframer.handshakeFinished() }
 
     /** Queues one record as an LS1 frame; false (and the channel closes) when it is refused or the queue is full. */
     fun send(record: ByteArray): Boolean {
-        val failure = synchronized(lock) {
+        val failure = lock.withLock {
             if (closed) return false
             try {
                 queue.offer(StreamFraming.encode(record, deframer.limit))
-                lock.notifyAll()
+                ready.signalAll()
                 null
             } catch (e: IllegalArgumentException) {
                 "send refused: ${e.message}"
@@ -166,12 +169,12 @@ class L2capStreamChannel internal constructor(
 
     /** Closes the channel; [onClosed] runs once with [reason] if nothing closed it before. */
     fun close(reason: String? = "closed locally") {
-        synchronized(lock) {
+        lock.withLock {
             if (closed) return
             closed = true
             deframer.close()
             queue.clear()
-            lock.notifyAll()
+            ready.signalAll()
         }
         try {
             socket.close()
@@ -195,7 +198,7 @@ class L2capStreamChannel internal constructor(
             }
             // Records are handed over from inside feed (the lock is reentrant), so a handshake that finishes in
             // onRecord switches the limit before the next header of the same read is parsed (FRAMING.md 5.3).
-            val error = synchronized(lock) {
+            val error = lock.withLock {
                 if (closed) return
                 if (n < 0) deframer.end() else deframer.feed(buf, 0, n) { onRecord(it) }
             }
@@ -211,8 +214,8 @@ class L2capStreamChannel internal constructor(
             return close("no output stream")
         }
         while (true) {
-            val frame = synchronized(lock) {
-                while (!closed && queue.peek() == null) lock.wait()
+            val frame = lock.withLock {
+                while (!closed && queue.peek() == null) ready.await()
                 if (closed) return
                 queue.poll()!!
             }
