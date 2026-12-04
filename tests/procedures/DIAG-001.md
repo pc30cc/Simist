@@ -32,6 +32,16 @@ nothing, and store nothing. It does **not** test G1/G2; it records what each pho
   The facts block shows role/permission booleans read without requesting anything.
 - iOS: gateway-owned flags NOT_APPLICABLE; lifecycle flags NOT_IMPLEMENTED/UNKNOWN.
 
+## Practical notes from the first run (2026-12-04)
+- SIM presence can be recorded without identifiers: `adb shell getprop gsm.sim.state` (e.g. `ABSENT`, `LOADED`).
+- The rows can be read without screenshots: tap Refresh, then `uiautomator dump` while scrolling.
+  Do not commit the XML.
+- On a Mac whose `xcode-select` points at the Command Line Tools, prefix commands with
+  `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+- iOS device runs need an Xcode that has a developer-disk-image variant for the iPhone model. Check first with
+  `xcrun devicectl device info ddiServices --device <id>`. Xcode 26.4 fails for iPhone19,7 (TEST_RESULTS
+  2026-12-04 #39).
+
 ## Recording
 Create `evidence/EV-DIAG-001-<platform>-<n>.json` in the spec §30 format with
 `environment_kind: physical`, the real commit, build id and configuration. Screenshots only

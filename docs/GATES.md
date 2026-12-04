@@ -18,13 +18,19 @@
 - authenticated pairing / secure session (WP-B02): **not implemented** (ADR-0005 candidate only)
 - BLE transport (WP-B03): **not implemented**
 - Hello/version negotiation (B01b): **not implemented**
-- Android APK and iOS app: **never built** (D12; no Mac)
-- physical devices: **absent** (D02)
+- Native builds (2026-12-04):
+  - Android APK: BUILD_VERIFIED in the container and on the owner's Mac. DIAG-001 ran on a real Android phone
+    (diagnostics only).
+  - iOS app: BUILD_VERIFIED unsigned for the simulator and the device architecture (Xcode 26.4), **not
+    installed**. Blocked by the signing team, and by the developer disk image Xcode 26.4 lacks for the connected
+    iPhone (D14, R19).
+- Physical devices: an Android phone and an iPhone are connected to the owner's Mac. They are not yet usable for a
+  two-way G1 test (iOS deployment is blocked; B02/B03 are not implemented).
 - Already accepted host-side work (LF1, EV1 rev 2, differential) is a prerequisite, not G1 evidence.
 
 ## G2-CONTROL / G2-MEDIA / G2-LIFECYCLE: **BLOCKED**
 - implementation: C01–C04 not started
-- devices: absent
+- devices: the gateway phone has **no SIM**; there is no third handset / consenting remote line
 - G2-MEDIA: no supported production path for genuine bidirectional cellular media has been
   established (ADR-0006 rev 2); LAB-001 requires D04
 ## G3–G7: not started

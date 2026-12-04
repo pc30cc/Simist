@@ -1,7 +1,11 @@
 # Evidence
 
 Sanitized execution evidence only. Device evidence uses the spec §30 JSON format (`EV-*.json`).
-**No device evidence exists.**
+Device records so far:
+- `EV-DIAG-001-android-1.json` (DEVICE_VERIFIED, diagnostics build only);
+- `EV-DIAG-001-ios-1.json` (BLOCKED).
+
+Neither is G1/G2 evidence.
 
 `host/<date>-<commit>/` holds machine-readable **host** (Linux container) results produced by
 `scripts/host-evidence.sh` and `scripts/mutation-smoke.sh`:

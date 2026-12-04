@@ -6,7 +6,8 @@
 # needs Swift 6.2+); 27.2 is the pinned/recommended version (other versions print a warning).
 # `device` is an unsigned compile check (CODE_SIGNING_ALLOWED=NO); installing on a phone is
 # done by the owner in Xcode with their own team (spec §32), never configured here.
-# NOTE: this script has not yet been executed on macOS (no Mac available to the project).
+# First executed on macOS on 2026-12-04 (Intel Mac, Xcode 26.4; TEST_RESULTS 2026-12-04 #34-#35).
+# Outside a git checkout (e.g. a source tarball) set SC_SOURCE_COMMIT to the source commit.
 source "$(dirname "$0")/lib.sh"
 [[ $# -eq 2 ]] || { say "usage: $0 <simulator|device> <debug|release>"; exit $EXIT_USAGE; }
 dest=$1; type=$2
@@ -21,7 +22,7 @@ xcode_version=$(xcodebuild -version | sed -n 's/^Xcode \([0-9.]*\).*/\1/p')
 xcodegen_version=$(xcodegen --version 2>/dev/null | sed -n 's/.*\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\).*/\1/p' | head -1)
 mkdir -p "$ROOT/build/ios"
 {
-  echo "commit: $(git -C "$ROOT" rev-parse HEAD)"
+  echo "commit: $(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo "${SC_SOURCE_COMMIT:-unknown (not a git checkout; set SC_SOURCE_COMMIT)}")"
   echo "macOS: $(sw_vers -productVersion) ($(uname -m))"
   echo "xcodebuild: $(xcodebuild -version | tr '\n' ' ')"
   echo "swift: $(xcrun swift --version 2>&1 | head -1)"

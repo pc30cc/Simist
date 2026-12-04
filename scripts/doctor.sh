@@ -3,7 +3,9 @@
 # installs nothing, prints no secrets, contacts no provider. Always exits 0 unless broken.
 source "$(dirname "$0")/lib.sh"
 ok=(); blk=()
-check() { local name=$1; shift; if out=$("$@" 2>/dev/null | head -1); then say "  [ok]      $name: $out"; ok+=("$name"); else say "  [missing] $name"; blk+=("$name"); fi; }
+# The whole output is captured before taking line 1: piping into `head -1` under pipefail can
+# kill a multi-line tool with SIGPIPE (xcodebuild -version) and misreport it as missing.
+check() { local name=$1; shift; local out; if out=$("$@" 2>/dev/null); then say "  [ok]      $name: ${out%%$'\n'*}"; ok+=("$name"); else say "  [missing] $name"; blk+=("$name"); fi; }
 
 say "== Host"; say "  $(uname -srm)"; [[ -r /etc/os-release ]] && say "  $(. /etc/os-release; echo "$PRETTY_NAME")"
 say "== Tools"
@@ -26,8 +28,18 @@ else
   say "  not configured (set ANDROID_HOME or apps/android/local.properties)"
 fi
 say "== Devices"
-if command -v adb >/dev/null 2>&1; then adb devices -l | sed 's/^/  /'; else say "  adb unavailable: no Android device access"; fi
-if command -v xcrun >/dev/null 2>&1; then xcrun xctrace list devices 2>/dev/null | sed 's/^/  /' | head -20; else say "  xcrun unavailable: no iPhone/simulator access (requires macOS)"; fi
+# Serial numbers, UDIDs and personal device names are never printed (CLAUDE.md privacy rules).
+if command -v adb >/dev/null 2>&1; then
+  { adb devices -l 2>/dev/null || true; } | awk 'NR>1 && NF { m="model:?"; for (i=3; i<=NF; i++) if ($i ~ /^model:/) m=$i; n++; print "  android device " n ": state=" $2 " " m " (serial not printed)" } END { if (!n) print "  no Android device attached" }'
+else say "  adb unavailable: no Android device access"; fi
+if command -v xcrun >/dev/null 2>&1 && xcrun --find xctrace >/dev/null 2>&1; then
+  { xcrun xctrace list devices 2>/dev/null || true; } | awk '
+    /^== / { sec=$0; next }
+    NF == 0 { next }
+    sec ~ /Simulators/ { sims++; next }
+    { os="(os ?)"; if (match($0, /\(([0-9]+\.)+[0-9]+\)/)) os=substr($0, RSTART, RLENGTH); print "  " sec " entry: os " os " (name and identifier not printed)" }
+    END { print "  simulators listed: " sims+0 }'
+else say "  xcrun/xctrace unavailable: no iPhone/simulator access (requires macOS + Xcode)"; fi
 say "== What this host can do"
 say "  protocol vectors + Kotlin JVM tests: $([[ " ${ok[*]} " == *" java "* && " ${ok[*]} " == *" python3 "* ]] && echo yes || echo NO)"
 say "  Swift package tests:                 $([[ -n "$SW" ]] && echo yes || echo NO)"

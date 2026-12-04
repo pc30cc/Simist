@@ -69,6 +69,22 @@ These are kept separate from our evidence and have not been reproduced by us.
   `VOICE_UPLINK` and `VOICE_DOWNLINK` on Android 11+. It forwards audio to a computer and
   claims nothing about injection. This is consistent with R9 for capture only (P1, P2). It
   says nothing about P3.
+- **X13 (Tether, open source, MIT; added 2026-12-04):** this is the first public source that names the mechanism
+  for R9 + R3:
+  - A shell-uid helper, started by `app_process` over the device's own Wireless debugging, calls
+    `getCallDownlinkExtractionAudioRecord` and `getCallUplinkInjectionAudioTrack` in a call audio mode.
+  - Fallbacks are `VOICE_DOWNLINK` and an `AudioTrack` routed to `TYPE_TELEPHONY`.
+  - It reports per-device results for **one** phone (Galaxy A54, Android 17):
+    - the shell holds `CALL_AUDIO_INTERCEPTION`, `CAPTURE_AUDIO_OUTPUT` and `MODIFY_PHONE_STATE`;
+    - `isPstnCallAudioInterceptable()` is true;
+    - the author's real calls carried the iPhone's voice, using a Samsung vendor parameter to keep the
+      gateway microphone out;
+    - `MODE_CALL_REDIRECT` silenced the downlink on real calls.
+
+  This is the strongest third-party indication so far that P1 and P3 **can** be reached through R9 on some OEM
+  builds. It does **not** change this ADR's conclusion (no supported production path for a store-installed app),
+  the capability flags, or the status of R9 for our devices. Those questions remain LAB-001 hypotheses H1–H4,
+  under D04. Review: `docs/product/tether-review.md`.
 
 ## Consequences
 

@@ -1,0 +1,27 @@
+{
+  "evidence_id": "EV-DIAG-001-android-1",
+  "requirement_ids": ["DIAG-001", "WP-A04"],
+  "status": "DEVICE_VERIFIED",
+  "source_commit": "f41176a9d80373c1aba0fb89951f4bcb470ade44",
+  "build_ids": {
+    "android": "app-development-debug.apk sha256 d9dae1ae86873a27501e8f57a78e87f81d6e2f7217fe1c35c4df251994300366 (built on the owner's Mac from the f41176a source tarball; versionName 0.0.1-p00-dev, versionCode 1, minSdk 33, targetSdk 36, compileSdk 37.2)",
+    "ios": "not installed (see EV-DIAG-001-ios-1)"
+  },
+  "configuration_id": "android/samsung/SM-A185N/android-17/api-37/security-patch-2026-10-05/soc-s5e8365/single-sim-config/sim-slot-ABSENT",
+  "environment_kind": "physical",
+  "started_at_utc": "2026-12-04T05:59:05Z",
+  "procedure": "tests/procedures/DIAG-001.md (v1), Android gateway steps 2-5",
+  "sample_count": 1,
+  "expected": "All 23 rows as in DIAG-001 'Expected': cellular_audio_downlink UNAVAILABLE (permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT); cellular_audio_uplink UNAVAILABLE (no_public_uplink_injection_api_found, injection_api_system_only:CALL_AUDIO_INTERCEPTION); flags with a missing hardware feature UNAVAILABLE (feature_missing:*); local_transport/secure_pairing NOT_IMPLEMENTED when multiple advertisement is supported; other Android flags NOT_IMPLEMENTED; iOS-only flags NOT_APPLICABLE; nothing reported as working; no permission requested.",
+  "observed": "Install over USB adb succeeded; cold start 1596 ms; Refresh tapped. 23 rows read with uiautomator (12 scrolled pages): 16 'Not implemented' (local_transport, secure_pairing, sms_receive, sms_history_read, sms_send, call_state_observe, call_answer, call_reject, call_end, call_outgoing, dtmf, dual_sim_select, local_media_transport, android_reboot_recovery, local_wifi, ble_audio_transport); 3 'Unavailable' (cellular_audio_downlink: permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT, sources S01,S02; cellular_audio_uplink: no_public_uplink_injection_api_found + injection_api_system_only:CALL_AUDIO_INTERCEPTION, sources S03,S36; wifi_aware: feature_missing:wifi_aware); 4 'Not applicable on this phone' (ios_locked_delivery, ios_suspended_delivery, ios_force_quit_recovery, airpods_route). Facts: sdk_int 37; BLE feature yes; adapter present yes; Bluetooth enabled yes; multiple advertisement yes; telephony calling/messaging/subscription yes; Wi-Fi yes; Wi-Fi Aware no; dialer role available yes / held no; SMS role available yes / held no; CAPTURE_AUDIO_OUTPUT no; all 12 planned runtime permissions not granted (none requested). Matches 'Expected' in every row. Merged manifest (aapt2 dump badging) declares only com.example.simcompanion.gateway.dev.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION.",
+  "limitations": [
+    "Shows only what the diagnostics app reports with no permissions granted; it does not test any feature, G1 or G2.",
+    "The cellular_audio rows restate documentation (ADR-0006); they are not an on-device test of audio capture or injection, and say nothing about a shell-uid helper (LAB-001, not started, needs D04).",
+    "No SIM card is present in the phone (gsm.sim.state ABSENT); SIM-dependent behaviour is untested.",
+    "One phone, one run, debug build signed with the Mac's local debug key."
+  ],
+  "artifacts": [
+    "Row/state/finding table above (transcribed from uiautomator XML on the operator's Mac; the XML files and screenshots are not committed)"
+  ],
+  "operator": "Claude Code session (integration lead) via Desktop Commander on the owner's Mac, phone connected by the owner"
+}

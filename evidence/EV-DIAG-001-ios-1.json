@@ -1,0 +1,23 @@
+{
+  "evidence_id": "EV-DIAG-001-ios-1",
+  "requirement_ids": ["DIAG-001", "WP-A04"],
+  "status": "BLOCKED",
+  "source_commit": "f41176a9d80373c1aba0fb89951f4bcb470ade44",
+  "build_ids": {
+    "android": "n/a",
+    "ios": "unsigned Debug builds only (scripts/build-ios.sh simulator debug / device debug, CODE_SIGNING_ALLOWED=NO); no signed app exists"
+  },
+  "configuration_id": "ios/iPhone19,7/iOS-27.2.1 (24B156); mac x86_64 macOS 26.7.1, Xcode 26.4 (17E192)",
+  "environment_kind": "physical",
+  "started_at_utc": "2026-12-04T05:58:59Z",
+  "procedure": "tests/procedures/DIAG-001.md (v1), iOS companion steps",
+  "sample_count": 0,
+  "expected": "Signed debug app installs and runs on the wired iPhone; capability rows recorded.",
+  "observed": "Not installed. (1) No signing team chosen by the owner (two Apple Developer teams are present on the Mac). (2) Read-only probe `xcrun devicectl device info ddiServices` on the wired iPhone: 'The developer disk image could not be mounted on this device' (CoreDeviceError 12040; kAMDMobileImageMounterPersonalizedBundleMissingVariantError, DDIBuildUpdate 17E192): Xcode 26.4's developer disk image has no variant for this iPhone model. Xcode 27 (which would carry it) runs only on Apple silicon Macs, and this Mac is Intel (x86_64).",
+  "limitations": [
+    "Whether a signed app can be installed without the developer disk image (install only, launched by hand) was not tried, because it needs a signing team.",
+    "The second iPhone visible over the local network is the same model and would hit the same DDI limit."
+  ],
+  "artifacts": [],
+  "operator": "Claude Code session (integration lead) via Desktop Commander on the owner's Mac"
+}

@@ -17,9 +17,9 @@ the version was actually used by a successful command recorded in `docs/TEST_RES
 | protobuf Gradle plugin | 0.10.1 | plugins.gradle.org marker metadata | yes |
 | kotlinx-serialization-json (tests only) | 1.13.0 | Maven Central | yes |
 | JUnit Jupiter | 6.1.3 | Maven Central | yes |
-| compileSdk / targetSdk / minSdk | 37 / 36 / 33 | compile: latest stable API (Android 17) supported by AGP 9.5; target: Play requirement (API 36 since 2026-08-31); min: spec §05 provisional | no |
+| compileSdk / targetSdk / minSdk | **37.2** (`compileSdk = 37`, `compileSdkMinor = 2`) / 36 / 33 | compile: Compose 1.13.1 AAR metadata requires compileSdk ≥ 37.1, and 37.2 is the latest stable platform (2026-12-04); target: Play requirement (API 36 since 2026-08-31); min: spec §05 provisional | **yes**: APK built in the container and on the owner's Mac (TEST_RESULTS 2026-12-04 #32, #37) |
 
-Not yet pinned: Android build-tools/platform packages (install blocked, B-1).
+SDK packages used (2026-12-04): `platforms;android-37.2` (and 37.0), `build-tools;36.0.0` (AGP 9.5.3 default), `platform-tools`. Installed in the container after D12; the owner's Mac already had build-tools 36.0.0/37.0.0, and 37.2 was added there.
 
 ## Apple / Swift
 
@@ -28,9 +28,9 @@ Not yet pinned: Android build-tools/platform packages (install blocked, B-1).
 | Swift toolchain (Linux, package tests) | 6.4.3-RELEASE | swift.org releases API (maps to Xcode 27.2 line, not an Xcode release build); signature verified | yes |
 | Swift toolchain (Linux, Xcode 26.6 proxy) | 6.3.3-RELEASE | swift.org maps 6.3.3 → Xcode 26.6 (`xcode_release: true`); signature verified; fresh build 0 warnings, 24 tests pass | yes (Linux only) |
 | Package tools version | **6.2** | swift-protobuf 1.42.1 declares tools-version 6.2 ("Swift 6.2 or later … Xcode 26 or later"); was 6.0 in P00 | yes (Linux 6.3.3 + 6.4.3) |
-| iOS deployment target | 17.0 | spec §05 provisional; Xcode 27.x runs/debugs on iOS 17+ | no (no Xcode) |
-| Xcode | **27.2** recommended/pinned; 26.0 is the hard minimum | see table below; `scripts/build-ios.sh` records the version and warns on mismatch | **no** (no Mac) |
-| XcodeGen | 2.49.0 (latest tag; requires macOS 14 + Swift 6.1 to build) | `scripts/build-ios.sh` warns on mismatch | no |
+| iOS deployment target | 17.0 | spec §05 provisional; Xcode 27.x runs/debugs on iOS 17+ | compiled with Xcode 26.4 (simulator + generic device, unsigned) |
+| Xcode | **27.2** recommended/pinned; 26.0 is the hard minimum | see table below; `scripts/build-ios.sh` records the version and warns on mismatch. **Xcode 27 runs only on Apple silicon** (SOURCES X14) | Observed on the owner's Mac (Intel): **26.4** (17E192), Swift 6.3. Builds pass with a warning. The pin cannot be met on that Mac |
+| XcodeGen | 2.49.0 (latest tag; requires macOS 14 + Swift 6.1 to build) | `scripts/build-ios.sh` warns on mismatch | owner's Mac has 2.46.0: generation and builds pass, with a warning |
 | swift-protobuf | 1.42.1 exact (commit e4042831ebb4b6774a88d8c7fa75df6e1b25cd1b, `Package.resolved`) | runtime + protoc-gen-swift for committed generated code; build-ios.sh compares Xcode's resolved revision | yes (Linux) |
 | protoc for Swift/Python codegen | libprotoc 36.2 (= Maven `protoc` 4.36.2, same binary Gradle uses) | `scripts/lib.sh find_protoc` | yes |
 
@@ -38,11 +38,13 @@ Not yet pinned: Android build-tools/platform packages (install blocked, B-1).
 
 | Xcode | Bundled Swift | macOS required | iOS SDK | Runs/debugs on | Linux proxy here |
 |-------|---------------|----------------|---------|----------------|------------------|
-| 27.2 (pinned) | 6.4 | Tahoe 26.6+ | 27.2 | iOS 17+ | 6.4.3 (6.4.2 is the release swift.org marks as Xcode 27.2) |
+| 27.2 (pinned) | 6.4 | Tahoe 26.6+, **Apple silicon only** | 27.2 | iOS 17+ | 6.4.3 (6.4.2 is the release swift.org marks as Xcode 27.2) |
+| 26.4 (observed, owner's Intel Mac) | 6.3 | Tahoe 26.2+ | 26.4 | **not the connected iPhone19,7**: its developer disk image has no variant for that model (TEST_RESULTS #39) | 6.3.3 |
 | 26.6 (floor check) | 6.3 | Tahoe 26.2–26.x | 26.5 | iOS 15+ | 6.3.3 |
 | 26.0 (absolute minimum for swift-protobuf 1.42.1) | 6.2 | Sequoia 15.6–Tahoe 26.x | 26 | iOS 15+ | not tested |
 
-Apple: since 2026-04-28 uploads need Xcode 26+/iOS 26 SDK; from April 2027 the iOS 27 SDK.
+Apple: since 2026-04-28 uploads need Xcode 26+/iOS 26 SDK; from April 2027 the iOS 27 SDK. That means Xcode 27, and so an
+**Apple silicon Mac (or a hosted macOS arm64 builder) for every App Store upload from April 2027** (RISKS R19).
 Linux Swift is a **compiler/language proxy only**. It does not perform Apple availability or
 deployment-target checks, and it has no UIKit/SwiftUI/CoreBluetooth, iOS SDK or Darwin
 Foundation. A Linux pass is never reported as an iOS build.

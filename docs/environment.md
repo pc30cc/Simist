@@ -78,3 +78,30 @@ Still refused when checked: `protobuf.dev`, `noiseprotocol.org`, `docs.rs`,
 - The GitHub repository `pc30cc/Simist` (named by the owner as this project's repository)
   is **public**. Nothing has been pushed: pushing would publish the source, and that needs an
   owner decision (D11/D13).
+
+## Update 2026-12-04 — owner's Mac and phones
+
+- **Licence:** the owner accepted the Android SDK License for this container (D12). Installed in
+  `/root/android-sdk`: platforms 37.0 and 37.2, build-tools 36.0.0 and platform-tools.
+- **Remote:** `origin` = github.com/pc30cc/Simist. It is private; the owner made it private and `gh api` confirms it.
+  `main` is pushed (D13). The Mac's own git credentials cannot read this repository (HTTP 403), so the source
+  reaches the Mac as a short-lived GitHub tarball (sha256 checked on both sides).
+- **Owner's Mac:**
+  - **Access:** Desktop Commander remote device. Only this device is used. The Desktop Commander account lists
+    other devices too: they are not used.
+  - **Hardware and OS:** **Intel x86_64**, macOS 26.7.1, 22 GiB free disk.
+  - **Xcode:** Xcode 26.4 (17E192) with Swift 6.3. `xcode-select` points at the Command Line Tools, so scripts run
+    with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (no `sudo`).
+  - **Other tools:** XcodeGen 2.46.0; Android Studio's JBR; an Android SDK in the user's Library; adb 1.0.41.
+  - **Workspace:** `~/simist-work` only (source tarball, logs). The other folders in the home directory are not
+    touched.
+  - **Restriction:** Desktop Commander blocks `sudo`.
+- **Gateway test phone** (connected to the Mac by USB, adb authorized by the owner):
+  - Samsung SM-A185N, Android 17 / API 37, security patch 2026-10-05, SoC `s5e8365`;
+  - single-SIM configuration, **SIM slot reads ABSENT** (no SIM inserted);
+  - no Wi-Fi Aware;
+  - BLE multiple advertisement supported.
+- **iPhones:** an iPhone19,7 on iOS 27.2.1 is connected by cable (paired, Developer Mode enabled), and a second one
+  is visible over the local network. Xcode 26.4 **cannot mount its developer disk image** (missing variant
+  for that hardware). Xcode 27 needs Apple silicon. The iPhone device path is therefore blocked on this Mac (D14).
+- **Not recorded:** serial numbers, UDIDs and personal device names.

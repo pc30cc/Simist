@@ -59,6 +59,23 @@ ADR-0006 route R9. Even a full PASS here would **not** establish a supported pro
 Each hypothesis is recorded as PASS, FAIL or UNKNOWN, with device model, Android version,
 security patch and build fingerprint. Results apply only to that configuration.
 
+## Prior art (third party, added 2026-12-04; not our evidence)
+The open-source Tether project (SOURCES X13; `docs/product/tether-review.md`) documents this exact route on a
+Galaxy A54 with Android 17:
+- H1 true, H2 true;
+- real calls with audio both ways, reported by its author;
+- the helper is started by the app itself over self-paired Wireless debugging.
+
+Its reported failure modes are taken over as **H5 test cases**:
+- reboot;
+- Wi-Fi loss with USB debugging off;
+- the Samsung USB-unplug adbd restart;
+- `MODE_CALL_REDIRECT` silencing the downlink;
+- `VOICE_UPLINK` self-checks being blind to injected audio (so H4 must be judged on line C, as planned).
+
+The gateway test phone available to us is a different Samsung model and SoC (`environment.md`, 2026-12-04), so
+none of these results transfer. H1 is a single read-only command, but it is **not run** before D04.
+
 ## Distribution questions (desk research, before any decision)
 - Store policies (Google Play, Cafe Bazaar, Myket) on apps that require Developer options,
   Wireless debugging or a shell-uid helper: **unknown, to research**.

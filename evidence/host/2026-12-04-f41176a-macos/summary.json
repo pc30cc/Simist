@@ -1,0 +1,15 @@
+{
+  "format": "simcompanion-host-summary",
+  "format_version": 1,
+  "commit": "f41176a9d80373c1aba0fb89951f4bcb470ade44",
+  "source": "GitHub tarball of the commit, sha256 f4ba302b8350e5b77d35ee1966de3f4f62b76a76ef2d7c60609eb977510f41a3 (not a git checkout)",
+  "host": {"kind": "owner Mac via Desktop Commander", "arch": "x86_64", "macos": "26.7.1", "xcode": "26.4 (17E192)", "swift": "6.3 (swiftlang-6.3.0.123.5)", "xcodegen": "2.46.0"},
+  "environment_kind": "host",
+  "results": [
+    {"id": "TR-2026-12-04-33", "command": "swift test (apps/ios)", "exit": 0, "observed": "Test run with 24 tests in 6 suites passed"},
+    {"id": "TR-2026-12-04-34", "command": "scripts/build-ios.sh simulator debug", "exit": 0, "observed": "BUILD SUCCEEDED (unsigned); warnings: Xcode 26.4 != pinned 27.2, XcodeGen 2.46.0 != pinned 2.49.0"},
+    {"id": "TR-2026-12-04-35", "command": "scripts/build-ios.sh device debug", "exit": 0, "observed": "BUILD SUCCEEDED (generic iOS, CODE_SIGNING_ALLOWED=NO)"},
+    {"id": "TR-2026-12-04-37", "command": "./gradlew --no-daemon :app:assembleDevelopmentDebug", "exit": 0, "observed": "BUILD SUCCESSFUL in 2m 41s; APK 35080051 bytes sha256 d9dae1ae86873a27501e8f57a78e87f81d6e2f7217fe1c35c4df251994300366"}
+  ],
+  "note": "Host (L2) results only; never G1/G2 evidence. Device results: evidence/EV-DIAG-001-*.json."
+}

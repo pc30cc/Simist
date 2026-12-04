@@ -67,8 +67,36 @@ Corrections (2026-12-03, later the same day):
 | 24 (Swift) | test functions: a parameterized function counts once, whatever its number of cases (114 EV1 + 39 LF1 cases run inside 2 functions) |
 | 1 278 | differential checks: 104 messages × 4 producers × 3 consumers + 10 fixture-only messages × 1 producer × 3 consumers |
 
+## 2026-12-04 — first native builds (container and owner's Mac), first device run
+
+Hosts:
+- (C) is this cloud container.
+- (M) is the owner's Mac, reached through Desktop Commander: Intel x86_64, macOS 26.7.1, Xcode 26.4 (17E192),
+  Swift 6.3, XcodeGen 2.46.0, Android Studio JBR, owner's Android SDK.
+
+The Mac source is the GitHub tarball of `f41176a`. Its sha256 is `f4ba302b8350e5b77d35ee1966de3f4f62b76a76ef2d7c60609eb977510f41a3`,
+the same on both hosts. It is not a git checkout, so `build-info.txt` shows an empty commit line; the script is fixed
+in this commit. Device identifiers, serials and personal device names are not recorded.
+
+| # | Host | Command | Commit | Result |
+|---|------|---------|--------|--------|
+| 30 | C | `sdkmanager --licenses` (after D12) and `sdkmanager "platforms;android-37.0" "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"` | — | licence hash `24333f8a…` written; packages installed in `/root/android-sdk` |
+| 31 | C | `ANDROID_HOME=/root/android-sdk scripts/build-android.sh development debug` | 22b74a3 | **FAIL**, two attempts. Attempt 1: Maven Central HTTP 429 (retried). Attempt 2: `checkDevelopmentDebugAarMetadata`: "Dependency 'androidx.compose.animation:animation-android:1.13.1' requires … compileSdk 37.1 or later" |
+| 32 | C | same, after `compileSdkMinor = 2` | f41176a | **BUILD SUCCESSFUL in 43s**. `app-development-debug.apk`: 35 080 051 bytes, sha256 `e93db03f847df188267df421ad443ff3d696511ec003e9ef94dc154a3fb8eb11`, debug certificate SHA-256 `b70ae9ce…c3f4a4` (container debug key). `:app:testDevelopmentDebugUnitTest` NO-SOURCE. **BUILD_VERIFIED (Android `:app`, container)** |
+| 33 | M | `swift test` in `apps/ios` with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` | f41176a | exit 0: "Test run with 24 tests in 6 suites passed". This is the **first run of the package on an Apple platform** (macOS, Swift 6.3 / Xcode 26.4) |
+| 34 | M | `scripts/build-ios.sh simulator debug` | f41176a | exit 0, `** BUILD SUCCEEDED **`. Warnings: Xcode 26.4 ≠ pinned 27.2; XcodeGen 2.46.0 ≠ pinned 2.49.0; one `appintentsmetadataprocessor` notice. swift-protobuf revision "not recorded by Xcode". **BUILD_VERIFIED (iOS app, simulator, unsigned)**. First execution of the script on macOS |
+| 35 | M | `scripts/build-ios.sh device debug` | f41176a | exit 0, `** BUILD SUCCEEDED **` (generic iOS, `CODE_SIGNING_ALLOWED=NO`). **BUILD_VERIFIED (iOS app, device architecture, unsigned)**. Not signed, not installed |
+| 36 | M | `sdkmanager --install "platforms;android-37.2"` (owner's SDK, licence hash already present) | — | exit 0. Additive install in the owner's SDK. sdkmanager 10.0 warned about SDK XML v4 |
+| 37 | M | `./gradlew --no-daemon :app:assembleDevelopmentDebug` in `apps/android` (JBR from Android Studio, `ANDROID_HOME` = owner's SDK) | f41176a | **BUILD SUCCESSFUL in 2m 41s**, 48 tasks. APK 35 080 051 bytes, sha256 `d9dae1ae86873a27501e8f57a78e87f81d6e2f7217fe1c35c4df251994300366` (Mac debug key, hence a different hash from #32). `aapt2 dump badging`: only `…DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` is declared. The script was not used, to avoid exporting the container path; it runs the same Gradle task |
+| 38 | M | `adb install -r`, then `am start -W`, tap Refresh, `uiautomator dump` × 12 scroll pages | f41176a | Gateway phone: Samsung SM-A185N, Android 17 / API 37, patch 2026-10-05, SoC `s5e8365`, single-SIM config, **SIM slot ABSENT**. Install Success; cold start 1 596 ms. **All 23 rows match DIAG-001 "Expected"** (16 Not implemented, 3 Unavailable, 4 Not applicable). Record: `evidence/EV-DIAG-001-android-1.json`. **DEVICE_VERIFIED for the diagnostics build only**; no feature tested |
+| 39 | M | `xcrun devicectl list devices` (JSON) and `xcrun devicectl device info ddiServices` on the wired iPhone | — | iPhone19,7, iOS 27.2.1 (24B156), paired, Developer Mode enabled. **DDI mount FAILED**: CoreDeviceError 12040 / `kAMDMobileImageMounterPersonalizedBundleMissingVariantError` ("The bundle image is missing the requested variant for this device", DDI 17E192). Xcode 26.4 cannot run or debug on this iPhone. Xcode 27 runs only on Apple silicon (SOURCES X14), and this Mac is Intel. Record: `evidence/EV-DIAG-001-ios-1.json` (BLOCKED) |
+| 40 | C | `git clone --depth 1 https://github.com/amirwmr/tether` (read-only) and a documentation review | — | see `docs/product/tether-review.md`. Nothing built, run or copied |
+| 41 | M | `scripts/doctor.sh` (first run: Xcode wrongly reported missing; the output printed the adb serial and device names) → fixed script (copied to the Mac, sha256 `a4337ae9…aef66`, identical to this commit's) re-run | this commit | exit 0. First run had two defects: (a) `xcodebuild -version \| head -1` under `pipefail` gave a false "[missing] xcodebuild"; (b) serials and device names were printed. Fixed version: `[ok] xcodebuild: Xcode 26.4`; "iOS app build: possible"; Android device `model:SM_A185N`; iPhones listed by OS version only (27.2.1); 22 simulators. **Not committed:** the first run's output |
+
 ## Not executed (with reason)
-- Android `:app` assemble / unit tests: Android SDK packages are not installed (license acceptance is an owner decision, D12).
-- iOS app build, simulator or device runs: no macOS/Xcode.
-- Any L4/L5 physical test: no devices.
-- E-MEDIA-0 and LAB-001: no devices; LAB-001 also needs D04.
+- iOS app on a real iPhone: no signing team chosen (D14). Xcode 26.4's developer disk image cannot be mounted on the
+  connected iPhone model (#39).
+- SMS / call tests of any kind: no SIM in the gateway phone, and SMS/call code is not implemented (C01/C02).
+- LAB-001 (including the read-only H1 `dumpsys` check): needs D04.
+- E-MEDIA-0: needs the third handset / consenting remote line, plus C03 code.
+- Android `:app` unit tests: none exist yet (NO-SOURCE).
