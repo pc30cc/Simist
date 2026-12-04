@@ -54,6 +54,7 @@ class LabActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        LabBridgeHolder.clear(bridge)
         bridge?.close()
     }
 
@@ -87,11 +88,15 @@ class LabActivity : ComponentActivity() {
                 Button(onClick = {
                     val p = port.toIntOrNull()
                     if (p == null || token.isBlank()) { status = "enter a port and token first"; return@Button }
+                    LabBridgeHolder.clear(bridge)
                     bridge?.close()
                     val b = HelperBridge(p, token.trim())
                     b.onStateChange = { refresh() }
                     bridge = b
-                    status = if (b.connect()) "connected" else "could not connect (is the helper running on USB?)"
+                    val ok = b.connect()
+                    // The call media glue (WS-G) takes its call audio port from the connected bridge.
+                    if (ok) LabBridgeHolder.set(b)
+                    status = if (ok) "connected" else "could not connect (is the helper running on USB?)"
                     refresh()
                 }) { Text("Connect") }
                 Button(onClick = { bridge?.probe(); status = "probe requested"; }) { Text("Probe (H2)") }
