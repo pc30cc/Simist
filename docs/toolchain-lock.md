@@ -55,8 +55,11 @@ Foundation. A Linux pass is never reported as an iOS build.
 |-----------|--------|-------|---------------|
 | protobuf (official runtime, differential tests only) | 7.36.2, hash-locked (`packages/test-vectors/differential/requirements.txt`) | matches protoc 36.2; installed into `build/differential/venv` with `--require-hashes` | yes |
 
-## Candidates under evaluation (not added)
-- Rust `snow` ≥ 0.10.3 + `uniffi` 0.33.0 — candidate A for the secure session (ADR-0005, PROPOSED; checklist open). Not added to any build.
+## Candidates under evaluation
+- Rust `snow` **=0.10.3** (exact pin, `packages/secure-session/Cargo.lock`) — candidate A for the secure session
+  (ADR-0005, PROPOSED). Host spike only (`scripts/test-secure-session.sh`): not linked into either app.
+  Toolchain used: rustc 1.97.0 / cargo 1.97.0 (container), cargo-deny 0.22.3 (`cargo install --locked`).
+- `uniffi` 0.33.0 — not added yet (FFI is checklist items 4–5).
 
 ## Rules
 Never use floating versions. Changing a pin requires updating this file and re-running

@@ -1,0 +1,30 @@
+# cargo-deny policy for the secure-session crate (ADR-0005 checklist item 1).
+# Run: cargo deny --locked check   (needs the RustSec advisory database, fetched from GitHub)
+
+[graph]
+all-features = false
+
+[advisories]
+# Every RustSec advisory, unmaintained and unsound notices included, fails the check until it has a
+# written disposition here.
+yanked = "deny"
+unmaintained = "all"
+unsound = "all"
+ignore = []
+
+[licenses]
+# Permissive licences only, as ADR-0005 recorded for snow (Apache-2.0 / MIT).
+allow = ["Apache-2.0", "MIT", "BSD-3-Clause", "Unicode-3.0"]
+confidence-threshold = 0.9
+
+[licenses.private]
+ignore = true   # this crate itself: licence undecided (owner decision D11)
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
