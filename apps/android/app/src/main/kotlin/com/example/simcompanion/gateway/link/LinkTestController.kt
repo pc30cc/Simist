@@ -9,11 +9,14 @@ import android.util.Log
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.BuildConfig
 import com.example.simcompanion.gateway.PlatformFactsCollector
+import com.example.simcompanion.protocol.DevelopmentNoAuthentication
 import com.example.simcompanion.protocol.LinkEchoResponder
 import com.example.simcompanion.protocol.LinkIndication
 import com.example.simcompanion.protocol.LinkState
+import com.example.simcompanion.protocol.NoiseLinkAuthenticator
 import com.example.simcompanion.protocol.ProtocolVersion
 import com.example.simcompanion.protocol.RecordLink
+import com.example.simcompanion.securesession.InMemoryNoiseKeyring
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -82,6 +85,16 @@ class LinkTestController private constructor(private val context: Context) {
     private var transport: GattServerTransport? = null
     private var echo: LinkEchoResponder? = null
     private var session: GatewayLinkSession? = null
+
+    /** Debug fixture keys for the B02 spike (NoiseFixture); kept for the process, so a pairing pin survives stop/start. */
+    @Volatile
+    private var noiseKeyring: InMemoryNoiseKeyring? = null
+
+    /** Use the Noise handshake with [keyring] for the next LK1 sessions (debug fixture; never logs key material). */
+    fun useNoise(keyring: InMemoryNoiseKeyring) {
+        noiseKeyring = keyring
+        log("LK1 Noise keys set (debug fixture, in memory)")
+    }
     private var echoedBefore = 0L
     private var bytesBefore = 0L
 
@@ -105,7 +118,12 @@ class LinkTestController private constructor(private val context: Context) {
         echoedBefore = 0
         bytesBefore = 0
         _state.value = State(mode = mode, phase = Phase.STARTING)
-        log("start: GATT server, unauthenticated ${if (mode == Mode.SESSION) "LK1 session" else "LT1 echo"} test")
+        val keyring = if (mode == Mode.SESSION) noiseKeyring else null
+        when {
+            mode != Mode.SESSION -> log("start: GATT server, unauthenticated LT1 echo test")
+            keyring != null -> log("start: GATT server, LK1 session, Noise handshake (debug fixture keys)")
+            else -> log("start: GATT server, unauthenticated LK1 session test")
+        }
         h.post {
             val tr = GattServerTransport(context, h, listener, autoAdvertise = mode == Mode.ECHO)
             transport = tr
@@ -114,6 +132,7 @@ class LinkTestController private constructor(private val context: Context) {
                     h, tr, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     capabilities = { LocalCapabilityReports.build(AndroidCapabilityEvaluator.evaluate(PlatformFactsCollector(context).collect())) },
                     events = sessionEvents,
+                    authenticator = keyring?.let { NoiseLinkAuthenticator(it) } ?: DevelopmentNoAuthentication,
                 )
             }
             if (!tr.start(discoveryInfo())) {

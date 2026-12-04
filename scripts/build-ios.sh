@@ -17,6 +17,9 @@ command -v xcodebuild >/dev/null || blocked "xcodebuild not found"
 command -v xcodegen >/dev/null || blocked "xcodegen not found (install $PINNED_XCODEGEN on the Mac; see apps/ios/README.md)"
 [[ "$type" == "release" ]] && { say "NEEDS OWNER: release/archive signing is owner-controlled."; exit $EXIT_NEEDS_OWNER; }
 case "$dest" in simulator|device) ;; *) say "unknown destination: $dest"; exit $EXIT_USAGE;; esac
+# The app links the secure-session xcframework (B02 spike), which is built from Rust on the Mac first.
+[[ -d "$(dirname "$0")/../packages/secure-session/swift/build/sc_secure_sessionFFI.xcframework" ]] \
+  || blocked "secure-session xcframework missing: run scripts/mac/build-secure-xcframework.sh first"
 
 xcode_version=$(xcodebuild -version | sed -n 's/^Xcode \([0-9.]*\).*/\1/p')
 xcodegen_version=$(xcodegen --version 2>/dev/null | sed -n 's/.*\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\).*/\1/p' | head -1)

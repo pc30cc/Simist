@@ -1,0 +1,114 @@
+import Foundation
+import SimCompanionProtocol
+import SimCompanionSecure
+
+// Adapters from the generated UniFFI binding (SimCompanionSecure) to the SimCompanionProtocol Noise
+// protocols, and the B02 spike's debug fixture (ADR-0005 candidate A, PROPOSED). Mirrors NoiseKeys.kt
+// and NoiseFixture.kt of the Android app.
+
+/// `NoiseHandshakeEngine` over one UniFFI `NoiseHandshake`; `onFinished` gets the peer's static key.
+final class UniffiNoiseEngine: NoiseHandshakeEngine {
+    private let handshake: NoiseHandshake
+    private let onFinished: (Data?) -> Void
+
+    init(_ handshake: NoiseHandshake, onFinished: @escaping (Data?) -> Void = { _ in }) {
+        self.handshake = handshake
+        self.onFinished = onFinished
+    }
+
+    func writeMessage(_ payload: [UInt8]) throws -> [UInt8] { Array(try handshake.writeMessage(payload: Data(payload))) }
+    func readMessage(_ message: [UInt8]) throws -> [UInt8] { Array(try handshake.readMessage(message: Data(message))) }
+    func isFinished() -> Bool { handshake.isFinished() }
+
+    func handshakeHash() throws -> [UInt8] {
+        guard let h = handshake.handshakeHash() else { throw SecureError.NotFinished }
+        return Array(h)
+    }
+
+    func intoTransport() throws -> NoiseTransport {
+        let peer = handshake.peerStatic()
+        let session = try handshake.intoSession()
+        onFinished(peer)
+        return UniffiNoiseTransport(session)
+    }
+
+    /// The Rust handshake is freed when the last reference to it goes.
+    func close() {}
+}
+
+/// `NoiseTransport` over a UniFFI `NoiseSession`.
+final class UniffiNoiseTransport: NoiseTransport {
+    private let session: NoiseSession
+    init(_ session: NoiseSession) { self.session = session }
+    func seal(_ plaintext: [UInt8]) throws -> [UInt8] { Array(try session.seal(plaintext: Data(plaintext))) }
+    func open(_ ciphertext: [UInt8]) throws -> [UInt8] { Array(try session.open(ciphertext: Data(ciphertext))) }
+}
+
+/// Keys held in memory for the life of the process: the B02 device spike only. Not the product's key
+/// storage (ADR-0005 item 6: Keychain, open); the PSK is not single-use (item 3, open). After a
+/// successful pairing the gateway's key is pinned and later handshakes use `.reconnect`.
+final class InMemoryNoiseKeyring: NoiseKeyring {
+    private let localPrivate: Data
+    private let gatewayPublic: Data
+    private let psk: Data
+    private(set) var pinned = false
+
+    init(localPrivate: Data, gatewayPublic: Data, psk: Data) {
+        self.localPrivate = localPrivate
+        self.gatewayPublic = gatewayPublic
+        self.psk = psk
+    }
+
+    func initiatorMode() -> NoiseMode { pinned ? .reconnect : .pairing }
+
+    func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+        guard initiator else { return nil } // the companion is always the initiator
+        let p = Data(prologue)
+        switch mode {
+        case .pairing:
+            let h = try NoiseHandshake.pairingInitiator(localPrivate: localPrivate, gatewayPublic: gatewayPublic,
+                                                        psk: psk, prologue: p)
+            return UniffiNoiseEngine(h) { [weak self] _ in self?.pinned = true }
+        case .reconnect:
+            guard pinned else { return nil }
+            let h = try NoiseHandshake.reconnect(initiator: true, localPrivate: localPrivate,
+                                                 peerPublic: gatewayPublic, prologue: p)
+            return UniffiNoiseEngine(h)
+        }
+    }
+}
+
+/// The debug fixture: synthetic keys made for one test run on the Mac, passed as launch arguments
+/// (`xcrun devicectl device process launch … -sc_noise_static <64 hex> -sc_noise_peer <64 hex>
+/// -sc_noise_psk <64 hex>`). NOT the product's pairing (QR) or key storage. No key material is logged.
+enum NoiseFixture {
+    enum Outcome {
+        case absent
+        case invalid(String)
+        case keys(InMemoryNoiseKeyring)
+    }
+
+    static func read(_ defaults: UserDefaults = .standard) -> Outcome {
+        let s = defaults.string(forKey: "sc_noise_static")
+        let peer = defaults.string(forKey: "sc_noise_peer")
+        let psk = defaults.string(forKey: "sc_noise_psk")
+        if s == nil && peer == nil && psk == nil { return .absent }
+        guard let key = s.flatMap(hex32) else { return .invalid("static key is not 32 bytes of hex") }
+        guard let gw = peer.flatMap(hex32) else { return .invalid("gateway key is not 32 bytes of hex") }
+        guard let k = psk.flatMap(hex32) else { return .invalid("PSK is not 32 bytes of hex") }
+        return .keys(InMemoryNoiseKeyring(localPrivate: key, gatewayPublic: gw, psk: k))
+    }
+
+    private static func hex32(_ s: String) -> Data? {
+        let chars = Array(s.utf8)
+        guard chars.count == 64 else { return nil }
+        var out = Data(capacity: 32)
+        var i = 0
+        while i < 64 {
+            guard let b = UInt8(String(decoding: chars[i..<(i + 2)], as: UTF8.self), radix: 16) else { return nil }
+            out.append(b)
+            i += 2
+        }
+        return out
+    }
+}

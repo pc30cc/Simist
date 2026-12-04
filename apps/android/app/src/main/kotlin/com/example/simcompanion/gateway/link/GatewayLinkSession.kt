@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.SystemClock
 import com.example.simcompanion.protocol.CapabilityReports
 import com.example.simcompanion.protocol.DevelopmentNoAuthentication
+import com.example.simcompanion.protocol.LinkAuthenticator
 import com.example.simcompanion.protocol.LinkClock
 import com.example.simcompanion.protocol.LinkDriver
 import com.example.simcompanion.protocol.LinkIndication
@@ -30,8 +31,9 @@ class HandlerLinkClock(private val handler: Handler) : LinkClock {
 /**
  * The gateway's LK1 session over the GATT server (LINK.md section 5.1), development builds only.
  *
- * [DevelopmentNoAuthentication] is NOT authentication: until ADR-0005 (B02) is implemented the
- * session is unauthenticated and the driver says so. The session exchanges only protocol control
+ * [authenticator] is either the B02 spike's Noise handshake over debug fixture keys
+ * (NoiseLinkAuthenticator, ADR-0005 candidate A, PROPOSED) or [DevelopmentNoAuthentication], which
+ * is NOT authentication: the driver then says the session is unauthenticated. The session exchanges only protocol control
  * messages (Hello, Capabilities, Ready, Ping/Pong, Close); no SMS, call or personal data exists in it.
  *
  * Runs entirely on [handler]'s thread, like [GattServerTransport]. Each central subscription gets
@@ -43,6 +45,7 @@ class GatewayLinkSession(
     appVersion: String,
     capabilities: () -> List<CapabilityReport>,
     private val events: Events,
+    authenticator: LinkAuthenticator = DevelopmentNoAuthentication,
 ) {
     interface Events {
         fun onStatus(state: LinkState, indication: LinkIndication?)
@@ -68,7 +71,7 @@ class GatewayLinkSession(
         localRole = PeerRole.PEER_ROLE_ANDROID_GATEWAY,
         port = port,
         clock = HandlerLinkClock(handler),
-        authenticator = DevelopmentNoAuthentication,
+        authenticator = authenticator,
         appVersion = appVersion,
         capabilities = {
             capabilities().also { events.onLine("LK1 local capabilities ${CapabilityReports.summary(it)}") }

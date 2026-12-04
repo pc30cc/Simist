@@ -55,11 +55,20 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // B02 spike: the Rust secure-session library for arm64-v8a, built on the Mac by
+    // scripts/mac/build-secure-android.sh into build/rustJniLibs (never committed). Without it the app
+    // still builds; the Noise debug fixture then reports the library as missing.
+    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("rustJniLibs").get().asFile)
 }
 
 dependencies {
     implementation(project(":core"))
     implementation(project(":protocol"))
+    // Kotlin binding of the secure-session library (B02 spike). JNA comes as the Android AAR (with
+    // libjnidispatch.so) instead of the JVM jar that :securesession's own tests use.
+    implementation(project(":securesession")) { exclude(group = "net.java.dev.jna", module = "jna") }
+    implementation(libs.jna) { artifact { type = "aar" } }
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)

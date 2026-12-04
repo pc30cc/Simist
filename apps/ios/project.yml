@@ -11,6 +11,10 @@ options:
 packages:
   SimCompanionKit:
     path: .
+  # B02 spike: Swift binding of the Rust secure-session library. Its binary target
+  # (build/sc_secure_sessionFFI.xcframework) must be built first: scripts/mac/build-secure-xcframework.sh.
+  SimCompanionSecure:
+    path: ../../packages/secure-session/swift
 targets:
   SimCompanion:
     type: application
@@ -22,6 +26,8 @@ targets:
         product: SimCompanionCore
       - package: SimCompanionKit
         product: SimCompanionProtocol
+      - package: SimCompanionSecure
+        product: SimCompanionSecure
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.simcompanion.companion.dev

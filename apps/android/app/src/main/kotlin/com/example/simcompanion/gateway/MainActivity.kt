@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.link.LinkTestController
 import com.example.simcompanion.gateway.link.LinkTestService
+import com.example.simcompanion.gateway.link.NoiseFixture
 import com.example.simcompanion.gateway.ui.DiagnosticsScreen
 import com.example.simcompanion.gateway.ui.LinkTestScreen
 
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
         linkTest = controller
         permissionsGranted = controller?.hasPermissions() == true
         val autoStart = controller != null && intent.getBooleanExtra(EXTRA_LINK_TEST, false)
+        if (controller != null) applyNoiseFixture(controller, intent)
         if (autoStart && permissionsGranted) LinkTestService.start(this, modeOf(intent))
 
         setContent {
@@ -105,6 +107,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        linkTest?.let { applyNoiseFixture(it, intent) }
         if (intent.getBooleanExtra(EXTRA_LINK_TEST, false) && linkTest?.hasPermissions() == true) {
             LinkTestService.start(this, modeOf(intent))
         }
@@ -113,6 +116,15 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         permissionsGranted = linkTest?.hasPermissions() == true
+    }
+
+    /** B02 spike debug fixture: Noise keys from launch extras (NoiseFixture), development builds only. */
+    private fun applyNoiseFixture(controller: LinkTestController, intent: Intent) {
+        when (val f = NoiseFixture.read(intent)) {
+            NoiseFixture.Outcome.Absent -> Unit
+            is NoiseFixture.Outcome.Invalid -> controller.reportError("Noise fixture refused: ${f.reason}")
+            is NoiseFixture.Outcome.Keys -> controller.useNoise(f.keyring)
+        }
     }
 
     // No onDestroy stop: the service owns the test's lifetime; the user stops it with Stop.

@@ -24,9 +24,10 @@ private final class DriverEvents: LinkDriverListener {
 /// Companion side of the development LK1 session (LINK.md section 5.1), debug builds only.
 ///
 /// `LinkDriver` runs the lifecycle over GATT: discovery, connection, the handshake slot, NV1 and
-/// READY, then reconnects after a loss. The handshake slot holds `DevelopmentNoAuthentication`,
-/// which is NOT authentication (ADR-0005 / B02 is not implemented): the session is a transport
-/// test, never G1 evidence. While READY the model sends a Ping every few seconds and logs the
+/// READY, then reconnects after a loss. The handshake slot holds the B02 spike's Noise handshake when
+/// the app is launched with the debug fixture keys (`NoiseFixture`, ADR-0005 candidate A, PROPOSED),
+/// else `DevelopmentNoAuthentication`, which is NOT authentication: that session is a transport test,
+/// never G1 evidence. While READY the model sends a Ping every few seconds and logs the
 /// round trip. Lines use a stable `LK1` prefix (public, no personal data) for the Mac's log capture.
 @MainActor
 @Observable
@@ -53,6 +54,9 @@ final class LinkSessionModel {
     @ObservationIgnored private var lostAt: UInt64?
     @ObservationIgnored private var rtts: [Double] = []
     @ObservationIgnored private var restartsWithoutReady = 0
+    /// Debug fixture keys, read once per process so a pairing pin survives stop/start.
+    @ObservationIgnored private var noiseKeyring: InMemoryNoiseKeyring?
+    @ObservationIgnored private var noiseFixtureRead = false
     /// About five minutes of looking (30 s discovery or ~90 s of reconnect attempts per round).
     static let maxRestartsWithoutReady = 10
     @ObservationIgnored private let logger = Logger(subsystem: "com.example.simcompanion.companion", category: "linksession")
@@ -77,14 +81,27 @@ final class LinkSessionModel {
         let port = CentralLinkPort()
         let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0"
         let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
+        if !noiseFixtureRead {
+            noiseFixtureRead = true
+            switch NoiseFixture.read() {
+            case .absent: break
+            case .invalid(let reason): note("LK1 Noise fixture refused: \(reason)")
+            case .keys(let k):
+                noiseKeyring = k
+                note("LK1 Noise keys set (debug fixture, in memory)")
+            }
+        }
+        let authenticator: LinkAuthenticator = noiseKeyring.map { NoiseLinkAuthenticator(keyring: $0) }
+            ?? DevelopmentNoAuthentication()
         let driver = LinkDriver(localRole: .iosCompanion, port: port, clock: MainQueueLinkClock(),
-                                authenticator: DevelopmentNoAuthentication(), appVersion: "\(version) (\(build))",
+                                authenticator: authenticator, appVersion: "\(version) (\(build))",
                                 capabilities: { Self.localReports() }, listener: events)
         port.driver = driver
         port.onLine = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
         self.port = port
         self.driver = driver
-        note("LK1 start: development session, NOT authenticated")
+        note(noiseKeyring == nil ? "LK1 start: development session, NOT authenticated"
+                                 : "LK1 start: session with the Noise handshake (debug fixture keys)")
         lostAt = now()
         driver.start()
     }
