@@ -80,7 +80,24 @@ Round 2 (coordinator review of bb04898: merge main 6347b04, renumber, D19 key so
 
 ## 4. Mutation smoke
 
-MUTATION_RESULTS_PENDING
+Run 2, the one that counts: `git clone . /tmp/mclone2 && cd /tmp/mclone2 && scripts/mutation-smoke.sh --json
+/tmp/mut2.json` on a fresh clone of the merged head **01b64dc** → **exit 0** in 18m26s. Baseline: kotlin_suite,
+swift_suite, vector_check pass. **80/80 mutations caught**, all reverted, main tree status unchanged
+(`main_tree_status_unchanged: true`). (Run 1 on 572a9eb, before the merge: 76/76 caught, row 11.)
+
+WS-L entries (all caught in run 2):
+
+| Id | Target | Planted bug |
+|---|---|---|
+| K28 / S31 | `StreamFraming.kt` / `.swift` | the limit never switches after the channel handshake |
+| K29 / S32 / P8 | `StreamFraming` / generator | length 0 delivered as an empty record |
+| K30 / S33 | `StreamFraming` | the stream ending inside a record counts as a clean end |
+| K31 / S34 | `L2capOffers` | a bound offer can be bound again (not single use) |
+| K32 / S35 / P9 | `L2capOffers` / generator | an offer lives one tick past `valid_for_ms` |
+| K33 / S36 | `L2capOffers` | a bind for another purpose is accepted |
+| K34 / S37 | `ChannelPrologue` | the prologue does not bind the offer id (zeros instead) |
+
+Main's renewal entries K26, K27, S29, S30 were also caught in this run.
 
 ## 5. Not run / not verified, and why
 - **iOS app compile** of `L2CAPChannelTransport.swift` (incl. its `PinnedChannelKeyring`): needs macOS + Xcode
