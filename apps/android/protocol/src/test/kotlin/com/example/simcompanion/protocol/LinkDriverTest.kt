@@ -421,6 +421,28 @@ class LinkDriverTest {
     }
 
     @Test
+    fun theOldestProbeDeadlineTellsEveryWaitingProbeNoPong() {
+        // The driver's semantics, kept on purpose: when the oldest waiting probe's deadline passes, every probe still
+        // waiting is told NO_PONG at once, also one sent later whose own window has not ended. So the gateway's SYNTH line
+        // gives the time each event waited (SyntheticEventSenderTest), not "no Pong within probe_reply_ms".
+        val w = readyWorld()
+        w.net.stalled = true
+        val t0 = w.clock.nowMs()
+        val told = mutableListOf<String>()
+        for (seq in 1..3) {
+            if (seq > 1) w.advance(2_000)
+            assertTrue(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(seq)) { told += "$seq $it at ${w.clock.nowMs() - t0}" })
+        }
+        w.advance(LinkPolicy.PROBE_REPLY_MS - 4_000L - 1L) // 1 ms before the first probe's deadline
+        assertTrue(told.isEmpty())
+        w.advance(1L)
+        val at = LinkPolicy.PROBE_REPLY_MS.toLong()
+        assertEquals(listOf("1 NO_PONG at $at", "2 NO_PONG at $at", "3 NO_PONG at $at"), told)
+        w.advance(60_000)
+        assertEquals(3, told.size, "each is told once")
+    }
+
+    @Test
     fun aMissedPongIsNotToldAgainWhenTheSessionEnds() {
         val w = readyWorld()
         w.net.blackHole = true

@@ -85,9 +85,30 @@ class SyntheticEventSenderTest {
         r.now += 10_000
         r.answer(Acknowledgement.NO_PONG)
         assertEquals(
-            listOf("SYNTH queued seq=1 t=1000 session_ms=500", "SYNTH not acknowledged seq=1: no Pong within 10000 ms"),
+            listOf("SYNTH queued seq=1 t=1000 session_ms=500", "SYNTH not acknowledged seq=1: no Pong by the probe deadline (after_ms=10000)"),
             r.lines.filter { it.startsWith("SYNTH ") && !it.startsWith("SYNTH series") },
         )
+    }
+
+    @Test
+    fun missedPongsOfASeriesSayHowLongEachEventWaited() {
+        // The driver expires every waiting probe when the oldest one's deadline passes (LinkDriverTest
+        // theOldestProbeDeadlineTellsEveryWaitingProbeNoPong): seq=2 and 3 had waited 8 s and 6 s, not the 10 s that
+        // "no Pong within 10000 ms" claimed for each.
+        val r = Rig()
+        assertTrue(r.sender.start(3))
+        r.runTimers() // seq=1 at t=1000, seq=2 at 3000, seq=3 at 5000
+        r.now = 11_000 // seq=1's probe deadline
+        r.answer(Acknowledgement.NO_PONG)
+        assertEquals(
+            listOf(
+                "SYNTH not acknowledged seq=1: no Pong by the probe deadline (after_ms=10000)",
+                "SYNTH not acknowledged seq=2: no Pong by the probe deadline (after_ms=8000)",
+                "SYNTH not acknowledged seq=3: no Pong by the probe deadline (after_ms=6000)",
+            ),
+            r.lines.filter { it.startsWith("SYNTH not acknowledged") },
+        )
+        assertTrue(r.lines.none { it.contains("within") })
     }
 
     @Test

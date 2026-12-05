@@ -209,7 +209,11 @@ class LinkDriver(
         /** The probe's Pong (or a later probe's: records arrive in order) came: the record arrived before it. */
         ACKNOWLEDGED,
 
-        /** No Pong within [LinkPolicy.PROBE_REPLY_MS]. A Pong that comes later is still consumed; the outcome stays. */
+        /**
+         * No Pong by the probe deadline: the oldest waiting probe's [LinkPolicy.PROBE_REPLY_MS] passed, and every probe
+         * still waiting is told then, so a later one may have waited less. A Pong that comes later is still consumed;
+         * the outcome stays.
+         */
         NO_PONG,
 
         /** The session ended (or the probe could not be sent) before a Pong came. */
@@ -653,7 +657,8 @@ class LinkDriver(
      * The oldest probe's deadline. A deadline that runs more than [LinkPolicy.CHECK_INTERVAL_MS] late means this
      * process was suspended: the Pong may be queued behind this check, so every outstanding probe gets a new full
      * window instead of counting the pause as a failure (each keeps its outcome callback). A probe missed while READY
-     * feeds QualityDropped; while DEGRADED the grace timer already decides. Every missed probe is told NO_PONG.
+     * feeds QualityDropped; while DEGRADED the grace timer already decides. Every probe still waiting counts as missed
+     * and is told NO_PONG, also one sent later whose own window has not ended yet.
      */
     private fun probeDeadline(epoch: Long, dueMs: Long) {
         probeTimer = null

@@ -44,10 +44,15 @@ import java.util.UUID
  * name) is logged or reported.
  *
  * Adapter power: from a successful [start] to [close] the transport listens to the phone's own Bluetooth adapter
- * (`ACTION_STATE_CHANGED`, on [handler]). A GATT server ended by the adapter going off never calls back, so without
- * this the transport kept a dead server and central and never advertised again after Bluetooth came back (device run
- * 20261205-125741 B4). Going off drops the central (reported as a disconnect) and closes the server; coming on opens
- * a new server, and advertising resumes once its service is registered, if wanted.
+ * (`ACTION_STATE_CHANGED`, on [handler]; registered before [start] reads the adapter's state, so no change is missed).
+ * A GATT server ended by the adapter going off never calls back, so without this the transport kept a dead server and
+ * central and never advertised again after Bluetooth came back (device run 20261205-125741 B4). Going off drops the
+ * central (reported as a disconnect) and closes the server; coming on opens a new server (tried again after
+ * [ADAPTER_ON_RETRY_MS] if refused, then an error naming Stop/Start), and advertising resumes once its service is
+ * registered, if wanted. Each server has its own callback; events of a server already closed are dropped. Advertising
+ * is not attempted while the adapter is not ON. Status: host-tested only (Robolectric), not yet run on the phones; to
+ * be checked in the B4 re-run (off with a central connected, off while advertising with no central, LT1 echo, Stop
+ * while off).
  */
 @SuppressLint("MissingPermission") // LinkTestController checks BLUETOOTH_CONNECT/ADVERTISE before start()
 class GattServerTransport(
@@ -94,6 +99,12 @@ class GattServerTransport(
          */
         const val SUBSCRIBE_TIMEOUT_MS = 10_000L
 
+        /**
+         * Waits before the 2nd, 3rd and 4th try to open the GATT server after the adapter came on, when a try is refused
+         * (openGattServer null or addService refused); after the 4th the gateway stays dark until Stop/Start.
+         */
+        val ADAPTER_ON_RETRY_MS = listOf(1_000L, 2_000L, 4_000L)
+
         val SERVICE: UUID = UUID.fromString(BleIdentifiers.SERVICE_UUID)
         val COMPANION_TO_GATEWAY: UUID = UUID.fromString(BleIdentifiers.CHARACTERISTIC_COMPANION_TO_GATEWAY_UUID)
         val GATEWAY_TO_COMPANION: UUID = UUID.fromString(BleIdentifiers.CHARACTERISTIC_GATEWAY_TO_COMPANION_UUID)
@@ -133,9 +144,18 @@ class GattServerTransport(
     private var receive: ((ByteArray) -> Unit)? = null
     private var closed = false
 
-    /** The adapter is on and [server] is open on it ([adapterStep]); set by a successful [start]. */
+    /**
+     * The adapter is on ([adapterStep]); set by a successful [start] and at ON, also while [server] could not be opened
+     * yet (the retries of [adapterOn]).
+     */
     private var bluetoothOn = false
     private var powerReceiverRegistered = false
+
+    /**
+     * The current server's number: each [openServer] gives its callback a new one; [adapterOff], a failed try and
+     * [close] move past it. An event of an older (closed) server, even one already posted to [handler], is dropped.
+     */
+    private var serverGen = 0
 
     override val maxUnitBytes: Int get() = minOf(mtu - 3, MAX_ATTRIBUTE_VALUE_BYTES)
 
@@ -150,28 +170,50 @@ class GattServerTransport(
         check(!closed) { "transport closed" }
         val adapter = manager?.adapter
         if (adapter == null) { listener.onTransportError("no Bluetooth adapter"); return false }
-        if (!adapter.isEnabled) { listener.onTransportError("Bluetooth is off"); return false }
+        // Follow the adapter before reading its state: a change from here on is delivered on [handler] after this returns.
+        // Registered only after the server was opened, a TURNING_OFF in between was missed and the dead server kept (B4).
+        followAdapter()
+        if (!adapter.isEnabled) { stopFollowingAdapter(); listener.onTransportError("Bluetooth is off"); return false }
         discoveryInfo = info.copyOf()
-        if (!openServer("")) return false
+        openServer()?.let { reason -> stopFollowingAdapter(); listener.onTransportError(reason); return false }
         bluetoothOn = true
-        context.registerReceiver(powerReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), null, handler, Context.RECEIVER_NOT_EXPORTED)
-        powerReceiverRegistered = true
         return true // advertising starts in onServiceAdded
     }
 
-    /** Open the GATT server and register the LK1 service; false (reported, [errorPrefix] first) when refused. */
-    private fun openServer(errorPrefix: String): Boolean {
-        val gattServer = manager?.openGattServer(context, callback)
-        if (gattServer == null) { listener.onTransportError("${errorPrefix}openGattServer returned null"); return false }
+    private fun followAdapter() {
+        context.registerReceiver(powerReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), null, handler, Context.RECEIVER_NOT_EXPORTED)
+        powerReceiverRegistered = true
+    }
+
+    private fun stopFollowingAdapter() {
+        if (!powerReceiverRegistered) return
+        powerReceiverRegistered = false
+        runCatching { context.unregisterReceiver(powerReceiver) }
+    }
+
+    /**
+     * Open the GATT server, with a callback of its own ([serverGen]), and register the LK1 service. Null when done, else
+     * why not. A server whose addService was refused stays in [server] (half open) for the caller to close.
+     */
+    private fun openServer(): String? {
+        val gen = ++serverGen
+        val gattServer = manager?.openGattServer(context, ServerCallback(gen)) ?: return "openGattServer returned null"
         server = gattServer
-        if (!gattServer.addService(buildService())) { listener.onTransportError("${errorPrefix}addService refused"); return false }
-        return true
+        if (!gattServer.addService(buildService())) return "addService refused"
+        return null
+    }
+
+    /** Close [server], if any; events of it still to come, or already posted, are dropped ([serverGen]). */
+    private fun dropServer() {
+        serverGen++
+        runCatching { server?.close() }
+        server = null
     }
 
     /** `BluetoothAdapter.ACTION_STATE_CHANGED`, delivered on [handler] (registered with it in [start]). */
     private val powerReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
-            if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
+            if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED || !powerReceiverRegistered) return
             when (adapterStep(intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR), bluetoothOn, closed)) {
                 AdapterStep.GO_DOWN -> adapterOff()
                 AdapterStep.COME_UP -> adapterOn()
@@ -200,8 +242,7 @@ class GattServerTransport(
         advertising = false
         advertiser = null
         serviceReady = false
-        runCatching { server?.close() }
-        server = null
+        dropServer() // also ends a retry of adapterOn still waiting
         listener.onNote("adapter off: link lost, GATT server closed (central=${if (hadCentral != null) "yes" else "no"})")
         if (hadCentral != null) listener.onCentralDisconnected()
     }
@@ -209,7 +250,32 @@ class GattServerTransport(
     /** The adapter is on again: a new GATT server; onServiceAdded advertises if wanted (else the driver's next request). */
     private fun adapterOn() {
         bluetoothOn = true
-        if (openServer("adapter on: ")) listener.onNote("adapter on: GATT server opened again")
+        openAfterAdapterOn(1)
+    }
+
+    /**
+     * Try [attempt] (1 at ON) to open the server after the adapter came on. A refused try is closed and tried again after
+     * [ADAPTER_ON_RETRY_MS]; the wait ends without a try once the transport is closed, the adapter went off or a server
+     * is open (each moves [serverGen] past the one captured here). One line per try; after the last refused one an error.
+     */
+    private fun openAfterAdapterOn(attempt: Int) {
+        val attempts = ADAPTER_ON_RETRY_MS.size + 1
+        val reason = openServer()
+        if (reason == null) {
+            listener.onNote(if (attempt == 1) "adapter on: GATT server opened again" else "adapter on: GATT server opened again (attempt $attempt of $attempts)")
+            return
+        }
+        dropServer() // a half-open server (addService refused) is closed before the next try
+        if (attempt >= attempts) {
+            listener.onTransportError("adapter on: GATT server not opened ($reason; attempt $attempt of $attempts): Stop/Start is the manual recovery")
+            return
+        }
+        val waitMs = ADAPTER_ON_RETRY_MS[attempt - 1]
+        listener.onNote("adapter on: GATT server not opened ($reason; attempt $attempt of $attempts), next attempt in $waitMs ms")
+        val gen = serverGen
+        handler.postDelayed({
+            if (!closed && bluetoothOn && server == null && gen == serverGen) openAfterAdapterOn(attempt + 1)
+        }, waitMs)
     }
 
     /** The LK1 GATT service: companion-to-gateway writes, gateway-to-companion notifications, discovery info. */
@@ -300,12 +366,10 @@ class GattServerTransport(
     override fun close() {
         if (closed) return
         closed = true
-        if (powerReceiverRegistered) {
-            powerReceiverRegistered = false
-            runCatching { context.unregisterReceiver(powerReceiver) }
-        }
+        stopFollowingAdapter()
         stopAdvertising()
         central?.let { server?.cancelConnection(it) }
+        serverGen++ // events of this server still to come, or already posted, are dropped
         server?.close()
         server = null
         central = null
@@ -341,7 +405,14 @@ class GattServerTransport(
 
     private fun startAdvertising() {
         if (advertising || closed || !bluetoothOn) return
-        val adv = manager?.adapter?.bluetoothLeAdvertiser
+        val adapter = manager?.adapter
+        // Turning off, before its broadcast reached powerReceiver (the old server can report the central's disconnect
+        // first): there is no advertiser then, and that is not "not supported". Advertising follows the server at ON.
+        if (adapter != null && adapter.state != BluetoothAdapter.STATE_ON) {
+            listener.onNote("advertising not started: Bluetooth is ${adapterStateName(adapter.state)}")
+            return
+        }
+        val adv = adapter?.bluetoothLeAdvertiser
         if (adv == null) { listener.onTransportError("BLE advertising not supported"); return }
         advertiser = adv
         val settings = AdvertiseSettings.Builder()
@@ -358,7 +429,20 @@ class GattServerTransport(
             .addServiceUuid(ParcelUuid(SERVICE))
             .build()
         advertising = true
-        adv.startAdvertising(settings, data, advertiseCallback)
+        try {
+            adv.startAdvertising(settings, data, advertiseCallback)
+        } catch (e: IllegalStateException) { // the adapter left ON after the check above
+            advertising = false
+            listener.onNote("advertising not started: refused by the platform (IllegalStateException)")
+        }
+    }
+
+    private fun adapterStateName(state: Int): String = when (state) {
+        BluetoothAdapter.STATE_OFF -> "OFF"
+        BluetoothAdapter.STATE_TURNING_ON -> "TURNING_ON"
+        BluetoothAdapter.STATE_ON -> "ON"
+        BluetoothAdapter.STATE_TURNING_OFF -> "TURNING_OFF"
+        else -> "in state $state"
     }
 
     private fun stopAdvertising() {
@@ -385,9 +469,18 @@ class GattServerTransport(
         if (needed) server?.sendResponse(device, requestId, status, offset, value)
     }
 
-    private val callback = object : BluetoothGattServerCallback() {
+    /**
+     * The callback of one server, numbered [gen] ([openServer]). Every event is re-posted to [handler] and dropped there
+     * unless [gen] is still the current [serverGen]: the old and the new server shared one callback, so an event of the
+     * server closed at adapter off (a connection, its onServiceAdded) could set the central or serviceReady after it.
+     */
+    private inner class ServerCallback(private val gen: Int) : BluetoothGattServerCallback() {
+        private fun post(event: () -> Unit) {
+            handler.post { if (gen == serverGen) event() }
+        }
+
         override fun onServiceAdded(status: Int, service: BluetoothGattService) {
-            handler.post {
+            post {
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     serviceReady = true
                     if (advertisingWanted && central == null) startAdvertising()
@@ -398,7 +491,7 @@ class GattServerTransport(
         }
 
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
-            handler.post {
+            post {
                 if (closed) return@post
                 when (newState) {
                     BluetoothProfile.STATE_CONNECTED -> {
@@ -449,7 +542,7 @@ class GattServerTransport(
         }
 
         override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
-            handler.post {
+            post {
                 if (device == central) {
                     this@GattServerTransport.mtu = mtu
                     listener.onMtu(mtu)
@@ -458,7 +551,7 @@ class GattServerTransport(
         }
 
         override fun onCharacteristicReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic) {
-            handler.post {
+            post {
                 if (characteristic.uuid != DISCOVERY_INFO) {
                     respond(device, requestId, true, BluetoothGatt.GATT_READ_NOT_PERMITTED)
                 } else if (offset > discoveryInfo.size) {
@@ -478,7 +571,7 @@ class GattServerTransport(
             offset: Int,
             value: ByteArray?,
         ) {
-            handler.post {
+            post {
                 when {
                     device != central -> respond(device, requestId, responseNeeded, BluetoothGatt.GATT_WRITE_NOT_PERMITTED)
                     characteristic.uuid != COMPANION_TO_GATEWAY -> respond(device, requestId, responseNeeded, BluetoothGatt.GATT_WRITE_NOT_PERMITTED)
@@ -493,7 +586,7 @@ class GattServerTransport(
         }
 
         override fun onDescriptorReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, descriptor: BluetoothGattDescriptor) {
-            handler.post {
+            post {
                 if (descriptor.uuid == CCCD && device == central) {
                     val v = if (subscribed) BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
                     respond(device, requestId, true, BluetoothGatt.GATT_SUCCESS, v)
@@ -512,7 +605,7 @@ class GattServerTransport(
             offset: Int,
             value: ByteArray?,
         ) {
-            handler.post {
+            post {
                 if (descriptor.uuid != CCCD || descriptor.characteristic?.uuid != GATEWAY_TO_COMPANION || device != central) {
                     respond(device, requestId, responseNeeded, BluetoothGatt.GATT_WRITE_NOT_PERMITTED)
                     return@post
@@ -528,7 +621,7 @@ class GattServerTransport(
         }
 
         override fun onNotificationSent(device: BluetoothDevice, status: Int) {
-            handler.post {
+            post {
                 if (device != central) return@post
                 inFlight = false
                 if (status != BluetoothGatt.GATT_SUCCESS) {

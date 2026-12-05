@@ -13,7 +13,9 @@ start). For each state it reports:
     (a relaunch by iOS or a person);
   - events: per trigger, the gateway's "SYNTH queued" line ("SYNTH sent" before device run 20261205-125741; both are
     read), the gateway's acknowledgement line ("SYNTH acked …" or "SYNTH not acknowledged …: reason"; none in older
-    logs), the iPhone's "SYNTH recv" line (state, authenticated, app place), whether the notification was posted and
+    logs; "no Pong by the probe deadline (after_ms=M)" gives M, the time that event waited, which in a series can be
+    less than probe_reply_ms; the first form "no Pong within N ms" is read too, as a missed Pong whose wait was not
+    logged), the iPhone's "SYNTH recv" line (state, authenticated, app place), whether the notification was posted and
     whether the owner saw it, and the delay send -> receive. "Queued" means the gateway's link took the record, not
     that it left the phone; "acked" means the iPhone's link answered the probe after it, not that a notification showed.
 Clock basis: the raw delay is the iPhone's syslog time of "SYNTH recv" minus the gateway's logcat time of "SYNTH queued":
@@ -63,6 +65,11 @@ GW_CENTRAL = re.compile(r"^central (connected|disconnected)")
 SENT = re.compile(r"^(?:LK1 )?SYNTH (?:sent|queued) seq=(\d+) t=(\d+)")
 ACKED = re.compile(r"^(?:LK1 )?SYNTH acked seq=(\d+) after_ms=(\d+)")
 NOT_ACKED = re.compile(r"^(?:LK1 )?SYNTH not acknowledged seq=(\d+): (.*)$")
+# Its reasons: a missed Pong with the time that event waited (the oldest waiting probe's deadline expires every waiting
+# probe, so a later event of a series waited less than probe_reply_ms), or the first form, which claimed the full window
+# for each event (the wait is then not known), or "session ended before the Pong" (kept as logged).
+NO_PONG = re.compile(r"^no Pong by the probe deadline \(after_ms=(\d+)\)$")
+NO_PONG_FIRST_FORM = re.compile(r"^no Pong within \d+ ms$")
 RECV = re.compile(r"^LK1 SYNTH recv seq=(\d+) state=(\w+) authenticated=(\w+) app=([\w-]+)(?: gw_session_ms=(\d+))?")
 BOOT_DONE = re.compile(r"^(B\d+) gateway sys\.boot_completed=1 gateway_clock=(\d\d):(\d\d):(\d\d)")
 BASELINE = "B0"
@@ -141,12 +148,20 @@ def phone(lines):
     return s
 
 
+def not_acknowledged(reason):
+    if m := NO_PONG.match(reason):
+        return f"not acknowledged: no Pong by the probe deadline, after {m.group(1)} ms"
+    if NO_PONG_FIRST_FORM.match(reason):
+        return "not acknowledged: no Pong by the probe deadline (wait not logged)"
+    return f"not acknowledged: {reason}"
+
+
 def events(state_id, t0, t1, act, gw, io):
     triggers = [(t, int(m.group(2))) for t, x in act if (m := TRIGGER.match(x)) and m.group(1) == state_id and t0 <= t < t1]
     saw = [m.group(2) for t, x in act if (m := OWNER_SAW.match(x)) and m.group(1) == state_id and t0 <= t < t1]
     sends = [(t, int(m.group(1))) for t, x in gw if (m := SENT.match(x))]
     acks = [(t, int(m.group(1)), f"acked after {m.group(2)} ms") for t, x in gw if (m := ACKED.match(x))]
-    acks += [(t, int(m.group(1)), f"not acknowledged: {m.group(2)}") for t, x in gw if (m := NOT_ACKED.match(x))]
+    acks += [(t, int(m.group(1)), not_acknowledged(m.group(2))) for t, x in gw if (m := NOT_ACKED.match(x))]
     acks.sort(key=lambda a: a[0])
     recvs = [(t, m) for t, x in io if (m := RECV.match(x))]
     notes = [(t, m) for t, x in io if (m := NOTIFIED.match(x))]
@@ -302,7 +317,7 @@ def _self_test():
         ("10:20:40.000", "start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service"),
         ("10:21:00.600", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
         ("10:22:10.100", "SYNTH queued seq=1 t=70000 session_ms=70000"),
-        ("10:22:20.100", "SYNTH not acknowledged seq=1: no Pong within 10000 ms"),
+        ("10:22:20.100", "SYNTH not acknowledged seq=1: no Pong by the probe deadline (after_ms=10000)"),
     ]) + "\n"
     act = """\
 10:00:05.000 B0 start baseline: iPhone app open on screen
@@ -352,7 +367,7 @@ def _self_test():
     assert g["after_boot_start_gateway_clock"] is not None and g["ready_before_first_trigger"] is True, g
     assert g["boot_completed_to_ready_s"] == 30.6, g
     assert s["B10"]["events"][0]["received"], s["B10"]["events"]
-    assert s["B10"]["events"][0]["gateway_ack"] == "not acknowledged: no Pong within 10000 ms", s["B10"]["events"]
+    assert s["B10"]["events"][0]["gateway_ack"] == "not acknowledged: no Pong by the probe deadline, after 10000 ms", s["B10"]["events"]
     assert s["B3"]["events"][0]["gateway_ack"] is None, s["B3"]["events"]
     assert all(r["checks"].values()), r["checks"]
     # The same gw_session_ms twice in one iPhone session is a duplicate (seq is always 1, so seq cannot tell).
@@ -373,13 +388,21 @@ def _self_test():
         r = _write(d, bad_ios, gw, act)
     assert not r["checks"]["events_only_over_authenticated_sessions"]
     assert not r["checks"]["no_unauthenticated_session"]
+    # The other reasons: the first form of the missed-Pong line (wait not known) and a session that ended, as logged.
+    for logged, reported in [("no Pong within 10000 ms", "no Pong by the probe deadline (wait not logged)"),
+                             ("session ended before the Pong", "session ended before the Pong")]:
+        other_gw = gw.replace("no Pong by the probe deadline (after_ms=10000)", logged)
+        with tempfile.TemporaryDirectory() as d:
+            r = _write(d, ios, other_gw, act)
+        b10 = {x["state"]: x for x in r["states"]}["B10"]["events"][0]
+        assert b10["gateway_ack"] == f"not acknowledged: {reported}", b10
     # Without a baseline the corrected delays are null, the raw ones stay.
     with tempfile.TemporaryDirectory() as d:
         r = _write(d, ios, gw, act.replace(" B0 ", " B9 "))
     assert r["baseline_delay_ms"] is None
     assert all(e.get("delay_baseline_corrected_ms") is None for x in r["states"] for e in x["events"] if e.get("received"))
-    print("self-test: OK (B0 baseline, B1-B3, B10 boot ordering, sent/queued and acked/not acknowledged lines, duplicate key, "
-          "unauthenticated cases; synthetic lines only)")
+    print("self-test: OK (B0 baseline, B1-B3, B10 boot ordering, sent/queued and acked/not acknowledged lines (both "
+          "missed-Pong forms), duplicate key, unauthenticated cases; synthetic lines only)")
 
 
 def main():
