@@ -241,6 +241,13 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     any record received while DEGRADED feeds `QualityRecovered`. Commands keep the command client's deadlines. The
     driver answers every Ping in READY/DEGRADED, also when the app was woken in the background for it. Probe Pongs,
     including one that arrives after its deadline, are consumed by the driver, never passed to the app.
+    `sendAcknowledged` returning true means only that the transport took the record; its optional outcome callback
+    (Kotlin driver, used by the gateway) is told once, from a timer of its own and never inside a driver call,
+    ACKNOWLEDGED (the Pong came), NO_PONG (the probe deadline passed: when the oldest waiting probe's deadline passes,
+    every probe still waiting is told NO_PONG, also one sent later that waited less) or SESSION_ENDED (the session
+    ended, or the probe could not be sent, first). On the phones a transport failure inside the send had ended the
+    session before the call returned and the event was logged as sent (device run 20261205-125741 B4). The Swift driver
+    has no outcome callback yet.
   - *Heartbeats are optional.* A side may send a Heartbeat through `send` (e.g. the iPhone's development screen
     sends RTT Pings only while it is in front); the receiving driver consumes it. Neither driver sends any by itself.
   - *Suspended time is never a failure.* A timer that runs more than `check_interval_ms` (5 000) late means this
@@ -503,6 +510,43 @@ phone.
 - Writes are accepted only from the connected central, only on the companion→gateway
   characteristic, only as single non-prepared writes at offset 0; prepared (long) writes are
   refused because every LF1 unit fits one attribute value.
+- The gateway's own Bluetooth adapter going off and on: a GATT server ended by the adapter never calls back, so the
+  gateway transport listens to `BluetoothAdapter.ACTION_STATE_CHANGED` while it runs (registered before `start` reads
+  the adapter's state, so a change during `start` is not missed). At TURNING_OFF/OFF it forgets the central (the driver
+  is told of a disconnect at once and goes to RECONNECTING), clears its advertising state and closes the server (logged
+  `adapter off: link lost, GATT server closed (central=yes|no)`); at ON it opens a new server (`adapter on: GATT server
+  opened again`) and advertises once the service is registered, if the driver wants discovery. A server refused at ON
+  (openGattServer null, addService refused, or its service refused later in the server's first onServiceAdded, reason
+  `onServiceAdded status N`) is closed and tried again after 1 s, 2 s and 4 s (`adapter on: GATT server not opened
+  (<reason>; attempt N of 4), next attempt in M ms`, then `adapter on: GATT server opened again (attempt N of 4)`);
+  after the 4th refusal the error `adapter on: GATT server not opened (<reason>; attempt 4 of 4): Stop/Start is the
+  manual recovery`, and no further try until the next off/on. A service refused later at Start (not at ON), or when it
+  is registered again for a dropped central, stays the error `onServiceAdded status N`, with no retry (Stop/Start), as
+  before. Each server has its own callback, and an event of a closed server (a late connection or onServiceAdded) is
+  dropped. While the adapter is not ON (OFF, TURNING_ON or TURNING_OFF), advertising is not attempted (`advertising not
+  started: Bluetooth is TURNING_OFF`, e.g. when the old server reports the central's disconnect before the broadcast),
+  and an IllegalStateException from `startAdvertising` is logged as a note, not thrown. Before this the gateway never
+  advertised again until Stop/Start (device run 20261205-125741 B4). Starting while Bluetooth is off still fails as
+  before; a Start refused by openGattServer or addService closes its server and does not follow the adapter.
+- Advertising registration (review of eff2ab9): the framework's `BluetoothLeAdvertiser` (API 36) keeps the advertising
+  callback registered until `stopAdvertising`, also after it reported a failed start (its legacy wrapper only posts
+  `onStartFailure`) and when its start throws after registering; a start with a registered callback is refused with
+  ADVERTISE_FAILED_ALREADY_STARTED (3). So one failed start kept the gateway dark: every later start (the driver's next
+  discovery, a central leaving, even the next Bluetooth off/on, unless the Bluetooth service went away entirely) was
+  refused until Stop/Start. The transport now releases the registration after every failed start (after the error
+  `advertising failed: code N`, the note `advertising failed N: platform registration released`), after an
+  IllegalStateException, and whenever advertising stops, adapter off included, whatever its own flag says. A refusal as
+  already started while it was not advertising (it never starts twice) means a registration left behind: it is
+  released and the start tried once more (`advertising refused as already started: platform registration released,
+  starting once more`), never twice in a row; a second refusal is reported as above. The refusal is posted, so the
+  start is tried once more only if advertising is still wanted when it arrives: discovery still on (the driver may have
+  turned it off), no central connected, and the service of the current server registered (after an off/on, not
+  before its onServiceAdded); otherwise it is reported as above. Each new start has its own one more start: once one
+  succeeded, a registration left behind later is again released and started once more, not reported. **Status of this
+  bullet and the previous one: host-tested only (Robolectric, `GattServerTransportAdapterPowerTest`, 31 tests, on the
+  framework's own `BluetoothLeAdvertiser` start and stop; a failed start is reported through the framework's own legacy
+  wrapper; mutation smoke KB8-KB20), not yet run on the phones**; to be checked in the B4 re-run: off with a central
+  connected, off while advertising with no central, the LT1 echo mode, and Stop while off.
 
 ## 7. Tests (host)
 

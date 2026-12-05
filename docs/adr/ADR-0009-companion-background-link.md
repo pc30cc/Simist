@@ -128,7 +128,8 @@
 ## Test plan (each state on its own; synthetic events; no SMS or call)
 States: app in the background (screen on); locked; gateway out of range and back; Bluetooth off/on on the iPhone (from
 Settings: TN3115 "No", note 2; and from Control Center: "Yes (see note 5)", for a non-ASK app on iOS 26+ to be
-measured); app ended by the system (memory); force quit; iPhone restart; gateway restart.
+measured); Bluetooth off/on on the gateway (its own adapter; the gateway must advertise again by itself, device run
+20261205-125741 B4); app ended by the system (memory); force quit; iPhone restart; gateway restart.
 Per state: BLE state, authentication (RECONNECT, epoch), whether a synthetic event sent after a silence (1, 5, 15 min)
 arrives, whether its notification shows, and the delay from the gateway's send to the notification. A short run
 first; then a longer run on battery with no debugger attached. A state not run is listed as not run.

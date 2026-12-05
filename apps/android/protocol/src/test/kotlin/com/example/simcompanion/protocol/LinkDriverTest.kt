@@ -11,6 +11,7 @@ import com.example.simcompanion.protocol.v1.Heartbeat
 import com.example.simcompanion.protocol.v1.Hello
 import com.example.simcompanion.protocol.v1.PeerRole
 import com.example.simcompanion.protocol.v1.Ping
+import com.example.simcompanion.protocol.v1.Pong
 import com.example.simcompanion.protocol.v1.Ready
 import com.example.simcompanion.protocol.v1.SyntheticEvent
 import com.google.protobuf.ByteString
@@ -82,10 +83,13 @@ class LinkDriverTest {
         private var handler: ((ByteArray) -> Unit)? = null
         var closed = false
         val sentUnits = mutableListOf<ByteArray>()
+        /** Runs inside send(), after the unit is taken: a transport failing inside the send (device run 20261205-125741 B4). */
+        var onSend: (() -> Unit)? = null
 
         override fun send(unit: ByteArray) {
             check(!closed) { "send on a closed transport" }
             sentUnits += unit
+            onSend?.invoke()
             if (net.blackHole) return
             val p = peer
             if (net.synchronous && !net.stalled) {
@@ -374,7 +378,147 @@ class LinkDriverTest {
     @Test
     fun anAcknowledgedEventIsNotSentBeforeReady() {
         val w = World()
-        assertFalse(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)))
+        val outcomes = mutableListOf<LinkDriver.Acknowledgement>()
+        assertFalse(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)) { outcomes += it })
+        w.advance(60_000)
+        assertTrue(outcomes.isEmpty(), "a refused send has no outcome to tell")
+    }
+
+    // ---- The outcome of an acknowledged send (device run 20261205-125741 B3/B4: the gateway logged a lost event as sent) ----
+
+    @Test
+    fun anAcknowledgedEventIsToldOnceWhenItsPongArrives() {
+        val w = readyWorld()
+        val outcomes = mutableListOf<LinkDriver.Acknowledgement>()
+        assertTrue(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)) { outcomes += it })
+        w.settle()
+        assertTrue(outcomes.isEmpty(), "told from a timer of its own, not from inside the driver")
+        w.advance(0)
+        assertEquals(listOf(LinkDriver.Acknowledgement.ACKNOWLEDGED), outcomes)
+        w.advance(600_000)
+        assertEquals(listOf(LinkDriver.Acknowledgement.ACKNOWLEDGED), outcomes, "once")
+        assertEquals(listOf(1), w.coRec.envelopes.map { it.syntheticEvent.seq })
+    }
+
+    @Test
+    fun aMissedPongIsToldNoPongOnceAndStillDegrades() {
+        val w = readyWorld()
+        w.net.stalled = true
+        val outcomes = mutableListOf<LinkDriver.Acknowledgement>()
+        assertTrue(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)) { outcomes += it })
+        w.advance(LinkPolicy.PROBE_REPLY_MS - 1L)
+        assertTrue(outcomes.isEmpty())
+        w.advance(1L)
+        assertEquals(listOf(LinkDriver.Acknowledgement.NO_PONG), outcomes)
+        assertEquals(LinkState.DEGRADED, w.gateway.state, "QualityDropped still fires")
+        // The late Pong is consumed (the link recovers) but the outcome stays.
+        w.net.stalled = false
+        w.settle()
+        w.advance(60_000)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(listOf(LinkDriver.Acknowledgement.NO_PONG), outcomes)
+        assertTrue(w.gwRec.envelopes.isEmpty(), "the late Pong did not reach the app")
+    }
+
+    @Test
+    fun theOldestProbeDeadlineTellsEveryWaitingProbeNoPong() {
+        // The driver's semantics, kept on purpose: when the oldest waiting probe's deadline passes, every probe still
+        // waiting is told NO_PONG at once, also one sent later whose own window has not ended. So the gateway's SYNTH line
+        // gives the time each event waited (SyntheticEventSenderTest), not "no Pong within probe_reply_ms".
+        val w = readyWorld()
+        w.net.stalled = true
+        val t0 = w.clock.nowMs()
+        val told = mutableListOf<String>()
+        for (seq in 1..3) {
+            if (seq > 1) w.advance(2_000)
+            assertTrue(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(seq)) { told += "$seq $it at ${w.clock.nowMs() - t0}" })
+        }
+        w.advance(LinkPolicy.PROBE_REPLY_MS - 4_000L - 1L) // 1 ms before the first probe's deadline
+        assertTrue(told.isEmpty())
+        w.advance(1L)
+        val at = LinkPolicy.PROBE_REPLY_MS.toLong()
+        assertEquals(listOf("1 NO_PONG at $at", "2 NO_PONG at $at", "3 NO_PONG at $at"), told)
+        w.advance(60_000)
+        assertEquals(3, told.size, "each is told once")
+    }
+
+    @Test
+    fun aMissedPongIsNotToldAgainWhenTheSessionEnds() {
+        val w = readyWorld()
+        w.net.blackHole = true
+        val outcomes = mutableListOf<LinkDriver.Acknowledgement>()
+        assertTrue(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)) { outcomes += it })
+        w.advance(LinkPolicy.PROBE_REPLY_MS + LinkPolicy.DEGRADED_GRACE_MS.toLong())
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+        assertEquals(listOf(LinkDriver.Acknowledgement.NO_PONG), outcomes)
+    }
+
+    @Test
+    fun aLostLinkTellsSessionEndedExactlyOnce() {
+        val w = readyWorld()
+        w.net.stalled = true
+        val outcomes = mutableListOf<LinkDriver.Acknowledgement>()
+        assertTrue(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)) { outcomes += it })
+        w.radioLoss()
+        assertTrue(outcomes.isEmpty(), "not inside the loss either")
+        w.net.stalled = false
+        w.advance(60_000) // reconnects: a new session
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(2, w.gwRec.readyCount)
+        assertEquals(listOf(LinkDriver.Acknowledgement.SESSION_ENDED), outcomes)
+    }
+
+    @Test
+    fun aTransportFailureInsideTheSendIsToldSessionEndedAfterTheCall() {
+        // Device run 20261205-125741 B4: notifyCharacteristicChanged failed inside the send, the session ended before the
+        // send returned, and sendAcknowledged still returned true; the probe then had no session to go out on.
+        val w = readyWorld()
+        val g = w.gwEnd!!
+        g.onSend = { g.onSend = null; w.radioLoss() }
+        val outcomes = mutableListOf<LinkDriver.Acknowledgement>()
+        assertTrue(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)) { outcomes += it }, "the record was handed to the transport")
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+        assertTrue(outcomes.isEmpty(), "never told inside the call")
+        w.advance(0)
+        assertEquals(listOf(LinkDriver.Acknowledgement.SESSION_ENDED), outcomes)
+        w.advance(60_000)
+        assertEquals(listOf(LinkDriver.Acknowledgement.SESSION_ENDED), outcomes)
+    }
+
+    @Test
+    fun aLateProbeDeadlineKeepsTheOutcomeWaiting() {
+        val w = readyWorld()
+        w.net.stalled = true
+        val outcomes = mutableListOf<LinkDriver.Acknowledgement>()
+        assertTrue(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)) { outcomes += it })
+        w.clock.jump(LinkPolicy.PROBE_REPLY_MS + 10_000L)
+        w.advance(0) // the overdue deadline gives the Pong a new window
+        assertTrue(outcomes.isEmpty())
+        w.net.stalled = false
+        w.settle()
+        w.advance(0)
+        assertEquals(listOf(LinkDriver.Acknowledgement.ACKNOWLEDGED), outcomes)
+    }
+
+    @Test
+    fun aLaterPongAnswersEveryEarlierAcknowledgedEvent() {
+        val s = Scripted()
+        s.hello(minor = 1)
+        s.send { it.setReady(Ready.getDefaultInstance()) }
+        assertEquals(LinkState.READY, s.driver.state)
+        val outcomes = mutableListOf<String>()
+        assertTrue(s.driver.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)) { outcomes += "1 $it" })
+        assertTrue(s.driver.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(2)) { outcomes += "2 $it" })
+        s.net.pump()
+        val pings = s.received.filter { it.bodyCase == Envelope.BodyCase.PING }
+        assertEquals(2, pings.size)
+        // Only the second probe is answered: records arrive in order, so its Pong also answers the first.
+        s.send { it.setCorrelationId(pings[1].messageId).setPong(Pong.newBuilder().setNonce(pings[1].ping.nonce)) }
+        s.clock.advance(0)
+        assertEquals(listOf("1 ACKNOWLEDGED", "2 ACKNOWLEDGED"), outcomes)
+        s.clock.advance(60_000)
+        assertEquals(2, outcomes.size)
+        assertEquals(LinkState.READY, s.driver.state)
     }
 
     @Test
