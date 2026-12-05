@@ -8,13 +8,26 @@
 # logcat must not do that again: on 2026-12-04 (capture 20261204-163527) the stream ended mid-run, the restart
 # replayed the buffer into the same file and the gateway's lines of the run were counted twice. A restart now asks
 # only for lines since the last captured line's time (`-T`, the phone's own clock); the one line at that time comes
-# again, and the reports drop identical lines.
+# again, and the reports drop identical lines. After a reboot of the gateway its buffer holds only lines of the new
+# boot, so the restart then takes the whole buffer (no `-T`): nothing of the old boot can come twice, and no line of
+# the new boot is skipped if the phone's clock started behind the last captured line.
+#
+# The gateway is watched every 5 s with `adb get-state` and its /proc/uptime (whole seconds only; never the boot id,
+# the serial or any other identifier): on 2026-12-05 (capture 20261205-125741, state B10) the logcat restarted during
+# the gateway's reboot stayed alive on "waiting for device" and delivered nothing (saved by hand). Now a gateway that
+# leaves adb stops the logcat, none is started while it is away, and when it is back (and, after a reboot, has
+# sys.boot_completed=1, waited for at most 120 s) a new logcat starts; uptime going backwards is a reboot even if the
+# gateway was never seen away. Every 30 s the newest SCLinkTest line on the gateway (`logcat -d -t`) is compared with
+# the newest captured one: a stream that stays alive but falls behind is restarted. Notes go to lt1-ios-$STAMP.status.
 #
 # The iPhone relay is watched: on 2026-12-04 a long-running `idevicesyslog -p SimCompanion` kept
 # running but delivered nothing for 25 minutes. The relay now runs unfiltered into awk, which
 # writes only our lines and refreshes a heartbeat; when the heartbeat is older than 30 s the relay
-# is restarted and the restart is noted in lt1-ios-$STAMP.status. The Android side is a plain
-# logcat stream, restarted the same way if adb exits.
+# is restarted and the restart is noted in lt1-ios-$STAMP.status. On 2026-12-05 (B9, iPhone restart) the relay ended
+# with the iPhone's power-off and the heartbeat check alone noticed it only 30-40 s later, again and again while the
+# iPhone booted, so its lines up to 14:44:23 were lost (the relay has no history). The relay process is now checked
+# every second: an ended relay is started again after 2 s, as long as no iPhone answers, with one note when it ends and
+# one when it delivers again (not one per try). The heartbeat is refreshed at the first line and every 100 lines.
 MIN=${1:-90}
 OUT=~/simist-work/logs
 ADB=~/Library/Android/sdk/platform-tools/adb
@@ -23,6 +36,7 @@ IOS_LOG=$OUT/lt1-ios-$STAMP.log
 STATUS=$OUT/lt1-ios-$STAMP.status
 HB=$OUT/.lt1-ios-heartbeat
 PIDS=$OUT/.lt1-capture.pids
+zmodload zsh/datetime   # EPOCHSECONDS: the watchdogs' clock without a `date` per second
 # Relay line format (checked 2026-12-04): "Mon DD HH:MM:SS.ffffff process(image)[pid] <Level>: text";
 # no field carries the device name.
 # Only the app's own image (SimCompanion or SimCompanion.debug.dylib) at Notice level, with the
@@ -43,43 +57,135 @@ note() { print -r -- "$(date '+%b %e %H:%M:%S') capture: $1" >> $STATUS; }
   # Android watchdog
   END=$((SECONDS + MIN * 60))
   ALOG=$OUT/lt1-android-$STAMP.log
-  while (( SECONDS < END )); do
-    since=$(grep -o '^[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]\.[0-9]*' $ALOG 2>/dev/null | tail -1)
-    if [[ -n $since ]]; then
+  LC=""        # pid of the running logcat; empty while none runs
+  UP=""        # the gateway's last uptime in whole seconds (checked to be a number before any use)
+  AWAY=""      # set while the gateway is not on adb
+  STARTED=""   # set once the first logcat ran
+  n=0
+  TIME_RX='^[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]\.[0-9]*'
+  last_time() { grep -o "$TIME_RX" $ALOG 2>/dev/null | tail -1; }
+  gw_uptime() {
+    local u
+    u=$($ADB shell cat /proc/uptime 2>/dev/null)
+    u=${u%%[. ]*}
+    [[ $u == <-> ]] && print -r -- $u
+  }
+  # $1 = whole: the whole buffer (the first start, or after a reboot); otherwise lines since the last captured one.
+  start_logcat() {
+    local since
+    since=$(last_time)
+    if [[ ${1:-} != whole && -n $since ]]; then
       $ADB logcat -v time -T "$since" -s SCLinkTest:I >> $ALOG 2>&1 &
     else
       $ADB logcat -v time -s SCLinkTest:I >> $ALOG 2>&1 &
     fi
     LC=$!
-    while (( SECONDS < END )) && kill -0 $LC 2>/dev/null; do sleep 5; done
-    kill $LC 2>/dev/null
-    (( SECONDS < END )) && { note "android logcat ended, restarting"; sleep 2; }
+  }
+  stop_logcat() { [[ -n $LC ]] && kill $LC 2>/dev/null; LC=""; }
+  wait_boot() {
+    local i
+    for i in {1..60}; do
+      [[ $($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]] && return 0
+      (( SECONDS < END )) || return 1
+      sleep 2
+    done
+    return 1
+  }
+  # The gateway logged SCLinkTest lines newer than the newest captured one: the stream is stuck. Checked twice, 3 s
+  # apart, so a line still on its way into the file does not count. Only times are compared; no line is kept.
+  logcat_behind() {
+    local have dev
+    have=$(last_time)
+    [[ -n $have ]] || return 1
+    dev=$($ADB logcat -d -v time -t "$have" -s SCLinkTest:I 2>/dev/null | grep -o "$TIME_RX" | tail -1)
+    [[ -n $dev && $dev > $have ]] || return 1
+    sleep 3
+    have=$(last_time)
+    [[ $dev > $have ]]
+  }
+  while (( SECONDS < END )); do
+    if [[ $($ADB get-state 2>/dev/null) != device ]]; then
+      if [[ -z $AWAY ]]; then
+        AWAY=$SECONDS
+        stop_logcat
+        note "android: gateway not on adb (rebooting, unplugged or not yet connected), no logcat until it is back"
+      fi
+      sleep 5
+      continue
+    fi
+    up=$(gw_uptime)
+    rebooted=""
+    if [[ -n $up && -n $UP ]] && (( up < UP )); then rebooted=1; fi
+    [[ -n $up ]] && UP=$up
+    if [[ -z $STARTED ]]; then
+      start_logcat whole
+      STARTED=1
+      [[ -n $AWAY ]] && note "android: gateway on adb, logcat started"
+      AWAY=""
+    elif [[ -n $AWAY || -n $rebooted ]]; then
+      stop_logcat
+      wait_boot || note "android: gateway on adb but sys.boot_completed not 1 after 120 s; starting the logcat anyway"
+      if [[ -n $rebooted ]]; then
+        start_logcat whole
+        note "android: gateway rebooted or offline, logcat restarted (rebooted: its whole buffer, which holds only the new boot)"
+      else
+        start_logcat
+        note "android: gateway rebooted or offline, logcat restarted (back on adb: lines since the last captured one)"
+      fi
+      AWAY=""
+    elif [[ -z $LC ]] || ! kill -0 $LC 2>/dev/null; then
+      note "android logcat ended, restarting"
+      start_logcat
+    elif (( ++n % 6 == 0 )) && logcat_behind; then
+      stop_logcat
+      note "android: logcat delivered nothing new while the gateway logged newer lines, logcat restarted"
+      start_logcat
+    fi
+    sleep 5
   done
+  stop_logcat
 ) &
 WD_ANDROID=$!
 
 (
   # iPhone watchdog
   END=$((SECONDS + MIN * 60))
+  DOWN=""   # SECONDS when the relay was found ended or silent; empty while it delivers (one note each way)
   while (( SECONDS < END )); do
-    date +%s > $HB
+    S=$EPOCHSECONDS
+    print -r -- $(( S - 1 )) > $HB   # older than any line of this relay: a heartbeat >= S means it delivered
     idevicesyslog --no-colors -x 2>/dev/null | awk -v out="$IOS_LOG" -v hb="$HB" '
       / SimCompanion\(SimCompanion[.)]/ && /<Notice>: (LT1|LK1|DIAG1) / { print >> out; fflush(out) }
-      NR % 500 == 0 { system("date +%s > " hb) }' &
+      NR % 100 == 1 { system("date +%s > " hb) }' &
+    RELAY=$!   # awk, the pipeline's last process: it ends when the relay ends (-x: also when the iPhone goes away)
+    why=""
     while (( SECONDS < END )); do
-      sleep 10
+      sleep 1
       # awk rewrites the heartbeat with `date > $HB`, so a read can land between the truncation
       # and the write and get an empty string. An empty read means awk is writing it right now
       # (the relay is alive), so it counts as fresh. Never put an unchecked string in $(( )):
       # in zsh a bad math expression ends this whole watchdog subshell (seen 2026-12-04 13:21,
       # capture 20261204-131947: the relay kept running but nothing watched it any more).
       hb=$(cat $HB 2>/dev/null)
-      [[ $hb == <-> ]] || hb=$(date +%s)
-      age=$(( $(date +%s) - hb ))
-      if (( age > 30 )); then note "iPhone relay silent for ${age} s, restarting"; break; fi
+      [[ $hb == <-> ]] || hb=$EPOCHSECONDS
+      if [[ -n $DOWN ]] && (( hb >= S )); then
+        note "iPhone relay back after $(( SECONDS - DOWN )) s (lines of that gap are not recoverable)"
+        DOWN=""
+      fi
+      if ! kill -0 $RELAY 2>/dev/null; then why=ended; break; fi
+      age=$(( EPOCHSECONDS - hb ))
+      if (( age > 30 )); then why=silent; break; fi
     done
     pkill -f "idevicesyslog --no-colors -x$" 2>/dev/null
-    sleep 1
+    if [[ -n $why && -z $DOWN ]]; then
+      DOWN=$SECONDS
+      if [[ $why == silent ]]; then
+        note "iPhone relay silent for ${age} s, restarting"
+      else
+        note "iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again every 2 s until the iPhone answers"
+      fi
+    fi
+    (( SECONDS < END )) && sleep 2
   done
   note "capture window ended"
 ) &
