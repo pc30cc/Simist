@@ -30,8 +30,12 @@ private final class DriverEvents: LinkDriverListener {
 /// READY, then reconnects after a loss. The handshake slot holds the B02 spike's Noise handshake when
 /// the app is launched with the debug fixture keys (`NoiseFixture`, ADR-0005 candidate A, PROPOSED),
 /// else `DevelopmentNoAuthentication`, which is NOT authentication: that session is a transport test,
-/// never G1 evidence. While READY the model sends a Ping every few seconds and logs the
-/// round trip. Lines use a stable `LK1` prefix (public, no personal data) for the Mac's log capture.
+/// never G1 evidence. While READY and the app is in front the model sends a Ping every few seconds and logs the round
+/// trip; in the background it sends nothing of its own (ADR-0009 decision 4: no keepalive; the gateway judges no
+/// silence). Lines use a stable `LK1` prefix (public, no personal data) for the Mac's log capture.
+///
+/// One instance per process, owned by `CompanionLinkService` (ADR-0009 decision 2), so the session outlives the views
+/// and a background relaunch by iOS runs it without any view.
 @MainActor
 @Observable
 final class LinkSessionModel {
@@ -66,7 +70,16 @@ final class LinkSessionModel {
     /// No channel is opened or kept while the app is in the background (ADR-0008 decision 7); a channel failure never
     /// ends the control session.
     @ObservationIgnored private(set) var channels: L2capCompanionChannels?
-    @ObservationIgnored private var appInFront = true
+    @ObservationIgnored private(set) var appInFront = UIApplication.shared.applicationState != .background
+    /// The last READY session's authentication (for the synthetic event's log line).
+    @ObservationIgnored private var sessionAuthenticated = false
+    /// The stored pairing exists but the Keychain cannot be read now (before the first unlock after a restart): the
+    /// session waits for `protectedDataDidBecomeAvailable`; this is never taken for "no pairing" (ADR-0009 decision 7).
+    @ObservationIgnored private(set) var trustUnreadable = false
+    @ObservationIgnored private var startPending = false
+    /// Debug builds: notifications for the synthetic test events (ADR-0009 decision 8).
+    @ObservationIgnored let syntheticNotifier = SyntheticEventNotifier()
+    @ObservationIgnored private let central: SharedCentral
     @ObservationIgnored private var probeEcho: AnyObject?
     @ObservationIgnored private var port: CentralLinkPort?
     @ObservationIgnored private let events = DriverEvents()
@@ -96,7 +109,8 @@ final class LinkSessionModel {
     static let maxRestartsWithoutReady = 10
     @ObservationIgnored private let logger = Logger(subsystem: "com.example.simcompanion.companion", category: "linksession")
 
-    init() {
+    init(central: SharedCentral) {
+        self.central = central
         events.status = { [weak self] s, i in MainActor.assumeIsolated { self?.status(s, i) } }
         events.ready = { [weak self] a, caps, auth in MainActor.assumeIsolated { self?.ready(a, caps, auth) } }
         events.envelope = { [weak self] e in MainActor.assumeIsolated { self?.envelope(e) } }
@@ -125,8 +139,40 @@ final class LinkSessionModel {
                                                    queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.setAppInFront(true) }
         }
-        if KeychainTrustStore.hasStoredTrust(log: { [weak self] l in self?.note("LK1 \(l)") }) { pairing = makePairing() }
+        if KeychainTrustStore.hasStoredTrust(log: { [weak self] l in self?.note("LK1 \(l)") }) {
+            pairing = makePairing()
+            if pairing == nil {
+                trustUnreadable = true
+                note("LK1 stored pairing not readable now (protected data unavailable?): waiting for it; nothing deleted")
+            }
+        }
         phone.onLog = { [weak self] l in self?.note("LK1 \(l)") }
+        syntheticNotifier.onLog = { [weak self] l in self?.note(l) }
+    }
+
+    /// Start the session at launch, or once the stored pairing can be read (ADR-0009 decision 7).
+    func startWhenTrustReadable() {
+        if trustUnreadable {
+            startPending = true
+            note("LK1 start deferred: the stored pairing cannot be read before the first unlock")
+            return
+        }
+        start()
+    }
+
+    /// `UIApplication.protectedDataDidBecomeAvailableNotification`: read the stored pairing again, then start if asked.
+    func protectedDataBecameAvailable() {
+        guard trustUnreadable else { return }
+        note("LK1 protected data available: reading the stored pairing again")
+        if KeychainTrustStore.hasStoredTrust(log: { [weak self] l in self?.note("LK1 \(l)") }) {
+            pairing = makePairing()
+            guard pairing != nil else { return note("LK1 stored pairing still not readable: waiting") }
+        }
+        trustUnreadable = false
+        if startPending {
+            startPending = false
+            start()
+        }
     }
 
     private func makePairing() -> CompanionPairing? {
@@ -205,6 +251,12 @@ final class LinkSessionModel {
 
     func start() {
         guard !running else { return }
+        if trustUnreadable {
+            // Never "no pairing": an unreadable Keychain must not lead to an unauthenticated session or a new pairing.
+            startPending = true
+            note("LK1 not started: the stored pairing cannot be read yet (before the first unlock); waiting")
+            return
+        }
         #if DEBUG
         applyPairingArguments() // before `running`: an unpair argument closes the (not yet running) session
         #endif
@@ -246,7 +298,7 @@ final class LinkSessionModel {
             return
         }
         UIApplication.shared.isIdleTimerDisabled = true
-        let port = CentralLinkPort()
+        let port = CentralLinkPort(central: central)
         let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0"
         let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
         activeKeyring = keyring
@@ -260,7 +312,8 @@ final class LinkSessionModel {
         let renewal: SessionRenewalPolicy? = keyring == nil ? nil : SessionRenewalPolicy(maxSessionAgeMs: Self.sessionMaxAgeMs) { [weak self] in
             // A channel from a taken offer counts as in use (LINK.md 5.3): renewal waits, never cuts a transfer.
             MainActor.assumeIsolated {
-                self.map { $0.operationsInUse == 0 && $0.commands.inUse == 0 && !($0.channels?.inUse() ?? false) } ?? false
+                // Only while the app is in front: never in a short background wake (ADR-0009 decision 4).
+                self.map { $0.appInFront && $0.operationsInUse == 0 && $0.commands.inUse == 0 && !($0.channels?.inUse() ?? false) } ?? false
             }
         }
         if renewal != nil && Self.sessionMaxAgeMs != Int64(LinkPolicy.sessionMaxAgeMs) {
@@ -333,7 +386,7 @@ final class LinkSessionModel {
         note("LK1 state \(s.rawValue)")
         switch s {
         case .ready:
-            startPings()
+            if appInFront { startPings() }
         case .reconnecting, .disconnected:
             commands.sessionEnded()
             commandTick?.cancel()
@@ -345,7 +398,10 @@ final class LinkSessionModel {
             if s == .disconnected && running {
                 // The companion's user asked for a session: look again rather than stay idle, for a while.
                 restartsWithoutReady += 1
-                if restartsWithoutReady > Self.maxRestartsWithoutReady {
+                // The stored pairing's session keeps looking for its gateway (ADR-0009 decision 5: out of range and back,
+                // in the background too); only other sessions give up after a while.
+                let pairedSession = pairing?.state == .paired && activeKeyring != nil && activeKeyring === pairing?.keyring
+                if !pairedSession && restartsWithoutReady > Self.maxRestartsWithoutReady {
                     note("LK1 giving up after \(Self.maxRestartsWithoutReady) rounds without READY")
                     stop()
                 } else {
@@ -365,6 +421,7 @@ final class LinkSessionModel {
             CapabilityReports.idName(e.id) + "=" + e.state + (e.prerequisites.isEmpty ? "" : "[" + e.prerequisites.joined(separator: ",") + "]")
         }.joined(separator: " "))
         restartsWithoutReady = 0
+        sessionAuthenticated = authenticated
         guard case let .agreed(major, minor, sendMax, _) = a else { return }
         let auth = authenticated ? "authenticated" : "UNAUTHENTICATED"
         agreed = "\(major).\(minor) (\(auth))"
@@ -394,6 +451,7 @@ final class LinkSessionModel {
         if channels?.receive(e) == true { return } // l2cap_offer / l2cap_release (ADR-0008)
         phone.observe(e) // before the client: sync pages, SMS events, missed calls and ENDED causes (never logged)
         if commands.receive(e) { return }
+        if case .syntheticEvent(let ev)? = e.body { return syntheticEvent(ev) }
         guard case .pong(let p)? = e.body else {
             note("LK1 envelope received: \(e.body.map { String(describing: $0).prefix(24) } ?? "none")")
             return
@@ -415,6 +473,25 @@ final class LinkSessionModel {
             note("LK1 replay probe requested (debug argument)")
             driver?.replayLastRecordForTest()
         }
+    }
+
+    /// Debug builds only (ADR-0009 decision 8): log the arrival with the link and app state, and post "Test event N".
+    /// A release build ignores the body. Never stands for an SMS or a call.
+    private func syntheticEvent(_ ev: SCv1_SyntheticEvent) {
+        #if DEBUG
+        let app: String
+        if UIApplication.shared.applicationState == .active {
+            app = "front"
+        } else if !UIApplication.shared.isProtectedDataAvailable {
+            app = "locked-protected-data"
+        } else {
+            app = "background"
+        }
+        note("LK1 SYNTH recv seq=\(ev.seq) state=\(state) authenticated=\(sessionAuthenticated) app=\(app) gw_session_ms=\(ev.sentSessionMs)")
+        syntheticNotifier.post(seq: ev.seq)
+        #else
+        _ = ev
+        #endif
     }
 
     /// This iPhone's evaluator results as the reports it sends in `Capabilities` (NEGOTIATION.md step 4).
@@ -457,6 +534,14 @@ final class LinkSessionModel {
 
     private func setAppInFront(_ inFront: Bool) {
         appInFront = inFront
+        note("LK1 app \(inFront ? "front" : "background") state=\(state)")
+        // Diagnostic Pings only while in front (ADR-0009 decision 4); the link itself needs none.
+        if inFront && state == LinkState.ready.rawValue && driver != nil {
+            startPings()
+        } else if !inFront {
+            pingTask?.cancel()
+            pingTask = nil
+        }
         guard let channels else { return }
         channels.setForeground(inFront)
         note("LK1 L2CAP app \(inFront ? "in front: offers accepted" : "in the background: no channel opened or kept but a call's MEDIA")")
@@ -464,7 +549,7 @@ final class LinkSessionModel {
 
     private func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
 
-    private func note(_ line: String) {
+    func note(_ line: String) {
         logger.notice("\(line, privacy: .public)")
         log.append(line)
         if log.count > 120 { log.removeFirst(log.count - 120) }

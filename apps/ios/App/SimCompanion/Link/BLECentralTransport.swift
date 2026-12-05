@@ -10,6 +10,12 @@ import SimCompanionProtocol
 /// `UnitTransport` calls and the `onPhase` callbacks happen on the main thread. Create, use and
 /// release it on the main thread only.
 ///
+/// The manager is the process's one `SharedCentral` (ADR-0009 decision 2): it routes its delegate callbacks here by
+/// peripheral (connect, disconnect) and to the transport that scans (discovery). A transport may first be offered a
+/// peripheral iOS restored (`SharedCentral.takeRestoredPeripheral`): it connects to it again (a pending connect) while
+/// its scan runs, and takes whichever gateway answers first. Every connection discovers the service and the
+/// characteristics again and subscribes again; nothing of a restored connection is reused.
+///
 /// Flow control: units wait in a `BoundedUnitQueue` and are written only while CoreBluetooth
 /// reports `canSendWriteWithoutResponse`; `peripheralIsReady(toSendWriteWithoutResponse:)` resumes
 /// the drain. A full queue fails the link instead of growing.
@@ -56,8 +62,11 @@ final class BLECentralTransport: NSObject, UnitTransport {
     var onL2CAPChannel: ((CBL2CAPChannel?, Error?) -> Void)?
 
     private(set) var phase: Phase = .idle
-    private var central: CBCentralManager?
+    private let shared: SharedCentral
+    private var central: CBCentralManager? { shared.manager }
     private var peripheral: CBPeripheral?
+    /// The peripheral being connected was restored by iOS (pending connect); a gateway found by the scan replaces it.
+    private var connectingRestored = false
     private var writeCharacteristic: CBCharacteristic?
     private var notifyCharacteristic: CBCharacteristic?
     private var infoCharacteristic: CBCharacteristic?
@@ -67,6 +76,11 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private var queue = BoundedUnitQueue(maxUnits: 8_192, maxBytes: 262_144)
     private var receive: (([UInt8]) -> Void)?
     private var wanted = false
+
+    init(central: SharedCentral) {
+        shared = central
+        super.init()
+    }
 
     var maxUnitBytes: Int {
         guard let p = peripheral else { return Self.defaultUnitBytes }
@@ -78,11 +92,12 @@ final class BLECentralTransport: NSObject, UnitTransport {
     func start() {
         dispatchPrecondition(condition: .onQueue(.main))
         wanted = true
-        if let central {
-            scanIfPossible(central)
+        shared.register(self)
+        if let central, central.state != .unknown {
+            centralStateChanged(central)
         } else {
             set(.waitingForBluetooth)
-            central = CBCentralManager(delegate: self, queue: .main)
+            shared.ensureManager()
         }
     }
 
@@ -91,9 +106,10 @@ final class BLECentralTransport: NSObject, UnitTransport {
         closeFlush = nil
         barrierSent = false
         wanted = false
-        central?.stopScan()
-        if let p = peripheral { central?.cancelPeripheralConnection(p) }
+        shared.stopScan(for: self)
+        if let p = peripheral { shared.cancel(p, for: self) }
         resetLink()
+        shared.unregister(self)
         set(.idle)
     }
 
@@ -124,7 +140,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
         guard closeFlush == nil else { return }
         guard phase == .ready, peripheral != nil, infoCharacteristic != nil else { return stop() }
         wanted = false
-        central?.stopScan()
+        shared.stopScan(for: self)
         // Strong reference: the transport stays alive until the flush ends, even when nothing else holds it.
         let task = MainQueueTask { [self] in finishClose() }
         let item = DispatchWorkItem { task.run() }
@@ -147,7 +163,8 @@ final class BLECentralTransport: NSObject, UnitTransport {
 
     private func fail(_ reason: String) {
         if closeFlush != nil { return finishClose() } // the link ended while closing: nothing left to wait for
-        if let p = peripheral { central?.cancelPeripheralConnection(p) }
+        shared.stopScan(for: self)
+        if let p = peripheral { shared.cancel(p, for: self) }
         resetLink()
         set(.failed, reason)
     }
@@ -155,6 +172,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private func resetLink() {
         peripheral?.delegate = nil
         peripheral = nil
+        connectingRestored = false
         writeCharacteristic = nil
         notifyCharacteristic = nil
         infoCharacteristic = nil
@@ -163,8 +181,26 @@ final class BLECentralTransport: NSObject, UnitTransport {
 
     private func scanIfPossible(_ central: CBCentralManager) {
         guard wanted, central.state == .poweredOn, peripheral == nil else { return }
-        central.scanForPeripherals(withServices: [Self.service], options: nil)
-        set(.scanning)
+        shared.startScan(for: self)
+        if let p = shared.takeRestoredPeripheral() {
+            adoptRestored(p)
+        } else {
+            set(.scanning)
+        }
+    }
+
+    /// A peripheral iOS restored (untrusted, its old session gone): connect to it again while the scan keeps looking.
+    private func adoptRestored(_ p: CBPeripheral) {
+        peripheral = p
+        connectingRestored = true
+        set(.connecting, "restored peripheral, pending connect")
+        shared.connect(p, for: self)
+    }
+
+    /// `SharedCentral`: a restored connection was dropped and may be connected to again.
+    func restoredPeripheralAvailable() {
+        guard wanted, phase == .scanning, peripheral == nil, let p = shared.takeRestoredPeripheral() else { return }
+        adoptRestored(p)
     }
 
     private func pump() {
@@ -180,8 +216,9 @@ final class BLECentralTransport: NSObject, UnitTransport {
     }
 }
 
-extension BLECentralTransport: CBCentralManagerDelegate {
-    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+/// Callbacks of the shared manager, routed here by `SharedCentral`.
+extension BLECentralTransport {
+    func centralStateChanged(_ central: CBCentralManager) {
         switch central.state {
         case .poweredOn: scanIfPossible(central)
         case .poweredOff:
@@ -193,28 +230,41 @@ extension BLECentralTransport: CBCentralManagerDelegate {
         }
     }
 
-    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
-                        advertisementData: [String: Any], rssi RSSI: NSNumber) {
+    func discovered(_ peripheral: CBPeripheral, rssi RSSI: NSNumber) {
+        if phase == .connecting && connectingRestored, let restored = self.peripheral {
+            // The scan found the gateway while a restored peripheral was pending: take the one that advertises now.
+            shared.stopScan(for: self)
+            connectingRestored = false
+            guard peripheral !== restored else { return } // the same one: its pending connect goes on
+            shared.cancel(restored, for: self)
+            self.peripheral = peripheral
+            shared.connect(peripheral, for: self)
+            return
+        }
         guard phase == .scanning, self.peripheral == nil else { return }
-        central.stopScan()
+        shared.stopScan(for: self)
         self.peripheral = peripheral
         set(.connecting, "RSSI \(RSSI.intValue) dBm")
-        central.connect(peripheral, options: nil)
+        shared.connect(peripheral, for: self)
     }
 
-    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+    func peripheralConnected(_ peripheral: CBPeripheral) {
         guard peripheral == self.peripheral else { return }
+        if connectingRestored {
+            connectingRestored = false
+            shared.stopScan(for: self)
+        }
         peripheral.delegate = self
         set(.discovering)
         peripheral.discoverServices([Self.service])
     }
 
-    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+    func peripheralFailedToConnect(_ peripheral: CBPeripheral, error: Error?) {
         guard peripheral == self.peripheral else { return }
         fail("connect failed: \(error.map { "\($0.localizedDescription)" } ?? "unknown")")
     }
 
-    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+    func peripheralDisconnected(_ peripheral: CBPeripheral, error: Error?) {
         guard peripheral == self.peripheral else { return }
         if closeFlush != nil { return finishClose() }
         resetLink()

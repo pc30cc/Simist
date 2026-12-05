@@ -26,7 +26,8 @@ final class MainQueueLinkClock: LinkClock {
 }
 
 /// The companion's `LinkPort` (LINK.md section 5.1): each discovery uses a fresh
-/// `BLECentralTransport`, which connects to the first gateway it finds and reports `ready` once
+/// `BLECentralTransport` over the process's one `SharedCentral` (ADR-0009 decision 2: no new manager per attempt),
+/// which connects to the first gateway it finds and reports `ready` once
 /// notifications are enabled. That transport is then the connection's `UnitTransport`, so a
 /// superseded connection's callbacks are told apart by identity.
 ///
@@ -39,6 +40,9 @@ final class CentralLinkPort: LinkPort {
 
     private var current: BLECentralTransport?
     private var connected = false
+    private let central: SharedCentral
+
+    init(central: SharedCentral) { self.central = central }
 
     func startDiscovery() {
         if let old = current {
@@ -47,7 +51,7 @@ final class CentralLinkPort: LinkPort {
             later { old.stop() }
         }
         connected = false
-        let t = BLECentralTransport()
+        let t = BLECentralTransport(central: central)
         t.onPhase = { [weak self, weak t] phase, detail in
             guard let self, let t, self.current === t else { return }
             self.phase(phase, detail, of: t)

@@ -1,0 +1,57 @@
+import Foundation
+import UIKit
+
+/// The companion's one link service per process (ADR-0009 decision 2). Created when the process starts, also for a
+/// background relaunch by iOS (`AppDelegate.application(_:didFinishLaunchingWithOptions:)`), never by a view. It owns
+/// the process's one `CBCentralManager` (`SharedCentral`, with the restore identifier) and the LK1 session model
+/// (`LinkSessionModel`: the `LinkDriver`, the pairing, the command client and the phone center). Views only observe it.
+///
+/// What runs where (ADR-0009): the session's link, its handshakes and its Ping answers run whenever iOS lets the process
+/// run (`bluetooth-central`); the development screen's RTT Pings and the session renewal run only while the app is in
+/// front; nothing runs to keep the app alive (no timers, polling, audio or other activity). Before the first unlock
+/// after a restart the stored pairing cannot be read: the session waits for `protectedDataDidBecomeAvailable`, and an
+/// unreadable Keychain is never taken for a missing pairing.
+///
+/// Debug builds only, like the LK1 session itself: a release build has no link session yet and creates no manager.
+@MainActor
+final class CompanionLinkService {
+    static let shared = CompanionLinkService()
+
+    let central = SharedCentral()
+    private(set) lazy var session = LinkSessionModel(central: central)
+    private var started = false
+
+    private init() {}
+
+    /// Once per process, at launch.
+    func processStarted() {
+        guard !started else { return }
+        started = true
+        #if DEBUG
+        let wantsSession = LinkSessionView.launchedForSession || LinkSessionView.launchedForPairing
+        central.sessionWillRun = wantsSession
+        central.onLine = { [weak self] line in MainActor.assumeIsolated { self?.session.note("LK1 \(line)") } }
+        _ = NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification,
+                                                   object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.session.protectedDataBecameAvailable() }
+        }
+        let s = session
+        let state = UIApplication.shared.applicationState
+        s.note("LK1 process start: app=\(state == .background ? "background" : "front") protected_data=\(UIApplication.shared.isProtectedDataAvailable ? "yes" : "no")")
+        // Restoration needs the manager with its identifier at launch; created only when Bluetooth is already allowed,
+        // so that a launch never prompts by itself (the first session start prompts, as before).
+        central.createIfAuthorized()
+        if wantsSession { s.startWhenTrustReadable() }
+        #endif
+    }
+}
+
+/// Creates the link service when the process starts (scene-based SwiftUI app: the delegate still gets
+/// `didFinishLaunching`, also for a background relaunch by iOS).
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        MainActor.assumeIsolated { CompanionLinkService.shared.processStarted() }
+        return true
+    }
+}

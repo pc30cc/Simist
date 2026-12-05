@@ -2,10 +2,10 @@ import SimCompanionProtocol
 import SwiftUI
 
 /// Development-only LK1 session and pairing (companion side). States are text, never colour-only; the notice says
-/// when the session is not authenticated.
+/// when the session is not authenticated. Observes the process's session (`CompanionLinkService`, ADR-0009 decision 2):
+/// the view neither creates nor starts it; the service starts it at launch.
 struct LinkSessionView: View {
-    @State private var model = LinkSessionModel()
-    @State private var autoStarted = false
+    private var model: LinkSessionModel { CompanionLinkService.shared.session }
     @State private var scanning = false
 
     /// The debug mode a launch asked for (`xcrun devicectl device process launch … -sc_link_mode MODE`); nil when the
@@ -22,6 +22,10 @@ struct LinkSessionView: View {
 
     /// `-sc_link_mode lt1soak`: the unauthenticated LT1 soak of LinkTestView (B04 soak runs).
     static var launchedForLt1Soak: Bool { launchMode == "lt1soak" }
+
+    /// The LT1 tab and its start buttons (an unauthenticated test path) exist only when a launch asks for them:
+    /// `-sc_link_mode lt1soak` or `-sc_lab_tools YES` (ADR-0009 decision 10). A plain launch shows none.
+    static var labToolsEnabled: Bool { launchedForLt1Soak || UserDefaults.standard.bool(forKey: "sc_lab_tools") }
 
     /// Debug builds: `-sc_pairing_scan SCPB:…` (lk1-pairing-qa-run.sh) also starts the session.
     static var launchedForPairing: Bool {
@@ -49,6 +53,14 @@ struct LinkSessionView: View {
                 }
                 PairingSection(pairing: model.pairing, scan: { scanning = true }, cancel: model.cancelPairing,
                                unpair: model.unpair)
+                #if DEBUG
+                Section {
+                    // ADR-0009 decision 8: asked only here, by the person, never at launch.
+                    Button { model.syntheticNotifier.requestAuthorization() } label: {
+                        Text(verbatim: "Allow test-event notifications (debug)")
+                    }
+                }
+                #endif
                 Section {
                     NavigationLink("calls.open") { PhoneView(phone: model.phone) }
                     NavigationLink("messages.open") { MessagesView(phone: model.phone) }
@@ -93,12 +105,6 @@ struct LinkSessionView: View {
                 scanning = false
                 model.pair(with: text)
             }, onClose: { scanning = false })
-        }
-        .onAppear {
-            if !autoStarted && (Self.launchedForSession || Self.launchedForPairing) {
-                autoStarted = true
-                model.start()
-            }
         }
     }
 }
