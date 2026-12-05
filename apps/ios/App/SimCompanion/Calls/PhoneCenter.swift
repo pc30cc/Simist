@@ -54,7 +54,7 @@ final class PhoneCenter {
     /// USSD operations whose answer is not shown yet (one is dropped once its line is shown or the client let it go).
     @ObservationIgnored private var ussdOps: [Data] = []
     var showUssd = false
-    /// "Show calls in the Phone app" (CallKit Recents), on by default.
+    /// "Show calls in the Phone app" (CallKit Recents), off unless the person turns it on (RC1).
     var callsInPhoneRecents: Bool = CallController.callsInPhoneRecents {
         didSet {
             CallController.callsInPhoneRecents = callsInPhoneRecents
