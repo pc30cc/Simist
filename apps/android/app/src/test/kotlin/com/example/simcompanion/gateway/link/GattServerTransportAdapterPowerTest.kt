@@ -721,6 +721,108 @@ class GattServerTransportAdapterPowerTest {
         tr.close()
     }
 
+    // ---- Review of 0b53efd, still host-tested only: the conditions on the one more start ----
+
+    private val onceMore = "advertising refused as already started: platform registration released, starting once more"
+    private val refusedLines = listOf("advertising failed 3", "advertising failed 3: platform registration released")
+
+    @Test
+    fun aRefusalAsAlreadyStartedIsNotStartedOnceMoreAfterDiscoveryWasTurnedOff() {
+        // The refusal is posted: the driver can stop discovery before it arrives. Starting once more then would advertise
+        // after discovery was turned off.
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        leftRegistered(tr)
+        val before = ScriptedAdvertiser.starts
+        tr.setAdvertising(true) // refused by the framework itself (posted)
+        tr.setAdvertising(false) // the driver's discovery stops before the refusal arrives
+        idle()
+        assertFalse("not advertising after discovery was turned off", tr.advertisingAsked())
+        assertFalse(registered(tr))
+        assertEquals("no start once more", 1, ScriptedAdvertiser.starts - before)
+        assertEquals(refusedLines, rec.lines)
+        // The driver's next discovery advertises: nothing is left registered.
+        tr.setAdvertising(true)
+        idle()
+        assertTrue(tr.advertisingAsked())
+        assertEquals(refusedLines, rec.lines)
+        tr.close()
+    }
+
+    @Test
+    fun aRefusalAsAlreadyStartedIsNotStartedOnceMoreWhileACentralIsConnected() {
+        // A central connects before the posted refusal arrives: no advertising while it is connected, and advertising
+        // starts when it leaves (still wanted, and nothing is left registered).
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        leftRegistered(tr)
+        val before = ScriptedAdvertiser.starts
+        tr.setAdvertising(true) // refused by the framework itself (posted)
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        shadowOf(tr.server()!!).notifyConnection(central) // before the refusal arrives
+        idle()
+        assertNotNull(tr.central())
+        assertFalse("no advertising while a central is connected", tr.advertisingAsked())
+        assertFalse(registered(tr))
+        assertEquals("no start once more", 1, ScriptedAdvertiser.starts - before)
+        assertEquals(listOf("central connected") + refusedLines, rec.lines)
+        shadowOf(tr.server()!!).notifyDisconnection(central)
+        idle()
+        assertTrue("advertising again after the central left", tr.advertisingAsked())
+        assertTrue(registered(tr))
+        assertEquals(2, ScriptedAdvertiser.starts - before)
+        assertEquals(listOf("central connected") + refusedLines + "central disconnected", rec.lines)
+        tr.close()
+    }
+
+    @Test
+    fun aRefusalAsAlreadyStartedIsNotStartedOnceMoreBeforeTheServiceIsRegistered() {
+        // The refusal arrives after Bluetooth went off and on, while the new server's service is not registered yet:
+        // advertising waits for onServiceAdded, as at every ON.
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        leftRegistered(tr)
+        val before = ScriptedAdvertiser.starts
+        tr.setAdvertising(true) // refused by the framework itself (posted)
+        adapterStateQueued(BluetoothAdapter.STATE_OFF) // both broadcasts are delivered before the refusal reaches the
+        adapterStateQueued(BluetoothAdapter.STATE_ON) // transport (the framework posts it, the transport posts it again)
+        idle()
+        val second = tr.server()!!
+        assertFalse("not before the service is registered", tr.advertisingAsked())
+        assertEquals("no start once more", 1, ScriptedAdvertiser.starts - before)
+        assertEquals(listOf(offLine, onLine) + refusedLines, rec.lines)
+        serviceAdded(second)
+        assertTrue("advertising once the service is registered", tr.advertisingAsked())
+        assertEquals(2, ScriptedAdvertiser.starts - before)
+        assertEquals(listOf(offLine, onLine) + refusedLines, rec.lines)
+        tr.close()
+    }
+
+    @Test
+    fun eachNewStartHasItsOwnOneMoreStart() {
+        // "Never twice in a row", not "never again": once a start after a refusal as already started has succeeded, a
+        // registration left behind later is released and started once more again, not reported as a failure.
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        leftRegistered(tr)
+        var before = ScriptedAdvertiser.starts
+        tr.setAdvertising(true) // refused, then started once more
+        idle()
+        assertTrue(tr.advertisingAsked())
+        assertEquals(2, ScriptedAdvertiser.starts - before)
+        tr.setAdvertising(false)
+        assertFalse(registered(tr))
+        leftRegistered(tr) // left behind again, by a path not known here
+        before = ScriptedAdvertiser.starts
+        tr.setAdvertising(true) // refused again: a new start, so again one more start
+        idle()
+        assertTrue("advertising again", tr.advertisingAsked())
+        assertTrue(registered(tr))
+        assertEquals(2, ScriptedAdvertiser.starts - before)
+        assertEquals(listOf(onceMore, onceMore), rec.lines)
+        tr.close()
+    }
+
     @Test
     fun aServiceRefusedLaterAtAdapterOnIsTriedAgain() {
         // B: addService returned true, then the platform refused the service in onServiceAdded. Reported as an error only,

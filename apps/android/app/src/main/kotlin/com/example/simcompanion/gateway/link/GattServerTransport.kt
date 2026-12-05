@@ -172,7 +172,10 @@ class GattServerTransport(
      */
     private var adapterOnTryAwaitingService = 0
 
-    /** The start in progress is the one more start after a refusal as already started ([advertisingStartFailed]). */
+    /**
+     * The start in progress is the one more start after a refusal as already started ([advertisingStartFailed]). Set or
+     * cleared by each start asked of the platform, so each new start has its own one more start; cleared by its failure.
+     */
     private var startAfterAlreadyStarted = false
 
     override val maxUnitBytes: Int get() = minOf(mtu - 3, MAX_ATTRIBUTE_VALUE_BYTES)
@@ -513,9 +516,10 @@ class GattServerTransport(
      * The platform reported that the start failed with [errorCode] (on [handler]). The registration is released so that
      * a later start (the driver's next discovery, a central leaving, the next adapter ON) is not refused. A refusal as
      * already started while this transport was not advertising (it never starts twice) means a registration was left
-     * behind: once released, advertising is started once more, if still wanted, and never again right after that one;
-     * otherwise the failure is reported as before (`onAdvertising(false, code)`), then a note says whether the
-     * registration was released.
+     * behind: once released, advertising is started once more if it is still wanted when the posted refusal arrives
+     * (discovery on, no central, the current server's service registered), and never again right after that one; each
+     * new start has its own one more start. Otherwise the failure is reported as before (`onAdvertising(false, code)`),
+     * then a note says whether the registration was released.
      */
     private fun advertisingStartFailed(errorCode: Int) {
         val wasStartAfterAlreadyStarted = startAfterAlreadyStarted

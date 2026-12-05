@@ -263,6 +263,16 @@ MUTATIONS=(
   "KB15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|if (adapter != null && adapter.state != BluetoothAdapter.STATE_ON) {|if (adapter != null && adapter.state == BluetoothAdapter.STATE_TURNING_OFF) {|link_suite"
   # ... or the refused start keeps its half-open server (addService refused) open.
   "KB16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|reason -> dropServer(); stopFollowingAdapter()|reason -> stopFollowingAdapter()|link_suite"
+  # Review of 0b53efd: the one more start after a refusal as already started runs although discovery was turned off
+  # before the posted refusal arrived ...
+  "KB17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|advertisingWanted && serviceReady && central == null && bluetoothOn && !closed|serviceReady && central == null && bluetoothOn && !closed|link_suite"
+  # ... while a central is connected ...
+  "KB18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|serviceReady && central == null && bluetoothOn && !closed|serviceReady && bluetoothOn && !closed|link_suite"
+  # ... only once per transport: a new start never resets the mark of the one more start (never again, not never twice
+  # in a row) ...
+  "KB19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        startAfterAlreadyStarted = afterAlreadyStarted|        if (afterAlreadyStarted) startAfterAlreadyStarted = true|link_suite"
+  # ... or before the service of the server opened at ON is registered.
+  "KB20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|advertisingWanted && serviceReady && central == null|advertisingWanted && central == null|link_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

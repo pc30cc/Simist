@@ -538,11 +538,15 @@ phone.
   IllegalStateException, and whenever advertising stops, adapter off included, whatever its own flag says. A refusal as
   already started while it was not advertising (it never starts twice) means a registration left behind: it is
   released and the start tried once more (`advertising refused as already started: platform registration released,
-  starting once more`), never twice in a row; a second refusal is reported as above. **Status of this bullet and the
-  previous one: host-tested only (Robolectric, `GattServerTransportAdapterPowerTest`, 27 tests, on the framework's own
-  `BluetoothLeAdvertiser` start and stop; a failed start is reported through the framework's own legacy wrapper;
-  mutation smoke KB8-KB16), not yet run on the phones**; to be checked in the B4 re-run: off with a central connected,
-  off while advertising with no central, the LT1 echo mode, and Stop while off.
+  starting once more`), never twice in a row; a second refusal is reported as above. The refusal is posted, so the
+  start is tried once more only if advertising is still wanted when it arrives: discovery still on (the driver may have
+  turned it off), no central connected, and the service of the current server registered (after an off/on, not
+  before its onServiceAdded); otherwise it is reported as above. Each new start has its own one more start: once one
+  succeeded, a registration left behind later is again released and started once more, not reported. **Status of this
+  bullet and the previous one: host-tested only (Robolectric, `GattServerTransportAdapterPowerTest`, 31 tests, on the
+  framework's own `BluetoothLeAdvertiser` start and stop; a failed start is reported through the framework's own legacy
+  wrapper; mutation smoke KB8-KB20), not yet run on the phones**; to be checked in the B4 re-run: off with a central
+  connected, off while advertising with no central, the LT1 echo mode, and Stop while off.
 
 ## 7. Tests (host)
 
