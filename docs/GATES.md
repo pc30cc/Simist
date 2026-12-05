@@ -87,7 +87,7 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
   after a gateway reboot; came back on its own after range loss, iPhone Bluetooth off/on and a debug process end; FAIL
   or open: gateway Bluetooth off/on (B4, fix host-tested only), iPhone restart (no READY before the owner opened the
   app: the background connect stayed pending without completing, the CONNECTING timeout did not end it,
-  EV-B04-BG-1 corrections; why it did not complete is not known, follow-up host-tested only), force quit (needs the user), synthetic events in flight lost at a link drop (real SMS: cursor sync at the next session, host code only, no notification for a recovered message yet), no battery run, no real SMS or call
+  EV-B04-BG-1 corrections; why it did not complete is not known, follow-up host-tested only; its re-run passes only with three true B9 occurrences and a true B13, any false fails it, a null occurrence is repeated, never counted: LINK.md 5.1), force quit (needs the user), synthetic events in flight lost at a link drop (real SMS: cursor sync at the next session, host code only, no notification for a recovered message yet), no battery run, no real SMS or call
 - devices: the gateway phone has **no SIM**; there is no third handset / consenting remote line
 - G2-MEDIA: no supported production path for genuine bidirectional cellular media has been
   established (ADR-0006 rev 2); LAB-001 requires D04
