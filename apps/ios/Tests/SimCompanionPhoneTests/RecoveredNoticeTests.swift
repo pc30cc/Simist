@@ -80,10 +80,10 @@ private final class AppRun {
         return deliver(correlation: request.messageID) { $0.smsPage = p }
     }
 
-    func event(_ m: SCv1_SmsMessage) -> [PhoneNotice] {
+    func event(_ m: SCv1_SmsMessage, kind: SCv1_SmsEventKind = .received) -> [PhoneNotice] {
         eventSeq += 1
         var ev = SCv1_SmsEvent()
-        ev.kind = .received
+        ev.kind = kind
         ev.message = m
         ev.eventSeq = eventSeq
         return deliver { $0.smsEvent = ev }
@@ -155,6 +155,15 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         fresh.connect()
         #expect(fresh.syncPage([sms(1), sms(2)]).isEmpty)
         #expect(fresh.event(sms(2)).isEmpty)
+    }
+
+    @Test func aMessageAlreadyHeldIsNotNotifiedByAPage() {
+        let run = synced(MemorySmsNoticeMarkStore())
+        // Held from events that posted no notice: a message already read, and a change of one not seen before.
+        #expect(run.event(sms(11, read: true)).isEmpty)
+        #expect(run.event(sms(12), kind: .changed).isEmpty)
+        // The page lists them (11 marked unread again on the Android phone): shown before, so not new.
+        #expect(run.syncPage([sms(11), sms(12), sms(13)]) == [notice(13)])
     }
 
     @Test func oldReadSentAndOtherBoxesAreSilent() {

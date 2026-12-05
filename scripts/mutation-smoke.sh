@@ -235,6 +235,21 @@ MUTATIONS=(
   "KB7|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|if (e.syntheticEvent.seq == 0) \"synthetic_event.seq\" else null|null|kotlin_suite"
   "SB7|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if b.seq == 0 { return \"synthetic_event.seq\" }||swift_suite"
   "PB1|packages/test-vectors/generator/catalogue_reference.py|        if b[\"seq\"] == 0:|        if False:|vector_check"
+  # WS-I notices for SMS recovered by the cursor sync (MESSAGES.md 5.3 companion behaviour, EV-B04-BG-1 correction):
+  # the first full sync notifies its unread history ...
+  "SN1|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|firstSyncHighest = max(firstSyncHighest ?? 0, highest)|firstSyncHighest = max(firstSyncHighest ?? 0, highest); out = recoveredNotices(fresh.filter { \$0.box == .inbox && !\$0.read })|swift_suite"
+  # ... the mark is not kept, so a relaunch's sync is taken for a first one and stays silent ...
+  "SN2|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if m.isEmpty { noticeMarks.clear() } else { noticeMarks.save(m) }|if m.isEmpty { noticeMarks.clear() }|swift_suite"
+  # ... a message notified from its sms_event (also by the previous process) is notified again by a page ...
+  "SN3|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|!\$0.read && !m.notified.contains(\$0.id) }|!\$0.read }|swift_suite"
+  # ... a message already held (event, then page) is notified again ...
+  "SN4|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let fresh = p.messages.filter { messages[\$0.id] == nil && seen.insert(\$0.id).inserted }|let fresh = p.messages.filter { seen.insert(\$0.id).inserted }|swift_suite"
+  # ... CURSOR_INVALID of the SMS sync keeps the old mark (the restart would notify) ...
+  "SN5|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if r.code == .cursorInvalid, answers == .sms { forgetMark() }|_ = r|swift_suite"
+  # ... one sync posts a notice for every recovered message ...
+  "SN6|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let each = recovered.suffix(max(0, Self.maxRecoveredNotices - syncNotices))|let each = recovered.suffix(recovered.count)|swift_suite"
+  # ... or unpair (or a new pairing) keeps the stored mark.
+  "SN7|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|forgetMark() // the stored SMS notice mark goes with the pairing|// the stored SMS notice mark goes with the pairing|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
