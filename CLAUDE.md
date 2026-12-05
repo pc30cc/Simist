@@ -72,6 +72,9 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   `scripts/mac/lk1-keystore-run.sh APK` — the gateway's stored record across a restart, a reinstall and a restore of an
   old copy (cases K1–K5; it uninstalls the app: not while a person uses the phones); check it with
   `scripts/mac/lk1-keystore-report.py LOG_DIR STAMP`.
+- `scripts/mac/sim-control-run.sh` / `sim-control-report.py` — SIM-CONTROL-1 (real SIM, consenting participant);
+  `scripts/mac/sim-control-preflight.sh` / `sim-control-preflight-report.py` — SIM-CONTROL-0, the same command path
+  without a SIM (stops unless every slot reads ABSENT; refusals only, nothing sent or dialled).
 - `scripts/host-evidence.sh <dir>` — machine-readable host results (JUnit/xunit XML, summary.json).
 - `scripts/generate-vectors.sh [--check]` — regenerate/verify LF1 + EV1 + NV1 vectors.
 - `scripts/generate-swift-proto.sh [--check]` — regenerate/verify Swift protobuf code.

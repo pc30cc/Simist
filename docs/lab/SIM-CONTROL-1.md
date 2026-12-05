@@ -73,3 +73,34 @@ HOST_ONLY cases are not device evidence.
 Stop the run (Ctrl-C; the script then stops its logcat) and record why, when: a message or call reaches anyone other
 than the participant; anything is sent or dialled twice; an emergency number appears anywhere; the participant asks
 to stop; a log line shows a number or a text. Never "fix" such a run by editing logs.
+
+## 7. SIM-CONTROL-0: pre-flight without a SIM (added 2026-12-05; DOCUMENTED, NOT RUN)
+Before the SIM arrives, the command path over the authenticated link can be checked on the two test phones at no cost
+and without a participant. With no active SIM both gateway executors refuse at their SIM selection, before any
+platform send or dial API (`SmsSender.submit`: stale → permission → arguments → `SimSelection` → `divide`/`send`;
+`CallCommands`: stale → permission → emergency check → `SimSelection` → `placeCall`); `SimSelection.resolve` refuses
+`SIM_UNAVAILABLE` when no subscription is active. A missing permission refuses earlier (`PERMISSION_MISSING`), also
+before the platform.
+
+- Script: `scripts/mac/sim-control-preflight.sh [N0 N1 N2 N3 N4]`; report:
+  `scripts/mac/sim-control-preflight-report.py LOG_DIR STAMP` (it reuses `sim-control-report.py`'s parsers).
+- **Guard:** the script reads `getprop gsm.sim.state` and stops (exit 4) unless every slot is `ABSENT`; the report
+  fails the run if the guard line is missing or not all `ABSENT`. With a SIM the run is SIM-CONTROL-1 and needs the
+  participant's written consent and the cost accepted.
+- **Destination:** the fictional number +1 202 555 0123 (NANP 555-0100…0199 is reserved for fiction), typed by the
+  owner; the privacy scan looks for its digits in all three logs.
+- Cases (the owner taps on the iPhone's development command screen; the script never taps, grants or dials):
+
+| Case | Owner | PASS needs (report) |
+|---|---|---|
+| N0 | Refresh status | gateway `STATUS sims=0`; iPhone `CMD status sims=0` |
+| N1 | fictional number + "preflight", Send SMS once | one fresh `COMMAND kind=SMS_SEND state=REFUSED refusal=SIM_UNAVAILABLE`; no `SMS_SUBMIT` SUBMITTED/SUBMITTING; `UPDATE … REFUSED error=ERROR_CODE_SIM_UNAVAILABLE`; iPhone `phase=refused issue=sim_unavailable`. `PERMISSION_MISSING` instead → **CONDITIONAL** (the SIM step was not reached) |
+| N2 | X1 (same operation again) | `COMMAND … replayed=true`; nothing submitted; `UPDATE dup=true`; iPhone `debug resend … sent=true` |
+| N3 | X2 after > 35 s of session | `COMMAND … refusal=STALE_COMMAND fresh=false`; `UPDATE … ERROR_CODE_COMMAND_EXPIRED`; iPhone `issue=command_expired` |
+| N4 | Place call (same number) | one fresh `COMMAND kind=CALL_PLACE state=REFUSED refusal=SIM_UNAVAILABLE`; `UPDATE … ERROR_CODE_SIM_UNAVAILABLE`; iPhone `kind=callDial phase=refused`; no `CALL` line (no call observed). `PERMISSION_MISSING` → CONDITIONAL |
+
+- What it shows: the catalogue commands cross the real authenticated link both ways on the phones and the gateway's
+  router, journal and refusal mapping answer them, before any SIM exists. What it does **not** show: any SMS or call,
+  SIM selection with a SIM, carrier behaviour, delivery reports, call states. **Never evidence for C01/C02 on a real
+  SIM or for G2-CONTROL**; SIM-CONTROL-1 stays required.
+- Host check of the report: synthetic logs only (TEST_RESULTS).

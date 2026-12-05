@@ -214,7 +214,10 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      after the first unlock only; nothing before it, the trust record stays in credential-encrypted storage); WS-B codes
      it. Open: AccessorySetupKit (TN3115 note 5: from iOS 26 only its apps are relaunched after a restart) needs proof
      with this gateway before any proposal.
-   - C01/C02 real SIM tests with the owner (procedures prepared before the SIM arrives).
+   - C01/C02 real SIM tests with the owner (procedures prepared before the SIM arrives). New 2026-12-05: SIM-CONTROL-0,
+     a no-SIM pre-flight of the same command path on the phones (refusals at the SIM step only; scripts host-checked, TR
+     #168–#169; not run). Call audio: each leg with its proof and blockers in `docs/lab/CALL-AUDIO-1-…` (the technical
+     path is unproven in both directions; the SIM is one blocker of four).
 ## Resume
 - Use Prompt P10 (spec §37).
 - Run `scripts/doctor.sh` first: tools installed in this session may be gone. They were:
