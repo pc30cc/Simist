@@ -22,6 +22,9 @@
 - **Note 2026-12-05 (after this ADR was written):** the S5 defect of EV-B04-LIFE-1 (a plain debug launch ran the
   unauthenticated LT1 soak) is closed for 1081d1e on the phones (TEST_RESULTS #166, EV-B04-S5FIX-1); decision 10 below
   (LT1 only with an explicit test argument, no LT1 tab in a plain launch) is still to be built (WS-B).
+- **Amendment 2026-12-05, pending work of the central (PROPOSED; IMPLEMENTED and AUTOMATED_TEST_VERIFIED on the host
+  only, not run on the phones):** amends decisions 3 and 5 after EV-B04-BG-1 B9 (TEST_RESULTS #173 F5); see the
+  section at the end.
 - **Decides:** what the companion app does with its BLE link when it is not in front, how both sides judge liveness
   then, how the link comes back after the process ends, and what the gateway does after a reboot. It does not change
   PB1, the pairing, the Noise handshakes, LS1 or the L2CAP rules of ADR-0008.
@@ -137,3 +140,43 @@ first; then a longer run on battery with no debugger attached. A state not run i
 - App Store review must accept `bluetooth-central` for this use; the review note above is the basis.
 - The capability rows IOS_LOCKED_DELIVERY and IOS_SUSPENDED_DELIVERY move only on device evidence from this plan, and
   only for the synthetic event; SMS and calls need G2-CONTROL with a SIM.
+
+## Amendment 2026-12-05: pending work of the central (B9)
+- **Status:** PROPOSED. IMPLEMENTED in both drivers (Kotlin `:protocol`, Swift `SimCompanionProtocol`) and in the
+  iPhone's App code; AUTOMATED_TEST_VERIFIED on the host only (`LinkDriverTest` / `LinkDriverTests`, mutation smoke).
+  The App code is built only by Xcode and was not compiled here; nothing of it ran on a phone.
+- **Evidence.** EV-B04-BG-1 B9 (iPhone restart): the new app process's background scan found the gateway
+  (`BLE CONNECTING` 14:45:57.7), and the driver's CONNECTING timer, armed on entry, fired at 14:46:17.4, about 9.7 s
+  late, while the app was suspended: `CONNECTING -> RECONNECTING on timeout`. The back-off (`attempt 1/6 in 434 ms`)
+  then had no scan and no connect of its own, so nothing could wake the app; its timer ran when the owner opened the
+  app (14:46:35.7), and READY followed 2 s later. The old driver did not cancel that connect at the timeout (no
+  transport had been adopted, so nothing was closed); it was replaced only by the next attempt's transport, about 38 s
+  after it began, and it never completed meanwhile, also across the gateway's advertising restart at 14:46:27.0 (the
+  gateway logged no central). Why it did not complete is **not confirmed** (candidates: a new advertising address of
+  the unbonded gateway at each restart, iOS's scheduling of a background connect).
+- **Decision 5 amended (reconnect while not in front).** (a) No deadline before the link is up: a new port input
+  `linkUp` (the central's `didConnect`) arms the `connect` limit (10 s, the same constant), which then bounds service
+  discovery and subscribing and is not extended when late (an exchange with the peer). Handshake, negotiation, probe
+  and command timeouts are unchanged. (b) The companion's transport keeps its service scan next to a pending connect
+  until the link is up; a scan result for another peripheral replaces the pending connect. (c) The central never
+  waits with nothing pending: each back-off starts with the scan running (after dropping a connect or link that no
+  transport adopted); a discovery or a link up during the back-off starts the attempt at once; an attempt that found
+  the peer has no deadline until link up. Attempts are still counted and exhaustion still ends in DISCONNECTED.
+- **Decision 3 amended (restoration).** A peripheral restored while a connect is pending (`.connecting`) is kept as
+  the next transport's pending connect, not cancelled (no link and no session exist on it; it is the pending
+  Bluetooth event a relaunch needs); only a restored connection (`.connected`) is dropped, so a new connection and a
+  new RECONNECT handshake follow. A kept pending connect that completes before a transport took it over is dropped
+  like a restored connection; with no session in the process it is cancelled, like the restored scan is stopped. The
+  rule is the pure function `CentralLinkRules.restored`; a restored BLE link is never a valid crypto session.
+- **Gateway.** It reports link up together with each connection (`GatewayLinkSession.onSubscribed`); its states,
+  timers and pacing are otherwise unchanged.
+- **Not changed.** No keepalive of any kind (no audio, no periodic Ping as a condition of staying alive, no private
+  API); Keychain and Keystore protection unchanged; the epoch and re-authentication rules unchanged.
+- **Risks (open, for the device run).** A connect that never completes while the same peripheral keeps advertising
+  is now kept until a newer advertisement replaces it, the link is stopped or the app restarts it (B9 shows such a
+  connect for 38 s, cause unconfirmed); a device run decides whether a bounded refresh of the pending connect (not a
+  failure, not an attempt) is needed. Because discoveries start attempts at once, a gateway that is found but whose
+  connects keep failing uses up the six attempts faster than before (then DISCONNECTED, and the stored pairing's
+  session starts discovery again). Whether iOS completes a pending connect, or delivers a scan result, to a suspended
+  app after a restart, and whether a kept restored pending connect completes, are UNKNOWN until run on the phones.
+- **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KB8–KB13 / SB8–SB15.

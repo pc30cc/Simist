@@ -31,12 +31,12 @@ as events. This keeps the lifecycle fully host-testable and identical on both pl
 |---|---|---|
 | DISCONNECTED | idle; no link, no attempt in progress | no |
 | DISCOVERING | scanning/advertising for the paired peer | yes — DISCOVERY |
-| CONNECTING | a peer was found; opening the transport | yes — CONNECT |
+| CONNECTING | a peer was found; opening the transport | after link up — CONNECT (no deadline while the connect is pending; 5.1 "Pending work") |
 | AUTHENTICATING | transport open; running the ADR-0005 handshake | yes — AUTHENTICATE |
 | NEGOTIATING | handshake done; running NV1 version negotiation | yes — NEGOTIATE |
 | READY | authenticated, negotiated; records may flow | no (app traffic) |
 | DEGRADED | READY but link quality dropped; grace timer running | yes — degraded_grace |
-| RECONNECTING | link lost mid-session; backing off then retrying | no (driver paces backoff) |
+| RECONNECTING | link lost mid-session; backing off then retrying | no (driver paces backoff; the central scans throughout, 5.1 "Pending work") |
 | REVOKED | trust revoked; terminal until an explicit reset | no |
 
 ## 3. Session epoch (the anti-stale rule)
@@ -84,6 +84,9 @@ state's phase; `degraded_grace` for DEGRADED.
 | Connected | AUTHENTICATING | BEGIN_HANDSHAKE | CONNECTING |
 | Timeout (CONNECT) / LinkLost / Failed(CONNECT) | RECONNECTING | SCHEDULE_RECONNECT | RECONNECTING |
 
+The CONNECT timer is armed when the port reports **link up**, not on entering CONNECTING (section 5.1 "Pending
+work"): until then a pending connect is a wait for the peer and has no deadline. The table itself is unchanged.
+
 ### AUTHENTICATING
 | Trigger | Next | Actions | Indication |
 |---|---|---|---|
@@ -124,7 +127,8 @@ Terminal. Only global `Stop` leaves it (→ DISCONNECTED). Every other event: `T
 The driver owns the transport and the clock. For each state it must:
 
 - **Arm one timer** on entering a timed state (duration from `link.timeouts_ms`), cancel it on
-  leaving, and feed `Timeout` tagged with the epoch recorded on entry.
+  leaving, and feed `Timeout` tagged with the epoch recorded on entry. CONNECTING's timer is armed at
+  link up instead (section 5.1 "Pending work").
 - **Tag every async result** (`Connected`, `Authenticated`, `Negotiated`, `LinkLost`,
   `QualityDropped/Recovered`, `Failed`, `PeerFound`, `ReconnectSucceeded/Exhausted`) with the epoch
   current when the underlying work started, so superseded work is dropped.
@@ -169,7 +173,7 @@ sides (512 = the ATT maximum attribute value); Android learns the MTU from `onMt
 `LinkDriver` (Kotlin `:protocol`, Swift `SimCompanionProtocol`; the two mirror each other) is the
 driver of this section. Platform code supplies a `LinkPort` (central: scan / connect; peripheral:
 advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) and a
-`LinkAuthenticator`; it reports `peerFound`, `connected(transport)`, `connectFailed` and
+`LinkAuthenticator`; it reports `peerFound`, `linkUp`, `connected(transport)`, `connectFailed` and
 `linkLost(transport)` back.
 
 - **Serialization.** Every input (app call, port callback, timer, record) is queued and processed
@@ -177,12 +181,13 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   Re-entrant calls made while an input is processed are queued behind it.
 - **Timers.** One timer per timed state (DISCOVERING, CONNECTING, AUTHENTICATING, NEGOTIATING,
   DEGRADED), tagged with the state it was armed in and the epoch; it is cancelled on every accepted
-  transition.
+  transition. CONNECTING's is armed at link up, not on entry ("Pending work" below).
 - **Stale connections.** Callbacks carry the transport they concern; a loss or record from any
   transport other than the current one is ignored.
 - **`connected`** means units can flow both ways: the central reports it after service discovery
   and enabling notifications, the peripheral when the central has enabled notifications. A
-  peripheral's `connected` while DISCOVERING implies `PeerFound`.
+  peripheral's `connected` while DISCOVERING implies `PeerFound`. **`linkUp`** comes before it: the
+  central's `didConnect`; the peripheral reports both together ("Pending work" below).
 - **AUTHENTICATING.** `BEGIN_HANDSHAKE` creates the `RecordLink` and starts the authenticator;
   records arriving meanwhile go to the handshake. Success yields a `SecureSession` (session id,
   seal/open for one record each way, `authenticated` flag); failure is definitive.
@@ -205,9 +210,51 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   whose envelope exceeds 65 536 bytes, or whose sealed record exceeds the peer's negotiated receive
   limit (1 024 bytes before NV1 agrees), is refused locally and nothing is sent.
 - **Reconnect pacing.** Attempt n waits `min(16 000, 500 * 2^(n-1))` ms scaled by a uniform factor in
-  [0.75, 1.25]; each attempt starts discovery and lasts at most `connect` (10 s). An attempt that
-  opens a connection feeds `ReconnectSucceeded` (fresh epoch, fresh handshake); after 6 failed
-  attempts the driver feeds `ReconnectExhausted`. The counter resets on READY.
+  [0.75, 1.25]; each attempt starts discovery and, while it only scans, lasts at most `connect` (10 s).
+  An attempt that opens a connection feeds `ReconnectSucceeded` (fresh epoch, fresh handshake); after 6 failed
+  attempts the driver feeds `ReconnectExhausted`. The counter resets on READY. The central's rules for the
+  back-off and for an attempt that found the peer are under "Pending work" below; the peripheral's pacing is
+  unchanged.
+- **Pending work** (the central; PROPOSED, host-tested only; ADR-0009 amendment 2026-12-05; EV-B04-BG-1 B9,
+  TEST_RESULTS #173 F5). A suspended iPhone app runs only when a Bluetooth event wakes it, and its timers may fire
+  late or not at all (iOS's clock does not advance in sleep). After an iPhone restart its background scan found the
+  gateway, and the CONNECTING timer, armed on entry, ran about 9.7 s late and ended the connect before it completed;
+  the back-off that followed had neither a scan nor a connect pending, so nothing could wake the app until the
+  owner opened it. Rules:
+  - *No deadline before link up.* `linkUp()` is a port input: the central reports it at `didConnect`, before service
+    discovery. A pending connect has no deadline (waiting for the peer is not a failure). From link up the `connect`
+    limit (10 s, the same constant) bounds service discovery and subscribing, like the handshake: an exchange with
+    the peer, so a late limit is **not** extended (the late-timer rule of "Liveness" does not apply to it). The
+    handshake, negotiation and probe timeouts are unchanged. While DISCOVERING `linkUp` implies `PeerFound`; the
+    peripheral (gateway) reports it right before `connected`, so its states and timers are as before.
+  - *The scan runs until link up.* The companion's transport keeps its service scan next to a pending connect and
+    stops it at link up; a scan result for another peripheral while the connect is pending replaces the pending
+    connect (an unbonded gateway's new address looks like a new peripheral; trust still comes only from the
+    handshake). `CentralLinkRules.scanResult` / `scanRuns` (Swift, iOS only).
+  - *Never wait with nothing pending.* At the start of each back-off the central drops what it left pending (a
+    connect or a link no transport adopted) and its scan runs. A discovery, or a link up, during the back-off starts
+    the next attempt at once: the back-off paces only attempts that find nothing. Once an attempt found the peer it
+    has no deadline until link up. Attempts are still counted, and exhaustion still ends in DISCONNECTED (the app then
+    starts discovery again for a stored pairing). A failed connect ends the port's scan too, so the driver scans
+    again; `stop()` cancels a pending connect and stops the scan.
+  - *Restoration.* A peripheral that iOS restores while a connect is pending (`CBPeripheralState.connecting`) is kept
+    as the next transport's pending connect, not cancelled; only a restored connection is dropped (a new connection
+    and a new handshake follow). A kept pending connect that completes before a transport took it over is dropped
+    like a restored connection. `CentralLinkRules.restored` (Swift, iOS only); a restored BLE link is never a session.
+  - *Logs.* New lines only: `link up: service discovery and subscribing within N ms`, `reconnect attempt n: peer
+    found during the back-off, the attempt starts now` (or `link up during …`), `reconnect attempt n: service
+    discovery and subscribing timed out`, `connect failure in S: looking again`, `BLE CONNECTING (RSSI … dBm,
+    replaces the pending connect)` and the restoration counts. `BLE CONNECTING`, `on timeout`, `READY … authenticated
+    session=N after N ms` and `timer ran N ms late` keep their formats.
+  - *Risk (open).* A connect that never completes while the same peripheral keeps advertising is now kept until a
+    newer advertisement replaces it, the link is stopped or the app restarts it; in B9 a connect stayed pending about
+    38 s without completing while the gateway advertised (cause unconfirmed). A device run decides whether a bounded
+    refresh of the pending connect (not a failure, not an attempt) is needed.
+  Tests (both languages, same names): `aPendingConnectHasNoDeadlineBeforeTheLinkIsUp`,
+  `gattSetupAfterLinkUpStillTimesOut`, `theCentralNeverWaitsWithNothingPending`,
+  `aDiscoveryDuringBackoffStartsTheNextAttempt`, `aFrozenClockStillReconnectsOnAScanResult`,
+  `aPeripheralReportsLinkUpTogetherWithPeerFound`, `aRestoredPendingConnectIsKeptAndAConnectionIsDropped`; Swift
+  also `aScanResultReplacesAPendingConnectUntilTheLinkIsUp`; mutation smoke KB8–KB13 / SB8–SB15.
 - **Idle restart (gateway).** With `restartDiscoveryWhenIdle` the driver starts discovery again
   after a discovery timeout, after `ReconnectExhausted`, and after a peer's user disconnect, so the
   gateway keeps waiting for its companion. After a definitive authentication / negotiation failure
@@ -522,6 +569,9 @@ phone.
   unit surfacing `UNSUPPORTED_VERSION`.
 - `BoundedUnitQueue` (5 tests per language): FIFO order and byte accounting; the unit and byte
   limits reject without changing the queue; order survives 2 000 interleaved rounds; `clear`.
+- `LinkDriver` pending work of the central (section 5.1 "Pending work"; host only, no device run yet): the seven
+  tests named there in both languages, over the same world with a gateway that can leave a connect pending, a
+  link that comes up before service discovery, and a gateway clock that runs while the iPhone's is frozen.
 - `LinkDriver`: Kotlin `LinkDriverTest` (28 tests + 10 Noise tests) and Swift `LinkDriverTests` +
   `LinkDriverNegotiationTests` (28 tests) + `NoiseLinkDriverTests` (11) with a virtual clock and an in-memory link between a
   gateway (peripheral) driver and a companion (central) driver: both reach READY through NV1 with
