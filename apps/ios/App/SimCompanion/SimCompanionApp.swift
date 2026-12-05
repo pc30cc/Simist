@@ -17,6 +17,11 @@ struct SimCompanionApp: App {
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     if phase == .active {
                         DiagnosticsLog.write(PlatformFactsProvider.collect(), trigger: "app-active")
+                        #if DEBUG
+                        // Also the link session's "came to the front" when no willEnterForeground marked it (EV-B04-BG-1
+                        // B9 logged this DIAG1 line but no "LK1 app front"; LINK.md 5.1 "Pending work").
+                        CompanionLinkService.shared.sceneBecameActive()
+                        #endif
                     }
                 }
         }

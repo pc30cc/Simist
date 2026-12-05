@@ -105,6 +105,9 @@ final class SharedCentral: NSObject {
     func connect(_ p: CBPeripheral, for t: BLECentralTransport, startDelayMs: Int64 = 0) {
         guard let m = manager, m.state == .poweredOn else { return }
         owners[p.identifier] = Weak(t)
+        // No longer waiting for adoption, also when the transport's scan reported it rather than taking it over: a later
+        // transport must not take the stale entry as a restored pending connect (and skip the refresh's cancel).
+        restoredForAdoption.removeAll { $0 === p }
         // Also for a kept pending connect taken over (CentralLinkRules.restored(.connecting)).
         let options: [String: Any]? = startDelayMs > 0
             ? [CBConnectPeripheralOptionStartDelayKey: NSNumber(value: Double(startDelayMs) / 1_000)] : nil
@@ -216,7 +219,14 @@ extension SharedCentral: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         if let t = owners[peripheral.identifier]?.transport { return t.peripheralConnected(peripheral) }
-        guard restoredForAdoption.contains(where: { $0 === peripheral }) else { return }
+        guard restoredForAdoption.contains(where: { $0 === peripheral }) else {
+            // A connect no transport owns completed: one whose owner a late didDisconnect of an earlier cancel took away
+            // (LINK.md 5.1 "Pending work", the known race). Nothing uses it, and the gateway serves one central and stops
+            // advertising while connected, so no scan would find it: dropped at once. Its didDisconnect has no owner.
+            central.cancelPeripheralConnection(peripheral)
+            onLine?("BLE connection with no owner dropped")
+            return
+        }
         // A kept pending connect completed before a transport took it over: judged again in its new state.
         switch CentralLinkRules.restored(.connected, sessionWillRun: sessionWillRun) {
         case .dropConnection:

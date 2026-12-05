@@ -93,6 +93,8 @@ final class BLECentralTransport: NSObject, UnitTransport {
     /// When the pending connect's start delay ends (uptime ms, the driver's clock); 0 for a connect without one. A connect
     /// that replaces it keeps the rest of the delay (`CentralLinkRules.replacementStartDelayMs`).
     private var connectStartsAtMs: Int64 = 0
+    /// The start delay the last connect was issued with (0: at once), for the port's `connectStarted` report.
+    private(set) var connectStartDelayMs: Int64 = 0
 
     init(central: SharedCentral, connectAsked: Bool = true) {
         shared = central
@@ -207,10 +209,13 @@ final class BLECentralTransport: NSObject, UnitTransport {
     }
 
     private func resetLink() {
-        peripheral?.delegate = nil
+        // Only its own delegate: a newer transport may have connected to the same CBPeripheral object (iOS keeps one per
+        // peripheral) and set itself as its delegate before this transport's deferred stop()/close() runs.
+        if peripheral?.delegate === self { peripheral?.delegate = nil }
         peripheral = nil
         heldRSSI = nil
         connectStartsAtMs = 0
+        connectStartDelayMs = 0
         writeCharacteristic = nil
         notifyCharacteristic = nil
         infoCharacteristic = nil
@@ -237,6 +242,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private func connect(_ p: CBPeripheral, _ detail: String?, startDelayMs: Int64 = 0) {
         peripheral = p
         connectStartsAtMs = startDelayMs > 0 ? Self.uptimeMs() + startDelayMs : 0
+        connectStartDelayMs = max(0, startDelayMs)
         set(.connecting, detail?.isEmpty == true ? nil : detail)
         shared.connect(p, for: self, startDelayMs: startDelayMs)
     }

@@ -33,7 +33,8 @@ final class MainQueueLinkClock: LinkClock {
 ///
 /// The transport couples the scan and the connect (LINK.md 5.1 "Pending work"): its scan runs next to a held gateway
 /// and a pending connect until the link is up (`DISCOVERING_GATT`, reported to the driver as link up);
-/// `closeConnection` ends all of it.
+/// `closeConnection` ends all of it. Each connect it issues once the driver asked is reported (`connectStarted`), so
+/// that the driver re-issues a pending connect only one discovery window after it really started.
 ///
 /// Main queue only, like `BLECentralTransport`.
 final class CentralLinkPort: LinkPort {
@@ -123,8 +124,14 @@ final class CentralLinkPort: LinkPort {
         case .found:
             driver?.peerFound()
         case .connecting:
-            // A connect the driver did not ask for (a restored peripheral taken over) is reported as found.
-            if !t.connectAsked { driver?.peerFound() }
+            // A connect the driver did not ask for (a restored peripheral taken over) is reported as found. One it asked
+            // for is reported as issued, with its start delay: the driver's refresh window counts from here, also when
+            // the transport connects only at its scan's report (a refreshed connect) or replaces the pending connect.
+            if t.connectAsked {
+                driver?.connectStarted(startDelayMs: t.connectStartDelayMs)
+            } else {
+                driver?.peerFound()
+            }
         case .discovering:
             driver?.linkUp() // didConnect: from here the driver bounds service discovery and subscribing
         case .ready:

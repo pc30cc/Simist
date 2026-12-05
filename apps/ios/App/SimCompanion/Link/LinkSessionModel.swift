@@ -537,9 +537,20 @@ final class LinkSessionModel {
         }
     }
 
-    private func setAppInFront(_ inFront: Bool) {
+    /// The app's scene became active (`SimCompanionApp`'s scenePhase `.active`, where DIAG1's app-active line is logged).
+    /// It counts as coming to the front only when nothing marked the app in front before: when the owner opened the
+    /// process iOS had launched in the background after a restart (EV-B04-BG-1 B9) the app logged DIAG1's app-active but
+    /// no "LK1 app front" (ios-bg.txt:949-950; B7's opening logged it, line 790), so whether willEnterForeground comes
+    /// then is UNKNOWN (LINK.md 5.1 "Pending work"). After a willEnterForeground this does nothing.
+    func sceneBecameActive() {
+        guard !appInFront else { return }
+        setAppInFront(true, becameActive: true)
+    }
+
+    /// `becameActive`: marked in front by `sceneBecameActive`, with no `willEnterForeground` before it (logged as such).
+    private func setAppInFront(_ inFront: Bool, becameActive: Bool = false) {
         appInFront = inFront
-        note("LK1 app \(inFront ? "front" : "background") state=\(state)")
+        note("LK1 app \(inFront ? "front" : "background") state=\(state)\(becameActive ? " (became active)" : "")")
         // In front a pending connect is re-issued at once (LINK.md 5.1 "Pending work"; B9); nothing without one.
         if inFront { driver?.refreshPendingConnect() }
         // Diagnostic Pings only while in front (ADR-0009 decision 4); the link itself needs none.
