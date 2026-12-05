@@ -173,7 +173,8 @@ public final class ConversationStore {
     /// A page of the SMS cursor sync has come back in this process (with `seenSms` false: every one was empty).
     private var smsCursorPaged = false
     /// The row at the mark came back empty in this process (deleted on the Android phone): the ids just below it are
-    /// asked instead (`askMarkRowIfDue`). Dropped with the mark.
+    /// asked instead (`askMarkRowIfDue`), also for a new mark after `CURSOR_INVALID` (a superset of that row). Dropped by
+    /// `clear()`.
     private var markRowGone = false
     /// "Load older": the fetch of the rows below the oldest one held (`loadOlder`).
     private var older = OlderFetch()
@@ -817,7 +818,6 @@ public final class ConversationStore {
         // session's allowance is not renewed.
         gap = GapFetch(session: gap.session, requests: gap.requests.mapValues { _ in .stale }, pages: gap.pages, probes: gap.probes)
         markTopsHistory = false // a new first full sync sets a new mark; its gap fetch shows where history ends again
-        markRowGone = false
         // What "Load older" learnt about the gateway's ids below may not hold for its history now; a late answer is shown.
         // The rest of a range cut short is still asked first: the rows below it are listed, so a tap would start below them.
         older = OlderFetch(session: older.session, requests: older.requests, pending: older.pending)
@@ -944,5 +944,6 @@ public final class ConversationStore {
         older = OlderFetch(session: older.session, requests: older.requests) // and all "Load older" knew of its ids
         seenSms = false // what was seen was the earlier phone's (`PhoneCenter.clear()` renews its `SyncWindow` too)
         smsCursorPaged = false
+        markRowGone = false
     }
 }

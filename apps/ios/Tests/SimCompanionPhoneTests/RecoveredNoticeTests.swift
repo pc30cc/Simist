@@ -1536,12 +1536,14 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
         #expect(run.store.olderMessages(client: run.client) == .nothingOlder)
     }
 
-    @Test func aGapRequestInFlightAcrossACursorInvalidListsNothing() throws {
+    @Test(arguments: [false, true])
+    func aGapRequestInFlightAcrossACursorInvalidIsIgnored(refused: Bool) throws {
         // Pairing a phone whose 3 000 SMS are all older than the window: the gap fetch's first page is history and the
         // search for the floor starts. An SMS CURSOR_INVALID arrives while a probe is in flight: the mark is forgotten and
-        // the probe's answer (one row from the middle of that history) is ignored, not listed (WS-I §8.13; before, it was
-        // listed and "Load older" later started below it). The new first full sync and its gap fetch top the history
-        // again, and "Load older" reaches every row from the mark down to id 1.
+        // the probe's answer is ignored: its row (from the middle of that history) is not listed, and an error answering
+        // it does not end the new gap fetch (WS-I §8.13; before, the row was listed and "Load older" later started below
+        // it). The new first full sync and its gap fetch top the history again in this session, and "Load older" reaches
+        // every row from the mark down to id 1.
         let gateway = FakeGateway(windowInQuery: true)
         gateway.add(oldHistory())
         let marks = MemorySmsNoticeMarkStore()
@@ -1553,9 +1555,16 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
         #expect(probe.syncRequest.pageSize == 1)
         #expect(run.cursorInvalid(.sms).isEmpty)
         #expect(marks.mark == nil)
-        let answer = gateway.answer(probe)
-        #expect(answer.smsPage.messages.count == 1)
-        #expect(run.deliver(answer).isEmpty)
+        if refused {
+            var r = SCv1_ErrorReport()
+            r.code = .storeUnavailable
+            r.category = .command
+            #expect(run.deliver(correlation: probe.messageID) { $0.error = r }.isEmpty)
+        } else {
+            let answer = gateway.answer(probe)
+            #expect(answer.smsPage.messages.count == 1)
+            #expect(run.deliver(answer).isEmpty)
+        }
         #expect(run.store.messages.isEmpty)
         #expect(run.runSync(gateway).isEmpty)
         #expect(marks.mark?.syncedThrough == 3_000)
