@@ -15,15 +15,21 @@ public protocol LinkTimer {
 }
 
 /// The platform side of `LinkDriver`: one implementation per role and transport. The driver
-/// calls these on its serialized context; the port reports back through `peerFound()`,
+/// calls these on its serialized context; the port reports back through `peerFound()`, `linkUp()`,
 /// `connected(_:)`, `connectFailed()` and `linkLost(_:)` on the same context.
+///
+/// Central (LINK.md 5.1 "Pending work"): the driver never relies on a scan surviving `closeConnection()` or on a pending
+/// connect surviving `startDiscovery()`; the companion's port couples them in one transport per attempt.
 public protocol LinkPort: AnyObject {
     /// Central: scan for the service. Peripheral: advertise.
     func startDiscovery()
+    /// Central: stop looking. A central whose connect is pending may keep its own service scan next to it until the
+    /// link is up (a newer advertisement of the peer then replaces the pending connect); it must not cancel the connect.
     func stopDiscovery()
     /// Central: connect to the peer last reported by `peerFound()`. Peripheral: nothing to do.
     func openConnection()
-    /// Drop the current connection, if any. Must not call back into the driver synchronously.
+    /// Drop the current connection, or cancel a pending connect, if any. Must not call back into the driver
+    /// synchronously.
     func closeConnection()
     /// Delete stored pairing material (Revoke).
     func eraseTrust()
@@ -177,6 +183,8 @@ public struct SessionRenewalPolicy {
 /// processed are queued, so re-entrant calls are safe.
 public final class LinkDriver {
     private let localRole: SCv1_PeerRole
+    /// The companion is the central (LINK.md 5.2): it scans and connects, so the rules for its pending work apply.
+    private let isCentral: Bool
     private let port: LinkPort
     private let clock: LinkClock
     private let authenticator: LinkAuthenticator
@@ -237,10 +245,22 @@ public final class LinkDriver {
     private var readyAtMs: Int64 = 0
     private var renewalDeferredLogged = false
 
+    // Pending work (LINK.md 5.1 "Pending work").
+    /// CONNECTING: the port reported link up; the connect limit (service discovery and subscribing) runs from then on.
+    private var linkIsUp = false
+    /// Central: a connect the driver asked for, or a link the port brought up, that no transport adopted yet.
+    private var connectOpen = false
+    /// Central: the driver asked the port to scan and has not stopped it.
+    private var looking = false
+
     // Reconnect pacing.
     private var attempt = 0
     private var attemptTimer: LinkTimer?
-    private var attemptRunning = false
+    /// What a running attempt waits for: the scan's result, the pending connect, or (after link up) the GATT setup.
+    private enum AttemptStage { case looking, connectPending, linkUp }
+    /// nil between attempts (the back-off).
+    private var attemptStage: AttemptStage?
+    private var attemptRunning: Bool { attemptStage != nil }
 
     // restartDiscoveryWhenIdle after a failed AUTHENTICATE / NEGOTIATE: failures since the last READY, and the pause.
     private var idleFailures = 0
@@ -262,6 +282,7 @@ public final class LinkDriver {
             preconditionFailure("local role must be gateway or companion")
         }
         self.localRole = localRole
+        self.isCentral = localRole == .iosCompanion
         self.port = port
         self.clock = clock
         self.authenticator = authenticator
@@ -360,11 +381,38 @@ public final class LinkDriver {
         post {
             if self.machine.state == .discovering {
                 self.feed(.peerFound, self.machine.epoch)
-            } else if self.machine.state == .reconnecting && self.attemptRunning {
-                self.port.stopDiscovery()
-                self.port.openConnection()
+            } else if self.machine.state == .reconnecting && self.attemptStage == .looking {
+                self.attemptFoundPeer()
+            } else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning {
+                // A discovery during the back-off starts the next attempt at once: the back-off timer may never fire
+                // while iOS keeps this process suspended or the phone sleeps (LINK.md 5.1 "Pending work").
+                self.startAttemptNow("peer found")
+                self.attemptFoundPeer()
             } else {
                 self.diag("peer found in \(self.machine.state.rawValue): ignored")
+            }
+        }
+    }
+
+    /// The connection to the peer is established (central: CoreBluetooth `didConnect`), before service discovery and
+    /// subscribing. Until then a connect is a wait for the peer with no deadline; from then on the connect limit
+    /// (`LinkPolicy.connectTimeoutMs`) bounds service discovery and subscribing (LINK.md 5.1 "Pending work"). The
+    /// peripheral reports it together with the connection; while DISCOVERING it implies `peerFound`.
+    public func linkUp() {
+        post {
+            switch self.machine.state {
+            case .discovering:
+                self.feed(.peerFound, self.machine.epoch)
+                if self.machine.state == .connecting { self.noteLinkUp() }
+            case .connecting:
+                self.noteLinkUp()
+            case .reconnecting where self.attemptRunning:
+                self.attemptLinkUp()
+            case .reconnecting where self.isCentral:
+                self.startAttemptNow("link up")
+                self.attemptLinkUp()
+            default:
+                self.diag("link up in \(self.machine.state.rawValue): ignored")
             }
         }
     }
@@ -396,10 +444,16 @@ public final class LinkDriver {
     /// Central only: the connection attempt failed before it opened.
     public func connectFailed() {
         post {
+            self.connectOpen = false // whatever the port held for this connect is gone
+            if self.isCentral { self.looking = false } // and the central's port may end its scan with it
             if self.machine.state == .connecting {
                 self.feed(.failed(.connect), self.machine.epoch)
             } else if self.machine.state == .reconnecting && self.attemptRunning {
                 self.endAttempt("connect failed")
+            } else if self.isCentral && (self.machine.state == .discovering || self.machine.state == .reconnecting) {
+                // Never wait with nothing pending (LINK.md 5.1 "Pending work").
+                self.diag("connect failure in \(self.machine.state.rawValue): looking again")
+                self.startLooking()
             } else {
                 self.diag("connect failure in \(self.machine.state.rawValue): ignored")
             }
@@ -438,6 +492,7 @@ public final class LinkDriver {
         diag("\(from.rawValue) -> \(out.to.rawValue) on \(event)")
         stateTimer?.cancel()
         stateTimer = nil
+        linkIsUp = false
         for action in out.actions { perform(action) }
         armStateTimer()
         listener?.linkStatus(out.to, indication: out.indication)
@@ -448,7 +503,10 @@ public final class LinkDriver {
         let ms: Int
         switch machine.state {
         case .discovering: ms = LinkPolicy.discoveryTimeoutMs
-        case .connecting: ms = LinkPolicy.connectTimeoutMs
+        case .connecting:
+            // No deadline before the link is up: a pending connect is a wait for the peer, not a failure (B9).
+            guard linkIsUp else { return }
+            ms = LinkPolicy.connectTimeoutMs
         case .authenticating: ms = LinkPolicy.authenticateTimeoutMs
         case .negotiating: ms = LinkPolicy.negotiateTimeoutMs
         case .degraded: ms = LinkPolicy.degradedGraceMs
@@ -460,7 +518,8 @@ public final class LinkDriver {
     /// DISCOVERING and DEGRADED wait for the peer, not for an exchange of ours: a timer of theirs that runs more than
     /// `LinkPolicy.checkIntervalMs` late (this process was suspended or frozen meanwhile, TEST_RESULTS #87) does not end
     /// the wait, since the peer's records or the scan's result may be queued behind it; the wait is armed again. The
-    /// handshake phases keep their bounded timeouts unchanged.
+    /// handshake phases keep their bounded timeouts unchanged, and so does CONNECTING, whose timer is armed only at link
+    /// up and bounds service discovery and subscribing, an exchange with the peer.
     private func armStateTimer(forMs ms: Int64) {
         let epoch = machine.epoch
         let armedIn = machine.state
@@ -509,11 +568,46 @@ public final class LinkDriver {
         idleTimer = nil
     }
 
+    /// CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing.
+    private func noteLinkUp() {
+        guard !linkIsUp else { return diag("link up again in CONNECTING: ignored") }
+        linkIsUp = true
+        diag("link up: service discovery and subscribing within \(LinkPolicy.connectTimeoutMs) ms")
+        stateTimer?.cancel()
+        armStateTimer() // from link up: the GATT setup limit
+    }
+
+    private func startLooking() {
+        port.startDiscovery()
+        looking = true
+    }
+
+    private func stopLooking() {
+        port.stopDiscovery()
+        looking = false
+    }
+
+    private func openConnection() {
+        port.openConnection()
+        if isCentral { connectOpen = true }
+    }
+
+    /// Central: never wait with nothing pending (LINK.md 5.1 "Pending work"). A connect or link the driver did not adopt
+    /// failed or stalled: it is dropped. Then the service scan runs, so that a discovery can wake this process.
+    private func lookAgain() {
+        if connectOpen {
+            port.closeConnection()
+            connectOpen = false
+            looking = false // the port may end its scan with the connect (the companion's transport does)
+        }
+        if !looking { startLooking() }
+    }
+
     private func perform(_ action: LinkAction) {
         switch action {
-        case .startScan: port.startDiscovery()
-        case .stopScan: port.stopDiscovery()
-        case .openConnection: port.openConnection()
+        case .startScan: startLooking()
+        case .stopScan: stopLooking()
+        case .openConnection: openConnection()
         case .beginHandshake: beginHandshake()
         case .beginNegotiation: beginNegotiation()
         case .enterReady: enterReady()
@@ -525,6 +619,7 @@ public final class LinkDriver {
 
     private func adopt(_ t: UnitTransport) {
         transport = t
+        connectOpen = false
         let r = RecordLink(transport: t)
         r.onRecord = { [weak self, weak t] channel, bytes in
             guard let self, let t else { return }
@@ -746,26 +841,65 @@ public final class LinkDriver {
         }
         let delay = ReconnectBackoff.delayMs(attempt: attempt, unitRandom: random.unit())
         diag("reconnect attempt \(attempt)/\(LinkPolicy.reconnectMaxAttempts) in \(delay) ms")
+        // The central scans through the back-off (LINK.md 5.1 "Pending work"): with nothing pending, a suspended
+        // process could not be woken, and its back-off timer could not fire (EV-B04-BG-1 B9).
+        if isCentral { lookAgain() }
         attemptTimer = clock.schedule(afterMs: delay) { [weak self] in
             self?.post { self?.beginAttempt() }
         }
     }
 
     private func beginAttempt() {
-        guard machine.state == .reconnecting else { return }
-        attemptRunning = true
-        port.startDiscovery()
+        guard machine.state == .reconnecting, !attemptRunning else { return }
+        attemptStage = .looking
+        // The central's scan already runs since the back-off began; the peripheral advertises now.
+        if !(isCentral && looking) { startLooking() }
         armAttemptTimeout()
     }
 
-    /// An attempt lasts at most `connect`. A timeout that runs more than `LinkPolicy.checkIntervalMs` late (this process
-    /// was suspended while the scan went on) is not a failed attempt: the attempt gets another window, so suspended time
-    /// never uses up the reconnect attempts (ADR-0009 decision 5).
+    /// Central: a discovery (or a link up) during the back-off starts the next attempt now, not when the timer fires.
+    private func startAttemptNow(_ what: String) {
+        attemptTimer?.cancel()
+        attemptTimer = nil
+        diag("reconnect attempt \(attempt): \(what) during the back-off, the attempt starts now")
+        attemptStage = .looking
+    }
+
+    /// The attempt's scan found the peer: connect. No deadline before the link is up; the port keeps its scan next to
+    /// the pending connect.
+    private func attemptFoundPeer() {
+        attemptTimer?.cancel()
+        attemptTimer = nil
+        attemptStage = .connectPending
+        stopLooking()
+        openConnection()
+    }
+
+    /// The attempt's link is up: service discovery and subscribing get the connect limit, bounded like the handshake
+    /// (a late limit is not extended: it bounds an exchange with the peer, not a wait for it).
+    private func attemptLinkUp() {
+        guard attemptStage != .linkUp else { return diag("link up again in RECONNECTING: ignored") }
+        attemptTimer?.cancel()
+        attemptStage = .linkUp
+        if isCentral { connectOpen = true }
+        diag("link up: service discovery and subscribing within \(LinkPolicy.connectTimeoutMs) ms")
+        attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.connectTimeoutMs)) { [weak self] in
+            self?.post {
+                guard let self, self.machine.state == .reconnecting, self.attemptStage == .linkUp else { return }
+                self.endAttempt("service discovery and subscribing timed out")
+            }
+        }
+    }
+
+    /// While an attempt only scans it lasts at most `connect`. A timeout that runs more than `LinkPolicy.checkIntervalMs`
+    /// late (this process was suspended while the scan went on) is not a failed attempt: the attempt gets another
+    /// window, so suspended time never uses up the reconnect attempts (ADR-0009 decision 5). Once the peer is found the
+    /// pending connect has no deadline, until link up.
     private func armAttemptTimeout() {
         let dueMs = clock.nowMs() + Int64(LinkPolicy.connectTimeoutMs)
         attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.connectTimeoutMs)) { [weak self] in
             self?.post {
-                guard let self, self.machine.state == .reconnecting, self.attemptRunning else { return }
+                guard let self, self.machine.state == .reconnecting, self.attemptStage == .looking else { return }
                 let late = self.clock.nowMs() - dueMs
                 let attemptPaused = late > Int64(LinkPolicy.checkIntervalMs)
                 if attemptPaused {
@@ -781,19 +915,31 @@ public final class LinkDriver {
     private func endAttempt(_ reason: String) {
         diag("reconnect attempt \(attempt): \(reason)")
         cancelAttempt()
-        port.stopDiscovery()
-        port.closeConnection()
+        if !isCentral {
+            port.stopDiscovery()
+            port.closeConnection()
+        }
+        // The central keeps looking: the next back-off drops what this attempt left pending and scans (lookAgain).
         scheduleReconnect()
     }
 
     private func cancelAttempt() {
         attemptTimer?.cancel()
         attemptTimer = nil
-        attemptRunning = false
+        attemptStage = nil
     }
 
     private func cleanup() {
-        if attemptRunning { port.stopDiscovery() }
+        if isCentral {
+            // Nothing is left pending once the link stops: a pending connect is cancelled, the scan stopped.
+            if connectOpen {
+                port.closeConnection()
+                connectOpen = false
+            }
+            if looking { stopLooking() }
+        } else if attemptRunning {
+            port.stopDiscovery()
+        }
         cancelAttempt()
         attempt = 0
         dropConnection()
@@ -808,6 +954,7 @@ public final class LinkDriver {
         records = nil
         if let t {
             port.closeConnection()
+            if isCentral { looking = false } // the central's port may end its scan with the connection
             t.close()
         }
     }

@@ -110,8 +110,13 @@ class LinkDriverTest {
         val diagnostics = mutableListOf<String>()
         /** Pairing codes and READYs in call order: "code NNNNNN" / "ready". */
         val readyAndCodes = mutableListOf<String>()
+        /** Called after each state change, inside the driver's input (as the iPhone's session model's status handler is). */
+        var onState: ((LinkState) -> Unit)? = null
 
-        override fun onStatus(state: LinkState, indication: LinkIndication?) { states += state; indications += indication }
+        override fun onStatus(state: LinkState, indication: LinkIndication?) {
+            states += state; indications += indication
+            onState?.invoke(state)
+        }
         override fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {
             ready = agreed; readyCount++; this.peerCapabilities = peerCapabilities; this.authenticated = authenticated
             readyAndCodes += "ready"
@@ -127,8 +132,11 @@ class LinkDriverTest {
         gwAuth: LinkAuthenticator = DevelopmentNoAuthentication,
         coAuth: LinkAuthenticator = DevelopmentNoAuthentication,
         coRenewal: SessionRenewalPolicy? = null,
+        separateGatewayClock: Boolean = false,
     ) {
         val clock = FakeClock()
+        /** The gateway's clock: [clock] unless the world was made with a separate one (two phones, one asleep). */
+        val gwClock = if (separateGatewayClock) FakeClock() else clock
         val net = Net()
         var advertising = false
         var scanning = false
@@ -141,6 +149,16 @@ class LinkDriverTest {
         var advertiseStarts = 0
         var connects = 0
         var gwErased = 0
+        /** The gateway does not answer connects yet: openConnection leaves a pending connect ([answerConnect] ends it). */
+        var connectsWait = false
+        /** The companion asked to connect and the connect neither completed, failed nor was cancelled. */
+        var connectPending = false
+        /** The pending connect's link is up; service discovery and subscribing have not finished. */
+        var linkUpPending = false
+        /** The companion's closeConnection calls. */
+        var coCloses = 0
+        /** The gateway reports link up right before each connection, as GatewayLinkSession does. */
+        var gatewayReportsLinkUp = false
         val gwRec = Recorder()
         val coRec = Recorder()
 
@@ -154,8 +172,17 @@ class LinkDriverTest {
         val coPort = object : LinkPort {
             override fun startDiscovery() { scanning = true; reportedThisScan = false }
             override fun stopDiscovery() { scanning = false }
-            override fun openConnection() { net.pending.addLast { connect() } }
-            override fun closeConnection() { breakLink(fromGateway = false) }
+            override fun openConnection() {
+                connectPending = true
+                if (!connectsWait) net.pending.addLast { connect() }
+            }
+            override fun closeConnection() {
+                coCloses++
+                connectPending = false // a pending connect is cancelled, a link that is up is dropped
+                linkUpPending = false
+                scanning = false // and, as the iPhone's transport does, its scan ends with it
+                breakLink(fromGateway = false)
+            }
             override fun eraseTrust() {}
         }
 
@@ -164,7 +191,7 @@ class LinkDriverTest {
                 .setState(CapabilityState.CAPABILITY_STATE_PREREQUISITES_PRESENT).build(),
         )
         val gateway = LinkDriver(
-            PeerRole.PEER_ROLE_ANDROID_GATEWAY, gwPort, clock, gwAuth, "0.1.0 (1)",
+            PeerRole.PEER_ROLE_ANDROID_GATEWAY, gwPort, gwClock, gwAuth, "0.1.0 (1)",
             capabilities = { gwCaps }, random = Random(seed), restartDiscoveryWhenIdle = true, listener = gwRec,
         )
         val companion = LinkDriver(
@@ -173,8 +200,12 @@ class LinkDriverTest {
         )
 
         private fun connect() {
+            if (!connectPending) return // cancelled meanwhile
+            connectPending = false
+            linkUpPending = false
             connects++
             if (!reachable || !advertising) {
+                scanning = false // the iPhone's transport ends its scan with a failed connect
                 companion.onConnectFailed()
                 return
             }
@@ -185,9 +216,26 @@ class LinkDriverTest {
             gwEnd = g
             coEnd = c
             // The peripheral learns of the central when it subscribes, just before the central is told.
+            if (gatewayReportsLinkUp) gateway.onLinkUp()
             gateway.onConnected(g)
             companion.onConnected(c)
         }
+
+        /** The pending connect's link comes up (CoreBluetooth didConnect); service discovery has not finished. */
+        fun linkUpNow() {
+            check(connectPending) { "no pending connect" }
+            linkUpPending = true
+            companion.onLinkUp()
+        }
+
+        /** The gateway answers the pending connect: link up (unless [linkUpFirst] is false), then the connection. */
+        fun answerConnect(linkUpFirst: Boolean = true) {
+            if (linkUpFirst && !linkUpPending) linkUpNow()
+            connect()
+        }
+
+        /** The companion waits on something that can wake it: a scan, a pending connect, or a connection. */
+        val centralHasWork: Boolean get() = scanning || connectPending || linkUpPending || coEnd != null
 
         fun breakLink(fromGateway: Boolean) {
             val g = gwEnd ?: return
@@ -654,6 +702,232 @@ class LinkDriverTest {
         assertEquals(LinkState.REVOKED, w.gateway.state)
         assertEquals(1, w.gwErased)
         assertEquals(LinkState.RECONNECTING, w.companion.state, "the companion only sees the link drop")
+    }
+
+    // ---- Pending work of the central (LINK.md 5.1 "Pending work"; EV-B04-BG-1 B9) ----
+
+    @Test
+    fun aPendingConnectHasNoDeadlineBeforeTheLinkIsUp() {
+        // B9: a connect started in the background was ended by a CONNECTING timer that ran about 9.7 s late.
+        val w = World()
+        w.connectsWait = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.CONNECTING, w.companion.state)
+        assertTrue(w.connectPending)
+        w.advance(10 * 60_000L) // ten minutes in which the gateway does not answer
+        w.clock.jump(LinkPolicy.CONNECT_TIMEOUT_MS + 60_000L) // and a suspension
+        w.advance(0)
+        assertEquals(LinkState.CONNECTING, w.companion.state, "waiting for the peer is not a failure")
+        assertTrue(w.connectPending, "the connect is still pending")
+        assertEquals(0, w.coCloses)
+        assertFalse(w.coRec.diagnostics.any { "on Timeout" in it })
+        // The gateway answers: link up, service discovery and subscribing, then a new handshake.
+        w.answerConnect()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertTrue(w.coRec.diagnostics.any { it.startsWith("link up: service discovery and subscribing within") })
+        assertEquals(
+            listOf(LinkState.DISCOVERING, LinkState.CONNECTING, LinkState.AUTHENTICATING, LinkState.NEGOTIATING, LinkState.READY),
+            w.coRec.states,
+        )
+    }
+
+    @Test
+    fun gattSetupAfterLinkUpStillTimesOut() {
+        val w = World()
+        w.connectsWait = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.linkUpNow() // the link is up; service discovery never finishes
+        w.settle()
+        w.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        assertEquals(LinkState.CONNECTING, w.companion.state)
+        w.reachable = false // the next scan finds nothing, so the back-off can be looked at
+        w.advance(1)
+        assertEquals(LinkState.RECONNECTING, w.companion.state)
+        assertTrue("CONNECTING -> RECONNECTING on Timeout" in w.coRec.diagnostics)
+        assertTrue(!w.connectPending && !w.linkUpPending && w.coCloses == 1, "the stalled link was dropped")
+        assertTrue(w.scanning, "the back-off keeps the scan running")
+        // In an attempt the limit is bounded too, and a late limit is not extended: it bounds an exchange in flight.
+        w.reachable = true
+        w.settle()
+        assertTrue(w.connectPending, "the scan found the gateway: the next attempt connects")
+        w.linkUpNow()
+        w.settle()
+        w.clock.jump(LinkPolicy.CONNECT_TIMEOUT_MS + 10_000L)
+        w.reachable = false
+        w.advance(0)
+        assertTrue(w.coRec.diagnostics.any { it.endsWith(": service discovery and subscribing timed out") })
+        assertEquals(LinkState.RECONNECTING, w.companion.state)
+        assertTrue(!w.connectPending && !w.linkUpPending && w.coCloses == 2)
+        assertTrue(w.scanning)
+        // The handshake phases keep their own timeouts (silentPeerTimesOutIntoReconnect, the Noise tests).
+    }
+
+    @Test
+    fun theCentralNeverWaitsWithNothingPending() {
+        val w = World()
+        // As LinkSessionModel does for the stored pairing: DISCONNECTED starts discovery again.
+        w.coRec.onState = { s -> if (s == LinkState.DISCONNECTED) w.companion.start() }
+        val gaps = mutableListOf<String>()
+        fun check(step: String) {
+            val s = w.companion.state
+            if ((s == LinkState.DISCOVERING || s == LinkState.CONNECTING || s == LinkState.RECONNECTING) && !w.centralHasWork) {
+                gaps += "$step: ${s.name} at ${w.clock.now} ms"
+            }
+        }
+        fun run(ms: Long, step: String) {
+            w.clock.advance(ms) { w.settle(); check(step) }
+            check(step)
+        }
+        // DISCOVERING with no gateway, through discovery timeouts and a suspension.
+        w.companion.start()
+        w.settle()
+        check("start")
+        run(LinkPolicy.DISCOVERY_TIMEOUT_MS * 2 + 1_000L, "discovering")
+        w.clock.jump(120_000)
+        run(0, "discovering after a jump")
+        // CONNECTING: the gateway appears and does not answer the connect.
+        w.connectsWait = true
+        w.gateway.start()
+        w.settle()
+        assertEquals(LinkState.CONNECTING, w.companion.state)
+        run(5 * 60_000L, "connect pending")
+        // Link up, then service discovery stalls: the connect limit ends it.
+        w.linkUpNow()
+        run(LinkPolicy.CONNECT_TIMEOUT_MS + 1_000L, "gatt stall")
+        assertEquals(LinkState.RECONNECTING, w.companion.state)
+        // A connect that fails (the gateway went out of range at that moment).
+        w.reachable = false
+        w.answerConnect(linkUpFirst = false)
+        w.settle()
+        check("connect failed")
+        // Attempts that find nothing, suspensions, exhausted attempts, DISCONNECTED and discovery again.
+        for (i in 0 until 12) {
+            run(7_000, "attempts $i")
+            if (i % 3 == 0) {
+                w.clock.jump(45_000)
+                run(0, "jump $i")
+            }
+        }
+        assertTrue(LinkState.DISCONNECTED in w.coRec.states, "attempts were exhausted at least once")
+        // The gateway is back and answers: READY.
+        w.reachable = true
+        w.connectsWait = false
+        run(60_000, "back")
+        assertEquals(LinkState.READY, w.companion.state)
+        assertTrue(gaps.isEmpty(), "waited with nothing pending: $gaps")
+        // A stop while a connect is pending leaves nothing pending.
+        w.coRec.onState = null
+        w.connectsWait = true
+        w.radioLoss()
+        w.gateway.stop() // the gateway advertises again at once (a restart of its session)
+        w.gateway.start()
+        w.settle()
+        assertTrue(w.connectPending, "the back-off's scan found the gateway: a connect is pending")
+        w.companion.stop()
+        w.settle()
+        assertTrue(!w.connectPending && !w.scanning)
+    }
+
+    @Test
+    fun aDiscoveryDuringBackoffStartsTheNextAttempt() {
+        val w = readyWorld()
+        w.reachable = false
+        w.radioLoss()
+        var guardSteps = 0
+        while (!w.coRec.diagnostics.any { it.startsWith("reconnect attempt 3/") }) {
+            guardSteps++
+            check(guardSteps < 1_000) { "attempt 3 was never scheduled" }
+            w.advance(100)
+        }
+        assertEquals(LinkState.RECONNECTING, w.companion.state)
+        assertTrue(w.scanning, "the back-off scans")
+        val t0 = w.clock.now
+        w.gateway.stop() // the gateway advertises again (here: a restart of its session)
+        w.gateway.start()
+        w.reachable = true
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(t0, w.clock.now, "no timer was needed")
+        assertTrue("reconnect attempt 3: peer found during the back-off, the attempt starts now" in w.coRec.diagnostics)
+        w.advance(60_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(2, w.coRec.readyCount, "the back-off timer started no second attempt")
+    }
+
+    @Test
+    fun aFrozenClockStillReconnectsOnAScanResult() {
+        // The iPhone sleeps: its clock stops, so no timer of its driver fires. The gateway's clock goes on.
+        val w = World(separateGatewayClock = true)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        w.reachable = false
+        w.radioLoss()
+        w.settle()
+        val frozen = w.clock.now
+        w.gwClock.advance(5_000) { w.settle() }
+        assertEquals(LinkState.RECONNECTING, w.companion.state)
+        w.reachable = true
+        w.gwClock.advance(60_000) { w.settle() }
+        assertEquals(LinkState.READY, w.companion.state, "a scan result alone brought the link back")
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(frozen, w.clock.now)
+        assertEquals(2, w.coRec.readyCount)
+    }
+
+    @Test
+    fun aPeripheralReportsLinkUpTogetherWithPeerFound() {
+        // The gateway reports link up right before the connection (GatewayLinkSession): its path is unchanged.
+        val w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(
+            listOf(LinkState.DISCOVERING, LinkState.CONNECTING, LinkState.AUTHENTICATING, LinkState.NEGOTIATING, LinkState.READY),
+            w.gwRec.states,
+        )
+        assertTrue("DISCOVERING -> CONNECTING on PeerFound" in w.gwRec.diagnostics)
+        w.radioLoss()
+        w.advance(1_000)
+        assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
+        // During the gateway's back-off a link up changes nothing (no connection is accepted there, as before).
+        w.radioLoss()
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+        w.gateway.onLinkUp()
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+        assertTrue("link up in RECONNECTING: ignored" in w.gwRec.diagnostics)
+        w.advance(30_000)
+        assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
+    }
+
+    @Test
+    fun aRestoredPendingConnectIsKeptAndAConnectionIsDropped() {
+        // ADR-0009 decision 3 as amended: a connect the old process left pending is kept (no link, no session on it);
+        // a restored connection is dropped, so a new connection and a new handshake follow. The rule itself is iOS
+        // only (CentralLinkRules.restored, tested in Swift); here the driver side: the kept connect is CONNECTING with
+        // no deadline, and when it completes the session is a new one, authenticated by a new handshake.
+        val w = World()
+        w.connectsWait = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.CONNECTING, w.companion.state)
+        w.advance(120_000)
+        assertTrue(w.companion.state == LinkState.CONNECTING && w.connectPending)
+        w.answerConnect()
+        w.settle()
+        assertEquals(
+            listOf(LinkState.DISCOVERING, LinkState.CONNECTING, LinkState.AUTHENTICATING, LinkState.NEGOTIATING, LinkState.READY),
+            w.coRec.states,
+        )
     }
 
     // ---- NV1 and EV1 failures against a scripted peer ----
