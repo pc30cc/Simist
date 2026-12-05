@@ -50,6 +50,9 @@ final class LinkSessionModel {
     /// The gateway's capability reports from the last READY: what its local checks found, sent over an
     /// unauthenticated development session. Never proof that a feature works.
     private(set) var peerCapabilities: [CapabilityReports.Entry] = []
+    /// The driver's rejection back-off as the screen shows it (LINK.md 5.1 "Pending work"), nil without one: the phase
+    /// alone reads CONNECTING through a delayed connect and DISCONNECTED through the hold (review round 5).
+    private(set) var rejectionNote: String?
 
     static let pingInterval: Duration = .seconds(5)
 
@@ -203,6 +206,7 @@ final class LinkSessionModel {
             // back-off (LINK.md 5.1 "Pending work", also a hold after rejections), and a connect it delayed starts now.
             driver?.resetRejectionBackoff("new pairing")
             driver?.refreshPendingConnect()
+            refreshRejectionNote()
         }
         start()
     }
@@ -384,6 +388,7 @@ final class LinkSessionModel {
         port = nil
         d?.stop()
         state = LinkState.disconnected.rawValue
+        rejectionNote = nil // Stop ends the back-off and the hold; the next Start makes a new driver
         UIApplication.shared.isIdleTimerDisabled = false
         note("LK1 stopped")
     }
@@ -392,6 +397,7 @@ final class LinkSessionModel {
 
     private func status(_ s: LinkState, _ indication: LinkIndication?) {
         state = s.rawValue
+        refreshRejectionNote()
         // No channel outlives its control session (LINK.md 5.3).
         if s != .ready && s != .degraded { channels?.endSession() }
         note("LK1 state \(s.rawValue)")
@@ -410,11 +416,16 @@ final class LinkSessionModel {
                 // The companion's user asked for a session: look again rather than stay idle, for a while.
                 restartsWithoutReady += 1
                 // The stored pairing's session keeps looking for its gateway (ADR-0009 decision 5: out of range and back,
-                // in the background too); only other sessions give up after a while.
+                // in the background too); only other sessions give up after a while. Except the driver's hold after
+                // rejected handshakes in a row (LINK.md 5.1 "Pending work"): it would refuse start(), and nothing is
+                // pending until the app comes to the front, Stop/Start or a new pairing.
                 let pairedSession = pairing?.state == .paired && activeKeyring != nil && activeKeyring === pairing?.keyring
                 if !pairedSession && restartsWithoutReady > Self.maxRestartsWithoutReady {
                     note("LK1 giving up after \(Self.maxRestartsWithoutReady) rounds without READY")
                     stop()
+                } else if let d = driver, d.holdingAfterRejections {
+                    note("LK1 discovery not restarted: holding after \(d.rejectedHandshakesInARow) rejected handshakes in a row "
+                         + "(tap Stop, then Start, or leave the app and open it again)")
                 } else {
                     note("LK1 restarting discovery (round \(restartsWithoutReady))")
                     driver?.start()
@@ -562,6 +573,7 @@ final class LinkSessionModel {
         if inFront {
             driver?.resetRejectionBackoff("app in front")
             driver?.refreshPendingConnect()
+            refreshRejectionNote()
         }
         // Diagnostic Pings only while in front (ADR-0009 decision 4); the link itself needs none.
         if inFront && state == LinkState.ready.rawValue && driver != nil {
@@ -576,6 +588,19 @@ final class LinkSessionModel {
     }
 
     private func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
+
+    /// After each driver status and each reset of the back-off by the app: what `rejectionNote` shows.
+    private func refreshRejectionNote() {
+        guard let d = driver, d.rejectedHandshakesInARow > 0 else {
+            rejectionNote = nil
+            return
+        }
+        let n = d.rejectedHandshakesInARow
+        rejectionNote = d.holdingAfterRejections
+            ? "Held after \(n) rejected handshakes in a row: nothing is pending. Tap Stop, then Start, or leave the app "
+                + "and open it again."
+            : "\(n) rejected handshake(s) in a row: the next connect starts later (rejection back-off)."
+    }
 
     func note(_ line: String) {
         logger.notice("\(line, privacy: .public)")

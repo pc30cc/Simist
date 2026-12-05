@@ -407,6 +407,11 @@ MUTATIONS=(
   "SP36|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            self.clearRejections(\"stop\")|            _ = self|swift_suite"
   "KP29|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|out.to == LinkState.DISCONNECTED && isSetupRejection(event)|out.to == LinkState.DISCONNECTED|kotlin_suite"
   "SP37|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|out.to == .disconnected && Self.isSetupRejection(event)|out.to == .disconnected|swift_suite"
+  # ... what the app shows of it (review round 5): the count or the hold reads as none.
+  "KP30|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val rejectedHandshakesInARow: Int get() = rejectionsInARow|val rejectedHandshakesInARow: Int get() = 0|kotlin_suite"
+  "SP38|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|public var rejectedHandshakesInARow: Int { rejectionsInARow }|public var rejectedHandshakesInARow: Int { 0 }|swift_suite"
+  "KP31|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val holdingAfterRejections: Boolean get() = heldAfterRejections|val holdingAfterRejections: Boolean get() = false|kotlin_suite"
+  "SP39|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|public var holdingAfterRejections: Bool { heldAfterRejections }|public var holdingAfterRejections: Bool { false }|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"

@@ -263,6 +263,19 @@ class LinkDriver(
      */
     val currentSessionId: ByteArray? get() = session?.sessionId?.copyOf()
 
+    /**
+     * Central: rejected handshakes in a row (LINK.md 5.1 "Pending work", rejection back-off), 0 without a back-off. For
+     * the app's screen and log, which otherwise show a delayed connect as CONNECTING and the hold as DISCONNECTED. Read
+     * on the driver's context, e.g. in onStatus.
+     */
+    val rejectedHandshakesInARow: Int get() = rejectionsInARow
+
+    /**
+     * Central: the hold after [LinkPolicy.REJECTION_HOLD_AFTER_IN_A_ROW] rejected handshakes in a row: [start] is
+     * refused and nothing is pending until [resetRejectionBackoff], Stop or revoke. Read on the driver's context.
+     */
+    val holdingAfterRejections: Boolean get() = heldAfterRejections
+
     private val outboundDirection = when (localRole) {
         PeerRole.PEER_ROLE_ANDROID_GATEWAY -> Direction.DIRECTION_GATEWAY_TO_COMPANION
         PeerRole.PEER_ROLE_IOS_COMPANION -> Direction.DIRECTION_COMPANION_TO_GATEWAY

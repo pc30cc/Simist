@@ -2337,6 +2337,7 @@ struct RejectionBackoffTests {
         #expect(w.companion.state == .disconnected && !w.centralHasWork && w.coRec.diagnostics.contains {
             $0 == "start refused: holding after 12 rejected handshakes in a row (the app to the front, Stop/Start or a new pairing starts again)"
         })
+        #expect(w.companion.rejectedHandshakesInARow == 12 && w.companion.holdingAfterRejections, "what the app shows")
         w.advance(24 * 3_600_000)
         #expect(w.echoes == 12 && w.companion.state == .disconnected)
 
@@ -2356,6 +2357,7 @@ struct RejectionBackoffTests {
         w.settle()
         #expect(rejectionLines(w) == ["handshake rejected 1 times in a row: next attempt in 2000 ms"])
         #expect(w.companion.state == .connecting && w.connectPending && w.startDelays == [2_000], "\(w.startDelays)")
+        #expect(w.companion.rejectedHandshakesInARow == 1 && !w.companion.holdingAfterRejections, "what the app shows")
         // The owner stops the echo test and starts the LK1 session (EV-B04-BG-2 B12).
         w.echoGateway = false
         w.gateway.start()
@@ -2366,6 +2368,7 @@ struct RejectionBackoffTests {
         #expect(w.companion.state == .ready && w.gateway.state == .ready && w.coRec.authenticated == true)
         #expect(w.clock.now == 2_000)
         #expect(w.coRec.diagnostics.contains("rejection back-off reset (authenticated READY) after 1 rejected handshake(s) in a row"))
+        #expect(w.companion.rejectedHandshakesInARow == 0)
         // The authenticated READY reset the count: a rejection after it starts again at the base.
         w.echoGateway = true
         w.radioLoss()
@@ -2398,6 +2401,7 @@ struct RejectionBackoffTests {
         h.companion.start()
         h.settle()
         #expect(h.echoes == 12 && h.companion.state == .disconnected && !h.centralHasWork)
+        #expect(h.companion.holdingAfterRejections)
         h.echoGateway = false
         h.gateway.start()
         h.settle()
@@ -2406,6 +2410,7 @@ struct RejectionBackoffTests {
         h.settle()
         #expect(h.companion.state == .ready && h.coRec.authenticated == true)
         #expect(h.coRec.diagnostics.contains("rejection back-off reset (app in front) after 12 rejected handshake(s) in a row"))
+        #expect(h.companion.rejectedHandshakesInARow == 0 && !h.companion.holdingAfterRejections)
     }
 
     @Test func stopStartAndANewPairingResetItAndBleFailuresAndTimeoutsNeitherCountNorReset() {
@@ -2447,5 +2452,25 @@ struct RejectionBackoffTests {
         t.settle()
         for _ in 0..<600 { t.advance(1_000) }
         #expect(t.echoes >= 2 && rejectionLines(t).isEmpty, "\(t.echoes) \(rejectionLines(t))")
+    }
+
+    /// Not covered (LINK.md 5.1 "Pending work", review round 5): a gateway that holds other keys (re-paired, reinstalled,
+    /// paired with another iPhone) fails the companion's first handshake message itself and ends the connection, so the
+    /// companion sees a lost link in AUTHENTICATING, never a rejection: the reconnect back-off and the gateway's idle
+    /// pause pace it, the rejection count stays at zero and there is no hold.
+    @Test func aGatewayWithOtherKeysIsNoRejection() {
+        let co = ToyNoiseKeyring(secret: 7)
+        co.pinned = true // RECONNECT, as for a stored pairing
+        let gw = ToyNoiseKeyring(secret: 9)
+        let w = World(gwAuth: NoiseLinkAuthenticator(keyring: gw), coAuth: NoiseLinkAuthenticator(keyring: co))
+        restartOnDisconnect(w)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        for _ in 0..<600 { w.advance(1_000) } // ten minutes
+        #expect(gw.failures.count >= 2 && gw.failures.allSatisfy { $0.hasSuffix(" responder") }, "\(gw.failures)")
+        #expect(co.failures.isEmpty, "the companion's own handshake never fails: \(co.failures)")
+        #expect(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on linkLost"), "\(w.coRec.diagnostics.suffix(5))")
+        #expect(rejectionLines(w).isEmpty && w.companion.rejectedHandshakesInARow == 0 && !w.companion.holdingAfterRejections)
     }
 }

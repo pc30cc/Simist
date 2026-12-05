@@ -227,6 +227,15 @@ public final class LinkDriver {
     /// managers bind each channel's prologue to it (LINK.md 5.3). Read on the driver's context, e.g. in `linkReady`.
     public var currentSessionID: [UInt8]? { session?.sessionID }
 
+    /// Central: rejected handshakes in a row (LINK.md 5.1 "Pending work", rejection back-off), 0 without a back-off. For
+    /// the app's screen and log, which otherwise show a delayed connect as CONNECTING and the hold as DISCONNECTED. Read
+    /// on the driver's context, e.g. in `linkStatus`.
+    public var rejectedHandshakesInARow: Int { rejectionsInARow }
+
+    /// Central: the hold after `LinkPolicy.rejectionHoldAfterInARow` rejected handshakes in a row: `start()` is refused
+    /// and nothing is pending until `resetRejectionBackoff`, Stop or revoke. Read on the driver's context.
+    public var holdingAfterRejections: Bool { heldAfterRejections }
+
     private let outboundDirection: SCv1_Direction
     private let roleNumber: Int
 

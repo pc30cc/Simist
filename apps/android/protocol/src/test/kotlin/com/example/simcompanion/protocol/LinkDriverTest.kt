@@ -2372,6 +2372,8 @@ class LinkDriverTest {
         assertTrue(w.coRec.diagnostics.contains(
             "start refused: holding after 12 rejected handshakes in a row (the app to the front, Stop/Start or a new pairing starts again)",
         ))
+        assertEquals(12, w.companion.rejectedHandshakesInARow, "what the app shows")
+        assertTrue(w.companion.holdingAfterRejections)
         w.advance(24 * 3_600_000L)
         assertEquals(12, w.echoes)
         assertEquals(LinkState.DISCONNECTED, w.companion.state)
@@ -2397,6 +2399,8 @@ class LinkDriverTest {
         assertEquals(LinkState.CONNECTING, w.companion.state)
         assertTrue(w.connectPending)
         assertEquals(listOf(2_000L), w.startDelays)
+        assertEquals(1, w.companion.rejectedHandshakesInARow, "what the app shows")
+        assertFalse(w.companion.holdingAfterRejections)
         // The owner stops the echo test and starts the LK1 session (EV-B04-BG-2 B12).
         w.echoGateway = false
         w.gateway.start()
@@ -2409,6 +2413,7 @@ class LinkDriverTest {
         assertEquals(true, w.coRec.authenticated)
         assertEquals(2_000L, w.clock.now)
         assertTrue(w.coRec.diagnostics.contains("rejection back-off reset (authenticated READY) after 1 rejected handshake(s) in a row"))
+        assertEquals(0, w.companion.rejectedHandshakesInARow)
         // The authenticated READY reset the count: a rejection after it starts again at the base.
         w.echoGateway = true
         w.radioLoss()
@@ -2446,6 +2451,7 @@ class LinkDriverTest {
         assertEquals(12, h.echoes)
         assertEquals(LinkState.DISCONNECTED, h.companion.state)
         assertFalse(h.centralHasWork)
+        assertTrue(h.companion.holdingAfterRejections)
         h.echoGateway = false
         h.gateway.start()
         h.settle()
@@ -2455,6 +2461,8 @@ class LinkDriverTest {
         assertEquals(LinkState.READY, h.companion.state)
         assertEquals(true, h.coRec.authenticated)
         assertTrue(h.coRec.diagnostics.contains("rejection back-off reset (app in front) after 12 rejected handshake(s) in a row"))
+        assertEquals(0, h.companion.rejectedHandshakesInARow)
+        assertFalse(h.companion.holdingAfterRejections)
     }
 
     @Test
@@ -2503,5 +2511,29 @@ class LinkDriverTest {
         repeat(600) { t.advance(1_000) }
         assertTrue(t.echoes >= 2, "${t.echoes}")
         assertEquals(emptyList<String>(), rejectionLines(t))
+    }
+
+    /**
+     * Not covered (LINK.md 5.1 "Pending work", review round 5): a gateway that holds other keys (re-paired, reinstalled,
+     * paired with another iPhone) fails the companion's first handshake message itself and ends the connection, so the
+     * companion sees a lost link in AUTHENTICATING, never a rejection: the reconnect back-off and the gateway's idle
+     * pause pace it, the rejection count stays at zero and there is no hold.
+     */
+    @Test
+    fun aGatewayWithOtherKeysIsNoRejection() {
+        val co = ToyNoiseKeyring(7).apply { pinned = true } // RECONNECT, as for a stored pairing
+        val gw = ToyNoiseKeyring(9)
+        val w = World(gwAuth = NoiseLinkAuthenticator(gw), coAuth = NoiseLinkAuthenticator(co))
+        restartOnDisconnect(w)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        repeat(600) { w.advance(1_000) } // ten minutes
+        assertTrue(gw.failures.size >= 2 && gw.failures.all { it.endsWith(" responder") }, "${gw.failures}")
+        assertEquals(emptyList<String>(), co.failures, "the companion's own handshake never fails")
+        assertTrue(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on LinkLost"), w.coRec.diagnostics.takeLast(5).joinToString("\n"))
+        assertEquals(emptyList<String>(), rejectionLines(w))
+        assertEquals(0, w.companion.rejectedHandshakesInARow)
+        assertFalse(w.companion.holdingAfterRejections)
     }
 }

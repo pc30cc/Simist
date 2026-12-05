@@ -323,7 +323,13 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     until the app comes to the front, Stop/Start or a new pairing`; `start refused: holding after N rejected
     handshakes in a row (the app to the front, Stop/Start or a new pairing starts again)`; `rejection back-off: the
     connect starts in X ms`; `rejection back-off reset (WHY) after N rejected handshake(s) in a row` (WHY:
-    `authenticated READY`, `stop`, `revoke`, `app in front`, `new pairing`).
+    `authenticated READY`, `stop`, `revoke`, `app in front`, `new pairing`). The iPhone app does not restart discovery
+    into the hold: it logs `LK1 discovery not restarted: holding after N rejected handshakes in a row (tap Stop, then
+    Start, or leave the app and open it again)` instead of `LK1 restarting discovery (round N)`, and its session screen
+    shows the back-off under the phase (`N rejected handshake(s) in a row: the next connect starts later (rejection
+    back-off).`, or for the hold `Held after N rejected handshakes in a row: nothing is pending. …`), read from the
+    driver's `rejectedHandshakesInARow` / `holdingAfterRejections` (review round 5: the phase alone read CONNECTING
+    through each delayed connect and DISCONNECTED, with Start disabled, through the hold).
   - *A pending connect is refreshed, not failed.* A connect still pending one discovery window (`discovery`, 30 s)
     after it was issued (for a delayed connect: after its start delay) is re-issued: the port's connect and scan are
     cancelled, a new scan starts (the iPhone stops a running scan first: iOS reports a peripheral once per scan and
