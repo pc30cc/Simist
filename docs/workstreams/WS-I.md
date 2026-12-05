@@ -394,7 +394,9 @@ merge 6c3e2c2 or as on main since, §8.10; `SmsNoticeMarkFileTests`) and two in 
 SN1–SN24, MESSAGES.md §5.3 (companion behaviour), ADR-0009 decision 6 (amendment). Round 4 (§8.11):
 `SimCompanionPhone/SyncWindow.swift` (new), `ConversationStore.swift` (`OlderMessages`, `loadOlder`, `fetchOlderIfDue`,
 `olderMessages`), `PhoneCenter.swift`, `MessagesView.swift`, en/fa strings, the tests named there, mutation entries
-SW1–SW9 and SO1–SO16, MESSAGES.md §5.3 (a second companion paragraph).
+SW1–SW9 and SO1–SO16, MESSAGES.md §5.3 (a second companion paragraph). Fourth review (§8.12): `SyncWindow.request`,
+`CommandClient.requestSyncID` (additive), the row at the mark and `markTopsHistory` in `ConversationStore`, nine tests,
+mutation entries SW10–SW15 and SO17–SO22.
 
 ### 8.4 Commands and results (this container; real outputs)
 
@@ -583,9 +585,12 @@ entries), then these docs.
   do not matter). The window is then dropped for that cursor and the SMS sync asked again at once (`SyncWindow.due`,
   added to the client's `needsSync` in `syncIfDue`): from there it pages from the start as before this round. On the
   fixed gateway an armed empty answer needs the seen row deleted (or re-dated) before the request; it then costs the
-  old walk, nothing else. In practice the gap fetch's search for the floor reads the newest rows in the pairing
-  session, so on an old gateway with SMS inside the window the walk starts at the next session's first cursor request,
-  as before (`anEmptyWindowedFirstPageDoesNotOpenTheHistoryToNotices`, `anSmsSeenInsideTheWindowTellsTheTwoGatewaysApart`).
+  old walk, nothing else. Only the answer to the armed request itself is judged, by its id (§8.12 F3). In the pairing
+  process the gap fetch's search for the floor reads the newest rows; a relaunched process asks the row at the notice
+  mark once its gap fetch has found nothing above the mark (§8.12 F2). Either way, on an old gateway with SMS inside the
+  window the walk starts at the next session's first cursor request, as before
+  (`anEmptyWindowedFirstPageDoesNotOpenTheHistoryToNotices`, `anSmsSeenInsideTheWindowTellsTheTwoGatewaysApart`,
+  `aRelaunchStillListsTheSmsInsideTheWindow`).
 - *Call log, checked and not changed:* after 6c3e2c2 (c13eb90) a call-log request whose cursor is empty or an encoded 0
   is the recent-calls read (`CommandRouter.onSync`, call-log branch): one page of the newest rows inside the window,
   `has_more` false, the cursor then at the call log's highest id when that page is sent whole and unchanged when it is
@@ -615,14 +620,17 @@ entries), then these docs.
   came from events) is not listed there: the gap fetch or the cursor sync lists it and notifies it if it is a lost
   message (`aMessageAboveTheMarkIsLeftForTheSyncToNotify`). The client's cursor and `needsSync`, the mark and its floor
   never move (an explicit fetch, §8.3).
-- *Unknown oldest id* (no SMS held yet): nothing is asked; the row says "Older messages can be loaded once a message is
-  listed". Not connected or not served: no row (as before).
+- *No SMS held:* the first range ends at the notice mark once the gap fetch has found nothing above it in this process
+  (§8.12 F1; mark 0 then means nothing older). Before that (no first page yet, the gap fetch's answer not in, its
+  search under way, or after `CURSOR_INVALID`) nothing is asked; the row says "Older messages can be loaded once the
+  sync has finished". Not connected or not served: no row (as before).
 - *Bounds:* one request in flight per tap and at most 6 per tap; at most 4 unanswered requests per session (`.loading`
   until one is answered or the session ends); a request without an answer after 15 s ends its tap (its late answer
   still counts; a second answer for the same range is listed only); requests die with the session; a refused request
   (an `ErrorReport`) ends its tap and teaches nothing; a page never asks more rows than the list has room for
   (`maxMessages` 5 000; full: "The list holds as many messages as it can"). What is known below is two numbers (the
-  lowest id covered, the rest of a cut range), dropped with the mark by `clear()` and by the SMS `CURSOR_INVALID`.
+  lowest id covered, the rest of a cut range), dropped by `clear()`; the SMS `CURSOR_INVALID` drops the first with the
+  mark and keeps the rest of a cut range (§8.12 F5).
 - *Trade-off:* the SMS button no longer lifts the cursor sync's 20-page session cap. A sync capped in one session
   (more than 1 000 SMS inside the window) goes on at the next session or with a pull to refresh (`refresh()` resets
   the pacer), as before for any dataset without the button. "Load older calls" is unchanged.
@@ -649,14 +657,17 @@ Mutation entries SW1–SW9 (`SyncWindow`), SO1–SO16 (the older fetch).
 
 **Limits.**
 - On a gateway built before 6c3e2c2, the cursor sync stays windowed (empty pages) until an SMS dated inside the window
-  has been seen in the process; the walk from id 1 that used to start at the next session starts once it has. The
-  pairing session's gap fetch normally sees the newest rows; a search cut short by its caps delays it by sessions.
-- On a phone whose SMS are all older than 90 days the list stays empty until "Load older" (before: the walk filled it
-  with up to 1 000 old rows per session). Each tap lists at most 50 rows; the list holds at most 5 000.
-- A wide range with more rows than a page leaves a hole until the next taps (above). Holes cannot come from a range
-  of page_size ids.
+  has been seen in the process; the walk from id 1 then starts at the next session's first cursor request. In the
+  pairing process the gap fetch's search sees the newest rows; a relaunched process asks the row at the mark in its
+  first session (§8.12 F2), so the recent SMS are listed by its second session; a search cut short by its caps, or a
+  deleted row at the mark, delays it by sessions.
+- On a phone whose SMS are all older than 90 days the sync lists none of them (before: the walk filled the list with up
+  to 1 000 old rows per session); "Load older" lists them from the notice mark down, 50 per tap (§8.12 F1). The list
+  holds at most 5 000.
+- A range the gateway cuts short (a range wider than a page with more rows, or a page cut by the byte budget) leaves a
+  hole until the next tap asks its rest; the rest is kept across an SMS `CURSOR_INVALID` (§8.12 F5).
 - The list and the cursors are memory only: after a relaunch "Load older" starts again from the oldest row held in
-  that process, and says the oldest id is unknown until one is held.
+  that process, or with none held from the mark once that process's gap fetch has found nothing above it.
 - `.loading` is computed when the list is drawn: after the 15 s time-out the button comes back at the next redraw
   (any change of the command client redraws it).
 
@@ -683,4 +694,43 @@ change). **Status:** host-tested only. Suggested device cases: (1) a phone with 
 restore the link twice → each sync one empty SMS page (gateway log `SYNC … count=0`), the list empty;
 "Load older" lists 50 old messages per tap, no notice, and after the oldest says there is nothing older; (2) then one
 new SMS while linked → one notice, listed; after the next drop the sync goes on without the window; (3) a gateway
-not rebuilt since 6c3e2c2 with old and recent SMS: the recent ones appear by the second session, no notice for them.
+not rebuilt since 6c3e2c2 with old and recent SMS: the recent ones appear by the second session, no notice for them,
+also when the iPhone app is relaunched first (its first session asks the row at the mark: one `fetch_ids` of one id);
+(4) case (1) after a relaunch of the iPhone app: "Load older" is offered once the first session's gap fetch has
+answered, and its first tap asks the 50 ids up to the mark.
+
+### 8.12 Fourth review (79a88dd, d42c2f1, 90ee495, d31f2c9; 2026-12-05): findings and what was done
+Five reports, four causes (two major reports of the same cause, three minor), each checked against the code first and
+reproduced with a host test that fails on d31f2c9's sources (#54). The fix is a010b09 (code, App line, strings,
+tests); then 9568513 (mutation entries, a test for a deleted row at the mark), then these docs. Both gateway
+models as in §8.10.
+
+| # | Finding | Verdict | Done |
+|---|---|---|---|
+| F1 (major, two reports) | On a phone whose SMS are all older than the window nothing is ever held (the windowed cursor page is empty, the gap fetch's search lists no history, §8.9 F8), and `olderStep` needed a held SMS: "Load older" never started and the row said "Older messages can be loaded once a message is listed" for good, on both gateways, in the pairing process and after every relaunch, against §8.11 Limits and device case (1) | **Confirmed** (both gateways) | With no SMS held the first range ends at the notice mark once the gap fetch has found nothing above the mark in this process (`markTopsHistory`: set where a gap page or probe without `has_more` puts the mark at the newest row, the two places where the floor may be pulled back; false at launch and after `CURSOR_INVALID`). Not the bare mark as suggested: a stored mark can still be below history (a search cut short, then a relaunch), and starting there would leave the history between it and the window unasked for good (`aMarkBelowHistoryIsNoStartForLoadOlder` fails with the suggested line). Mark 0 with nothing above: "nothing older". `withoutAHeldSmsATapSaysSoAndAsksNothing` keeps its stored mark (before the gap fetch's answer it is no start) and says why. en/fa `messages.more.unknown`: "…once the sync has finished". Tests `anAllOldPhoneLoadsOlderMessagesFromTheMark` (both gateways; pairing and relaunch: [251, 300] first, then down to [1, 50], 300 rows, no notice, mark and cursor unchanged), `aMarkBelowHistoryIsNoStartForLoadOlder`, `aGatewayWithoutSmsHasNothingOlder`, `aCursorInvalidForgetsWhereHistoryEnds`. Mutations SO11 (retargeted), SO17, SO20, SO21 |
+| F2 (minor) | On a gateway built before 6c3e2c2, after an iPhone relaunch the gap fetch from the stored mark sees no row, so nothing is seen in the process, no windowed request is armed and the recent SMS inside the window are never listed in that process until a new SMS arrives (§8.11's "the pairing session's gap fetch normally sees the newest rows" holds only in the pairing process; device case (3) fails after a relaunch) | **Confirmed** (old gateway: none of the 20 recent SMS held after 4 sessions) | Once the gap fetch has found nothing above the mark and no SMS row has been seen in the process, the store asks the row at the mark: `fetch_ids` [mark, mark], `page_size` 1, once per session until a row is seen (a deleted row comes back empty: asked again in the next session, never twice in one). Never listed (an all-old phone's list stays empty) or notified; moves nothing; a refusal teaches nothing. `SyncWindow` sees its date, so the next session's windowed request is armed and, empty, starts the walk: the recent SMS by the relaunched process's second session, as before §8.11. Sent by the store, not by `SyncWindow` as suggested, so that its row is not listed (the store lists any page it did not ask for). Tests `aRelaunchStillListsTheSmsInsideTheWindow` (both gateways; the fixed one lists them from the first windowed page and asks no row alone), `aDeletedRowAtTheMarkIsAskedOncePerSession`. Mutations SW11–SW15 |
+| F3 (minor) | `smsArmed` described the last SMS request sent but was applied to any SMS cursor answer: the empty late answer of an earlier, unarmed request (read before a new SMS) that arrives while a later armed request is in flight dropped the window and set `due`; with the link lost before the armed answer, the next session paged the whole old history from id 1 without the window | **Confirmed** (fixed gateway: 20 unwindowed requests, 1 001 rows held in the next session) | `SyncWindow.request` sends the cursor request (`CommandClient.requestSyncID`, additive; `requestSync` is now its `!= nil`) and keeps the id of an armed one; only the page answering that id is judged; the next SMS request sent replaces it. Not cleared on an error answer (that id never comes again). `PhoneCenter.syncIfDue` sends through `window.request` (App, not built here). Test `anEarlierRequestsEmptyAnswerIsNotTakenForTheArmedOnes`. Mutations SW4, SW5 (retargeted), SW10 |
+| F5 (minor) | `top = min(oldest held, below)` took every id between as covered: (1) a late answer of another, wider range with `has_more` was listed, and its rows put the oldest held below the unsent rest of that range, never asked; (2) an SMS `CURSOR_INVALID` dropped `pending`, so the next tap started below the listed rows of a cut range. §8.11's "Holes cannot come from a range of page_size ids" was wrong for (2) | **Confirmed** (1: rows 600–899 never listed; 2: rows 81–100) | (1) Another answer (`range != asked`) that came with `has_more` is not listed (its rows come again with the taps that reach them); a whole one is listed only, as before (its range reaches what is covered). (2) `forgetMark` keeps `pending` (asking it is always safe; `below` is still dropped, as `anEmptyRangeWidensBelowItselfAndOnlyIdOneEndsTheSearch` checks); `clear()` drops both, as before. Not chosen: `top` from `below` alone (rows the old gateway's walk listed would be asked again, and "nothing older" never shown after a walk). Tests `aLateAnswerOfACutWiderRangeLeavesNoRowUnasked`, `aCursorInvalidKeepsTheRestOfACutRange` (also: `clear()` drops it). Mutations SO7, SO8 (retargeted), SO18, SO19, SO22 |
+
+**Commands and results** (this container; real outputs; numbering goes on from §8.11).
+
+| # | Command | Tree | Result |
+|---|---|---|---|
+| 54 | fail before: d31f2c9 exported (`git archive`), the eight new tests added to its test file with its own harness (`requestSync` with `SyncWindow.sinceMs`, as `PhoneCenter.syncIfDue` sent then), clean build, the filter of #44 | d31f2c9 + new tests | **8 tests failed** (33 issues): `anAllOldPhoneLoadsOlderMessagesFromTheMark` (18: 9 on each gateway; never `.available`, no tap asks), `aRelaunchStillListsTheSmsInsideTheWindow` (3, old gateway: no row asked alone, the 20 recent SMS not listed), `anEarlierRequestsEmptyAnswerIsNotTakenForTheArmedOnes` (3: `due` set, the next request without the window, history listed), `aCursorInvalidForgetsWhereHistoryEnds` (3), `aMarkBelowHistoryIsNoStartForLoadOlder` (2), `aCursorInvalidKeepsTheRestOfACutRange` (2: [81, 100] never asked), `aGatewayWithoutSmsHasNothingOlder` (1), `aLateAnswerOfACutWiderRangeLeavesNoRowUnasked` (1: 600–899 missing); the 73 others passed |
+| 55 | `swift build --build-tests -j 2`; the filter of #44 | a010b09 | first build: one compile error in the harness (a mutating call inside `#expect`), fixed; then 81 tests in 7 suites and 23 in 1 suite passed |
+| 56 | `swift test -j 2` (whole package) | a010b09 | **405 tests passed** (221 / 127 / 23 / 11 / 23 in 45 suites), no error or warning in the output |
+| 57 | `aDeletedRowAtTheMarkIsAskedOncePerSession`: fail before (added to the export of #54, run alone), then the filter of #44 | d31f2c9 + that test; 9568513 | before: **failed** (5 issues: the row at the mark not asked alone in sessions 1–3, then no "Load older" start); after: 82 tests in 7 suites and 23 in 1 suite passed |
+| 58 | the entries checked: `check_mutations.py` (ids, targets once in their files, no no-op), each new or retargeted entry parsed by bash's `IFS='\|' read` and its target counted in its file, the runner's parse of all entries compared with the committed script's; `bash -n` | 9568513 | 241 entries, ids unique, nothing bad; 17 of 17 (SW4, SW5, SO7, SO8, SO11, SW10–SW15, SO17–SO22) parse as intended, each target once; the parses are the same; syntax ok |
+| 59 | focused mutation check (scratchpad `r4fix-mut/run.sh`: each entry applied alone as `mutation-smoke.sh` does, `swift build --build-tests -j 2`, the filter of #44, the four source files `ConversationStore`, `SyncWindow`, `SmsNoticeMark`, `CommandClient` restored from saved copies and sha256 checked): SW1–SW15, SO1–SO22, SN1–SN24, S38–S43 | a010b09 sources, 9568513 tests | **65 of 67 caught** by failing tests (no build failure, no crash), all restored. S40 and S41 (`CommandClient.inUse`, not changed here) are not caught by that filter: their tests are in `LinkDriverTests` |
+| 60 | S40 and S41 again, same runner with the filter `LinkDriverTests\|CommandClientTests` | same | **2 of 2 caught** (`anActiveCallDefersRenewalForTheWholeCall`, `aPendingCommandDefersRenewalUntilItsResult`), restored |
+| 61 | `swift test -j 2` (whole package) | 9568513 | **406 tests passed** (221 / 128 / 23 / 11 / 23 in 45 suites), no error or warning in the output |
+| 62 | `scripts/test-protocol.sh` (Swift 6.4.3 on `PATH`) | 9568513 | **exit 0** in 1 min 32 s: vectors up to date, Kotlin `:protocol :core` passed, Swift generated code up to date and 406 tests passed, differential 4 041 checks with 0 failures |
+| 63 | en/fa key parity (Python): key sets equal, no duplicate | a010b09 | 177 keys in each, equal; `messages.more.unknown` changed in both |
+
+**Not checked:** the App line (`PhoneCenter.syncIfDue` sends through `window.request`) and the two strings are not
+compiled (no Xcode or simulator here: read, not built); nothing ran on a phone, so nothing here is device evidence;
+the full `scripts/mutation-smoke.sh` was not run (its Gradle suites need the Android SDK and time; the 67 entries
+above ran one at a time with focused filters); the Android app tests were not re-run (no Kotlin change). F3's race
+(an earlier request's late empty answer while a later armed one is in flight) is host-tested only and cannot be
+forced by hand. **Status:** host-tested only. Device cases: §8.11's (1)–(4); (3) after a relaunch and (4) are the
+cases this review adds.

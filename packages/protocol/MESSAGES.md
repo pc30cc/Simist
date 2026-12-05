@@ -290,20 +290,25 @@ minor (a 1.0 sender never sets the fields).
   nothing more in the session): the newest 3 each, one summary for the others. The mark (ids and times, no content) is
   kept in an app file excluded from backups; it is deleted on unpair and at a new pairing. The iPhone's cursors stay
   in memory with its message store.
-- **Companion behaviour: the 90-day window and older messages** (iPhone, WS-I §8.11; no wire change, no gateway
+- **Companion behaviour: the 90-day window and older messages** (iPhone, WS-I §8.11, §8.12; no wire change, no gateway
   change; host-tested only). The iPhone sends `min_timestamp_ms` (its clock − 90 days) with each SMS cursor request
   until a page of that sync has brought at least one row since its cursor was last empty (first sync, relaunch,
   `CURSOR_INVALID`); then 0. When no SMS is dated inside the window, each sync therefore costs one empty page and the
   cursor stays where it was (Paging above), instead of paging the older history. Against a gateway built before merge
-  6c3e2c2, an empty windowed answer although an SMS dated inside that window had already been seen by the iPhone (a
-  page or an event) means the window was applied after the row limit: the iPhone drops the window for that cursor and
-  asks again at once (the sync then pages from the start, as before). The call log keeps its rule (the window only with
+  6c3e2c2, an empty answer to a windowed request sent after an SMS dated inside that window had been seen by the
+  iPhone (a page or an event; the answer to that request itself, by its correlation) means the window was applied
+  after the row limit: the iPhone drops the window for that cursor and asks again at once (the sync then pages from
+  the start, as before). A relaunched iPhone that has seen no SMS row asks, once its fetch above the notice mark found
+  nothing, for the row at the mark (`fetch_ids` of that one id, `page_size` 1, once per session until a row is seen):
+  only its date is used, the row is neither listed nor notified. The call log keeps its rule (the window only with
   an empty cursor, which is the recent-calls read above; none after "Load older calls"). "Load older messages" is an
   explicit fetch of one id range just below the oldest gateway id the iPhone holds (`fetch_ids` one range, no cursor,
-  `min_timestamp_ms` 0, `page_size` at most 50), one page per tap; a range that comes back empty is followed in the
+  `min_timestamp_ms` 0, `page_size` at most 50), one page per tap; with no SMS held, the first range ends at the notice
+  mark once the fetch above the mark has found nothing there; a range that comes back empty is followed in the
   same tap by one 8 times wider just below it, at most 5 times, the last down to id 1. The gateway reads a fetched
   range upwards from its first id, so a range wider than the page brings its lowest rows with `has_more`; the iPhone
-  asks the rest of that range first at the next tap. These pages are history: they never notify and never move the
+  asks the rest of that range first at the next tap (also after `CURSOR_INVALID`), and does not list a late answer of
+  an earlier range that came with `has_more`. These pages are history: they never notify and never move the
   cursor, the notice mark or its floor; a row above the mark dated at or after the floor is not listed from them (the
   sync above the mark lists it, and notifies it if it is a lost message).
 
