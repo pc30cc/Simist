@@ -17,6 +17,7 @@ import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Telephony
 import com.example.simcompanion.gateway.telephony.calllog.CallLogReader
 import com.example.simcompanion.gateway.telephony.calllog.CallLogType
+import com.example.simcompanion.gateway.telephony.common.ProviderSelection
 import com.example.simcompanion.gateway.telephony.common.Refusal
 import com.example.simcompanion.gateway.telephony.common.TelephonyRole
 import com.example.simcompanion.gateway.telephony.contacts.ContactPhone
@@ -45,6 +46,9 @@ abstract class FakeTableProvider(private val table: String, private val schema: 
     var denyReads = false
     /** The real SMS provider silently ignores writes from an app that is not the default SMS app. */
     var ignoreWrites = false
+    /** The last read's selection and its arguments, as the provider received them. */
+    var lastSelection: String? = null
+    var lastArgs: List<String>? = null
 
     override fun onCreate(): Boolean {
         db = SQLiteDatabase.create(null)
@@ -54,6 +58,7 @@ abstract class FakeTableProvider(private val table: String, private val schema: 
 
     override fun query(uri: Uri, p: Array<String>?, sel: String?, args: Array<String>?, sort: String?): Cursor {
         if (denyReads) throw SecurityException("permission denied (test)")
+        lastSelection = sel; lastArgs = args?.toList()
         return db.query(table, p, sel, args, null, null, sort)
     }
 
@@ -61,6 +66,8 @@ abstract class FakeTableProvider(private val table: String, private val schema: 
         if (q == null) return query(uri, p, null, null, null)
         if (denyReads) throw SecurityException("permission denied (test)")
         val limit = if (q.containsKey(ContentResolver.QUERY_ARG_LIMIT)) q.getInt(ContentResolver.QUERY_ARG_LIMIT).toString() else null
+        lastSelection = q.getString(ContentResolver.QUERY_ARG_SQL_SELECTION)
+        lastArgs = q.getStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS)?.toList()
         return db.query(table, p, q.getString(ContentResolver.QUERY_ARG_SQL_SELECTION),
             q.getStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS), null, null,
             q.getString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER), limit)
@@ -124,6 +131,26 @@ class SmsProviderTest {
         assertEquals(listOf(b, c), reader.since(a).map { it.providerId })
         assertEquals(c, reader.maxId())
         assertEquals(listOf(a, b, c), reader.allIds())
+    }
+
+    @Test fun afterAppliesTheDateWindowInTheQueryBeforeTheLimit() {
+        val o1 = row(Synthetic.NUMBER_A, "old 1", 1, date = 100)
+        val o2 = row(Synthetic.NUMBER_A, "old 2", 1, date = 200)
+        val n1 = row(Synthetic.NUMBER_B, "new 1", 2, date = 5_000) // at the window's start: inside
+        val o3 = row(Synthetic.NUMBER_A, "old 3", 1, date = 300)
+        val n2 = row(Synthetic.NUMBER_B, "new 2", 2, date = 6_000)
+        val n3 = row(Synthetic.NUMBER_B, "new 3", 2, date = 5_500)
+        assertEquals("the oldest rows, outside the window, take no place", listOf(n1, n2),
+            reader.after(0, cap = 2, minDateMs = 5_000).map { it.providerId })
+        assertEquals("_id > ? AND date >= ?", sms.lastSelection)
+        assertEquals(listOf("0", "5000"), sms.lastArgs)
+        assertEquals(listOf(n2, n3), reader.after(n1, cap = 5, minDateMs = 5_000).map { it.providerId })
+        assertTrue(reader.after(n3, cap = 5, minDateMs = 5_000).isEmpty())
+        // Without a window the query and the result are what they were before windows existed.
+        assertEquals(listOf(o1, o2), reader.after(0, cap = 2).map { it.providerId })
+        assertEquals("_id > ?", sms.lastSelection)
+        assertEquals(listOf("0"), sms.lastArgs)
+        assertEquals(listOf(o3, n2, n3), reader.after(n1, cap = 5, minDateMs = 0).map { it.providerId })
     }
 
     @Test fun aRevokedPermissionReadsAsEmptyOrUnknown() {
@@ -215,6 +242,47 @@ class CallLogReaderTest {
         assertTrue(reader.since(0).isEmpty())
         assertNull(reader.allIds())
         assertFalse(log.all.contains("0000000"))
+    }
+
+    @Test fun theDateWindowIsPartOfTheQueryForNewestAndIncrementalReads() {
+        val p = Robolectric.setupContentProvider(FakeCallLogProvider::class.java, CallLog.AUTHORITY)
+        fun row(date: Long) = p.db.insert("calls", null, ContentValues().apply {
+            put("number", Synthetic.NUMBER_A); put("name", null as String?); put("date", date); put("duration", 5)
+            put("type", CallLog.Calls.INCOMING_TYPE); put("subscription_id", null as String?)
+        })
+        val c1 = row(100)
+        val c2 = row(5_000) // at the window's start: inside
+        val c3 = row(5_100)
+        val c4 = row(200) // old dates with the highest ids (e.g. restored from a backup)
+        val c5 = row(300)
+        val reader = CallLogReader(RuntimeEnvironment.getApplication().contentResolver, { null }, RecordingLog())
+        assertEquals("the newest rows inside the window, not the newest rows", listOf(c2, c3),
+            reader.since(0, cap = 2, minDateMs = 5_000).map { it.providerId })
+        assertEquals("date >= ?", p.lastSelection)
+        assertEquals(listOf("5000"), p.lastArgs)
+        assertEquals(listOf(c2), reader.since(c1, cap = 1, minDateMs = 5_000).map { it.providerId })
+        assertEquals("_id > ? AND date >= ?", p.lastSelection)
+        assertEquals(listOf(c1.toString(), "5000"), p.lastArgs)
+        assertEquals(listOf(c3), reader.since(c2, cap = 5, minDateMs = 5_000).map { it.providerId })
+        // Without a window the query and the result are what they were before windows existed.
+        assertEquals(listOf(c4, c5), reader.since(0, cap = 2).map { it.providerId })
+        assertNull(p.lastSelection)
+        assertEquals(listOf(c3, c4, c5), reader.since(c2, cap = 5).map { it.providerId })
+        assertEquals("_id > ?", p.lastSelection)
+    }
+}
+
+/** The selection builder the readers share (no provider involved). */
+class ProviderSelectionTest {
+    @Test fun theWindowIsASelectionArgumentAndOnlyWhenSet() {
+        assertEquals(ProviderSelection("_id > ? AND date >= ?", listOf("7", "5000")), ProviderSelection.afterIdInWindow(7, 5_000))
+        assertEquals(ProviderSelection("_id > ?", listOf("7")), ProviderSelection.afterIdInWindow(7, 0))
+        assertEquals("a negative bound is no window", ProviderSelection("_id > ?", listOf("7")), ProviderSelection.afterIdInWindow(7, -1))
+        assertEquals(ProviderSelection("date >= ?", listOf("5000")), ProviderSelection.afterIdInWindow(null, 5_000))
+        assertEquals(ProviderSelection(null, emptyList()), ProviderSelection.afterIdInWindow(null, 0))
+        assertNull(ProviderSelection.afterIdInWindow(null, 0).argsOrNull())
+        assertEquals(ProviderSelection("number > ? AND started >= ?", listOf("0", Long.MAX_VALUE.toString())),
+            ProviderSelection.afterIdInWindow(0, Long.MAX_VALUE, "number", "started"))
     }
 }
 

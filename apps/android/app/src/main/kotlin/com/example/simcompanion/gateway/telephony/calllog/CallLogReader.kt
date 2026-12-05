@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.CallLog
 import com.example.simcompanion.gateway.telephony.common.LogField
+import com.example.simcompanion.gateway.telephony.common.ProviderSelection
 import com.example.simcompanion.gateway.telephony.common.TelEvent
 import com.example.simcompanion.gateway.telephony.common.TelephonyLog
 
@@ -51,16 +52,21 @@ class CallLogReader(
 ) {
     private var observer: ContentObserver? = null
 
-    /** Rows with id > [since], oldest first; a full read (since ≤ 0) is the newest [cap], oldest first. */
-    fun since(since: Long, cap: Int = 1000): List<CallLogEntry> {
+    /**
+     * Rows with id > [since], oldest first; a full read (since ≤ 0) is the newest [cap], oldest first. With
+     * [minDateMs] > 0 only rows dated at or after it: the window is part of the provider query, before the limit, so
+     * rows outside it never take a place in the result (also not among the newest [cap]).
+     */
+    fun since(since: Long, cap: Int = 1000, minDateMs: Long = 0): List<CallLogEntry> {
         val out = ArrayList<CallLogEntry>()
         val cols = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE,
             CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.PHONE_ACCOUNT_ID)
         val full = since <= 0
+        val sel = ProviderSelection.afterIdInWindow(since.takeIf { !full }, minDateMs, CallLog.Calls._ID, CallLog.Calls.DATE)
         val args = Bundle().apply {
-            if (!full) {
-                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${CallLog.Calls._ID} > ?")
-                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(since.toString()))
+            if (sel.sql != null) {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, sel.sql)
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, sel.args.toTypedArray())
             }
             putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${CallLog.Calls._ID} " + if (full) "DESC" else "ASC")
             putInt(ContentResolver.QUERY_ARG_LIMIT, cap)

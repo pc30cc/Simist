@@ -60,9 +60,11 @@ object CommandHost {
 /** [GatewayData] over the WS-T readers and observers. */
 class AndroidGatewayData(private val g: TelephonyGraph) : GatewayData {
     override fun deviceStatus(): DeviceStatus? = runCatching { g.deviceStatus.snapshot() }.getOrNull()
-    override fun smsAfter(afterId: Long, limit: Int): List<SmsMessage> = g.smsReader.after(afterId.coerceAtLeast(0), limit)
+    override fun smsAfter(afterId: Long, limit: Int, minDateMs: Long): List<SmsMessage> =
+        g.smsReader.after(afterId.coerceAtLeast(0), limit, minDateMs)
     override fun smsIds(): List<Long>? = g.smsReader.allIds()
-    override fun callLogAfter(afterId: Long, limit: Int): List<CallLogEntry> = g.callLog.since(afterId.coerceAtLeast(0), limit)
+    override fun callLogAfter(afterId: Long, limit: Int, minDateMs: Long): List<CallLogEntry> =
+        g.callLog.since(afterId.coerceAtLeast(0), limit, minDateMs)
     override fun callLogIds(): List<Long>? = g.callLog.allIds()
     override fun contacts(): List<ContactRecord> = g.contacts.all()
     override fun ussdConsent(): Boolean = g.ussdConsent

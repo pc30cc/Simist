@@ -568,6 +568,122 @@ class CommandRouterTest {
         assertEquals(Synthetic.NUMBER_B, e.number)
     }
 
+    // ---- sync window (min_timestamp_ms): applied in the provider query, before the page limit ----
+
+    @Test fun aWindowedFirstSyncStartsAtTheFirstRowInsideTheWindow() {
+        // The phone's oldest rows (ids 1-6) are older than the window: the first page must not come back empty and final.
+        data.sms += (1L..6L).map { smsAt(it, inWindow = false) } + (7L..10L).map { smsAt(it, inWindow = true) }
+        ready()
+        val p1 = smsSync(2, windowStart)
+        assertEquals(listOf(7L, 8L), p1.messagesList.map { it.id })
+        assertTrue("more rows inside the window", p1.hasMore)
+        assertEquals(8L, cursorId(p1.nextCursor, SyncDataset.SYNC_DATASET_SMS))
+        val p2 = smsSync(2, windowStart, p1.nextCursor)
+        assertEquals(listOf(9L, 10L), p2.messagesList.map { it.id })
+        assertFalse(p2.hasMore)
+        assertEquals(10L, cursorId(p2.nextCursor, SyncDataset.SYNC_DATASET_SMS))
+    }
+
+    @Test fun aPageWhoseRowsAreOnlyPartlyInsideTheWindowKeepsHasMore() {
+        // Inside the window: 2, 3, 5, 7, 8; outside: 1, 4, 6 (dates interleaved with ids, as after a restore).
+        val inside = setOf(2L, 3L, 5L, 7L, 8L)
+        data.sms += (1L..8L).map { smsAt(it, it in inside) }
+        ready()
+        val pages = ArrayList<Pair<List<Long>, Boolean>>()
+        var cursor = ByteString.EMPTY
+        do {
+            val p = smsSync(2, windowStart, cursor)
+            pages += p.messagesList.map { it.id } to p.hasMore
+            cursor = p.nextCursor
+        } while (p.hasMore && pages.size < 10)
+        assertEquals(listOf(listOf(2L, 3L) to true, listOf(5L, 7L) to true, listOf(8L) to false), pages)
+        assertEquals(8L, cursorId(cursor, SyncDataset.SYNC_DATASET_SMS))
+    }
+
+    @Test fun anEmptyOrAllOldHistoryEndsWithoutMovingTheCursor() {
+        ready()
+        val empty = smsSync(2, windowStart)
+        assertTrue(empty.messagesList.isEmpty())
+        assertFalse(empty.hasMore)
+        assertEquals(0L, cursorId(empty.nextCursor, SyncDataset.SYNC_DATASET_SMS))
+        // Every row is older than the window: nothing to send, and the cursor stays where it was ...
+        data.sms += (1L..5L).map { smsAt(it, inWindow = false) }
+        val old = smsSync(2, windowStart, empty.nextCursor)
+        assertTrue(old.messagesList.isEmpty())
+        assertFalse(old.hasMore)
+        assertEquals("not moved past rows outside the window", 0L, cursorId(old.nextCursor, SyncDataset.SYNC_DATASET_SMS))
+        // ... so a later request without a window (min_timestamp_ms 0) still pages through those rows from that cursor.
+        val later = smsSync(2, 0, old.nextCursor)
+        assertEquals(listOf(1L, 2L), later.messagesList.map { it.id })
+        assertTrue(later.hasMore)
+    }
+
+    @Test fun rowsOutsideTheWindowAboveTheCursorStayReachableWithoutAWindow() {
+        data.sms += (1L..3L).map { smsAt(it, inWindow = true) } + (4L..6L).map { smsAt(it, inWindow = false) }
+        ready()
+        val p = smsSync(5, windowStart)
+        assertEquals(listOf(1L, 2L, 3L), p.messagesList.map { it.id })
+        assertFalse(p.hasMore)
+        assertEquals("the cursor stops at the last row sent", 3L, cursorId(p.nextCursor, SyncDataset.SYNC_DATASET_SMS))
+        val q = smsSync(5, 0, p.nextCursor)
+        assertEquals(listOf(4L, 5L, 6L), q.messagesList.map { it.id })
+    }
+
+    @Test fun aWindowPastLongMaxValueMatchesNoRow() {
+        data.sms += (1L..3L).map { smsAt(it, inWindow = true) }
+        ready()
+        val p = smsSync(2, -1L) // uint64 max on the wire: a bound in the far future, not "no bound"
+        assertTrue(p.messagesList.isEmpty())
+        assertFalse(p.hasMore)
+        assertEquals(0L, cursorId(p.nextCursor, SyncDataset.SYNC_DATASET_SMS))
+    }
+
+    @Test fun smsFetchIdsIsNotWindowed() {
+        data.sms += (1L..4L).map { smsAt(it, inWindow = it > 2) }
+        ready()
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_SMS).setPageSize(10)
+            .setMinTimestampMs(windowStart).addFetchIds(IdRange.newBuilder().setFirst(1).setLast(3))) })
+        assertEquals(listOf(1L, 2L, 3L), out.last().smsPage.messagesList.map { it.id })
+    }
+
+    @Test fun callLogPagesAfterACursorApplyTheWindowBeforeTheLimit() {
+        val inside = setOf(3L, 5L, 7L, 8L, 9L)
+        data.callLog += (2L..9L).map { callAt(it, it in inside) }
+        ready()
+        val pages = ArrayList<Pair<List<Long>, Boolean>>()
+        var cursor = cursorAt(SyncDataset.SYNC_DATASET_CALL_LOG, 1)
+        do {
+            val p = callSync(2, windowStart, cursor)
+            pages += p.entriesList.map { it.id } to p.hasMore
+            cursor = p.nextCursor
+        } while (p.hasMore && pages.size < 10)
+        assertEquals(listOf(listOf(3L, 5L) to true, listOf(7L, 8L) to true, listOf(9L) to false), pages)
+        assertEquals(9L, cursorId(cursor, SyncDataset.SYNC_DATASET_CALL_LOG))
+    }
+
+    @Test fun recentCallsAreTheNewestRowsInsideTheWindowAndStillOnePage() {
+        // Ids 5 and 6 carry old dates (e.g. restored from a backup): the newest page must not shrink to the one row
+        // of ids 4-6 that is inside the window.
+        data.callLog += (1L..4L).map { callAt(it, inWindow = true) } + (5L..6L).map { callAt(it, inWindow = false) }
+        ready()
+        val p = callSync(3, windowStart)
+        assertEquals(listOf(2L, 3L, 4L), p.entriesList.map { it.id })
+        assertFalse("recent calls: the newest page only (spec §18)", p.hasMore)
+        assertEquals(4L, cursorId(p.nextCursor, SyncDataset.SYNC_DATASET_CALL_LOG))
+    }
+
+    @Test fun anAllOldCallLogGivesAnEmptyRecentPageAndKeepsTheCursor() {
+        data.callLog += (1L..4L).map { callAt(it, inWindow = false) }
+        ready()
+        val p = callSync(3, windowStart)
+        assertTrue(p.entriesList.isEmpty())
+        assertFalse(p.hasMore)
+        assertEquals(0L, cursorId(p.nextCursor, SyncDataset.SYNC_DATASET_CALL_LOG))
+        val q = callSync(3, 0, p.nextCursor) // still the empty cursor: the newest page, now without a window
+        assertEquals(listOf(2L, 3L, 4L), q.entriesList.map { it.id })
+        assertFalse(q.hasMore)
+    }
+
     @Test fun syncWithoutPermissionIsRefused() {
         access.permissions -= TelephonyPermission.READ_SMS
         ready()
@@ -686,6 +802,29 @@ class CommandRouterTest {
 
     private fun sms(id: Long) = SmsMessage(id, 1, Synthetic.NUMBER_A, Synthetic.BODY, 1_000 + id, SmsBox.INBOX, false, Synthetic.SUB_A)
 
+    /** A request's `min_timestamp_ms` (gateway wall clock): rows dated before it are outside the window. */
+    private val windowStart = 5_000_000L
+    private fun dateFor(id: Long, inWindow: Boolean) = if (inWindow) windowStart + id else 1_000 + id
+    private fun smsAt(id: Long, inWindow: Boolean) =
+        SmsMessage(id, 1, Synthetic.NUMBER_A, Synthetic.BODY, dateFor(id, inWindow), SmsBox.INBOX, false, Synthetic.SUB_A)
+    private fun callAt(id: Long, inWindow: Boolean) =
+        CallLogEntry(id, Synthetic.NUMBER_B, null, dateFor(id, inWindow), 30, CallLogType.INCOMING, Synthetic.SUB_A)
+
+    private fun syncRequest(d: SyncDataset, size: Int, minMs: Long, cursor: ByteString): Envelope {
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(d).setPageSize(size).setMinTimestampMs(minMs)
+            .setCursor(cursor)) })
+        return out.last()
+    }
+    private fun smsSync(size: Int, minMs: Long, cursor: ByteString = ByteString.EMPTY) =
+        syncRequest(SyncDataset.SYNC_DATASET_SMS, size, minMs, cursor).smsPage
+    private fun callSync(size: Int, minMs: Long, cursor: ByteString = ByteString.EMPTY) =
+        syncRequest(SyncDataset.SYNC_DATASET_CALL_LOG, size, minMs, cursor).callLogPage
+
+    /** The last id in a cursor the router minted (its own encoding; read here only to check where paging resumes). */
+    private fun cursorId(c: ByteString, d: SyncDataset) = SyncCursor.decode(c.toByteArray(), d.number, epochs.current("peer-key-hash-1"))
+    private fun cursorAt(d: SyncDataset, id: Long) =
+        ByteString.copyFrom(SyncCursor.encode(d.number, epochs.current("peer-key-hash-1"), id))
+
     private inner class FakeData : GatewayData {
         val sms = ArrayList<SmsMessage>()
         val callLog = ArrayList<CallLogEntry>()
@@ -697,10 +836,14 @@ class CommandRouterTest {
             defaultVoiceSubscriptionId = Synthetic.SUB_A, defaultSmsSubscriptionId = Synthetic.SUB_A,
             battery = BatteryBucket.MEDIUM, charging = false, rolesHeld = access.roles.toSet(),
             permissionsGranted = access.permissions.toSet())
-        override fun smsAfter(afterId: Long, limit: Int) = sms.filter { it.providerId > afterId }.take(limit)
+        // As the provider queries: the window is part of the read, before the limit (rows are kept in id order).
+        private fun <T> List<T>.inWindow(minDateMs: Long, date: (T) -> Long) = if (minDateMs > 0) filter { date(it) >= minDateMs } else this
+        override fun smsAfter(afterId: Long, limit: Int, minDateMs: Long) =
+            sms.inWindow(minDateMs) { it.dateMillis }.filter { it.providerId > afterId }.take(limit)
         override fun smsIds() = sms.map { it.providerId }
-        override fun callLogAfter(afterId: Long, limit: Int) =
-            if (afterId <= 0) callLog.takeLast(limit) else callLog.filter { it.providerId > afterId }.take(limit)
+        override fun callLogAfter(afterId: Long, limit: Int, minDateMs: Long) = callLog.inWindow(minDateMs) { it.dateMillis }.let { rows ->
+            if (afterId <= 0) rows.takeLast(limit) else rows.filter { it.providerId > afterId }.take(limit)
+        }
         override fun callLogIds() = callLog.map { it.providerId }
         override fun contacts() = contacts
         override fun ussdConsent() = consent
