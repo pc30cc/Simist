@@ -265,6 +265,57 @@ minor (a 1.0 sender never sets the fields).
 - **Events.** `sms_event` (RECEIVED, CHANGED, REMOVED) and `dataset_changed` carry `event_seq`, one
   increasing sequence per gateway and pairing (persisted). A gap (`event_seq != last + 1`) or a restart makes
   the companion sync from its cursor; duplicates (`event_seq <= last`) are dropped.
+- **Companion behaviour: a message whose event was lost** (iPhone; no wire change; host-tested only). A lost
+  `sms_event` is not re-sent; the message comes back with a later page, and the iPhone notifies it then, once: a page
+  message that is new to the iPhone (not held, not notified from its event: same id and timestamp), in the inbox,
+  unread, above its *notice mark* (the highest gateway id its SMS sync of this pairing has delivered or found to be
+  history; ids follow insertion order) and not older than the mark's *time floor* (the iPhone's clock at the first
+  page of the pairing's first full sync; pulled back to the clock if the clock is later seen behind it, but only when
+  the explicit fetch below has just shown no row above the mark, never while the mark may be below history). The first
+  page of a first full sync (no mark: fresh pairing, reinstall, after `CURSOR_INVALID`, which forgets the mark) never
+  notifies and sets the mark and the floor, stored at once; the rest of that sync is history by the floor, so it stays
+  silent across sessions and relaunches while a message that arrives meanwhile is recovered. That first page holds
+  the oldest rows of the 90-day window, or none when no SMS is dated inside it (empty, `has_more` false, cursor
+  unchanged: Paging above); a gateway built before the window moved into its read (merge 6c3e2c2) applied
+  `min_timestamp_ms` after its row limit and took `has_more` from the filtered rows, so its first page could also be
+  empty or short with `has_more` false while rows inside the window remained. Either way the mark is left below
+  history. Once per authenticated session, first in each round of requests, the iPhone asks for the rows above the
+  mark with an explicit fetch (`fetch_ids` [mark + 1, 2^63 - 1], page after page, at most 10 pages per session); when
+  a page of it is all older than the floor, it searches for the floor's first row with one-row fetches (`page_size` 1,
+  about 2·log2 of the rows above the mark, at most 64 per session, each one that finds history raising the stored
+  mark) and pages from there; rows of its pages older than the floor (also of a page asked again or answered late) and
+  the one-row answers are not listed, except that its last page (no `has_more`: no row above it) lists its rows inside
+  the 90-day window (a new message dated below the floor by clock skew, silent, is listed when it comes); the answers
+  to its requests in flight when a `CURSOR_INVALID` forgets the mark are ignored. A `CURSOR_INVALID` does not renew a
+  session's 10 pages and 64 one-row fetches. So a relaunched app (empty cursor) gets the gap in its first session when
+  it is within 10 pages of the mark (after the search, if the mark was low); a larger gap goes on in later sessions.
+  The messages recovered by one sync or fetch are posted at its end (also when the fetch can ask nothing more in the
+  session): the newest 3 each, one summary for the others. The mark (ids and times, no content) is kept in an app file
+  excluded from backups; it is deleted on unpair and at a new pairing. The iPhone's cursors stay in memory with its
+  message store.
+- **Companion behaviour: the 90-day window and older messages** (iPhone, WS-I §8.11–§8.14; no wire change, no
+  gateway change; host-tested only). The iPhone sends `min_timestamp_ms` (its clock − 90 days) with each SMS cursor
+  request until a page of that sync has brought at least one row since its cursor was last empty (first sync, relaunch,
+  `CURSOR_INVALID`); then 0. When no SMS is dated inside the window, each sync therefore costs one empty page and the
+  cursor stays where it was (Paging above), instead of paging the older history. Against a gateway built before merge
+  6c3e2c2, an empty answer to a windowed request sent after an SMS dated inside that window had been seen by the iPhone
+  (a page or an event; the answer to that request itself, by its correlation) means the window was applied after the row
+  limit: the iPhone drops the window for that cursor and asks again at once (the sync then pages from the start, as
+  before). A relaunched iPhone that has seen no SMS row asks, once its fetch above the notice mark found nothing and an
+  SMS cursor page came back (empty), for the row at the mark (`fetch_ids` of that one id, `page_size` 1; when it comes
+  back empty, the 50 ids up to the mark, `page_size` 50; once per session until a row is seen): only their dates are
+  used, the rows are neither listed nor notified. The window is per pairing. The call log keeps its rule (the window
+  only with an empty cursor, which is the recent-calls read above; none after "Load older calls"). "Load older messages"
+  is an explicit fetch of one id range just below the oldest gateway id the iPhone holds (`fetch_ids` one range, no
+  cursor, `min_timestamp_ms` 0, `page_size` at most 50), one page per tap; with no SMS held, the first range ends at the
+  notice mark once the fetch above the mark has found nothing there; at the cursor sync's session cap a tap also lets
+  that sync go on, and the tap is offered there whatever is older; a range that comes back empty is followed in the
+  same tap by one 8 times wider just below it, at most 5 times, the last down to id 1. The gateway reads a fetched
+  range upwards from its first id, so a range wider than the page brings its lowest rows with `has_more`; the iPhone
+  asks the rest of that range first at the next tap (also after `CURSOR_INVALID`), and does not list a late answer of
+  an earlier range that came with `has_more`. These pages are history: they never notify and never move the cursor,
+  the notice mark or its floor; a row above the mark dated at or after the floor is not listed from them (the sync
+  above the mark lists it, and notifies it if it is a lost message).
 
 ### 5.4 SMS (spec §17)
 - `sms_send`: an explicitly selected SIM (`sim_ref`), a destination, the body, and whether a delivery report

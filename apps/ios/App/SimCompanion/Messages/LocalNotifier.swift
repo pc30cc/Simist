@@ -35,6 +35,11 @@ final class LocalNotifier {
             content.body = MessageText.preview(MessageText.plain(body), maxCharacters: 160)
             content.threadIdentifier = "messages"
             content.sound = .default
+        case .messageSummary(let count, _):
+            // More messages recovered by one sync than get a notice each: a count only.
+            content.body = String(localized: "messages.notification.more \(count)")
+            content.threadIdentifier = "messages"
+            content.sound = .default
         case .missedCall:
             content.body = String(localized: "calls.notification.missed")
             content.threadIdentifier = "missed-calls"
@@ -43,6 +48,7 @@ final class LocalNotifier {
         let kind: String
         switch notice {
         case .message: kind = "sms"
+        case .messageSummary: kind = "sms_summary"
         case .missedCall: kind = "missed_call"
         }
         center.add(request) { [weak self] error in

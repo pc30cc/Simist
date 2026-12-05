@@ -115,6 +115,10 @@
 "messages.not_connected" = "به گوشی اندروید جفت‌شده وصل نیست. پیام‌های نمایش‌داده‌شده پیش‌تر در همین اجرای برنامه دریافت شده‌اند.";
 "messages.empty" = "هنوز پیامی نیست. پیام‌ها پس از فرستاده شدن از گوشی اندروید از راه پیوند امن نمایش داده می‌شوند.";
 "messages.more" = "بارگیری پیام‌های قدیمی‌تر";
+"messages.more.loading" = "در حال بارگیری پیام‌های قدیمی‌تر…";
+"messages.more.none" = "پیام قدیمی‌تری در گوشی اندروید نیست";
+"messages.more.unknown" = "پیام‌های قدیمی‌تر را پس از پایان همگام‌سازی می‌توان بارگیری کرد";
+"messages.more.full" = "فهرست به اندازهٔ بیشینهٔ خود پیام دارد";
 "messages.new" = "پیام تازه";
 "messages.to" = "به (شماره)";
 "messages.send" = "ارسال";
@@ -123,6 +127,8 @@
 "messages.unread %lld" = "%lld خوانده‌نشده";
 "messages.cannot_reply" = "به این فرستنده نمی‌توان پاسخ داد.";
 "messages.notification.unknown_sender" = "فرستندهٔ ناشناس";
+"messages.notification.more_title" = "پیام‌های تازه";
+"messages.notification.more %lld" = "%lld پیام تازهٔ دیگر";
 "messages.status.sending" = "در حال فرستادن به گوشی اندروید";
 "messages.status.accepted" = "پذیرفته‌شده در گوشی اندروید";
 "messages.status.submitted" = "به شبکه سپرده شد";
