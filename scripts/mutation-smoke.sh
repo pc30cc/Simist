@@ -329,8 +329,8 @@ MUTATIONS=(
   "SP4|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral { lookAgain() }||swift_suite"
   "KP5|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning -> peerFoundInBackoff()|machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning && false -> peerFoundInBackoff()|kotlin_suite"
   "SP5|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|} else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning {|} else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning && false {|swift_suite"
-  "KP6|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|// Nothing is left pending once the link stops: a pending connect, or a peer the back-off's scan holds for the|connectOpen = false|kotlin_suite"
-  "SP6|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|// Nothing is left pending once the link stops: a pending connect, or a peer the back-off's scan holds for the|connectOpen = false|swift_suite"
+  "KP6|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|// Nothing is left pending once the link stops: a pending connect (also one with a start delay) is cancelled|connectOpen = false|kotlin_suite"
+  "SP6|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|// Nothing is left pending once the link stops: a pending connect (also one with a start delay) is cancelled|connectOpen = false|swift_suite"
   "SP7|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connecting: return sessionWillRun ? .keepPendingConnect : .cancelPendingConnect|case .connecting: return .dropConnection|swift_suite"
   "SP8|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connectPending: return samePeripheral ? .keep : .replacePendingConnect|case .connectPending: return .keep|swift_suite"
   # Review of ws-g/ios-connect-pending: connects to a peer that keeps failing them are not paced (after a failed
@@ -338,7 +338,7 @@ MUTATIONS=(
   # stays pending is never re-issued (by its timer, or when the app comes to the front); the peripheral takes the
   # central's link-up path; a Bluetooth reset leaves a held gateway or pending connect; the session's transport
   # connects without the driver's ask, or never to the gateway it holds; a restored pending connect is kept with no
-  # session; a restored scan is stopped while a transport scans.
+  # session (SP23, added in round 2); a restored scan is stopped while a transport scans.
   "KP7|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (failedAfterFound == 0) {|if (true) {|kotlin_suite"
   "SP9|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if failedAfterFound == 0 {|if true {|swift_suite"
   "KP8|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|failedAfterFound++ // CONNECTING and later|Unit // CONNECTING and later|kotlin_suite"
@@ -357,6 +357,16 @@ MUTATIONS=(
   "SP17|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .looking: return connectAsked ? .connect : .holdForConnect|case .looking: return .connect|swift_suite"
   "SP18|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public static func connectsOnOpen(at stage: Stage?) -> Bool { stage == .found }|public static func connectsOnOpen(at stage: Stage?) -> Bool { false }|swift_suite"
   "SP19|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|return transportScanning|return false|swift_suite"
+  # Review round 2: a discovery during a paced back-off connects without its start delay (no pacing), or is held with
+  # no connect (nothing left that can wake a suspended app, the B9 symptom again), or the back-off's end is not
+  # recorded (start delay 0); the no-session case of a restored pending connect (its own entry, finding 8).
+  "KP14|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|attemptFoundPeer(rest)|attemptFoundPeer()|kotlin_suite"
+  "SP20|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|attemptFoundPeer(startDelayMs: rest)|attemptFoundPeer()|swift_suite"
+  "KP15|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        attemptFoundPeer(rest)|        Unit|kotlin_suite"
+  "SP21|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        attemptFoundPeer(startDelayMs: rest)||swift_suite"
+  "KP16|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|backoffEndsMs = clock.nowMs() + delay|backoffEndsMs = clock.nowMs()|kotlin_suite"
+  "SP22|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|backoffEndsMs = clock.nowMs() + delay|backoffEndsMs = clock.nowMs()|swift_suite"
+  "SP23|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connecting: return sessionWillRun ? .keepPendingConnect : .cancelPendingConnect|case .connecting: return .keepPendingConnect|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
