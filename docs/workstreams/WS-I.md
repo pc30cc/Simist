@@ -389,8 +389,8 @@ the notices of a fetch that ends there), `PhoneNotice.messageSummary`, `clear()`
 kind=sms_summary`), `Link/LinkSessionModel.swift` (clear at a pairing commit and for the debug unpair argument),
 `en.lproj`/`fa.lproj` (`messages.notification.more_title`, `messages.notification.more %lld`), tests
 `Tests/SimCompanionPhoneTests/RecoveredNoticeTests.swift` (suites `RecoveredNoticeTests`, `GatewayPagingNoticeTests`
-with a fake gateway that pages exactly as `CommandRouter.onSync` today or, optionally, as the fixed gateway of
-`ws-t/sync-window-in-query` 2fe5060, `SmsNoticeMarkFileTests`) and two in `CommandClientTests.swift`, mutation entries
+with a fake gateway that pages as `CommandRouter.onSync` does, each test naming the gateway it models: as built before
+merge 6c3e2c2 or as on main since, §8.10; `SmsNoticeMarkFileTests`) and two in `CommandClientTests.swift`, mutation entries
 SN1–SN24, MESSAGES.md §5.3 (companion behaviour), ADR-0009 decision 6 (amendment).
 
 ### 8.4 Commands and results (this container; real outputs)
@@ -516,3 +516,36 @@ both as today (window applied after the row limit) and as fixed on `ws-t/sync-wi
 | F6 (minor) | MESSAGES.md §5.3 still promised the gap "in its first session, also after a low first mark" without the 10-page limit, although §8.8 F6 said it had been changed | **Confirmed** (the sentence had not been changed) | MESSAGES.md now says: in its first session when the gap is within 10 pages of the mark (after the search, if the mark was low); a larger gap goes on in later sessions; also "at most 10 pages per session", the floor rule of F1, that the search page and probe rows are not listed, that a `CURSOR_INVALID` does not renew the allowance, and that a fetch that can ask nothing more posts at its end |
 | F7 (minor) | `forgetMark()` (SMS `CURSOR_INVALID`) reset the session's gap pages and probes counts: a second full allowance in the same session (24 requests in one session instead of at most 10 pages and 64 probes) | **Confirmed** | The new gap state keeps the session's `pages` and `probes`; its requests, search and end are dropped as before. Test `aCursorInvalidDoesNotRenewTheSessionsGapAllowance`. Mutation SN23 |
 | F8 (minor) | A gap page was listed before deciding to search, so the first gap page after a low mark listed up to 50 of the phone's oldest SMS outside the 90-day window, also on the fixed gateway (a phone with no SMS in 90 days showed 50 old ones after pairing) | **Confirmed** | The gap page that starts the search lists only its rows at or after the floor (none with ordered dates), like probe rows; the cursor sync lists the history in its window. Tests `aFixedGatewayWithNoSmsInTheWindowListsNothing`; `anEmptyWindowedFirstPageDoesNotOpenTheHistoryToNotices` now expects an empty list (was 50 rows). Mutation SN21 |
+
+### 8.10 Merge of main 63e54b9 (2026-12-05)
+`git merge --no-ff main` (merge 5917213). Main brought the gateway's sync window inside the provider query (merge
+6c3e2c2, WS-C §4b/§4c: `has_more` and `next_cursor` count only rows inside the window, a page with none leaves the
+cursor, `fetch_ids` exactly the requested ids, not windowed, each range cut to itself), the gateway's Bluetooth off/on
+recovery, the background run tooling and the unpair confirmation. One textual conflict: the `MUTATIONS` array of
+`scripts/mutation-smoke.sh` (both sides appended after PB1), resolved as the union (SN1–SN24, then KB8–KB20, KS1–KS21,
+PB2–PB14: 204 entries, every id unique, every target text once in its file; the baseline keeps `report_suite`,
+`link_suite` and `reader_suite`). MESSAGES.md §5.3, ADR-0009 and the en/fa strings merged without overlap; §5.3's
+companion paragraph and §8.1/§8.5 here no longer call the window defect today's gateway.
+
+- **Both gateways stay covered**: an Android phone not rebuilt since 6c3e2c2 still pages as before. `FakeGateway` has no
+  default model any more: every test states `windowInQuery` (false: before 6c3e2c2; true: main since, now also cutting
+  each fetched range to itself as b197bef does). Tests that page from it and hold for both now run against both (the
+  gap request asked again, the `CURSOR_INVALID` allowance, a process that ends before posting, a truncated first page,
+  a search cut short, probe rows after the floor, the relaunch gap, a wrong clock reading, a probe row above 2^63 − 1,
+  a large recovery; with `aLowMarkIsRaisedToTheFloorWithoutWalkingTheHistory`, `aClockBehindThePairingNeverOpensTheHistory`
+  and `idsNearTheSigned64BitMaximum` already so). `anEmptyWindowedFirstPageDoesNotOpenTheHistoryToNotices` stays on the
+  old gateway only (the fixed one lists that history's in-window rows); its fixed-gateway counterparts are
+  `aFixedGatewayWithNoSmsInTheWindowListsNothing` and the new
+  `withNoSmsInTheWindowALostMessageIsNotifiedInTheNextSession`.
+- **Not changed here (WS-C §4b's iPhone follow-ups, still open):** (a) when every SMS on the gateway is older than the
+  window, the first windowed page is empty with cursor 0, `CommandClient` stores it and `PhoneCenter.syncIfDue` sends
+  the window only without a stored cursor, so each later sync of that process walks the pre-window history from id 1
+  (20 pages per session); (b) "Load older" sends `min_timestamp_ms` 0 with the stored cursor and reads only rows above
+  it. For notices (a) costs no delay: that walk is history (at or below the mark the gap fetch's search raised, older
+  than the floor), so it is silent, and a message whose event is lost is brought and notified by the next session's
+  gap fetch, first in each round, not after the walk (`withNoSmsInTheWindowALostMessageIsNotifiedInTheNextSession`: on
+  the fixed gateway with 3 000 old rows; with the gap fetch disabled, the SN9 mutation, it is notified only sessions
+  later when the walk reaches it, and the test fails). The list still shows the walk's old rows and their cost in BLE
+  traffic.
+- **Status:** host-tested only, as §8; the App code (now also `LinkSessionView`'s unpair confirmation from main) is not
+  built here. Nothing is DEVICE_VERIFIED.

@@ -232,9 +232,10 @@ public final class ConversationStore {
     /// history and older than the floor, whatever its id, so the rest of that sync (later pages, later sessions, a
     /// relaunched process) stays silent, while a message that arrives meanwhile and whose event is lost is recovered.
     /// The id mark can be far below history the iPhone never received (the gateway's windowed first page holds the
-    /// oldest rows of the window, or none: today it applies the window after its row limit); the gap fetch finds the
-    /// floor's first row instead of walking that history (`Locate`). Once a mark exists, a page's messages may be
-    /// recovered (`recover`) and the mark moves to the page's highest id.
+    /// oldest rows of the window, or none; a gateway built before merge 6c3e2c2 applied the window after its row limit
+    /// and could also end the sync early); the gap fetch finds the floor's first row instead of walking that history
+    /// (`Locate`). Once a mark exists, a page's messages may be recovered (`recover`) and the mark moves to the page's
+    /// highest id.
     private func syncPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
         var m = mark
         let highest = p.messages.map(\.id).max() ?? 0
