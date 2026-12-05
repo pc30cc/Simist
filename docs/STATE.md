@@ -212,8 +212,10 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      decides the iPhone's background link (`bluetooth-central`, one restorable manager owned by an app-level service, no
      idle-silence rule, bounded exchanges, debug synthetic events) and the gateway's start after boot (BOOT_COMPLETED,
      after the first unlock only; nothing before it, the trust record stays in credential-encrypted storage); WS-B codes
-     it. Open: AccessorySetupKit (TN3115 note 5: from iOS 26 only its apps are relaunched after a restart) needs proof
-     with this gateway before any proposal.
+     it. Open: AccessorySetupKit needs proof with this gateway before any proposal (research record
+     `docs/lab/ASK-1-…`: on TN3115 a relaunch after a restart does not need it, note 4; note 5 concerns force quit and
+     the Control Center toggle; it would switch the whole app to ASK-only CoreBluetooth, and iOS cannot follow an
+     unbonded rotating address; corrected 2026-12-05, an earlier line here said a restart needed it).
    - C01/C02 real SIM tests with the owner (procedures prepared before the SIM arrives). New 2026-12-05: SIM-CONTROL-0,
      a no-SIM pre-flight of the same command path on the phones (refusals at the SIM step only; scripts host-checked, TR
      #168–#169; not run). Call audio: each leg with its proof and blockers in `docs/lab/CALL-AUDIO-1-…` (the technical

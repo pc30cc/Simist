@@ -97,16 +97,27 @@
 
 ## Not decided here (needs proof first)
 - **AccessorySetupKit.** TN3115 (rev. 2025-09-15) note 5: "Starting in iOS 26 and iPadOS 26, only apps that use
-  AccessorySetupKit to setup Bluetooth accessories will be relaunched" (attached to the force-quit, Control Center,
-  Airplane Mode and restart rows). The test iPhone runs iOS 27, so a relaunch after a restart may need it. Before any
-  proposal: show on these phones that the system picker finds this Android gateway (service UUID descriptor while its
-  address rotates), what the user sees next to the QR pairing, and what the relaunch rules then are.
+  AccessorySetupKit to setup Bluetooth accessories will be relaunched". **Corrected 2026-12-05:** an earlier version of
+  this paragraph attached note 5 to the restart row too. The live technote (re-fetched) attaches it to "App Force Quit
+  by the user: No (see note 5)" and "Control Center Bluetooth button toggled: Yes (see note 5)", and to Airplane Mode
+  only through note 3; "Device restarted" reads "Yes (see note 4)" (relaunch after the first unlock). So, on the
+  documentation, ASK is not needed for a relaunch after a restart; it concerns a force quit (apps gain a relaunch with
+  ASK) and, as written, the Control Center toggle. Research record: `docs/lab/ASK-1-accessorysetupkit-feasibility.md`.
+  Its findings that matter before any proposal: declaring ASK in the Info.plist switches the whole app's CoreBluetooth
+  to ASK-only (Apple staff: "mutually exclusive" with plain discovery), so it cannot be tried next to the QR flow in
+  the same build; an unbonded peripheral with a rotating address (the Android default, not selectable by an app)
+  cannot be tracked by iOS across rotations (Apple staff), so ASK may lose this gateway after its first rotation; the
+  experiment needs a separate debug probe app. Not proposed.
+- **Identifier churn (iOS 27).** Apple DTS: a non-bonded peripheral's `CBPeer.identifier` can change, also after a
+  reboot or update (ASK-1 F9). Decisions 3 and 5 therefore never rely on a stored identifier: a restored peripheral is
+  only tried once, next to the service-filtered scan, which is the pending event TN3115 needs for a relaunch.
 - A Live Activity (iOS 26: background privileges like the foreground while one runs) is not used: it would be activity
   unrelated to what the user asked for.
 
 ## Test plan (each state on its own; synthetic events; no SMS or call)
 States: app in the background (screen on); locked; gateway out of range and back; Bluetooth off/on on the iPhone (from
-Settings and from Control Center); app ended by the system (memory); force quit; iPhone restart; gateway restart.
+Settings: TN3115 "No", note 2; and from Control Center: "Yes (see note 5)", for a non-ASK app on iOS 26+ to be
+measured); app ended by the system (memory); force quit; iPhone restart; gateway restart.
 Per state: BLE state, authentication (RECONNECT, epoch), whether a synthetic event sent after a silence (1, 5, 15 min)
 arrives, whether its notification shows, and the delay from the gateway's send to the notification. A short run
 first; then a longer run on battery with no debugger attached. A state not run is listed as not run.
