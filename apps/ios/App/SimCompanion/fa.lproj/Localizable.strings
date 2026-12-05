@@ -48,6 +48,10 @@
 "pairing.waiting" = "در حال اتصال به گوشی اندروید…";
 "pairing.cancel" = "لغو";
 "pairing.unpair" = "لغو جفت‌سازی";
+"pairing.unpair.title" = "جفت‌سازی با گوشی اندروید لغو شود؟";
+"pairing.unpair.body" = "این آیفون گوشی اندروید را فراموش می‌کند و اتصال را همین حالا می‌بندد. پیام‌ها، مخاطبان و تماس‌های گوشی اندروید که روی این آیفون نگه داشته شده‌اند پاک می‌شوند. برای جفت‌سازی دوباره، یک کد جفت‌سازی تازه را از گوشی اندروید اسکن کنید.";
+"pairing.unpair.confirm" = "لغو جفت‌سازی";
+"pairing.unpair.keep" = "جفت‌سازی بماند";
 "pairing.seconds_left %lld" = "%lld ثانیه مانده";
 
 /* WS-C command development screen */

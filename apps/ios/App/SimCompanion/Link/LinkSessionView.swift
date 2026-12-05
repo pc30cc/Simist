@@ -110,7 +110,7 @@ struct LinkSessionView: View {
 }
 
 /// Pairing with the Android phone (ADR-0007 rev 2, development UI): scan its QR; the phones pair as soon as the secure
-/// session has checked both keys (no code to compare); unpair.
+/// session has checked both keys (no code to compare); unpair, after a confirmation (`UnpairButton`).
 private struct PairingSection: View {
     let pairing: CompanionPairing?
     let scan: () -> Void
@@ -127,7 +127,7 @@ private struct PairingSection: View {
                 Countdown(deadline: pairing?.deadline)
                 Button("pairing.cancel", action: cancel)
             case .paired:
-                Button("pairing.unpair", role: .destructive, action: unpair)
+                UnpairButton(unpair: unpair)
             default:
                 Button("pairing.scan", action: scan)
             }
@@ -135,6 +135,25 @@ private struct PairingSection: View {
                 Text(verbatim: problem).font(.footnote)
             }
         }
+    }
+}
+
+/// Unpair asks first: the button sits right below Start/Stop, which test runs ask the owner to tap, and a mis-tap would
+/// lose the pairing (the Android phone must then show a new QR for this iPhone to scan). Only the dialog's destructive
+/// button unpairs; Keep pairing, or closing the dialog, changes nothing. The flag lives in this view, so it goes when
+/// the pairing leaves PAIRED. The debug launch argument `-sc_pairing_unpair` (LinkSessionModel) does not come here.
+private struct UnpairButton: View {
+    let unpair: () -> Void
+    @State private var confirming = false
+
+    var body: some View {
+        Button("pairing.unpair", role: .destructive) { confirming = true }
+            .confirmationDialog("pairing.unpair.title", isPresented: $confirming, titleVisibility: .visible) {
+                Button("pairing.unpair.confirm", role: .destructive, action: unpair)
+                Button("pairing.unpair.keep", role: .cancel) {}
+            } message: {
+                Text("pairing.unpair.body")
+            }
     }
 }
 
