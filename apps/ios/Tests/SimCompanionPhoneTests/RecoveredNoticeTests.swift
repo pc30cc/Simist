@@ -1437,6 +1437,63 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(next.sent.count == before + 1 && ranges(resent.syncRequest) == ranges(dropped.syncRequest))
     }
 
+    @Test func unansweredRequestsAreBoundedPerSession() throws {
+        // A gateway that does not answer: each tap times out and the next tap asks again, until `maxOlderUnanswered`
+        // requests of the session wait for an answer; then a tap asks nothing until one is answered (or the session ends).
+        let gateway = FakeGateway(windowInQuery: true)
+        let held = (UInt64(1_000)...1_049).map { sms($0, read: true) }
+        gateway.add(held)
+        let run = AppRun(marks: MemorySmsNoticeMarkStore(), now: floor0)
+        run.connect()
+        #expect(run.syncPage(held).isEmpty)
+        var waiting: [SCv1_Envelope] = []
+        for _ in 0..<ConversationStore.maxOlderUnanswered {
+            let before = run.sent.count
+            #expect(run.store.loadOlder(client: run.client) == .loading)
+            #expect(run.sent.count == before + 1)
+            waiting.append(try #require(run.sent.last))
+            run.clock.now += ConversationStore.gapFetchTimeoutMs
+            run.store.fetchOlderIfDue(client: run.client) // the tap ends
+        }
+        #expect(waiting.allSatisfy { ranges($0.syncRequest) == [[950, 999]] })
+        let before = run.sent.count
+        #expect(run.store.olderMessages(client: run.client) == .loading)
+        #expect(run.store.loadOlder(client: run.client) == .loading)
+        run.store.fetchOlderIfDue(client: run.client)
+        #expect(run.sent.count == before)
+        // One answer (empty: nothing below 1000 on this gateway) frees a slot; the next tap asks just below that range.
+        #expect(run.deliver(gateway.answer(waiting[0])).isEmpty)
+        #expect(run.store.olderMessages(client: run.client) == .available)
+        run.store.loadOlder(client: run.client)
+        #expect(run.sent.count == before + 1)
+        let next = try #require(run.sent.last)
+        #expect(ranges(next.syncRequest) == [[900, 949]])
+    }
+
+    @Test func aRefusedRequestEndsItsTapAndTeachesNothing() throws {
+        // The gateway answers a "Load older" request with an ErrorReport: the tap ends at once, nothing is learnt about
+        // the ids below, and the next tap asks the same range again.
+        let run = AppRun(marks: MemorySmsNoticeMarkStore(), now: floor0)
+        run.connect()
+        #expect(run.syncPage((UInt64(101)...150).map { sms($0, read: true) }).isEmpty)
+        run.store.loadOlder(client: run.client)
+        let refused = try #require(run.sent.last)
+        #expect(ranges(refused.syncRequest) == [[51, 100]])
+        #expect(run.store.olderMessages(client: run.client) == .loading)
+        var r = SCv1_ErrorReport()
+        r.code = .storeUnavailable
+        r.category = .command
+        #expect(run.deliver(correlation: refused.messageID) { $0.error = r }.isEmpty)
+        #expect(run.store.olderMessages(client: run.client) == .available)
+        let before = run.sent.count
+        run.store.fetchOlderIfDue(client: run.client)
+        #expect(run.sent.count == before) // the tap is over: nothing wider is asked
+        run.store.loadOlder(client: run.client)
+        let again = try #require(run.sent.last)
+        #expect(again.messageID != refused.messageID)
+        #expect(ranges(again.syncRequest) == [[51, 100]])
+    }
+
     @Test func aFullListAsksNoOlderRow() throws {
         // The list keeps `maxMessages` at most (the oldest dropped first): an older row would be dropped again at once.
         let run = AppRun(marks: MemorySmsNoticeMarkStore(), now: floor0)

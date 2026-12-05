@@ -151,7 +151,7 @@ public final class ConversationStore {
     public static let maxOlderWidenings = 5
     /// "Load older" requests of one session left unanswered (timed out) at most; then a tap waits for their answers or
     /// the next session. A "Load older" request without an answer after `gapFetchTimeoutMs` ends its tap.
-    static let maxOlderUnanswered = 4
+    public static let maxOlderUnanswered = 4
 
     private let noticeMarks: SmsNoticeMarkStore
     private let nowMs: () -> UInt64
@@ -512,7 +512,7 @@ public final class ConversationStore {
     /// What "Load older messages" can do now, for the list's last row. Read-only.
     public func olderMessages(client: CommandClient) -> OlderMessages {
         let live = older.session == client.sessionNumber
-        if live, older.requests.count >= Self.maxOlderUnanswered { return .loading } // waits for their answers
+        if live, !olderSlotFree { return .loading } // waits for their answers
         if live, older.asked != nil, !olderTimedOut { return .loading }
         switch olderStep(pageSize: max(1, min(Self.olderPageSize, Self.maxMessages - messages.count))) {
         case .unknown: return .unknownOldest
@@ -532,7 +532,7 @@ public final class ConversationStore {
     @discardableResult
     public func loadOlder(client: CommandClient) -> OlderMessages {
         renewOlderSession(client)
-        if client.connected, older.requests.count < Self.maxOlderUnanswered, older.asked == nil || olderTimedOut {
+        if client.connected, olderSlotFree, older.asked == nil || olderTimedOut {
             older.wanted = true
             older.empties = 0
             sendOlder(client)
@@ -555,7 +555,7 @@ public final class ConversationStore {
 
     private func sendOlder(_ client: CommandClient) {
         let size = min(Self.olderPageSize, Self.maxMessages - messages.count)
-        guard size > 0, older.requests.count < Self.maxOlderUnanswered,
+        guard size > 0, olderSlotFree,
               case .ask(let range) = olderStep(pageSize: size),
               let id = client.requestFetch(.sms, ranges: [range], pageSize: UInt32(size)) else {
             older.asked = nil
@@ -579,7 +579,6 @@ public final class ConversationStore {
     /// already asked, whichever is lower, [pageSize] ids wide, wider after empty answers (the last one down to id 1).
     private func olderStep(pageSize: Int) -> OlderStep {
         if let rest = older.pending { return .ask(rest) }
-        if older.exhausted { return .nothing }
         guard let oldest = messages.keys.min() else { return .unknown }
         let top = min(oldest, older.below ?? oldest)
         guard top > 1 else { return .nothing }
@@ -599,7 +598,7 @@ public final class ConversationStore {
     private func olderPage(_ p: SCv1_SmsPage, range: ClosedRange<UInt64>) -> [PhoneNotice] {
         let rows = p.messages.filter { range.contains($0.id) }
         let m = mark
-        list(rows.filter { r in m.syncedThrough.map { r.id <= $0 || r.timestampMs < m.floorMs } ?? true })
+        list(rows.filter { !Self.leftForTheSync($0, mark: m) })
         guard range == older.asked else { return [] } // another answer for the same range came first: listed only
         older.asked = nil
         if p.hasMore_p {
@@ -612,21 +611,28 @@ public final class ConversationStore {
         }
         older.pending = nil
         older.below = min(older.below ?? range.lowerBound, range.lowerBound)
-        if !rows.isEmpty || !older.wanted {
-            olderTapEnded() // one page per tap
-        } else if range.lowerBound <= 1 {
-            older.exhausted = true
-            olderTapEnded()
-        } else {
+        if rows.isEmpty, older.wanted, range.lowerBound > 1 {
             older.empties += 1 // `fetchOlderIfDue` asks the wider range below it
+        } else {
+            olderTapEnded() // one page per tap; after an empty range down to id 1, `below` is 1: nothing older
         }
         return []
+    }
+
+    /// A row above the mark dated at or after the floor: it may be a message whose event was lost. A page that never
+    /// notifies ("Load older") does not list it; the gap fetch or the cursor sync lists it and notifies it if it is new.
+    private static func leftForTheSync(_ r: SCv1_SmsMessage, mark m: SmsNoticeMark) -> Bool {
+        guard let through = m.syncedThrough else { return false }
+        return r.id > through && r.timestampMs >= m.floorMs
     }
 
     private func olderTapEnded() {
         older.wanted = false
         older.empties = 0
     }
+
+    /// Fewer than `maxOlderUnanswered` of this session's "Load older" requests are waiting for an answer.
+    private var olderSlotFree: Bool { older.requests.count < Self.maxOlderUnanswered }
 
     /// The request sent last has had no answer for `gapFetchTimeoutMs` (or the wall clock was set back since).
     private var olderTimedOut: Bool {
@@ -664,10 +670,8 @@ public final class ConversationStore {
         // SMS sync's `CURSOR_INVALID`, with the mark).
         /// The rest of a range the gateway cut short (`has_more`): asked first.
         var pending: ClosedRange<UInt64>?
-        /// Every row from here up to the oldest one held then has been sent.
+        /// Every row from here up to the oldest one held then has been sent (1: nothing older).
         var below: UInt64?
-        /// No row below `below`.
-        var exhausted = false
     }
 
     // MARK: Event notices and the stored mark
