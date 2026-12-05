@@ -73,8 +73,8 @@ SETUP=(
   B8 "On the iPhone: open the app, wait for READY, then force quit it (app switcher, swipe it up). Lock the iPhone."
   B9 "Restart the iPhone (side + volume, slide to power off, then on). Do NOT unlock it yet and do not open the app. Press Enter as soon as the iPhone shows its lock screen after the boot; the script then counts ${UNLOCK_AFTER} s and asks you for the first unlock."
   B10 "Nothing on the iPhone (leave it locked, app in the background). Do NOT open the gateway app at any point in this state. The script reboots the GATEWAY over adb after you press Enter (only the gateway)."
-  B11 "On the iPhone: open the app on the session tab, wait for READY, then tap Stop on that tab (the iPhone's session ends: nothing on the iPhone connects or scans; its Bluetooth stays on). Keep the app on screen (if Auto-Lock locks the iPhone later, leave it). Wait about 15 s. Then turn the GATEWAY's Bluetooth off in its quick settings, wait about 10 s, and turn it on again. Do not tap Start on the iPhone yet."
-  B12 "On the iPhone: open the app on the session tab, wait for READY and keep the app on screen for the whole state. On the GATEWAY: turn its Bluetooth off in its quick settings; then, with Bluetooth still off, open the gateway app's link test tab and tap Stop; then turn its Bluetooth on again. Do not tap any Start button on either phone."
+  B11 "On the iPhone: open the app on the session tab, wait for READY, then tap Stop on that tab (next to Start; do NOT tap Unpair in the Pairing section below them: it unpairs at once). The iPhone's session ends: nothing on the iPhone connects or scans; its Bluetooth stays on. Keep the app on screen (if Auto-Lock locks the iPhone later, leave it). Wait about 15 s. Then turn the GATEWAY's Bluetooth off in its quick settings, wait about 10 s, and turn it on again. Do not tap Start on the iPhone yet."
+  B12 "On the iPhone: open the app on the session tab, wait for READY and keep the app on screen for the whole state. On the GATEWAY: turn its Bluetooth off in its quick settings; then, with Bluetooth still off, open the gateway app's link test tab and tap Stop (in the row with the two Start buttons; do NOT tap Unpair in the Pairing card below that row: it unpairs at once, with no question); then turn its Bluetooth on again. Do not tap any Start button on either phone."
   B13 "Carry the GATEWAY out of range (about 30 m or behind walls; unplug its USB cable if needed) and leave it there, its Bluetooth on and its app as it is. Back at the iPhone: restart it (side + volume, slide to power off, then on). Do NOT unlock it yet and do not open the app. Press Enter as soon as the iPhone shows its lock screen after the boot; the script then counts ${UNLOCK_AFTER} s, asks you for the first unlock, and then asks you to bring the gateway back."
 )
 RESTORE=(
@@ -89,8 +89,8 @@ RESTORE=(
   B8 "Open the app from the home screen (a person's launch), wait for READY."
   B9 "Unlock the iPhone, open the app from the home screen (a person's launch) and wait for READY."
   B10 "Wait about 60 s more; now you may open the gateway app to look."
-  B11 "On the iPhone (unlock it if Auto-Lock locked it): tap Start on the session tab and wait for READY; keep the app on screen."
-  B12 "In the gateway app's link test tab tap 'Start LK1 session' (NOT 'Start': that one is the unauthenticated LT1 echo test), then wait about 60 s with the iPhone app still on screen."
+  B11 "On the iPhone (unlock it if Auto-Lock locked it): tap Start on the session tab (not Unpair) and wait for READY; keep the app on screen."
+  B12 "In the gateway app's link test tab tap 'Start LK1 session' (NOT 'Start': that one is the unauthenticated LT1 echo test; and NOT Unpair in the Pairing card below that row), then wait about 60 s with the iPhone app still on screen."
   B13 "Unlock the iPhone, open the app from the home screen (a person's launch) and wait for READY."
 )
 EXPECT=(
