@@ -293,6 +293,21 @@ minor (a 1.0 sender never sets the fields).
   session): the newest 3 each, one summary for the others. The mark (ids and times, no content) is kept in an app file
   excluded from backups; it is deleted on unpair and at a new pairing. The iPhone's cursors stay in memory with its
   message store.
+- **Companion behaviour: events for SMS received before the session** (iPhone, PRIVACY_DATA_MAP RG18; no wire change,
+  no gateway change; host-tested only). When a session becomes active the gateway sends, as `sms_event` RECEIVED,
+  every SMS its observer has not reported yet, which can include those received while no authorized session ran (a
+  long time out of range, or before a new pairing). The iPhone notes, per authenticated session, its own clock when it
+  first sees the session (the *session start*). A RECEIVED event for an unread inbox message dated before max(session
+  start − 2 minutes, pairing time) is backlog; the pairing time is the notice mark's time floor, or the session start
+  when there is no mark or its floor is later (the pairing's first session). A backlog event lists the message but
+  does not notify it. The next page of the explicit fetch above the mark or of the cursor sync that brings the message
+  treats it as not yet known to the iPhone, so it is notified as the message of a lost event would be (above the mark,
+  unread, not older than the floor; the newest 3 each and one summary per sync or fetch, posted at its end), and never
+  twice (the mark then covers it). A message dated at or after that bound is notified from its event at once, also
+  during or after a backlog burst. So the first session of a new pairing notifies none of the gateway's backlog, and a
+  long absence gives at most 3 notices and one summary per recovery for messages received since the pairing. The 2
+  minutes cover clock skew between the phones and the time from receipt to the session (a background relaunch, the
+  handshake).
 - **Companion behaviour: the 90-day window and older messages** (iPhone, WS-I §8.11–§8.14; no wire change, no
   gateway change; host-tested only). The iPhone sends `min_timestamp_ms` (its clock − 90 days) with each SMS cursor
   request until a page of that sync has brought at least one row since its cursor was last empty (first sync, relaunch,
