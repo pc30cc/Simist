@@ -27,7 +27,8 @@
 #     range across the restart and brought back after the first unlock;
 #   - a state may be given more than once (--states B9,B9,B9): each run of it is its own occurrence in the report;
 #   - writes time-stamped lines to lk1-bg-$STAMP.log next to the capture logs ("Bn setup <state>" when the SETUP step is
-#     shown, "Bn start <state>", "Bn trigger after Ns silence rc=R", "Bn owner: …", "Bn restore done", "Bn trigger
+#     shown, "Bn start <state>", "Bn trigger after Ns silence rc=R", "Bn owner: …", "Bn restore step shown" when the
+#     RESTORE step is shown (the time the owner is told to open the app in B9/B13), "Bn restore done", "Bn trigger
 #     after restore rc=R", "Bn owner (after restore): …", for B9/B13 "Bn iPhone lock screen after boot (owner)" and "Bn
 #     iPhone first unlock (owner)", for B13 "Bn gateway back in range (owner)", "Bn end"); lk1-background-report.py
 #     LOG_DIR STAMP cuts the run by these lines;
@@ -250,6 +251,7 @@ for b in $ORDER; do
     sleep 15
     ask $b "Did a 'Test event' notification show on the iPhone within 15 s?"
   done
+  act "$b restore step shown"
   if owner "   RESTORE: ${RESTORE[$b]}" $b; then
     act "$b restore done"
     if (( RESTORE_TRIGGER )); then

@@ -57,7 +57,14 @@ Bluetooth stack, like event arrival); a stopped gateway that comes back by itsel
 B9, B13 (iPhone restart; B13 with the gateway out of range until after the first unlock): iphone_restart gives the
 owner's lock-screen and first-unlock times (Mac clock; the run counts 120 s between them), B13's "gateway back", and the
 iPhone's first process start, first authenticated READY (with the app place then: background means iOS relaunched it,
-front means a person opened it) and first received event (iPhone clock), each relative to those steps.
+front means a person opened it; the last "LK1 process start", "LK1 app front|background" or DIAG1 "trigger=app-active"
+line before it, the DIAG1 line being logged each time the app becomes active, also when no "LK1 app front" line comes)
+and first received event (iPhone clock), each relative to those steps. The RESTORE step of B9/B13 is where the owner
+opens the app: restore_step_shown is when the run showed it ("Bn restore step shown"; older logs: the last silence
+answer before the restore, the RESTORE prompt came right after it), and ready_before_restore_step /
+first_event_before_restore_step say whether the READY and the first event came before the owner was asked to open the
+app (true: not by the owner's opening; false: at or after it). The place may be null (a capture gap); these two still
+answer.
 
 States are named as the run names them; B7 is a process ended from a debug button (TN3115's crash row), never a system
 memory termination ("ended by the system (memory)" stays NOT RUN unless it happens on its own).
@@ -92,6 +99,8 @@ OWNER_SAW_RESTORE = re.compile(r"^(B\d+) owner \(after restore\): Did a 'Test ev
 LOCK_SCREEN = re.compile(r"^(B\d+) iPhone lock screen after boot \(owner\)")
 FIRST_UNLOCK = re.compile(r"^(B\d+) iPhone first unlock \(owner\)")
 GATEWAY_BACK = re.compile(r"^(B\d+) gateway back in range \(owner\)")
+RESTORE_SHOWN = re.compile(r"^(B\d+) restore step shown$")
+OWNER_ANSWER = re.compile(r"^(B\d+) owner: ")
 STEP_ENDED = re.compile(r"^(B\d+) (.+) skipped by the owner: state ended$")
 
 READY = re.compile(r"^LK1 READY v\S+ send_limit=\d+ B (authenticated|UNAUTHENTICATED) session=(\d+)")
@@ -103,6 +112,8 @@ PROBE_MISS = re.compile(r"^LK1 no Pong within (\d+) ms")
 LATE = re.compile(r"^LK1 .*ran (\d+) ms late: this side was paused")
 APP = re.compile(r"^LK1 app (front|background) ")
 PROCESS = re.compile(r"^LK1 process start: app=(\w+) protected_data=(\w+)")
+# Logged by the iPhone app each time its scene becomes active (on screen), whichever tab is shown.
+APP_ACTIVE = re.compile(r"^DIAG1 facts .* trigger=(?:app-active|active)$")
 BOOT = re.compile(r"^start: after boot(.*)$")
 GW_CENTRAL = re.compile(r"^central (connected|disconnected)")
 SENT = re.compile(r"^(?:LK1 )?SYNTH (?:sent|queued) seq=(\d+) t=(\d+)")
@@ -134,7 +145,8 @@ ADVERTISING = re.compile(r"^advertising service$")
 CLOCK_BASIS = ("raw delay = iPhone syslog time of 'SYNTH recv' - gateway logcat time of 'SYNTH queued' (two device clocks, "
                "network time); baseline-corrected = raw - median raw delay of B0 (app on screen)")
 RESTART_CLOCK_BASIS = ("owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed "
-                       "Enter; process start, READY, event: the iPhone's clock (both on network time)")
+                       "Enter; restore step shown: the Mac's clock when the run showed the RESTORE step; process start, "
+                       "READY, event: the iPhone's clock (both on network time)")
 NOTIFIED = re.compile(r"^LK1 SYNTH notification (posted seq=(\d+) ok=(\w+)|not posted seq=(\d+): (.*))$")
 REFUSED = re.compile(r"^(?:LK1 )?SYNTH (refused|stopped|not sent)(.*)$")
 
@@ -401,10 +413,17 @@ def iphone_restart(sid, t0, t1, w0, act, io):
     lock = next((t for t, x in mine if LOCK_SCREEN.match(x)), None)
     unlock = next((t for t, x in mine if FIRST_UNLOCK.match(x)), None)
     back = next((t for t, x in mine if GATEWAY_BACK.match(x)), None)
+    shown = next((t for t, x in mine if RESTORE_SHOWN.match(x)), None)
+    shown_basis = "logged" if shown is not None else None
+    if shown is None:  # older logs: the RESTORE prompt came right after the last silence answer
+        done = next((t for t, x in mine if RESTORE_DONE.match(x)), t1)
+        shown = max((t for t, x in mine if t < done and OWNER_ANSWER.match(x)), default=None)
+        shown_basis = None if shown is None else "the last silence answer before it (older log)"
 
     def rel(t):
         r = {"after_lock_screen_s": None if lock is None else round(t - lock, 1),
-             "after_first_unlock_s": None if unlock is None else round(t - unlock, 1)}
+             "after_first_unlock_s": None if unlock is None else round(t - unlock, 1),
+             "after_restore_step_s": None if shown is None else round(t - shown, 1)}
         if sid == GATEWAY_OUT_OF_RANGE_RESTART:
             r["after_gateway_back_s"] = None if back is None else round(t - back, 1)
         return r
@@ -415,6 +434,8 @@ def iphone_restart(sid, t0, t1, w0, act, io):
            "lock_screen_to_first_unlock_s": None if lock is None or unlock is None else round(unlock - lock, 1)}
     if sid == GATEWAY_OUT_OF_RANGE_RESTART:
         out["gateway_back"] = None if back is None else hms(back)
+    out["restore_step_shown"] = None if shown is None else hms(shown)
+    out["restore_step_basis"] = shown_basis
     # The new process's start line marks the restart on the iPhone's side; without it (a gap in the iPhone log) the
     # owner's lock-screen step does, or the state's start in older logs. A READY of the old process cannot come later.
     proc = first(io, PROCESS, w0, t1)
@@ -425,17 +446,23 @@ def iphone_restart(sid, t0, t1, w0, act, io):
                  None)
     out["first_authenticated_ready"] = None
     if ready:
-        place = None  # the app's place then: the last process start or app line before the READY
+        place = None  # the app's place then: the last process start, app line or app-active line before the READY
         for t, x in io:
             if after <= t <= ready[0]:
                 if m := PROCESS.match(x):
                     place = m.group(1)
                 elif m := APP.match(x):
                     place = m.group(1)
+                elif APP_ACTIVE.match(x):
+                    place = "front"
         out["first_authenticated_ready"] = {"at": hms(ready[0]), "session": int(ready[1].group(2)), "app": place,
                                             **rel(ready[0])}
     recv = first(io, RECV, after, t1)
     out["first_event_received"] = None if not recv else {"at": hms(recv[0]), "app": recv[1].group(4), **rel(recv[0])}
+    # Before the owner was asked to open the app (Mac clock against the iPhone's; both on network time, far less apart
+    # than a person takes to open an app): true means the READY or the event did not come from the owner's opening.
+    out["ready_before_restore_step"] = None if not ready or shown is None else ready[0] < shown
+    out["first_event_before_restore_step"] = None if not recv or shown is None else recv[0] < shown
     return out
 
 
@@ -736,12 +763,22 @@ def _self_test_20261205_like():
         ("14:40:14.700", "LK1 READY v1.1 send_limit=66560 B authenticated session=5"),
         ("14:40:58.790", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=51000"),
         ("14:40:58.800", "LK1 SYNTH notification posted seq=1 ok=true"),
+        # B9 as logged (evidence/EV-B04-BG-1/ios-bg.txt): no "LK1 app front" line when the owner opened the app, only
+        # DIAG1's app-active line; the receipt says locked-protected-data.
         ("14:45:57.736", "LK1 BLE CONNECTING (RSSI -66 dBm)"),
+        ("14:45:57.738", "LK1 DISCOVERING -> CONNECTING on peerFound"),
+        ("14:45:57.739", "LK1 state CONNECTING"),
         ("14:46:17.413", "LK1 CONNECTING -> RECONNECTING on timeout"),
-        ("14:46:35.000", "LK1 app front state=RECONNECTING"),
+        ("14:46:17.538", "LK1 state RECONNECTING"),
+        ("14:46:35.722", "LK1 BLE CONNECTING (RSSI -67 dBm)"),
+        ("14:46:35.985", "DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active"),
+        ("14:46:37.144", "LK1 BLE SUBSCRIBING"),
+        ("14:46:37.413", "LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded"),
+        ("14:46:37.417", "LK1 Noise RECONNECT as initiator"),
+        ("14:46:37.834", "LK1 NEGOTIATING -> READY on negotiated"),
         ("14:46:37.835", "LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 139762 ms"),
-        ("14:47:28.550", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=50000"),
-        ("14:47:28.560", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("14:47:28.525", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=50906"),
+        ("14:47:28.564", "LK1 SYNTH notification posted seq=1 ok=true"),
     ])
     gw = _lines(G, [
         ("13:01:40.668", "SYNTH sent seq=1 t=1 session_ms=60000"),
@@ -761,8 +798,9 @@ def _self_test_20261205_like():
         ("14:40:14.655", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
         ("14:40:58.796", "SYNTH sent seq=1 t=5 session_ms=51000"),
         ("14:45:25.294", "SYNTH refused: no authenticated READY session"),
-        ("14:46:37.900", "LK1 READY v1.1 send_limit=66560 B authenticated session=2"),
-        ("14:47:28.554", "SYNTH sent seq=1 t=6 session_ms=50000"),
+        ("14:46:35.980", "central connected (connection 2)"),
+        ("14:46:37.779", "LK1 READY v1.1 send_limit=66560 B authenticated session=2"),
+        ("14:47:28.529", "SYNTH sent seq=1 t=757558 session_ms=50906"),
     ])
     with tempfile.TemporaryDirectory() as d:
         r = _write(d, ios, gw, act)
@@ -790,12 +828,19 @@ def _self_test_20261205_like():
     g = s["B10"]["gateway_restart"]
     assert g["ready_before_first_trigger"] is True and g["boot_completed_to_ready_s"] == 292.7, g
     # B9 of the older format: no owner steps, no process start line (relay gap); the READY after the person opened the
-    # app is found from the state's start, with the app in front.
+    # app is found from the state's start. The app was in front by DIAG1's app-active line (no "LK1 app front" line),
+    # and both the READY and the first event came after the RESTORE prompt (older log: right after the last answer,
+    # 14:46:00.102): the owner opened the app, iOS did not deliver after the restart (F5). The event's own place says
+    # locked-protected-data (the owner locked it again); before_restore_step tells it apart.
     b9 = s["B9"]["iphone_restart"]
     assert b9["lock_screen_after_boot"] is None and b9["first_unlock"] is None and b9["first_process_start"] is None, b9
+    assert b9["restore_step_shown"] == "14:46:00.102" and b9["restore_step_basis"].startswith("the last silence answer"), b9
     fr = b9["first_authenticated_ready"]
     assert fr["at"] == "14:46:37.835" and fr["app"] == "front" and fr["after_first_unlock_s"] is None, fr
-    assert b9["first_event_received"]["at"] == "14:47:28.550", b9
+    assert fr["after_restore_step_s"] == 37.7, fr
+    assert b9["first_event_received"]["at"] == "14:47:28.525", b9
+    assert b9["first_event_received"]["app"] == "locked-protected-data", b9
+    assert b9["ready_before_restore_step"] is False and b9["first_event_before_restore_step"] is False, b9
     assert [(e["sent"], e["received"]) for e in s["B9"]["events"]] == [(False, False), (True, True)], s["B9"]["events"]
 
 
@@ -809,6 +854,7 @@ def _self_test_new_format():
 11:00:05.050 B0 waiting 60 s of silence
 11:01:05.000 B0 trigger after 60 s silence rc=0
 11:01:20.000 B0 owner: {ASK} -> y
+11:01:20.500 B0 restore step shown
 11:01:30.000 B0 restore done
 11:01:30.100 B0 trigger after restore rc=0
 11:01:45.000 B0 owner (after restore): {ASK} -> y
@@ -819,12 +865,14 @@ def _self_test_new_format():
 11:01:52.000 B1 start iPhone app in the background, screen on
 11:02:52.000 B1 trigger after 60 s silence rc=0
 11:03:07.000 B1 owner: {ASK} -> y
+11:03:07.500 B1 restore step shown
 11:03:10.000 B1 restore done
 11:03:11.000 B1 end
 11:03:12.000 B2 setup iPhone locked
 11:03:20.000 B2 start iPhone locked
 11:04:20.000 B2 trigger after 60 s silence rc=0
 11:04:35.000 B2 owner: {ASK} -> y
+11:04:35.500 B2 restore step shown
 11:04:40.000 B2 restore skipped by the owner
 11:04:41.000 B2 end
 11:05:00.000 B4 setup gateway Bluetooth off, then on (its quick settings)
@@ -832,6 +880,7 @@ def _self_test_new_format():
 11:05:20.050 B4 waiting 60 s of silence
 11:06:20.000 B4 trigger after 60 s silence rc=0
 11:06:35.000 B4 owner: {ASK} -> n
+11:06:35.500 B4 restore step shown
 11:07:50.000 B4 restore done
 11:07:50.100 B4 trigger after restore rc=0
 11:08:05.000 B4 owner (after restore): {ASK} -> y
@@ -841,6 +890,7 @@ def _self_test_new_format():
 11:09:50.050 B11 waiting 60 s of silence
 11:10:50.000 B11 trigger after 60 s silence rc=0
 11:11:05.000 B11 owner: {ASK} -> n
+11:11:05.500 B11 restore step shown
 11:11:30.000 B11 restore done
 11:11:30.100 B11 trigger after restore rc=0
 11:11:45.000 B11 owner (after restore): {ASK} -> n
@@ -850,6 +900,7 @@ def _self_test_new_format():
 11:12:40.050 B12 waiting 60 s of silence
 11:13:40.000 B12 trigger after 60 s silence rc=0
 11:13:55.000 B12 owner: {ASK} -> n
+11:13:55.500 B12 restore step shown
 11:15:10.000 B12 restore done
 11:15:10.100 B12 trigger after restore rc=0
 11:15:25.000 B12 owner (after restore): {ASK} -> y
@@ -862,6 +913,7 @@ def _self_test_new_format():
 11:19:30.150 B9 waiting 60 s of silence
 11:20:30.200 B9 trigger after 60 s silence rc=0
 11:20:45.000 B9 owner: {ASK} -> y
+11:20:45.500 B9 restore step shown
 11:21:00.000 B9 restore done
 11:21:00.100 B9 trigger after restore rc=0
 11:21:15.000 B9 owner (after restore): {ASK} -> y
@@ -874,6 +926,7 @@ def _self_test_new_format():
 11:25:00.050 B9 waiting 60 s of silence
 11:26:00.000 B9 trigger after 60 s silence rc=0
 11:26:15.000 B9 owner: {ASK} -> n
+11:26:15.500 B9 restore step shown
 11:26:40.000 B9 restore done
 11:26:40.100 B9 trigger after restore rc=0
 11:26:55.000 B9 owner (after restore): {ASK} -> y
@@ -887,6 +940,7 @@ def _self_test_new_format():
 11:33:30.050 B13 waiting 60 s of silence
 11:34:30.000 B13 trigger after 60 s silence rc=0
 11:34:45.000 B13 owner: {ASK} -> y
+11:34:45.500 B13 restore step shown
 11:35:00.000 B13 restore done
 11:35:00.100 B13 trigger after restore rc=0
 11:35:15.000 B13 owner (after restore): {ASK} -> y
@@ -1040,9 +1094,14 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     b9 = s["B9"]["iphone_restart"]
     assert b9["lock_screen_after_boot"] == "11:17:30.010" and b9["lock_screen_to_first_unlock_s"] == 120.1, b9
     assert b9["first_process_start"] == {"at": "11:19:31.000", "app": "background", "protected_data": "yes",
-                                         "after_lock_screen_s": 121.0, "after_first_unlock_s": 0.9}, b9
+                                         "after_lock_screen_s": 121.0, "after_first_unlock_s": 0.9,
+                                         "after_restore_step_s": -74.5}, b9
     assert b9["first_authenticated_ready"] == {"at": "11:19:42.000", "session": 1, "app": "background",
-                                               "after_lock_screen_s": 132.0, "after_first_unlock_s": 11.9}, b9
+                                               "after_lock_screen_s": 132.0, "after_first_unlock_s": 11.9,
+                                               "after_restore_step_s": -63.5}, b9
+    # READY and the first event before the owner was asked to open the app: iOS relaunched it, not the owner.
+    assert b9["restore_step_shown"] == "11:20:45.500" and b9["restore_step_basis"] == "logged", b9
+    assert b9["ready_before_restore_step"] is True and b9["first_event_before_restore_step"] is True, b9
     assert b9["first_event_received"]["after_first_unlock_s"] == 60.2, b9
     assert b9["first_event_received"]["app"] == "locked-protected-data", b9
     assert "gateway_back" not in b9, b9
@@ -1051,11 +1110,20 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     b9b = s["B9#2"]["iphone_restart"]
     assert b9b["first_process_start"] is None and b9b["first_authenticated_ready"]["app"] == "front", b9b
     assert b9b["first_authenticated_ready"]["after_first_unlock_s"] == 92.0, b9b
+    assert b9b["first_authenticated_ready"]["after_restore_step_s"] == 16.5, b9b
+    assert b9b["ready_before_restore_step"] is False and b9b["first_event_before_restore_step"] is False, b9b
+    # The same without the app line (a capture gap or a build that logs none): the place is unknown, the order with
+    # the RESTORE step still says the owner opened it.
+    no_app = ios.replace(I.format("11:26:30.000", "LK1 app front state=RECONNECTING") + "\n", "")
+    with tempfile.TemporaryDirectory() as d:
+        r2 = _write(d, no_app, gw, act, status)
+    b9c = {x["key"]: x for x in r2["states"]}["B9#2"]["iphone_restart"]
+    assert b9c["first_authenticated_ready"]["app"] is None and b9c["ready_before_restore_step"] is False, b9c
     assert not s["B9#2"]["events"][0]["sent"] and s["B9#2"]["events"][0]["owner_saw_notification"] == "n"
     assert s["B9#2"]["after_restore_event"]["received"], s["B9#2"]["after_restore_event"]
     # B13: the gateway back after the first unlock; READY 10 s later in the background; the capture's notes.
     b13 = s["B13"]["iphone_restart"]
-    assert b13["gateway_back"] == "11:33:30.000", b13
+    assert b13["gateway_back"] == "11:33:30.000" and b13["ready_before_restore_step"] is True, b13
     assert b13["first_authenticated_ready"]["after_gateway_back_s"] == 10.0, b13
     assert b13["first_authenticated_ready"]["app"] == "background", b13
     assert b13["first_process_start"]["after_gateway_back_s"] == -29.0, b13
