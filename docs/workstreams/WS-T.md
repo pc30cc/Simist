@@ -29,7 +29,9 @@ Interfaces for WS-P (wire mapping, not done here): `CallCommandExecutor.execute(
 `SmsSendExecutor.execute(CommandContext, SmsSendCommand)` + `addResultListener`, `UssdExecutor.execute(...)`,
 `CallRegistry.addObserver` (revisioned `CallSnapshot`s), `MissedCallTracker.addListener`, `SmsObserver.onNew`,
 `SmsProviderReader.since/after/allIds/unreadIds` (paging, id reconciliation), `SmsWriter.markRead/delete`,
-`ContactsReader.all/version/nameFor`, `CallLogReader.since/allIds/observe`, `AndroidDeviceStatus.snapshot/onChange`.
+`ContactsReader.all/version/nameFor`, `CallLogReader.since/after/allIds/observe`, `AndroidDeviceStatus.snapshot/onChange`.
+(`SmsProviderReader.after` and `CallLogReader.since/after` take an optional `minDateMs` date window that is part of the
+provider query, before the limit: WS-C §4b, 2026-12-05, host-tested only.)
 Every command returns a `CommandResult` = the journal state of its operation id (+ refusal / uncertain reason /
 failure / call id / `replayed`).
 

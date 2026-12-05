@@ -92,7 +92,8 @@ events other than a call-log `dataset_changed`, a USSD consent UI (WS-T Q5), his
   listed in `features`.
 - `features` follow permissions, the dialer role and USSD consent at the moment of sending.
 - Cursors: 16 bytes (`"SC"`, version, dataset, 4 bytes of the epoch id, last id). Another epoch's or dataset's cursor
-  is `CURSOR_INVALID` (RETRY_LATER). SMS pages run oldest first from id 0 with `min_timestamp_ms`; **call log with an
+  is `CURSOR_INVALID` (RETRY_LATER). SMS pages run oldest first from id 0 with `min_timestamp_ms` applied in the
+  provider read, before the page limit (§4b); **call log with an
   empty cursor returns only the newest page** (`has_more = false`, the "recent calls" scope of spec §18: WS-T's
   reader has no oldest-first full read); contacts page by contact id. Pages stop before
   `min(60 000 B, peer record limit − 2 KiB)`. A `fetch_ids` answer's `next_cursor` is a placeholder (the request's
@@ -186,6 +187,77 @@ R3 line of `mutation-smoke.sh`) and #16 apply to the pushed code.
 | 21 | `./gradlew --max-workers=2 :protocol:test :core:test :app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug` | `97b8594` | **exit 0**, BUILD SUCCESSFUL in 1m 38s: `:protocol` 666, `:core` 12, `:app` 162 tests, 0 failures, 0 errors; lint 0 errors, 8 warnings |
 | 22 | fresh clone at `97b8594`; Swift scratch warmed with `swift build --build-tests`; Gradle daemons stopped; `scripts/mutation-smoke.sh --json /tmp/mut.json` | `97b8594` | **exit 0**: baseline kotlin/swift/vector/app suites pass; **90/90 mutations caught**, all reverted (incl. WS-C K35–K40, S38–S41); main working tree unchanged: true |
 
+## 4b. Round 3: the sync window inside the provider query (2026-12-05)
+
+Defect (found by two reviewers of the iPhone recovered-SMS notices work, reproduced here first): `onSync` read
+`size + 1` rows in `_id` order and dropped rows older than `min_timestamp_ms` **after** the limit, so `has_more` and
+`next_cursor` came from the filtered rows. The iPhone's first sync without a stored cursor asks for 90 days
+(`PhoneCenter.syncIfDue`, WS-I). On a phone whose oldest `size + 1` SMS are older than that, the first page came
+back empty with `has_more = false` and the cursor unmoved: the companion took the history as complete and empty
+(its next sync, now with a stored cursor and no window, then pulled the whole history from id 1). Any page whose
+read rows were partly outside the window ended the sync early or came back short. The call log had the same defect
+after a cursor, and its recent-calls page could shrink to the in-window rows among the newest `size` rows.
+
+- **Fix (`2fe5060`):** the window is part of the read. `SmsProviderReader.after` and `CallLogReader.since` take
+  `minDateMs` and add `date >= ?` (a selection argument) to `_id > ?` when it is > 0, through one builder
+  (`telephony/common/ProviderSelection.kt`); `GatewayData.smsAfter/callLogAfter` carry it, `AndroidGatewayData`
+  passes it on. `has_more` and `next_cursor` count only rows inside the window. Byte-budget `fill()`, the cursor
+  encoding (`SyncCursor`) and the wire are unchanged; MESSAGES.md §5.3 gains one sentence. `min_timestamp_ms` past
+  `Long.MAX_VALUE` (uint64 on the wire) now matches no row instead of meaning "no bound".
+- **Cursor rule (decided):** `next_cursor` is the id of the last row sent. It never passes an in-window row that
+  was not sent (rows are read in id order and a page is a prefix of the in-window rows). A page with no row inside
+  the window (empty history, or every remaining row older than the window) leaves the cursor **where it was**, so a
+  later request with `min_timestamp_ms = 0` from that cursor still pages through those rows. The alternative,
+  advancing the cursor past rows read outside the window, would hide them from every later incremental request,
+  and with the window in the query those rows are no longer read at all. Consequence (inherent in a one-id
+  cursor): once a windowed page has sent rows, older out-of-window rows with **lower ids** are not sent again from
+  that cursor; they stay reachable with an empty cursor and no window (SMS) or with reconcile + `fetch_ids`
+  (both datasets). Out-of-window rows with ids above the cursor (old dates written later, e.g. a restore) come with
+  the next request without a window.
+- **Recent calls (spec §18):** unchanged rule (empty call-log cursor: one page, the newest, `has_more = false`,
+  cursor = its highest id); the page is now the newest rows **inside** the window.
+- **`fetch_ids` (`b197bef`, separate commit, pre-existing defects found on the way):** MESSAGES.md §5.3 says
+  "exactly those ids"; now also stated that `min_timestamp_ms` does not apply. (a) The call-log fetch read
+  `callLogAfter(0, n)` for a range starting at id 1, which meant "the newest n rows": wrong rows, and with a later
+  range the same row twice, so the companion's validator rejected the page (duplicate `entries.id`); it also
+  applied the window. `GatewayData` now has `callLogAfter` (oldest first, also from id 0, over the new
+  `CallLogReader.after`) and `callLogNewest` (recent calls). (b) Both datasets: a range read `span` rows after
+  `first - 1` and only the concatenation was filtered; across an id gap rows of the next range were sent twice
+  (page rejected) or used up the page so later ranges were never read while `has_more` stayed false. Each range is
+  now cut to itself. The iPhone client does not send `fetch_ids` yet, so neither was reachable from it.
+- **Not changed, for the iPhone side (WS-I):** "Load older" (`PhoneCenter.loadMore`) sends `min_timestamp_ms = 0`
+  with the **stored** cursor, so it reads only rows above the cursor. That was already so whenever a first windowed
+  page had rows; with this fix it is the usual case. Older SMS need an empty cursor without a window (or reconcile +
+  `fetch_ids`); no wire change is needed.
+- **Tests (host only: JVM fakes and Robolectric fake providers over in-memory SQLite, synthetic rows):**
+  `CommandRouterTest` +11 (windowed first sync over old rows; a page boundary with rows outside the window; empty and
+  all-old histories, cursor kept and a later unwindowed request paging the old rows; rows above the cursor reachable
+  without a window; the uint64 bound; SMS `fetch_ids` not windowed; call log after a cursor, recent calls, all-old
+  call log; call-log `fetch_ids` from id 1 with a window; fetches across id gaps for both datasets). Seven of these
+  failed before the fixes (on `a571f45`: the five window tests for the first sync, the page boundary, call log after
+  a cursor, recent calls and the uint64 bound, plus the call-log fetch; on `2fe5060`: the call-log fetch and the
+  id-gap fetch); the other four pin behaviour that was already right. The fake `GatewayData` applies the window
+  before the limit, as the provider queries do. `SmsProviderTest` (+1), `CallLogReaderTest` (+2) check the
+  selection and arguments the provider receives; `ProviderSelectionTest` the builder; `AndroidGatewayDataTest` (new)
+  the glue from `GatewayData` to the readers.
+- **Mutations:** KS1–KS13 in `scripts/mutation-smoke.sh` (window applied after the limit again for SMS, call log
+  after a cursor and recent calls; window ignored; fetch windowed; range not cut to itself; window dropped from the
+  selection builder, from either reader or from the glue; call-log read after id 0 newest-first again), with a new
+  `reader_suite` (`SmsProviderTest`, `CallLogReaderTest`, `ProviderSelectionTest`, `AndroidGatewayDataTest`;
+  BLOCKED without the Android SDK like `app_suite`).
+- **Status:** IMPLEMENTED, AUTOMATED_TEST_VERIFIED **on the host only**. Not run on a phone (the gateway has no SIM);
+  the real SMS and call-log providers' handling of the `date >= ?` selection is not DEVICE_VERIFIED.
+
+| # | Command | Tree | Result |
+|---|---|---|---|
+| 23 | new router tests on the unfixed code: `./gradlew --offline :app:testDevelopmentDebugUnitTest --tests '*CommandRouterTest*'` (ANDROID_HOME=/root/android-sdk) | `a571f45` + tests | **52 tests, 6 failed**: first sync `expected [7, 8] but was []`; page boundary `expected [([2, 3], true), ([5, 7], true), ([8], false)] but was [([2, 3], false)]`; call log after a cursor `but was [([3], false)]`; recent calls `expected [2, 3, 4] but was [4]`; uint64 bound; call-log fetch (`CALL_LOG_PAGE rejected … call_log_page.entries.id`) |
+| 24 | same filter plus `*SmsProviderTest*`, `*CallLogReaderTest*`, `*ProviderSelectionTest*`, then `*AndroidGatewayDataTest*` | `2fe5060` | all pass: router 51, SMS reader 7, call-log reader 2, builder 1, glue 2 |
+| 25 | router tests with the two fetch tests | `2fe5060` + tests | **53 tests, 2 failed**: call-log fetch as in #23; id-gap fetch `SMS_PAGE rejected … sms_page.messages.id` (an id sent twice) |
+| 26 | the five classes of #24 | `b197bef` | all pass: router 53, SMS reader 7, call-log reader 3, builder 1, glue 2 |
+| 27 | KS1–KS13 one at a time, read from the script's own `MUTATIONS` array (scratchpad runner: same replace and revert as the script, suites narrowed as `app_suite`/`reader_suite`, `--offline`, Gradle daemon) | `b197bef` + script | baseline `app_suite` and `reader_suite` pass; **13/13 caught**, each reverted; `apps/` equal to HEAD afterwards. The full `scripts/mutation-smoke.sh` (now 146 entries) was **not** run |
+| 28 | **Final:** `./gradlew --offline :app:testDevelopmentDebugUnitTest :app:lintDevelopmentDebug` | `b197bef` | **exit 0**, BUILD SUCCESSFUL in 1m 22s; JUnit XML `:app` **210** tests (+17), 0 failures, 0 errors, 0 skipped; lint 0 errors, 8 warnings (the same 8 as before; none in a file changed here) |
+| 29 | **Final:** `./gradlew --offline :protocol:test :core:test` (both test tasks executed) | `b197bef` | **exit 0**: `:protocol` 711, `:core` 86, 0 failures, 0 errors |
+
 ## 5. Open questions for the coordinator
 1. **Mac build of the iOS app**: `project.yml` gained the `SimCompanionCommands` product; please `xcodegen generate`
    and build; `CommandDevView` and the `LinkSessionModel` hooks have not been compiled.
@@ -201,7 +273,8 @@ R3 line of `mutation-smoke.sh`) and #16 apply to the pushed code.
    native emergency call on the gateway would show its actions to the companion. Add the flag (Telecom
    `Call.Details.hasProperty(PROPERTY_EMERGENCY_CALLBACK_MODE)` / `isEmergencyNumber` on the handle) in WS-T.
 6. **Call-log history**: an empty call-log cursor returns only the newest page (§2.6); full history needs an
-   oldest-first reader and the history-sync consent decision (WS-T Q10).
+   oldest-first reader and the history-sync consent decision (WS-T Q10). (Since §4b an oldest-first read exists,
+   `CallLogReader.after`, used for paging after a cursor and for `fetch_ids`; the recent-calls rule is unchanged.)
 7. **Horizon and ttl values** (30 s, 2 s tolerance, client ttl 10 s, client deadlines) are PROPOSED; tune with
    SIM-CONTROL-1 data (radio latency, background delays).
 8. **USSD consent** (WS-T Q5): `features` never lists USSD while `TelephonyGraph.ussdConsent` is false; the router
