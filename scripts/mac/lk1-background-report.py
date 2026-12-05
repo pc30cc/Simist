@@ -13,6 +13,8 @@ SETUP step is shown: the owner's setup action (a Bluetooth switch, a restart) ha
 sections that need it (during_setup, the adapter lines, the restart timings, capture notes) start there; older logs have
 no such line and every section stays cut by start and end. For each state occurrence it reports:
   - ble: the iPhone's BLE phases (LK1 BLE …) and restoration lines, the gateway's central connects/disconnects;
+    the iPhone's link state transitions with their reasons ("LK1 A -> B on e", e.g. "CONNECTING -> RECONNECTING on
+    timeout", the F5 signature; down_states keeps only the states entered);
   - sessions: authenticated READY lines on each phone (each READY is a new session, i.e. a new epoch), RECONNECT
     handshakes, unauthenticated sessions (must be none), the gateway's "start: after boot" lines, iPhone process starts
     (a relaunch by iOS or a person);
@@ -59,7 +61,10 @@ owner's lock-screen and first-unlock times (Mac clock; the run counts 120 s betw
 iPhone's first process start, first authenticated READY (with the app place then: background means iOS relaunched it,
 front means a person opened it; the last "LK1 process start", "LK1 app front|background" or DIAG1 "trigger=app-active"
 line before it, the DIAG1 line being logged each time the app becomes active, also when no "LK1 app front" line comes)
-and first received event (iPhone clock), each relative to those steps. The RESTORE step of B9/B13 is where the owner
+and first received event (iPhone clock), each relative to those steps; connect_timeouts lists every "LK1 CONNECTING
+-> X on timeout" after the restart (the 10 s CONNECTING timeout that ended the background connect in run 20261205-125741,
+F5; the re-run's criterion is that none comes), each with its time after the owner's steps and after the first READY
+(negative: before it). The RESTORE step of B9/B13 is where the owner
 opens the app: restore_step_shown is when the run showed it ("Bn restore step shown"; older logs: the last silence
 answer before the restore, the RESTORE prompt came right after it), and ready_before_restore_step /
 first_event_before_restore_step say whether the READY and the first event came before the owner was asked to open the
@@ -108,6 +113,7 @@ UNAUTH = re.compile(r"NOT authenticated|UNAUTHENTICATED|unauthenticated LK1", re
 MODE = re.compile(r"^LK1 Noise (PAIRING|RECONNECT) as (initiator|responder)$")
 BLE = re.compile(r"^LK1 BLE (.*)$")
 DOWN = re.compile(r"^LK1 state (RECONNECTING|DISCONNECTED|DEGRADED)$")
+TRANSITION = re.compile(r"^LK1 (\w+) -> (\w+) on (\w+)")
 PROBE_MISS = re.compile(r"^LK1 no Pong within (\d+) ms")
 LATE = re.compile(r"^LK1 .*ran (\d+) ms late: this side was paused")
 APP = re.compile(r"^LK1 app (front|background) ")
@@ -205,7 +211,7 @@ def first(lines, rx, t0, t1=float("inf")):
 
 def phone(lines):
     s = {"ready_authenticated": 0, "ready_unauthenticated": 0, "sessions": [], "modes": [], "ble": [], "down": [],
-         "probe_misses": 0, "late_timers": 0, "app": [], "process_starts": [], "boot_starts": [], "central": []}
+         "transitions": [], "probe_misses": 0, "late_timers": 0, "app": [], "process_starts": [], "boot_starts": [], "central": []}
     for _, x in lines:
         if m := READY.match(x):
             s["ready_authenticated" if m.group(1) == "authenticated" else "ready_unauthenticated"] += 1
@@ -218,6 +224,8 @@ def phone(lines):
             s["ble"].append(m.group(1))
         if m := DOWN.match(x):
             s["down"].append(m.group(1))
+        if m := TRANSITION.match(x):
+            s["transitions"].append(f"{m.group(1)} -> {m.group(2)} on {m.group(3)}")
         if PROBE_MISS.match(x):
             s["probe_misses"] += 1
         if LATE.match(x):
@@ -459,6 +467,11 @@ def iphone_restart(sid, t0, t1, w0, act, io):
                                             **rel(ready[0])}
     recv = first(io, RECV, after, t1)
     out["first_event_received"] = None if not recv else {"at": hms(recv[0]), "app": recv[1].group(4), **rel(recv[0])}
+    out["connect_timeouts"] = [
+        {"at": hms(t), "transition": f"{m.group(1)} -> {m.group(2)} on {m.group(3)}", **rel(t),
+         "after_first_authenticated_ready_s": None if not ready else round(t - ready[0], 1)}
+        for t, x in io if after <= t < t1 and (m := TRANSITION.match(x))
+        and m.group(1) == "CONNECTING" and m.group(3).lower() == "timeout"]
     # Before the owner was asked to open the app (Mac clock against the iPhone's; both on network time, far less apart
     # than a person takes to open an app): true means the READY or the event did not come from the owner's opening.
     out["ready_before_restore_step"] = None if not ready or shown is None else ready[0] < shown
@@ -489,7 +502,8 @@ def report(log_dir, stamp):
         unauth_events += sum(1 for e in ev + ([after] if after else []) if e.get("received") and not e.get("authenticated"))
         row = {
             "state": sid, "key": key, "title": title,
-            "iphone": {"ble": p_io["ble"], "down_states": p_io["down"], "authenticated_ready": p_io["ready_authenticated"],
+            "iphone": {"ble": p_io["ble"], "down_states": p_io["down"], "transitions": p_io["transitions"],
+                       "authenticated_ready": p_io["ready_authenticated"],
                        "new_sessions_epochs": p_io["sessions"], "handshakes": p_io["modes"], "app": p_io["app"],
                        "process_starts": p_io["process_starts"], "late_timers": p_io["late_timers"]},
             "gateway": {"central": p_gw["central"], "down_states": p_gw["down"], "authenticated_ready": p_gw["ready_authenticated"],
@@ -841,6 +855,12 @@ def _self_test_20261205_like():
     assert b9["first_event_received"]["at"] == "14:47:28.525", b9
     assert b9["first_event_received"]["app"] == "locked-protected-data", b9
     assert b9["ready_before_restore_step"] is False and b9["first_event_before_restore_step"] is False, b9
+    # The F5 signature: the background connect ended by the CONNECTING timeout, 20.4 s before the READY.
+    assert b9["connect_timeouts"] == [{"at": "14:46:17.413", "transition": "CONNECTING -> RECONNECTING on timeout",
+                                       "after_lock_screen_s": None, "after_first_unlock_s": None,
+                                       "after_restore_step_s": 17.3, "after_first_authenticated_ready_s": -20.4}], b9
+    assert "CONNECTING -> RECONNECTING on timeout" in s["B9"]["iphone"]["transitions"], s["B9"]["iphone"]
+    assert s["B9"]["iphone"]["down_states"] == ["RECONNECTING"], s["B9"]["iphone"]
     assert [(e["sent"], e["received"]) for e in s["B9"]["events"]] == [(False, False), (True, True)], s["B9"]["events"]
 
 
@@ -977,7 +997,9 @@ def _self_test_new_format():
         ("11:20:30.360", "LK1 SYNTH notification posted seq=1 ok=true"),
         ("11:20:58.000", "LK1 app front state=READY"),
         ("11:21:00.250", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=78000"),
-        # B9 #2: no start line (relay gap), no READY until the person opened the app.
+        # B9 #2: no start line (relay gap), the background connect ended by the CONNECTING timeout, no READY until the
+        # person opened the app.
+        ("11:25:30.000", "LK1 CONNECTING -> RECONNECTING on timeout"),
         ("11:26:30.000", "LK1 app front state=RECONNECTING"),
         ("11:26:32.000", R.format(1)),
         ("11:26:40.260", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=8000"),
@@ -1112,6 +1134,9 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     assert b9b["first_authenticated_ready"]["after_first_unlock_s"] == 92.0, b9b
     assert b9b["first_authenticated_ready"]["after_restore_step_s"] == 16.5, b9b
     assert b9b["ready_before_restore_step"] is False and b9b["first_event_before_restore_step"] is False, b9b
+    assert [(c["after_first_unlock_s"], c["after_first_authenticated_ready_s"]) for c in b9b["connect_timeouts"]] == [
+        (30.0, -62.0)], b9b
+    assert b9["connect_timeouts"] == [] and s["B13"]["iphone_restart"]["connect_timeouts"] == [], b9
     # The same without the app line (a capture gap or a build that logs none): the place is unknown, the order with
     # the RESTORE step still says the owner opened it.
     no_app = ios.replace(I.format("11:26:30.000", "LK1 app front state=RECONNECTING") + "\n", "")
