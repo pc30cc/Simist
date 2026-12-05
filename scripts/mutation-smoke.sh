@@ -430,6 +430,8 @@ MUTATIONS=(
   "PI10|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        store.forgetAll()||swift_suite"
   # ... or keeps the missed calls.
   "PI11|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        missedCalls.removeAll()||swift_suite"
+  # Privacy RC4: this iPhone's unlisted sends are capped; fails if they grow without limit.
+  "PI12|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if outgoing.count > Self.maxOutgoing { outgoing.removeFirst(outgoing.count - Self.maxOutgoing) }||swift_suite"
   # Gateway Bluetooth off/on (B4): adapter off leaves the advertising callback registered with the platform, so the
   # start at ON is refused (ADVERTISE_FAILED_ALREADY_STARTED) and the gateway stays dark until Stop/Start.
   "KB8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        runCatching { stopAdvertising() } // the platform may refuse once the adapter is no longer ON||link_suite"

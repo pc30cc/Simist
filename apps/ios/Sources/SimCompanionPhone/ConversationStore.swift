@@ -127,6 +127,9 @@ public final class ConversationStore {
     public static let maxMessages = 5_000
     public static let maxCallLog = 500
     public static let maxContacts = 5_000
+    /// This iPhone's sends not listed by the gateway yet, kept at most; the oldest dropped first (one the gateway never
+    /// lists, a failed send for example, must not stay for the life of the process).
+    public static let maxOutgoing = 100
     static let maxRemembered = 256
 
     public private(set) var messages: [UInt64: SCv1_SmsMessage] = [:]
@@ -933,6 +936,7 @@ public final class ConversationStore {
         guard !outgoing.contains(where: { $0.operationID == o.operationID }) else { return }
         if messages.values.contains(where: { $0.operationID == o.operationID }) { return }
         outgoing.append(o)
+        if outgoing.count > Self.maxOutgoing { outgoing.removeFirst(outgoing.count - Self.maxOutgoing) }
     }
 
     // MARK: Views

@@ -46,7 +46,7 @@ struct UssdSheet: View {
                     }
                     .padding()
                 }
-                .onChange(of: phone.ussdLines.count) { _, _ in
+                .onChange(of: phone.ussdLines.last?.id) { _, _ in // the count stops at `maxUssdLines`
                     if let last = phone.ussdLines.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                 }
             }

@@ -48,10 +48,11 @@ final class PhoneCenter {
     var showCallScreen = false
     /// A call dialled here that has no `call_ref` yet: the call screen shows "calling…" for this number.
     private(set) var dialingNumber: String?
-    /// The USSD conversation of this app session.
+    /// The USSD conversation of this app session: the newest `maxUssdLines` lines (PRIVACY_DATA_MAP RC4).
     private(set) var ussdLines: [UssdLine] = []
+    static let maxUssdLines = 100
+    /// USSD operations whose answer is not shown yet (one is dropped once its line is shown or the client let it go).
     @ObservationIgnored private var ussdOps: [Data] = []
-    @ObservationIgnored private var ussdShown: Set<String> = []
     var showUssd = false
     /// "Show calls in the Phone app" (CallKit Recents), on by default.
     var callsInPhoneRecents: Bool = CallController.callsInPhoneRecents {
@@ -232,7 +233,6 @@ final class PhoneCenter {
         RichTextCache.shared.clear()
         ussdLines.removeAll()
         ussdOps.removeAll()
-        ussdShown.removeAll()
         // Its operations (destinations, texts, dialled numbers, digits, USSD codes and answers), their stored copies and
         // debug bodies, recent messages and missed calls. Its change reaches `commandsChanged` at once.
         commands.forgetPairing()
@@ -390,17 +390,23 @@ final class PhoneCenter {
     func sendUssd(_ typed: String, sim: Data?) {
         guard case .serviceCode(let code) = NumberShape.of(typed) else { lastIssue = .invalidTarget; return }
         guard let simRef = sim ?? SimChoice.preferred(sims, for: .calls)?.simRef else {
-            ussdLines.append(UssdLine(fromMe: false, text: CommandIssue.simUnavailable.text(language), failed: true))
+            addUssdLine(UssdLine(fromMe: false, text: CommandIssue.simUnavailable.text(language), failed: true))
             return
         }
-        ussdLines.append(UssdLine(fromMe: true, text: code))
+        addUssdLine(UssdLine(fromMe: true, text: code))
         switch commands.ussd(simRef: simRef, code: code) {
         case .success(let op):
             ussdOps.append(op)
             lastIssue = nil
         case .failure(let issue):
-            ussdLines.append(UssdLine(fromMe: false, text: issue.text(language), failed: true))
+            addUssdLine(UssdLine(fromMe: false, text: issue.text(language), failed: true))
         }
+    }
+
+    /// One line more; the oldest go beyond `maxUssdLines`.
+    private func addUssdLine(_ line: UssdLine) {
+        ussdLines.append(line)
+        if ussdLines.count > Self.maxUssdLines { ussdLines.removeFirst(ussdLines.count - Self.maxUssdLines) }
     }
 
     /// A USSD operation still waiting for its answer.
@@ -411,22 +417,23 @@ final class PhoneCenter {
         }
     }
 
+    /// Shows each USSD operation's answer once; an operation whose line is shown, or that the client no longer holds
+    /// (dropped, or Unpair), is no longer followed, so `ussdOps` holds only the ones still waiting.
     private func collectUssd() {
+        var waiting: [Data] = []
         for id in ussdOps {
             guard let op = commands.operations[id] else { continue }
-            let key = id.map { String(format: "%02x", $0) }.joined()
-            if ussdShown.contains(key) { continue }
             if let text = op.ussdText {
-                ussdLines.append(UssdLine(fromMe: false, text: text))
-                ussdShown.insert(key)
+                addUssdLine(UssdLine(fromMe: false, text: text))
             } else if let issue = op.phase.issue {
-                ussdLines.append(UssdLine(fromMe: false, text: issue.text(language), failed: true))
-                ussdShown.insert(key)
+                addUssdLine(UssdLine(fromMe: false, text: issue.text(language), failed: true))
             } else if op.ussdEnded != nil {
-                ussdLines.append(UssdLine(fromMe: false, text: String(localized: "calls.ussd.no_answer"), failed: true))
-                ussdShown.insert(key)
+                addUssdLine(UssdLine(fromMe: false, text: String(localized: "calls.ussd.no_answer"), failed: true))
+            } else {
+                waiting.append(id)
             }
         }
+        ussdOps = waiting
     }
 
     // MARK: Sync
