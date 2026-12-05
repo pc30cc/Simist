@@ -1,8 +1,8 @@
 // The one piece of message state the iPhone keeps across app launches (WS-I): how far the SMS sync of the current
-// pairing has reached, as a gateway row id, the iPhone's clock when the pairing's first full sync began, and the ids
-// notified from `sms_event` above that row. It lets the sync after a reconnect or a relaunch tell messages that arrived
-// while the iPhone was not told from history the iPhone already had, so they are notified once (MESSAGES.md §5.3,
-// companion behaviour). Gateway ids, times and a count only: never a number, a text or a name; never logged.
+// pairing has reached, as a gateway row id, the iPhone's clock when the pairing's first full sync began (its first
+// page), and the ids notified from `sms_event` above that row. It lets the sync after a reconnect or a relaunch tell
+// messages that arrived while the iPhone was not told from history the iPhone already had, so they are notified once
+// (MESSAGES.md §5.3, companion behaviour). Gateway ids, times and a count only: never a number, a text or a name; never logged.
 
 import Foundation
 
@@ -22,13 +22,14 @@ public struct SmsNoticeMark: Equatable, Sendable {
         }
     }
 
-    /// The highest gateway id the SMS sync of this pairing has delivered, once a first full sync ran to its end (pages
-    /// come in id order, so everything at or below it was delivered). Nil: no first full sync has ended yet.
+    /// The highest gateway id the SMS sync of this pairing has delivered or found to be history (pages come in id
+    /// order). Set by the first page of the pairing's first full sync (0 for an empty page) and raised by later pages and
+    /// by the gap fetch's search for the floor. It can be below history the iPhone never received (the windowed first
+    /// page holds the oldest rows of the window, or none); the floor keeps that history silent. Nil: no first page yet.
     public var syncedThrough: UInt64?
-    /// This iPhone's wall clock (ms since 1970) when the first page of that first full sync arrived: every row the
-    /// gateway held then is history, so a page message whose timestamp is older is never notified, whatever its id.
-    /// This holds even when the gateway ended the first sync early (its 90-day window is applied after the row limit,
-    /// so a windowed first page can come back empty with `has_more` false and the mark too low). 0 with no mark.
+    /// This iPhone's wall clock (ms since 1970) when that first page arrived: every row the gateway held then is history,
+    /// so a page message whose timestamp is older is never notified, whatever its id. Set once per mark; pulled back to
+    /// the clock if the clock is later seen behind it (it was set while the clock was ahead). 0 with no mark.
     public var floorMs: UInt64
     /// Messages above `syncedThrough` already notified (from `sms_event`), oldest first, so a later page or a
     /// relaunch's sync does not notify them again.

@@ -120,7 +120,7 @@
 "messages.cannot_reply" = "This sender cannot receive replies.";
 "messages.notification.unknown_sender" = "Unknown sender";
 "messages.notification.more_title" = "New messages";
-"messages.notification.more %lld" = "%lld more new messages";
+"messages.notification.more %lld" = "Other new messages: %lld";
 "messages.status.sending" = "Sending to the Android phone";
 "messages.status.accepted" = "Accepted by the Android phone";
 "messages.status.submitted" = "Handed to the network";
