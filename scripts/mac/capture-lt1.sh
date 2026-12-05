@@ -31,6 +31,13 @@
 # iPhone booted, so its lines up to 14:44:23 were lost (the relay has no history). The relay process is now checked
 # every second: an ended relay is started again after 2 s, as long as no iPhone answers, with one note when it ends and
 # one when it delivers again (not one per try). The heartbeat is refreshed at the first line and every 100 lines.
+# A relay that attaches to an iPhone that answers prints its first line at once (the iPhone's log never pauses). One
+# started while the iPhone is back on USB but not yet unlocked since its boot cannot start the log service, stays alive
+# and prints nothing, and does not try again by itself (libimobiledevice, from its source; not seen on a device): the
+# 30 s rule alone would leave up to about 33 s after the first unlock uncaptured, the window of finding F5 (process
+# start, early BLE lines, the CONNECTING timeout). So a new relay that has printed nothing after FIRST_LINE (4) s is
+# restarted 1 s later: once the iPhone is unlocked, at most about 6 s are lost. The 30 s rule stays for a relay that
+# has delivered. Neither restart adds a note while the relay is already noted as down.
 MIN=${1:-90}
 OUT=~/simist-work/logs
 ADB=~/Library/Android/sdk/platform-tools/adb
@@ -155,6 +162,7 @@ WD_ANDROID=$!
   # iPhone watchdog
   END=$((SECONDS + MIN * 60))
   DOWN=""   # SECONDS when the relay was found ended or silent; empty while it delivers (one note each way)
+  FIRST_LINE=4   # seconds a new relay may take to print its first line (see above)
   while (( SECONDS < END )); do
     S=$EPOCHSECONDS
     print -r -- $(( S - 1 )) > $HB   # older than any line of this relay: a heartbeat >= S means it delivered
@@ -177,19 +185,22 @@ WD_ANDROID=$!
         DOWN=""
       fi
       if ! kill -0 $RELAY 2>/dev/null; then why=ended; break; fi
+      # Alive but nothing since it started (the heartbeat is still S-1): an iPhone not unlocked since its boot.
+      if (( hb < S && EPOCHSECONDS - S >= FIRST_LINE )); then why=mute; break; fi
       age=$(( EPOCHSECONDS - hb ))
       if (( age > 30 )); then why=silent; break; fi
     done
     pkill -f "idevicesyslog --no-colors -x$" 2>/dev/null
     if [[ -n $why && -z $DOWN ]]; then
       DOWN=$SECONDS
-      if [[ $why == silent ]]; then
-        note "iPhone relay silent for ${age} s, restarting"
-      else
-        note "iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again every 2 s until the iPhone answers"
-      fi
+      case $why in
+        silent) note "iPhone relay silent for ${age} s, restarting" ;;
+        mute) note "iPhone relay printed nothing in its first $FIRST_LINE s (iPhone not yet unlocked since its boot, or not answering); restarting it until it delivers" ;;
+        *) note "iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first $FIRST_LINE s, until it delivers" ;;
+      esac
     fi
-    (( SECONDS < END )) && sleep 2
+    # A mute relay was alive for FIRST_LINE s already: no quick loop, start the next one sooner.
+    (( SECONDS < END )) && sleep $([[ $why == mute ]] && print 1 || print 2)
   done
   note "capture window ended"
 ) &
