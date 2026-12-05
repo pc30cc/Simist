@@ -87,6 +87,18 @@ def main():
         after_g = [e for e in gw if t1 <= e[0] < nxt]
         after_i = [e for e in ios if t1 <= e[0] < nxt]
         g, o = phone(during_g), phone(during_i)
+        # Moments inside the step, from the phones' own lines and the step's actions: the iPhone app back in front
+        # (its last "in front" line), a new iPhone process (a pid not seen before the step), the gateway started.
+        later_i, later_g = during_i + after_i, during_g + after_g
+        front = [t for t, x, _ in during_i if (m := APP_PLACE.match(x)) and m.group(1) == "in front"]
+        known = {p for t, _, p in ios if t < t0}
+        launch = next((t for t, _, p in during_i if p not in known), None)
+        gw_started = next((t for t, x, _ in acts if t0 <= t < t1 and "gateway session started" in x), None)
+        moments = {
+            "ios_back_in_front_ready_after_s": first_ready_after(later_i, front[-1]) if front else None,
+            "ios_new_process_ready_after_s": first_ready_after(later_i, launch) if launch is not None else None,
+            "gateway_started_ready_after_s": first_ready_after(later_g, gw_started) if gw_started is not None else None,
+        }
         ga, oa = phone(after_g), phone(after_i)
         everything = [g, o, ga, oa]
         checks = {
@@ -106,7 +118,7 @@ def main():
         steps[name] = {
             "what": what, "seconds": round(t1 - t0, 1), "recovery_window_s": round(nxt - t1, 1),
             "result": "PASS" if all(checks.values()) else "FAIL", "checks": checks,
-            "during": {"gateway": g, "ios": o},
+            "during": {"gateway": g, "ios": o}, "moments": moments,
             "after": {"gateway": ga, "ios": oa,
                       "gateway_ready_after_s": first_ready_after(after_g, t1),
                       "ios_ready_after_s": first_ready_after(after_i, t1)},
