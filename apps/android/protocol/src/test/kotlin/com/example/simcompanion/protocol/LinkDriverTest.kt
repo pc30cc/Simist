@@ -908,6 +908,31 @@ class LinkDriverTest {
     }
 
     @Test
+    fun aConnectThatFailsInAnAttemptPacesTheNextOne() {
+        // After a lost session the first discovery during the back-off starts the attempt at once; once a connect of
+        // an attempt has failed, the next back-off is a pause, although the gateway is in sight.
+        val w = readyWorld()
+        val opens = w.coOpens
+        w.connectsFail = true
+        w.radioLoss()
+        w.gateway.stop() // the gateway advertises again at once (a restart of its session)
+        w.gateway.start()
+        w.settle()
+        assertTrue("reconnect attempt 1: peer found during the back-off, the attempt starts now" in w.coRec.diagnostics)
+        assertTrue("reconnect attempt 1: connect failed" in w.coRec.diagnostics)
+        assertTrue(
+            "reconnect attempt 2: peer found during the back-off after 1 failed connection(s): it connects when the back-off ends" in
+                w.coRec.diagnostics,
+        )
+        assertTrue(w.coOpens == opens + 1 && !w.connectPending && w.scanning, "held for attempt 2; the scan stays the pending work")
+        w.connectsFail = false
+        w.advance(2_000) // attempt 2's back-off is at most 1 250 ms
+        assertTrue("reconnect attempt 2: the peer found during the back-off: connecting" in w.coRec.diagnostics)
+        assertEquals(opens + 2, w.coOpens)
+        assertTrue(w.companion.state == LinkState.READY && w.gateway.state == LinkState.READY)
+    }
+
+    @Test
     fun anAttemptStartedByItsTimerHasNoDeadlineOnceThePeerIsFound() {
         val w = readyWorld()
         w.reachable = false

@@ -899,6 +899,28 @@ struct LinkDriverTests {
         #expect(!w.coRec.diagnostics.contains { $0.hasSuffix("peer found during the back-off, the attempt starts now") })
     }
 
+    @Test func aConnectThatFailsInAnAttemptPacesTheNextOne() {
+        // After a lost session the first discovery during the back-off starts the attempt at once; once a connect of
+        // an attempt has failed, the next back-off is a pause, although the gateway is in sight.
+        let w = World.ready()
+        let opens = w.coOpens
+        w.connectsFail = true
+        w.radioLoss()
+        w.gateway.stop() // the gateway advertises again at once (a restart of its session)
+        w.gateway.start()
+        w.settle()
+        #expect(w.coRec.diagnostics.contains("reconnect attempt 1: peer found during the back-off, the attempt starts now"))
+        #expect(w.coRec.diagnostics.contains("reconnect attempt 1: connect failed"))
+        #expect(w.coRec.diagnostics.contains(
+            "reconnect attempt 2: peer found during the back-off after 1 failed connection(s): it connects when the back-off ends"))
+        #expect(w.coOpens == opens + 1 && !w.connectPending && w.scanning, "held for attempt 2; the scan stays the pending work")
+        w.connectsFail = false
+        w.advance(2_000) // attempt 2's back-off is at most 1 250 ms
+        #expect(w.coRec.diagnostics.contains("reconnect attempt 2: the peer found during the back-off: connecting"))
+        #expect(w.coOpens == opens + 2)
+        #expect(w.companion.state == .ready && w.gateway.state == .ready)
+    }
+
     @Test func anAttemptStartedByItsTimerHasNoDeadlineOnceThePeerIsFound() {
         let w = World.ready()
         w.reachable = false
