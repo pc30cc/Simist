@@ -204,6 +204,8 @@ class GattServerTransport(
      * timeout and grace, 35 s later (TEST_RESULTS #137; also EV-B02-LK1N-2). A service change reaches a connected
      * iPhone as `didModifyServices`, which ends its link at once (the same path as the gateway restart of #86). The
      * discovery info and advertising state are kept; advertising resumes in onServiceAdded or at the disconnect.
+     * (Until the server held the link it had not opened, `cancelConnection` had no hold to release, which likely
+     * explains #137; the service change is kept either way.)
      */
     private fun resetService() {
         val s = server ?: return
@@ -322,6 +324,16 @@ class GattServerTransport(
                             inFlight = false
                             queue.clear()
                             stopAdvertising()
+                            // Hold the link for this central. The iPhone opened it, so no app of ours held it, and
+                            // Android's stack ended the whole LE link when its last L2CAP CoC channel closed:
+                            // "l2c_link_timeout All channels closed", 7.6 s after the release (L2CAP run
+                            // 20261205-095234). `connect` on a connected device registers this server as a user of
+                            // the link (public API; the second STATE_CONNECTED it may report is ignored below);
+                            // `cancelConnection` and `close()` release it.
+                            listener.onNote(
+                                if (server?.connect(device, false) == true) "holding the link for the central"
+                                else "could not hold the link for the central",
+                            )
                             listener.onCentralConnected()
                             val serial = ++connectionSerial
                             handler.postDelayed({
