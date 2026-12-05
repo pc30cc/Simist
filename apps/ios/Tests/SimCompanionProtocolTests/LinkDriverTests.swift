@@ -149,12 +149,14 @@ private func seededRandom(_ seed: UInt64) -> LinkRandom {
 private final class FakePort: LinkPort {
     var onStart: () -> Void = {}
     var onStop: () -> Void = {}
-    var onOpen: () -> Void = {}
+    /// The start delay of the connect (0: at once).
+    var onOpen: (Int64) -> Void = { _ in }
     var onClose: () -> Void = {}
     var erased = 0
     func startDiscovery() { onStart() }
     func stopDiscovery() { onStop() }
-    func openConnection() { onOpen() }
+    func openConnection() { onOpen(0) }
+    func openConnection(startDelayMs: Int64) { onOpen(startDelayMs) }
     func closeConnection() { onClose() }
     func eraseTrust() { erased += 1 }
 }
@@ -178,6 +180,16 @@ private final class World {
     var connectsWait = false
     /// The companion asked to connect and the connect neither completed, failed nor was cancelled.
     var connectPending = false
+    /// The companion asked to connect before its scan reported the gateway: as the iPhone's transport does, it connects
+    /// to the first gateway the scan reports (a refreshed pending connect); until then no connect is pending.
+    var connectAsked = false
+    /// The start delays of the companion's connects issued with one (`LinkPort.openConnection(startDelayMs:)`).
+    var startDelays: [Int64] = []
+    /// Connects that reached the gateway, whether they then failed or not, and when (the gateway's clock).
+    var connects = 0
+    var connectTimes: [Int64] = []
+    /// The current connect: a delayed start of a connect cancelled or re-issued since does nothing.
+    private var connectToken = 0
     /// The pending connect's link is up; service discovery and subscribing have not finished.
     var linkUpPending = false
     /// The companion's `closeConnection` calls.
@@ -216,19 +228,45 @@ private final class World {
         gwPort.onStart = { [unowned self] in self.advertising = true; self.advertiseStarts += 1 }
         gwPort.onStop = { [unowned self] in self.advertising = false }
         gwPort.onClose = { [unowned self] in if !self.gatewayDisconnectIgnored { self.breakLink(fromGateway: true) } }
-        coPort.onStart = { [unowned self] in self.scanning = true; self.reportedThisScan = false }
+        // A new scan (the iPhone's transport stops a running scan first): it reports the gateway again.
+        coPort.onStart = { [unowned self] in self.scanning = true; self.reportedThisScan = false; self.connectAsked = false }
         coPort.onStop = { [unowned self] in self.scanning = false }
-        coPort.onOpen = { [unowned self] in
-            self.coOpens += 1
-            self.connectPending = true
-            if !self.connectsWait { self.net.pending.append { [unowned self] in self.connect() } }
-        }
+        coPort.onOpen = { [unowned self] delay in self.issueConnect(delay) }
         coPort.onClose = { [unowned self] in
             self.coCloses += 1
+            self.connectToken += 1
             self.connectPending = false // a pending connect is cancelled, a link that is up is dropped
+            self.connectAsked = false
             self.linkUpPending = false
             self.scanning = false // and, as the iPhone's transport does, its scan ends with it
             self.breakLink(fromGateway: false)
+        }
+    }
+
+    /// The companion's `openConnection`: to the gateway its scan reported, or else to the first one it reports.
+    private func issueConnect(_ startDelayMs: Int64) {
+        coOpens += 1
+        if startDelayMs > 0 { startDelays.append(startDelayMs) }
+        guard reportedThisScan else {
+            connectAsked = true
+            return
+        }
+        pendConnect(startDelayMs)
+    }
+
+    /// A pending connect. A start delay is timed by the Bluetooth stack, not by the iPhone's process: here by the
+    /// gateway's clock, which runs while the iPhone's is frozen.
+    private func pendConnect(_ startDelayMs: Int64) {
+        connectPending = true
+        connectToken += 1
+        let token = connectToken
+        if connectsWait { return }
+        if startDelayMs > 0 {
+            _ = gwClock.schedule(afterMs: startDelayMs) { [unowned self] in
+                if token == self.connectToken { self.net.pending.append { [unowned self] in self.connect() } }
+            }
+        } else {
+            net.pending.append { [unowned self] in self.connect() }
         }
     }
 
@@ -236,6 +274,9 @@ private final class World {
         guard connectPending else { return } // cancelled meanwhile
         connectPending = false
         linkUpPending = false
+        connectToken += 1
+        connects += 1
+        connectTimes.append(gwClock.now)
         guard reachable, advertising, !connectsFail else {
             scanning = false // the iPhone's transport ends its scan with a failed connect
             companion.connectFailed()
@@ -265,8 +306,10 @@ private final class World {
         connect()
     }
 
-    /// The companion waits on something that can wake it: a scan, a pending connect, or a connection.
-    var centralHasWork: Bool { scanning || connectPending || linkUpPending || coEnd != nil }
+    /// The companion waits on something that can wake it: a scan that can still report the gateway, a pending connect
+    /// (also one with a start delay), or a connection. A scan that has reported the gateway cannot wake it for that
+    /// gateway again (a background scan reports a peripheral once).
+    var centralHasWork: Bool { (scanning && !reportedThisScan) || connectPending || linkUpPending || coEnd != nil }
 
     func breakLink(fromGateway: Bool) {
         guard let g = gwEnd, let c = coEnd else { return }
@@ -297,7 +340,12 @@ private final class World {
             net.pump()
             if scanning && advertising && reachable && !reportedThisScan && gwEnd == nil {
                 reportedThisScan = true
-                companion.peerFound()
+                if connectAsked { // the transport connects to it at once and does not report it
+                    connectAsked = false
+                    pendConnect(0)
+                } else {
+                    companion.peerFound()
+                }
                 continue
             }
             if net.pending.isEmpty || net.stalled { return }
@@ -718,7 +766,8 @@ struct LinkDriverTests {
     // MARK: Pending work of the central (LINK.md 5.1 "Pending work"; EV-B04-BG-1 B9)
 
     @Test func aPendingConnectHasNoDeadlineBeforeTheLinkIsUp() {
-        // B9: a connect started in the background was ended by a CONNECTING timer that ran about 9.7 s late.
+        // B9: CONNECTING's timer, armed on entry, fired about 9.7 s late and moved the driver to RECONNECTING; it cancelled
+        // nothing, and the connect stayed pending without completing until the owner opened the app (about 38 s).
         let w = World()
         w.connectsWait = true
         w.gateway.start()
@@ -761,13 +810,17 @@ struct LinkDriverTests {
         #expect(w.coRec.diagnostics.contains("CONNECTING -> RECONNECTING on timeout"))
         #expect(!w.connectPending && !w.linkUpPending && w.coCloses == 1, "the stalled link was dropped")
         #expect(w.scanning, "the back-off keeps the scan running")
-        // After a failed connection the back-off is a pause: the scan finds the gateway, the attempt waits for its timer.
+        // After a failed connection the back-off is a pause: the scan finds the gateway, and the connect is pending at once
+        // with a start delay until the back-off ends, timed by the Bluetooth stack (a pending connect can wake the iPhone).
         w.reachable = true
         w.settle()
-        #expect(!w.connectPending)
-        #expect(w.coRec.diagnostics.contains { $0.hasSuffix("it connects when the back-off ends") })
+        #expect(w.connectPending)
+        #expect(w.coRec.diagnostics.last?.hasPrefix(
+            "reconnect attempt 1: peer found during the back-off after 1 failed connection(s): connecting, the connect starts when the back-off ends, in ") == true)
+        #expect(w.startDelays.count == 1 && (375...625).contains(w.startDelays.first ?? 0), "attempt 1's back-off: \(w.startDelays)")
+        let opens = w.coOpens
         w.advance(1_000) // attempt 1's back-off is at most 625 ms
-        #expect(w.connectPending, "the attempt connects as soon as it begins")
+        #expect(w.connectPending && w.coOpens == opens, "the same connect: the back-off's timer began nothing")
         // In an attempt the limit is bounded too, and a late limit is not extended: it bounds an exchange in flight.
         w.linkUpNow()
         w.settle()
@@ -895,30 +948,130 @@ struct LinkDriverTests {
         #expect(rounds >= 2, "the attempts were used up and discovery ran again")
         #expect(w.coOpens >= rounds * connectsPerRound)
         #expect(w.coOpens <= pacedMax, "\(w.coOpens) connects in \(minutes) min; paced, at most \(pacedMax)")
-        #expect(w.coRec.diagnostics.contains { $0.hasSuffix("it connects when the back-off ends") })
+        #expect(w.connects <= pacedMax, "\(w.connects) connects reached the gateway in \(minutes) min; at most \(pacedMax)")
+        #expect(w.coRec.diagnostics.contains { $0.contains("connecting, the connect starts when the back-off ends, in ") })
         #expect(!w.coRec.diagnostics.contains { $0.hasSuffix("peer found during the back-off, the attempt starts now") })
+        #expect(w.startDelays.count >= rounds && w.startDelays.allSatisfy { (1...20_000).contains($0) },
+                "each paced connect waits its back-off")
     }
 
     @Test func aConnectThatFailsInAnAttemptPacesTheNextOne() {
         // After a lost session the first discovery during the back-off starts the attempt at once; once a connect of
-        // an attempt has failed, the next back-off is a pause, although the gateway is in sight.
+        // an attempt has failed, the next back-off is a pause, although the gateway is in sight: the next connect is
+        // pending at once (it can wake a suspended iPhone), and the Bluetooth stack starts it when the back-off ends.
         let w = World.ready()
         let opens = w.coOpens
+        let connects = w.connects
         w.connectsFail = true
         w.radioLoss()
         w.gateway.stop() // the gateway advertises again at once (a restart of its session)
         w.gateway.start()
         w.settle()
+        let failedAt = w.clock.now
         #expect(w.coRec.diagnostics.contains("reconnect attempt 1: peer found during the back-off, the attempt starts now"))
         #expect(w.coRec.diagnostics.contains("reconnect attempt 1: connect failed"))
-        #expect(w.coRec.diagnostics.contains(
-            "reconnect attempt 2: peer found during the back-off after 1 failed connection(s): it connects when the back-off ends"))
-        #expect(w.coOpens == opens + 1 && !w.connectPending && w.scanning, "held for attempt 2; the scan stays the pending work")
+        let paced = w.coRec.diagnostics.last ?? ""
+        #expect(paced.hasPrefix(
+            "reconnect attempt 2: peer found during the back-off after 1 failed connection(s): connecting, the connect starts when the back-off ends, in "),
+            "\(paced)")
+        guard w.startDelays.count == 1, let delay = w.startDelays.first else {
+            Issue.record("one paced connect expected: \(w.startDelays)")
+            return
+        }
+        #expect((750...1_250).contains(delay), "attempt 2's back-off: \(delay) ms")
+        #expect(paced.hasSuffix(", in \(delay) ms"), "\(paced)")
+        #expect(w.coOpens == opens + 2 && w.connectPending && w.connects == connects + 1, "pending, not started yet")
         w.connectsFail = false
-        w.advance(2_000) // attempt 2's back-off is at most 1 250 ms
-        #expect(w.coRec.diagnostics.contains("reconnect attempt 2: the peer found during the back-off: connecting"))
+        w.advance(delay - 1)
+        #expect(w.connects == connects + 1, "the connect does not start before the back-off ends")
+        w.advance(1)
+        #expect(w.connectTimes.last == failedAt + delay, "it starts when the back-off ends")
         #expect(w.coOpens == opens + 2)
         #expect(w.companion.state == .ready && w.gateway.state == .ready)
+    }
+
+    @Test func aFrozenClockAfterAFailedConnectStillReconnects() {
+        // After a connect that failed once the gateway was found, the next connect is paced. The iPhone may sleep then:
+        // its clock stops, so no timer of its driver fires, and its scan has already reported the gateway once. The
+        // paced connect is pending at once, and the Bluetooth stack starts it (here: on the gateway's clock).
+        let w = World(separateGatewayClock: true)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.companion.state == .ready)
+        w.connectsFail = true // the gateway's session restarts, and connects to it fail for a while
+        w.radioLoss()
+        w.gateway.stop()
+        w.gateway.start()
+        w.settle() // attempt 1 starts at once on the discovery and its connect fails; attempt 2's scan finds the gateway
+        #expect(w.coRec.diagnostics.contains("reconnect attempt 1: connect failed"))
+        #expect(w.connectPending && w.centralHasWork, "attempt 2's paced connect is pending")
+        w.connectsFail = false
+        let frozen = w.clock.now
+        w.gwClock.advance(10 * 60_000) { w.settle() }
+        #expect(w.companion.state == .ready, "the paced connect completed while the iPhone's clock stood still")
+        #expect(w.gateway.state == .ready)
+        #expect(w.clock.now == frozen)
+        #expect(w.coRec.readyCount == 2)
+
+        // Five failed connects with the iPhone awake, then attempt 6's long pause (12-20 s): the iPhone runs ~10 s after
+        // its last Bluetooth event and is suspended before the back-off ends; the gateway is fine by then.
+        let v = World(separateGatewayClock: true)
+        v.gateway.start()
+        v.companion.start()
+        v.settle()
+        v.connectsFail = true
+        v.radioLoss()
+        v.gateway.stop()
+        v.gateway.start()
+        v.settle()
+        func bothAwake(_ ms: Int64) {
+            var left = ms
+            while left > 0 {
+                v.clock.advance(50) { v.settle() }
+                v.gwClock.advance(50) { v.settle() }
+                left -= 50
+            }
+        }
+        var steps = 0
+        while !v.coRec.diagnostics.contains(where: {
+            $0.hasPrefix("reconnect attempt 6: peer found during the back-off after 5 failed connection(s)") }) {
+            steps += 1
+            if steps >= 10_000 { Issue.record("attempt 6 was never paced"); return }
+            bothAwake(50)
+        }
+        #expect(v.connectPending && (v.startDelays.last ?? 0) >= 12_000, "attempt 6's paced connect: \(v.startDelays)")
+        v.connectsFail = false
+        let opens = v.coOpens
+        bothAwake(10_000) // the ~10 s the iPhone runs after a Bluetooth event: the back-off has not ended yet
+        #expect(v.companion.state == .reconnecting)
+        let suspendedAt = v.clock.now
+        v.gwClock.advance(60 * 60_000) { v.settle() } // suspended; the gateway goes on
+        #expect(v.companion.state == .ready, "the paced connect completed while the iPhone was suspended")
+        #expect(v.clock.now == suspendedAt)
+        #expect(v.coOpens == opens, "no new connect was needed: the pending one completed")
+    }
+
+    @Test func aPacedConnectIsReissuedAtOnceWhenTheAppComesToTheFront() {
+        // The owner opens the app during the pause after a failed connect: the paced connect is re-issued at once, without
+        // the rest of its delay (refreshPendingConnect, as on willEnterForeground).
+        let w = World.ready()
+        w.connectsFail = true
+        w.radioLoss()
+        w.gateway.stop()
+        w.gateway.start()
+        w.settle()
+        #expect(w.connectPending && w.startDelays.count == 1)
+        let connects = w.connects
+        w.connectsFail = false
+        w.companion.refreshPendingConnect()
+        w.settle()
+        #expect(w.coRec.diagnostics.contains("pending connect refreshed (asked by the app): scanning and connecting again, not a failure"))
+        #expect(w.companion.state == .ready, "re-issued without the delay")
+        #expect(w.connects == connects + 1)
+        w.advance(60_000)
+        #expect(w.connects == connects + 1, "the cancelled delayed start started nothing")
+        #expect(w.companion.state == .ready)
     }
 
     @Test func anAttemptStartedByItsTimerHasNoDeadlineOnceThePeerIsFound() {

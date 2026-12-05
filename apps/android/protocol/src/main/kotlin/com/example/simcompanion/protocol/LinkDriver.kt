@@ -51,6 +51,15 @@ interface LinkPort {
      */
     fun openConnection()
 
+    /**
+     * Central: [openConnection], but the connect starts only [startDelayMs] from now, timed by the platform's Bluetooth
+     * stack (iOS: `CBConnectPeripheralOptionStartDelayKey`), not by a timer of this process: a suspended process's
+     * timers do not run, while a delayed connect is pending work that can wake it (LINK.md 5.1 "Pending work"). The
+     * driver paces connects to a peer whose connections keep failing with it. A port that cannot delay a connect
+     * connects at once (this default).
+     */
+    fun openConnection(startDelayMs: Long) = openConnection()
+
     /** Drop the current connection, or cancel a pending connect, if any. Must not call back into the driver synchronously. */
     fun closeConnection()
 
@@ -307,12 +316,13 @@ class LinkDriver(
     /** Central: re-issues a connect that is still pending after a discovery window ([refreshPendingConnect]). */
     private var refreshTimer: LinkTimer? = null
     /**
-     * Central: connections that ended before READY once the peer was found, since the last READY (or the last stop).
-     * While it is not 0 the back-off is a real pause: a discovery during it does not start the attempt at once.
+     * Central: connections that ended before READY once the peer was found, since the last READY or the last return to
+     * DISCONNECTED or REVOKED. While it is not 0 the back-off is a real pause: a discovery during it connects at once,
+     * but with a start delay until the back-off ends ([LinkPort.openConnection] with a delay).
      */
     private var failedAfterFound = 0
-    /** Central: the back-off's scan found the peer during such a pause; the attempt connects as soon as it begins. */
-    private var peerSeenInBackoff = false
+    /** Central: when the current back-off ends (clock time); a discovery before then after a failure is paced to it. */
+    private var backoffEndsMs = 0L
 
     // Reconnect pacing.
     private var attempt = 0
@@ -498,10 +508,7 @@ class LinkDriver(
     /** Central only: the connection attempt failed before it opened. */
     fun onConnectFailed() = post {
         connectOpen = false // whatever the port held for this connect is gone
-        if (isCentral) {
-            looking = false // and the central's port may end its scan with it
-            peerSeenInBackoff = false // and a peer it held for the next attempt
-        }
+        if (isCentral) looking = false // and the central's port may end its scan with it
         when {
             machine.state == LinkState.CONNECTING -> feed(LinkEvent.Failed(LinkPhase.CONNECT), machine.epoch)
             machine.state == LinkState.RECONNECTING && attemptRunning -> endAttempt("connect failed")
@@ -646,8 +653,9 @@ class LinkDriver(
         looking = false
     }
 
-    private fun openConnection() {
-        port.openConnection()
+    /** [startDelayMs] > 0: the port's Bluetooth stack starts the connect that much later ([LinkPort.openConnection]). */
+    private fun openConnection(startDelayMs: Long = 0L) {
+        if (startDelayMs > 0) port.openConnection(startDelayMs) else port.openConnection()
         if (isCentral) connectOpen = true
     }
 
@@ -665,9 +673,9 @@ class LinkDriver(
      * can stay pending with no callback at all (B9: about 38 s while the gateway advertised; or lost in a Bluetooth
      * reset), so the central never relies on one pending connect forever.
      */
-    private fun armRefresh() {
+    private fun armRefresh(startDelayMs: Long = 0L) {
         refreshTimer?.cancel()
-        refreshTimer = clock.schedule(LinkPolicy.DISCOVERY_TIMEOUT_MS.toLong()) {
+        refreshTimer = clock.schedule(LinkPolicy.DISCOVERY_TIMEOUT_MS + startDelayMs) {
             post {
                 if (!connectIsPending) return@post
                 refresh("no link up within ${LinkPolicy.DISCOVERY_TIMEOUT_MS} ms")
@@ -923,7 +931,6 @@ class LinkDriver(
 
     private fun scheduleReconnect() {
         dropConnection()
-        peerSeenInBackoff = false
         attempt++
         if (attempt > LinkPolicy.RECONNECT_MAX_ATTEMPTS) {
             val epoch = machine.epoch
@@ -935,37 +942,38 @@ class LinkDriver(
         // The central scans through the back-off (LINK.md 5.1 "Pending work"): with nothing pending, a suspended
         // process could not be woken, and its back-off timer could not fire (EV-B04-BG-1 B9).
         if (isCentral) lookAgain()
+        backoffEndsMs = clock.nowMs() + delay
         attemptTimer = clock.schedule(delay) { post { beginAttempt() } }
     }
 
     private fun beginAttempt() {
         if (machine.state != LinkState.RECONNECTING || attemptRunning) return
         attemptStage = AttemptStage.LOOKING
-        if (isCentral && peerSeenInBackoff) {
-            peerSeenInBackoff = false
-            diag("reconnect attempt $attempt: the peer found during the back-off: connecting")
-            return attemptFoundPeer()
-        }
         // The central's scan already runs since the back-off began; the peripheral advertises now.
         if (!(isCentral && looking)) startLooking()
         armAttemptTimeout()
     }
 
     /**
-     * Central, a discovery during the back-off (LINK.md 5.1 "Pending work"). After a lost session, or after attempts
-     * that found nothing, it starts the next attempt at once: the back-off timer may never fire while iOS keeps this
-     * process suspended or the phone sleeps. After a connection that failed once the peer was found, the back-off is a
-     * real pause, or a peer that keeps failing would be retried without one: the discovery is kept, and the attempt
-     * connects as soon as the back-off ends; the scan stays the pending work meanwhile.
+     * Central, a discovery during the back-off (LINK.md 5.1 "Pending work"). It starts the next attempt at once, and
+     * its connect is issued at once: the back-off timer may never fire while iOS keeps this process suspended or the
+     * phone sleeps, and the scan has reported the peer now, maybe for the last time (a background scan reports a
+     * peripheral once), so only a pending connect can still wake this process for it. After a connection that failed
+     * once the peer was found the back-off is still a real pause, or a peer that keeps failing would be retried without
+     * one: the connect is issued with a start delay until the back-off ends, timed by the port's Bluetooth stack, not
+     * by a timer of this process ([LinkPort.openConnection] with a delay). Never a discovery held without a connect.
      */
     private fun peerFoundInBackoff() {
         if (failedAfterFound == 0) {
             startAttemptNow("peer found")
-            attemptFoundPeer()
-        } else if (!peerSeenInBackoff) {
-            peerSeenInBackoff = true
-            diag("reconnect attempt $attempt: peer found during the back-off after $failedAfterFound failed connection(s): it connects when the back-off ends")
+            return attemptFoundPeer()
         }
+        val rest = maxOf(0L, backoffEndsMs - clock.nowMs())
+        attemptTimer?.cancel()
+        attemptTimer = null
+        attemptStage = AttemptStage.LOOKING
+        diag("reconnect attempt $attempt: peer found during the back-off after $failedAfterFound failed connection(s): connecting, the connect starts when the back-off ends, in $rest ms")
+        attemptFoundPeer(rest)
     }
 
     /** Central: a discovery (or a link up) during the back-off starts the next attempt now, not when the timer fires. */
@@ -977,15 +985,16 @@ class LinkDriver(
     }
 
     /**
-     * The attempt's scan found the peer: connect. No deadline before the link is up (the attempt's scan window, if one
-     * is armed, ends nothing now: [armAttemptTimeout]); the port keeps its scan next to the pending connect, and a
-     * connect that stays pending is re-issued ([armRefresh]).
+     * The attempt's scan found the peer: connect ([startDelayMs] > 0: paced, [peerFoundInBackoff]). No deadline before
+     * the link is up (the attempt's scan window, if one is armed, ends nothing now: [armAttemptTimeout]); the port keeps
+     * its scan next to the pending connect, and a connect that stays pending one discovery window after it started is
+     * re-issued ([armRefresh]).
      */
-    private fun attemptFoundPeer() {
+    private fun attemptFoundPeer(startDelayMs: Long = 0L) {
         attemptStage = AttemptStage.CONNECT_PENDING
         stopLooking()
-        openConnection()
-        if (isCentral) armRefresh()
+        openConnection(startDelayMs)
+        if (isCentral) armRefresh(startDelayMs)
     }
 
     /**
@@ -1053,15 +1062,14 @@ class LinkDriver(
 
     private fun cleanup() {
         if (isCentral) {
-            // Nothing is left pending once the link stops: a pending connect, or a peer the back-off's scan holds for the
-            // next attempt, is dropped with the port's connection; the scan is stopped.
-            if (connectOpen || peerSeenInBackoff) {
+            // Nothing is left pending once the link stops: a pending connect (also one with a start delay) is cancelled
+            // with the port's connection; the scan is stopped. The pacing count starts again with the next round.
+            if (connectOpen) {
                 port.closeConnection()
                 connectOpen = false
                 looking = false
             }
             if (looking) stopLooking()
-            peerSeenInBackoff = false
             failedAfterFound = 0
         } else if (attemptRunning) {
             port.stopDiscovery()
