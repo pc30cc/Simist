@@ -1,0 +1,1026 @@
+Dec  5 12:57:43.052343 SimCompanion(SimCompanion.debug.dylib)[756] <Notice>: LK1 PONG n=830 rtt=44.0 ms median=83.1 ms session=2
+Dec  5 12:57:48.152873 SimCompanion(SimCompanion.debug.dylib)[756] <Notice>: LK1 PONG n=831 rtt=56.5 ms median=83.0 ms session=2
+Dec  5 12:57:51.124745 SimCompanion(SimCompanion.debug.dylib)[756] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  5 12:57:51.125978 SimCompanion(SimCompanion.debug.dylib)[756] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  5 12:57:51.126351 SimCompanion(SimCompanion.debug.dylib)[756] <Notice>: LK1 reconnect attempt 1/6 in 416 ms
+Dec  5 12:57:51.126923 SimCompanion(SimCompanion.debug.dylib)[756] <Notice>: LK1 state RECONNECTING
+Dec  5 12:57:51.127029 SimCompanion(SimCompanion.debug.dylib)[756] <Notice>: LK1 PHONE session connected=false
+Dec  5 12:57:51.560846 SimCompanion(SimCompanion.debug.dylib)[756] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  5 12:57:51.601893 SimCompanion(SimCompanion.debug.dylib)[756] <Notice>: LK1 BLE SCANNING
+Dec  5 12:58:21.798273 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 pairing: install check: the stored trust belongs to this install
+Dec  5 12:58:21.800876 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock, bound to this install)
+Dec  5 12:58:21.801866 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 process start: app=background protected_data=yes
+Dec  5 12:58:21.804736 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)
+Dec  5 12:58:21.804744 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  5 12:58:21.804752 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  5 12:58:21.804785 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 state DISCOVERING
+Dec  5 12:58:21.923427 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 BLE SCANNING
+Dec  5 12:58:21.930304 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 12:58:21.930332 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 12:58:21.930342 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 12:58:21.930350 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930357 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930376 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930386 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930394 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930401 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930415 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930423 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930429 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930436 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930470 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930480 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930487 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 12:58:21.930495 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 12:58:21.930513 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 12:58:21.930522 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 12:58:21.930529 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930552 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 12:58:21.930561 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 12:58:21.930568 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 12:58:21.930591 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 12:58:21.930605 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930615 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930626 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:58:21.930638 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 12:58:21.930645 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 rows=27
+Dec  5 12:58:21.955551 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 BLE CONNECTING (RSSI -40 dBm)
+Dec  5 12:58:21.955609 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  5 12:58:21.955617 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 state CONNECTING
+Dec  5 12:58:22.759313 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  5 12:58:23.363500 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 12:58:23.543509 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 12:58:23.543655 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  5 12:58:23.555281 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 12:58:23.556557 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 state AUTHENTICATING
+Dec  5 12:58:23.693928 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 12:58:23.700223 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 state NEGOTIATING
+Dec  5 12:58:23.726529 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 12:58:23.727574 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 12:58:23.844939 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 12:58:23.845073 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 12:58:23.845302 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PHONE session connected=true
+Dec  5 12:58:23.845783 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 2097 ms
+Dec  5 12:58:23.846172 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 state READY
+Dec  5 12:58:23.846661 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 12:58:23.903279 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=1 rtt=39.3 ms median=39.3 ms session=1
+Dec  5 12:58:28.943655 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=2 rtt=42.7 ms median=42.7 ms session=1
+Dec  5 12:58:33.955947 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=3 rtt=44.4 ms median=42.7 ms session=1
+Dec  5 12:58:39.113235 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=4 rtt=76.9 ms median=44.4 ms session=1
+Dec  5 12:58:44.393790 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=5 rtt=43.1 ms median=43.1 ms session=1
+Dec  5 12:58:49.703850 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=6 rtt=42.6 ms median=43.1 ms session=1
+Dec  5 12:58:54.747986 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=7 rtt=46.1 ms median=43.1 ms session=1
+Dec  5 12:58:59.933940 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=8 rtt=39.0 ms median=43.1 ms session=1
+Dec  5 12:59:05.271064 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=9 rtt=74.1 ms median=43.1 ms session=1
+Dec  5 12:59:05.329671 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=appear
+Dec  5 12:59:05.329681 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 12:59:05.329689 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 12:59:05.329696 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329723 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329731 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329738 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329760 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329768 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329775 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329835 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329845 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329852 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329895 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329904 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.329937 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 12:59:05.329952 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 12:59:05.329965 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 12:59:05.329977 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 12:59:05.329989 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.330004 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 12:59:05.330015 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 12:59:05.330023 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 12:59:05.330031 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 12:59:05.330040 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.330049 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.330057 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:05.330065 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 12:59:05.330076 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: DIAG1 rows=27
+Dec  5 12:59:10.433501 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=10 rtt=83.2 ms median=44.4 ms session=1
+Dec  5 12:59:15.474521 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=11 rtt=91.7 ms median=44.4 ms session=1
+Dec  5 12:59:15.698120 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:19.795345 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:20.454681 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=12 rtt=66.6 ms median=46.1 ms session=1
+Dec  5 12:59:25.674773 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=13 rtt=71.3 ms median=46.1 ms session=1
+Dec  5 12:59:25.743205 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:26.598584 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:27.243468 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:28.154600 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:30.745356 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=14 rtt=47.2 ms median=47.2 ms session=1
+Dec  5 12:59:33.210066 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:35.784773 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=15 rtt=47.6 ms median=47.2 ms session=1
+Dec  5 12:59:38.358091 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:39.181327 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:40.854132 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 PONG n=16 rtt=69.7 ms median=47.6 ms session=1
+Dec  5 12:59:40.877637 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 app background state=READY
+Dec  5 12:59:40.877881 SimCompanion(SimCompanion.debug.dylib)[867] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  5 12:59:43.864132 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 pairing: install check: the stored trust belongs to this install
+Dec  5 12:59:43.864950 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock, bound to this install)
+Dec  5 12:59:43.865215 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 process start: app=background protected_data=yes
+Dec  5 12:59:43.870082 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)
+Dec  5 12:59:43.870109 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  5 12:59:43.870162 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  5 12:59:43.870178 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state DISCOVERING
+Dec  5 12:59:43.890363 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app front state=DISCOVERING
+Dec  5 12:59:43.890396 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  5 12:59:43.965893 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SCANNING
+Dec  5 12:59:44.073008 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 12:59:44.073062 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 12:59:44.073081 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 12:59:44.073110 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073121 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073131 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073139 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073156 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073176 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073183 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073189 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073196 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073203 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073216 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073222 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073242 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 12:59:44.073290 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 12:59:44.073299 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 12:59:44.073306 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 12:59:44.073313 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073321 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 12:59:44.073328 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 12:59:44.073340 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 12:59:44.073347 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 12:59:44.073354 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073361 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073368 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 12:59:44.073374 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 12:59:44.073399 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 12:59:44.096863 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE CONNECTING (RSSI -40 dBm)
+Dec  5 12:59:44.097066 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  5 12:59:44.097121 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state CONNECTING
+Dec  5 12:59:44.714799 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  5 12:59:45.148291 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:45.357867 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 12:59:45.533854 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 12:59:45.534376 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  5 12:59:45.543837 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 12:59:45.544812 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state AUTHENTICATING
+Dec  5 12:59:45.654629 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 12:59:45.656369 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state NEGOTIATING
+Dec  5 12:59:45.656629 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 12:59:45.657172 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 12:59:45.776063 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 12:59:45.776591 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 12:59:45.776917 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PHONE session connected=true
+Dec  5 12:59:45.777635 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 1925 ms
+Dec  5 12:59:45.777690 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state READY
+Dec  5 12:59:45.778452 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 12:59:45.835244 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=1 rtt=41.4 ms median=41.4 ms session=1
+Dec  5 12:59:45.926650 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:46.709985 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:49.202278 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:49.725153 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:50.008474 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:50.262038 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 12:59:50.935244 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=2 rtt=47.9 ms median=47.9 ms session=1
+Dec  5 12:59:56.275229 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=3 rtt=78.8 ms median=47.9 ms session=1
+Dec  5 13:00:01.285632 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=4 rtt=46.3 ms median=47.9 ms session=1
+Dec  5 13:00:06.505015 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=5 rtt=86.2 ms median=47.9 ms session=1
+Dec  5 13:00:11.484802 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=6 rtt=60.0 ms median=60.0 ms session=1
+Dec  5 13:00:16.765919 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=7 rtt=72.4 ms median=60.0 ms session=1
+Dec  5 13:00:19.951992 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 13:00:20.643810 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 13:00:21.227304 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 13:00:21.794998 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 13:00:21.865366 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=8 rtt=77.1 ms median=72.4 ms session=1
+Dec  5 13:00:22.349546 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 13:00:24.046096 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  5 13:00:26.965818 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=9 rtt=91.4 ms median=72.4 ms session=1
+Dec  5 13:00:32.036334 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=10 rtt=50.5 ms median=72.4 ms session=1
+Dec  5 13:00:37.135912 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=11 rtt=65.3 ms median=65.3 ms session=1
+Dec  5 13:00:42.356210 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=12 rtt=38.4 ms median=65.3 ms session=1
+Dec  5 13:00:47.426442 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=13 rtt=77.4 ms median=65.3 ms session=1
+Dec  5 13:00:52.676601 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=14 rtt=90.6 ms median=72.4 ms session=1
+Dec  5 13:00:57.866085 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=15 rtt=85.1 ms median=72.4 ms session=1
+Dec  5 13:01:03.176755 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=16 rtt=86.8 ms median=77.1 ms session=1
+Dec  5 13:01:08.399347 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=17 rtt=50.5 ms median=72.4 ms session=1
+Dec  5 13:01:13.586935 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=18 rtt=52.1 ms median=72.4 ms session=1
+Dec  5 13:01:18.926879 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=19 rtt=71.8 ms median=71.8 ms session=1
+Dec  5 13:01:24.206912 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=20 rtt=78.2 ms median=72.4 ms session=1
+Dec  5 13:01:29.396504 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=21 rtt=48.1 ms median=71.8 ms session=1
+Dec  5 13:01:34.647212 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=22 rtt=84.5 ms median=72.4 ms session=1
+Dec  5 13:01:39.749460 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=23 rtt=52.6 ms median=71.8 ms session=1
+Dec  5 13:01:40.736917 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=115067
+Dec  5 13:01:40.821712 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 13:01:44.817742 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=24 rtt=45.2 ms median=71.8 ms session=1
+Dec  5 13:01:50.036886 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=25 rtt=90.9 ms median=71.8 ms session=1
+Dec  5 13:01:53.107693 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 13:01:53.107700 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:01:53.107908 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 13:01:53.107927 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.107968 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.107979 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.108028 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.108155 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.108164 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.108209 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.108245 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.108282 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.108319 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.108334 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.108390 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.108408 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:01:53.108836 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:01:53.108879 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:01:53.109038 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 13:01:53.109058 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.109090 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 13:01:53.109121 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 13:01:53.109146 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:01:53.109178 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 13:01:53.109244 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.109325 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.109378 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:53.109675 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 13:01:53.109756 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 13:01:54.227783 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app background state=READY
+Dec  5 13:01:54.227790 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  5 13:01:55.041838 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app front state=READY
+Dec  5 13:01:55.041967 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  5 13:01:55.174632 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=26 rtt=86.3 ms median=72.4 ms session=1
+Dec  5 13:01:55.968224 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 13:01:55.968293 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:01:55.968305 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 13:01:55.968355 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968394 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968403 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968412 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968421 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968428 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968452 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968460 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968468 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968475 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968482 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968500 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968511 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:01:55.968530 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:01:55.968561 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:01:55.968573 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 13:01:55.968582 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968592 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 13:01:55.968610 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 13:01:55.968647 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:01:55.968657 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 13:01:55.968664 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968672 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968708 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:01:55.968718 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 13:01:55.968725 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 13:02:00.387288 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=27 rtt=39.1 ms median=71.8 ms session=1
+Dec  5 13:02:05.547372 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=28 rtt=88.7 ms median=72.4 ms session=1
+Dec  5 13:02:10.736999 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=29 rtt=87.5 ms median=72.4 ms session=1
+Dec  5 13:02:15.870124 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=30 rtt=73.3 ms median=73.3 ms session=1
+Dec  5 13:02:20.907355 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=31 rtt=90.6 ms median=73.3 ms session=1
+Dec  5 13:02:25.887670 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=32 rtt=65.0 ms median=73.3 ms session=1
+Dec  5 13:02:30.987924 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=33 rtt=39.5 ms median=72.4 ms session=1
+Dec  5 13:02:36.268101 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=34 rtt=65.8 ms median=72.4 ms session=1
+Dec  5 13:02:41.428224 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=35 rtt=81.2 ms median=72.4 ms session=1
+Dec  5 13:02:46.677715 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=36 rtt=77.4 ms median=73.3 ms session=1
+Dec  5 13:02:51.869814 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=37 rtt=95.5 ms median=73.3 ms session=1
+Dec  5 13:02:56.998163 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=38 rtt=63.3 ms median=73.3 ms session=1
+Dec  5 13:03:02.098131 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=39 rtt=67.7 ms median=72.4 ms session=1
+Dec  5 13:03:07.348644 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=40 rtt=83.5 ms median=73.3 ms session=1
+Dec  5 13:03:12.388771 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=41 rtt=72.7 ms median=72.7 ms session=1
+Dec  5 13:03:17.429099 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=42 rtt=81.9 ms median=73.3 ms session=1
+Dec  5 13:03:22.442100 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=43 rtt=92.8 ms median=73.3 ms session=1
+Dec  5 13:03:27.779231 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=44 rtt=96.8 ms median=77.1 ms session=1
+Dec  5 13:03:32.788839 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=45 rtt=89.9 ms median=77.1 ms session=1
+Dec  5 13:03:37.798926 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=46 rtt=39.8 ms median=77.1 ms session=1
+Dec  5 13:03:43.048454 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=47 rtt=73.6 ms median=73.6 ms session=1
+Dec  5 13:03:48.088772 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=48 rtt=94.6 ms median=77.1 ms session=1
+Dec  5 13:03:53.369895 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=49 rtt=70.2 ms median=73.6 ms session=1
+Dec  5 13:03:58.441310 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=50 rtt=94.7 ms median=77.1 ms session=1
+Dec  5 13:04:03.629929 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=51 rtt=56.7 ms median=73.6 ms session=1
+Dec  5 13:04:08.941641 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=52 rtt=62.2 ms median=73.6 ms session=1
+Dec  5 13:04:14.070154 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=53 rtt=54.6 ms median=73.3 ms session=1
+Dec  5 13:04:19.412128 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=54 rtt=64.2 ms median=73.3 ms session=1
+Dec  5 13:04:24.749771 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=55 rtt=91.5 ms median=73.3 ms session=1
+Dec  5 13:04:30.060568 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=56 rtt=86.5 ms median=73.6 ms session=1
+Dec  5 13:04:32.529137 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app background state=READY
+Dec  5 13:04:32.529180 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  5 13:04:34.406406 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app front state=READY
+Dec  5 13:04:34.408226 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  5 13:04:34.538905 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=57 rtt=86.7 ms median=73.6 ms session=1
+Dec  5 13:04:35.217812 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 13:04:35.217828 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:04:35.217884 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 13:04:35.217927 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.217941 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.217969 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.217979 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.217986 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.217998 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218040 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218048 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218105 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218195 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218221 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218231 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218247 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:04:35.218282 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:04:35.218330 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:04:35.218344 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 13:04:35.218350 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218362 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 13:04:35.218376 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 13:04:35.218389 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:04:35.218401 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 13:04:35.218413 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218425 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218438 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:04:35.218451 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 13:04:35.218466 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 13:04:39.600614 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=58 rtt=68.9 ms median=73.6 ms session=1
+Dec  5 13:04:44.670400 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=59 rtt=56.1 ms median=73.3 ms session=1
+Dec  5 13:04:49.952129 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=60 rtt=84.2 ms median=73.6 ms session=1
+Dec  5 13:04:55.200703 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=61 rtt=74.4 ms median=73.6 ms session=1
+Dec  5 13:05:00.330911 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=62 rtt=78.6 ms median=74.4 ms session=1
+Dec  5 13:05:05.460698 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=63 rtt=94.7 ms median=74.4 ms session=1
+Dec  5 13:05:10.440374 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=64 rtt=49.3 ms median=74.4 ms session=1
+Dec  5 13:05:15.659950 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=65 rtt=74.0 ms median=74.0 ms session=1
+Dec  5 13:05:16.962269 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app background state=READY
+Dec  5 13:05:16.962276 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  5 13:05:17.325705 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app front state=READY
+Dec  5 13:05:17.325818 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  5 13:05:17.470522 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=66 rtt=81.9 ms median=74.4 ms session=1
+Dec  5 13:05:18.175279 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 13:05:18.175323 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:05:18.175336 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 13:05:18.175351 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175359 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175368 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175376 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175384 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175392 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175400 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175409 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175449 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175467 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175475 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175519 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175534 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:05:18.175544 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:05:18.175581 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:05:18.175602 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 13:05:18.175611 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175625 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 13:05:18.175634 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 13:05:18.175642 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:05:18.175652 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 13:05:18.175664 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175689 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175731 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:05:18.175740 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 13:05:18.175788 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 13:05:22.740225 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=67 rtt=85.1 ms median=74.4 ms session=1
+Dec  5 13:05:28.049747 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=68 rtt=62.1 ms median=74.4 ms session=1
+Dec  5 13:05:33.240154 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=69 rtt=85.4 ms median=74.4 ms session=1
+Dec  5 13:05:38.430706 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=70 rtt=86.4 ms median=77.1 ms session=1
+Dec  5 13:05:43.679743 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=71 rtt=68.9 ms median=74.4 ms session=1
+Dec  5 13:05:48.840141 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=72 rtt=52.7 ms median=74.4 ms session=1
+Dec  5 13:05:53.879554 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=73 rtt=47.5 ms median=74.0 ms session=1
+Dec  5 13:05:58.951946 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=74 rtt=54.6 ms median=74.0 ms session=1
+Dec  5 13:06:03.990481 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=75 rtt=81.8 ms median=74.0 ms session=1
+Dec  5 13:06:09.120180 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=76 rtt=82.1 ms median=74.4 ms session=1
+Dec  5 13:06:14.430674 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=77 rtt=87.4 ms median=74.4 ms session=1
+Dec  5 13:06:19.740845 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=78 rtt=90.8 ms median=77.1 ms session=1
+Dec  5 13:06:24.780877 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=79 rtt=78.7 ms median=77.1 ms session=1
+Dec  5 13:06:30.120884 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=80 rtt=92.1 ms median=77.4 ms session=1
+Dec  5 13:06:35.401107 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=81 rtt=58.0 ms median=77.1 ms session=1
+Dec  5 13:06:40.501313 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=82 rtt=76.8 ms median=77.1 ms session=1
+Dec  5 13:06:45.721067 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=83 rtt=44.2 ms median=76.8 ms session=1
+Dec  5 13:06:50.970702 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=84 rtt=95.8 ms median=77.1 ms session=1
+Dec  5 13:06:55.951082 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=85 rtt=47.7 ms median=76.8 ms session=1
+Dec  5 13:07:01.261749 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=86 rtt=49.4 ms median=76.8 ms session=1
+Dec  5 13:07:06.483730 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=87 rtt=92.0 ms median=76.8 ms session=1
+Dec  5 13:07:11.490338 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=88 rtt=65.6 ms median=76.8 ms session=1
+Dec  5 13:07:16.621304 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=89 rtt=35.4 ms median=74.4 ms session=1
+Dec  5 13:07:18.960725 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=453298
+Dec  5 13:07:19.015231 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 13:07:21.781900 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=90 rtt=68.5 ms median=74.4 ms session=1
+Dec  5 13:07:26.912317 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=91 rtt=78.7 ms median=74.4 ms session=1
+Dec  5 13:07:32.042662 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=92 rtt=91.9 ms median=76.8 ms session=1
+Dec  5 13:07:37.142514 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=93 rtt=71.9 ms median=74.4 ms session=1
+Dec  5 13:07:42.184330 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=94 rtt=62.1 ms median=74.4 ms session=1
+Dec  5 13:07:47.432766 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=95 rtt=86.5 ms median=74.4 ms session=1
+Dec  5 13:07:52.473030 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=96 rtt=70.2 ms median=74.4 ms session=1
+Dec  5 13:07:57.452758 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=97 rtt=44.0 ms median=74.0 ms session=1
+Dec  5 13:08:02.673258 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=98 rtt=55.5 ms median=74.0 ms session=1
+Dec  5 13:08:07.893229 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=99 rtt=40.3 ms median=73.6 ms session=1
+Dec  5 13:08:13.083393 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=100 rtt=55.8 ms median=73.6 ms session=1
+Dec  5 13:08:18.153806 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=101 rtt=77.2 ms median=73.6 ms session=1
+Dec  5 13:08:18.449575 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app background state=READY
+Dec  5 13:08:18.449604 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  5 13:09:38.908834 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=background gw_session_ms=593218
+Dec  5 13:09:38.936537 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 13:14:57.900585 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=background gw_session_ms=912205
+Dec  5 13:14:57.920114 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 13:15:43.959944 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app front state=READY
+Dec  5 13:15:43.960143 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  5 13:15:44.081024 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=102 rtt=79.8 ms median=74.0 ms session=1
+Dec  5 13:15:44.202673 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 13:15:44.202723 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:15:44.202739 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 13:15:44.202788 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.202841 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.202863 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.202882 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.202897 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.202962 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.202974 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.203000 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.203020 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.203029 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.203037 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.203045 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.203056 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:15:44.203118 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:15:44.203129 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:15:44.203137 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 13:15:44.203152 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.203160 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 13:15:44.203171 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 13:15:44.203179 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:15:44.203187 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 13:15:44.203198 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.203206 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.203214 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:15:44.203221 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 13:15:44.203228 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 13:15:49.302412 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=103 rtt=89.9 ms median=74.0 ms session=1
+Dec  5 13:15:54.402025 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=104 rtt=68.4 ms median=74.0 ms session=1
+Dec  5 13:15:59.741657 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=105 rtt=75.3 ms median=74.0 ms session=1
+Dec  5 13:16:02.563326 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 13:16:02.563421 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:16:02.563462 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 13:16:02.563533 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.563594 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.563698 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.563719 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.563750 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.563776 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.563873 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.563919 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.564084 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.564319 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.564364 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.564450 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.564535 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:16:02.564605 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:16:02.564625 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:16:02.564646 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 13:16:02.564682 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.564733 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 13:16:02.564755 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 13:16:02.566253 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:16:02.566343 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 13:16:02.590121 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.590226 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.590334 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:16:02.590397 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 13:16:02.590481 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 13:17:12.600986 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=1046915
+Dec  5 13:17:12.621900 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 13:22:28.040008 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=1362312
+Dec  5 13:22:28.096546 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 13:23:38.138673 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=106 rtt=74.8 ms median=74.4 ms session=1
+Dec  5 13:23:38.788025 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 13:23:38.788060 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:23:38.788083 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 13:23:38.788090 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788097 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788104 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788118 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788127 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788142 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788149 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788155 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788181 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788195 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788211 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788226 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788232 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:23:38.788239 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:23:38.788289 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:23:38.788319 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 13:23:38.788336 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788343 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 13:23:38.788363 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 13:23:38.788390 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:23:38.788415 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 13:23:38.788422 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788429 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788443 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:23:38.788450 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 13:23:38.788457 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 13:23:40.343163 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app background state=READY
+Dec  5 13:23:40.343204 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  5 13:33:07.168155 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  5 13:33:07.172841 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  5 13:33:07.173654 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 reconnect attempt 1/6 in 378 ms
+Dec  5 13:33:07.174035 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state RECONNECTING
+Dec  5 13:33:07.176216 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PHONE session connected=false
+Dec  5 13:33:07.649831 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SCANNING
+Dec  5 13:35:17.982022 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE CONNECTING (RSSI -85 dBm)
+Dec  5 13:35:17.986893 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 reconnect attempt 1: timer ran 120339 ms late: this side was paused, the attempt continues
+Dec  5 13:35:19.035695 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  5 13:35:19.715628 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 13:35:19.922286 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 13:35:19.922585 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  5 13:35:19.935670 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 13:35:19.936985 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state AUTHENTICATING
+Dec  5 13:35:20.043320 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 13:35:20.065918 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state NEGOTIATING
+Dec  5 13:35:20.066235 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 13:35:20.096411 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 13:35:20.142531 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 13:35:20.143093 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 13:35:20.143750 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PHONE session connected=true
+Dec  5 13:35:20.144658 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=2 after 132967 ms
+Dec  5 13:35:20.144701 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state READY
+Dec  5 13:35:20.404827 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 13:36:35.745588 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  5 13:36:35.746959 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  5 13:36:35.747276 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 reconnect attempt 1/6 in 466 ms
+Dec  5 13:36:35.747449 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state RECONNECTING
+Dec  5 13:36:35.747633 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PHONE session connected=false
+Dec  5 13:36:36.314757 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SCANNING
+Dec  5 13:36:37.172313 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE CONNECTING (RSSI -57 dBm)
+Dec  5 13:36:37.760091 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  5 13:36:38.345074 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 13:36:38.523523 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 13:36:38.523719 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  5 13:36:38.532342 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 13:36:38.533529 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state AUTHENTICATING
+Dec  5 13:36:38.644659 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 13:36:38.645753 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state NEGOTIATING
+Dec  5 13:36:38.652302 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 13:36:38.652530 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 13:36:38.824685 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 13:36:38.825081 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 13:36:38.825313 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PHONE session connected=true
+Dec  5 13:36:38.825487 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=3 after 3078 ms
+Dec  5 13:36:38.825563 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state READY
+Dec  5 13:36:38.825863 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 13:37:19.046529 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=40387
+Dec  5 13:37:19.079292 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 13:39:36.485495 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE DISCONNECTED (Unknown error.)
+Dec  5 13:39:36.491949 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  5 13:39:36.492504 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 reconnect attempt 1/6 in 622 ms
+Dec  5 13:39:36.492757 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state RECONNECTING
+Dec  5 13:39:36.493784 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PHONE session connected=false
+Dec  5 13:39:37.169198 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SCANNING
+Dec  5 13:46:52.678297 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 reconnect attempt 1: timer ran 425514 ms late: this side was paused, the attempt continues
+Dec  5 13:46:52.679648 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE CONNECTING (RSSI -56 dBm)
+Dec  5 13:46:53.255269 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  5 13:46:53.895452 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 13:46:54.074281 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 13:46:54.074484 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  5 13:46:54.085339 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 13:46:54.086236 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state AUTHENTICATING
+Dec  5 13:46:54.168133 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 13:46:54.168981 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state NEGOTIATING
+Dec  5 13:46:54.169387 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 13:46:54.169626 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 13:46:54.286550 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 13:46:54.287130 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 13:46:54.287193 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PHONE session connected=true
+Dec  5 13:46:54.287407 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=4 after 437797 ms
+Dec  5 13:46:54.287457 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state READY
+Dec  5 13:46:54.287805 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 13:47:33.542307 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=39352
+Dec  5 13:47:33.563161 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 13:50:58.777609 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app front state=READY
+Dec  5 13:50:58.777630 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  5 13:50:58.911087 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=107 rtt=77.6 ms median=74.4 ms session=4
+Dec  5 13:50:59.001772 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 13:50:59.001788 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:50:59.001796 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 13:50:59.001804 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001812 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001819 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001832 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001842 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001849 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001857 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001864 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001874 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001882 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001893 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001901 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001911 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:50:59.001918 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:50:59.001945 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:50:59.001953 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 13:50:59.001961 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.001968 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 13:50:59.001976 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 13:50:59.001983 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:50:59.001999 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 13:50:59.002006 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.002013 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.002020 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:50:59.002027 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 13:50:59.002044 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 13:51:03.981718 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=108 rtt=84.1 ms median=74.8 ms session=4
+Dec  5 13:51:06.567510 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app background state=READY
+Dec  5 13:51:06.567573 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  5 13:51:14.273648 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE BLUETOOTH_OFF
+Dec  5 13:56:04.698866 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 reconnect attempt 1: timer ran 280428 ms late: this side was paused, the attempt continues
+Dec  5 13:56:04.708881 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SCANNING
+Dec  5 13:56:06.197324 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  5 13:56:06.870590 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 13:56:07.708176 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 13:56:07.739096 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 13:56:07.739441 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state AUTHENTICATING
+Dec  5 13:56:07.797780 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 13:56:07.798624 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state NEGOTIATING
+Dec  5 13:56:07.836644 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 13:56:07.836651 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 13:56:07.931015 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 13:56:07.934860 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 13:56:07.934955 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PHONE session connected=true
+Dec  5 13:56:07.935409 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=5 after 294338 ms
+Dec  5 13:56:07.935449 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state READY
+Dec  5 13:56:07.935731 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 13:56:36.835430 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=28982
+Dec  5 13:56:36.863516 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 13:58:40.686336 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app front state=READY
+Dec  5 13:58:40.686351 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  5 13:58:40.799738 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=109 rtt=82.4 ms median=74.8 ms session=5
+Dec  5 13:58:40.908889 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 13:58:40.908913 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:58:40.908923 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 13:58:40.908947 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.908958 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.908966 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909023 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909143 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909168 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909179 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909189 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909200 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909211 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909219 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909227 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909306 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:58:40.909327 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:58:40.909338 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 13:58:40.909355 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 13:58:40.909364 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909379 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 13:58:40.909388 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 13:58:40.909396 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 13:58:40.909409 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 13:58:40.909443 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909500 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909531 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 13:58:40.909590 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 13:58:40.909622 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 13:58:45.877130 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=110 rtt=97.3 ms median=75.3 ms session=5
+Dec  5 13:58:47.243439 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app background state=READY
+Dec  5 13:58:47.243467 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  5 13:58:59.510325 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE DISCONNECTED
+Dec  5 13:58:59.510798 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  5 13:58:59.511352 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 reconnect attempt 1/6 in 484 ms
+Dec  5 13:58:59.511636 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state RECONNECTING
+Dec  5 13:58:59.511847 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PHONE session connected=false
+Dec  5 13:59:00.096790 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE BLUETOOTH_OFF
+Dec  5 14:10:52.615292 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 reconnect attempt 1: timer ran 702526 ms late: this side was paused, the attempt continues
+Dec  5 14:10:52.630329 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SCANNING
+Dec  5 14:10:53.335730 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE CONNECTING (RSSI -67 dBm)
+Dec  5 14:10:54.620492 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  5 14:10:55.275151 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 14:10:55.465558 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 14:10:55.490123 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  5 14:10:55.510324 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 14:10:55.512306 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state AUTHENTICATING
+Dec  5 14:10:55.640017 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 14:10:55.641725 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state NEGOTIATING
+Dec  5 14:10:55.642160 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 14:10:55.643078 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 14:10:55.755433 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 14:10:55.755697 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 14:10:55.756571 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PHONE session connected=true
+Dec  5 14:10:55.757268 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=6 after 716253 ms
+Dec  5 14:10:55.757289 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 state READY
+Dec  5 14:10:55.786206 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 14:11:17.285237 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=21632
+Dec  5 14:11:17.311194 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 14:23:51.204603 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 app front state=READY
+Dec  5 14:23:51.205259 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  5 14:23:51.365898 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=111 rtt=97.6 ms median=75.3 ms session=6
+Dec  5 14:23:51.420193 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 14:23:51.420379 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:23:51.420403 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 14:23:51.420424 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420460 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420471 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420482 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420492 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420503 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420532 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420571 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420581 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420590 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420599 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420607 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420616 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:23:51.420625 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:23:51.420634 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:23:51.420673 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 14:23:51.420684 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420694 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 14:23:51.420704 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 14:23:51.420713 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:23:51.420727 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 14:23:51.420737 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420747 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420755 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:23:51.420764 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 14:23:51.420773 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: DIAG1 rows=27
+Dec  5 14:23:56.373211 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=112 rtt=88.5 ms median=76.8 ms session=6
+Dec  5 14:24:01.472647 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 PONG n=113 rtt=47.8 ms median=75.3 ms session=6
+Dec  5 14:24:06.298781 SimCompanion(SimCompanion.debug.dylib)[894] <Notice>: LK1 process ended by the debug button (stands for TN3115 'App crashed')
+Dec  5 14:25:25.553868 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 pairing: install check: the stored trust belongs to this install
+Dec  5 14:25:25.561847 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock, bound to this install)
+Dec  5 14:25:25.565592 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 process start: app=background protected_data=no
+Dec  5 14:25:25.572455 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)
+Dec  5 14:25:25.573043 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  5 14:25:25.573066 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  5 14:25:25.573074 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 state DISCOVERING
+Dec  5 14:25:25.610969 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 BLE state restored by iOS: 1 peripheral(s), 1 connected, scan=no
+Dec  5 14:25:25.643448 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 BLE restored connection(s) dropped: 1; a new connection runs a new handshake
+Dec  5 14:25:25.643631 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 BLE SCANNING
+Dec  5 14:25:25.652608 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  5 14:25:25.652663 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  5 14:25:25.652675 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 state CONNECTING
+Dec  5 14:25:26.695573 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  5 14:25:27.337996 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 14:25:27.515881 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 14:25:27.516205 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  5 14:25:27.518706 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 14:25:27.519647 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 state AUTHENTICATING
+Dec  5 14:25:27.609206 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 14:25:27.610533 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 state NEGOTIATING
+Dec  5 14:25:27.610986 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 14:25:27.612035 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 14:25:27.699596 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 14:25:27.700052 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 14:25:27.700313 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 PHONE session connected=true
+Dec  5 14:25:27.700967 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 2129 ms
+Dec  5 14:25:27.701015 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 state READY
+Dec  5 14:25:27.730410 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 14:26:06.700117 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=39052
+Dec  5 14:26:06.720280 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 14:30:11.517518 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 app front state=READY
+Dec  5 14:30:11.517524 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  5 14:30:11.684357 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 PONG n=1 rtt=92.2 ms median=92.2 ms session=1
+Dec  5 14:30:11.750170 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 14:30:11.750182 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:30:11.750192 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 14:30:11.750203 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750490 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750528 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750537 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750612 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750638 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750730 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750739 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750814 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750835 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750914 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750926 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.750941 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:30:11.750950 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:30:11.750961 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:30:11.750977 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 14:30:11.750984 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.751003 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 14:30:11.751012 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 14:30:11.751019 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:30:11.751027 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 14:30:11.751034 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.751053 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.751060 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:30:11.751067 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 14:30:11.751073 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: DIAG1 rows=27
+Dec  5 14:30:16.724815 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 PONG n=2 rtt=92.2 ms median=92.2 ms session=1
+Dec  5 14:30:21.706625 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 PONG n=3 rtt=65.5 ms median=92.2 ms session=1
+Dec  5 14:30:26.835010 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 PONG n=4 rtt=82.6 ms median=92.2 ms session=1
+Dec  5 14:30:30.204246 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 app background state=READY
+Dec  5 14:30:30.204322 SimCompanion(SimCompanion.debug.dylib)[1404] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  5 14:33:30.983547 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 pairing: install check: the stored trust belongs to this install
+Dec  5 14:33:30.984057 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock, bound to this install)
+Dec  5 14:33:30.985850 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 process start: app=background protected_data=yes
+Dec  5 14:33:30.988134 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)
+Dec  5 14:33:30.988171 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  5 14:33:30.988178 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  5 14:33:30.988209 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 state DISCOVERING
+Dec  5 14:33:31.020243 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 app front state=DISCOVERING
+Dec  5 14:33:31.020340 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  5 14:33:31.101294 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE SCANNING
+Dec  5 14:33:31.179049 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 14:33:31.179080 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:33:31.179128 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 14:33:31.179144 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179151 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179158 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179166 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179175 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179185 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179270 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179286 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179304 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179313 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179323 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179330 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179337 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:33:31.179344 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:33:31.179352 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:33:31.179361 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 14:33:31.179369 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179376 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 14:33:31.179384 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 14:33:31.179394 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:33:31.179409 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 14:33:31.179421 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179428 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179438 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:31.179444 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 14:33:31.179451 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 rows=27
+Dec  5 14:33:31.199425 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE CONNECTING (RSSI -66 dBm)
+Dec  5 14:33:31.199540 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  5 14:33:31.199579 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 state CONNECTING
+Dec  5 14:33:31.835291 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  5 14:33:32.489592 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 14:33:32.656314 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 14:33:32.656859 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  5 14:33:32.666455 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 14:33:32.667399 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 state AUTHENTICATING
+Dec  5 14:33:32.778105 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 14:33:32.779610 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 state NEGOTIATING
+Dec  5 14:33:32.779946 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 14:33:32.781164 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 14:33:32.897069 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 14:33:32.898138 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 14:33:32.898546 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 PHONE session connected=true
+Dec  5 14:33:32.898724 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 1913 ms
+Dec  5 14:33:32.898750 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 state READY
+Dec  5 14:33:32.899244 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 14:33:32.957834 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 PONG n=1 rtt=42.3 ms median=42.3 ms session=1
+Dec  5 14:33:35.931071 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 14:33:35.931087 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:33:35.931104 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 14:33:35.931163 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931217 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931266 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931284 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931300 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931316 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931358 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931411 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931445 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931469 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931525 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931565 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931627 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:33:35.931658 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:33:35.931700 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:33:35.931732 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 14:33:35.931760 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.931791 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 14:33:35.931825 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 14:33:35.932193 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:33:35.934280 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 14:33:35.934320 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.934327 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.936986 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:33:35.936999 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 14:33:35.937042 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: DIAG1 rows=27
+Dec  5 14:33:55.777262 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=22991
+Dec  5 14:33:55.809616 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 14:34:40.451924 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE DISCONNECTED (The connection has timed out unexpectedly.)
+Dec  5 14:34:40.454041 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  5 14:34:40.454432 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 reconnect attempt 1/6 in 543 ms
+Dec  5 14:34:40.454622 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 state RECONNECTING
+Dec  5 14:34:40.454727 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 PHONE session connected=false
+Dec  5 14:34:41.105888 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE SCANNING
+Dec  5 14:40:12.949349 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 reconnect attempt 1: timer ran 321843 ms late: this side was paused, the attempt continues
+Dec  5 14:40:12.964302 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE CONNECTING (RSSI -69 dBm)
+Dec  5 14:40:13.570194 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  5 14:40:14.215429 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 14:40:14.394346 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 14:40:14.394548 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  5 14:40:14.403409 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 14:40:14.405198 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 state AUTHENTICATING
+Dec  5 14:40:14.545705 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 14:40:14.546750 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 state NEGOTIATING
+Dec  5 14:40:14.578099 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 14:40:14.578412 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 14:40:14.696934 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 14:40:14.697407 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 14:40:14.697527 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 PHONE session connected=true
+Dec  5 14:40:14.697831 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=2 after 334247 ms
+Dec  5 14:40:14.697885 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 state READY
+Dec  5 14:40:14.698221 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 14:40:58.915880 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=44303
+Dec  5 14:40:58.948112 SimCompanion(SimCompanion.debug.dylib)[1420] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  5 14:45:57.736414 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 BLE CONNECTING (RSSI -66 dBm)
+Dec  5 14:45:57.738377 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  5 14:45:57.738543 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 state CONNECTING
+Dec  5 14:46:17.413148 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 CONNECTING -> RECONNECTING on timeout
+Dec  5 14:46:17.537413 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 reconnect attempt 1/6 in 434 ms
+Dec  5 14:46:17.538111 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 state RECONNECTING
+Dec  5 14:46:35.721976 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 BLE CONNECTING (RSSI -67 dBm)
+Dec  5 14:46:35.985235 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 14:46:35.985250 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:46:35.985266 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 14:46:35.985285 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.985293 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.985409 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.988397 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.988548 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.988734 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.988841 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.988972 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.988983 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.988993 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.989005 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.989674 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.989903 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:46:35.990337 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:46:35.990363 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:46:35.990372 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 14:46:35.990386 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:35.990476 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 14:46:35.990494 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 14:46:35.995931 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:46:36.027178 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 14:46:36.384603 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:36.384616 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:36.384780 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:36.385497 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 14:46:36.386516 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 rows=27
+Dec  5 14:46:37.143537 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 BLE SUBSCRIBING
+Dec  5 14:46:37.412613 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  5 14:46:37.413087 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  5 14:46:37.416592 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  5 14:46:37.417417 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 state AUTHENTICATING
+Dec  5 14:46:37.593689 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  5 14:46:37.597205 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 state NEGOTIATING
+Dec  5 14:46:37.625023 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  5 14:46:37.625849 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  5 14:46:37.833770 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  5 14:46:37.834439 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  5 14:46:37.834525 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 PHONE session connected=true
+Dec  5 14:46:37.834902 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 139762 ms
+Dec  5 14:46:37.834910 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 state READY
+Dec  5 14:46:37.847524 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  5 14:46:37.926366 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 PONG n=1 rtt=79.9 ms median=79.9 ms session=1
+Dec  5 14:46:42.933272 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 PONG n=2 rtt=82.2 ms median=82.2 ms session=1
+Dec  5 14:46:45.943716 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  5 14:46:45.943724 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:46:45.943751 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  5 14:46:45.943759 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.943826 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.943869 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.943890 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.943907 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.943922 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.943939 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.943973 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.944026 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.944054 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.944063 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.944108 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.944140 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:46:45.944176 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:46:45.944191 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  5 14:46:45.944228 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  5 14:46:45.944287 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.944308 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  5 14:46:45.944326 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  5 14:46:45.944892 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  5 14:46:45.947176 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  5 14:46:45.947227 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.948466 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.948559 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  5 14:46:45.949692 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  5 14:46:45.950670 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: DIAG1 rows=27
+Dec  5 14:47:28.525363 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=50906
+Dec  5 14:47:28.564448 SimCompanion(SimCompanion.debug.dylib)[384] <Notice>: LK1 SYNTH notification posted seq=1 ok=true

@@ -1,0 +1,852 @@
+--------- beginning of main
+12-05 11:01:05.777 I/SCLinkTest( 7674): LK1 pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-05 11:01:05.994 I/SCLinkTest( 7674): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 11:01:06.400 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:01:06.423 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:01:06.975 I/SCLinkTest( 7674): holding the link for the central
+12-05 11:01:06.976 I/SCLinkTest( 7674): central connected (connection 1)
+12-05 11:01:07.279 I/SCLinkTest( 7674): ATT MTU 517 → unit 512 bytes
+12-05 11:01:08.046 I/SCLinkTest( 7674): notifications enabled
+12-05 11:01:08.075 I/SCLinkTest( 7674): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 11:01:08.075 I/SCLinkTest( 7674): LK1 state CONNECTING
+12-05 11:01:08.085 I/SCLinkTest( 7674): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 11:01:08.086 I/SCLinkTest( 7674): LK1 state AUTHENTICATING
+12-05 11:01:08.363 I/SCLinkTest( 7674): LK1 Noise RECONNECT as responder
+12-05 11:01:08.423 I/SCLinkTest( 7674): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 11:01:08.527 I/SCLinkTest( 7674): LK1 state NEGOTIATING
+12-05 11:01:08.538 I/SCLinkTest( 7674): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 11:01:08.607 I/SCLinkTest( 7674): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 11:01:08.720 I/SCLinkTest( 7674): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 11:01:08.785 I/SCLinkTest( 7674): LK1 NEGOTIATING -> READY on Negotiated
+12-05 11:01:08.786 I/SCLinkTest( 7674): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 11:01:08.786 I/SCLinkTest( 7674): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 11:01:08.902 I/SCLinkTest( 7674): LK1 state READY
+12-05 11:02:21.773 I/SCLinkTest( 7674): central disconnected
+12-05 11:02:21.777 I/SCLinkTest( 7674): LK1 READY -> RECONNECTING on LinkLost
+12-05 11:02:21.779 I/SCLinkTest( 7674): LK1 reconnect attempt 1/6 in 509 ms
+12-05 11:02:21.790 I/SCLinkTest( 7674): LK1 state RECONNECTING
+12-05 11:02:22.319 I/SCLinkTest( 7674): advertising service
+12-05 11:02:32.304 I/SCLinkTest( 7674): LK1 reconnect attempt 1: attempt timed out
+12-05 11:02:32.312 I/SCLinkTest( 7674): LK1 reconnect attempt 2/6 in 789 ms
+12-05 11:02:33.164 I/SCLinkTest( 7674): advertising service
+12-05 11:02:43.120 I/SCLinkTest( 7674): LK1 reconnect attempt 2: attempt timed out
+12-05 11:02:43.176 I/SCLinkTest( 7674): LK1 reconnect attempt 3/6 in 1538 ms
+12-05 11:02:44.752 I/SCLinkTest( 7674): advertising service
+12-05 11:02:54.736 I/SCLinkTest( 7674): LK1 reconnect attempt 3: attempt timed out
+12-05 11:02:54.742 I/SCLinkTest( 7674): LK1 reconnect attempt 4/6 in 4583 ms
+12-05 11:02:59.394 I/SCLinkTest( 7674): advertising service
+12-05 11:03:09.356 I/SCLinkTest( 7674): LK1 reconnect attempt 4: attempt timed out
+12-05 11:03:09.363 I/SCLinkTest( 7674): LK1 reconnect attempt 5/6 in 6969 ms
+12-05 11:03:16.402 I/SCLinkTest( 7674): advertising service
+12-05 11:03:26.365 I/SCLinkTest( 7674): LK1 reconnect attempt 5: attempt timed out
+12-05 11:03:26.380 I/SCLinkTest( 7674): LK1 reconnect attempt 6/6 in 13437 ms
+12-05 11:03:39.884 I/SCLinkTest( 7674): advertising service
+12-05 11:03:49.848 I/SCLinkTest( 7674): LK1 reconnect attempt 6: attempt timed out
+12-05 11:03:49.860 I/SCLinkTest( 7674): LK1 RECONNECTING -> DISCONNECTED on ReconnectExhausted
+12-05 11:03:49.861 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:03:49.862 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:03:49.869 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:03:49.902 I/SCLinkTest( 7674): advertising service
+12-05 11:04:10.925 I/SCLinkTest( 7674): holding the link for the central
+12-05 11:04:10.927 I/SCLinkTest( 7674): central connected (connection 2)
+12-05 11:04:11.514 I/SCLinkTest( 7674): ATT MTU 517 → unit 512 bytes
+12-05 11:04:12.305 I/SCLinkTest( 7674): notifications enabled
+12-05 11:04:12.308 I/SCLinkTest( 7674): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 11:04:12.309 I/SCLinkTest( 7674): LK1 state CONNECTING
+12-05 11:04:12.310 I/SCLinkTest( 7674): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 11:04:12.311 I/SCLinkTest( 7674): LK1 state AUTHENTICATING
+12-05 11:04:12.384 I/SCLinkTest( 7674): LK1 Noise RECONNECT as responder
+12-05 11:04:12.391 I/SCLinkTest( 7674): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 11:04:12.394 I/SCLinkTest( 7674): LK1 state NEGOTIATING
+12-05 11:04:12.446 I/SCLinkTest( 7674): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 11:04:12.449 I/SCLinkTest( 7674): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 11:04:12.462 I/SCLinkTest( 7674): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 11:04:12.477 I/SCLinkTest( 7674): LK1 NEGOTIATING -> READY on Negotiated
+12-05 11:04:12.478 I/SCLinkTest( 7674): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 11:04:12.479 I/SCLinkTest( 7674): LK1 READY v1.1 send_limit=66560 B authenticated session=2
+12-05 11:04:12.501 I/SCLinkTest( 7674): LK1 state READY
+12-05 11:31:13.364 I/SCLinkTest( 7674): central disconnected
+12-05 11:31:13.367 I/SCLinkTest( 7674): LK1 READY -> RECONNECTING on LinkLost
+12-05 11:31:13.368 I/SCLinkTest( 7674): LK1 reconnect attempt 1/6 in 590 ms
+12-05 11:31:13.377 I/SCLinkTest( 7674): LK1 state RECONNECTING
+12-05 11:31:13.984 I/SCLinkTest( 7674): advertising service
+12-05 11:31:23.980 I/SCLinkTest( 7674): LK1 reconnect attempt 1: attempt timed out
+12-05 11:31:23.990 I/SCLinkTest( 7674): LK1 reconnect attempt 2/6 in 864 ms
+12-05 11:31:24.914 I/SCLinkTest( 7674): advertising service
+12-05 11:31:34.878 I/SCLinkTest( 7674): LK1 reconnect attempt 2: attempt timed out
+12-05 11:31:34.888 I/SCLinkTest( 7674): LK1 reconnect attempt 3/6 in 2300 ms
+12-05 11:31:37.244 I/SCLinkTest( 7674): advertising service
+12-05 11:31:47.217 I/SCLinkTest( 7674): LK1 reconnect attempt 3: attempt timed out
+12-05 11:31:47.226 I/SCLinkTest( 7674): LK1 reconnect attempt 4/6 in 3667 ms
+12-05 11:31:50.957 I/SCLinkTest( 7674): advertising service
+12-05 11:32:00.923 I/SCLinkTest( 7674): LK1 reconnect attempt 4: attempt timed out
+12-05 11:32:00.932 I/SCLinkTest( 7674): LK1 reconnect attempt 5/6 in 6606 ms
+12-05 11:32:07.601 I/SCLinkTest( 7674): advertising service
+12-05 11:32:17.571 I/SCLinkTest( 7674): LK1 reconnect attempt 5: attempt timed out
+12-05 11:32:17.581 I/SCLinkTest( 7674): LK1 reconnect attempt 6/6 in 14910 ms
+12-05 11:32:32.569 I/SCLinkTest( 7674): advertising service
+12-05 11:32:42.525 I/SCLinkTest( 7674): LK1 reconnect attempt 6: attempt timed out
+12-05 11:32:42.536 I/SCLinkTest( 7674): LK1 RECONNECTING -> DISCONNECTED on ReconnectExhausted
+12-05 11:32:42.538 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:32:42.539 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:32:42.549 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:32:42.587 I/SCLinkTest( 7674): advertising service
+12-05 11:33:12.555 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:33:12.563 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:33:12.564 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:33:12.572 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:33:12.624 I/SCLinkTest( 7674): advertising service
+12-05 11:33:42.603 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:33:42.615 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:33:42.618 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:33:42.633 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:33:42.676 I/SCLinkTest( 7674): advertising service
+12-05 11:34:12.661 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:34:12.668 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:34:12.668 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:34:12.674 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:34:12.704 I/SCLinkTest( 7674): advertising service
+12-05 11:34:42.705 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:34:42.718 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:34:42.721 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:34:42.732 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:34:42.754 I/SCLinkTest( 7674): advertising service
+12-05 11:35:12.743 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:35:12.751 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:35:12.754 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:35:12.767 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:35:12.797 I/SCLinkTest( 7674): advertising service
+12-05 11:35:42.776 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:35:42.784 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:35:42.785 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:35:42.791 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:35:42.835 I/SCLinkTest( 7674): advertising service
+12-05 11:36:12.798 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:36:12.811 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:36:12.812 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:36:12.815 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:36:12.861 I/SCLinkTest( 7674): advertising service
+12-05 11:36:42.847 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:36:42.858 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:36:42.858 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:36:42.870 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:36:42.920 I/SCLinkTest( 7674): advertising service
+12-05 11:37:12.902 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:37:12.915 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:37:12.915 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:37:12.919 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:37:12.963 I/SCLinkTest( 7674): advertising service
+12-05 11:37:42.950 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:37:42.967 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:37:42.967 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:37:42.970 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:37:43.013 I/SCLinkTest( 7674): advertising service
+12-05 11:38:13.003 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:38:13.013 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:38:13.014 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:38:13.020 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:38:13.066 I/SCLinkTest( 7674): advertising service
+12-05 11:38:43.052 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:38:43.063 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:38:43.064 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:38:43.071 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:38:43.111 I/SCLinkTest( 7674): advertising service
+12-05 11:39:13.103 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:39:13.111 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:39:13.111 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:39:13.115 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:39:13.154 I/SCLinkTest( 7674): advertising service
+12-05 11:39:43.121 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:39:43.134 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:39:43.135 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:39:43.144 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:39:43.192 I/SCLinkTest( 7674): advertising service
+12-05 11:40:13.175 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:40:13.184 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:40:13.188 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:40:13.194 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:40:13.255 I/SCLinkTest( 7674): advertising service
+12-05 11:40:43.226 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:40:43.235 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:40:43.235 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:40:43.240 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:40:43.282 I/SCLinkTest( 7674): advertising service
+12-05 11:41:13.272 I/SCLinkTest( 7674): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 11:41:13.285 I/SCLinkTest( 7674): LK1 state DISCONNECTED
+12-05 11:41:13.285 I/SCLinkTest( 7674): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 11:41:13.290 I/SCLinkTest( 7674): LK1 state DISCOVERING
+12-05 11:41:13.329 I/SCLinkTest( 7674): advertising service
+12-05 11:41:31.280 I/SCLinkTest( 7674): holding the link for the central
+12-05 11:41:31.284 I/SCLinkTest( 7674): central connected (connection 3)
+12-05 11:41:31.910 I/SCLinkTest( 7674): ATT MTU 517 → unit 512 bytes
+12-05 11:41:32.693 I/SCLinkTest( 7674): notifications enabled
+12-05 11:41:32.696 I/SCLinkTest( 7674): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 11:41:32.697 I/SCLinkTest( 7674): LK1 state CONNECTING
+12-05 11:41:32.697 I/SCLinkTest( 7674): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 11:41:32.699 I/SCLinkTest( 7674): LK1 state AUTHENTICATING
+12-05 11:41:32.780 I/SCLinkTest( 7674): LK1 Noise RECONNECT as responder
+12-05 11:41:32.795 I/SCLinkTest( 7674): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 11:41:32.797 I/SCLinkTest( 7674): LK1 state NEGOTIATING
+12-05 11:41:32.867 I/SCLinkTest( 7674): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 11:41:32.873 I/SCLinkTest( 7674): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 11:41:32.905 I/SCLinkTest( 7674): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 11:41:32.915 I/SCLinkTest( 7674): LK1 NEGOTIATING -> READY on Negotiated
+12-05 11:41:32.916 I/SCLinkTest( 7674): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 11:41:32.916 I/SCLinkTest( 7674): LK1 READY v1.1 send_limit=66560 B authenticated session=3
+12-05 11:41:32.935 I/SCLinkTest( 7674): LK1 state READY
+12-05 11:45:49.830 I/SCLinkTest( 7674): central disconnected
+12-05 11:45:49.833 I/SCLinkTest( 7674): LK1 READY -> RECONNECTING on LinkLost
+12-05 11:45:49.836 I/SCLinkTest( 7674): LK1 reconnect attempt 1/6 in 395 ms
+12-05 11:45:49.843 I/SCLinkTest( 7674): LK1 state RECONNECTING
+12-05 11:45:50.290 I/SCLinkTest( 7674): advertising service
+12-05 11:46:00.257 I/SCLinkTest( 7674): LK1 reconnect attempt 1: attempt timed out
+12-05 11:46:00.266 I/SCLinkTest( 7674): LK1 reconnect attempt 2/6 in 878 ms
+12-05 11:46:01.202 I/SCLinkTest( 7674): advertising service
+12-05 11:46:11.169 I/SCLinkTest( 7674): LK1 reconnect attempt 2: attempt timed out
+12-05 11:46:11.177 I/SCLinkTest( 7674): LK1 reconnect attempt 3/6 in 2043 ms
+12-05 11:46:13.280 I/SCLinkTest( 7674): advertising service
+12-05 11:46:23.247 I/SCLinkTest( 7674): LK1 reconnect attempt 3: attempt timed out
+12-05 11:46:23.257 I/SCLinkTest( 7674): LK1 reconnect attempt 4/6 in 3235 ms
+12-05 11:46:26.549 I/SCLinkTest( 7674): advertising service
+12-05 11:46:36.521 I/SCLinkTest( 7674): LK1 reconnect attempt 4: attempt timed out
+12-05 11:46:36.531 I/SCLinkTest( 7674): LK1 reconnect attempt 5/6 in 6503 ms
+12-05 11:46:43.092 I/SCLinkTest( 7674): advertising service
+12-05 11:46:53.065 I/SCLinkTest( 7674): LK1 reconnect attempt 5: attempt timed out
+12-05 11:46:53.075 I/SCLinkTest( 7674): LK1 reconnect attempt 6/6 in 12992 ms
+12-05 11:47:06.135 I/SCLinkTest( 7674): advertising service
+12-05 11:47:07.374 I/SCLinkTest( 7674): holding the link for the central
+12-05 11:47:07.377 I/SCLinkTest( 7674): central connected (connection 4)
+12-05 11:47:07.764 I/SCLinkTest( 7674): ATT MTU 517 → unit 512 bytes
+12-05 11:47:08.548 I/SCLinkTest( 7674): notifications enabled
+12-05 11:47:08.555 I/SCLinkTest( 7674): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-05 11:47:08.557 I/SCLinkTest( 7674): LK1 state AUTHENTICATING
+12-05 11:47:08.636 I/SCLinkTest( 7674): LK1 Noise RECONNECT as responder
+12-05 11:47:08.649 I/SCLinkTest( 7674): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 11:47:08.652 I/SCLinkTest( 7674): LK1 state NEGOTIATING
+12-05 11:47:08.689 I/SCLinkTest( 7674): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 11:47:08.690 I/SCLinkTest( 7674): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 11:47:08.697 I/SCLinkTest( 7674): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 11:47:08.724 I/SCLinkTest( 7674): LK1 NEGOTIATING -> READY on Negotiated
+12-05 11:47:08.727 I/SCLinkTest( 7674): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 11:47:08.728 I/SCLinkTest( 7674): LK1 READY v1.1 send_limit=66560 B authenticated session=4
+12-05 11:47:08.753 I/SCLinkTest( 7674): LK1 state READY
+12-05 12:47:09.393 I/SCLinkTest( 7674): LK1 peer closed: CLOSE_REASON_SHUTDOWN
+12-05 12:47:09.395 I/SCLinkTest( 7674): disconnecting the central
+12-05 12:47:09.409 I/SCLinkTest( 7674): GATT service registered again so the central sees the change
+12-05 12:47:09.409 I/SCLinkTest( 7674): LK1 READY -> RECONNECTING on LinkLost
+12-05 12:47:09.410 I/SCLinkTest( 7674): LK1 reconnect attempt 1/6 in 471 ms
+12-05 12:47:09.413 I/SCLinkTest( 7674): LK1 state RECONNECTING
+12-05 12:47:09.473 I/SCLinkTest( 7674): central disconnected
+12-05 12:47:09.514 I/SCLinkTest( 7674): advertising service
+12-05 12:47:10.259 I/SCLinkTest( 7674): holding the link for the central
+12-05 12:47:10.261 I/SCLinkTest( 7674): central connected (connection 5)
+12-05 12:47:10.659 I/SCLinkTest( 7674): ATT MTU 517 → unit 512 bytes
+12-05 12:47:11.444 I/SCLinkTest( 7674): notifications enabled
+12-05 12:47:11.449 I/SCLinkTest( 7674): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-05 12:47:11.450 I/SCLinkTest( 7674): LK1 state AUTHENTICATING
+12-05 12:47:11.524 I/SCLinkTest( 7674): LK1 Noise RECONNECT as responder
+12-05 12:47:11.536 I/SCLinkTest( 7674): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 12:47:11.538 I/SCLinkTest( 7674): LK1 state NEGOTIATING
+12-05 12:47:11.584 I/SCLinkTest( 7674): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 12:47:11.585 I/SCLinkTest( 7674): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 12:47:11.600 I/SCLinkTest( 7674): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 12:47:11.608 I/SCLinkTest( 7674): LK1 NEGOTIATING -> READY on Negotiated
+12-05 12:47:11.609 I/SCLinkTest( 7674): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 12:47:11.609 I/SCLinkTest( 7674): LK1 READY v1.1 send_limit=66560 B authenticated session=5
+12-05 12:47:11.629 I/SCLinkTest( 7674): LK1 state READY
+12-05 12:57:53.183 I/SCLinkTest(17818): LK1 pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-05 12:57:53.311 I/SCLinkTest(17818): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 12:57:53.674 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 12:57:53.675 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 12:57:54.100 I/SCLinkTest(17818): advertising service
+12-05 12:58:22.321 I/SCLinkTest(17818): holding the link for the central
+12-05 12:58:22.323 I/SCLinkTest(17818): central connected (connection 1)
+12-05 12:58:22.726 I/SCLinkTest(17818): ATT MTU 517 → unit 512 bytes
+12-05 12:58:23.520 I/SCLinkTest(17818): notifications enabled
+12-05 12:58:23.522 I/SCLinkTest(17818): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 12:58:23.523 I/SCLinkTest(17818): LK1 state CONNECTING
+12-05 12:58:23.525 I/SCLinkTest(17818): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 12:58:23.526 I/SCLinkTest(17818): LK1 state AUTHENTICATING
+12-05 12:58:23.666 I/SCLinkTest(17818): LK1 Noise RECONNECT as responder
+12-05 12:58:23.675 I/SCLinkTest(17818): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 12:58:23.700 I/SCLinkTest(17818): LK1 state NEGOTIATING
+12-05 12:58:23.720 I/SCLinkTest(17818): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 12:58:23.731 I/SCLinkTest(17818): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 12:58:23.749 I/SCLinkTest(17818): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 12:58:23.758 I/SCLinkTest(17818): LK1 NEGOTIATING -> READY on Negotiated
+12-05 12:58:23.759 I/SCLinkTest(17818): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 12:58:23.759 I/SCLinkTest(17818): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 12:58:23.796 I/SCLinkTest(17818): LK1 state READY
+12-05 12:59:41.009 I/SCLinkTest(17818): central disconnected
+12-05 12:59:41.013 I/SCLinkTest(17818): LK1 READY -> RECONNECTING on LinkLost
+12-05 12:59:41.014 I/SCLinkTest(17818): LK1 reconnect attempt 1/6 in 565 ms
+12-05 12:59:41.019 I/SCLinkTest(17818): LK1 state RECONNECTING
+12-05 12:59:41.641 I/SCLinkTest(17818): advertising service
+12-05 12:59:44.335 I/SCLinkTest(17818): holding the link for the central
+12-05 12:59:44.338 I/SCLinkTest(17818): central connected (connection 2)
+12-05 12:59:44.728 I/SCLinkTest(17818): ATT MTU 517 → unit 512 bytes
+12-05 12:59:45.509 I/SCLinkTest(17818): notifications enabled
+12-05 12:59:45.513 I/SCLinkTest(17818): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-05 12:59:45.514 I/SCLinkTest(17818): LK1 state AUTHENTICATING
+12-05 12:59:45.610 I/SCLinkTest(17818): LK1 Noise RECONNECT as responder
+12-05 12:59:45.625 I/SCLinkTest(17818): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 12:59:45.628 I/SCLinkTest(17818): LK1 state NEGOTIATING
+12-05 12:59:45.686 I/SCLinkTest(17818): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 12:59:45.691 I/SCLinkTest(17818): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 12:59:45.708 I/SCLinkTest(17818): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 12:59:45.719 I/SCLinkTest(17818): LK1 NEGOTIATING -> READY on Negotiated
+12-05 12:59:45.720 I/SCLinkTest(17818): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 12:59:45.720 I/SCLinkTest(17818): LK1 READY v1.1 send_limit=66560 B authenticated session=2
+12-05 12:59:45.739 I/SCLinkTest(17818): LK1 state READY
+12-05 13:01:40.692 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:01:40.705 I/SCLinkTest(17818): SYNTH sent seq=1 t=7467617 session_ms=115067
+12-05 13:07:18.924 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:07:18.929 I/SCLinkTest(17818): SYNTH sent seq=1 t=7805841 session_ms=453298
+12-05 13:09:38.843 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:09:38.852 I/SCLinkTest(17818): SYNTH sent seq=1 t=7945765 session_ms=593218
+12-05 13:14:57.830 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:14:57.840 I/SCLinkTest(17818): SYNTH sent seq=1 t=8264752 session_ms=912205
+12-05 13:17:12.540 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:17:12.546 I/SCLinkTest(17818): SYNTH sent seq=1 t=8399458 session_ms=1046915
+12-05 13:22:27.936 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:22:27.942 I/SCLinkTest(17818): SYNTH sent seq=1 t=8714855 session_ms=1362312
+- waiting for device -
+--------- beginning of main
+12-05 13:22:27.942 I/SCLinkTest(17818): SYNTH sent seq=1 t=8714855 session_ms=1362312
+12-05 13:33:07.095 I/SCLinkTest(17818): central disconnected
+12-05 13:33:07.103 I/SCLinkTest(17818): LK1 READY -> RECONNECTING on LinkLost
+12-05 13:33:07.104 I/SCLinkTest(17818): LK1 reconnect attempt 1/6 in 624 ms
+12-05 13:33:07.109 I/SCLinkTest(17818): LK1 state RECONNECTING
+12-05 13:33:07.165 I/SCLinkTest(17818): advertising service
+12-05 13:33:17.742 I/SCLinkTest(17818): LK1 reconnect attempt 1: attempt timed out
+12-05 13:33:17.753 I/SCLinkTest(17818): LK1 reconnect attempt 2/6 in 976 ms
+12-05 13:33:18.784 I/SCLinkTest(17818): advertising service
+12-05 13:35:18.993 I/SCLinkTest(17818): holding the link for the central
+12-05 13:35:18.994 I/SCLinkTest(17818): central connected (connection 3)
+12-05 13:35:19.033 I/SCLinkTest(17818): ATT MTU 517 → unit 512 bytes
+12-05 13:35:19.661 I/SCLinkTest(17818): LK1 reconnect attempt 2: timer ran 110919 ms late: this side was paused, the attempt continues
+12-05 13:35:19.905 I/SCLinkTest(17818): notifications enabled
+12-05 13:35:19.910 I/SCLinkTest(17818): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-05 13:35:19.912 I/SCLinkTest(17818): LK1 state AUTHENTICATING
+12-05 13:35:20.002 I/SCLinkTest(17818): LK1 Noise RECONNECT as responder
+12-05 13:35:20.017 I/SCLinkTest(17818): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 13:35:20.024 I/SCLinkTest(17818): LK1 state NEGOTIATING
+12-05 13:35:20.078 I/SCLinkTest(17818): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 13:35:20.081 I/SCLinkTest(17818): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 13:35:20.096 I/SCLinkTest(17818): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 13:35:20.177 I/SCLinkTest(17818): LK1 NEGOTIATING -> READY on Negotiated
+12-05 13:35:20.185 I/SCLinkTest(17818): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 13:35:20.187 I/SCLinkTest(17818): LK1 READY v1.1 send_limit=66560 B authenticated session=3
+12-05 13:35:20.407 I/SCLinkTest(17818): LK1 state READY
+12-05 13:36:35.685 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:36:35.699 I/SCLinkTest(17818): SYNTH sent seq=1 t=9562612 session_ms=75669
+12-05 13:36:35.783 I/SCLinkTest(17818): central disconnected
+12-05 13:36:35.784 I/SCLinkTest(17818): LK1 READY -> RECONNECTING on LinkLost
+12-05 13:36:35.784 I/SCLinkTest(17818): LK1 reconnect attempt 1/6 in 581 ms
+12-05 13:36:35.787 I/SCLinkTest(17818): LK1 state RECONNECTING
+12-05 13:36:35.847 I/SCLinkTest(17818): advertising service
+12-05 13:36:37.401 I/SCLinkTest(17818): holding the link for the central
+12-05 13:36:37.405 I/SCLinkTest(17818): central connected (connection 4)
+12-05 13:36:37.777 I/SCLinkTest(17818): ATT MTU 517 → unit 512 bytes
+12-05 13:36:38.507 I/SCLinkTest(17818): notifications enabled
+12-05 13:36:38.510 I/SCLinkTest(17818): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-05 13:36:38.512 I/SCLinkTest(17818): LK1 state AUTHENTICATING
+12-05 13:36:38.609 I/SCLinkTest(17818): LK1 Noise RECONNECT as responder
+12-05 13:36:38.624 I/SCLinkTest(17818): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 13:36:38.629 I/SCLinkTest(17818): LK1 state NEGOTIATING
+12-05 13:36:38.684 I/SCLinkTest(17818): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 13:36:38.688 I/SCLinkTest(17818): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 13:36:38.709 I/SCLinkTest(17818): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 13:36:38.739 I/SCLinkTest(17818): LK1 NEGOTIATING -> READY on Negotiated
+12-05 13:36:38.743 I/SCLinkTest(17818): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 13:36:38.744 I/SCLinkTest(17818): LK1 READY v1.1 send_limit=66560 B authenticated session=4
+12-05 13:36:38.797 I/SCLinkTest(17818): LK1 state READY
+12-05 13:37:19.010 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:37:19.023 I/SCLinkTest(17818): SYNTH sent seq=1 t=9605935 session_ms=40387
+12-05 13:40:53.959 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:40:53.966 I/SCLinkTest(17818): error: notifyCharacteristicChanged returned 28
+12-05 13:40:53.967 I/SCLinkTest(17818): disconnecting the central
+12-05 13:40:53.975 I/SCLinkTest(17818): GATT service registered again so the central sees the change
+12-05 13:40:53.976 I/SCLinkTest(17818): LK1 READY -> RECONNECTING on LinkLost
+12-05 13:40:53.977 I/SCLinkTest(17818): LK1 reconnect attempt 1/6 in 500 ms
+12-05 13:40:53.979 I/SCLinkTest(17818): LK1 state RECONNECTING
+12-05 13:40:53.981 I/SCLinkTest(17818): SYNTH sent seq=1 t=9820893 session_ms=255336
+12-05 13:41:04.489 I/SCLinkTest(17818): LK1 reconnect attempt 1: attempt timed out
+12-05 13:41:04.491 I/SCLinkTest(17818): disconnecting the central
+12-05 13:41:04.505 I/SCLinkTest(17818): LK1 reconnect attempt 2/6 in 769 ms
+12-05 13:41:15.289 I/SCLinkTest(17818): LK1 reconnect attempt 2: attempt timed out
+12-05 13:41:15.292 I/SCLinkTest(17818): disconnecting the central
+12-05 13:41:15.302 I/SCLinkTest(17818): LK1 reconnect attempt 3/6 in 2239 ms
+12-05 13:41:27.557 I/SCLinkTest(17818): LK1 reconnect attempt 3: attempt timed out
+12-05 13:41:27.561 I/SCLinkTest(17818): disconnecting the central
+12-05 13:41:27.570 I/SCLinkTest(17818): LK1 reconnect attempt 4/6 in 4874 ms
+12-05 13:41:42.462 I/SCLinkTest(17818): LK1 reconnect attempt 4: attempt timed out
+12-05 13:41:42.464 I/SCLinkTest(17818): disconnecting the central
+12-05 13:41:42.473 I/SCLinkTest(17818): LK1 reconnect attempt 5/6 in 8586 ms
+12-05 13:42:01.074 I/SCLinkTest(17818): LK1 reconnect attempt 5: attempt timed out
+12-05 13:42:01.077 I/SCLinkTest(17818): disconnecting the central
+12-05 13:42:01.087 I/SCLinkTest(17818): LK1 reconnect attempt 6/6 in 13883 ms
+12-05 13:42:24.994 I/SCLinkTest(17818): LK1 reconnect attempt 6: attempt timed out
+12-05 13:42:24.997 I/SCLinkTest(17818): disconnecting the central
+12-05 13:42:25.008 I/SCLinkTest(17818): LK1 RECONNECTING -> DISCONNECTED on ReconnectExhausted
+12-05 13:42:25.009 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:42:25.011 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:42:25.012 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:42:55.023 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:42:55.026 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:42:55.028 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:42:55.030 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:43:25.062 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:43:25.064 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:43:25.066 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:43:25.067 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:43:55.097 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:43:55.099 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:43:55.100 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:43:55.101 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:44:25.106 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:44:25.108 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:44:25.109 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:44:25.110 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:44:55.142 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:44:55.144 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:44:55.146 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:44:55.147 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:45:25.158 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:45:25.160 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:45:25.162 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:45:25.163 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:45:55.193 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:45:55.195 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:45:55.197 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:45:55.198 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:46:25.230 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:46:25.233 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:46:25.234 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:46:25.235 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:46:47.978 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Stop
+12-05 13:46:47.980 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:46:47.989 I/SCLinkTest(17818): stopped
+12-05 13:46:50.720 I/SCLinkTest(17818): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 13:46:50.737 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:46:50.738 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:46:50.779 I/SCLinkTest(17818): advertising service
+12-05 13:46:52.884 I/SCLinkTest(17818): holding the link for the central
+12-05 13:46:52.887 I/SCLinkTest(17818): central connected (connection 1)
+12-05 13:46:53.275 I/SCLinkTest(17818): ATT MTU 517 → unit 512 bytes
+12-05 13:46:54.063 I/SCLinkTest(17818): notifications enabled
+12-05 13:46:54.066 I/SCLinkTest(17818): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 13:46:54.068 I/SCLinkTest(17818): LK1 state CONNECTING
+12-05 13:46:54.069 I/SCLinkTest(17818): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 13:46:54.070 I/SCLinkTest(17818): LK1 state AUTHENTICATING
+12-05 13:46:54.135 I/SCLinkTest(17818): LK1 Noise RECONNECT as responder
+12-05 13:46:54.142 I/SCLinkTest(17818): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 13:46:54.145 I/SCLinkTest(17818): LK1 state NEGOTIATING
+12-05 13:46:54.204 I/SCLinkTest(17818): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 13:46:54.207 I/SCLinkTest(17818): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 13:46:54.215 I/SCLinkTest(17818): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 13:46:54.236 I/SCLinkTest(17818): LK1 NEGOTIATING -> READY on Negotiated
+12-05 13:46:54.237 I/SCLinkTest(17818): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 13:46:54.238 I/SCLinkTest(17818): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 13:46:54.260 I/SCLinkTest(17818): LK1 state READY
+12-05 13:47:33.495 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:47:33.503 I/SCLinkTest(17818): SYNTH sent seq=1 t=10220416 session_ms=39352
+12-05 13:51:13.595 I/SCLinkTest(17818): central disconnected
+12-05 13:51:13.599 I/SCLinkTest(17818): LK1 READY -> RECONNECTING on LinkLost
+12-05 13:51:13.600 I/SCLinkTest(17818): LK1 reconnect attempt 1/6 in 427 ms
+12-05 13:51:13.610 I/SCLinkTest(17818): LK1 state RECONNECTING
+12-05 13:51:14.139 I/SCLinkTest(17818): advertising service
+12-05 13:51:24.107 I/SCLinkTest(17818): LK1 reconnect attempt 1: attempt timed out
+12-05 13:51:24.117 I/SCLinkTest(17818): LK1 reconnect attempt 2/6 in 872 ms
+12-05 13:51:25.039 I/SCLinkTest(17818): advertising service
+12-05 13:51:35.014 I/SCLinkTest(17818): LK1 reconnect attempt 2: attempt timed out
+12-05 13:51:35.025 I/SCLinkTest(17818): LK1 reconnect attempt 3/6 in 2019 ms
+12-05 13:51:37.108 I/SCLinkTest(17818): advertising service
+12-05 13:51:47.069 I/SCLinkTest(17818): LK1 reconnect attempt 3: attempt timed out
+12-05 13:51:47.078 I/SCLinkTest(17818): LK1 reconnect attempt 4/6 in 3430 ms
+12-05 13:51:50.564 I/SCLinkTest(17818): advertising service
+12-05 13:52:00.533 I/SCLinkTest(17818): LK1 reconnect attempt 4: attempt timed out
+12-05 13:52:00.543 I/SCLinkTest(17818): LK1 reconnect attempt 5/6 in 6613 ms
+12-05 13:52:07.207 I/SCLinkTest(17818): advertising service
+12-05 13:52:17.182 I/SCLinkTest(17818): LK1 reconnect attempt 5: attempt timed out
+12-05 13:52:17.191 I/SCLinkTest(17818): LK1 reconnect attempt 6/6 in 19181 ms
+12-05 13:52:32.336 I/SCLinkTest(17818): SYNTH refused: no authenticated READY session
+12-05 13:52:36.439 I/SCLinkTest(17818): advertising service
+12-05 13:52:46.402 I/SCLinkTest(17818): LK1 reconnect attempt 6: attempt timed out
+12-05 13:52:46.411 I/SCLinkTest(17818): LK1 RECONNECTING -> DISCONNECTED on ReconnectExhausted
+12-05 13:52:46.413 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:52:46.414 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:52:46.425 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:52:46.473 I/SCLinkTest(17818): advertising service
+12-05 13:53:16.457 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:53:16.464 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:53:16.466 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:53:16.474 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:53:16.504 I/SCLinkTest(17818): advertising service
+12-05 13:53:46.506 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:53:46.515 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:53:46.517 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:53:46.527 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:53:46.569 I/SCLinkTest(17818): advertising service
+12-05 13:54:16.559 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:54:16.568 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:54:16.569 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:54:16.579 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:54:16.615 I/SCLinkTest(17818): advertising service
+12-05 13:54:46.583 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:54:46.594 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:54:46.596 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:54:46.606 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:54:46.643 I/SCLinkTest(17818): advertising service
+12-05 13:55:16.638 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:55:16.645 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:55:16.646 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:55:16.652 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:55:16.687 I/SCLinkTest(17818): advertising service
+12-05 13:55:46.684 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 13:55:46.692 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 13:55:46.694 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 13:55:46.707 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 13:55:46.761 I/SCLinkTest(17818): advertising service
+12-05 13:56:05.828 I/SCLinkTest(17818): holding the link for the central
+12-05 13:56:05.831 I/SCLinkTest(17818): central connected (connection 2)
+12-05 13:56:06.218 I/SCLinkTest(17818): ATT MTU 517 → unit 512 bytes
+12-05 13:56:07.031 I/SCLinkTest(17818): notifications enabled
+12-05 13:56:07.034 I/SCLinkTest(17818): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 13:56:07.036 I/SCLinkTest(17818): LK1 state CONNECTING
+12-05 13:56:07.037 I/SCLinkTest(17818): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 13:56:07.039 I/SCLinkTest(17818): LK1 state AUTHENTICATING
+12-05 13:56:07.775 I/SCLinkTest(17818): LK1 Noise RECONNECT as responder
+12-05 13:56:07.790 I/SCLinkTest(17818): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 13:56:07.793 I/SCLinkTest(17818): LK1 state NEGOTIATING
+12-05 13:56:07.838 I/SCLinkTest(17818): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 13:56:07.841 I/SCLinkTest(17818): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 13:56:07.857 I/SCLinkTest(17818): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 13:56:07.873 I/SCLinkTest(17818): LK1 NEGOTIATING -> READY on Negotiated
+12-05 13:56:07.874 I/SCLinkTest(17818): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 13:56:07.874 I/SCLinkTest(17818): LK1 READY v1.1 send_limit=66560 B authenticated session=2
+12-05 13:56:07.894 I/SCLinkTest(17818): LK1 state READY
+12-05 13:56:36.770 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 13:56:36.781 I/SCLinkTest(17818): SYNTH sent seq=1 t=10763693 session_ms=28982
+12-05 13:58:59.479 I/SCLinkTest(17818): central disconnected
+12-05 13:58:59.486 I/SCLinkTest(17818): LK1 READY -> RECONNECTING on LinkLost
+12-05 13:58:59.488 I/SCLinkTest(17818): LK1 reconnect attempt 1/6 in 439 ms
+12-05 13:58:59.495 I/SCLinkTest(17818): LK1 state RECONNECTING
+12-05 13:58:59.978 I/SCLinkTest(17818): advertising service
+12-05 13:59:09.948 I/SCLinkTest(17818): LK1 reconnect attempt 1: attempt timed out
+12-05 13:59:09.957 I/SCLinkTest(17818): LK1 reconnect attempt 2/6 in 1003 ms
+12-05 13:59:11.019 I/SCLinkTest(17818): advertising service
+12-05 13:59:20.982 I/SCLinkTest(17818): LK1 reconnect attempt 2: attempt timed out
+12-05 13:59:20.991 I/SCLinkTest(17818): LK1 reconnect attempt 3/6 in 1887 ms
+12-05 13:59:22.941 I/SCLinkTest(17818): advertising service
+12-05 13:59:32.907 I/SCLinkTest(17818): LK1 reconnect attempt 3: attempt timed out
+12-05 13:59:32.917 I/SCLinkTest(17818): LK1 reconnect attempt 4/6 in 4600 ms
+12-05 13:59:37.582 I/SCLinkTest(17818): advertising service
+12-05 13:59:47.544 I/SCLinkTest(17818): LK1 reconnect attempt 4: attempt timed out
+12-05 13:59:47.553 I/SCLinkTest(17818): LK1 reconnect attempt 5/6 in 6477 ms
+12-05 13:59:54.090 I/SCLinkTest(17818): advertising service
+12-05 14:00:04.054 I/SCLinkTest(17818): LK1 reconnect attempt 5: attempt timed out
+12-05 14:00:04.064 I/SCLinkTest(17818): LK1 reconnect attempt 6/6 in 17366 ms
+12-05 14:00:17.236 I/SCLinkTest(17818): SYNTH refused: no authenticated READY session
+12-05 14:00:21.500 I/SCLinkTest(17818): advertising service
+12-05 14:00:31.462 I/SCLinkTest(17818): LK1 reconnect attempt 6: attempt timed out
+12-05 14:00:31.472 I/SCLinkTest(17818): LK1 RECONNECTING -> DISCONNECTED on ReconnectExhausted
+12-05 14:00:31.473 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:00:31.474 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:00:31.485 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:00:31.540 I/SCLinkTest(17818): advertising service
+12-05 14:01:01.517 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:01:01.527 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:01:01.529 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:01:01.541 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:01:01.592 I/SCLinkTest(17818): advertising service
+12-05 14:01:31.566 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:01:31.576 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:01:31.577 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:01:31.581 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:01:31.644 I/SCLinkTest(17818): advertising service
+12-05 14:02:01.613 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:02:01.622 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:02:01.622 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:02:01.628 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:02:01.690 I/SCLinkTest(17818): advertising service
+12-05 14:02:31.659 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:02:31.673 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:02:31.674 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:02:31.679 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:02:31.712 I/SCLinkTest(17818): advertising service
+12-05 14:03:01.711 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:03:01.720 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:03:01.720 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:03:01.733 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:03:01.786 I/SCLinkTest(17818): advertising service
+12-05 14:03:31.766 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:03:31.774 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:03:31.775 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:03:31.779 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:03:31.833 I/SCLinkTest(17818): advertising service
+12-05 14:04:01.810 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:04:01.822 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:04:01.823 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:04:01.826 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:04:01.862 I/SCLinkTest(17818): advertising service
+12-05 14:04:31.854 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:04:31.866 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:04:31.867 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:04:31.875 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:04:31.942 I/SCLinkTest(17818): advertising service
+12-05 14:05:01.907 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:05:01.919 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:05:01.919 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:05:01.923 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:05:01.968 I/SCLinkTest(17818): advertising service
+12-05 14:05:31.954 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:05:31.963 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:05:31.963 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:05:31.966 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:05:31.999 I/SCLinkTest(17818): advertising service
+12-05 14:06:01.999 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:06:02.010 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:06:02.011 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:06:02.014 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:06:02.066 I/SCLinkTest(17818): advertising service
+12-05 14:06:32.046 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:06:32.055 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:06:32.056 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:06:32.059 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:06:32.095 I/SCLinkTest(17818): advertising service
+12-05 14:07:02.090 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:07:02.102 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:07:02.103 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:07:02.110 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:07:02.141 I/SCLinkTest(17818): advertising service
+12-05 14:07:32.142 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:07:32.152 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:07:32.153 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:07:32.159 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:07:32.211 I/SCLinkTest(17818): advertising service
+12-05 14:08:02.190 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:08:02.200 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:08:02.200 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:08:02.208 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:08:02.242 I/SCLinkTest(17818): advertising service
+12-05 14:08:32.240 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:08:32.250 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:08:32.250 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:08:32.257 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:08:32.319 I/SCLinkTest(17818): advertising service
+12-05 14:09:02.288 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:09:02.296 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:09:02.297 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:09:02.300 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:09:02.335 I/SCLinkTest(17818): advertising service
+12-05 14:09:32.331 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:09:32.341 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:09:32.345 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:09:32.352 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:09:32.406 I/SCLinkTest(17818): advertising service
+12-05 14:10:02.384 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:10:02.392 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:10:02.392 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:10:02.396 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:10:02.456 I/SCLinkTest(17818): advertising service
+12-05 14:10:32.428 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:10:32.438 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:10:32.438 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:10:32.443 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:10:32.479 I/SCLinkTest(17818): advertising service
+12-05 14:10:54.145 I/SCLinkTest(17818): holding the link for the central
+12-05 14:10:54.146 I/SCLinkTest(17818): central connected (connection 3)
+12-05 14:10:54.531 I/SCLinkTest(17818): ATT MTU 517 → unit 512 bytes
+12-05 14:10:55.443 I/SCLinkTest(17818): notifications enabled
+12-05 14:10:55.449 I/SCLinkTest(17818): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 14:10:55.450 I/SCLinkTest(17818): LK1 state CONNECTING
+12-05 14:10:55.451 I/SCLinkTest(17818): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 14:10:55.451 I/SCLinkTest(17818): LK1 state AUTHENTICATING
+12-05 14:10:55.597 I/SCLinkTest(17818): LK1 Noise RECONNECT as responder
+12-05 14:10:55.615 I/SCLinkTest(17818): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 14:10:55.619 I/SCLinkTest(17818): LK1 state NEGOTIATING
+12-05 14:10:55.680 I/SCLinkTest(17818): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 14:10:55.686 I/SCLinkTest(17818): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 14:10:55.706 I/SCLinkTest(17818): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 14:10:55.719 I/SCLinkTest(17818): LK1 NEGOTIATING -> READY on Negotiated
+12-05 14:10:55.721 I/SCLinkTest(17818): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 14:10:55.721 I/SCLinkTest(17818): LK1 READY v1.1 send_limit=66560 B authenticated session=3
+12-05 14:10:55.747 I/SCLinkTest(17818): LK1 state READY
+12-05 14:11:17.247 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 14:11:17.256 I/SCLinkTest(17818): SYNTH sent seq=1 t=11644166 session_ms=21632
+12-05 14:25:25.363 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 14:25:25.377 I/SCLinkTest(17818): SYNTH sent seq=1 t=12492289 session_ms=869749
+12-05 14:25:25.661 I/SCLinkTest(17818): central disconnected
+12-05 14:25:25.662 I/SCLinkTest(17818): LK1 READY -> RECONNECTING on LinkLost
+12-05 14:25:25.662 I/SCLinkTest(17818): LK1 reconnect attempt 1/6 in 407 ms
+12-05 14:25:25.664 I/SCLinkTest(17818): LK1 state RECONNECTING
+12-05 14:25:26.087 I/SCLinkTest(17818): advertising service
+12-05 14:25:26.293 I/SCLinkTest(17818): holding the link for the central
+12-05 14:25:26.294 I/SCLinkTest(17818): central connected (connection 4)
+12-05 14:25:26.712 I/SCLinkTest(17818): ATT MTU 517 → unit 512 bytes
+12-05 14:25:27.495 I/SCLinkTest(17818): notifications enabled
+12-05 14:25:27.498 I/SCLinkTest(17818): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-05 14:25:27.499 I/SCLinkTest(17818): LK1 state AUTHENTICATING
+12-05 14:25:27.576 I/SCLinkTest(17818): LK1 Noise RECONNECT as responder
+12-05 14:25:27.584 I/SCLinkTest(17818): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 14:25:27.587 I/SCLinkTest(17818): LK1 state NEGOTIATING
+12-05 14:25:27.644 I/SCLinkTest(17818): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 14:25:27.647 I/SCLinkTest(17818): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 14:25:27.654 I/SCLinkTest(17818): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 14:25:27.663 I/SCLinkTest(17818): LK1 NEGOTIATING -> READY on Negotiated
+12-05 14:25:27.664 I/SCLinkTest(17818): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 14:25:27.664 I/SCLinkTest(17818): LK1 READY v1.1 send_limit=66560 B authenticated session=4
+12-05 14:25:27.689 I/SCLinkTest(17818): LK1 state READY
+12-05 14:26:06.637 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 14:26:06.642 I/SCLinkTest(17818): SYNTH sent seq=1 t=12533554 session_ms=39052
+12-05 14:30:30.330 I/SCLinkTest(17818): central disconnected
+12-05 14:30:30.333 I/SCLinkTest(17818): LK1 READY -> RECONNECTING on LinkLost
+12-05 14:30:30.335 I/SCLinkTest(17818): LK1 reconnect attempt 1/6 in 566 ms
+12-05 14:30:30.342 I/SCLinkTest(17818): LK1 state RECONNECTING
+12-05 14:30:30.383 I/SCLinkTest(17818): advertising service
+12-05 14:30:40.914 I/SCLinkTest(17818): LK1 reconnect attempt 1: attempt timed out
+12-05 14:30:40.925 I/SCLinkTest(17818): LK1 reconnect attempt 2/6 in 875 ms
+12-05 14:30:41.851 I/SCLinkTest(17818): advertising service
+12-05 14:30:51.825 I/SCLinkTest(17818): LK1 reconnect attempt 2: attempt timed out
+12-05 14:30:51.834 I/SCLinkTest(17818): LK1 reconnect attempt 3/6 in 1994 ms
+12-05 14:30:53.889 I/SCLinkTest(17818): advertising service
+12-05 14:31:03.855 I/SCLinkTest(17818): LK1 reconnect attempt 3: attempt timed out
+12-05 14:31:03.864 I/SCLinkTest(17818): LK1 reconnect attempt 4/6 in 3303 ms
+12-05 14:31:07.224 I/SCLinkTest(17818): advertising service
+12-05 14:31:17.194 I/SCLinkTest(17818): LK1 reconnect attempt 4: attempt timed out
+12-05 14:31:17.202 I/SCLinkTest(17818): LK1 reconnect attempt 5/6 in 6591 ms
+12-05 14:31:23.857 I/SCLinkTest(17818): advertising service
+12-05 14:31:33.825 I/SCLinkTest(17818): LK1 reconnect attempt 5: attempt timed out
+12-05 14:31:33.835 I/SCLinkTest(17818): LK1 reconnect attempt 6/6 in 19050 ms
+12-05 14:31:52.935 I/SCLinkTest(17818): advertising service
+12-05 14:32:02.907 I/SCLinkTest(17818): LK1 reconnect attempt 6: attempt timed out
+12-05 14:32:02.920 I/SCLinkTest(17818): LK1 RECONNECTING -> DISCONNECTED on ReconnectExhausted
+12-05 14:32:02.922 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:32:02.923 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:32:02.938 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:32:02.988 I/SCLinkTest(17818): advertising service
+12-05 14:32:05.843 I/SCLinkTest(17818): SYNTH refused: no authenticated READY session
+12-05 14:32:32.958 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:32:32.965 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:32:32.966 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:32:32.972 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:32:33.006 I/SCLinkTest(17818): advertising service
+12-05 14:33:03.000 I/SCLinkTest(17818): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:33:03.008 I/SCLinkTest(17818): LK1 state DISCONNECTED
+12-05 14:33:03.009 I/SCLinkTest(17818): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:33:03.014 I/SCLinkTest(17818): LK1 state DISCOVERING
+12-05 14:33:03.057 I/SCLinkTest(17818): advertising service
+12-05 14:33:31.457 I/SCLinkTest(17818): holding the link for the central
+12-05 14:33:31.459 I/SCLinkTest(17818): central connected (connection 5)
+12-05 14:33:31.858 I/SCLinkTest(17818): ATT MTU 517 → unit 512 bytes
+12-05 14:33:32.633 I/SCLinkTest(17818): notifications enabled
+12-05 14:33:32.635 I/SCLinkTest(17818): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 14:33:32.636 I/SCLinkTest(17818): LK1 state CONNECTING
+12-05 14:33:32.637 I/SCLinkTest(17818): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 14:33:32.640 I/SCLinkTest(17818): LK1 state AUTHENTICATING
+12-05 14:33:32.734 I/SCLinkTest(17818): LK1 Noise RECONNECT as responder
+12-05 14:33:32.751 I/SCLinkTest(17818): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 14:33:32.753 I/SCLinkTest(17818): LK1 state NEGOTIATING
+12-05 14:33:32.813 I/SCLinkTest(17818): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 14:33:32.816 I/SCLinkTest(17818): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 14:33:32.821 I/SCLinkTest(17818): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 14:33:32.837 I/SCLinkTest(17818): LK1 NEGOTIATING -> READY on Negotiated
+12-05 14:33:32.839 I/SCLinkTest(17818): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 14:33:32.840 I/SCLinkTest(17818): LK1 READY v1.1 send_limit=66560 B authenticated session=5
+12-05 14:33:32.860 I/SCLinkTest(17818): LK1 state READY
+12-05 14:33:55.742 I/SCLinkTest(17818): SYNTH series of 1 events, 2000 ms apart
+12-05 14:33:55.748 I/SCLinkTest(17818): SYNTH sent seq=1 t=13002660 session_ms=22991
+- waiting for device -
+--------- beginning of main
+12-05 14:40:07.512 I/SCLinkTest(10064): start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service
+12-05 14:40:07.645 I/SCLinkTest(10064): LK1 pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-05 14:40:07.679 I/SCLinkTest(10064): start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service
+12-05 14:40:07.728 I/SCLinkTest(10064): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 14:40:07.909 I/SCLinkTest(10064): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:40:07.914 I/SCLinkTest(10064): LK1 state DISCOVERING
+12-05 14:40:07.965 I/SCLinkTest(10064): advertising service
+12-05 14:40:13.229 I/SCLinkTest(10064): holding the link for the central
+12-05 14:40:13.229 I/SCLinkTest(10064): central connected (connection 1)
+12-05 14:40:13.629 I/SCLinkTest(10064): ATT MTU 517 → unit 512 bytes
+12-05 14:40:14.410 I/SCLinkTest(10064): notifications enabled
+12-05 14:40:14.411 I/SCLinkTest(10064): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 14:40:14.412 I/SCLinkTest(10064): LK1 state CONNECTING
+12-05 14:40:14.416 I/SCLinkTest(10064): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 14:40:14.418 I/SCLinkTest(10064): LK1 state AUTHENTICATING
+12-05 14:40:14.571 I/SCLinkTest(10064): LK1 Noise RECONNECT as responder
+12-05 14:40:14.582 I/SCLinkTest(10064): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 14:40:14.605 I/SCLinkTest(10064): LK1 state NEGOTIATING
+12-05 14:40:14.618 I/SCLinkTest(10064): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 14:40:14.624 I/SCLinkTest(10064): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 14:40:14.644 I/SCLinkTest(10064): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 14:40:14.653 I/SCLinkTest(10064): LK1 NEGOTIATING -> READY on Negotiated
+12-05 14:40:14.654 I/SCLinkTest(10064): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 14:40:14.655 I/SCLinkTest(10064): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 14:40:14.698 I/SCLinkTest(10064): LK1 state READY
+--------- beginning of main
+12-05 14:40:14.698 I/SCLinkTest(10064): LK1 state READY
+12-05 14:40:58.890 I/SCLinkTest(10064): SYNTH series of 1 events, 2000 ms apart
+12-05 14:40:58.922 I/SCLinkTest(10064): SYNTH sent seq=1 t=367951 session_ms=44303
+12-05 14:43:22.036 I/SCLinkTest(10064): central disconnected
+12-05 14:43:22.040 I/SCLinkTest(10064): LK1 READY -> RECONNECTING on LinkLost
+12-05 14:43:22.043 I/SCLinkTest(10064): LK1 reconnect attempt 1/6 in 418 ms
+12-05 14:43:22.063 I/SCLinkTest(10064): LK1 state RECONNECTING
+12-05 14:43:22.511 I/SCLinkTest(10064): advertising service
+12-05 14:43:32.485 I/SCLinkTest(10064): LK1 reconnect attempt 1: attempt timed out
+12-05 14:43:32.498 I/SCLinkTest(10064): LK1 reconnect attempt 2/6 in 1067 ms
+12-05 14:43:33.622 I/SCLinkTest(10064): advertising service
+12-05 14:43:43.591 I/SCLinkTest(10064): LK1 reconnect attempt 2: attempt timed out
+12-05 14:43:43.601 I/SCLinkTest(10064): LK1 reconnect attempt 3/6 in 2006 ms
+12-05 14:43:45.666 I/SCLinkTest(10064): advertising service
+12-05 14:43:55.636 I/SCLinkTest(10064): LK1 reconnect attempt 3: attempt timed out
+12-05 14:43:55.644 I/SCLinkTest(10064): LK1 reconnect attempt 4/6 in 4736 ms
+12-05 14:44:00.441 I/SCLinkTest(10064): advertising service
+12-05 14:44:10.400 I/SCLinkTest(10064): LK1 reconnect attempt 4: attempt timed out
+12-05 14:44:10.416 I/SCLinkTest(10064): LK1 reconnect attempt 5/6 in 9708 ms
+12-05 14:44:20.200 I/SCLinkTest(10064): advertising service
+12-05 14:44:30.160 I/SCLinkTest(10064): LK1 reconnect attempt 5: attempt timed out
+12-05 14:44:30.171 I/SCLinkTest(10064): LK1 reconnect attempt 6/6 in 16593 ms
+12-05 14:44:46.828 I/SCLinkTest(10064): advertising service
+12-05 14:44:56.805 I/SCLinkTest(10064): LK1 reconnect attempt 6: attempt timed out
+12-05 14:44:56.820 I/SCLinkTest(10064): LK1 RECONNECTING -> DISCONNECTED on ReconnectExhausted
+12-05 14:44:56.821 I/SCLinkTest(10064): LK1 state DISCONNECTED
+12-05 14:44:56.823 I/SCLinkTest(10064): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:44:56.840 I/SCLinkTest(10064): LK1 state DISCOVERING
+12-05 14:44:56.887 I/SCLinkTest(10064): advertising service
+12-05 14:45:25.294 I/SCLinkTest(10064): SYNTH refused: no authenticated READY session
+12-05 14:45:26.844 I/SCLinkTest(10064): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:45:26.859 I/SCLinkTest(10064): LK1 state DISCONNECTED
+12-05 14:45:26.860 I/SCLinkTest(10064): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:45:26.879 I/SCLinkTest(10064): LK1 state DISCOVERING
+12-05 14:45:26.930 I/SCLinkTest(10064): advertising service
+12-05 14:45:56.880 I/SCLinkTest(10064): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:45:56.894 I/SCLinkTest(10064): LK1 state DISCONNECTED
+12-05 14:45:56.896 I/SCLinkTest(10064): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:45:56.913 I/SCLinkTest(10064): LK1 state DISCOVERING
+12-05 14:45:56.969 I/SCLinkTest(10064): advertising service
+12-05 14:46:26.937 I/SCLinkTest(10064): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 14:46:26.951 I/SCLinkTest(10064): LK1 state DISCONNECTED
+12-05 14:46:26.952 I/SCLinkTest(10064): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:46:26.969 I/SCLinkTest(10064): LK1 state DISCOVERING
+12-05 14:46:27.029 I/SCLinkTest(10064): advertising service
+12-05 14:46:35.977 I/SCLinkTest(10064): holding the link for the central
+12-05 14:46:35.980 I/SCLinkTest(10064): central connected (connection 2)
+12-05 14:46:36.566 I/SCLinkTest(10064): ATT MTU 517 → unit 512 bytes
+12-05 14:46:37.381 I/SCLinkTest(10064): notifications enabled
+12-05 14:46:37.384 I/SCLinkTest(10064): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 14:46:37.386 I/SCLinkTest(10064): LK1 state CONNECTING
+12-05 14:46:37.388 I/SCLinkTest(10064): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 14:46:37.390 I/SCLinkTest(10064): LK1 state AUTHENTICATING
+12-05 14:46:37.568 I/SCLinkTest(10064): LK1 Noise RECONNECT as responder
+12-05 14:46:37.611 I/SCLinkTest(10064): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 14:46:37.628 I/SCLinkTest(10064): LK1 state NEGOTIATING
+12-05 14:46:37.678 I/SCLinkTest(10064): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 14:46:37.685 I/SCLinkTest(10064): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 14:46:37.736 I/SCLinkTest(10064): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 14:46:37.775 I/SCLinkTest(10064): LK1 NEGOTIATING -> READY on Negotiated
+12-05 14:46:37.778 I/SCLinkTest(10064): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 14:46:37.779 I/SCLinkTest(10064): LK1 READY v1.1 send_limit=66560 B authenticated session=2
+12-05 14:46:37.831 I/SCLinkTest(10064): LK1 state READY
+12-05 14:47:28.518 I/SCLinkTest(10064): SYNTH series of 1 events, 2000 ms apart
+12-05 14:47:28.529 I/SCLinkTest(10064): SYNTH sent seq=1 t=757558 session_ms=50906

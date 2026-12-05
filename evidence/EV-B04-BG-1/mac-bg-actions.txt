@@ -1,0 +1,103 @@
+13:00:30.733 background run start silences=[60 300] states=[B0 B1 B2]
+13:00:40.308 B0 start baseline: iPhone app open on screen
+13:00:40.367 B0 waiting 60 s of silence
+13:01:40.628 B0 trigger after 60 s silence rc=0
+13:02:18.569 B0 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+13:02:18.628 B0 waiting 300 s of silence
+13:07:18.857 B0 trigger after 300 s silence rc=0
+13:07:41.305 B0 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+13:07:52.551 B0 end
+13:08:38.446 B1 start iPhone app in the background, screen on
+13:08:38.502 B1 waiting 60 s of silence
+13:09:38.780 B1 trigger after 60 s silence rc=0
+13:09:57.470 B1 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+13:09:57.535 B1 waiting 300 s of silence
+13:14:57.771 B1 trigger after 300 s silence rc=0
+13:15:12.828 B1 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+13:15:22.290 B1 end
+13:16:12.173 B2 start iPhone locked
+13:16:12.234 B2 waiting 60 s of silence
+13:17:12.477 B2 trigger after 60 s silence rc=0
+13:17:27.552 B2 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+13:17:27.611 B2 waiting 300 s of silence
+13:22:27.863 B2 trigger after 300 s silence rc=0
+13:23:02.091 B2 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+13:24:31.961 B2 end
+13:24:32.022 background run end
+13:24:38.898 background run start silences=[60] states=[B3]
+13:27:36.850 B3 start gateway carried out of range, then back
+13:27:36.910 B3 waiting 60 s of silence
+13:28:37.003 B3 trigger after 60 s silence rc=1
+13:33:43.287 B3 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+13:36:35.619 B3 trigger after 0 s silence rc=0 (coordinator, after the gateway came back and adb was reconnected)
+13:37:18.945 B3 trigger after 0 s silence rc=0 (coordinator, second trigger after the return: the first one was followed by a link drop)
+13:38:26.152 B3 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y (asked by the coordinator for the second trigger after the return)
+13:38:26.910 B3 end
+13:38:26.969 background run end
+13:38:39.464 background run start silences=[60] states=[B4]
+13:39:53.603 B4 start gateway Bluetooth off, then on (its quick settings)
+13:39:53.666 B4 waiting 60 s of silence
+13:40:53.893 B4 trigger after 60 s silence rc=0
+13:42:49.228 B4 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+13:47:33.409 B4 trigger after 39 s silence rc=0 (manual, after the gateway session was restarted by hand)
+13:50:22.046 B4 owner answer for the 13:47:33 manual trigger: 'Test event' notification shown on the locked iPhone -> y (owner: it came as soon as it was sent)
+13:50:22.825 B4 end
+13:50:22.866 background run end
+13:50:44.632 background run start silences=[60] states=[B5]
+13:51:31.944 B5 start iPhone Bluetooth off, then on (Settings)
+13:51:31.987 B5 waiting 60 s of silence
+13:52:32.262 B5 trigger after 60 s silence rc=0
+13:53:06.828 B5 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+13:53:10.739 B5 note: the 'n' above was typed by the coordinator, not the owner: the gateway logged 'SYNTH refused: no authenticated READY session' at 13:52:32.336, so no event was sent
+13:56:36.691 B5 trigger after 28 s silence rc=0 (manual, after the iPhone's Bluetooth was back on)
+13:56:47.383 B5 end
+13:56:47.430 background run end
+13:56:48.368 background run start silences=[60] states=[B6]
+13:59:16.898 B6 start iPhone Bluetooth off, then on (Control Center)
+13:59:16.935 B6 waiting 60 s of silence
+14:00:17.203 B6 trigger after 60 s silence rc=0
+14:01:45.521 B6 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+14:01:49.416 B6 note: the 'n' above was typed by the coordinator, not the owner: the gateway logged 'SYNTH refused: no authenticated READY session' at 14:00:17.236, so no event was sent
+14:11:17.216 B6 trigger after 21 s silence rc=0 (manual, after the iPhone's Bluetooth was back on from Control Center)
+14:11:26.832 B6 end
+14:11:26.880 background run end
+14:11:27.831 background run start silences=[60] states=[B7]
+14:24:25.026 B7 start process ended from a debug button (TN3115 crash row)
+14:24:25.068 B7 waiting 60 s of silence
+14:25:25.316 B7 trigger after 60 s silence rc=0
+14:26:02.651 B7 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+14:26:06.356 B7 note: the 'n' above was typed by the coordinator, not the owner: the iPhone log has no 'SYNTH recv' for the 14:25:25 trigger; that notification woke iOS to relaunch the app in the background (new process at 14:25:25.55, state restored with 1 connected peripheral), the app dropped the restored connection by design and a new authenticated session was READY at 14:25:27.70; the event sent on the old session was lost
+14:26:06.568 B7 trigger after 38 s silence rc=0 (manual, on the session started by the background relaunch)
+14:30:53.221 B7 end
+14:30:53.263 background run end
+14:30:54.231 background run start silences=[60] states=[B8]
+14:31:05.501 B8 start iPhone app force quit
+14:31:05.543 B8 waiting 60 s of silence
+14:31:09.331 B8 note: the owner did the B8 setup before this run started (app opened at 14:30:11 for the B7 restore, force quit at about 14:30:30: the gateway logged 'central disconnected' at 14:30:30.330), so the silence before the trigger is longer than 60 s
+14:32:05.806 B8 trigger after 60 s silence rc=0
+14:32:20.860 B8 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+14:32:24.421 B8 note: the 'n' above was typed by the coordinator, not the owner: the gateway logged 'SYNTH refused: no authenticated READY session' at 14:32:05.843 and the iPhone log has no SimCompanion line after the force quit (no relaunch)
+14:33:55.711 B8 trigger after 22 s silence rc=0 (manual, after the owner opened the app from the home screen)
+14:34:03.263 B8 end
+14:34:03.307 background run end
+14:34:27.211 background run start silences=[60] states=[B10]
+14:34:38.615 B10 start gateway restart
+14:34:38.656 B10 gateway adb reboot
+14:35:22.214 B10 gateway sys.boot_completed=1 gateway_clock=14:35:22
+14:39:58.453 B10 owner: gateway unlocked once after boot gateway_clock=14:39:58
+14:39:58.492 B10 waiting 60 s of silence
+14:40:58.722 B10 trigger after 60 s silence rc=0
+14:42:31.688 B10 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+14:42:46.180 B10 end
+14:42:46.221 background run end
+14:42:47.182 B10 note: the capture's adb logcat hung on 'waiting for device' after the reboot; the coordinator saved 'adb logcat -d' to lt1-android-20261205-125741-b10-dump1.log at 14:40:1x and then ended the hung logcat at 14:40:5x; capture-lt1.sh restarted it with -T and wrote the boot lines into the capture log. 'start: after boot' appears twice (14:40:07.512 and .679)
+14:42:47.989 background run start silences=[60] states=[B9]
+14:44:24.966 B9 start iPhone restart
+14:44:25.003 B9 waiting 60 s of silence
+14:45:25.221 B9 trigger after 60 s silence rc=0
+14:46:00.102 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+14:46:03.788 B9 note: the 'n' above was typed by the coordinator, not the owner: the gateway logged 'SYNTH refused: no authenticated READY session' at 14:45:25.294; the iPhone dropped the link at 14:43:22 (power off) and no central connected to the advertising gateway after the restart and first unlock (gateway log), so the app was not relaunched for Bluetooth. iPhone syslog gap: the capture's idevicesyslog was restarted by its watchdog at about 14:44:23, so iPhone lines between the power off and then are missing
+14:47:28.239 B9 correction of the 14:46:03 note: the app WAS running after the restart. Its process [new pid] logged at 14:45:57.736 'BLE CONNECTING' and 'DISCOVERING -> CONNECTING on peerFound' (background scan found the gateway), then at 14:46:17.413 'CONNECTING -> RECONNECTING on timeout' (the gateway logged no central connection); its READY line at 14:46:37.835 says 'after 139762 ms', i.e. its session started about 14:44:18, close to the first unlock; its start line fell in the syslog gap, so launch reason and app state at launch are unknown. The owner opened the app at about 14:46:35 and it was READY 2 s later. The 'n' stays correct: no event was sent (gateway refused at 14:45:25.294)
+14:47:28.455 B9 trigger after 50 s silence rc=0 (manual, after the owner opened the app from the home screen)
+14:47:38.144 B9 end
+14:47:38.188 background run end

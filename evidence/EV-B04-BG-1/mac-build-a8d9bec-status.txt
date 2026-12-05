@@ -1,0 +1,59 @@
+orchestrator started 12:50:42
+clone HEAD a8d9bec
+build-secure-android.sh syntax exit=0
+build-secure-xcframework.sh syntax exit=0
+capture-lt1.sh syntax exit=0
+lab-001-run.sh syntax exit=0
+lab-helper-start.sh syntax exit=0
+lk1-auth-gate-run.sh syntax exit=0
+lk1-background-run.sh syntax exit=0
+lk1-g1-run.sh syntax exit=0
+lk1-gateway-bg-run.sh syntax exit=0
+lk1-ios-reinstall-run.sh syntax exit=0
+lk1-keystore-run.sh syntax exit=0
+lk1-l2cap-run.sh syntax exit=0
+lk1-lifecycle-act.sh syntax exit=0
+lk1-noise-run.sh syntax exit=0
+lk1-pair-run.sh syntax exit=0
+lk1-pairing-human-run.sh syntax exit=0
+lk1-pairing-qa-run.sh syntax exit=0
+lk1-qronly-run.sh syntax exit=0
+lk1-reconnect-run.sh syntax exit=0
+lk1-stall-run.sh syntax exit=0
+lt1-gateway-matrix.sh syntax exit=0
+sim-control-preflight.sh syntax exit=0
+sim-control-run.sh syntax exit=0
+qr-decode swiftc exit=0
+xcframework exit=0
+android-so exit=0
+ce561a53645a8ceda9d8caf99c016c5221da09bb7f0f2ae6dda605e1df491f2a  apps/android/app/build/rustJniLibs/arm64-v8a/libsc_secure_session.so
+LOAD alignments: 0x4000 0x4000 0x4000 0x4000 
+android so ok: apps/android/app/build/rustJniLibs/arm64-v8a/libsc_secure_session.so
+12:54:13
+swift-test exit=0
+✔ Test run with 339 tests in 41 suites passed after 9.534 seconds.
+xcodegen exit=0
+ios exit=0
+** BUILD SUCCEEDED **
+ios warnings: 3
+2026-12-05 12:55:34.371 appintentsmetadataprocessor[41065:3626111] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+codesign verify exit=0
+dylib sha256 5328aa30d5d73228
+UIBackgroundModes: [audio bluetooth-central ]
+NSMicrophoneUsageDescription present exit=0
+12:55:35
+android exit=0
+android kotlin warnings: 11
+development apk size 40136532 B sha256 f7ac27cefe3a91a9
+name='com.example.simcompanion.gateway.dev'
+development RECEIVE_BOOT_COMPLETED declared: 1
+development zipalign -P 16 exit=0
+lab apk size 40251675 B sha256 49f3907b8c49bf97
+name='com.example.simcompanion.gateway.lab'
+lab RECEIVE_BOOT_COMPLETED declared: 0
+lab zipalign -P 16 exit=0
+lab isolation exit=0: LAB ISOLATION: OK (no lab/helper/app_process/hidden-API symbols in: developmentDebug developmentRelease)
+12:57:57
+build done (nothing installed)
+RESULT: all build steps passed
+app :testDevelopmentDebugUnitTest (src-a8d9bec, results written 12:57): tests 193 skipped 0 failures 0 errors 0 suites 25

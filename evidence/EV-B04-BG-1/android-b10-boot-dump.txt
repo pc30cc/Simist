@@ -1,0 +1,26 @@
+--------- beginning of main
+12-05 14:40:07.512 I/SCLinkTest(10064): start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service
+12-05 14:40:07.645 I/SCLinkTest(10064): LK1 pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-05 14:40:07.679 I/SCLinkTest(10064): start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service
+12-05 14:40:07.728 I/SCLinkTest(10064): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 14:40:07.909 I/SCLinkTest(10064): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 14:40:07.914 I/SCLinkTest(10064): LK1 state DISCOVERING
+12-05 14:40:07.965 I/SCLinkTest(10064): advertising service
+12-05 14:40:13.229 I/SCLinkTest(10064): holding the link for the central
+12-05 14:40:13.229 I/SCLinkTest(10064): central connected (connection 1)
+12-05 14:40:13.629 I/SCLinkTest(10064): ATT MTU 517 → unit 512 bytes
+12-05 14:40:14.410 I/SCLinkTest(10064): notifications enabled
+12-05 14:40:14.411 I/SCLinkTest(10064): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 14:40:14.412 I/SCLinkTest(10064): LK1 state CONNECTING
+12-05 14:40:14.416 I/SCLinkTest(10064): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 14:40:14.418 I/SCLinkTest(10064): LK1 state AUTHENTICATING
+12-05 14:40:14.571 I/SCLinkTest(10064): LK1 Noise RECONNECT as responder
+12-05 14:40:14.582 I/SCLinkTest(10064): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 14:40:14.605 I/SCLinkTest(10064): LK1 state NEGOTIATING
+12-05 14:40:14.618 I/SCLinkTest(10064): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 14:40:14.624 I/SCLinkTest(10064): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 14:40:14.644 I/SCLinkTest(10064): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 14:40:14.653 I/SCLinkTest(10064): LK1 NEGOTIATING -> READY on Negotiated
+12-05 14:40:14.654 I/SCLinkTest(10064): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 14:40:14.655 I/SCLinkTest(10064): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 14:40:14.698 I/SCLinkTest(10064): LK1 state READY

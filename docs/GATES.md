@@ -82,6 +82,11 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
   IMPLEMENTED on the gateway and host-tested only (Robolectric and fakes; nothing DEVICE_VERIFIED); their wiring to
   the link's catalogue commands is in WS-C (not merged); C03 media and C04 lifecycle not started. The real-SIM
   procedure for G2-CONTROL is prepared, not run: `docs/lab/SIM-001-real-sms-call-control.md`
+- G2-LIFECYCLE input, 2026-12-05 (TR #173, `evidence/EV-B04-BG-1.json`; ADR-0009 on a8d9bec, synthetic events only,
+  debug builds, USB power): **not a gate result**. Delivered on the locked iPhone after 60 s and 300 s of silence and
+  after a gateway reboot; came back on its own after range loss, iPhone Bluetooth off/on and a debug process end; FAIL
+  or open: gateway Bluetooth off/on (B4, fix host-tested only), iPhone restart (background connect ended by a 10 s
+  timeout), force quit (needs the user), events in flight lost at a link drop, no battery run, no real SMS or call
 - devices: the gateway phone has **no SIM**; there is no third handset / consenting remote line
 - G2-MEDIA: no supported production path for genuine bidirectional cellular media has been
   established (ADR-0006 rev 2); LAB-001 requires D04

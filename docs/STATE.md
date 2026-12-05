@@ -154,7 +154,16 @@ kept, nothing deleted); after a force quit, a launch from the icon gave install 
 authenticated in 1.78 s, no LT1 line, no unauthenticated attempt: **PASS, DEVICE_VERIFIED for 1081d1e**. This is not a
 background result. **Background and lock screen:** root cause found in code and logs (no `bluetooth-central`, a
 view-owned session, a new `CBCentralManager` per attempt without restoration, an idle-silence rule) and the design written
-(ADR-0009, PROPOSED); the implementation is being coded in WS-B (child session; nothing pushed, built or installed yet).
+(ADR-0009, PROPOSED); coded in WS-B, merged as a8d9bec (TR #170), built on the Mac (TR #172) and **run on the phones
+with the owner on 2026-12-05** (TR #173–#174, `evidence/EV-B04-BG-1.json`, synthetic events only, debug builds, PARTIAL):
+an event after 60 s and 300 s of silence was received and its notification posted with the iPhone app on screen, in the
+background and **locked** (the owner saw each); after a gateway reboot the gateway started itself after the first unlock
+and the locked iPhone was READY before the event (seen by the owner); after the gateway went out of range, after the
+iPhone's Bluetooth was turned off and on (Settings or Control Center) and after a debug process end, the locked iPhone
+came back on its own and an event on the new session arrived. Open: the gateway does not recover after its own
+Bluetooth goes off and on (B4; fix on branch ws-g/bt-adapter-state, host-tested only); force quit and an iPhone restart
+need the user to open the app (after the restart the app found the gateway in the background but its 10 s connect
+timeout ended the attempt); an event in flight when the link drops is lost (no re-send yet).
 Wording corrected 2026-12-05: in every state only the secure control link was observed; SMS, call control and cellular
 audio are not verified on a real SIM in any state, the foreground included. Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 and LAB-001 H2–H4 need a live call with a consenting third line (D04 authorizes the lab) |
@@ -166,7 +175,7 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
 | G1 | **PASSED** (2026-12-04, `docs/GATES.md` G1; integration lead, **owner review pending**), within RA-001's limit. Every case of the G1 run has an automated PASS on ab6f0c7: the owner unpaired-and-paired the phones by scanning the QR with the iPhone's camera (TR #143 P0/P1, report `--p1-at-scan`: the run script began P1 too late for the quick scan, fixed in c3b0da4), restart from stored trust with the key read per handshake (P2), a replayed record refused and a new session 2.5–2.6 s later (P3), three renewals with Close received 3 of 3 (P4, TR #140; in #143 one log line was missing from the capture), default lifetime (P5). Backup, same-phone restore and new-phone transfer not run (reported separately). **Accepted exception, shown separately, not a pass:** `snow` does not wipe its own key state (RA-001, D19 item 3) |
 | G2-CONTROL | BLOCKED: no SIM in the gateway phone. C01/C02 are implemented and host-tested on the gateway and wired to the link's catalogue commands (WS-T, WS-C merged, TR #124, #142); the iPhone's calls and messages screens are in WS-I |
 | G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call. Four separate blockers (`docs/lab/CALL-AUDIO-1-capture-and-injection.md`): the technical path is unproven in both directions (H2 can be measured without a SIM, H3/H4 cannot); a live call needs a SIM in the gateway and a consenting far end (any line for H2–H4; a third phone only for the three-device procedure); no product path for a store app; owner decisions (D04, the lab re-pairing, a debug CallKit test call) |
-| G2-LIFECYCLE | BLOCKED: C04 not implemented. Observation of the control session only (TR #163, EV-B04-LIFE-1; no SMS or call in any state): READY held with the gateway's screen off and in forced Doze; lost on the iPhone in the background and when locked (IOS_SUSPENDED/LOCKED_DELIVERY NOT_IMPLEMENTED); no gateway start after boot, none before the first unlock. S5 (force quit, icon launch) re-checked on 1081d1e: PASS (TR #166). ADR-0009 (PROPOSED) designs the background link; coded in WS-B, not built or installed |
+| G2-LIFECYCLE | BLOCKED: C04 not implemented. Observation of the control session only (TR #163, EV-B04-LIFE-1; no SMS or call in any state): READY held with the gateway's screen off and in forced Doze; lost on the iPhone in the background and when locked (IOS_SUSPENDED/LOCKED_DELIVERY NOT_IMPLEMENTED); no gateway start after boot, none before the first unlock. S5 (force quit, icon launch) re-checked on 1081d1e: PASS (TR #166). ADR-0009 background run on a8d9bec (TR #173, EV-B04-BG-1, synthetic events, PARTIAL): delivered on the locked iPhone after 60 s and 300 s of silence and after a gateway reboot; came back on its own after range loss, iPhone Bluetooth off/on and a debug process end; open: gateway Bluetooth off/on (B4), iPhone restart (background connect ended by a 10 s timeout), force quit (needs the user, as TN3115 says), no re-send of an event in flight. Still no SMS or call in any state; not a battery run |
 | G3–G7 | not started |
 
 ## Capability flags
@@ -189,8 +198,12 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
    - After the lifecycle run (TR #163): set the iPhone's Auto-Lock back to your usual value (it was set to Never for the
      run). Done with you on 2026-12-05 11:31–11:47: the iPhone update to 1081d1e (pairing kept) and the S5 re-check (PASS,
      TR #166).
-   - Next with you, when WS-B is merged and built: the background and lock-screen run of ADR-0009 (synthetic events only;
-     it installs both apps as updates and locks the iPhone, so only at a time you choose).
+   - Done with you on 2026-12-05 12:57–14:52: the ADR-0009 background run B0–B10 (TR #173, synthetic events only; both
+     apps updated, pairing kept). After it: set Auto-Lock back to your usual value if you changed it, and **change the
+     phones' passcode** (it was written in the chat; it was not used or stored by the session).
+   - Next with you, at a time you choose: the B4 re-run once the gateway fix is merged and built (it installs the
+     gateway as an update); later the B9 re-run after the iPhone connect change, and a longer run on battery without a
+     debugger.
 2. **Next tasks (BACKLOG "Plan"):**
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
@@ -211,8 +224,11 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      report FAIL on S5 only; fixed in 1081d1e and re-checked on the phones: PASS, TR #166–#167). ADR-0009 (PROPOSED)
      decides the iPhone's background link (`bluetooth-central`, one restorable manager owned by an app-level service, no
      idle-silence rule, bounded exchanges, debug synthetic events) and the gateway's start after boot (BOOT_COMPLETED,
-     after the first unlock only; nothing before it, the trust record stays in credential-encrypted storage); WS-B codes
-     it. Open: AccessorySetupKit needs proof with this gateway before any proposal (research record
+     after the first unlock only; nothing before it, the trust record stays in credential-encrypted storage); WS-B coded
+     it (merged a8d9bec, run on the phones TR #173). Next from that run (BACKLOG B04): the gateway's recovery after its
+     Bluetooth goes off and on (branch ws-g/bt-adapter-state); a bounded re-send of events in flight after the next
+     authenticated session; the iPhone's connect with no deadline before the link is up and never waiting with nothing
+     pending; the B3 service-invalidation cause (HCI snoop). Open: AccessorySetupKit needs proof with this gateway before any proposal (research record
      `docs/lab/ASK-1-…`: on TN3115 a relaunch after a restart does not need it, note 4; note 5 concerns force quit and
      the Control Center toggle; it would switch the whole app to ASK-only CoreBluetooth, and iOS cannot follow an
      unbonded rotating address; corrected 2026-12-05, an earlier line here said a restart needed it).

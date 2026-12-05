@@ -1,0 +1,806 @@
+{
+ "stamp": "20261205-125741",
+ "clock_basis": "raw delay = iPhone syslog time of 'SYNTH recv' - gateway logcat time of 'SYNTH sent' (two device clocks, network time); baseline-corrected = raw - median raw delay of B0 (app on screen)",
+ "baseline_delay_ms": 32.0,
+ "states": [
+  {
+   "state": "B0",
+   "title": "baseline: iPhone app open on screen",
+   "iphone": {
+    "ble": [],
+    "down_states": [],
+    "authenticated_ready": 0,
+    "new_sessions_epochs": [],
+    "handshakes": [],
+    "app": [
+     "background",
+     "front",
+     "background",
+     "front",
+     "background",
+     "front"
+    ],
+    "process_starts": [],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [],
+    "down_states": [],
+    "authenticated_ready": 0,
+    "new_sessions_epochs": [],
+    "handshakes": [],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "front",
+     "delay_raw_ms": 32,
+     "delay_baseline_corrected_ms": 0
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "front",
+     "delay_raw_ms": 32,
+     "delay_baseline_corrected_ms": 0
+    }
+   ],
+   "events_received": 2,
+   "events_sent": 2
+  },
+  {
+   "state": "B1",
+   "title": "iPhone app in the background, screen on",
+   "iphone": {
+    "ble": [],
+    "down_states": [],
+    "authenticated_ready": 0,
+    "new_sessions_epochs": [],
+    "handshakes": [],
+    "app": [],
+    "process_starts": [],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [],
+    "down_states": [],
+    "authenticated_ready": 0,
+    "new_sessions_epochs": [],
+    "handshakes": [],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "background",
+     "delay_raw_ms": 57,
+     "delay_baseline_corrected_ms": 25
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "background",
+     "delay_raw_ms": 61,
+     "delay_baseline_corrected_ms": 29
+    }
+   ],
+   "events_received": 2,
+   "events_sent": 2
+  },
+  {
+   "state": "B2",
+   "title": "iPhone locked",
+   "iphone": {
+    "ble": [],
+    "down_states": [],
+    "authenticated_ready": 0,
+    "new_sessions_epochs": [],
+    "handshakes": [],
+    "app": [
+     "background"
+    ],
+    "process_starts": [],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [],
+    "down_states": [],
+    "authenticated_ready": 0,
+    "new_sessions_epochs": [],
+    "handshakes": [],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 55,
+     "delay_baseline_corrected_ms": 23
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 98,
+     "delay_baseline_corrected_ms": 66
+    }
+   ],
+   "events_received": 2,
+   "events_sent": 2
+  },
+  {
+   "state": "B3",
+   "title": "gateway carried out of range, then back",
+   "iphone": {
+    "ble": [
+     "FAILED (gateway service invalidated)",
+     "SCANNING",
+     "CONNECTING (RSSI -85 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)",
+     "FAILED (gateway service invalidated)",
+     "SCANNING",
+     "CONNECTING (RSSI -57 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [
+     "RECONNECTING",
+     "RECONNECTING"
+    ],
+    "authenticated_ready": 2,
+    "new_sessions_epochs": [
+     2,
+     3
+    ],
+    "handshakes": [
+     "RECONNECT",
+     "RECONNECT"
+    ],
+    "app": [],
+    "process_starts": [],
+    "late_timers": 1
+   },
+   "gateway": {
+    "central": [
+     "disconnected",
+     "connected",
+     "disconnected",
+     "connected"
+    ],
+    "down_states": [
+     "RECONNECTING",
+     "RECONNECTING"
+    ],
+    "authenticated_ready": 2,
+    "new_sessions_epochs": [
+     3,
+     4
+    ],
+    "handshakes": [
+     "RECONNECT",
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": false,
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "n"
+    },
+    {
+     "silence_s": 0,
+     "sent": true,
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": null,
+     "seq": 1
+    },
+    {
+     "silence_s": 0,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": null,
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 24,
+     "delay_baseline_corrected_ms": -8
+    }
+   ],
+   "events_received": 1,
+   "events_sent": 2
+  },
+  {
+   "state": "B4",
+   "title": "gateway Bluetooth off, then on (its quick settings)",
+   "iphone": {
+    "ble": [
+     "CONNECTING (RSSI -56 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     4
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [],
+    "process_starts": [],
+    "late_timers": 1
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [
+     "RECONNECTING",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     1
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "n",
+     "seq": 1
+    },
+    {
+     "silence_s": 39,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": null,
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 39,
+     "delay_baseline_corrected_ms": 7
+    }
+   ],
+   "events_received": 1,
+   "events_sent": 2
+  },
+  {
+   "state": "B5",
+   "title": "iPhone Bluetooth off, then on (Settings)",
+   "iphone": {
+    "ble": [
+     "SCANNING",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     5
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [],
+    "process_starts": [],
+    "late_timers": 1
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     2
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": [
+     "SYNTH refused: no authenticated READY session"
+    ]
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": false,
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "n"
+    },
+    {
+     "silence_s": 28,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": null,
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 54,
+     "delay_baseline_corrected_ms": 22
+    }
+   ],
+   "events_received": 1,
+   "events_sent": 1
+  },
+  {
+   "state": "B6",
+   "title": "iPhone Bluetooth off, then on (Control Center)",
+   "iphone": {
+    "ble": [
+     "SCANNING",
+     "CONNECTING (RSSI -67 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     6
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [],
+    "process_starts": [],
+    "late_timers": 1
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     3
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": [
+     "SYNTH refused: no authenticated READY session"
+    ]
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": false,
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "n"
+    },
+    {
+     "silence_s": 21,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": null,
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 29,
+     "delay_baseline_corrected_ms": -3
+    }
+   ],
+   "events_received": 1,
+   "events_sent": 1
+  },
+  {
+   "state": "B7",
+   "title": "process ended from a debug button (TN3115 crash row)",
+   "iphone": {
+    "ble": [
+     "WAITING_FOR_BLUETOOTH",
+     "state restored by iOS: 1 peripheral(s), 1 connected, scan=no",
+     "restored connection(s) dropped: 1; a new connection runs a new handshake",
+     "SCANNING",
+     "CONNECTING (restored peripheral, pending connect)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     1
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [
+     "front",
+     "background"
+    ],
+    "process_starts": [
+     "app=background protected_data=no"
+    ],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [
+     "disconnected",
+     "connected",
+     "disconnected"
+    ],
+    "down_states": [
+     "RECONNECTING",
+     "RECONNECTING"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     4
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "n",
+     "seq": 1
+    },
+    {
+     "silence_s": 38,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": null,
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 58,
+     "delay_baseline_corrected_ms": 26
+    }
+   ],
+   "events_received": 1,
+   "events_sent": 2
+  },
+  {
+   "state": "B8",
+   "title": "iPhone app force quit",
+   "iphone": {
+    "ble": [
+     "WAITING_FOR_BLUETOOTH",
+     "SCANNING",
+     "CONNECTING (RSSI -66 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     1
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [
+     "front"
+    ],
+    "process_starts": [
+     "app=background protected_data=yes"
+    ],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     5
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": [
+     "SYNTH refused: no authenticated READY session"
+    ]
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": false,
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "n"
+    },
+    {
+     "silence_s": 22,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": null,
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 29,
+     "delay_baseline_corrected_ms": -3
+    }
+   ],
+   "events_received": 1,
+   "events_sent": 1
+  },
+  {
+   "state": "B10",
+   "title": "gateway restart",
+   "iphone": {
+    "ble": [
+     "DISCONNECTED (The connection has timed out unexpectedly.)",
+     "SCANNING",
+     "CONNECTING (RSSI -69 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [
+     "RECONNECTING"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     2
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [],
+    "process_starts": [],
+    "late_timers": 1
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     1
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [
+     "start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service",
+     "start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service"
+    ],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": -6,
+     "delay_baseline_corrected_ms": -38
+    }
+   ],
+   "events_received": 1,
+   "events_sent": 1,
+   "gateway_restart": {
+    "after_boot_start_gateway_clock": 52807.512,
+    "first_authenticated_ready_gateway_clock": 52814.655,
+    "ready_before_first_trigger": true,
+    "boot_completed_to_ready_s": 292.7
+   }
+  },
+  {
+   "state": "B9",
+   "title": "iPhone restart",
+   "iphone": {
+    "ble": [
+     "CONNECTING (RSSI -66 dBm)",
+     "CONNECTING (RSSI -67 dBm)",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [
+     "RECONNECTING"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     1
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [],
+    "process_starts": [],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     2
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": [
+     "SYNTH refused: no authenticated READY session"
+    ]
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": false,
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "n"
+    },
+    {
+     "silence_s": 50,
+     "sent": true,
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": null,
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": -4,
+     "delay_baseline_corrected_ms": -36
+    }
+   ],
+   "events_received": 1,
+   "events_sent": 1
+  }
+ ],
+ "checks": {
+  "no_unauthenticated_session": true,
+  "events_only_over_authenticated_sessions": true,
+  "no_event_received_twice": true
+ }
+}

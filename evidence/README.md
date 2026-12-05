@@ -86,6 +86,13 @@ Device records so far:
   first icon launch and, after a force quit, a second icon launch each gave install check passed, PAIRED, RECONNECT and
   READY authenticated in 2.18 / 1.78 s; no LT1 line, no unauthenticated attempt, no handshake failure; report exit 0.
   Closes S5 of EV-B04-LIFE-1 for 1081d1e only; not a background, lock-screen or delivery result).
+- `EV-B04-BG-1.json` (ADR-0009 background run with the owner present, states B0–B10, both apps a8d9bec, synthetic
+  events only: received and posted after 60 s and 300 s of silence with the iPhone app on screen, in the background and
+  locked, and after a gateway reboot (the gateway's BootReceiver started the session after the first unlock); the
+  locked iPhone came back on its own after range loss, its Bluetooth off/on (Settings, Control Center) and a debug
+  process end; FAIL/open: gateway Bluetooth off/on (B4), iPhone restart (a 10 s connect timeout ended the background
+  connect), force quit (needs the user), events in flight lost at a link drop; report exit 0. PARTIAL; not
+  G2-LIFECYCLE evidence: synthetic, no SMS or call, not a battery run).
 
 None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` (revision 1) and `EV-B02-IOSREINSTALL-2` (revision 2) are the
 person-run pairings that G1 needs, but G1 stays BLOCKED until its other conditions are met (docs/STATE.md).
