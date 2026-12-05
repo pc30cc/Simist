@@ -22,7 +22,9 @@ struct UssdLine: Identifiable, Equatable {
 @Observable
 final class PhoneCenter {
     @ObservationIgnored let commands: CommandClient
-    @ObservationIgnored let store = ConversationStore()
+    /// The SMS notice mark (gateway ids only) is kept in a file so that a relaunch's sync can still notify a message
+    /// whose event was lost (MESSAGES.md §5.3, companion behaviour); everything else in the store is memory only.
+    @ObservationIgnored let store = ConversationStore(noticeMarks: SmsNoticeMarkFile.applicationSupport())
     @ObservationIgnored private var planner = CallKitPlanner()
     @ObservationIgnored private var pacer = SyncPacer()
     @ObservationIgnored private let callKit = CallController()
@@ -124,8 +126,10 @@ final class PhoneCenter {
         case .contactsPage?: pacer.answered(.contacts)
         default: break
         }
-        let notices = store.observe(e, authenticated: authenticated)
+        // The store asks the client which of its sync requests a page or an error answers: before the client forgets it.
+        let notices = store.observe(e, client: commands)
         for n in notices { notifier.post(n, title: title(for: n)) }
+        if case .smsPage? = e.body, !notices.isEmpty { onLog?("PHONE sms sync notices=\(notices.count)") }
         switch e.body {
         case .smsPage?, .smsEvent?, .callLogPage?, .contactsPage?, .missedCall?: version += 1
         default: break
@@ -136,6 +140,8 @@ final class PhoneCenter {
         switch n {
         case .message(_, let address, _):
             return address.isEmpty ? String(localized: "messages.notification.unknown_sender") : displayName(address)
+        case .messageSummary:
+            return String(localized: "messages.notification.more_title")
         case .missedCall(_, let number):
             return displayName(number, presentation: number.isEmpty ? .unknown : .allowed)
         }
@@ -213,7 +219,8 @@ final class PhoneCenter {
         if screenCall == nil { showCallScreen = false }
     }
 
-    /// Unpair: everything this iPhone held about the Android phone's messages, contacts and calls goes.
+    /// Unpair, or a new pairing committed: everything this iPhone held about the Android phone's messages, contacts and
+    /// calls goes, the stored SMS notice mark too.
     func clear() {
         store.clear()
         RichTextCache.shared.clear()

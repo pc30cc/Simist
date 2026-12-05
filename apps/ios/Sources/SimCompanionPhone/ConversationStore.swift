@@ -1,14 +1,20 @@
 // The iPhone's view of the gateway's SMS and call log (WS-I): built from `sms_page`, `sms_event`, `call_log_page` and
 // `missed_call` bodies received over the authenticated link, plus the messages sent from this iPhone that the
-// gateway has not listed yet. In memory only (PRIVACY: lost when the app ends; never logged; cleared on unpair).
+// gateway has not listed yet. In memory only (PRIVACY: lost when the app ends; never logged; cleared on unpair), except
+// the SMS notice mark (`SmsNoticeMark`: gateway ids only), which outlives the process so that a message recovered by the
+// sync after a relaunch is still notified.
 
 import Foundation
+import SimCompanionCommands
 import SimCompanionProtocol
 
 /// Something the user is told about with a local notification. Built only from data of an authenticated session.
 public enum PhoneNotice: Equatable, Sendable {
-    /// A received SMS (gateway id, sender address, text).
+    /// A received SMS (gateway id, sender address, text): from its `sms_event`, or recovered by a sync page.
     case message(id: UInt64, address: String, body: String)
+    /// More received SMS recovered by one sync than get a notice each (`ConversationStore.maxRecoveredNotices`): how
+    /// many, under one identifier per sync ([anchorID]: the gateway id of the first one counted). No number, no text.
+    case messageSummary(count: Int, anchorID: UInt64)
     /// An incoming call that ended unanswered (call ref; number empty unless presentation is ALLOWED).
     case missedCall(ref: Data, number: String)
 
@@ -16,6 +22,7 @@ public enum PhoneNotice: Equatable, Sendable {
     public var identifier: String {
         switch self {
         case .message(let id, _, _): return "sms-\(id)"
+        case .messageSummary(_, let anchorID): return "sms-more-\(anchorID)"
         case .missedCall(let ref, _): return "missed-" + ref.prefix(6).map { String(format: "%02x", $0) }.joined()
         }
     }
@@ -108,21 +115,48 @@ public final class ConversationStore {
     /// `PhoneFormat.matchKey` of each stored number → the contact's name.
     private var names: [String: String] = [:]
 
-    public init() {}
+    /// At most this many messages recovered by one sync (its pages up to one without `has_more`) get a notice each;
+    /// the others are counted in one summary notice for that sync, posted again with the new count under the same
+    /// identifier, so a large recovery cannot flood the lock screen.
+    public static let maxRecoveredNotices = 3
+    private let noticeMarks: SmsNoticeMarkStore
+    /// The mark as last loaded or stored (nil: not read yet; read at first use, after the first unlock).
+    private var loadedMark: SmsNoticeMark?
+    /// The highest gateway id of the first full sync under way (no mark yet); memory only.
+    private var firstSyncHighest: UInt64?
+    /// The current sync's individual recovered notices and its summary (reset by a page without `has_more`).
+    private var syncNotices = 0
+    private var syncSummary: (anchorID: UInt64, count: Int)?
+
+    /// [noticeMarks]: where the SMS notice mark is kept across launches (the app: `SmsNoticeMarkFile`).
+    public init(noticeMarks: SmsNoticeMarkStore = MemorySmsNoticeMarkStore()) {
+        self.noticeMarks = noticeMarks
+    }
 
     // MARK: Inbound
 
-    /// Applies one gateway envelope. [authenticated] must be true only on the stored pairing's authenticated session
-    /// (`CommandClient.connected`); otherwise nothing is applied and nothing is notified.
-    /// Returns what the user should be told now: a newly received inbox message (not one from a sync page, not an id
-    /// already held) or a missed call not seen before.
+    /// The app's entry (`PhoneCenter`): [client] says whether this is the stored pairing's authenticated session and
+    /// which of its sync requests [e] answers. Call it before `client.receive(e)`, which forgets the request.
     @discardableResult
-    public func observe(_ e: SCv1_Envelope, authenticated: Bool) -> [PhoneNotice] {
+    public func observe(_ e: SCv1_Envelope, client: CommandClient) -> [PhoneNotice] {
+        observe(e, authenticated: client.connected, answers: client.syncDataset(answering: e.correlationID))
+    }
+
+    /// Applies one gateway envelope. [authenticated] must be true only on the stored pairing's authenticated session
+    /// (`CommandClient.connected`); otherwise nothing is applied and nothing is notified. [answers]: the dataset of the
+    /// cursor sync request [e] answers (`CommandClient.syncDataset(answering:)`), nil when it answers none.
+    /// Returns what the user should be told now: a newly received inbox message (from its `sms_event`, or recovered by
+    /// a page of the SMS sync: see `smsSyncPage`), never one already held or notified; or a missed call not seen before.
+    @discardableResult
+    public func observe(_ e: SCv1_Envelope, authenticated: Bool, answers: SCv1_SyncDataset? = nil) -> [PhoneNotice] {
         guard authenticated else { return [] }
         switch e.body {
         case .smsPage(let p)?:
+            var seen = Set<UInt64>()
+            let fresh = p.messages.filter { messages[$0.id] == nil && seen.insert($0.id).inserted } // not held before
             for m in p.messages { put(m) }
             trim()
+            if answers == .sms { return smsSyncPage(p, fresh: fresh) }
         case .smsEvent(let ev)?:
             switch ev.kind {
             case .received, .changed:
@@ -130,7 +164,7 @@ public final class ConversationStore {
                 put(ev.message)
                 trim()
                 if ev.kind == .received, isNew, ev.message.box == .inbox, !ev.message.read {
-                    return [.message(id: ev.message.id, address: ev.message.address, body: ev.message.body)]
+                    return noticeOnce(ev.message)
                 }
             case .removed:
                 messages[ev.removedID] = nil
@@ -157,10 +191,99 @@ public final class ConversationStore {
             missedCalls.append(m)
             if missedCalls.count > 50 { missedCalls.removeFirst() }
             return [.missedCall(ref: m.callRef, number: m.presentation == .allowed ? m.number : "")]
+        case .error(let r)?:
+            // The gateway cannot resume the SMS sync (MESSAGES.md §5.3: unknown, expired, history deleted, store reset):
+            // the client starts again from an empty cursor. The mark may not match that history: forget it, so the new
+            // sync is a first full sync (silent) and sets a new mark at its end.
+            if r.code == .cursorInvalid, answers == .sms { forgetMark() }
         default:
             break
         }
         return []
+    }
+
+    // MARK: Notices for messages recovered by the sync
+
+    /// A page of the SMS cursor sync. The first full sync of a pairing (no mark: a fresh pairing, a reinstall, after
+    /// CURSOR_INVALID) is history: nothing is notified, and the mark is set to its highest id when its last page (no
+    /// `has_more`) arrives. After that, a page's message is notified when it is new to this iPhone (not held before
+    /// the page, not notified before), received (inbox), unread, and above the mark (inserted after the newest message
+    /// this iPhone knew: gateway ids are the gateway's row ids, in insertion order, and the cursor walks them in that
+    /// order); the mark then moves to the page's highest id. This is how a message whose `sms_event` was lost at a link
+    /// drop, or while the app was not running, is still notified (once), with at most `maxRecoveredNotices` each.
+    private func smsSyncPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
+        var m = mark
+        let highest = p.messages.map(\.id).max() ?? 0
+        var out: [PhoneNotice] = []
+        if let through = m.syncedThrough {
+            let recovered = fresh.filter { $0.id > through && $0.box == .inbox && !$0.read && !m.notified.contains($0.id) }
+            out = recoveredNotices(recovered.sorted { $0.id < $1.id })
+            m.syncedThrough = max(through, highest)
+        } else {
+            firstSyncHighest = max(firstSyncHighest ?? 0, highest)
+            if !p.hasMore_p {
+                m.syncedThrough = firstSyncHighest
+                firstSyncHighest = nil
+            }
+        }
+        if let through = m.syncedThrough { m.notified.removeAll { $0 <= through } }
+        setMark(m)
+        if !p.hasMore_p { // this sync ended: the next one has its own notices
+            syncNotices = 0
+            syncSummary = nil
+        }
+        return out
+    }
+
+    /// [recovered] oldest first: a notice each for the newest that fit this sync's `maxRecoveredNotices`; the others
+    /// are counted in the sync's summary notice. The summary comes first, so the newest message ends up on top.
+    private func recoveredNotices(_ recovered: [SCv1_SmsMessage]) -> [PhoneNotice] {
+        guard !recovered.isEmpty else { return [] }
+        let each = recovered.suffix(max(0, Self.maxRecoveredNotices - syncNotices))
+        let counted = recovered.dropLast(each.count)
+        syncNotices += each.count
+        var out: [PhoneNotice] = []
+        if let first = counted.first {
+            let summary = (anchorID: syncSummary?.anchorID ?? first.id, count: (syncSummary?.count ?? 0) + counted.count)
+            syncSummary = summary
+            out.append(.messageSummary(count: summary.count, anchorID: summary.anchorID))
+        }
+        return out + each.map { .message(id: $0.id, address: $0.address, body: $0.body) }
+    }
+
+    /// The notice of a message received by `sms_event`, unless it was notified before (also by an earlier process of
+    /// the app); remembered in the mark until a sync page covers it.
+    private func noticeOnce(_ msg: SCv1_SmsMessage) -> [PhoneNotice] {
+        var m = mark
+        guard !m.notified.contains(msg.id) else { return [] }
+        if msg.id > (m.syncedThrough ?? 0) {
+            m.notified.append(msg.id)
+            if m.notified.count > SmsNoticeMark.maxNotified { m.notified.removeFirst(m.notified.count - SmsNoticeMark.maxNotified) }
+            setMark(m)
+        }
+        return [.message(id: msg.id, address: msg.address, body: msg.body)]
+    }
+
+    private var mark: SmsNoticeMark {
+        if let loadedMark { return loadedMark }
+        let m = noticeMarks.load() ?? SmsNoticeMark()
+        loadedMark = m
+        return m
+    }
+
+    private func setMark(_ m: SmsNoticeMark) {
+        guard m != mark else { return }
+        loadedMark = m
+        if m.isEmpty { noticeMarks.clear() } else { noticeMarks.save(m) }
+    }
+
+    /// No mark, no first full sync under way, no sync notices: the stored file goes too, whatever it held.
+    private func forgetMark() {
+        loadedMark = SmsNoticeMark()
+        noticeMarks.clear()
+        firstSyncHighest = nil
+        syncNotices = 0
+        syncSummary = nil
     }
 
     private func put(_ m: SCv1_SmsMessage) {
@@ -265,7 +388,7 @@ public final class ConversationStore {
         }
     }
 
-    /// Unpair or "delete local data": everything goes.
+    /// Unpair, a new pairing, or "delete local data": everything goes, the stored SMS notice mark too.
     public func clear() {
         contacts.removeAll()
         names.removeAll()
@@ -274,5 +397,6 @@ public final class ConversationStore {
         callLog.removeAll()
         missedCalls.removeAll()
         noticedCalls.removeAll()
+        forgetMark() // the stored SMS notice mark goes with the pairing
     }
 }

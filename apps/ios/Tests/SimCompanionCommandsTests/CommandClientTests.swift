@@ -320,6 +320,24 @@ struct CommandClientTests {
         #expect(w.client.needsSync.contains(.sms))
     }
 
+    @Test func syncDatasetNamesTheRequestAnAnswerIsFor() {
+        let w = World(features: [.smsSync, .callLogSync])
+        #expect(w.client.requestSync(.sms))
+        let sms = w.link.sent.last!
+        #expect(w.client.requestSync(.callLog))
+        let calls = w.link.sent.last!
+        #expect(w.client.syncDataset(answering: sms.messageID) == .sms)
+        #expect(w.client.syncDataset(answering: calls.messageID) == .callLog)
+        #expect(w.client.syncDataset(answering: Data()) == nil) // events carry no correlation
+        #expect(w.client.syncDataset(answering: Data(repeating: 1, count: 16)) == nil)
+        var page = SCv1_SmsPage()
+        page.nextCursor = Data([4])
+        w.client.receive(w.envelope(correlation: sms.messageID) { $0.smsPage = page })
+        #expect(w.client.syncDataset(answering: sms.messageID) == nil) // answered: forgotten
+        w.client.sessionEnded()
+        #expect(w.client.syncDataset(answering: calls.messageID) == nil) // a lost session's requests are gone
+    }
+
     @Test func ussdTextIsHeldOnTheOperation() throws {
         let w = World()
         let id = try w.client.ussd(simRef: simRef, code: "*100#").get()

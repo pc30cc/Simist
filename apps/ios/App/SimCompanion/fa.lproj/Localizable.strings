@@ -119,6 +119,8 @@
 "messages.unread %lld" = "%lld خوانده‌نشده";
 "messages.cannot_reply" = "به این فرستنده نمی‌توان پاسخ داد.";
 "messages.notification.unknown_sender" = "فرستندهٔ ناشناس";
+"messages.notification.more_title" = "پیام‌های تازه";
+"messages.notification.more %lld" = "%lld پیام تازهٔ دیگر";
 "messages.status.sending" = "در حال فرستادن به گوشی اندروید";
 "messages.status.accepted" = "پذیرفته‌شده در گوشی اندروید";
 "messages.status.submitted" = "به شبکه سپرده شد";

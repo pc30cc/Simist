@@ -275,6 +275,15 @@ public final class CommandClient {
         return ok
     }
 
+    /// The dataset of the cursor sync request (`requestSync`) that an envelope correlated to [correlation] answers (its
+    /// page or its `ErrorReport`), while that request is in flight; nil for anything else. Read-only (WS-I): the
+    /// conversation store asks it before `receive`, which forgets the request, to tell an SMS page or a CURSOR_INVALID
+    /// of the SMS sync from other answers.
+    public func syncDataset(answering correlation: Data) -> SCv1_SyncDataset? {
+        guard !correlation.isEmpty, let (dataset, fetch) = syncRequests[correlation], !fetch else { return nil }
+        return dataset
+    }
+
     private func callAction(_ action: SCv1_CallAction, callRef: Data, digits: String = "") -> Result<Data, CommandIssue> {
         guard let call = calls[callRef] else { return .failure(.callNotFound) }
         guard call.supportedActions.contains(action) else { return .failure(.actionNotOffered) }
