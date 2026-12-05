@@ -11,8 +11,12 @@
   - Android gateway `BootReceiver` and the debug synthetic-event action: **IMPLEMENTED, BUILD_VERIFIED** (development
     debug and release APKs built by `check-lab-isolation.sh`; `:app` unit tests incl. Robolectric). Never run on a phone.
   - iPhone App code (`CompanionLinkService`, `SharedCentral`, transports, model, notifier, project.yml): **IMPLEMENTED;
-    compiled by the branch CI's simulator build only** (App code needs Xcode; see section 3 for the CI result). Never run.
-  - `scripts/mac/lk1-background-run.sh` / `lk1-background-report.py`: **written, not run**; the report was checked
+    compiled by the branch CI's simulator build** (App code needs Xcode; see section 3 for the CI result). Corrected
+    2026-12-05 (coordinator): as merged (a8d9bec) it was built on the Mac (TR #172) and run on the phones with the owner
+    (TR #173, synthetic events, PARTIAL).
+  - `scripts/mac/lk1-background-run.sh` / `lk1-background-report.py`: the a8d9bec versions were run with the owner (TR
+    #173; the report's output matched the Mac's, TR #174). The additions merged in f27d2d1 (B11–B13, the event after each
+    restore, timed restarts, repeated states, capture restarts; TR #179) are **written, not run**; the report was checked
     against synthetic log lines (`--self-test`) and the run 20261205-125741 excerpts in `evidence/EV-B04-BG-1/`; the run
     script for syntax (`zsh -n`), its usage/BLOCKED exits and, for the B9/B13 prompts, driven through a pty with an adb
     stub; `capture-lt1.sh`'s iPhone relay restarts in a host simulation with a relay stub. Never on the Mac or a phone.
