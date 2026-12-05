@@ -848,6 +848,10 @@ host-tested only, not checked on a device): since 04f3aa5 `sms_event` RECEIVED i
 draft, failed and queued rows, among them this iPhone's own sends, come only with the cursor sync, which §8.1 already
 keeps silent), and since ca2859a Unpair and a new pairing's first authorized session make every SMS then on the Android
 phone history: none of it comes as an event, so the first full sync's history is never an event notice, also when the
-gateway was unpaired for a long time. Within one pairing the gateway still sends the rows that arrived while no
+gateway was unpaired for a long time. Since 046a9b0 that also holds when the gateway could not read its SMS store at
+that moment, or the system answered it as empty: the gateway then sends events only for SMS dated at or after the
+boundary, so an SMS that arrives after it still gets its one event once the store can be read (before, the first read
+that worked skipped it). Since eaba17b a gateway process that ends at a new pairing's boundary repeats it at its next
+start. Within one pairing the gateway still sends the rows that arrived while no
 session ran as events at the next session (case (2) of §8.5). Suggested device case (5) of §8.5 (unpair and pair again
 → no notices for the history) now also covers SMS received on the gateway while it was unpaired.

@@ -272,9 +272,11 @@ minor (a 1.0 sender never sets the fields).
   take no `event_seq`, and reach the companion with the cursor sync. The gateway reports each provider row once, in id
   order. Within one pairing, rows that arrive while no authorized session runs (out of range, link drop, restart) are
   sent as events when the next session becomes active. Unpair, and a new pairing's first authorized session, make
-  every SMS on the phone at that moment history: no event is ever sent for it (the pairing's sync lists it). When the
-  gateway cannot read its SMS store at that moment (permission missing, provider error), it sends no event until a
-  read works, and that read starts at the newest row.
+  every SMS on the phone at that moment history: no event is ever sent for it (the pairing's sync lists it). The
+  gateway keeps the time of that moment; when its SMS store could not be read then, or was answered as empty
+  (permission missing, provider error, a read the system answers with no rows), it sends events only for SMS dated at
+  or after that time once a read works, so the history is never sent as events and an SMS that arrives after the
+  boundary still gets its event (one dated before it, by a clock set back, gets none; the sync lists it).
 - **Companion behaviour: a message whose event was lost** (iPhone; no wire change; host-tested only). A lost
   `sms_event` is not re-sent; the message comes back with a later page, and the iPhone notifies it then, once: a page
   message that is new to the iPhone (not held, not notified from its event: same id and timestamp), in the inbox,

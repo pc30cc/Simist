@@ -179,9 +179,9 @@ closes the session. On the gateway, Unpair also removes what the pairing left ou
 epoch, with the SHA-256 of the former iPhone's key, and every epoch's SIM references and event sequence
 (SharedPreferences `commands`); and it moves the SMS observer's cursor to the newest SMS, so SMS received while
 no pairing exists are never sent to a later pairing as live events (MESSAGES.md §5.3). A new pairing's first authorized session moves that cursor again
-and removes any other epoch's data; a reconnect of the same pairing keeps both. A record found unreadable at start
-(REPAIR_REQUIRED, `CLEAR_TRUST`) does not run the Unpair step; the next pairing's first authorized session does
-that work. An attempt that ends before READY (cancel, expiry, too many failures, a refused
+and removes any other epoch's data; a reconnect of the same pairing keeps both. A gateway start that finds no
+paired companion (a record found unreadable, REPAIR_REQUIRED after `CLEAR_TRUST`; none stored yet; or a record kept
+without a peer after Unpair) runs the same Unpair step (checked by reading only). An attempt that ends before READY (cancel, expiry, too many failures, a refused
 message 3) stores nothing; a session that ran on a pin that was never stored is closed and the pin
 forgotten. On the gateway, closing means the link driver's `closeSession()` (LINK.md section 5.1):
 Close(SHUTDOWN) to the iPhone and the session keys discarded at once, not only a request to the radio
