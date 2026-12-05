@@ -34,9 +34,13 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.ShadowBluetoothGattServer
 import org.robolectric.shadows.ShadowBluetoothLeAdvertiser
 import org.robolectric.shadows.ShadowBluetoothManager
+import org.robolectric.util.reflector.Direct
+import org.robolectric.util.reflector.ForType
+import org.robolectric.util.reflector.Reflector.reflector
 
 /**
  * The gateway's own Bluetooth adapter going off and on (device run 20261205-125741 B4): before this, the transport heard
@@ -82,17 +86,34 @@ class GattServerTransportAdapterPowerTest {
         }
     }
 
-    /** Robolectric's advertiser, but startAdvertising throws while [throwOnStart] (the adapter left ON in between). */
+    /**
+     * Robolectric's advertiser, but startAdvertising throws while [throwOnStart] (the adapter left ON in between).
+     * Otherwise the framework's own BluetoothLeAdvertiser.startAdvertising runs, then Robolectric's recorder, as without
+     * this shadow: a callback still registered with the platform is refused with ADVERTISE_FAILED_ALREADY_STARTED
+     * ([theFrameworkAdvertiserRunsUnlessARefusalIsScripted]). ShadowBluetoothLeAdvertiser.startAdvertising only records
+     * (a filter, not an implementation), so an override that just called super skipped the framework in every test here.
+     */
     @Implements(BluetoothLeAdvertiser::class)
     class ScriptedAdvertiser : ShadowBluetoothLeAdvertiser() {
         companion object {
             var throwOnStart = false
         }
 
+        @RealObject
+        private lateinit var realAdvertiser: BluetoothLeAdvertiser
+
         @Implementation
         override fun startAdvertising(settings: AdvertiseSettings?, data: AdvertiseData?, callback: AdvertiseCallback?) {
             if (throwOnStart) throw IllegalStateException("BT Adapter is not turned ON")
+            reflector(Framework::class.java, realAdvertiser).startAdvertising(settings, data, callback)
             super.startAdvertising(settings, data, callback)
+        }
+
+        /** The framework's own method, past this shadow. */
+        @ForType(BluetoothLeAdvertiser::class)
+        interface Framework {
+            @Direct
+            fun startAdvertising(settings: AdvertiseSettings?, data: AdvertiseData?, callback: AdvertiseCallback?)
         }
     }
 
@@ -234,7 +255,8 @@ class GattServerTransportAdapterPowerTest {
     @Test
     fun adapterOffWhileAdvertisingClearsTheAdvertisingFlag() {
         // LT1 echo mode advertises whenever no central is connected; the flag set before off must not block advertising
-        // after on (no onStartFailure comes when the adapter goes off).
+        // after on (no onStartFailure comes when the adapter goes off), and the callback must be released from the
+        // framework's advertiser at off, else its start at ON is refused (ADVERTISE_FAILED_ALREADY_STARTED).
         val rec = Recorder()
         val tr = started(rec, autoAdvertise = true)
         assertTrue(tr.advertisingAsked())
@@ -473,5 +495,31 @@ class GattServerTransportAdapterPowerTest {
         assertTrue(tr.advertisingAsked())
         assertFalse(rec.lines.any { it.startsWith("error") })
         tr.close()
+    }
+
+    // ---- Review of 1a4b447, still host-tested only ----
+
+    @Test
+    fun theFrameworkAdvertiserRunsUnlessARefusalIsScripted() {
+        // This class's set-up: ScriptedAdvertiser must leave startAdvertising to the framework, whose registration of the
+        // callback (until stopAdvertising) is what a transport that keeps its callback across off/on runs into at ON.
+        val advertiser = adapter.bluetoothLeAdvertiser!!
+        val failures = mutableListOf<Int>()
+        val callback = object : AdvertiseCallback() {
+            override fun onStartFailure(errorCode: Int) { failures += errorCode }
+        }
+        val settings = AdvertiseSettings.Builder().setConnectable(true).build()
+        val data = AdvertiseData.Builder().build()
+        advertiser.startAdvertising(settings, data, callback)
+        idle()
+        assertEquals(emptyList<Int>(), failures)
+        advertiser.startAdvertising(settings, data, callback)
+        idle()
+        assertEquals(listOf(AdvertiseCallback.ADVERTISE_FAILED_ALREADY_STARTED), failures)
+        advertiser.stopAdvertising(callback)
+        advertiser.startAdvertising(settings, data, callback)
+        idle()
+        assertEquals("stopAdvertising released the callback", listOf(AdvertiseCallback.ADVERTISE_FAILED_ALREADY_STARTED), failures)
+        advertiser.stopAdvertising(callback)
     }
 }

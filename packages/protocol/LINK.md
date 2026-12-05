@@ -525,8 +525,10 @@ phone.
   disconnect before the broadcast), and an IllegalStateException from `startAdvertising` is logged as a note, not
   thrown. Before this the gateway never advertised again until Stop/Start (device run 20261205-125741 B4). Starting
   while Bluetooth is off still fails as before. **Status: host-tested only (Robolectric,
-  `GattServerTransportAdapterPowerTest`), not yet run on the phones**; to be checked in the B4 re-run: off with a
-  central connected, off while advertising with no central, the LT1 echo mode, and Stop while off.
+  `GattServerTransportAdapterPowerTest`, on the framework's own `BluetoothLeAdvertiser.startAdvertising`, which refuses
+  a callback still registered with ADVERTISE_FAILED_ALREADY_STARTED; mutation smoke KB8: adapter off without
+  `stopAdvertising`), not yet run on the phones**; to be checked in the B4 re-run: off with a central connected, off
+  while advertising with no central, the LT1 echo mode, and Stop while off.
 
 ## 7. Tests (host)
 
