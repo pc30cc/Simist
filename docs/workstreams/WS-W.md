@@ -14,6 +14,10 @@
     only** (App code needs Xcode). Never run.
   - **Nothing is DEVICE_VERIFIED.** `scripts/mac/lk1-l2cap-run.sh` / `lk1-l2cap-report.py`: written, **not run**
     (no phones here, D15); the report was checked against synthetic log lines only. ADR-0008 stays PROPOSED.
+  - *Coordinator, 2026-12-05 (added after the merge; the record above is the workstream's own, unchanged):* the scripts
+    ran on the phones with the owner (TEST_RESULTS #158–#161, `evidence/EV-B03-L2CAP-1.json`). Run 1 found a race in
+    `lk1-l2cap-run.sh` (fixed 5912709), run 2 an Android LE link drop after the last channel (fixed 4e06dac), run 3
+    PASS with BULK and debug users. ADR-0008 stays PROPOSED (background observation and MEDIA open).
 - **No cryptography written here.** A channel handshake is the session keyring's existing RECONNECT (Noise KK through
   the binding) over WS-L's channel prologue. `packages/secure-session`, PB1 pairing, key storage, the GATT transports'
   behaviour, media, lab, calls and messages are untouched.

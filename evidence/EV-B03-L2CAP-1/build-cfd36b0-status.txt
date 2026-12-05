@@ -1,0 +1,59 @@
+orchestrator started 01:35:13
+clone HEAD cfd36b0
+build-secure-android.sh syntax exit=0
+build-secure-xcframework.sh syntax exit=0
+capture-lt1.sh syntax exit=0
+lab-001-run.sh syntax exit=0
+lab-helper-start.sh syntax exit=0
+lk1-auth-gate-run.sh syntax exit=0
+lk1-g1-run.sh syntax exit=0
+lk1-gateway-bg-run.sh syntax exit=0
+lk1-ios-reinstall-run.sh syntax exit=0
+lk1-keystore-run.sh syntax exit=0
+lk1-l2cap-run.sh syntax exit=0
+lk1-noise-run.sh syntax exit=0
+lk1-pair-run.sh syntax exit=0
+lk1-pairing-human-run.sh syntax exit=0
+lk1-pairing-qa-run.sh syntax exit=0
+lk1-qronly-run.sh syntax exit=0
+lk1-reconnect-run.sh syntax exit=0
+lk1-stall-run.sh syntax exit=0
+lt1-gateway-matrix.sh syntax exit=0
+sim-control-run.sh syntax exit=0
+qr-decode swiftc exit=0
+xcframework exit=0
+android-so exit=0
+ce561a53645a8ceda9d8caf99c016c5221da09bb7f0f2ae6dda605e1df491f2a  apps/android/app/build/rustJniLibs/arm64-v8a/libsc_secure_session.so
+LOAD alignments: 0x4000 0x4000 0x4000 0x4000 
+android so ok: apps/android/app/build/rustJniLibs/arm64-v8a/libsc_secure_session.so
+01:38:43
+swift-test exit=0
+✔ Test run with 333 tests in 41 suites passed after 9.321 seconds.
+xcodegen exit=0
+ios exit=0
+** BUILD SUCCEEDED **
+ios warnings: 3
+2026-12-05 01:40:03.199 appintentsmetadataprocessor[57569:2982712] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+codesign verify exit=0
+dylib sha256 737f2ac872787cf0
+UIBackgroundModes: [audio ]
+NSMicrophoneUsageDescription present exit=0
+01:40:04
+android exit=0
+android kotlin warnings: 10
+development apk size 40103363 B sha256 5ac0953a0a84385c
+name='com.example.simcompanion.gateway.dev'
+     9952  01-01-1981 01:01   lib/arm64-v8a/libandroidx.graphics.path.so
+   176520  01-01-1981 01:01   lib/arm64-v8a/libjnidispatch.so
+   814592  01-01-1981 01:01   lib/arm64-v8a/libsc_secure_session.so
+development zipalign -P 16 exit=0
+lab apk size 40218614 B sha256 d35934634f3ce56f
+name='com.example.simcompanion.gateway.lab'
+     9952  01-01-1981 01:01   lib/arm64-v8a/libandroidx.graphics.path.so
+   176520  01-01-1981 01:01   lib/arm64-v8a/libjnidispatch.so
+   814592  01-01-1981 01:01   lib/arm64-v8a/libsc_secure_session.so
+lab zipalign -P 16 exit=0
+lab isolation exit=0: LAB ISOLATION: OK (no lab/helper/app_process/hidden-API symbols in: developmentDebug developmentRelease)
+01:42:17
+build done (nothing installed)
+RESULT: all build steps passed

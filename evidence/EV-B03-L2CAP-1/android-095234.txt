@@ -1,0 +1,156 @@
+12-05 09:52:55.992 I/SCLinkTest(19505): LK1 pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-05 09:52:56.075 I/SCLinkTest(19505): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 09:52:56.232 I/SCLinkTest(19505): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 09:52:56.235 I/SCLinkTest(19505): LK1 state DISCOVERING
+12-05 09:52:56.601 I/SCLinkTest(19505): central connected (connection 1)
+12-05 09:52:57.043 I/SCLinkTest(19505): ATT MTU 517 → unit 512 bytes
+12-05 09:52:57.833 I/SCLinkTest(19505): notifications enabled
+12-05 09:52:57.834 I/SCLinkTest(19505): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 09:52:57.834 I/SCLinkTest(19505): LK1 state CONNECTING
+12-05 09:52:57.835 I/SCLinkTest(19505): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 09:52:57.836 I/SCLinkTest(19505): LK1 state AUTHENTICATING
+12-05 09:52:57.993 I/SCLinkTest(19505): LK1 Noise RECONNECT as responder
+12-05 09:52:58.006 I/SCLinkTest(19505): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 09:52:58.036 I/SCLinkTest(19505): LK1 state NEGOTIATING
+12-05 09:52:58.063 I/SCLinkTest(19505): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 09:52:58.069 I/SCLinkTest(19505): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 09:52:58.086 I/SCLinkTest(19505): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 09:52:58.124 I/SCLinkTest(19505): LK1 NEGOTIATING -> READY on Negotiated
+12-05 09:52:58.126 I/SCLinkTest(19505): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 09:52:58.126 I/SCLinkTest(19505): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 09:52:58.175 I/SCLinkTest(19505): LK1 state READY
+12-05 09:53:45.034 I/SCLinkTest(19604): LK1 pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-05 09:53:45.119 I/SCLinkTest(19604): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 09:53:45.212 I/SCLinkTest(19604): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 09:53:45.215 I/SCLinkTest(19604): LK1 state DISCOVERING
+12-05 09:53:45.714 I/SCLinkTest(19604): central connected (connection 1)
+12-05 09:53:46.123 I/SCLinkTest(19604): ATT MTU 517 → unit 512 bytes
+12-05 09:53:46.939 I/SCLinkTest(19604): notifications enabled
+12-05 09:53:46.941 I/SCLinkTest(19604): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 09:53:46.941 I/SCLinkTest(19604): LK1 state CONNECTING
+12-05 09:53:46.944 I/SCLinkTest(19604): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 09:53:46.946 I/SCLinkTest(19604): LK1 state AUTHENTICATING
+12-05 09:53:47.111 I/SCLinkTest(19604): LK1 Noise RECONNECT as responder
+12-05 09:53:47.119 I/SCLinkTest(19604): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 09:53:47.141 I/SCLinkTest(19604): LK1 state NEGOTIATING
+12-05 09:53:47.178 I/SCLinkTest(19604): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 09:53:47.185 I/SCLinkTest(19604): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 09:53:47.205 I/SCLinkTest(19604): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 09:53:47.219 I/SCLinkTest(19604): LK1 NEGOTIATING -> READY on Negotiated
+12-05 09:53:47.220 I/SCLinkTest(19604): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 09:53:47.220 I/SCLinkTest(19604): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 09:53:47.221 I/SCLinkTest(19604): L2CAP probe start count=20 sizes=16:1024:8192:65000 stale=1 in 3000 ms
+12-05 09:53:47.266 I/SCLinkTest(19604): LK1 state READY
+12-05 09:53:50.279 I/SCLinkTest(19604): LK1 L2CAP offer sent purpose=BULK psm=129 valid_ms=10000 offer=9482612c
+12-05 09:53:50.280 I/SCLinkTest(19604): L2CAP probe bulk offered
+12-05 09:53:50.371 I/SCLinkTest(19604): LK1 L2CAP channel accepted purpose=BULK offer=9482612c le_coc_tx_mtu=1251 le_coc_rx_mtu=65535
+12-05 09:53:50.411 I/SCLinkTest(19604): LK1 L2CAP channel handshake done purpose=BULK offer=9482612c
+12-05 09:53:50.478 I/SCLinkTest(19604): LK1 L2CAP channel bound purpose=BULK offer=9482612c
+12-05 09:53:50.479 I/SCLinkTest(19604): L2CAP probe bulk bound
+12-05 09:53:50.540 I/SCLinkTest(19604): L2CAP probe echo n=1 size=16 rtt_ms=61
+12-05 09:53:50.608 I/SCLinkTest(19604): L2CAP probe echo n=2 size=1024 rtt_ms=128
+12-05 09:53:51.300 I/SCLinkTest(19604): L2CAP probe echo n=3 size=8192 rtt_ms=759
+12-05 09:53:56.371 I/SCLinkTest(19604): L2CAP probe echo n=4 size=65000 rtt_ms=5759
+12-05 09:53:56.378 I/SCLinkTest(19604): L2CAP probe echo n=5 size=16 rtt_ms=5077
+12-05 09:53:56.510 I/SCLinkTest(19604): L2CAP probe echo n=6 size=1024 rtt_ms=136
+12-05 09:53:57.231 I/SCLinkTest(19604): L2CAP probe echo n=7 size=8192 rtt_ms=851
+12-05 09:54:01.801 I/SCLinkTest(19604): L2CAP probe echo n=8 size=65000 rtt_ms=5290
+12-05 09:54:01.805 I/SCLinkTest(19604): L2CAP probe echo n=9 size=16 rtt_ms=4573
+12-05 09:54:01.950 I/SCLinkTest(19604): L2CAP probe echo n=10 size=1024 rtt_ms=147
+12-05 09:54:02.730 I/SCLinkTest(19604): L2CAP probe echo n=11 size=8192 rtt_ms=923
+12-05 09:54:08.583 I/SCLinkTest(19604): L2CAP probe echo n=12 size=65000 rtt_ms=6632
+12-05 09:54:08.587 I/SCLinkTest(19604): L2CAP probe echo n=13 size=16 rtt_ms=5856
+12-05 09:54:08.697 I/SCLinkTest(19604): L2CAP probe echo n=14 size=1024 rtt_ms=113
+12-05 09:54:09.502 I/SCLinkTest(19604): L2CAP probe echo n=15 size=8192 rtt_ms=915
+12-05 09:54:14.550 I/SCLinkTest(19604): L2CAP probe echo n=16 size=65000 rtt_ms=5850
+12-05 09:54:14.553 I/SCLinkTest(19604): L2CAP probe echo n=17 size=16 rtt_ms=5050
+12-05 09:54:14.700 I/SCLinkTest(19604): L2CAP probe echo n=18 size=1024 rtt_ms=148
+12-05 09:54:15.454 I/SCLinkTest(19604): L2CAP probe echo n=19 size=8192 rtt_ms=900
+12-05 09:54:20.402 I/SCLinkTest(19604): L2CAP probe echo n=20 size=65000 rtt_ms=5699
+12-05 09:54:20.404 I/SCLinkTest(19604): L2CAP probe bulk done records=20 bytes_each_way=371160 ms=29924 kbit_s=99 mismatches=0
+12-05 09:54:20.427 I/SCLinkTest(19604): LK1 L2CAP channel closed purpose=BULK offer=9482612c NOT_NEEDED (released) (l2cap_release sent)
+12-05 09:54:20.429 I/SCLinkTest(19604): L2CAP probe bulk closed: NOT_NEEDED (released)
+12-05 09:54:22.463 I/SCLinkTest(19604): LK1 L2CAP offer sent purpose=BULK psm=130 valid_ms=10000 offer=3ab13a4c
+12-05 09:54:22.463 I/SCLinkTest(19604): L2CAP probe stale offered
+12-05 09:54:22.522 I/SCLinkTest(19604): LK1 L2CAP channel accepted purpose=BULK offer=3ab13a4c le_coc_tx_mtu=1251 le_coc_rx_mtu=65535
+12-05 09:54:22.593 I/SCLinkTest(19604): LK1 L2CAP channel closed purpose=BULK offer=3ab13a4c OPEN_FAILED (channel handshake failed: noise Rejected) (l2cap_release sent)
+12-05 09:54:22.594 I/SCLinkTest(19604): L2CAP probe stale refused: OPEN_FAILED (channel handshake failed: noise Rejected)
+12-05 09:54:24.628 I/SCLinkTest(19604): LK1 L2CAP offer sent purpose=BULK psm=131 valid_ms=10000 offer=03462e19
+12-05 09:54:24.630 I/SCLinkTest(19604): L2CAP probe after-refusal offered
+12-05 09:54:24.686 I/SCLinkTest(19604): LK1 L2CAP channel accepted purpose=BULK offer=03462e19 le_coc_tx_mtu=1251 le_coc_rx_mtu=65535
+12-05 09:54:24.743 I/SCLinkTest(19604): LK1 L2CAP channel handshake done purpose=BULK offer=03462e19
+12-05 09:54:24.804 I/SCLinkTest(19604): LK1 L2CAP channel bound purpose=BULK offer=03462e19
+12-05 09:54:24.806 I/SCLinkTest(19604): L2CAP probe after-refusal bound
+12-05 09:54:24.856 I/SCLinkTest(19604): L2CAP probe echo n=1 size=16 rtt_ms=49
+12-05 09:54:24.861 I/SCLinkTest(19604): L2CAP probe after-refusal done records=1 bytes_each_way=16 ms=55 kbit_s=2 mismatches=0
+12-05 09:54:24.870 I/SCLinkTest(19604): LK1 L2CAP channel closed purpose=BULK offer=03462e19 NOT_NEEDED (released) (l2cap_release sent)
+12-05 09:54:24.871 I/SCLinkTest(19604): L2CAP probe after-refusal closed: NOT_NEEDED (released)
+12-05 09:54:26.875 I/SCLinkTest(19604): L2CAP probe finished pass=true
+12-05 09:54:32.612 I/SCLinkTest(19604): central disconnected
+12-05 09:54:32.616 I/SCLinkTest(19604): LK1 READY -> RECONNECTING on LinkLost
+12-05 09:54:32.618 I/SCLinkTest(19604): LK1 reconnect attempt 1/6 in 438 ms
+12-05 09:54:32.621 I/SCLinkTest(19604): LK1 state RECONNECTING
+12-05 09:54:33.093 I/SCLinkTest(19604): advertising service
+12-05 09:54:33.470 I/SCLinkTest(19604): central connected (connection 2)
+12-05 09:54:33.864 I/SCLinkTest(19604): ATT MTU 517 → unit 512 bytes
+12-05 09:54:34.644 I/SCLinkTest(19604): notifications enabled
+12-05 09:54:34.648 I/SCLinkTest(19604): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-05 09:54:34.649 I/SCLinkTest(19604): LK1 state AUTHENTICATING
+12-05 09:54:34.735 I/SCLinkTest(19604): LK1 Noise RECONNECT as responder
+12-05 09:54:34.751 I/SCLinkTest(19604): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 09:54:34.755 I/SCLinkTest(19604): LK1 state NEGOTIATING
+12-05 09:54:34.820 I/SCLinkTest(19604): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 09:54:34.825 I/SCLinkTest(19604): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 09:54:34.833 I/SCLinkTest(19604): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 09:54:34.845 I/SCLinkTest(19604): LK1 NEGOTIATING -> READY on Negotiated
+12-05 09:54:34.846 I/SCLinkTest(19604): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 09:54:34.846 I/SCLinkTest(19604): LK1 READY v1.1 send_limit=66560 B authenticated session=2
+12-05 09:54:34.865 I/SCLinkTest(19604): LK1 state READY
+12-05 09:55:07.556 I/SCLinkTest(19794): LK1 pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-05 09:55:07.641 I/SCLinkTest(19794): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 09:55:07.744 I/SCLinkTest(19794): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 09:55:07.748 I/SCLinkTest(19794): LK1 state DISCOVERING
+12-05 09:55:07.978 I/SCLinkTest(19794): central connected (connection 1)
+12-05 09:55:08.625 I/SCLinkTest(19794): ATT MTU 517 → unit 512 bytes
+12-05 09:55:09.531 I/SCLinkTest(19794): notifications enabled
+12-05 09:55:09.532 I/SCLinkTest(19794): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 09:55:09.532 I/SCLinkTest(19794): LK1 state CONNECTING
+12-05 09:55:09.534 I/SCLinkTest(19794): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 09:55:09.535 I/SCLinkTest(19794): LK1 state AUTHENTICATING
+12-05 09:55:09.687 I/SCLinkTest(19794): LK1 Noise RECONNECT as responder
+12-05 09:55:09.697 I/SCLinkTest(19794): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 09:55:09.717 I/SCLinkTest(19794): LK1 state NEGOTIATING
+12-05 09:55:09.734 I/SCLinkTest(19794): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 09:55:09.740 I/SCLinkTest(19794): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 09:55:09.756 I/SCLinkTest(19794): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 09:55:09.770 I/SCLinkTest(19794): LK1 NEGOTIATING -> READY on Negotiated
+12-05 09:55:09.771 I/SCLinkTest(19794): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 09:55:09.771 I/SCLinkTest(19794): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 09:55:09.774 I/SCLinkTest(19794): L2CAP probe start count=3 sizes=1024 stale=0 in 3000 ms
+12-05 09:55:09.818 I/SCLinkTest(19794): LK1 state READY
+12-05 09:55:12.803 I/SCLinkTest(19794): LK1 L2CAP offer sent purpose=BULK psm=132 valid_ms=10000 offer=46072dd1
+12-05 09:55:12.804 I/SCLinkTest(19794): L2CAP probe bulk offered
+12-05 09:55:12.867 I/SCLinkTest(19794): LK1 L2CAP channel closed purpose=BULK offer=46072dd1 NOT_NEEDED by peer (l2cap_release from the companion)
+12-05 09:55:12.871 I/SCLinkTest(19794): L2CAP probe bulk FAILED: channel closed: NOT_NEEDED by peer (l2cap_release from the companion) (echoed 0 of 3)
+12-05 09:55:12.871 I/SCLinkTest(19794): L2CAP probe finished pass=false
+12-05 09:55:37.641 I/SCLinkTest(19920): LK1 pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-05 09:55:37.729 I/SCLinkTest(19920): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 09:55:37.836 I/SCLinkTest(19920): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 09:55:37.838 I/SCLinkTest(19920): LK1 state DISCOVERING
+12-05 09:55:38.070 I/SCLinkTest(19920): central connected (connection 1)
+12-05 09:55:38.720 I/SCLinkTest(19920): ATT MTU 517 → unit 512 bytes
+12-05 09:55:39.739 I/SCLinkTest(19920): notifications enabled
+12-05 09:55:39.740 I/SCLinkTest(19920): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 09:55:39.740 I/SCLinkTest(19920): LK1 state CONNECTING
+12-05 09:55:39.745 I/SCLinkTest(19920): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 09:55:39.747 I/SCLinkTest(19920): LK1 state AUTHENTICATING
+12-05 09:55:39.904 I/SCLinkTest(19920): LK1 Noise RECONNECT as responder
+12-05 09:55:39.911 I/SCLinkTest(19920): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 09:55:39.931 I/SCLinkTest(19920): LK1 state NEGOTIATING
+12-05 09:55:39.975 I/SCLinkTest(19920): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 09:55:39.981 I/SCLinkTest(19920): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 09:55:40.001 I/SCLinkTest(19920): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 09:55:40.012 I/SCLinkTest(19920): LK1 NEGOTIATING -> READY on Negotiated
+12-05 09:55:40.013 I/SCLinkTest(19920): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 09:55:40.013 I/SCLinkTest(19920): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 09:55:40.060 I/SCLinkTest(19920): LK1 state READY

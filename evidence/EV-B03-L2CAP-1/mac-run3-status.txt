@@ -1,0 +1,16 @@
+10:05:33
+adb devices: 1
+gateway shows our app
+HEAD 4e06dac22b01
+capture-lt1.sh sha256 e274f7639eb0555e
+lk1-l2cap-run.sh sha256 d6c0e01e19d6511e
+lk1-l2cap-report.py sha256 ec78acd57cbb6695
+app debug dylib sha256 737f2ac872787cf0
+apk sha256 0de2c854f4f48dc3
+capturing to lt1-*-20261205-100534.log for 25 min (status: lt1-ios-20261205-100534.status)
+adb install -r (gateway 4e06dac) rc=0
+capture stamp 20261205-100534
+L2CAP run start 10:05:49
+l2cap run exit=0 10:08:53
+report exit=0
+run done

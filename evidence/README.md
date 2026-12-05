@@ -71,6 +71,11 @@ Device records so far:
   restart, replay refused, three renewals, default lifetime. Run report FAIL from a run-script timing defect (P0/P1)
   and a capture gap (P4's lifetime line); with `--p1-at-scan` every case passes except that one log-line check; the
   handshake check pseudonymized).
+- `EV-B03-L2CAP-1.json` (ADR-0008 L2CAP channels on the phones, cases L0–L3, three runs with the owner present:
+  run 1 on cfd36b0 FAIL from a run-script race, fixed in 5912709; run 2 FAIL only because the gateway's Bluetooth stack
+  ended the LE link 7.7 s after the last channel closed, fixed in 4e06dac; run 3 (gateway 4e06dac, iPhone cfd36b0)
+  PASS: 20 BULK records byte-equal at 135 kbit/s, a stale offer refused at the channel handshake's first message, the
+  decline of an unused purpose, the control session unaffected; BULK with debug users only, no call, no MEDIA).
 
 None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` (revision 1) and `EV-B02-IOSREINSTALL-2` (revision 2) are the
 person-run pairings that G1 needs, but G1 stays BLOCKED until its other conditions are met (docs/STATE.md).

@@ -333,7 +333,10 @@ into both apps by WS-W (merged 052449d, TEST_RESULTS #152): the channel managers
 `L2capCompanionChannels` with `ControlChannelKeyring` (a channel handshake is the keyring's RECONNECT, Noise KK with the
 pinned keys, over the channel prologue), `l2cap_*` routed to them before the command router, `startSession` at an
 authenticated READY and `endSession` when control leaves READY/DEGRADED. The gateway offers; the companion accepts
-through a per-purpose acceptor (no companion → gateway request exists). Nothing of it has run on a phone.
+through a per-purpose acceptor (no companion → gateway request exists). **Run on the phones on 2026-12-05 with BULK
+channels and debug users** (TEST_RESULTS #158–#161, `evidence/EV-B03-L2CAP-1.json`: offer, accept, KK handshake, bind,
+20 echoed records, a stale offer refused at message 1, decline and release, control unaffected). MEDIA has not run on a
+phone.
 
 - **Control stays on GATT.** The LK1 session of sections 5.1–5.2 carries the handshake, Hello, heartbeat, commands,
   events and the `l2cap_offer` / `l2cap_release` messages. A channel is auxiliary: one per purpose (`BULK` = 1,
@@ -409,8 +412,15 @@ through a per-purpose acceptor (no companion → gateway request exists). Nothin
   open offer and bound channel; the gateway closes their listeners and streams and both sides close each channel's
   cipher state (`SecureSession.close`). No channel outlives its control session.
 - **Wiring** (WS-W, merged): the iOS `peripheral(_:didOpen:error:)` callback is forwarded to `CentralL2capConnector`
-  (opens matched by PSM); `L2CAPChannelTransport` is the iPhone `ChannelStream`; the GATT paths are unchanged. LE CoC MTU, credits and
-  background behaviour are measured on the phones with the owner (ADR-0008 open questions).
+  (opens matched by PSM); `L2CAPChannelTransport` is the iPhone `ChannelStream`; the GATT paths are unchanged. Measured on the phones
+  (TEST_RESULTS #161): LE CoC `tx_mtu` 1251 and `rx_mtu` 65535 on the gateway, 135 kbit/s for echoed BULK records of
+  16–65 000 bytes, both apps in the foreground. Background behaviour is not measured (ADR-0008 open questions).
+- **Holding the LE link (gateway, 4e06dac).** The iPhone opens the LE link; with no GATT client of the gateway's own on
+  it, Android's stack ended the whole link 7.6 s after its last L2CAP CoC channel closed (`l2c_link_timeout All channels
+  closed`, TEST_RESULTS #159), taking the GATT control session with it. `GattServerTransport` therefore calls
+  `BluetoothGattServer.connect(device, false)` for the connected central, which registers the server as a user of the
+  link; `cancelConnection` and `close()` release it. With it, the link stayed up after the last channel closed
+  (TEST_RESULTS #161).
 
 ## 6. Mapping to the transports (GATT built; L2CAP CoC host-built, not run)
 

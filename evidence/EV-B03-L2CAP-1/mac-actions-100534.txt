@@ -1,0 +1,23 @@
+10:05:49.607 L2CAP device run begins (capture 20261205-100534)
+10:05:49.803 gateway screen: isKeyguardShowing=false
+10:05:49.846 L0 start
+10:05:50.134 L0 gateway force-stop
+10:05:53.640 L0 iPhone launched rc=0
+10:05:58.873 L0 gateway started rc=0
+10:06:38.930 L1 start
+10:06:39.181 L1 gateway force-stop
+10:06:42.668 L1 iPhone launched (-sc_l2cap_probe_echo YES -sc_l2cap_probe_stale YES) rc=0
+10:06:47.907 L1 gateway started (--es sc_l2cap_probe count=20,sizes=16:1024:8192:65000,stale=1) rc=0
+10:07:24.150 L1 probe finished
+10:07:44.202 L2 start
+10:07:44.494 L2 gateway force-stop
+10:07:47.961 L2 iPhone launched rc=0
+10:07:53.202 L2 gateway started (--es sc_l2cap_probe count=3,sizes=1024,stale=0) rc=0
+10:07:59.292 L2 probe finished
+10:08:14.346 L3 start
+10:08:14.617 L3 gateway force-stop
+10:08:18.079 L3 iPhone launched rc=0
+10:08:23.315 L3 gateway started rc=0
+10:08:53.523 gateway screen: isKeyguardShowing=false
+10:08:53.573 leak check: 0 occurrences of the QR prefix in the capture and action logs
+10:08:53.608 L2CAP device run ends

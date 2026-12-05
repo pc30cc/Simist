@@ -1,0 +1,13 @@
+started 10:02:21
+clone HEAD 4e06dac
+android-so exit=0
+ce561a53645a8ceda9d8caf99c016c5221da09bb7f0f2ae6dda605e1df491f2a  apps/android/app/build/rustJniLibs/arm64-v8a/libsc_secure_session.so
+LOAD alignments: 0x4000 0x4000 0x4000 0x4000 
+android so ok: apps/android/app/build/rustJniLibs/arm64-v8a/libsc_secure_session.so
+android exit=0
+development apk size 40103363 B sha256 0de2c854f4f48dc3
+name='com.example.simcompanion.gateway.dev'
+arm64 .so files: 3
+zipalign -P 16 exit=0
+done 10:04:27 (nothing installed)
+RESULT: all build steps passed

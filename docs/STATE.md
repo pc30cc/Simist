@@ -140,7 +140,11 @@
 | **Implemented and host-tested, new** | NV1 version negotiation (Kotlin + Swift): 25 golden vectors, property tests, mutation smoke. LK1 link lifecycle state machine (Kotlin + Swift): pure/deterministic, session-epoch anti-stale guard, 12 tests each + constants parity. `UnitTransport` + `RecordLink` LF1 data plane (Kotlin + Swift): 8 tests each over an in-memory loopback. Mutation smoke 13/13 (`packages/protocol/LINK.md`; TR #51–#54) |
 | **Lab measurement** | LAB-001 H1 PASS: the gateway phone's shell uid holds `CALL_AUDIO_INTERCEPTION` and `CAPTURE_AUDIO_OUTPUT`, and the telephony TX/RX audio paths exist (`evidence/EV-LAB-001-H1-android-1.json`). Grants only, no call tested |
 | **Incomplete implementation** | Secure session / pairing (B02: **ADR-0005**: candidate A, `snow` =0.10.3, design ACCEPTED by the owner 2026-12-04; the spike runs on the phones and passed all six device cases, TR #90–#105; PB1 pairing, stored keys and the pairing UI are built and run unattended on the phones, TR #102–#113, and a person paired the phones with them, TR #114 (ADR-0007, design ACCEPTED); the iPhone's reinstall run, TR #115; the app's own install binding on the iPhone, QR-only pairing (ADR-0007 rev 2) and zeroization are built and host-tested, TR #116–#119; open: their device runs with the owner, CI builds and the licence review R22). BLE transport (B03: the LK1 state machine, the `UnitTransport`/`RecordLink` data plane, `BoundedUnitQueue` backpressure and the GATT device adapters are done, and the unauthenticated GATT transport passed LT1 on the phones; the LK1 driver over GATT with reconnect pacing and liveness is built and was run on the phones, unauthenticated
-(TR #82, #86); authentication (B02) and L2CAP CoC are pending). Reconnect (B04). SMS / calls / media (C01–C03) |
+(TR #82, #86); authentication (B02) is done. **L2CAP CoC channels (ADR-0008) ran on the phones on 2026-12-05** (TR #158–#161,
+`evidence/EV-B03-L2CAP-1.json`): run 3 PASS with BULK channels and debug users only (20 records byte-equal, 135 kbit/s,
+median echo 714 ms, a stale offer refused at the channel handshake's first message); the gateway now holds the LE link
+for the central (4e06dac) because Android ended it 7.7 s after the last channel closed (run 2). Open: the MEDIA channel of a
+call on the phones, and any background state). Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 and LAB-001 H2–H4 need a live call with a consenting third line (D04 authorizes the lab) |
 
 ## Gates
@@ -179,11 +183,14 @@
    - Done: WS-L merged (TR #139); the re-run on ab6f0c7 passed (TR #140); WS-W wired the channels into both apps
      (merged 052449d, TR #152); WS-G glued the call audio onto the MEDIA channel in both apps (merged ee86055, TR #155,
      #156; host only: MEDIA offered only in the lab build, iPhone engine only during a CallKit call, ADR-0008 decision 7
-     amended for that MEDIA channel, `UIBackgroundModes` exactly `audio`). Next: measure the channels on the phones
-     with the owner (`scripts/mac/lk1-l2cap-run.sh`), then the LAB-001 media step (`docs/lab/LAB-001-procedure.md`).
+     amended for that MEDIA channel, `UIBackgroundModes` exactly `audio`). The channels were measured on the phones
+     with the owner on 2026-12-05 (TR #158–#161: run 3 PASS, BULK only; fixes 5912709 and 4e06dac). Next: the LAB-001
+     media step (`docs/lab/LAB-001-procedure.md`; needs the owner, a QR re-pairing of the lab build and a live call with
+     a consenting third line).
    - B02: the companion's fallback from RECONNECT to PAIRING when the gateway lost its pin; a refusal signal (R23);
      JNA ABI trimming and R8 rules; RA-001's review by 2027-01-04.
-   - B03/B04: L2CAP wiring and its measurement on the phones; locked-screen, Doze and reboot runs need the owner.
+   - B03/B04: L2CAP BULK channels passed on the phones (TR #161); open: the MEDIA channel during a real call, the
+     capability rows (L2CAP_CHANNEL still NOT_IMPLEMENTED in the reports), locked-screen, Doze and reboot runs (owner).
    - C01/C02 real SIM tests with the owner (procedures prepared before the SIM arrives).
 ## Resume
 - Use Prompt P10 (spec §37).

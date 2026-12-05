@@ -1,0 +1,509 @@
+{
+  "stamp": "20261205-095234",
+  "cases": {
+    "L0": {
+      "result": "PASS",
+      "checks": {
+        "no unauthenticated session": true,
+        "nothing stored or forgotten": true,
+        "both start PAIRED from stored trust": true,
+        "both READY authenticated": true,
+        "RECONNECT, no PAIRING": true,
+        "no L2CAP offer or channel": true,
+        "Pongs on the control session": true
+      },
+      "gateway": {
+        "ready": 1,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "offers_sent": [],
+        "offers_received": 0,
+        "declined": [],
+        "accepted": 0,
+        "le_coc": [],
+        "opened": 0,
+        "handshakes_done": 0,
+        "bound": 0,
+        "closed": [],
+        "stale_named": 0,
+        "probe_done": [],
+        "echo_rtt_ms": [],
+        "echo_sizes": [],
+        "mismatches": 0,
+        "stale_refused": [],
+        "stale_not_refused": 0,
+        "probe_failed": [],
+        "probe_finished": [],
+        "ios_echoes": 0,
+        "ios_not_sent": 0,
+        "down_states": [],
+        "protocol_failures": 0,
+        "pongs_logged": 0
+      },
+      "ios": {
+        "ready": 1,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 8,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": [],
+        "offers_sent": [],
+        "offers_received": 0,
+        "declined": [],
+        "accepted": 0,
+        "le_coc": [],
+        "opened": 0,
+        "handshakes_done": 0,
+        "bound": 0,
+        "closed": [],
+        "stale_named": 0,
+        "probe_done": [],
+        "echo_rtt_ms": [],
+        "echo_sizes": [],
+        "mismatches": 0,
+        "stale_refused": [],
+        "stale_not_refused": 0,
+        "probe_failed": [],
+        "probe_finished": [],
+        "ios_echoes": 0,
+        "ios_not_sent": 0,
+        "down_states": [],
+        "protocol_failures": 0,
+        "pongs_logged": 8
+      }
+    },
+    "L1": {
+      "result": "FAIL",
+      "checks": {
+        "no unauthenticated session": true,
+        "nothing stored or forgotten": true,
+        "one authenticated READY on each phone, RECONNECT only": false,
+        "the control session never left READY after it was reached": false,
+        "no protocol failure on control": true,
+        "no handshake failure on control": true,
+        "three BULK offers sent and received": true,
+        "three channels accepted by the gateway's listeners": true,
+        "two channels bound (bulk, after-refusal) on both phones": true,
+        "20 records echoed byte-equal": true,
+        "the stale offer was named by the iPhone and refused at message 1": true,
+        "a channel worked again after the refusal": true,
+        "the gateway released each bound channel (NOT_NEEDED + l2cap_release)": true,
+        "control answered Pings after the refused channel": true,
+        "probe finished pass=true": true
+      },
+      "gateway": {
+        "ready": 2,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder",
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "offers_sent": [
+          "BULK",
+          "BULK",
+          "BULK"
+        ],
+        "offers_received": 0,
+        "declined": [],
+        "accepted": 3,
+        "le_coc": [
+          "le_coc_tx_mtu=1251 le_coc_rx_mtu=65535",
+          "le_coc_tx_mtu=1251 le_coc_rx_mtu=65535",
+          "le_coc_tx_mtu=1251 le_coc_rx_mtu=65535"
+        ],
+        "opened": 0,
+        "handshakes_done": 2,
+        "bound": 2,
+        "closed": [
+          "NOT_NEEDED +release",
+          "OPEN_FAILED +release",
+          "NOT_NEEDED +release"
+        ],
+        "stale_named": 0,
+        "probe_done": [
+          {
+            "step": "bulk",
+            "records": 20,
+            "bytes_each_way": 371160,
+            "ms": 29924,
+            "kbit_s": 99,
+            "mismatches": 0
+          },
+          {
+            "step": "after-refusal",
+            "records": 1,
+            "bytes_each_way": 16,
+            "ms": 55,
+            "kbit_s": 2,
+            "mismatches": 0
+          }
+        ],
+        "echo_rtt_ms": {
+          "n": 21,
+          "min": 49,
+          "median": 915,
+          "max": 6632
+        },
+        "echo_sizes": [
+          16,
+          1024,
+          8192,
+          65000,
+          16,
+          1024,
+          8192,
+          65000,
+          16,
+          1024,
+          8192,
+          65000,
+          16,
+          1024,
+          8192,
+          65000,
+          16,
+          1024,
+          8192,
+          65000,
+          16
+        ],
+        "mismatches": 0,
+        "stale_refused": [
+          "OPEN_FAILED: channel handshake failed: noise Rejected"
+        ],
+        "stale_not_refused": 0,
+        "probe_failed": [],
+        "probe_finished": [
+          "true"
+        ],
+        "ios_echoes": 0,
+        "ios_not_sent": 0,
+        "down_states": [
+          "RECONNECTING",
+          "AUTHENTICATING"
+        ],
+        "protocol_failures": 0,
+        "pongs_logged": 0
+      },
+      "ios": {
+        "ready": 2,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator",
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 12,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "offers_sent": [],
+        "offers_received": 3,
+        "declined": [],
+        "accepted": 0,
+        "le_coc": [],
+        "opened": 3,
+        "handshakes_done": 2,
+        "bound": 0,
+        "closed": [
+          "NOT_NEEDED by peer",
+          "OPEN_FAILED by peer",
+          "NOT_NEEDED by peer"
+        ],
+        "stale_named": 1,
+        "probe_done": [],
+        "echo_rtt_ms": [],
+        "echo_sizes": [],
+        "mismatches": 0,
+        "stale_refused": [],
+        "stale_not_refused": 0,
+        "probe_failed": [],
+        "probe_finished": [],
+        "ios_echoes": 21,
+        "ios_not_sent": 0,
+        "down_states": [
+          "RECONNECTING",
+          "AUTHENTICATING"
+        ],
+        "protocol_failures": 0,
+        "pongs_logged": 12
+      }
+    },
+    "L2": {
+      "result": "PASS",
+      "checks": {
+        "no unauthenticated session": true,
+        "nothing stored or forgotten": true,
+        "one authenticated READY on each phone, RECONNECT only": true,
+        "the control session never left READY after it was reached": true,
+        "no protocol failure on control": true,
+        "no handshake failure on control": true,
+        "one offer, declined by the iPhone (no BULK user)": true,
+        "no channel opened": true,
+        "the gateway closed the offer on the iPhone's release": true,
+        "the probe reports the refusal": true
+      },
+      "gateway": {
+        "ready": 1,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "offers_sent": [
+          "BULK"
+        ],
+        "offers_received": 0,
+        "declined": [],
+        "accepted": 0,
+        "le_coc": [],
+        "opened": 0,
+        "handshakes_done": 0,
+        "bound": 0,
+        "closed": [
+          "NOT_NEEDED by peer"
+        ],
+        "stale_named": 0,
+        "probe_done": [],
+        "echo_rtt_ms": [],
+        "echo_sizes": [],
+        "mismatches": 0,
+        "stale_refused": [],
+        "stale_not_refused": 0,
+        "probe_failed": [
+          "bulk: channel closed: NOT_NEEDED by peer (l2cap_release from the companion) (echoed 0 of 3)"
+        ],
+        "probe_finished": [
+          "false"
+        ],
+        "ios_echoes": 0,
+        "ios_not_sent": 0,
+        "down_states": [],
+        "protocol_failures": 0,
+        "pongs_logged": 0
+      },
+      "ios": {
+        "ready": 1,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 4,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": [],
+        "offers_sent": [],
+        "offers_received": 1,
+        "declined": [
+          "no user of this purpose"
+        ],
+        "accepted": 0,
+        "le_coc": [],
+        "opened": 0,
+        "handshakes_done": 0,
+        "bound": 0,
+        "closed": [],
+        "stale_named": 0,
+        "probe_done": [],
+        "echo_rtt_ms": [],
+        "echo_sizes": [],
+        "mismatches": 0,
+        "stale_refused": [],
+        "stale_not_refused": 0,
+        "probe_failed": [],
+        "probe_finished": [],
+        "ios_echoes": 0,
+        "ios_not_sent": 0,
+        "down_states": [],
+        "protocol_failures": 0,
+        "pongs_logged": 4
+      }
+    },
+    "L3": {
+      "result": "PASS",
+      "checks": {
+        "no unauthenticated session": true,
+        "nothing stored or forgotten": true,
+        "both start PAIRED from stored trust": true,
+        "both READY authenticated": true,
+        "RECONNECT, no PAIRING": true,
+        "no L2CAP offer or channel": true,
+        "Pongs on the control session": true
+      },
+      "gateway": {
+        "ready": 1,
+        "states": [
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT responder"
+        ],
+        "failures": [],
+        "install_check": [],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 0,
+        "closed_by_peer": 0,
+        "starts": 0,
+        "not_started": [],
+        "offers_sent": [],
+        "offers_received": 0,
+        "declined": [],
+        "accepted": 0,
+        "le_coc": [],
+        "opened": 0,
+        "handshakes_done": 0,
+        "bound": 0,
+        "closed": [],
+        "stale_named": 0,
+        "probe_done": [],
+        "echo_rtt_ms": [],
+        "echo_sizes": [],
+        "mismatches": 0,
+        "stale_refused": [],
+        "stale_not_refused": 0,
+        "probe_failed": [],
+        "probe_finished": [],
+        "ios_echoes": 0,
+        "ios_not_sent": 0,
+        "down_states": [],
+        "protocol_failures": 0,
+        "pongs_logged": 0
+      },
+      "ios": {
+        "ready": 1,
+        "states": [
+          "PAIRED",
+          "PAIRED",
+          "PAIRED"
+        ],
+        "moves": [],
+        "window": [],
+        "codes": [],
+        "modes": [
+          "RECONNECT initiator"
+        ],
+        "failures": [],
+        "install_check": [
+          "the stored trust belongs to this install"
+        ],
+        "unauthenticated": 0,
+        "autoconfirm": 0,
+        "pongs": 6,
+        "closed_by_peer": 0,
+        "starts": 1,
+        "not_started": [],
+        "offers_sent": [],
+        "offers_received": 0,
+        "declined": [],
+        "accepted": 0,
+        "le_coc": [],
+        "opened": 0,
+        "handshakes_done": 0,
+        "bound": 0,
+        "closed": [],
+        "stale_named": 0,
+        "probe_done": [],
+        "echo_rtt_ms": [],
+        "echo_sizes": [],
+        "mismatches": 0,
+        "stale_refused": [],
+        "stale_not_refused": 0,
+        "probe_failed": [],
+        "probe_finished": [],
+        "ios_echoes": 0,
+        "ios_not_sent": 0,
+        "down_states": [],
+        "protocol_failures": 0,
+        "pongs_logged": 6
+      }
+    }
+  },
+  "missing_cases": [],
+  "leak_check": 0,
+  "result": "FAIL"
+}

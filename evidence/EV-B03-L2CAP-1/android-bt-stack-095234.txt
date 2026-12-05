@@ -1,0 +1,15 @@
+12-05 09:54:32.506 W/l2c_link( 2195): system/stack/l2cap/l2c_link.cc:472 l2c_link_timeout: TODO: Remove this callback into bcm_sec_disconnect
+12-05 09:54:32.516 I/btm_acl ( 2195): system/stack/acl/btm_acl.cc:222 disconnect_acl: Disconnecting peer:<addr>[random][BT_TRANSPORT_LE] reason:HCI_ERR_PEER_USER comment:stack::l2cap::l2c_link::l2c_link_timeout All channels closed
+12-05 09:54:32.594 W/bluetooth( 2195): system/gd/hci/acl_manager/le_impl.h:864 on_le_disconnect: Handle=0x2de, Reason=22
+12-05 09:54:32.594 I/bt_shim_hci( 2195): system/main/shim/hci_layer.cc:348 operator(): ISO disconnection from GD, handle: 0x2de, reason: CONNECTION_TERMINATED_BY_LOCAL_HOST(0x16)
+12-05 09:54:32.594 W/bluetooth( 2195): system/gd/hci/acl_manager/le_impl.h:449 remove: le_impl::remove() handle=0x2de addr=<addr>
+12-05 09:54:32.595 W/bluetooth( 2195): system/gd/hci/acl_manager/le_impl.h:884 on_le_disconnect: [Current Device list in background_connections_ set]
+12-05 09:54:32.595 W/btm_acl ( 2195): system/stack/acl/btm_acl.cc:2570 btm_acl_disconnected: 
+12-05 09:54:32.596 W/l2c_link( 2195): system/stack/l2cap/l2c_link.cc:311 l2c_link_hci_disc_comp: 
+12-05 09:54:32.596 W/l2c_link( 2195): system/stack/l2cap/l2c_link.cc:410 l2c_link_hci_disc_comp: l2c_link_hci_disc_comp lcb_is_free is true
+12-05 09:54:32.598 W/btm_acl ( 2195): system/stack/acl/btm_acl.cc:552 btm_acl_removed: 
+12-05 09:54:32.598 W/btm_acl ( 2195): system/stack/acl/btm_acl.cc:187 NotifyAclLinkDown: NotifyAclLinkDown() <addr> link_up_issued is true
+12-05 09:54:32.600 W/bt_btif_dm( 2195): system/btif/src/btif_dm.cc:3206 btif_dm_acl_evt: Sent BT_ACL_STATE_DISCONNECTED upward as ACL link down event device:<addr>[random][BT_TRANSPORT_LE] reason:HCI_ERR_CONN_CAUSE_LOCAL_HOST
+12-05 09:54:32.601 I/BtGatt.GattServerManager( 2195): onClientConnected(<addr>, LE, connected=false, connId=136, serverIf=136): Has no more bearers and is disconnected
+12-05 09:54:32.604 I/BtGatt.GattServerManager( 2195): onClientConnected(<addr>, LE, connected=false, connId=48, serverIf=48): Has no more bearers and is disconnected
+12-05 09:54:32.607 I/BtGatt.GattServerManager( 2195): onClientConnected(<addr>, LE, connected=false, connId=142, serverIf=142): Has no more bearers and is disconnected
