@@ -121,7 +121,7 @@ final class PhoneCenter {
         switch e.body {
         case .callState(let c)? where authenticated && c.status == .ended:
             planner.noteEnded(c.callRef, cause: c.endCause) // the client drops ENDED states; keep the cause for CallKit
-        case .smsPage?: pacer.answered(.sms)
+        case .smsPage? where commands.fetchDataset(answering: e.correlationID) == nil: pacer.answered(.sms) // not a gap fetch page
         case .callLogPage?: pacer.answered(.callLog)
         case .contactsPage?: pacer.answered(.contacts)
         default: break
@@ -451,5 +451,7 @@ final class PhoneCenter {
                 ? wall - Self.historyWindowMs : 0
             if !commands.requestSync(d, sinceMs: since) { pacer.notSent(d) }
         }
+        // The SMS rows above the notice mark, once per session, before the cursor sync reaches them (MESSAGES.md §5.3).
+        store.fetchGapIfDue(client: commands)
     }
 }

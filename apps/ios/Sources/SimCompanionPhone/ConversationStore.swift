@@ -1,8 +1,8 @@
 // The iPhone's view of the gateway's SMS and call log (WS-I): built from `sms_page`, `sms_event`, `call_log_page` and
 // `missed_call` bodies received over the authenticated link, plus the messages sent from this iPhone that the
 // gateway has not listed yet. In memory only (PRIVACY: lost when the app ends; never logged; cleared on unpair), except
-// the SMS notice mark (`SmsNoticeMark`: gateway ids only), which outlives the process so that a message recovered by the
-// sync after a relaunch is still notified.
+// the SMS notice mark (`SmsNoticeMark`: gateway ids and times, no content), which outlives the process so that a message
+// recovered after a relaunch is still notified.
 
 import Foundation
 import SimCompanionCommands
@@ -10,10 +10,10 @@ import SimCompanionProtocol
 
 /// Something the user is told about with a local notification. Built only from data of an authenticated session.
 public enum PhoneNotice: Equatable, Sendable {
-    /// A received SMS (gateway id, sender address, text): from its `sms_event`, or recovered by a sync page.
+    /// A received SMS (gateway id, sender address, text): from its `sms_event`, or recovered by a page.
     case message(id: UInt64, address: String, body: String)
-    /// More received SMS recovered by one sync than get a notice each (`ConversationStore.maxRecoveredNotices`): how
-    /// many, under one identifier per sync ([anchorID]: the gateway id of the first one counted). No number, no text.
+    /// More received SMS recovered at once than get a notice each (`ConversationStore.maxRecoveredNotices`): how many
+    /// others, posted once per recovery ([anchorID]: the lowest gateway id of that recovery). No number, no text.
     case messageSummary(count: Int, anchorID: UInt64)
     /// An incoming call that ended unanswered (call ref; number empty unless presentation is ALLOWED).
     case missedCall(ref: Data, number: String)
@@ -115,22 +115,34 @@ public final class ConversationStore {
     /// `PhoneFormat.matchKey` of each stored number → the contact's name.
     private var names: [String: String] = [:]
 
-    /// At most this many messages recovered by one sync (its pages up to one without `has_more`) get a notice each;
-    /// the others are counted in one summary notice for that sync, posted again with the new count under the same
-    /// identifier, so a large recovery cannot flood the lock screen.
+    /// At most this many messages of one recovery get a notice each: the newest, by gateway id. The others are counted
+    /// in one summary notice. A recovery is posted once, at its end (`postRecovery`), so a large one makes at most
+    /// `maxRecoveredNotices` + 1 entries and alerts, whatever the number of pages.
     public static let maxRecoveredNotices = 3
-    private let noticeMarks: SmsNoticeMarkStore
-    /// The mark as last loaded or stored (nil: not read yet; read at first use, after the first unlock).
-    private var loadedMark: SmsNoticeMark?
-    /// The highest gateway id of the first full sync under way (no mark yet); memory only.
-    private var firstSyncHighest: UInt64?
-    /// The current sync's individual recovered notices and its summary (reset by a page without `has_more`).
-    private var syncNotices = 0
-    private var syncSummary: (anchorID: UInt64, count: Int)?
+    /// Gap fetch pages asked for in one session at most (50 messages each); more wait for the next session.
+    public static let maxGapPagesPerSession = 10
+    /// A gap fetch without a page or error after this long may be asked again (as `SyncPacer.timeoutMs`).
+    public static let gapFetchTimeoutMs: UInt64 = 15_000
 
-    /// [noticeMarks]: where the SMS notice mark is kept across launches (the app: `SmsNoticeMarkFile`).
-    public init(noticeMarks: SmsNoticeMarkStore = MemorySmsNoticeMarkStore()) {
+    private let noticeMarks: SmsNoticeMarkStore
+    private let nowMs: () -> UInt64
+    /// The mark as this process knows it (nil: not read yet; read at first use, after the first unlock).
+    private var loadedMark: SmsNoticeMark?
+    /// What was last read from or written to `noticeMarks`: the mark, held back below a recovery not posted yet.
+    private var storedMark = SmsNoticeMark()
+    /// The first full sync under way (no mark yet): its highest id and this iPhone's clock at its first page. Memory only.
+    private var firstSync: (highest: UInt64, startedMs: UInt64)?
+    /// Recovered messages not posted yet (memory only, like every message here).
+    private var recovery = Recovery()
+    /// The fetch of the rows above the mark (`fetchGapIfDue`), once per session.
+    private var gap = GapFetch()
+
+    /// [noticeMarks]: where the SMS notice mark is kept across launches (the app: `SmsNoticeMarkFile`). [nowMs]: this
+    /// iPhone's wall clock (ms since 1970): the time floor of a first full sync and the gap fetch's time-out.
+    public init(noticeMarks: SmsNoticeMarkStore = MemorySmsNoticeMarkStore(),
+                nowMs: @escaping () -> UInt64 = { UInt64(max(0, Date().timeIntervalSince1970 * 1000)) }) {
         self.noticeMarks = noticeMarks
+        self.nowMs = nowMs
     }
 
     // MARK: Inbound
@@ -144,9 +156,11 @@ public final class ConversationStore {
 
     /// Applies one gateway envelope. [authenticated] must be true only on the stored pairing's authenticated session
     /// (`CommandClient.connected`); otherwise nothing is applied and nothing is notified. [answers]: the dataset of the
-    /// cursor sync request [e] answers (`CommandClient.syncDataset(answering:)`), nil when it answers none.
+    /// cursor sync request [e] answers (`CommandClient.syncDataset(answering:)`), nil when it answers none; an answer to
+    /// the store's own gap fetch (`fetchGapIfDue`) is known by its correlation.
     /// Returns what the user should be told now: a newly received inbox message (from its `sms_event`, or recovered by
-    /// a page of the SMS sync: see `smsSyncPage`), never one already held or notified; or a missed call not seen before.
+    /// a page of the SMS sync or of the gap fetch: see `recover`), never one already held or notified; or a missed call
+    /// not seen before.
     @discardableResult
     public func observe(_ e: SCv1_Envelope, authenticated: Bool, answers: SCv1_SyncDataset? = nil) -> [PhoneNotice] {
         guard authenticated else { return [] }
@@ -156,7 +170,8 @@ public final class ConversationStore {
             let fresh = p.messages.filter { messages[$0.id] == nil && seen.insert($0.id).inserted } // not held before
             for m in p.messages { put(m) }
             trim()
-            if answers == .sms { return smsSyncPage(p, fresh: fresh) }
+            if answersGapFetch(e.correlationID) { return gapPage(p, fresh: fresh) }
+            if answers == .sms { return syncPage(p, fresh: fresh) }
         case .smsEvent(let ev)?:
             switch ev.kind {
             case .received, .changed:
@@ -192,6 +207,8 @@ public final class ConversationStore {
             if missedCalls.count > 50 { missedCalls.removeFirst() }
             return [.missedCall(ref: m.callRef, number: m.presentation == .allowed ? m.number : "")]
         case .error(let r)?:
+            // The gap fetch refused (e.g. permission revoked): it is over for this session; post what it found.
+            if answersGapFetch(e.correlationID) { return gapEnded() }
             // The gateway cannot resume the SMS sync (MESSAGES.md §5.3: unknown, expired, history deleted, store reset):
             // the client starts again from an empty cursor. The mark may not match that history: forget it, so the new
             // sync is a first full sync (silent) and sets a new mark at its end.
@@ -205,59 +222,153 @@ public final class ConversationStore {
     // MARK: Notices for messages recovered by the sync
 
     /// A page of the SMS cursor sync. The first full sync of a pairing (no mark: a fresh pairing, a reinstall, after
-    /// CURSOR_INVALID) is history: nothing is notified, and the mark is set to its highest id when its last page (no
-    /// `has_more`) arrives. After that, a page's message is notified when it is new to this iPhone (not held before
-    /// the page, not notified before), received (inbox), unread, and above the mark (inserted after the newest message
-    /// this iPhone knew: gateway ids are the gateway's row ids, in insertion order, and the cursor walks them in that
-    /// order); the mark then moves to the page's highest id. This is how a message whose `sms_event` was lost at a link
-    /// drop, or while the app was not running, is still notified (once), with at most `maxRecoveredNotices` each.
-    private func smsSyncPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
+    /// CURSOR_INVALID) is history: nothing is notified, and the mark is set when its last page (no `has_more`) arrives:
+    /// to its highest id, with this iPhone's clock at its first page as the time floor. The floor matters because the
+    /// gateway can end that sync early (it applies the 90-day window after its row limit: a windowed first page can be
+    /// empty with `has_more` false), leaving the id mark below history the iPhone never received; that history is older
+    /// than the floor, so it stays silent when a later sync walks it. Once a mark exists, a page's messages may be
+    /// recovered (`recover`) and the mark moves to the page's highest id.
+    private func syncPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
         var m = mark
         let highest = p.messages.map(\.id).max() ?? 0
-        var out: [PhoneNotice] = []
         if let through = m.syncedThrough {
-            let recovered = fresh.filter { $0.id > through && $0.box == .inbox && !$0.read && !m.notified.contains($0.id) }
-            out = recoveredNotices(recovered.sorted { $0.id < $1.id })
+            recover(fresh, mark: m)
             m.syncedThrough = max(through, highest)
         } else {
-            firstSyncHighest = max(firstSyncHighest ?? 0, highest)
+            let started = firstSync?.startedMs ?? nowMs()
+            let top = max(firstSync?.highest ?? 0, highest)
+            firstSync = (top, started)
             if !p.hasMore_p {
-                m.syncedThrough = firstSyncHighest
-                firstSyncHighest = nil
+                m.syncedThrough = top
+                m.floorMs = started
+                firstSync = nil
+                gap.done = true // nothing above what this session's first full sync just delivered
             }
         }
-        if let through = m.syncedThrough { m.notified.removeAll { $0 <= through } }
         setMark(m)
-        if !p.hasMore_p { // this sync ended: the next one has its own notices
-            syncNotices = 0
-            syncSummary = nil
+        // The sync ended: post its recovery, unless the gap fetch is under way (it posts at its own end).
+        return !p.hasMore_p && !gapUnderWay ? postRecovery() : []
+    }
+
+    /// A page of the gap fetch: rows above the mark, oldest first. The last one (no `has_more`, or the session's page
+    /// cap) posts the recovery; so does a late answer to a request that timed out after the fetch ended.
+    private func gapPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
+        var m = mark
+        if let through = m.syncedThrough {
+            recover(fresh, mark: m)
+            m.syncedThrough = max(through, p.messages.map(\.id).max() ?? 0)
+            setMark(m)
         }
+        if !gap.done, p.hasMore_p, gap.pages < Self.maxGapPagesPerSession { return [] } // `fetchGapIfDue` asks again
+        return gapEnded()
+    }
+
+    /// The gap fetch is over for this session (its last page, the page cap, or an error answering it).
+    private func gapEnded() -> [PhoneNotice] {
+        gap.done = true
+        return postRecovery()
+    }
+
+    /// Adds to the recovery each page message that is new to this iPhone ([fresh]: not held before the page), received
+    /// (inbox), unread, inserted after the newest row this iPhone knew (gateway id above the mark: ids are the gateway's
+    /// row ids, in insertion order), not older than the pairing's first full sync (timestamp at or after the floor), and
+    /// not notified from its `sms_event` (same id and timestamp). This is how a message whose event was lost at a link
+    /// drop, or while the app was not running, is still notified, once.
+    private func recover(_ fresh: [SCv1_SmsMessage], mark m: SmsNoticeMark) {
+        guard let through = m.syncedThrough else { return }
+        for msg in fresh where msg.id > through && msg.box == .inbox && !msg.read && msg.timestampMs >= m.floorMs
+            && !m.wasNotified(msg.id, timestampMs: msg.timestampMs) {
+            recovery.add(msg)
+        }
+    }
+
+    /// The recovery's notices, once: the summary first, so the newest message ends on top. The stored mark is no longer
+    /// held back below it.
+    private func postRecovery() -> [PhoneNotice] {
+        let out = recovery.notices()
+        recovery = Recovery()
+        setMark(mark)
         return out
     }
 
-    /// [recovered] oldest first: a notice each for the newest that fit this sync's `maxRecoveredNotices`; the others
-    /// are counted in the sync's summary notice. The summary comes first, so the newest message ends up on top.
-    private func recoveredNotices(_ recovered: [SCv1_SmsMessage]) -> [PhoneNotice] {
-        guard !recovered.isEmpty else { return [] }
-        let each = recovered.suffix(max(0, Self.maxRecoveredNotices - syncNotices))
-        let counted = recovered.dropLast(each.count)
-        syncNotices += each.count
-        var out: [PhoneNotice] = []
-        if let first = counted.first {
-            let summary = (anchorID: syncSummary?.anchorID ?? first.id, count: (syncSummary?.count ?? 0) + counted.count)
-            syncSummary = summary
-            out.append(.messageSummary(count: summary.count, anchorID: summary.anchorID))
+    /// Recovered messages waiting for the end of the sync or gap fetch that brought them.
+    private struct Recovery {
+        /// The newest (by gateway id), at most `maxRecoveredNotices`, oldest first.
+        var newest: [SCv1_SmsMessage] = []
+        /// The others, counted only.
+        var counted = 0
+        /// The lowest gateway id recovered: names the summary; the stored mark stays below it until it is posted.
+        var lowestID: UInt64?
+
+        mutating func add(_ m: SCv1_SmsMessage) {
+            lowestID = min(lowestID ?? m.id, m.id)
+            newest.append(m)
+            newest.sort { $0.id < $1.id }
+            if newest.count > ConversationStore.maxRecoveredNotices {
+                newest.removeFirst()
+                counted += 1
+            }
         }
-        return out + each.map { .message(id: $0.id, address: $0.address, body: $0.body) }
+
+        func notices() -> [PhoneNotice] {
+            guard let lowestID else { return [] }
+            let summary: [PhoneNotice] = counted > 0 ? [.messageSummary(count: counted, anchorID: lowestID)] : []
+            return summary + newest.map { .message(id: $0.id, address: $0.address, body: $0.body) }
+        }
     }
 
+    // MARK: Gap fetch
+
+    /// Once per authenticated session, while a mark exists, asks the gateway for the SMS rows above it
+    /// (`sync_request.fetch_ids` [mark + 1, Int64.max]: an explicit fetch, already on the wire; no cursor), page after
+    /// page, so the messages that arrived while the iPhone was not told come first, whatever the cursor sync does. After
+    /// a relaunch (B7) the cursor sync starts again from an empty cursor with the 90-day window and would reach the
+    /// newest rows last, if at all in that session (20 pages at most; and the gateway can answer a windowed first page
+    /// with nothing and `has_more` false). The app calls this whenever the client may sync; it sends at most one request
+    /// at a time, at most `maxGapPagesPerSession` per session. True when it sent one.
+    @discardableResult
+    public func fetchGapIfDue(client: CommandClient) -> Bool {
+        guard client.connected else { return false }
+        if gap.session != client.sessionNumber { gap = GapFetch(session: client.sessionNumber) } // requests die with a session
+        guard !gap.done, let through = mark.syncedThrough, through < UInt64(Int64.max) else { return false }
+        if let last = gap.requests.last, client.fetchDataset(answering: last) != nil,
+           nowMs() < gap.sentMs + Self.gapFetchTimeoutMs { return false } // in flight
+        guard gap.pages < Self.maxGapPagesPerSession else { return false }
+        guard let id = client.requestFetch(.sms, ranges: [(through + 1)...UInt64(Int64.max)]) else { return false }
+        gap.requests.append(id) // an earlier one that timed out may still be answered: its page counts too
+        gap.sentMs = nowMs()
+        gap.pages += 1
+        return true
+    }
+
+    private struct GapFetch {
+        var session: UInt64 = 0
+        /// Message ids of this session's requests not answered yet, newest last.
+        var requests: [Data] = []
+        var sentMs: UInt64 = 0
+        var pages = 0
+        /// Nothing more to fetch in this session.
+        var done = false
+    }
+
+    private var gapUnderWay: Bool { !gap.done && !gap.requests.isEmpty }
+
+    /// [correlation] answers one of this session's gap fetch requests; it is then no longer waited for.
+    private func answersGapFetch(_ correlation: Data) -> Bool {
+        guard !correlation.isEmpty, let i = gap.requests.firstIndex(of: correlation) else { return false }
+        gap.requests.remove(at: i)
+        return true
+    }
+
+    // MARK: Event notices and the stored mark
+
     /// The notice of a message received by `sms_event`, unless it was notified before (also by an earlier process of
-    /// the app); remembered in the mark until a sync page covers it.
+    /// the app: same id and timestamp); remembered in the mark until a page covers it.
     private func noticeOnce(_ msg: SCv1_SmsMessage) -> [PhoneNotice] {
         var m = mark
-        guard !m.notified.contains(msg.id) else { return [] }
-        if msg.id > (m.syncedThrough ?? 0) {
-            m.notified.append(msg.id)
+        guard !m.wasNotified(msg.id, timestampMs: msg.timestampMs) else { return [] }
+        if msg.id > (stored(m).syncedThrough ?? 0) {
+            m.notified.append(SmsNoticeMark.Notified(id: msg.id, timestampMs: msg.timestampMs))
             if m.notified.count > SmsNoticeMark.maxNotified { m.notified.removeFirst(m.notified.count - SmsNoticeMark.maxNotified) }
             setMark(m)
         }
@@ -268,22 +379,38 @@ public final class ConversationStore {
         if let loadedMark { return loadedMark }
         let m = noticeMarks.load() ?? SmsNoticeMark()
         loadedMark = m
+        storedMark = m
         return m
     }
 
-    private func setMark(_ m: SmsNoticeMark) {
-        guard m != mark else { return }
-        loadedMark = m
-        if m.isEmpty { noticeMarks.clear() } else { noticeMarks.save(m) }
+    /// What the file keeps: the mark held back below a recovery not posted yet, so a process that ends before posting
+    /// leaves those messages above the stored mark and the next one recovers them; notified ids at or below it dropped.
+    private func stored(_ m: SmsNoticeMark) -> SmsNoticeMark {
+        var s = m
+        if let low = recovery.lowestID, let t = s.syncedThrough { s.syncedThrough = min(t, low - 1) } // low ≥ 1
+        if let t = s.syncedThrough { s.notified.removeAll { $0.id <= t } }
+        return s
     }
 
-    /// No mark, no first full sync under way, no sync notices: the stored file goes too, whatever it held.
+    private func setMark(_ m: SmsNoticeMark) {
+        _ = mark // read the stored one first
+        let s = stored(m)
+        var current = m
+        current.notified = s.notified
+        loadedMark = current
+        guard s != storedMark else { return }
+        storedMark = s
+        if s.isEmpty { noticeMarks.clear() } else { noticeMarks.save(s) }
+    }
+
+    /// No mark, no first full sync under way, no recovery waiting, no gap fetch: the stored file goes too.
     private func forgetMark() {
         loadedMark = SmsNoticeMark()
+        storedMark = SmsNoticeMark()
         noticeMarks.clear()
-        firstSyncHighest = nil
-        syncNotices = 0
-        syncSummary = nil
+        firstSync = nil
+        recovery = Recovery()
+        gap = GapFetch(session: gap.session)
     }
 
     private func put(_ m: SCv1_SmsMessage) {

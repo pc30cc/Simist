@@ -338,6 +338,55 @@ struct CommandClientTests {
         #expect(w.client.syncDataset(answering: calls.messageID) == nil) // a lost session's requests are gone
     }
 
+    @Test func anExplicitFetchLeavesTheCursorSyncAlone() {
+        let w = World(features: [.smsSync])
+        #expect(w.client.requestSync(.sms))
+        let cursorRequest = w.link.sent.last!
+        var page = SCv1_SmsPage()
+        page.nextCursor = Data([7])
+        page.hasMore_p = true
+        w.client.receive(w.envelope(correlation: cursorRequest.messageID) { $0.smsPage = page })
+        #expect(w.client.cursors[.sms] == Data([7]) && w.client.needsSync.contains(.sms))
+        // The fetch: ids only, no cursor, no time bound.
+        let id = w.client.requestFetch(.sms, ranges: [11...UInt64(Int64.max)])
+        let fetch = w.link.sent.last!
+        #expect(id == fetch.messageID)
+        #expect(fetch.syncRequest.dataset == .sms && fetch.syncRequest.cursor.isEmpty && fetch.syncRequest.pageSize == 50)
+        #expect(fetch.syncRequest.fetchIds.map { [$0.first, $0.last] } == [[11, UInt64(Int64.max)]])
+        // (`Link.send` passed it through the gateway's EnvelopeReceiver: the catalogue rules accept it.)
+        #expect(w.client.fetchDataset(answering: fetch.messageID) == .sms)
+        #expect(w.client.syncDataset(answering: fetch.messageID) == nil) // not a cursor sync answer
+        #expect(w.client.fetchDataset(answering: cursorRequest.messageID) == nil)
+        // Its page moves neither the cursor nor the need to sync, whatever its has_more.
+        var answer = SCv1_SmsPage()
+        answer.nextCursor = Data([1])
+        w.client.receive(w.envelope(correlation: fetch.messageID) { $0.smsPage = answer })
+        #expect(w.client.cursors[.sms] == Data([7]) && w.client.needsSync.contains(.sms))
+        #expect(w.client.fetchDataset(answering: fetch.messageID) == nil) // answered: forgotten
+        // A CURSOR_INVALID answering a fetch does not reset the cursor.
+        let again = w.client.requestFetch(.sms, ranges: [1...5, 9...9])!
+        var r = SCv1_ErrorReport()
+        r.code = .cursorInvalid
+        w.client.receive(w.envelope(correlation: again) { $0.error = r })
+        #expect(w.client.cursors[.sms] == Data([7]))
+        // Ranges outside the catalogue rule, or past the gateway's signed ids, are not sent.
+        let sent = w.link.sent.count
+        #expect(w.client.requestFetch(.sms, ranges: []) == nil)
+        #expect(w.client.requestFetch(.sms, ranges: [0...4]) == nil)
+        #expect(w.client.requestFetch(.sms, ranges: [5...9, 9...12]) == nil)
+        #expect(w.client.requestFetch(.sms, ranges: [5...UInt64.max]) == nil)
+        #expect(w.client.requestFetch(.callLog, ranges: [1...2]) == nil) // not served
+        #expect(w.link.sent.count == sent)
+        // Session numbers, and a lost session's fetch is forgotten.
+        let session = w.client.sessionNumber
+        let lost = w.client.requestFetch(.sms, ranges: [1...2])!
+        w.client.sessionEnded()
+        #expect(w.client.fetchDataset(answering: lost) == nil)
+        #expect(w.client.requestFetch(.sms, ranges: [1...2]) == nil) // no session
+        w.client.sessionReady(minor: 1, authenticated: true, send: { [unowned w] f in w.link.send(f) })
+        #expect(w.client.sessionNumber == session + 1)
+    }
+
     @Test func ussdTextIsHeldOnTheOperation() throws {
         let w = World()
         let id = try w.client.ussd(simRef: simRef, code: "*100#").get()

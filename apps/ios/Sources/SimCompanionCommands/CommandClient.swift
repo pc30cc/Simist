@@ -284,6 +284,51 @@ public final class CommandClient {
         return dataset
     }
 
+    /// Asks for the [dataset] rows whose gateway ids fall in [ranges] (`sync_request.fetch_ids`, MESSAGES.md §5.3
+    /// "Explicit fetch"; already on the wire, additive client API, WS-I). No cursor is sent and the answer moves neither
+    /// `cursors` nor `needsSync`: the cursor sync goes on as before. Returns the request's message id (its page or
+    /// error carries it as correlation), nil when nothing was sent: no authenticated session, the gateway does not serve
+    /// the dataset's sync, or the ranges break the catalogue rule (1 ≤ first ≤ last, ascending, not overlapping, at most
+    /// `max_id_ranges`). Ids are capped at `Int64.max`: the gateway reads them as signed 64-bit row ids.
+    @discardableResult
+    public func requestFetch(_ dataset: SCv1_SyncDataset, ranges: [ClosedRange<UInt64>], pageSize: UInt32 = 50) -> Data? {
+        guard connected, let send else { return nil }
+        let feature: SCv1_CatalogueFeature = dataset == .sms ? .smsSync : dataset == .callLog ? .callLogSync : .contactsSync
+        guard serves(feature), !ranges.isEmpty, ranges.count <= CatalogueLimits.maxIdRanges else { return nil }
+        var prev: UInt64 = 0
+        for r in ranges {
+            guard r.lowerBound >= 1, r.lowerBound > prev, r.upperBound <= UInt64(Int64.max) else { return nil }
+            prev = r.upperBound
+        }
+        var q = SCv1_SyncRequest()
+        q.dataset = dataset
+        q.pageSize = min(max(1, pageSize), UInt32(CatalogueLimits.maxPageItems))
+        q.fetchIds = ranges.map { r in
+            var x = SCv1_IdRange()
+            x.first = r.lowerBound
+            x.last = r.upperBound
+            return x
+        }
+        var id = Data()
+        let ok = send { e in
+            id = e.messageID
+            e.syncRequest = q
+        }
+        guard ok, !id.isEmpty else { return nil }
+        syncRequests[id] = (dataset, true)
+        return id
+    }
+
+    /// The dataset of the explicit fetch (`requestFetch`) that an envelope correlated to [correlation] answers, while
+    /// that request is in flight; nil for anything else (a cursor sync answer included).
+    public func fetchDataset(answering correlation: Data) -> SCv1_SyncDataset? {
+        guard !correlation.isEmpty, let (dataset, fetch) = syncRequests[correlation], fetch else { return nil }
+        return dataset
+    }
+
+    /// How many sessions reached READY in this client's life (1 for the first): tells one session from the next.
+    public var sessionNumber: UInt64 { sessionCount }
+
     private func callAction(_ action: SCv1_CallAction, callRef: Data, digits: String = "") -> Result<Data, CommandIssue> {
         guard let call = calls[callRef] else { return .failure(.callNotFound) }
         guard call.supportedActions.contains(action) else { return .failure(.actionNotOffered) }
@@ -509,7 +554,8 @@ public final class CommandClient {
 
     private func page(_ correlation: Data, cursor: Data, more: Bool) {
         guard let (dataset, fetch) = syncRequests.removeValue(forKey: correlation) else { return }
-        if !fetch { cursors[dataset] = cursor }
+        guard !fetch else { return } // an explicit fetch: its caller pages it; the cursor sync is not touched
+        cursors[dataset] = cursor
         if more { needsSync.insert(dataset) } else { needsSync.remove(dataset) }
     }
 
@@ -556,7 +602,7 @@ public final class CommandClient {
             onLog?("CMD error op=\(Self.prefix(r.operationID)) issue=\(issue.rawValue)")
             return
         }
-        if let (dataset, _) = syncRequests.removeValue(forKey: correlation), r.code == .cursorInvalid {
+        if let (dataset, fetch) = syncRequests.removeValue(forKey: correlation), !fetch, r.code == .cursorInvalid {
             cursors[dataset] = nil // restart from the beginning and reconcile (no silent gap)
             needsSync.insert(dataset)
         }

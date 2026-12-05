@@ -1,8 +1,8 @@
-// The one piece of message state the iPhone keeps across app launches (WS-I): how far the SMS cursor sync of the
-// current pairing has reached, as a gateway row id, plus the ids notified from `sms_event` above it. It lets the sync
-// after a relaunch tell messages that arrived while the app was not running from history the iPhone already had, so
-// they are notified once (MESSAGES.md §5.3, companion behaviour). Gateway ids and a count only: never a number, a
-// text, a name or a time; never logged.
+// The one piece of message state the iPhone keeps across app launches (WS-I): how far the SMS sync of the current
+// pairing has reached, as a gateway row id, the iPhone's clock when the pairing's first full sync began, and the ids
+// notified from `sms_event` above that row. It lets the sync after a reconnect or a relaunch tell messages that arrived
+// while the iPhone was not told from history the iPhone already had, so they are notified once (MESSAGES.md §5.3,
+// companion behaviour). Gateway ids, times and a count only: never a number, a text or a name; never logged.
 
 import Foundation
 
@@ -10,19 +10,41 @@ public struct SmsNoticeMark: Equatable, Sendable {
     /// Ids remembered in `notified` at most (oldest dropped first).
     public static let maxNotified = 256
 
-    /// The highest gateway id an SMS cursor sync of this pairing has delivered, once a first full sync ran to its end
-    /// (pages come in id order, so everything at or below it was delivered). Nil: no first full sync has ended yet.
-    public var syncedThrough: UInt64?
-    /// Ids above `syncedThrough` already notified (from `sms_event`), oldest first, so a later page or a relaunch's
-    /// sync does not notify them again.
-    public var notified: [UInt64]
+    /// A message notified from its `sms_event`: its gateway id and its gateway timestamp. The timestamp tells it from a
+    /// later message that reuses the id (the Android SMS table can reuse the id of a deleted newest row).
+    public struct Notified: Equatable, Sendable {
+        public let id: UInt64
+        public let timestampMs: UInt64
 
-    public init(syncedThrough: UInt64? = nil, notified: [UInt64] = []) {
+        public init(id: UInt64, timestampMs: UInt64) {
+            self.id = id
+            self.timestampMs = timestampMs
+        }
+    }
+
+    /// The highest gateway id the SMS sync of this pairing has delivered, once a first full sync ran to its end (pages
+    /// come in id order, so everything at or below it was delivered). Nil: no first full sync has ended yet.
+    public var syncedThrough: UInt64?
+    /// This iPhone's wall clock (ms since 1970) when the first page of that first full sync arrived: every row the
+    /// gateway held then is history, so a page message whose timestamp is older is never notified, whatever its id.
+    /// This holds even when the gateway ended the first sync early (its 90-day window is applied after the row limit,
+    /// so a windowed first page can come back empty with `has_more` false and the mark too low). 0 with no mark.
+    public var floorMs: UInt64
+    /// Messages above `syncedThrough` already notified (from `sms_event`), oldest first, so a later page or a
+    /// relaunch's sync does not notify them again.
+    public var notified: [Notified]
+
+    public init(syncedThrough: UInt64? = nil, floorMs: UInt64 = 0, notified: [Notified] = []) {
         self.syncedThrough = syncedThrough
+        self.floorMs = floorMs
         self.notified = notified
     }
 
     public var isEmpty: Bool { syncedThrough == nil && notified.isEmpty }
+
+    func wasNotified(_ id: UInt64, timestampMs: UInt64) -> Bool {
+        notified.contains { $0.id == id && $0.timestampMs == timestampMs }
+    }
 }
 
 /// Where the mark is kept. The app keeps it in a file (`SmsNoticeMarkFile`); tests use memory.
@@ -86,21 +108,28 @@ public final class SmsNoticeMarkFile: SmsNoticeMarkStore {
     public var url: URL? { directory()?.appendingPathComponent(Self.name, isDirectory: false) }
 
     private struct Stored: Codable {
+        struct Entry: Codable {
+            var id: UInt64
+            var ts: UInt64
+        }
         var v: Int
         var through: UInt64?
-        var notified: [UInt64]
+        var floor: UInt64
+        var notified: [Entry]
     }
 
     public func load() -> SmsNoticeMark? {
         guard let url, let data = try? Data(contentsOf: url),
               let s = try? JSONDecoder().decode(Stored.self, from: data),
               s.v == Self.version, s.notified.count <= SmsNoticeMark.maxNotified else { return nil }
-        return SmsNoticeMark(syncedThrough: s.through, notified: s.notified)
+        return SmsNoticeMark(syncedThrough: s.through, floorMs: s.floor,
+                             notified: s.notified.map { SmsNoticeMark.Notified(id: $0.id, timestampMs: $0.ts) })
     }
 
     public func save(_ mark: SmsNoticeMark) {
-        guard let url, let data = try? JSONEncoder().encode(Stored(v: Self.version, through: mark.syncedThrough,
-                                                                   notified: mark.notified)) else { return }
+        let stored = Stored(v: Self.version, through: mark.syncedThrough, floor: mark.floorMs,
+                            notified: mark.notified.map { Stored.Entry(id: $0.id, ts: $0.timestampMs) })
+        guard let url, let data = try? JSONEncoder().encode(stored) else { return }
         var options: Data.WritingOptions = [.atomic]
         #if os(iOS)
         options.insert(.completeFileProtectionUntilFirstUserAuthentication)
