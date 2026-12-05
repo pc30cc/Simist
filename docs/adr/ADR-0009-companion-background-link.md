@@ -256,7 +256,10 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   new RECONNECT handshake follow. A kept pending connect that completes before a transport took it over is dropped
   like a restored connection; with no session in the process it is cancelled, like the restored scan is stopped. The
   rules are the pure functions `CentralLinkRules.restored` (with `sessionWillRun`) and `restoredScanContinues`;
-  `SharedCentral` only carries them out. A restored BLE link is never a valid crypto session: every connection runs
+  `SharedCentral` only carries them out. When Bluetooth goes off, resets or is no longer allowed, the restored
+  peripherals not yet taken over and the restored scan are forgotten: they went with the radio and no callback
+  reports them (review round 5: a stale restored connection took a later link's disconnect away from its transport);
+  a new scan finds the gateway. A restored BLE link is never a valid crypto session: every connection runs
   a new Noise handshake.
 - **Gateway.** It reports link up together with each connection (`GatewayLinkSession.onSubscribed`); there link up
   stands for `PeerFound` while DISCOVERING and changes nothing else, so its states, timers, pacing and logs are

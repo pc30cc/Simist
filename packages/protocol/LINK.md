@@ -365,7 +365,11 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     handshake follow). A kept pending connect that completes before a transport took it over is dropped like a
     restored connection. A peripheral a transport connects to (also one its scan reported) is no longer offered for
     adoption, so a later transport cannot take it for a restored pending connect. A restored scan continues only with
-    a session, or while a transport scans.
+    a session, or while a transport scans. When Bluetooth goes off, resets or is no longer allowed (not on
+    `unknown`), every restored peripheral not yet taken over is forgotten, with the restored scan: those connections,
+    pending connects and the scan went with the radio and no callback reports them, and a restored connection whose
+    drop had not yet reported its disconnect would otherwise stay listed and take the disconnect of a later
+    connection to the same peripheral away from its transport (review round 5); a new scan finds the gateway.
     `CentralLinkRules.restored` / `restoredScanContinues` (Swift, iOS only); `SharedCentral` only carries them out.
     A transport that takes over a kept pending connect reports it as found, and the driver runs a new handshake on
     the connection: a restored BLE link is never a session.
@@ -377,7 +381,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     again`, `refresh timer ran N ms late: this side was paused, a link up queued behind it goes first`, `BLE
     connection with no owner dropped`, `app front state=S (became active)`, `BLE FOUND
     (RSSI … dBm)`, `BLE CONNECTING (RSSI … dBm, replaces the pending connect[, starts in N ms])`, `BLE CONNECTING
-    (RSSI … dBm, starts in N ms)`, `BLE FAILED (Bluetooth …)` and the restoration counts. `BLE CONNECTING`, `on timeout`, `READY … authenticated session=N after
+    (RSSI … dBm, starts in N ms)`, `BLE FAILED (Bluetooth …)`, the restoration counts and `BLE restored peripheral(s) forgotten: N; they went with
+    the radio, a new scan finds the gateway`. `BLE CONNECTING`, `on timeout`, `READY … authenticated session=N after
     N ms` and `timer ran N ms late` keep their formats.
   - *Risk (open).* Why the B9 connect did not complete is unconfirmed; the refresh bounds how long one pending
     connect is relied on, it does not explain it. As said above, these rules change B9's outcome only through (i),

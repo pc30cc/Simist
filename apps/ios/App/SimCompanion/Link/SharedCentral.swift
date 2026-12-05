@@ -170,6 +170,21 @@ final class SharedCentral: NSObject {
         m.cancelPeripheralConnection(p)
     }
 
+    /// Bluetooth off, resetting, unauthorized or unsupported: every restored connection, pending connect and scan went
+    /// with the radio, and CoreBluetooth reports none of them (no didDisconnect for a link that ends with the radio, as
+    /// `CentralLinkRules.bluetoothNotOn` says for the transports). A restored connection whose drop's didDisconnect had
+    /// not come yet would otherwise stay listed, and a later link of a transport to the same peripheral would end in
+    /// the stale-entry branch of didDisconnect, unseen by its owner (review round 5). The transports scan again once
+    /// Bluetooth is on, and the scan finds the gateway. Not on `.unknown`, which says nothing about the links: a
+    /// restored connection forgotten while it still stood would never be dropped, and would hold the gateway.
+    private func forgetRestored() {
+        let n = restoredConnected.count + restoredForAdoption.count
+        restoredConnected.removeAll()
+        restoredForAdoption.removeAll()
+        restoredScan = false
+        if n > 0 { onLine?("BLE restored peripheral(s) forgotten: \(n); they went with the radio, a new scan finds the gateway") }
+    }
+
     private static func restoredState(_ s: CBPeripheralState) -> CentralLinkRules.RestoredState {
         switch s {
         case .connecting: return .connecting
@@ -208,6 +223,7 @@ extension SharedCentral: CBCentralManagerDelegate {
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         settleRestoration(central)
+        if central.state != .poweredOn && central.state != .unknown { forgetRestored() }
         for c in clients.values { c.transport?.centralStateChanged(central) }
         clients = clients.filter { $0.value.transport != nil }
     }
