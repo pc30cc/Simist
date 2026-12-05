@@ -182,6 +182,10 @@ private final class World {
     var linkUpPending = false
     /// The companion's `closeConnection` calls.
     var coCloses = 0
+    /// The companion's `openConnection` calls.
+    var coOpens = 0
+    /// The gateway advertises, but every connect to it fails (a GATT server in a bad state, a disconnect at once).
+    var connectsFail = false
     /// The gateway reports link up right before each connection, as GatewayLinkSession does.
     var gatewayReportsLinkUp = false
     let gwRec = Recorder()
@@ -215,6 +219,7 @@ private final class World {
         coPort.onStart = { [unowned self] in self.scanning = true; self.reportedThisScan = false }
         coPort.onStop = { [unowned self] in self.scanning = false }
         coPort.onOpen = { [unowned self] in
+            self.coOpens += 1
             self.connectPending = true
             if !self.connectsWait { self.net.pending.append { [unowned self] in self.connect() } }
         }
@@ -231,7 +236,7 @@ private final class World {
         guard connectPending else { return } // cancelled meanwhile
         connectPending = false
         linkUpPending = false
-        guard reachable, advertising else {
+        guard reachable, advertising, !connectsFail else {
             scanning = false // the iPhone's transport ends its scan with a failed connect
             companion.connectFailed()
             return
@@ -243,6 +248,9 @@ private final class World {
         gateway.connected(g)
         companion.connected(c)
     }
+
+    /// The port holds a connect the driver did not ask for (on the iPhone: a restored pending connect taken over).
+    func portConnectsByItself() { connectPending = true }
 
     /// The pending connect's link comes up (CoreBluetooth `didConnect`); service discovery has not finished.
     func linkUpNow() {
@@ -324,6 +332,9 @@ private func ping(_ nonce: String) -> (inout SCv1_Envelope) -> Void {
         e.ping = p
     }
 }
+
+/// The companion's pending-connect refreshes so far (LINK.md 5.1 "Pending work").
+private func refreshCount(_ w: World) -> Int { w.coRec.diagnostics.filter { $0.hasPrefix("pending connect refreshed") }.count }
 
 struct LinkDriverTests {
     @Test func bothRolesReachReadyThroughNV1() {
@@ -719,9 +730,12 @@ struct LinkDriverTests {
         w.clock.jump(Int64(LinkPolicy.connectTimeoutMs) + 60_000) // and a suspension
         w.advance(0)
         #expect(w.companion.state == .connecting, "waiting for the peer is not a failure")
-        #expect(w.connectPending, "the connect is still pending")
-        #expect(w.coCloses == 0)
+        #expect(w.connectPending, "a connect is still pending")
+        #expect(w.coRec.states == [.discovering, .connecting])
         #expect(!w.coRec.diagnostics.contains { $0.contains("on timeout") })
+        // It was only re-issued, once per discovery window (aStuckPendingConnectIsRefreshedNotFailed).
+        #expect(refreshCount(w) >= 20)
+        #expect(w.coCloses == refreshCount(w), "each cancel was a refresh, none a failure")
         // The gateway answers: link up, service discovery and subscribing, then a new handshake.
         w.answerConnect()
         w.settle()
@@ -741,16 +755,20 @@ struct LinkDriverTests {
         w.settle()
         w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
         #expect(w.companion.state == .connecting)
-        w.reachable = false // the next scan finds nothing, so the back-off can be looked at
+        w.reachable = false // the back-off's scan finds nothing at first
         w.advance(1)
         #expect(w.companion.state == .reconnecting)
         #expect(w.coRec.diagnostics.contains("CONNECTING -> RECONNECTING on timeout"))
         #expect(!w.connectPending && !w.linkUpPending && w.coCloses == 1, "the stalled link was dropped")
         #expect(w.scanning, "the back-off keeps the scan running")
-        // In an attempt the limit is bounded too, and a late limit is not extended: it bounds an exchange in flight.
+        // After a failed connection the back-off is a pause: the scan finds the gateway, the attempt waits for its timer.
         w.reachable = true
         w.settle()
-        #expect(w.connectPending, "the scan found the gateway: the next attempt connects")
+        #expect(!w.connectPending)
+        #expect(w.coRec.diagnostics.contains { $0.hasSuffix("it connects when the back-off ends") })
+        w.advance(1_000) // attempt 1's back-off is at most 625 ms
+        #expect(w.connectPending, "the attempt connects as soon as it begins")
+        // In an attempt the limit is bounded too, and a late limit is not extended: it bounds an exchange in flight.
         w.linkUpNow()
         w.settle()
         w.clock.jump(Int64(LinkPolicy.connectTimeoutMs) + 10_000)
@@ -785,13 +803,13 @@ struct LinkDriverTests {
         run(Int64(LinkPolicy.discoveryTimeoutMs) * 2 + 1_000, "discovering")
         w.clock.jump(120_000)
         run(0, "discovering after a jump")
-        // CONNECTING: the gateway appears and does not answer the connect.
+        // CONNECTING: the gateway appears and does not answer the connect (it is re-issued meanwhile).
         w.connectsWait = true
         w.gateway.start()
         w.settle()
         #expect(w.companion.state == .connecting)
         run(5 * 60_000, "connect pending")
-        // Link up, then service discovery stalls: the connect limit ends it.
+        // Link up, then service discovery stalls: the connect limit ends it; the paced back-off's attempt connects.
         w.linkUpNow()
         run(Int64(LinkPolicy.connectTimeoutMs) + 1_000, "gatt stall")
         #expect(w.companion.state == .reconnecting)
@@ -853,6 +871,183 @@ struct LinkDriverTests {
         #expect(w.coRec.readyCount == 2, "the back-off timer started no second attempt")
     }
 
+    @Test func aGatewayWhoseConnectsFailIsStillPaced() {
+        // The gateway advertises, but every connect to it fails: after a failed connection a discovery during the
+        // back-off does not skip it, so the attempts stay paced, also across rounds (DISCONNECTED, discovery again).
+        let w = World()
+        w.connectsFail = true
+        var rounds = 0
+        w.coRec.onState = { [unowned w] s in
+            // As LinkSessionModel does for the stored pairing; bounded, so that a driver without pacing still settles.
+            guard s == .disconnected, w.coOpens < 400 else { return }
+            rounds += 1
+            w.companion.start()
+        }
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        let minutes: Int64 = 5
+        w.advance(minutes * 60_000)
+        let quickestRoundMs = (1...LinkPolicy.reconnectMaxAttempts)
+            .map { ReconnectBackoff.delayMs(attempt: $0, unitRandom: 0) }.reduce(0, +)
+        let connectsPerRound = 1 + LinkPolicy.reconnectMaxAttempts
+        let pacedMax = (Int(minutes * 60_000 / quickestRoundMs) + 1) * connectsPerRound
+        #expect(rounds >= 2, "the attempts were used up and discovery ran again")
+        #expect(w.coOpens >= rounds * connectsPerRound)
+        #expect(w.coOpens <= pacedMax, "\(w.coOpens) connects in \(minutes) min; paced, at most \(pacedMax)")
+        #expect(w.coRec.diagnostics.contains { $0.hasSuffix("it connects when the back-off ends") })
+        #expect(!w.coRec.diagnostics.contains { $0.hasSuffix("peer found during the back-off, the attempt starts now") })
+    }
+
+    @Test func anAttemptStartedByItsTimerHasNoDeadlineOnceThePeerIsFound() {
+        let w = World.ready()
+        w.reachable = false
+        w.radioLoss()
+        w.advance(1_000) // attempt 1's back-off (at most 625 ms) ends: the attempt scans and finds nothing yet
+        #expect(w.companion.state == .reconnecting)
+        w.connectsWait = true
+        w.reachable = true
+        w.settle() // the attempt's scan finds the gateway: a pending connect
+        #expect(w.connectPending)
+        #expect(!w.coRec.diagnostics.contains { $0.contains("during the back-off") }, "the timer began this attempt")
+        let closes = w.coCloses
+        w.advance(Int64(LinkPolicy.connectTimeoutMs) + 5_000) // past the attempt's scan window
+        w.clock.jump(5_000) // and a suspension, all within one discovery window
+        w.advance(0)
+        #expect(w.companion.state == .reconnecting)
+        #expect(w.connectPending && w.coCloses == closes, "the connect is still pending")
+        #expect(!w.coRec.diagnostics.contains { $0.hasSuffix(": attempt timed out") })
+        // After a discovery window it is re-issued: not a failure, the same attempt.
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs))
+        #expect(refreshCount(w) == 1 && w.coCloses == closes + 1 && w.connectPending)
+        #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("reconnect attempt 2/") })
+        // The gateway answers (it advertises again for that).
+        w.gateway.stop()
+        w.gateway.start()
+        w.answerConnect()
+        w.settle()
+        #expect(w.companion.state == .ready && w.gateway.state == .ready)
+    }
+
+    @Test func aStuckPendingConnectIsRefreshedNotFailed() {
+        // B9: a connect stayed pending about 38 s while the gateway advertised; a new one completed 0.26 s after the
+        // app was opened. A pending connect is re-issued when the app comes to the front, and after a discovery window.
+        let w = World()
+        w.connectsWait = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.companion.state == .connecting)
+        w.companion.refreshPendingConnect() // the app came to the front
+        w.settle()
+        #expect(w.coRec.diagnostics.contains("pending connect refreshed (asked by the app): scanning and connecting again, not a failure"))
+        #expect(w.coCloses == 1 && w.connectPending && w.scanning && w.companion.state == .connecting)
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs) - 1)
+        #expect(w.coCloses == 1)
+        w.advance(1)
+        #expect(w.coCloses == 2 && w.connectPending, "re-issued after a discovery window without link up")
+        #expect(w.coRec.diagnostics.contains { $0.hasPrefix("pending connect refreshed (no link up within") })
+        #expect(w.coRec.states == [.discovering, .connecting], "neither a failure nor an attempt")
+        // Once the link is up there is nothing to re-issue: the GATT setup limit runs instead.
+        w.linkUpNow()
+        w.settle()
+        w.companion.refreshPendingConnect()
+        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        #expect(w.coCloses == 2)
+        w.answerConnect()
+        w.settle()
+        #expect(w.companion.state == .ready)
+        w.companion.refreshPendingConnect() // READY: nothing to re-issue
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs))
+        #expect(w.coCloses == 2 && w.companion.state == .ready)
+    }
+
+    @Test func aLinkUpOutsideAPendingConnectStartsTheGattLimit() {
+        // A link the port brought up by itself (on the iPhone: a restored pending connect taken over) during the
+        // back-off starts the attempt; while an attempt still scans it ends the scan window. The GATT limit applies.
+        let w = World.ready()
+        w.reachable = false
+        w.radioLoss()
+        #expect(w.companion.state == .reconnecting)
+        w.portConnectsByItself()
+        w.linkUpNow()
+        #expect(w.coRec.diagnostics.contains("reconnect attempt 1: link up during the back-off, the attempt starts now"))
+        #expect(w.coRec.diagnostics.last == "link up: service discovery and subscribing within \(LinkPolicy.connectTimeoutMs) ms")
+        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        #expect(!w.coRec.diagnostics.contains { $0.hasSuffix("timed out") }, "the back-off timer began nothing")
+        w.advance(1)
+        #expect(w.coRec.diagnostics.contains("reconnect attempt 1: service discovery and subscribing timed out"))
+        #expect(w.scanning && !w.connectPending && !w.linkUpPending, "dropped; the next back-off scans")
+        // Attempt 2 begins with its timer and scans; a link up now ends its scan window.
+        w.advance(2_000) // attempt 2's back-off is at most 1 250 ms
+        w.portConnectsByItself()
+        w.linkUpNow()
+        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("reconnect attempt 2: ") })
+        w.advance(1)
+        #expect(w.coRec.diagnostics.contains("reconnect attempt 2: service discovery and subscribing timed out"))
+        #expect(!w.coRec.diagnostics.contains("reconnect attempt 2: attempt timed out"))
+        #expect(w.companion.state == .reconnecting && w.scanning)
+    }
+
+    @Test func aConnectFailureOutsideAnAttemptLooksAgain() {
+        // The port's connect failed and took its scan with it (on the iPhone: a held gateway or a pending connect lost
+        // with a Bluetooth reset): the central scans again, in DISCOVERING and in the back-off alike.
+        let w = World()
+        w.companion.start()
+        w.settle()
+        #expect(w.companion.state == .discovering && w.scanning)
+        w.scanning = false
+        w.companion.connectFailed()
+        #expect(w.coRec.diagnostics.contains("connect failure in DISCOVERING: looking again"))
+        #expect(w.companion.state == .discovering && w.scanning)
+        w.gateway.start()
+        w.settle()
+        #expect(w.companion.state == .ready)
+        w.reachable = false
+        w.radioLoss()
+        w.scanning = false
+        w.companion.connectFailed()
+        #expect(w.coRec.diagnostics.contains("connect failure in RECONNECTING: looking again"))
+        #expect(w.companion.state == .reconnecting && w.scanning)
+        #expect(!w.coRec.diagnostics.contains { $0.contains("the attempt starts now") }, "the back-off goes on")
+        w.reachable = true
+        w.advance(30_000)
+        #expect(w.companion.state == .ready)
+    }
+
+    @Test func aConnectThePortStartedItselfRunsANewHandshake() {
+        // On the iPhone a restored pending connect is taken over by the session's first transport and reported as
+        // found: CONNECTING with no deadline, and once it completes a new handshake runs (never a restored session).
+        let w = World()
+        w.connectsWait = true
+        w.companion.start()
+        w.settle()
+        w.portConnectsByItself()
+        w.companion.peerFound()
+        w.settle()
+        #expect(w.companion.state == .connecting && w.connectPending)
+        w.advance(Int64(LinkPolicy.connectTimeoutMs) * 2)
+        #expect(w.companion.state == .connecting, "no deadline before the link is up")
+        w.gateway.start()
+        w.answerConnect()
+        w.settle()
+        #expect(w.coRec.states == [.discovering, .connecting, .authenticating, .negotiating, .ready])
+        #expect(w.coRec.diagnostics.contains("CONNECTING -> AUTHENTICATING on connected"), "a new handshake ran")
+        // Reported by its link up alone: link up stands for peerFound, and the GATT setup limit runs.
+        let v = World()
+        v.connectsWait = true
+        v.companion.start()
+        v.settle()
+        v.portConnectsByItself()
+        v.linkUpNow()
+        #expect(v.companion.state == .connecting)
+        v.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        #expect(v.companion.state == .connecting)
+        v.advance(1)
+        #expect(v.coRec.diagnostics.contains("CONNECTING -> RECONNECTING on timeout"))
+    }
+
     @Test func aFrozenClockStillReconnectsOnAScanResult() {
         // The iPhone sleeps: its clock stops, so no timer of its driver fires. The gateway's clock goes on.
         let w = World(separateGatewayClock: true)
@@ -875,7 +1070,8 @@ struct LinkDriverTests {
     }
 
     @Test func aPeripheralReportsLinkUpTogetherWithPeerFound() {
-        // The gateway reports link up right before the connection (GatewayLinkSession): its path is unchanged.
+        // The gateway reports link up right before the connection (GatewayLinkSession): its states, timers and logs are
+        // as before, with nothing of the central's wording.
         let w = World()
         w.gatewayReportsLinkUp = true
         w.gateway.start()
@@ -886,46 +1082,77 @@ struct LinkDriverTests {
         w.radioLoss()
         w.advance(1_000)
         #expect(w.gateway.state == .ready && w.companion.state == .ready)
-        // During the gateway's back-off a link up changes nothing (no connection is accepted there, as before).
+        // During the gateway's back-off a link up changes nothing and logs nothing (no connection is accepted there).
         w.radioLoss()
         #expect(w.gateway.state == .reconnecting)
+        let lines = w.gwRec.diagnostics.count
         w.gateway.linkUp()
         #expect(w.gateway.state == .reconnecting)
-        #expect(w.gwRec.diagnostics.contains("link up in RECONNECTING: ignored"))
+        #expect(w.gwRec.diagnostics.count == lines)
         w.advance(30_000)
         #expect(w.gateway.state == .ready && w.companion.state == .ready)
+        #expect(!w.gwRec.diagnostics.contains { $0.contains("link up") }, "no central wording on the peripheral")
     }
 
     @Test func aRestoredPendingConnectIsKeptAndAConnectionIsDropped() {
-        // ADR-0009 decision 3 as amended: a connect the old process left pending is kept (no link, no session on it);
-        // a restored connection is dropped, so a new connection and a new handshake follow.
-        #expect(CentralLinkRules.restored(.connecting) == .keepPendingConnect)
-        #expect(CentralLinkRules.restored(.connected) == .dropConnection)
-        #expect(CentralLinkRules.restored(.disconnected) == .offerForConnect)
-        #expect(CentralLinkRules.restored(.disconnecting) == .offerForConnect)
-        // The kept connect is offered to the next transport as its pending connect: CONNECTING with no deadline, and
-        // when it completes the session is a new one, authenticated by a new handshake.
+        // ADR-0009 decision 3 as amended (CentralLinkRules; iOS only). SharedCentral only carries these out.
+        for session in [true, false] {
+            // A connection no transport of this process made, at launch or when a kept pending connect completes
+            // before a transport took it over: dropped, so that a new connection and a new handshake follow.
+            #expect(CentralLinkRules.restored(.connected, sessionWillRun: session) == .dropConnection)
+            #expect(CentralLinkRules.restored(.disconnected, sessionWillRun: session) == .offerForConnect)
+            #expect(CentralLinkRules.restored(.disconnecting, sessionWillRun: session) == .offerForConnect)
+        }
+        // A pending connect is kept for the session's next transport, and cancelled when no session will run.
+        #expect(CentralLinkRules.restored(.connecting, sessionWillRun: true) == .keepPendingConnect)
+        #expect(CentralLinkRules.restored(.connecting, sessionWillRun: false) == .cancelPendingConnect)
+        // The restored scan goes on only with a session, or while a transport of this process scans.
+        #expect(CentralLinkRules.restoredScanContinues(sessionWillRun: true, transportScanning: false))
+        #expect(CentralLinkRules.restoredScanContinues(sessionWillRun: false, transportScanning: true))
+        #expect(!CentralLinkRules.restoredScanContinues(sessionWillRun: false, transportScanning: false))
+    }
+
+    @Test func aScanResultReplacesAPendingConnectUntilTheLinkIsUp() {
+        // The session's transport holds what its scan finds until the driver asks (the back-off paces connects); the
+        // LT1 link test asks at once.
+        #expect(CentralLinkRules.scanResult(at: .looking, samePeripheral: false, connectAsked: false) == .holdForConnect)
+        #expect(CentralLinkRules.scanResult(at: .looking, samePeripheral: false, connectAsked: true) == .connect)
+        #expect(CentralLinkRules.scanResult(at: .found, samePeripheral: true, connectAsked: false) == .keep)
+        #expect(CentralLinkRules.scanResult(at: .found, samePeripheral: false, connectAsked: false) == .replaceHeld)
+        #expect(CentralLinkRules.scanResult(at: .connectPending, samePeripheral: false, connectAsked: true) == .replacePendingConnect)
+        #expect(CentralLinkRules.scanResult(at: .connectPending, samePeripheral: true, connectAsked: true) == .keep)
+        #expect(CentralLinkRules.scanResult(at: .linkUp, samePeripheral: false, connectAsked: true) == .ignore)
+        #expect(CentralLinkRules.connectsOnOpen(at: .found), "openConnection connects the held gateway")
+        #expect(!CentralLinkRules.connectsOnOpen(at: .looking), "or else the first one the scan reports")
+        #expect(!CentralLinkRules.connectsOnOpen(at: .connectPending) && !CentralLinkRules.connectsOnOpen(at: .linkUp))
+        #expect(!CentralLinkRules.connectsOnOpen(at: nil))
+        #expect(CentralLinkRules.scanRuns(at: .looking) && CentralLinkRules.scanRuns(at: .found))
+        #expect(CentralLinkRules.scanRuns(at: .connectPending), "the scan runs next to a pending connect")
+        #expect(!CentralLinkRules.scanRuns(at: .linkUp), "and stops when the link is up")
+    }
+
+    @Test func aBluetoothResetEndsAPendingConnectOrLink() {
+        // Off, resetting, unknown: a held gateway, a pending connect or a link is gone with no other callback, so the
+        // transport fails and the driver learns of it; a transport that only scans waits for Bluetooth.
+        #expect(CentralLinkRules.bluetoothNotOn(at: .found) == .endPendingWork)
+        #expect(CentralLinkRules.bluetoothNotOn(at: .connectPending) == .endPendingWork)
+        #expect(CentralLinkRules.bluetoothNotOn(at: .linkUp) == .endPendingWork)
+        #expect(CentralLinkRules.bluetoothNotOn(at: .looking) == .waitForBluetooth)
+        #expect(CentralLinkRules.bluetoothNotOn(at: nil) == .waitForBluetooth)
+        // The driver's side: the failed pending connect of CONNECTING is a failed connection, and the back-off scans.
         let w = World()
         w.connectsWait = true
         w.gateway.start()
         w.companion.start()
         w.settle()
         #expect(w.companion.state == .connecting)
-        w.advance(120_000)
-        #expect(w.companion.state == .connecting && w.connectPending)
-        w.answerConnect()
+        w.reachable = false
+        w.connectPending = false // the transport failed with the radio: nothing of it is left
+        w.scanning = false
+        w.companion.connectFailed()
         w.settle()
-        #expect(w.coRec.states == [.discovering, .connecting, .authenticating, .negotiating, .ready])
-    }
-
-    @Test func aScanResultReplacesAPendingConnectUntilTheLinkIsUp() {
-        #expect(CentralLinkRules.scanResult(at: .looking, samePeripheral: false) == .connect)
-        #expect(CentralLinkRules.scanResult(at: .connectPending, samePeripheral: false) == .replacePendingConnect)
-        #expect(CentralLinkRules.scanResult(at: .connectPending, samePeripheral: true) == .keepPendingConnect)
-        #expect(CentralLinkRules.scanResult(at: .linkUp, samePeripheral: false) == .ignore)
-        #expect(CentralLinkRules.scanRuns(at: .looking))
-        #expect(CentralLinkRules.scanRuns(at: .connectPending), "the scan runs next to a pending connect")
-        #expect(!CentralLinkRules.scanRuns(at: .linkUp), "and stops when the link is up")
+        #expect(w.companion.state == .reconnecting)
+        #expect(w.scanning, "the back-off's scan runs")
     }
 
 }

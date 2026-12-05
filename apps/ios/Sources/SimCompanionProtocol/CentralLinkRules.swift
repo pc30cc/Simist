@@ -4,63 +4,104 @@
 // scans nor connects, and it has no state restoration, so there is no Kotlin counterpart.
 
 public enum CentralLinkRules {
-    /// Where one connection attempt of the central stands.
+    /// Where one transport of the central stands.
     public enum Stage: Sendable {
         /// Scanning for the gateway's service; nothing found yet.
         case looking
-        /// A connect is pending (found by the scan, or a peripheral iOS restored); the link is not up.
+        /// The scan found the gateway and holds it until the driver asks to connect (`openConnection`); the scan goes on.
+        case found
+        /// A connect is pending (asked by the driver, or a peripheral iOS restored); the link is not up.
         case connectPending
         /// The link is up (`didConnect`): service discovery, subscribing, then the session.
         case linkUp
     }
 
     public enum ScanResult: Equatable, Sendable {
-        /// Connect to it. The service scan keeps running next to the pending connect.
+        /// Connect to it (the driver has asked for a connect already). The service scan keeps running next to it.
         case connect
+        /// Hold it and report it (`peerFound`): the driver decides when to connect, so that its back-off can pace
+        /// connects to a gateway that keeps failing them. The scan keeps running.
+        case holdForConnect
+        /// Another peripheral advertises the service while one is held: the newer one is held instead (an unbonded
+        /// gateway's new address looks like a new peripheral). Not reported again.
+        case replaceHeld
         /// Another peripheral advertises the service while a connect is pending: the advertisement seen now replaces
-        /// the pending connect (an unbonded gateway's new address looks like a new peripheral; the old one may never
-        /// answer). Trust still comes only from the handshake.
+        /// the pending connect (the old address may never answer). Trust still comes only from the handshake.
         case replacePendingConnect
-        /// The peripheral already being connected to: its pending connect goes on.
-        case keepPendingConnect
+        /// The peripheral already held or being connected to: nothing changes.
+        case keep
         /// The link is up: the scan was stopped there, a late result changes nothing.
         case ignore
     }
 
-    /// What a scan result does at `stage`; `samePeripheral` tells whether it is the peripheral being connected to.
-    public static func scanResult(at stage: Stage, samePeripheral: Bool) -> ScanResult {
+    /// What a scan result does at `stage`; `samePeripheral` tells whether it is the peripheral held or being connected
+    /// to, `connectAsked` whether the driver has asked this transport to connect.
+    public static func scanResult(at stage: Stage, samePeripheral: Bool, connectAsked: Bool) -> ScanResult {
         switch stage {
-        case .looking: return .connect
-        case .connectPending: return samePeripheral ? .keepPendingConnect : .replacePendingConnect
+        case .looking: return connectAsked ? .connect : .holdForConnect
+        case .found: return samePeripheral ? .keep : .replaceHeld
+        case .connectPending: return samePeripheral ? .keep : .replacePendingConnect
         case .linkUp: return .ignore
         }
     }
 
-    /// The service scan runs until the link is up, also next to a pending connect: never a wait with nothing pending
-    /// that could wake the app, and a newer advertisement of the gateway can replace a connect that will not complete.
+    /// The driver asks to connect (`openConnection`): whether the transport connects to the peripheral it holds now.
+    /// While it still looks it connects to the first one its scan reports; with a connect pending or the link up there
+    /// is nothing to do.
+    public static func connectsOnOpen(at stage: Stage?) -> Bool { stage == .found }
+
+    /// The service scan runs until the link is up, also next to a held peripheral and a pending connect: never a wait
+    /// with nothing pending that could wake the app, and a newer advertisement of the gateway can replace a connect
+    /// that will not complete.
     public static func scanRuns(at stage: Stage) -> Bool { stage != .linkUp }
 
-    /// The state iOS restored a peripheral in (`CBPeripheralState`, mirrored so that the rule needs no CoreBluetooth).
+    public enum BluetoothNotOn: Equatable, Sendable {
+        /// Nothing of this transport is gone: it scans again once Bluetooth is on.
+        case waitForBluetooth
+        /// A held peripheral, a pending connect or a link went with the radio, without any other callback: the
+        /// transport fails, so that the driver learns of it (`connectFailed`, or `linkLost` once ready) and looks again.
+        case endPendingWork
+    }
+
+    /// What a Bluetooth state other than powered on (off, resetting, unknown, unauthorized, unsupported) does to a
+    /// transport at `stage` (nil: it neither looks nor connects, e.g. it waits for Bluetooth already).
+    public static func bluetoothNotOn(at stage: Stage?) -> BluetoothNotOn {
+        switch stage {
+        case .found, .connectPending, .linkUp: return .endPendingWork
+        case .looking, nil: return .waitForBluetooth
+        }
+    }
+
+    /// The state of a peripheral iOS restored (`CBPeripheralState`, mirrored so that the rule needs no CoreBluetooth).
     public enum RestoredState: Sendable { case disconnected, connecting, connected, disconnecting }
 
     public enum Restored: Equatable, Sendable {
         /// A connect the old process left pending: no link and no session exist on it yet, so it is kept as the next
         /// transport's pending connect (not cancelled): it is the pending Bluetooth event that wakes the app.
         case keepPendingConnect
-        /// A connection of the old process: dropped, so that the gateway also forgets the old session; offered for a
-        /// new connect after its disconnect. A restored BLE link is never a valid session.
+        /// The same, while no link session will run in this process: cancelled, and still offered if one starts later.
+        case cancelPendingConnect
+        /// A connection no transport of this process made: dropped, so that the gateway also forgets the old session;
+        /// offered for a new connect after its disconnect. A restored BLE link is never a valid session.
         case dropConnection
         /// Not connected: offered to the next transport, which connects to it next to its service scan.
         case offerForConnect
     }
 
-    /// What `SharedCentral` does with a peripheral iOS restored in `state`. Also applied when a kept pending connect
-    /// completes before any transport took it over: it is then a connection no transport made, and is dropped.
-    public static func restored(_ state: RestoredState) -> Restored {
+    /// What `SharedCentral` does with a restored peripheral that no transport has taken over yet, in the state it is in
+    /// now: when iOS restores it at launch, when Bluetooth is on and the restoration is settled, and again when a kept
+    /// pending connect completes before a transport took it over (it is `.connected` then, and dropped).
+    public static func restored(_ state: RestoredState, sessionWillRun: Bool) -> Restored {
         switch state {
-        case .connecting: return .keepPendingConnect
         case .connected: return .dropConnection
+        case .connecting: return sessionWillRun ? .keepPendingConnect : .cancelPendingConnect
         case .disconnected, .disconnecting: return .offerForConnect
         }
+    }
+
+    /// Whether a scan iOS restored goes on once the restoration is settled: only with a session in this process, or
+    /// while a transport of it already scans.
+    public static func restoredScanContinues(sessionWillRun: Bool, transportScanning: Bool) -> Bool {
+        sessionWillRun || transportScanning
     }
 }
