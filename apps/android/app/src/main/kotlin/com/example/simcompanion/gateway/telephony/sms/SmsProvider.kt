@@ -60,6 +60,17 @@ class SmsProviderReader(private val resolver: ContentResolver, private val log: 
 
     fun maxId(): Long = query(null, null, "_id DESC", 1).firstOrNull()?.providerId ?: 0
 
+    /**
+     * The highest SMS id, 0 for an empty provider, or null when the provider cannot be read now (no READ_SMS, no
+     * cursor, an error): unlike [maxId], an unreadable provider is never taken for an empty one.
+     */
+    fun newestId(): Long? = try {
+        ids(null, null, "_id DESC", 1)?.let { it.firstOrNull() ?: 0L }
+    } catch (e: RuntimeException) {
+        log.event(TelEvent.PROVIDER_REFUSED, LogField.flag("sms", true))
+        null
+    }
+
     /** Messages with id > [since], oldest first. A full read (since ≤ 0) is the newest [cap], oldest first. */
     fun since(since: Long, cap: Int = 5000): List<SmsMessage> {
         if (since <= 0) return query(null, null, "_id DESC", cap).reversed()
@@ -124,6 +135,13 @@ class SmsProviderReader(private val resolver: ContentResolver, private val log: 
  * Reports new provider rows once each, in id order (the original's observer and poll). The cursor (highest id
  * already reported) is persisted, so a restart neither repeats nor skips; on the very first start the existing
  * history is not reported as new (history sync is a separate, paged request).
+ *
+ * Pairing boundary (PRIVACY_DATA_MAP RG18): at Unpair and when a new pairing is first authorized, [rebase] moves the
+ * cursor to the provider's newest row, so SMS received while no pairing (or another pairing) existed never reach the
+ * new pairing as reported rows. Within one pairing the cursor is left alone: rows missed while no session ran (out of
+ * range, link drop, restart) are reported at the next [poll]. An unknown cursor (first start, or a boundary whose
+ * provider read failed) is set from the first provider read that works, never from an unreadable provider read as
+ * empty, so nothing older than that read is reported.
  */
 class SmsObserver(
     private val reader: SmsProviderReader,
@@ -142,7 +160,7 @@ class SmsObserver(
 
     fun start(handler: Handler = Handler(Looper.getMainLooper())) {
         if (observer != null) return
-        if (cursor < 0) cursor = reader.maxId()
+        synchronized(this) { if (cursor < 0) reader.newestId()?.let { cursor = it } }
         val o = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
                 runCatching { poll() }
@@ -165,7 +183,15 @@ class SmsObserver(
     @Synchronized
     fun poll(): Int {
         val sink = onNew ?: return 0
-        if (cursor < 0) cursor = reader.maxId()
+        if (cursor < 0) {
+            // The rows there now are history, not news; while the provider cannot be read nothing is reported.
+            val newest = reader.newestId()
+            if (newest == null) {
+                log.event(TelEvent.SMS_CURSOR, LogField.flag("unknown", true))
+                return 0
+            }
+            cursor = newest
+        }
         // Strictly above the cursor, also when it is 0 (the original's `coerceAtLeast(1)` skipped id 1).
         val news = reader.after(cursor.coerceAtLeast(0), 200)
         for (m in news) {
@@ -176,8 +202,23 @@ class SmsObserver(
         return news.size
     }
 
+    /**
+     * A pairing boundary (Unpair; the first authorized session of a new pairing): every row in the provider now counts
+     * as reported, so it is never reported later (a new pairing reads that history with the cursor sync, which lists
+     * without notifying). When the provider cannot be read now, the cursor becomes unknown: nothing is reported until a
+     * read works, and that read starts at the provider's newest row (fail safe: nothing older than the boundary).
+     * Synchronized with [poll]: a poll running now ends before the cursor moves, and the next one starts from it.
+     */
+    @Synchronized
+    fun rebase() {
+        val newest = reader.newestId()
+        cursor = newest ?: UNKNOWN
+        log.event(TelEvent.SMS_CURSOR, LogField.flag("rebased", true), LogField.flag("unknown", newest == null))
+    }
+
     companion object {
         const val KEY_CURSOR = "telephony_sms_cursor"
+        private const val UNKNOWN = -1L
     }
 }
 

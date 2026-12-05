@@ -100,6 +100,13 @@ interface GatewayData {
     /** Contacts with at least one phone number. */
     fun contacts(): List<ContactRecord>
     fun ussdConsent(): Boolean
+
+    /**
+     * A new pairing's first authorized session (PRIVACY_DATA_MAP RG18): the SMS on the phone now are its history, never
+     * live events (the cursor sync lists them without notifying). Called before [subscribe], whose poll then reports
+     * only what arrives after this point.
+     */
+    fun smsEventsFromNow()
     fun subscribe(sink: Sink)
     fun unsubscribe()
 
@@ -155,6 +162,8 @@ class CommandRouter(
     private var active = false
     private var activationTries = 0
     private var subscribed = false
+    /** Counts subscriptions: a row a poll read for an earlier one (posted late) is never sent in a later session. */
+    private var subscription = 0
     private var statusRevision = 0L
 
     private class Watch(var lastRevision: Int, val since: Long)
@@ -214,12 +223,16 @@ class CommandRouter(
         if (!ready || !authenticated || minor < CATALOGUE_MINOR) return null
         return when (val a = authorization()) {
             is PairingAuthorization.Authorized -> {
-                if (pairingConfirmedPending) {
+                val before = epochs.id()
+                val epoch = if (pairingConfirmedPending) {
                     pairingConfirmedPending = false
                     epochs.beginPairing(a.peerKeyHash)
                 } else {
                     epochs.current(a.peerKeyHash)
                 }
+                // A new epoch is a new pairing's first authorized session: SMS already on the phone are its history.
+                if (epoch != before) data.smsEventsFromNow()
+                epoch
             }
             PairingAuthorization.Pending -> null
             PairingAuthorization.None -> {
@@ -244,7 +257,7 @@ class CommandRouter(
         log.event(CommandEvent.SESSION_ACTIVE, LogField.num("minor", minor.toLong()))
         if (!subscribed) {
             subscribed = true
-            data.subscribe(sink)
+            data.subscribe(sinkFor(++subscription))
         }
         sendDeviceStatus(null)
         sendCallSnapshot(null)
@@ -261,8 +274,8 @@ class CommandRouter(
         }
     }
 
-    private val sink = object : GatewayData.Sink {
-        override fun onSms(message: SmsMessage) = post { onNewSms(message) }
+    private fun sinkFor(s: Int) = object : GatewayData.Sink {
+        override fun onSms(message: SmsMessage) = post { if (s == subscription) onNewSms(message) }
         override fun onCallLogChanged() = post { sendDatasetChanged(SyncDataset.SYNC_DATASET_CALL_LOG) }
         override fun onDeviceStatusChanged() = post { if (active) sendDeviceStatus(null) }
     }

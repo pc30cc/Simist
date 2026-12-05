@@ -45,12 +45,16 @@ class AndroidAccessStatus(private val context: Context) : AccessStatus {
         context.checkSelfPermission(permission.androidName) == PackageManager.PERMISSION_GRANTED
 }
 
-/** Small persistent settings (the SMS observer's cursor, the app's own block list). */
+/** Small persistent settings (the SMS observer's cursor, the app's own block list, the command router's epoch data). */
 interface KeyValueStore {
     fun getLong(key: String, default: Long): Long
     fun putLong(key: String, value: Long)
     fun getStrings(key: String): Set<String>
     fun putStrings(key: String, value: Set<String>)
+
+    /** The stored keys that start with [prefix] (key names only; the values are not read). */
+    fun keys(prefix: String): Set<String>
+    fun remove(key: String)
 }
 
 /** SharedPreferences; the app's data-extraction rules keep it out of backups and device transfers. */
@@ -59,4 +63,6 @@ class PrefsKeyValueStore(private val prefs: SharedPreferences) : KeyValueStore {
     override fun putLong(key: String, value: Long) = prefs.edit { putLong(key, value) }
     override fun getStrings(key: String): Set<String> = prefs.getStringSet(key, emptySet())?.toSet() ?: emptySet()
     override fun putStrings(key: String, value: Set<String>) = prefs.edit { putStringSet(key, value.toSet()) }
+    override fun keys(prefix: String): Set<String> = prefs.all.keys.filterTo(HashSet()) { it.startsWith(prefix) }
+    override fun remove(key: String) = prefs.edit { remove(key) }
 }

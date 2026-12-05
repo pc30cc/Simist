@@ -38,6 +38,11 @@ import java.security.SecureRandom
 class GatewayPairing(
     context: Context,
     private val log: (String) -> Unit,
+    /**
+     * Unpair, once the peer is forgotten: remove what the pairing left outside the trust record (the command layer's
+     * epoch data, the SMS observer's cursor; CommandHost.forgetPairing, PRIVACY_DATA_MAP RG3/RG18). Main thread.
+     */
+    private val forgetPairingData: () -> Unit,
     /** Close the current link session (the companion is disconnected; a forgotten peer is refused afterwards). */
     private val closeSession: () -> Unit,
 ) {
@@ -161,6 +166,7 @@ class GatewayPairing(
             PairingAction.FORGET_PEER -> {
                 keyring.unpair()
                 if (peerStored) storePeer(null)
+                forgetPairingData()
             }
             PairingAction.CLOSE_SESSION -> closeSession()
             PairingAction.PERSIST_PEER -> {

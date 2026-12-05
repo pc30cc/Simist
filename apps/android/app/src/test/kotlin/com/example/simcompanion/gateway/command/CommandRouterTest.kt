@@ -830,6 +830,105 @@ class CommandRouterTest {
         assertFalse(e2 == epochs.current("other-key"))
     }
 
+    // ---- pairing boundary, epoch data (PRIVACY_DATA_MAP RG18, RG3) ----
+
+    @Test fun aNewPairingsFirstAuthorizedSessionStartsSmsEventsFromNow() {
+        ready()
+        assertEquals("a new epoch: the boundary comes before the subscription's poll", listOf("boundary", "subscribe"), data.order)
+        // The same pairing again: a reconnect ...
+        router.onLinkState(LinkState.RECONNECTING)
+        ready()
+        assertEquals(1, data.boundaries)
+        // ... and a restarted process (a new router over the same store): missed rows are still reported there.
+        val data2 = FakeData()
+        val restarted = CommandRouter(calls, registry, missed, sms, ussd, journal, access, data2, { auth },
+            AuthorizationEpochs(store, { bytes(16) }, cmdLog), SimRefs(store, bytes), CallRefs(bytes), EventSequence(store),
+            { clock.elapsed }, { clock.wall }, scheduler, cmdLog)
+        restarted.attach({ it() }) { _, _ -> true }
+        restarted.onLinkState(LinkState.NEGOTIATING)
+        restarted.onLinkState(LinkState.READY)
+        restarted.onReady(1, 66_560, true)
+        assertEquals(listOf("subscribe"), data2.order)
+        // A new pairing (a PAIRING session confirmed, also of the same iPhone), and a pairing of another iPhone.
+        router.onLinkState(LinkState.RECONNECTING)
+        router.onPairingConfirmed()
+        ready()
+        assertEquals(2, data.boundaries)
+        router.onLinkState(LinkState.RECONNECTING)
+        auth = PairingAuthorization.Authorized("peer-key-hash-2")
+        ready()
+        assertEquals(3, data.boundaries)
+        // No pairing (unpaired): nothing runs, no boundary from the router (Unpair moves the cursor itself).
+        router.onLinkState(LinkState.RECONNECTING)
+        auth = PairingAuthorization.None
+        ready()
+        assertEquals(3, data.boundaries)
+    }
+
+    @Test fun aRowPolledForAnEarlierSessionIsNotSentInALaterOne() {
+        ready()
+        val earlier = data.sink!!
+        router.onLinkState(LinkState.RECONNECTING)
+        router.onPairingConfirmed()
+        ready()
+        earlier.onSms(sms(40)) // read by a poll of the earlier subscription, posted after the new session began
+        assertTrue(out.none { it.hasSmsEvent() })
+        data.sink!!.onSms(sms(41))
+        assertEquals(listOf(41L), out.filter { it.hasSmsEvent() }.map { it.smsEvent.message.id })
+    }
+
+    @Test fun unpairRemovesTheEpochWithItsSimRefsAndEventSequences() {
+        ready()
+        simRef()
+        data.sink!!.onSms(sms(10))
+        val epoch = epochs.id()!!
+        assertTrue(store.strings.containsKey(SimRefs.keyFor(epoch)))
+        assertTrue(store.longs.containsKey(EventSequence.keyFor(epoch)))
+        // Unpair (GatewayPairing FORGET_PEER: the pin goes, then CommandHost.forgetPairing revokes).
+        auth = PairingAuthorization.None
+        epochs.revoke()
+        assertEquals(null, epochs.id())
+        assertFalse(store.strings.containsKey(AuthorizationEpochs.KEY))
+        assertTrue("no pairing-linked key is left", (store.strings.keys + store.longs.keys).none { it.startsWith("cmd_") })
+        assertTrue(cmdLog.all.contains("EPOCH_REVOKED removed=2"))
+        // A command of the closing session runs nothing and writes nothing back.
+        out.clear()
+        router.onEnvelope(cmd { it.setStatusRequest(StatusRequest.getDefaultInstance()) })
+        assertTrue(out.isEmpty())
+        assertTrue((store.strings.keys + store.longs.keys).none { it.startsWith("cmd_") })
+        // A later pairing starts from nothing: a new epoch, new SIM references, the event sequence from 1.
+        router.onLinkState(LinkState.RECONNECTING)
+        router.onPairingConfirmed()
+        auth = PairingAuthorization.Authorized("peer-key-hash-1")
+        out.clear()
+        ready()
+        assertFalse(epochs.id() == epoch)
+        data.sink!!.onSms(sms(11))
+        assertEquals(1L, out.last { it.hasSmsEvent() }.smsEvent.eventSeq)
+        router.onEnvelope(smsSend(op(50)))
+        assertEquals(1, smsSent.size)
+    }
+
+    @Test fun aNewEpochRemovesWhatEarlierEpochsLeftAndAReconnectKeepsItsOwn() {
+        // Left by a build before this rule, or by a write that raced an Unpair.
+        val old = "00".repeat(16)
+        store.strings[SimRefs.keyFor(old)] = setOf("1:abcd")
+        store.longs[EventSequence.keyFor(old)] = 7
+        ready()
+        val epoch = epochs.id()!!
+        assertEquals(setOf(SimRefs.keyFor(epoch)), store.strings.keys.filter { it.startsWith(SimRefs.KEY_PREFIX) }.toSet())
+        assertFalse(store.longs.containsKey(EventSequence.keyFor(old)))
+        val ref = simRef()
+        data.sink!!.onSms(sms(12))
+        router.onLinkState(LinkState.RECONNECTING)
+        out.clear()
+        ready()
+        assertEquals(epoch, epochs.id())
+        assertEquals("the same pairing keeps its SIM references", ref, simRef())
+        data.sink!!.onSms(sms(13))
+        assertEquals("and its event sequence", 2L, out.last { it.hasSmsEvent() }.smsEvent.eventSeq)
+    }
+
     // ---- privacy ----
 
     @Test fun noNumberTextOrDigitReachesTheLogs() {
@@ -933,7 +1032,11 @@ class CommandRouterTest {
         override fun callLogIds() = callLog.map { it.providerId }
         override fun contacts() = contacts
         override fun ussdConsent() = consent
-        override fun subscribe(sink: GatewayData.Sink) { this.sink = sink }
+        var boundaries = 0
+        /** The order of pairing boundaries and subscriptions. */
+        val order = ArrayList<String>()
+        override fun smsEventsFromNow() { boundaries++; order += "boundary" }
+        override fun subscribe(sink: GatewayData.Sink) { this.sink = sink; order += "subscribe" }
         override fun unsubscribe() { sink = null }
     }
 }
