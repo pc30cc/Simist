@@ -143,7 +143,12 @@ final class LinkSessionModel {
             pairing = makePairing()
             if pairing == nil {
                 trustUnreadable = true
-                note("LK1 stored pairing not readable now (protected data unavailable?): waiting for it; nothing deleted")
+                if UIApplication.shared.isProtectedDataAvailable {
+                    // Not the before-first-unlock case: no protectedDataDidBecomeAvailable is expected to fix it.
+                    note("LK1 stored pairing unreadable with protected data available: not started; nothing deleted")
+                } else {
+                    note("LK1 stored pairing not readable before the first unlock (protected data unavailable): waiting for it; nothing deleted")
+                }
             }
         }
         phone.onLog = { [weak self] l in self?.note("LK1 \(l)") }

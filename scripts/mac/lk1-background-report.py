@@ -13,12 +13,22 @@ start). For each state it reports:
     (a relaunch by iOS or a person);
   - events: per trigger, the gateway's "SYNTH sent" line, the iPhone's "SYNTH recv" line (state, authenticated, app
     place), whether the notification was posted and whether the owner saw it, and the delay send -> receive.
-The delay compares the gateway's and the iPhone's log clocks (both network time; expect tens of ms of skew): it is an
-observation, not a measurement of the radio. A trigger is matched to the first gateway send after it and the first
-iPhone receipt after that send, both before the next trigger or the end of the state.
+Clock basis: the raw delay is the iPhone's syslog time of "SYNTH recv" minus the gateway's logcat time of "SYNTH sent":
+two different device clocks (both on network time), so it includes their skew. B0 (the app on screen) is the per-run
+baseline: each event's delay is also given minus the median B0 delay ("baseline-corrected"), which removes most of the
+skew; both values stay observations, not measurements of the radio. A trigger is matched to the first gateway send
+after it and the first iPhone receipt after that send, both before the next trigger or the end of the state.
+
+B10 (gateway restart): the gateway's "start: after boot" time, its first authenticated READY, whether that READY came
+before the first trigger reached the gateway (so the trigger's activity launch cannot have started the session), and
+the time from sys.boot_completed=1 (the gateway's clock, recorded by the run script) to that READY.
+
+States are named as the run names them; B7 is a process ended from a debug button (TN3115's crash row), never a system
+memory termination ("ended by the system (memory)" stays NOT RUN unless it happens on its own).
 
 Checks (exit 1 if any fails): no unauthenticated session; every received event came over an authenticated session;
-no event received twice. Whether events arrive in a state is reported, not asserted: that is what the run observes.
+no event received twice (key: the iPhone's session number and the event's gw_session_ms, unique per send in a
+session). Whether events arrive in a state is reported, not asserted: that is what the run observes.
 Prints JSON. Never prints record bytes, keys or identifiers (the logs carry none).
 """
 import json
@@ -48,7 +58,12 @@ PROCESS = re.compile(r"^LK1 process start: app=(\w+) protected_data=(\w+)")
 BOOT = re.compile(r"^start: after boot(.*)$")
 GW_CENTRAL = re.compile(r"^central (connected|disconnected)")
 SENT = re.compile(r"^(?:LK1 )?SYNTH sent seq=(\d+) t=(\d+)")
-RECV = re.compile(r"^LK1 SYNTH recv seq=(\d+) state=(\w+) authenticated=(\w+) app=([\w-]+)")
+RECV = re.compile(r"^LK1 SYNTH recv seq=(\d+) state=(\w+) authenticated=(\w+) app=([\w-]+)(?: gw_session_ms=(\d+))?")
+BOOT_DONE = re.compile(r"^(B\d+) gateway sys\.boot_completed=1 gateway_clock=(\d\d):(\d\d):(\d\d)")
+BASELINE = "B0"
+GATEWAY_RESTART = "B10"
+CLOCK_BASIS = ("raw delay = iPhone syslog time of 'SYNTH recv' - gateway logcat time of 'SYNTH sent' (two device clocks, "
+               "network time); baseline-corrected = raw - median raw delay of B0 (app on screen)")
 NOTIFIED = re.compile(r"^LK1 SYNTH notification (posted seq=(\d+) ok=(\w+)|not posted seq=(\d+): (.*))$")
 REFUSED = re.compile(r"^(?:LK1 )?SYNTH (refused|stopped|not sent)(.*)$")
 
@@ -150,25 +165,58 @@ def events(state_id, t0, t1, act, gw, io):
     return out, refusals
 
 
+def median(xs):
+    xs = sorted(xs)
+    if not xs:
+        return None
+    n = len(xs)
+    return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2
+
+
+def duplicates(io):
+    """Receipts keyed by (the iPhone's current session number, gw_session_ms): a key seen twice is a duplicate."""
+    session, seen, dup = None, set(), 0
+    for _, x in io:
+        if m := READY.match(x):
+            session = int(m.group(2))
+        elif (m := RECV.match(x)) and m.group(5) is not None:
+            key = (session, int(m.group(5)))
+            dup += key in seen
+            seen.add(key)
+    return dup
+
+
+def gateway_restart(sid, t0, t1, act, gw):
+    boot = next(((secs(*m.groups()[1:]), t) for t, x in act if (m := BOOT_DONE.match(x)) and m.group(1) == sid), None)
+    starts = [t for t, x in gw if t0 - 600 <= t < t1 and BOOT.match(x)]
+    readies = [t for t, x in gw if t0 - 600 <= t < t1 and (m := READY.match(x)) and m.group(1) == "authenticated"]
+    synth = [t for t, x in gw if t0 <= t < t1 and (SENT.match(x) or REFUSED.match(x))]
+    first_ready = next((t for t in readies if not starts or t >= starts[0]), None)
+    out = {"after_boot_start_gateway_clock": starts[0] if starts else None,
+           "first_authenticated_ready_gateway_clock": first_ready,
+           "ready_before_first_trigger": (first_ready is not None and (not synth or first_ready < synth[0])),
+           "boot_completed_to_ready_s": None}
+    if boot and first_ready is not None:
+        out["boot_completed_to_ready_s"] = round(first_ready - boot[0], 1)
+    return out
+
+
 def report(log_dir, stamp):
     d = Path(log_dir)
     io = read(d / f"lt1-ios-{stamp}.log", IOS)
     gw = read(d / f"lt1-android-{stamp}.log", AND)
     act = read(d / f"lk1-bg-{stamp}.log", ACT)
-    result = {"stamp": stamp, "states": [], "checks": {}}
+    result = {"stamp": stamp, "clock_basis": CLOCK_BASIS, "baseline_delay_ms": None, "states": [], "checks": {}}
     unauth = 0
     unauth_events = 0
-    dup = 0
+    rows = []
     for sid, title, t0, t1 in states(act):
         p_io = phone(within(io, t0, t1))
         p_gw = phone(within(gw, t0, t1))
         ev, refusals = events(sid, t0, t1, act, gw, io)
         unauth += p_io["unauthenticated_lines"] + p_gw["unauthenticated_lines"]
         unauth_events += sum(1 for e in ev if e.get("received") and not e.get("authenticated"))
-        seqs = [m.group(1) for t, x in io if t0 <= t < t1 and (m := RECV.match(x))]
-        recv_count = len(seqs)
-        dup += max(0, recv_count - sum(1 for e in ev if e.get("received")))
-        result["states"].append({
+        row = {
             "state": sid, "title": title,
             "iphone": {"ble": p_io["ble"], "down_states": p_io["down"], "authenticated_ready": p_io["ready_authenticated"],
                        "new_sessions_epochs": p_io["sessions"], "handshakes": p_io["modes"], "app": p_io["app"],
@@ -178,7 +226,20 @@ def report(log_dir, stamp):
                         "boot_starts": p_gw["boot_starts"], "synthetic_refusals": refusals},
             "events": ev,
             "events_received": sum(1 for e in ev if e["received"]), "events_sent": sum(1 for e in ev if e["sent"]),
-        })
+        }
+        if sid == GATEWAY_RESTART:
+            row["gateway_restart"] = gateway_restart(sid, t0, t1, act, gw)
+        rows.append(row)
+    base = median([e["delay_send_to_receive_ms"] for r in rows if r["state"] == BASELINE
+                   for e in r["events"] if "delay_send_to_receive_ms" in e])
+    result["baseline_delay_ms"] = base
+    for r in rows:
+        for e in r["events"]:
+            if "delay_send_to_receive_ms" in e:
+                e["delay_raw_ms"] = e.pop("delay_send_to_receive_ms")
+                e["delay_baseline_corrected_ms"] = None if base is None else round(e["delay_raw_ms"] - base)
+    result["states"] = rows
+    dup = duplicates(io)
     result["checks"] = {"no_unauthenticated_session": unauth == 0,
                         "events_only_over_authenticated_sessions": unauth_events == 0,
                         "no_event_received_twice": dup == 0}
@@ -187,33 +248,56 @@ def report(log_dir, stamp):
 
 # ---------------------------------------------------------------- self test (synthetic log lines only)
 
+def _write(d, ios, gw, act):
+    p = Path(d)
+    (p / "lt1-ios-T.log").write_text(ios)
+    (p / "lt1-android-T.log").write_text(gw)
+    (p / "lk1-bg-T.log").write_text(act)
+    return report(d, "T")
+
+
 def _self_test():
-    ios = """\
-Dec  5 10:00:00.100 SimCompanion(SimCompanion)[101] <Notice>: LK1 process start: app=front protected_data=yes
-Dec  5 10:00:01.000 SimCompanion(SimCompanion)[101] <Notice>: LK1 BLE SCANNING
-Dec  5 10:00:02.000 SimCompanion(SimCompanion)[101] <Notice>: LK1 Noise RECONNECT as initiator
-Dec  5 10:00:02.500 SimCompanion(SimCompanion)[101] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=1
-Dec  5 10:00:10.000 SimCompanion(SimCompanion)[101] <Notice>: LK1 app background state=READY
-Dec  5 10:01:10.400 SimCompanion(SimCompanion)[101] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=background gw_session_ms=70000
-Dec  5 10:01:10.410 SimCompanion(SimCompanion)[101] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
-Dec  5 10:06:25.300 SimCompanion(SimCompanion)[101] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=385000
-Dec  5 10:06:25.320 SimCompanion(SimCompanion)[101] <Notice>: LK1 SYNTH notification not posted seq=1: authorization=denied
-Dec  5 10:10:00.000 SimCompanion(SimCompanion)[101] <Notice>: LK1 state RECONNECTING
-Dec  5 10:12:00.000 SimCompanion(SimCompanion)[101] <Notice>: LK1 BLE CONNECTING (RSSI -60 dBm)
-Dec  5 10:12:01.000 SimCompanion(SimCompanion)[101] <Notice>: LK1 Noise RECONNECT as initiator
-Dec  5 10:12:01.500 SimCompanion(SimCompanion)[101] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=2
-"""
-    gw = """\
-12-05 10:00:02.600 I/SCLinkTest( 900): LK1 READY v1.1 send_limit=66560 B authenticated session=1
-12-05 10:01:10.300 I/SCLinkTest( 900): SYNTH sent seq=1 t=123456 session_ms=70000
-12-05 10:06:25.100 I/SCLinkTest( 900): SYNTH sent seq=1 t=438256 session_ms=385000
-12-05 10:10:00.000 I/SCLinkTest( 900): central disconnected
-12-05 10:10:20.000 I/SCLinkTest( 900): LK1 no Pong within 10000 ms: link quality dropped
-12-05 10:11:10.000 I/SCLinkTest( 900): SYNTH refused: no authenticated READY session
-12-05 10:12:01.600 I/SCLinkTest( 900): LK1 READY v1.1 send_limit=66560 B authenticated session=2
-"""
+    I = "Dec  5 {} SimCompanion(SimCompanion)[101] <Notice>: {}"
+    G = "12-05 {} I/SCLinkTest( 900): {}"
+    ios = "\n".join(I.format(t, x) for t, x in [
+        ("10:00:00.100", "LK1 process start: app=front protected_data=yes"),
+        ("10:00:01.000", "LK1 BLE SCANNING"),
+        ("10:00:02.000", "LK1 Noise RECONNECT as initiator"),
+        ("10:00:02.500", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
+        ("10:00:30.150", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=28000"),
+        ("10:00:30.160", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("10:00:50.000", "LK1 app background state=READY"),
+        ("10:01:10.400", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=background gw_session_ms=68000"),
+        ("10:01:10.410", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("10:06:25.300", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=383000"),
+        ("10:06:25.320", "LK1 SYNTH notification not posted seq=1: authorization=denied"),
+        ("10:10:00.000", "LK1 state RECONNECTING"),
+        ("10:12:00.000", "LK1 BLE CONNECTING (RSSI -60 dBm)"),
+        ("10:12:01.000", "LK1 Noise RECONNECT as initiator"),
+        ("10:12:01.500", "LK1 READY v1.1 send_limit=66560 B authenticated session=2"),
+        ("10:21:00.000", "LK1 Noise RECONNECT as initiator"),
+        ("10:21:00.500", "LK1 READY v1.1 send_limit=66560 B authenticated session=3"),
+        ("10:22:10.250", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=70000"),
+    ]) + "\n"
+    gw = "\n".join(G.format(t, x) for t, x in [
+        ("10:00:02.600", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
+        ("10:00:30.100", "SYNTH sent seq=1 t=100 session_ms=28000"),
+        ("10:01:10.300", "SYNTH sent seq=1 t=123456 session_ms=68000"),
+        ("10:06:25.100", "SYNTH sent seq=1 t=438256 session_ms=383000"),
+        ("10:10:00.000", "central disconnected"),
+        ("10:10:20.000", "LK1 no Pong within 10000 ms: link quality dropped"),
+        ("10:11:10.000", "SYNTH refused: no authenticated READY session"),
+        ("10:12:01.600", "LK1 READY v1.1 send_limit=66560 B authenticated session=2"),
+        ("10:20:40.000", "start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service"),
+        ("10:21:00.600", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
+        ("10:22:10.100", "SYNTH sent seq=1 t=70000 session_ms=70000"),
+    ]) + "\n"
     act = """\
-10:00:05.000 B1 start iPhone app in the background, screen on
+10:00:05.000 B0 start baseline: iPhone app open on screen
+10:00:30.000 B0 trigger after 60 s silence rc=0
+10:00:45.000 B0 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+10:00:48.000 B0 end
+10:00:49.000 B1 start iPhone app in the background, screen on
 10:01:10.000 B1 trigger after 60 s silence rc=0
 10:01:25.000 B1 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
 10:02:00.000 B1 end
@@ -221,43 +305,64 @@ Dec  5 10:12:01.500 SimCompanion(SimCompanion)[101] <Notice>: LK1 READY v1.1 sen
 10:06:25.000 B2 trigger after 60 s silence rc=0
 10:06:40.000 B2 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
 10:07:00.000 B2 end
-10:09:00.000 B3 start gateway out of range, then back
+10:09:00.000 B3 start gateway carried out of range, then back
 10:11:10.000 B3 trigger after 60 s silence rc=0
 10:11:25.000 B3 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
 10:13:00.000 B3 end
+10:20:00.000 B10 start gateway restart
+10:20:00.100 B10 gateway adb reboot
+10:20:35.000 B10 gateway sys.boot_completed=1 gateway_clock=10:20:30
+10:22:10.000 B10 trigger after 60 s silence rc=0
+10:22:25.000 B10 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+10:23:00.000 B10 end
 """
     with tempfile.TemporaryDirectory() as d:
-        p = Path(d)
-        (p / "lt1-ios-T.log").write_text(ios)
-        (p / "lt1-android-T.log").write_text(gw)
-        (p / "lk1-bg-T.log").write_text(act)
-        r = report(d, "T")
+        r = _write(d, ios, gw, act)
     s = {x["state"]: x for x in r["states"]}
-    assert list(s) == ["B1", "B2", "B3"], list(s)
+    assert list(s) == ["B0", "B1", "B2", "B3", "B10"], list(s)
+    assert r["baseline_delay_ms"] == 50 and "two device clocks" in r["clock_basis"], r["baseline_delay_ms"]
+    e0 = s["B0"]["events"][0]
+    assert e0["app"] == "front" and e0["delay_raw_ms"] == 50 and e0["delay_baseline_corrected_ms"] == 0, e0
     e1 = s["B1"]["events"][0]
     assert e1["sent"] and e1["received"] and e1["app"] == "background" and e1["notification"] == "posted", e1
-    assert e1["delay_send_to_receive_ms"] == 100 and e1["owner_saw_notification"] == "y", e1
+    assert e1["delay_raw_ms"] == 100 and e1["delay_baseline_corrected_ms"] == 50 and e1["owner_saw_notification"] == "y", e1
     e2 = s["B2"]["events"][0]
     assert e2["app"] == "locked-protected-data" and e2["notification"] == "not posted: authorization=denied", e2
-    assert e2["delay_send_to_receive_ms"] == 200, e2
+    assert e2["delay_raw_ms"] == 200 and e2["delay_baseline_corrected_ms"] == 150, e2
     e3 = s["B3"]["events"][0]
     assert not e3["sent"] and not e3["received"], e3
     assert s["B3"]["gateway"]["synthetic_refusals"] == ["SYNTH refused: no authenticated READY session"]
     assert s["B3"]["gateway"]["probe_misses"] == 1 and s["B3"]["gateway"]["central"] == ["disconnected"]
     assert s["B3"]["iphone"]["new_sessions_epochs"] == [2] and s["B3"]["iphone"]["handshakes"] == ["RECONNECT"]
-    assert s["B1"]["iphone"]["app"] == ["background"]
+    g = s["B10"]["gateway_restart"]
+    assert g["after_boot_start_gateway_clock"] is not None and g["ready_before_first_trigger"] is True, g
+    assert g["boot_completed_to_ready_s"] == 30.6, g
+    assert s["B10"]["events"][0]["received"], s["B10"]["events"]
     assert all(r["checks"].values()), r["checks"]
-    # A received event over an unauthenticated session, and an unauthenticated READY, fail the checks.
+    # The same gw_session_ms twice in one iPhone session is a duplicate (seq is always 1, so seq cannot tell).
+    dup_ios = ios + I.format("10:22:11.000", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=70000") + "\n"
     with tempfile.TemporaryDirectory() as d:
-        p = Path(d)
-        (p / "lt1-ios-T.log").write_text(ios.replace("authenticated=true app=background", "authenticated=false app=background")
-                                         .replace("B authenticated session=2", "B UNAUTHENTICATED session=2"))
-        (p / "lt1-android-T.log").write_text(gw)
-        (p / "lk1-bg-T.log").write_text(act)
-        bad = report(d, "T")
-    assert not bad["checks"]["events_only_over_authenticated_sessions"]
-    assert not bad["checks"]["no_unauthenticated_session"]
-    print("self-test: OK (3 states, 3 triggers, synthetic lines only)")
+        r = _write(d, dup_ios, gw, act)
+    assert not r["checks"]["no_event_received_twice"], r["checks"]
+    # The same gw_session_ms in a new session (B10's 70000 vs none before) is not a duplicate: checked above.
+    # A READY that comes only after the trigger reached the gateway fails the B10 ordering.
+    late_gw = gw.replace("10:21:00.600 I/SCLinkTest( 900): LK1 READY", "10:22:10.200 I/SCLinkTest( 900): LK1 READY")
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, late_gw, act)
+    assert {x["state"]: x for x in r["states"]}["B10"]["gateway_restart"]["ready_before_first_trigger"] is False
+    # An event over an unauthenticated session, and an unauthenticated READY, fail the checks.
+    bad_ios = (ios.replace("authenticated=true app=background", "authenticated=false app=background")
+               .replace("B authenticated session=2", "B UNAUTHENTICATED session=2"))
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, bad_ios, gw, act)
+    assert not r["checks"]["events_only_over_authenticated_sessions"]
+    assert not r["checks"]["no_unauthenticated_session"]
+    # Without a baseline the corrected delays are null, the raw ones stay.
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, gw, act.replace(" B0 ", " B9 "))
+    assert r["baseline_delay_ms"] is None
+    assert all(e.get("delay_baseline_corrected_ms") is None for x in r["states"] for e in x["events"] if e.get("received"))
+    print("self-test: OK (B0 baseline, B1-B3, B10 boot ordering, duplicate key, unauthenticated cases; synthetic lines only)")
 
 
 def main():
