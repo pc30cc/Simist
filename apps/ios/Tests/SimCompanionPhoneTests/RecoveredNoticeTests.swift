@@ -1278,6 +1278,35 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(marks.mark == SmsNoticeMark(syncedThrough: 320, floorMs: t0))
     }
 
+    @Test func aDeletedRowAtTheMarkIsAskedOncePerSession() {
+        // Every SMS older than the window, paired (mark 300); the row at the mark is then deleted on the Android phone.
+        // After a relaunch its one-id request comes back empty, so no row is seen: it is asked again in the next session,
+        // once per session, never more. "Load older" still starts above the mark.
+        let old = (UInt64(1)...300).map { sms($0, read: true, at: t0 - 200 * day + $0 * 60_000) }
+        let gateway = FakeGateway(windowInQuery: true)
+        gateway.add(old)
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks, now: t0)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        let deleted = FakeGateway(windowInQuery: true)
+        deleted.add(Array(old.dropLast()))
+        let relaunch = AppRun(marks: marks, now: t0 + day)
+        for session in 1...3 {
+            relaunch.connect()
+            #expect(relaunch.runSync(deleted).isEmpty)
+            let alone = relaunch.sent.filter { $0.syncRequest.fetchIds.map { [$0.first, $0.last] } == [[300, 300]] }
+            #expect(alone.count == session)
+            relaunch.disconnect()
+        }
+        #expect(relaunch.store.messages.isEmpty)
+        relaunch.connect()
+        #expect(relaunch.runSync(deleted).isEmpty)
+        let tap = relaunch.tapLoadOlder(deleted)
+        #expect(tap.requests.map { $0.fetchIds.map { [$0.first, $0.last] } } == [[[251, 300]]])
+        #expect(relaunch.store.messages.keys.sorted() == Array(251...299))
+    }
+
     @Test func anEarlierRequestsEmptyAnswerIsNotTakenForTheArmedOnes() throws {
         // The fixed gateway, 3 000 SMS older than the window, paired. In the next session a windowed request R1 is sent
         // before any SMS inside the window was seen (not armed) and read by the gateway before a new SMS arrives; the new
