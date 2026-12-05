@@ -190,12 +190,12 @@ condition is compiled in (`BuildConfig.DEBUG`, `#if DEBUG`), and no release buil
 phones yet. `lk1-auth-gate-run.sh` checks the debug rules on the phones (EV-B02-AUTHGATE-1, cases U1–U4);
 the iPhone without any stored record is not in it (removing its Keychain data needs an uninstall).
 
-What else goes on the iPhone (app data, not the record; host-tested where named, not checked on a device): Unpair,
-and a new pairing when it is committed, delete what the app held about the earlier pairing's phone (its messages,
-contacts and call log, the SMS notice mark, this iPhone's unlisted sends, the command client's operations, recent
-messages and missed calls) and remove the app's delivered and pending message and missed-call notifications
-(PRIVACY_DATA_MAP RC2, RC3). Calls already in the Phone app's Recents, copies on other devices and the iPhone's own
-key pair stay.
+What else goes on the iPhone (app data, not the record; host-tested where named, not checked on a device): Unpair, and a
+new pairing when it is committed, delete what the app held about the earlier pairing's phone (its messages, contacts and
+call log, the SMS notice mark, this iPhone's unlisted sends, the command client's operations, recent messages, missed
+calls, sync cursors and last device status) and remove the app's delivered and pending message and missed-call
+notifications (PRIVACY_DATA_MAP RC2, RC3). Calls already in the Phone app's Recents, copies on other devices and the
+iPhone's own key pair stay.
 
 Reading the record (DECISIONS D19 item 4, since 6c7285f): neither app keeps the private key in memory between
 handshakes. At start each reads the record once for its public parts and erases it; for each handshake the keyring
