@@ -23,6 +23,7 @@ import com.example.simcompanion.gateway.telephony.journal.OperationJournal
 import com.example.simcompanion.gateway.telephony.journal.OperationKey
 import com.example.simcompanion.gateway.telephony.journal.OperationKind
 import com.example.simcompanion.gateway.telephony.journal.OperationState
+import com.example.simcompanion.gateway.telephony.sms.SmsBox
 import com.example.simcompanion.gateway.telephony.sms.SmsMessage
 import com.example.simcompanion.gateway.telephony.sms.SmsSendCommand
 import com.example.simcompanion.gateway.telephony.sms.SmsSendExecutor
@@ -640,7 +641,13 @@ class CommandRouter(
 
     // ---- SMS and dataset events ----
 
+    /**
+     * `sms_event` RECEIVED for a new inbox row only (PRIVACY_DATA_MAP RG10). Sent, outbox, draft, failed and queued rows,
+     * the gateway's own sends among them, are no received message: they reach the iPhone with the cursor sync, and the
+     * observer's cursor still moves past them.
+     */
     private fun onNewSms(m: SmsMessage) {
+        if (m.box != SmsBox.INBOX) return
         if (!active) return
         val epoch = authorizedEpoch() ?: return
         // The sequence moves even if the send fails: the companion then sees a gap and syncs (MESSAGES.md §5.3).

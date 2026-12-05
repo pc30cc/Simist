@@ -830,7 +830,7 @@ class CommandRouterTest {
         assertFalse(e2 == epochs.current("other-key"))
     }
 
-    // ---- pairing boundary, epoch data (PRIVACY_DATA_MAP RG18, RG3) ----
+    // ---- pairing boundary, epoch data, SMS boxes (PRIVACY_DATA_MAP RG18, RG3, RG10) ----
 
     @Test fun aNewPairingsFirstAuthorizedSessionStartsSmsEventsFromNow() {
         ready()
@@ -863,6 +863,18 @@ class CommandRouterTest {
         auth = PairingAuthorization.None
         ready()
         assertEquals(3, data.boundaries)
+    }
+
+    @Test fun onlyInboxRowsAreReceivedEvents() {
+        ready()
+        for ((i, box) in listOf(SmsBox.SENT, SmsBox.OUTBOX, SmsBox.DRAFT, SmsBox.FAILED, SmsBox.QUEUED, SmsBox.OTHER).withIndex()) {
+            data.sink!!.onSms(sms(20L + i).copy(box = box))
+        }
+        assertTrue("the gateway's own sends and other boxes are no received message", out.none { it.hasSmsEvent() })
+        data.sink!!.onSms(sms(30))
+        val ev = out.filter { it.hasSmsEvent() }.map { it.smsEvent }
+        assertEquals(listOf(30L), ev.map { it.message.id })
+        assertEquals("skipped rows take no sequence number (no gap)", listOf(1L), ev.map { it.eventSeq })
     }
 
     @Test fun aRowPolledForAnEarlierSessionIsNotSentInALaterOne() {
