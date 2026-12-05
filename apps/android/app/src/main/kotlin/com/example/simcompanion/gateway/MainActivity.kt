@@ -58,7 +58,9 @@ class MainActivity : ComponentActivity() {
          * up pairing run the LK1 session without authentication (lk1-reconnect-run.sh). Without it, it starts none. It
          * also lets a paired gateway run the LT1 echo test (no `sc_link_mode`), which never authenticates; without it a
          * paired gateway refuses that test (LinkTestController.startRefusal). A paired gateway's session authenticates
-         * with or without it.
+         * with or without it. Each `sc_link_test` launch sets the opt-in anew; it stays in the process until the next
+         * one or until the process ends. A recreation of the activity (a configuration change, a restore after process
+         * death) applies neither the opt-in nor the start again.
          */
         const val EXTRA_LINK_UNAUTHENTICATED = "sc_link_unauthenticated"
 
@@ -109,9 +111,15 @@ class MainActivity : ComponentActivity() {
         permissionsGranted = controller?.hasPermissions() == true
         val autoStart = controller != null &&
             (intent.getBooleanExtra(EXTRA_LINK_TEST, false) || intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false))
+        // A recreation (a configuration change, or a restore after process death) gets the launch intent again, with
+        // saved state: it must not set the opt-in or start a test again (the echo test on a paired debug gateway with
+        // nobody asking; verifier finding on EV-B04-BG-2 F8). A link-test launch acts once: here or in onNewIntent.
+        val freshLaunch = savedInstanceState == null
         if (controller != null) applyNoiseFixture(controller, intent)
-        if (controller != null) applyLinkExtras(controller, intent)
-        if (autoStart && permissionsGranted && intent.getBooleanExtra(EXTRA_LINK_TEST, false)) LinkTestService.start(this, modeOf(intent))
+        if (controller != null && freshLaunch) applyLinkExtras(controller, intent)
+        if (freshLaunch && autoStart && permissionsGranted && intent.getBooleanExtra(EXTRA_LINK_TEST, false)) {
+            LinkTestService.start(this, modeOf(intent))
+        }
         if (controller != null) applyPairingExtras(controller, intent)
         if (controller != null) applySyntheticEvents(controller, intent)
 
@@ -197,7 +205,10 @@ class MainActivity : ComponentActivity() {
         p.begin()
     }
 
-    /** A link-test launch says whether a gateway without a pairing may run the session without authentication. */
+    /**
+     * A link-test launch says whether a debug gateway may run a test without authentication (a session without a
+     * pairing, the echo test with one). Only at a fresh launch or in onNewIntent, never at a recreation (onCreate).
+     */
     private fun applyLinkExtras(controller: LinkTestController, intent: Intent) {
         if (!intent.getBooleanExtra(EXTRA_LINK_TEST, false)) return
         controller.allowUnauthenticated = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_LINK_UNAUTHENTICATED, false)

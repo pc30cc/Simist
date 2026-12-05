@@ -143,7 +143,8 @@ class LinkTestController private constructor(private val context: Context) {
      * the LK1 session without authentication when the gateway has neither a pairing nor fixture keys. Without it such a
      * gateway starts no session until a pairing is begun; a release build never runs a session without authentication.
      * The same opt-in lets a paired gateway run the LT1 echo test, which never authenticates ([startRefusal]); the
-     * screen's buttons never set it, and every `sc_link_test` launch sets it again.
+     * screen's buttons never set it, and every `sc_link_test` launch sets it again (a recreation of the activity does
+     * not: MainActivity).
      */
     @Volatile
     var allowUnauthenticated = false
