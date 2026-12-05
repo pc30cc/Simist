@@ -313,6 +313,7 @@ class SmsProviderTest {
         val got = ArrayList<Long>()
         arrive(Synthetic.NUMBER_A, "history 1", 1)
         val o = observer(store, got)
+        o.poll() // a paired session
         o.onNew = null
         o.rebase() // Unpair, the provider readable
         arrive(Synthetic.NUMBER_A, "history while unpaired 1", 1)
