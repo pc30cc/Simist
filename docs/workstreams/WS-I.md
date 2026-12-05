@@ -105,6 +105,8 @@ the end are shown from the operation; no interactive menus; the code and the ans
 > not used (`includesCallsInRecents = false`). **Logs:** `LK1 PHONE …`, `LK1 CALLKIT …`, `LK1 NOTIFY …` carry kinds,
 > states, reasons and counts only.
 
+**Applied by the coordinator** to `docs/PRIVACY_DATA_MAP.md` (as of 06ab9e8; rows C8–C10, C14, C16, C18) where the code matches; corrected there, because the code differs: Recents is on by default (`callsInPhoneRecents`), notification titles can be contact names, contacts are held, and notifications and Recents outlive Unpair (RC1, RC2, RC13).
+
 ## 3. Commands and results (all on this container; real outputs)
 
 | # | Command | Tree | Result |
@@ -481,6 +483,8 @@ Not run: the full `scripts/mutation-smoke.sh` (its other suites need Gradle and 
 > number, text or name. Excluded from backups; file protection complete until first user authentication; deleted on
 > unpair, at a new pairing, on the SMS sync's `CURSOR_INVALID`, and by delete and reinstall (container). Never logged
 > (the log lines carry counts).
+
+**Applied by the coordinator** to `docs/PRIVACY_DATA_MAP.md` (as of 06ab9e8) as row C7; the code matches. Noted there: not deleted when only the gateway unpairs (RC14), and the backup flag is set just after the atomic write (RC16).
 
 ### 8.7 Review of 59928f2 (2026-12-05): findings and what was done
 Seven findings (two blockers on one cause, one major, four minor), each checked against the code first.
