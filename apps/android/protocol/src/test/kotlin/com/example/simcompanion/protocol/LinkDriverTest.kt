@@ -164,11 +164,6 @@ class LinkDriverTest {
         var connectAsked = false
         /** The start delays of the companion's connects issued with one (LinkPort.openConnection(startDelayMs)). */
         val startDelays = mutableListOf<Long>()
-        /**
-         * The port does not report the connects it issues (LinkDriver.onConnectStarted): the refresh window then counts
-         * from the driver's ask only.
-         */
-        var connectStartsUnreported = false
         /** When each connect reached the gateway (the gateway's clock), whether it then failed or not. */
         val connectTimes = mutableListOf<Long>()
         /** The current connect: a delayed start of a connect cancelled or re-issued since does nothing. */
@@ -238,11 +233,11 @@ class LinkDriverTest {
         /**
          * A pending connect. A start delay is timed by the Bluetooth stack, not by the iPhone's process: here by the
          * gateway's clock, which runs while the iPhone's is frozen. Reported to the driver as the iPhone's port does
-         * (onConnectStarted), unless [connectStartsUnreported] (a port that does not report it).
+         * (onConnectStarted).
          */
         private fun pendConnect(startDelayMs: Long) {
             connectPending = true
-            if (!connectStartsUnreported) companion.onConnectStarted(startDelayMs)
+            companion.onConnectStarted(startDelayMs)
             val token = ++connectToken
             if (connectsWait) return
             if (startDelayMs > 0) {

@@ -185,9 +185,6 @@ private final class World {
     var connectAsked = false
     /// The start delays of the companion's connects issued with one (`LinkPort.openConnection(startDelayMs:)`).
     var startDelays: [Int64] = []
-    /// The port does not report the connects it issues (`LinkDriver.connectStarted`): the refresh window then counts from
-    /// the driver's ask only.
-    var connectStartsUnreported = false
     /// Connects that reached the gateway, whether they then failed or not, and when (the gateway's clock).
     var connects = 0
     var connectTimes: [Int64] = []
@@ -259,10 +256,10 @@ private final class World {
 
     /// A pending connect. A start delay is timed by the Bluetooth stack, not by the iPhone's process: here by the
     /// gateway's clock, which runs while the iPhone's is frozen. Reported to the driver as the iPhone's port does
-    /// (`connectStarted`), unless `connectStartsUnreported` (a port that does not report it).
+    /// (`connectStarted`).
     private func pendConnect(_ startDelayMs: Int64) {
         connectPending = true
-        if !connectStartsUnreported { companion.connectStarted(startDelayMs: startDelayMs) }
+        companion.connectStarted(startDelayMs: startDelayMs)
         connectToken += 1
         let token = connectToken
         if connectsWait { return }
