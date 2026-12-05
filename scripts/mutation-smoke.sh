@@ -248,7 +248,7 @@ MUTATIONS=(
   # recent calls ...
   "KS1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|else data.smsAfter(last, size + 1, minDateMs = minDate)|else data.smsAfter(last, size + 1, minDateMs = 0).filter { it.dateMillis >= minDate }|app_suite"
   "KS2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|else data.callLogAfter(last, size + 1, minDateMs = minDate)|else data.callLogAfter(last, size + 1, minDateMs = 0).filter { it.dateMillis >= minDate }|app_suite"
-  "KS3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.callLogNewest(size, minDateMs = minDate)|data.callLogNewest(size, minDateMs = 0).filter { it.dateMillis >= minDate }|app_suite"
+  "KS3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.callLogNewest(size, minDateMs = minDate, maxId = top)|data.callLogNewest(size, minDateMs = 0, maxId = top).filter { it.dateMillis >= minDate }|app_suite"
   # ... the window ignored ...
   "KS4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val minDate = if (r.minTimestampMs < 0) Long.MAX_VALUE else r.minTimestampMs|val minDate = 0L|app_suite"
   # ... an explicit fetch windowed, or a fetched range not cut to itself (ids sent twice across a gap) ...
@@ -260,9 +260,21 @@ MUTATIONS=(
   "KS9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|afterIdInWindow(id, minDateMs,|afterIdInWindow(id, 0,|reader_suite"
   "KS10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|afterIdInWindow(afterId, minDateMs,|afterIdInWindow(afterId, 0,|reader_suite"
   "KS11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.smsReader.after(afterId.coerceAtLeast(0), limit, minDateMs)|g.smsReader.after(afterId.coerceAtLeast(0), limit)|reader_suite"
-  "KS12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.callLog.since(0, limit, minDateMs)|g.callLog.since(0, limit)|reader_suite"
+  "KS12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.callLog.since(0, limit, minDateMs, upToId = maxId)|g.callLog.since(0, limit, upToId = maxId)|reader_suite"
   # ... or the call log's read after id 0 is the newest rows again (a fetch from id 1 reads the wrong rows).
   "KS13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|read(id.coerceAtLeast(0), newest = false,|read(id.coerceAtLeast(0), newest = true,|reader_suite"
+  # Recent calls (empty call-log cursor, spec 18): the cursor at the page's last row again, so old-dated rows written
+  # later are paged through as new calls (verifier finding); a page cut by the byte budget jumping past unsent calls;
+  # the highest id read after the page (a call written in between passed); an empty page moving the cursor ...
+  "KS14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|recent && top != null && pageTop != null && !more0 -> maxOf(pageTop, top)|recent && top != null && pageTop != null && !more0 -> pageTop|app_suite"
+  "KS15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|pageTop != null && !more0 -> maxOf|pageTop != null -> maxOf|app_suite"
+  "KS16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|-> maxOf(pageTop, top)|-> maxOf(pageTop, data.callLogMaxId() ?: top)|app_suite"
+  "KS17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|recent && top != null && pageTop != null && !more0 -> maxOf(pageTop, top)|recent && top != null && !more0 -> maxOf(pageTop ?: top, top)|app_suite"
+  # ... or the id bound / highest id lost in the builder, the reader or the glue.
+  "KS18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/common/ProviderSelection.kt|if (atMostId != null) { sql +=|if (false) { sql +=|reader_suite"
+  "KS19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|atMostId = upToId)|atMostId = null)|reader_suite"
+  "KS20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.callLog.since(0, limit, minDateMs, upToId = maxId)|g.callLog.since(0, limit, minDateMs)|reader_suite"
+  "KS21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|\${CallLog.Calls._ID} DESC\")|\${CallLog.Calls._ID} ASC\")|reader_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
