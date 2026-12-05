@@ -225,7 +225,7 @@ final class PhoneCenter {
     }
 
     /// Unpair, or a new pairing committed: everything this iPhone held about the Android phone's messages, contacts and
-    /// calls goes, the stored SMS notice mark too.
+    /// calls goes, the stored SMS notice mark too, and the command client's records (PRIVACY_DATA_MAP RC3).
     func clear() {
         store.clear()
         window = SyncWindow() // the earlier phone's SMS dates must not arm the new pairing's requests (WS-I §8.13)
@@ -233,6 +233,9 @@ final class PhoneCenter {
         ussdLines.removeAll()
         ussdOps.removeAll()
         ussdShown.removeAll()
+        // Its operations (destinations, texts, dialled numbers, digits, USSD codes and answers), their stored copies and
+        // debug bodies, recent messages and missed calls. Its change reaches `commandsChanged` at once.
+        commands.forgetPairing()
         version += 1
     }
 

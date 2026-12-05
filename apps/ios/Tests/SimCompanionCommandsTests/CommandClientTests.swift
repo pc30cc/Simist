@@ -402,6 +402,76 @@ struct CommandClientTests {
         #expect(w.client.operations[id]?.ussdEnded == .completed)
     }
 
+    @Test func forgetPairingDropsWhatTheClientHeldAboutTheEarlierPhone() throws {
+        // PRIVACY_DATA_MAP RC3: Unpair and a new pairing (`PhoneCenter.clear()`) wipe the client's records too.
+        let w = World()
+        let sms = try w.client.sendSms(simRef: simRef, to: numberA, body: "synthetic text").get()
+        let ussd = try w.client.ussd(simRef: simRef, code: "*100#").get()
+        var answer = SCv1_UssdResponse()
+        answer.operationID = ussd
+        answer.text = "synthetic balance"
+        w.client.receive(w.envelope { $0.ussdResponse = answer })
+        var ev = SCv1_SmsEvent()
+        ev.kind = .received
+        ev.eventSeq = 1
+        ev.message.id = 1
+        ev.message.address = numberA
+        ev.message.body = "synthetic"
+        w.client.receive(w.envelope { $0.smsEvent = ev })
+        var missed = SCv1_MissedCall()
+        missed.callRef = callRef
+        missed.number = numberA
+        w.client.receive(w.envelope { $0.missedCall = missed })
+        #expect(w.client.operations.count == 2 && w.client.order.count == 2 && w.store.saved.count == 2)
+        #expect(w.client.recentMessages.count == 1 && w.client.missedCalls.count == 1)
+        let changes = w.changes
+        w.client.forgetPairing()
+        #expect(w.client.operations.isEmpty && w.client.order.isEmpty && w.store.saved.isEmpty)
+        #expect(w.client.recentMessages.isEmpty && w.client.missedCalls.isEmpty)
+        #expect(w.changes > changes, "the model changed")
+        #if DEBUG
+        #expect(!w.client.debugResendSameOperation(sms), "its debug body is gone too")
+        #endif
+        // The client itself goes on: a new command is built, stored and sent.
+        let next = try w.client.sendSms(simRef: simRef, to: numberA, body: "synthetic text").get()
+        #expect(w.client.order == [next] && w.store.saved.map(\.id) == [next])
+    }
+
+    @Test func operationsAreBoundedAndOneInFlightIsNeverDropped() throws {
+        let w = World()
+        // The first one still waits for its delivery report (in flight within its final deadline).
+        let waiting = try w.client.sendSms(simRef: simRef, to: numberA, body: "synthetic text").get()
+        w.update(waiting, .sentReported, rev: 1)
+        // Then more settled ones (delivered) than the cap.
+        var settled: [Data] = []
+        for i in 0..<(CommandClient.maxOperations + 10) {
+            let id = try w.client.sendSms(simRef: simRef, to: numberA, body: "synthetic \(i)").get()
+            w.update(id, .deliveryReported, rev: 1)
+            settled.append(id)
+        }
+        #expect(w.client.operations.count == CommandClient.maxOperations)
+        #expect(w.client.operations[waiting] != nil, "in flight: never dropped")
+        // The oldest settled ones went first; the store and the order follow the client.
+        #expect(w.client.order == [waiting] + settled.suffix(CommandClient.maxOperations - 1))
+        #expect(w.store.saved.map(\.id) == w.client.order)
+        #if DEBUG
+        #expect(!w.client.debugResendSameOperation(settled[0]), "a dropped operation's debug body is gone")
+        #expect(w.client.debugResendSameOperation(settled[settled.count - 1]))
+        #endif
+        // Past its final deadline the waiting one is settled too: it goes first.
+        w.now += CommandDeadlines().smsFinalMs
+        let next = try w.client.sendSms(simRef: simRef, to: numberA, body: "synthetic last").get()
+        #expect(w.client.operations[waiting] == nil)
+        #expect(w.client.order.count == CommandClient.maxOperations && w.client.order.last == next)
+        // All in flight: none is dropped, whatever the cap (each settles by its final deadline).
+        let busy = World()
+        for i in 0..<(CommandClient.maxOperations + 5) {
+            _ = try busy.client.sendSms(simRef: simRef, to: numberA, body: "synthetic \(i)").get()
+        }
+        #expect(busy.client.operations.count == CommandClient.maxOperations + 5)
+        #expect(busy.store.saved.count == CommandClient.maxOperations + 5)
+    }
+
     @Test func olderDeviceStatusIsDropped() {
         let w = World()
         var s = SCv1_DeviceStatus()

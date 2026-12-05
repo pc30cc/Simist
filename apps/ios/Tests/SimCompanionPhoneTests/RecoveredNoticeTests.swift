@@ -207,11 +207,13 @@ private final class AppRun {
         return notices
     }
 
-    /// Unpair, or a new pairing committed (`PhoneCenter.clear()`): the store and the sync window start afresh. The
-    /// command client (one per process, in `LinkSessionModel`) keeps its cursors.
+    /// Unpair, or a new pairing committed (`PhoneCenter.clear()`): the store and the sync window start afresh, and the
+    /// command client (one per process, in `LinkSessionModel`) forgets its operations, recent messages and missed calls
+    /// (`forgetPairing`) but keeps its cursors.
     func clear() {
         store.clear()
         window = SyncWindow()
+        client.forgetPairing()
     }
 
     /// "Load older messages" tapped as `PhoneCenter.loadMore(.sms)` does it (the store's request; at the cursor sync's

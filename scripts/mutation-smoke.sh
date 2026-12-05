@@ -416,6 +416,20 @@ MUTATIONS=(
   "PI4|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let pairing = m.syncedThrough != nil ? min(m.floorMs, start) : start|let pairing: UInt64 = 0|swift_suite"
   # ... or the session's start is not renewed for a new session (a later session's backlog taken for live).
   "PI5|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|guard client.connected, noticeSession?.number != client.sessionNumber else { return }|guard client.connected, noticeSession == nil else { return }|swift_suite"
+  # Privacy RC3: the command client's records are capped (settled ones dropped first, never one in flight) and wiped at
+  # Unpair and a new pairing; fails if ...
+  # ... nothing is ever dropped (operations, texts and numbers grow for the life of the process) ...
+  "PI6|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|dropSettled(keeping: Self.maxOperations - 1) // room for this one||swift_suite"
+  # ... an operation still in flight is dropped (its delivery report or call result lost) ...
+  "PI7|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|return now >= op.finalDeadlineMs // past its final deadline|return true|swift_suite"
+  # ... the store keeps the copies of dropped operations ...
+  "PI8|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|            store.forget(id)||swift_suite"
+  # ... a dropped operation's debug body is kept ...
+  "PI9|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|            bodies[id] = nil||swift_suite"
+  # ... Unpair keeps the store's copies ...
+  "PI10|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        store.forgetAll()||swift_suite"
+  # ... or keeps the missed calls.
+  "PI11|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        missedCalls.removeAll()||swift_suite"
   # Gateway Bluetooth off/on (B4): adapter off leaves the advertising callback registered with the platform, so the
   # start at ON is refused (ADVERTISE_FAILED_ALREADY_STARTED) and the gateway stays dark until Stop/Start.
   "KB8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        runCatching { stopAdvertising() } // the platform may refuse once the adapter is no longer ON||link_suite"
