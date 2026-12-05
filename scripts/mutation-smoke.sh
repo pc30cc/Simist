@@ -476,6 +476,11 @@ MUTATIONS=(
   "PI23|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        deviceStatus = nil||swift_suite"
   # ... or a late sync answer of the earlier pairing sets its cursor again.
   "PI24|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        syncRequests = [:] // a late answer of the earlier pairing sets no cursor||swift_suite"
+  # Repair round after the merge (verifier findings on cac1b9f). RG18: a live SMS beyond the session's 3 doubtful notices
+  # that is dated before the pairing's floor (a gateway clock behind, near the pairing) is never notified ...
+  "PI25|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|case .doubtful where mark.syncedThrough != nil && msg.timestampMs < mark.floorMs:|case .doubtful where false:|swift_suite"
+  # ... or each such event replaces the session's summary with a count of one.
+  "PI26|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|count: (s.summary?.count ?? 0) + 1)|count: 1)|swift_suite"
   # Gateway Bluetooth off/on (B4): adapter off leaves the advertising callback registered with the platform, so the
   # start at ON is refused (ADVERTISE_FAILED_ALREADY_STARTED) and the gateway stays dark until Stop/Start.
   "KB8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        runCatching { stopAdvertising() } // the platform may refuse once the adapter is no longer ON||link_suite"

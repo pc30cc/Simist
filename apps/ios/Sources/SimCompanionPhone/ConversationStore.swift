@@ -14,7 +14,9 @@ public enum PhoneNotice: Equatable, Sendable {
     case message(id: UInt64, address: String, body: String)
     /// More received SMS recovered than get a notice each (`ConversationStore.maxRecoveredNotices` per session): how many
     /// others, one per session ([anchorID]: the lowest gateway id of the session's first recovery that had more). A later
-    /// recovery of the same session posts it again, same identifier, with the session's new total. No number, no text.
+    /// recovery of the same session posts it again, same identifier, with the session's new total. It also counts the
+    /// session's doubtful events beyond `maxDoubtfulEventNotices` that the recovery cannot take (dated before the
+    /// floor); the first such one names it when no recovery did before. No number, no text.
     case messageSummary(count: Int, anchorID: UInt64)
     /// An incoming call that ended unanswered (call ref; number empty unless presentation is ALLOWED).
     case missedCall(ref: Data, number: String)
@@ -169,7 +171,8 @@ public final class ConversationStore {
     /// becomes active, before it answers the iPhone's first request (sent at READY).
     public static let openingMaxMs: UInt64 = 15_000
     /// Event notices whose date and arrival disagree (`EventClass.doubtful`) posted in one session at most; later ones
-    /// are backlog, left to the recovery and its bound.
+    /// are backlog, left to the recovery and its bound, or, dated before the pairing's floor (which the recovery never
+    /// passes), counted in the session's one summary at once.
     public static let maxDoubtfulEventNotices = 3
     /// Rows one "Load older" tap asks for at most (`max_page_items`), fewer when the list is nearly full.
     public static let olderPageSize = 50
@@ -861,7 +864,7 @@ public final class ConversationStore {
         /// Received before the session, pushed at its start: listed, left to the recovery (`backlog`).
         case backlog
         /// Its date and its arrival disagree: notified at once while the session has posted fewer than
-        /// `maxDoubtfulEventNotices` such notices, else backlog.
+        /// `maxDoubtfulEventNotices` such notices, else backlog (or the session's summary: `eventNotice`).
         case doubtful
     }
 
@@ -889,7 +892,9 @@ public final class ConversationStore {
     /// The notice of a new, unread, received `sms_event` (RG18): live ones at once; doubtful ones at once within the
     /// session's `maxDoubtfulEventNotices`; backlog listed only (already done) and left to the recovery like a message
     /// whose event was lost (`backlog`): notified only if the gap fetch or the cursor sync brings it back above the
-    /// mark, unread, at or after the pairing's floor, and then within the session's recovery bound.
+    /// mark, unread, at or after the pairing's floor, and then within the session's recovery bound. A doubtful event
+    /// beyond the cap that is dated before the floor (after the opening: a live SMS dated by a gateway clock behind this
+    /// iPhone's, near the pairing) would never pass that floor: it is counted in the session's summary at once instead.
     private func eventNotice(_ msg: SCv1_SmsMessage, sessionKnown: Bool) -> [PhoneNotice] {
         guard sessionKnown, var s = noticeSession else { return noticeOnce(msg) } // no session known (store tests)
         switch eventClass(msg, session: s) {
@@ -902,10 +907,25 @@ public final class ConversationStore {
                 noticeSession = s
             }
             return out
+        case .doubtful where mark.syncedThrough != nil && msg.timestampMs < mark.floorMs:
+            return summarize(msg, session: s)
         case .doubtful, .backlog:
             backlog[msg.id] = msg.timestampMs
             return []
         }
+    }
+
+    /// [msg] counted in the session's one summary (`PhoneNotice.messageSummary`: the recovery's, same anchor, posted
+    /// again with the new count), unless it was notified before. Only for an event the recovery cannot take (dated
+    /// before the floor): a page that brings it later finds it held and not backlog, and a later process finds it older
+    /// than the floor, so it is never notified again.
+    private func summarize(_ msg: SCv1_SmsMessage, session: NoticeSession) -> [PhoneNotice] {
+        guard !mark.wasNotified(msg.id, timestampMs: msg.timestampMs) else { return [] }
+        var s = session
+        let summary = (anchorID: s.summary?.anchorID ?? msg.id, count: (s.summary?.count ?? 0) + 1)
+        s.summary = summary
+        noticeSession = s
+        return [.messageSummary(count: summary.count, anchorID: summary.anchorID)]
     }
 
     /// The earliest gateway timestamp of an `sms_event` dated live in the session the store first saw at [start]

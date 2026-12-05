@@ -2507,6 +2507,75 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
         #expect(marks.mark?.syncedThrough == 61)
     }
 
+    @Test func liveSmsBeyondTheDoubtfulCapInThePairingSessionAreCountedNotLost() {
+        // The gateway's clock 10 minutes behind this iPhone's. A new pairing's first full sync has answered (the opening
+        // is over); five SMS then arrive, one a minute, each event delivered, each dated before the session began and
+        // before the pairing's floor: doubtful. The first `maxDoubtfulEventNotices` are notified at once; the recovery's
+        // floor would never take the other two, so they are counted in the session's summary at once (posted again with
+        // the new count under one identifier). Nothing is notified again: not by the sync, a pull to refresh, the next
+        // session or a relaunch.
+        let t0 = base + 30 * day
+        let gateway = FakeGateway(windowInQuery: true)
+        gateway.add((UInt64(1)...5).map { sms($0, at: t0 - day + $0 * 60_000) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks, now: t0)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        let behind: UInt64 = 10 * 60_000
+        var atOnce: [PhoneNotice] = []
+        for (i, id) in (UInt64(6)...10).enumerated() {
+            run.clock.now = t0 + UInt64(i + 1) * 60_000
+            let m = sms(id, from: senderB, at: run.clock.now - behind)
+            gateway.add([m])
+            atOnce += run.event(m)
+        }
+        #expect(atOnce == [notice(6, from: senderB), notice(7, from: senderB), notice(8, from: senderB),
+                           .messageSummary(count: 1, anchorID: 9), .messageSummary(count: 2, anchorID: 9)])
+        #expect(Set(atOnce.map(\.identifier)).count == ConversationStore.maxDoubtfulEventNotices + 1)
+        var later = run.runSync(gateway)
+        _ = run.client.requestSync(.sms) // pull to refresh
+        if let r = run.sent.last { later += run.deliver(gateway.answer(r)) }
+        run.disconnect()
+        run.clock.now = t0 + 3_600_000
+        run.connect()
+        later += run.runSync(gateway)
+        let relaunch = AppRun(marks: marks, now: t0 + 2 * 3_600_000)
+        relaunch.connect()
+        later += relaunch.runSync(gateway)
+        #expect(later.isEmpty)
+        #expect(marks.mark?.syncedThrough == 10)
+    }
+
+    @Test func liveSmsBeyondTheDoubtfulCapShortlyAfterThePairingAreCountedNotLost() {
+        // The same clock lag in the pairing's second session, 3 minutes after it (a short link drop), its opening over:
+        // the two events beyond the cap are dated before the floor too. Far from the pairing they would be dated after
+        // it and left to the recovery (`eventsDatedBeforeTheSessionAfterItsOpeningAreBounded`).
+        let t0 = base + 30 * day
+        let gateway = FakeGateway(windowInQuery: true)
+        gateway.add((UInt64(1)...5).map { sms($0, at: t0 - day + $0 * 60_000) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks, now: t0)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        run.disconnect()
+        run.clock.now = t0 + 3 * 60_000
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty) // the opening is over
+        var atOnce: [PhoneNotice] = []
+        for (i, id) in (UInt64(6)...10).enumerated() {
+            run.clock.now = t0 + UInt64(4 + i) * 60_000
+            let m = sms(id, from: senderB, at: run.clock.now - 10 * 60_000)
+            gateway.add([m])
+            atOnce += run.event(m)
+        }
+        #expect(atOnce == [notice(6, from: senderB), notice(7, from: senderB), notice(8, from: senderB),
+                           .messageSummary(count: 1, anchorID: 9), .messageSummary(count: 2, anchorID: 9)])
+        run.disconnect()
+        run.clock.now = t0 + 3_600_000
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+    }
+
     @Test func aBigBacklogGetsOneRecoveryBoundPerSession() {
         // MESSAGES.md §5.3: at most `maxRecoveredNotices` notices and one summary per session. 650 SMS (unread, after the
         // floor) arrive above mark 10 while the iPhone is away; at the next session (with or without their events first)
