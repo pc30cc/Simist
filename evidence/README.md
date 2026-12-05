@@ -91,7 +91,8 @@ Device records so far:
   locked, and after a gateway reboot (the gateway's BootReceiver started the session after the first unlock); the
   locked iPhone came back on its own after range loss, its Bluetooth off/on (Settings, Control Center) and a debug
   process end; FAIL/open: gateway Bluetooth off/on (B4), iPhone restart (the background connect stayed pending
-  about 38 s without completing until the owner opened the app; corrected in the record: the 10 s connect timeout
+  without completing, at least about 20 s and most likely about 38 s, until the owner opened the app; the 38 s is an
+  inference, see the record's third correction; corrected in the record: the 10 s connect timeout
   did not end it), force quit (needs the user), synthetic events in flight lost at a link drop (see the record's correction about real SMS); report exit 0. PARTIAL; not
   G2-LIFECYCLE evidence: synthetic, no SMS or call, not a battery run).
 

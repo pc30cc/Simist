@@ -85,8 +85,9 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
 - G2-LIFECYCLE input, 2026-12-05 (TR #173, `evidence/EV-B04-BG-1.json`; ADR-0009 on a8d9bec, synthetic events only,
   debug builds, USB power): **not a gate result**. Delivered on the locked iPhone after 60 s and 300 s of silence and
   after a gateway reboot; came back on its own after range loss, iPhone Bluetooth off/on and a debug process end; FAIL
-  or open: gateway Bluetooth off/on (B4, fix host-tested only), iPhone restart (background connect ended by a 10 s
-  timeout), force quit (needs the user), synthetic events in flight lost at a link drop (real SMS: cursor sync at the next session, host code only, no notification for a recovered message yet), no battery run, no real SMS or call
+  or open: gateway Bluetooth off/on (B4, fix host-tested only), iPhone restart (no READY before the owner opened the
+  app: the background connect stayed pending without completing, the CONNECTING timeout did not end it,
+  EV-B04-BG-1 corrections; why it did not complete is not known, follow-up host-tested only), force quit (needs the user), synthetic events in flight lost at a link drop (real SMS: cursor sync at the next session, host code only, no notification for a recovered message yet), no battery run, no real SMS or call
 - devices: the gateway phone has **no SIM**; there is no third handset / consenting remote line
 - G2-MEDIA: no supported production path for genuine bidirectional cellular media has been
   established (ADR-0006 rev 2); LAB-001 requires D04

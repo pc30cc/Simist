@@ -165,17 +165,21 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   (`BLE CONNECTING` 14:45:57.7). The driver's CONNECTING timer, armed on entry, fired at 14:46:17.4, about 9.7 s late
   (the log does not show what ran the app then): `CONNECTING -> RECONNECTING on timeout`, `attempt 1/6 in 434 ms`.
   That timeout cancelled nothing: no transport had been adopted, so nothing was closed, and the connect stayed
-  pending. The back-off's timer ran only when the owner opened the app (14:46:35.7); that attempt's transport
-  replaced the pending connect, about 38 s after it began, and READY followed 2 s later. The first connect never
-  completed meanwhile (the gateway logged no central). The gateway advertised without a restart from 14:45:56.969
-  to 14:46:26.937 (`android-bg.txt` lines 827–828), so for its first ~29 s the connect was pending against that same
-  advertisement: a new advertising address at a restart cannot explain that window, and the replace rule (b) below
+  pending. Most likely the back-off's timer ran only when the owner opened the app (14:46:35.7) and that attempt's
+  transport replaced the pending connect, about 38 s after it began; READY followed 2 s later. That is an inference:
+  the capture has no line for the attempt's scan (it lost all of this process's earlier lines too), so the attempt may
+  also have run on time (about 14:46:18.0), replaced the pending connect after about 20 s, and its fresh background
+  scan reported the gateway only when the app came to the front (EV-B04-BG-1, third correction). The first connect
+  was pending at least about 20 s and never completed meanwhile (the gateway logged no central). The gateway
+  advertised without a restart from 14:45:56.969 to 14:46:26.937 (`android-bg.txt` lines 827–828), so the connect
+  was pending against that same advertisement for its first ~29 s in the longer reading and all the time in the
+  shorter one: a new advertising address at a restart cannot explain that window, and the replace rule (b) below
   would not have triggered there. The connect issued, from a new scan, when the owner opened the app
   (`BLE CONNECTING` 14:46:35.722) reached the gateway about 0.26 s later (`central connected` 14:46:35.980). Why the
   first did not complete is **not confirmed** (iOS's scheduling of a background connect is a candidate).
-  **Corrected in review (rounds 1 and 2):** earlier texts said the timer ended the connect, that it fired while the
-  app was suspended, and that nothing could wake the app; the timer cancelled nothing, what ran the app at 14:46:17.4
-  is not known, and the pending connect could have woken the app had it completed. Consequence: the CONNECTING
+  **Corrected in review (rounds 1 to 3):** earlier texts said the timer ended the connect, that it fired while the
+  app was suspended, and that nothing could wake the app, and gave the 38 s as observed; the timer cancelled
+  nothing, what ran the app at 14:46:17.4 is not known, the 38 s is the more likely of two readings, and the pending connect could have woken the app had it completed. Consequence: the CONNECTING
   deadline did not end B9's connect, and (a) below alone would not have changed B9's outcome. Under B9's observed
   conditions this amendment helps only if (i) a pending connect completes when it has no deadline, (ii) the gateway's
   advertising address changes, so the scan kept next to the connect reports a new peripheral and wakes the app, or
@@ -234,10 +238,12 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   after link up is not the F5 signature. `scripts/mac/lk1-background-report.py` (merged from main after this
   amendment's branch began, with the earlier F5 cause and the connect timeouts as its F5 check) was changed right after the
   merge with main: `ready_before_restore_step` is the pass signal per occurrence (also false when the RESTORE step was
-  shown and no READY came), summarised as `iphone_restart_pass`, reported and not an exit-code check (whether iOS
+  shown and no sign of a session came before it; null, with `ready_before_restore_step_reason`, when the app came to
+  the front before the READY or when the iPhone's READY line is missing but the gateway's READY or an authenticated
+  event shows a session before the step), summarised as `iphone_restart_pass`, reported and not an exit-code check (whether iOS
   completes a background connect after a restart is an observation, like event arrival); `connect_timeouts` stays a
   diagnostic, with `link_up_before_it`; it also reports the pending-work lines of LINK.md 5.1 (`first_found`,
   `connects` with their start delay and outcome, `refreshes`, `first_link_up`). On the run 20261205-125741 logs its
   output on the earlier keys is unchanged.
-- **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KP1–KP16 / SP1–SP23
+- **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KP1–KP18 / SP1–SP26
   (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway's GATT transport).
