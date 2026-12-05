@@ -78,11 +78,24 @@ interface SessionCommands {
 /** Reads and live changes of the gateway's data, for pages and events (Android: the WS-T readers). */
 interface GatewayData {
     fun deviceStatus(): DeviceStatus?
-    /** SMS rows with id > [afterId], oldest first, at most [limit]. */
-    fun smsAfter(afterId: Long, limit: Int): List<SmsMessage>
+    /**
+     * SMS rows with id > [afterId] dated at or after [minDateMs] (0: no window), oldest first, at most [limit]. The
+     * window is part of the read, before the limit (MESSAGES.md §5.3): rows outside it never take a place in the result.
+     */
+    fun smsAfter(afterId: Long, limit: Int, minDateMs: Long): List<SmsMessage>
     fun smsIds(): List<Long>?
-    /** Call-log rows with id > [afterId], oldest first; [afterId] 0: the newest [limit] rows (recent calls). */
-    fun callLogAfter(afterId: Long, limit: Int): List<CallLogEntry>
+    /**
+     * Call-log rows with id > [afterId] dated at or after [minDateMs] (0: no window), oldest first, at most [limit]
+     * (also for [afterId] 0: from the first row). The window is part of the read, before the limit, as for SMS.
+     */
+    fun callLogAfter(afterId: Long, limit: Int, minDateMs: Long): List<CallLogEntry>
+    /**
+     * The newest [limit] call-log rows dated at or after [minDateMs], oldest first (recent calls); window as above. With
+     * [maxId] only rows with id ≤ it (null: no bound).
+     */
+    fun callLogNewest(limit: Int, minDateMs: Long, maxId: Long?): List<CallLogEntry>
+    /** The highest call-log id, whatever its date; 0 when the call log is empty, null when unreadable. */
+    fun callLogMaxId(): Long?
     fun callLogIds(): List<Long>?
     /** Contacts with at least one phone number. */
     fun contacts(): List<ContactRecord>
@@ -670,10 +683,18 @@ class CommandRouter(
         }
         val size = r.pageSize
         val fetch = r.fetchIdsList.map { it.first to it.last }
+        // The window (`min_timestamp_ms`, a uint64; 0 = none) is part of the provider read, before the page limit, so
+        // has_more and next_cursor count only rows inside it. next_cursor is the last row sent (SMS, call log after a
+        // cursor; recent calls below): it never passes an in-window row that was not sent, and a page with no row
+        // inside the window leaves the cursor where it was (a later request without a window still pages through the
+        // older rows from there). Rows outside the window with
+        // ids below a moved cursor are not sent again from that cursor; `fetch_ids` (exactly those ids, not windowed,
+        // MESSAGES.md §5.3) reads them, and for SMS also an empty cursor without a window.
+        val minDate = if (r.minTimestampMs < 0) Long.MAX_VALUE else r.minTimestampMs // past Long.MAX_VALUE: no row
         val ok = when (d) {
             SyncDataset.SYNC_DATASET_SMS -> {
-                val rows = if (fetch.isNotEmpty()) fetchRanges(fetch, size) { a, n -> data.smsAfter(a, n) }.filter { m -> fetch.any { m.providerId in it.first..it.second } }
-                else data.smsAfter(last, size + 1).filter { it.dateMillis >= r.minTimestampMs }
+                val rows = if (fetch.isNotEmpty()) fetchRanges(fetch, size, { it.providerId }) { a, n -> data.smsAfter(a, n, minDateMs = 0) }
+                else data.smsAfter(last, size + 1, minDateMs = minDate)
                 val (page, more) = fill(rows, size) { m -> WireMapping.sms(m, m.subscriptionId?.let { simRefs.refFor(epoch, it) }) }
                 val next = if (fetch.isNotEmpty()) last else page.lastOrNull()?.first?.providerId ?: last
                 sendOrLog(LinkFraming.Channel.CONTROL) {
@@ -682,14 +703,26 @@ class CommandRouter(
                 }.also { log.event(CommandEvent.SYNC, LogField.enum("dataset", d), LogField.num("count", page.size.toLong())) }
             }
             SyncDataset.SYNC_DATASET_CALL_LOG -> {
-                val rows = if (fetch.isNotEmpty()) fetchRanges(fetch, size) { a, n -> data.callLogAfter(a.coerceAtLeast(0), n) }
-                    .filter { c -> fetch.any { c.providerId in it.first..it.second } }
-                else if (last == 0L) data.callLogAfter(0, size) // recent calls: the newest page only (spec §18)
-                else data.callLogAfter(last, size + 1)
-                val filtered = rows.filter { it.dateMillis >= r.minTimestampMs }
-                val (page, more0) = fill(filtered, size) { c -> WireMapping.callLogEntry(c, c.subscriptionId?.let { simRefs.refFor(epoch, it) }) }
-                val more = more0 && !(last == 0L && fetch.isEmpty())
-                val next = if (fetch.isNotEmpty()) last else maxOf(last, page.maxOfOrNull { it.first.providerId } ?: last)
+                // Recent calls (spec §18): an empty cursor gets one page, the newest rows inside the window, read up to
+                // the highest id seen just before ([top]), so the page and the cursor below describe one moment.
+                val recent = last == 0L && fetch.isEmpty()
+                val top = if (recent) data.callLogMaxId() else null
+                val rows = if (fetch.isNotEmpty()) fetchRanges(fetch, size, { it.providerId }) { a, n -> data.callLogAfter(a, n, minDateMs = 0) }
+                else if (recent) data.callLogNewest(size, minDateMs = minDate, maxId = top)
+                else data.callLogAfter(last, size + 1, minDateMs = minDate)
+                val (page, more0) = fill(rows, size) { c -> WireMapping.callLogEntry(c, c.subscriptionId?.let { simRefs.refFor(epoch, it) }) }
+                val more = more0 && !recent
+                val pageTop = page.maxOfOrNull { it.first.providerId }
+                // A recent page sent whole moves the cursor to [top]: every row between its last row and top is outside
+                // the window (the page holds the newest rows inside it up to top), so the next sync brings the calls
+                // written after this read, not old-dated rows written later (e.g. a restored backup) paged as new ones.
+                // A page cut by the byte budget stops at its last row (calls inside the window after it were not sent);
+                // an empty page leaves the cursor where it was (§5.3).
+                val next = when {
+                    fetch.isNotEmpty() -> last
+                    recent && top != null && pageTop != null && !more0 -> maxOf(pageTop, top)
+                    else -> maxOf(last, pageTop ?: last)
+                }
                 sendOrLog {
                     it.setCorrelationId(e.messageId).setCallLogPage(CallLogPage.newBuilder().addAllEntries(page.map { p -> p.second })
                         .setNextCursor(ByteString.copyFrom(SyncCursor.encode(d.number, epoch, next))).setHasMore(more))
@@ -711,14 +744,18 @@ class CommandRouter(
         if (!ok) log.event(CommandEvent.SEND_FAILED, LogField.enum("dataset", d))
     }
 
-    /** Rows of each requested id range, at most [limit] + 1 in all (one more tells "has more"). */
-    private fun <T> fetchRanges(ranges: List<Pair<Long, Long>>, limit: Int, after: (Long, Int) -> List<T>): List<T> {
+    /**
+     * Rows of each requested id range, at most [limit] + 1 in all (one more tells "has more"). Each range is read on its
+     * own and cut to itself: across a gap in the ids a read also returns rows of the next range, which must neither be
+     * sent twice nor use up the page before the next range is read.
+     */
+    private fun <T> fetchRanges(ranges: List<Pair<Long, Long>>, limit: Int, id: (T) -> Long, after: (Long, Int) -> List<T>): List<T> {
         val out = ArrayList<T>()
         for ((first, last) in ranges) {
             val want = (limit + 1 - out.size).coerceAtLeast(0)
             if (want == 0) break
             val span = (last - first + 1).coerceAtMost(want.toLong()).toInt()
-            out += after(first - 1, span)
+            out += after(first - 1, span).filter { id(it) in first..last }
         }
         return out
     }

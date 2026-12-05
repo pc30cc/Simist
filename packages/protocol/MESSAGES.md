@@ -242,6 +242,13 @@ minor (a 1.0 sender never sets the fields).
 - **Paging.** `sync_request{dataset, cursor, page_size, min_timestamp_ms}` → one page of that dataset
   (`sms_page`, `call_log_page`, `contacts_page`), correlated. `next_cursor` is always set: with `has_more` the
   companion asks again with it; without, it stores it as the resume point for the next incremental sync.
+  The gateway applies `min_timestamp_ms` (SMS, call log) in its read before paging, so rows dated before it
+  neither take a place in a page nor count for `has_more`. For SMS, and for the call log after a cursor,
+  `next_cursor` never passes a row inside the window that was not sent (a page with none leaves the cursor
+  unchanged). Exception: a call-log request with an empty cursor is the gateway's "recent calls" read (spec
+  §18): one page of the newest rows inside the window, `has_more = false`; older calls inside the window are
+  not sent, and `next_cursor` is the call log's highest id at the read (the last row sent if the byte budget
+  cut the page; unchanged if the page is empty), so a sync from it brings only calls written after the read.
   Pages hold at most `max_page_items` and must fit `max_logical_payload_bytes`: the gateway stops filling a
   page before the byte budget (a page over 64 KiB is a fatal EV1 rejection, vector
   `rej-sms-page-over-payload-limit`). Pages are lower priority than call traffic.
@@ -249,7 +256,8 @@ minor (a 1.0 sender never sets the fields).
   gateway cannot honour (unknown, expired, history deleted, store reset) is answered with `ErrorReport{code:
   CURSOR_INVALID, recovery_action: RETRY_LATER}` correlated to the request; the companion then restarts with
   an empty cursor and reconciles (no silent gap).
-- **Explicit fetch.** `sync_request.fetch_ids` (no cursor) asks for exactly those ids.
+- **Explicit fetch.** `sync_request.fetch_ids` (no cursor) asks for exactly those ids (`min_timestamp_ms` does
+  not apply).
 - **Reconciliation** (2tell `sync.ids`, redesigned): `reconcile_request{dataset, window, held}` lists the ids
   the companion holds inside a window; `reconcile_result` (correlated, same window) lists `removed` (delete
   locally) and `missing` (fetch with `fetch_ids`). Large id sets are split into several windows by the

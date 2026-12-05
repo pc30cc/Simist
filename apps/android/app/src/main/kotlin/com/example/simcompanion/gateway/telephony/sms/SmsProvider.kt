@@ -12,6 +12,7 @@ import androidx.core.net.toUri
 import com.example.simcompanion.gateway.telephony.common.AccessStatus
 import com.example.simcompanion.gateway.telephony.common.KeyValueStore
 import com.example.simcompanion.gateway.telephony.common.LogField
+import com.example.simcompanion.gateway.telephony.common.ProviderSelection
 import com.example.simcompanion.gateway.telephony.common.Refusal
 import com.example.simcompanion.gateway.telephony.common.TelEvent
 import com.example.simcompanion.gateway.telephony.common.TelephonyLog
@@ -65,8 +66,14 @@ class SmsProviderReader(private val resolver: ContentResolver, private val log: 
         return query("_id > ?", arrayOf(since.toString()), "_id ASC", cap)
     }
 
-    /** Messages with id > [id], oldest first, at most [cap]. */
-    fun after(id: Long, cap: Int): List<SmsMessage> = query("_id > ?", arrayOf(id.toString()), "_id ASC", cap)
+    /**
+     * Messages with id > [id], oldest first, at most [cap]; with [minDateMs] > 0 only those dated at or after it. The
+     * window is part of the provider query, before the limit, so rows outside it never take a place in the result.
+     */
+    fun after(id: Long, cap: Int, minDateMs: Long = 0): List<SmsMessage> {
+        val s = ProviderSelection.afterIdInWindow(id, minDateMs, "_id", "date")
+        return query(s.sql, s.argsOrNull(), "_id ASC", cap)
+    }
 
     /** Ids of unread incoming messages, newest first; null when the provider cannot be read. */
     fun unreadIds(cap: Int = 3000): List<Long>? = ids("read = 0 AND type = ${Telephony.Sms.MESSAGE_TYPE_INBOX}", null,

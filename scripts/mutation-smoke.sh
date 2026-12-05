@@ -41,6 +41,14 @@ link_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*GattServerTransportAdapterPowerTest*' >/dev/null 2>&1 )
 }
+# The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`), also `:app`: BLOCKED
+# without the Android SDK like app_suite.
+reader_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*SmsProviderTest*' --tests '*CallLogReaderTest*' --tests '*ProviderSelectionTest*' \
+      --tests '*AndroidGatewayDataTest*' >/dev/null 2>&1 )
+}
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 
 # id | file | exact text | replacement | suite
@@ -273,12 +281,44 @@ MUTATIONS=(
   "KB19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        startAfterAlreadyStarted = afterAlreadyStarted|        if (afterAlreadyStarted) startAfterAlreadyStarted = true|link_suite"
   # ... or before the service of the server opened at ON is registered.
   "KB20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|advertisingWanted && serviceReady && central == null|advertisingWanted && central == null|link_suite"
+  # Gateway sync window (min_timestamp_ms, MESSAGES.md 5.3): the window applied after the page limit again (the
+  # defect: an empty or short final page while rows inside the window remain), for SMS, call log after a cursor and
+  # recent calls ...
+  "KS1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|else data.smsAfter(last, size + 1, minDateMs = minDate)|else data.smsAfter(last, size + 1, minDateMs = 0).filter { it.dateMillis >= minDate }|app_suite"
+  "KS2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|else data.callLogAfter(last, size + 1, minDateMs = minDate)|else data.callLogAfter(last, size + 1, minDateMs = 0).filter { it.dateMillis >= minDate }|app_suite"
+  "KS3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.callLogNewest(size, minDateMs = minDate, maxId = top)|data.callLogNewest(size, minDateMs = 0, maxId = top).filter { it.dateMillis >= minDate }|app_suite"
+  # ... the window ignored ...
+  "KS4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val minDate = if (r.minTimestampMs < 0) Long.MAX_VALUE else r.minTimestampMs|val minDate = 0L|app_suite"
+  # ... an explicit fetch windowed, or a fetched range not cut to itself (ids sent twice across a gap) ...
+  "KS5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.smsAfter(a, n, minDateMs = 0)|data.smsAfter(a, n, minDateMs = minDate)|app_suite"
+  "KS6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.callLogAfter(a, n, minDateMs = 0)|data.callLogAfter(a, n, minDateMs = minDate)|app_suite"
+  "KS7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|out += after(first - 1, span).filter { id(it) in first..last }|out += after(first - 1, span)|app_suite"
+  # ... the window dropped from the provider queries, from one reader, or from the glue to the readers ...
+  "KS8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/common/ProviderSelection.kt|if (minDateMs > 0) { sql +=|if (false) { sql +=|reader_suite"
+  "KS9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|afterIdInWindow(id, minDateMs,|afterIdInWindow(id, 0,|reader_suite"
+  "KS10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|afterIdInWindow(afterId, minDateMs,|afterIdInWindow(afterId, 0,|reader_suite"
+  "KS11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.smsReader.after(afterId.coerceAtLeast(0), limit, minDateMs)|g.smsReader.after(afterId.coerceAtLeast(0), limit)|reader_suite"
+  "KS12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.callLog.since(0, limit, minDateMs, upToId = maxId)|g.callLog.since(0, limit, upToId = maxId)|reader_suite"
+  # ... or the call log's read after id 0 is the newest rows again (a fetch from id 1 reads the wrong rows).
+  "KS13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|read(id.coerceAtLeast(0), newest = false,|read(id.coerceAtLeast(0), newest = true,|reader_suite"
+  # Recent calls (empty call-log cursor, spec 18): the cursor at the page's last row again, so old-dated rows written
+  # later are paged through as new calls (verifier finding); a page cut by the byte budget jumping past unsent calls;
+  # the highest id read after the page (a call written in between passed); an empty page moving the cursor ...
+  "KS14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|recent && top != null && pageTop != null && !more0 -> maxOf(pageTop, top)|recent && top != null && pageTop != null && !more0 -> pageTop|app_suite"
+  "KS15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|pageTop != null && !more0 -> maxOf|pageTop != null -> maxOf|app_suite"
+  "KS16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|-> maxOf(pageTop, top)|-> maxOf(pageTop, data.callLogMaxId() ?: top)|app_suite"
+  "KS17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|recent && top != null && pageTop != null && !more0 -> maxOf(pageTop, top)|recent && top != null && !more0 -> maxOf(pageTop ?: top, top)|app_suite"
+  # ... or the id bound / highest id lost in the builder, the reader or the glue.
+  "KS18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/common/ProviderSelection.kt|if (atMostId != null) { sql +=|if (false) { sql +=|reader_suite"
+  "KS19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|atMostId = upToId)|atMostId = null)|reader_suite"
+  "KS20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.callLog.since(0, limit, minDateMs, upToId = maxId)|g.callLog.since(0, limit, minDateMs)|reader_suite"
+  "KS21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|\${CallLog.Calls._ID} DESC\")|\${CallLog.Calls._ID} ASC\")|reader_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check app_suite media_suite link_suite; do
-  if [[ ($s == app_suite || $s == media_suite || $s == link_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check app_suite media_suite link_suite reader_suite; do
+  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -298,7 +338,7 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite) && -z "$SDK" ]]; then
+  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite) && -z "$SDK" ]]; then
     git -C "$WT" checkout -q -- "$file"
     say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")
