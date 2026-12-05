@@ -172,6 +172,14 @@ class LinkTestController private constructor(private val context: Context) {
     /** Errors found before the controller runs (permissions, service start refused). */
     fun reportError(reason: String) = fail(reason)
 
+    /** How a start of [mode] would authenticate now: the choice [start] makes (the service's notification names it). */
+    fun authFor(mode: Mode): Auth = when {
+        mode != Mode.SESSION -> Auth.NONE
+        noiseKeyring != null -> Auth.NOISE_FIXTURE_KEYS
+        pairing != null -> Auth.NOISE_PAIRED_KEYS
+        else -> Auth.NONE
+    }
+
     /** Starts [mode]; false when nothing was started (no permissions, or a session that could not authenticate). */
     fun start(mode: Mode = Mode.ECHO): Boolean {
         if (thread != null) return true
