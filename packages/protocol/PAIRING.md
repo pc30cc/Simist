@@ -174,7 +174,14 @@ When it is written: the static key pair when the app sets up its pairing state a
 readable record; the peer key only when the PAIRING session reached READY (key confirmation on both
 sides, PENDING_LOCAL_CONSENT → PAIRED, actions `ERASE_ATTEMPT` then `PERSIST_PEER`; ADR-0007 revision 2).
 No person's tap and no debug switch stores a peer. Unpair forgets the peer (in memory and stored) and
-closes the session. An attempt that ends before READY (cancel, expiry, too many failures, a refused
+closes the session. On the gateway, Unpair also removes what the pairing left outside the record
+(PRIVACY_DATA_MAP RG3, RG18; host-tested only, not checked on a device): the command layer's authorization
+epoch, with the SHA-256 of the former iPhone's key, and every epoch's SIM references and event sequence
+(SharedPreferences `commands`); and it moves the SMS observer's cursor to the newest SMS, so SMS received while
+no pairing exists are never sent to a later pairing as live events (MESSAGES.md §5.3). A new pairing's first authorized session moves that cursor again
+and removes any other epoch's data; a reconnect of the same pairing keeps both. A record found unreadable at start
+(REPAIR_REQUIRED, `CLEAR_TRUST`) does not run the Unpair step; the next pairing's first authorized session does
+that work. An attempt that ends before READY (cancel, expiry, too many failures, a refused
 message 3) stores nothing; a session that ran on a pin that was never stored is closed and the pin
 forgotten. On the gateway, closing means the link driver's `closeSession()` (LINK.md section 5.1):
 Close(SHUTDOWN) to the iPhone and the session keys discarded at once, not only a request to the radio

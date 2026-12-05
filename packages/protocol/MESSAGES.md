@@ -263,8 +263,18 @@ minor (a 1.0 sender never sets the fields).
   locally) and `missing` (fetch with `fetch_ids`). Large id sets are split into several windows by the
   companion. Deleting a companion cache never deletes on the gateway (spec §12).
 - **Events.** `sms_event` (RECEIVED, CHANGED, REMOVED) and `dataset_changed` carry `event_seq`, one
-  increasing sequence per gateway and pairing (persisted). A gap (`event_seq != last + 1`) or a restart makes
-  the companion sync from its cursor; duplicates (`event_seq <= last`) are dropped.
+  increasing sequence per gateway and pairing (persisted; removed at Unpair, so a new pairing starts again at 1). A gap
+  (`event_seq != last + 1`) or a restart makes the companion sync from its cursor; duplicates (`event_seq <= last`)
+  are dropped.
+- **Gateway behaviour: which SMS rows become events** (gateway, PRIVACY_DATA_MAP RG10 and RG18; no wire change;
+  host-tested only, not checked on a device). `sms_event` RECEIVED is sent only for a new inbox row (`box` INBOX).
+  Sent, outbox, draft, failed, queued and other rows (the gateway's own sends among them) are never sent as events,
+  take no `event_seq`, and reach the companion with the cursor sync. The gateway reports each provider row once, in id
+  order. Within one pairing, rows that arrive while no authorized session runs (out of range, link drop, restart) are
+  sent as events when the next session becomes active. Unpair, and a new pairing's first authorized session, make
+  every SMS on the phone at that moment history: no event is ever sent for it (the pairing's sync lists it). When the
+  gateway cannot read its SMS store at that moment (permission missing, provider error), it sends no event until a
+  read works, and that read starts at the newest row.
 - **Companion behaviour: a message whose event was lost** (iPhone; no wire change; host-tested only). A lost
   `sms_event` is not re-sent; the message comes back with a later page, and the iPhone notifies it then, once: a page
   message that is new to the iPhone (not held, not notified from its event: same id and timestamp), in the inbox,

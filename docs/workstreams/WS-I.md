@@ -840,3 +840,14 @@ a skewed message that the search takes for history is listed only by the cursor 
 phone whose SMS are all inside the window (the tap is offered at "nothing older"); (8) the Android phone's clock 2 min
 behind, pair, drop the link, one SMS within the minute after the pairing: no notice, and listed once the link is back
 (in its first session, also on a gateway not rebuilt since 6c3e2c2).
+
+### 8.15 Gateway side of the SMS notices (ws-d/privacy-gw, 2026-12-05)
+
+No iPhone change. The gateway's events changed under the rules of §8.1 (PRIVACY_DATA_MAP RG10, RG18; MESSAGES.md §5.3;
+host-tested only, not checked on a device): since 04f3aa5 `sms_event` RECEIVED is sent for inbox rows only (sent, outbox,
+draft, failed and queued rows, among them this iPhone's own sends, come only with the cursor sync, which §8.1 already
+keeps silent), and since ca2859a Unpair and a new pairing's first authorized session make every SMS then on the Android
+phone history: none of it comes as an event, so the first full sync's history is never an event notice, also when the
+gateway was unpaired for a long time. Within one pairing the gateway still sends the rows that arrived while no
+session ran as events at the next session (case (2) of §8.5). Suggested device case (5) of §8.5 (unpair and pair again
+→ no notices for the history) now also covers SMS received on the gateway while it was unpaired.
