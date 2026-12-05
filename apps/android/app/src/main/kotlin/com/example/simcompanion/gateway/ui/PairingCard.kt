@@ -13,16 +13,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -45,11 +49,12 @@ import kotlinx.coroutines.delay
 
 /**
  * The gateway's pairing (ADR-0007 rev 2, development UI): start a pairing, show the QR while the window is open, show
- * that the check is running once an iPhone used it, unpair. No code to compare: the pairing is stored when the secure
- * session finished key confirmation. States are text, never colour only. The QR's
- * accessibility label never contains its text (bootstrap material). While the QR is shown the window is FLAG_SECURE
- * (no screenshot, screen recording or non-secure display shows it: it holds the pairing PSK) unless [secureQr] is false,
- * which only a debug build's QA intent extra sets (MainActivity.EXTRA_PAIRING_ALLOW_SCREENSHOT).
+ * that the check is running once an iPhone used it, unpair (only after the person confirms it, [UnpairConfirmation]).
+ * No code to compare: the pairing is stored when the secure session finished key confirmation. States are text, never
+ * colour only. The QR's accessibility label never contains its text (bootstrap material). While the QR is shown the
+ * window is FLAG_SECURE (no screenshot, screen recording or non-secure display shows it: it holds the pairing PSK)
+ * unless [secureQr] is false, which only a debug build's QA intent extra sets
+ * (MainActivity.EXTRA_PAIRING_ALLOW_SCREENSHOT).
  */
 @Composable
 fun PairingCard(
@@ -79,10 +84,65 @@ fun PairingCard(
                     }
                     OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.pairing_cancel)) }
                 }
-                PairingState.PAIRED -> OutlinedButton(onClick = onUnpair) { Text(stringResource(R.string.pairing_unpair)) }
+                PairingState.PAIRED -> UnpairButton(onUnpair)
                 else -> Button(onClick = onPair, enabled = enabled) { Text(stringResource(R.string.pairing_start)) }
             }
         }
+    }
+}
+
+/**
+ * The unpair confirmation's state. Unpair forgets the iPhone at once (the iPhone stays PAIRED and refuses a new QR, so
+ * to pair again it must be unpaired too, which clears this phone's data held on it, and then scan a new QR) and its
+ * button sits right below the Start/Stop buttons that test runs ask the owner to tap, so a tap on it only asks:
+ * [request] opens the dialog, [dismiss] closes it and nothing happens, [confirm] closes it and runs the unpair once
+ * (a second tap on the confirm button before the dialog has gone does nothing). The debug extra `sc_pairing_unpair`
+ * (MainActivity) does not come through here.
+ */
+internal class UnpairConfirmation {
+    var showing by mutableStateOf(false)
+        private set
+
+    fun request() {
+        showing = true
+    }
+
+    fun dismiss() {
+        showing = false
+    }
+
+    fun confirm(unpair: () -> Unit) {
+        if (!showing) return
+        showing = false
+        unpair()
+    }
+}
+
+/**
+ * The PAIRED state's Unpair button and its confirmation dialog. The state is remembered inside the PAIRED branch, so
+ * when the pairing leaves PAIRED some other way (the debug extra, an unreadable record) the dialog goes with it.
+ */
+@Composable
+private fun UnpairButton(onUnpair: () -> Unit) {
+    val confirmation = remember { UnpairConfirmation() }
+    OutlinedButton(onClick = confirmation::request) { Text(stringResource(R.string.pairing_unpair)) }
+    if (confirmation.showing) {
+        AlertDialog(
+            onDismissRequest = confirmation::dismiss,
+            title = { Text(stringResource(R.string.pairing_unpair_dialog_title)) },
+            text = { Text(stringResource(R.string.pairing_unpair_dialog_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = { confirmation.confirm(onUnpair) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.pairing_unpair_dialog_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = confirmation::dismiss) {
+                    Text(stringResource(R.string.pairing_unpair_dialog_keep))
+                }
+            },
+        )
     }
 }
 
