@@ -245,6 +245,24 @@ MUTATIONS=(
   # Gateway Bluetooth off/on (B4): adapter off leaves the advertising callback registered with the platform, so the
   # start at ON is refused (ADVERTISE_FAILED_ALREADY_STARTED) and the gateway stays dark until Stop/Start.
   "KB8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        runCatching { stopAdvertising() } // the platform may refuse once the adapter is no longer ON||link_suite"
+  # Review of eff2ab9, finding A: the framework keeps the callback registered after a failed start, so a start failure
+  # reported by the platform is not released (every later start refused as already started) ...
+  "KB9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|val released = releaseRegistration()|val released = true|link_suite"
+  # ... adapter off (stopAdvertising) releases only while the flag says advertising ...
+  "KB10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        releaseRegistration() // whatever the flag says|        if (wasAdvertising) releaseRegistration()|link_suite"
+  # ... a start that threw after the framework registered the callback is not released ...
+  "KB11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            releaseRegistration() // a start that threw may have registered the callback||link_suite"
+  # ... or a refusal as already started is started again without limit (a loop, not one more start).
+  "KB12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|ADVERTISE_FAILED_ALREADY_STARTED && !wasStartAfterAlreadyStarted && released &&|ADVERTISE_FAILED_ALREADY_STARTED && released &&|link_suite"
+  # Finding B: a service the platform refuses later (onServiceAdded) at adapter ON is only reported, never tried again.
+  "KB13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|                } else if (adapterOnTry > 0) {|                } else if (false) {|link_suite"
+  # Finding C: a start refused by openGattServer or addService keeps following the adapter (it opens a server at the
+  # next ON) ...
+  "KB14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|openServer()?.let { reason -> dropServer(); stopFollowingAdapter(); listener.onTransportError(reason); return false }|openServer()?.let { reason -> dropServer(); listener.onTransportError(reason); return false }|link_suite"
+  # ... advertising is attempted while the adapter is OFF or TURNING_ON (the check narrowed to TURNING_OFF) ...
+  "KB15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|if (adapter != null && adapter.state != BluetoothAdapter.STATE_ON) {|if (adapter != null && adapter.state == BluetoothAdapter.STATE_TURNING_OFF) {|link_suite"
+  # ... or the refused start keeps its half-open server (addService refused) open.
+  "KB16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|reason -> dropServer(); stopFollowingAdapter()|reason -> stopFollowingAdapter()|link_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

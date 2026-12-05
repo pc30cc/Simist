@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.AdvertisingSetCallback
 import android.bluetooth.le.BluetoothLeAdvertiser
 import android.content.Context
 import android.content.Intent
@@ -24,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -92,11 +94,17 @@ class GattServerTransportAdapterPowerTest {
      * this shadow: a callback still registered with the platform is refused with ADVERTISE_FAILED_ALREADY_STARTED
      * ([theFrameworkAdvertiserRunsUnlessARefusalIsScripted]). ShadowBluetoothLeAdvertiser.startAdvertising only records
      * (a filter, not an implementation), so an override that just called super skipped the framework in every test here.
+     * Two more scripted cases, each set by one test only: [throwAfterRegistering] (the framework registered the callback,
+     * then its own adapter check in startAdvertisingSet threw) and [leakBeforeStart] (the callback is already registered
+     * when the start runs, so the framework itself refuses it as already started). [starts] counts the starts asked.
      */
     @Implements(BluetoothLeAdvertiser::class)
     class ScriptedAdvertiser : ShadowBluetoothLeAdvertiser() {
         companion object {
             var throwOnStart = false
+            var throwAfterRegistering = false
+            var leakBeforeStart = 0
+            var starts = 0
         }
 
         @RealObject
@@ -104,9 +112,16 @@ class GattServerTransportAdapterPowerTest {
 
         @Implementation
         override fun startAdvertising(settings: AdvertiseSettings?, data: AdvertiseData?, callback: AdvertiseCallback?) {
+            starts++
             if (throwOnStart) throw IllegalStateException("BT Adapter is not turned ON")
-            reflector(Framework::class.java, realAdvertiser).startAdvertising(settings, data, callback)
+            val framework = reflector(Framework::class.java, realAdvertiser)
+            if (leakBeforeStart > 0) {
+                leakBeforeStart--
+                framework.startAdvertising(settings, data, callback) // registers it: the start below is refused
+            }
+            framework.startAdvertising(settings, data, callback)
             super.startAdvertising(settings, data, callback)
+            if (throwAfterRegistering) throw IllegalStateException("BT Adapter is not turned ON")
         }
 
         /** The framework's own method, past this shadow. */
@@ -143,6 +158,9 @@ class GattServerTransportAdapterPowerTest {
         ScriptedServer.refuseAddService = 0
         ScriptedServer.refused.clear()
         ScriptedAdvertiser.throwOnStart = false
+        ScriptedAdvertiser.throwAfterRegistering = false
+        ScriptedAdvertiser.leakBeforeStart = 0
+        ScriptedAdvertiser.starts = 0
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
@@ -177,6 +195,40 @@ class GattServerTransportAdapterPowerTest {
     private fun serviceAdded(server: BluetoothGattServer) {
         shadowOf(server).gattServerCallback.onServiceAdded(BluetoothGatt.GATT_SUCCESS, server.getService(GattServerTransport.SERVICE))
         idle()
+    }
+
+    /** The platform refuses the LK1 service queued on [server] (addService had returned true). */
+    private fun serviceRefused(server: BluetoothGattServer) {
+        shadowOf(server).gattServerCallback.onServiceAdded(BluetoothGatt.GATT_FAILURE, server.getService(GattServerTransport.SERVICE))
+        idle()
+    }
+
+    private fun GattServerTransport.advertiseCallback(): AdvertiseCallback = peek("advertiseCallback") as AdvertiseCallback
+
+    /** The framework advertiser's own registrations (its private map; the transport has to keep it clean). */
+    @Suppress("UNCHECKED_CAST")
+    private fun registrations(): Map<AdvertiseCallback, AdvertisingSetCallback> =
+        BluetoothLeAdvertiser::class.java.getDeclaredField("mLegacyAdvertisers").apply { isAccessible = true }
+            .get(adapter.bluetoothLeAdvertiser!!) as Map<AdvertiseCallback, AdvertisingSetCallback>
+
+    /** [tr]'s callback is registered with the framework advertiser, so a start with it is refused as already started. */
+    private fun registered(tr: GattServerTransport): Boolean = registrations().containsKey(tr.advertiseCallback())
+
+    /**
+     * The platform reports [tr]'s start failed with [status]: through the framework's own legacy wrapper, as the stack's
+     * answer reaches it. That wrapper posts onStartFailure and keeps the callback registered.
+     */
+    private fun startFailureReported(tr: GattServerTransport, status: Int) {
+        registrations().getValue(tr.advertiseCallback()).onAdvertisingSetStarted(null, 0, status)
+        idle()
+    }
+
+    /** [tr]'s callback is left registered with the framework (by a path not known here) while [tr] does not advertise. */
+    private fun leftRegistered(tr: GattServerTransport) {
+        adapter.bluetoothLeAdvertiser!!.startAdvertising(AdvertiseSettings.Builder().setConnectable(true).build(), AdvertiseData.Builder().build(), tr.advertiseCallback())
+        idle()
+        assertTrue(registered(tr))
+        assertFalse(tr.advertisingAsked())
     }
 
     private fun started(rec: Recorder, autoAdvertise: Boolean): GattServerTransport {
@@ -521,5 +573,306 @@ class GattServerTransportAdapterPowerTest {
         idle()
         assertEquals("stopAdvertising released the callback", listOf(AdvertiseCallback.ADVERTISE_FAILED_ALREADY_STARTED), failures)
         advertiser.stopAdvertising(callback)
+    }
+
+    // ---- Review of eff2ab9, still host-tested only ----
+
+    private val offLine = "adapter off: link lost, GATT server closed (central=no)"
+    private val onLine = "adapter on: GATT server opened again"
+
+    @Test
+    fun aReportedStartFailureReleasesTheRegistrationSoTheNextStartAdvertises() {
+        // A: the framework's legacy wrapper reports the failure and keeps the callback registered; only stopAdvertising
+        // releases it. Kept, every later start (the driver's next discovery, a central leaving) was refused with
+        // ADVERTISE_FAILED_ALREADY_STARTED and the gateway stayed dark until Stop/Start.
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        tr.setAdvertising(true)
+        assertTrue(registered(tr))
+        startFailureReported(tr, AdvertiseCallback.ADVERTISE_FAILED_TOO_MANY_ADVERTISERS)
+        assertFalse(tr.advertisingAsked())
+        assertFalse("released after the reported failure", registered(tr))
+        assertEquals(listOf("advertising failed 2", "advertising failed 2: platform registration released"), rec.lines)
+        // The driver asks for discovery again: advertising starts, not refused as already started.
+        tr.setAdvertising(true)
+        idle()
+        assertTrue(tr.advertisingAsked())
+        assertTrue(registered(tr))
+        // Another reported failure, then a central comes and leaves: advertising starts again when it leaves.
+        startFailureReported(tr, AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR)
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        shadowOf(tr.server()!!).notifyConnection(central)
+        idle()
+        shadowOf(tr.server()!!).notifyDisconnection(central)
+        idle()
+        assertTrue("advertising again after the central left", tr.advertisingAsked())
+        assertEquals(
+            listOf(
+                "advertising failed 2", "advertising failed 2: platform registration released",
+                "advertising failed 4", "advertising failed 4: platform registration released",
+                "central connected", "central disconnected",
+            ),
+            rec.lines,
+        )
+        assertEquals("one start per request, none refused", 3, ScriptedAdvertiser.starts)
+        tr.close()
+        assertFalse("released at close", registered(tr))
+    }
+
+    @Test
+    fun aStartFailureDoesNotKeepTheGatewayDarkAfterTheNextOffOn() {
+        // A, as found: a failed start at ON, then Bluetooth off and on (the B4 recovery). adapterOff released only through
+        // stopAdvertising, which returned at once because the flag was already false, so the start at the next ON was
+        // refused as already started too.
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = true)
+        adapterState(BluetoothAdapter.STATE_OFF)
+        adapterState(BluetoothAdapter.STATE_ON)
+        serviceAdded(tr.server()!!)
+        assertTrue(tr.advertisingAsked())
+        startFailureReported(tr, AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR)
+        assertFalse(tr.advertisingAsked())
+        assertFalse(registered(tr))
+        adapterState(BluetoothAdapter.STATE_OFF)
+        adapterState(BluetoothAdapter.STATE_ON)
+        serviceAdded(tr.server()!!)
+        assertTrue("advertising once Bluetooth is back, without Stop/Start", tr.advertisingAsked())
+        assertEquals(
+            listOf(offLine, onLine, "advertising failed 4", "advertising failed 4: platform registration released", offLine, onLine),
+            rec.lines,
+        )
+        tr.close()
+    }
+
+    @Test
+    fun aRegistrationLeftBehindIsReleasedAtAdapterOffWhateverTheFlagSays() {
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        tr.setAdvertising(true)
+        tr.setAdvertising(false) // the driver stopped discovery: not advertising, the registration released
+        assertFalse(registered(tr))
+        leftRegistered(tr)
+        adapterState(BluetoothAdapter.STATE_OFF)
+        assertFalse("released at off although the transport was not advertising", registered(tr))
+        adapterState(BluetoothAdapter.STATE_ON)
+        serviceAdded(tr.server()!!)
+        tr.setAdvertising(true)
+        idle()
+        assertTrue(tr.advertisingAsked())
+        assertEquals(listOf(offLine, onLine), rec.lines)
+        tr.close()
+    }
+
+    @Test
+    fun anIllegalStateExceptionAfterTheFrameworkRegisteredTheCallbackReleasesIt() {
+        // A, the small window: the framework registers the callback, then its own adapter check (startAdvertisingSet)
+        // throws because the adapter left ON. The callback stayed registered and every later start was refused.
+        ScriptedAdvertiser.throwAfterRegistering = true
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = true) // onServiceAdded starts advertising
+        assertEquals(listOf("advertising not started: refused by the platform (IllegalStateException)"), rec.lines)
+        assertFalse(tr.advertisingAsked())
+        assertFalse("released after the exception", registered(tr))
+        ScriptedAdvertiser.throwAfterRegistering = false
+        tr.setAdvertising(true)
+        idle()
+        assertTrue(tr.advertisingAsked())
+        assertEquals("no failure reported", 1, rec.lines.size)
+        tr.close()
+    }
+
+    @Test
+    fun aRefusalAsAlreadyStartedIsReleasedAndStartedOnceMore() {
+        // The transport never starts twice, so ADVERTISE_FAILED_ALREADY_STARTED means its callback was left registered
+        // (by a path not known here): released, and the start tried once more.
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        leftRegistered(tr)
+        val before = ScriptedAdvertiser.starts
+        tr.setAdvertising(true) // refused by the framework itself (posted)
+        idle()
+        assertTrue(tr.advertisingAsked())
+        assertTrue(registered(tr))
+        assertEquals(2, ScriptedAdvertiser.starts - before)
+        assertEquals(listOf("advertising refused as already started: platform registration released, starting once more"), rec.lines)
+        tr.close()
+    }
+
+    @Test
+    fun aRefusalAsAlreadyStartedRightAfterTheOneMoreStartIsReportedNotRepeated() {
+        ScriptedAdvertiser.leakBeforeStart = 1_000 // every start finds the callback registered again
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        tr.setAdvertising(true)
+        idleFor(60_000)
+        assertEquals("one more start, never a loop", 2, ScriptedAdvertiser.starts)
+        assertFalse(tr.advertisingAsked())
+        val oneRound = listOf(
+            "advertising refused as already started: platform registration released, starting once more",
+            "advertising failed 3",
+            "advertising failed 3: platform registration released",
+        )
+        assertEquals(oneRound, rec.lines)
+        // The driver's next request is a new start: again at most one more.
+        tr.setAdvertising(true)
+        idleFor(60_000)
+        assertEquals(4, ScriptedAdvertiser.starts)
+        assertEquals(oneRound + oneRound, rec.lines)
+        tr.close()
+    }
+
+    @Test
+    fun aServiceRefusedLaterAtAdapterOnIsTriedAgain() {
+        // B: addService returned true, then the platform refused the service in onServiceAdded. Reported as an error only,
+        // the gateway never advertised after Bluetooth came back.
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = true)
+        adapterState(BluetoothAdapter.STATE_OFF)
+        adapterState(BluetoothAdapter.STATE_ON)
+        val second = tr.server()!!
+        serviceRefused(second)
+        assertTrue("the refused server is closed", shadowOf(second).isClosed)
+        assertNull(tr.server())
+        assertEquals("adapter on: GATT server not opened (onServiceAdded status 257; attempt 1 of 4), next attempt in 1000 ms", rec.lines.last())
+        idleFor(999)
+        assertNull(tr.server())
+        idleFor(1)
+        val third = tr.server()!!
+        assertEquals("adapter on: GATT server opened again (attempt 2 of 4)", rec.lines.last())
+        serviceAdded(third)
+        assertTrue("advertising again without Stop/Start", tr.advertisingAsked())
+        assertFalse(rec.lines.any { it.startsWith("error") })
+        tr.close()
+    }
+
+    @Test
+    fun afterTheLastServiceRefusedLaterStopStartIsNamedAsTheRecovery() {
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = true)
+        adapterState(BluetoothAdapter.STATE_OFF)
+        adapterState(BluetoothAdapter.STATE_ON)
+        serviceRefused(tr.server()!!) // try 1
+        ScriptedServer.refuseAddService = 1 // try 2 refused at once: one count for both kinds of refusal
+        idleFor(1_000)
+        idleFor(2_000)
+        serviceRefused(tr.server()!!) // try 3
+        idleFor(4_000)
+        serviceRefused(tr.server()!!) // try 4
+        assertEquals(
+            listOf(
+                offLine,
+                onLine,
+                "adapter on: GATT server not opened (onServiceAdded status 257; attempt 1 of 4), next attempt in 1000 ms",
+                "adapter on: GATT server not opened (addService refused; attempt 2 of 4), next attempt in 2000 ms",
+                "adapter on: GATT server opened again (attempt 3 of 4)",
+                "adapter on: GATT server not opened (onServiceAdded status 257; attempt 3 of 4), next attempt in 4000 ms",
+                "adapter on: GATT server opened again (attempt 4 of 4)",
+                "error: adapter on: GATT server not opened (onServiceAdded status 257; attempt 4 of 4): Stop/Start is the manual recovery",
+            ),
+            rec.lines,
+        )
+        assertNull(tr.server())
+        idleFor(600_000)
+        assertEquals("no try after the last", 8, rec.lines.size)
+        assertNull(tr.server())
+        // The next off/on cycle tries again from the start.
+        adapterState(BluetoothAdapter.STATE_OFF)
+        adapterState(BluetoothAdapter.STATE_ON)
+        serviceAdded(tr.server()!!)
+        assertTrue(tr.advertisingAsked())
+        assertEquals(listOf(offLine, onLine), rec.lines.takeLast(2))
+        tr.close()
+    }
+
+    @Test
+    fun aServiceRefusedLaterAtTheFirstStartIsReportedAsBefore() {
+        // Decided: start() has already returned true; the refusal stays the error it was, with no retry (Stop/Start).
+        var opens = 0
+        ScriptedManager.onOpen = { opens++; true }
+        val rec = Recorder()
+        val tr = GattServerTransport(app, Handler(Looper.getMainLooper()), rec, autoAdvertise = true)
+        assertTrue(tr.start(LinkTestController.discoveryInfo()))
+        val first = tr.server()!!
+        serviceRefused(first)
+        assertEquals(listOf("error: onServiceAdded status 257"), rec.lines)
+        idleFor(60_000)
+        assertEquals(1, opens)
+        assertSame(first, tr.server())
+        assertFalse(tr.advertisingAsked())
+        tr.close()
+    }
+
+    @Test
+    fun aServiceRefusedWhenRegisteredAgainIsNotATryOfAdapterOn() {
+        // Only a server's first onServiceAdded decides its try at ON; a refusal after resetService is reported as before.
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        adapterState(BluetoothAdapter.STATE_OFF)
+        adapterState(BluetoothAdapter.STATE_ON)
+        val second = tr.server()!!
+        serviceAdded(second)
+        tr.setAdvertising(true)
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        shadowOf(second).notifyConnection(central)
+        idle()
+        tr.disconnectCentral() // resetService: the service is removed and registered again
+        assertEquals("GATT service registered again so the central sees the change", rec.lines.last())
+        serviceRefused(second)
+        assertEquals("error: onServiceAdded status 257", rec.lines.last())
+        idleFor(60_000)
+        assertSame("no new server", second, tr.server())
+        tr.close()
+    }
+
+    @Test
+    fun aStartRefusedByOpenGattServerDoesNotFollowTheAdapter() {
+        ScriptedManager.onOpen = { false }
+        val rec = Recorder()
+        val tr = GattServerTransport(app, Handler(Looper.getMainLooper()), rec, autoAdvertise = true)
+        assertFalse(tr.start(LinkTestController.discoveryInfo()))
+        assertEquals(listOf("error: openGattServer returned null"), rec.lines)
+        assertFalse(followsTheAdapter())
+        ScriptedManager.onOpen = null
+        adapterState(BluetoothAdapter.STATE_OFF)
+        adapterState(BluetoothAdapter.STATE_ON)
+        assertEquals("nothing opened at ON after a failed start", 1, rec.lines.size)
+        assertNull(tr.server())
+        tr.close()
+    }
+
+    @Test
+    fun aStartRefusedByAddServiceClosesTheServerAndDoesNotFollowTheAdapter() {
+        ScriptedServer.refuseAddService = 1
+        val rec = Recorder()
+        val tr = GattServerTransport(app, Handler(Looper.getMainLooper()), rec, autoAdvertise = true)
+        assertFalse(tr.start(LinkTestController.discoveryInfo()))
+        assertEquals(listOf("error: addService refused"), rec.lines)
+        assertFalse(followsTheAdapter())
+        assertTrue("the half-open server is closed at once", ScriptedServer.refused.single().isClosed)
+        assertNull(tr.server())
+        adapterState(BluetoothAdapter.STATE_OFF)
+        adapterState(BluetoothAdapter.STATE_ON)
+        assertEquals(1, rec.lines.size)
+        assertNull(tr.server())
+        tr.close()
+    }
+
+    @Test
+    fun advertisingIsNotAttemptedWhileTheAdapterIsOffOrTurningOn() {
+        // The adapter is already OFF, or already TURNING_ON again, before its broadcasts reached the transport.
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_OFF)
+        tr.setAdvertising(true)
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_TURNING_ON)
+        tr.setAdvertising(true)
+        assertFalse(tr.advertisingAsked())
+        assertEquals(listOf("advertising not started: Bluetooth is OFF", "advertising not started: Bluetooth is TURNING_ON"), rec.lines)
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+        tr.setAdvertising(true)
+        idle()
+        assertTrue(tr.advertisingAsked())
+        assertEquals(2, rec.lines.size)
+        tr.close()
     }
 }
