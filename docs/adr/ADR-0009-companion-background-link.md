@@ -1,0 +1,114 @@
+# ADR-0009 — The companion's link in the background, locked, and after the process ends
+
+- **Status:** PROPOSED (2026-12-05, coordinator). Implements ADR-0008 decision 7 ("`bluetooth-central` and state
+  restoration for the GATT control link; no application keepalive in the background"), which was decided but never
+  built. Owner's instruction of 2026-12-05: priority on closing S5 and on a real implementation of the iPhone's
+  background and lock-screen behaviour; root cause from code and logs, not assumed iOS limits; no polling or unrelated
+  activity to stay alive; key protection not lowered to ease reconnects.
+- **Evidence it starts from:** lifecycle run EV-B04-LIFE-1 (TEST_RESULTS #163): the iPhone app in the background or
+  locked logged nothing, the gateway saw 16.7–18.9 s of silence, went DEGRADED, made six reconnect attempts and kept
+  advertising; the app found `linkLost` only when it came back in front.
+- **Decides:** what the companion app does with its BLE link when it is not in front, how both sides judge liveness
+  then, how the link comes back after the process ends, and what the gateway does after a reboot. It does not change
+  PB1, the pairing, the Noise handshakes, LS1 or the L2CAP rules of ADR-0008.
+
+## Root cause (code and logs, cfd36b0 / 1081d1e)
+1. `UIBackgroundModes` is exactly `audio` (for a CallKit call's MEDIA, ADR-0008 amendment). Without
+   `bluetooth-central` iOS suspends the app shortly after it leaves the screen and "all Bluetooth-related events that
+   occur while a foreground-only app is in the suspended state are queued by the system and delivered to the app only
+   when it resumes to the foreground" (Apple, Core Bluetooth Background Processing). That matches the log: nothing in
+   the background, `READY -> RECONNECTING on linkLost` at the moment the app came back.
+2. The session (`LinkSessionModel`) is `@State` of a SwiftUI view, and `CentralLinkPort` makes a new
+   `BLECentralTransport`, hence a new `CBCentralManager`, for every discovery attempt, without a restore identifier.
+   Nothing outlives the view, and there is no single manager the system could restore.
+3. Liveness assumes two running processes: both drivers send a Heartbeat after 5 s without sending and judge silence
+   after 15 s (LINK.md 5.1), and the app sends a Ping every 5 s. A suspended app sends nothing, so the gateway ends a
+   healthy LE link after ~18 s + 20 s grace. Adding `bluetooth-central` alone would not fix it: the gateway's
+   heartbeats would then wake the iPhone every 5 s, a keepalive loop that ADR-0008 decision 7 and Apple's guidance
+   ("Apps should not use being woken up as an opportunity to perform extraneous tasks") rule out.
+4. Keys are not the cause: the companion's trust is `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` (readable while
+   locked after the first unlock; not before it after a restart), the gateway's Keystore wrapping key has neither
+   `setUnlockedDeviceRequired` nor `setUserAuthenticationRequired` (default: usable while locked), and S3/S4 already
+   reconnected while the gateway was locked. No key protection changes here.
+
+## Decisions
+1. **Background mode.** The companion declares `bluetooth-central` next to `audio`. Justification for review: the app
+   talks to the user's own paired gateway (a BLE peripheral) to deliver its messages and calls; it is session based
+   (the user pairs and can unpair; no session without a pairing). The build check expects exactly `audio` and
+   `bluetooth-central`.
+2. **One link service per process.** An app-level `CompanionLinkService` (created when the process starts, also for a
+   background relaunch, never by a view) owns one `CBCentralManager` created with
+   `CBCentralManagerOptionRestoreIdentifierKey` = a fixed identifier (SwiftUI apps are scene based, so launch options
+   carry no identifiers: the manager is created with the same identifier on every launch), the `LinkDriver`, the
+   pairing and the command client. Views only observe it. Transports are per connection but share the manager.
+3. **State restoration.** `centralManager(_:willRestoreState:)` records the restored peripherals and scan services.
+   A restored peripheral is untrusted (ADR-0008 decision 7) and the old session keys died with the old process: a
+   restored *connected* peripheral is disconnected and connected again (pending connect), so both sides run a fresh
+   RECONNECT handshake; a restored scan continues. Nothing is restored from memory but the CoreBluetooth objects.
+4. **Liveness: idle silence is not a failure (both phones, LINK.md 5.1 revised).** Owner, 2026-12-05: idle silence
+   must not count as a definite failure; a permanent 5 s ping must not be a condition for the link to live; the
+   handshake and real requests in flight keep bounded timeouts; a foreground/background notice, if any, must be
+   authenticated and the logic must not depend on its arrival (the app may be suspended before it sends it); the epoch
+   guard and the re-authentication rules stay.
+   - **No silence rule on an idle link.** Neither driver feeds QualityDropped because nothing arrived. Link loss comes
+     from the LE link (disconnect callbacks; on the iPhone they wake the app with `bluetooth-central`), from the
+     gateway's service disappearing (`didModifyServices`, R21), and from an exchange that times out.
+   - **Bounded exchanges.** Every exchange that expects an answer keeps a deadline: the handshake (unchanged), a Ping
+     (its Pong within `probe_reply_ms`), a command (the command client's deadline, unchanged), and an event the gateway
+     must know was received (it sends a Ping right after the event; the iPhone's driver answers Pings in any state,
+     including when woken in the background). A missed deadline feeds QualityDropped → DEGRADED → grace → reconnect as
+     today. Ping/Pong already exist in both directions: no new message is needed for liveness.
+   - **Heartbeats become optional.** A side may still send a Heartbeat (e.g. the dev screen's RTT pings while the app is
+     in front), but nobody requires one; the iPhone sends none and no diagnostic Ping while it is not in front.
+   - **No presence message is required.** If one is added later (authenticated, inside the session), it may only tune
+     policy (e.g. defer non-urgent sync); the rules above hold without it.
+   - **Epoch and re-authentication unchanged.** A reconnected or restored BLE link is never a valid session: every new
+     connection runs a new RECONNECT handshake and gets a new epoch; records of an older epoch are dropped as today.
+   - **Renewal.** The companion renews only while its process runs and the app is in front, never in a ~10 s
+     background wake; an active call still blocks renewal (D19 item 4).
+5. **Reconnect while not in front.** Discovery keeps the service-filtered scan running (Apple: background scans must
+   name services, duplicates merged, longer interval) and connects when the gateway is found; timers only pace work
+   while the process runs, and a late timer never counts suspended time as failed attempts. A force quit stops the
+   app; it is not relaunched for Bluetooth (TN3115: "App Force Quit by the user | No").
+5a. **The `audio` mode stays for its one documented use only.** It is used while CallKit's audio session is active for
+   a call (the MEDIA engine between `didActivate` and `didDeactivate`, ADR-0008 amendment). It is never used to keep
+   Bluetooth or the app alive: no silent audio, no audio session outside a call (checked in code, ADR-0009 review).
+6. **What an event does in the background.** A gateway envelope that the app handles (a message, a call, the debug
+   synthetic event of decision 8) is processed in the ~10 s the system gives and, when the user would see it, posted as
+   a local notification (UNUserNotificationCenter) or reported to CallKit; nothing else runs.
+7. **Before the first unlock.** If the system relaunches the app before the first unlock after a restart (protected
+   data unavailable), the Keychain trust is unreadable: the app waits for `protectedDataDidBecomeAvailable` and never
+   treats "unreadable" as "absent" (the install check keeps its rule: an item from another install is deleted only
+   when it was read and carries another install id). Nothing is moved to a weaker protection class.
+8. **Synthetic test events (debug builds only).** A debug-only gateway action (intent extra or broadcast from adb,
+   refused in release builds) sends `synthetic_event` records with a sequence number and the gateway's send time; the
+   companion logs arrival, BLE state, authentication and whether a notification was posted. It never looks like an SMS
+   or a call, and its result is never reported as one.
+9. **Gateway after a reboot.** A `BOOT_COMPLETED` receiver (`exported="false"`; non-direct-boot-aware, so it runs after
+   the first unlock) starts the session service only when a pairing is stored; `connectedDevice` is allowed from
+   `BOOT_COMPLETED` (Android 15 forbids dataSync, camera, mediaPlayback, phoneCall, mediaProjection, microphone) and the
+   app holds BLUETOOTH_ADVERTISE/CONNECT. Nothing runs before the first unlock; the trust record stays in
+   credential-encrypted storage.
+10. **Unauthenticated test paths.** The LT1 tab and its manual start exist only in debug builds launched with an
+    explicit test argument; a plain launch shows no unauthenticated path.
+
+## Not decided here (needs proof first)
+- **AccessorySetupKit.** TN3115 (rev. 2025-09-15) note 5: "Starting in iOS 26 and iPadOS 26, only apps that use
+  AccessorySetupKit to setup Bluetooth accessories will be relaunched" (attached to the force-quit, Control Center,
+  Airplane Mode and restart rows). The test iPhone runs iOS 27, so a relaunch after a restart may need it. Before any
+  proposal: show on these phones that the system picker finds this Android gateway (service UUID descriptor while its
+  address rotates), what the user sees next to the QR pairing, and what the relaunch rules then are.
+- A Live Activity (iOS 26: background privileges like the foreground while one runs) is not used: it would be activity
+  unrelated to what the user asked for.
+
+## Test plan (each state on its own; synthetic events; no SMS or call)
+States: app in the background (screen on); locked; gateway out of range and back; Bluetooth off/on on the iPhone (from
+Settings and from Control Center); app ended by the system (memory); force quit; iPhone restart; gateway restart.
+Per state: BLE state, authentication (RECONNECT, epoch), whether a synthetic event sent after a silence (1, 5, 15 min)
+arrives, whether its notification shows, and the delay from the gateway's send to the notification. A short run
+first; then a longer run on battery with no debugger attached. A state not run is listed as not run.
+
+## Consequences
+- App Store review must accept `bluetooth-central` for this use; the review note above is the basis.
+- The capability rows IOS_LOCKED_DELIVERY and IOS_SUSPENDED_DELIVERY move only on device evidence from this plan, and
+  only for the synthetic event; SMS and calls need G2-CONTROL with a SIM.
