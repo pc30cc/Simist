@@ -1,0 +1,64 @@
+orchestrator started 19:33:19
+clone HEAD 63e54b9
+build-secure-android.sh syntax exit=0
+build-secure-xcframework.sh syntax exit=0
+capture-lt1.sh syntax exit=0
+lab-001-run.sh syntax exit=0
+lab-helper-start.sh syntax exit=0
+lk1-auth-gate-run.sh syntax exit=0
+lk1-background-run.sh syntax exit=0
+lk1-g1-run.sh syntax exit=0
+lk1-gateway-bg-run.sh syntax exit=0
+lk1-ios-reinstall-run.sh syntax exit=0
+lk1-keystore-run.sh syntax exit=0
+lk1-l2cap-run.sh syntax exit=0
+lk1-lifecycle-act.sh syntax exit=0
+lk1-noise-run.sh syntax exit=0
+lk1-pair-run.sh syntax exit=0
+lk1-pairing-human-run.sh syntax exit=0
+lk1-pairing-qa-run.sh syntax exit=0
+lk1-qronly-run.sh syntax exit=0
+lk1-reconnect-run.sh syntax exit=0
+lk1-stall-run.sh syntax exit=0
+lt1-gateway-matrix.sh syntax exit=0
+sim-control-preflight.sh syntax exit=0
+sim-control-run.sh syntax exit=0
+qr-decode swiftc exit=0
+xcframework exit=0
+android-so exit=0
+ce561a53645a8ceda9d8caf99c016c5221da09bb7f0f2ae6dda605e1df491f2a  apps/android/app/build/rustJniLibs/arm64-v8a/libsc_secure_session.so
+LOAD alignments: 0x4000 0x4000 0x4000 0x4000 
+android so ok: apps/android/app/build/rustJniLibs/arm64-v8a/libsc_secure_session.so
+19:36:47
+swift-test exit=0
+✔ Test run with 339 tests in 41 suites passed after 9.614 seconds.
+xcodegen exit=0
+ios exit=0
+** BUILD SUCCEEDED **
+ios warnings: 3
+2026-12-05 19:38:10.702 appintentsmetadataprocessor[57481:3972646] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+codesign verify exit=0
+dylib sha256 eaf282225ac030da
+UIBackgroundModes: [audio bluetooth-central ]
+NSMicrophoneUsageDescription present exit=0
+19:38:11
+android exit=0
+android kotlin warnings: 12
+development apk size 40171888 B sha256 9dadcff694a16004
+name='com.example.simcompanion.gateway.dev'
+     9952  01-01-1981 01:01   lib/arm64-v8a/libandroidx.graphics.path.so
+   176520  01-01-1981 01:01   lib/arm64-v8a/libjnidispatch.so
+   814592  01-01-1981 01:01   lib/arm64-v8a/libsc_secure_session.so
+development RECEIVE_BOOT_COMPLETED declared: 1
+development zipalign -P 16 exit=0
+lab apk size 40287031 B sha256 f7d9f6c98aeabfdf
+name='com.example.simcompanion.gateway.lab'
+     9952  01-01-1981 01:01   lib/arm64-v8a/libandroidx.graphics.path.so
+   176520  01-01-1981 01:01   lib/arm64-v8a/libjnidispatch.so
+   814592  01-01-1981 01:01   lib/arm64-v8a/libsc_secure_session.so
+lab RECEIVE_BOOT_COMPLETED declared: 0
+lab zipalign -P 16 exit=0
+lab isolation exit=0: LAB ISOLATION: OK (no lab/helper/app_process/hidden-API symbols in: developmentDebug developmentRelease)
+19:40:31
+build done (nothing installed)
+RESULT: all build steps passed

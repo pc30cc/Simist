@@ -1,0 +1,1 @@
+Dec  5 19:59:23 capture: started for 150 min
