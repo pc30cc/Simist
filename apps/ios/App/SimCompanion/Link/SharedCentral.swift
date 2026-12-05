@@ -81,10 +81,15 @@ final class SharedCentral: NSObject {
         owners = owners.filter { $0.value.transport != nil && $0.value.transport !== t }
     }
 
-    /// Service-filtered scan (a background scan must name its services; iOS merges duplicates there).
+    /// Service-filtered scan (a background scan must name its services; iOS merges duplicates there). Always a new scan:
+    /// a running one (an earlier transport's, whose deferred `stop()` comes later, or a restored one) is stopped first.
+    /// iOS reports a peripheral once per scan and documents a repeated `scanForPeripherals` only as replacing the
+    /// parameters, so a transport that starts looking (a back-off, a refreshed connect) would otherwise not see a
+    /// gateway the running scan already reported (EV-B04-BG-1 B9: the connect that completed came from a new scan).
     func startScan(for t: BLECentralTransport) {
         guard let m = manager, m.state == .poweredOn else { return }
         scanner = t
+        if m.isScanning { m.stopScan() }
         m.scanForPeripherals(withServices: [BLECentralTransport.service], options: nil)
     }
 
@@ -94,14 +99,23 @@ final class SharedCentral: NSObject {
         if let m = manager, m.state == .poweredOn { m.stopScan() } // a scan ends with the radio anyway
     }
 
-    func connect(_ p: CBPeripheral, for t: BLECentralTransport) {
+    /// `startDelayMs` > 0: CoreBluetooth starts the connect that much later (`CBConnectPeripheralOptionStartDelayKey`,
+    /// in seconds). The connect is pending at once, so it can wake the app, and the delay is not a timer of this process
+    /// (the driver's pacing after a failed connection, LINK.md 5.1 "Pending work").
+    func connect(_ p: CBPeripheral, for t: BLECentralTransport, startDelayMs: Int64 = 0) {
         guard let m = manager, m.state == .poweredOn else { return }
         owners[p.identifier] = Weak(t)
-        m.connect(p, options: nil) // also for a kept pending connect taken over (CentralLinkRules.restored(.connecting))
+        // Also for a kept pending connect taken over (CentralLinkRules.restored(.connecting)).
+        let options: [String: Any]? = startDelayMs > 0
+            ? [CBConnectPeripheralOptionStartDelayKey: NSNumber(value: Double(startDelayMs) / 1_000)] : nil
+        m.connect(p, options: options)
     }
 
+    /// Cancels `t`'s connect or connection to `p`, and nothing of another transport: an earlier transport's deferred
+    /// `stop()` must not cancel the connect a newer transport made to the same peripheral meanwhile.
     func cancel(_ p: CBPeripheral, for t: BLECentralTransport) {
-        if let o = owners[p.identifier], o.transport === t || o.transport == nil { owners.removeValue(forKey: p.identifier) }
+        if let o = owners[p.identifier]?.transport, o !== t { return }
+        owners.removeValue(forKey: p.identifier)
         // A connect or connection ends with the radio anyway (CentralLinkRules.bluetoothNotOn).
         if let m = manager, m.state == .poweredOn { m.cancelPeripheralConnection(p) }
     }

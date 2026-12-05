@@ -141,11 +141,16 @@ final class BLECentralTransport: NSObject, UnitTransport {
 
     func onReceive(_ handler: @escaping ([UInt8]) -> Void) { receive = handler }
 
-    /// The driver asks to connect: to the held gateway now, or else to the first one the scan reports.
-    func openConnection() {
+    /// The driver asks to connect: to the held gateway now, or else to the first one the scan reports. A start delay
+    /// (the driver's pacing after a failed connection, LINK.md 5.1 "Pending work") applies to the held gateway: the
+    /// connect is pending at once, so that it can wake the app, and CoreBluetooth starts it when the delay is over
+    /// (`SharedCentral.connect`). A gateway reported later is connected to at once.
+    func openConnection(startDelayMs: Int64 = 0) {
         connectAsked = true
         guard CentralLinkRules.connectsOnOpen(at: stage), let p = peripheral else { return }
-        connect(p, heldRSSI.map { "RSSI \($0) dBm" })
+        let rssi = heldRSSI.map { "RSSI \($0) dBm" }
+        let delay = startDelayMs > 0 ? "starts in \(startDelayMs) ms" : nil
+        connect(p, [rssi, delay].compactMap { $0 }.joined(separator: ", "), startDelayMs: startDelayMs)
     }
 
     /// Opens an L2CAP channel to `psm` on the connected gateway (ADR-0008); the result arrives through
@@ -218,10 +223,10 @@ final class BLECentralTransport: NSObject, UnitTransport {
     }
 
     /// A pending connect; the scan keeps running next to it (`CentralLinkRules.scanRuns`).
-    private func connect(_ p: CBPeripheral, _ detail: String?) {
+    private func connect(_ p: CBPeripheral, _ detail: String?, startDelayMs: Int64 = 0) {
         peripheral = p
-        set(.connecting, detail)
-        shared.connect(p, for: self)
+        set(.connecting, detail?.isEmpty == true ? nil : detail)
+        shared.connect(p, for: self, startDelayMs: startDelayMs)
     }
 
     /// The rules' view of this transport's phase; nil while it does not look for or connect to the gateway.

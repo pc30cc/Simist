@@ -84,6 +84,10 @@ final class CentralLinkPort: LinkPort {
     /// The transport connects to the gateway it holds, or else to the first one its scan finds.
     func openConnection() { current?.openConnection() }
 
+    /// The same, with a start delay left to CoreBluetooth: the connect is pending at once (it can wake the app), and
+    /// starts when the driver's back-off ends, whether or not the app runs then.
+    func openConnection(startDelayMs: Int64) { current?.openConnection(startDelayMs: startDelayMs) }
+
     func closeConnection() {
         guard let t = current else { return }
         current = nil
