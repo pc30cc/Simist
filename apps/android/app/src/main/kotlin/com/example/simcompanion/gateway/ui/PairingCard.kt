@@ -92,8 +92,9 @@ fun PairingCard(
 }
 
 /**
- * The unpair confirmation's state. Unpair forgets the iPhone at once (the iPhone must scan a new QR to pair again) and
- * its button sits right below the Start/Stop buttons that test runs ask the owner to tap, so a tap on it only asks:
+ * The unpair confirmation's state. Unpair forgets the iPhone at once (the iPhone stays PAIRED and refuses a new QR, so
+ * to pair again it must be unpaired too, which clears this phone's data held on it, and then scan a new QR) and its
+ * button sits right below the Start/Stop buttons that test runs ask the owner to tap, so a tap on it only asks:
  * [request] opens the dialog, [dismiss] closes it and nothing happens, [confirm] closes it and runs the unpair once
  * (a second tap on the confirm button before the dialog has gone does nothing). The debug extra `sc_pairing_unpair`
  * (MainActivity) does not come through here.

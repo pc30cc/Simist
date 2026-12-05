@@ -49,7 +49,7 @@
     <string name="pairing_cancel">Cancel</string>
     <string name="pairing_unpair">Unpair</string>
     <string name="pairing_unpair_dialog_title">Unpair the iPhone?</string>
-    <string name="pairing_unpair_dialog_text">This phone forgets the paired iPhone and ends its session now. To pair again, the iPhone must scan a new QR code from this phone.</string>
+    <string name="pairing_unpair_dialog_text">This phone forgets the paired iPhone and ends its session now. To pair again, unpair on the iPhone too, then scan a new QR code from this phone with it. Unpairing on the iPhone removes this phone\'s messages, contacts and calls held there.</string>
     <string name="pairing_unpair_dialog_confirm">Unpair</string>
     <string name="pairing_unpair_dialog_keep">Keep pairing</string>
     <string name="pairing_scan_hint">Scan this code with SIM Companion on the iPhone. Single use.</string>
