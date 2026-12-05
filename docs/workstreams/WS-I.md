@@ -291,14 +291,14 @@ run. Nothing is DEVICE_VERIFIED.
 | A page answering the client's own SMS cursor sync request, or the store's gap fetch (below), carries a message that is new to the iPhone (not held before the page, not notified before: same id and timestamp), in the inbox, unread, with a gateway id above the **notice mark** and a timestamp at or after the mark's **time floor** | recovered: the same notice as an `sms_event` RECEIVED (`.message`, identifier `sms-<id>`), posted when the sync or fetch that brought it ends |
 | First full sync of a pairing: no mark (fresh pairing, reinstall, empty store with nothing stored, after `CURSOR_INVALID`) | its first page is silent and sets the mark, stored at once: that page's highest id (0 for an empty page), and as time floor the iPhone's clock when it arrived. The rest of that sync (later pages, later sessions, a relaunched process with an empty cursor) is history by the floor: silent; a message that arrives meanwhile and whose event is lost is recovered like any other (§8.8 F2, F7) |
 | The first page holds the oldest rows of the 90-day window, or (today's gateway, §8.7 F1) none or the few in-window rows among the oldest `page_size + 1`, with `has_more` false | the id mark is below history the iPhone never received; that history is older than the floor (silent), and the gap fetch's search (next row) raises the mark to it, usually in the pairing session |
-| **Gap fetch**, each authenticated session while a mark exists, first in each round of requests (`PhoneCenter.syncIfDue`) | `sync_request.fetch_ids` [mark + 1, 2^63 − 1] (explicit fetch, no cursor), page after page while `has_more`, one request in flight (only the one sent last is waited for: §8.8 F3), 15 s time-out, at most 10 pages (500 rows) per session; its pages move neither the client's cursor nor `needsSync`, and the pacer does not count them. After a relaunch (B7) the gap comes first, whatever the windowed cursor sync does. It also runs in the first full sync's session, once the first page has set the mark |
-| **Search for the floor** (`Locate`): a gap fetch page with `has_more` whose newest row is older than the floor (the mark is below history) | one-row fetches (`fetch_ids` [y, 2^63 − 1], `page_size` 1): y = mark + 64, doubling while each finds history, then halving between the mark and the lowest y known to have none. A row older than the floor raises the mark to it (stored at once, so a search cut short goes on from there next session); the newest row older than the floor ends the fetch; no row, or one at or after the floor, sets the upper bound. When the bounds meet, the rows above the mark are paged as usual. Probe rows are neither listed nor notified (one after the floor must stay new for that paging). At most 64 probes per session; a cursor page that brings a row after the floor ends the search. Measured on the host fake gateway: 3 000 rows older than 90 days, 17 probes; 320 rows, 10; the fixed gateway's 1 200 rows in the window, 13 |
-| A floor ahead of the iPhone's clock (set while the clock was ahead) | pulled back to the clock at the next page, and stored; a floor behind the clock never moves (§8.8 F4) |
+| **Gap fetch**, each authenticated session while a mark exists, first in each round of requests (`PhoneCenter.syncIfDue`) | `sync_request.fetch_ids` [mark + 1, 2^63 − 1] (explicit fetch, no cursor), page after page while `has_more`, one request in flight (only the one sent last is waited for: §8.8 F3), 15 s time-out (a wall clock set back since the request counts as timed out: §8.9 F5), at most 10 pages (500 rows) per session, not renewed by a `CURSOR_INVALID` (§8.9 F7). When it can ask nothing more in the session (a cap, or the mark at 2^63 − 1) and its last request is answered or timed out, it ends and posts what it found (`fetchGapIfDue` returns the notices; `PhoneCenter.syncIfDue` posts them: §8.9 F3). Its pages move neither the client's cursor nor `needsSync`, and the pacer does not count them. After a relaunch (B7) the gap comes first, whatever the windowed cursor sync does. It also runs in the first full sync's session, once the first page has set the mark |
+| **Search for the floor** (`Locate`): a gap fetch page with `has_more` whose newest row is older than the floor (the mark is below history) | one-row fetches (`fetch_ids` [y, 2^63 − 1], `page_size` 1): y = mark + 64, doubling while each finds history, then halving between the mark and the lowest y known to have none. A row older than the floor raises the mark to it (stored at once, so a search cut short goes on from there next session); the newest row older than the floor ends the fetch; no row, or one at or after the floor, sets the upper bound. When the bounds meet, the rows above the mark are paged as usual. Probe rows are neither listed nor notified (one after the floor must stay new for that paging), and the history of the gap page that started the search is not listed (§8.9 F8). At most 64 probes per session; a cursor page that brings a row after the floor ends the search. Measured on the host fake gateway: 3 000 rows older than 90 days, 17 probes; 320 rows, 10; the fixed gateway's 1 200 rows in the window, 13 |
+| A floor ahead of the iPhone's clock (set while the clock was ahead) | pulled back to the clock, and stored, when a gap fetch page or probe without `has_more` has just put the mark at the gateway's newest row (normally at the end of every session's gap fetch); never while the mark may be below history, so a clock reading before the pairing (set back by hand, reset) never opens it (§8.9 F1, F4). A floor behind the clock never moves (§8.8 F4) |
 | `CURSOR_INVALID` for the SMS sync request (correlated) | the mark is forgotten (file deleted), a waiting recovery and the gap fetch are dropped (a late gap page is shown, not notified); the client's restart is a first full sync. Another dataset's `CURSOR_INVALID` leaves it |
 | Old history (id at or below the mark, or older than the floor: a bulk restore too), read, sent / outbox / draft / failed / queued, already held, already notified | silent |
 | `sms_event` then a page, or a page then the event, for the cursor sync and the gap fetch alike (also across a relaunch for an event notice) | one notice: the event records id and timestamp in the mark until a page covers it; a page leaves the message held, so the event is not new |
 | A new SMS that reuses the id of a deleted newest row (different timestamp) after its predecessor was notified from its event | notified, by its event or by a page |
-| The recovered messages of one cursor sync or gap fetch | posted once, at its end (a page without `has_more`, the gap fetch's page cap, or an error answering it; a cursor page waits while the gap fetch is under way): the 3 newest by gateway id get a notice each, the others are counted in one summary (`.messageSummary`, identifier `sms-more-<lowest recovered id>`, "Other new messages: N"). At most 4 entries and 4 alerts per recovery; nothing is re-posted |
+| The recovered messages of one cursor sync or gap fetch | posted once, at its end (a page without `has_more`, the gap fetch's page cap, nothing more it can ask in the session, or an error answering it; a cursor page waits while the gap fetch is under way): the 3 newest by gateway id get a notice each, the others are counted in one summary (`.messageSummary`, identifier `sms-more-<lowest recovered id>`, "Other new messages: N"). At most 4 entries and 4 alerts per recovery; nothing is re-posted |
 | The process ends before a recovery is posted | the stored mark stays below the waiting recovery, so the next process recovers those messages again |
 | Not the stored pairing's authenticated session; a page the client did not ask for | nothing notified, no gap fetch, the mark untouched (unchanged guard) |
 | Unpair, a new pairing committed, the debug unpair argument | `ConversationStore.clear()`: the stored mark, a waiting recovery and the gap fetch go with the rest |
@@ -310,15 +310,16 @@ run. Nothing is DEVICE_VERIFIED.
    first full sync that set it, and the gateway can end that sync early (§8.7 F1), so the mark also keeps a floor: this
    iPhone's wall clock when the first full sync's first page arrived. Every row the gateway held then is history, and
    history is older than the floor whatever its id; Android stores a received SMS with its receive time. Both are set by
-   that first page and stored at once (§8.8 F2, F7): the rest of the sync is history by the floor, so it needs no
-   "first sync under way" state, which a process ending would lose. The floor is set once per mark (not moved forward
-   by later pages: a page's clock is later than the gap messages it brings); it is pulled back to the iPhone's clock
-   when the clock is seen behind it (§8.8 F4). Clock skew between the phones (both normally on network time) is bounded
-   and only matters near pairing: if the Android clock is behind by S, a message whose event is lost in the first S
-   after the first page stays silent (still listed); if it is ahead, rows received up to S before the first page that
-   it did not hold could be notified when a later page brings them (capped). A bulk restore on the Android phone (new
-   ids, old dates) is now silent. Not chosen: never setting the mark after an empty first page (a phone with no SMS
-   would then never get one, so never a recovery notice); a floor from the gateway's clock (none on the wire:
+   that first page and stored at once (§8.8 F2, F7): the rest of the sync is history by the floor, so it needs no "first
+   sync under way" state, which a process ending would lose. The floor is set once per mark (not moved forward by later
+   pages: a page's clock is later than the gap messages it brings); it is pulled back to the iPhone's clock when the
+   clock is seen behind it at a moment the gap fetch shows no row above the mark (§8.8 F4, §8.9 F1). Clock skew between
+   the phones (both normally on network time) is bounded and only matters near pairing: if the Android clock is behind
+   by S, a message whose event is lost in the first S after the first page stays silent (still listed); if it is ahead,
+   rows received up to S before the first page that it did not hold could be notified when a later page brings them
+   (capped). A bulk restore on the Android phone (new ids, old dates) is now silent (unless the floor was since pulled
+   back below its dates: §8.5). Not chosen: never setting the mark after an empty first page (a phone with no SMS would
+   then never get one, so never a recovery notice); a floor from the gateway's clock (none on the wire:
    `device_status.revision` happens to be its wall clock in `CommandRouter`, but MESSAGES.md only promises that it
    increases).
 2. **The mark moves only with pages** of the SMS cursor sync and of the gap fetch (to the page's highest id once a mark
@@ -378,19 +379,19 @@ run. Nothing is DEVICE_VERIFIED.
 `apps/ios/Sources/SimCompanionPhone/SmsNoticeMark.swift` (new: `SmsNoticeMark` with `floorMs` and timestamped
 `notified`, `SmsNoticeMarkStore`, `MemorySmsNoticeMarkStore`, `SmsNoticeMarkFile`), `ConversationStore.swift`
 (`init(noticeMarks:nowMs:)`, `observe(_:client:)`, `observe(_:authenticated:answers:)` — the old call keeps its
-behaviour, pages silent —, `fetchGapIfDue(client:)` with the search for the floor (`Locate`, one-row probes),
-`PhoneNotice.messageSummary`, `clear()` wipes the mark),
+behaviour, pages silent —, `fetchGapIfDue(client:)` with the search for the floor (`Locate`, one-row probes; it returns
+the notices of a fetch that ends there), `PhoneNotice.messageSummary`, `clear()` wipes the mark),
 `SimCompanionCommands/CommandClient.swift` (`syncDataset(answering:)`, `requestFetch(_:ranges:pageSize:)`,
 `fetchDataset(answering:)`, `sessionNumber`; an explicit fetch's page or error no longer touches `cursors` or
 `needsSync`), `App/SimCompanion/Calls/PhoneCenter.swift` (the file store, the client entry, `fetchGapIfDue` first in
-`syncIfDue`, the pacer counts only cursor pages, log line `PHONE sms sync notices=N`: a count),
-`Messages/LocalNotifier.swift` (the summary: title "New messages", body "Other new messages: N", log
-`NOTIFY posted kind=sms_summary`), `Link/LinkSessionModel.swift` (clear at a pairing commit and for the debug unpair
-argument), `en.lproj`/`fa.lproj` (`messages.notification.more_title`, `messages.notification.more %lld`), tests
+`syncIfDue`, posting what it returns, the pacer counts only cursor pages, log line `PHONE sms sync notices=N`: a count),
+`Messages/LocalNotifier.swift` (the summary: title "New messages", body "Other new messages: N", log `NOTIFY posted
+kind=sms_summary`), `Link/LinkSessionModel.swift` (clear at a pairing commit and for the debug unpair argument),
+`en.lproj`/`fa.lproj` (`messages.notification.more_title`, `messages.notification.more %lld`), tests
 `Tests/SimCompanionPhoneTests/RecoveredNoticeTests.swift` (suites `RecoveredNoticeTests`, `GatewayPagingNoticeTests`
 with a fake gateway that pages exactly as `CommandRouter.onSync` today or, optionally, as the fixed gateway of
 `ws-t/sync-window-in-query` 2fe5060, `SmsNoticeMarkFileTests`) and two in `CommandClientTests.swift`, mutation entries
-SN1–SN19, MESSAGES.md §5.3 (companion behaviour), ADR-0009 decision 6 (amendment).
+SN1–SN24, MESSAGES.md §5.3 (companion behaviour), ADR-0009 decision 6 (amendment).
 
 ### 8.4 Commands and results (this container; real outputs)
 
@@ -413,20 +414,27 @@ SN1–SN19, MESSAGES.md §5.3 (companion behaviour), ADR-0009 decision 6 (amendm
 | 36 | probe counts on the host fake gateway (temporary prints, removed before the commit) | f9d72a9 | today's gateway: 320 old rows, 10 probes (12 requests in the session); 3 000 old rows, relaunch, 17 probes (20 requests); the fixed gateway: 3 000 old rows, relaunch, 7 probes (its windowed cursor page brought the new message and ended the search); 1 200 rows in the window, 13 probes (34 requests with the 20 cursor pages) |
 | 37 | focused mutation check (`notify-tools/mutate-check3.sh` in the scratchpad: as #32 with Swift 6.4.3, `-j 2`, the filter of #35): SN1–SN19, S42, S43 one at a time, reverted with `git checkout` | f9d72a9 + b86159b entries | **21 of 21 caught** by failing tests (no compile error, no crash), **all reverted** |
 | 38 | `swift test -j 2` (whole package) | b86159b | **376 tests in 44 suites passed**, no warning |
+| 39 | the new tests of 053d847 against a2a0f79's `ConversationStore.swift` (an export; the harness patched only for the old `Bool` return of `fetchGapIfDue`): `swift build --build-tests -j 2`; `swift test --skip-build --filter "RecoveredNoticeTests\|GatewayPagingNoticeTests"`, the overflow test alone | 053d847 tests, a2a0f79 store | **8 tests failed**, reproducing §8.9 F1/F4 (`aClockBehindThePairingNeverOpensTheHistory` all 4 cases, `aWrongClockReadingIsNotStoredWhileTheMarkIsBelowHistory`, and the new cursor-page check of `aFloorAheadOfTheClockIsPulledBackToIt`), F3 (`idsNearTheSigned64BitMaximum`, fixed gateway), F5 (`aGapRequestIsAskedAgainWhenTheClockWentBack`), F7 (`aCursorInvalidDoesNotRenewTheSessionsGapAllowance`), F8 (`aFixedGatewayWithNoSmsInTheWindowListsNothing`, `anEmptyWindowedFirstPageDoesNotOpenTheHistoryToNotices`); F2: `aProbeRowAboveTheSigned64BitRangeDoesNotCrash` killed the test process ("Swift runtime failure: arithmetic overflow", signal 4) |
+| 40 | `swift build --build-tests -j 2`; `swift test -j 2 --skip-build --filter "RecoveredNoticeTests\|GatewayPagingNoticeTests\|SmsNoticeMarkFileTests\|ConversationStoreTests\|CommandClientTests"` | 053d847 | Build complete, no warning; 59 tests in 6 suites and 23 in 1 suite passed |
+| 41 | the third review's adversarial probe files (the verifier's `VerifierProbeTests`, `VerifierOverflowTests` enabled, `VerifierOrderTests`, `VerifierFuzzTests` with 400 seeds; the reviewer's `ReviewMarkProbes` P1–P8), harnesses patched only for the new return type, in a scratch copy | 053d847 | all pass but two: P8, whose patched harness asserted that `fetchGapIfDue` returns no notice (it now returns the waiting recovery once the 10-page cap is reached with the last request timed out: the intended end of F3; its own check, "asked again", passes), and `aStaleProbeAnswerDeliveredInTheNextSessionDoesNotHideTheMessage`, which fails the same on a2a0f79 (an answer replayed into a later session, which the link cannot deliver; not among the findings) |
+| 42 | `swift test -j 2` (whole package) | 053d847 | **383 tests in 44 suites passed**, no warning |
+| 43 | focused mutation check (`notify-tools/mutate-check4.sh` in the scratchpad: as #37, the filter of #40): SN1–SN24, S42, S43 one at a time, reverted with `git checkout` | 053d847 + ea224ff entries | **26 of 26 caught** by failing tests (no compile error, no crash), **all reverted**; each new entry fails the test named for it in §8.9 |
 
 Not run: the full `scripts/mutation-smoke.sh` (its other suites need Gradle and the Android SDK), `scripts/test-protocol.sh`
 (no protocol change), any Xcode or iOS simulator build (the App changes are unbuilt), anything on a phone.
 
 ### 8.5 Limits and suggested device cases
 - **Gateway paging defect (§8.7 F1), until the gateway is fixed:** on an Android phone with more than 51 SMS older than
-  90 days, the first sync's windowed page is empty with `has_more` false, so the messages list shows from that sync only
-  the gap fetch's first page (a pull to refresh then pages from the oldest row), and the mark starts at 0. The gap
-  fetch's search raises it to the newest row in about 2·log2(n) one-row requests (on the host fake gateway: 3 000 rows,
-  17 probes), normally in the pairing session; until it has, a lost message's notice (and the message in the list)
-  waits for it, at most 64 probes per session. The same defect cuts a first sync short when only a few of the oldest
-  51 rows are in the window. With the fixed gateway the first page holds the oldest rows of the window (or none, on a
-  phone without SMS in 90 days), and the search does the same for the rest.
-- A gap of more than 500 rows is fetched over several sessions; its notices come at the end of each session's fetch.
+  90 days, the first sync's windowed page is empty with `has_more` false, so the messages list shows nothing from that
+  sync (the gap fetch's history page and its probe rows are not listed: §8.9 F8; a pull to refresh then pages from the
+  oldest row), and the mark starts at 0. The gap fetch's search raises it to the newest row in about 2·log2(n) one-row
+  requests (on the host fake gateway: 3 000 rows, 17 probes), normally in the pairing session; until it has, a lost
+  message's notice (and the message in the list) waits for it, at most 64 probes per session. The same defect cuts a
+  first sync short when only a few of the oldest 51 rows are in the window. With the fixed gateway the first page holds
+  the oldest rows of the window (or none, on a phone without SMS in 90 days), and the search does the same for the rest
+  without listing anything outside the window.
+- A gap of more than 500 rows is fetched over several sessions (a `CURSOR_INVALID` does not renew a session's 10 pages
+  and 64 probes); its notices come at the end of each session's fetch.
 - Recovered messages are posted when the sync or fetch that brought them ends; in a background wake (B7) that is one
   gap page after READY for a normal gap (after a search the pairing session did not finish: its remaining one-row
   requests first).
@@ -434,10 +442,15 @@ Not run: the full `scripts/mutation-smoke.sh` (its other suites need Gradle and 
   (ids in insertion order, received SMS dated on arrival). Rows inserted after the pairing with old dates (a backup
   restored on the Android phone, or its clock set back) while the mark is still below history can make it stop above
   a message that arrived after the pairing; if that message's event was lost it is listed, not notified. History is
-  never notified either way (the floor).
+  never notified either way (the floor, which a clock reading behind it lowers only once the mark is at the gateway's
+  newest row: §8.9 F1).
 - **The floor is the iPhone's clock** at the first page (no gateway clock on the wire, §8.2.1). If that clock was ahead
-  of the gateway's, the floor is pulled back once the clock is seen behind it; a message whose event is lost before
-  then stays silent (listed).
+  of the gateway's, the floor is pulled back once the clock is seen behind it at the end of a gap fetch that reached
+  the newest row (normally each session); a message whose event is lost before then stays silent (listed). A clock
+  that reads behind the floor while the mark may be below history moves nothing. Once the mark is at the newest row
+  the floor follows such a reading, so a row inserted later with an old date between that reading and the pairing (a
+  backup restored on the Android phone) can be notified (at most 3 notices and a summary per recovery); history of the
+  first full sync cannot (every row above the mark was inserted after the pull-back).
 - A message that reuses the id of a deleted newest row at or below the mark, and whose event is lost, is not
   recovered (the gateway's own cursor skips it too).
 - Suggested cases for a real-SIM run (SIM-CONTROL-1 extension, the owner and a consenting sender): (1) link up, app
@@ -486,3 +499,19 @@ fail on 4c81c69 (§8.4 #34). The gateway fix of `ws-t/sync-window-in-query` (win
 | F6 (minor) | ADR-0009's "a background relaunch gets the gap in that wake" and MESSAGES.md's "gets the gap first" promised too much after a low mark; WS-I §8.5 called the cost BLE traffic only | **Confirmed** | With F1 the relaunch gets it in its first session; the ADR-0009 amendment, MESSAGES.md §5.3 and §8.5 now say what holds: within 10 pages of the mark, after a search of about 2·log2(n) one-row requests when the mark is low, and the delay while a search is unfinished |
 | F7 (minor) | Same cause as F2: the mark only at a first sync's end, one session per process restarts it | **Confirmed** | As F2 |
 | F8 (minor) | "%lld more new messages" reads "1 more new messages" for a recovery of exactly 4 | **Confirmed** (code path read; not run in the App) | English body without inflection: "Other new messages: %lld" (Persian unchanged: correct as is). A `.stringsdict` was not added: it could not be built or checked here |
+
+### 8.9 Third review (f9d72a9, b86159b, a2a0f79; 2026-12-05): findings and what was done
+Eight findings (all minor; two describe the same cause), each checked against the code first and reproduced with a
+host test that fails on a2a0f79 (§8.4 #39; the overflow test crashes it). The fix is 053d847; the gateway was modelled
+both as today (window applied after the row limit) and as fixed on `ws-t/sync-window-in-query`.
+
+| # | Finding | Verdict | Done |
+|---|---|---|---|
+| F1 (minor, two reports with F4) | The floor pull-back of §8.8 F4 had no lower limit and was stored: one iPhone clock reading before the pairing (set back by hand, a reset), at any page while the mark was still below history, moved the floor to before the pairing; the search then stopped early and the paging notified unread history, also in later processes with a correct clock | **Confirmed** (reproduced on both gateways: clock at t0 − 30 days and at 0) | The floor is pulled back only when a gap fetch page or probe without `has_more` has just put the mark at the gateway's newest row (after that page's recovery is posted): every row above the mark is then inserted later, so none is history whatever the clock reads. The §8.8 F4 mitigation holds, since every session's gap fetch normally ends that way. Not done: a stored "mark reached the top" flag (the reviewer's suggestion), because a pull-back only helps messages that arrive after it, so pulling back at the end of the fetch instead of at its first page loses nothing and needs no file change; a bounded pull-back (it would still open history inside the bound). Tests `aClockBehindThePairingNeverOpensTheHistory` (both gateways, both clocks), `aWrongClockReadingIsNotStoredWhileTheMarkIsBelowHistory`; `aFloorAheadOfTheClockIsPulledBackToIt` now also checks that a cursor page leaves the floor. Mutations SN19 (retargeted), SN20. §8.5 says what remains: a row inserted after the pull-back with an old date (a restore) can be notified |
+| F2 (minor) | A probe answer with a history row of id 2^64 − 1 while the search had its upper bound set the mark to `UInt64.max`, and `mark + 1` trapped (only a faulty or hostile paired gateway; Android ids are signed 64-bit) | **Confirmed** (the test process crashed) | Compared without adding (`hi − 1 <= mark`, hi ≥ 1); the gap fetch then has nothing to ask and ends (F3). Test `aProbeRowAboveTheSigned64BitRangeDoesNotCrash`. No mutation entry: a mutant that traps kills the test process |
+| F3 (minor) | When nothing more could be sent in the session (the mark raised to 2^63 − 1 by a cursor page while the fetch was under way; the 10th page's answer lost), `fetchGapIfDue` refused but never ended the fetch, so a cursor sync's recovery was held for the rest of the session | **Confirmed** (fixed gateway: both notices only in the next session) | `fetchGapIfDue` returns `[PhoneNotice]` (was `Bool`): when it can ask nothing more (a cap, the mark at 2^63 − 1) and its last request is answered or timed out, the fetch ends and returns what it found; `PhoneCenter.syncIfDue` posts them (one line, App, not built here). A fetch that asked nothing in the session ends without posting (the cursor sync posts its own). Test `idsNearTheSigned64BitMaximum` (both gateways). Mutation SN24 |
+| F4 (minor) | As F1, with P1/P2: one wrong reading during a single gap page was stored and opened history to a later process with a correct clock; WS-I §8.5 said "History is never notified either way" | **Confirmed** | As F1; P1 and P2 are the two tests named there; the §8.5 sentence now says how the floor moves |
+| F5 (minor) | The gap request's 15 s time-out read the store's wall clock: a lost answer and then the clock set back kept the fetch waiting until the clock caught up, holding a cursor sync's recovery | **Confirmed** (reproduced: nothing asked again within 150 s) | The simpler of the two suggested fixes: a clock set back since the request was sent counts as a time-out. A clock that jumps forward only asks again early (one more request, within the caps). No second clock is injected. Test `aGapRequestIsAskedAgainWhenTheClockWentBack`. Mutation SN22 (and SN18 retargeted to the rewritten line) |
+| F6 (minor) | MESSAGES.md §5.3 still promised the gap "in its first session, also after a low first mark" without the 10-page limit, although §8.8 F6 said it had been changed | **Confirmed** (the sentence had not been changed) | MESSAGES.md now says: in its first session when the gap is within 10 pages of the mark (after the search, if the mark was low); a larger gap goes on in later sessions; also "at most 10 pages per session", the floor rule of F1, that the search page and probe rows are not listed, that a `CURSOR_INVALID` does not renew the allowance, and that a fetch that can ask nothing more posts at its end |
+| F7 (minor) | `forgetMark()` (SMS `CURSOR_INVALID`) reset the session's gap pages and probes counts: a second full allowance in the same session (24 requests in one session instead of at most 10 pages and 64 probes) | **Confirmed** | The new gap state keeps the session's `pages` and `probes`; its requests, search and end are dropped as before. Test `aCursorInvalidDoesNotRenewTheSessionsGapAllowance`. Mutation SN23 |
+| F8 (minor) | A gap page was listed before deciding to search, so the first gap page after a low mark listed up to 50 of the phone's oldest SMS outside the 90-day window, also on the fixed gateway (a phone with no SMS in 90 days showed 50 old ones after pairing) | **Confirmed** | The gap page that starts the search lists only its rows at or after the floor (none with ordered dates), like probe rows; the cursor sync lists the history in its window. Tests `aFixedGatewayWithNoSmsInTheWindowListsNothing`; `anEmptyWindowedFirstPageDoesNotOpenTheHistoryToNotices` now expects an empty list (was 50 rows). Mutation SN21 |
