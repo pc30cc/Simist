@@ -144,9 +144,13 @@ class SmsProviderReader(private val resolver: ContentResolver, private val log: 
  * A cursor above 0 comes from a provider read that returned a row, so rows above it arrived later. A cursor of 0 or
  * unknown is not trusted that way: 0 is an empty provider, or a read the system answered with an empty result although
  * rows exist (READ_SMS granted but its app op ignored: no exception, an empty cursor); unknown is a read that failed.
- * While the cursor is not above 0 only rows dated at or after the floor are reported (the provider dates a received SMS
- * when it arrives), so the history is never replayed and an SMS that arrives after the boundary is still reported once
- * the provider can be read. With no floor stored (a first start) the floor is the time of that first poll.
+ * While the cursor is not above 0, the first poll that reads a row decides every row up to the provider's newest one
+ * then: it reports only those dated at or after the floor (the provider dates a received SMS when it arrives) and not
+ * after its own time plus [FUTURE_DATE_TOLERANCE_MS] (an SMS that arrived before this poll is not dated later; history
+ * dated ahead, by a wall clock that ran fast or a network timestamp, is), and the cursor becomes that newest row. So
+ * the history is never replayed, also not a row of it inserted after one dated ahead, and an SMS that arrives after
+ * the boundary is still reported once the provider can be read. With no floor stored (a first start) the floor is the
+ * time of the first poll.
  */
 class SmsObserver(
     private val reader: SmsProviderReader,
@@ -194,12 +198,32 @@ class SmsObserver(
     fun poll(): Int {
         val sink = onNew ?: return 0
         val c = cursor
-        // Strictly above the cursor (the original's `coerceAtLeast(1)` skipped id 1); with no trusted cursor, by the floor.
-        val news = if (c > 0) reader.after(c, CAP) else reader.after(0, CAP, minDateMs = floor())
+        if (c <= 0) return pollByFloor(sink) // no trusted cursor: by the floor
+        // Strictly above the cursor (the original's `coerceAtLeast(1)` skipped id 1).
+        val news = reader.after(c, CAP)
         for (m in news) {
             sink(m)
             if (m.providerId > cursor) cursor = m.providerId
         }
+        if (news.isNotEmpty()) log.event(TelEvent.SMS_OBSERVED, LogField.num("count", news.size.toLong()))
+        return news.size
+    }
+
+    /**
+     * [poll] with a cursor of 0 or unknown (see the class): nothing moves until a read returns a row. The newest id is
+     * read first, so a row inserted after it is left to the next poll (by id) instead of being passed unread.
+     */
+    private fun pollByFloor(sink: (SmsMessage) -> Unit): Int {
+        val floor = floor()
+        val newest = reader.newestId() ?: return 0 // unreadable now
+        if (newest <= 0) return 0 // empty, or a soft-denied read: still untrusted
+        val until = wallMs() + FUTURE_DATE_TOLERANCE_MS
+        val window = reader.after(0, CAP, minDateMs = floor).filter { it.providerId <= newest }
+        val news = window.filter { it.dateMillis <= until }
+        for (m in news) sink(m)
+        // Every row up to the newest is decided now (reported, or history by its date); more than CAP rows dated after the
+        // floor: the rest come by id from the last one read.
+        cursor = if (window.size >= CAP && window.last().providerId < newest) window.last().providerId else newest
         if (news.isNotEmpty()) log.event(TelEvent.SMS_OBSERVED, LogField.num("count", news.size.toLong()))
         return news.size
     }
@@ -225,6 +249,11 @@ class SmsObserver(
         private const val UNKNOWN = -1L
         /** Rows reported per poll; the rest come with the next provider change. */
         private const val CAP = 200
+        /**
+         * While the cursor is not trusted, rows dated more than this after the poll's own time are history, not SMS that
+         * arrived since the boundary (the provider dates a received SMS by this phone's clock when it arrives).
+         */
+        const val FUTURE_DATE_TOLERANCE_MS = 120_000L
     }
 }
 

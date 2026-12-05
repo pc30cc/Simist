@@ -619,7 +619,7 @@ MUTATIONS=(
   "PG5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|store.putLongs(mapOf(KEY_CURSOR to (newest ?: UNKNOWN), KEY_FLOOR to wallMs().coerceAtLeast(1)))|store.putLongs(if (newest != null) mapOf(KEY_CURSOR to newest, KEY_FLOOR to wallMs().coerceAtLeast(1)) else mapOf(KEY_FLOOR to wallMs().coerceAtLeast(1)))|reader_suite"
   # ... a cursor of 0 or unknown (a soft-denied or failed read, a first start) reports by id, not by the boundary's time:
   # the history once reads work, the soft-denied read taken for an empty provider ...
-  "PG6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|else reader.after(0, CAP, minDateMs = floor())|else reader.after(0, CAP)|reader_suite"
+  "PG6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|val window = reader.after(0, CAP, minDateMs = floor)|val window = reader.after(0, CAP)|reader_suite"
   # ... or the boundary keeps an older floor (what arrived while unpaired, after that floor, is reported) ...
   "PG7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|store.putLongs(mapOf(KEY_CURSOR to (newest ?: UNKNOWN), KEY_FLOOR to wallMs().coerceAtLeast(1)))|store.putLongs(mapOf(KEY_CURSOR to (newest ?: UNKNOWN)))|reader_suite"
   # ... or Unpair does not move the cursor.
@@ -660,6 +660,13 @@ MUTATIONS=(
   "PG26|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt|pairing == PairingState.PAIRED -> R.string.link_notification_title_paired|true -> R.string.link_notification_title_paired|privacy_suite"
   "PG27|apps/android/app/src/main/res/values/strings.xml|No iPhone is paired; the Bluetooth link is waiting for a pairing.|Authenticated, encrypted Bluetooth link for the paired iPhone.|privacy_suite"
   "PG28|apps/android/app/src/main/res/values-fa/strings.xml|هیچ آیفونی جفت نشده است؛ پیوند بلوتوث در انتظار جفت کردن است.|پیوند بلوتوث احراز هویت‌شده و رمزنگاری‌شده برای آیفون جفت‌شده.|privacy_suite"
+  # Repair round after the merge (verifier findings on cac1b9f). RG18, an untrusted cursor: history dated after the
+  # floor although received before the boundary (a wall clock that ran fast) is reported ...
+  "PG29|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|val news = window.filter { it.dateMillis <= until }|val news = window|reader_suite"
+  # ... or reported later, once the clock passes its date (the cursor moves only with a reported row) ...
+  "PG30|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|cursor = if (window.size >= CAP && window.last().providerId < newest) window.last().providerId else newest|news.lastOrNull()?.let { cursor = it.providerId }|reader_suite"
+  # ... or SMS beyond one poll's 200 rows after such a boundary are passed unread ...
+  "PG31|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|window.size >= CAP && window.last().providerId < newest|false|reader_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

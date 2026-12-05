@@ -386,6 +386,83 @@ class SmsProviderTest {
         o.stop()
     }
 
+    // History dated after the boundary although received before it: the wall clock ran fast while it arrived (then NITZ,
+    // NTP or the user set it back), or an SMS app stored a network timestamp that was ahead. Synthetic dates only.
+
+    @Test fun historyDatedAheadIsNotReportedAfterASoftDeniedBoundary() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        val h1 = row(Synthetic.NUMBER_A, "history dated ahead 1", 1, date = wall + 3_600_000)
+        val h2 = row(Synthetic.NUMBER_A, "history dated ahead 2", 1, date = wall + 3_600_500)
+        val o = observer(store, got)
+        o.onNew = null
+        // A new pairing's first authorized session with READ_SMS's app op ignored: an empty cursor, no exception.
+        sms.softDenyReads = true
+        o.rebase()
+        assertEquals(0L, store.longs[SmsObserver.KEY_CURSOR])
+        o.onNew = { m -> got += m.providerId }
+        assertEquals(0, o.poll())
+        sms.softDenyReads = false
+        val live = arrive(Synthetic.NUMBER_B, "live after the boundary", 2)
+        o.poll(); o.poll()
+        assertEquals("only the SMS that arrived after the boundary", listOf(live), got)
+        assertTrue(h1 < h2 && h2 < live)
+        assertFalse(log.all.contains("history"))
+    }
+
+    @Test fun historyDatedAheadIsDecidedOnceAndNotReportedWhenTheClockReachesItsDate() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        row(Synthetic.NUMBER_A, "history dated ahead", 1, date = wall + 3_600_000)
+        val o = observer(store, got)
+        o.onNew = null
+        sms.failReads = true // the boundary's read failed: cursor unknown
+        o.rebase()
+        sms.failReads = false
+        o.onNew = { m -> got += m.providerId }
+        assertEquals(0, o.poll()) // the first read that works: the row is history by its date
+        wall += 2 * 3_600_000 // later the clock passes the row's date
+        assertEquals(0, o.poll())
+        val live = arrive(Synthetic.NUMBER_B, "live", 2)
+        o.poll()
+        assertEquals(listOf(live), got)
+    }
+
+    @Test fun aHistoryRowInsertedAfterOneDatedAheadIsNotReportedEither() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        row(Synthetic.NUMBER_A, "history dated ahead", 1, date = wall + 3_600_000)
+        arrive(Synthetic.NUMBER_A, "history dated right, after it", 1) // inserted later, dated before the boundary
+        val o = observer(store, got)
+        o.onNew = null
+        sms.softDenyReads = true
+        o.rebase()
+        sms.softDenyReads = false
+        o.onNew = { m -> got += m.providerId }
+        assertEquals(0, o.poll())
+        val live = arrive(Synthetic.NUMBER_B, "live", 2)
+        o.poll(); o.poll()
+        assertEquals(listOf(live), got)
+        assertFalse(log.all.contains("history"))
+    }
+
+    @Test fun moreSmsThanOnePollAfterAnUntrustedBoundaryAreAllReported() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        arrive(Synthetic.NUMBER_A, "history", 1)
+        val o = observer(store, got)
+        o.onNew = null
+        sms.softDenyReads = true
+        o.rebase()
+        // 205 SMS arrive while the reads are still soft-denied (more than one poll's 200 rows).
+        val live = (1..205).map { arrive(Synthetic.NUMBER_B, "live", 2) }
+        sms.softDenyReads = false
+        o.onNew = { m -> got += m.providerId }
+        assertEquals(200, o.poll())
+        assertEquals("the rest by id at the next poll", 5, o.poll())
+        assertEquals(live, got)
+    }
+
     @Test fun newestIdTellsAnEmptyProviderFromAnUnreadableOne() {
         assertEquals(0L, reader.newestId())
         val a = row(Synthetic.NUMBER_A, "x", 1)
