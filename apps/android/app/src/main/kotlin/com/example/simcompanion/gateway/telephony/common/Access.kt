@@ -49,6 +49,9 @@ class AndroidAccessStatus(private val context: Context) : AccessStatus {
 interface KeyValueStore {
     fun getLong(key: String, default: Long): Long
     fun putLong(key: String, value: Long)
+
+    /** Several values in one write: a process that ends meanwhile keeps all of them or none (SharedPreferences: one edit). */
+    fun putLongs(values: Map<String, Long>) = values.forEach { (k, v) -> putLong(k, v) }
     fun getStrings(key: String): Set<String>
     fun putStrings(key: String, value: Set<String>)
 
@@ -61,6 +64,7 @@ interface KeyValueStore {
 class PrefsKeyValueStore(private val prefs: SharedPreferences) : KeyValueStore {
     override fun getLong(key: String, default: Long): Long = prefs.getLong(key, default)
     override fun putLong(key: String, value: Long) = prefs.edit { putLong(key, value) }
+    override fun putLongs(values: Map<String, Long>) = prefs.edit { values.forEach { (k, v) -> putLong(k, v) } }
     override fun getStrings(key: String): Set<String> = prefs.getStringSet(key, emptySet())?.toSet() ?: emptySet()
     override fun putStrings(key: String, value: Set<String>) = prefs.edit { putStringSet(key, value.toSet()) }
     override fun keys(prefix: String): Set<String> = prefs.all.keys.filterTo(HashSet()) { it.startsWith(prefix) }

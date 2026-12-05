@@ -137,17 +137,24 @@ class SmsProviderReader(private val resolver: ContentResolver, private val log: 
  * history is not reported as new (history sync is a separate, paged request).
  *
  * Pairing boundary (PRIVACY_DATA_MAP RG18): at Unpair and when a new pairing is first authorized, [rebase] moves the
- * cursor to the provider's newest row, so SMS received while no pairing (or another pairing) existed never reach the
- * new pairing as reported rows. Within one pairing the cursor is left alone: rows missed while no session ran (out of
- * range, link drop, restart) are reported at the next [poll]. An unknown cursor (first start, or a boundary whose
- * provider read failed) is set from the first provider read that works, never from an unreadable provider read as
- * empty, so nothing older than that read is reported.
+ * cursor to the provider's newest row and stores the boundary's time as the *floor*, so SMS received while no pairing
+ * (or another pairing) existed never reach the new pairing as reported rows. Within one pairing the cursor is left
+ * alone: rows missed while no session ran (out of range, link drop, restart) are reported at the next [poll].
+ *
+ * A cursor above 0 comes from a provider read that returned a row, so rows above it arrived later. A cursor of 0 or
+ * unknown is not trusted that way: 0 is an empty provider, or a read the system answered with an empty result although
+ * rows exist (READ_SMS granted but its app op ignored: no exception, an empty cursor); unknown is a read that failed.
+ * While the cursor is not above 0 only rows dated at or after the floor are reported (the provider dates a received SMS
+ * when it arrives), so the history is never replayed and an SMS that arrives after the boundary is still reported once
+ * the provider can be read. With no floor stored (a first start) the floor is the time of that first poll.
  */
 class SmsObserver(
     private val reader: SmsProviderReader,
     private val resolver: ContentResolver,
     private val store: KeyValueStore,
     private val log: TelephonyLog,
+    /** Wall clock in ms, compared with the provider's `date` (the receive time of a received SMS). */
+    private val wallMs: () -> Long = System::currentTimeMillis,
 ) {
     private var observer: ContentObserver? = null
 
@@ -155,12 +162,15 @@ class SmsObserver(
     var onNew: ((SmsMessage) -> Unit)? = null
 
     private var cursor: Long
-        get() = store.getLong(KEY_CURSOR, -1)
+        get() = store.getLong(KEY_CURSOR, UNKNOWN)
         set(v) = store.putLong(KEY_CURSOR, v)
+
+    /** The last boundary's wall time; stored now when there is none (the rows there now are history). */
+    private fun floor(): Long = store.getLong(KEY_FLOOR, 0).takeIf { it > 0 }
+        ?: wallMs().coerceAtLeast(1).also { store.putLong(KEY_FLOOR, it) }
 
     fun start(handler: Handler = Handler(Looper.getMainLooper())) {
         if (observer != null) return
-        synchronized(this) { if (cursor < 0) reader.newestId()?.let { cursor = it } }
         val o = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
                 runCatching { poll() }
@@ -183,17 +193,9 @@ class SmsObserver(
     @Synchronized
     fun poll(): Int {
         val sink = onNew ?: return 0
-        if (cursor < 0) {
-            // The rows there now are history, not news; while the provider cannot be read nothing is reported.
-            val newest = reader.newestId()
-            if (newest == null) {
-                log.event(TelEvent.SMS_CURSOR, LogField.flag("unknown", true))
-                return 0
-            }
-            cursor = newest
-        }
-        // Strictly above the cursor, also when it is 0 (the original's `coerceAtLeast(1)` skipped id 1).
-        val news = reader.after(cursor.coerceAtLeast(0), 200)
+        val c = cursor
+        // Strictly above the cursor (the original's `coerceAtLeast(1)` skipped id 1); with no trusted cursor, by the floor.
+        val news = if (c > 0) reader.after(c, CAP) else reader.after(0, CAP, minDateMs = floor())
         for (m in news) {
             sink(m)
             if (m.providerId > cursor) cursor = m.providerId
@@ -205,20 +207,24 @@ class SmsObserver(
     /**
      * A pairing boundary (Unpair; the first authorized session of a new pairing): every row in the provider now counts
      * as reported, so it is never reported later (a new pairing reads that history with the cursor sync, which lists
-     * without notifying). When the provider cannot be read now, the cursor becomes unknown: nothing is reported until a
-     * read works, and that read starts at the provider's newest row (fail safe: nothing older than the boundary).
-     * Synchronized with [poll]: a poll running now ends before the cursor moves, and the next one starts from it.
+     * without notifying). The cursor becomes the provider's newest row, or unknown when the provider cannot be read
+     * now, and the floor becomes now, in one write. Synchronized with [poll]: a poll running now ends before the cursor
+     * moves, and the next one starts from it.
      */
     @Synchronized
     fun rebase() {
         val newest = reader.newestId()
-        cursor = newest ?: UNKNOWN
+        store.putLongs(mapOf(KEY_CURSOR to (newest ?: UNKNOWN), KEY_FLOOR to wallMs().coerceAtLeast(1)))
         log.event(TelEvent.SMS_CURSOR, LogField.flag("rebased", true), LogField.flag("unknown", newest == null))
     }
 
     companion object {
         const val KEY_CURSOR = "telephony_sms_cursor"
+        /** The wall time (ms) of the last pairing boundary, or of the first poll when no boundary ran yet. */
+        const val KEY_FLOOR = "telephony_sms_floor"
         private const val UNKNOWN = -1L
+        /** Rows reported per poll; the rest come with the next provider change. */
+        private const val CAP = 200
     }
 }
 

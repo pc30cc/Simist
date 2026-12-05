@@ -6,7 +6,9 @@ import android.provider.Telephony
 import com.example.simcompanion.gateway.telephony.FakeSmsProvider
 import com.example.simcompanion.gateway.telephony.Synthetic
 import com.example.simcompanion.gateway.telephony.sms.SmsObserver
+import com.example.simcompanion.gateway.telephony.telephonyGraph
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -62,5 +64,24 @@ class UnpairCleanupTest {
         CommandHost.forgetPairing(app)
 
         assertEquals(-1L, telephony.getLong(SmsObserver.KEY_CURSOR, -1))
+        assertTrue("the boundary's time is kept: only SMS dated after it can be reported later",
+            telephony.getLong(SmsObserver.KEY_FLOOR, 0) > 0)
+    }
+
+    @Test fun aNewPairingsBoundaryMovesTheAppsSmsCursor() {
+        // The router's call at a new pairing's first authorized session, over the app's real telephony graph.
+        val reported = row("reported to an earlier pairing")
+        val newest = row("received before the new pairing")
+        val telephony = app.getSharedPreferences("telephony", Context.MODE_PRIVATE)
+        telephony.edit().putLong(SmsObserver.KEY_CURSOR, reported).commit()
+        val data = AndroidGatewayData(app.telephonyGraph())
+
+        data.smsEventsFromNow()
+
+        assertEquals(newest, telephony.getLong(SmsObserver.KEY_CURSOR, -1))
+        assertTrue(telephony.getLong(SmsObserver.KEY_FLOOR, 0) > 0)
+        sms.denyReads = true
+        data.smsEventsFromNow()
+        assertEquals("unreadable: unknown, never the old cursor", -1L, telephony.getLong(SmsObserver.KEY_CURSOR, 0))
     }
 }
