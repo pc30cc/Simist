@@ -274,7 +274,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     the link is already there.
   - *Rejection back-off (EV-B04-BG-2 F7; PROPOSED, host-tested only).* A definitive session-setup failure ends in
     DISCONNECTED (a rejected Noise handshake, Failed(AUTHENTICATE), or an NV1 rejection, Failed(NEGOTIATE)), and the
-    iPhone app restarts discovery at once for the stored pairing's session, which never gives up (ADR-0009 decision 5).
+    iPhone app restarts discovery at once for the stored pairing's session, which never gives up (ADR-0009 decision 5)
+    except for the hold below.
     Without a pace a gateway that rejects every handshake is retried as fast as a connect, a GATT setup and one
     handshake message allow: EV-B04-BG-2 B12 logged 45 rejected handshakes in 78 s against the gateway's LT1 echo test
     (one about every 1.8 s, about 2 000 an hour). The central now counts such failures in a row and paces its next
@@ -311,13 +312,24 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     iPhone would have reached READY about 40 s after the LK1 start (its 7th attempt, about 131 to 135 s after the
     first rejection: the schedule plus about 1 to 1.7 s per rejected attempt), instead of 1.6 s (an estimate, if iOS
     honours the delay). After the hold a gateway fixed later is found only when a person acts (the app to the front,
-    Stop/Start, a new pairing): 12 rejections in a row over about 24 minutes mean that the gateway in range is not
-    the paired one or holds other keys (an echo test, a re-paired or reinstalled gateway), which a person has to fix
-    anyway. The alternative, retrying at the 300 s cap
-    for ever (at most 12 an hour), recovers by itself, but bounds nothing if iOS does not honour the start delay.
-    Not covered: a gateway that refuses the companion's first handshake message ends the link (its own Noise fails
-    first), so the companion sees a lost link or an authenticate timeout, not a rejection; that case stays paced by
-    the reconnect back-off and its rounds only (unchanged).
+    Stop/Start, a new pairing). What the count can see is narrower than "a gateway that refuses us" (corrected in
+    review round 5): a responder that does not run LK1's handshake at all and answers message 1 (the LT1 echo test,
+    a malformed or hostile peer: the companion's initiator rejects the answer), an NV1 incompatibility (the builds'
+    protocol versions do not meet), and a local failure (`no keys for RECONNECT`). 12 of them in a row over about 24
+    minutes mean that what answers in range cannot run a session with this iPhone as it is (an echo test left on, an
+    app to update), which a person has to fix anyway. The alternative, retrying at the 300 s cap for ever (at most 12
+    an hour), recovers by itself, but bounds nothing if iOS does not honour the start delay.
+    **Not covered (open): a gateway with other keys or another pairing.** A gateway re-paired with another iPhone,
+    reinstalled (new keys), or another gateway running this app fails the companion's RECONNECT handshake first:
+    Noise KK's message 1 (`e, es, ss`) does not decrypt there, so that gateway drops the connection (or stays
+    silent). The companion sees a lost link in AUTHENTICATING or an authenticate timeout, both transient
+    (RECONNECTING), never a rejection: nothing is counted and there is no hold (tests
+    `aGatewayWithOtherKeysIsNoRejection`, Swift and Kotlin). That case stays paced only by the reconnect back-off and
+    its rounds and by the gateway's idle pause (at most 16 s): about 225 full connections and handshakes an hour in a
+    review model (round 5; with the app running or suspended, for as long as it lasts). So the "another key or
+    pairing" part of EV-B04-BG-2 F7 stays open; bounding it needs its own design (for example counting, in a row, a
+    lost link or an authenticate timeout that follows the companion's message 1), not a wider rejection count: a BLE
+    drop must stay transient.
     Logs (the app adds `LK1 `): one line per back-off, `handshake rejected N times in a row: next attempt in X ms`
     ("handshake" covers an NV1 rejection too); `handshake rejected 12 times in a row: holding, no further attempt
     until the app comes to the front, Stop/Start or a new pairing`; `start refused: holding after N rejected
