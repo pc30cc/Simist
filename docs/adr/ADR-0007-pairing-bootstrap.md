@@ -164,7 +164,9 @@ peer before key confirmation, KK reconnects with pinned keys only.
   enough: on the phones the session kept answering for 41 s after an unpair (EV-B02-PAIRQA-2, fixed in 3fb2653).
 - **No session without authentication once paired:** a phone that has a pairing never offers or accepts the
   development session without authentication; an iPhone whose pairing cannot authenticate starts no session until a
-  QR is scanned (742d3db; QA case Q9).
+  QR is scanned (742d3db; QA case Q9). A paired gateway also refuses the LT1 echo test, which never authenticates,
+  unless a debug build was launched with the `sc_link_unauthenticated` opt-in, and does not offer its Start button
+  (EV-B04-BG-2 F8; host-tested only).
 
 ## Evidence
 - Host: TEST_RESULTS #102 onward (vectors, codec, window, attempt, flow, trust record; mutation smoke).
