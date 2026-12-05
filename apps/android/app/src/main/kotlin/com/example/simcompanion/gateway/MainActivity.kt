@@ -65,7 +65,8 @@ class MainActivity : ComponentActivity() {
         /**
          * Debug builds only (ADR-0009 decision 8): `am start --activity-single-top -n …/…MainActivity --ei
          * sc_synthetic_event N` sends N synthetic test events over the running authenticated LK1 session (one at a time,
-         * each acknowledged by a probe; `SYNTH sent …` lines under SCLinkTest). Refused in release builds.
+         * each followed by a probe; `SYNTH queued …` then `SYNTH acked …` or `SYNTH not acknowledged …` under SCLinkTest).
+         * Refused in release builds.
          */
         const val EXTRA_SYNTHETIC_EVENT = "sc_synthetic_event"
 

@@ -60,5 +60,8 @@
   ],
   "hash_parity": "Moved from the Mac as one tar.xz (sha256 432aae3bda925b7ece773caf2d0ffb0086d8b872f546d2051f28021b41d7dd0b on both sides, 18 868 bytes, base64 25 161 bytes); each file's sha256 matches the Mac's. lk1-background-report.py (repo a8d9bec, unchanged) on the excerpts in the container: exit 0, JSON equal to bg-report-mac.json; its self-test passes.",
   "privacy": "No device names, addresses, serials, UDIDs, team ids, keys, PSKs, QR text or passcodes (scanned on the Mac and in the container; the only hit is a file hash). The Mac home path was replaced by ~. No real message, contact or call content: the events are synthetic.",
-  "operator": "Claude Code session via Desktop Commander on the owner's Mac; the owner at the phones"
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac; the owner at the phones",
+  "corrections": [
+    "2026-12-05, after the record was committed (491e1de): F2 is refined, not withdrawn. What was lost were synthetic test events, which by design are never re-sent. Real SMS events carry event_seq, and the iPhone marks every dataset for a sync from its stored cursor at each new authenticated session (packages/protocol/MESSAGES.md 5.3; CommandClient.sessionReady), so a real sms_event lost at a link drop would come back with that sync (host code only; never run on a phone: no SIM). Gap found in the host code at the same time: a message that comes back through a sync page posts no notification (ConversationStore.observe notifies only for sms_event RECEIVED), so the user would see it in the list but not be told. A gateway outbox is therefore not the next step; the next step is the notification for messages recovered by the sync, and later a real-SIM test."
+  ]
 }

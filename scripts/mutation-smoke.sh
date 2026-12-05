@@ -34,6 +34,21 @@ media_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
 }
+# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), also `:app` (Robolectric): BLOCKED without
+# the Android SDK like app_suite.
+link_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*GattServerTransportAdapterPowerTest*' >/dev/null 2>&1 )
+}
+# The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`), also `:app`: BLOCKED
+# without the Android SDK like app_suite.
+reader_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*SmsProviderTest*' --tests '*CallLogReaderTest*' --tests '*ProviderSelectionTest*' \
+      --tests '*AndroidGatewayDataTest*' >/dev/null 2>&1 )
+}
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 
 # id | file | exact text | replacement | suite
@@ -219,7 +234,7 @@ MUTATIONS=(
   "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
   "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"
   # ... an event that must be acknowledged is sent without its probe ...
-  "KB2|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        sendProbe() // the acknowledgement|        // the acknowledgement|kotlin_suite"
+  "KB2|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        sendProbe(onOutcome) // the acknowledgement|        // the acknowledgement|kotlin_suite"
   "SB2|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        sendProbe() // the acknowledgement|        // the acknowledgement|swift_suite"
   # ... the driver's probe Pongs (also late ones) reach the app ...
   "KB3|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (i < 0) return expiredProbes.remove(correlationId)|if (i < 0) return false|kotlin_suite"
@@ -235,54 +250,119 @@ MUTATIONS=(
   "KB7|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|if (e.syntheticEvent.seq == 0) \"synthetic_event.seq\" else null|null|kotlin_suite"
   "SB7|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if b.seq == 0 { return \"synthetic_event.seq\" }||swift_suite"
   "PB1|packages/test-vectors/generator/catalogue_reference.py|        if b[\"seq\"] == 0:|        if False:|vector_check"
+  # Gateway Bluetooth off/on (B4): adapter off leaves the advertising callback registered with the platform, so the
+  # start at ON is refused (ADVERTISE_FAILED_ALREADY_STARTED) and the gateway stays dark until Stop/Start.
+  "KB8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        runCatching { stopAdvertising() } // the platform may refuse once the adapter is no longer ON||link_suite"
+  # Review of eff2ab9, finding A: the framework keeps the callback registered after a failed start, so a start failure
+  # reported by the platform is not released (every later start refused as already started) ...
+  "KB9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|val released = releaseRegistration()|val released = true|link_suite"
+  # ... adapter off (stopAdvertising) releases only while the flag says advertising ...
+  "KB10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        releaseRegistration() // whatever the flag says|        if (wasAdvertising) releaseRegistration()|link_suite"
+  # ... a start that threw after the framework registered the callback is not released ...
+  "KB11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            releaseRegistration() // a start that threw may have registered the callback||link_suite"
+  # ... or a refusal as already started is started again without limit (a loop, not one more start).
+  "KB12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|ADVERTISE_FAILED_ALREADY_STARTED && !wasStartAfterAlreadyStarted && released &&|ADVERTISE_FAILED_ALREADY_STARTED && released &&|link_suite"
+  # Finding B: a service the platform refuses later (onServiceAdded) at adapter ON is only reported, never tried again.
+  "KB13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|                } else if (adapterOnTry > 0) {|                } else if (false) {|link_suite"
+  # Finding C: a start refused by openGattServer or addService keeps following the adapter (it opens a server at the
+  # next ON) ...
+  "KB14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|openServer()?.let { reason -> dropServer(); stopFollowingAdapter(); listener.onTransportError(reason); return false }|openServer()?.let { reason -> dropServer(); listener.onTransportError(reason); return false }|link_suite"
+  # ... advertising is attempted while the adapter is OFF or TURNING_ON (the check narrowed to TURNING_OFF) ...
+  "KB15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|if (adapter != null && adapter.state != BluetoothAdapter.STATE_ON) {|if (adapter != null && adapter.state == BluetoothAdapter.STATE_TURNING_OFF) {|link_suite"
+  # ... or the refused start keeps its half-open server (addService refused) open.
+  "KB16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|reason -> dropServer(); stopFollowingAdapter()|reason -> stopFollowingAdapter()|link_suite"
+  # Review of 0b53efd: the one more start after a refusal as already started runs although discovery was turned off
+  # before the posted refusal arrived ...
+  "KB17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|advertisingWanted && serviceReady && central == null && bluetoothOn && !closed|serviceReady && central == null && bluetoothOn && !closed|link_suite"
+  # ... while a central is connected ...
+  "KB18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|serviceReady && central == null && bluetoothOn && !closed|serviceReady && bluetoothOn && !closed|link_suite"
+  # ... only once per transport: a new start never resets the mark of the one more start (never again, not never twice
+  # in a row) ...
+  "KB19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        startAfterAlreadyStarted = afterAlreadyStarted|        if (afterAlreadyStarted) startAfterAlreadyStarted = true|link_suite"
+  # ... or before the service of the server opened at ON is registered.
+  "KB20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|advertisingWanted && serviceReady && central == null|advertisingWanted && central == null|link_suite"
+  # Gateway sync window (min_timestamp_ms, MESSAGES.md 5.3): the window applied after the page limit again (the
+  # defect: an empty or short final page while rows inside the window remain), for SMS, call log after a cursor and
+  # recent calls ...
+  "KS1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|else data.smsAfter(last, size + 1, minDateMs = minDate)|else data.smsAfter(last, size + 1, minDateMs = 0).filter { it.dateMillis >= minDate }|app_suite"
+  "KS2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|else data.callLogAfter(last, size + 1, minDateMs = minDate)|else data.callLogAfter(last, size + 1, minDateMs = 0).filter { it.dateMillis >= minDate }|app_suite"
+  "KS3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.callLogNewest(size, minDateMs = minDate, maxId = top)|data.callLogNewest(size, minDateMs = 0, maxId = top).filter { it.dateMillis >= minDate }|app_suite"
+  # ... the window ignored ...
+  "KS4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val minDate = if (r.minTimestampMs < 0) Long.MAX_VALUE else r.minTimestampMs|val minDate = 0L|app_suite"
+  # ... an explicit fetch windowed, or a fetched range not cut to itself (ids sent twice across a gap) ...
+  "KS5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.smsAfter(a, n, minDateMs = 0)|data.smsAfter(a, n, minDateMs = minDate)|app_suite"
+  "KS6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.callLogAfter(a, n, minDateMs = 0)|data.callLogAfter(a, n, minDateMs = minDate)|app_suite"
+  "KS7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|out += after(first - 1, span).filter { id(it) in first..last }|out += after(first - 1, span)|app_suite"
+  # ... the window dropped from the provider queries, from one reader, or from the glue to the readers ...
+  "KS8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/common/ProviderSelection.kt|if (minDateMs > 0) { sql +=|if (false) { sql +=|reader_suite"
+  "KS9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|afterIdInWindow(id, minDateMs,|afterIdInWindow(id, 0,|reader_suite"
+  "KS10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|afterIdInWindow(afterId, minDateMs,|afterIdInWindow(afterId, 0,|reader_suite"
+  "KS11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.smsReader.after(afterId.coerceAtLeast(0), limit, minDateMs)|g.smsReader.after(afterId.coerceAtLeast(0), limit)|reader_suite"
+  "KS12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.callLog.since(0, limit, minDateMs, upToId = maxId)|g.callLog.since(0, limit, upToId = maxId)|reader_suite"
+  # ... or the call log's read after id 0 is the newest rows again (a fetch from id 1 reads the wrong rows).
+  "KS13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|read(id.coerceAtLeast(0), newest = false,|read(id.coerceAtLeast(0), newest = true,|reader_suite"
+  # Recent calls (empty call-log cursor, spec 18): the cursor at the page's last row again, so old-dated rows written
+  # later are paged through as new calls (verifier finding); a page cut by the byte budget jumping past unsent calls;
+  # the highest id read after the page (a call written in between passed); an empty page moving the cursor ...
+  "KS14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|recent && top != null && pageTop != null && !more0 -> maxOf(pageTop, top)|recent && top != null && pageTop != null && !more0 -> pageTop|app_suite"
+  "KS15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|pageTop != null && !more0 -> maxOf|pageTop != null -> maxOf|app_suite"
+  "KS16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|-> maxOf(pageTop, top)|-> maxOf(pageTop, data.callLogMaxId() ?: top)|app_suite"
+  "KS17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|recent && top != null && pageTop != null && !more0 -> maxOf(pageTop, top)|recent && top != null && !more0 -> maxOf(pageTop ?: top, top)|app_suite"
+  # ... or the id bound / highest id lost in the builder, the reader or the glue.
+  "KS18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/common/ProviderSelection.kt|if (atMostId != null) { sql +=|if (false) { sql +=|reader_suite"
+  "KS19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|atMostId = upToId)|atMostId = null)|reader_suite"
+  "KS20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.callLog.since(0, limit, minDateMs, upToId = maxId)|g.callLog.since(0, limit, minDateMs)|reader_suite"
+  "KS21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|\${CallLog.Calls._ID} DESC\")|\${CallLog.Calls._ID} ASC\")|reader_suite"
+  # KP/SP: the central's pending work in the link drivers (ws-g/ios-connect-pending; named KB8-KB20 / SB8-SB26 on that
+  # branch before its merge with main, whose KB8-KB20 above are the gateway's GATT transport).
   # Pending work of the central (LINK.md 5.1 "Pending work"; EV-B04-BG-1 B9): a deadline before link up; no GATT setup
   # limit after link up (CONNECTING, then in an attempt); the back-off with nothing pending; a discovery during the
   # back-off ignored; a stop that leaves the pending connect; a restored pending connect dropped; a pending connect
   # that a newer advertisement of another peripheral does not replace.
-  "KB8|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()|LinkPolicy.CONNECT_TIMEOUT_MS else LinkPolicy.CONNECT_TIMEOUT_MS|kotlin_suite"
-  "SB8|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral && !linkIsUp { return armRefresh() }||swift_suite"
-  "KB9|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|kotlin_suite"
-  "SB9|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|swift_suite"
-  "KB10|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|endAttempt(\"service discovery and subscribing timed out\")|Unit|kotlin_suite"
-  "SB10|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.endAttempt(\"service discovery and subscribing timed out\")||swift_suite"
-  "KB11|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (isCentral) lookAgain()|Unit|kotlin_suite"
-  "SB11|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral { lookAgain() }||swift_suite"
-  "KB12|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning -> peerFoundInBackoff()|machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning && false -> peerFoundInBackoff()|kotlin_suite"
-  "SB12|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|} else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning {|} else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning && false {|swift_suite"
-  "KB13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|// Nothing is left pending once the link stops: a pending connect, or a peer the back-off's scan holds for the|connectOpen = false|kotlin_suite"
-  "SB13|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|// Nothing is left pending once the link stops: a pending connect, or a peer the back-off's scan holds for the|connectOpen = false|swift_suite"
-  "SB14|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connecting: return sessionWillRun ? .keepPendingConnect : .cancelPendingConnect|case .connecting: return .dropConnection|swift_suite"
-  "SB15|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connectPending: return samePeripheral ? .keep : .replacePendingConnect|case .connectPending: return .keep|swift_suite"
+  "KP1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()|LinkPolicy.CONNECT_TIMEOUT_MS else LinkPolicy.CONNECT_TIMEOUT_MS|kotlin_suite"
+  "SP1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral && !linkIsUp { return armRefresh() }||swift_suite"
+  "KP2|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|kotlin_suite"
+  "SP2|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|swift_suite"
+  "KP3|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|endAttempt(\"service discovery and subscribing timed out\")|Unit|kotlin_suite"
+  "SP3|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.endAttempt(\"service discovery and subscribing timed out\")||swift_suite"
+  "KP4|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (isCentral) lookAgain()|Unit|kotlin_suite"
+  "SP4|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral { lookAgain() }||swift_suite"
+  "KP5|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning -> peerFoundInBackoff()|machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning && false -> peerFoundInBackoff()|kotlin_suite"
+  "SP5|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|} else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning {|} else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning && false {|swift_suite"
+  "KP6|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|// Nothing is left pending once the link stops: a pending connect, or a peer the back-off's scan holds for the|connectOpen = false|kotlin_suite"
+  "SP6|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|// Nothing is left pending once the link stops: a pending connect, or a peer the back-off's scan holds for the|connectOpen = false|swift_suite"
+  "SP7|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connecting: return sessionWillRun ? .keepPendingConnect : .cancelPendingConnect|case .connecting: return .dropConnection|swift_suite"
+  "SP8|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connectPending: return samePeripheral ? .keep : .replacePendingConnect|case .connectPending: return .keep|swift_suite"
   # Review of ws-g/ios-connect-pending: connects to a peer that keeps failing them are not paced (after a failed
   # connection, then after a failed attempt); an attempt's scan window ends a pending connect; a pending connect that
   # stays pending is never re-issued (by its timer, or when the app comes to the front); the peripheral takes the
   # central's link-up path; a Bluetooth reset leaves a held gateway or pending connect; the session's transport
   # connects without the driver's ask, or never to the gateway it holds; a restored pending connect is kept with no
   # session; a restored scan is stopped while a transport scans.
-  "KB14|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (failedAfterFound == 0) {|if (true) {|kotlin_suite"
-  "SB16|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if failedAfterFound == 0 {|if true {|swift_suite"
-  "KB15|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|failedAfterFound++ // CONNECTING and later|Unit // CONNECTING and later|kotlin_suite"
-  "SB17|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|failedAfterFound += 1 // CONNECTING and later|_ = from // CONNECTING and later|swift_suite"
-  "KB16|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (isCentral && peerWasFound) failedAfterFound++|Unit|kotlin_suite"
-  "SB18|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral && peerWasFound { failedAfterFound += 1 }|_ = peerWasFound|swift_suite"
-  "KB17|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|attemptStage != AttemptStage.LOOKING) return@post|!attemptRunning) return@post|kotlin_suite"
-  "SB19|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard let self, self.machine.state == .reconnecting, self.attemptStage == .looking else { return }|guard let self, self.machine.state == .reconnecting, self.attemptRunning else { return }|swift_suite"
-  "KB18|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!connectIsPending) return@post|if (true) return@post|kotlin_suite"
-  "SB20|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard let self, self.connectIsPending else { return }|guard let self, self.connectIsPending, false else { return }|swift_suite"
-  "KB19|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|fun refreshPendingConnect() = post { if (connectIsPending) refresh(\"asked by the app\") }|fun refreshPendingConnect() = post { }|kotlin_suite"
-  "SB21|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|post { if self.connectIsPending { self.refresh(\"asked by the app\") } }|post { }|swift_suite"
-  "KB20|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!isCentral) { // the peripheral: as before, without the central's pending work|if (false) {|kotlin_suite"
-  "SB22|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard self.isCentral else { // the peripheral: as before, without the central's pending work|guard true else {|swift_suite"
-  "SB23|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .found, .connectPending, .linkUp: return .endPendingWork|case .found, .connectPending, .linkUp: return .waitForBluetooth|swift_suite"
-  "SB24|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .looking: return connectAsked ? .connect : .holdForConnect|case .looking: return .connect|swift_suite"
-  "SB25|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public static func connectsOnOpen(at stage: Stage?) -> Bool { stage == .found }|public static func connectsOnOpen(at stage: Stage?) -> Bool { false }|swift_suite"
-  "SB26|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|return transportScanning|return false|swift_suite"
+  "KP7|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (failedAfterFound == 0) {|if (true) {|kotlin_suite"
+  "SP9|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if failedAfterFound == 0 {|if true {|swift_suite"
+  "KP8|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|failedAfterFound++ // CONNECTING and later|Unit // CONNECTING and later|kotlin_suite"
+  "SP10|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|failedAfterFound += 1 // CONNECTING and later|_ = from // CONNECTING and later|swift_suite"
+  "KP9|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (isCentral && peerWasFound) failedAfterFound++|Unit|kotlin_suite"
+  "SP11|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral && peerWasFound { failedAfterFound += 1 }|_ = peerWasFound|swift_suite"
+  "KP10|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|attemptStage != AttemptStage.LOOKING) return@post|!attemptRunning) return@post|kotlin_suite"
+  "SP12|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard let self, self.machine.state == .reconnecting, self.attemptStage == .looking else { return }|guard let self, self.machine.state == .reconnecting, self.attemptRunning else { return }|swift_suite"
+  "KP11|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!connectIsPending) return@post|if (true) return@post|kotlin_suite"
+  "SP13|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard let self, self.connectIsPending else { return }|guard let self, self.connectIsPending, false else { return }|swift_suite"
+  "KP12|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|fun refreshPendingConnect() = post { if (connectIsPending) refresh(\"asked by the app\") }|fun refreshPendingConnect() = post { }|kotlin_suite"
+  "SP14|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|post { if self.connectIsPending { self.refresh(\"asked by the app\") } }|post { }|swift_suite"
+  "KP13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!isCentral) { // the peripheral: as before, without the central's pending work|if (false) {|kotlin_suite"
+  "SP15|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard self.isCentral else { // the peripheral: as before, without the central's pending work|guard true else {|swift_suite"
+  "SP16|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .found, .connectPending, .linkUp: return .endPendingWork|case .found, .connectPending, .linkUp: return .waitForBluetooth|swift_suite"
+  "SP17|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .looking: return connectAsked ? .connect : .holdForConnect|case .looking: return .connect|swift_suite"
+  "SP18|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public static func connectsOnOpen(at stage: Stage?) -> Bool { stage == .found }|public static func connectsOnOpen(at stage: Stage?) -> Bool { false }|swift_suite"
+  "SP19|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|return transportScanning|return false|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check app_suite media_suite; do
-  if [[ ($s == app_suite || $s == media_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check app_suite media_suite link_suite reader_suite; do
+  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -302,7 +382,7 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ ($suite == app_suite || $suite == media_suite) && -z "$SDK" ]]; then
+  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite) && -z "$SDK" ]]; then
     git -C "$WT" checkout -q -- "$file"
     say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")

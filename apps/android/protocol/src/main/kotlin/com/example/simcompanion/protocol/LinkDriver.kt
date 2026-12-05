@@ -212,6 +212,25 @@ class LinkDriver(
         fun onDiagnostic(line: String) {}
     }
 
+    /**
+     * How the probe of a [sendAcknowledged] record ended, told once to its `onOutcome`. A Pong proves only that the peer's
+     * driver received the record, not that its app acted on it.
+     */
+    enum class Acknowledgement {
+        /** The probe's Pong (or a later probe's: records arrive in order) came: the record arrived before it. */
+        ACKNOWLEDGED,
+
+        /**
+         * No Pong by the probe deadline: the oldest waiting probe's [LinkPolicy.PROBE_REPLY_MS] passed, and every probe
+         * still waiting is told then, so a later one may have waited less. A Pong that comes later is still consumed;
+         * the outcome stays.
+         */
+        NO_PONG,
+
+        /** The session ended (or the probe could not be sent) before a Pong came. */
+        SESSION_ENDED,
+    }
+
     private val machine = LinkStateMachine()
     val state: LinkState get() = machine.state
 
@@ -264,8 +283,11 @@ class LinkDriver(
     private var peerReady = false
 
     // Liveness while READY/DEGRADED (LINK.md section 5.1): no silence rule; only probes have deadlines.
-    /** The driver's own probe Pings not yet answered, oldest first: message id and the time its Pong is due. */
-    private val probes = ArrayDeque<Pair<ByteString, Long>>()
+    /** One of the driver's own probe Pings not yet answered: its message id, when its Pong is due, who is told. */
+    private class Probe(val id: ByteString, val dueMs: Long, val onOutcome: ((Acknowledgement) -> Unit)?)
+
+    /** The probes not yet answered, oldest first. */
+    private val probes = ArrayDeque<Probe>()
     /** Ids of probes whose deadline passed (at most 16): a late Pong is still the driver's, never the app's. */
     private val expiredProbes = ArrayDeque<ByteString>()
     private var probeTimer: LinkTimer? = null
@@ -371,10 +393,19 @@ class LinkDriver(
      * exchanges"): the envelope, then a probe Ping. The Pong must come within [LinkPolicy.PROBE_REPLY_MS]; records
      * arrive in order, so the Pong also means the envelope arrived. A missed Pong feeds QualityDropped (DEGRADED, then
      * `degraded_grace`, then a reconnect). Returns false, and sends no probe, when the envelope was not sent.
+     *
+     * True only means the envelope was handed to the transport. [onOutcome], when given, is told once how the probe
+     * ended ([Acknowledgement]), always from a timer of its own (`clock.schedule(0)`), never inside this call or another
+     * driver call: on the phones a transport failure inside the send ended the session before this call returned, and
+     * the event had been logged as sent (device run 20261205-125741 B4). It is not told when this returns false.
      */
-    fun sendAcknowledged(channel: LinkFraming.Channel, fill: (Envelope.Builder) -> Unit): Boolean {
+    fun sendAcknowledged(
+        channel: LinkFraming.Channel,
+        fill: (Envelope.Builder) -> Unit,
+        onOutcome: ((Acknowledgement) -> Unit)? = null,
+    ): Boolean {
         if (!send(channel, fill)) return false
-        sendProbe() // the acknowledgement: its Pong follows the envelope
+        sendProbe(onOutcome) // the acknowledgement: its Pong follows the envelope
         return true
     }
 
@@ -769,22 +800,28 @@ class LinkDriver(
 
     /**
      * Send one probe Ping and arm its deadline (LINK.md 5.1). Its Pong is consumed here, not given to the app. Used by
-     * [probe], [sendAcknowledged] and on entering DEGRADED (a last chance to recover within the grace).
+     * [probe], [sendAcknowledged] (with its [onOutcome]) and on entering DEGRADED (a last chance to recover within the
+     * grace). A probe that cannot be sent (the session is gone) is told [Acknowledgement.SESSION_ENDED].
      */
-    private fun sendProbe() {
+    private fun sendProbe(onOutcome: ((Acknowledgement) -> Unit)? = null) {
         val id = ByteString.copyFrom(random.nextBytes(ProtocolLimits.MESSAGE_ID_BYTES))
         val sent = sendEnvelope(LinkFraming.Channel.CONTROL) {
             it.setMessageId(id).setPing(Ping.newBuilder().setNonce(ByteString.copyFrom(random.nextBytes(8))))
         }
-        if (!sent) return
-        probes.addLast(id to clock.nowMs() + LinkPolicy.PROBE_REPLY_MS)
+        if (!sent) return tell(onOutcome, Acknowledgement.SESSION_ENDED)
+        probes.addLast(Probe(id, clock.nowMs() + LinkPolicy.PROBE_REPLY_MS, onOutcome))
         if (probeTimer == null) armProbeTimer()
+    }
+
+    /** A probe's outcome reaches the app from a timer of its own, never from inside the driver's (or its caller's) stack. */
+    private fun tell(onOutcome: ((Acknowledgement) -> Unit)?, outcome: Acknowledgement) {
+        if (onOutcome != null) clock.schedule(0) { onOutcome(outcome) }
     }
 
     private fun armProbeTimer() {
         probeTimer?.cancel()
         probeTimer = null
-        val (_, dueMs) = probes.firstOrNull() ?: return
+        val dueMs = probes.firstOrNull()?.dueMs ?: return
         val epoch = machine.epoch
         probeTimer = clock.schedule(maxOf(0L, dueMs - clock.nowMs())) { post { probeDeadline(epoch, dueMs) } }
     }
@@ -792,8 +829,9 @@ class LinkDriver(
     /**
      * The oldest probe's deadline. A deadline that runs more than [LinkPolicy.CHECK_INTERVAL_MS] late means this
      * process was suspended: the Pong may be queued behind this check, so every outstanding probe gets a new full
-     * window instead of counting the pause as a failure. A probe missed while READY feeds QualityDropped; while DEGRADED
-     * the grace timer already decides.
+     * window instead of counting the pause as a failure (each keeps its outcome callback). A probe missed while READY
+     * feeds QualityDropped; while DEGRADED the grace timer already decides. Every probe still waiting counts as missed
+     * and is told NO_PONG, also one sent later whose own window has not ended yet.
      */
     private fun probeDeadline(epoch: Long, dueMs: Long) {
         probeTimer = null
@@ -803,16 +841,18 @@ class LinkDriver(
         val probePaused = late > LinkPolicy.CHECK_INTERVAL_MS
         if (probePaused) {
             diag("probe deadline ran $late ms late: this side was paused, the Pong is awaited another ${LinkPolicy.PROBE_REPLY_MS} ms")
-            val ids = probes.map { it.first }
+            val waiting = probes.toList()
             probes.clear()
-            ids.forEach { probes.addLast(it to now + LinkPolicy.PROBE_REPLY_MS) }
+            waiting.forEach { probes.addLast(Probe(it.id, now + LinkPolicy.PROBE_REPLY_MS, it.onOutcome)) }
             armProbeTimer()
             return
         }
-        if (probes.isEmpty() || probes.first().second > now) return armProbeTimer()
-        probes.forEach { expiredProbes.addLast(it.first) }
-        while (expiredProbes.size > 16) expiredProbes.removeFirst()
+        if (probes.isEmpty() || probes.first().dueMs > now) return armProbeTimer()
+        val missed = probes.toList()
         probes.clear()
+        missed.forEach { expiredProbes.addLast(it.id) }
+        while (expiredProbes.size > 16) expiredProbes.removeFirst()
+        missed.forEach { tell(it.onOutcome, Acknowledgement.NO_PONG) }
         if (machine.state == LinkState.READY) {
             diag("no Pong within ${LinkPolicy.PROBE_REPLY_MS} ms: link quality dropped")
             feed(LinkEvent.QualityDropped, epoch)
@@ -822,19 +862,22 @@ class LinkDriver(
 
     /** A Pong of the current session: true when it answered one of the driver's probes (consumed). */
     private fun probeAnswered(correlationId: ByteString): Boolean {
-        val i = probes.indexOfFirst { it.first == correlationId }
+        val i = probes.indexOfFirst { it.id == correlationId }
         if (i < 0) return expiredProbes.remove(correlationId)
         // Records arrive in order: the Pong of a later probe also answers every earlier one.
-        repeat(i + 1) { probes.removeFirst() }
+        repeat(i + 1) { tell(probes.removeFirst().onOutcome, Acknowledgement.ACKNOWLEDGED) }
         armProbeTimer()
         return true
     }
 
+    /** The session is ending: every probe still waiting is told SESSION_ENDED, once. */
     private fun cancelProbes() {
         probeTimer?.cancel()
         probeTimer = null
+        val waiting = probes.toList()
         probes.clear()
         expiredProbes.clear()
+        waiting.forEach { tell(it.onOutcome, Acknowledgement.SESSION_ENDED) }
     }
 
     /** [SessionRenewalPolicy]: a check when the session reaches its maximum age, then every check interval while due. */
