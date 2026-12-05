@@ -185,6 +185,9 @@ private final class World {
     var connectAsked = false
     /// The start delays of the companion's connects issued with one (`LinkPort.openConnection(startDelayMs:)`).
     var startDelays: [Int64] = []
+    /// The port does not report the connects it issues (`LinkDriver.connectStarted`): the refresh window then counts from
+    /// the driver's ask only.
+    var connectStartsUnreported = false
     /// Connects that reached the gateway, whether they then failed or not, and when (the gateway's clock).
     var connects = 0
     var connectTimes: [Int64] = []
@@ -255,9 +258,11 @@ private final class World {
     }
 
     /// A pending connect. A start delay is timed by the Bluetooth stack, not by the iPhone's process: here by the
-    /// gateway's clock, which runs while the iPhone's is frozen.
+    /// gateway's clock, which runs while the iPhone's is frozen. Reported to the driver as the iPhone's port does
+    /// (`connectStarted`), unless `connectStartsUnreported` (a port that does not report it).
     private func pendConnect(_ startDelayMs: Int64) {
         connectPending = true
+        if !connectStartsUnreported { companion.connectStarted(startDelayMs: startDelayMs) }
         connectToken += 1
         let token = connectToken
         if connectsWait { return }
@@ -1172,6 +1177,104 @@ struct LinkDriverTests {
         v.clock.advance(0) { v.settle() }
         #expect(refreshCount(v) == 1 && v.coCloses == 1 && v.connectPending, "refreshed in the same wake, not a new wait")
         #expect(v.clock.now == pause && v.companion.state == .connecting)
+    }
+
+    @Test func aScanReportThatWakesTheAppStartsAConnectTheRefreshKeeps() {
+        // Round 4 of the review: after a refresh the iPhone's new transport only scans, and issues the connect at its
+        // scan's first report. That report can come late and wake the app with the refresh timer overdue, queued after the
+        // timer or before it. The refresh window counts from the connect the port issued (connectStarted), so the
+        // refresh neither cancels that connect one turn later nor at once, in either order.
+        for reportFirst in [false, true] {
+            let w = World(separateGatewayClock: true)
+            w.connectsWait = true
+            w.gateway.start()
+            w.companion.start()
+            w.settle()
+            #expect(w.companion.state == .connecting && w.connectPending)
+            w.reachable = false // the new scan does not report the gateway yet
+            w.advance(Int64(LinkPolicy.discoveryTimeoutMs))
+            #expect(refreshCount(w) == 1 && w.connectAsked && !w.connectPending, "refreshed: the new transport only scans")
+            w.clock.jump(Int64(LinkPolicy.discoveryTimeoutMs) + 10_000) // suspended: the refresh timer is 10 s overdue
+            var reported = false
+            func report() { // the scan's first report: the transport connects at once (connectsWait: no answer yet)
+                if !reported {
+                    reported = true
+                    w.reachable = true
+                    w.settle()
+                }
+            }
+            if reportFirst { report() }
+            w.clock.advance(0) { report() } // the overdue timer first: the report was queued behind it
+            #expect(reported && w.connectPending, "report first \(reportFirst): the connect issued at the report")
+            #expect(refreshCount(w) == 1 && w.coCloses == 1, "report first \(reportFirst): not cancelled by the refresh")
+            #expect(w.coRec.diagnostics.contains { $0.hasPrefix("refresh timer ran") } == !reportFirst,
+                    "the overdue timer ran only when it was queued first")
+            w.answerConnect()
+            w.settle()
+            #expect(w.companion.state == .ready && w.gateway.state == .ready && w.connects == 1)
+        }
+    }
+
+    @Test func aConnectIssuedLateInTheWindowGetsAWholeWindow() {
+        // Round 4: the scan reports 29.5 s after a refresh while the app runs; the connect it starts is not refreshed
+        // 0.5 s later, but one discovery window after it started (after its start delay, for a connect that keeps the
+        // rest of one when it replaces a paced connect).
+        let w = World(separateGatewayClock: true)
+        w.connectsWait = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.reachable = false
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs)) // refreshed; the new scan has not reported yet
+        #expect(refreshCount(w) == 1 && w.connectAsked)
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs) - 500)
+        w.reachable = true
+        w.settle() // the scan reports: the connect starts
+        #expect(w.connectPending && refreshCount(w) == 1)
+        w.advance(1_000) // the window armed at the refresh would have ended 0.5 s after the connect started
+        #expect(refreshCount(w) == 1 && w.coCloses == 1 && w.connectPending, "a connect 0.5 s old is not refreshed")
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs) - 1_001)
+        #expect(refreshCount(w) == 1)
+        w.advance(1)
+        #expect(refreshCount(w) == 2 && w.connectPending, "refreshed one discovery window after the connect started")
+        // A connect that replaces the pending one and keeps 10 s of a start delay: its window starts after the delay.
+        w.companion.connectStarted(startDelayMs: 10_000)
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs) + 10_000 - 1)
+        #expect(refreshCount(w) == 2, "not before its start delay and one window")
+        w.advance(1)
+        #expect(refreshCount(w) == 3)
+        // Without a pending connect a report changes nothing.
+        w.answerConnect()
+        w.settle()
+        #expect(w.companion.state == .ready)
+        w.companion.connectStarted(startDelayMs: 0)
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs) * 2)
+        #expect(refreshCount(w) == 3 && w.companion.state == .ready)
+    }
+
+    @Test func aRefreshTimerAtMostFiveSecondsLateLetsAQueuedLinkUpGoFirst() {
+        // Round 4: the driver's clock (iOS: uptime) stops while the phone sleeps, so a timer that ran on time or at most
+        // check_interval_ms late says nothing about a suspension: the didConnect that woke the app can still be queued
+        // behind it. Every timer-driven refresh waits one turn, so the link up goes first and the connection is kept.
+        for late: Int64 in [0, 1, 3_000, Int64(LinkPolicy.checkIntervalMs)] {
+            let w = World(separateGatewayClock: true)
+            w.connectsWait = true
+            w.gateway.start()
+            w.companion.start()
+            w.settle()
+            w.clock.jump(Int64(LinkPolicy.discoveryTimeoutMs) + late)
+            var answered = false
+            w.clock.advance(0) { // the refresh timer runs, then what CoreBluetooth queued behind it
+                if !answered && w.connectPending {
+                    answered = true
+                    w.answerConnect()
+                }
+                w.settle()
+            }
+            #expect(answered && refreshCount(w) == 0 && w.coCloses == 0, "\(late) ms late: the completed connection was kept")
+            #expect(w.companion.state == .ready && w.connects == 1)
+            #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("refresh timer ran") }, "\(late) ms late is not logged as a pause")
+        }
     }
 
     @Test func aLinkUpOutsideAPendingConnectStartsTheGattLimit() {

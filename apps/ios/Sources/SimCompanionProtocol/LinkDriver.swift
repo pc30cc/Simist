@@ -16,7 +16,7 @@ public protocol LinkTimer {
 
 /// The platform side of `LinkDriver`: one implementation per role and transport. The driver
 /// calls these on its serialized context; the port reports back through `peerFound()`, `linkUp()`,
-/// `connected(_:)`, `connectFailed()` and `linkLost(_:)` on the same context.
+/// `connectStarted(startDelayMs:)`, `connected(_:)`, `connectFailed()` and `linkLost(_:)` on the same context.
 ///
 /// Central (LINK.md 5.1 "Pending work"): the driver never relies on a scan surviving `closeConnection()` or on a pending
 /// connect surviving `startDiscovery()`; the companion's port couples them in one transport per attempt.
@@ -27,7 +27,8 @@ public protocol LinkPort: AnyObject {
     /// link is up (a newer advertisement of the peer then replaces the pending connect); it must not cancel the connect.
     func stopDiscovery()
     /// Central: connect to the peer last reported by `peerFound()`; if the scan of the last `startDiscovery()` has not
-    /// reported one yet, to the first peer it reports (a refreshed pending connect). Peripheral: nothing to do.
+    /// reported one yet, to the first peer it reports (a refreshed pending connect). Peripheral: nothing to do. A port
+    /// that issues the connect later than this call (at its scan's report) says when with `connectStarted`.
     func openConnection()
     /// Central: `openConnection()`, but the connect starts only `startDelayMs` from now, timed by the platform's
     /// Bluetooth stack (iOS: `CBConnectPeripheralOptionStartDelayKey`), not by a timer of this process: a suspended
@@ -440,6 +441,18 @@ public final class LinkDriver {
         }
     }
 
+    /// Central only: the port has just issued a connect the driver asked for (`openConnection`) to its Bluetooth stack,
+    /// with `startDelayMs` as given to the stack (0: at once). The companion's transport reports it at every connect it
+    /// issues once asked: to the gateway it holds when the driver asks, else at its scan's first report of one (a
+    /// refreshed connect), and again when a newer advertisement replaces the pending connect (keeping the rest of a
+    /// start delay). The refresh window (`armRefresh`) then counts from this connect, not from the driver's ask, so a
+    /// connect is never re-issued before it has been pending one discovery window (round 4 of the review: a scan report
+    /// that came 29.5 s after a refresh, or that woke the app with the refresh timer overdue, started a connect that the
+    /// refresh cancelled 0.5 s later, or one turn later). Nothing happens unless a connect is pending.
+    public func connectStarted(startDelayMs: Int64 = 0) {
+        post { if self.connectIsPending { self.armRefresh(startDelayMs: max(0, startDelayMs)) } }
+    }
+
     /// Central: re-issue a pending connect now, e.g. when the app comes to the front (EV-B04-BG-1 B9: a connect pending
     /// for at least about 20 s, most likely about 38 s, in the background was replaced when the app was opened, and
     /// the new one completed 0.26 s later).
@@ -640,13 +653,13 @@ public final class LinkDriver {
         }
     }
 
-    /// Central: a connect still pending after one discovery window (`LinkPolicy.discoveryTimeoutMs`) is re-issued
-    /// (`refresh`). Not a deadline: the wait for the peer goes on, and a late timer only re-issues it later. A connect
-    /// can stay pending with no callback at all (B9: at least about 20 s, most likely about 38 s, while the gateway
-    /// advertised; or lost in a Bluetooth reset), so the central never relies on one pending connect forever. A
-    /// timer that runs more than `LinkPolicy.checkIntervalMs` late (this process was suspended) refreshes one
-    /// turn of the driver's context later: the Bluetooth event that woke the process, maybe the connect's link up,
-    /// may be queued behind it, and a link up handled first leaves nothing to refresh (`refreshAfterAPause`).
+    /// Central: a connect still pending one discovery window (`LinkPolicy.discoveryTimeoutMs`) after it started is
+    /// re-issued (`refresh`). Not a deadline: the wait for the peer goes on, and a late timer only re-issues it later. A
+    /// connect can stay pending with no callback at all (B9: at least about 20 s, most likely about 38 s, while the
+    /// gateway advertised; or lost in a Bluetooth reset), so the central never relies on one pending connect forever.
+    /// Armed when the driver asks for the connect and again when the port reports that it issued it
+    /// (`connectStarted`): a port that connects only at its scan's report gets the whole window from then. When the
+    /// timer runs the refresh waits one turn of the driver's context (`refreshAfterATurn`).
     private func armRefresh(startDelayMs: Int64 = 0) {
         refreshTimer?.cancel()
         let ms = Int64(LinkPolicy.discoveryTimeoutMs) + startDelayMs
@@ -654,17 +667,22 @@ public final class LinkDriver {
         refreshTimer = clock.schedule(afterMs: ms) { [weak self] in
             self?.post {
                 guard let self, self.connectIsPending else { return }
-                let late = self.clock.nowMs() - dueMs
-                if late > Int64(LinkPolicy.checkIntervalMs) { return self.refreshAfterAPause(late) }
-                self.refresh("no link up within \(LinkPolicy.discoveryTimeoutMs) ms")
+                self.refreshAfterATurn(late: self.clock.nowMs() - dueMs)
             }
         }
     }
 
     /// One turn later (`schedule(afterMs: 0)`: behind what is already queued on the driver's context), and only once: a
-    /// grace for a queued link up, not a new wait (the app may run only briefly once woken, B9's condition (iii)).
-    private func refreshAfterAPause(_ late: Int64) {
-        diag("refresh timer ran \(late) ms late: this side was paused, a link up queued behind it goes first")
+    /// grace, not a new wait (the app may run only briefly once woken, B9's condition (iii)). The Bluetooth event that
+    /// woke the process may be queued behind the timer: a link up leaves nothing to refresh, and a connect the port
+    /// issues meanwhile (`connectStarted`) arms a new window, which cancels this one. Every timer-driven refresh waits
+    /// this turn, not only a late one: the driver's clock (iOS: uptime) stops while the phone sleeps, so how late the
+    /// timer ran says little about how long the process was suspended. A timer more than `LinkPolicy.checkIntervalMs`
+    /// late is logged.
+    private func refreshAfterATurn(late: Int64) {
+        if late > Int64(LinkPolicy.checkIntervalMs) {
+            diag("refresh timer ran \(late) ms late: this side was paused, a link up queued behind it goes first")
+        }
         refreshTimer = clock.schedule(afterMs: 0) { [weak self] in
             self?.post {
                 if let self, self.connectIsPending { self.refresh("no link up within \(LinkPolicy.discoveryTimeoutMs) ms") }

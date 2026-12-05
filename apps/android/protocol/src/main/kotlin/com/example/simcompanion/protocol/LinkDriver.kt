@@ -29,8 +29,8 @@ fun interface LinkTimer {
 /**
  * The platform side of [LinkDriver] (LINK.md section 5): one implementation per role and
  * transport. The driver calls these on its serialized context; the port reports back through
- * [LinkDriver.onPeerFound], [LinkDriver.onLinkUp], [LinkDriver.onConnected], [LinkDriver.onConnectFailed] and
- * [LinkDriver.onLinkLost] on the same context.
+ * [LinkDriver.onPeerFound], [LinkDriver.onLinkUp], [LinkDriver.onConnectStarted], [LinkDriver.onConnected],
+ * [LinkDriver.onConnectFailed] and [LinkDriver.onLinkLost] on the same context.
  *
  * Central (LINK.md 5.1 "Pending work"): the driver never relies on a scan surviving [closeConnection] or on a pending
  * connect surviving [startDiscovery]; the companion's port couples them in one transport per attempt.
@@ -47,7 +47,8 @@ interface LinkPort {
 
     /**
      * Central: connect to the peer last reported by onPeerFound; if the scan of the last [startDiscovery] has not
-     * reported one yet, to the first peer it reports (a refreshed pending connect). Peripheral: nothing to do.
+     * reported one yet, to the first peer it reports (a refreshed pending connect). Peripheral: nothing to do. A port
+     * that issues the connect later than this call (at its scan's report) says when with [LinkDriver.onConnectStarted].
      */
     fun openConnection()
 
@@ -470,6 +471,18 @@ class LinkDriver(
     }
 
     /**
+     * Central only: the port has just issued a connect the driver asked for ([LinkPort.openConnection]) to its Bluetooth
+     * stack, with [startDelayMs] as given to the stack (0: at once). The companion's transport reports it at every
+     * connect it issues once asked: to the gateway it holds when the driver asks, else at its scan's first report of one
+     * (a refreshed connect), and again when a newer advertisement replaces the pending connect (keeping the rest of a
+     * start delay). The refresh window ([armRefresh]) then counts from this connect, not from the driver's ask, so a
+     * connect is never re-issued before it has been pending one discovery window (round 4 of the review: a scan report
+     * that came 29.5 s after a refresh, or that woke the app with the refresh timer overdue, started a connect that the
+     * refresh cancelled 0.5 s later, or one turn later). Nothing happens unless a connect is pending.
+     */
+    fun onConnectStarted(startDelayMs: Long = 0L) = post { if (connectIsPending) armRefresh(maxOf(0L, startDelayMs)) }
+
+    /**
      * Central: re-issue a pending connect now, e.g. when the app comes to the front (EV-B04-BG-1 B9: a connect pending
      * for at least about 20 s, most likely about 38 s, in the background was replaced when the app was opened, and
      * the new one completed 0.26 s later).
@@ -669,13 +682,13 @@ class LinkDriver(
         }
 
     /**
-     * Central: a connect still pending after one discovery window ([LinkPolicy.DISCOVERY_TIMEOUT_MS]) is re-issued
-     * ([refresh]). Not a deadline: the wait for the peer goes on, and a late timer only re-issues it later. A connect
-     * can stay pending with no callback at all (B9: at least about 20 s, most likely about 38 s, while the gateway
-     * advertised; or lost in a Bluetooth reset), so the central never relies on one pending connect forever. A
-     * timer that runs more than [LinkPolicy.CHECK_INTERVAL_MS] late (this process was suspended) refreshes one
-     * turn of the driver's context later: the Bluetooth event that woke the process, maybe the connect's link up,
-     * may be queued behind it, and a link up handled first leaves nothing to refresh ([refreshAfterAPause]).
+     * Central: a connect still pending one discovery window ([LinkPolicy.DISCOVERY_TIMEOUT_MS]) after it started is
+     * re-issued ([refresh]). Not a deadline: the wait for the peer goes on, and a late timer only re-issues it later. A
+     * connect can stay pending with no callback at all (B9: at least about 20 s, most likely about 38 s, while the
+     * gateway advertised; or lost in a Bluetooth reset), so the central never relies on one pending connect forever.
+     * Armed when the driver asks for the connect and again when the port reports that it issued it
+     * ([onConnectStarted]): a port that connects only at its scan's report gets the whole window from then. When the
+     * timer runs the refresh waits one turn of the driver's context ([refreshAfterATurn]).
      */
     private fun armRefresh(startDelayMs: Long = 0L) {
         refreshTimer?.cancel()
@@ -684,19 +697,24 @@ class LinkDriver(
         refreshTimer = clock.schedule(ms) {
             post {
                 if (!connectIsPending) return@post
-                val late = clock.nowMs() - dueMs
-                if (late > LinkPolicy.CHECK_INTERVAL_MS) return@post refreshAfterAPause(late)
-                refresh("no link up within ${LinkPolicy.DISCOVERY_TIMEOUT_MS} ms")
+                refreshAfterATurn(late = clock.nowMs() - dueMs)
             }
         }
     }
 
     /**
-     * One turn later (`schedule(0)`: behind what is already queued on the driver's context), and only once: a grace for
-     * a queued link up, not a new wait (the app may run only briefly once woken, B9's condition (iii)).
+     * One turn later (`schedule(0)`: behind what is already queued on the driver's context), and only once: a grace, not
+     * a new wait (the app may run only briefly once woken, B9's condition (iii)). The Bluetooth event that woke the
+     * process may be queued behind the timer: a link up leaves nothing to refresh, and a connect the port issues
+     * meanwhile ([onConnectStarted]) arms a new window, which cancels this one. Every timer-driven refresh waits this
+     * turn, not only a late one: the driver's clock (iOS: uptime) stops while the phone sleeps, so how late the timer ran
+     * says little about how long the process was suspended. A timer more than [LinkPolicy.CHECK_INTERVAL_MS] late is
+     * logged.
      */
-    private fun refreshAfterAPause(late: Long) {
-        diag("refresh timer ran $late ms late: this side was paused, a link up queued behind it goes first")
+    private fun refreshAfterATurn(late: Long) {
+        if (late > LinkPolicy.CHECK_INTERVAL_MS) {
+            diag("refresh timer ran $late ms late: this side was paused, a link up queued behind it goes first")
+        }
         refreshTimer = clock.schedule(0L) {
             post { if (connectIsPending) refresh("no link up within ${LinkPolicy.DISCOVERY_TIMEOUT_MS} ms") }
         }

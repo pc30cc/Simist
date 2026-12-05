@@ -164,6 +164,11 @@ class LinkDriverTest {
         var connectAsked = false
         /** The start delays of the companion's connects issued with one (LinkPort.openConnection(startDelayMs)). */
         val startDelays = mutableListOf<Long>()
+        /**
+         * The port does not report the connects it issues (LinkDriver.onConnectStarted): the refresh window then counts
+         * from the driver's ask only.
+         */
+        var connectStartsUnreported = false
         /** When each connect reached the gateway (the gateway's clock), whether it then failed or not. */
         val connectTimes = mutableListOf<Long>()
         /** The current connect: a delayed start of a connect cancelled or re-issued since does nothing. */
@@ -232,10 +237,12 @@ class LinkDriverTest {
 
         /**
          * A pending connect. A start delay is timed by the Bluetooth stack, not by the iPhone's process: here by the
-         * gateway's clock, which runs while the iPhone's is frozen.
+         * gateway's clock, which runs while the iPhone's is frozen. Reported to the driver as the iPhone's port does
+         * (onConnectStarted), unless [connectStartsUnreported] (a port that does not report it).
          */
         private fun pendConnect(startDelayMs: Long) {
             connectPending = true
+            if (!connectStartsUnreported) companion.onConnectStarted(startDelayMs)
             val token = ++connectToken
             if (connectsWait) return
             if (startDelayMs > 0) {
@@ -1332,6 +1339,107 @@ class LinkDriverTest {
         v.clock.advance(0) { v.settle() }
         assertTrue(refreshCount(v) == 1 && v.coCloses == 1 && v.connectPending, "refreshed in the same wake, not a new wait")
         assertTrue(v.clock.now == pause && v.companion.state == LinkState.CONNECTING)
+    }
+
+    @Test
+    fun aScanReportThatWakesTheAppStartsAConnectTheRefreshKeeps() {
+        // Round 4 of the review: after a refresh the iPhone's new transport only scans, and issues the connect at its
+        // scan's first report. That report can come late and wake the app with the refresh timer overdue, queued after the
+        // timer or before it. The refresh window counts from the connect the port issued (onConnectStarted), so the
+        // refresh neither cancels that connect one turn later nor at once, in either order.
+        for (reportFirst in listOf(false, true)) {
+            val w = World(separateGatewayClock = true)
+            w.connectsWait = true
+            w.gateway.start()
+            w.companion.start()
+            w.settle()
+            assertTrue(w.companion.state == LinkState.CONNECTING && w.connectPending)
+            w.reachable = false // the new scan does not report the gateway yet
+            w.advance(LinkPolicy.DISCOVERY_TIMEOUT_MS.toLong())
+            assertTrue(refreshCount(w) == 1 && w.connectAsked && !w.connectPending, "refreshed: the new transport only scans")
+            w.clock.jump(LinkPolicy.DISCOVERY_TIMEOUT_MS + 10_000L) // suspended: the refresh timer is 10 s overdue
+            var reported = false
+            fun report() { // the scan's first report: the transport connects at once (connectsWait: no answer yet)
+                if (!reported) {
+                    reported = true
+                    w.reachable = true
+                    w.settle()
+                }
+            }
+            if (reportFirst) report()
+            w.clock.advance(0) { report() } // the overdue timer first: the report was queued behind it
+            assertTrue(reported && w.connectPending, "report first $reportFirst: the connect issued at the report")
+            assertTrue(refreshCount(w) == 1 && w.coCloses == 1, "report first $reportFirst: not cancelled by the refresh")
+            assertEquals(!reportFirst, w.coRec.diagnostics.any { it.startsWith("refresh timer ran") },
+                "the overdue timer ran only when it was queued first")
+            w.answerConnect()
+            w.settle()
+            assertTrue(w.companion.state == LinkState.READY && w.gateway.state == LinkState.READY && w.connects == 1)
+        }
+    }
+
+    @Test
+    fun aConnectIssuedLateInTheWindowGetsAWholeWindow() {
+        // Round 4: the scan reports 29.5 s after a refresh while the app runs; the connect it starts is not refreshed
+        // 0.5 s later, but one discovery window after it started (after its start delay, for a connect that keeps the
+        // rest of one when it replaces a paced connect).
+        val w = World(separateGatewayClock = true)
+        w.connectsWait = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.reachable = false
+        w.advance(LinkPolicy.DISCOVERY_TIMEOUT_MS.toLong()) // refreshed; the new scan has not reported yet
+        assertTrue(refreshCount(w) == 1 && w.connectAsked)
+        w.advance(LinkPolicy.DISCOVERY_TIMEOUT_MS - 500L)
+        w.reachable = true
+        w.settle() // the scan reports: the connect starts
+        assertTrue(w.connectPending && refreshCount(w) == 1)
+        w.advance(1_000) // the window armed at the refresh would have ended 0.5 s after the connect started
+        assertTrue(refreshCount(w) == 1 && w.coCloses == 1 && w.connectPending, "a connect 0.5 s old is not refreshed")
+        w.advance(LinkPolicy.DISCOVERY_TIMEOUT_MS - 1_001L)
+        assertEquals(1, refreshCount(w))
+        w.advance(1)
+        assertTrue(refreshCount(w) == 2 && w.connectPending, "refreshed one discovery window after the connect started")
+        // A connect that replaces the pending one and keeps 10 s of a start delay: its window starts after the delay.
+        w.companion.onConnectStarted(10_000)
+        w.advance(LinkPolicy.DISCOVERY_TIMEOUT_MS + 10_000L - 1)
+        assertEquals(2, refreshCount(w), "not before its start delay and one window")
+        w.advance(1)
+        assertEquals(3, refreshCount(w))
+        // Without a pending connect a report changes nothing.
+        w.answerConnect()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state)
+        w.companion.onConnectStarted(0)
+        w.advance(LinkPolicy.DISCOVERY_TIMEOUT_MS * 2L)
+        assertTrue(refreshCount(w) == 3 && w.companion.state == LinkState.READY)
+    }
+
+    @Test
+    fun aRefreshTimerAtMostFiveSecondsLateLetsAQueuedLinkUpGoFirst() {
+        // Round 4: the driver's clock (iOS: uptime) stops while the phone sleeps, so a timer that ran on time or at most
+        // CHECK_INTERVAL_MS late says nothing about a suspension: the didConnect that woke the app can still be queued
+        // behind it. Every timer-driven refresh waits one turn, so the link up goes first and the connection is kept.
+        for (late in listOf(0L, 1L, 3_000L, LinkPolicy.CHECK_INTERVAL_MS.toLong())) {
+            val w = World(separateGatewayClock = true)
+            w.connectsWait = true
+            w.gateway.start()
+            w.companion.start()
+            w.settle()
+            w.clock.jump(LinkPolicy.DISCOVERY_TIMEOUT_MS + late)
+            var answered = false
+            w.clock.advance(0) { // the refresh timer runs, then what CoreBluetooth queued behind it
+                if (!answered && w.connectPending) {
+                    answered = true
+                    w.answerConnect()
+                }
+                w.settle()
+            }
+            assertTrue(answered && refreshCount(w) == 0 && w.coCloses == 0, "$late ms late: the completed connection was kept")
+            assertTrue(w.companion.state == LinkState.READY && w.connects == 1)
+            assertFalse(w.coRec.diagnostics.any { it.startsWith("refresh timer ran") }, "$late ms late is not logged as a pause")
+        }
     }
 
     @Test
