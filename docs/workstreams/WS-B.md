@@ -79,7 +79,12 @@ silent audio. The `audio` mode is therefore used only for its documented purpose
   own backoff had not started when the companion's attempt connected, so the gateway refused that connection and the
   companion waited for its NEGOTIATE timeout. This is the existing behaviour of a peripheral in RECONNECTING (not
   changed here); the test now waits 30 s per loss and checks that every READY came from its own handshake.
-- CI and mutation smoke: filled in below when they finished.
+- CI (GitHub Actions run 47502717533, commit a53e3f5): **host tests success, Android debug build/unit tests/lint
+  success, iOS xcframework + Swift tests on macOS + simulator build success** — the iPhone App code of this branch
+  compiles. (Run 47501866650 for 8ea5db7: host tests failed on a Maven Central download of
+  `kotlinx-serialization-json` pom, not on code; the run was then cancelled by the next push.)
+- Mutation smoke from a clean clone: baseline pass on kotlin, swift, vector, app and media suites; result in the
+  coordinator summary (the run takes over an hour).
 
 ## 4. Not run / not verified, and why
 
