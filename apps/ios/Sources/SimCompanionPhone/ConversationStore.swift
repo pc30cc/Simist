@@ -12,8 +12,9 @@ import SimCompanionProtocol
 public enum PhoneNotice: Equatable, Sendable {
     /// A received SMS (gateway id, sender address, text): from its `sms_event`, or recovered by a page.
     case message(id: UInt64, address: String, body: String)
-    /// More received SMS recovered at once than get a notice each (`ConversationStore.maxRecoveredNotices`): how many
-    /// others, posted once per recovery ([anchorID]: the lowest gateway id of that recovery). No number, no text.
+    /// More received SMS recovered than get a notice each (`ConversationStore.maxRecoveredNotices` per session): how many
+    /// others, one per session ([anchorID]: the lowest gateway id of the session's first recovery that had more). A later
+    /// recovery of the same session posts it again, same identifier, with the session's new total. No number, no text.
     case messageSummary(count: Int, anchorID: UInt64)
     /// An incoming call that ended unanswered (call ref; number empty unless presentation is ALLOWED).
     case missedCall(ref: Data, number: String)
@@ -143,9 +144,10 @@ public final class ConversationStore {
     /// `PhoneFormat.matchKey` of each stored number → the contact's name.
     private var names: [String: String] = [:]
 
-    /// At most this many messages of one recovery get a notice each: the newest, by gateway id. The others are counted
-    /// in one summary notice. A recovery is posted once, at its end (`postRecovery`), so a large one makes at most
-    /// `maxRecoveredNotices` + 1 entries and alerts, whatever the number of pages.
+    /// At most this many recovered messages get a notice each in one session: the newest of each recovery, by gateway id,
+    /// while the session has room. The others are counted in the session's one summary notice. A recovery is posted once,
+    /// at its end (`postRecovery`), so one session makes at most `maxRecoveredNotices` + 1 entries in Notification Center,
+    /// whatever the number of pages and recoveries (a later recovery re-posts the summary under its identifier).
     public static let maxRecoveredNotices = 3
     /// Gap fetch pages asked for in one session at most (50 messages each); more wait for the next session.
     public static let maxGapPagesPerSession = 10
@@ -157,10 +159,18 @@ public final class ConversationStore {
     /// A gap fetch request without a page or error after this long may be asked again (as `SyncPacer.timeoutMs`).
     public static let gapFetchTimeoutMs: UInt64 = 15_000
     /// An `sms_event` for a message dated at most this long before its session began (this iPhone's clock when the store
-    /// first saw that authenticated session) is live, and notified at once; one dated earlier is backlog (`liveFrom`).
-    /// The grace covers clock skew between the phones, the time from the gateway's receipt to the session (a background
-    /// relaunch on the gateway's notification, the handshake) and the moment the store first sees the session.
+    /// first saw that authenticated session) is dated live (`liveFrom`); one dated earlier, before it. The grace covers the
+    /// time from the gateway's receipt to the session (a background relaunch on the gateway's notification, the
+    /// handshake), the moment the store first sees the session and a small clock skew. The date alone never decides
+    /// (`eventClass`): the gateway dates by its own clock, never assumed in sync with this iPhone's.
     public static let liveEventGraceMs: UInt64 = 120_000
+    /// A session's opening lasts until its first answer to one of its sync or fetch requests, at most this long after the
+    /// store first saw the session (`eventClass`): the gateway pushes what arrived while no session ran when the session
+    /// becomes active, before it answers the iPhone's first request (sent at READY).
+    public static let openingMaxMs: UInt64 = 15_000
+    /// Event notices whose date and arrival disagree (`EventClass.doubtful`) posted in one session at most; later ones
+    /// are backlog, left to the recovery and its bound.
+    public static let maxDoubtfulEventNotices = 3
     /// Rows one "Load older" tap asks for at most (`max_page_items`), fewer when the list is nearly full.
     public static let olderPageSize = 50
     /// An empty "Load older" range is followed, in the same tap, by one this many times wider just below it.
@@ -196,9 +206,9 @@ public final class ConversationStore {
     private var markRowGone = false
     /// "Load older": the fetch of the rows below the oldest one held (`loadOlder`).
     private var older = OlderFetch()
-    /// The authenticated session the store last saw (`CommandClient.sessionNumber`) and this iPhone's clock when it
-    /// first saw it (at READY: `fetchGapIfDue` and `observe(_:client:)` both note it): where its backlog ends.
-    private var noticeSession: (number: UInt64, startMs: UInt64)?
+    /// The authenticated session the store last saw (at READY: `fetchGapIfDue` and `observe(_:client:)` both note it):
+    /// where its backlog ends, and what its notices used of the per-session bounds. Nil: no session known (store tests).
+    private var noticeSession: NoticeSession?
     /// Messages listed from a backlog `sms_event` (RG18) that no page of the gap fetch or the cursor sync has brought
     /// yet: gateway id → timestamp. Such a page treats them as new to this iPhone, so the recovery decides their notice
     /// (floor, mark, bound) as for a message whose event was lost. Only ids held in `messages` (trimmed with them;
@@ -221,8 +231,12 @@ public final class ConversationStore {
     @discardableResult
     public func observe(_ e: SCv1_Envelope, client: CommandClient) -> [PhoneNotice] {
         noteSession(client)
-        return observe(e, authenticated: client.connected, answers: client.syncDataset(answering: e.correlationID),
-                       sessionStartMs: client.connected ? noticeSession?.startMs : nil)
+        let answers = client.syncDataset(answering: e.correlationID)
+        // An answer to one of the session's sync or fetch requests (a page or an error): the session's opening is over.
+        if client.connected, answers != nil || client.fetchDataset(answering: e.correlationID) != nil {
+            noticeSession?.answered = true
+        }
+        return observe(e, authenticated: client.connected, answers: answers, sessionKnown: client.connected)
     }
 
     /// Applies one gateway envelope. [authenticated] must be true only on the stored pairing's authenticated session
@@ -235,12 +249,13 @@ public final class ConversationStore {
     /// the app uses `observe(_:client:)`.
     @discardableResult
     public func observe(_ e: SCv1_Envelope, authenticated: Bool, answers: SCv1_SyncDataset? = nil) -> [PhoneNotice] {
-        observe(e, authenticated: authenticated, answers: answers, sessionStartMs: nil)
+        observe(e, authenticated: authenticated, answers: answers, sessionKnown: false)
     }
 
-    /// [sessionStartMs]: this iPhone's clock when the store first saw the current authenticated session; nil: unknown.
+    /// [sessionKnown]: `noticeSession` is the session [e] came in (`observe(_:client:)`), so its events are sorted by
+    /// `eventClass`; false: every new received event is notified (store tests).
     private func observe(_ e: SCv1_Envelope, authenticated: Bool, answers: SCv1_SyncDataset?,
-                         sessionStartMs: UInt64?) -> [PhoneNotice] {
+                         sessionKnown: Bool) -> [PhoneNotice] {
         guard authenticated else { return [] }
         switch e.body {
         case .smsPage(let p)?:
@@ -267,12 +282,7 @@ public final class ConversationStore {
                 put(ev.message)
                 trim()
                 if ev.kind == .received, isNew, ev.message.box == .inbox, !ev.message.read {
-                    // Backlog (RG18): received before this session, pushed at its start. Listed, left to the recovery.
-                    if let start = sessionStartMs, ev.message.timestampMs < liveFrom(sessionStart: start) {
-                        backlog[ev.message.id] = ev.message.timestampMs
-                        return []
-                    }
-                    return noticeOnce(ev.message)
+                    return eventNotice(ev.message, sessionKnown: sessionKnown)
                 }
             case .removed:
                 messages[ev.removedID] = nil
@@ -444,12 +454,27 @@ public final class ConversationStore {
     }
 
     /// The recovery's notices, once: the summary first, so the newest message ends on top. The stored mark is no longer
-    /// held back below it.
+    /// held back below it. In a known session the bound is the session's (MESSAGES.md §5.3): its newest messages get a
+    /// notice each while the session has posted fewer than `maxRecoveredNotices`; the rest go into the session's one
+    /// summary, posted again (same anchor, so the same notification identifier) with the session's total.
     private func postRecovery() -> [PhoneNotice] {
-        let out = recovery.notices()
+        let r = recovery
         recovery = Recovery()
         setMark(mark)
-        return out
+        guard let lowest = r.lowestID else { return [] }
+        guard var s = noticeSession else { return r.notices() } // no session known (store tests): per recovery
+        let room = max(0, Self.maxRecoveredNotices - s.recovered)
+        let each = Array(r.newest.suffix(room))
+        let more = r.counted + r.newest.count - each.count
+        s.recovered += each.count
+        var out: [PhoneNotice] = []
+        if more > 0 {
+            let summary = (anchorID: s.summary?.anchorID ?? lowest, count: (s.summary?.count ?? 0) + more)
+            s.summary = summary
+            out.append(.messageSummary(count: summary.count, anchorID: summary.anchorID))
+        }
+        noticeSession = s
+        return out + each.map { .message(id: $0.id, address: $0.address, body: $0.body) }
     }
 
     /// Recovered messages waiting for the end of the sync or gap fetch that brought them.
@@ -807,22 +832,85 @@ public final class ConversationStore {
 
     // MARK: Event notices and the stored mark
 
+    /// One authenticated session as the store's notices see it.
+    private struct NoticeSession {
+        /// `CommandClient.sessionNumber`.
+        let number: UInt64
+        /// This iPhone's clock when the store first saw the session.
+        let startMs: UInt64
+        /// An answer to one of the session's sync or fetch requests has come: its opening is over (`eventClass`).
+        var answered = false
+        /// `EventClass.doubtful` notices posted (`maxDoubtfulEventNotices`).
+        var doubtful = 0
+        /// Recovered messages notified one by one (`maxRecoveredNotices`).
+        var recovered = 0
+        /// The session's summary of recovered messages, once posted.
+        var summary: (anchorID: UInt64, count: Int)?
+    }
+
     /// Notes the authenticated session [client] runs, and this iPhone's clock when the store first sees it.
     private func noteSession(_ client: CommandClient) {
         guard client.connected, noticeSession?.number != client.sessionNumber else { return }
-        noticeSession = (client.sessionNumber, nowMs())
+        noticeSession = NoticeSession(number: client.sessionNumber, startMs: nowMs())
     }
 
-    /// The earliest gateway timestamp of a live `sms_event` in the session the store first saw at [start] (RG18). The
-    /// gateway pushes, when a session becomes active, every SMS its observer has not reported yet as `sms_event`
-    /// RECEIVED: after a long time out of range, or at a new pairing, that is a backlog of messages received while no
-    /// session ran, which must not reach the lock screen one by one. So an event dated at or after this is live and
-    /// notified at once; one dated before it is backlog: listed, and left to the recovery like a message whose event was
-    /// lost (`backlog`): notified only if the gap fetch or the cursor sync brings it back above the mark, unread, at or
-    /// after the pairing's floor, and then within the recovery's bound (`maxRecoveredNotices` each, one summary for the
-    /// rest, posted at that sync's end). It is the session's start less `liveEventGraceMs`, but never before the
-    /// pairing: the mark's floor (its first full sync), or the session's start itself when the pairing has no mark yet or
-    /// got it in this session (the pairing session: nothing received before it is notified).
+    /// What a new, unread, received `sms_event` of the current session is (RG18).
+    private enum EventClass {
+        /// Received during the session: notified at once.
+        case live
+        /// Received before the session, pushed at its start: listed, left to the recovery (`backlog`).
+        case backlog
+        /// Its date and its arrival disagree: notified at once while the session has posted fewer than
+        /// `maxDoubtfulEventNotices` such notices, else backlog.
+        case doubtful
+    }
+
+    /// The gateway pushes, when a session becomes active, every SMS its observer has not reported yet as `sms_event`
+    /// RECEIVED, before it answers the iPhone's first request: after a long time out of range, or at a new pairing, that
+    /// is a backlog of messages received while no session ran, which must not reach the lock screen one by one. Two
+    /// signals of this iPhone's tell it from a live SMS: where the event arrives (in the session's opening: before the
+    /// session's first answer to a sync or fetch request, and at most `openingMaxMs` after the store first saw the
+    /// session) and its gateway date against `liveFrom`. In the opening, an event dated before `liveFrom` is backlog;
+    /// after it, an event dated at or after `liveFrom` is live. When the two disagree the event is doubtful: in the
+    /// opening, an SMS received during a short link drop, or a backlog dated by a gateway clock ahead of this iPhone's;
+    /// after it, a live SMS dated by a gateway clock behind this iPhone's, or the rest of a backlog the gateway pushes at
+    /// a later provider change (more than its 200 rows at the start). In the pairing session (no mark from before it)
+    /// everything in the opening is backlog: what the gateway held before the pairing is its history.
+    private func eventClass(_ msg: SCv1_SmsMessage, session s: NoticeSession) -> EventClass {
+        let now = nowMs()
+        let opening = !s.answered && now >= s.startMs && now - s.startMs < Self.openingMaxMs
+        let datedLive = msg.timestampMs >= liveFrom(sessionStart: s.startMs)
+        guard opening else { return datedLive ? .live : .doubtful }
+        let m = mark
+        let pairingSession = m.syncedThrough == nil || m.floorMs >= s.startMs
+        return datedLive && !pairingSession ? .doubtful : .backlog
+    }
+
+    /// The notice of a new, unread, received `sms_event` (RG18): live ones at once; doubtful ones at once within the
+    /// session's `maxDoubtfulEventNotices`; backlog listed only (already done) and left to the recovery like a message
+    /// whose event was lost (`backlog`): notified only if the gap fetch or the cursor sync brings it back above the
+    /// mark, unread, at or after the pairing's floor, and then within the session's recovery bound.
+    private func eventNotice(_ msg: SCv1_SmsMessage, sessionKnown: Bool) -> [PhoneNotice] {
+        guard sessionKnown, var s = noticeSession else { return noticeOnce(msg) } // no session known (store tests)
+        switch eventClass(msg, session: s) {
+        case .live:
+            return noticeOnce(msg)
+        case .doubtful where s.doubtful < Self.maxDoubtfulEventNotices:
+            let out = noticeOnce(msg)
+            if !out.isEmpty {
+                s.doubtful += 1
+                noticeSession = s
+            }
+            return out
+        case .doubtful, .backlog:
+            backlog[msg.id] = msg.timestampMs
+            return []
+        }
+    }
+
+    /// The earliest gateway timestamp of an `sms_event` dated live in the session the store first saw at [start]
+    /// (`eventClass`): the session's start less `liveEventGraceMs`, but never before the pairing: the mark's floor (its
+    /// first full sync), or the session's start itself when the pairing has no mark yet or got it in this session.
     private func liveFrom(sessionStart start: UInt64) -> UInt64 {
         let m = mark
         let pairing = m.syncedThrough != nil ? min(m.floorMs, start) : start
