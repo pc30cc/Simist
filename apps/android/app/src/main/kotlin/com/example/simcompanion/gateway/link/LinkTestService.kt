@@ -63,8 +63,9 @@ class LinkTestService : Service() {
         val mode = intent?.getStringExtra(EXTRA_MODE)
             ?.let { name -> LinkTestController.Mode.entries.firstOrNull { it.name == name } }
             ?: LinkTestController.Mode.ECHO
-        // Nothing started (a session that could not authenticate, see LinkTestController.start): no foreground service,
-        // unless a later start request (a pairing begun meanwhile) is already queued.
+        // Nothing started (a session that could not authenticate, or the echo test on a paired gateway without the debug
+        // opt-in; see LinkTestController.startRefusal): no foreground service, unless a later start request (a pairing
+        // begun meanwhile) is already queued.
         if (!controller.start(mode)) stopSelf(startId)
         return START_NOT_STICKY
     }
