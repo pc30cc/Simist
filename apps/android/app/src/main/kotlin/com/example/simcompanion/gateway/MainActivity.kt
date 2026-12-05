@@ -35,7 +35,10 @@ import com.example.simcompanion.gateway.ui.PairingActions
 
 class MainActivity : ComponentActivity() {
     companion object {
-        /** `adb shell am start … --ez sc_link_test true` opens the link test and starts it (development builds). */
+        /**
+         * `adb shell am start … --ez sc_link_test true` opens the link test and starts it (debug builds only:
+         * [LaunchExtras], PRIVACY_DATA_MAP RG6; other builds start it from the screen's buttons).
+         */
         const val EXTRA_LINK_TEST = "sc_link_test"
 
         /** With EXTRA_LINK_TEST: `--es sc_link_mode session` starts an LK1 session instead of the LT1 echo test. */
@@ -101,11 +104,12 @@ class MainActivity : ComponentActivity() {
         val controller = if (BuildConfig.LINK_TEST_ENABLED) LinkTestController.get(applicationContext) else null
         linkTest = controller
         permissionsGranted = controller?.hasPermissions() == true
-        val autoStart = controller != null &&
-            (intent.getBooleanExtra(EXTRA_LINK_TEST, false) || intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false))
+        // Debug builds only (LaunchExtras, RG6): this activity is exported, so any app can send these extras.
+        val autoStart = controller != null && LaunchExtras.opensLinkTest(BuildConfig.DEBUG, intent)
         if (controller != null) applyNoiseFixture(controller, intent)
         if (controller != null) applyLinkExtras(controller, intent)
-        if (autoStart && permissionsGranted && intent.getBooleanExtra(EXTRA_LINK_TEST, false)) LinkTestService.start(this, modeOf(intent))
+        val startMode = LaunchExtras.linkTestStart(BuildConfig.DEBUG, intent)
+        if (controller != null && permissionsGranted && startMode != null) LinkTestService.start(this, startMode)
         if (controller != null) applyPairingExtras(controller, intent)
         if (controller != null) applySyntheticEvents(controller, intent)
 
@@ -161,12 +165,11 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         linkTest?.let { applyNoiseFixture(it, intent) }
         linkTest?.let { applyLinkExtras(it, intent) }
-        if (intent.getBooleanExtra(EXTRA_LINK_TEST, false) && linkTest?.hasPermissions() == true) {
-            LinkTestService.start(this, modeOf(intent))
-        }
+        val startMode = LaunchExtras.linkTestStart(BuildConfig.DEBUG, intent)
+        if (startMode != null && linkTest?.hasPermissions() == true) LinkTestService.start(this, startMode)
         linkTest?.let { applyPairingExtras(it, intent) }
         linkTest?.let { applySyntheticEvents(it, intent) }
-        if (linkTest != null && (intent.getBooleanExtra(EXTRA_LINK_TEST, false) || intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false))) tab = 1
+        if (linkTest != null && LaunchExtras.opensLinkTest(BuildConfig.DEBUG, intent)) tab = 1
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -218,9 +221,9 @@ class MainActivity : ComponentActivity() {
         permissionsGranted = linkTest?.hasPermissions() == true
     }
 
-    /** B02 spike debug fixture: Noise keys, or a PB1 pairing window, from launch extras (NoiseFixture), development builds only. */
+    /** B02 spike debug fixture: Noise keys, or a PB1 pairing window, from launch extras (NoiseFixture), debug builds only. */
     private fun applyNoiseFixture(controller: LinkTestController, intent: Intent) {
-        when (val f = NoiseFixture.read(intent) { controller.note("LK1 pairing window $it") }) {
+        when (val f = LaunchExtras.noiseFixture(BuildConfig.DEBUG, intent) { controller.note("LK1 pairing window $it") }) {
             NoiseFixture.Outcome.Absent -> Unit
             is NoiseFixture.Outcome.Invalid -> controller.reportError("Noise fixture refused: ${f.reason}")
             is NoiseFixture.Outcome.Keys -> controller.useNoise(f.keyring)

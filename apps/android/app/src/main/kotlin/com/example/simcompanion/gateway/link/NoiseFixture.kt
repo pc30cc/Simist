@@ -39,10 +39,15 @@ object NoiseFixture {
         class Pairing(val keyring: GatewayNoiseKeyring) : Outcome
     }
 
-    /** [onWindowChange] gets the pairing window's state changes (never key material). */
+    private val EXTRAS = listOf(EXTRA_STATIC, EXTRA_PSK, EXTRA_PUBLIC, EXTRA_ATTEMPT)
+
+    /** Removes the fixture extras unread (builds that do not honour them: LaunchExtras, PRIVACY_DATA_MAP RG6). */
+    fun discard(intent: Intent) = EXTRAS.forEach(intent::removeExtra)
+
+    /** [onWindowChange] gets the window's state changes (never key material). Debug builds only (LaunchExtras). */
     fun read(intent: Intent, onWindowChange: (PairingWindow.State) -> Unit = {}): Outcome {
-        val extras = listOf(EXTRA_STATIC, EXTRA_PSK, EXTRA_PUBLIC, EXTRA_ATTEMPT).associateWith { intent.getStringExtra(it) }
-        extras.keys.forEach(intent::removeExtra)
+        val extras = EXTRAS.associateWith { intent.getStringExtra(it) }
+        discard(intent)
         if (extras.values.all { it == null }) return Outcome.Absent
         val key = extras[EXTRA_STATIC]?.let { hex(it, 32) } ?: return Outcome.Invalid("static key is not 32 bytes of hex")
         val psk = extras[EXTRA_PSK]?.let { hex(it, 32) } ?: return Outcome.Invalid("PSK is not 32 bytes of hex")
