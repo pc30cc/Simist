@@ -260,7 +260,7 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(run.syncPage([]).isEmpty)
     }
 
-    @Test func eventThenPageNotifiesOnce() {
+    @Test func eventThenPageNotifiesOnce() throws {
         let marks = MemorySmsNoticeMarkStore()
         let run = synced(marks)
         #expect(run.event(sms(11)) == [notice(11)])
@@ -271,11 +271,11 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(run.event(sms(12)) == [notice(12)])
         run.disconnect()
         run.connect()
-        let gap = run.gapRequest()!
+        let gap = try #require(run.gapRequest())
         #expect(run.answer(gap, [sms(12)]).isEmpty)
     }
 
-    @Test func pageThenEventNotifiesOnce() {
+    @Test func pageThenEventNotifiesOnce() throws {
         let marks = MemorySmsNoticeMarkStore()
         let run = synced(marks)
         #expect(run.syncPage([sms(11)]) == [notice(11)])
@@ -283,7 +283,7 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         // A gap fetch page, then the event.
         run.disconnect()
         run.connect()
-        let gap = run.gapRequest()!
+        let gap = try #require(run.gapRequest())
         #expect(run.answer(gap, [sms(12)]) == [notice(12)])
         #expect(run.event(sms(12)).isEmpty)
         // The same holds for a message the first full sync brought: an event for it later is not a new message.
@@ -313,7 +313,7 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(n == [notice(18)])
     }
 
-    @Test func aRelaunchWithTheStoredMarkNotifiesTheMessagesOfTheGap() {
+    @Test func aRelaunchWithTheStoredMarkNotifiesTheMessagesOfTheGap() throws {
         let marks = MemorySmsNoticeMarkStore()
         let first = synced(marks)
         #expect(first.event(sms(11)) == [notice(11)]) // notified while the first process ran
@@ -324,7 +324,7 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         second.connect()
         #expect(second.client.cursors[.sms] == nil) // memory only: the cursor sync starts from the beginning
         // The gap fetch asks for the rows above the mark first, whatever the cursor sync does.
-        let gap = second.gapRequest()!
+        let gap = try #require(second.gapRequest())
         #expect(gap.syncRequest.fetchIds.map { [$0.first, $0.last] } == [[11, UInt64(Int64.max)]])
         #expect(gap.syncRequest.cursor.isEmpty && gap.syncRequest.minTimestampMs == 0)
         #expect(second.answer(gap, [sms(11), sms(12, from: senderB), sms(13)]) == [notice(12, from: senderB), notice(13)])
@@ -357,12 +357,12 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(marks.mark == mark(3))
     }
 
-    @Test func aCursorInvalidRestartIsAFirstFullSync() {
+    @Test func aCursorInvalidRestartIsAFirstFullSync() throws {
         let marks = MemorySmsNoticeMarkStore()
         let run = synced(marks)
         run.disconnect()
         run.connect()
-        let gap = run.gapRequest()! // in flight when the cursor is refused
+        let gap = try #require(run.gapRequest()) // in flight when the cursor is refused
         // Another dataset's cursor refused: the SMS mark stays.
         #expect(run.cursorInvalid(.callLog).isEmpty)
         #expect(marks.mark == mark(10))
@@ -401,15 +401,15 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(ConversationStore.maxRecoveredNotices == 3)
     }
 
-    @Test func theGapFetchPagesOncePerSession() {
+    @Test func theGapFetchPagesOncePerSession() throws {
         let marks = MemorySmsNoticeMarkStore(mark(10))
         let run = AppRun(marks: marks, now: floor0 + day)
         run.connect()
-        let first = run.gapRequest()!
+        let first = try #require(run.gapRequest())
         #expect(first.syncRequest.dataset == .sms && first.syncRequest.pageSize == 50)
         #expect(run.gapRequest() == nil) // in flight
         #expect(run.answer(first, [sms(11), sms(12)], more: true).isEmpty) // posted at the end
-        let second = run.gapRequest()!
+        let second = try #require(run.gapRequest())
         #expect(second.syncRequest.fetchIds.first?.first == 13)
         #expect(run.answer(second, [sms(13)]) == (11...13).map { notice($0) })
         #expect(run.gapRequest() == nil) // done for this session
@@ -419,11 +419,11 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         // earlier one still counts when it is answered.
         run.disconnect()
         run.connect()
-        let late = run.gapRequest()!
+        let late = try #require(run.gapRequest())
         run.clock.now += ConversationStore.gapFetchTimeoutMs - 1
         #expect(run.gapRequest() == nil)
         run.clock.now += 1
-        let again = run.gapRequest()!
+        let again = try #require(run.gapRequest())
         #expect(again.syncRequest.fetchIds.first?.first == 14)
         #expect(run.answer(late, [sms(14)]) == [notice(14)]) // the fetch ends here
         #expect(run.answer(again, [sms(14), sms(15)]) == [notice(15)]) // a late answer still counts, posted at once
@@ -433,7 +433,7 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         run.connect()
         var notices: [PhoneNotice] = []
         for id in UInt64(16)..<UInt64(16 + ConversationStore.maxGapPagesPerSession) {
-            notices += run.answer(run.gapRequest()!, [sms(id)], more: true)
+            notices += run.answer(try #require(run.gapRequest()), [sms(id)], more: true)
         }
         #expect(run.gapRequest() == nil)
         #expect(notices == [.messageSummary(count: 7, anchorID: 16), notice(23), notice(24), notice(25)])
@@ -443,11 +443,11 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(noFeature.gapRequest() == nil)
     }
 
-    @Test func anErrorAnsweringTheGapFetchPostsWhatWasFound() {
+    @Test func anErrorAnsweringTheGapFetchPostsWhatWasFound() throws {
         let run = AppRun(marks: MemorySmsNoticeMarkStore(mark(10)), now: floor0 + day)
         run.connect()
-        #expect(run.answer(run.gapRequest()!, [sms(11)], more: true).isEmpty)
-        let next = run.gapRequest()!
+        #expect(run.answer(try #require(run.gapRequest()), [sms(11)], more: true).isEmpty)
+        let next = try #require(run.gapRequest())
         var r = SCv1_ErrorReport()
         r.code = .permissionRevoked
         r.category = .permission
@@ -455,13 +455,13 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(run.gapRequest() == nil)
     }
 
-    @Test func aProcessThatEndsBeforePostingLeavesTheRecoveryToTheNextOne() {
+    @Test func aProcessThatEndsBeforePostingLeavesTheRecoveryToTheNextOne() throws {
         let marks = MemorySmsNoticeMarkStore(mark(10))
         let gateway = FakeGateway()
         gateway.add((1...10).map { sms($0) } + (11...130).map { sms($0) })
         let first = AppRun(marks: marks, now: floor0 + day)
         first.connect()
-        let gap = first.gapRequest()!
+        let gap = try #require(first.gapRequest())
         #expect(first.deliver(gateway.answer(gap)).isEmpty) // 11...60, more to come: the process ends now
         #expect(marks.mark == mark(10)) // held back below the recovery
         let second = AppRun(marks: marks, now: floor0 + day)
@@ -471,7 +471,7 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(marks.mark == mark(130))
     }
 
-    @Test func aReusedIdIsNotifiedAgain() {
+    @Test func aReusedIdIsNotifiedAgain() throws {
         // Message 11 was notified from its event by an earlier process; then deleted on the Android phone (the newest
         // row) and a new message got id 11 again (the SMS table can reuse it). A different timestamp: a new message.
         let marks = MemorySmsNoticeMarkStore(mark(10, notified: [11]))
@@ -485,7 +485,7 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         // By the gap fetch as well.
         let third = AppRun(marks: MemorySmsNoticeMarkStore(mark(10, notified: [11])), now: floor0 + day)
         third.connect()
-        #expect(third.answer(third.gapRequest()!, [reused]) == [notice(11)])
+        #expect(third.answer(try #require(third.gapRequest()), [reused]) == [notice(11)])
     }
 
     @Test func nothingWithoutTheStoredPairingsAuthenticatedSession() {
@@ -517,13 +517,13 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(marks.mark == mark(10))
     }
 
-    @Test func unpairOrANewPairingWipesTheMark() {
+    @Test func unpairOrANewPairingWipesTheMark() throws {
         let marks = MemorySmsNoticeMarkStore()
         let run = synced(marks)
         #expect(run.event(sms(11)) == [notice(11)])
         run.disconnect()
         run.connect()
-        let gap = run.gapRequest()!
+        let gap = try #require(run.gapRequest())
         #expect(run.syncPage([sms(12)], more: true).isEmpty) // a recovery waiting
         #expect(marks.mark != nil)
         run.store.clear() // PhoneCenter.clear(): unpair, or a new pairing committed
@@ -695,7 +695,7 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         file.clear()
     }
 
-    @Test func aRelaunchReadsTheMarkTheEarlierProcessWrote() {
+    @Test func aRelaunchReadsTheMarkTheEarlierProcessWrote() throws {
         let d = directory()
         defer { try? FileManager.default.removeItem(at: d) }
         let first = AppRun(marks: SmsNoticeMarkFile(directory: d), now: base + 3_500)
@@ -703,7 +703,7 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(first.syncPage((1...3).map { sms($0) }).isEmpty)
         let second = AppRun(marks: SmsNoticeMarkFile(directory: d), now: base + 60_000)
         second.connect()
-        #expect(second.answer(second.gapRequest()!, [sms(4, from: senderB)]) == [notice(4, from: senderB)])
+        #expect(second.answer(try #require(second.gapRequest()), [sms(4, from: senderB)]) == [notice(4, from: senderB)])
         second.store.clear()
         #expect(SmsNoticeMarkFile(directory: d).load() == nil)
     }
