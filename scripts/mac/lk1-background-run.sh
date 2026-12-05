@@ -30,7 +30,9 @@
 #     shown, "Bn start <state>", "Bn trigger after Ns silence rc=R", "Bn owner: …", "Bn restore step shown" when the
 #     RESTORE step is shown (the time the owner is told to open the app in B9/B13), "Bn restore done", "Bn trigger
 #     after restore rc=R", "Bn owner (after restore): …", for B9/B13 "Bn iPhone lock screen after boot (owner)" and "Bn
-#     iPhone first unlock (owner)", for B13 "Bn gateway back in range (owner)", "Bn end"); lk1-background-report.py
+#     iPhone first unlock (owner)", for B13 "Bn gateway back next to the iPhone (owner)" (its arrival: it may have
+#     reconnected on the way, once in range; the report takes the gateway's own first "central connected" as the
+#     reconnect), "Bn end"); lk1-background-report.py
 #     LOG_DIR STAMP cuts the run by these lines;
 #   - an "s" at a step inside a state (B9/B13 FIRST UNLOCK, B13 GATEWAY BACK, B10's gateway unlock) ends that state
 #     ("Bn <step> skipped by the owner: state ended", then "Bn end"): no step that did not happen is logged as done;
@@ -235,10 +237,10 @@ for b in $ORDER; do
     B9|B13)
       iphone_first_unlock $b || { act "$b end"; continue; }
       if [[ $b == B13 ]]; then
-        if ! owner "   GATEWAY BACK: carry the gateway back next to the iPhone now (plug its USB cable into the Mac again if you unplugged it) and press Enter when it is there." $b; then
+        if ! owner "   GATEWAY BACK: carry the gateway back next to the iPhone now (plug its USB cable into the Mac again if you unplugged it) and press Enter when it is there (the time logged is its arrival; it may reconnect on the way, as soon as it is in range)." $b; then
           act "$b gateway back skipped by the owner: state ended"; act "$b end"; continue
         fi
-        act "$b gateway back in range (owner)"
+        act "$b gateway back next to the iPhone (owner)"
         gw_online $b || true
       fi
       ;;

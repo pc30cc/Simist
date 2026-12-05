@@ -65,7 +65,10 @@ owner's lock-screen and first-unlock times (Mac clock; the run counts 120 s betw
 iPhone's first process start, first authenticated READY (with the app place then: background means iOS relaunched it,
 front means a person opened it; the last "LK1 process start", "LK1 app front|background" or DIAG1 "trigger=app-active"
 line before it, the DIAG1 line being logged each time the app becomes active, also when no "LK1 app front" line comes)
-and first received event (iPhone clock), each relative to those steps; connect_timeouts lists every "LK1 CONNECTING
+and first received event (iPhone clock), each relative to those steps. B13's "gateway back" is the owner's Enter
+when the gateway is next to the iPhone, its arrival: it can reconnect on the way back, once in range, so B13 adds
+gateway_first_central, the gateway's own first "central connected" after the first unlock (its clock), with the iPhone's
+READY after it. connect_timeouts lists every "LK1 CONNECTING
 -> X on timeout" after the restart (the 10 s CONNECTING timeout that ended the background connect in run 20261205-125741,
 F5; the re-run's criterion is that none comes), each with its time after the owner's steps and after the first READY
 (negative: before it). The RESTORE step of B9/B13 is where the owner
@@ -107,7 +110,7 @@ RESTORE_TRIGGER = re.compile(r"^(B\d+) trigger after restore rc=(\d+)")
 OWNER_SAW_RESTORE = re.compile(r"^(B\d+) owner \(after restore\): Did a 'Test event' notification show.*-> (\S+)$")
 LOCK_SCREEN = re.compile(r"^(B\d+) iPhone lock screen after boot \(owner\)")
 FIRST_UNLOCK = re.compile(r"^(B\d+) iPhone first unlock \(owner\)")
-GATEWAY_BACK = re.compile(r"^(B\d+) gateway back in range \(owner\)")
+GATEWAY_BACK = re.compile(r"^(B\d+) gateway back (?:next to the iPhone|in range) \(owner\)")
 RESTORE_SHOWN = re.compile(r"^(B\d+) restore step shown$")
 OWNER_ANSWER = re.compile(r"^(B\d+) owner: ")
 STEP_ENDED = re.compile(r"^(B\d+) (.+) skipped by the owner: state ended$")
@@ -126,6 +129,7 @@ PROCESS = re.compile(r"^LK1 process start: app=(\w+) protected_data=(\w+)")
 APP_ACTIVE = re.compile(r"^DIAG1 facts .* trigger=(?:app-active|active)$")
 BOOT = re.compile(r"^start: after boot(.*)$")
 GW_CENTRAL = re.compile(r"^central (connected|disconnected)")
+GW_CENTRAL_CONNECTED = re.compile(r"^central connected")
 SENT = re.compile(r"^(?:LK1 )?SYNTH (?:sent|queued) seq=(\d+) t=(\d+)")
 ACKED = re.compile(r"^(?:LK1 )?SYNTH acked seq=(\d+) after_ms=(\d+)")
 NOT_ACKED = re.compile(r"^(?:LK1 )?SYNTH not acknowledged seq=(\d+): (.*)$")
@@ -157,6 +161,10 @@ CLOCK_BASIS = ("raw delay = iPhone syslog time of 'SYNTH recv' - gateway logcat 
 RESTART_CLOCK_BASIS = ("owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed "
                        "Enter; restore step shown: the Mac's clock when the run showed the RESTORE step; process start, "
                        "READY, event: the iPhone's clock (both on network time)")
+GATEWAY_BACK_BASIS = ("B13: gateway back = the owner's Enter with the gateway next to the iPhone (its arrival, not its "
+                      "return into radio range: it may reconnect on the way, so after_gateway_back_s can be negative); "
+                      "gateway_first_central (the gateway's first 'central connected' after the first unlock, the "
+                      "gateway's clock) marks the reconnect")
 NOTIFIED = re.compile(r"^LK1 SYNTH notification (posted seq=(\d+) ok=(\w+)|not posted seq=(\d+): (.*))$")
 REFUSED = re.compile(r"^(?:LK1 )?SYNTH (refused|stopped|not sent)(.*)$")
 
@@ -440,7 +448,7 @@ def stop_while_off(w0, t1, gw, io):
     return out
 
 
-def iphone_restart(sid, t0, t1, w0, act, io):
+def iphone_restart(sid, t0, t1, w0, act, io, gw):
     """B9/B13: the owner's lock screen / first unlock / gateway back (Mac clock), the iPhone's first process start,
     authenticated READY and event after the restart (iPhone clock), each relative to the owner's steps."""
     mine = [(t, x) for t, x in act if t0 <= t < t1 and x.startswith(sid + " ")]
@@ -462,7 +470,7 @@ def iphone_restart(sid, t0, t1, w0, act, io):
             r["after_gateway_back_s"] = None if back is None else round(t - back, 1)
         return r
 
-    out = {"clock_basis": RESTART_CLOCK_BASIS,
+    out = {"clock_basis": RESTART_CLOCK_BASIS + ("; " + GATEWAY_BACK_BASIS if sid == GATEWAY_OUT_OF_RANGE_RESTART else ""),
            "lock_screen_after_boot": None if lock is None else hms(lock),
            "first_unlock": None if unlock is None else hms(unlock),
            "lock_screen_to_first_unlock_s": None if lock is None or unlock is None else round(unlock - lock, 1)}
@@ -493,6 +501,10 @@ def iphone_restart(sid, t0, t1, w0, act, io):
                                             **rel(ready[0])}
     recv = first(io, RECV, after, t1)
     out["first_event_received"] = None if not recv else {"at": hms(recv[0]), "app": recv[1].group(4), **rel(recv[0])}
+    if sid == GATEWAY_OUT_OF_RANGE_RESTART:
+        c = first(gw, GW_CENTRAL_CONNECTED, unlock if unlock is not None else after, t1)
+        out["gateway_first_central"] = None if not c else {
+            "at": hms(c[0]), **rel(c[0]), "iphone_ready_after_it_s": None if not ready else round(ready[0] - c[0], 1)}
     out["connect_timeouts"] = [
         {"at": hms(t), "transition": f"{m.group(1)} -> {m.group(2)} on {m.group(3)}", **rel(t),
          "after_first_authenticated_ready_s": None if not ready else round(t - ready[0], 1)}
@@ -559,7 +571,7 @@ def report(log_dir, stamp):
             if s["stopped"]:
                 stopped_gateway.append(not s["while_stopped"])
         if sid in IPHONE_RESTARTS:
-            row["iphone_restart"] = iphone_restart(sid, t0, t1, w0, act, io)
+            row["iphone_restart"] = iphone_restart(sid, t0, t1, w0, act, io, gw)
         rows.append(row)
     base = median([e["delay_send_to_receive_ms"] for r in rows if r["state"] == BASELINE
                    for e in r["events"] + ([r["after_restore_event"]] if r["after_restore_event"] else [])
@@ -985,7 +997,7 @@ def _self_test_new_format():
 11:31:00.010 B13 iPhone lock screen after boot (owner)
 11:31:00.020 B13 waiting 120 s before the first unlock
 11:33:00.000 B13 iPhone first unlock (owner)
-11:33:30.000 B13 gateway back in range (owner)
+11:33:30.000 B13 gateway back next to the iPhone (owner)
 11:33:30.050 B13 waiting 60 s of silence
 11:34:30.000 B13 trigger after 60 s silence rc=0
 11:34:45.000 B13 owner: {ASK} -> y
@@ -1085,7 +1097,8 @@ def _self_test_new_format():
         ("11:26:00.050", "SYNTH refused: no authenticated READY session"),
         ("11:26:31.900", R.format(3)),
         ("11:26:40.200", "SYNTH queued seq=1 t=10 session_ms=8000"),
-        # B13
+        # B13: the iPhone connects while the owner is still on the way back (2 s before the Enter).
+        ("11:33:28.000", "central connected (connection 1)"),
         ("11:33:39.900", R.format(4)),
         ("11:34:30.250", "SYNTH queued seq=1 t=11 session_ms=50000"),
         ("11:35:00.250", "SYNTH queued seq=1 t=12 session_ms=80000"),
@@ -1189,6 +1202,10 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     assert b13["first_authenticated_ready"]["after_gateway_back_s"] == 10.0, b13
     assert b13["first_authenticated_ready"]["app"] == "background", b13
     assert b13["first_process_start"]["after_gateway_back_s"] == -29.0, b13
+    assert b13["gateway_first_central"] == {"at": "11:33:28.000", "after_lock_screen_s": 148.0, "after_first_unlock_s": 28.0,
+                                            "after_restore_step_s": -77.5, "after_gateway_back_s": -2.0,
+                                            "iphone_ready_after_it_s": 12.0}, b13
+    assert "its arrival" in b13["clock_basis"] and "gateway_first_central" not in b9 and "arrival" not in b9["clock_basis"]
     assert len(s["B13"]["capture_notes"]) == 4 and s["B13"]["capture_notes"][2].startswith("11:31:20.000 iPhone relay back"), s["B13"]
     assert all(x["capture_notes"] == [] for x in r["states"] if x["state"] != "B13")
 
@@ -1292,6 +1309,7 @@ def _self_test_step_skipped():
     assert s["B13"]["ended_by_the_owner"] == "gateway back", s["B13"]
     b13 = s["B13"]["iphone_restart"]
     assert b13["first_unlock"] == "12:07:00.000" and b13["gateway_back"] is None, b13
+    assert b13["gateway_first_central"] is None, b13
     assert b13["first_process_start"]["after_first_unlock_s"] == 1.0, b13
 
 
