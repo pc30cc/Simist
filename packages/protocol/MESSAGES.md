@@ -302,9 +302,33 @@ minor (a 1.0 sender never sets the fields).
   session's 10 pages and 64 one-row fetches. So a relaunched app (empty cursor) gets the gap in its first session when
   it is within 10 pages of the mark (after the search, if the mark was low); a larger gap goes on in later sessions.
   The messages recovered by one sync or fetch are posted at its end (also when the fetch can ask nothing more in the
-  session): the newest 3 each, one summary for the others. The mark (ids and times, no content) is kept in an app file
-  excluded from backups; it is deleted on unpair and at a new pairing. The iPhone's cursors stay in memory with its
-  message store.
+  session), within a bound per authenticated session: at most 3 get a notice each (the newest of each recovery while
+  the session has room) and one summary counts the others (a later recovery of the same session posts it again, same
+  identifier, with the session's total). The mark (ids and times, no content) is kept in an app file excluded from
+  backups; it is deleted on unpair and at a new pairing. The iPhone's cursors stay in memory with its message store;
+  they go on unpair and at a new pairing (a cursor names the gateway's epoch and its last row ids).
+- **Companion behaviour: events for SMS received before the session** (iPhone, PRIVACY_DATA_MAP RG18; no wire change;
+  this rule needs no gateway change; host-tested only). When a session becomes active the gateway sends, as `sms_event`
+  RECEIVED, every SMS its observer has not reported yet, which can include those received while no authorized session
+  ran (a long time out of range; on a gateway built before ca2859a also those received before a new pairing, which the
+  gateway's boundary above now makes history); it sends them before it answers the iPhone's first request (up to 200
+  rows; the rest at its next provider change). Wall clocks are never assumed in sync, so the iPhone sorts a RECEIVED event for
+  an unread inbox message by where it arrives as well as by its date. The *session start* is the iPhone's own clock when
+  it first sees the session; the session's *opening* lasts until its first answer to a sync or fetch request, at most 15
+  seconds; the *date bound* is max(session start − 2 minutes, pairing time), the pairing time being the notice mark's
+  time floor, or the session start when there is no mark or its floor is later (the pairing's first session). In the
+  opening, an event dated before the bound is backlog, and in the pairing's first session every event of the opening is.
+  After the opening, an event dated at or after the bound is notified from its event at once. An event whose arrival and
+  date disagree (clock skew of more than 2 minutes, an SMS received during a short link drop, the rest of a large
+  backlog) is notified at once, at most 3 per session, and is backlog beyond that. A backlog event lists the message but
+  does not notify it. The next page of the explicit fetch above the mark or of the cursor sync that brings the message
+  treats it as not yet known to the iPhone, so it is notified as the message of a lost event would be (above the mark,
+  unread, not older than the floor; within the per-session bound above), and never twice (the mark then covers it). So
+  the first session of a new pairing notifies none of the gateway's backlog from its events (with the gateway's clock
+  ahead, rows received within that lead before the pairing can still be recovered by the first full sync's later pages,
+  within the per-session bound), and a long absence gives at most 3 event notices of the backlog, and 3 recovered
+  notices and one summary, per session (PRIVACY_DATA_MAP RG18 lists what is left). The 2 minutes cover the time from
+  receipt to the session (a background relaunch, the handshake) and a small skew.
 - **Companion behaviour: the 90-day window and older messages** (iPhone, WS-I §8.11–§8.14; no wire change, no
   gateway change; host-tested only). The iPhone sends `min_timestamp_ms` (its clock − 90 days) with each SMS cursor
   request until a page of that sync has brought at least one row since its cursor was last empty (first sync, relaunch,

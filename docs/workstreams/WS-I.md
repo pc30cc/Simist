@@ -78,6 +78,10 @@ stays on the Android phone. WS-A sets the hook and starts/stops its engine there
   `sms-<gateway id>` / `missed-<call ref prefix>` (ids only). Log lines: `NOTIFY posted kind=sms|missed_call ok=…`,
   `NOTIFY authorization granted=…` — never a number or a text.
 - Permission is asked when the person first opens the phone or messages screen, not at launch.
+- Since the privacy fixes of round 1 (§8.15, repaired in §8.16): an `sms_event` that arrives in its session's opening
+  for an SMS received before that session (the gateway's backlog) is listed and left to the sync's recovery (floor,
+  mark, at most 3 notices and one summary per session); one whose arrival and date disagree (clock skew) is notified,
+  at most 3 per session; Unpair and a new pairing remove this app's notifications.
 
 ### 2.5 Messages
 - Conversations are keyed by `PhoneFormat.matchKey(address)` (last ten digits of a number; an alphanumeric sender
@@ -106,6 +110,12 @@ the end are shown from the operation; no interactive menus; the code and the ans
 > states, reasons and counts only.
 
 **Applied by the coordinator** to `docs/PRIVACY_DATA_MAP.md` (as of 06ab9e8; rows C8–C10, C14, C16, C18) where the code matches; corrected there, because the code differs: Recents is on by default (`callsInPhoneRecents`), notification titles can be contact names, contacts are held, and notifications and Recents outlive Unpair (RC1, RC2, RC13).
+
+**Since the privacy fixes of round 1 (§8.15; not checked on a device):** Recents is used only when the person turns on
+"Show calls in the Phone app" (off when nothing is stored, RC1); Unpair and a new pairing remove this app's delivered
+and pending notifications (RC2) and the command client's records (RC3); the unlisted sends and the USSD lines are
+capped (RC4); the copy buttons write local copies that expire after 120 s (RC5). Recents entries made while the switch
+is on still outlive Unpair.
 
 ## 3. Commands and results (all on this container; real outputs)
 
@@ -183,8 +193,9 @@ fixtures are not taken (real-world message texts). MIT notice: `THIRD_PARTY_NOTI
 
 CallKit (`CallKitPlanner` host-tested, `CallController`, `PhoneCenter`):
 - Provider configuration as Tether: no video, **two call groups × one call** (hold / swap), phone-number handles, DTMF,
-  **"Show calls in the Phone app" switch, default on** (`UserDefaults` `callsInPhoneRecents`, applied by replacing the
-  provider configuration) — this replaces round 1's `includesCallsInRecents = false` (Q3 answered).
+  **"Show calls in the Phone app" switch** (`UserDefaults` `callsInPhoneRecents`, applied by replacing the provider
+  configuration; default off since 84838ab, PRIVACY_DATA_MAP RC1 and §8.15; round 2 had it on) — this replaces round 1's
+  `includesCallsInRecents = false` (Q3 answered).
 - Caller name: the contact's name (from the Android phone's contacts) or the formatted number, `· SIM name` when the
   Android phone has two SIMs.
 - **Mirrored actions** (sent nothing): a call dialled or answered on the Android phone, or live after a reconnect, is
@@ -300,7 +311,7 @@ run. Nothing is DEVICE_VERIFIED.
 | Old history (id at or below the mark, or older than the floor: a bulk restore too), read, sent / outbox / draft / failed / queued, already held, already notified | silent |
 | `sms_event` then a page, or a page then the event, for the cursor sync and the gap fetch alike (also across a relaunch for an event notice) | one notice: the event records id and timestamp in the mark until a page covers it; a page leaves the message held, so the event is not new |
 | A new SMS that reuses the id of a deleted newest row (different timestamp) after its predecessor was notified from its event | notified, by its event or by a page |
-| The recovered messages of one cursor sync or gap fetch | posted once, at its end (a page without `has_more`, the gap fetch's page cap, nothing more it can ask in the session, or an error answering it; a cursor page waits while the gap fetch is under way): the 3 newest by gateway id get a notice each, the others are counted in one summary (`.messageSummary`, identifier `sms-more-<lowest recovered id>`, "Other new messages: N"). At most 4 entries and 4 alerts per recovery; nothing is re-posted |
+| The recovered messages of one cursor sync or gap fetch | posted once, at its end (a page without `has_more`, the gap fetch's page cap, nothing more it can ask in the session, or an error answering it; a cursor page waits while the gap fetch is under way): the 3 newest by gateway id get a notice each, the others are counted in one summary (`.messageSummary`, identifier `sms-more-<lowest recovered id>`, "Other new messages: N"). At most 4 entries and 4 alerts per recovery; nothing is re-posted. Since §8.16 the bound is per authenticated session: at most 3 notices in the session, and one summary that a later recovery of the same session posts again (same identifier, the session's total) |
 | The process ends before a recovery is posted | the stored mark stays below the waiting recovery, so the next process recovers those messages again |
 | Not the stored pairing's authenticated session; a page the client did not ask for | nothing notified, no gap fetch, the mark untouched (unchanged guard) |
 | Unpair, a new pairing committed, the debug unpair argument | `ConversationStore.clear()`: the stored mark, a waiting recovery and the gap fetch go with the rest |
@@ -458,12 +469,12 @@ Not run: the full `scripts/mutation-smoke.sh` (its other suites need Gradle and 
   never notified either way (the floor, which a clock reading behind it lowers only once the mark is at the gateway's
   newest row: §8.9 F1).
 - **The floor is the iPhone's clock** at the first page (no gateway clock on the wire, §8.2.1). If that clock was ahead
-  of the gateway's, the floor is pulled back once the clock is seen behind it at the end of a gap fetch that reached
-  the newest row (normally each session); a message whose event is lost before then stays silent (listed). A clock
-  that reads behind the floor while the mark may be below history moves nothing. Once the mark is at the newest row
-  the floor follows such a reading, so a row inserted later with an old date between that reading and the pairing (a
-  backup restored on the Android phone) can be notified (at most 3 notices and a summary per recovery); history of the
-  first full sync cannot (every row above the mark was inserted after the pull-back).
+  of the gateway's, the floor is pulled back once the clock is seen behind it at the end of a gap fetch that reached the
+  newest row (normally each session); a message whose event is lost before then stays silent (listed). A clock that
+  reads behind the floor while the mark may be below history moves nothing. Once the mark is at the newest row the floor
+  follows such a reading, so a row inserted later with an old date between that reading and the pairing (a backup
+  restored on the Android phone) can be notified (at most 3 notices and a summary per session since §8.16, per recovery
+  before); history of the first full sync cannot (every row above the mark was inserted after the pull-back).
 - A message that reuses the id of a deleted newest row at or below the mark, and whose event is lost, is not
   recovered (the gateway's own cursor skips it too).
 - Suggested cases for a real-SIM run (SIM-CONTROL-1 extension, the owner and a consenting sender): (1) link up, app
@@ -841,10 +852,156 @@ phone whose SMS are all inside the window (the tap is offered at "nothing older"
 behind, pair, drop the link, one SMS within the minute after the pairing: no notice, and listed once the link is back
 (in its first session, also on a gateway not rebuilt since 6c3e2c2).
 
-### 8.15 Gateway side of the SMS notices (ws-d/privacy-gw, 2026-12-05)
+### 8.15 Privacy fixes round 1, iPhone side (RG18, RC1–RC5, RC11; 2026-12-05)
+Branch `ws-d/privacy-ios` from main fce884f. The risks are those of PRIVACY_DATA_MAP "Open privacy risks" (confirmed
+at 06ab9e8); each entry there now carries its status line. Nothing here ran on a phone: host-tested only where a test
+is named; App code (`apps/ios/App/...`) is not built here (no Xcode) and was read line by line.
 
-No iPhone change. The gateway's events changed under the rules of §8.1 (PRIVACY_DATA_MAP RG10, RG18; MESSAGES.md §5.3;
-host-tested only, not checked on a device): since 04f3aa5 `sms_event` RECEIVED is sent for inbox rows only (sent, outbox,
+| Commit | Item | What changed | How tested |
+|---|---|---|---|
+| 8bd5ebf | RG18 (iPhone) | `ConversationStore`: an `sms_event` RECEIVED for an unread inbox message dated before `liveFrom` = max(session start − `liveEventGraceMs` (120 s), pairing time) is backlog: listed, not notified from the event, kept in `backlog` (id → timestamp, memory only). The next page of the gap fetch or the cursor sync treats such ids as fresh, so `recover` decides (floor, mark, the newest `maxRecoveredNotices` and one summary per sync or fetch). The session start is this iPhone's clock when the store first sees `client.sessionNumber` (`fetchGapIfDue` at READY, `observe(_:client:)`); the pairing time is `min(mark.floorMs, start)`, or the start with no mark | `BacklogEventNoticeTests` (4 tests, two of them for both gateways); three existing tests adjusted (below); mutations PI1–PI5 |
+| 9197b29 | RC3 | `CommandClient.maxOperations` (200): before each new command the oldest settled operations (final, or past their final deadline) are dropped from `operations`, `order`, the store (`OperationStore.forget`) and the debug bodies; one in flight never. `forgetPairing()` drops operations, the store's copies (`forgetAll`), debug bodies, `recentMessages`, `missedCalls`. `PhoneCenter.clear()` (Unpair; a new pairing at its commit) calls it | `operationsAreBoundedAndOneInFlightIsNeverDropped`, `forgetPairingDropsWhatTheClientHeldAboutTheEarlierPhone`; mutations PI6–PI11; the `PhoneCenter` call read only |
+| cc53a73 | RC4 | `ConversationStore.maxOutgoing` (100, oldest dropped); `PhoneCenter.maxUssdLines` (100) through `addUssdLine`, and `ussdOps` keeps only operations still waiting (`ussdShown` removed); `UssdSheet` scrolls on the last line's id | `unlistedSendsAreBoundedOldestFirst`; mutation PI12; App part read only |
+| c87f883 | RC2 | `LocalNotifier.removeAll()` (pending and delivered requests of this app), called first in `PhoneCenter.clear()`. `pairing.unpair.body` (en, fa) names what goes and says that Recents entries and copies on other devices stay | App code and strings: read; en/fa keys and specifiers compared |
+| 7b40dcd | RC5 | `LocalPasteboard` (new): `UIPasteboard.general.setItems` with `.localOnly` and `.expirationDate` 120 s; the four copy actions of `MessagesView` and the two of `PhoneView` use it | App code: read |
+| 84838ab | RC1 | `CallController.callsInPhoneRecents` reads false when nothing is stored, so `includesCallsInRecents` is false unless the person turns on the existing switch; no new UI | App code: read |
+| 711c3e2 | RC11 | `diagnostics.notice`, `linksession.notice` (en, fa) rewritten to what the app does now | strings: read; en/fa keys and specifiers compared |
+| bc28f86 | RC3 | comment: `forgetPairing()` keeps the last `deviceStatus` | none (comment) |
+
+**Choices.**
+- *RG18 rule.* A backlog event is handled as a message whose event was lost, so it needs no second bound, no second
+  summary and no second bookkeeping: the floor (pairing time from the mark), the notified ids and times in the mark and
+  the recovery's bound apply as they are, and a relaunch notifies it at most once (the next process's sync brings it
+  back as new). A live SMS (dated at or after `liveFrom`) is notified from its event at once, also between the events of
+  a backlog burst. The 120 s grace covers clock skew between the phones and the time from receipt to the session (a
+  background relaunch, the handshake); it never reaches before the pairing, so in the pairing's first session nothing
+  dated before that session is notified. Not chosen: a per-session count of event notices (a second cap and summary
+  beside the recovery's; it would still post backlog one by one up to its cap); the floor alone (a long absence would
+  still post every SMS since the pairing one by one). Replaced in §8.16: the date alone failed with clock skew; the
+  rule now also asks where the event arrives, and the recovery's bound is per session.
+- *The store's API.* `observe(_:client:)` (the app) passes the session start; the overload without a client (store
+  tests) knows no session and keeps the old event rule.
+- *Tests adjusted, purpose kept.* Three tests sent events dated a day or 90 days before the session, which the new rule
+  counts as backlog: `aReusedIdIsNotifiedAgain` (the reused id now dated after the pairing day),
+  `theSmsWindowStaysUntilACursorPageBringsARow` (the event dated before the session is now listed and not notified),
+  `aMessageAboveTheMarkIsLeftForTheSyncToNotify` (the live event dated in the session; expected mark written out).
+- *RC3.* "Settled" is final or past the final deadline: the client ignores a late answer then, so dropping it loses
+  nothing a screen can show. The cursors, sync requests and the last `deviceStatus` are kept (no session of the
+  earlier pairing runs at these points; the next session's status replaces the last one). Corrected in §8.16: the
+  client still applies a late answer past the final deadline, so dropping such an operation could lose a delivery
+  report; final operations now go first. The cursors, sync requests and `deviceStatus` now go at `forgetPairing`.
+- *RC2.* `removeAll` also removes the debug builds' synthetic test notices: the app posts no kind that must stay.
+
+**Commands and results** (this container; real outputs; numbering goes on from §8.14).
+
+| # | Command | Tree | Result |
+|---|---|---|---|
+| 86 | fail before: the RG18 tests with the store of fce884f (`liveEventGraceMs` written as a literal in the test copy so it builds), then the files restored | fce884f store + new tests | 7 tests in 4 suites run, **5 failed with 17 issues**: the 4 new tests (16) and `theSmsWindowStaysUntilACursorPageBringsARow` as adjusted (1); the other two adjusted tests passed on the old store. Before the adjustment, the new store failed the three old tests (138 tests in 15 suites, 5 issues) |
+| 87 | fail before: the RC3 and RC4 tests against the old sources | fce884f + new tests | do not build (`maxOperations`, `forgetPairing`, `maxOutgoing` missing): fail before only by not building |
+| 88 | focused mutation check: each PI entry applied alone in this worktree, the named suite run, the file restored with `git checkout` | 8bd5ebf–cc53a73 | **12 of 12 caught**: PI1–PI5 by `BacklogEventNoticeTests`, PI6–PI9 by `operationsAreBoundedAndOneInFlightIsNeverDropped`, PI10–PI11 by `forgetPairingDropsWhatTheClientHeldAboutTheEarlierPhone`, PI12 by `unlistedSendsAreBoundedOldestFirst` |
+| 89 | entries checked: bash's `IFS='\|' read` parse of every entry, each PI target counted in its file; `bash -n` | bc28f86 | 264 entries, 264 unique ids; PI1–PI12 each found once; syntax ok |
+| 90 | en/fa `Localizable.strings`: keys and format specifiers compared; ZWNJ in the new Persian texts checked | 711c3e2 | 177 keys each, same set, no specifier mismatch |
+| 91 | `swift test -j 2` (whole package) | bc28f86 | **423 tests passed** (221 / 143 / 23 / 11 / 25 in 46 suites), exit 0, no error or warning in the output |
+| 92 | `scripts/test-protocol.sh` (Swift 6.4.3 on `PATH`, `ANDROID_HOME` set, `GRADLE_OPTS=-Dorg.gradle.workers.max=2`) | bc28f86 | **exit 0** in 3 min 22 s: vectors up to date, Kotlin `:protocol :core` passed, Swift generated code up to date and 423 tests passed, differential 4 041 checks with 0 failures (334/334 byte-identical, informational), selftests detected |
+
+**Not checked:** the App changes (`PhoneCenter`, `LocalNotifier`, `LocalPasteboard`, `MessagesView`, `PhoneView`,
+`UssdSheet`, `CallController`, strings) are not built here; CI builds them. Nothing ran on a phone. The full
+`scripts/mutation-smoke.sh` was not run (only the PI entries, #88). **Left open:** the gateway side of RG18 (it still
+pushes the backlog over the link); USSD text copied through the system selection menu has no `localOnly` or expiry;
+Recents entries made while the switch is on, and the app snapshot (RC6), outlive Unpair; `forgetPairing` keeps the
+cursors and the last `deviceStatus`; the recovery's bound is per sync or fetch, not per session (these two: fixed in
+§8.16). **Status:** host-tested only. Device cases: (1) gateway out of range for a while, a few SMS arrive, then back:
+at most 3 notices and one summary, after the sync; an SMS that arrives during that session: one notice at once. (2)
+Unpair the iPhone with SMS and missed-call notifications in Notification Center: they are gone. (3) A new install, a
+call: not in the Phone app's Recents unless the switch is on. (4) Copy an SMS code: not offered on a Mac or iPad nearby;
+gone from the pasteboard after two minutes.
+
+### 8.16 Privacy repair round, iPhone side (verifier findings on 8bd5ebf–bc28f86; 2026-12-05)
+Same branch. Ten findings (all minor), each checked against the code first and reproduced by a host test that fails
+on the round-1 code (#93, #94). Nothing here ran on a phone: host-tested only. No App code, protocol, Keychain or link
+code changed in this round.
+
+| Finding | Claim | Verdict | Done |
+|---|---|---|---|
+| F1, F4, F7 | RG18's backlog rule compares the gateway's SMS date with the iPhone's clock. With the gateway's clock more than 2 min behind, a live SMS of the session waits for the next session's sync (no `dataset_changed` for SMS), and in the pairing session it is never notified with any skew (a regression from fce884f); with the gateway's clock ahead, a new pairing's backlog is notified one by one with no cap | **Confirmed** (the probes' shapes written as tests; they fail on 9e8880b, #93; the pairing-session part had been documented as intended) | 2430dc5: arrival and date (below) |
+| F3, F6, F8 | The recovery's bound is per sync or fetch: one session with more than the gap fetch's 10 pages × 50 rows posts two recoveries (6 notices and 2 summaries); the task asks for 3 and one summary per session | **Confirmed** (pre-existing since round 3 for lost events, disclosed in §8.15; RG18 sends backlog events through it) | 2430dc5: one bound per session |
+| F2 | `forgetPairing()` keeps `cursors` and `deviceStatus`: the next pairing's first `sync_request` carries the earlier gateway's cursor (its epoch prefix and its last SMS, call-log and contacts row ids); SIM labels stay on screen after Unpair | **Confirmed** (the old `aNewPairingInTheSameProcessStartsAFreshSyncWindow` even asserted the old cursor was sent) | 4ab3be5 |
+| F5, F9 | "Settled" includes an operation past its final deadline, and the comment and §8.15 say a late answer is then ignored; `apply` has no deadline check (`.noAnswer`: "a later gateway update still applies"), so at the cap a late delivery report is lost | **Confirmed** (comment and §8.15 wrong; loss reproduced, #94) | 4ab3be5: final operations go first; comment and §8.15 corrected |
+| F10 | §7.2 calls the Recents switch "default on"; since 84838ab it is off when nothing is stored | **Confirmed** | §7.2 corrected (docs commit) |
+
+| Commit | What changed | How tested |
+|---|---|---|
+| 2430dc5 | `ConversationStore`, RG18 by arrival and date. Per authenticated session the store keeps a `NoticeSession` (number, start, answered, counts). The session's *opening* lasts until the first answer to one of its sync or fetch requests, at most `openingMaxMs` (15 s) after the store first saw the session. A RECEIVED event in the opening dated before `liveFrom` is backlog; in the pairing session (no mark, or a floor at or after the session start) every event of the opening is. After the opening an event dated at or after `liveFrom` is live (one notice, at once). An event whose two signals disagree is *doubtful*: notified at once while the session has posted fewer than `maxDoubtfulEventNotices` (3) of them, else backlog. Recovery: `postRecovery` gives a notice each only while the session has posted fewer than `maxRecoveredNotices`; the rest go into the session's one summary (anchored at its first lowest id, posted again with the session's total). The store without a client (tests) knows no session and keeps the earlier rules | `BacklogEventNoticeTests` (9 tests, 5 new: `aLiveSmsIsNotifiedAtOnceWhenTheGatewayClockIsBehind` for both gateways, `aLiveSmsInThePairingSessionIsNotifiedWhenTheGatewayClockIsBehind`, `aBacklogDatedAheadByTheGatewayClockIsNotNotifiedOneByOne`, `eventsDatedBeforeTheSessionAfterItsOpeningAreBounded`, `aBigBacklogGetsOneRecoveryBoundPerSession`); two tests adjusted (below); mutations PI1–PI5 (PI1 retargeted), PI13, PI14, PI16–PI21 |
+| 4ab3be5 | `CommandClient`: `dropSettled` drops, oldest first, final operations, then (only while still above the cap) those past their final deadline; one in flight never (`isSettled` removed). `forgetPairing()` also clears `cursors`, `syncRequests` (a late answer of the earlier pairing sets no cursor), `lastEventSeq`, `deviceStatus` and `lastStatusRevision` | `operationsAreBoundedAndOneInFlightIsNeverDropped` (extended), new `aLateDeliveryReportStillAppliesAfterManyLaterSends`, `forgetPairingDropsWhatTheClientHeldAboutTheEarlierPhone` (extended: the next `requestSync` sends an empty cursor, a late page sets none); two `GatewayPagingNoticeTests` adjusted (below); mutations PI6–PI11 (PI7 retargeted), PI15, PI22–PI24 |
+| 8f9ca7f | test only: `withoutAClientEachRecoveryKeepsItsOwnBound` (the store's API without a client posts each recovery with its own bound). 2430dc5's `postRecovery` recomputes the bound from the recovery's newest messages, so SN6 (no cap in `Recovery.add`) posted the same in a known session and was no longer caught (#97) | SN6 caught by it (#97) |
+| b25310a | `scripts/mutation-smoke.sh`: SN4 retargeted (its target, changed by 8bd5ebf, was found 0 times since; #89 counted only the PI targets), PI1 and PI7 retargeted to the new code, PI13–PI24 added | #95, #96 |
+| docs | PRIVACY_DATA_MAP C11, C14, RG18 and RC3 status; MESSAGES.md §5.3; PAIRING.md (what Unpair drops); this file §2.4, §7.2, §8.1, §8.5, §8.15 notes, §8.16 | read |
+
+**Choices.**
+- *RG18 by arrival.* At activation the gateway's `subscribe` polls its observer and posts up to 200 `sms_event`s to the
+  router thread, after `device_status` and `call_snapshot`; envelopes received before activation are dropped without an
+  answer, and the router answers in order. So the backlog arrives before the answer to the iPhone's first sync or fetch
+  request of the session: "before the first answer" is a position on the iPhone's own clock, not a comparison of two
+  clocks. The date stays as the second signal, so neither alone decides: an event in a later session's opening dated in
+  the session (an SMS received during a short link drop, or a live one) is doubtful, not backlog; in the pairing session
+  every event of the opening is backlog (the first full sync's history must never be notified, and the gateway's clock
+  may run ahead). The 15 s cap keeps a session whose requests are never answered from staying in the opening. Doubtful
+  events cost at most 3 one-by-one notices per session, so a gateway clock behind still gives a live SMS its notice at
+  once while the session has room. Not chosen: an SMS sync after each backlog event (one more request, and still late);
+  the 2 min grace before the pairing as well (it would notify pre-pairing SMS whenever the gateway's clock is ahead);
+  ids at or below the newest row known at the session's start (the iPhone knows no such row before the first answer).
+- *One recovery bound per session.* A later recovery in the same session adds to one summary only once 3 notices were
+  posted. The summary keeps the identifier of its first post, so iOS replaces it; a replaced request alerts again
+  (§8.2.6), so a session can alert for the summary once per later recovery: in practice twice (the gap fetch's at its
+  page cap, then the cursor sync's), with at most 3 + 1 entries in Notification Center.
+- *RC3 order.* Final operations first; one past its final deadline only when nothing final is left to drop, so a
+  delivery report that comes late still applies while the client holds it. Clearing the cursors and status at
+  `forgetPairing` is safe: no session of the stored pairing runs then, and a new pairing does a first full sync anyway.
+- *Tests adjusted, purpose kept.* `theSmsWindowStaysUntilACursorPageBringsARow`: the event, after the opening and dated
+  before the session, is doubtful and notified (fce884f's expectation again).
+  `anEventJustBeforeTheSessionIsLiveButNothingBeforeThePairingIs` renamed
+  `…IsNotifiedButNothingInThePairingSessionsOpeningIs`: in the pairing session's opening an event is silent; after the
+  first answer one dated in the session or 60 s before it is notified; a session a minute later is checked too.
+  `aNewPairingInTheSameProcessStartsAFreshSyncWindow` asserted that the earlier pairing's cursor was sent (F2's defect);
+  it now asserts an empty first cursor and no cursor of the earlier epoch. `aCursorInvalidIsAskedAgainAtOnce` called
+  `run.clear()` between epochs, which now drops the cursor it tests; the gateway's epoch now changes under the same
+  pairing (still 11 cursor requests).
+
+**Commands and results** (this container; real outputs; numbering goes on from §8.15).
+
+| # | Command | Tree | Result |
+|---|---|---|---|
+| 93 | fail before: `BacklogEventNoticeTests` of 2430dc5 with the store of 9e8880b (files restored after) | 9e8880b store + new tests | 9 tests in 1 suite, **5 failed with 15 issues**: `aLiveSmsIsNotifiedAtOnceWhenTheGatewayClockIsBehind` (both gateways, 4), `aLiveSmsInThePairingSessionIsNotifiedWhenTheGatewayClockIsBehind` (2), `aBacklogDatedAheadByTheGatewayClockIsNotNotifiedOneByOne` (3), `eventsDatedBeforeTheSessionAfterItsOpeningAreBounded` (2), `aBigBacklogGetsOneRecoveryBoundPerSession` (4). The new store with the two adjusted tests in their 9e8880b form: 148 tests in 16 suites, 3 issues (`theSmsWindowStaysUntilACursorPageBringsARow` 1, `anEventJustBeforeTheSessionIsLiveButNothingBeforeThePairingIs` 2) |
+| 94 | fail before: `CommandClientTests` of 4ab3be5 with the client of 9e8880b | 9e8880b client + new tests | 26 tests in 1 suite, **3 failed with 6 issues**: `forgetPairingDropsWhatTheClientHeldAboutTheEarlierPhone` (3), `aLateDeliveryReportStillAppliesAfterManyLaterSends` (1), `operationsAreBoundedAndOneInFlightIsNeverDropped` (2). The new client with the two `GatewayPagingNoticeTests` in their 9e8880b form: 148 tests in 16 suites, 3 issues (`aNewPairingInTheSameProcessStartsAFreshSyncWindow` both gateways, 2; `aCursorInvalidIsAskedAgainAtOnce` 1) |
+| 95 | focused mutation check: SN4 and PI1–PI24 each applied alone in this worktree as `mutation-smoke.sh` does (literal replace), `swift test -j 2` (whole package), the file restored with `git checkout` and the tree checked clean | b25310a | **25 of 25 caught** by failing tests, all restored. SN4 by `aMessageAlreadyHeldIsNotNotifiedByAPage` (re-run alone with the output kept: builds, 1 issue; the loop's first SN4 run had counted 19 lines matching `error:`, which are vector names such as `acc-error-full`, not build errors); PI1–PI5, PI13, PI14, PI16–PI21 by `BacklogEventNoticeTests` (and others); PI6–PI9, PI22 by `operationsAreBoundedAndOneInFlightIsNeverDropped` (PI6, PI22 also `aLateDeliveryReportStillAppliesAfterManyLaterSends`); PI10, PI11, PI15, PI23, PI24 by `forgetPairingDropsWhatTheClientHeldAboutTheEarlierPhone` (PI15 also `aNewPairingInTheSameProcessStartsAFreshSyncWindow`); PI12 by `unlistedSendsAreBoundedOldestFirst` |
+| 96 | entries checked: bash's `IFS='\|' read` parse of every entry, each target counted in its file with `grep -cF`; `bash -n`; every entry whose target line was written by 2430dc5 or 4ab3be5 listed with `git blame` | b25310a, again at 8f9ca7f | 276 entries, 276 unique ids, every target found once; syntax ok; the entries on lines of 2430dc5/4ab3be5 are PI1, PI7, PI13–PI24, all in #95 |
+| 97 | focused mutation check of untouched entries next to the changed code (`recover`, `Recovery.add`, `sessionReady`, the `observe` guard and event condition): SN3, SN6, SN8, S39, then S42, S43, as #95 | b25310a; SN6 again and S42, S43 at 8f9ca7f | SN3 (`aRelaunchWithTheStoredMarkNotifiesTheMessagesOfTheGap`), SN8 (several first-full-sync tests), S39 (`aCommandOnADownLinkIsNotSentAndNotRetried`, `noAutomaticResendAfterReconnectDeadlineOrError`) caught; **SN6 not caught** at b25310a (all tests passed: see 8f9ca7f); at 8f9ca7f SN6 caught by `withoutAClientEachRecoveryKeepsItsOwnBound`; S42 (`nothingIsAppliedOrNotifiedWithoutAnAuthenticatedSession` and two more) and S43 (`pageThenEventNotifiesOnce`, `aBacklogEventIsNotifiedOnceByTheNextProcessWhenNoPageCameFirst`) caught at 8f9ca7f; every file restored |
+| 98 | host probe (a temporary test, removed): a new pairing, the gateway's clock 10 min ahead, 120 unread inbox rows one every 30 s before the pairing, the first full sync, with and without events for the newest 20 | b25310a | events: 0 notices; the sync: `messageSummary(count: 17, anchorID: 101)` and notices 118, 119, 120, both ways; a second sync: none. Pre-existing path (residual (e) in PRIVACY_DATA_MAP RG18) |
+| 99 | `swift test -j 2` (whole package) | 8f9ca7f (the docs commit changes no code) | **430 tests passed** (221 / 149 / 23 / 11 / 26 in 46 suites), exit 0, no error or warning in the output |
+| 100 | `scripts/test-protocol.sh` (Swift 6.4.3 on `PATH`, `ANDROID_HOME` set, `GRADLE_OPTS=-Dorg.gradle.workers.max=2`) | 8f9ca7f | **exit 0** in 1 min 42 s: vectors up to date, Kotlin `:protocol :core` passed, Swift generated code up to date and 430 tests passed, differential 4 041 checks with 0 failures (334/334 byte-identical, informational), selftests detected |
+
+**Not checked:** App code is unchanged in this round and was not built (`PhoneCenter` calls `forgetPairing` and posts
+the store's notices as before; a re-posted summary uses `LocalNotifier`'s existing identifier path). Nothing ran on a
+phone. The full `scripts/mutation-smoke.sh` was not run (only #95 and #97: 32 entries of 276); other untouched entries
+on `ConversationStore` and `CommandClient` were not re-run. The gateway's behaviour at activation (the backlog before
+the first answer) was read in its code, not run against the iPhone code. **Left open** (also in PRIVACY_DATA_MAP RG18
+and RC3): the gateway side of RG18; a live SMS whose event arrives in the pairing session's opening is listed, not
+notified; with the gateway's clock behind by more than 2 min, a live SMS after 3 doubtful notices of the session waits
+for the recovery; the rest of a backlog of more than 200 rows dated within 2 min (plus the gateway's clock lead) before
+the session is notified one by one; a gateway that becomes active more than 15 s after READY has up to 3 of its backlog
+notified; with the gateway's clock ahead, the first full sync's later pages can recover rows received within that lead
+before the pairing (#98; pre-existing, bounded per session); a late answer to an operation already dropped at the cap is
+ignored. **Status:** host-tested only. Device cases: (1) set the Android phone's clock 5 min behind, then an SMS during
+a session: one notice at once; (2) the same clock 10 min ahead, a new pairing with SMS received in the last minutes:
+none notified from events; (3) gateway out of range while more than 500 SMS arrive, then back: at most 3 notices and one
+summary in that session (the summary may alert twice); (4) Unpair, then a new pairing: its first `sync_request` carries
+no cursor (debug capture) and the SIM labels are gone after Unpair.
+
+### 8.17 Gateway side of the SMS notices (ws-d/privacy-gw, 2026-12-05)
+
+No iPhone change in this section (the iPhone's are §8.15 and §8.16; this section was §8.15 on its branch). The
+gateway's events changed under the rules of §8.1 (PRIVACY_DATA_MAP RG10, RG18; MESSAGES.md §5.3; host-tested only, not
+checked on a device): since 04f3aa5 `sms_event` RECEIVED is sent for inbox rows only (sent, outbox,
 draft, failed and queued rows, among them this iPhone's own sends, come only with the cursor sync, which §8.1 already
 keeps silent), and since ca2859a Unpair and a new pairing's first authorized session make every SMS then on the Android
 phone history: none of it comes as an event, so the first full sync's history is never an event notice, also when the
@@ -855,3 +1012,16 @@ that worked skipped it). Since eaba17b a gateway process that ends at a new pair
 start. Within one pairing the gateway still sends the rows that arrived while no
 session ran as events at the next session (case (2) of §8.5). Suggested device case (5) of §8.5 (unpair and pair again
 → no notices for the history) now also covers SMS received on the gateway while it was unpaired.
+
+**Both halves together** (merge of ws-d/privacy-gw and ws-d/privacy-ios; host-tested only, each half on its own
+platform: no gateway code was run against the iPhone code, and nothing ran on a phone). §8.15 and §8.16 list the gateway
+side of RG18 as left open; it is the gateway changes above, in part. A new pairing: the gateway sends none of the SMS on
+the Android phone at its first authorized session as events (its boundary), and the iPhone counts every event of the
+pairing session's opening as backlog anyway, so the first full sync's history gets no event notices from either side;
+what it can still notify is the recovery's (with the gateway's clock ahead, rows received within that lead before the
+pairing, at most 3 notices and one summary per session, #98). SMS received on the gateway while it was unpaired are
+history at that boundary too; the iPhone alone kept them silent only while their events came in the pairing session's
+opening (not from a gateway that becomes active more than 15 s after READY). Within one pairing nothing changed on the
+gateway: after a time out of range it still sends the rows received meanwhile as events (up to 200 at activation, the
+rest at its next provider change), and the iPhone's opening rule lists them and leaves them to the recovery's bound per
+session (§8.16; its residuals stay, PRIVACY_DATA_MAP RG18). Device cases: §8.5 (2) and (5), §8.15 (1), §8.16 (1)-(4).

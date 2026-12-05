@@ -86,15 +86,22 @@ public struct TrackedOperation: Equatable, Sendable {
     public internal(set) var ussdEnded: SCv1_UssdEndReason?
 }
 
-/// Where operations are kept before they are sent (spec §13 step 2). The app may persist them; tests use memory.
+/// Where operations are kept before they are sent (spec §13 step 2). The app may persist them; tests use memory. The
+/// client tells it what to drop, so a store never keeps more than the client (`CommandClient.maxOperations`, Unpair).
 public protocol OperationStore: AnyObject {
     func save(_ operation: TrackedOperation)
+    /// The client dropped operation [id] (settled, beyond its cap).
+    func forget(_ id: Data)
+    /// Unpair or a new pairing (`CommandClient.forgetPairing`): every operation goes.
+    func forgetAll()
 }
 
 public final class MemoryOperationStore: OperationStore {
     public private(set) var saved: [TrackedOperation] = []
     public init() {}
     public func save(_ operation: TrackedOperation) { saved.append(operation) }
+    public func forget(_ id: Data) { saved.removeAll { $0.id == id } }
+    public func forgetAll() { saved.removeAll() }
 }
 
 /// Local deadlines (monotonic, this iPhone). PROPOSED; the gateway's own deadlines are shorter, so a correct gateway
@@ -121,6 +128,12 @@ public typealias CommandSender = (_ fill: (inout SCv1_Envelope) -> Void) -> Bool
 /// is sent and is **never sent again by this client** — not after a reconnect, a deadline or an error. A new attempt
 /// is always a new user action with a new id (spec §13).
 public final class CommandClient {
+    /// Operations kept at most (`operations`, `order`, the store's copies, the debug bodies): they hold destinations,
+    /// texts, dialled numbers, digits and USSD codes and answers. Beyond it the oldest final ones are dropped first, then
+    /// the oldest past their final deadline (`dropSettled`); one still in flight is never dropped, so the client holds
+    /// more only while more are in flight (each is past its final deadline by then at the latest).
+    public static let maxOperations = 200
+
     public private(set) var operations: [Data: TrackedOperation] = [:]
     /// Operation ids, newest last.
     public private(set) var order: [Data] = []
@@ -375,6 +388,7 @@ public final class CommandClient {
             return .failure(ready && minor < UInt32(CatalogueLimits.protocolMinor) ? .protocolTooOld : .notConnected)
         }
         guard serves(feature) else { return .failure(.featureNotServed) }
+        dropSettled(keeping: Self.maxOperations - 1) // room for this one
         let id = random(16)
         var e = SCv1_Envelope()
         e.operationID = id
@@ -439,6 +453,63 @@ public final class CommandClient {
     #endif
 
     static func prefix(_ id: Data) -> String { id.prefix(4).map { String(format: "%02x", $0) }.joined() }
+
+    // MARK: Bounds and wipe (PRIVACY_DATA_MAP RC3)
+
+    /// Drops the oldest operations that need not be kept until at most [limit] are left, or none is left to drop: first
+    /// final ones (nothing changes them any more), then, only while still above [limit], those past their final deadline.
+    /// A late answer to one of those still applies while it is kept (`OperationPhase.noAnswer`: an SMS's delivery report
+    /// can come long after its deadline when the recipient's phone was off); once dropped, it is ignored. One within its
+    /// final deadline (in flight) is never dropped.
+    private func dropSettled(keeping limit: Int) {
+        var excess = order.count - limit
+        guard excess > 0 else { return }
+        let now = nowMs()
+        var drop = Set<Data>()
+        for pass in 0..<2 {
+            for id in order where excess > 0 && !drop.contains(id) {
+                if let op = operations[id] {
+                    let droppable = pass == 0 ? op.phase.isFinal : now >= op.finalDeadlineMs // past its final deadline
+                    if !droppable { continue }
+                }
+                drop.insert(id)
+                excess -= 1
+            }
+        }
+        guard !drop.isEmpty else { return }
+        order.removeAll { drop.contains($0) }
+        for id in drop {
+            operations[id] = nil
+            store.forget(id)
+            #if DEBUG
+            bodies[id] = nil
+            #endif
+        }
+    }
+
+    /// Unpair, or a new pairing committed (`PhoneCenter.clear()`): everything this client holds about the earlier
+    /// pairing's phone goes: operations (destinations, texts, dialled numbers, digits, USSD codes and answers), the
+    /// store's copies, the debug bodies, the recent messages, the missed calls, the sync cursors (the gateway's cursor
+    /// carries its epoch's prefix and its last row ids: never sent to the next pairing's gateway), the sync requests in
+    /// flight (a late answer sets no cursor again), the event sequence and the last `deviceStatus` (SIM labels, operator
+    /// names, features: nothing is served until the next session's status). No session of the stored pairing runs at
+    /// these points (Unpair closes it; a pairing commits before its READY), and the next one syncs from the start anyway.
+    public func forgetPairing() {
+        operations.removeAll()
+        order.removeAll()
+        store.forgetAll()
+        #if DEBUG
+        bodies.removeAll()
+        #endif
+        recentMessages.removeAll()
+        missedCalls.removeAll()
+        cursors.removeAll()
+        syncRequests = [:] // a late answer of the earlier pairing sets no cursor
+        lastEventSeq = nil
+        deviceStatus = nil
+        lastStatusRevision = 0
+        changed()
+    }
 
     private func log(_ id: Data) {
         guard let op = operations[id], let onLog else { return }

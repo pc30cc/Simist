@@ -203,6 +203,13 @@ Start while paired (EV-B04-BG-2 F8, a tap by mistake). The opt-in, like the gate
 is recreated or relaunched from Recents with an old intent (a recreation does not unpair again). Host tests only,
 with the pairing state given rather than read from the sealed record; not yet run on the phones.
 
+What else goes on the iPhone (app data, not the record; host-tested where named, not checked on a device): Unpair, and a
+new pairing when it is committed, delete what the app held about the earlier pairing's phone (its messages, contacts and
+call log, the SMS notice mark, this iPhone's unlisted sends, the command client's operations, recent messages, missed
+calls, sync cursors and last device status) and remove the app's delivered and pending message and missed-call
+notifications (PRIVACY_DATA_MAP RC2, RC3). Calls already in the Phone app's Recents, copies on other devices and the
+iPhone's own key pair stay.
+
 Reading the record (DECISIONS D19 item 4, since 6c7285f): neither app keeps the private key in memory between
 handshakes. At start each reads the record once for its public parts and erases it; for each handshake the keyring
 asks for the private key (gateway: `TrustStore.localPrivateKey`, the sealed file opened again; iPhone:

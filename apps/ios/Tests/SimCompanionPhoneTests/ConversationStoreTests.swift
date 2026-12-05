@@ -115,6 +115,18 @@ private func missed(_ ref: UInt8, number: String, presentation: SCv1_NumberPrese
         #expect(s.outgoing.isEmpty)
     }
 
+    @Test func unlistedSendsAreBoundedOldestFirst() {
+        // PRIVACY_DATA_MAP RC4: sends the gateway never lists (failed ones, for example) do not pile up.
+        let s = ConversationStore()
+        let ops = (0..<(ConversationStore.maxOutgoing + 5)).map { i in Data(repeating: UInt8(i % 256), count: 15) + [UInt8(i / 256)] }
+        for (i, op) in ops.enumerated() {
+            s.addOutgoing(OutgoingMessage(operationID: op, address: numberB, body: "Synthetic \(i)", createdMs: UInt64(i)))
+        }
+        #expect(s.outgoing.count == ConversationStore.maxOutgoing)
+        #expect(s.outgoing.map(\.operationID) == Array(ops.suffix(ConversationStore.maxOutgoing)))
+        #expect(ConversationStore.maxOutgoing == 100)
+    }
+
     @Test func missedCallsAreNotifiedOnceAndAWithheldNumberIsNeverCarried() {
         let s = ConversationStore()
         let a = missed(1, number: numberA, presentation: .allowed)
