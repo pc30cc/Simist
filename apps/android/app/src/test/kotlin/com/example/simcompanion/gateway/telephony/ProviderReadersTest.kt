@@ -271,6 +271,30 @@ class CallLogReaderTest {
         assertEquals("_id > ?", p.lastSelection)
     }
 
+    @Test fun theNewestReadStopsAtAnIdAndMaxIdIsTheHighestIdOfAnyDate() {
+        val p = Robolectric.setupContentProvider(FakeCallLogProvider::class.java, CallLog.AUTHORITY)
+        fun row(date: Long) = p.db.insert("calls", null, ContentValues().apply {
+            put("number", Synthetic.NUMBER_A); put("name", null as String?); put("date", date); put("duration", 5)
+            put("type", CallLog.Calls.OUTGOING_TYPE); put("subscription_id", null as String?)
+        })
+        val reader = CallLogReader(RuntimeEnvironment.getApplication().contentResolver, { null }, RecordingLog())
+        assertEquals("an empty call log", 0L, reader.maxId())
+        val c1 = row(100)
+        val c2 = row(5_000)
+        val c3 = row(5_100)
+        val c4 = row(200) // an old date with the highest id (e.g. restored from a backup)
+        assertEquals(c4, reader.maxId())
+        assertEquals("the newest rows inside the window with id <= the bound", listOf(c2, c3),
+            reader.since(0, cap = 5, minDateMs = 5_000, upToId = c4).map { it.providerId })
+        assertEquals("_id <= ? AND date >= ?", p.lastSelection)
+        assertEquals(listOf(c4.toString(), "5000"), p.lastArgs)
+        assertEquals(listOf(c1, c2), reader.since(0, cap = 2, upToId = c2).map { it.providerId })
+        assertEquals("_id <= ?", p.lastSelection)
+        assertEquals(listOf(c2.toString()), p.lastArgs)
+        p.denyReads = true
+        assertNull("unreadable", reader.maxId())
+    }
+
     @Test fun afterReadsOldestFirstAlsoFromIdZero() {
         val p = Robolectric.setupContentProvider(FakeCallLogProvider::class.java, CallLog.AUTHORITY)
         fun row(date: Long) = p.db.insert("calls", null, ContentValues().apply {
@@ -303,6 +327,9 @@ class ProviderSelectionTest {
         assertNull(ProviderSelection.afterIdInWindow(null, 0).argsOrNull())
         assertEquals(ProviderSelection("number > ? AND started >= ?", listOf("0", Long.MAX_VALUE.toString())),
             ProviderSelection.afterIdInWindow(0, Long.MAX_VALUE, "number", "started"))
+        assertEquals(ProviderSelection("_id <= ? AND date >= ?", listOf("9", "5000")),
+            ProviderSelection.afterIdInWindow(null, 5_000, atMostId = 9))
+        assertEquals(ProviderSelection("_id > ? AND _id <= ?", listOf("3", "9")), ProviderSelection.afterIdInWindow(3, 0, atMostId = 9))
     }
 }
 

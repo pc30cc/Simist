@@ -52,8 +52,13 @@ class AndroidGatewayDataTest {
         val n3 = call(5_200)
         val o1 = call(100)
         assertEquals("recent calls: the newest rows inside the window", listOf(n2, n3),
-            data.callLogNewest(2, minDateMs = 5_000).map { it.providerId })
+            data.callLogNewest(2, minDateMs = 5_000, maxId = null).map { it.providerId })
         assertEquals("date >= ?", calls.lastSelection)
+        assertEquals("read up to the highest id seen before", listOf(n1, n2),
+            data.callLogNewest(2, minDateMs = 5_000, maxId = n2).map { it.providerId })
+        assertEquals("_id <= ? AND date >= ?", calls.lastSelection)
+        assertEquals(listOf(n2.toString(), "5000"), calls.lastArgs)
+        assertEquals("the highest id, whatever its date", o1, data.callLogMaxId())
         assertEquals("after id 0: from the first row, oldest first", listOf(n1, n2),
             data.callLogAfter(0, 2, minDateMs = 5_000).map { it.providerId })
         assertEquals("_id > ? AND date >= ?", calls.lastSelection)
@@ -61,7 +66,9 @@ class AndroidGatewayDataTest {
         assertEquals(listOf(n3), data.callLogAfter(n2, 5, minDateMs = 5_000).map { it.providerId })
         assertEquals(listOf(n3, o1), data.callLogAfter(n2, 5, minDateMs = 0).map { it.providerId })
         assertEquals("_id > ?", calls.lastSelection)
-        assertEquals(listOf(n3, o1), data.callLogNewest(2, minDateMs = 0).map { it.providerId })
+        assertEquals(listOf(n3, o1), data.callLogNewest(2, minDateMs = 0, maxId = null).map { it.providerId })
         assertEquals(null, calls.lastSelection)
+        calls.db.delete("calls", null, null)
+        assertEquals("an empty call log", 0L, data.callLogMaxId())
     }
 }

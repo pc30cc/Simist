@@ -155,10 +155,10 @@ class CommandRouterTest {
 
     // ---- helpers ----
 
-    private fun ready(authenticated: Boolean = true, minor: Int = 1) {
+    private fun ready(authenticated: Boolean = true, minor: Int = 1, sendLimit: Long = 66_560) {
         router.onLinkState(LinkState.NEGOTIATING)
         router.onLinkState(LinkState.READY)
-        router.onReady(minor, 66_560, authenticated)
+        router.onReady(minor, sendLimit, authenticated)
     }
 
     private fun op(n: Int) = ByteString.copyFrom(ByteArray(16) { (n * 31 + it).toByte() })
@@ -669,7 +669,8 @@ class CommandRouterTest {
         val p = callSync(3, windowStart)
         assertEquals(listOf(2L, 3L, 4L), p.entriesList.map { it.id })
         assertFalse("recent calls: the newest page only (spec §18)", p.hasMore)
-        assertEquals(4L, cursorId(p.nextCursor, SyncDataset.SYNC_DATASET_CALL_LOG))
+        // The cursor is the highest id at the read: 5 and 6 are outside the window, so no call inside it is passed.
+        assertEquals(6L, cursorId(p.nextCursor, SyncDataset.SYNC_DATASET_CALL_LOG))
     }
 
     @Test fun anAllOldCallLogGivesAnEmptyRecentPageAndKeepsTheCursor() {
@@ -682,6 +683,51 @@ class CommandRouterTest {
         val q = callSync(3, 0, p.nextCursor) // still the empty cursor: the newest page, now without a window
         assertEquals(listOf(2L, 3L, 4L), q.entriesList.map { it.id })
         assertFalse(q.hasMore)
+    }
+
+    @Test fun recentCallsMoveTheCursorPastOldDatedRowsWrittenAfterThem() {
+        // Calls 1-4 are inside the window; 5-40 carry old dates but were written later (e.g. a backup restored after
+        // the recent calls). Recent calls (spec §18) are one page: the companion's next sync from that cursor, which
+        // carries no window, must not page through the 36 old-dated rows as if they were new calls.
+        data.callLog += (1L..4L).map { callAt(it, inWindow = true) } + (5L..40L).map { callAt(it, inWindow = false) }
+        ready()
+        val p = callSync(3, windowStart)
+        assertEquals(listOf(2L, 3L, 4L), p.entriesList.map { it.id })
+        assertFalse(p.hasMore)
+        assertEquals("the highest id when the page was read", 40L, cursorId(p.nextCursor, SyncDataset.SYNC_DATASET_CALL_LOG))
+        val q = callSync(3, 0, p.nextCursor)
+        assertTrue("no old-dated rows paged in as new calls", q.entriesList.isEmpty())
+        assertFalse(q.hasMore)
+        assertEquals(40L, cursorId(q.nextCursor, SyncDataset.SYNC_DATASET_CALL_LOG))
+        // A call written afterwards comes with the next incremental sync.
+        data.callLog += callAt(41, inWindow = true)
+        assertEquals(listOf(41L), callSync(3, 0, q.nextCursor).entriesList.map { it.id })
+    }
+
+    @Test fun aCallWrittenWhileRecentCallsAreReadIsNotPassed() {
+        data.callLog += (1L..3L).map { callAt(it, inWindow = true) }
+        // Written after the newest rows were read and before the page is sent: the cursor must not pass it.
+        data.afterNewestRead = { data.callLog += callAt(4, inWindow = true) }
+        ready()
+        val p = callSync(5, windowStart)
+        assertEquals(listOf(1L, 2L, 3L), p.entriesList.map { it.id })
+        assertEquals(3L, cursorId(p.nextCursor, SyncDataset.SYNC_DATASET_CALL_LOG))
+        data.afterNewestRead = null
+        assertEquals(listOf(4L), callSync(5, 0, p.nextCursor).entriesList.map { it.id })
+    }
+
+    @Test fun aRecentPageCutByTheByteBudgetStopsAtItsLastRow() {
+        // Calls 1-30 are inside the window, 31-35 carry old dates. A small peer record limit cuts the page: the
+        // cursor stops at the last row sent and does not jump past calls inside the window that were not sent.
+        data.callLog += (1L..30L).map { callAt(it, inWindow = true) } + (31L..35L).map { callAt(it, inWindow = false) }
+        ready(sendLimit = 3_072)
+        val p = callSync(50, windowStart)
+        val sent = p.entriesList.map { it.id }
+        assertTrue("the byte budget cut the page (${sent.size} rows)", sent.size in 1..29)
+        assertEquals((1L..sent.size.toLong()).toList(), sent)
+        assertFalse("recent calls: one page", p.hasMore)
+        assertEquals(sent.last(), cursorId(p.nextCursor, SyncDataset.SYNC_DATASET_CALL_LOG))
+        assertEquals("the calls not sent come next", sent.last() + 1, callSync(50, windowStart, p.nextCursor).entriesList.first().id)
     }
 
     @Test fun callLogFetchIdsReturnsExactlyThoseIdsFromTheFirstIdAndUnwindowed() {
@@ -878,7 +924,12 @@ class CommandRouterTest {
         override fun smsIds() = sms.map { it.providerId }
         override fun callLogAfter(afterId: Long, limit: Int, minDateMs: Long) =
             callLog.inWindow(minDateMs) { it.dateMillis }.filter { it.providerId > afterId }.take(limit)
-        override fun callLogNewest(limit: Int, minDateMs: Long) = callLog.inWindow(minDateMs) { it.dateMillis }.takeLast(limit)
+        /** Runs once the newest rows were read (a call written while recent calls are being answered). */
+        var afterNewestRead: (() -> Unit)? = null
+        override fun callLogNewest(limit: Int, minDateMs: Long, maxId: Long?) =
+            callLog.inWindow(minDateMs) { it.dateMillis }.filter { maxId == null || it.providerId <= maxId }.takeLast(limit)
+                .also { afterNewestRead?.invoke() }
+        override fun callLogMaxId() = callLog.maxOfOrNull { it.providerId } ?: 0L
         override fun callLogIds() = callLog.map { it.providerId }
         override fun contacts() = contacts
         override fun ussdConsent() = consent

@@ -55,10 +55,12 @@ class CallLogReader(
     /**
      * Rows with id > [since], oldest first; a full read (since ≤ 0) is the newest [cap], oldest first. With
      * [minDateMs] > 0 only rows dated at or after it: the window is part of the provider query, before the limit, so
-     * rows outside it never take a place in the result (also not among the newest [cap]).
+     * rows outside it never take a place in the result (also not among the newest [cap]). With [upToId] only rows with
+     * id ≤ it (the recent-calls page read up to the [maxId] seen just before, so page and cursor are one moment).
      */
-    fun since(since: Long, cap: Int = 1000, minDateMs: Long = 0): List<CallLogEntry> =
-        if (since <= 0) read(null, newest = true, cap, minDateMs).reversed() else read(since, newest = false, cap, minDateMs)
+    fun since(since: Long, cap: Int = 1000, minDateMs: Long = 0, upToId: Long? = null): List<CallLogEntry> =
+        if (since <= 0) read(null, newest = true, cap, minDateMs, upToId).reversed()
+        else read(since, newest = false, cap, minDateMs, upToId)
 
     /**
      * Rows with id > [id], oldest first, at most [cap], also for [id] 0 (from the first row, unlike [since]); the
@@ -67,11 +69,11 @@ class CallLogReader(
     fun after(id: Long, cap: Int, minDateMs: Long = 0): List<CallLogEntry> =
         read(id.coerceAtLeast(0), newest = false, cap, minDateMs)
 
-    private fun read(afterId: Long?, newest: Boolean, cap: Int, minDateMs: Long): List<CallLogEntry> {
+    private fun read(afterId: Long?, newest: Boolean, cap: Int, minDateMs: Long, upToId: Long? = null): List<CallLogEntry> {
         val out = ArrayList<CallLogEntry>()
         val cols = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE,
             CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.PHONE_ACCOUNT_ID)
-        val sel = ProviderSelection.afterIdInWindow(afterId, minDateMs, CallLog.Calls._ID, CallLog.Calls.DATE)
+        val sel = ProviderSelection.afterIdInWindow(afterId, minDateMs, CallLog.Calls._ID, CallLog.Calls.DATE, atMostId = upToId)
         val args = Bundle().apply {
             if (sel.sql != null) {
                 putString(ContentResolver.QUERY_ARG_SQL_SELECTION, sel.sql)
@@ -91,6 +93,19 @@ class CallLogReader(
             log.event(TelEvent.PROVIDER_REFUSED, LogField.flag("callLog", true))
         }
         return out
+    }
+
+    /** The highest call-log id, whatever its date; 0 when the call log is empty, null when unreadable. */
+    fun maxId(): Long? = try {
+        val args = Bundle().apply {
+            putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${CallLog.Calls._ID} DESC")
+            putInt(ContentResolver.QUERY_ARG_LIMIT, 1)
+        }
+        resolver.query(CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls._ID), args, null)
+            ?.use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+    } catch (e: SecurityException) {
+        log.event(TelEvent.PROVIDER_REFUSED, LogField.flag("callLog", true))
+        null
     }
 
     /** Every call-log id, ascending; null when unreadable. */

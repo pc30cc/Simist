@@ -65,7 +65,9 @@ class AndroidGatewayData(private val g: TelephonyGraph) : GatewayData {
     override fun smsIds(): List<Long>? = g.smsReader.allIds()
     override fun callLogAfter(afterId: Long, limit: Int, minDateMs: Long): List<CallLogEntry> =
         g.callLog.after(afterId.coerceAtLeast(0), limit, minDateMs)
-    override fun callLogNewest(limit: Int, minDateMs: Long): List<CallLogEntry> = g.callLog.since(0, limit, minDateMs)
+    override fun callLogNewest(limit: Int, minDateMs: Long, maxId: Long?): List<CallLogEntry> =
+        g.callLog.since(0, limit, minDateMs, upToId = maxId)
+    override fun callLogMaxId(): Long? = g.callLog.maxId()
     override fun callLogIds(): List<Long>? = g.callLog.allIds()
     override fun contacts(): List<ContactRecord> = g.contacts.all()
     override fun ussdConsent(): Boolean = g.ussdConsent
