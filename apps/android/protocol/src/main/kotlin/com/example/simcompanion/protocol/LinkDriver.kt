@@ -406,7 +406,7 @@ class LinkDriver(
      * PeerFound while DISCOVERING and changes nothing else, so its states, timers and logs are as before.
      */
     fun onLinkUp() = post {
-        if (!isCentral) {
+        if (!isCentral) { // the peripheral: as before, without the central's pending work
             if (machine.state == LinkState.DISCOVERING) feed(LinkEvent.PeerFound, machine.epoch)
             return@post
         }

@@ -102,6 +102,7 @@ public enum CentralLinkRules {
     /// Whether a scan iOS restored goes on once the restoration is settled: only with a session in this process, or
     /// while a transport of it already scans.
     public static func restoredScanContinues(sessionWillRun: Bool, transportScanning: Bool) -> Bool {
-        sessionWillRun || transportScanning
+        if sessionWillRun { return true }
+        return transportScanning
     }
 }

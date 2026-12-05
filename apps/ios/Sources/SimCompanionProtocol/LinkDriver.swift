@@ -406,7 +406,7 @@ public final class LinkDriver {
     /// `peerFound` while DISCOVERING and changes nothing else, so its states, timers and logs are as before.
     public func linkUp() {
         post {
-            guard self.isCentral else {
+            guard self.isCentral else { // the peripheral: as before, without the central's pending work
                 if self.machine.state == .discovering { self.feed(.peerFound, self.machine.epoch) }
                 return
             }
