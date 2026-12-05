@@ -93,7 +93,7 @@ final class LinkTestModel {
         scanStartedAt = nil
         if cycleLimit > 1 { note("LT1 cycle \(cycle)/\(cycleLimit)") }
         note("LT1 start: unauthenticated GATT link test, synthetic data")
-        let t = BLECentralTransport()
+        let t = BLECentralTransport(central: CompanionLinkService.shared.central)
         // Callbacks from a transport that was already replaced (closed) are ignored.
         t.onPhase = { [weak self, weak t] phase, detail in
             guard let self, let t, self.transport === t else { return }

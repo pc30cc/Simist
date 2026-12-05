@@ -2,9 +2,11 @@ import SwiftUI
 
 @main
 struct SimCompanionApp: App {
+    /// Creates `CompanionLinkService` at process start, also for a background relaunch (ADR-0009 decision 2).
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
     #if DEBUG
-    @State private var tab = LinkSessionView.launchedForSession ? 1 : 0
+    @State private var tab = LinkSessionView.launchedForLt1Soak ? 0 : 1
     #endif
 
     var body: some Scene {
@@ -22,12 +24,15 @@ struct SimCompanionApp: App {
 
     @ViewBuilder private var content: some View {
         #if DEBUG
-        // Debug builds only. The LK1 session tab opens first on a plain launch and with `-sc_link_mode session`;
-        // the unauthenticated BLE link test (LT1) tab opens first only with `-sc_link_mode lt1soak`.
+        // Debug builds only. The LK1 session tab opens first on a plain launch and with `-sc_link_mode session`. The
+        // unauthenticated BLE link test (LT1) tab exists only with `-sc_link_mode lt1soak` (it then opens first) or
+        // `-sc_lab_tools YES` (ADR-0009 decision 10): a plain launch shows no unauthenticated path.
         TabView(selection: $tab) {
-            LinkTestView()
-                .tabItem { Label("tab.linktest", systemImage: "antenna.radiowaves.left.and.right") }
-                .tag(0)
+            if LinkSessionView.labToolsEnabled {
+                LinkTestView()
+                    .tabItem { Label("tab.linktest", systemImage: "antenna.radiowaves.left.and.right") }
+                    .tag(0)
+            }
             LinkSessionView()
                 .tabItem { Label("tab.linksession", systemImage: "link") }
                 .tag(1)

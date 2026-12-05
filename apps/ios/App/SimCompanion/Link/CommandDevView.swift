@@ -1,3 +1,4 @@
+import Darwin
 import SimCompanionCommands
 import SimCompanionProtocol
 import SwiftUI
@@ -39,6 +40,17 @@ struct CommandDevView: View {
                     if let id = client.order.last { client.debugResendSameOperation(id) }
                 }
                 Button("commands.dev.test_stale") { run { client.debugStaleSms(simRef: sim, to: number, body: text) } }
+            }
+            // ADR-0009 background run (lk1-background-run.sh, state "process ended from a debug button"): ends this
+            // process at once, as a crash would, so the run can observe TN3115's "App crashed" row. Debug builds only,
+            // only when a person taps it, never automatic. Not a system memory termination.
+            Section {
+                Button(role: .destructive) {
+                    model.note("LK1 process ended by the debug button (stands for TN3115 'App crashed')")
+                    kill(getpid(), SIGKILL)
+                } label: {
+                    Text(verbatim: "End the process (debug: stands for TN3115 'App crashed')")
+                }
             }
             #endif
             Section("commands.dev.calls") {

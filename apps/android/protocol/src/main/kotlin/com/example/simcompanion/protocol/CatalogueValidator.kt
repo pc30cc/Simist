@@ -81,6 +81,7 @@ object CatalogueValidator {
         Envelope.BodyCase.USSD_REQUEST to c2g(C),
         Envelope.BodyCase.USSD_RESPONSE to g2c(C),
         Envelope.BodyCase.USSD_SESSION_ENDED to g2c(C),
+        Envelope.BodyCase.SYNTHETIC_EVENT to g2c(C), // debug builds only (MESSAGES.md §12)
     )
 
     private val OPERATION_BODIES = setOf(
@@ -150,6 +151,7 @@ object CatalogueValidator {
                     else -> null
                 }
             }
+            Envelope.BodyCase.SYNTHETIC_EVENT -> if (e.syntheticEvent.seq == 0) "synthetic_event.seq" else null
             Envelope.BodyCase.L2CAP_RELEASE -> with(e.l2CapRelease) {
                 when {
                     offerId.size() != 16 -> "l2cap_release.offer_id"

@@ -50,17 +50,19 @@ xcodebuild -project SimCompanion.xcodeproj -scheme SimCompanion -configuration D
   -destination "$platform" -derivedDataPath "$ROOT/build/ios/DerivedData" \
   ${arch_args[@]+"${arch_args[@]}"} CODE_SIGNING_ALLOWED=NO build
 
-# Background modes (ADR-0008 decision 7, amendment 2026-12-04): exactly `audio`, used only while CallKit's audio session
-# is active for a call. Never voip (PushKit), never anything else; the microphone string must be there for the engine.
+# Background modes: exactly `audio` (ADR-0008 decision 7, amendment 2026-12-04: only while CallKit's audio session is
+# active for a call) and `bluetooth-central` (ADR-0009 decision 1: the GATT control link to the paired gateway, with
+# state restoration). Never voip (PushKit), never anything else; the microphone string must be there for the engine;
+# the order is the one in project.yml.
 case "$dest" in simulator) products=Debug-iphonesimulator ;; device) products=Debug-iphoneos ;; esac
 plist="$ROOT/build/ios/DerivedData/Build/Products/$products/SimCompanion.app/Info.plist"
 modes=$(/usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$plist" 2>/dev/null | sed -n 's/^ *\([a-z-]*\) *$/\1/p' | tr '\n' ' ')
-if [[ "$modes" != "audio " ]]; then
-  say "FAIL: UIBackgroundModes is '${modes}', expected exactly 'audio'"; exit $EXIT_FAIL
+if [[ "$modes" != "audio bluetooth-central " ]]; then
+  say "FAIL: UIBackgroundModes is '${modes}', expected exactly 'audio bluetooth-central'"; exit $EXIT_FAIL
 fi
 /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$plist" >/dev/null 2>&1 \
   || { say "FAIL: NSMicrophoneUsageDescription missing from the app's Info.plist"; exit $EXIT_FAIL; }
-say "OK: Info.plist UIBackgroundModes = audio only; NSMicrophoneUsageDescription present"
+say "OK: Info.plist UIBackgroundModes = audio, bluetooth-central; NSMicrophoneUsageDescription present"
 
 # The app must resolve the same swift-protobuf revision as the Linux-tested package.
 want=$(sed -n 's/.*"revision" : "\([0-9a-f]*\)".*/\1/p' Package.resolved | head -1)

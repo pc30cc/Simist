@@ -30,6 +30,7 @@ public enum CatalogueSemantics {
         case .ussdRequest(let x): return ("ussd_request", ussdRequest(x))
         case .ussdResponse(let x): return ("ussd_response", ussdResponse(x))
         case .ussdSessionEnded(let x): return ("ussd_session_ended", ussdSessionEnded(x))
+        case .syntheticEvent(let x): return ("synthetic_event", syntheticEvent(x))
         default: return nil
         }
     }
@@ -60,6 +61,7 @@ public enum CatalogueSemantics {
         case "ussd_request": m.ussdRequest = try ussdRequestFrom(o)
         case "ussd_response": m.ussdResponse = try ussdResponseFrom(o)
         case "ussd_session_ended": m.ussdSessionEnded = try ussdSessionEndedFrom(o)
+        case "synthetic_event": m.syntheticEvent = try syntheticEventFrom(o)
         default: return false
         }
         return true
@@ -474,6 +476,20 @@ public enum CatalogueSemantics {
         var m = SCv1_UssdSessionEnded()
         m.operationID = try WireSemantics.data(str(o?["operation_id"]))
         m.reason = SCv1_UssdEndReason(rawValue: try raw(o?["reason"]))!
+        return m
+    }
+
+    private static func syntheticEvent(_ m: SCv1_SyntheticEvent) -> JSONValue {
+        .object([
+            "seq": .int(Int64(m.seq)),
+            "sent_session_ms": .string(String(m.sentSessionMs)),
+        ])
+    }
+
+    private static func syntheticEventFrom(_ o: JSONValue?) throws -> SCv1_SyntheticEvent {
+        var m = SCv1_SyntheticEvent()
+        m.seq = try u32(o?["seq"])
+        m.sentSessionMs = try u64(o?["sent_session_ms"])
         return m
     }
 

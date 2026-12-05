@@ -248,6 +248,23 @@ class LinkTestController private constructor(private val context: Context) {
         for (s in registry.list()) media.onCall(s)
     }
 
+    /**
+     * Debug builds only (ADR-0009 decision 8; `--ei sc_synthetic_event N`): N synthetic test events over the running
+     * LK1 session. Refused in release builds and without an authenticated READY session; logs `SYNTH …` lines.
+     */
+    fun sendSyntheticEvents(count: Int) {
+        if (!BuildConfig.DEBUG) {
+            log("SYNTH refused: release build")
+            return
+        }
+        val h = handler
+        if (h == null) {
+            log("SYNTH refused: no LK1 session running")
+            return
+        }
+        h.post { session?.sendSyntheticEvents(count, BuildConfig.DEBUG) ?: log("SYNTH refused: no LK1 session running") }
+    }
+
     /** Stops the test; [then] runs on the main thread once the link thread has closed the transport. */
     fun stop(then: (() -> Unit)? = null) {
         val h = handler ?: return

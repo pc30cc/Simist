@@ -85,6 +85,7 @@ public enum CatalogueValidator {
         case .ussdRequest: "ussd_request"
         case .ussdResponse: "ussd_response"
         case .ussdSessionEnded: "ussd_session_ended"
+        case .syntheticEvent: "synthetic_event"
         case .hello, .capabilities, .ready, .heartbeat, .close, .revoke, .ping, .pong, .error, .deviceStatus: nil
         }
     }
@@ -96,6 +97,7 @@ public enum CatalogueValidator {
         "l2cap_offer": .init(flow: .gatewayToCompanion, channels: [control]),
         "l2cap_bind": .init(flow: .companionToGateway, channels: [control, bulk, media]),
         "l2cap_release": .init(flow: .both, channels: [control]),
+        "synthetic_event": .init(flow: .gatewayToCompanion, channels: [control]), // debug builds only (MESSAGES.md §12)
         "operation_update": .init(flow: .gatewayToCompanion, channels: [control]),
         "status_request": .init(flow: .companionToGateway, channels: [control]),
         "sms_page": .init(flow: .gatewayToCompanion, channels: [control, bulk]),
@@ -165,6 +167,8 @@ public enum CatalogueValidator {
         case .l2CapRelease(let b):
             if b.offerID.count != 16 { return "l2cap_release.offer_id" }
             if b.reason.rawValue == 0 { return "l2cap_release.reason" }
+        case .syntheticEvent(let b):
+            if b.seq == 0 { return "synthetic_event.seq" }
         case .operationUpdate(let b):
             return operationUpdate(b, e)
         case .statusRequest:

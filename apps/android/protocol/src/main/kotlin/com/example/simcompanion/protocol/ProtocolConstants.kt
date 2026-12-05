@@ -52,11 +52,11 @@ object LinkPolicy {
     const val NEGOTIATE_TIMEOUT_MS: Int = 5_000
     const val DEGRADED_GRACE_MS: Int = 20_000
 
-    /** READY/DEGRADED liveness: send a Heartbeat after this long without sending anything. */
-    const val HEARTBEAT_INTERVAL_MS: Int = 5_000
+    /** READY/DEGRADED liveness (no silence rule): a probe Ping's Pong is due within this long, else QualityDropped. */
+    const val PROBE_REPLY_MS: Int = 10_000
 
-    /** READY/DEGRADED liveness: no record for this long feeds QualityDropped. */
-    const val HEARTBEAT_SILENCE_MS: Int = 15_000
+    /** Pace of the driver's own re-checks, and the lateness beyond which a timer means this process was suspended. */
+    const val CHECK_INTERVAL_MS: Int = 5_000
 
     /** Session lifetime: the companion renews a READY session older than this when nothing is in use (D19 item 4). */
     const val SESSION_MAX_AGE_MS: Int = 3_600_000

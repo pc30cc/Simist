@@ -109,6 +109,9 @@ message Envelope {
     UssdRequest ussd_request = 150;
     UssdResponse ussd_response = 151;
     UssdSessionEnded ussd_session_ended = 152;
+
+    // ---- minor 1, diagnostics: debug builds only (MESSAGES.md §12, ADR-0009 decision 8) ----
+    SyntheticEvent synthetic_event = 32;
   }
 }
 
@@ -726,4 +729,14 @@ enum L2capReleaseReason {
 message L2capRelease {
   bytes offer_id = 1;
   L2capReleaseReason reason = 2;
+}
+
+// ---------------- diagnostics: synthetic test event (debug builds only) ----------------
+
+// Gateway -> companion, DEBUG BUILDS ONLY (ADR-0009 decision 8, MESSAGES.md §12): a test event for the background and
+// lock-screen device runs. It carries no user data, never stands for an SMS or a call, and release builds neither send
+// it nor act on it. The gateway sends it with LinkDriver.sendAcknowledged (the event, then a probe Ping).
+message SyntheticEvent {
+  uint32 seq = 1;              // >= 1, per gateway debug action
+  uint64 sent_session_ms = 2;  // the gateway's session clock when it was sent (also in the envelope)
 }

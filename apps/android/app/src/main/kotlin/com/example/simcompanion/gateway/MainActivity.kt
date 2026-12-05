@@ -62,6 +62,13 @@ class MainActivity : ComponentActivity() {
          */
         const val EXTRA_L2CAP_PROBE = "sc_l2cap_probe"
 
+        /**
+         * Debug builds only (ADR-0009 decision 8): `am start --activity-single-top -n …/…MainActivity --ei
+         * sc_synthetic_event N` sends N synthetic test events over the running authenticated LK1 session (one at a time,
+         * each acknowledged by a probe; `SYNTH sent …` lines under SCLinkTest). Refused in release builds.
+         */
+        const val EXTRA_SYNTHETIC_EVENT = "sc_synthetic_event"
+
         /** Debug builds only: let the QA run screenshot the pairing QR (lk1-pairing-qa-run.sh); otherwise FLAG_SECURE. */
         const val EXTRA_PAIRING_ALLOW_SCREENSHOT = "sc_pairing_allow_screenshot"
 
@@ -99,6 +106,7 @@ class MainActivity : ComponentActivity() {
         if (controller != null) applyLinkExtras(controller, intent)
         if (autoStart && permissionsGranted && intent.getBooleanExtra(EXTRA_LINK_TEST, false)) LinkTestService.start(this, modeOf(intent))
         if (controller != null) applyPairingExtras(controller, intent)
+        if (controller != null) applySyntheticEvents(controller, intent)
 
         tab = if (autoStart) 1 else savedInstanceState?.getInt(STATE_TAB) ?: 0
         setContent {
@@ -156,6 +164,7 @@ class MainActivity : ComponentActivity() {
             LinkTestService.start(this, modeOf(intent))
         }
         linkTest?.let { applyPairingExtras(it, intent) }
+        linkTest?.let { applySyntheticEvents(it, intent) }
         if (linkTest != null && (intent.getBooleanExtra(EXTRA_LINK_TEST, false) || intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false))) tab = 1
     }
 
@@ -186,6 +195,13 @@ class MainActivity : ComponentActivity() {
         if (!intent.getBooleanExtra(EXTRA_LINK_TEST, false)) return
         controller.allowUnauthenticated = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_LINK_UNAUTHENTICATED, false)
         controller.l2capProbe = if (BuildConfig.DEBUG) L2capBulkProbe.Plan.parse(intent.getStringExtra(EXTRA_L2CAP_PROBE)) else null
+    }
+
+    /** `--ei sc_synthetic_event N`: the controller refuses it in a release build and without an authenticated session. */
+    private fun applySyntheticEvents(controller: LinkTestController, intent: Intent) {
+        if (!intent.hasExtra(EXTRA_SYNTHETIC_EVENT)) return
+        controller.sendSyntheticEvents(intent.getIntExtra(EXTRA_SYNTHETIC_EVENT, 0))
+        intent.removeExtra(EXTRA_SYNTHETIC_EVENT) // not again on a configuration change
     }
 
     private fun applyPairingExtras(controller: LinkTestController, intent: Intent) {

@@ -71,12 +71,15 @@ private final class PipeEnd: UnitTransport {
     private var handler: (([UInt8]) -> Void)?
     var closed = false
     var sentUnits = 0
+    /// Every unit sent, in order (a superseded connection's units can be sent again in a test).
+    var log: [[UInt8]] = []
 
     init(_ net: Net) { self.net = net }
 
     func send(_ unit: [UInt8]) {
         precondition(!closed, "send on a closed transport")
         sentUnits += 1
+        log.append(unit)
         if net.blackHole { return }
         guard let p = peer else { return }
         if net.synchronous && !net.stalled {
@@ -258,6 +261,16 @@ private final class World {
     }
 }
 
+private func synthetic(_ seq: UInt32) -> (inout SCv1_Envelope) -> Void {
+    { e in
+        e.protocolMinor = 1
+        var b = SCv1_SyntheticEvent()
+        b.seq = seq
+        b.sentSessionMs = UInt64(seq) * 1_000
+        e.syntheticEvent = b
+    }
+}
+
 private func ping(_ nonce: String) -> (inout SCv1_Envelope) -> Void {
     { e in
         var p = SCv1_Ping()
@@ -313,97 +326,209 @@ struct LinkDriverTests {
         #expect(w.gwRec.diagnostics.contains { $0.contains("BODY_NOT_ALLOWED") })
     }
 
-    // MARK: Liveness (heartbeat)
+    // MARK: Liveness (LINK.md 5.1, ADR-0009 decision 4): idle silence is never a failure; probes are bounded
 
-    @Test func heartbeatsKeepAnIdleSessionReady() {
+    @Test func anIdleSessionStaysReadyForTenMinutesWithoutRecords() {
+        // A suspended iPhone app sends nothing (EV-B04-LIFE-1): the gateway must not end a healthy LE link for that.
         let w = World.ready()
-        let before = w.coEnd!.sentUnits
-        w.advance(120_000)
+        let gwBefore = w.gwEnd!.sentUnits
+        let coBefore = w.coEnd!.sentUnits
+        w.advance(600_000)
         #expect(w.companion.state == .ready)
         #expect(w.gateway.state == .ready)
         #expect(!w.coRec.states.contains(.degraded) && !w.gwRec.states.contains(.degraded))
-        #expect(w.coRec.envelopes.isEmpty && w.gwRec.envelopes.isEmpty, "heartbeats are not given to the app")
-        #expect(w.coEnd!.sentUnits - before == 120_000 / LinkPolicy.heartbeatIntervalMs)
+        #expect(w.gwEnd!.sentUnits == gwBefore, "no heartbeat, no ping: nobody requires one")
+        #expect(w.coEnd!.sentUnits == coBefore)
+        #expect(w.coRec.readyCount == 1)
+        #expect(!w.gwRec.diagnostics.contains { $0.contains("quality dropped") })
     }
 
-    @Test func appTrafficReplacesHeartbeats() {
-        let w = World.ready()
-        let before = w.coEnd!.sentUnits
-        for _ in 0..<30 {
-            #expect(w.companion.send(.control, ping("p")))
-            w.advance(4_000)
-        }
-        #expect(w.coEnd!.sentUnits - before == 30, "pings only, no heartbeat from the companion")
-        #expect(w.companion.state == .ready)
-    }
-
-    @Test func aDeadLinkThatStaysUpDegradesThenReconnects() {
+    @Test func anUnansweredProbeDegradesThenReconnects() {
         let w = World.ready()
         w.net.blackHole = true
-        w.advance(Int64(LinkPolicy.heartbeatSilenceMs + 1_000))
-        #expect(w.companion.state == .degraded)
+        w.gateway.probe()
+        w.advance(Int64(LinkPolicy.probeReplyMs - 1))
+        #expect(w.gateway.state == .ready, "the Pong is not late yet")
+        w.advance(1)
         #expect(w.gateway.state == .degraded)
-        #expect(w.coRec.diagnostics.contains("no record for \(LinkPolicy.heartbeatSilenceMs) ms: link quality dropped"))
-        #expect(w.coRec.indications.last == LinkIndication.degraded)
+        #expect(w.gwRec.diagnostics.contains("no Pong within \(LinkPolicy.probeReplyMs) ms: link quality dropped"))
+        #expect(w.gwRec.indications.last == LinkIndication.degraded)
+        #expect(w.companion.state == .ready, "the companion judges nothing it did not ask for")
         w.advance(Int64(LinkPolicy.degradedGraceMs))
-        #expect(w.coRec.states.contains(.reconnecting))
         #expect(w.gwRec.states.contains(.reconnecting))
         w.net.blackHole = false
+        w.radioLoss() // the companion learns of the loss from the LE link (here: the radio drops it)
         w.advance(30_000)
         #expect(w.companion.state == .ready)
         #expect(w.gateway.state == .ready)
-        #expect(w.coRec.readyCount == 2)
         #expect(w.gwRec.readyCount == 2)
+        #expect(w.coRec.readyCount == 2)
+    }
+
+    @Test func anAcknowledgedEventThatIsAnsweredStaysReady() {
+        let w = World.ready()
+        for seq in 1...3 {
+            #expect(w.gateway.sendAcknowledged(.control, synthetic(UInt32(seq))))
+            w.settle()
+            w.advance(300_000) // long silences between events
+        }
+        #expect(w.coRec.envelopes.map(\.syntheticEvent.seq) == [1, 2, 3], "each event reached the app once")
+        #expect(w.gwRec.envelopes.isEmpty, "the probes' Pongs are consumed by the driver")
+        #expect(w.gateway.state == .ready)
+        #expect(w.companion.state == .ready)
+        #expect(!w.gwRec.states.contains(.degraded))
+        #expect(w.gwRec.readyCount == 1)
+    }
+
+    @Test func anAcknowledgedEventThatIsNotAnsweredDegrades() {
+        let w = World.ready()
+        w.net.blackHole = true
+        #expect(w.gateway.sendAcknowledged(.control, synthetic(1)))
+        w.advance(Int64(LinkPolicy.probeReplyMs))
+        #expect(w.gateway.state == .degraded)
+        w.advance(Int64(LinkPolicy.degradedGraceMs))
+        #expect(w.gateway.state == .reconnecting)
+    }
+
+    @Test func anAcknowledgedEventIsNotSentBeforeReady() {
+        let w = World()
+        #expect(!w.gateway.sendAcknowledged(.control, synthetic(1)))
     }
 
     @Test func aStalledLinkRecoversWithoutReconnecting() {
         let w = World.ready()
         w.net.stalled = true
-        w.advance(Int64(LinkPolicy.heartbeatSilenceMs + 1_000))
-        #expect(w.companion.state == .degraded)
+        w.gateway.probe()
+        w.advance(Int64(LinkPolicy.probeReplyMs + 1_000))
         #expect(w.gateway.state == .degraded)
         w.net.stalled = false
         w.settle()
-        #expect(w.companion.state == .ready)
         #expect(w.gateway.state == .ready)
-        #expect(w.coRec.readyCount == 1, "the same session continues")
-        #expect(w.coRec.diagnostics.contains("record received: link quality recovered"))
-        #expect(w.coRec.envelopes.isEmpty && w.gwRec.envelopes.isEmpty, "the probe's Pong is consumed by the driver")
+        #expect(w.gwRec.readyCount == 1, "the same session continues")
+        #expect(w.gwRec.diagnostics.contains("record received: link quality recovered"))
+        #expect(w.coRec.envelopes.isEmpty && w.gwRec.envelopes.isEmpty, "probe Pongs are consumed by the driver")
         w.advance(60_000)
-        #expect(w.companion.state == .ready)
-        #expect(w.coRec.readyCount == 1)
+        #expect(w.gateway.state == .ready)
+        #expect(w.gwRec.readyCount == 1)
     }
 
-    @Test func aLateCheckAfterALocalPauseDoesNotDegradeWhileRecordsWait() {
-        // Device run TEST_RESULTS #87: the gateway's process was paused for 25 s; on resume its overdue
-        // liveness check ran before the companion's queued records and reported a silence that was its own.
+    @Test func aLateTimerAfterASuspensionDoesNotDegrade() {
+        // TEST_RESULTS #87: a paused process's overdue check ran before the peer's queued records. A probe deadline
+        // that runs late gives the Pong a new window instead of counting the pause as a failure.
         let w = World.ready()
         w.net.stalled = true
-        w.clock.jump(Int64(LinkPolicy.heartbeatSilenceMs + 10_000))
-        w.advance(0)   // the overdue checks run first, records still queued
+        w.gateway.probe()
+        w.clock.jump(Int64(LinkPolicy.probeReplyMs + 10_000))
+        w.advance(0) // the overdue deadline runs first, the Pong still queued
         #expect(w.gateway.state == .ready)
-        #expect(w.companion.state == .ready)
-        #expect(w.gwRec.diagnostics.contains { $0.hasPrefix("liveness check ran") })
+        #expect(w.gwRec.diagnostics.contains { $0.hasPrefix("probe deadline ran") })
         w.net.stalled = false
         w.settle()
         w.advance(60_000)
         #expect(w.gateway.state == .ready)
         #expect(w.companion.state == .ready)
         #expect(w.gwRec.readyCount == 1)
-        #expect(!w.gwRec.diagnostics.contains { $0.contains("link quality dropped") })
-        #expect(!w.coRec.diagnostics.contains { $0.contains("link quality dropped") })
+        #expect(!w.gwRec.diagnostics.contains { $0.contains("quality dropped") })
     }
 
-    @Test func aLateCheckStillCatchesADeadPeerAtTheNextCheck() {
+    @Test func aLateProbeDeadlineStillCatchesADeadPeer() {
         let w = World.ready()
         w.net.blackHole = true
-        w.clock.jump(Int64(LinkPolicy.heartbeatSilenceMs + 10_000))
+        w.gateway.probe()
+        w.clock.jump(Int64(LinkPolicy.probeReplyMs + 10_000))
         w.advance(0)
-        #expect(w.companion.state == .ready)
-        w.advance(Int64(LinkPolicy.heartbeatIntervalMs))
-        #expect(w.companion.state == .degraded)
+        #expect(w.gateway.state == .ready)
+        w.advance(Int64(LinkPolicy.probeReplyMs))
+        #expect(w.gateway.state == .degraded)
         w.advance(Int64(LinkPolicy.degradedGraceMs))
+        #expect(w.gateway.state == .reconnecting)
+    }
+
+    @Test func aLateGraceTimerAfterASuspensionWaitsForThePeer() {
+        let w = World.ready()
+        w.net.stalled = true
+        w.gateway.probe()
+        w.advance(Int64(LinkPolicy.probeReplyMs))
+        #expect(w.gateway.state == .degraded)
+        w.clock.jump(Int64(LinkPolicy.degradedGraceMs + 10_000))
+        w.advance(0)
+        #expect(w.gateway.state == .degraded, "a grace that ran out while this side was paused is extended")
+        #expect(w.gwRec.diagnostics.contains { $0.hasPrefix("DEGRADED timer ran") })
+        w.net.stalled = false
+        w.settle()
+        #expect(w.gateway.state == .ready)
+        #expect(w.gwRec.readyCount == 1)
+    }
+
+    @Test func aLateReconnectAttemptTimerDoesNotUseUpTheAttempts() {
+        // ADR-0009 decision 5: suspended time is never counted as failed attempts.
+        let w = World.ready()
+        w.reachable = false
+        w.radioLoss()
+        w.advance(1_000) // attempt 1 is running: scanning, nothing found
         #expect(w.companion.state == .reconnecting)
+        for _ in 0..<10 {
+            w.clock.jump(Int64(LinkPolicy.connectTimeoutMs + 60_000))
+            w.advance(0)
+        }
+        #expect(w.companion.state == .reconnecting)
+        #expect(w.coRec.diagnostics.contains { $0.contains("timer ran") && $0.hasSuffix("the attempt continues") })
+        #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("reconnect attempt 2/") }, "still the first attempt")
+        w.reachable = true
+        w.advance(30_000)
+        #expect(w.companion.state == .ready)
+    }
+
+    @Test func aRecordOfAnOlderConnectionIsDroppedAfterAReconnect() {
+        // Epoch guard (LINK.md 3): a reconnected link never accepts what an older connection carries.
+        let w = World.ready()
+        let oldGw = w.gwEnd!
+        let oldCo = w.coEnd!
+        let before = oldGw.log.count
+        #expect(w.gateway.send(.control, synthetic(7)))
+        let eventUnits = Array(oldGw.log.dropFirst(before))
+        w.settle()
+        #expect(w.coRec.envelopes.count == 1)
+        w.radioLoss()
+        w.advance(1_000)
+        #expect(w.companion.state == .ready)
+        // The old connection delivers its record once more (a late callback of a superseded transport).
+        oldGw.closed = false
+        oldCo.closed = false
+        for u in eventUnits { oldGw.send(u) }
+        w.settle()
+        #expect(w.coRec.envelopes.count == 1, "nothing of the old connection reaches the app")
+        #expect(w.companion.state == .ready)
+        #expect(w.coRec.readyCount == 2)
+    }
+
+    @Test func aNewConnectionAlwaysRunsANewHandshake() {
+        // ADR-0009 decision 3 / 4: a restored or reconnected BLE link is never a valid session.
+        let gwAuth = CountingClose()
+        let coAuth = CountingClose()
+        let w = World(gwAuth: gwAuth, coAuth: coAuth)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        for _ in 0..<3 {
+            w.radioLoss()
+            w.advance(30_000)
+            #expect(w.companion.state == .ready)
+            #expect(w.gateway.state == .ready)
+        }
+        // Every READY came from its own handshake (a refused connection may add one more), and every older session's
+        // keys were freed once.
+        #expect(w.coRec.readyCount == 4 && w.gwRec.readyCount == 4)
+        #expect(coAuth.made >= 4 && gwAuth.made >= 4)
+        #expect(coAuth.closes == Array(1..<coAuth.made), "each old session's keys were freed")
+        let made = coAuth.made
+        // A connection that turns up while a session runs (e.g. a restored peripheral) is closed, not adopted.
+        let stray = PipeEnd(w.net)
+        w.companion.connected(stray)
+        w.settle()
+        #expect(stray.closed)
+        #expect(coAuth.made == made)
+        #expect(w.companion.state == .ready)
     }
 
     @Test func sendBeforeReadyIsRefused() {

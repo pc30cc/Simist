@@ -5,6 +5,17 @@
   built. Owner's instruction of 2026-12-05: priority on closing S5 and on a real implementation of the iPhone's
   background and lock-screen behaviour; root cause from code and logs, not assumed iOS limits; no polling or unrelated
   activity to stay alive; key protection not lowered to ease reconnects.
+- **Implementation notes (WS-B, 2026-12-05, branch `claude/ws-b-background`; decisions above unchanged):** decisions
+  1–4, 5, 5a (review only), 6–10 implemented as described in `docs/workstreams/WS-B.md`. Host-verified: the liveness
+  rules of decision 4 in both drivers (constants `link.liveness`: `probe_reply_ms` 10 000, `check_interval_ms` 5 000;
+  LINK.md 5.1), the `synthetic_event` body (EV1 field 32, debug only), the gateway's BootReceiver and synthetic-event
+  action (unit tests). iPhone App code compiled by CI only. **Not run on the phones**: every iOS behaviour this ADR
+  relies on stays UNKNOWN until `scripts/mac/lk1-background-run.sh` runs with the owner. Details chosen while
+  implementing: a timer that runs more than `check_interval_ms` late counts as this process's suspension (probe
+  deadlines, the DEGRADED grace, the discovery timeout and reconnect attempts wait again; handshake timeouts do not);
+  on entering DEGRADED one more probe is sent; the stored pairing's iPhone session never stops looking for its
+  gateway; a restored connected peripheral is reconnected by a pending connect next to the service-filtered scan.
+  AccessorySetupKit not done (TN3115 note 5).
 - **Evidence it starts from:** lifecycle run EV-B04-LIFE-1 (TEST_RESULTS #163): the iPhone app in the background or
   locked logged nothing, the gateway saw 16.7–18.9 s of silence, went DEGRADED, made six reconnect attempts and kept
   advertising; the app found `linkLost` only when it came back in front.

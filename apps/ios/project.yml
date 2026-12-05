@@ -25,10 +25,13 @@ targets:
     info:
       path: Config/SimCompanion-Info.plist
       properties:
-        # ADR-0008 decision 7, amendment 2026-12-04: used ONLY while CallKit's audio session is active for a call
-        # (MediaCallAudio runs the engine between provider(_:didActivate:) and didDeactivate). No voip, no PushKit, no
-        # silent audio, no timer that keeps the app awake; scripts/build-ios.sh fails if any other mode appears.
-        UIBackgroundModes: [audio]
+        # audio — ADR-0008 decision 7, amendment 2026-12-04: used ONLY while CallKit's audio session is active for a call
+        # (MediaCallAudio runs the engine between provider(_:didActivate:) and didDeactivate); never to keep Bluetooth or
+        # the app alive (ADR-0009 decision 5a).
+        # bluetooth-central — ADR-0009 decision 1: the GATT control link to the user's own paired gateway, with state
+        # restoration (CompanionLinkService / SharedCentral); no keepalive, no polling, no timers to stay awake.
+        # No voip, no PushKit, no silent audio; scripts/build-ios.sh fails unless exactly these two appear.
+        UIBackgroundModes: [audio, bluetooth-central]
     dependencies:
       - package: SimCompanionKit
         product: SimCompanionCore

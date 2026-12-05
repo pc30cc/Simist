@@ -7,17 +7,30 @@
   prerequisite here is BLUETOOTH_CONNECT. POST_NOTIFICATIONS lets the ongoing notification show
   that the test is running; the test does not depend on it. Store flavors get none of this until
   the gateway's own background service is designed (B04).
+  RECEIVE_BOOT_COMPLETED (ADR-0009 decision 9): BootReceiver starts the session service after a reboot only when a
+  pairing is stored and the Bluetooth permissions are granted. Not exported, not direct-boot aware (runs after the
+  first unlock; the trust record stays in credential-encrypted storage).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application>
         <service
             android:name="com.example.simcompanion.gateway.link.LinkTestService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <receiver
+            android:name="com.example.simcompanion.gateway.link.BootReceiver"
+            android:exported="false"
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

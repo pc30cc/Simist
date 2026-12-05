@@ -218,6 +218,9 @@ def violation(name: str, b: dict, e: dict) -> str | None:  # noqa: C901 (one tab
             return "l2cap_release.offer_id"
         if b["reason"] == 0:
             return "l2cap_release.reason"
+    elif name == "synthetic_event":
+        if b["seq"] == 0:
+            return "synthetic_event.seq"
     elif name == "operation_update":
         if not op_ok(b["operation_id"]) or (e["operation_id"] and e["operation_id"] != b["operation_id"]):
             return "operation_update.operation_id"

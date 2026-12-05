@@ -44,6 +44,7 @@ object CatalogueSemantics {
         Envelope.BodyCase.USSD_REQUEST -> "ussd_request" to ussdRequest(e.ussdRequest)
         Envelope.BodyCase.USSD_RESPONSE -> "ussd_response" to ussdResponse(e.ussdResponse)
         Envelope.BodyCase.USSD_SESSION_ENDED -> "ussd_session_ended" to ussdSessionEnded(e.ussdSessionEnded)
+        Envelope.BodyCase.SYNTHETIC_EVENT -> "synthetic_event" to syntheticEvent(e.syntheticEvent)
         else -> null
     }
 
@@ -73,6 +74,7 @@ object CatalogueSemantics {
             "ussd_request" -> b.setUssdRequest(ussdRequestFrom(o))
             "ussd_response" -> b.setUssdResponse(ussdResponseFrom(o))
             "ussd_session_ended" -> b.setUssdSessionEnded(ussdSessionEndedFrom(o))
+            "synthetic_event" -> b.setSyntheticEvent(syntheticEventFrom(o))
             else -> return false
         }
         return true
@@ -475,6 +477,20 @@ object CatalogueSemantics {
         val b = UssdSessionEnded.newBuilder()
         o["operation_id"]!!.let { b.setOperationId(WireSemantics.bytes(it.jsonPrimitive.content)) }
         o["reason"]!!.let { b.setReasonValue(it.jsonPrimitive.int) }
+        return b.build()
+    }
+
+    private fun syntheticEvent(m: SyntheticEvent): JsonObject = JsonObject(
+        mapOf<String, JsonElement>(
+            "seq" to u32(m.seq),
+            "sent_session_ms" to u64(m.sentSessionMs),
+        ),
+    )
+
+    private fun syntheticEventFrom(o: JsonObject): SyntheticEvent {
+        val b = SyntheticEvent.newBuilder()
+        o["seq"]!!.let { b.setSeq(it.jsonPrimitive.long.toInt()) }
+        o["sent_session_ms"]!!.let { b.setSentSessionMs(it.jsonPrimitive.content.toULong().toLong()) }
         return b.build()
     }
 

@@ -110,6 +110,7 @@ BASES = {
     "ussd_request": (C, {"sim_ref": SIM_A, "code": "*1234#"}, {"operation_id": OP}),
     "ussd_response": (G, {"operation_id": OP.hex(), "text": "Synthetic balance: 10.00\n1. Option"}, {}),
     "ussd_session_ended": (G, {"operation_id": OP.hex(), "reason": 1}, {}),
+    "synthetic_event": (G, {"seq": 3, "sent_session_ms": "61000"}, {}),
 }
 assert set(BASES) == set(ev.CATALOGUE_BODIES), set(ev.CATALOGUE_BODIES) ^ set(BASES)
 
@@ -346,6 +347,7 @@ INVALID = [
     ("ussd_session_ended", "op-8", "8-byte operation id", {"operation_id": "ab" * 8},
      "ussd_session_ended.operation_id"),
     ("ussd_session_ended", "reason-unspecified", "Reason 0", {"reason": 0}, "ussd_session_ended.reason"),
+    ("synthetic_event", "seq-zero", "Sequence 0 (debug test event)", {"seq": 0}, "synthetic_event.seq"),
 ]
 
 ACCEPT_VARIANTS = [
