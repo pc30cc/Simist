@@ -1,0 +1,273 @@
+{
+  "stamp": "20261205-113106",
+  "steps": {
+    "S8": {
+      "what": "iPhone app update to 1081d1e (devicectl install of the same bundle id; data and Keychain kept; no uninstall)",
+      "seconds": 653.3,
+      "recovery_window_s": 8.0,
+      "result": "PASS",
+      "checks": {
+        "no unauthenticated session": true,
+        "nothing stored or forgotten": true,
+        "RECONNECT only (no PAIRING handshake)": true,
+        "no handshake failure": true
+      },
+      "during": {
+        "gateway": {
+          "ready": 1,
+          "states": [],
+          "moves": [],
+          "modes": [
+            "RECONNECT responder"
+          ],
+          "failures": [],
+          "unauthenticated": 0,
+          "pongs": 0,
+          "closed_by_peer": 0,
+          "starts": 0,
+          "not_started": [],
+          "down_states": [
+            "RECONNECTING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "DISCONNECTED",
+            "DISCOVERING",
+            "CONNECTING",
+            "AUTHENTICATING"
+          ],
+          "silence_notes_ms": [],
+          "app_place": [],
+          "left_ready_on": [
+            "RECONNECTING on LinkLost"
+          ],
+          "longest_pong_gap_s": null,
+          "gateway_starts": 0
+        },
+        "ios": {
+          "ready": 1,
+          "states": [
+            "PAIRED",
+            "PAIRED",
+            "PAIRED"
+          ],
+          "moves": [],
+          "modes": [
+            "RECONNECT initiator"
+          ],
+          "failures": [],
+          "unauthenticated": 0,
+          "pongs": 7,
+          "closed_by_peer": 0,
+          "starts": 1,
+          "not_started": [],
+          "down_states": [
+            "DISCOVERING",
+            "CONNECTING",
+            "AUTHENTICATING"
+          ],
+          "silence_notes_ms": [],
+          "app_place": [],
+          "left_ready_on": [],
+          "longest_pong_gap_s": 5.3,
+          "gateway_starts": 0
+        }
+      },
+      "moments": {
+        "ios_back_in_front_ready_after_s": null,
+        "ios_processes_started": 1,
+        "ios_new_process_ready_after_s": 2.25,
+        "gateway_started_ready_after_s": null
+      },
+      "after": {
+        "gateway": {
+          "ready": 0,
+          "states": [],
+          "moves": [],
+          "modes": [],
+          "failures": [],
+          "unauthenticated": 0,
+          "pongs": 0,
+          "closed_by_peer": 0,
+          "starts": 0,
+          "not_started": [],
+          "down_states": [],
+          "silence_notes_ms": [],
+          "app_place": [],
+          "left_ready_on": [],
+          "longest_pong_gap_s": null,
+          "gateway_starts": 0
+        },
+        "ios": {
+          "ready": 0,
+          "states": [],
+          "moves": [],
+          "modes": [],
+          "failures": [],
+          "unauthenticated": 0,
+          "pongs": 1,
+          "closed_by_peer": 0,
+          "starts": 0,
+          "not_started": [],
+          "down_states": [],
+          "silence_notes_ms": [],
+          "app_place": [],
+          "left_ready_on": [],
+          "longest_pong_gap_s": null,
+          "gateway_starts": 0
+        },
+        "gateway_ready_after_s": null,
+        "ios_ready_after_s": null
+      }
+    },
+    "S5": {
+      "what": "the owner is asked to close the iPhone app from the app switcher (force quit), wait 60 s, then open it from its icon (build 1081d1e)",
+      "seconds": 323.1,
+      "recovery_window_s": 3.4,
+      "result": "PASS",
+      "checks": {
+        "no unauthenticated session": true,
+        "nothing stored or forgotten": true,
+        "RECONNECT only (no PAIRING handshake)": true,
+        "no handshake failure": true
+      },
+      "during": {
+        "gateway": {
+          "ready": 1,
+          "states": [],
+          "moves": [],
+          "modes": [
+            "RECONNECT responder"
+          ],
+          "failures": [],
+          "unauthenticated": 0,
+          "pongs": 0,
+          "closed_by_peer": 0,
+          "starts": 0,
+          "not_started": [],
+          "down_states": [
+            "RECONNECTING",
+            "AUTHENTICATING"
+          ],
+          "silence_notes_ms": [],
+          "app_place": [],
+          "left_ready_on": [
+            "RECONNECTING on LinkLost"
+          ],
+          "longest_pong_gap_s": null,
+          "gateway_starts": 0
+        },
+        "ios": {
+          "ready": 1,
+          "states": [
+            "PAIRED",
+            "PAIRED",
+            "PAIRED",
+            "PAIRED",
+            "PAIRED"
+          ],
+          "moves": [],
+          "modes": [
+            "RECONNECT initiator"
+          ],
+          "failures": [],
+          "unauthenticated": 0,
+          "pongs": 49,
+          "closed_by_peer": 0,
+          "starts": 1,
+          "not_started": [],
+          "down_states": [
+            "DISCOVERING",
+            "CONNECTING",
+            "AUTHENTICATING"
+          ],
+          "silence_notes_ms": [],
+          "app_place": [
+            "in the background"
+          ],
+          "left_ready_on": [],
+          "longest_pong_gap_s": 79.7,
+          "gateway_starts": 0
+        }
+      },
+      "moments": {
+        "ios_back_in_front_ready_after_s": null,
+        "ios_processes_started": 1,
+        "ios_new_process_ready_after_s": 1.81,
+        "gateway_started_ready_after_s": null
+      },
+      "after": {
+        "gateway": {
+          "ready": 0,
+          "states": [],
+          "moves": [],
+          "modes": [],
+          "failures": [],
+          "unauthenticated": 0,
+          "pongs": 0,
+          "closed_by_peer": 0,
+          "starts": 0,
+          "not_started": [],
+          "down_states": [],
+          "silence_notes_ms": [],
+          "app_place": [],
+          "left_ready_on": [],
+          "longest_pong_gap_s": null,
+          "gateway_starts": 0
+        },
+        "ios": {
+          "ready": 0,
+          "states": [],
+          "moves": [],
+          "modes": [],
+          "failures": [],
+          "unauthenticated": 0,
+          "pongs": 1,
+          "closed_by_peer": 0,
+          "starts": 0,
+          "not_started": [],
+          "down_states": [],
+          "silence_notes_ms": [],
+          "app_place": [],
+          "left_ready_on": [],
+          "longest_pong_gap_s": null,
+          "gateway_starts": 0
+        },
+        "gateway_ready_after_s": null,
+        "ios_ready_after_s": null
+      }
+    }
+  },
+  "result": "PASS"
+}

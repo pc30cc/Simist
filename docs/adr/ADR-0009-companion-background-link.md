@@ -8,6 +8,9 @@
 - **Evidence it starts from:** lifecycle run EV-B04-LIFE-1 (TEST_RESULTS #163): the iPhone app in the background or
   locked logged nothing, the gateway saw 16.7–18.9 s of silence, went DEGRADED, made six reconnect attempts and kept
   advertising; the app found `linkLost` only when it came back in front.
+- **Note 2026-12-05 (after this ADR was written):** the S5 defect of EV-B04-LIFE-1 (a plain debug launch ran the
+  unauthenticated LT1 soak) is closed for 1081d1e on the phones (TEST_RESULTS #166, EV-B04-S5FIX-1); decision 10 below
+  (LT1 only with an explicit test argument, no LT1 tab in a plain launch) is still to be built (WS-B).
 - **Decides:** what the companion app does with its BLE link when it is not in front, how both sides judge liveness
   then, how the link comes back after the process ends, and what the gateway does after a reboot. It does not change
   PB1, the pairing, the Noise handshakes, LS1 or the L2CAP rules of ADR-0008.
