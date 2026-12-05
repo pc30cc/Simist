@@ -226,8 +226,10 @@ final class PhoneCenter {
     }
 
     /// Unpair, or a new pairing committed: everything this iPhone held about the Android phone's messages, contacts and
-    /// calls goes, the stored SMS notice mark too, and the command client's records (PRIVACY_DATA_MAP RC3).
+    /// calls goes, the stored SMS notice mark too, the command client's records (PRIVACY_DATA_MAP RC3) and this app's
+    /// notifications in Notification Center (RC2).
     func clear() {
+        notifier.removeAll()
         store.clear()
         window = SyncWindow() // the earlier phone's SMS dates must not arm the new pairing's requests (WS-I §8.13)
         RichTextCache.shared.clear()
