@@ -235,6 +235,24 @@ MUTATIONS=(
   "KB7|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|if (e.syntheticEvent.seq == 0) \"synthetic_event.seq\" else null|null|kotlin_suite"
   "SB7|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if b.seq == 0 { return \"synthetic_event.seq\" }||swift_suite"
   "PB1|packages/test-vectors/generator/catalogue_reference.py|        if b[\"seq\"] == 0:|        if False:|vector_check"
+  # Pending work of the central (LINK.md 5.1 "Pending work"; EV-B04-BG-1 B9): a deadline before link up; no GATT setup
+  # limit after link up (CONNECTING, then in an attempt); the back-off with nothing pending; a discovery during the
+  # back-off ignored; a stop that leaves the pending connect; a restored pending connect dropped; a pending connect
+  # that a newer advertisement of another peripheral does not replace.
+  "KB8|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkState.CONNECTING -> if (linkIsUp) LinkPolicy.CONNECT_TIMEOUT_MS else return|LinkState.CONNECTING -> LinkPolicy.CONNECT_TIMEOUT_MS|kotlin_suite"
+  "SB8|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard linkIsUp else { return }||swift_suite"
+  "KB9|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|kotlin_suite"
+  "SB9|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|swift_suite"
+  "KB10|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|endAttempt(\"service discovery and subscribing timed out\")|Unit|kotlin_suite"
+  "SB10|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.endAttempt(\"service discovery and subscribing timed out\")||swift_suite"
+  "KB11|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (isCentral) lookAgain()|Unit|kotlin_suite"
+  "SB11|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral { lookAgain() }||swift_suite"
+  "KB12|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning -> {|machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning && false -> {|kotlin_suite"
+  "SB12|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|} else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning {|} else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning && false {|swift_suite"
+  "KB13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|// Nothing is left pending once the link stops: a pending connect is cancelled, the scan stopped.|connectOpen = false|kotlin_suite"
+  "SB13|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|// Nothing is left pending once the link stops: a pending connect is cancelled, the scan stopped.|connectOpen = false|swift_suite"
+  "SB14|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connecting: return .keepPendingConnect|case .connecting: return .dropConnection|swift_suite"
+  "SB15|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connectPending: return samePeripheral ? .keepPendingConnect : .replacePendingConnect|case .connectPending: return .keepPendingConnect|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
