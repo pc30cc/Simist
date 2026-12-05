@@ -162,6 +162,19 @@ object ReconnectBackoff {
 }
 
 /**
+ * The central's pace after definitive session-setup failures in a row (LINK.md section 5.1 "Pending work", rejection
+ * back-off; constants.json `link.rejection_backoff`): the n-th (1-based) delays the next connect by
+ * `min(max, base * 2^(n-1))`, without jitter (one central, one gateway: nothing to spread).
+ */
+object RejectionBackoff {
+    fun delayMs(rejections: Int): Long {
+        require(rejections >= 1) { "rejections is 1-based" }
+        val exp = minOf(rejections - 1, 30)
+        return minOf(LinkPolicy.REJECTION_BACKOFF_MAX_MS.toLong(), LinkPolicy.REJECTION_BACKOFF_BASE_MS.toLong() shl exp)
+    }
+}
+
+/**
  * Session lifetime (LINK.md section 5.1 "Session lifetime"; DECISIONS D19 item 4). When a READY session is at least
  * [maxSessionAgeMs] old and [renewNow] says nothing is in use (no call, no pending operation, no transfer), the driver
  * closes it from this side with Close(SHUTDOWN) and reconnects: the new connection runs a new RECONNECT handshake from
@@ -340,13 +353,37 @@ class LinkDriver(
     private var idleFailures = 0
     private var idleTimer: LinkTimer? = null
 
+    // Rejection back-off (LINK.md 5.1 "Pending work"; EV-B04-BG-2 F7), central only.
+    /**
+     * Definitive session-setup failures in a row (a rejected handshake, Failed(AUTHENTICATE), or an NV1 rejection,
+     * Failed(NEGOTIATE)) since the last authenticated READY, Stop, revoke or [resetRejectionBackoff]. BLE failures and
+     * timeouts never count: they are transient, and the reconnect back-off paces them.
+     */
+    private var rejectionsInARow = 0
+
+    /** When the current rejection back-off ends (clock time): no connect of this side starts before then. */
+    private var rejectionBackoffEndsMs = 0L
+
+    /** [LinkPolicy.REJECTION_HOLD_AFTER_IN_A_ROW] failures in a row: [start] is refused and nothing is pending. */
+    private var heldAfterRejections = false
+
     // ---- Inputs from the app ----
 
-    fun start() = post { feed(LinkEvent.StartDiscovery, null) }
+    /**
+     * Start looking for the peer. Refused while the central holds after [LinkPolicy.REJECTION_HOLD_AFTER_IN_A_ROW]
+     * rejected handshakes in a row ([resetRejectionBackoff], Stop or revoke ends the hold).
+     */
+    fun start() = post {
+        if (heldAfterRejections && machine.state == LinkState.DISCONNECTED) {
+            return@post diag("start refused: holding after $rejectionsInARow rejected handshakes in a row (the app to the front, Stop/Start or a new pairing starts again)")
+        }
+        feed(LinkEvent.StartDiscovery, null)
+    }
 
     /** User disconnect. The Close(USER_DISCONNECT) record is best effort: the connection is dropped right after. */
     fun stop() = post {
         cancelIdleRestart()
+        clearRejections("stop")
         sendCloseIfOpen(CloseReason.CLOSE_REASON_USER_DISCONNECT)
         feed(LinkEvent.Stop, null)
     }
@@ -386,7 +423,20 @@ class LinkDriver(
 
     fun revoke() = post {
         cancelIdleRestart()
+        clearRejections("revoke")
         feed(LinkEvent.Revoked, null)
+    }
+
+    /**
+     * Central: forget the rejection back-off (LINK.md 5.1 "Pending work"): the app came to the front, or a new pairing
+     * was scanned ([why] is logged). After a hold the search starts again. A connect already pending with the
+     * back-off's start delay keeps it until it is re-issued: the app calls [refreshPendingConnect] next. Stop, revoke
+     * and an authenticated READY reset the back-off too. Nothing happens without one.
+     */
+    fun resetRejectionBackoff(why: String) = post {
+        val held = heldAfterRejections
+        clearRejections(why)
+        if (held && machine.state == LinkState.DISCONNECTED) feed(LinkEvent.StartDiscovery, null)
     }
 
     /**
@@ -574,6 +624,9 @@ class LinkDriver(
             failedAfterFound++ // CONNECTING and later: the peer was found, and the connection failed before READY
         }
         for (action in out.actions) perform(action)
+        if (isCentral && out.to == LinkState.DISCONNECTED && isSetupRejection(event)) {
+            noteSetupRejected() // before the listener: the app restarts discovery from its DISCONNECTED status
+        }
         armStateTimer()
         listener.onStatus(out.to, out.indication)
         afterSettled(event)
@@ -647,6 +700,46 @@ class LinkDriver(
         idleTimer = null
     }
 
+    /**
+     * Central: a definitive session-setup failure (LINK.md 5.1 "Pending work", rejection back-off). The app restarts
+     * discovery at once (the stored pairing's session never gives up), so without a pace a gateway that rejects every
+     * handshake is retried about every 2 s (EV-B04-BG-2 B12: 45 times in 78 s against an LT1 echo test). Until the
+     * back-off ends the next connect gets a start delay ([openConnection]), timed by the Bluetooth stack, never by a
+     * timer of this process: the scan and then the pending connect are what is pending. At
+     * [LinkPolicy.REJECTION_HOLD_AFTER_IN_A_ROW] failures in a row the central holds instead, with nothing pending: the
+     * one bound that does not depend on the stack honouring the start delay.
+     */
+    private fun noteSetupRejected() {
+        rejectionsInARow++
+        if (rejectionsInARow >= LinkPolicy.REJECTION_HOLD_AFTER_IN_A_ROW) {
+            heldAfterRejections = true
+            rejectionBackoffEndsMs = 0L
+            return diag("handshake rejected $rejectionsInARow times in a row: holding, no further attempt until the app comes to the front, Stop/Start or a new pairing")
+        }
+        val delay = RejectionBackoff.delayMs(rejectionsInARow)
+        rejectionBackoffEndsMs = clock.nowMs() + delay
+        diag("handshake rejected $rejectionsInARow times in a row: next attempt in $delay ms")
+    }
+
+    /**
+     * A definitive session-setup failure: the handshake rejected (Failed(AUTHENTICATE)) or NV1 rejected (Failed(NEGOTIATE)).
+     * Timeouts and lost links are transient (RECONNECTING) and never count.
+     */
+    private fun isSetupRejection(event: LinkEvent): Boolean =
+        event is LinkEvent.Failed && (event.phase == LinkPhase.AUTHENTICATE || event.phase == LinkPhase.NEGOTIATE)
+
+    /** Central: what is left of the rejection back-off (0: none runs). */
+    private fun rejectionRestMs(): Long =
+        if (!isCentral || rejectionsInARow == 0) 0L else maxOf(0L, rejectionBackoffEndsMs - clock.nowMs())
+
+    private fun clearRejections(why: String) {
+        if (rejectionsInARow == 0 && !heldAfterRejections) return
+        diag("rejection back-off reset ($why) after $rejectionsInARow rejected handshake(s) in a row")
+        rejectionsInARow = 0
+        rejectionBackoffEndsMs = 0L
+        heldAfterRejections = false
+    }
+
     /** CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing. */
     private fun noteLinkUp() {
         if (linkIsUp) return diag("link up again in CONNECTING: ignored")
@@ -667,9 +760,16 @@ class LinkDriver(
         looking = false
     }
 
-    /** [startDelayMs] > 0: the port's Bluetooth stack starts the connect that much later ([LinkPort.openConnection]). */
+    /**
+     * [startDelayMs] > 0: the port's Bluetooth stack starts the connect that much later ([LinkPort.openConnection]). The
+     * connects the driver asks for all pass here: none is asked to start before the rejection back-off ends
+     * ([noteSetupRejected]).
+     */
     private fun openConnection(startDelayMs: Long = 0L) {
-        if (startDelayMs > 0) port.openConnection(startDelayMs) else port.openConnection()
+        val rest = rejectionRestMs()
+        val delay = maxOf(startDelayMs, rest)
+        if (rest > startDelayMs) diag("rejection back-off: the connect starts in $rest ms")
+        if (delay > 0) port.openConnection(delay) else port.openConnection()
         if (isCentral) connectOpen = true
     }
 
@@ -692,7 +792,7 @@ class LinkDriver(
      */
     private fun armRefresh(startDelayMs: Long = 0L) {
         refreshTimer?.cancel()
-        val ms = LinkPolicy.DISCOVERY_TIMEOUT_MS + startDelayMs
+        val ms = LinkPolicy.DISCOVERY_TIMEOUT_MS + maxOf(startDelayMs, rejectionRestMs()) // from the connect's start
         val dueMs = clock.nowMs() + ms
         refreshTimer = clock.schedule(ms) {
             post {
@@ -829,6 +929,7 @@ class LinkDriver(
         attempt = 0
         idleFailures = 0
         failedAfterFound = 0
+        if (session?.authenticated == true) clearRejections("authenticated READY")
         val a = agreed ?: return
         readyAtMs = clock.nowMs()
         renewalDeferredLogged = false

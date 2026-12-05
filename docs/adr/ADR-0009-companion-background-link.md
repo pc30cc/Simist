@@ -226,6 +226,30 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   (f) A Bluetooth state other than powered on (off,
   resetting, unknown) fails a transport that held the gateway, had a connect pending or had the link up, so the
   driver learns of the loss and looks again (`CentralLinkRules.bluetoothNotOn`).
+  (g) Rejection back-off (EV-B04-BG-2 F7, added in review round 5). Evidence: in B12 the owner started the gateway's
+  LT1 echo test first; per connection the gateway echoed one record (49 bytes) and the iPhone's Noise initiator
+  rejected it (`handshake failed: noise SecureError.Rejected`); each rejection is definitive (DISCONNECTED) and the app
+  restarts discovery at once for the stored pairing, so the iPhone logged 45 rejected handshakes in 78 s (one about
+  every 1.8 s, about 2 000 an hour; `ios-bg.txt` 20:39:21.85 to 20:40:40.20, `restarting discovery (round 47)`).
+  Decision: the central counts definitive session-setup failures in a row (a rejected handshake, Failed(AUTHENTICATE),
+  or an NV1 rejection, Failed(NEGOTIATE)); after the n-th no connect starts before `min(300 000, 2 000 * 2^(n-1))` ms
+  (constants.json `link.rejection_backoff`, no jitter), and at 12 in a row it holds. BLE failures and timeouts are
+  transient and neither count nor reset the count. Reset: an authenticated READY, Stop (and the app's Start, a new
+  driver), revoke, the app coming to the front, a new pairing (`resetRejectionBackoff`, called by the app before
+  `refreshPendingConnect`). What is pending during the back-off: the scan, then a connect issued at once with the
+  rest of the back-off as its start delay, timed by the Bluetooth stack as in (d); the back-off arms no timer, so
+  "never wait with nothing pending" (c) holds through it. The hold is the one deliberate exception: after 12
+  rejections in a row nothing is pending until a person acts (the app to the front, Stop/Start, a new pairing), the
+  only bound that does not depend on iOS honouring the start delay (UNKNOWN for a suspended app; if ignored, 12
+  rejections back to back, then the hold). Trade-off: with the delay honoured, at most 5 attempts in any minute and
+  12 in about 24 minutes instead of about 2 000 an hour; recovery at most one back-off (≤ 300 s) after the gateway
+  accepts again, or at once when the owner opens the app (for B12's timing about 40 s after the LK1 start instead of
+  1.6 s, an estimate); after the hold, recovery waits for a person, accepted because 12 rejections over about 24
+  minutes mean the gateway in range is not the paired one or holds other keys, which a person must fix anyway.
+  Retrying at the cap for ever (at most 12 an hour) was rejected: it bounds nothing if iOS ignores the delay. Not
+  covered: a gateway that refuses the companion's first message drops the link (the companion sees a lost link or a
+  timeout, not a rejection), still paced only by the reconnect back-off. Details and logs: LINK.md 5.1 "Pending work",
+  *Rejection back-off*.
 - **Decision 3 amended (restoration).** A peripheral restored while a connect is pending (`.connecting`) is kept as
   the next transport's pending connect, not cancelled (no link and no session exist on it; it is the pending
   Bluetooth event a relaunch needs); only a restored connection (`.connected`) is dropped, so a new connection and a
@@ -273,4 +297,5 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   re-run's B9 passes only with three true B9 occurrences and a true B13; any false occurrence fails it; a null
   occurrence is repeated (one more B9 or B13), never counted as true or false.
 - **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KP1–KP20 / SP1–SP28
-  (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway's GATT transport).
+  (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway's GATT transport); the rejection
+  back-off (g): KP21–KP29 / SP29–SP37, host tests only, nothing of it ran on a phone.

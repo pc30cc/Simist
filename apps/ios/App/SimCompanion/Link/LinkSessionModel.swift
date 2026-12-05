@@ -198,6 +198,12 @@ final class LinkSessionModel {
     func pair(with text: String) {
         guard let p = pairingForUse(), p.scanned(text) else { return }
         if running && activeKeyring !== p.keyring { stop() }
+        if running {
+            // The running session already authenticates with this pairing's keyring: a new pairing ends the rejection
+            // back-off (LINK.md 5.1 "Pending work", also a hold after rejections), and a connect it delayed starts now.
+            driver?.resetRejectionBackoff("new pairing")
+            driver?.refreshPendingConnect()
+        }
         start()
     }
 
@@ -551,8 +557,12 @@ final class LinkSessionModel {
     private func setAppInFront(_ inFront: Bool, becameActive: Bool = false) {
         appInFront = inFront
         note("LK1 app \(inFront ? "front" : "background") state=\(state)\(becameActive ? " (became active)" : "")")
-        // In front a pending connect is re-issued at once (LINK.md 5.1 "Pending work"; B9); nothing without one.
-        if inFront { driver?.refreshPendingConnect() }
+        // In front the rejection back-off ends (a hold after rejections too: the search starts again), then a pending
+        // connect is re-issued at once (LINK.md 5.1 "Pending work"; B9, EV-B04-BG-2 F7); nothing without one.
+        if inFront {
+            driver?.resetRejectionBackoff("app in front")
+            driver?.refreshPendingConnect()
+        }
         // Diagnostic Pings only while in front (ADR-0009 decision 4); the link itself needs none.
         if inFront && state == LinkState.ready.rawValue && driver != nil {
             startPings()

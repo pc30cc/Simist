@@ -132,6 +132,17 @@ public enum ReconnectBackoff {
     }
 }
 
+/// The central's pace after definitive session-setup failures in a row (LINK.md section 5.1 "Pending work", rejection
+/// back-off; constants.json `link.rejection_backoff`): the n-th (1-based) delays the next connect by
+/// `min(max, base * 2^(n-1))`, without jitter (one central, one gateway: nothing to spread).
+public enum RejectionBackoff {
+    public static func delayMs(rejections n: Int) -> Int64 {
+        precondition(n >= 1, "rejections is 1-based")
+        let exp = min(n - 1, 30)
+        return min(Int64(LinkPolicy.rejectionBackoffMaxMs), Int64(LinkPolicy.rejectionBackoffBaseMs) << Int64(exp))
+    }
+}
+
 /// Randomness for `LinkDriver`: uniform doubles in [0, 1) for jitter and bytes for message ids.
 public struct LinkRandom {
     public var unit: () -> Double
@@ -286,6 +297,16 @@ public final class LinkDriver {
     private var idleFailures = 0
     private var idleTimer: LinkTimer?
 
+    // Rejection back-off (LINK.md 5.1 "Pending work"; EV-B04-BG-2 F7), central only.
+    /// Definitive session-setup failures in a row (a rejected handshake, Failed(AUTHENTICATE), or an NV1 rejection,
+    /// Failed(NEGOTIATE)) since the last authenticated READY, Stop, revoke or `resetRejectionBackoff`. BLE failures and
+    /// timeouts never count: they are transient, and the reconnect back-off paces them.
+    private var rejectionsInARow = 0
+    /// When the current rejection back-off ends (clock time): no connect of this side starts before then.
+    private var rejectionBackoffEndsMs: Int64 = 0
+    /// `LinkPolicy.rejectionHoldAfterInARow` failures in a row: `start()` is refused and nothing is pending.
+    private var heldAfterRejections = false
+
     public init(localRole: SCv1_PeerRole, port: LinkPort, clock: LinkClock, authenticator: LinkAuthenticator,
                 appVersion: String, capabilities: @escaping () -> [SCv1_CapabilityReport] = { [] },
                 random: LinkRandom = .system, restartDiscoveryWhenIdle: Bool = false,
@@ -316,12 +337,22 @@ public final class LinkDriver {
 
     // MARK: Inputs from the app
 
-    public func start() { post { self.feed(.startDiscovery, nil) } }
+    /// Start looking for the peer. Refused while the central holds after `LinkPolicy.rejectionHoldAfterInARow` rejected
+    /// handshakes in a row (`resetRejectionBackoff`, Stop or revoke ends the hold).
+    public func start() {
+        post {
+            if self.heldAfterRejections && self.machine.state == .disconnected {
+                return self.diag("start refused: holding after \(self.rejectionsInARow) rejected handshakes in a row (the app to the front, Stop/Start or a new pairing starts again)")
+            }
+            self.feed(.startDiscovery, nil)
+        }
+    }
 
     /// User disconnect. The Close(USER_DISCONNECT) record is best effort: the connection is dropped right after.
     public func stop() {
         post {
             self.cancelIdleRestart()
+            self.clearRejections("stop")
             self.sendCloseIfOpen(.userDisconnect)
             self.feed(.stop, nil)
         }
@@ -362,7 +393,20 @@ public final class LinkDriver {
     public func revoke() {
         post {
             self.cancelIdleRestart()
+            self.clearRejections("revoke")
             self.feed(.revoked, nil)
+        }
+    }
+
+    /// Central: forget the rejection back-off (LINK.md 5.1 "Pending work"): the app came to the front, or a new pairing
+    /// was scanned (`why` is logged). After a hold the search starts again. A connect already pending with the
+    /// back-off's start delay keeps it until it is re-issued: the app calls `refreshPendingConnect()` next. Stop, revoke
+    /// and an authenticated READY reset the back-off too. Nothing happens without one.
+    public func resetRejectionBackoff(_ why: String) {
+        post {
+            let held = self.heldAfterRejections
+            self.clearRejections(why)
+            if held && self.machine.state == .disconnected { self.feed(.startDiscovery, nil) }
         }
     }
 
@@ -542,6 +586,9 @@ public final class LinkDriver {
             failedAfterFound += 1 // CONNECTING and later: the peer was found, and the connection failed before READY
         }
         for action in out.actions { perform(action) }
+        if isCentral && out.to == .disconnected && Self.isSetupRejection(event) {
+            noteSetupRejected() // before the listener: the app restarts discovery from its DISCONNECTED status
+        }
         armStateTimer()
         listener?.linkStatus(out.to, indication: out.indication)
         afterSettled(event)
@@ -617,6 +664,46 @@ public final class LinkDriver {
         idleTimer = nil
     }
 
+    /// Central: a definitive session-setup failure (LINK.md 5.1 "Pending work", rejection back-off). The app restarts
+    /// discovery at once (the stored pairing's session never gives up), so without a pace a gateway that rejects every
+    /// handshake is retried about every 2 s (EV-B04-BG-2 B12: 45 times in 78 s against an LT1 echo test). Until the
+    /// back-off ends the next connect gets a start delay (`openConnection`), timed by the Bluetooth stack, never by a timer
+    /// of this process: the scan and then the pending connect are what is pending. At
+    /// `LinkPolicy.rejectionHoldAfterInARow` failures in a row the central holds instead, with nothing pending: the one
+    /// bound that does not depend on the stack honouring the start delay.
+    private func noteSetupRejected() {
+        rejectionsInARow += 1
+        if rejectionsInARow >= LinkPolicy.rejectionHoldAfterInARow {
+            heldAfterRejections = true
+            rejectionBackoffEndsMs = 0
+            return diag("handshake rejected \(rejectionsInARow) times in a row: holding, no further attempt until the app comes to the front, Stop/Start or a new pairing")
+        }
+        let delay = RejectionBackoff.delayMs(rejections: rejectionsInARow)
+        rejectionBackoffEndsMs = clock.nowMs() + delay
+        diag("handshake rejected \(rejectionsInARow) times in a row: next attempt in \(delay) ms")
+    }
+
+    /// A definitive session-setup failure: the handshake rejected (Failed(AUTHENTICATE)) or NV1 rejected (Failed(NEGOTIATE)).
+    /// Timeouts and lost links are transient (RECONNECTING) and never count.
+    private static func isSetupRejection(_ event: LinkEvent) -> Bool {
+        guard case .failed(let phase) = event else { return false }
+        return phase == .authenticate || phase == .negotiate
+    }
+
+    /// Central: what is left of the rejection back-off (0: none runs).
+    private func rejectionRestMs() -> Int64 {
+        guard isCentral, rejectionsInARow > 0 else { return 0 }
+        return max(0, rejectionBackoffEndsMs - clock.nowMs())
+    }
+
+    private func clearRejections(_ why: String) {
+        guard rejectionsInARow > 0 || heldAfterRejections else { return }
+        diag("rejection back-off reset (\(why)) after \(rejectionsInARow) rejected handshake(s) in a row")
+        rejectionsInARow = 0
+        rejectionBackoffEndsMs = 0
+        heldAfterRejections = false
+    }
+
     /// CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing.
     private func noteLinkUp() {
         guard !linkIsUp else { return diag("link up again in CONNECTING: ignored") }
@@ -637,9 +724,14 @@ public final class LinkDriver {
         looking = false
     }
 
-    /// `startDelayMs` > 0: the port's Bluetooth stack starts the connect that much later (`LinkPort.openConnection`).
+    /// `startDelayMs` > 0: the port's Bluetooth stack starts the connect that much later (`LinkPort.openConnection`). The
+    /// connects the driver asks for all pass here: none is asked to start before the rejection back-off ends
+    /// (`noteSetupRejected`).
     private func openConnection(startDelayMs: Int64 = 0) {
-        if startDelayMs > 0 { port.openConnection(startDelayMs: startDelayMs) } else { port.openConnection() }
+        let rest = rejectionRestMs()
+        let delay = max(startDelayMs, rest)
+        if rest > startDelayMs { diag("rejection back-off: the connect starts in \(rest) ms") }
+        if delay > 0 { port.openConnection(startDelayMs: delay) } else { port.openConnection() }
         if isCentral { connectOpen = true }
     }
 
@@ -662,7 +754,7 @@ public final class LinkDriver {
     /// timer runs the refresh waits one turn of the driver's context (`refreshAfterATurn`).
     private func armRefresh(startDelayMs: Int64 = 0) {
         refreshTimer?.cancel()
-        let ms = Int64(LinkPolicy.discoveryTimeoutMs) + startDelayMs
+        let ms = Int64(LinkPolicy.discoveryTimeoutMs) + max(startDelayMs, rejectionRestMs()) // from the connect's start
         let dueMs = clock.nowMs() + ms
         refreshTimer = clock.schedule(afterMs: ms) { [weak self] in
             self?.post {
@@ -813,6 +905,7 @@ public final class LinkDriver {
         attempt = 0
         idleFailures = 0
         failedAfterFound = 0
+        if session?.authenticated == true { clearRejections("authenticated READY") }
         guard let a = agreed else { return }
         readyAtMs = clock.nowMs()
         renewalDeferredLogged = false

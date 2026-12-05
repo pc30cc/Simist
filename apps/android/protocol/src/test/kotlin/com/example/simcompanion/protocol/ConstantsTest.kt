@@ -115,6 +115,11 @@ class ConstantsTest {
         assertEquals(r["base_backoff_ms"]!!.jsonPrimitive.int, LinkPolicy.RECONNECT_BASE_BACKOFF_MS)
         assertEquals(r["max_backoff_ms"]!!.jsonPrimitive.int, LinkPolicy.RECONNECT_MAX_BACKOFF_MS)
         assertEquals(r["jitter_ratio_percent"]!!.jsonPrimitive.int, LinkPolicy.RECONNECT_JITTER_RATIO_PERCENT)
+        val b = link["rejection_backoff"]!!.jsonObject
+        assertEquals(setOf("\$comment", "base_ms", "max_ms", "hold_after_in_a_row"), b.keys)
+        assertEquals(b["base_ms"]!!.jsonPrimitive.int, LinkPolicy.REJECTION_BACKOFF_BASE_MS)
+        assertEquals(b["max_ms"]!!.jsonPrimitive.int, LinkPolicy.REJECTION_BACKOFF_MAX_MS)
+        assertEquals(b["hold_after_in_a_row"]!!.jsonPrimitive.int, LinkPolicy.REJECTION_HOLD_AFTER_IN_A_ROW)
     }
 
     @Test

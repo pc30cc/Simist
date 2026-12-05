@@ -256,7 +256,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     until link up (the attempt's scan window then ends nothing). Attempts are still counted, and exhaustion still
     ends in DISCONNECTED (the app then starts discovery again for a stored pairing). A failed connect ends the port's
     scan too, so the driver scans again; `stop()` cancels a pending connect (also one with a start delay) and stops
-    the scan.
+    the scan. One exception, on purpose: the hold after `hold_after_in_a_row` rejected handshakes in a row
+    (*Rejection back-off* below).
   - *A discovery during the back-off.* A discovery during the back-off starts the next attempt at once and connects
     at once: the back-off timer may never fire while iOS keeps the app suspended, and a background scan reports a
     peripheral once, so after that report only a pending connect can still wake the app for this gateway. A
@@ -271,6 +272,58 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     So a gateway that advertises but fails every connect is retried at the back-off's pace within a round, and each
     round starts with one connect at once. A link up during the back-off starts the attempt at once in either case:
     the link is already there.
+  - *Rejection back-off (EV-B04-BG-2 F7; PROPOSED, host-tested only).* A definitive session-setup failure ends in
+    DISCONNECTED (a rejected Noise handshake, Failed(AUTHENTICATE), or an NV1 rejection, Failed(NEGOTIATE)), and the
+    iPhone app restarts discovery at once for the stored pairing's session, which never gives up (ADR-0009 decision 5).
+    Without a pace a gateway that rejects every handshake is retried as fast as a connect, a GATT setup and one
+    handshake message allow: EV-B04-BG-2 B12 logged 45 rejected handshakes in 78 s against the gateway's LT1 echo test
+    (one about every 1.8 s, about 2 000 an hour). The central now counts such failures in a row and paces its next
+    connect: after the n-th, no connect starts before `min(max_ms, base_ms * 2^(n-1))` ms have passed
+    (constants.json `link.rejection_backoff`: 2 000 ms doubling to 300 000 ms, no jitter); at `hold_after_in_a_row`
+    (12) failures in a row it holds. An NV1 rejection counts too: it is as definitive and the app restarts after it
+    the same way (the gateway's idle restart also pauses after both). BLE failures (a failed connect, a lost link)
+    and timeouts (connect, GATT setup, authenticate, negotiate) are transient, go to RECONNECTING and are paced by
+    the reconnect back-off: they neither count nor reset the count. Reset: an authenticated READY, `stop()` (the
+    app's Stop; its Start also makes a new driver), `revoke()`, and `resetRejectionBackoff(why)`, which the app calls
+    when it comes to the front (`app in front`, right before `refreshPendingConnect`) and for a pairing QR scanned
+    while the session runs with the same keyring (`new pairing`; another keyring means Stop and a new session).
+    DISCONNECTED, a discovery timeout and a round's end do not reset it.
+    **What is pending during the back-off (decision).** The back-off arms no timer: it is a start delay on the next
+    connect, the mechanism of the paced connect above. After the failure the app's restart runs the scan
+    (DISCOVERING); once the scan reports the gateway the connect is issued at once with the rest of the back-off as
+    its start delay (`LinkPort.openConnection(startDelayMs)`, iOS `CBConnectPeripheralOptionStartDelayKey`), timed by
+    the Bluetooth stack, so the pending connect can still wake the suspended app when the stack starts it. Every
+    connect the driver asks for carries at least the rest of the back-off (also in RECONNECTING); a timer-driven
+    refresh of a pending connect comes only after the back-off has ended (its window counts from the delayed start),
+    and the app's refresh at the front follows the reset. So "never wait with nothing pending" holds through every
+    back-off.
+    **The hold (the one exception, on purpose).** At the 12th rejection in a row the driver logs the hold and then
+    refuses `start()`: DISCONNECTED with nothing pending, as after Stop, until the app comes to the front, Stop/Start
+    or a new pairing (`resetRejectionBackoff` starts the search again). It is the one bound that does not depend on
+    the stack honouring the start delay, which is UNKNOWN for a suspended app (Risk below): if iOS ignores the delay,
+    the 12 rejections come back to back (about 20 s at EV-B04-BG-2's pace), then the hold.
+    **Trade-off (battery against recovery).** With the delay honoured the attempts come at 0, 2, 6, 14, 30, 62, 126,
+    254, 510, 810, 1 110 and 1 410 s, each later by the time the earlier attempts took until their rejection (about 1
+    to 2 s each in EV-B04-BG-2): at most 5 in any minute (the first), 12 in about 24 minutes and then none, instead of
+    about 2 000 an hour; no single wait is longer than 300 s. Recovery: once the gateway accepts again the
+    next attempt succeeds, at most one back-off later (2 s after one rejection, never more than 300 s), or at once
+    when the owner opens the app. For EV-B04-BG-2 B12's timing (the LK1 start about 96 s after the echo start) the
+    iPhone would have reached READY about 40 s after the LK1 start (its 7th attempt, about 131 to 135 s after the
+    first rejection: the schedule plus about 1 to 1.7 s per rejected attempt), instead of 1.6 s (an estimate, if iOS
+    honours the delay). After the hold a gateway fixed later is found only when a person acts (the app to the front,
+    Stop/Start, a new pairing): 12 rejections in a row over about 24 minutes mean that the gateway in range is not
+    the paired one or holds other keys (an echo test, a re-paired or reinstalled gateway), which a person has to fix
+    anyway. The alternative, retrying at the 300 s cap
+    for ever (at most 12 an hour), recovers by itself, but bounds nothing if iOS does not honour the start delay.
+    Not covered: a gateway that refuses the companion's first handshake message ends the link (its own Noise fails
+    first), so the companion sees a lost link or an authenticate timeout, not a rejection; that case stays paced by
+    the reconnect back-off and its rounds only (unchanged).
+    Logs (the app adds `LK1 `): one line per back-off, `handshake rejected N times in a row: next attempt in X ms`
+    ("handshake" covers an NV1 rejection too); `handshake rejected 12 times in a row: holding, no further attempt
+    until the app comes to the front, Stop/Start or a new pairing`; `start refused: holding after N rejected
+    handshakes in a row (the app to the front, Stop/Start or a new pairing starts again)`; `rejection back-off: the
+    connect starts in X ms`; `rejection back-off reset (WHY) after N rejected handshake(s) in a row` (WHY:
+    `authenticated READY`, `stop`, `revoke`, `app in front`, `new pairing`).
   - *A pending connect is refreshed, not failed.* A connect still pending one discovery window (`discovery`, 30 s)
     after it was issued (for a delayed connect: after its start delay) is re-issued: the port's connect and scan are
     cancelled, a new scan starts (the iPhone stops a running scan first: iOS reports a peripheral once per scan and
@@ -377,13 +430,18 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   `aFrozenClockAfterAFailedConnectStillReconnects`, `aPacedConnectIsReissuedAtOnceWhenTheAppComesToTheFront`,
   `anOverdueRefreshLetsAQueuedLinkUpGoFirst`, `aScanReportThatWakesTheAppStartsAConnectTheRefreshKeeps`,
   `aConnectIssuedLateInTheWindowGetsAWholeWindow`, `aRefreshTimerAtMostFiveSecondsLateLetsAQueuedLinkUpGoFirst`;
+  for the rejection back-off `aGatewayThatRejectsEveryHandshakeIsRetriedAtABoundedPace` (also with start delays
+  ignored), `oneRejectionThenSuccessRecoversWithinTheFirstBackoff`, `theAppComingToTheFrontResetsTheRejectionBackoff`,
+  `stopStartAndANewPairingResetItAndBleFailuresAndTimeoutsNeitherCountNorReset` (the world can put the LT1 echo test
+  or a silent connection in the gateway's place, and a Bluetooth stack that ignores start delays);
   Swift also the rule tests
   `aRestoredPendingConnectIsKeptAndAConnectionIsDropped`, `aReplacementConnectKeepsThePacingOfTheConnectItReplaces`,
   `aScanResultReplacesAPendingConnectUntilTheLinkIsUp`, `aBluetoothResetEndsAPendingConnectOrLink`. The tests' world
   reports a peer once per scan (a connect asked before the report is pended at the report), starts a delayed connect
   by the gateway's clock, and counts a scan as pending work only until it reported; it reports each connect it
   pends as issued (`connectStarted`), as the companion's port does. Mutation smoke KP1–KP20 /
-  SP1–SP28 (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway transport's, section 6).
+  SP1–SP28 (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway transport's, section 6);
+  the rejection back-off KP21–KP29 / SP29–SP37.
 - **Idle restart (gateway).** With `restartDiscoveryWhenIdle` the driver starts discovery again
   after a discovery timeout, after `ReconnectExhausted`, and after a peer's user disconnect, so the
   gateway keeps waiting for its companion. After a definitive authentication / negotiation failure
@@ -394,7 +452,9 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   stayed DISCONNECTED after such a failure: on the phones one refused handshake left it no longer
   advertising until the app was restarted, TEST_RESULTS #96, so any nearby device could take the
   gateway out of service with one bad handshake.) It does not restart after a local `stop()` or
-  `revoke()`, which also cancel a pending pause.
+  `revoke()`, which also cancel a pending pause. The central's own pace after such failures is the rejection
+  back-off under "Pending work" (the app, not the driver, restarts the central's discovery); this pause of the
+  gateway is unchanged.
 - **Stop.** `stop()` sends Close(USER_DISCONNECT) best effort and drops the connection right after.
 - **Close session.** `closeSession()` ends the current session without stopping the link: Close(SHUTDOWN) best
   effort, then the session keys are discarded and the connection dropped, as after a link loss (the peer treats the
@@ -733,7 +793,7 @@ phone.
   every (state, event) pair is defined and rejections never change state, epoch, actions or
   indication.
 - Constants parity: `ConstantsTest.link` (Kotlin) and `ConstantsTests` (Swift) assert the state and
-  phase names and every timeout/reconnect value equal `constants.json → link`.
+  phase names and every timeout, reconnect and rejection back-off value equal `constants.json → link`.
 - Data plane: Kotlin `RecordLinkTest` (8 tests) and Swift `RecordLinkTests` (8 tests) over an
   in-memory loopback `UnitTransport`: a small record in one unit; a 5 000-byte record fragmented at a
   32-byte MTU (every unit ≤ MTU) and reassembled; 50 sequential records in order; all three channels;
@@ -743,7 +803,7 @@ phone.
 - `BoundedUnitQueue` (5 tests per language): FIFO order and byte accounting; the unit and byte
   limits reject without changing the queue; order survives 2 000 interleaved rounds; `clear`.
 - `LinkDriver` pending work of the central (section 5.1 "Pending work"; host only, no device run yet): the nineteen
-  tests named there in both languages, over the same world with a gateway that can leave a connect pending or fail
+  tests named there in both languages, the four rejection back-off tests, over the same world with a gateway that can leave a connect pending or fail
   every connect, a link that comes up before service discovery, a port that connects by itself, a scan that reports
   a peer once, a delayed connect, and a gateway clock that runs while the iPhone's is frozen; Swift also the three
   `CentralLinkRules` tests.

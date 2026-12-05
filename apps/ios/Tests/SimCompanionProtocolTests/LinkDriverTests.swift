@@ -200,6 +200,15 @@ private final class World {
     var connectsFail = false
     /// The gateway reports link up right before each connection, as GatewayLinkSession does.
     var gatewayReportsLinkUp = false
+    /// Instead of the gateway's driver, the LT1 echo test answers each connect: every unit comes back as it was sent
+    /// (EV-B04-BG-2 B12), so a companion's Noise handshake reads its own message 1 and rejects it.
+    var echoGateway = false
+    /// Instead of the gateway's driver, a connection that never answers: the companion's handshake times out.
+    var silentGateway = false
+    /// Connections to the echo or silent gateway.
+    var echoes = 0
+    /// The Bluetooth stack ignores connect start delays: a connect issued with one starts at once.
+    var startDelaysIgnored = false
     let gwRec = Recorder()
     let coRec = Recorder()
     let gwPort = FakePort()
@@ -263,7 +272,7 @@ private final class World {
         connectToken += 1
         let token = connectToken
         if connectsWait { return }
-        if startDelayMs > 0 {
+        if startDelayMs > 0 && !startDelaysIgnored {
             _ = gwClock.schedule(afterMs: startDelayMs) { [unowned self] in
                 if token == self.connectToken { self.net.pending.append { [unowned self] in self.connect() } }
             }
@@ -287,6 +296,12 @@ private final class World {
         let (g, c) = PipeEnd.pair(net)
         gwEnd = g
         coEnd = c
+        if echoGateway || silentGateway {
+            echoes += 1
+            if echoGateway { g.onReceive { [weak g] unit in g?.send(unit) } }
+            companion.connected(c)
+            return
+        }
         if gatewayReportsLinkUp { gateway.linkUp() }
         gateway.connected(g)
         companion.connected(c)
@@ -2270,5 +2285,167 @@ struct NoiseLinkDriverTests {
         h2.onRecord(.bulk, [1, 0, 7])
         let reasons = results.map { r -> String in if case .failure(let s) = r { return s } else { return "success" } }
         #expect(reasons == ["unknown mode", "handshake record on bulk"])
+    }
+}
+
+// The central's rejection back-off (LINK.md 5.1 "Pending work"; EV-B04-BG-2 F7). Mirrors LinkDriverTest.kt.
+
+/// As LinkSessionModel.status does for the stored pairing's session: discovery restarts at once on DISCONNECTED. At
+/// most `cap` restarts, so that a driver without a pace ends the test instead of spinning in one settle.
+private func restartOnDisconnect(_ w: World, cap: Int = 100) {
+    var restarts = 0
+    w.coRec.onState = { [unowned w] s in
+        if s == .disconnected && restarts < cap {
+            restarts += 1
+            w.companion.start()
+        }
+    }
+}
+
+/// The companion (Noise) against the LT1 echo test: every handshake is rejected on the companion's side.
+private func echoWorld() -> World {
+    let w = World(gwAuth: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 7)),
+                  coAuth: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 7)))
+    w.echoGateway = true
+    w.advertising = true
+    restartOnDisconnect(w)
+    return w
+}
+
+private func rejectionLines(_ w: World) -> [String] { w.coRec.diagnostics.filter { $0.hasPrefix("handshake rejected ") } }
+
+private let holdLine = "handshake rejected 12 times in a row: holding, no further attempt until the app comes to the front, Stop/Start or a new pairing"
+
+struct RejectionBackoffTests {
+    @Test func aGatewayThatRejectsEveryHandshakeIsRetriedAtABoundedPace() {
+        let w = echoWorld()
+        w.companion.start()
+        w.settle()
+        for _ in 0..<3_600 { w.advance(1_000) } // one hour
+        let delays: [Int64] = [2_000, 4_000, 8_000, 16_000, 32_000, 64_000, 128_000, 256_000, 300_000, 300_000, 300_000]
+        var times: [Int64] = [0]
+        for d in delays { times.append(times.last! + d) }
+        #expect(w.connectTimes == times, "each connect after the back-off, no sooner: \(w.connectTimes)")
+        #expect(w.echoes == 12 && w.startDelays == delays, "\(w.startDelays)")
+        #expect(rejectionLines(w) == (1...11).map { "handshake rejected \($0) times in a row: next attempt in \(delays[$0 - 1]) ms" } + [holdLine],
+                "\(rejectionLines(w))")
+        let perMinute = stride(from: Int64(0), to: 3_600_000, by: 1_000).map { s in
+            w.connectTimes.filter { $0 >= s && $0 < s + 60_000 }.count
+        }.max() ?? 0
+        #expect(perMinute <= 5, "attempts in any minute: \(perMinute)")
+        // The hold: the app's restart is refused, nothing is pending and no timer waits; nothing more, ever.
+        #expect(w.companion.state == .disconnected && !w.centralHasWork && w.coRec.diagnostics.contains {
+            $0 == "start refused: holding after 12 rejected handshakes in a row (the app to the front, Stop/Start or a new pairing starts again)"
+        })
+        w.advance(24 * 3_600_000)
+        #expect(w.echoes == 12 && w.companion.state == .disconnected)
+
+        // A Bluetooth stack that ignores the start delay: the twelve rejections come at once, then the same hold.
+        let v = echoWorld()
+        v.startDelaysIgnored = true
+        v.companion.start()
+        v.settle()
+        #expect(v.echoes == 12 && rejectionLines(v).last == holdLine && !v.centralHasWork, "\(rejectionLines(v))")
+        v.advance(24 * 3_600_000)
+        #expect(v.echoes == 12)
+    }
+
+    @Test func oneRejectionThenSuccessRecoversWithinTheFirstBackoff() {
+        let w = echoWorld()
+        w.companion.start()
+        w.settle()
+        #expect(rejectionLines(w) == ["handshake rejected 1 times in a row: next attempt in 2000 ms"])
+        #expect(w.companion.state == .connecting && w.connectPending && w.startDelays == [2_000], "\(w.startDelays)")
+        // The owner stops the echo test and starts the LK1 session (EV-B04-BG-2 B12).
+        w.echoGateway = false
+        w.gateway.start()
+        w.settle()
+        w.advance(1_999)
+        #expect(w.companion.state == .connecting, "the paced connect has not started yet")
+        w.advance(1)
+        #expect(w.companion.state == .ready && w.gateway.state == .ready && w.coRec.authenticated == true)
+        #expect(w.clock.now == 2_000)
+        #expect(w.coRec.diagnostics.contains("rejection back-off reset (authenticated READY) after 1 rejected handshake(s) in a row"))
+        // The authenticated READY reset the count: a rejection after it starts again at the base.
+        w.echoGateway = true
+        w.radioLoss()
+        w.advertising = true
+        w.settle()
+        #expect(rejectionLines(w) == Array(repeating: "handshake rejected 1 times in a row: next attempt in 2000 ms", count: 2),
+                "\(rejectionLines(w))")
+    }
+
+    @Test func theAppComingToTheFrontResetsTheRejectionBackoff() {
+        let w = echoWorld()
+        w.companion.start()
+        w.settle()
+        w.advance(2_000)
+        w.advance(4_000) // rejections at 0, 2 and 6 s; the fourth connect starts at 14 s
+        #expect(rejectionLines(w).count == 3 && w.companion.state == .connecting && w.startDelays.last == 8_000)
+        // The owner starts the LK1 session, then opens the iPhone app (LinkSessionModel.setAppInFront).
+        w.echoGateway = false
+        w.gateway.start()
+        w.settle()
+        w.companion.resetRejectionBackoff("app in front")
+        w.companion.refreshPendingConnect()
+        w.settle()
+        #expect(w.companion.state == .ready && w.clock.now == 6_000, "the re-issued connect starts at once, not 8 s later")
+        #expect(w.coRec.diagnostics.contains("rejection back-off reset (app in front) after 3 rejected handshake(s) in a row"))
+
+        // From the hold too: the app to the front starts the search again.
+        let h = echoWorld()
+        h.startDelaysIgnored = true
+        h.companion.start()
+        h.settle()
+        #expect(h.echoes == 12 && h.companion.state == .disconnected && !h.centralHasWork)
+        h.echoGateway = false
+        h.gateway.start()
+        h.settle()
+        h.companion.resetRejectionBackoff("app in front")
+        h.companion.refreshPendingConnect() // nothing pending: nothing to re-issue
+        h.settle()
+        #expect(h.companion.state == .ready && h.coRec.authenticated == true)
+        #expect(h.coRec.diagnostics.contains("rejection back-off reset (app in front) after 12 rejected handshake(s) in a row"))
+    }
+
+    @Test func stopStartAndANewPairingResetItAndBleFailuresAndTimeoutsNeitherCountNorReset() {
+        let w = echoWorld()
+        w.companion.start()
+        w.settle()
+        w.advance(2_000) // two rejections; the third connect starts at 6 s
+        // A connect that fails (BLE) is no rejection and resets nothing: the next rejection is the third.
+        w.connectsFail = true
+        w.advance(4_000)
+        w.connectsFail = false
+        w.advance(2_000)
+        #expect(rejectionLines(w) == ["handshake rejected 1 times in a row: next attempt in 2000 ms",
+                                      "handshake rejected 2 times in a row: next attempt in 4000 ms",
+                                      "handshake rejected 3 times in a row: next attempt in 8000 ms"], "\(rejectionLines(w))")
+        // Stop/Start: the first connect starts at once.
+        w.coRec.onState = nil // LinkSessionModel.stop: no restart
+        w.companion.stop()
+        w.settle()
+        #expect(w.coRec.diagnostics.contains("rejection back-off reset (stop) after 3 rejected handshake(s) in a row"))
+        restartOnDisconnect(w)
+        let delays = w.startDelays
+        w.companion.start()
+        w.settle()
+        #expect(w.startDelays == delays + [2_000], "at once, then paced again: \(w.startDelays)")
+        #expect(rejectionLines(w).last == "handshake rejected 1 times in a row: next attempt in 2000 ms")
+        // A new pairing (LinkSessionModel.pair with the running session's keyring).
+        w.companion.resetRejectionBackoff("new pairing")
+        w.companion.refreshPendingConnect()
+        w.settle()
+        #expect(w.coRec.diagnostics.contains("rejection back-off reset (new pairing) after 1 rejected handshake(s) in a row"))
+        #expect(w.startDelays == delays + [2_000, 2_000], "the re-issued connect started at once: \(w.startDelays)")
+
+        // Handshakes that time out (a gateway that never answers) are never rejections.
+        let t = echoWorld()
+        t.echoGateway = false
+        t.silentGateway = true
+        t.companion.start()
+        t.settle()
+        for _ in 0..<600 { t.advance(1_000) }
+        #expect(t.echoes >= 2 && rejectionLines(t).isEmpty, "\(t.echoes) \(rejectionLines(t))")
     }
 }

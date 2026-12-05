@@ -59,6 +59,12 @@ public enum LinkPolicy {
     public static let reconnectMaxBackoffMs = 16_000
     public static let reconnectJitterRatioPercent = 25
 
+    /// The central's pace after definitive session-setup failures in a row (constants.json `link.rejection_backoff`):
+    /// the n-th delays its next connect by `min(max, base * 2^(n-1))`; at `rejectionHoldAfterInARow` it holds.
+    public static let rejectionBackoffBaseMs = 2_000
+    public static let rejectionBackoffMaxMs = 300_000
+    public static let rejectionHoldAfterInARow = 12
+
     /// The timeout the driver arms on entering a timed state, in milliseconds.
     public static func timeoutMs(for phase: LinkPhase) -> Int {
         switch phase {

@@ -178,6 +178,17 @@ class LinkDriverTest {
         var connectsFail = false
         /** The gateway reports link up right before each connection, as GatewayLinkSession does. */
         var gatewayReportsLinkUp = false
+        /**
+         * Instead of the gateway's driver, the LT1 echo test answers each connect: every unit comes back as it was sent
+         * (EV-B04-BG-2 B12), so a companion's Noise handshake reads its own message 1 and rejects it.
+         */
+        var echoGateway = false
+        /** Instead of the gateway's driver, a connection that never answers: the companion's handshake times out. */
+        var silentGateway = false
+        /** Connections to the echo or silent gateway. */
+        var echoes = 0
+        /** The Bluetooth stack ignores connect start delays: a connect issued with one starts at once. */
+        var startDelaysIgnored = false
         val gwRec = Recorder()
         val coRec = Recorder()
 
@@ -240,7 +251,7 @@ class LinkDriverTest {
             companion.onConnectStarted(startDelayMs)
             val token = ++connectToken
             if (connectsWait) return
-            if (startDelayMs > 0) {
+            if (startDelayMs > 0 && !startDelaysIgnored) {
                 gwClock.schedule(startDelayMs) { if (token == connectToken) net.pending.addLast { connect() } }
             } else {
                 net.pending.addLast { connect() }
@@ -265,6 +276,12 @@ class LinkDriverTest {
             c.peer = g
             gwEnd = g
             coEnd = c
+            if (echoGateway || silentGateway) {
+                echoes++
+                if (echoGateway) g.onReceive { unit -> g.send(unit) }
+                companion.onConnected(c)
+                return
+            }
             // The peripheral learns of the central when it subscribes, just before the central is told.
             if (gatewayReportsLinkUp) gateway.onLinkUp()
             gateway.onConnected(g)
@@ -2303,5 +2320,188 @@ class LinkDriverTest {
         assertTrue(sealCalls >= 1)
         assertTrue(w.coRec.diagnostics.any { it.contains("could not be sealed: not sent") }, w.coRec.diagnostics.joinToString("\n"))
         assertEquals(LinkState.NEGOTIATING, w.companion.state)
+    }
+
+    // ---- The central's rejection back-off (LINK.md 5.1 "Pending work"; EV-B04-BG-2 F7). Mirrors LinkDriverTests.swift ----
+
+    /**
+     * As the iPhone's LinkSessionModel.status does for the stored pairing's session: discovery restarts at once on
+     * DISCONNECTED. At most [cap] restarts, so that a driver without a pace ends the test instead of spinning in one settle.
+     */
+    private fun restartOnDisconnect(w: World, cap: Int = 100) {
+        var restarts = 0
+        w.coRec.onState = { s ->
+            if (s == LinkState.DISCONNECTED && restarts < cap) {
+                restarts++
+                w.companion.start()
+            }
+        }
+    }
+
+    /** The companion (Noise) against the LT1 echo test: every handshake is rejected on the companion's side. */
+    private fun echoWorld(): World {
+        val w = World(gwAuth = NoiseLinkAuthenticator(ToyNoiseKeyring(7)), coAuth = NoiseLinkAuthenticator(ToyNoiseKeyring(7)))
+        w.echoGateway = true
+        w.advertising = true
+        restartOnDisconnect(w)
+        return w
+    }
+
+    private fun rejectionLines(w: World) = w.coRec.diagnostics.filter { it.startsWith("handshake rejected ") }
+
+    private val holdLine =
+        "handshake rejected 12 times in a row: holding, no further attempt until the app comes to the front, Stop/Start or a new pairing"
+
+    @Test
+    fun aGatewayThatRejectsEveryHandshakeIsRetriedAtABoundedPace() {
+        val w = echoWorld()
+        w.companion.start()
+        w.settle()
+        repeat(3_600) { w.advance(1_000) } // one hour
+        val delays = listOf(2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 64_000L, 128_000L, 256_000L, 300_000L, 300_000L, 300_000L)
+        val times = delays.runningFold(0L) { t, d -> t + d }
+        assertEquals(times, w.connectTimes, "each connect after the back-off, no sooner")
+        assertEquals(12, w.echoes)
+        assertEquals(delays, w.startDelays)
+        assertEquals((1..11).map { "handshake rejected $it times in a row: next attempt in ${delays[it - 1]} ms" } + holdLine, rejectionLines(w))
+        val perMinute = (0L until 3_600_000L step 1_000L).maxOf { s -> w.connectTimes.count { it >= s && it < s + 60_000 } }
+        assertTrue(perMinute <= 5, "attempts in any minute: $perMinute")
+        // The hold: the app's restart is refused, nothing is pending and no timer waits; nothing more, ever.
+        assertEquals(LinkState.DISCONNECTED, w.companion.state)
+        assertFalse(w.centralHasWork)
+        assertTrue(w.coRec.diagnostics.contains(
+            "start refused: holding after 12 rejected handshakes in a row (the app to the front, Stop/Start or a new pairing starts again)",
+        ))
+        w.advance(24 * 3_600_000L)
+        assertEquals(12, w.echoes)
+        assertEquals(LinkState.DISCONNECTED, w.companion.state)
+
+        // A Bluetooth stack that ignores the start delay: the twelve rejections come at once, then the same hold.
+        val v = echoWorld()
+        v.startDelaysIgnored = true
+        v.companion.start()
+        v.settle()
+        assertEquals(12, v.echoes)
+        assertEquals(holdLine, rejectionLines(v).last())
+        assertFalse(v.centralHasWork)
+        v.advance(24 * 3_600_000L)
+        assertEquals(12, v.echoes)
+    }
+
+    @Test
+    fun oneRejectionThenSuccessRecoversWithinTheFirstBackoff() {
+        val w = echoWorld()
+        w.companion.start()
+        w.settle()
+        assertEquals(listOf("handshake rejected 1 times in a row: next attempt in 2000 ms"), rejectionLines(w))
+        assertEquals(LinkState.CONNECTING, w.companion.state)
+        assertTrue(w.connectPending)
+        assertEquals(listOf(2_000L), w.startDelays)
+        // The owner stops the echo test and starts the LK1 session (EV-B04-BG-2 B12).
+        w.echoGateway = false
+        w.gateway.start()
+        w.settle()
+        w.advance(1_999)
+        assertEquals(LinkState.CONNECTING, w.companion.state, "the paced connect has not started yet")
+        w.advance(1)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(true, w.coRec.authenticated)
+        assertEquals(2_000L, w.clock.now)
+        assertTrue(w.coRec.diagnostics.contains("rejection back-off reset (authenticated READY) after 1 rejected handshake(s) in a row"))
+        // The authenticated READY reset the count: a rejection after it starts again at the base.
+        w.echoGateway = true
+        w.radioLoss()
+        w.advertising = true
+        w.settle()
+        assertEquals(List(2) { "handshake rejected 1 times in a row: next attempt in 2000 ms" }, rejectionLines(w))
+    }
+
+    @Test
+    fun theAppComingToTheFrontResetsTheRejectionBackoff() {
+        val w = echoWorld()
+        w.companion.start()
+        w.settle()
+        w.advance(2_000)
+        w.advance(4_000) // rejections at 0, 2 and 6 s; the fourth connect starts at 14 s
+        assertEquals(3, rejectionLines(w).size)
+        assertEquals(LinkState.CONNECTING, w.companion.state)
+        assertEquals(8_000L, w.startDelays.last())
+        // The owner starts the LK1 session, then opens the iPhone app (LinkSessionModel.setAppInFront).
+        w.echoGateway = false
+        w.gateway.start()
+        w.settle()
+        w.companion.resetRejectionBackoff("app in front")
+        w.companion.refreshPendingConnect()
+        w.settle()
+        assertEquals(LinkState.READY, w.companion.state, "the re-issued connect starts at once, not 8 s later")
+        assertEquals(6_000L, w.clock.now)
+        assertTrue(w.coRec.diagnostics.contains("rejection back-off reset (app in front) after 3 rejected handshake(s) in a row"))
+
+        // From the hold too: the app to the front starts the search again.
+        val h = echoWorld()
+        h.startDelaysIgnored = true
+        h.companion.start()
+        h.settle()
+        assertEquals(12, h.echoes)
+        assertEquals(LinkState.DISCONNECTED, h.companion.state)
+        assertFalse(h.centralHasWork)
+        h.echoGateway = false
+        h.gateway.start()
+        h.settle()
+        h.companion.resetRejectionBackoff("app in front")
+        h.companion.refreshPendingConnect() // nothing pending: nothing to re-issue
+        h.settle()
+        assertEquals(LinkState.READY, h.companion.state)
+        assertEquals(true, h.coRec.authenticated)
+        assertTrue(h.coRec.diagnostics.contains("rejection back-off reset (app in front) after 12 rejected handshake(s) in a row"))
+    }
+
+    @Test
+    fun stopStartAndANewPairingResetItAndBleFailuresAndTimeoutsNeitherCountNorReset() {
+        val w = echoWorld()
+        w.companion.start()
+        w.settle()
+        w.advance(2_000) // two rejections; the third connect starts at 6 s
+        // A connect that fails (BLE) is no rejection and resets nothing: the next rejection is the third.
+        w.connectsFail = true
+        w.advance(4_000)
+        w.connectsFail = false
+        w.advance(2_000)
+        assertEquals(
+            listOf(
+                "handshake rejected 1 times in a row: next attempt in 2000 ms",
+                "handshake rejected 2 times in a row: next attempt in 4000 ms",
+                "handshake rejected 3 times in a row: next attempt in 8000 ms",
+            ),
+            rejectionLines(w),
+        )
+        // Stop/Start: the first connect starts at once.
+        w.coRec.onState = null // LinkSessionModel.stop: no restart
+        w.companion.stop()
+        w.settle()
+        assertTrue(w.coRec.diagnostics.contains("rejection back-off reset (stop) after 3 rejected handshake(s) in a row"))
+        restartOnDisconnect(w)
+        val delays = w.startDelays.toList()
+        w.companion.start()
+        w.settle()
+        assertEquals(delays + 2_000L, w.startDelays, "at once, then paced again")
+        assertEquals("handshake rejected 1 times in a row: next attempt in 2000 ms", rejectionLines(w).last())
+        // A new pairing (LinkSessionModel.pair with the running session's keyring).
+        w.companion.resetRejectionBackoff("new pairing")
+        w.companion.refreshPendingConnect()
+        w.settle()
+        assertTrue(w.coRec.diagnostics.contains("rejection back-off reset (new pairing) after 1 rejected handshake(s) in a row"))
+        assertEquals(delays + listOf(2_000L, 2_000L), w.startDelays, "the re-issued connect started at once")
+
+        // Handshakes that time out (a gateway that never answers) are never rejections.
+        val t = echoWorld()
+        t.echoGateway = false
+        t.silentGateway = true
+        t.companion.start()
+        t.settle()
+        repeat(600) { t.advance(1_000) }
+        assertTrue(t.echoes >= 2, "${t.echoes}")
+        assertEquals(emptyList<String>(), rejectionLines(t))
     }
 }
