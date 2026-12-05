@@ -1,20 +1,398 @@
 # Privacy data map (spec §23 fields)
 
-Current build (diagnostics shells, commit 75dbbac): **no data is stored, transmitted or
-logged by the apps beyond what the OS shows on screen.** The Android manifest declares no
-permissions; the iOS app reads Bluetooth authorization state without prompting.
+**As of main 06ab9e8 (2026-12-05).** This map replaces the diagnostics-shell map of 75dbbac. It is built from two
+read-only code audits of that commit (the gateway, then the companion and the tooling). Every open risk was
+re-checked against the code when this map was written; row details come from the audits and were spot-checked.
 
-| data_class | purpose | origin | storage | key_owner | transit_path | retention | backup_eligibility | access_roles | consent | deletion_method | diagnostics_risk |
-|------------|---------|--------|---------|-----------|--------------|-----------|--------------------|--------------|---------|-----------------|------------------|
-| Platform facts (OS version, SDK level, feature flags, BT adapter presence/state, role/permission grant booleans) | capability diagnostics | OS APIs on each phone | memory only (UI state) | n/a | none | until screen closes | n/a | device user | implicit (opening the app) | close app | low — no identifiers read |
-| Capability assessments | show honest capability state | computed | memory only | n/a | none | session | n/a | device user | — | close app | low |
+**Status words** (CLAUDE.md) as used here:
+- IMPLEMENTED: the code exists at this commit.
+- AUTOMATED_TEST_VERIFIED: the named host tests cover it (JVM/Robolectric for the gateway, SwiftPM on Linux for the
+  companion). This is never device evidence.
+- DEVICE_VERIFIED: only the behaviour named, and only where a `docs/TEST_RESULTS.md` row (#N) is cited.
+- Nothing in this file is device evidence unless it cites a TEST_RESULTS row. "Not run" means that no execution is
+  recorded.
 
-## Planned data classes (not implemented; design constraints only)
-| data_class | constraint |
-|------------|-----------|
-| Pairing keys / peer identity | Keystore/Keychain, non-exportable where possible, excluded from backup, deleted on unpair |
-| SMS bodies, phone numbers, call metadata | local only on the two paired phones; never cloud; bounded retention; no logging |
-| Call audio | never recorded or stored (spec §03 exclusion) |
-| Command journal | local, opaque IDs, retention horizon per spec §13 |
-| Diagnostics bundle | opt-in, previewable, redacted; never auto-sent |
-| Entitlements/accounts | Phase F only |
+**Scope facts that hold for every row:**
+- **Gateway builds.** There are two flavors, `development` and `lab`, and no store flavor. The only release variant
+  is `developmentRelease`; lab release is disabled. G22 exists in the lab flavor only.
+- **Companion builds.** Every companion row except C19 and the DIAG1 lines of C18 exists **only in debug builds**. A
+  Release build shows only `DiagnosticsView` and starts no link service (`IA/SimCompanionApp.swift`,
+  `IA/Link/CompanionLinkService.swift`). No release build has run on the phones.
+- **No SIM in the gateway phone.** No SMS, call, call-log, contact or USSD data has crossed the link on a phone, and
+  SIM-CONTROL-1 is pending (TEST_RESULTS gaps). Every telephony row is therefore at most AUTOMATED_TEST_VERIFIED.
+- **No IP egress off the phones.** No app manifest declares `INTERNET` (the merged manifest was not checked), and
+  the iPhone app has no entitlements file: no push, iCloud or app groups. Data leaves the apps only in these ways:
+  - over BLE: GATT / L2CAP CoC sessions to the paired phone; advertising and the unauthenticated discovery-info
+    characteristic to any nearby scanner (G24, no personal data);
+  - optically: the pairing QR from the gateway's screen to the iPhone's camera (G3, C4);
+  - over the cellular network to the carrier, on the iPhone's command: SMS destinations and bodies, dialled numbers,
+    DTMF digits and USSD codes (G9, G11, G15; USSD is refused in every build);
+  - lab flavor only: loopback TCP (127.0.0.1) between the shell-uid audio helper and the lab app, carrying call
+    audio inside the gateway (G22);
+  - into the OS stores named in the rows: notifications, CallKit call history, pasteboard and app snapshot on the
+    iPhone; notifications, the system SMS sent box, the system call log and Recents snapshots on the gateway;
+  - into logs.
+
+**Path abbreviations:**
+- `GW` = `apps/android/app/src/main/kotlin/com/example/simcompanion/gateway`
+- `PR` = `apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol`
+- `IA` = `apps/ios/App/SimCompanion`
+- `IK` = `apps/ios/Sources`
+- `AA` = `apps/android/app`
+
+Open risks are numbered in [Open privacy risks](#open-privacy-risks): RG = gateway, RC = companion, RT = tooling.
+The rows refer to them by number.
+
+## 1. Android gateway
+
+| id | data_class | purpose | origin | storage | key_owner | transit_path | retention | backup_eligibility | access_roles | consent | deletion_method | diagnostics_risk | status / evidence | code |
+|----|-----------|---------|--------|---------|-----------|--------------|-----------|--------------------|--------------|---------|-----------------|------------------|-------------------|------|
+| G1 | Pairing trust record: the gateway's static key pair and the pinned companion public key | Authenticates LK1 Noise sessions (PAIRING with the QR PSK, then RECONNECT) and L2CAP KK handshakes; decides whether a session belongs to the stored pairing | Key pair made on the gateway when the pairing object starts without a readable record. The companion key comes from handshake message 3 and is stored only at key confirmation (PERSIST_PEER) | `no_backup/trust-v1.bin`, a TR1 record (role, flags, private key, public key, optional peer key) sealed with AES-256-GCM. Written as .tmp + rename, without fsync. Kept in credential-encrypted storage (the app is not direct-boot aware). In memory: public keys only; the private key is read for each handshake and zeroed after it (best effort) | Keystore key G2 | The private key never leaves the phone. The public key is in the QR and the handshakes | Unpair drops the peer key and keeps the gateway key pair (RG4). An unreadable record is deleted and a new key is made. Otherwise until uninstall / clear data | Excluded: `allowBackup=false`, data extraction rules exclude every domain (cloud backup and device transfer), `no_backup/`, sealing key not exportable | App uid. On debuggable builds `adb run-as` can copy the file but cannot open it | The owner taps Pair and the iPhone scans the QR; Unpair asks for confirmation | Unpair: FORGET_PEER, then CLOSE_SESSION. CLEAR_TRUST when unreadable. Uninstall. `KeystoreSealer.destroy()` is never called | Low: logs carry the pairing state and the Keystore level only | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (TrustAndPairingFlowTest, PairingKeyringTest); DEVICE_VERIFIED: no ALLOW_BACKUP flag, record location, restart, reinstall, old record refused (#113 K1–K5); restart PAIRED from the stored trust, unpair during a session (#122 R3/R8, #143). Not run: cloud backup, device transfer, StrongBox | `GW/pairing/GatewayPairing.kt`, `GW/pairing/KeystoreStorage.kt`, `PR/TrustRecord.kt`, `PR/PairingFlow.kt`, `AA/src/main/AndroidManifest.xml`, `AA/src/main/res/xml/data_extraction_rules.xml` |
+| G2 | Keystore wrapping key `sc_trust_wrap_v1` | Seals and opens G1 | Generated in AndroidKeyStore on first use (StrongBox tried first) | Android Keystore: AES-256-GCM, randomized encryption, **no user-authentication and no unlocked-device requirement**, because the gateway serves while locked (RG16) | Keystore, app uid; not exportable | None | Until uninstall / clear data | Keystore keys are never backed up | Code running as the app uid, after the first unlock | n/a | Uninstall / clear data | Low: only the security level is logged and shown | IMPLEMENTED; DEVICE_VERIFIED indirectly (#113 K5: an old sealed record does not open after a reinstall). StrongBox not run | `GW/pairing/KeystoreStorage.kt` |
+| G3 | Pairing window / QR text (gateway public key, one-time PSK, attempt id) | Authenticates the first handshake | PSK and attempt id from SecureRandom when Pair is tapped | Memory only; the QR is on screen under FLAG_SECURE | Gateway app | Optical only (screen to camera); never sent over BLE | 120 s window, single use, at most 5 failures, 15 s grace after it is consumed | n/a | Anyone who sees the screen during the window. A debug-only launch extra can lift FLAG_SECURE | Pair tap | Cancel, expiry or consumption (ERASE_ATTEMPT) | Low: the QR text is never logged, window states only | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (PairingBootstrapTest, PairingKeyringTest); DEVICE_VERIFIED (#122 R0 FLAG_SECURE blocked 3 reads, leak check 0; R2 consumed QR refused; R4 expiry). Zeroing of the PSK not verified | `GW/pairing/GatewayPairing.kt`, `GW/ui/PairingCard.kt`, `GW/MainActivity.kt` |
+| G4 | Session secrets: Noise state, transport keys, L2CAP channel keys; the 6-digit pairing confirmation code | Encrypts and authenticates every link record | A Noise handshake per session (snow through the Rust FFI); a KK handshake per L2CAP channel | Memory only; sessions are renewed after their maximum age | Both phones, per session | BLE GATT (LF1), L2CAP CoC | One session; dropped at close, renewal or process end | n/a | App process | Pairing | Session end | Low to medium: no key bytes are logged, but the confirmation code is logged at the READY of a PAIRING session and shown on the link-test tab (RG9) | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (NoiseLinkAuthenticatorTest, ChannelAuthenticatorTest, LinkDriverTest); DEVICE_VERIFIED sessions (#143) and L2CAP BULK (#161). snow's internal state is not wiped (TOB-SNOW-8, TEST_RESULTS gaps) | `PR/LinkDriver.kt` (`enterReady`), `PR/NoiseLinkAuthenticator.kt`, `GW/link/GatewayLinkSession.kt` |
+| G5 | Command authorization state: SharedPreferences `commands` | Scopes operation ids, SIM refs, event numbers and sync cursors to one pairing | Gateway SecureRandom at the first authorized session of a pairing | `shared_prefs/commands.xml`, plaintext:<br>• `cmd_epoch` = 16-byte epoch id plus the SHA-256 of the pinned companion key<br>• `cmd_simrefs_<epoch>` = subscription id ↔ 12-byte ref<br>• `cmd_event_seq_<epoch>` | None (uid + FBE) | SIM refs go to the iPhone; 4 epoch bytes are in each sync cursor; the key hash is never sent | Indefinite. `revoke()` runs only when a later authenticated session finds no pairing, so after Unpair the key hash normally stays until the next pairing. Per-epoch keys are never deleted (RG3) | Excluded (sharedpref domain) | App uid; `adb run-as` on debuggable builds | Pairing | Overwritten at the next pairing; uninstall / clear data. **Not on Unpair** | Low: an 8-hex epoch prefix in `SC-CMD` | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (CommandRouterTest epoch and cursor tests); not device-verified | `GW/command/CommandSupport.kt` (`AuthorizationEpochs`, `SimRefs`, `EventSequence`, `SyncCursor`), `GW/command/CommandHost.kt`, `GW/command/CommandRouter.kt` |
+| G6 | Gateway device and SIM status | Shows battery, SIMs and service on the iPhone; lets the user choose a SIM | SubscriptionManager, TelephonyManager, battery. ICCID, IMSI, IMEI and the line number are never read | Memory (SIM refs as in G5) | n/a | `device_status`:<br>• battery bucket, charging<br>• per SIM (≤ 4): sim_ref, SIM display name (≤ 32), operator name (≤ 64), service, roaming, signal bucket, slot, default flags<br>• roles, features | Memory | n/a | The paired iPhone; the person at the gateway | READ_PHONE_STATE, pairing | Not stored | Low: counts; `SIM_WATCH` logs the local subscription id | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (CommandRouterTest); not device-verified | `GW/telephony/device/DeviceStatus.kt`, `GW/command/WireMapping.kt` |
+| G7 | SMS read from the system provider and sent to the iPhone (pages, events, id lists) | History sync, new-SMS events, reconciliation | `content://sms` (READ_SMS): id, thread, address, body, date, type, read, sub_id. Woken by SMS_RECEIVED (PDUs not read) and a ContentObserver | The app stores no SMS: rows live in memory for one page or event. The OS provider is the store | n/a at rest; session keys in transit | Authenticated LK1 only:<br>• `sms_page` (cursor, optional window inside the query)<br>• `fetch_ids` (not windowed)<br>• `sms_event` (kind RECEIVED) for every provider row above the observer cursor (G8): live while an authorized session is active, and, when the next authorized session becomes active, the rows that arrived while none was, starting from the stored cursor (up to 200 at activation, the rest at the next provider change). This includes the first session of a new pairing, so a different iPhone gets the backlog as live events (RG18)<br>• `reconcile_result` (ids)<br>Address ≤ 64, body ≤ 4000 | None beyond the request. History depth is set by the iPhone's requests (RG12) | The app keeps no copy | Sessions of the stored pairing; READ_SMS re-checked per request | READ_SMS / RECEIVE_SMS and pairing; no per-dataset consent on the gateway | n/a. `sms_modify` is always refused (no SMS role) | Low: counts and seq only | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (ProviderReadersTest, CommandRouterTest, AndroidGatewayDataTest); not device-verified (no SIM) | `GW/telephony/sms/SmsProvider.kt`, `GW/command/CommandHost.kt` (`subscribe`), `GW/command/CommandRouter.kt` (`onNewSms`, sync), `GW/command/WireMapping.kt` |
+| G8 | SMS observer cursor (`telephony_sms_cursor` in prefs `telephony`) | Reports each new provider row once, across restarts. **It also decides which stored SMS are pushed as live events:** it is not per epoch, and it does not move while no session consumes rows, so everything above it goes out as `sms_event` at the next authorized session, of this or a new pairing (G7, RG18) | The highest provider id handed to a live session; set to the current maximum only when the observer first starts with no stored value | `shared_prefs/telephony.xml` (one long) | None | None | Indefinite; not reset on Unpair or a new pairing | Excluded | App uid | READ_SMS | Uninstall / clear data. **Not on Unpair or a new pairing** | The value itself is an id, never logged. Its effect is not low: it selects which received SMS (OTPs included) cross the link as events and become iPhone notifications (C14, RG18) | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (ProviderReadersTest: no consumer, no move; restart continues from the stored cursor) | `GW/telephony/sms/SmsProvider.kt` (`SmsObserver.start`, `poll`), `GW/command/CommandHost.kt` (`AndroidGatewayData.subscribe`) |
+| G9 | Outgoing SMS sent on the iPhone's command (destination, body, SIM) | The iPhone user sends through the gateway's SIM | `sms_send` from the paired iPhone | Memory for the call; the journal (G10) keeps an HMAC of (destination, body, subscription) and segment progress. **For a non-default SMS app, the platform writes the sent message to the system sent box** (Android documentation; not checked on a device) | G10 key; the provider has none | In over LK1; out to the carrier via `SmsManager.sendMultipartTextMessage` | Journal: 7 days after it settles (RG2). Provider copy: indefinite, outside the app's control (RG11) | Journal excluded; the provider copy is outside the app's rules | Authorized epoch only; fresh command (30 s horizon); SEND_SMS and SIM checked at execution | SEND_SMS, pairing; one user action per send | Journal pruning; none for the provider copy | Low: op ids and states | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (SmsSendExecutorTest incl. logsCarryNoNumberOrText); no SMS ever sent on a phone | `GW/telephony/sms/SmsSender.kt`, `GW/telephony/sms/AndroidSms.kt`, `GW/command/CommandRouter.kt` |
+| G10 | Operation journal `journal.tj1` and intent-fingerprint key `fingerprint.key` | Stops duplicates and replays of sensitive commands; honest unknown outcomes after a crash | One entry per journaled command (SMS send, call place / answer / reject / end / hold / unhold / DTMF, USSD) | `no_backup/telephony/journal.tj1` (TJ1 text, fsync + atomic move): peer `e:<epoch>`, kind, op id, HMAC-SHA256 fingerprint, state, times, call id, SMS segment progress. `no_backup/telephony/fingerprint.key`: **32 raw bytes, not Keystore-wrapped** (RG1) | File permissions only | None directly; operation updates are derived from it | Settled entries are dropped after 7 days or beyond 5000; unsettled entries are kept. `prune()` runs only at process start (RG2); the key is never rotated | Excluded | App uid; `adb run-as` on debuggable builds reads both files | Implied by each command | `prune()`; not cleared on Unpair; uninstall | Low in logs (ids, kinds, states) | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (JournalTest); not device-verified | `GW/telephony/TelephonyGraph.kt`, `GW/telephony/journal/OperationJournal.kt` (`prune`, `IntentFingerprinter`), `GW/telephony/calls/CallCommands.kt` (`fingerprint`) |
+| G11 | Live calls and call control (numbers, call refs, dial / answer / reject / end / hold / DTMF) | Show and control the gateway's carrier calls from the iPhone | Telecom InCallService (dialer role); commands from the iPhone | Memory: call registry snapshots, CallRefs (12 random bytes per call, ≤ 256); journal fingerprints (G10) | n/a | `call_state` / `call_snapshot` (number filtered to `[0-9+*#]`, ≤ 40); in: `call_dial`, `call_command` (one DTMF digit); out to the carrier: the dialled number and DTMF tones | In the app: process lifetime; ended calls pruned. **Telecom writes carrier calls, including those placed on the iPhone's command through `TelecomManager.placeCall`, to the system call log** (platform behaviour, not checked on a device); G13 later syncs those rows back to the iPhone. That copy is indefinite and outside the app (RG11) | n/a in the app; the system call log is outside the app's rules | Stored pairing's sessions; the person at the gateway | Dialer role, CALL_PHONE, pairing. Emergency numbers and MMI codes are refused from the remote side | Process end, prune. The app never deletes the system call-log entry | Low: 8-hex ref prefixes, states | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (CallRegistryTest, CallCommandsTest incl. logsCarryNoNumber and emergency refusal); not device-verified | `GW/telephony/calls/CallServices.kt`, `GW/telephony/calls/CallCommands.kt`, `GW/telephony/calls/AndroidCalls.kt` (`AndroidCallPlacer.placeCall`), `GW/command/WireMapping.kt` |
+| G12 | Missed calls (number, count, contact name for the gateway notification) | Missed-call notice on the iPhone and on the gateway | Telecom `SHOW_MISSED_CALLS_NOTIFICATION` extras (receiver requires MODIFY_PHONE_STATE); name from PhoneLookup | Memory; NotificationManager | n/a | `missed_call` (call_ref, number, presentation, time, sim_ref); local notification | Until the notification is tapped or cleared; memory | n/a | Anyone seeing the gateway's screen or lock screen; notification listeners (RG7) | Dialer role, READ_CONTACTS, POST_NOTIFICATIONS | Auto-cancel / delete intent | Low: count, ref prefix | IMPLEMENTED; partly AUTOMATED_TEST_VERIFIED (CallRegistryTest, CommandRouterTest); notification untested; not device-verified | `GW/telephony/calls/CallServices.kt`, `GW/telephony/calls/CallNotifications.kt`, `GW/telephony/contacts/Contacts.kt` |
+| G13 | Android call log rows | Recents and history on the iPhone | CallLog provider (READ_CALL_LOG): id, number, CACHED_NAME, date, duration, type, account | None (memory per request) | n/a | `call_log_page`: number filtered, presentation, type, time, duration, sim_ref. **CACHED_NAME is read but not sent** (RG12). Also `dataset_changed`, `reconcile_result` | n/a; the window is set by the iPhone | n/a | Stored pairing's sessions; READ_CALL_LOG re-checked | READ_CALL_LOG, pairing | Read-only | Low (counts) | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (ProviderReadersTest, CommandRouterTest); not device-verified | `GW/telephony/calllog/CallLogReader.kt`, `GW/command/WireMapping.kt` |
+| G14 | Contacts (entries with phone numbers) | Names for numbers on the iPhone | ContactsContract phone rows (READ_CONTACTS): id, display name, number, type, custom label, starred. No photos, no e-mail | None: the whole address book is read into memory per request | n/a | `contacts_page`: name ≤ 128, ≤ 16 numbers ≤ 40, label ≤ 32, starred; `reconcile_result` (ids) | n/a | n/a | Stored pairing's sessions; READ_CONTACTS re-checked | READ_CONTACTS, pairing; no separate opt-in, no account filter (RG12) | Read-only | Low (counts) | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (ProviderReadersTest, CommandRouterTest); not device-verified | `GW/telephony/contacts/Contacts.kt`, `GW/command/WireMapping.kt` |
+| G15 | USSD codes and network answers | Run USSD from the iPhone | `ussd_request`; answer from the network | Answer never stored or logged; journal keeps HMAC(code, subscription) | G10 key | `ussd_response` (≤ 512), `ussd_session_ended` | Journal entry only | Excluded | Stored pairing's sessions | **Separate USSD consent (spec §16): `ussdConsent` is a volatile false with no consent screen**, so every request is refused CONSENT_REQUIRED and the feature is not advertised | Journal pruning | Low | IMPLEMENTED but disabled in every build; AUTOMATED_TEST_VERIFIED with consent forced (UssdExecutorTest, CommandRouterTest) | `GW/telephony/TelephonyGraph.kt`, `GW/telephony/ussd/Ussd.kt` |
+| G16 | Own block list | Reject blocked callers before ringing | `BlockList.setBlocked()`, **which nothing calls** (no UI, no wire command); screening also reads the system BlockedNumbers provider | If written: raw numbers as a StringSet in `shared_prefs/telephony.xml` (`telephony_blocked`), plaintext | None | None | Indefinite if written | Excluded | App uid | n/a | `setBlocked(n, false)`; uninstall | Low | IMPLEMENTED but dormant; AUTOMATED_TEST_VERIFIED (PoliciesTest) | `GW/telephony/calls/Blocking.kt` |
+| G17 | Gateway notifications (call, missed call, foreground service) | Call UI, missed-call notice, visible sign that the link service runs | Calls (`telephony_calls`, high importance): title / CallStyle person = raw number or "Unknown caller", full-screen intent while ringing. Missed: name or number, or a count. Service (`link_test`): "SIM Companion link test running / Development Bluetooth test, not authenticated." | System NotificationManager | n/a | Local; readable by notification-listener apps | Until cancelled | n/a | Anyone viewing the screen or lock screen | POST_NOTIFICATIONS, USE_FULL_SCREEN_INTENT | cancel on call end, auto-cancel, service stop | Low | IMPLEMENTED; foreground notification DEVICE_VERIFIED (#70; #163 S1/S2 isForeground=true); call and missed-call notifications neither host-tested nor device-verified. No lock-screen redaction (RG7); "not authenticated" text is wrong for the paired session (RG8) | `GW/telephony/calls/CallNotifications.kt`, `GW/link/LinkTestService.kt`, `AA/src/main/res/values/strings.xml` |
+| G18 | Data on the gateway's own screens, and the Recents snapshots the OS keeps of them | Dial pad and in-call screen (dialer role); diagnostics; pairing | Dialer: typed number, SIM names. In-call: caller numbers over the lock screen. Link-test tab: the last 60 `SCLinkTest` lines (incl. the confirmation code). Pairing card: state, Keystore level, QR | Memory (Compose state). **The OS keeps a Recents snapshot** of MainActivity (for example the link-test tab with the confirmation code) and of DialerActivity (the typed number). Only InCallActivity is `excludeFromRecents`, and FLAG_SECURE, which also blanks the snapshot, is set only while the QR is composed (platform behaviour, not checked on a device) | OS (snapshot) | None | In the app: process lifetime. Snapshot: until the OS replaces or drops it | n/a | The person holding the gateway; Recents viewers | n/a | Process end; nothing in the app removes a snapshot (RG19) | Low | IMPLEMENTED; diagnostics screen observed on the device (#38); dialer / in-call not device-verified with a live call; no snapshot protection outside the QR window (RG19) | `GW/telephony/ui/DialerActivity.kt`, `GW/telephony/ui/InCallActivity.kt`, `GW/ui/LinkTestScreen.kt`, `GW/ui/PairingCard.kt` (FLAG_SECURE), `GW/link/LinkTestController.kt`, `AA/src/main/AndroidManifest.xml` |
+| G19 | Structured logs `SC-TEL`, `SC-CMD` | Diagnose commands and telephony | `TelephonyLog` / `CommandLog`: enum event plus `LogField` (private constructor; only id / num / flag / enum factories): op ids, call UUIDs, 8-hex prefixes, counts, flags, enums, local subscription id | Logcat ring buffer (system), bugreports | n/a | `adb logcat -s SC-CMD SC-TEL` to the Mac in the SIM-control scripts (T1) | Ring rotation; Mac files (T1) | n/a | adb, bugreport, privileged READ_LOGS | Developer action | Rotation / `logcat -c` | Low by API design; `LogField.id` accepts any string ≤ 64 (RG14) | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (CommandRouterTest.noNumberTextOrDigitReachesTheLogs, SmsSendExecutorTest, CallCommandsTest, CallRegistryTest); no recorded run captured them (SIM-CONTROL-0 used synthetic logs, #168) | `GW/telephony/common/TelephonyLog.kt`, `GW/command/CommandSupport.kt`, `scripts/mac/sim-control-run.sh`, `scripts/mac/sim-control-preflight.sh` |
+| G20 | Free-text logs `SCLinkTest`, `SC.media` (media pump), `sim-lab` (lab bridge) | Device-run diagnostics of link, pairing, L2CAP, boot start, synthetic events | `LinkTestController.log()` and the link, pairing and media classes. Content:<br>• link states, capability summaries, pairing and window states, Keystore level<br>• **pairing confirmation code**, handshake failure reasons, PSMs and offer prefixes<br>• boot decisions, SYNTH lines, exception class names<br>Some exception messages are logged verbatim. No BLE address or name | Logcat; 60 lines on the link-test tab | n/a | `capture-lt1.sh` takes only `SCLinkTest:I` to the Mac (T1); sanitized excerpts in `evidence/` (T3). `SC.media` and `sim-lab` lines stay in logcat: no script captures them | Ring rotation; Mac files and git (`SCLinkTest` only) | n/a | adb, bugreport, READ_LOGS; viewers of the tab | Developer action | Rotation; Mac files by hand | Low to medium: free text without a type-level allowlist; `Log.i` stays in release builds (RG13) | IMPLEMENTED; `SCLinkTest` captured in every recorded device run; #122 leak check 0; #162 and #184 import scans found nothing personal. GatewayMediaPumpTest checks only that a stats line is emitted and that the pump's `SC.media` lines hold no 8-byte run of a record's audio payload in hex (`logLinesCarryNoPayloadOrSamples`). No host test checks `SCLinkTest` lines (including CallMediaController's `LK1 media:` lines) or `sim-lab` lines for numbers, texts or names | `GW/link/LinkTestController.kt`, `GW/link/L2capChannelListener.kt`, `GW/media/GatewayMediaPump.kt`, `GW/media/CallMediaController.kt`, `AA/src/lab/java/.../lab/HelperBridge.kt`, `scripts/mac/capture-lt1.sh` |
+| G21 | Debug-only launch extras: Noise fixture keys, synthetic events, unauthenticated LK1 opt-in, L2CAP probe, pairing / screenshot extras | Unattended device runs from the Mac | MainActivity extras; synthetic keys made for one run | Memory; fixture extras removed after reading, never logged | Mac run script | `adb am start`; synthetic events carry seq and session ms only, never SMS or calls | Process lifetime | n/a | Whoever can start the exported MainActivity with extras | Developer action | Process end; Pair drops fixture keys | Low | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (SyntheticEventSenderTest, L2capBulkProbePlanTest); synthetic events used on devices (#173, #183). Unauthenticated opt-in, L2CAP probe and pairing extras check `BuildConfig.DEBUG`; **fixture keys and the `sc_link_test` auto-start check only `LINK_TEST_ENABLED`, true in both flavors** (RG6) | `GW/MainActivity.kt`, `GW/link/NoiseFixture.kt`, `GW/link/SyntheticEventSender.kt`, `AA/build.gradle.kts` |
+| G22 | LAB-001 call audio (lab flavor only): remote party downlink capture, uplink injection, MEDIA frames; helper port and token | Investigate call-audio bridging (WS-G, ADR-0006 R9) | Shell-uid helper started from the tester's computer; lab app connects over 127.0.0.1 (one-shot token, peer-uid check); one MEDIA offer per ACTIVE call on the stored pairing's session | Memory only (jitter buffers); the helper writes no audio to file or log | L2CAP KK channel keys | Helper → loopback TCP → lab app → L2CAP MEDIA → iPhone. The development flavor has no port, so it never offers MEDIA | None (real time) | n/a | Lab flavor only: debug-only, release disabled, `scripts/check-lab-isolation.sh` | LAB-001 procedure (consenting participants); no in-app prompt for the remote party (RG17) | Pump stop at call or session end | Low: counts and reasons | IMPLEMENTED (lab); AUTOMATED_TEST_VERIFIED (GatewayMediaPumpTest, CallMediaControllerTest, LabMediaPortTest); not device-verified (LAB-001 H2–H4 need a live consenting call) | `GW/media/CallMediaController.kt`, `AA/src/development/.../media/FlavorCallAudioPorts.kt`, `AA/src/lab/.../media/FlavorCallAudioPorts.kt`, `apps/android/labhelper/.../CallAudio.kt` |
+| G23 | Foreground service `LinkTestService` and `BootReceiver` | Keep the LK1 session (SMS events, calls, commands) alive off screen and restart it after a reboot | Service in development and lab manifests; BootReceiver in development only (not exported, not direct-boot aware) | None of its own; BootReceiver reads only **whether `trust-v1.bin` exists** and the Bluetooth grants | n/a | Starts SESSION mode with the stored keyring | START_NOT_STICKY; until Stop or process death | n/a | System (BOOT_COMPLETED), the user | Ongoing notification; Bluetooth permissions; pairing | Stop; uninstall | Low: decision lines in `SCLinkTest` | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (BootReceiverTest, `decide()` only); DEVICE_VERIFIED: service keeps the link off screen (#70; #163 S1/S2); BootReceiver started the session after the owner's first unlock (#173 B10). "Pairing stored" = "file exists" (RG5) | `GW/link/BootReceiver.kt`, `GW/link/LinkTestService.kt`, `GW/pairing/GatewayPairing.kt` (`hasStoredTrust`), `AA/src/development/AndroidManifest.xml` |
+| G24 | BLE advertising, discovery-info characteristic, Hello, capability reports | Let the iPhone find the gateway and negotiate | App constants, platform facts | None | n/a | Advertising: the fixed service UUID only (no name, no TX power). Discovery info (unauthenticated): `{lt, lf, pv, role: gateway, auth: none}`. In session: Hello with app version, capability states and tokens | While the service runs | n/a | Any nearby scanner (advertising, discovery info); the session peer | Bluetooth permissions; starting the service | Stop the service | Low | IMPLEMENTED; DEVICE_VERIFIED discovery and negotiation (#143, #161, #173) | `GW/link/GattServerTransport.kt`, `GW/link/LinkTestController.kt` (`discoveryInfo`), `GW/link/LocalCapabilityReports.kt` |
+| G25 | Platform facts and capability assessments | Honest capability state on screen and in Capabilities | SDK level, feature flags, adapter state, role and permission grants; no identifiers | Memory | n/a | Inside Capabilities (states, tokens) | Screen / one negotiation | n/a | Gateway user; the paired iPhone | Implicit (no prompts) | Process end | Low | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (AndroidCapabilityEvaluatorTest); observed on the device (#38) | `GW/PlatformFactsCollector.kt`, `GW/ui/DiagnosticsScreen.kt` |
+
+**Gateway storage inventory.**
+- **Files:**
+  - `no_backup/trust-v1.bin` (sealed, G1), plus a transient `.tmp`
+  - `no_backup/telephony/journal.tj1` (G10), plus a transient `.tmp`
+  - `no_backup/telephony/fingerprint.key` (G10, unwrapped)
+- **Prefs:** `shared_prefs/commands.xml` (G5) and `shared_prefs/telephony.xml` (G8, plus G16 if it is ever written).
+- **Elsewhere:** no databases, no cache files, no external storage. One Keystore alias (G2).
+- **What is sealed:** only G1 is sealed by the Keystore. Everything else relies on the app uid and file-based
+  encryption. On debuggable builds `adb run-as` can read every unsealed file (#113 K1 shows DEBUGGABLE).
+- **Uninstall / clear data** removes everything. **In-app Unpair removes only the peer key from G1** (RG3, RG4).
+
+## 2. iPhone companion
+
+| id | data_class | purpose | origin | storage | key_owner | transit_path | retention | backup_eligibility | access_roles | consent | deletion_method | diagnostics_risk | status / evidence | code |
+|----|-----------|---------|--------|---------|-----------|--------------|-----------|--------------------|--------------|---------|-----------------|------------------|-------------------|------|
+| C1 | Pairing trust record: the iPhone's own static key pair and the pinned gateway public key | Authenticates LK1 (XKpsk3 at pairing, KK at reconnect, KK per L2CAP channel) to the one paired gateway | Key pair made on the iPhone when no readable record exists; the peer key comes from the scanned QR and is stored only at key confirmation | One Keychain generic-password item (`com.example.simcompanion.companion.trust` / `trust-v1`), TR1 record. `kSecAttrGeneric` holds the install id (C2). `AfterFirstUnlockThisDeviceOnly`, not synchronizable. Memory: public keys only; the private key is read per handshake and zeroed after it | iPhone Keychain, default access group | Never leaves the phone | Unpair drops the peer key and **keeps the own key pair** (PAIRING.md §8). REPAIR_REQUIRED deletes the item. The install check deletes an item not bound to this install. After an uninstall iOS may keep the item until a later install's check deletes it (RC15) | ThisDeviceOnly: not in iCloud Keychain, not moved to another phone. An encrypted backup restored to the same phone is caught by the install binding (C2 is not restored) | App process after first unlock | Scanning the gateway's QR | Unpair (confirmation dialog) runs FORGET_PEER. CLEAR_TRUST when unreadable. Install check. Delete + reinstall. No user action deletes the own key pair | Low: states and OSStatus only | IMPLEMENTED (debug); AUTOMATED_TEST_VERIFIED (TrustAndPairingFlowTests, InstallBindingTests); DEVICE_VERIFIED: RECONNECT from the stored trust after a restart (#143 P2), a left-behind item deleted by the app's install check (#121 J0), kept across app updates (#166, #173, #183). Not run: backup, same-phone restore, device transfer | `IA/Link/CompanionPairing.swift`, `IA/Link/SecureNoise.swift`, `IK/SimCompanionProtocol/TrustRecord.swift`, `packages/protocol/PAIRING.md` |
+| C2 | Install id (16 random bytes) | Ties C1 to this install, so trust is never reused across a reinstall, a restore or another phone (DECISIONS D15) | SecRandomCopyBytes | `Application Support/sc-install-id-v1`: atomic write, `completeFileProtectionUntilFirstUserAuthentication`; `isExcludedFromBackup` set after the write, and the file is deleted if that fails | n/a (not secret) | None | Until the app container is removed; updates and offloading keep it | Excluded (set by the code, RC16) | App process | None needed | Delete the app | Low: decisions only, never the id | IMPLEMENTED (debug); AUTOMATED_TEST_VERIFIED (InstallBinding.decide); DEVICE_VERIFIED new id and unbound item deleted (#121 J0/J4); backup exclusion not verified | `IA/Link/CompanionPairing.swift`, `IK/SimCompanionProtocol/InstallBinding.swift` |
+| C3 | UserDefaults: `callsInPhoneRecents`; legacy `sc_trust_install_marker_v1` | The "Show calls in the Phone app" switch (default **on**); the old marker is removed at every install check | User toggle | Standard UserDefaults | n/a | None | Until the app is deleted | Backed up (a Bool only) | App process | User setting | Toggle; delete the app | None | IMPLEMENTED (debug); untested | `IA/Calls/CallController.swift`, `IA/Link/CompanionPairing.swift` |
+| C4 | Pairing QR payload (attempt id, gateway public key, 32-byte PSK) and camera frames | Bootstrap the first handshake | Gateway screen read by AVCaptureMetadataOutput (QR only); in debug runs the same text as `-sc_pairing_scan` | Memory; the PSK is zeroed on cancel, expiry, confirmation and after each handshake object is made. The scanned `String` cannot be zeroed. Frames never saved; the scanner stops after the first PB1 text | Gateway | Optical; the PSK is used inside Noise only | Pairing window (120 s) | n/a | App process | Camera prompt when the scanner opens | Automatic | Low: rejection reasons only | IMPLEMENTED (debug); AUTOMATED_TEST_VERIFIED (PairingBootstrapTests); camera scans by a person (#121, #143); QR-only runs with leak check 0 (#122) | `IA/Link/PairingScannerView.swift`, `IA/Link/CompanionPairing.swift`, `IK/SimCompanionProtocol/PairingBootstrap.swift` |
+| C5 | Debug launch arguments: fixture Noise keys, PB1 text, debug switches | Unattended device runs | `devicectl … process launch -- -key value` from the Mac (keys made per run) | UserDefaults argument domain (volatile); fixture keyrings in memory | Mac run script | USB launch | Process lifetime | n/a | Mac operator | Owner-run procedure | Process end | Low: never key bytes | IMPLEMENTED (debug paths); used in device runs (#105). `NoiseFixture.read` and its call in `start()` are not inside `#if DEBUG` (RC10). Commands are never routed on fixture sessions | `IA/Link/SecureNoise.swift` (`NoiseFixture`), `IA/Link/LinkSessionModel.swift`, `scripts/mac/lk1-noise-run.sh` |
+| C6 | Session secrets and the pairing check code | As G4 | As G4 | Memory; renewal after the maximum session age | Per session | BLE GATT, L2CAP CoC; restored CoreBluetooth connections are dropped and a fresh handshake runs | One session | n/a | App process | Pairing | Session end | Low: the 6-digit check code is logged `.public` and shown in the debug log (RG9) | IMPLEMENTED (debug); DEVICE_VERIFIED sessions (#105, #143), L2CAP BULK (#161) | `IK/SimCompanionProtocol/LinkDriver.swift` (`enterReady`), `IK/SimCompanionProtocol/NoiseLinkAuthenticator.swift`, `IA/Link/SharedCentral.swift` |
+| C7 | **SMS notice mark** (WS-I §8.6): gateway SMS row ids and timestamps; no content | After a reconnect or relaunch, notify an SMS whose `sms_event` was lost once, without notifying history (MESSAGES.md §5.3) | Derived from `sms_page` / `sms_event` of the authenticated session | **One file `sc-sms-notice-mark-v1` in Application Support**, JSON:<br>• a version<br>• the highest gateway SMS row id the sync delivered<br>• the iPhone's clock when the pairing's first full sync began<br>• up to 256 gateway row ids notified from their event, each with its gateway timestamp<br>No number, text or name. Atomic write, file protection complete until first user authentication, `isExcludedFromBackup` set after every write (file deleted if that fails) | n/a | None | Deleted on the iPhone's Unpair, at a new pairing (committed at key confirmation), on the SMS sync's `CURSOR_INVALID`, when the mark becomes empty, and by delete + reinstall. Updates and offloading keep it. Not deleted when only the gateway unpairs (RC14) | Excluded (RC16) | App process after first unlock (also a background relaunch while locked) | Implied by pairing | `ConversationStore.clear()` → `forgetMark()` → `SmsNoticeMarkFile.clear()`; delete the app | Low: never logged; only `PHONE sms sync notices=N` | IMPLEMENTED (debug); AUTOMATED_TEST_VERIFIED for content, save, clear, damaged file, relaunch (SmsNoticeMarkFileTests); no test asserts protection or backup exclusion; never device-run | `IK/SimCompanionPhone/SmsNoticeMark.swift`, `IK/SimCompanionPhone/ConversationStore.swift` (`forgetMark`, `clear`), `IA/Link/LinkSessionModel.swift` |
+| C8 | The Android phone's SMS held on the iPhone; this iPhone's sends not yet listed; parsed rich text | Conversations, threads, delivery state, search, reply | `sms_page` / `sms_event`; text the user typed | **Memory only** (WS-I §2.7):<br>• `ConversationStore.messages` (≤ 5 000, oldest dropped)<br>• `outgoing` (no cap; removed when the gateway lists the message)<br>• `RichTextCache` (emptied above 3 000)<br>• **`CommandClient.recentMessages` (≤ 20)**<br>• compose drafts | n/a | Gateway → iPhone over the authenticated session; sends iPhone → gateway | Process lifetime. Store and cache: also cleared on Unpair and at a new pairing. `recentMessages`: process lifetime only (RC3) | n/a | Device user with the app open | Pairing; one tap per send | Unpair (partly), process end | Low: never logged | IMPLEMENTED (debug); AUTOMATED_TEST_VERIFIED (ConversationStoreTests, RecoveredNoticeTests, CommandClientTests); not device-run (no SIM) | `IK/SimCompanionPhone/ConversationStore.swift`, `IA/Calls/PhoneCenter.swift` (`clear`), `IA/Messages/RichText.swift`, `IK/SimCompanionCommands/CommandClient.swift` |
+| C9 | Calls on the iPhone: call-log rows, missed calls, live call states, the number being dialled | Recents, missed-call notices, in-call screen, CallKit plan | `call_log_page`, `missed_call`, `call_state` / `call_snapshot`; keypad input | **Memory only:**<br>• `ConversationStore`: callLog ≤ 500, missedCalls ≤ 50, noticed refs ≤ 256<br>• `CommandClient`: calls (cleared at session end), **missedCalls ≤ 20**<br>• CallKitPlanner state<br>• `PhoneCenter.dialingNumber` | n/a | Gateway ↔ iPhone over the session | Process lifetime; the store is cleared on Unpair; `CommandClient.missedCalls` is not (RC3) | n/a (see C16 for Recents) | Device user | Pairing | Unpair (partly); process end | Low: 4-byte ref prefixes, states | IMPLEMENTED (debug); AUTOMATED_TEST_VERIFIED (CallKitPlannerTests, ConversationStoreTests, CommandClientTests); not device-run | `IK/SimCompanionPhone/ConversationStore.swift`, `IK/SimCompanionCommands/CommandClient.swift`, `IK/SimCompanionPhone/CallKitPlanner.swift`, `IA/Calls/PhoneCenter.swift` |
+| C10 | The Android phone's contacts held on the iPhone | Contacts page; names for notifications and CallKit | `contacts_page` (synced with SMS and the call log) | Memory only: `ConversationStore.contacts` (≤ 5 000) and its name index | n/a | Gateway → iPhone; **names then go to Notification Center (C14) and CallKit / Recents (C16)** | Process lifetime or Unpair | n/a in the app; OS copies in C14 / C16 | Device user | Pairing | Unpair; process end | Low: never logged | IMPLEMENTED (debug); AUTOMATED_TEST_VERIFIED (store tests); not device-run | `IK/SimCompanionPhone/ConversationStore.swift`, `IA/Calls/PhoneCenter.swift`, `IA/Calls/PhoneView.swift` |
+| C11 | Command client model: operation intents (SMS destination and body, dialled number, DTMF digits, USSD code), USSD answers, device status (SIM labels, operator names) | Track each user-started operation; know what the gateway serves | User actions; `operation_update`, `ussd_response`, `device_status` | Memory only:<br>• `CommandClient.operations` / `order` (no cap)<br>• `MemoryOperationStore.saved` (no cap; the app passes no persistent store)<br>• debug builds: every command envelope again in `bodies` (no cap)<br>• `deviceStatus` | n/a | iPhone → gateway (`sms_send`, `call_dial`, `call_command`, `ussd_request`); answers back | **Whole process; not cleared by session end, Unpair or a new pairing** (RC3) | n/a | App process; the debug command screen shows kinds and states | One tap per action | Process end | Low: `CMD` lines carry id prefixes, kinds, phases, counts; host-tested free of numbers, texts, digits | IMPLEMENTED (debug); AUTOMATED_TEST_VERIFIED (CommandClientTests incl. logLinesCarryNoNumberTextOrDigit); device: only `device_status` with sims=0 observed (#183) | `IK/SimCompanionCommands/CommandClient.swift`, `IK/SimCompanionProtocol/CatalogueValidator.swift` (`OperationIntent`), `IA/Link/LinkSessionModel.swift` |
+| C12 | USSD conversation (codes, answers) | USSD sheet | Typed code; `ussd_response` | Memory: `PhoneCenter.ussdLines` (no cap), plus the copy in C11 | n/a | Over the session | Process lifetime or Unpair; the C11 copy lasts until the process ends | n/a | Device user | One tap per code; the sheet warns that a code may buy or change something | Unpair; process end | Low: never logged | IMPLEMENTED (debug); client AUTOMATED_TEST_VERIFIED; not device-run; disabled on the gateway (G15) | `IA/Calls/PhoneCenter.swift`, `IA/Calls/UssdSheet.swift` |
+| C13 | Link payloads in transit (both directions) | Remote use of the gateway's SIM | iPhone → gateway: Hello (app version, no device ids), Capabilities, pings, the commands of C11, `sync_request` (cursor, page size, window from the iPhone clock, fetch ids), `status_request`, L2CAP bind / release, MEDIA uplink. Gateway → iPhone: G6, G7, G11–G14 | Not stored in transit | Noise keys of the paired phones | GATT LF1 records sealed by Noise; L2CAP channels with their own KK. Catalogue commands and phone data only on the stored pairing's authenticated session, never on fixture or unauthenticated sessions. No server | n/a | n/a | The two paired apps | Pairing; taps | n/a | Low: bodies never logged | IMPLEMENTED (debug); authenticated LK1 DEVICE_VERIFIED (#105, #143, #173, #183), L2CAP BULK (#161); catalogue payloads AUTOMATED_TEST_VERIFIED only | `IA/Link/LinkSessionModel.swift`, `packages/protocol/proto/simcompanion/v1/envelope.proto` |
+| C14 | Local notifications for received SMS and missed calls | Tell the user about a new SMS (event, or recovered by sync) or a missed call | `PhoneNotice` from `ConversationStore` (authenticated paired session only). **An `sms_event` notice has no age floor and no count cap:** one notification for every received, unread inbox row that is new to the store, so a gateway backlog after a long absence or a new pairing gives one notification per message (G7, RG18). The time floor and the cap of 3 (`maxRecoveredNotices`, then one summary) apply only to messages recovered by sync | iOS Notification Center. Content:<br>• **title**: the Android contact's name, else the formatted number, else "Unknown sender" / withheld / unknown; "New messages" for the summary<br>• **body**: the SMS text without markers, first 160 characters (OTPs included); or "Other new messages: N"; or "Missed call"<br>• ids `sms-<gateway id>`, `sms-more-<id>`, `missed-<call_ref prefix>`<br>Also shown as a banner in front | OS | Local only (no push) | **Until the user clears them; the app never removes delivered notifications, not even on Unpair** (RC2) | OS-managed | Anyone who sees the screen or lock screen, per the user's Show Previews setting | Authorization (alert, sound, badge) asked when the phone, messages or USSD screen opens, never at launch | The user clears them | Low: `NOTIFY posted kind=… ok=…` | IMPLEMENTED (debug); notice decisions AUTOMATED_TEST_VERIFIED (ConversationStoreTests, RecoveredNoticeTests); `LocalNotifier` untested; never device-run with an SMS or missed call | `IA/Messages/LocalNotifier.swift`, `IA/Calls/PhoneCenter.swift`, `IK/SimCompanionPhone/ConversationStore.swift` |
+| C15 | Synthetic test-event notifications (debug) | Background / lock-screen runs | `synthetic_event` (seq, gateway ms) | Notification Center: "Test event N", "Debug link test (not a message or a call)" | OS | Over the session | Until cleared | OS-managed | Device user | Authorization via the debug button only | The user clears them | None | IMPLEMENTED (debug); observed on devices (#173, #183) | `IA/Link/SyntheticEventNotifier.swift` |
+| C16 | CallKit call data, including the Phone app's Recents | System call UI, in-call controls, calls in the Phone app | Number (empty unless presentation ALLOWED), caller name (contact name or formatted number, plus the SIM label when there are several SIMs), times, end reason; DTMF via CallKit | CallKit during the call. **`includesCallsInRecents` defaults to true** (C3), so iOS writes each call with its caller name into the system call history. `startOutgoing` also puts the name in `contactIdentifier` | OS | App → CallKit (local). OS call history may sync to the user's other Apple devices (OS behaviour, not verified) | Recents: until the user deletes them; the switch affects only future calls | OS call history is in device backups (OS behaviour) | Device user; OS; the user's other devices if sync is on | No prompt; switch on by default | Delete in the Phone app or turn the switch off. **Unpair and app deletion do not remove entries** (RC1) | Low: `CALLKIT` lines carry states and reasons | IMPLEMENTED (debug); CallKitPlanner AUTOMATED_TEST_VERIFIED; `CallController` untested; never device-run | `IA/Calls/CallController.swift`, `IA/Calls/PhoneCenter.swift` (`callerName`) |
+| C17 | Call audio (microphone uplink, downlink playback) | Carry call audio between the phones (WS-A / WS-G) | Microphone through voice processing, 16 kHz mono Opus; MF1 downlink records | Memory only (converter, jitter and playout buffers; ≤ 25 uplink records in flight); nothing written to a file | L2CAP MEDIA KK keys | L2CAP MEDIA channel next to the authenticated session; offers accepted only while a CallKit call is up | Real time | n/a | App process during a call | Microphone prompt at the first call audio | Engine stop at call end | Low: counts, states, route port types; `MEDIA1` errors use `String(describing:)` | IMPLEMENTED (debug); AUTOMATED_TEST_VERIFIED only (#148, #155: nothing DEVICE_VERIFIED; G2-MEDIA open); the development gateway has no audio port (G22) | `IA/Audio/MediaCallAudio.swift`, `IA/Audio/CallAudioEngine.swift`, `IA/Audio/CallAudioSession.swift` |
+| C18 | App log lines (os_log) and the on-screen development log | Device-run evidence (LK1, DIAG1, LT1) and debugging (MEDIA1) | LK1 lines:<br>• link states, BLE phases with RSSI and CoreBluetooth error text, Noise mode<br>• install-check and pairing states, **the check code**, capability states<br>• L2CAP ids, `CMD`, `PHONE`, `NOTIFY`, `CALLKIT`, `MEDIA`, `SYNTH` lines<br>• 24 characters of an unhandled envelope body's description<br>DIAG1: OS version, Bluetooth states. LT1: link-test results and the gateway's discovery-info text | Logger subsystem `com.example.simcompanion.companion`. **Every interpolation is `privacy: .public`**, at Notice level, except the `MEDIA1` engine start and restart failures, which are logged at Error level. Kept by iOS for an OS-managed period and included in sysdiagnose. The last 120 lines are also shown on the debug session screen | n/a | USB log relay to the Mac during runs (T1) | OS-managed; Mac copies (T1) | n/a (system log) | Anyone with the unlocked phone and a trusted Mac; the run operator | Development builds; owner-run procedures | OS rotation | Medium by construction (all public), low by current content (RC9) | IMPLEMENTED. `CMD` content AUTOMATED_TEST_VERIFIED. LK1, DIAG1, LT1, `CMD status` and `PHONE session` lines seen in device captures (#77, #83, #183). `NOTIFY`, `CALLKIT` and `MEDIA` lines never produced on a phone | `IA/Link/LinkSessionModel.swift` (`note`, `envelope`), `IK/SimCompanionProtocol/LinkDriver.swift`, `IA/Audio/CallAudioEngine.swift`, `IA/DiagnosticsLog.swift`, `IA/Link/LinkTestModel.swift` |
+| C19 | Platform facts and capability assessments (release and debug) | Diagnostics screen; Capabilities sent to the gateway | OS version, `CBManager.authorization` (class property, no prompt), simulator flag | Memory; DIAG1 lines at activation, appear and refresh | n/a | Capabilities in NV1 (debug builds) | Screen lifetime; OS log | n/a | Device user; gateway | Opening the app | n/a | Low: no identifiers | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (IOSCapabilityEvaluatorTests); DEVICE_VERIFIED for the diagnostics build (#77, #83) | `IA/PlatformFactsProvider.swift`, `IA/DiagnosticsLog.swift`, `IA/DiagnosticsView.swift` |
+| C20 | Pasteboard copies (SMS text, codes, links, numbers) and paste into the keypad | Copy / copy code / copy link; copy a number; paste to dial | User taps | `UIPasteboard.general`, with no `localOnly` and no expiration | OS | Universal Clipboard may carry it to the user's other Apple devices (OS behaviour) | Until replaced | n/a | Apps that paste (with the iOS paste prompt); the user's nearby devices | An explicit tap | Overwritten by a later copy (RC5) | None | IMPLEMENTED (debug); untested; not device-run | `IA/Messages/MessagesView.swift`, `IA/Calls/PhoneView.swift` |
+| C21 | Screen content kept by iOS (app-switcher snapshot) | None (OS side effect) | Whatever the messages, phone or call screen shows when the app leaves the foreground | OS snapshot (OS-managed, not verified) | OS | None | Until the OS replaces it | OS-managed | App-switcher users; OS | None | None by the app (RC6) | n/a | No mitigation implemented: no privacy cover, no capture handling; the idle timer is off while a session runs | `IA/SimCompanionApp.swift`, `IA/Link/LinkSessionModel.swift` (`isIdleTimerDisabled`) |
+| C22 | Bluetooth identifiers and CoreBluetooth restoration state | Find and reconnect to the gateway; background relaunch (ADR-0009) | Service-UUID scan, peripheral identifiers, RSSI | OS restoration state (restore id `com.example.simcompanion.companion.central`); in memory, an owner map by peripheral id | OS | BLE (the iPhone scans, does not advertise) | OS-managed / process | n/a | App process; OS | Bluetooth permission; the manager is created at launch only if already authorized | OS | Low: no identifiers or names logged | IMPLEMENTED (debug); device runs (#173, #183) | `IA/Link/SharedCentral.swift`, `IA/Link/BLECentralTransport.swift` |
+
+**iPhone storage inventory (debug builds):**
+- the Keychain item (C1);
+- two files in Application Support, both excluded from backups: `sc-install-id-v1` (C2) and
+  `sc-sms-notice-mark-v1` (C7);
+- one UserDefaults Bool (C3).
+
+Everything else the app holds is memory only, as WS-I §2.7 proposed. Unlike that text, the code leaves copies in OS
+stores that outlive Unpair: Notification Center (C14), CallKit Recents (C16), the pasteboard (C20) and the app
+snapshot (C21).
+
+**Project configuration** (`apps/ios/project.yml`):
+- `UIBackgroundModes` is exactly `[audio, bluetooth-central]`, enforced by `scripts/build-ios.sh`.
+- Usage strings: Bluetooth, camera (scanner only) and microphone (first call audio). No contacts, photos, location or
+  push.
+- No `PrivacyInfo.xcprivacy` (RC12).
+
+## 3. Tooling, CI and evidence
+
+| id | data_class | purpose | origin | storage | key_owner | transit_path | retention | backup_eligibility | access_roles | consent | deletion_method | diagnostics_risk | status / evidence | code |
+|----|-----------|---------|--------|---------|-----------|--------------|-----------|--------------------|--------------|---------|-----------------|------------------|-------------------|------|
+| T1 | Raw log captures on the Mac | Device-run evidence | iPhone: `idevicesyslog` into awk. Only SimCompanion lines at Notice level that start with `LT1 `, `LK1 ` or `DIAG1 ` are written, so `CMD`, `PHONE`, `NOTIFY` and `CALLKIT` are kept but `MEDIA1` is not. Gateway: `SCLinkTest:I` only (never `SC.media` or `sim-lab`); SIM-CONTROL adds `SC-CMD`, `SC-TEL` and an action log. #159 also read the gateway's Bluetooth stack lines at a link drop by hand, with peer addresses replaced | `~/simist-work/logs` on the Mac (outside the repo) | Mac user | USB | **Indefinite: no script cleans up** (RT3) | Whatever backs up the Mac | Mac user / operator | Owner-run; SIM-CONTROL-1 needs the participant's written consent | Manual | Depends entirely on the apps' log discipline; no capture-time scrubber. The report scans are partial (RT6) | IMPLEMENTED; used in every device run (#158–#184) | `scripts/mac/capture-lt1.sh`, `scripts/mac/sim-control-run.sh`, `scripts/mac/sim-control-report.py` |
+| T2 | Secrets and identifiers handled by run scripts | Drive pairing, Noise, SIM-control and LAB-001 runs | `adb screencap` of the QR, decoded by `qr-decode.swift`; `openssl rand` fixture keys; `SC_TEST_LINE`; `adb getprop` | Screenshots deleted after decoding. QR text and keys in shell variables, passed as `devicectl` launch arguments to the iPhone and as `adb shell am start --es` extras to the gateway: `lk1-noise-run.sh` passes the gateway's fixture static private key and the PSK (`sc_noise_static`, `sc_noise_psk`); `lk1-pair-run.sh` also its public key and the attempt id. `lab-helper-start.sh` puts the lab helper's one-shot token on the helper's command line and prints it with the port. `sim-control-run.sh` logs **an unsalted 8-hex SHA-256 prefix of the consenting number** (RT1). `lab-001-run.sh` writes **the adb serial and build fingerprint** to `evidence/lab-001/<stamp>/` inside the repo by default (RT2) | Mac operator | USB launch arguments and adb intent extras | Shell lifetime; Mac logs indefinitely; lab-001 logs in the working tree | Mac backups | Mac user; anyone who receives a committed lab-001 log | Owner; participant consent for SIM-CONTROL-1 | Manual | Leak checks count QR text in the capture and action logs (must be 0), but not in the Mac process list (RT4) | IMPLEMENTED; QR-only runs leak check 0 (#122); SIM-CONTROL-1 and LAB-001 H2–H5 not run | `scripts/mac/lk1-qronly-run.sh`, `scripts/mac/lk1-noise-run.sh` (`gw_start`), `scripts/mac/lk1-pair-run.sh`, `scripts/mac/lab-helper-start.sh`, `scripts/mac/sim-control-run.sh` (`line_hash`), `scripts/mac/lab-001-run.sh` |
+| T3 | Committed evidence (`EV-*.json` and sanitized log excerpts) | Record device results (spec §30) | Packed Mac bundles, scanned on import for addresses, long hex runs, home paths, e-mail and UDIDs (#162, #184) | git, public repository | Project | tar.xz + base64 from the Mac to the container | **Permanent** (history is never rewritten) | Every clone | Public | Owner; synthetic or consenting data only | None: a leak is permanent | Excerpts hold LK1 / LT1 / DIAG1 / logcat lines; some hold raw pairing check codes (RG9) | DOCUMENTED rules (`evidence/README.md`); import scans recorded as commands in TEST_RESULTS rows, not as a committed script. The bundling script `pack-run.sh` is not in the repo (RT5) | `evidence/README.md` |
+| T4 | CI artifacts and job logs | Test and lint reports; iOS build record | Host-test reports, Android test results and lint, iOS build info (commit and tool versions) | GitHub artifact storage; job logs | GitHub | Runner → GitHub | **Artifacts: `retention-days: 7`. Job logs follow the repository's log retention, not 7 days** (RT8) | n/a | Public repo: logs public; artifacts for signed-in users | n/a | Expiry | Low: synthetic fixtures only (policy, enforced by review); no secrets; `persist-credentials: false` | IMPLEMENTED; CI ran on 63e54b9 (#181) | `.github/workflows/ci.yml` |
+
+## Not implemented / planned
+
+These are truly absent at 06ab9e8. Each is a design constraint, not a description of code.
+
+| item | state | constraint |
+|------|-------|-----------|
+| Diagnostics / support bundle (spec §23) | Not implemented: no export path exists in either app | Opt-in, previewable before export, redacted (app / OS / model, capability results, redacted event timeline, error codes, a description the user chooses); never sent automatically |
+| Privacy canary test (spec §23) | Not implemented. Host tests check only specific log paths: G19, the `CMD` lines of C11, and G20's `SC.media` pump lines for audio payload bytes only. No test checks G20's `SCLinkTest` or `sim-lab` lines, or C18 beyond `CMD`, for personal data | Seed synthetic numbers, OTPs, names, texts and keys; exercise the normal, error, backup and export paths; search logs, captures and exports; a hit fails the release gate |
+| Crash / error reporting SDK | None integrated in either app | Audit the defaults; no content-rich capture (spec §23) |
+| Persistent operation store on the iPhone; retention horizon (spec §13) on the iPhone | Not implemented: `MemoryOperationStore` only, no horizon (RC3) | Local, opaque ids, bounded retention, cleared with the pairing |
+| USSD consent screen | Not implemented; USSD is refused everywhere (G15) | Separate consent (spec §16) before the feature is advertised |
+| History-depth or per-dataset sync consent on the gateway (spec §17) | Not implemented; the depth is set by the iPhone's requests (G7, G13, G14) | A gateway-side choice of what history and which datasets may leave the phone |
+| Default-SMS-role writes (mark read, delete) | `SmsWriter` exists but the link never reaches it; `sms_modify` is always refused | Only with the SMS role, journaled |
+| Writer for the gateway's own block list | None (G16 is dormant) | Do not store raw numbers in plaintext prefs (RG15) |
+| "Delete local data" control on the iPhone (named in a `ConversationStore.clear()` comment) | No such UI; only Unpair clears the store | Must also clear C11, C14 and C16 entries where the platform allows |
+| Release builds with link features | iPhone Release has none; no gateway store flavor (deferred) | This map must be re-done before any release build carries C1–C18 |
+| Commercial accounts, entitlements, purchase tokens, backend | Phase F only (spec §07, §24); not started | No communication content on any server; no remote access to personal communications |
+| Call recording, cloud forwarding, ad / data-sale SDKs | Excluded by policy (spec §03, §23); none present | Keep excluded |
+
+## Open privacy risks
+
+Each risk below was confirmed by reading the code at 06ab9e8. Gateway RG1–RG19 (RG9 and RG18 cover both apps), companion
+RC1–RC16, tooling RT1–RT8. "Suggested" is a proposal, not implemented.
+
+### Gateway
+- **RG1 — The journal's fingerprint key is not wrapped.** `no_backup/telephony/fingerprint.key` is 32 raw bytes
+  next to `journal.tj1`.
+  - A DTMF entry stores the call id, and its fingerprint is HMAC(key, "dtmf", callId, digit). With both files, the
+    digit (it may be an IVR PIN) can be recovered in 12 tries.
+  - Dialled numbers (HMAC("place", number, subId)) and USSD codes can be brute-forced over their small spaces.
+  - SMS fingerprints include the body, which makes brute force impractical.
+  - Anyone with both files can do this: `adb run-as` on debuggable builds, root, or a forensic image.
+  - Suggested: keep the HMAC key in Android Keystore (a non-exportable HMAC key).
+  - Code: `GW/telephony/TelephonyGraph.kt` (`fingerprints`), `GW/telephony/journal/OperationJournal.kt`
+    (`IntentFingerprinter.fromFile`), `GW/telephony/calls/CallCommands.kt` (`fingerprint`).
+- **RG2 — Journal retention is enforced only at process start.** `prune()` runs only when the telephony graph is
+  built, so a process that the foreground service keeps alive for weeks holds settled entries past 7 days.
+  - Code: `GW/telephony/TelephonyGraph.kt` (`journal`), `GW/telephony/journal/OperationJournal.kt` (`prune`).
+- **RG3 — Unpair leaves pairing-linked data behind.** These stay until the next pairing or uninstall:
+  - `commands.xml`: the epoch with the SHA-256 of the former iPhone's key (a stable pseudonym), per-epoch SIM refs and
+    event sequences, which are never deleted.
+  - The SMS observer cursor (G8). It is more than leftover state: the next pairing's first session gets every SMS
+    received since the last authorized session as live events (RG18).
+  - The journal (G10) and the fingerprint key.
+
+  `revoke()` runs only when a later authenticated session finds no pairing. The old map's "deleted on unpair" is not
+  true. Suggested: on Unpair, revoke the epoch and remove the `cmd_simrefs_*` and `cmd_event_seq_*` keys.
+  - Code: `GW/command/CommandSupport.kt` (`AuthorizationEpochs.revoke`, `SimRefs`, `EventSequence`),
+    `GW/command/CommandRouter.kt` (authorized-epoch check), `GW/pairing/GatewayPairing.kt` (`apply`: FORGET_PEER).
+- **RG4 — Unpair keeps the gateway's identity key pair,** so the same gateway key is linkable across pairings (by
+  design, PAIRING.md §8).
+  - Code: `GW/pairing/GatewayPairing.kt` (`storePeer(null)`).
+- **RG5 — "Pairing stored" means "trust file exists".** After Unpair the record is kept without a peer, and the
+  first Pair tap writes a record even if pairing never finishes. So an unpaired gateway still starts the foreground
+  service and BLE advertising after every boot. This contradicts the BootReceiver doc ("without a pairing nothing
+  starts") and the ADR-0009 decision 9 wording.
+  - Suggested: a non-secret "peer pinned" flag, or decode the record (the Keystore is available after first unlock).
+  - Code: `GW/pairing/GatewayPairing.kt` (`hasStoredTrust`), `GW/link/BootReceiver.kt` (`onReceive`),
+    `GW/link/LinkTestController.kt` (`_pairing`).
+- **RG6 — The fixture-key extras and the `sc_link_test` auto-start are not gated on `BuildConfig.DEBUG`.**
+  - They check only `LINK_TEST_ENABLED`, which is true in both flavors; the defaultConfig `false` is never used.
+  - `MainActivity` is exported (it is the launcher).
+  - So in a `developmentRelease` build any installed app can inject fixture keys, which takes the paired session's
+    commands and media away (denial of service, no data exposure), or start the unauthenticated LT1 echo service.
+  - Code: `AA/build.gradle.kts`, `GW/MainActivity.kt` (`onCreate`, `applyNoiseFixture`), `GW/link/NoiseFixture.kt`.
+- **RG7 — No lock-screen redaction on the gateway's call and missed-call notifications.** They set no visibility and
+  no public version, so numbers and contact names show on the lock screen unless the user's setting hides them.
+  - Code: `GW/telephony/calls/CallNotifications.kt`.
+- **RG8 — The foreground notification says "not authenticated"** even while it runs the authenticated paired
+  session.
+  - Code: `AA/src/main/res/values/strings.xml` (`link_test_notification_text`), `GW/link/LinkTestService.kt`.
+- **RG9 — The pairing confirmation code is still logged and shown on both platforms.**
+  - Since ADR-0007 rev 2 no person compares it, so it has no use.
+  - It appears raw in some evidence excerpts and TEST_RESULTS text, while EV-B02-G1-1 pseudonymizes it.
+  - Code: `PR/LinkDriver.kt` and `IK/SimCompanionProtocol/LinkDriver.swift` (`enterReady`),
+    `GW/link/LinkTestController.kt`.
+- **RG10 — `sms_event` reports provider rows of every box with kind RECEIVED.** This includes drafts, outbox and
+  sent rows (among them the gateway's own sends); the box field is carried.
+  - Code: `GW/command/CommandRouter.kt` (`onNewSms`), `GW/telephony/sms/SmsProvider.kt` (`SmsObserver.poll`).
+- **RG11 — Messages sent and calls placed through the gateway get a lasting copy outside the app's control.**
+  - SMS: for a non-default SMS app the platform writes them to the system sent box (Android documentation; not
+    checked on a device). That copy is then reported back to the iPhone (RG10).
+  - Calls: Telecom writes calls placed on the iPhone's command (`TelecomManager.placeCall`) to the system call log,
+    like every carrier call (platform behaviour; not checked on a device). The dialled number stays there
+    indefinitely, outside the app's deletion paths, and G13 syncs it back to the iPhone.
+  - Code: `GW/telephony/sms/AndroidSms.kt`, `GW/telephony/sms/SmsSender.kt`, `GW/telephony/calls/AndroidCalls.kt`
+    (`AndroidCallPlacer.placeCall`).
+- **RG12 — Least-data gaps.**
+  - The gateway sets no cap on history depth.
+  - The whole call log and every contact with a number can be shared on request, with no account filter and no
+    consent beyond the OS permissions.
+  - `CACHED_NAME` is read from the call log for no use.
+  - The SIM display name (free text) and the operator name go to the iPhone.
+  - Code: `GW/telephony/calllog/CallLogReader.kt`, `GW/telephony/contacts/Contacts.kt`,
+    `GW/telephony/device/DeviceStatus.kt`, `GW/command/CommandRouter.kt` (sync).
+- **RG13 — Free-text logs.** `SCLinkTest`, `SC.media` and the lab bridge lines have no type-level allowlist.
+  `L2capChannelListener` logs platform exception messages (`send refused: ${e.message}`), and `HelperBridge` logs
+  the exception string. The `Log.i` calls stay in release builds.
+  - Code: `GW/link/LinkTestController.kt` (`log`), `GW/link/L2capChannelListener.kt`,
+    `AA/src/lab/java/.../lab/HelperBridge.kt`.
+- **RG14 — Latent log leaks.** `LogField.id` accepts any string up to 64 characters, and data classes that hold
+  numbers or bodies (`SmsMessage`, `CallSnapshot`, `MissedCall`) have the default `toString`. Only the tests keep
+  them out of logs.
+  - Code: `GW/telephony/common/TelephonyLog.kt`, `GW/telephony/sms/SmsProvider.kt`.
+- **RG15 — The dormant block list would hold raw numbers in plaintext prefs** if a writer is ever added.
+  - Code: `GW/telephony/calls/Blocking.kt`.
+- **RG16 — The Keystore key has no unlocked-device requirement** (an accepted trade-off: the gateway serves while
+  locked). Anything running as the app uid while the phone is locked, after the first unlock, can unseal G1.
+  - Code: `GW/pairing/KeystoreStorage.kt`.
+- **RG17 — LAB-001 open points.**
+  - The remote party's voice is the most sensitive class, and its consent rests only on the lab procedure.
+  - No manifest declares `INTERNET`, yet `HelperBridge` opens a loopback TCP socket. The bridge may fail to connect:
+    a functional problem, unverified.
+  - The CI lab filter `gateway.lab.*` does not run `FlavorCallAudioPortsLabTest`.
+  - Code: `AA/src/lab/AndroidManifest.xml`, `AA/src/lab/java/.../lab/HelperBridge.kt`, `.github/workflows/ci.yml`.
+- **RG18 — SMS received while no session ran are pushed as live events and notified one by one, also to a new
+  pairing (both apps).**
+  - Gateway: the observer cursor (G8) is not per epoch and is reset neither on Unpair nor at a new pairing.
+    Without a consumer `poll()` returns 0 and leaves it, so rows pile up while no authorized session runs (out of
+    range, unpaired). `AndroidGatewayData.subscribe()` polls each time a session becomes active, and
+    `CommandRouter.onNewSms` sends each row above the cursor as `sms_event` kind RECEIVED (up to 200 at activation,
+    the rest at the next provider change).
+  - iPhone: `ConversationStore` calls `noticeOnce()` for every received, unread inbox row that is new to the store.
+    Event notices have no time floor and no count cap; the floor and `maxRecoveredNotices` apply only to sync
+    recovery, and `clear()` at Unpair or a new pairing empties the store and forgets the mark.
+  - Example (from reading the code, not run on a device): the gateway is unpaired for a week and receives 150 SMS,
+    OTPs included, then is paired to a different iPhone. At its first authorized session all 150 cross the link as
+    live events and up to 150 notifications (sender and the first 160 characters) reach that iPhone's lock screen.
+    The same happens, without re-pairing, after a long time out of range.
+  - A new pairing could already fetch this history by sync (RG12). The extra exposure is the lock-screen content and
+    the push of that history without any request from the iPhone.
+  - Suggested: set the cursor to the provider maximum at Unpair or at an epoch change, or give event notices the
+    same time floor and cap as sync recovery.
+  - Code: `GW/telephony/sms/SmsProvider.kt` (`SmsObserver.start`, `poll`), `GW/command/CommandHost.kt`
+    (`AndroidGatewayData.subscribe`), `GW/command/CommandRouter.kt` (`tryActivate`, `onNewSms`),
+    `IK/SimCompanionPhone/ConversationStore.swift` (`smsEvent` case, `noticeOnce`, `clear`),
+    `IA/Calls/PhoneCenter.swift` (notice posting).
+- **RG19 — No Recents snapshot protection on the gateway.** FLAG_SECURE is set only while the pairing QR is
+  composed, and only InCallActivity is `excludeFromRecents`. The OS snapshot of MainActivity (the link-test tab with
+  the confirmation code, RG9) or of DialerActivity (a typed number) can stay in Recents (platform behaviour, not
+  checked on a device). This is the gateway counterpart of RC6.
+  - Code: `GW/ui/PairingCard.kt` (FLAG_SECURE), `AA/src/main/AndroidManifest.xml`, `GW/telephony/ui/DialerActivity.kt`.
+- **Minor.**
+  - The trust file is renamed without fsync, so a crash can lose the record (REPAIR_REQUIRED). This is an
+    availability problem, not a privacy one (`GW/pairing/KeystoreStorage.kt`, `FileBlobStore`).
+  - The fixed service UUID is advertised whenever the service runs, including while unpaired after a boot (RG5).
+    Discovery info always says `auth: none`, a stale label (`GW/link/GattServerTransport.kt`,
+    `GW/link/LinkTestController.kt`).
+
+### Companion
+- **RC1 — CallKit Recents is on by default.**
+  - Numbers, Android contact names and SIM labels go into the iOS call history. That history is in device backups,
+    may sync through iCloud (OS behaviour), and outlives Unpair and app deletion.
+  - WS-I §2.7's text ("Recents is not used") was not applied as written.
+  - Code: `IA/Calls/CallController.swift` (`callsInPhoneRecents`, `configuration`), `IA/Calls/PhoneCenter.swift`
+    (`callerName`).
+- **RC2 — Delivered notifications survive Unpair.** They keep the sender (a contact name or a number) and up to 160
+  characters of SMS text, OTPs included.
+  - The app never removes delivered notifications and sets no hidden-preview placeholder.
+  - The Unpair dialog says the Android phone's messages held on this iPhone are removed. That is not true for
+    notifications, call history, the pasteboard, the in-memory command client or the OS snapshot.
+  - Code: `IA/Messages/LocalNotifier.swift`, `IA/en.lproj/Localizable.strings` (`pairing.unpair.body`).
+- **RC3 — The command client keeps everything with no limit, past Unpair.**
+  - `CommandClient.operations`, `MemoryOperationStore.saved` and the debug `bodies` map have no cap.
+  - Between them they hold SMS destinations and bodies, dialled numbers, DTMF digits, and USSD codes and answers.
+  - `recentMessages` (20) and `missedCalls` (20) are also kept.
+  - None of this is cleared by Unpair or a new pairing: `PhoneCenter.clear()` does not touch the command client, and
+    no screen uses `recentMessages`.
+  - Code: `IK/SimCompanionCommands/CommandClient.swift`, `IA/Calls/PhoneCenter.swift` (`clear`),
+    `IA/Link/LinkSessionModel.swift` (`unpair`, pairing-code handler).
+- **RC4 — Other uncapped lists.** `PhoneCenter.ussdLines` and `ConversationStore.outgoing` have no cap.
+  - Code: `IA/Calls/PhoneCenter.swift`, `IK/SimCompanionPhone/ConversationStore.swift`.
+- **RC5 — The pasteboard has no `localOnly` and no expiration.** SMS text, OTP codes and numbers copied in the app
+  can reach the user's other devices through Universal Clipboard.
+  - Code: `IA/Messages/MessagesView.swift`, `IA/Calls/PhoneView.swift`.
+- **RC6 — No snapshot protection.** Nothing covers the screen in the app switcher, and `isIdleTimerDisabled` is set
+  for every running session.
+  - Code: `IA/SimCompanionApp.swift`, `IA/Link/LinkSessionModel.swift` (`start`).
+- **RC7 — The iPhone never learns that the gateway unpaired.**
+  - No app sends a Revoke envelope, and the iPhone's `eraseTrust` only logs a stale line.
+  - A gateway-side unpair therefore leaves the iPhone PAIRED, with its held data and C7, until the user unpairs
+    there too. The gateway refuses the iPhone's handshakes meanwhile.
+  - Code: `IA/Link/CentralLinkPort.swift` (`eraseTrust`), `GW/pairing/GatewayPairing.kt` (CLOSE_SESSION only).
+- **RC8 — Unpair keeps the iPhone's own private key** by design (PAIRING.md §8). The old map's "deleted on unpair" was
+  wrong (see also RC15).
+  - Code: `IA/Link/CompanionPairing.swift`.
+- **RC9 — All os_log lines are `.public`, and only `CommandClient`'s lines are host-tested.** Content-derived or
+  verbatim pieces in the logs:
+  - `LK1 envelope received: <24 characters of the body's description>`;
+  - CoreBluetooth and AVAudioEngine error descriptions;
+  - LT1 discovery-info text;
+  - the check code (RG9).
+  - Code: `IA/Link/LinkSessionModel.swift` (`note`, `envelope`), `IA/Audio/CallAudioEngine.swift`,
+    `IA/Link/LinkTestModel.swift`.
+- **RC10 — `NoiseFixture` is not compiled out of release.** It is only unreachable there, because `start()` is
+  reached from debug code alone. A future release path would honour fixture keys passed on the command line.
+  - Code: `IA/Link/SecureNoise.swift` (`NoiseFixture`), `IA/Link/LinkSessionModel.swift` (`start`).
+- **RC11 — Stale or wrong in-app text.**
+  - `linksession.notice` says the session carries "only protocol test messages (pings), no messages or calls".
+  - `diagnostics.notice` says "Pairing, SMS, calls and call audio are not implemented yet", and debug builds show it
+    too.
+  - The Unpair dialog overclaims (RC2).
+  - Code: `IA/en.lproj/Localizable.strings`.
+- **RC12 — App configuration.**
+  - There is no `PrivacyInfo.xcprivacy`, although the app uses UserDefaults, an Apple required-reason API.
+  - Release declares both background modes and the camera and microphone strings, but uses none of them.
+  - Code: `apps/ios/project.yml`.
+- **RC13 — Contact names leave the app** into Notification Center and CallKit. WS-I §2.5 still says contacts are not
+  synced.
+  - Code: `IA/Calls/PhoneCenter.swift`.
+- **RC14 — C7 is not deleted when only the gateway unpairs** (RC7), nor at REPAIR_REQUIRED:
+  it stays until a new pairing commits.
+  - Code: `IK/SimCompanionPhone/ConversationStore.swift`, `IA/Link/LinkSessionModel.swift`.
+- **RC15 — A Keychain item can outlive the app.** After an uninstall without a reinstall, iOS may keep the item,
+  private key included, on the phone.
+  - Code: `IA/Link/CompanionPairing.swift` (install check).
+- **RC16 — The backup-exclusion flag is set after the atomic write** for C2 and C7, a small window in which the new
+  file lacks it. No test asserts file protection or backup exclusion.
+  - Code: `IK/SimCompanionPhone/SmsNoticeMark.swift` (`save`), `IA/Link/CompanionPairing.swift` (install id).
+- **Minor:**
+  - `.badge` is requested but never used (`IA/Messages/LocalNotifier.swift`).
+  - `contactIdentifier` holds a display name rather than a contact identifier (`IA/Calls/CallController.swift`,
+    `startOutgoing`).
+  - `MEDIA1` lines are not kept by the Mac capture filter, so their content is never reviewed (`scripts/mac/capture-lt1.sh`).
+
+### Tooling, CI, evidence
+- **RT1 — The consenting participant's number is hashed, not anonymized.** It is logged as an unsalted 8-hex SHA-256
+  prefix, which can be reversed by enumerating numbers (spec §23: hashing numbers is not anonymization).
+  - Code: `scripts/mac/sim-control-run.sh` (`line_hash`).
+- **RT2 — `lab-001-run.sh` writes device identifiers into the repo.** By default it writes the device serial and the
+  build fingerprint to `evidence/lab-001/<stamp>/`, which is not in `.gitignore`. That breaks the "no serials" rule
+  if committed.
+  - Code: `scripts/mac/lab-001-run.sh` (`LOGDIR`, the `device …` log line).
+- **RT3 — No retention limit or cleanup for raw Mac logs.**
+  - Code: `scripts/mac/capture-lt1.sh`, `scripts/mac/sim-control-run.sh`.
+- **RT4 — QR text and fixture keys show in process lists.** The leak check scans only logs.
+  - To the iPhone they are passed as `devicectl` launch arguments.
+  - To the gateway they are passed as `adb shell am start --es` extras: the fixture static private key and the PSK
+    (`sc_noise_static`, `sc_noise_psk`), and in `lk1-pair-run.sh` also the public key and attempt id. They show in
+    the Mac's process list (the adb client's arguments) and, while the command runs, in the gateway's shell-visible
+    process list. The activity manager's start log line shows only "(has extras)", not the values (platform
+    behaviour, not checked on a device).
+  - `lab-helper-start.sh` passes the lab helper's one-shot token on the helper's command line and prints it.
+  - Code: `scripts/mac/lk1-qronly-run.sh`, `scripts/mac/lk1-noise-run.sh` (`gw_start`, `ios_launch`),
+    `scripts/mac/lk1-pair-run.sh`, `scripts/mac/lab-helper-start.sh`.
+- **RT5 — The sanitizer cannot be reviewed.** `pack-run.sh`, which builds the sanitized bundles, is not in the
+  repository.
+  - Code: (absent) `scripts/mac/`.
+- **RT6 — The report privacy scan is partial.**
+  - `PHONE_LIKE` misses numbers written with spaces, dashes or brackets.
+  - It never looks for message text, OTPs or names.
+  - It reads iPhone lines only if they contain `LK1 CMD`, so `PHONE`, `NOTIFY` and `CALLKIT` lines are skipped.
+  - Code: `scripts/mac/sim-control-report.py` (`PHONE_LIKE`, `privacy`).
+- **RT7 — The evidence rule list is incomplete,** and history is permanent. `evidence/README.md` does not name device
+  serials, Bluetooth addresses, UDIDs, device names, team ids or handshake check codes; the import scans check only
+  some of them.
+  - Code: `evidence/README.md`.
+- **RT8 — CI retention and scanning.** "7 days" applies to artifacts only; job logs follow the repository's log
+  retention. No CI step scans reports for phone-like strings.
+  - Code: `.github/workflows/ci.yml`.
