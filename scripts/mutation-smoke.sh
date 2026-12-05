@@ -50,13 +50,14 @@ reader_suite() {
       --tests '*AndroidGatewayDataTest*' >/dev/null 2>&1 )
 }
 # The gateway link test's start gate (LinkTestController.startRefusal, EV-B04-BG-2 F8), its use in start(), the start
-# buttons and the launch extras across a recreation, also `:app` (Robolectric for the last three): BLOCKED without the
-# Android SDK like app_suite.
+# buttons, and every launch extra acting once per launch (not again at a recreation or a relaunch from Recents), also
+# `:app` (Robolectric for all but the first): BLOCKED without the Android SDK like app_suite.
 gate_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*LinkStartGateTest*' --tests '*LinkTestControllerStartTest*' --tests '*LinkTestButtonsTest*' \
-      --tests '*MainActivityLinkExtrasTest*' >/dev/null 2>&1 )
+      --tests '*MainActivityLinkExtrasTest*' --tests '*MainActivityLaunchCommandsTest*' \
+      --tests '*MainActivityLaunchSettingsTest*' >/dev/null 2>&1 )
 }
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
@@ -374,9 +375,23 @@ MUTATIONS=(
   # ... or no longer says why it is off ...
   "KE10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt|if (!echoOffered) {|if (false) {|gate_suite"
   # ... an activity recreation sets the launch's opt-in again (verifier finding on F8) ...
-  "KE11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && freshLaunch) applyLinkExtras(controller, intent)|if (controller != null) applyLinkExtras(controller, intent)|gate_suite"
-  # ... or starts the launch's test again.
-  "KE12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (freshLaunch && autoStart && permissionsGranted|if (autoStart && permissionsGranted|gate_suite"
+  "KE11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch) applyLinkExtras(controller, intent); if (controller != null && launch) applyLaunch(controller, intent)|gate_suite"
+  # ... or starts the launch's test again ...
+  "KE12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch && intent.getBooleanExtra(EXTRA_LINK_TEST, false) && controller.hasPermissions()) LinkTestService.start(this, modeOf(intent)); if (controller != null && launch) applyLaunch(controller, intent)|gate_suite"
+  # ... or applies the launch's noise fixture again (a restore after process death: fixture keys, a PB1 window) ...
+  "KE13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch) applyNoiseFixture(controller, intent); if (controller != null && launch) applyLaunch(controller, intent)|gate_suite"
+  # ... or presses the launch's Pair, Cancel or Unpair again (the owner's pairing unpaired outside the agreed steps) ...
+  "KE14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch) applyPairingExtras(controller, intent); if (controller != null && launch) applyLaunch(controller, intent)|gate_suite"
+  # ... or sends the launch's synthetic events again (an event the background run did not trigger) ...
+  "KE15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch) applySyntheticEvents(controller, intent); if (controller != null && launch) applyLaunch(controller, intent)|gate_suite"
+  # ... a relaunch from Recents (the task's first intent again, no saved state) counts as a launch ...
+  "KE16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0|savedInstanceState == null|gate_suite"
+  # ... an am start into the running activity no longer acts (the run scripts' gw helper) ...
+  "KE17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|linkTest?.let { applyLaunch(it, intent) }||gate_suite"
+  # ... the screenshot setting is not kept in the saved state (a recreation makes the QA run's QR secure again) ...
+  "KE18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|outState.putBoolean(STATE_SECURE_QR, secureQr)||gate_suite"
+  # ... or a recreation selects the launch's link test tab again over the one shown.
+  "KE19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch && opensLinkTab(intent)) 1|if (controller != null && opensLinkTab(intent)) 1|gate_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

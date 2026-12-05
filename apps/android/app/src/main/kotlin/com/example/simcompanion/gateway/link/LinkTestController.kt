@@ -174,6 +174,14 @@ class LinkTestController private constructor(private val context: Context) {
     val pairingState: StateFlow<GatewayPairing?> = _pairing.asStateFlow()
     val pairing: GatewayPairing? get() = _pairing.value
 
+    /**
+     * The stored pairing's Cancel and Unpair as the debug launch extras `sc_pairing_cancel` and `sc_pairing_unpair` press
+     * them (MainActivity, once per launch). Host tests replace them to count the presses, since they cannot make a
+     * Keystore-sealed pairing; nothing in the app sets them.
+     */
+    internal var cancelPairingForLaunch: () -> Unit = { pairing?.cancel() }
+    internal var unpairForLaunch: () -> Unit = { pairing?.unpair() }
+
     /** CLOSE_SESSION ends the gateway's own session at once; asking the central to disconnect alone is not enough. */
     private fun newPairing() = GatewayPairing(context, { log("LK1 $it") }) {
         handler?.post {
