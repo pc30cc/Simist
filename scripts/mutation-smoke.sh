@@ -669,6 +669,8 @@ MUTATIONS=(
   "PG31|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|window.size >= CAP && window.last().providerId < newest|false|reader_suite"
   # ... or the boundary is applied, not committed (a later write of the new epoch can reach the disk first).
   "PG32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/common/Access.kt|prefs.edit(commit = true) { values.forEach|prefs.edit { values.forEach|reader_suite"
+  # RG8: a start the controller refuses starts the foreground service (its notification names a test that never runs).
+  "PG33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt|if (controller.refuseStart(mode)) return||gate_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

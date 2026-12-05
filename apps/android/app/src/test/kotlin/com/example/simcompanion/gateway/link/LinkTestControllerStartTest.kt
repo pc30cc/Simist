@@ -107,6 +107,46 @@ class LinkTestControllerStartTest {
         assertRefused(Refusal.SESSION_WITHOUT_KEYS, Mode.SESSION)
     }
 
+    /** The modes of the LinkTestService starts since the last call. */
+    private fun serviceStarts(): List<String?> =
+        generateSequence { shadowOf(app).nextStartedService }.map { it.getStringExtra("mode") }.toList()
+
+    @Test
+    fun aStartTheGateRefusesNeverStartsTheService() {
+        // PRIVACY_DATA_MAP RG8: the service's notification must not name a test that does not run. Started and refused
+        // in onStartCommand, the refused echo showed "Development Bluetooth test, not authenticated" until stopSelf.
+        pairingState(PairingState.PAIRED)
+        controller.allowUnauthenticated = false
+        LinkTestService.start(app, Mode.ECHO)
+        assertEquals("no service, so no notification", emptyList<String?>(), serviceStarts())
+        assertRefused(Refusal.ECHO_WHILE_PAIRED, Mode.ECHO)
+        // A session that cannot authenticate (no pairing, no fixture keys, no opt-in): the same.
+        pairingState(null)
+        LinkTestService.start(app, Mode.SESSION)
+        assertEquals(emptyList<String?>(), serviceStarts())
+        assertRefused(Refusal.SESSION_WITHOUT_KEYS, Mode.SESSION)
+    }
+
+    @Test
+    fun aStartTheGateAllowsStartsTheService() {
+        pairingState(PairingState.PAIRED)
+        controller.allowUnauthenticated = true // a debug build's opt-in
+        LinkTestService.start(app, Mode.ECHO)
+        assertEquals(listOf<String?>("ECHO"), serviceStarts())
+        assertFalse("the service starts the test, not the request", controller.isRunning)
+        assertEquals(null, controller.state.value.lastError)
+        pairingState(null)
+        controller.allowUnauthenticated = false
+        LinkTestService.start(app, Mode.ECHO) // an unpaired gateway's echo test
+        assertEquals(listOf<String?>("ECHO"), serviceStarts())
+        // A running test is left as it is: the request still reaches the service, whatever the gate says now.
+        assertTrue(controller.start(Mode.ECHO))
+        pairingState(PairingState.PAIRED) // paired since the start
+        LinkTestService.start(app, Mode.ECHO)
+        assertEquals(listOf<String?>("ECHO"), serviceStarts())
+        assertFalse(log.toString(), log.contains(Refusal.ECHO_WHILE_PAIRED.line))
+    }
+
     @Test
     fun withoutAStoredPairingTheDefaultStateIsNone() {
         // A fresh app's no-backup storage holds no trust: no pairing object, and the gate reads no state.

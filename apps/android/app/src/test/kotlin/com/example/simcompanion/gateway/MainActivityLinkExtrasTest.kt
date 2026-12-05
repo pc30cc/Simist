@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.os.Bundle
 import com.example.simcompanion.gateway.link.LinkTestController
+import com.example.simcompanion.protocol.PairingState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,6 +94,18 @@ class MainActivityLinkExtrasTest {
         Robolectric.buildActivity(MainActivity::class.java, current).setup(saved)
         assertEquals(emptyList<String?>(), serviceStarts())
         assertFalse(controller.allowUnauthenticated)
+    }
+
+    @Test
+    fun anEchoLaunchOnAPairedGatewayStartsNoService() {
+        // The echo guard (LinkTestController.startRefusal) before the service starts: a refused launch shows no
+        // notification (PRIVACY_DATA_MAP RG8). The pairing state comes from the controller's seam (no Keystore here).
+        controller.pairingStateForStart = { PairingState.PAIRED }
+        val launch = Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_LINK_TEST, true)
+        Robolectric.buildActivity(MainActivity::class.java, launch).setup()
+        assertEquals(emptyList<String?>(), serviceStarts())
+        assertEquals(LinkTestController.Refusal.ECHO_WHILE_PAIRED.reason, controller.state.value.lastError)
+        assertFalse(controller.isRunning)
     }
 
     @Test

@@ -47,8 +47,10 @@ import kotlinx.coroutines.launch
  * paired iPhone only while an iPhone is paired (state PAIRED), else as waiting with no iPhone paired (before the first
  * pairing, during a pairing attempt, after Unpair, REPAIR_REQUIRED); debug fixture keys as a debug test; and only an
  * unauthenticated run (LT1 echo, the debug opt-in session) as not authenticated. It carries no content and no names.
- * A paired gateway runs the LT1 echo only with a debug build's opt-in (LinkTestController.startRefusal); a start the
- * controller refuses shows the notification of what was asked only until stopSelf (startForeground has to come first).
+ * A paired gateway runs the LT1 echo only with a debug build's opt-in (LinkTestController.startRefusal). [start] asks
+ * that gate before it starts the service, so a refused start shows no notification. Only a start the gate allowed there
+ * and refuses here (the pairing or the opt-in changed in between) shows the notification of what was asked until
+ * stopSelf (startForeground has to come first).
  */
 class LinkTestService : Service() {
     companion object {
@@ -56,13 +58,19 @@ class LinkTestService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val EXTRA_MODE = "mode"
 
-        /** Call from the visible activity: Android refuses foreground-service starts from the background. */
+        /**
+         * Call from the visible activity: Android refuses foreground-service starts from the background. The controller's
+         * start gate is asked first ([LinkTestController.refuseStart]), so a refused start never starts the service.
+         */
         fun start(context: Context, mode: Mode = Mode.ECHO) {
             val controller = LinkTestController.get(context)
             if (!controller.hasPermissions()) {
                 controller.reportError("Bluetooth permissions not granted")
                 return
             }
+            // A start the controller refuses (the LT1 echo on a paired gateway without the debug opt-in, a session that
+            // cannot authenticate) starts no service: no notification names a test that does not run (RG8).
+            if (controller.refuseStart(mode)) return
             try {
                 context.startForegroundService(Intent(context, LinkTestService::class.java).putExtra(EXTRA_MODE, mode.name))
             } catch (e: ForegroundServiceStartNotAllowedException) {
