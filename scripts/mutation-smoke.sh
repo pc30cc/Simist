@@ -295,7 +295,7 @@ MUTATIONS=(
   "SN20|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let highest = p.messages.map(\\.id).max() ?? 0|let highest = p.messages.map(\\.id).max() ?? 0; if m.syncedThrough != nil, m.floorMs > nowMs() { m.floorMs = nowMs() }|swift_suite"
   # ... a gap page lists history: the page that starts the search, or a second or late answer (8.13: Load older then
   # starts below rows never listed) ...
-  "SN21|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|list(p.messages.filter { \$0.timestampMs >= m.floorMs })|list(p.messages)|swift_suite"
+  "SN21|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|list(p.messages.filter { \$0.timestampMs >= listedFrom })|list(p.messages)|swift_suite"
   # ... a gap request is waited for until the wall clock, set back, catches up ...
   "SN22|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if now >= gap.sentMs, now - gap.sentMs < Self.gapFetchTimeoutMs { return [] } // in flight|if now < gap.sentMs + Self.gapFetchTimeoutMs { return [] } // in flight|swift_suite"
   # ... a CURSOR_INVALID gives the session a second gap fetch allowance ...
@@ -394,6 +394,16 @@ MUTATIONS=(
   "SW18|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if p.messages.isEmpty, !markRowGone {|if false {|swift_suite"
   # ... or only that deleted id is asked again.
   "SW19|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let range = markRowGone ? (through > below ? through - below : 1)...through : through...through|let range = through...through|swift_suite"
+  # Sixth review of WS-I 8.11 (8.14); fails if ...
+  # ... the gap fetch's last page lists no row older than the floor (a new message dated below it, clock skew, waits
+  # for the cursor sync: on an old gateway its walk from id 1, sessions later) ...
+  "SN28|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let listedFrom = p.hasMore_p ? m.floorMs : min(m.floorMs, windowStart)|let listedFrom = m.floorMs|swift_suite"
+  # ... that last page lists its rows older than the window too (an all-old phone's history listed) ...
+  "SN29|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|min(m.floorMs, windowStart)|0|swift_suite"
+  # ... a page with more above it lists its rows inside the window that are older than the floor ...
+  "SN30|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let listedFrom = p.hasMore_p ? m.floorMs :|let listedFrom = false ? m.floorMs :|swift_suite"
+  # ... or the Load older tap is not offered at the cursor sync's cap when nothing is older than the oldest held.
+  "SO23|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if syncCapped { return true } // the tap lifts the cursor sync's cap, whatever is older||swift_suite"
   # Gateway Bluetooth off/on (B4): adapter off leaves the advertising callback registered with the platform, so the
   # start at ON is refused (ADVERTISE_FAILED_ALREADY_STARTED) and the gateway stays dark until Stop/Start.
   "KB8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        runCatching { stopAdvertising() } // the platform may refuse once the adapter is no longer ON||link_suite"

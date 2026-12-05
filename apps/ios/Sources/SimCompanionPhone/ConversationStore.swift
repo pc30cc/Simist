@@ -47,7 +47,10 @@ public enum OlderMessages: Equatable, Sendable {
     /// `SyncPacer.reachedCap(.sms)`), since the tap also lets that sync go on. With every SMS inside the 90-day window
     /// nothing is older than the oldest held, and the newest would otherwise wait for the next session or a pull to
     /// refresh (WS-I §8.14). A tap with nothing to ask below asks nothing there.
-    public func offersTap(syncCapped: Bool) -> Bool { self == .available || syncCapped }
+    public func offersTap(syncCapped: Bool) -> Bool {
+        if syncCapped { return true } // the tap lifts the cursor sync's cap, whatever is older
+        return self == .available
+    }
 }
 
 /// A message sent from this iPhone, shown until the gateway lists it (matched by `operation_id`).
