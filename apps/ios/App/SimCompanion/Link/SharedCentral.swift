@@ -170,19 +170,31 @@ final class SharedCentral: NSObject {
         m.cancelPeripheralConnection(p)
     }
 
-    /// Bluetooth off, resetting, unauthorized or unsupported: every restored connection, pending connect and scan went
-    /// with the radio, and CoreBluetooth reports none of them (no didDisconnect for a link that ends with the radio, as
+    /// Any state other than powered on (off, resetting, unknown, unauthorized, unsupported;
+    /// `CentralLinkRules.forgetsRestored`): every restored connection, pending connect and scan went with the radio, and
+    /// CoreBluetooth reports none of them (no didDisconnect for a link that ends with the radio, as
     /// `CentralLinkRules.bluetoothNotOn` says for the transports). A restored connection whose drop's didDisconnect had
     /// not come yet would otherwise stay listed, and a later link of a transport to the same peripheral would end in
     /// the stale-entry branch of didDisconnect, unseen by its owner (review round 5). The transports scan again once
-    /// Bluetooth is on, and the scan finds the gateway. Not on `.unknown`, which says nothing about the links: a
-    /// restored connection forgotten while it still stood would never be dropped, and would hold the gateway.
+    /// Bluetooth is on, and the scan finds the gateway. `.unknown` too (review round 6): it used to be skipped, while
+    /// the transports fail on it; a forgotten pending connect that still completes has no owner and is dropped at once.
     private func forgetRestored() {
         let n = restoredConnected.count + restoredForAdoption.count
         restoredConnected.removeAll()
         restoredForAdoption.removeAll()
         restoredScan = false
         if n > 0 { onLine?("BLE restored peripheral(s) forgotten: \(n); they went with the radio, a new scan finds the gateway") }
+    }
+
+    private static func managerState(_ s: CBManagerState) -> CentralLinkRules.ManagerState {
+        switch s {
+        case .poweredOn: return .poweredOn
+        case .poweredOff: return .poweredOff
+        case .resetting: return .resetting
+        case .unauthorized: return .unauthorized
+        case .unsupported: return .unsupported
+        default: return .unknown
+        }
     }
 
     private static func restoredState(_ s: CBPeripheralState) -> CentralLinkRules.RestoredState {
@@ -223,7 +235,7 @@ extension SharedCentral: CBCentralManagerDelegate {
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         settleRestoration(central)
-        if central.state != .poweredOn && central.state != .unknown { forgetRestored() }
+        if CentralLinkRules.forgetsRestored(in: Self.managerState(central.state)) { forgetRestored() }
         for c in clients.values { c.transport?.centralStateChanged(central) }
         clients = clients.filter { $0.value.transport != nil }
     }

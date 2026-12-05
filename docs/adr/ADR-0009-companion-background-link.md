@@ -284,10 +284,11 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   new RECONNECT handshake follow. A kept pending connect that completes before a transport took it over is dropped
   like a restored connection; with no session in the process it is cancelled, like the restored scan is stopped. The
   rules are the pure functions `CentralLinkRules.restored` (with `sessionWillRun`) and `restoredScanContinues`;
-  `SharedCentral` only carries them out. When Bluetooth goes off, resets or is no longer allowed, the restored
+  `SharedCentral` only carries them out. When Bluetooth leaves powered on (off, resetting, unknown, no longer
+  allowed, unsupported; `CentralLinkRules.forgetsRestored`, the same states in which a transport fails), the restored
   peripherals not yet taken over and the restored scan are forgotten: they went with the radio and no callback
-  reports them (review round 5: a stale restored connection took a later link's disconnect away from its transport);
-  a new scan finds the gateway. A restored BLE link is never a valid crypto session: every connection runs
+  reports them (review round 5: a stale restored connection took a later link's disconnect away from its transport;
+  review round 6: `unknown` was skipped, while the transports fail on it); a new scan finds the gateway. A restored BLE link is never a valid crypto session: every connection runs
   a new Noise handshake.
 - **Gateway.** It reports link up together with each connection (`GatewayLinkSession.onSubscribed`); there link up
   stands for `PeerFound` while DISCOVERING and changes nothing else, so its states, timers, pacing and logs are
@@ -330,4 +331,5 @@ A short run first; then a longer run on battery with no debugger attached. A sta
 - **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KP1–KP20 / SP1–SP28
   (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway's GATT transport); the rejection
   back-off (g): KP21–KP32 / SP29–SP41 (review round 6: KP22/SP30, KP25/SP33, KP26/SP34, KP31/SP39 retargeted to
-  passing a peer over, KP32/SP40/SP41 added) and the report's PB38–PB42, host tests only, nothing of it ran on a phone.
+  passing a peer over, KP32/SP40/SP41 added), SP42 (restored peripherals forgotten also on `unknown`) and the report's
+  PB38–PB42, host tests only, nothing of it ran on a phone.

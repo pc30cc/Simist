@@ -85,6 +85,19 @@ public enum CentralLinkRules {
         }
     }
 
+    /// The central manager's state (`CBManagerState`, mirrored so that the rule needs no CoreBluetooth).
+    public enum ManagerState: Sendable, CaseIterable { case unknown, resetting, unsupported, unauthorized, poweredOff, poweredOn }
+
+    /// Whether a state update makes `SharedCentral` forget every restored peripheral no transport has taken over, with
+    /// the restored scan. Every state other than powered on does, `unknown` included, the same reading as
+    /// `bluetoothNotOn` for the transports: CoreBluetooth documents that a state below powered on implies that scanning
+    /// has stopped and any connected peripherals have been disconnected (`centralManagerDidUpdateState`), and no
+    /// didDisconnect reports them; below powered off its `CBPeripheral` objects are no longer valid at all. A restored
+    /// connection kept listed would take the disconnect of a later connection to the same peripheral away from its
+    /// transport (review round 5); one forgotten that still stood is not left holding the gateway either when it
+    /// completes later: a connection with no owner is dropped at once.
+    public static func forgetsRestored(in state: ManagerState) -> Bool { state != .poweredOn }
+
     /// The state of a peripheral iOS restored (`CBPeripheralState`, mirrored so that the rule needs no CoreBluetooth).
     public enum RestoredState: Sendable { case disconnected, connecting, connected, disconnecting }
 

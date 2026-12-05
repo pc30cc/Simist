@@ -1467,6 +1467,12 @@ struct LinkDriverTests {
         #expect(CentralLinkRules.restoredScanContinues(sessionWillRun: true, transportScanning: false))
         #expect(CentralLinkRules.restoredScanContinues(sessionWillRun: false, transportScanning: true))
         #expect(!CentralLinkRules.restoredScanContinues(sessionWillRun: false, transportScanning: false))
+        // Every state other than powered on forgets the restored peripherals not yet taken over, `unknown` included:
+        // the same states in which a transport's held gateway, pending connect or link counts as gone (review round 6).
+        for state in CentralLinkRules.ManagerState.allCases {
+            #expect(CentralLinkRules.forgetsRestored(in: state) == (state != .poweredOn), "\(state)")
+        }
+        #expect(CentralLinkRules.forgetsRestored(in: .unknown), "unknown is below powered on, like for bluetoothNotOn")
     }
 
     @Test func aScanResultReplacesAPendingConnectUntilTheLinkIsUp() {

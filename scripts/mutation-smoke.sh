@@ -580,6 +580,9 @@ MUTATIONS=(
   "KP32|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (peersExcluded > 0) port.readmitExcludedPeers()|Unit|kotlin_suite"
   "SP40|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if peersExcluded > 0 { port.readmitExcludedPeers() }|_ = peersExcluded|swift_suite"
   "SP41|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|if excluded { return .ignore }|_ = excluded|swift_suite"
+  # ... or a state update to unknown keeps the restored peripherals listed, while the transports fail on it (review
+  # round 6, the behaviour before it).
+  "SP42|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public static func forgetsRestored(in state: ManagerState) -> Bool { state != .poweredOn }|public static func forgetsRestored(in state: ManagerState) -> Bool { state != .poweredOn && state != .unknown }|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"

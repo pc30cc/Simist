@@ -409,12 +409,15 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     handshake follow). A kept pending connect that completes before a transport took it over is dropped like a
     restored connection. A peripheral a transport connects to (also one its scan reported) is no longer offered for
     adoption, so a later transport cannot take it for a restored pending connect. A restored scan continues only with
-    a session, or while a transport scans. When Bluetooth goes off, resets or is no longer allowed (not on
-    `unknown`), every restored peripheral not yet taken over is forgotten, with the restored scan: those connections,
+    a session, or while a transport scans. When Bluetooth leaves powered on (off, resetting, unknown, no longer
+    allowed or unsupported: the same states as for a transport; `unknown` too since review round 6), every restored
+    peripheral not yet taken over is forgotten, with the restored scan: those connections,
     pending connects and the scan went with the radio and no callback reports them, and a restored connection whose
     drop had not yet reported its disconnect would otherwise stay listed and take the disconnect of a later
     connection to the same peripheral away from its transport (review round 5); a new scan finds the gateway.
-    `CentralLinkRules.restored` / `restoredScanContinues` (Swift, iOS only); `SharedCentral` only carries them out.
+    A forgotten pending connect that still completes has no owner and is dropped at once (above).
+    `CentralLinkRules.restored` / `restoredScanContinues` / `forgetsRestored` (Swift, iOS only); `SharedCentral` only
+    carries them out.
     A transport that takes over a kept pending connect reports it as found, and the driver runs a new handshake on
     the connection: a restored BLE link is never a session.
   - *Logs.* New lines only: `link up: service discovery and subscribing within N ms`, `reconnect attempt n: peer
@@ -494,8 +497,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   pends as issued (`connectStarted`), as the companion's port does. Mutation smoke KP1–KP20 /
   SP1–SP28 (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway transport's, section 6);
   the rejection back-off KP21–KP32 / SP29–SP41 (KP30/KP31/SP38/SP39 from review round 5's repair; KP22/SP30, KP25/SP33,
-  KP26/SP34 and KP31/SP39 retargeted and KP32/SP40/SP41 added in review round 6 for passing a peer over); the report's
-  PB38–PB42.
+  KP26/SP34 and KP31/SP39 retargeted and KP32/SP40/SP41 added in review round 6 for passing a peer over); SP42 (a
+  restored peripheral is forgotten also on `unknown`, review round 6); the report's PB38–PB42.
 - **Idle restart (gateway).** With `restartDiscoveryWhenIdle` the driver starts discovery again
   after a discovery timeout, after `ReconnectExhausted`, and after a peer's user disconnect, so the
   gateway keeps waiting for its companion. After a definitive authentication / negotiation failure
