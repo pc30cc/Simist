@@ -22,8 +22,8 @@ struct SimCompanionApp: App {
 
     @ViewBuilder private var content: some View {
         #if DEBUG
-        // Debug builds only: the unauthenticated BLE link test (LT1) comes first.
-        // Launched with `-sc_link_mode session`, the LK1 session tab opens first instead.
+        // Debug builds only. The LK1 session tab opens first on a plain launch and with `-sc_link_mode session`;
+        // the unauthenticated BLE link test (LT1) tab opens first only with `-sc_link_mode lt1soak`.
         TabView(selection: $tab) {
             LinkTestView()
                 .tabItem { Label("tab.linktest", systemImage: "antenna.radiowaves.left.and.right") }

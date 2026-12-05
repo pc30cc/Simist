@@ -8,8 +8,20 @@ struct LinkSessionView: View {
     @State private var autoStarted = false
     @State private var scanning = false
 
-    /// `xcrun devicectl device process launch … -sc_link_mode session` opens the app in this mode.
-    static var launchedForSession: Bool { UserDefaults.standard.string(forKey: "sc_link_mode") == "session" }
+    /// The debug mode a launch asked for (`xcrun devicectl device process launch … -sc_link_mode MODE`); nil when the
+    /// person opened the app from the home screen.
+    static var launchMode: String? { UserDefaults.standard.string(forKey: "sc_link_mode") }
+
+    /// This tab opens first and the session starts by itself when the Mac asked for it (`-sc_link_mode session`) and
+    /// also on a plain launch: a person who opens the app from the home screen (after a force quit or a restart of the
+    /// iPhone) gets the LK1 session over their pairing, or the pairing screen. Until 2026-12-05 a plain launch of a debug
+    /// build opened the LT1 tab and started its unauthenticated soak, which the paired gateway refused ("handshake
+    /// failed: unknown mode"), so the app showed FAILED (lifecycle run 20261205-102753, step S5). The LT1 soak now runs
+    /// only when asked (`-sc_link_mode lt1soak`).
+    static var launchedForSession: Bool { launchMode == nil || launchMode == "session" }
+
+    /// `-sc_link_mode lt1soak`: the unauthenticated LT1 soak of LinkTestView (B04 soak runs).
+    static var launchedForLt1Soak: Bool { launchMode == "lt1soak" }
 
     /// Debug builds: `-sc_pairing_scan SCPB:…` (lk1-pairing-qa-run.sh) also starts the session.
     static var launchedForPairing: Bool {
