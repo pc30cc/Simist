@@ -1,0 +1,14 @@
+11:31:11.957 S5 re-check run begins (gateway 4e06dac unchanged; iPhone cfd36b0 -> 1081d1e update now; the owner at the phones)
+11:31:12.005 S8 before the update
+11:31:12.616 gateway: isKeyguardShowing=false mWakefulness=Awake deviceidle mState=ACTIVE app running7674 service isForeground=true
+11:31:12.662 S8 start: iPhone app update to 1081d1e (devicectl install of the same bundle id; data and Keychain kept; no uninstall)
+11:31:18.587 S8 iPhone update rc=0 (dylib sha256 d455ef8dc4c59905)
+11:31:26.852 S8 the owner is asked to open the app from its icon (first launch of 1081d1e)
+11:42:05.892 S8 the app was opened from its icon by the owner at about 11:41:30 (seen in the iPhone log: new process, install check, session start)
+11:42:05.945 S8 end: first launch of 1081d1e from the icon done
+11:42:13.934 S5 start: the owner is asked to close the iPhone app from the app switcher (force quit), wait 60 s, then open it from its icon (build 1081d1e)
+11:47:16.270 S5 owner: app reopened from its icon after the force quit and 60 s
+11:47:37.032 S5 end: after the force quit and the icon launch, install check passed, PAIRED, RECONNECT, READY authenticated; no LT1 soak
+11:47:37.085 S5 re-check run ends
+11:47:37.136 end
+11:47:37.756 gateway: isKeyguardShowing=false mWakefulness=Awake deviceidle mState=ACTIVE app running7674 service isForeground=true

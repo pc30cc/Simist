@@ -82,6 +82,10 @@ Device records so far:
   on S5 only: a home-screen launch of the debug iPhone build ran the LT1 soak, refused by the paired gateway (fixed in
   1081d1e, not re-run); after a gateway reboot no start by itself and none before the first unlock; after an iPhone
   restart READY 2.1 s after launch. Not G2-LIFECYCLE evidence: no SMS or call in any state).
+- `EV-B04-S5FIX-1.json` (S5 re-check with the owner present: the iPhone update cfd36b0 → 1081d1e kept the pairing; the
+  first icon launch and, after a force quit, a second icon launch each gave install check passed, PAIRED, RECONNECT and
+  READY authenticated in 2.18 / 1.78 s; no LT1 line, no unauthenticated attempt, no handshake failure; report exit 0.
+  Closes S5 of EV-B04-LIFE-1 for 1081d1e only; not a background, lock-screen or delivery result).
 
 None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` (revision 1) and `EV-B02-IOSREINSTALL-2` (revision 2) are the
 person-run pairings that G1 needs, but G1 stays BLOCKED until its other conditions are met (docs/STATE.md).

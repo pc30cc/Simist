@@ -1,0 +1,42 @@
+{
+  "evidence_id": "EV-B04-S5FIX-1",
+  "requirement_ids": [
+    "EV-B04-LIFE-1 step S5 (FAIL on cfd36b0) re-checked on the fix 1081d1e",
+    "ADR-0009 decision 10 (no unauthenticated path from a plain launch); B04",
+    "DECISIONS D19 item 6 (an app installed on a phone only with the owner; the owner asked: 'نصب کن')"
+  ],
+  "status": "PASS. The fixed iPhone build 1081d1e was installed as an update with the owner present (pairing and app data kept, nothing uninstalled). S8: the owner's first launch from the icon gave install check passed, PAIRED from the Keychain, the LK1 session with the Noise handshake, RECONNECT, READY authenticated 2179 ms after the session start; S5: after a force quit from the app switcher and 77 s, the owner's launch from the icon gave the same, READY authenticated 1780 ms after the session start. No LT1 line and no unauthenticated attempt on the iPhone; no handshake failure and no 'unknown mode' on the gateway. Report exit 0 (both steps PASS). This closes the S5 defect of EV-B04-LIFE-1 for this build; it says nothing about background or lock-screen delivery (ADR-0009, separate work).",
+  "scope_warning": "Debug builds. Steps done by the owner by hand (icon launches, the force quit); the Mac only installed the update, captured and logged notes. The report's checks are the common lifecycle checks; the LT1 absence is counted separately (0 'LT1 ' lines). No SMS, call or audio.",
+  "source_commits": {
+    "ios": "1081d1e (debug; SimCompanion.debug.dylib sha256 prefix d455ef8dc4c59905; TEST_RESULTS #164), installed at 11:31:18 by devicectl as an update of cfd36b0",
+    "android": "4e06dac (unchanged, running since 11:01)",
+    "scripts": "capture-lt1.sh, lk1-lifecycle-act.sh, lk1-lifecycle-report.py from the KB clone at 7eead50 (report 0fbc6b0 content); s5fix-start.sh (Mac, not in the repo: starts the capture and installs the update)"
+  },
+  "configuration_id": "gateway SM-A185N (Android 17, no SIM, USB power, our app in front, unlocked); companion iPhone17,2 (iOS 27.2.1, USB to the Mac); the owner's QR pairing of TEST_RESULTS #143, kept",
+  "environment_kind": "physical",
+  "window": "2026-12-05 11:31:06 (capture) to 11:47:38 (last gateway check; Mac clock)",
+  "procedure": "s5fix-start.sh: checked the gateway app runs, started capture-lt1.sh (45 min), logged S8 start, installed 1081d1e with `xcrun devicectl device install app` (rc 0). The owner opened the app from its icon (11:41:30, seen in the log). S5: the owner closed the app from the app switcher (11:45:49: the app logged 'in the background', the gateway LinkLost at once), waited, and opened it from the icon (11:47:06.9). The capture was stopped and lk1-lifecycle-report.py run on the Mac, then on the excerpts in the container.",
+  "observed": {
+    "S8_first_launch_after_update": "11:41:30.72 install check: the stored trust belongs to this install; PAIRED; 11:41:30.78 'LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)'; 11:41:32.73 Noise RECONNECT as initiator, confirmed 11:41:32.85; READY v1.1 authenticated session=1 after 2179 ms. Gateway: RECONNECT responder, READY authenticated session=3 (11:41:32.92).",
+    "S5_force_quit_then_icon": "11:45:49.77 the app went to the background (app switcher); the gateway: READY -> RECONNECTING on LinkLost at 11:45:49.83 (the force quit closed the link). New process at 11:47:06.92: install check passed, PAIRED, Noise session start 11:47:06.95, RECONNECT 11:47:08.58, READY v1.1 authenticated session=1 after 1780 ms (11:47:08.73). Gateway: RECONNECTING -> AUTHENTICATING on ReconnectSucceeded 11:47:08.56, RECONNECT responder, READY authenticated session=4 (11:47:08.73).",
+    "counts": "iPhone: 0 'LT1 ' lines, 0 'NOT authenticated'/'unauthenticated'; gateway: 0 'handshake failed', 0 'unknown mode'. Nothing stored or forgotten; no PAIRING handshake."
+  },
+  "limitations": [
+    "One force quit and one post-update launch; debug builds; USB power.",
+    "The time between the force quit and the relaunch was 77 s (the owner was asked for 60 s).",
+    "The report's step S8 spans from the update to the first launch (653 s) because the owner opened the app about 10 min after the install; its READY time (2179 ms) is the app's own count from the session start in the new process.",
+    "The LT1 tab still exists in this debug build and its manual start button can be tapped; ADR-0009 decision 10 (LT1 only with an explicit test argument) is being built in WS-B, not in 1081d1e."
+  ],
+  "artifacts": [
+    "evidence/EV-B04-S5FIX-1/android-s5fix.txt (sha256 89597c47262851a4b8e2f2327d30ab45ebe27b65caefab0cc60cacfb39089c5d; SCLinkTest lines of the gateway (logcat buffer from 11:01, then the run), 232 lines)",
+    "evidence/EV-B04-S5FIX-1/capture-status.txt (sha256 c436cbe3e623b37e80392a485bb094c1dc9b69e997ef05f717b8051b7a494a98; capture-lt1.sh status (started for 45 min; no relay restart), 1 lines)",
+    "evidence/EV-B04-S5FIX-1/ios-s5fix.txt (sha256 e4f22af678a0079a32dfac67b0ab94b2846ddcb8e30d5348cfad73209a3d326e; LK1/LT1/DIAG1 lines of the iPhone app, 176 lines)",
+    "evidence/EV-B04-S5FIX-1/mac-run-status.txt (sha256 1613d51db314f4e5439aa0eacb1255c472bfe09cdf74c10870f01a1f874460a1; capture stamp, script hashes, builds on the phones, 6 lines)",
+    "evidence/EV-B04-S5FIX-1/mac-s5fix-actions.txt (sha256 5c57cc3d0ea37d2f426bada88663f99a6cccea982c46d52997190bfe0d560aac; step lines (notes and the gateway's state), 14 lines)",
+    "evidence/EV-B04-S5FIX-1/mac-s5fix-status.txt (sha256 ed27769794b2ddde589d0efcfc382b1a3a62e27beebdccb41b3a1e7968e2af34; s5fix-start.sh status: capture, update rc, 7 lines)",
+    "evidence/EV-B04-S5FIX-1/s5fix-report-mac.json (sha256 937272ff6ef84036c5095307ad78458239122eabe278585b1c16fe706ec6ec44; lk1-lifecycle-report.py (0fbc6b0) on the Mac; exit 0, 273 lines)"
+  ],
+  "hash_parity": "Moved from the Mac as one tar.xz (sha256 707ce71a988b2e44fa5cc58e9d6132e680bb28066c77628161560d4306c76938 on both sides, 5 824 bytes); each file's sha256 prefix matches the Mac's. lk1-lifecycle-report.py (repo 0fbc6b0) on the excerpts in the container: exit 0, JSON equal to s5fix-report-mac.json.",
+  "privacy": "No device names, addresses, serials, UDIDs, team ids, keys, PSKs or QR text (scanned on the Mac and in the container). The devicectl install output (it names the device) was not kept.",
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac; the owner at the phones"
+}

@@ -40,6 +40,7 @@ Confidence: H/M/L. Status: DOCUMENTED (official source read) / UNVERIFIED / BLOC
 | S39 | developer.android.com AudioPlaybackCaptureConfiguration; AudioManager#setMode | 2026-08-03 | Only USAGE_MEDIA/GAME/UNKNOWN can be captured. In MODE_IN_CALL, "signals from the radio layer … feed the platform mixer" (not app playback). | DOCUMENTED | H |
 | S40 | AOSP `frameworks/base/telecomm/java/android/telecom/Call.java` | fetched 2026-12-03 (sha256 prefix cbc75bb06ffab2da) | `enterBackgroundAudioProcessing` is `@SystemApi @hide`, "can only be called by the default dialer app". | DOCUMENTED (AOSP) | H |
 | S41 | developer.android.com AudioDeviceInfo.TYPE_TELEPHONY; AudioManager#setCommunicationDevice | 2026-08-03 | TYPE_TELEPHONY: "transmission of audio signals over the telephony network". MODE_IN_CALL "can only be selected by the main telephony application with permission MODIFY_PHONE_STATE". No document says an app track reaches the uplink. | DOCUMENTED | M |
+| S42 | AOSP `platform/frameworks/base` main `services/core/java/com/android/server/audio/AudioService.java` (android.googlesource.com, `?format=TEXT`; sha256 prefix 14a3b75bdf1a58db) | 2026-12-05 | `isPstnCallAudioInterceptable()` enforces `CALL_AUDIO_INTERCEPTION`, then returns true when the device list holds both `DEVICE_OUT_TELEPHONY_TX` and `DEVICE_IN_TELEPHONY_RX`; no call-state condition (the mode gate is in `AudioManager`'s track/record builders, S36). AOSP, not proof of OEM behaviour | DOCUMENTED | M |
 
 ## Additional sources fetched
 

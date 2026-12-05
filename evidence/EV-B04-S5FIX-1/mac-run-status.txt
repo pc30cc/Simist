@@ -1,0 +1,6 @@
+capture 20261205-113106
+capture-lt1.sh sha256 e274f7639eb0555e
+lk1-lifecycle-act.sh sha256 e94f71fc6a3015a4
+lk1-lifecycle-report.py sha256 e886f0510df1f320 (KB clone at 7eead50)
+s5fix-start.sh sha256 a3bb8954d110b33e
+phones: gateway 4e06dac (unchanged), iPhone 1081d1e (devicectl install as an update at 11:31:18, SimCompanion.debug.dylib sha256 d455ef8dc4c59905)
