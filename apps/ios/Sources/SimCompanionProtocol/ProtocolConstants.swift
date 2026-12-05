@@ -47,10 +47,10 @@ public enum LinkPolicy {
     public static let negotiateTimeoutMs = 5_000
     public static let degradedGraceMs = 20_000
 
-    /// READY/DEGRADED liveness: send a Heartbeat after this long without sending anything.
-    public static let heartbeatIntervalMs = 5_000
-    /// READY/DEGRADED liveness: no record for this long feeds QualityDropped.
-    public static let heartbeatSilenceMs = 15_000
+    /// READY/DEGRADED liveness (no silence rule): a probe Ping's Pong is due within this long, else QualityDropped.
+    public static let probeReplyMs = 10_000
+    /// Pace of the driver's own re-checks, and the lateness beyond which a timer means this process was suspended.
+    public static let checkIntervalMs = 5_000
     /// Session lifetime: the companion renews a READY session older than this when nothing is in use (D19 item 4).
     public static let sessionMaxAgeMs = 3_600_000
 

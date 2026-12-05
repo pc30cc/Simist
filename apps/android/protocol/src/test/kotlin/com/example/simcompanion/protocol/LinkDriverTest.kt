@@ -12,6 +12,7 @@ import com.example.simcompanion.protocol.v1.Hello
 import com.example.simcompanion.protocol.v1.PeerRole
 import com.example.simcompanion.protocol.v1.Ping
 import com.example.simcompanion.protocol.v1.Ready
+import com.example.simcompanion.protocol.v1.SyntheticEvent
 import com.google.protobuf.ByteString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -298,105 +299,226 @@ class LinkDriverTest {
         assertTrue(w.gwRec.diagnostics.any { "BODY_NOT_ALLOWED" in it })
     }
 
-    // ---- Liveness (heartbeat) ----
+    // ---- Liveness (LINK.md 5.1, ADR-0009 decision 4): idle silence is never a failure; probes are bounded ----
+
+    private fun synthetic(seq: Int): (Envelope.Builder) -> Unit = {
+        it.setProtocolMinor(1).setSyntheticEvent(SyntheticEvent.newBuilder().setSeq(seq).setSentSessionMs(1_000L * seq))
+    }
 
     @Test
-    fun heartbeatsKeepAnIdleSessionReady() {
+    fun anIdleSessionStaysReadyForTenMinutesWithoutRecords() {
+        // A suspended iPhone app sends nothing (EV-B04-LIFE-1): the gateway must not end a healthy LE link for that.
         val w = readyWorld()
-        val before = w.coEnd!!.sentUnits.size
-        w.advance(120_000)
+        val gwBefore = w.gwEnd!!.sentUnits.size
+        val coBefore = w.coEnd!!.sentUnits.size
+        w.advance(600_000)
         assertEquals(LinkState.READY, w.companion.state)
         assertEquals(LinkState.READY, w.gateway.state)
         assertFalse(LinkState.DEGRADED in w.coRec.states || LinkState.DEGRADED in w.gwRec.states)
-        assertTrue(w.coRec.envelopes.isEmpty() && w.gwRec.envelopes.isEmpty(), "heartbeats are not given to the app")
-        // One heartbeat per interval when idle (each fits one unit here).
-        assertEquals((120_000 / LinkPolicy.HEARTBEAT_INTERVAL_MS), w.coEnd!!.sentUnits.size - before)
+        assertEquals(gwBefore, w.gwEnd!!.sentUnits.size, "no heartbeat, no ping: nobody requires one")
+        assertEquals(coBefore, w.coEnd!!.sentUnits.size)
+        assertEquals(1, w.coRec.readyCount)
+        assertFalse(w.gwRec.diagnostics.any { "quality dropped" in it })
     }
 
     @Test
-    fun appTrafficReplacesHeartbeats() {
-        val w = readyWorld()
-        val before = w.coEnd!!.sentUnits.size
-        // A Ping every 4 s: the companion never goes an interval without sending.
-        repeat(30) {
-            w.companion.send(LinkFraming.Channel.CONTROL) { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("p"))) }
-            w.advance(4_000)
-        }
-        assertEquals(30, w.coEnd!!.sentUnits.size - before, "pings only, no heartbeat from the companion")
-        assertEquals(LinkState.READY, w.companion.state)
-    }
-
-    @Test
-    fun aDeadLinkThatStaysUpDegradesThenReconnects() {
+    fun anUnansweredProbeDegradesThenReconnects() {
         val w = readyWorld()
         w.net.blackHole = true
-        w.advance(LinkPolicy.HEARTBEAT_SILENCE_MS + 1_000L)
-        assertEquals(LinkState.DEGRADED, w.companion.state)
+        w.gateway.probe()
+        w.advance(LinkPolicy.PROBE_REPLY_MS - 1L)
+        assertEquals(LinkState.READY, w.gateway.state, "the Pong is not late yet")
+        w.advance(1L)
         assertEquals(LinkState.DEGRADED, w.gateway.state)
-        assertTrue(w.coRec.diagnostics.any { it == "no record for ${LinkPolicy.HEARTBEAT_SILENCE_MS} ms: link quality dropped" })
-        assertEquals(LinkIndication.DEGRADED, w.coRec.indications.last())
+        assertTrue(w.gwRec.diagnostics.contains("no Pong within ${LinkPolicy.PROBE_REPLY_MS} ms: link quality dropped"))
+        assertEquals(LinkIndication.DEGRADED, w.gwRec.indications.last())
+        assertEquals(LinkState.READY, w.companion.state, "the companion judges nothing it did not ask for")
         w.advance(LinkPolicy.DEGRADED_GRACE_MS.toLong())
-        assertTrue(LinkState.RECONNECTING in w.coRec.states)
         assertTrue(LinkState.RECONNECTING in w.gwRec.states)
         w.net.blackHole = false
+        w.radioLoss() // the companion learns of the loss from the LE link (here: the radio drops it)
         w.advance(30_000)
         assertEquals(LinkState.READY, w.companion.state)
         assertEquals(LinkState.READY, w.gateway.state)
-        assertEquals(2, w.coRec.readyCount)
         assertEquals(2, w.gwRec.readyCount)
+        assertEquals(2, w.coRec.readyCount)
+    }
+
+    @Test
+    fun anAcknowledgedEventThatIsAnsweredStaysReady() {
+        val w = readyWorld()
+        for (seq in 1..3) {
+            assertTrue(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(seq)))
+            w.settle()
+            w.advance(300_000) // long silences between events
+        }
+        assertEquals(listOf(1, 2, 3), w.coRec.envelopes.map { it.syntheticEvent.seq }, "each event reached the app once")
+        assertTrue(w.gwRec.envelopes.isEmpty(), "the probes' Pongs are consumed by the driver")
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertFalse(LinkState.DEGRADED in w.gwRec.states)
+        assertEquals(1, w.gwRec.readyCount)
+    }
+
+    @Test
+    fun anAcknowledgedEventThatIsNotAnsweredDegrades() {
+        val w = readyWorld()
+        w.net.blackHole = true
+        assertTrue(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)))
+        w.advance(LinkPolicy.PROBE_REPLY_MS.toLong())
+        assertEquals(LinkState.DEGRADED, w.gateway.state)
+        w.advance(LinkPolicy.DEGRADED_GRACE_MS.toLong())
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+    }
+
+    @Test
+    fun anAcknowledgedEventIsNotSentBeforeReady() {
+        val w = World()
+        assertFalse(w.gateway.sendAcknowledged(LinkFraming.Channel.CONTROL, synthetic(1)))
     }
 
     @Test
     fun aStalledLinkRecoversWithoutReconnecting() {
         val w = readyWorld()
         w.net.stalled = true
-        w.advance(LinkPolicy.HEARTBEAT_SILENCE_MS + 1_000L)
-        assertEquals(LinkState.DEGRADED, w.companion.state)
+        w.gateway.probe()
+        w.advance(LinkPolicy.PROBE_REPLY_MS + 1_000L)
         assertEquals(LinkState.DEGRADED, w.gateway.state)
         w.net.stalled = false
         w.settle()
-        assertEquals(LinkState.READY, w.companion.state)
         assertEquals(LinkState.READY, w.gateway.state)
-        assertEquals(1, w.coRec.readyCount, "the same session continues")
-        assertTrue(w.coRec.diagnostics.contains("record received: link quality recovered"))
-        assertTrue(w.coRec.envelopes.isEmpty() && w.gwRec.envelopes.isEmpty(), "the probe's Pong is consumed by the driver")
+        assertEquals(1, w.gwRec.readyCount, "the same session continues")
+        assertTrue(w.gwRec.diagnostics.contains("record received: link quality recovered"))
+        assertTrue(w.coRec.envelopes.isEmpty() && w.gwRec.envelopes.isEmpty(), "probe Pongs are consumed by the driver")
         w.advance(60_000)
-        assertEquals(LinkState.READY, w.companion.state)
-        assertEquals(1, w.coRec.readyCount)
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(1, w.gwRec.readyCount)
     }
 
     @Test
-    fun aLateCheckAfterALocalPauseDoesNotDegradeWhileRecordsWait() {
-        // Device run TEST_RESULTS #87: the gateway's process was paused for 25 s; on resume its overdue
-        // liveness check ran before the companion's queued records and reported a silence that was its own.
+    fun aLateTimerAfterASuspensionDoesNotDegrade() {
+        // TEST_RESULTS #87: a paused process's overdue check ran before the peer's queued records. A probe deadline
+        // that runs late gives the Pong a new window instead of counting the pause as a failure.
         val w = readyWorld()
         w.net.stalled = true
-        w.clock.jump(LinkPolicy.HEARTBEAT_SILENCE_MS + 10_000L)
-        w.advance(0) // the overdue checks run first, records still queued
+        w.gateway.probe()
+        w.clock.jump(LinkPolicy.PROBE_REPLY_MS + 10_000L)
+        w.advance(0) // the overdue deadline runs first, the Pong still queued
         assertEquals(LinkState.READY, w.gateway.state)
-        assertEquals(LinkState.READY, w.companion.state)
-        assertTrue(w.gwRec.diagnostics.any { it.startsWith("liveness check ran") })
+        assertTrue(w.gwRec.diagnostics.any { it.startsWith("probe deadline ran") })
         w.net.stalled = false
         w.settle()
         w.advance(60_000)
         assertEquals(LinkState.READY, w.gateway.state)
         assertEquals(LinkState.READY, w.companion.state)
         assertEquals(1, w.gwRec.readyCount)
-        assertFalse(w.gwRec.diagnostics.any { it.contains("link quality dropped") })
-        assertFalse(w.coRec.diagnostics.any { it.contains("link quality dropped") })
+        assertFalse(w.gwRec.diagnostics.any { "quality dropped" in it })
     }
 
     @Test
-    fun aLateCheckStillCatchesADeadPeerAtTheNextCheck() {
+    fun aLateProbeDeadlineStillCatchesADeadPeer() {
         val w = readyWorld()
         w.net.blackHole = true
-        w.clock.jump(LinkPolicy.HEARTBEAT_SILENCE_MS + 10_000L)
+        w.gateway.probe()
+        w.clock.jump(LinkPolicy.PROBE_REPLY_MS + 10_000L)
         w.advance(0)
-        assertEquals(LinkState.READY, w.companion.state)
-        w.advance(LinkPolicy.HEARTBEAT_INTERVAL_MS.toLong())
-        assertEquals(LinkState.DEGRADED, w.companion.state)
+        assertEquals(LinkState.READY, w.gateway.state)
+        w.advance(LinkPolicy.PROBE_REPLY_MS.toLong())
+        assertEquals(LinkState.DEGRADED, w.gateway.state)
         w.advance(LinkPolicy.DEGRADED_GRACE_MS.toLong())
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+    }
+
+    @Test
+    fun aLateGraceTimerAfterASuspensionWaitsForThePeer() {
+        val w = readyWorld()
+        w.net.stalled = true
+        w.gateway.probe()
+        w.advance(LinkPolicy.PROBE_REPLY_MS.toLong())
+        assertEquals(LinkState.DEGRADED, w.gateway.state)
+        w.clock.jump(LinkPolicy.DEGRADED_GRACE_MS + 10_000L)
+        w.advance(0)
+        assertEquals(LinkState.DEGRADED, w.gateway.state, "a grace that ran out while this side was paused is extended")
+        assertTrue(w.gwRec.diagnostics.any { it.startsWith("DEGRADED timer ran") })
+        w.net.stalled = false
+        w.settle()
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(1, w.gwRec.readyCount)
+    }
+
+    @Test
+    fun aLateReconnectAttemptTimerDoesNotUseUpTheAttempts() {
+        // ADR-0009 decision 5: suspended time is never counted as failed attempts.
+        val w = readyWorld()
+        w.reachable = false
+        w.radioLoss()
+        w.advance(1_000) // attempt 1 is running: scanning, nothing found
         assertEquals(LinkState.RECONNECTING, w.companion.state)
+        repeat(10) {
+            w.clock.jump(LinkPolicy.CONNECT_TIMEOUT_MS + 60_000L)
+            w.advance(0)
+        }
+        assertEquals(LinkState.RECONNECTING, w.companion.state)
+        assertTrue(w.coRec.diagnostics.any { "timer ran" in it && it.endsWith("the attempt continues") })
+        assertFalse(w.coRec.diagnostics.any { it.startsWith("reconnect attempt 2/") }, "still the first attempt")
+        w.reachable = true
+        w.advance(30_000)
+        assertEquals(LinkState.READY, w.companion.state)
+    }
+
+    @Test
+    fun aRecordOfAnOlderConnectionIsDroppedAfterAReconnect() {
+        // Epoch guard (LINK.md 3): a reconnected link never accepts what an older connection carries.
+        val w = readyWorld()
+        val oldGw = w.gwEnd!!
+        val oldCo = w.coEnd!!
+        val before = oldGw.sentUnits.size
+        assertTrue(w.gateway.send(LinkFraming.Channel.CONTROL, synthetic(7)))
+        val eventUnits = oldGw.sentUnits.drop(before)
+        w.settle()
+        assertEquals(1, w.coRec.envelopes.size)
+        w.radioLoss()
+        w.advance(1_000)
+        assertEquals(LinkState.READY, w.companion.state)
+        // The old connection delivers its record once more (a late callback of a superseded transport).
+        oldGw.closed = false
+        oldCo.closed = false
+        eventUnits.forEach { oldGw.send(it) }
+        w.settle()
+        assertEquals(1, w.coRec.envelopes.size, "nothing of the old connection reaches the app")
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(2, w.coRec.readyCount)
+    }
+
+    @Test
+    fun aNewConnectionAlwaysRunsANewHandshake() {
+        // ADR-0009 decision 3 / 4: a restored or reconnected BLE link is never a valid session.
+        val gwAuth = CountingAuth()
+        val coAuth = CountingAuth()
+        val w = World(gwAuth = gwAuth, coAuth = coAuth)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        repeat(3) {
+            w.radioLoss()
+            w.advance(30_000)
+            assertEquals(LinkState.READY, w.companion.state)
+            assertEquals(LinkState.READY, w.gateway.state)
+        }
+        // Every READY came from its own handshake (a refused connection may add one more), and every older session's
+        // keys were freed once.
+        assertEquals(4, w.coRec.readyCount)
+        assertEquals(4, w.gwRec.readyCount)
+        assertTrue(coAuth.made >= 4 && gwAuth.made >= 4)
+        assertEquals((1 until coAuth.made).toList(), coAuth.closes, "each old session's keys were freed")
+        val made = coAuth.made
+        // A connection that turns up while a session runs (e.g. a restored peripheral) is closed, not adopted.
+        val stray = PipeEnd(w.net)
+        w.companion.onConnected(stray)
+        w.settle()
+        assertTrue(stray.closed)
+        assertEquals(made, coAuth.made)
+        assertEquals(LinkState.READY, w.companion.state)
     }
 
     @Test

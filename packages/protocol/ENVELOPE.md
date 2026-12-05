@@ -92,7 +92,9 @@ and never produced by our senders: a known field with an unexpected wire type, a
 ## 5. Body admission
 All bodies defined in 1.0 are admitted on `CHANNEL_CONTROL` only. `device_status` is
 admitted only in direction `GATEWAY_TO_COMPANION`. Everything else in either direction.
-Catalogue bodies (minor 1) follow the table in MESSAGES.md §2 and need `protocol_minor >= 1`.
+Catalogue bodies (minor 1) follow the table in MESSAGES.md §2 and need `protocol_minor >= 1`. That table also lists
+`synthetic_event` (field 32, diagnostics range): a debug-builds-only test event (MESSAGES.md §10a, ADR-0009 decision 8),
+admitted like a catalogue body (G→C, control, minor >= 1).
 
 ## 6. Enum values and schema evolution
 

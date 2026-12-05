@@ -7,7 +7,6 @@ import com.example.simcompanion.protocol.v1.Close
 import com.example.simcompanion.protocol.v1.CloseReason
 import com.example.simcompanion.protocol.v1.Direction
 import com.example.simcompanion.protocol.v1.Envelope
-import com.example.simcompanion.protocol.v1.Heartbeat
 import com.example.simcompanion.protocol.v1.Hello
 import com.example.simcompanion.protocol.v1.PeerRole
 import com.example.simcompanion.protocol.v1.Ping
@@ -250,15 +249,15 @@ class LinkDriver(
     private var sentReady = false
     private var peerReady = false
 
-    // Liveness while READY/DEGRADED (LINK.md section 5.1).
-    private var livenessTimer: LinkTimer? = null
-    private var lastReceivedMs = 0L
-    private var lastSentMs = 0L
-    private var livenessDueMs = 0L
-    /** Message id of the driver's own probe Ping; its Pong is consumed here, not given to the app. */
-    private var probeId: ByteString? = null
+    // Liveness while READY/DEGRADED (LINK.md section 5.1): no silence rule; only probes have deadlines.
+    /** The driver's own probe Pings not yet answered, oldest first: message id and the time its Pong is due. */
+    private val probes = ArrayDeque<Pair<ByteString, Long>>()
+    /** Ids of probes whose deadline passed (at most 16): a late Pong is still the driver's, never the app's. */
+    private val expiredProbes = ArrayDeque<ByteString>()
+    private var probeTimer: LinkTimer? = null
 
     // Session lifetime ([SessionRenewalPolicy]).
+    private var renewalTimer: LinkTimer? = null
     private var readyAtMs = 0L
     private var renewalDeferredLogged = false
 
@@ -328,6 +327,26 @@ class LinkDriver(
     fun send(channel: LinkFraming.Channel, fill: (Envelope.Builder) -> Unit): Boolean {
         if (machine.state != LinkState.READY && machine.state != LinkState.DEGRADED) return false
         return sendEnvelope(channel, fill)
+    }
+
+    /**
+     * Send a record whose arrival this side must know (an event the peer has to receive, LINK.md 5.1 "Bounded
+     * exchanges"): the envelope, then a probe Ping. The Pong must come within [LinkPolicy.PROBE_REPLY_MS]; records
+     * arrive in order, so the Pong also means the envelope arrived. A missed Pong feeds QualityDropped (DEGRADED, then
+     * `degraded_grace`, then a reconnect). Returns false, and sends no probe, when the envelope was not sent.
+     */
+    fun sendAcknowledged(channel: LinkFraming.Channel, fill: (Envelope.Builder) -> Unit): Boolean {
+        if (!send(channel, fill)) return false
+        sendProbe() // the acknowledgement: its Pong follows the envelope
+        return true
+    }
+
+    /**
+     * Ask the peer for a sign of life now: one probe Ping whose Pong is due within [LinkPolicy.PROBE_REPLY_MS], with
+     * the same consequence as in [sendAcknowledged]. Nothing requires a side to probe; an idle link is never judged.
+     */
+    fun probe() = post {
+        if (machine.state == LinkState.READY || machine.state == LinkState.DEGRADED) sendProbe()
     }
 
     // ---- Inputs from the port ----
@@ -430,11 +449,32 @@ class LinkDriver(
             LinkState.DEGRADED -> LinkPolicy.DEGRADED_GRACE_MS
             else -> return
         }
+        armStateTimerFor(ms.toLong())
+    }
+
+    /**
+     * DISCOVERING and DEGRADED wait for the peer, not for an exchange of ours: a timer of theirs that runs more than
+     * [LinkPolicy.CHECK_INTERVAL_MS] late (this process was suspended or frozen meanwhile, TEST_RESULTS #87) does not
+     * end the wait, since the peer's records or the scan's result may be queued behind it; the wait is armed again.
+     * The handshake phases keep their bounded timeouts unchanged.
+     */
+    private fun armStateTimerFor(ms: Long) {
         val epoch = machine.epoch
         val armedIn = machine.state
-        stateTimer = clock.schedule(ms.toLong()) {
+        val dueMs = clock.nowMs() + ms
+        stateTimer = clock.schedule(ms) {
             post {
-                if (machine.state == armedIn) feed(LinkEvent.Timeout, epoch)
+                if (machine.state != armedIn || epoch != machine.epoch) return@post
+                val late = clock.nowMs() - dueMs
+                val waitPaused = (armedIn == LinkState.DISCOVERING || armedIn == LinkState.DEGRADED) && late > LinkPolicy.CHECK_INTERVAL_MS
+                if (waitPaused) {
+                    val again = if (armedIn == LinkState.DEGRADED) LinkPolicy.PROBE_REPLY_MS.toLong() else ms
+                    diag("$armedIn timer ran $late ms late: this side was paused, waiting another $again ms")
+                    if (armedIn == LinkState.DEGRADED) sendProbe()
+                    armStateTimerFor(again)
+                } else {
+                    feed(LinkEvent.Timeout, epoch)
+                }
             }
         }
     }
@@ -541,10 +581,9 @@ class LinkDriver(
         attempt = 0
         idleFailures = 0
         val a = agreed ?: return
-        lastReceivedMs = clock.nowMs()
-        readyAtMs = lastReceivedMs
+        readyAtMs = clock.nowMs()
         renewalDeferredLogged = false
-        armLiveness()
+        sessionRenewal?.let { armRenewal(it.maxSessionAgeMs) }
         pendingCode?.let {
             // Logged here, not at the handshake's end: the initiator finishes XKpsk3 before the responder has
             // accepted message 3, so its code means nothing until the peer's first record opened (device run P5).
@@ -556,47 +595,89 @@ class LinkDriver(
     }
 
     /**
-     * One liveness tick every heartbeat interval for this session: send a Heartbeat when nothing
-     * was sent for an interval; after [LinkPolicy.HEARTBEAT_SILENCE_MS] without a record, feed
-     * QualityDropped (DEGRADED, then the grace timer) and probe with a Ping. A record received
-     * while DEGRADED feeds QualityRecovered (see [noteReceived]).
+     * Send one probe Ping and arm its deadline (LINK.md 5.1). Its Pong is consumed here, not given to the app. Used by
+     * [probe], [sendAcknowledged] and on entering DEGRADED (a last chance to recover within the grace).
      */
-    private fun armLiveness() {
-        livenessTimer?.cancel()
+    private fun sendProbe() {
+        val id = ByteString.copyFrom(random.nextBytes(ProtocolLimits.MESSAGE_ID_BYTES))
+        val sent = sendEnvelope(LinkFraming.Channel.CONTROL) {
+            it.setMessageId(id).setPing(Ping.newBuilder().setNonce(ByteString.copyFrom(random.nextBytes(8))))
+        }
+        if (!sent) return
+        probes.addLast(id to clock.nowMs() + LinkPolicy.PROBE_REPLY_MS)
+        if (probeTimer == null) armProbeTimer()
+    }
+
+    private fun armProbeTimer() {
+        probeTimer?.cancel()
+        probeTimer = null
+        val (_, dueMs) = probes.firstOrNull() ?: return
         val epoch = machine.epoch
-        livenessDueMs = clock.nowMs() + LinkPolicy.HEARTBEAT_INTERVAL_MS
-        livenessTimer = clock.schedule(LinkPolicy.HEARTBEAT_INTERVAL_MS.toLong()) {
-            post { livenessTick(epoch) }
+        probeTimer = clock.schedule(maxOf(0L, dueMs - clock.nowMs())) { post { probeDeadline(epoch, dueMs) } }
+    }
+
+    /**
+     * The oldest probe's deadline. A deadline that runs more than [LinkPolicy.CHECK_INTERVAL_MS] late means this
+     * process was suspended: the Pong may be queued behind this check, so every outstanding probe gets a new full
+     * window instead of counting the pause as a failure. A probe missed while READY feeds QualityDropped; while DEGRADED
+     * the grace timer already decides.
+     */
+    private fun probeDeadline(epoch: Long, dueMs: Long) {
+        probeTimer = null
+        if (epoch != machine.epoch || (machine.state != LinkState.READY && machine.state != LinkState.DEGRADED)) return
+        val now = clock.nowMs()
+        val late = now - dueMs
+        val probePaused = late > LinkPolicy.CHECK_INTERVAL_MS
+        if (probePaused) {
+            diag("probe deadline ran $late ms late: this side was paused, the Pong is awaited another ${LinkPolicy.PROBE_REPLY_MS} ms")
+            val ids = probes.map { it.first }
+            probes.clear()
+            ids.forEach { probes.addLast(it to now + LinkPolicy.PROBE_REPLY_MS) }
+            armProbeTimer()
+            return
+        }
+        if (probes.isEmpty() || probes.first().second > now) return armProbeTimer()
+        probes.forEach { expiredProbes.addLast(it.first) }
+        while (expiredProbes.size > 16) expiredProbes.removeFirst()
+        probes.clear()
+        if (machine.state == LinkState.READY) {
+            diag("no Pong within ${LinkPolicy.PROBE_REPLY_MS} ms: link quality dropped")
+            feed(LinkEvent.QualityDropped, epoch)
+            if (machine.state == LinkState.DEGRADED) sendProbe()
         }
     }
 
-    private fun livenessTick(epoch: Long) {
-        if (epoch != machine.epoch || (machine.state != LinkState.READY && machine.state != LinkState.DEGRADED)) return
-        val now = clock.nowMs()
-        if (now - lastSentMs >= LinkPolicy.HEARTBEAT_INTERVAL_MS) {
-            sendEnvelope(LinkFraming.Channel.CONTROL) {
-                it.setHeartbeat(Heartbeat.newBuilder().setSentSessionMs(now - sessionStartMs))
-            }
-        }
-        val silent = now - lastReceivedMs
-        val late = now - livenessDueMs
-        if (late > LinkPolicy.HEARTBEAT_INTERVAL_MS) {
-            // This process itself was paused (frozen app, suspended debugger, TEST_RESULTS #87): the peer's
-            // records may still be waiting in the queue behind this check, so silence is judged next time.
-            diag("liveness check ran $late ms late: this side was paused, silence is judged at the next check")
-        } else if (machine.state == LinkState.READY && silent >= LinkPolicy.HEARTBEAT_SILENCE_MS) {
-            diag("no record for $silent ms: link quality dropped")
-            feed(LinkEvent.QualityDropped, epoch)
-            val id = ByteString.copyFrom(random.nextBytes(ProtocolLimits.MESSAGE_ID_BYTES))
-            if (sendEnvelope(LinkFraming.Channel.CONTROL) {
-                    it.setMessageId(id).setPing(Ping.newBuilder().setNonce(ByteString.copyFrom(random.nextBytes(8))))
+    /** A Pong of the current session: true when it answered one of the driver's probes (consumed). */
+    private fun probeAnswered(correlationId: ByteString): Boolean {
+        val i = probes.indexOfFirst { it.first == correlationId }
+        if (i < 0) return expiredProbes.remove(correlationId)
+        // Records arrive in order: the Pong of a later probe also answers every earlier one.
+        repeat(i + 1) { probes.removeFirst() }
+        armProbeTimer()
+        return true
+    }
+
+    private fun cancelProbes() {
+        probeTimer?.cancel()
+        probeTimer = null
+        probes.clear()
+        expiredProbes.clear()
+    }
+
+    /** [SessionRenewalPolicy]: a check when the session reaches its maximum age, then every check interval while due. */
+    private fun armRenewal(delayMs: Long) {
+        renewalTimer?.cancel()
+        val epoch = machine.epoch
+        renewalTimer = clock.schedule(maxOf(0L, delayMs)) {
+            post {
+                renewalTimer = null
+                if (epoch != machine.epoch || (machine.state != LinkState.READY && machine.state != LinkState.DEGRADED)) return@post
+                if (machine.state == LinkState.READY && renewIfDue(clock.nowMs())) return@post
+                if (epoch == machine.epoch && (machine.state == LinkState.READY || machine.state == LinkState.DEGRADED)) {
+                    armRenewal(LinkPolicy.CHECK_INTERVAL_MS.toLong())
                 }
-            ) {
-                probeId = id
             }
         }
-        if (machine.state == LinkState.READY && renewIfDue(now)) return
-        if (epoch == machine.epoch && (machine.state == LinkState.READY || machine.state == LinkState.DEGRADED)) armLiveness()
     }
 
     /** [SessionRenewalPolicy]: true when this check closed the session for renewal. */
@@ -618,7 +699,6 @@ class LinkDriver(
 
     /** A record of the current session arrived (READY or DEGRADED). */
     private fun noteReceived() {
-        lastReceivedMs = clock.nowMs()
         if (machine.state == LinkState.DEGRADED) {
             diag("record received: link quality recovered")
             feed(LinkEvent.QualityRecovered, machine.epoch)
@@ -642,8 +722,28 @@ class LinkDriver(
         if (machine.state != LinkState.RECONNECTING) return
         attemptRunning = true
         port.startDiscovery()
+        armAttemptTimeout()
+    }
+
+    /**
+     * An attempt lasts at most `connect`. A timeout that runs more than [LinkPolicy.CHECK_INTERVAL_MS] late (this
+     * process was suspended while the scan went on) is not a failed attempt: the attempt gets another window, so
+     * suspended time never uses up the reconnect attempts (ADR-0009 decision 5).
+     */
+    private fun armAttemptTimeout() {
+        val dueMs = clock.nowMs() + LinkPolicy.CONNECT_TIMEOUT_MS
         attemptTimer = clock.schedule(LinkPolicy.CONNECT_TIMEOUT_MS.toLong()) {
-            post { if (machine.state == LinkState.RECONNECTING && attemptRunning) endAttempt("attempt timed out") }
+            post {
+                if (machine.state != LinkState.RECONNECTING || !attemptRunning) return@post
+                val late = clock.nowMs() - dueMs
+                val attemptPaused = late > LinkPolicy.CHECK_INTERVAL_MS
+                if (attemptPaused) {
+                    diag("reconnect attempt $attempt: timer ran $late ms late: this side was paused, the attempt continues")
+                    armAttemptTimeout()
+                } else {
+                    endAttempt("attempt timed out")
+                }
+            }
         }
     }
 
@@ -683,9 +783,9 @@ class LinkDriver(
 
     private fun resetSessionState() {
         syncResult = null
-        livenessTimer?.cancel()
-        livenessTimer = null
-        probeId = null
+        cancelProbes()
+        renewalTimer?.cancel()
+        renewalTimer = null
         session?.let { s ->
             session = null
             try {
@@ -763,9 +863,8 @@ class LinkDriver(
                     feed(LinkEvent.LinkLost, machine.epoch)
                 }
             }
-            Envelope.BodyCase.HEARTBEAT -> {} // liveness only, noted on receipt
-            Envelope.BodyCase.PONG ->
-                if (probeId != null && e.correlationId == probeId) probeId = null else listener.onEnvelope(e)
+            Envelope.BodyCase.HEARTBEAT -> {} // optional; any record received already counts in DEGRADED
+            Envelope.BodyCase.PONG -> if (!probeAnswered(e.correlationId)) listener.onEnvelope(e)
             Envelope.BodyCase.HELLO, Envelope.BodyCase.READY, Envelope.BodyCase.CAPABILITIES ->
                 diag("${e.bodyCase} after READY: ignored")
             else -> listener.onEnvelope(e)
@@ -872,7 +971,6 @@ class LinkDriver(
         r.send(channel, sealed)
         lastSealed = channel to sealed
         outSequence++
-        lastSentMs = clock.nowMs()
         return true
     }
 

@@ -226,24 +226,54 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   read from the old connection afterwards, whether or not the radio link ends: on the phones the gateway's request to
   drop the iPhone left the link up, and the gateway kept answering the iPhone's Pings after an unpair (TEST_RESULTS
   #106). Tests: `LinkDriverTest` / `LinkDriverTests`, `closeSession…`.
-- **Liveness** (`link.heartbeat`, PROPOSED). While READY or DEGRADED the driver checks every
-  `interval_ms` (5 000): when it has sent nothing for that long it sends a Heartbeat
-  (`sent_session_ms`). When nothing at all has been received for `silence_ms` (15 000) while READY,
-  it feeds `QualityDropped` (DEGRADED, then RECONNECTING after `degraded_grace`) and sends one
-  probe Ping. Any record received while DEGRADED feeds `QualityRecovered`. A check that runs more
-  than one interval late (this process itself was paused or suspended) judges no silence: records
-  may be waiting in the queue behind it, so silence is judged at the next check (TEST_RESULTS #87: without
-  this rule the gateway reported its own 25 s pause as silence; #88: re-checked with it).
-  Heartbeats and the probe's Pong are consumed by the driver, not passed to the app. This catches a link that the
-  radio keeps up after the peer's process died (TEST_RESULTS #82: after `am force-stop` of the
-  gateway app the LE link stayed up and the iPhone stayed READY on a dead link).
+- **Liveness** (`link.liveness`, PROPOSED; ADR-0009 decision 4, revised 2026-12-05). **Idle silence is never a
+  failure.** Neither driver judges a link by the time since its last record, and nobody requires a Heartbeat or a
+  periodic Ping: a companion app that iOS suspends in the background or on the lock screen sends nothing for minutes,
+  and its LE link is still healthy (lifecycle run EV-B04-LIFE-1, TEST_RESULTS #163: the old 15 s silence rule made
+  the gateway end such a link after ~18 s + the grace, then reconnect six times). Link loss comes from the LE link
+  (disconnect callbacks, which wake a `bluetooth-central` app), from the gateway's service disappearing
+  (`didModifyServices`, R21), and from an **exchange that times out**:
+  - *Bounded exchanges.* The handshake phases keep their timeouts (unchanged). A **probe** is a Ping of the driver's
+    own whose Pong must arrive within `probe_reply_ms` (10 000); `probe()` sends one, and
+    `sendAcknowledged(channel, fill)` sends an envelope followed by a probe, for a record whose arrival the sender must
+    know (records arrive in order, so the Pong also acknowledges the record). A probe missed while READY feeds
+    `QualityDropped` (DEGRADED; one more probe is sent as a last chance), then RECONNECTING after `degraded_grace`;
+    any record received while DEGRADED feeds `QualityRecovered`. Commands keep the command client's deadlines. The
+    driver answers every Ping in READY/DEGRADED, also when the app was woken in the background for it. Probe Pongs,
+    including one that arrives after its deadline, are consumed by the driver, never passed to the app.
+  - *Heartbeats are optional.* A side may send a Heartbeat through `send` (e.g. the iPhone's development screen
+    sends RTT Pings only while it is in front); the receiving driver consumes it. Neither driver sends any by itself.
+  - *Suspended time is never a failure.* A timer that runs more than `check_interval_ms` (5 000) late means this
+    process itself was paused, suspended or frozen, and the peer's records may be queued behind it (TEST_RESULTS #87,
+    #88). Then a probe deadline gives every outstanding probe a new full window; the DEGRADED grace and the
+    DISCOVERING timeout wait again (DEGRADED with a new probe); a reconnect attempt's timeout lets the attempt
+    continue, so suspended time never uses up the reconnect attempts. The handshake timeouts are not extended.
+  - *A presence notice is not required.* If one is added later (authenticated, inside the session), it may only tune
+    policy; the rules above hold without it.
+  - *Epoch and re-authentication unchanged.* A reconnected or restored BLE link is never a valid session: every new
+    connection runs a new handshake and gets a new epoch; records of an older connection are dropped; a connection that
+    turns up while a session runs is closed, not adopted.
+  Tests (both languages, same names): `anIdleSessionStaysReadyForTenMinutesWithoutRecords`,
+  `anUnansweredProbeDegradesThenReconnects`, `anAcknowledgedEventThatIsAnsweredStaysReady`,
+  `anAcknowledgedEventThatIsNotAnsweredDegrades`, `aStalledLinkRecoversWithoutReconnecting`,
+  `aLateTimerAfterASuspensionDoesNotDegrade`, `aLateProbeDeadlineStillCatchesADeadPeer`,
+  `aLateGraceTimerAfterASuspensionWaitsForThePeer`, `aLateReconnectAttemptTimerDoesNotUseUpTheAttempts`,
+  `aRecordOfAnOlderConnectionIsDroppedAfterAReconnect`, `aNewConnectionAlwaysRunsANewHandshake`; mutation smoke
+  KB1–KB7 / SB1–SB7 / PB1.
+  (Until 2026-12-05: a Heartbeat after 5 s without sending and `QualityDropped` after 15 s without receiving, added
+  on 2026-12-04 for a gateway process force-stopped while the radio kept the LE link up, TEST_RESULTS #82. That case
+  is now caught by the iPhone's `didModifyServices` and the gateway's GATT guard below, and by any probe or command
+  deadline.)
 - **Session lifetime** (`link.session_renewal`, PROPOSED; DECISIONS D19 item 4). A driver built with a
-  `SessionRenewalPolicy` (the companion, which is the initiator) checks at each liveness tick while READY whether the
+  `SessionRenewalPolicy` (the companion, which is the initiator) checks when the session reaches its maximum age (and
+  then every `check_interval_ms` while the renewal is deferred) whether the
   session is at least `max_session_age_ms` (3 600 000) old. If it is and the app's `renewNow()` says nothing is in use
   (no call, no command waiting for a result, no transfer), it sends Close(SHUTDOWN), drops the connection and feeds
   `LinkLost`: the usual reconnect then runs a new RECONNECT handshake (KK with the stored pairing, fresh ephemeral keys,
   new session keys; no QR). While something is in use the renewal is deferred, never forced; it is logged once
-  (`session renewal due … but deferred: the link is in use`) and retried at the next tick. A driver without a policy
+  (`session renewal due … but deferred: the link is in use`) and retried every `check_interval_ms`. The iPhone app's
+  `renewNow()` also says no while the app is not in front: renewal never runs in a short background wake (ADR-0009
+  decision 4). A driver without a policy
   (the gateway, the responder) never renews: it follows the companion's Close. Renewal limits how long one set of
   session keys is used and stays referenced by our code; it is **not** a wipe of the copies `snow` leaves in freed
   memory (docs/security/RA-001-snow-key-state.md). Tests: `LinkDriverTest` / `LinkDriverTests`,
@@ -338,7 +368,7 @@ channels and debug users** (TEST_RESULTS #158–#161, `evidence/EV-B03-L2CAP-1.j
 20 echoed records, a stale offer refused at message 1, decline and release, control unaffected). MEDIA has not run on a
 phone.
 
-- **Control stays on GATT.** The LK1 session of sections 5.1–5.2 carries the handshake, Hello, heartbeat, commands,
+- **Control stays on GATT.** The LK1 session of sections 5.1–5.2 carries the handshake, Hello, probes, commands,
   events and the `l2cap_offer` / `l2cap_release` messages. A channel is auxiliary: one per purpose (`BULK` = 1,
   `MEDIA` = 2, `constants.json` → `l2cap.purposes`), opened on demand, closed when its work is done. A channel that
   fails or closes never ends the control session; bulk work falls back to GATT, media stops.

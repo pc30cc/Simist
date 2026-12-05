@@ -60,6 +60,7 @@ telephony, SMS, storage or a retry, and the session stays open (ENVELOPE.md §2 
 | `ussd_request` | 150 | C→G | control |
 | `ussd_response` | 151 | G→C | control |
 | `ussd_session_ended` | 152 | G→C | control |
+| `synthetic_event` | 32 | G→C | control (debug builds only, §10a) |
 
 G = Android gateway, C = iPhone companion. Commands and live events are control-only; bulk pages may use the
 bulk channel so they never hold up call events (spec §10 priority: security → call controls → call events →
@@ -130,6 +131,7 @@ Repeated fields are checked element by element; within an element in the order l
 | | `.valid_for_ms` | `1..max_l2cap_offer_valid_ms` (30 000) |
 | l2cap_bind | `.offer_id`, `.purpose` | 16 bytes; binding |
 | l2cap_release | `.offer_id`, `.reason` | 16 bytes; non-zero |
+| synthetic_event | `.seq` | >= 1 (debug builds only, §10a) |
 | operation_update | `.operation_id` | 16 bytes; if the envelope `operation_id` is set it is equal |
 | | `.kind`, `.state` | non-zero |
 | | `.revision` | >= 1 |
@@ -336,6 +338,22 @@ Existing codes keep their meaning (`ROLE_REQUIRED`, `PERMISSION_REVOKED`, `SIM_U
 `UNSUPPORTED_CAPABILITY`, `COMMAND_EXPIRED`, `OUTCOME_UNKNOWN`, `RATE_LIMITED`, …). Errors carry no free
 text: `safe_user_message_key` is a localization key (`[a-z0-9_.]`), `diagnostic_id` is opaque
 (`[A-Za-z0-9_-]`); raw platform exceptions, numbers and message text never appear in an error.
+
+## 10a. Synthetic test event (debug builds only; ADR-0009 decision 8)
+
+`synthetic_event` (field 32, in the diagnostics range 30-39 next to Ping/Pong) is a test event for the background and
+lock-screen device runs of ADR-0009. It is **not** an application message:
+
+- Only **debug** builds send or act on it. The gateway sends it from an adb-triggered debug action
+  (`--ei sc_synthetic_event N`, refused in release builds) over the authenticated session, one at a time, each with
+  `LinkDriver.sendAcknowledged` (the event, then a probe Ping whose Pong must come within `link.liveness.probe_reply_ms`,
+  LINK.md 5.1), and logs `SYNTH sent seq=… t=…`. A debug iPhone build logs `SYNTH recv seq=… state=… authenticated=…
+  app=…` and posts a local notification "Test event N"; a release build ignores the body.
+- `seq` (>= 1) numbers the events of one debug action; `sent_session_ms` repeats the gateway's session clock at sending.
+  It carries no user data, never stands for an SMS or a call, and its result is never reported as one: the capability
+  rows for locked or suspended delivery move only for the synthetic event (ADR-0009 Consequences).
+- Admission and validation are the catalogue's (§2, §4): G→C, control, `protocol_minor >= 1`. The validators accept it
+  in every build, so a release receiver drops it at the application, not as a protocol error.
 
 ## 8. Privacy (spec §23)
 

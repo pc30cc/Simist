@@ -2036,6 +2036,15 @@ public nonisolated struct SCv1_Envelope: @unchecked Sendable {
     set {_uniqueStorage()._body = .ussdSessionEnded(newValue)}
   }
 
+  /// ---- minor 1, diagnostics: debug builds only (MESSAGES.md §12, ADR-0009 decision 8) ----
+  public var syntheticEvent: SCv1_SyntheticEvent {
+    get {
+      if case .syntheticEvent(let v)? = _storage._body {return v}
+      return SCv1_SyntheticEvent()
+    }
+    set {_uniqueStorage()._body = .syntheticEvent(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Body: Equatable, Sendable {
@@ -2073,6 +2082,8 @@ public nonisolated struct SCv1_Envelope: @unchecked Sendable {
     case ussdRequest(SCv1_UssdRequest)
     case ussdResponse(SCv1_UssdResponse)
     case ussdSessionEnded(SCv1_UssdSessionEnded)
+    /// ---- minor 1, diagnostics: debug builds only (MESSAGES.md §12, ADR-0009 decision 8) ----
+    case syntheticEvent(SCv1_SyntheticEvent)
 
   }
 
@@ -2942,6 +2953,25 @@ public nonisolated struct SCv1_L2capRelease: Sendable {
   public init() {}
 }
 
+/// Gateway -> companion, DEBUG BUILDS ONLY (ADR-0009 decision 8, MESSAGES.md §12): a test event for the background and
+/// lock-screen device runs. It carries no user data, never stands for an SMS or a call, and release builds neither send
+/// it nor act on it. The gateway sends it with LinkDriver.sendAcknowledged (the event, then a probe Ping).
+public nonisolated struct SCv1_SyntheticEvent: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// >= 1, per gateway debug action
+  public var seq: UInt32 = 0
+
+  /// the gateway's session clock when it was sent (also in the envelope)
+  public var sentSessionMs: UInt64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "simcompanion.v1"
@@ -3060,7 +3090,7 @@ nonisolated extension SCv1_L2capReleaseReason: SwiftProtobuf._ProtoNameProviding
 
 nonisolated extension SCv1_Envelope: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Envelope"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}protocol_major\0\u{3}protocol_minor\0\u{3}message_id\0\u{3}correlation_id\0\u{3}session_id\0\u{1}direction\0\u{1}channel\0\u{1}sequence\0\u{3}operation_id\0\u{3}sent_session_ms\0\u{3}ttl_ms\0\u{2}\u{9}hello\0\u{1}capabilities\0\u{1}ready\0\u{1}heartbeat\0\u{1}close\0\u{1}revoke\0\u{3}l2cap_offer\0\u{3}l2cap_bind\0\u{3}l2cap_release\0\u{2}\u{2}ping\0\u{1}pong\0\u{2}\u{9}error\0\u{3}operation_update\0\u{4}\u{9}device_status\0\u{3}status_request\0\u{4}\u{9}sms_page\0\u{3}sms_event\0\u{3}sms_send\0\u{3}sms_modify\0\u{4}\u{11}call_state\0\u{3}call_snapshot\0\u{3}call_command\0\u{3}call_dial\0\u{3}missed_call\0\u{4}$sync_request\0\u{3}reconcile_request\0\u{3}reconcile_result\0\u{3}dataset_changed\0\u{3}contacts_page\0\u{3}call_log_page\0\u{4}\u{19}ussd_request\0\u{3}ussd_response\0\u{3}ussd_session_ended\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}protocol_major\0\u{3}protocol_minor\0\u{3}message_id\0\u{3}correlation_id\0\u{3}session_id\0\u{1}direction\0\u{1}channel\0\u{1}sequence\0\u{3}operation_id\0\u{3}sent_session_ms\0\u{3}ttl_ms\0\u{2}\u{9}hello\0\u{1}capabilities\0\u{1}ready\0\u{1}heartbeat\0\u{1}close\0\u{1}revoke\0\u{3}l2cap_offer\0\u{3}l2cap_bind\0\u{3}l2cap_release\0\u{2}\u{2}ping\0\u{1}pong\0\u{3}synthetic_event\0\u{2}\u{8}error\0\u{3}operation_update\0\u{4}\u{9}device_status\0\u{3}status_request\0\u{4}\u{9}sms_page\0\u{3}sms_event\0\u{3}sms_send\0\u{3}sms_modify\0\u{4}\u{11}call_state\0\u{3}call_snapshot\0\u{3}call_command\0\u{3}call_dial\0\u{3}missed_call\0\u{4}$sync_request\0\u{3}reconcile_request\0\u{3}reconcile_result\0\u{3}dataset_changed\0\u{3}contacts_page\0\u{3}call_log_page\0\u{4}\u{19}ussd_request\0\u{3}ussd_response\0\u{3}ussd_session_ended\0")
 
   fileprivate class _StorageClass {
     var _protocolMajor: UInt32 = 0
@@ -3267,6 +3297,19 @@ nonisolated extension SCv1_Envelope: SwiftProtobuf.Message, SwiftProtobuf._Messa
           if let v = v {
             if hadOneofValue {try decoder.handleConflictingOneOf()}
             _storage._body = .pong(v)
+          }
+        }()
+        case 32: try {
+          var v: SCv1_SyntheticEvent?
+          var hadOneofValue = false
+          if let current = _storage._body {
+            hadOneofValue = true
+            if case .syntheticEvent(let m) = current {v = m; _storage._body = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._body = .syntheticEvent(v)
           }
         }()
         case 40: try {
@@ -3644,6 +3687,10 @@ nonisolated extension SCv1_Envelope: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case .pong?: try {
         guard case .pong(let v)? = _storage._body else { preconditionFailure() }
         try visitor.visitSingularMessageField(value: v, fieldNumber: 31)
+      }()
+      case .syntheticEvent?: try {
+        guard case .syntheticEvent(let v)? = _storage._body else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 32)
       }()
       case .error?: try {
         guard case .error(let v)? = _storage._body else { preconditionFailure() }
@@ -5512,6 +5559,41 @@ nonisolated extension SCv1_L2capRelease: SwiftProtobuf.Message, SwiftProtobuf._M
   public static func ==(lhs: SCv1_L2capRelease, rhs: SCv1_L2capRelease) -> Bool {
     if lhs.offerID != rhs.offerID {return false}
     if lhs.reason != rhs.reason {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension SCv1_SyntheticEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SyntheticEvent"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}seq\0\u{3}sent_session_ms\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.seq) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.sentSessionMs) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.seq != 0 {
+      try visitor.visitSingularUInt32Field(value: self.seq, fieldNumber: 1)
+    }
+    if self.sentSessionMs != 0 {
+      try visitor.visitSingularUInt64Field(value: self.sentSessionMs, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: SCv1_SyntheticEvent, rhs: SCv1_SyntheticEvent) -> Bool {
+    if lhs.seq != rhs.seq {return false}
+    if lhs.sentSessionMs != rhs.sentSessionMs {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

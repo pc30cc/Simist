@@ -215,6 +215,26 @@ MUTATIONS=(
   "S57|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|let want = callUp && channelBound && audioActive|let want = callUp && channelBound|swift_suite"
   # ... or a MEDIA offer is accepted without a CallKit call.
   "S58|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|public var acceptsMediaOffer: Bool { callUp }|public var acceptsMediaOffer: Bool { true }|swift_suite"
+  # WS-B liveness (LINK.md 5.1, ADR-0009 decision 4): a missed probe deadline is not a failure ...
+  "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
+  "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"
+  # ... an event that must be acknowledged is sent without its probe ...
+  "KB2|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        sendProbe() // the acknowledgement|        // the acknowledgement|kotlin_suite"
+  "SB2|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        sendProbe() // the acknowledgement|        // the acknowledgement|swift_suite"
+  # ... the driver's probe Pongs (also late ones) reach the app ...
+  "KB3|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (i < 0) return expiredProbes.remove(correlationId)|if (i < 0) return false|kotlin_suite"
+  "SB3|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|else { return consumeExpiredProbe(correlationID) }|else { return false }|swift_suite"
+  # ... suspended time counts as a failure: a late probe deadline, a late grace or discovery timer, a late attempt.
+  "KB4|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val probePaused = late > LinkPolicy.CHECK_INTERVAL_MS|val probePaused = false|kotlin_suite"
+  "SB4|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|let probePaused = late > Int64(LinkPolicy.checkIntervalMs)|let probePaused = false|swift_suite"
+  "KB5|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|                if (waitPaused) {|                if (false) {|kotlin_suite"
+  "SB5|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|                if waitPaused {|                if waitPaused && false {|swift_suite"
+  "KB6|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val attemptPaused = late > LinkPolicy.CHECK_INTERVAL_MS|val attemptPaused = false|kotlin_suite"
+  "SB6|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|let attemptPaused = late > Int64(LinkPolicy.checkIntervalMs)|let attemptPaused = false|swift_suite"
+  # ... the debug synthetic event is accepted with sequence 0.
+  "KB7|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|if (e.syntheticEvent.seq == 0) \"synthetic_event.seq\" else null|null|kotlin_suite"
+  "SB7|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|if b.seq == 0 { return \"synthetic_event.seq\" }||swift_suite"
+  "PB1|packages/test-vectors/generator/catalogue_reference.py|        if b[\"seq\"] == 0:|        if False:|vector_check"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

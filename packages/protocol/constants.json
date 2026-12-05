@@ -116,10 +116,10 @@
       "negotiate": 5000,
       "degraded_grace": 20000
     },
-    "heartbeat": {
-      "$comment": "Liveness while READY/DEGRADED (LINK.md section 5.1). A side that has sent nothing for interval_ms sends a Heartbeat; a side that has received no record for silence_ms feeds QualityDropped (READY -> DEGRADED, then degraded_grace). Added 2026-12-04 after a device run in which the gateway app was force-stopped but the LE link stayed up (TEST_RESULTS #82). PROPOSED defaults.",
-      "interval_ms": 5000,
-      "silence_ms": 15000
+    "liveness": {
+      "$comment": "Liveness while READY/DEGRADED (LINK.md section 5.1, ADR-0009 decision 4, PROPOSED). Idle silence is never a failure: no side requires heartbeats or periodic pings, so a suspended companion (iOS, bluetooth-central) keeps its session. Only exchanges that expect an answer are bounded: a probe Ping (sent by probe(), after an event that must be acknowledged, and on entering DEGRADED) must get its Pong within probe_reply_ms, else QualityDropped (READY -> DEGRADED, then degraded_grace). check_interval_ms paces the driver's own re-checks (a deferred session renewal) and is the lateness beyond which a timer is judged to have been held back by this process's own suspension, so suspended time never counts as a failure. Replaces the heartbeat block of 2026-12-04 (interval 5 s, silence 15 s), whose silence rule ended a healthy link when the iPhone app was suspended (lifecycle run EV-B04-LIFE-1, TEST_RESULTS #163).",
+      "probe_reply_ms": 10000,
+      "check_interval_ms": 5000
     },
     "session_renewal": {
       "$comment": "Session lifetime (LINK.md section 5.1, DECISIONS D19 item 4, PROPOSED). The companion (the initiator) renews a READY session older than max_session_age_ms when its app says nothing is in use (no call, no pending operation): Close(SHUTDOWN), then a new connection and a new RECONNECT handshake from the stored pairing (fresh ephemeral and transport keys, no QR). Deferred, never forced, while something is in use. Not a wipe of snow's freed copies (docs/security/RA-001-snow-key-state.md).",
@@ -328,6 +328,12 @@
         ]
       },
       "ussd_session_ended": {
+        "direction": "GATEWAY_TO_COMPANION",
+        "channels": [
+          "control"
+        ]
+      },
+      "synthetic_event": {
         "direction": "GATEWAY_TO_COMPANION",
         "channels": [
           "control"

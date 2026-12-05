@@ -1053,6 +1053,43 @@
    ]
   },
   {
+   "name": "acc-synthetic_event",
+   "description": "Valid synthetic_event",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "080110011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff300138014001820206080310c8dc03",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "synthetic_event",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 1,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "synthetic_event",
+        "fields": {
+         "seq": 3,
+         "sent_session_ms": "61000"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
    "name": "acc-l2cap_offer-psm-bounds",
    "description": "PSM 0x80 and the longest validity",
    "local_role": "IOS_COMPANION",
@@ -5988,6 +6025,24 @@
       "outcome": "REJECT_MESSAGE",
       "reason": "INVALID_BODY",
       "field": "ussd_session_ended.reason"
+     }
+    }
+   ]
+  },
+  {
+   "name": "inv-synthetic_event-seq-zero",
+   "description": "Sequence 0 (debug test event)",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "080110011a10a0a100000000000000000000000000012a105c0f7e0e5c0f7e0e00112233445566ff30013801400182020410c8dc03",
+     "expect": {
+      "outcome": "REJECT_MESSAGE",
+      "reason": "INVALID_BODY",
+      "field": "synthetic_event.seq"
      }
     }
    ]
