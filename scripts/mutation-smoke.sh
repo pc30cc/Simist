@@ -369,6 +369,8 @@ MUTATIONS=(
   "KP16|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|backoffEndsMs = clock.nowMs() + delay|backoffEndsMs = clock.nowMs()|kotlin_suite"
   "SP22|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|backoffEndsMs = clock.nowMs() + delay|backoffEndsMs = clock.nowMs()|swift_suite"
   "SP23|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connecting: return sessionWillRun ? .keepPendingConnect : .cancelPendingConnect|case .connecting: return .keepPendingConnect|swift_suite"
+  # Review round 3: a connect that replaces a paced one starts at once (its pacing lost).
+  "SP26|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|startsAtMs > nowMs ? startsAtMs - nowMs : 0|0|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"

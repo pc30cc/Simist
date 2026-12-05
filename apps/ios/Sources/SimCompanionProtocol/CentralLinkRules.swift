@@ -45,6 +45,14 @@ public enum CentralLinkRules {
         }
     }
 
+    /// The start delay of a connect that replaces a pending one (`replacePendingConnect`): what is left of the replaced
+    /// connect's delay, so that a connect the driver paced after a failed connection (LINK.md 5.1 "Pending work") stays
+    /// paced and starts when the replaced one would have. `startsAtMs` is when the replaced connect's delay ends, 0 for
+    /// a connect without one; both times are on the clock of the driver's back-off.
+    public static func replacementStartDelayMs(startsAtMs: Int64, nowMs: Int64) -> Int64 {
+        startsAtMs > nowMs ? startsAtMs - nowMs : 0
+    }
+
     /// The driver asks to connect (`openConnection`): whether the transport connects to the peripheral it holds now.
     /// While it still looks it connects to the first one its scan reports; with a connect pending or the link up there
     /// is nothing to do.

@@ -1306,6 +1306,15 @@ struct LinkDriverTests {
         #expect(!CentralLinkRules.scanRuns(at: .linkUp), "and stops when the link is up")
     }
 
+    @Test func aReplacementConnectKeepsThePacingOfTheConnectItReplaces() {
+        // A scan result for another peripheral (the gateway's new address) while a paced connect waits for the back-off
+        // to end: the new connect starts when the replaced one would have, not at once (LINK.md 5.1 "Pending work").
+        #expect(CentralLinkRules.replacementStartDelayMs(startsAtMs: 10_425, nowMs: 10_000) == 425)
+        #expect(CentralLinkRules.replacementStartDelayMs(startsAtMs: 10_000, nowMs: 10_000) == 0, "its delay is over")
+        #expect(CentralLinkRules.replacementStartDelayMs(startsAtMs: 9_000, nowMs: 10_000) == 0)
+        #expect(CentralLinkRules.replacementStartDelayMs(startsAtMs: 0, nowMs: 10_000) == 0, "it had no delay")
+    }
+
     @Test func aBluetoothResetEndsAPendingConnectOrLink() {
         // Off, resetting, unknown: a held gateway, a pending connect or a link is gone with no other callback, so the
         // transport fails and the driver learns of it; a transport that only scans waits for Bluetooth.

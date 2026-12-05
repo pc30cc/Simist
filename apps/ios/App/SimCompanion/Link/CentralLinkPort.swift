@@ -50,8 +50,10 @@ final class CentralLinkPort: LinkPort {
 
     func startDiscovery() {
         if let old = current {
-            // A new discovery replaces any earlier attempt.
+            // A new discovery replaces any earlier attempt. Retired now (it neither scans nor connects any more, also on
+            // a Bluetooth state change delivered before its deferred stop); its CoreBluetooth calls come later.
             current = nil
+            old.retire()
             later { old.stop() }
         }
         connected = false
@@ -75,6 +77,7 @@ final class CentralLinkPort: LinkPort {
         switch t.phase {
         case .idle, .waitingForBluetooth, .scanning, .poweredOff:
             current = nil
+            t.retire()
             later { t.stop() }
         default:
             break
@@ -93,6 +96,7 @@ final class CentralLinkPort: LinkPort {
         current = nil
         connected = false
         l2capGone()
+        t.retire() // at once, like a replaced discovery's transport
         // Outside the CoreBluetooth callback that may have led here. `close`, not `stop`: the units already queued
         // (often a Close record) reach the gateway before the link drops.
         later { t.close() }

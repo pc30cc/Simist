@@ -90,6 +90,9 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private(set) var connectAsked: Bool
     /// The signal strength of the held gateway, for the `CONNECTING` line.
     private var heldRSSI: Int?
+    /// When the pending connect's start delay ends (uptime ms, the driver's clock); 0 for a connect without one. A connect
+    /// that replaces it keeps the rest of the delay (`CentralLinkRules.replacementStartDelayMs`).
+    private var connectStartsAtMs: Int64 = 0
 
     init(central: SharedCentral, connectAsked: Bool = true) {
         shared = central
@@ -115,6 +118,13 @@ final class BLECentralTransport: NSObject, UnitTransport {
             shared.ensureManager()
         }
     }
+
+    /// The port replaced this transport (`CentralLinkPort`): from now on it neither scans nor connects, whatever happens
+    /// before its deferred `stop()` or `close()` runs. `SharedCentral` reports a Bluetooth state change to every
+    /// registered transport in no fixed order; without this a replaced transport could take the scan over after the
+    /// current one (or take a restored peripheral) and its deferred `stop()` would then end the only scan, leaving the
+    /// current transport scanning with no scan running. The CoreBluetooth calls stay in the deferred `stop()`/`close()`.
+    func retire() { wanted = false }
 
     func stop() {
         closeFlush?.cancel()
@@ -200,6 +210,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
         peripheral?.delegate = nil
         peripheral = nil
         heldRSSI = nil
+        connectStartsAtMs = 0
         writeCharacteristic = nil
         notifyCharacteristic = nil
         infoCharacteristic = nil
@@ -225,9 +236,13 @@ final class BLECentralTransport: NSObject, UnitTransport {
     /// A pending connect; the scan keeps running next to it (`CentralLinkRules.scanRuns`).
     private func connect(_ p: CBPeripheral, _ detail: String?, startDelayMs: Int64 = 0) {
         peripheral = p
+        connectStartsAtMs = startDelayMs > 0 ? Self.uptimeMs() + startDelayMs : 0
         set(.connecting, detail?.isEmpty == true ? nil : detail)
         shared.connect(p, for: self, startDelayMs: startDelayMs)
     }
+
+    /// The clock of `MainQueueLinkClock` (monotonic uptime), which the driver's back-off is timed by.
+    private static func uptimeMs() -> Int64 { Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
 
     /// The rules' view of this transport's phase; nil while it does not look for or connect to the gateway.
     private var stage: CentralLinkRules.Stage? {
@@ -302,8 +317,11 @@ extension BLECentralTransport {
             self.peripheral = peripheral
             heldRSSI = RSSI.intValue
         case .replacePendingConnect:
+            // A paced connect stays paced: the new one starts when the replaced one would have (LINK.md 5.1).
+            let rest = CentralLinkRules.replacementStartDelayMs(startsAtMs: connectStartsAtMs, nowMs: Self.uptimeMs())
             if let old = self.peripheral { shared.cancel(old, for: self) }
-            connect(peripheral, rssi + ", replaces the pending connect")
+            connect(peripheral, rssi + ", replaces the pending connect" + (rest > 0 ? ", starts in \(rest) ms" : ""),
+                    startDelayMs: rest)
         case .keep, .ignore:
             break
         }
@@ -326,6 +344,10 @@ extension BLECentralTransport {
     func peripheralDisconnected(_ peripheral: CBPeripheral, error: Error?) {
         guard peripheral == self.peripheral else { return }
         if closeFlush != nil { return finishClose() }
+        // A connect that ends before the link is up leaves the scan kept next to it: it ends here, as in `fail`, or it
+        // would run on with no transport to take its results (no cancel: SharedCentral already dropped the owner, and
+        // a second cancel would bring another late didDisconnect).
+        shared.stopScan(for: self)
         resetLink()
         set(.disconnected, error.map { $0.localizedDescription })
     }
