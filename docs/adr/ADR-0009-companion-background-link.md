@@ -137,10 +137,24 @@
 ## Test plan (each state on its own; synthetic events; no SMS or call)
 States: app in the background (screen on); locked; gateway out of range and back; Bluetooth off/on on the iPhone (from
 Settings: TN3115 "No", note 2; and from Control Center: "Yes (see note 5)", for a non-ASK app on iOS 26+ to be
-measured); app ended by the system (memory); force quit; iPhone restart; gateway restart.
+measured); Bluetooth off/on on the gateway (its own adapter; the gateway must advertise again by itself, device run
+20261205-125741 B4); app ended by the system (memory); force quit; iPhone restart; gateway restart.
+Re-runs after device run 20261205-125741 (findings F1 and F5; state ids as `lk1-background-run.sh` and
+`lk1-background-report.py` use them): the gateway's own Bluetooth off and on with the iPhone connected (B4), with no
+iPhone connected (B11: the iPhone app's own session Stop and Start, its app on screen, so the iPhone's Bluetooth is not
+touched and nothing on the iPhone scans while the gateway's adapter cycles; B4 and B11 keep the gateway's Bluetooth off
+for the same time, one 60 s silence, so they differ only by the central), and with the gateway app's Stop pressed
+while its Bluetooth is off, then Bluetooth on (nothing may reopen, advertise or reconnect while stopped; the report
+fails a check if the stopped gateway does), then Start (B12); the iPhone restart three times with the capture running
+across it and the one first unlock about 120 s after the lock screen shows (B9, timed by the owner's Enter), and once
+with the gateway out of range until after the first unlock (B13). The report gives the gateway's adapter lines for
+B4/B11/B12 with their times (reopen → advertising → READY, and whether READY came before the event after the restore),
+and lock screen → first unlock → first process start, first authenticated READY and first event for B9/B13, whether
+these came before the owner was asked to open the app, and any CONNECTING timeout after the restart.
 Per state: BLE state, authentication (RECONNECT, epoch), whether a synthetic event sent after a silence (1, 5, 15 min)
-arrives, whether its notification shows, and the delay from the gateway's send to the notification. A short run
-first; then a longer run on battery with no debugger attached. A state not run is listed as not run.
+arrives, whether its notification shows, and the delay from the gateway's send to the notification; and one more
+event after the state's recovery (the trigger after the owner's RESTORE step), reported apart from the silence events.
+A short run first; then a longer run on battery with no debugger attached. A state not run is listed as not run.
 
 ## Consequences
 - App Store review must accept `bluetooth-central` for this use; the review note above is the basis.

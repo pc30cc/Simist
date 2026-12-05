@@ -48,6 +48,10 @@
 "pairing.waiting" = "Connecting to the Android phone…";
 "pairing.cancel" = "Cancel";
 "pairing.unpair" = "Unpair";
+"pairing.unpair.title" = "Unpair from the Android phone?";
+"pairing.unpair.body" = "This iPhone forgets the Android phone and closes the link now. The Android phone's messages, contacts and calls held on this iPhone are removed. To pair again, unpair on the Android phone too, then scan a new pairing code from it.";
+"pairing.unpair.confirm" = "Unpair";
+"pairing.unpair.keep" = "Keep pairing";
 "pairing.seconds_left %lld" = "%lld s left";
 
 /* WS-C command development screen */

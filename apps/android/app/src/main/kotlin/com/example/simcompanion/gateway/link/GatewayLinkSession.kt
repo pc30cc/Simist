@@ -173,7 +173,8 @@ class GatewayLinkSession(
 
     /**
      * Debug builds only (ADR-0009 decision 8): send [count] synthetic test events over the authenticated session, one
-     * at a time, each acknowledged by a probe (SyntheticEventSender). Refused in release builds. Link thread only.
+     * at a time, each followed by a probe whose outcome is logged (SyntheticEventSender). Refused in release builds. Link
+     * thread only.
      */
     fun sendSyntheticEvents(count: Int, debugBuild: Boolean) {
         val s = synthetic ?: SyntheticEventSender(
@@ -181,7 +182,7 @@ class GatewayLinkSession(
             nowMs = { SystemClock.elapsedRealtime() },
             schedule = { delay, task -> handler.postDelayed(task, delay) },
             authenticatedReady = { authenticatedReady },
-            sendAcknowledged = { fill -> driver.sendAcknowledged(LinkFraming.Channel.CONTROL, fill) },
+            sendAcknowledged = { fill, onOutcome -> driver.sendAcknowledged(LinkFraming.Channel.CONTROL, fill, onOutcome) },
             log = events::onLine,
         ).also { synthetic = it }
         s.start(count)

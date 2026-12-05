@@ -242,6 +242,13 @@ minor (a 1.0 sender never sets the fields).
 - **Paging.** `sync_request{dataset, cursor, page_size, min_timestamp_ms}` → one page of that dataset
   (`sms_page`, `call_log_page`, `contacts_page`), correlated. `next_cursor` is always set: with `has_more` the
   companion asks again with it; without, it stores it as the resume point for the next incremental sync.
+  The gateway applies `min_timestamp_ms` (SMS, call log) in its read before paging, so rows dated before it
+  neither take a place in a page nor count for `has_more`. For SMS, and for the call log after a cursor,
+  `next_cursor` never passes a row inside the window that was not sent (a page with none leaves the cursor
+  unchanged). Exception: a call-log request with an empty cursor is the gateway's "recent calls" read (spec
+  §18): one page of the newest rows inside the window, `has_more = false`; older calls inside the window are
+  not sent, and `next_cursor` is the call log's highest id at the read (the last row sent if the byte budget
+  cut the page; unchanged if the page is empty), so a sync from it brings only calls written after the read.
   Pages hold at most `max_page_items` and must fit `max_logical_payload_bytes`: the gateway stops filling a
   page before the byte budget (a page over 64 KiB is a fatal EV1 rejection, vector
   `rej-sms-page-over-payload-limit`). Pages are lower priority than call traffic.
@@ -249,7 +256,8 @@ minor (a 1.0 sender never sets the fields).
   gateway cannot honour (unknown, expired, history deleted, store reset) is answered with `ErrorReport{code:
   CURSOR_INVALID, recovery_action: RETRY_LATER}` correlated to the request; the companion then restarts with
   an empty cursor and reconciles (no silent gap).
-- **Explicit fetch.** `sync_request.fetch_ids` (no cursor) asks for exactly those ids.
+- **Explicit fetch.** `sync_request.fetch_ids` (no cursor) asks for exactly those ids (`min_timestamp_ms` does
+  not apply).
 - **Reconciliation** (2tell `sync.ids`, redesigned): `reconcile_request{dataset, window, held}` lists the ids
   the companion holds inside a window; `reconcile_result` (correlated, same window) lists `removed` (delete
   locally) and `missing` (fetch with `fetch_ids`). Large id sets are split into several windows by the
@@ -266,20 +274,22 @@ minor (a 1.0 sender never sets the fields).
   the explicit fetch below has just shown no row above the mark, never while the mark may be below history). The first
   page of a first full sync (no mark: fresh pairing, reinstall, after `CURSOR_INVALID`, which forgets the mark) never
   notifies and sets the mark and the floor, stored at once; the rest of that sync is history by the floor, so it stays
-  silent across sessions and relaunches while a message that arrives meanwhile is recovered. That first page can hold
-  the oldest rows of the 90-day window or none (today the gateway applies `min_timestamp_ms` after its row limit and
-  computes `has_more` from the filtered rows, so it can be empty with `has_more` false: a gateway defect, being fixed
-  on the gateway), leaving the mark below history. Once per authenticated session, first in each round of requests,
-  the iPhone asks for the rows above the mark with an explicit fetch (`fetch_ids` [mark + 1, 2^63 - 1], page after
-  page, at most 10 pages per session); when a page of it is all older than the floor, it searches for the floor's
-  first row with one-row fetches (`page_size` 1, about 2·log2 of the rows above the mark, at most 64 per session, each
-  one that finds history raising the stored mark) and pages from there; that page's history and the one-row answers
-  are not listed. A `CURSOR_INVALID` does not renew a session's 10 pages and 64 one-row fetches. So a relaunched app
-  (empty cursor) gets the gap in its first session when it is within 10 pages of the mark (after the search, if the
-  mark was low); a larger gap goes on in later sessions. The messages recovered by one sync or fetch are posted at its
-  end (also when the fetch can ask nothing more in the session): the newest 3 each, one summary for the others. The
-  mark (ids and times, no content) is kept in an app file excluded from backups; it is deleted on unpair and at a new
-  pairing. The iPhone's cursors stay in memory with its message store.
+  silent across sessions and relaunches while a message that arrives meanwhile is recovered. That first page holds
+  the oldest rows of the 90-day window, or none when no SMS is dated inside it (empty, `has_more` false, cursor
+  unchanged: Paging above); a gateway built before the window moved into its read (merge 6c3e2c2) applied
+  `min_timestamp_ms` after its row limit and took `has_more` from the filtered rows, so its first page could also be
+  empty or short with `has_more` false while rows inside the window remained. Either way the mark is left below
+  history. Once per authenticated session, first in each round of requests, the iPhone asks for the rows above the
+  mark with an explicit fetch (`fetch_ids` [mark + 1, 2^63 - 1], page after page, at most 10 pages per session); when
+  a page of it is all older than the floor, it searches for the floor's first row with one-row fetches (`page_size` 1,
+  about 2·log2 of the rows above the mark, at most 64 per session, each one that finds history raising the stored
+  mark) and pages from there; that page's history and the one-row answers are not listed. A `CURSOR_INVALID` does not
+  renew a session's 10 pages and 64 one-row fetches. So a relaunched app (empty cursor) gets the gap in its first
+  session when it is within 10 pages of the mark (after the search, if the mark was low); a larger gap goes on in
+  later sessions. The messages recovered by one sync or fetch are posted at its end (also when the fetch can ask
+  nothing more in the session): the newest 3 each, one summary for the others. The mark (ids and times, no content) is
+  kept in an app file excluded from backups; it is deleted on unpair and at a new pairing. The iPhone's cursors stay
+  in memory with its message store.
 
 ### 5.4 SMS (spec §17)
 - `sms_send`: an explicitly selected SIM (`sim_ref`), a destination, the body, and whether a delivery report
@@ -370,8 +380,14 @@ lock-screen device runs of ADR-0009. It is **not** an application message:
 - Only **debug** builds send or act on it. The gateway sends it from an adb-triggered debug action
   (`--ei sc_synthetic_event N`, refused in release builds) over the authenticated session, one at a time, each with
   `LinkDriver.sendAcknowledged` (the event, then a probe Ping whose Pong must come within `link.liveness.probe_reply_ms`,
-  LINK.md 5.1), and logs `SYNTH sent seq=… t=…`. A debug iPhone build logs `SYNTH recv seq=… state=… authenticated=…
-  app=…` and posts a local notification "Test event N"; a release build ignores the body.
+  LINK.md 5.1), and logs `SYNTH queued seq=… t=…` (the link took the record), then `SYNTH acked seq=… after_ms=…`,
+  `SYNTH not acknowledged seq=…: no Pong by the probe deadline (after_ms=…)` or `SYNTH not acknowledged seq=…: session
+  ended before the Pong` (before device run 20261205-125741 it logged `SYNTH sent` at the queued point). `after_ms` is
+  the time since that event was queued: when the oldest waiting probe's deadline passes, every probe still waiting is
+  missed with it, so in a series a later event's line can show less than `probe_reply_ms` (the first form of this line,
+  `no Pong within 10000 ms`, claimed the full window for each). A Pong shows only that the iPhone's link received the
+  record. A debug iPhone build logs `SYNTH recv seq=… state=… authenticated=… app=…` and posts a local notification
+  "Test event N"; a release build ignores the body.
 - `seq` (>= 1) numbers the events of one debug action; `sent_session_ms` repeats the gateway's session clock at sending.
   It carries no user data, never stands for an SMS or a call, and its result is never reported as one: the capability
   rows for locked or suspended delivery move only for the synthetic event (ADR-0009 Consequences).
