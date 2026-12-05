@@ -198,7 +198,7 @@ MUTATIONS=(
   "K36|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|if (sentSessionMs > nowSessionMs + toleranceMs) return false||app_suite"
   # ... authorization: commands without an authenticated session, without a pairing, or in the old epoch ...
   "K37|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|this.authenticated = authenticated|this.authenticated = true|app_suite"
-  "K38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|epochs.revoke()|return epochs.current(\"no-pairing\")|app_suite"
+  "K38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (a == PairingAuthorization.None) epochs.revoke()|if (a == PairingAuthorization.None) return epochs.current(\"no-pairing\")|app_suite"
   "K39|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|pairingConfirmedPending = true|pairingConfirmedPending = false|app_suite"
   "K40|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|(it.key.peerId != ctx.peerId |(false |app_suite"
   # WS-C iPhone client: an operation is never sent again by itself (after a deadline, after a reconnect).
@@ -278,7 +278,7 @@ MUTATIONS=(
   # ... a message notified from its sms_event (also by the previous process) is notified again by a page ...
   "SN3|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|            && !m.wasNotified(msg.id, timestampMs: msg.timestampMs) {|            {|swift_suite"
   # ... a message already held (event, then page) is notified again ...
-  "SN4|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let fresh = p.messages.filter { (messages[\$0.id] == nil || backlog|let fresh = p.messages.filter { (true || backlog|swift_suite"
+  "SN4|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let fresh = p.messages.filter { (messages[\$0.id] == nil|let fresh = p.messages.filter { (true|swift_suite"
   # ... CURSOR_INVALID of the SMS sync keeps the old mark (the restart would notify) ...
   "SN5|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if r.code == .cursorInvalid, answers == .sms { forgetMark() }|_ = r|swift_suite"
   # ... one recovery posts a notice for every recovered message ...
