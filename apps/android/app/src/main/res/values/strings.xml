@@ -30,9 +30,12 @@
     <string name="link_test_channel">Link test</string>
     <string name="link_test_notification_title">SIM Companion link test running</string>
     <string name="link_test_notification_text">Development Bluetooth test, not authenticated. Tap to open.</string>
-    <!-- RG8: the paired session's notification says it is authenticated; no content, no names. -->
+    <!-- RG8: a session on the pairing's keys says it is authenticated for the paired iPhone only while one is paired;
+         otherwise that no iPhone is paired. No content, no names. -->
     <string name="link_notification_title_paired">SIM Companion link running</string>
     <string name="link_notification_text_paired">Authenticated, encrypted Bluetooth link for the paired iPhone. Tap to open.</string>
+    <string name="link_notification_title_unpaired">SIM Companion: no iPhone paired</string>
+    <string name="link_notification_text_unpaired">No iPhone is paired; the Bluetooth link is waiting for a pairing. Tap to open.</string>
     <string name="link_notification_text_fixture">Development Bluetooth test with debug keys. Tap to open.</string>
     <string name="link_test_log">Log</string>
     <string name="link_session_start">Start LK1 session</string>
