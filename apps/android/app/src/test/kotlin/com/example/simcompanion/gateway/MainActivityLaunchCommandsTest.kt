@@ -21,9 +21,11 @@ import org.robolectric.android.controller.ActivityController
  * Every launch command of MainActivity acts exactly once per launch: at a fresh launch, and for each `am start` into the
  * running activity (onNewIntent), never again from the same intent when the activity is recreated (a configuration
  * change; the same after a launch into the running activity, whose intent setIntent made the current one; a restore
- * after process death) or relaunched from Recents after it finished. Otherwise a recreation after a QA launch with
- * `sc_pairing_unpair` unpairs the owner's pairing again, and one after a synthetic trigger sends an event the background
- * run did not trigger (verifier finding on EV-B04-BG-2 F8, after MainActivityLinkExtrasTest's link-test case).
+ * after process death) or relaunched from Recents once its task has no activity left (with the task's base intent: the
+ * first launch's, or the last `am start --activity-single-top` into the activity). Otherwise a recreation after a QA
+ * launch with `sc_pairing_unpair` unpairs the owner's pairing again, and one after a synthetic trigger sends an event
+ * the background run did not trigger (verifier finding on EV-B04-BG-2 F8, after MainActivityLinkExtrasTest's link-test
+ * case).
  *
  * Each command (the parameter, named by its extra) is counted where a host test can see it:
  * - `sc_link_test`: the LinkTestService starts.
@@ -223,11 +225,36 @@ class MainActivityLaunchCommandsTest(private val extra: String) {
     fun aRelaunchFromRecentsDoesNotRepeatIt() {
         val first = Robolectric.buildActivity(MainActivity::class.java, launch()).setup()
         assertEquals(1, command.taken())
-        first.get().finish() // Back: the activity finishes, its task stays in Recents
+        // The activity ends without saved state and its task stays in Recents. Here Back finishes it: Android 14 and
+        // later do so for a task's root that the home screen did not launch with its MAIN/LAUNCHER intent (one that
+        // adb's `am start -n` launched, for example); Android 13 moves the task to the back instead.
+        first.get().finish()
         first.pause().stop().destroy()
-        // A tap on the task in Recents starts the activity again with the task's first intent, no saved state.
+        // A tap on the task's card starts the activity again with no saved state and the task's base intent, here the
+        // first launch's, marked FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY.
         val again = launch().addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
         Robolectric.buildActivity(MainActivity::class.java, again).setup()
         assertEquals("nothing from the relaunch", 0, command.taken())
+    }
+
+    @Test
+    fun aRelaunchFromRecentsWithTheLastCommandDoesNotRepeatIt() {
+        val ac = Robolectric.buildActivity(MainActivity::class.java, plain()).setup()
+        assertEquals("a launch without the extra", 0, command.taken())
+        val last = launch()
+        // `am start --activity-single-top` into the activity, the root of its task: onNewIntent acts on it, and
+        // Android's ActivityStarter also makes it the task's base intent. That is the system's own copy, which
+        // NoiseFixture.read's removeExtra on the activity's intent does not reach.
+        val base = Intent(last)
+        ac.newIntent(last)
+        assertEquals(1, command.taken())
+        // The process dies while the activity is in the foreground (a crash, for example): it has no saved state yet,
+        // so Android drops the activity and keeps its task in Recents. Nothing of the old process runs again.
+        newProcess()
+        // A tap on the task's card, or the crash dialog's "Open app again", starts the activity with no saved state and
+        // the task's base intent, now that last command, marked FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY.
+        val again = base.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        Robolectric.buildActivity(MainActivity::class.java, again).setup()
+        assertEquals("nothing again from the last command", 0, command.taken())
     }
 }

@@ -94,9 +94,16 @@ class MainActivity : ComponentActivity() {
          * (`am start` into no running activity, the launcher). Not a recreation, which has saved state: after a
          * configuration change (dark mode, font scale, locale; the activity has no configChanges) Android creates the
          * activity again with its current intent, the last one onNewIntent stored with setIntent; after process death
-         * (a restore from Recents) with the intent that first launched it. Not a relaunch from Recents of a task whose
-         * activity had finished (Back): no saved state, but the task's first intent again, which Android marks
-         * FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY. In each the extras are those of a launch that already acted.
+         * (a restore from Recents) with the intent that first launched it. Not a relaunch from Recents of a task that
+         * has no activity left: Android starts the activity with no saved state and the task's base intent, marked
+         * FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY. The base intent is the one that started the task, replaced by each
+         * `am start --activity-single-top` delivered to the activity as the task's root (ActivityStarter), so it can be
+         * the last run command, one with `sc_pairing_unpair` for example. A task has no activity left after the process
+         * died while the activity was in the foreground (no saved state yet, so Android drops the activity), then a tap
+         * on its card or the crash dialog's "Open app again"; after Back finished the activity (Android 14 and later
+         * finish a task's root on Back unless the home screen launched it with its MAIN/LAUNCHER intent, which
+         * `adb shell am start -n` does not; Android 13 moves the task to the back); after a reboot (Recents keeps the
+         * task, but not its intent's extras). In each the extras are those of a launch that already acted.
          */
         internal fun isLaunch(savedInstanceState: Bundle?, intent: Intent): Boolean =
             savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0

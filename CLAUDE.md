@@ -71,11 +71,14 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   never on a phone with a pairing (cases U1–U4); check it with `scripts/mac/lk1-auth-gate-report.py LOG_DIR STAMP`.
   The gateway's LT1 echo test (never authenticated) is refused on a paired gateway unless a debug build gets the same
   opt-in (`--ez sc_link_unauthenticated true`); its screen then disables the echo Start (EV-B04-BG-2 F8; not in U1–U4,
-  not run on a phone). The opt-in lasts until the next `sc_link_test` launch or the end of the process; a recreation of
-  the activity (configuration change, restore after process death) applies neither it nor the start again. Host tests:
-  the gate (`LinkStartGateTest`), its use in `start()` (`LinkTestControllerStartTest`), the buttons
-  (`LinkTestButtonsTest`), the launch extras (`MainActivityLinkExtrasTest`); the pairing state is given there, not read
-  from the Keystore-sealed record.
+  not run on a phone). The opt-in lasts until the next `sc_link_test` launch or the end of the process. Every launch
+  extra of the gateway's MainActivity (the opt-in and the start, the noise fixture, `sc_pairing_open`/`_cancel`/
+  `_unpair`, `sc_synthetic_event`) acts once per launch (a fresh start or an `am start` into the running activity),
+  never again when the activity is recreated (configuration change, restore after process death) or relaunched from
+  Recents with an old intent; `sc_pairing_allow_screenshot` is a setting kept in the saved state. Host tests: the gate
+  (`LinkStartGateTest`), its use in `start()` (`LinkTestControllerStartTest`), the buttons (`LinkTestButtonsTest`), the
+  launch extras (`MainActivityLinkExtrasTest`, `MainActivityLaunchCommandsTest`, `MainActivityLaunchSettingsTest`); the
+  pairing state is given there, not read from the Keystore-sealed record.
   `scripts/mac/lk1-keystore-run.sh APK` — the gateway's stored record across a restart, a reinstall and a restore of an
   old copy (cases K1–K5; it uninstalls the app: not while a person uses the phones); check it with
   `scripts/mac/lk1-keystore-report.py LOG_DIR STAMP`.

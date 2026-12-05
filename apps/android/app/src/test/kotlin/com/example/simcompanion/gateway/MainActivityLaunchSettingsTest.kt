@@ -105,7 +105,7 @@ class MainActivityLaunchSettingsTest {
         assertFalse(first.get().secureQr)
         first.get().finish()
         first.pause().stop().destroy()
-        // A relaunch from Recents gets the first intent again but acts on none of it.
+        // A relaunch from Recents gets the task's base intent again (here the first launch's) but acts on none of it.
         val fromRecents = screenshots(true).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
         val second = Robolectric.buildActivity(MainActivity::class.java, fromRecents).setup()
         assertTrue(second.get().secureQr)
