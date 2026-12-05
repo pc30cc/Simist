@@ -427,7 +427,8 @@ text: `safe_user_message_key` is a localization key (`[a-z0-9_.]`), `diagnostic_
 lock-screen device runs of ADR-0009. It is **not** an application message:
 
 - Only **debug** builds send or act on it. The gateway sends it from an adb-triggered debug action
-  (`--ei sc_synthetic_event N`, refused in release builds) over the authenticated session, one at a time, each with
+  (`--ei sc_synthetic_event N`, refused in release builds; once per `am start`, never again when the gateway's activity
+  is recreated or relaunched from Recents) over the authenticated session, one at a time, each with
   `LinkDriver.sendAcknowledged` (the event, then a probe Ping whose Pong must come within `link.liveness.probe_reply_ms`,
   LINK.md 5.1), and logs `SYNTH queued seq=… t=…` (the link took the record), then `SYNTH acked seq=… after_ms=…`,
   `SYNTH not acknowledged seq=…: no Pong by the probe deadline (after_ms=…)` or `SYNTH not acknowledged seq=…: session

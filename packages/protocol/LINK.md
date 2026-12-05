@@ -608,6 +608,20 @@ only synthetic bytes, and is enabled only in development builds (Android `develo
   echo) from an injected clock.
 - **Logging.** The iOS model logs `LT1 …` lines (public, no personal data); the Android side logs
   under the tag `SCLinkTest`. Neither logs the peer's address or name.
+- **Not on a paired gateway.** A gateway with a stored pairing (PAIRED) refuses to start the echo
+  responder (`LT1 echo not started: …`) unless a debug build was launched with
+  `--ez sc_link_unauthenticated true`, and its screen disables the echo test's Start; an unpaired
+  gateway runs it as before (`LinkTestController.startRefusal`, EV-B04-BG-2 F8). The opt-in, like
+  every launch extra of the gateway's activity (the start, the noise fixture, the pairing extras,
+  `sc_synthetic_event`), is applied once per launch (a fresh start or an `am start` into the
+  running activity), not again when the activity is recreated (configuration change, restore after
+  process death) or relaunched from Recents with an old intent; `sc_pairing_allow_screenshot` is a
+  setting kept in the saved state. Host tests only, not run on a phone: the gate
+  (`LinkStartGateTest`), its use in `start()` (`LinkTestControllerStartTest`), the disabled Start
+  (`LinkTestButtonsTest`), each with the pairing state given rather than read from the
+  Keystore-sealed record, and the launch extras (`MainActivityLinkExtrasTest`,
+  `MainActivityLaunchCommandsTest`, `MainActivityLaunchSettingsTest`). The iPhone's LT1 tab exists
+  only with a debug launch argument.
 - **Host tests.** Swift `LinkProbeTests` (9): the standard plan over a synchronous (re-entrant)
   loopback at MTU 20/182/512 and over a deferred loopback; injected-clock timing; corrupted echo;
   wrong channel; dropped echo → timeout, stale timers ignored; malformed unit; transport failure;
