@@ -153,6 +153,11 @@ public final class ConversationStore {
     static let locateFirstStep: UInt64 = 64
     /// A gap fetch request without a page or error after this long may be asked again (as `SyncPacer.timeoutMs`).
     public static let gapFetchTimeoutMs: UInt64 = 15_000
+    /// An `sms_event` for a message dated at most this long before its session began (this iPhone's clock when the store
+    /// first saw that authenticated session) is live, and notified at once; one dated earlier is backlog (`liveFrom`).
+    /// The grace covers clock skew between the phones, the time from the gateway's receipt to the session (a background
+    /// relaunch on the gateway's notification, the handshake) and the moment the store first sees the session.
+    public static let liveEventGraceMs: UInt64 = 120_000
     /// Rows one "Load older" tap asks for at most (`max_page_items`), fewer when the list is nearly full.
     public static let olderPageSize = 50
     /// An empty "Load older" range is followed, in the same tap, by one this many times wider just below it.
@@ -188,6 +193,14 @@ public final class ConversationStore {
     private var markRowGone = false
     /// "Load older": the fetch of the rows below the oldest one held (`loadOlder`).
     private var older = OlderFetch()
+    /// The authenticated session the store last saw (`CommandClient.sessionNumber`) and this iPhone's clock when it
+    /// first saw it (at READY: `fetchGapIfDue` and `observe(_:client:)` both note it): where its backlog ends.
+    private var noticeSession: (number: UInt64, startMs: UInt64)?
+    /// Messages listed from a backlog `sms_event` (RG18) that no page of the gap fetch or the cursor sync has brought
+    /// yet: gateway id → timestamp. Such a page treats them as new to this iPhone, so the recovery decides their notice
+    /// (floor, mark, bound) as for a message whose event was lost. Only ids held in `messages` (trimmed with them;
+    /// dropped by `clear()`): ids and times, memory only.
+    private var backlog: [UInt64: UInt64] = [:]
 
     /// [noticeMarks]: where the SMS notice mark is kept across launches (the app: `SmsNoticeMarkFile`). [nowMs]: this
     /// iPhone's wall clock (ms since 1970): the time floor set by a first full sync and the gap fetch's time-out.
@@ -199,11 +212,14 @@ public final class ConversationStore {
 
     // MARK: Inbound
 
-    /// The app's entry (`PhoneCenter`): [client] says whether this is the stored pairing's authenticated session and
-    /// which of its sync requests [e] answers. Call it before `client.receive(e)`, which forgets the request.
+    /// The app's entry (`PhoneCenter`): [client] says whether this is the stored pairing's authenticated session, which
+    /// session it is (for the backlog of its `sms_event`s: `liveFrom`) and which of its sync requests [e] answers. Call
+    /// it before `client.receive(e)`, which forgets the request.
     @discardableResult
     public func observe(_ e: SCv1_Envelope, client: CommandClient) -> [PhoneNotice] {
-        observe(e, authenticated: client.connected, answers: client.syncDataset(answering: e.correlationID))
+        noteSession(client)
+        return observe(e, authenticated: client.connected, answers: client.syncDataset(answering: e.correlationID),
+                       sessionStartMs: client.connected ? noticeSession?.startMs : nil)
     }
 
     /// Applies one gateway envelope. [authenticated] must be true only on the stored pairing's authenticated session
@@ -212,9 +228,16 @@ public final class ConversationStore {
     /// the store's own gap fetch (`fetchGapIfDue`) is known by its correlation.
     /// Returns what the user should be told now: a newly received inbox message (from its `sms_event`, or recovered by
     /// a page of the SMS sync or of the gap fetch: see `recover`), never one already held or notified; or a missed call
-    /// not seen before.
+    /// not seen before. Without a client the session is unknown, so no `sms_event` counts as backlog here (store tests);
+    /// the app uses `observe(_:client:)`.
     @discardableResult
     public func observe(_ e: SCv1_Envelope, authenticated: Bool, answers: SCv1_SyncDataset? = nil) -> [PhoneNotice] {
+        observe(e, authenticated: authenticated, answers: answers, sessionStartMs: nil)
+    }
+
+    /// [sessionStartMs]: this iPhone's clock when the store first saw the current authenticated session; nil: unknown.
+    private func observe(_ e: SCv1_Envelope, authenticated: Bool, answers: SCv1_SyncDataset?,
+                         sessionStartMs: UInt64?) -> [PhoneNotice] {
         guard authenticated else { return [] }
         switch e.body {
         case .smsPage(let p)?:
@@ -227,7 +250,9 @@ public final class ConversationStore {
             if request == .stale { return [] } // asked for a mark `CURSOR_INVALID` forgot: that history's rows
             if request == nil, let range = answersOlderFetch(e.correlationID) { return olderPage(p, range: range) }
             var seen = Set<UInt64>()
-            let fresh = p.messages.filter { messages[$0.id] == nil && seen.insert($0.id).inserted } // not held before
+            // Not held before, or held only from a backlog event: the recovery below decides its notice (RG18).
+            let fresh = p.messages.filter { (messages[$0.id] == nil || backlog[$0.id] != nil) && seen.insert($0.id).inserted }
+            if request != nil || answers == .sms { for m in p.messages { backlog[m.id] = nil } } // decided by this page
             if request != nil { return gapPage(p, fresh: fresh) } // it lists the page's rows itself
             list(p.messages)
             if answers == .sms { return syncPage(p, fresh: fresh) }
@@ -239,10 +264,16 @@ public final class ConversationStore {
                 put(ev.message)
                 trim()
                 if ev.kind == .received, isNew, ev.message.box == .inbox, !ev.message.read {
+                    // Backlog (RG18): received before this session, pushed at its start. Listed, left to the recovery.
+                    if let start = sessionStartMs, ev.message.timestampMs < liveFrom(sessionStart: start) {
+                        backlog[ev.message.id] = ev.message.timestampMs
+                        return []
+                    }
                     return noticeOnce(ev.message)
                 }
             case .removed:
                 messages[ev.removedID] = nil
+                backlog[ev.removedID] = nil
             default:
                 break // binding enum: an unknown kind never reaches here (EV1 rejects it)
             }
@@ -399,7 +430,8 @@ public final class ConversationStore {
     /// (inbox), unread, inserted after the newest row this iPhone knew (gateway id above the mark: ids are the gateway's
     /// row ids, in insertion order), not older than the pairing's first full sync (timestamp at or after the floor), and
     /// not notified from its `sms_event` (same id and timestamp). This is how a message whose event was lost at a link
-    /// drop, or while the app was not running, is still notified, once. Also for the later pages of the first full sync.
+    /// drop, or while the app was not running, is still notified, once; and a message whose event came as backlog
+    /// (`liveFrom`: held, but counted as new here). Also for the later pages of the first full sync.
     private func recover(_ fresh: [SCv1_SmsMessage], mark m: SmsNoticeMark) {
         guard let through = m.syncedThrough else { return }
         for msg in fresh where msg.id > through && msg.box == .inbox && !msg.read && msg.timestampMs >= m.floorMs
@@ -461,6 +493,7 @@ public final class ConversationStore {
     @discardableResult
     public func fetchGapIfDue(client: CommandClient) -> [PhoneNotice] {
         guard client.connected else { return [] }
+        noteSession(client) // at READY (`PhoneCenter.syncIfDue`), before the session's first envelope
         if gap.session != client.sessionNumber { gap = GapFetch(session: client.sessionNumber) } // requests die with a session
         if gap.done, let through = mark.syncedThrough { askMarkRowIfDue(client, mark: through) }
         guard !gap.done, let through = mark.syncedThrough else { return [] }
@@ -771,6 +804,28 @@ public final class ConversationStore {
 
     // MARK: Event notices and the stored mark
 
+    /// Notes the authenticated session [client] runs, and this iPhone's clock when the store first sees it.
+    private func noteSession(_ client: CommandClient) {
+        guard client.connected, noticeSession?.number != client.sessionNumber else { return }
+        noticeSession = (client.sessionNumber, nowMs())
+    }
+
+    /// The earliest gateway timestamp of a live `sms_event` in the session the store first saw at [start] (RG18). The
+    /// gateway pushes, when a session becomes active, every SMS its observer has not reported yet as `sms_event`
+    /// RECEIVED: after a long time out of range, or at a new pairing, that is a backlog of messages received while no
+    /// session ran, which must not reach the lock screen one by one. So an event dated at or after this is live and
+    /// notified at once; one dated before it is backlog: listed, and left to the recovery like a message whose event was
+    /// lost (`backlog`): notified only if the gap fetch or the cursor sync brings it back above the mark, unread, at or
+    /// after the pairing's floor, and then within the recovery's bound (`maxRecoveredNotices` each, one summary for the
+    /// rest, posted at that sync's end). It is the session's start less `liveEventGraceMs`, but never before the
+    /// pairing: the mark's floor (its first full sync), or the session's start itself when the pairing has no mark yet or
+    /// got it in this session (the pairing session: nothing received before it is notified).
+    private func liveFrom(sessionStart start: UInt64) -> UInt64 {
+        let m = mark
+        let pairing = m.syncedThrough != nil ? min(m.floorMs, start) : start
+        return max(start > Self.liveEventGraceMs ? start - Self.liveEventGraceMs : 0, pairing)
+    }
+
     /// The notice of a message received by `sms_event`, unless it was notified before (also by an earlier process of
     /// the app: same id and timestamp); remembered in the mark until a page covers it.
     private func noticeOnce(_ msg: SCv1_SmsMessage) -> [PhoneNotice] {
@@ -857,7 +912,10 @@ public final class ConversationStore {
     private func trim() {
         guard messages.count > Self.maxMessages else { return }
         let drop = messages.values.sorted(by: Self.older).prefix(messages.count - Self.maxMessages)
-        for m in drop { messages[m.id] = nil }
+        for m in drop {
+            messages[m.id] = nil
+            backlog[m.id] = nil
+        }
     }
 
     static func older(_ a: SCv1_SmsMessage, _ b: SCv1_SmsMessage) -> Bool {
@@ -956,6 +1014,7 @@ public final class ConversationStore {
         contacts.removeAll()
         names.removeAll()
         messages.removeAll()
+        backlog.removeAll()
         outgoing.removeAll()
         callLog.removeAll()
         missedCalls.removeAll()

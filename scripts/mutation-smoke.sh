@@ -404,6 +404,18 @@ MUTATIONS=(
   "SN30|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let listedFrom = p.hasMore_p ? m.floorMs :|let listedFrom = false ? m.floorMs :|swift_suite"
   # ... or the Load older tap is not offered at the cursor sync's cap when nothing is older than the oldest held.
   "SO23|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if syncCapped { return true } // the tap lifts the cursor sync's cap, whatever is older||swift_suite"
+  # Privacy RG18, iPhone side (PRIVACY_DATA_MAP): backlog sms_events (dated before the session's live floor) are left to
+  # the sync's recovery; fails if ...
+  # ... every received event is notified at once again (a week of backlog on the lock screen one by one) ...
+  "PI1|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if let start = sessionStartMs, ev.message.timestampMs < liveFrom(sessionStart: start) {|if let start = sessionStartMs, ev.message.timestampMs < 0 * start {|swift_suite"
+  # ... a message held from a backlog event is not new to the recovery (never notified, not even in the summary) ...
+  "PI2|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|backlog[\$0.id] != nil) && seen.insert(\$0.id).inserted }|false) && seen.insert(\$0.id).inserted }|swift_suite"
+  # ... an SMS received during a short link drop is no longer live (no grace before the session's start) ...
+  "PI3|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|start > Self.liveEventGraceMs ? start - Self.liveEventGraceMs : 0|start|swift_suite"
+  # ... the grace reaches before the pairing (an SMS received just before it notified) ...
+  "PI4|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let pairing = m.syncedThrough != nil ? min(m.floorMs, start) : start|let pairing: UInt64 = 0|swift_suite"
+  # ... or the session's start is not renewed for a new session (a later session's backlog taken for live).
+  "PI5|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|guard client.connected, noticeSession?.number != client.sessionNumber else { return }|guard client.connected, noticeSession == nil else { return }|swift_suite"
   # Gateway Bluetooth off/on (B4): adapter off leaves the advertising callback registered with the platform, so the
   # start at ON is refused (ADVERTISE_FAILED_ALREADY_STARTED) and the gateway stays dark until Stop/Start.
   "KB8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        runCatching { stopAdvertising() } // the platform may refuse once the adapter is no longer ON||link_suite"
