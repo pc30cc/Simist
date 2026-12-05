@@ -222,25 +222,30 @@ class CommandRouter(
     /** The epoch when this session may run commands now, else null (and the epoch is revoked when no pairing exists). */
     private fun authorizedEpoch(): String? {
         if (!ready || !authenticated || minor < CATALOGUE_MINOR) return null
-        return when (val a = authorization()) {
-            is PairingAuthorization.Authorized -> {
-                val before = epochs.id()
-                val epoch = if (pairingConfirmedPending) {
-                    pairingConfirmedPending = false
-                    epochs.beginPairing(a.peerKeyHash)
-                } else {
-                    epochs.current(a.peerKeyHash)
-                }
-                // A new epoch is a new pairing's first authorized session: SMS already on the phone are its history.
-                if (epoch != before) data.smsEventsFromNow()
-                epoch
-            }
-            PairingAuthorization.Pending -> null
-            PairingAuthorization.None -> {
-                epochs.revoke()
-                null
-            }
+        val a = authorization()
+        if (a !is PairingAuthorization.Authorized) {
+            if (a == PairingAuthorization.None) epochs.revoke()
+            return null
         }
+        val epoch = (if (pairingConfirmedPending) null else epochs.matching(a.peerKeyHash)) ?: newEpoch(a.peerKeyHash)
+        // Unpair runs on the main thread (CommandHost.forgetPairing revokes there): one that landed since the read above
+        // finds no epoch, or this one was written after its revoke. Nothing runs, and the epoch goes again (RG3).
+        if (authorization() != a) {
+            epochs.revoke()
+            return null
+        }
+        return epoch
+    }
+
+    /**
+     * A new pairing's first authorized session: the SMS on the phone now are its history (RG18). The boundary comes
+     * before the new epoch is stored, so a process that ends between the two repeats it at its next start (no epoch of
+     * this pairing found yet) instead of skipping it.
+     */
+    private fun newEpoch(peerKeyHash: String): String {
+        data.smsEventsFromNow()
+        pairingConfirmedPending = false
+        return epochs.beginPairing(peerKeyHash)
     }
 
     private fun tryActivate() {
@@ -273,6 +278,9 @@ class CommandRouter(
             subscribed = false
             data.unsubscribe()
         }
+        // Every session change with no pairing, so also the session close that follows every Unpair (CLOSE_SESSION, on
+        // this thread after the Unpair): an epoch or its data written by a command that raced the Unpair goes now (RG3).
+        if (authorization() == PairingAuthorization.None) epochs.revoke()
     }
 
     private fun sinkFor(s: Int) = object : GatewayData.Sink {

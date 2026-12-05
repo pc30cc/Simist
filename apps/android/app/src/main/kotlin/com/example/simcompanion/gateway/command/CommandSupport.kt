@@ -88,8 +88,9 @@ sealed interface PairingAuthorization {
  * - Every committed pairing starts a NEW epoch ([beginPairing]), also when the same iPhone pairs again: an operation
  *   id of an old pairing can never match, replay or run in a new one.
  * - Unpair [revoke]s the epoch at once (GatewayPairing FORGET_PEER, CommandHost.forgetPairing; PRIVACY_DATA_MAP RG3),
- *   and so does the router when it finds no pairing ([PairingAuthorization.None]); the next pairing then gets a new one
- *   in any case.
+ *   and so does a gateway start without a paired companion (GatewayPairing), and the router when it finds no pairing
+ *   ([PairingAuthorization.None]: a command, or any session change, the close after Unpair included); the next pairing
+ *   then gets a new one in any case.
  * - A session whose pinned companion key differs from the epoch's key also gets a new epoch ([current]).
  * - Sim references and the event sequence are kept per epoch, so they are local to one pairing. [revoke] removes those
  *   of every epoch, and a new epoch removes those of every other epoch (also any left by a write that raced an Unpair,
@@ -104,12 +105,13 @@ class AuthorizationEpochs(private val store: KeyValueStore, private val newId: (
     @Synchronized
     fun id(): String? = stored()?.first
 
+    /** The stored epoch when it belongs to the pairing with [peerKeyHash], else null (none, or another key's). */
+    @Synchronized
+    fun matching(peerKeyHash: String): String? = stored()?.takeIf { it.second == peerKeyHash }?.first
+
     /** The epoch for a session of the pairing with [peerKeyHash]; a new one when none matches. */
     @Synchronized
-    fun current(peerKeyHash: String): String {
-        stored()?.let { (id, hash) -> if (hash == peerKeyHash) return id }
-        return mint(peerKeyHash)
-    }
+    fun current(peerKeyHash: String): String = matching(peerKeyHash) ?: mint(peerKeyHash)
 
     /** A pairing with [peerKeyHash] was just committed: always a new epoch. */
     @Synchronized
