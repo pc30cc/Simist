@@ -23,8 +23,9 @@ import SimCompanionProtocol
 /// read: the window is dropped for that cursor and the sync is asked again at once (`due`), paging from the start as
 /// before this rule. The gateway compares the row's own date with the request's `min_timestamp_ms`, as this check does,
 /// so clocks do not matter; only a seen row deleted before the request can trigger it on the fixed gateway (then the sync
-/// pages as before this rule). A relaunched process has seen nothing: `ConversationStore` then asks the row at the notice
-/// mark once (normally the newest row), whose date this window sees like any page's.
+/// pages as before this rule). A relaunched process has seen nothing: once its windowed page came back empty,
+/// `ConversationStore` asks the row at the notice mark (normally the newest row; the ids just below it when that row was
+/// deleted), whose date this window sees like any page's. The window is per pairing: `PhoneCenter.clear()` renews it.
 ///
 /// **Call log:** unchanged (the window only without a stored cursor, none once the person asked for everything). After
 /// merge 6c3e2c2 (`c13eb90`) a call-log request from an empty cursor, or from one that never moved, is the gateway's

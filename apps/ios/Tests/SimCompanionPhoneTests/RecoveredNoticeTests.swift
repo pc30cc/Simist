@@ -65,15 +65,23 @@ private final class Clock {
 /// that range before the next range is read.
 ///
 /// Both: the next cursor is the page's last id, or `last` for an empty page; an explicit fetch answers the request's own
-/// cursor (empty: 0).
+/// cursor (empty: 0). A cursor this gateway issued in another [epoch] (another pairing: `beginPairing` starts a new
+/// one, and `SyncCursor.decode` rejects the cursor) is answered with `CURSOR_INVALID`; a cursor it did not issue reads as
+/// the start, as before.
 private final class FakeGateway {
     let windowInQuery: Bool
+    let epoch: UInt8
     private(set) var rows: [SCv1_SmsMessage] = []
     private(set) var answered = 0
     /// Explicit fetches of one row (the store's probes for the floor) answered.
     private(set) var probes = 0
 
-    init(windowInQuery: Bool) { self.windowInQuery = windowInQuery }
+    init(windowInQuery: Bool, epoch: UInt8 = 0) {
+        self.windowInQuery = windowInQuery
+        self.epoch = epoch
+    }
+
+    func delete(_ ids: Set<UInt64>) { rows.removeAll { ids.contains($0.id) } }
 
     func add(_ ms: [SCv1_SmsMessage]) {
         rows = (rows + ms).sorted { $0.id < $1.id }
@@ -86,7 +94,15 @@ private final class FakeGateway {
     func answer(_ request: SCv1_Envelope) -> SCv1_Envelope {
         answered += 1
         let r = request.syncRequest
-        let last = Self.decode(r.cursor)
+        guard let last = Self.decode(r.cursor, epoch: epoch) else {
+            var invalid = SCv1_Envelope()
+            invalid.correlationID = request.messageID
+            var report = SCv1_ErrorReport()
+            report.code = .cursorInvalid
+            report.category = .command
+            invalid.error = report
+            return invalid
+        }
         let size = Int(r.pageSize)
         let fetch = r.fetchIds.map { (Int64(bitPattern: $0.first), Int64(bitPattern: $0.last)) }
         let selected: [SCv1_SmsMessage]
@@ -108,24 +124,30 @@ private final class FakeGateway {
         var p = SCv1_SmsPage()
         p.messages = Array(selected.prefix(size))
         p.hasMore_p = selected.count > size
-        p.nextCursor = Self.encode(fetch.isEmpty ? (p.messages.last.map { Int64($0.id) } ?? last) : last)
+        p.nextCursor = Self.encode(fetch.isEmpty ? (p.messages.last.map { Int64($0.id) } ?? last) : last, epoch: epoch)
         var e = SCv1_Envelope()
         e.correlationID = request.messageID
         e.smsPage = p
         return e
     }
 
-    static func encode(_ v: Int64) -> Data { Data("FG".utf8) + withUnsafeBytes(of: v.bigEndian) { Data($0) } }
+    static func encode(_ v: Int64, epoch: UInt8) -> Data {
+        Data("FG".utf8) + [epoch] + withUnsafeBytes(of: v.bigEndian) { Data($0) }
+    }
 
-    static func decode(_ c: Data) -> Int64 {
-        guard c.count == 10 else { return 0 }
-        return c.dropFirst(2).reduce(Int64(0)) { ($0 << 8) | Int64($1) }
+    /// The cursor's last id; nil for one issued in another epoch.
+    static func decode(_ c: Data, epoch: UInt8) -> Int64? {
+        let b = [UInt8](c)
+        guard b.count == 11, b[0] == UInt8(ascii: "F"), b[1] == UInt8(ascii: "G") else { return 0 }
+        guard b[2] == epoch else { return nil }
+        return b.dropFirst(3).reduce(Int64(0)) { ($0 << 8) | Int64($1) }
     }
 }
 
 /// One process of the app: the real command client and a conversation store over a mark store that outlives the
-/// process (the file on the iPhone), wired as `PhoneCenter` and `LinkSessionModel` do: the sync window and the store see
-/// each envelope before the client.
+/// process (the file on the iPhone), wired as `PhoneCenter` and `LinkSessionModel` do: the sync window, the pacer and
+/// the store see each envelope before the client (`deliver`), and `runSync` runs `PhoneCenter.syncIfDue` after READY and
+/// after every envelope the client applies (`syncStep`, as the client's `onChange` → `commandsChanged` does).
 private final class AppRun {
     let client = CommandClient(nowMs: { 1_000 }, random: { n in Data((0..<n).map { _ in UInt8.random(in: 0...255) }) })
     let clock: Clock
@@ -169,12 +191,36 @@ private final class AppRun {
         return deliver(e)
     }
 
+    /// `PhoneCenter.observe`, then the client: the window, the pacer (a page of a cursor sync request, or its
+    /// `CURSOR_INVALID`, answers it), the store, then `CommandClient.receive`.
     @discardableResult
     func deliver(_ e: SCv1_Envelope) -> [PhoneNotice] {
         window.observe(e, client: client)
+        switch e.body {
+        case .smsPage? where client.fetchDataset(answering: e.correlationID) == nil: pacer.answered(.sms)
+        case .error(let r)? where r.code == .cursorInvalid:
+            if let d = client.syncDataset(answering: e.correlationID) { pacer.answered(d) }
+        default: break
+        }
         let notices = store.observe(e, client: client)
         client.receive(e)
         return notices
+    }
+
+    /// Unpair, or a new pairing committed (`PhoneCenter.clear()`): the store and the sync window start afresh. The
+    /// command client (one per process, in `LinkSessionModel`) keeps its cursors.
+    func clear() {
+        store.clear()
+        window = SyncWindow()
+    }
+
+    /// "Load older messages" tapped as `PhoneCenter.loadMore(.sms)` does it (the store's request; at the cursor sync's
+    /// session cap the cap is lifted too), then the app's sync answered by [gateway] until it is quiet (`runSync`).
+    func loadMore(_ gateway: FakeGateway) -> [PhoneNotice] {
+        let from = sent.count
+        store.loadOlder(client: client)
+        if pacer.reachedCap(.sms) { pacer.allowMore(.sms) }
+        return runSync(gateway, from: from)
     }
 
     /// The cursor `sync_request`s of [dataset] sent from index [from] on (explicit fetches left out).
@@ -252,25 +298,31 @@ private final class AppRun {
         return deliver(correlation: request.messageID) { $0.smsPage = p }
     }
 
-    /// The app's SMS sync as `PhoneCenter.syncIfDue` runs it (the store's gap fetch first, a "Load older" tap's next
+    /// `PhoneCenter.syncIfDue`: the store's gap fetch first (what it posts when it ends), a "Load older" tap's next
     /// range, then the cursor requests the `SyncPacer` allows for the client's `needsSync` and the window's `due`, sent
-    /// through the window, `pacer.answered` only for a cursor sync page), answered by [gateway] in order until nothing
-    /// more is asked in this session; every notice.
-    func runSync(_ gateway: FakeGateway) -> [PhoneNotice] {
-        var notices: [PhoneNotice] = []
-        for _ in 0..<400 {
-            let before = sent.count
-            notices += store.fetchGapIfDue(client: client)
-            store.fetchOlderIfDue(client: client)
-            for d in pacer.due(needs: client.needsSync.union(window.due), wanted: [.sms], nowMs: clock.now, serves: { _ in true }) {
-                if !window.request(d, client: client, wallMs: clock.now) { pacer.notSent(d) }
-            }
-            let requests = sent[before...]
-            if requests.isEmpty { break }
-            for r in requests {
-                if client.fetchDataset(answering: r.messageID) == nil { pacer.answered(.sms) }
-                notices += deliver(gateway.answer(r))
-            }
+    /// through the window.
+    func syncStep() -> [PhoneNotice] {
+        guard client.connected else { return [] }
+        let notices = store.fetchGapIfDue(client: client)
+        store.fetchOlderIfDue(client: client)
+        for d in pacer.due(needs: client.needsSync.union(window.due), wanted: [.sms], nowMs: clock.now, serves: { _ in true }) {
+            if !window.request(d, client: client, wallMs: clock.now) { pacer.notSent(d) }
+        }
+        return notices
+    }
+
+    /// The app's SMS sync: `syncStep` (as after READY), then [gateway] answers the requests sent from [from] (default:
+    /// now) one at a time in the order sent, and `syncStep` runs after each answer the client applies, until nothing
+    /// is left to answer; every notice.
+    func runSync(_ gateway: FakeGateway, from: Int? = nil) -> [PhoneNotice] {
+        var next = from ?? sent.count
+        var notices = syncStep()
+        for _ in 0..<4_000 {
+            guard next < sent.count else { break }
+            let r = sent[next]
+            next += 1
+            notices += deliver(gateway.answer(r))
+            notices += syncStep()
         }
         return notices
     }
@@ -301,6 +353,17 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
     #expect(run.syncPage((1...5).map { sms($0) }, more: true).isEmpty)
     #expect(run.syncPage((6...10).map { sms($0) }).isEmpty)
     return run
+}
+
+/// Taps "Load older" until it can ask nothing more (at most [taps] times); the ranges asked, tap by tap.
+private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60) -> [[[UInt64]]] {
+    var asked: [[[UInt64]]] = []
+    for _ in 0..<taps where run.store.olderMessages(client: run.client) == .available {
+        let tap = run.tapLoadOlder(gateway)
+        #expect(tap.notices.isEmpty)
+        asked += tap.requests.map { r in r.fetchIds.map { [$0.first, $0.last] } }
+    }
+    return asked
 }
 
 @Suite struct RecoveredNoticeTests {
@@ -1278,10 +1341,12 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         #expect(marks.mark == SmsNoticeMark(syncedThrough: 320, floorMs: t0))
     }
 
-    @Test func aDeletedRowAtTheMarkIsAskedOncePerSession() {
+    @Test func aDeletedRowAtTheMarkIsFollowedByTheIdsJustBelowIt() {
         // Every SMS older than the window, paired (mark 300); the row at the mark is then deleted on the Android phone.
-        // After a relaunch its one-id request comes back empty, so no row is seen: it is asked again in the next session,
-        // once per session, never more. "Load older" still starts above the mark.
+        // After a relaunch its one-id request comes back empty, so the same session asks the 50 ids up to the mark
+        // (page size 50): rows 251...299, whose dates reach the sync window. Never listed or notified; once a row is seen
+        // nothing more is asked. "Load older" still starts above the mark. With the 50 ids up to the mark all deleted
+        // too, that range is asked once per session, never more (WS-I §8.13).
         let old = (UInt64(1)...300).map { sms($0, read: true, at: t0 - 200 * day + $0 * 60_000) }
         let gateway = FakeGateway(windowInQuery: true)
         gateway.add(old)
@@ -1289,22 +1354,245 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         let run = AppRun(marks: marks, now: t0)
         run.connect()
         #expect(run.runSync(gateway).isEmpty)
-        let deleted = FakeGateway(windowInQuery: true)
-        deleted.add(Array(old.dropLast()))
+        gateway.delete([300])
         let relaunch = AppRun(marks: marks, now: t0 + day)
+        func asked(_ from: Int) -> [[[UInt64]]] {
+            relaunch.sent[from...].filter { !$0.syncRequest.fetchIds.isEmpty && $0.syncRequest.fetchIds[0].last == 300 }
+                .map { r in r.syncRequest.fetchIds.map { [$0.first, $0.last, UInt64(r.syncRequest.pageSize)] } }
+        }
         for session in 1...3 {
+            let from = relaunch.sent.count
             relaunch.connect()
-            #expect(relaunch.runSync(deleted).isEmpty)
-            let alone = relaunch.sent.filter { $0.syncRequest.fetchIds.map { [$0.first, $0.last] } == [[300, 300]] }
-            #expect(alone.count == session)
+            #expect(relaunch.runSync(gateway).isEmpty)
+            // The gap fetch's page [301, 2^63 - 1] and the "Load older" ranges are not counted here.
+            #expect(asked(from) == (session == 1 ? [[[300, 300, 1]], [[251, 300, 50]]] : []))
             relaunch.disconnect()
         }
         #expect(relaunch.store.messages.isEmpty)
         relaunch.connect()
-        #expect(relaunch.runSync(deleted).isEmpty)
-        let tap = relaunch.tapLoadOlder(deleted)
+        #expect(relaunch.runSync(gateway).isEmpty)
+        let tap = relaunch.tapLoadOlder(gateway)
         #expect(tap.requests.map { $0.fetchIds.map { [$0.first, $0.last] } } == [[[251, 300]]])
         #expect(relaunch.store.messages.keys.sorted() == Array(251...299))
+        // The 50 ids up to the mark all deleted: one request of them per session, never more.
+        gateway.delete(Set(251...299))
+        let bare = AppRun(marks: marks, now: t0 + 2 * day)
+        for session in 1...3 {
+            let from = bare.sent.count
+            bare.connect()
+            #expect(bare.runSync(gateway).isEmpty)
+            let rows = bare.sent[from...].filter { !$0.syncRequest.fetchIds.isEmpty && $0.syncRequest.fetchIds[0].last == 300 }
+                .map { $0.syncRequest.fetchIds.map { [$0.first, $0.last] } }
+            #expect(rows == (session == 1 ? [[[300, 300]], [[251, 300]]] : [[[251, 300]]]))
+            bare.disconnect()
+        }
+        #expect(bare.store.messages.isEmpty)
+        #expect(marks.mark == SmsNoticeMark(syncedThrough: 300, floorMs: t0))
+    }
+
+    @Test(arguments: [false, true])
+    func aDeletedRowAtTheMarkStillLetsARelaunchListTheSmsInsideTheWindow(windowInQuery: Bool) {
+        // 300 SMS about 400 days old and 20 from the last 10 days, paired (mark 320); then row 320 is deleted on the
+        // Android phone and the iPhone app relaunched. On a gateway built before merge 6c3e2c2 the row at the mark comes
+        // back empty, so the rows just below it are asked (never listed): their dates arm the next session's windowed
+        // request and the recent SMS are listed by the second session, as when the row is there (before WS-I §8.13: in no
+        // session, until a new SMS or a "Load older" tap). The fixed gateway lists them from its first windowed page and
+        // asks nothing alone.
+        let gateway = FakeGateway(windowInQuery: windowInQuery)
+        gateway.add((UInt64(1)...300).map { sms($0, read: true, at: t0 - 400 * day + $0 * 60_000) }
+                    + (UInt64(301)...320).map { sms($0, read: true, at: t0 - 10 * day + ($0 - 300) * 60_000) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks, now: t0)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(marks.mark == SmsNoticeMark(syncedThrough: 320, floorMs: t0))
+        gateway.delete([320])
+        let relaunch = AppRun(marks: marks, now: t0 + 60_000)
+        var listedBy: Int?
+        for session in 1...8 {
+            relaunch.clock.now += 60_000
+            relaunch.connect()
+            #expect(relaunch.runSync(gateway).isEmpty)
+            relaunch.disconnect()
+            if listedBy == nil, (UInt64(301)...319).allSatisfy({ relaunch.store.messages[$0] != nil }) { listedBy = session }
+        }
+        #expect(listedBy == (windowInQuery ? 1 : 2))
+        let alone = relaunch.sent.filter { !$0.syncRequest.fetchIds.isEmpty && $0.syncRequest.fetchIds[0].last == 320 }
+        #expect(alone.map { $0.syncRequest.fetchIds.map { [$0.first, $0.last] } } == (windowInQuery ? [] : [[[320, 320]], [[271, 320]]]))
+        #expect(marks.mark == SmsNoticeMark(syncedThrough: 320, floorMs: t0))
+    }
+
+    @Test(arguments: [false, true])
+    func aNewPairingInTheSameProcessStartsAFreshSyncWindow(windowInQuery: Bool) {
+        // Phone A holds 20 SMS from the last 5 days: paired and synced, listed. Then unpaired and, in the same process,
+        // phone B paired, whose 3 000 SMS are all older than the window. The client still holds A's cursor; B answers
+        // it with CURSOR_INVALID (another epoch). B's sync then runs as in a fresh process: windowed requests only and
+        // none of B's old history listed (WS-I §8.11 (a)). Before WS-I §8.13 the window kept A's dates: the first
+        // windowed request to B was armed by them, B's empty answer dropped the window and the sync walked B's history.
+        let a = FakeGateway(windowInQuery: windowInQuery, epoch: 1)
+        a.add((UInt64(1)...20).map { sms($0, read: true, at: t0 - 5 * day + $0 * 60_000) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks, now: t0)
+        run.connect()
+        #expect(run.runSync(a).isEmpty)
+        #expect(run.store.messages.count == 20)
+        run.disconnect()
+        run.clear()
+        #expect(marks.mark == nil)
+        let b = FakeGateway(windowInQuery: windowInQuery, epoch: 2)
+        b.add(oldHistory())
+        let before = run.sent.count
+        for i in UInt64(1)...3 {
+            run.clock.now = t0 + i * 60_000
+            run.connect()
+            #expect(run.runSync(b).isEmpty)
+            run.disconnect()
+        }
+        let cursor = run.cursorRequests(from: before)
+        #expect(cursor.count >= 4) // A's cursor refused, then one windowed page per session
+        #expect(cursor.allSatisfy { $0.minTimestampMs > 0 }) // no walk from id 1 without the window
+        #expect(run.store.messages.isEmpty)
+        #expect(marks.mark?.syncedThrough == 3_000)
+    }
+
+    @Test func aCursorInvalidIsAskedAgainAtOnce() {
+        // The client's SMS cursor is refused (here the same phone paired again in the same process: a new epoch at the
+        // gateway). The client forgets it and the pacer is told the request was answered, so the sync is asked again at
+        // once from the start (`PhoneCenter.observe`), in the same session: on a quiet link no later change of the client
+        // would come to send it after the pacer's 15 s time-out (WS-I §8.13).
+        let rows = (UInt64(1)...500).map { sms($0, read: true, at: t0 - 30 * day + $0 * 60_000) }
+        let first = FakeGateway(windowInQuery: true, epoch: 1)
+        first.add(rows)
+        let run = AppRun(marks: MemorySmsNoticeMarkStore(), now: t0)
+        run.connect()
+        #expect(run.runSync(first).isEmpty)
+        #expect(run.store.messages.count == 500)
+        run.disconnect()
+        run.clear()
+        let again = FakeGateway(windowInQuery: true, epoch: 2)
+        again.add(rows)
+        run.connect()
+        let before = run.sent.count
+        #expect(run.runSync(again).isEmpty)
+        #expect(run.cursorRequests(from: before).count == 11) // the refused one, then 10 pages from the start
+        #expect(run.store.messages.count == 500)
+    }
+
+    @Test(arguments: [false, true])
+    func aGapPageAnsweredTwiceListsNoHistory(windowInQuery: Bool) throws {
+        // Every SMS older than the window (300, about 200 days old). The gap fetch's first request goes unanswered for its
+        // time-out and is asked again; both answers arrive (the first starts the search for the floor, the second comes
+        // while the search runs, or after the gap fetch has ended). Neither lists that history (WS-I §8.13; before, the
+        // other answer listed rows 1...50 and "Load older" started below them: "nothing older" with 51...300 never
+        // listed). "Load older" starts at the mark and reaches every row, "nothing older" only at id 1.
+        for lateAfterTheEnd in [false, true] {
+            let gateway = FakeGateway(windowInQuery: windowInQuery)
+            gateway.add((UInt64(1)...300).map { sms($0, read: $0 % 3 != 0, at: t0 - 200 * day + $0 * 60_000) })
+            let marks = MemorySmsNoticeMarkStore()
+            let run = AppRun(marks: marks, now: t0)
+            run.connect()
+            #expect(run.firstCursorPage(gateway).isEmpty) // empty: the mark is 0
+            let p1 = try #require(run.gapRequest())
+            run.clock.now += ConversationStore.gapFetchTimeoutMs
+            let p2 = try #require(run.gapRequest())
+            #expect(p2.messageID != p1.messageID && p2.syncRequest.fetchIds == p1.syncRequest.fetchIds)
+            let (first, second) = lateAfterTheEnd ? (p2, p1) : (p1, p2)
+            #expect(run.deliver(gateway.answer(first)).isEmpty) // history with more: the search starts
+            if lateAfterTheEnd { #expect(run.runSync(gateway).isEmpty) } // the search and the gap fetch end
+            #expect(run.deliver(gateway.answer(second)).isEmpty)
+            #expect(run.store.messages.isEmpty)
+            #expect(run.runSync(gateway).isEmpty)
+            #expect(marks.mark == SmsNoticeMark(syncedThrough: 300, floorMs: t0))
+            #expect(run.store.messages.isEmpty)
+            let asked = tapUntilDone(run, gateway)
+            #expect(asked.first == [[251, 300]] && asked.last == [[1, 50]])
+            #expect(run.store.messages.count == 300)
+            #expect(run.store.olderMessages(client: run.client) == .nothingOlder)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func aSecondAnswerAboveALowMarkListsNoHistory(windowInQuery: Bool) throws {
+        // A relaunch with a stored mark (100) below 2 900 rows of history (a search cut short), and the gap page asked
+        // twice: its second answer comes while the search runs. Nothing is listed; once the search has topped the
+        // history "Load older" reaches all 3 000 rows (before WS-I §8.13: 101...150 listed, taps loaded 1...100, then
+        // "nothing older" with 151...3000 never listed).
+        let gateway = FakeGateway(windowInQuery: windowInQuery)
+        gateway.add(oldHistory())
+        let marks = MemorySmsNoticeMarkStore(SmsNoticeMark(syncedThrough: 100, floorMs: t0))
+        let run = AppRun(marks: marks, now: t0 + day)
+        run.connect()
+        let p1 = try #require(run.gapRequest())
+        run.clock.now += ConversationStore.gapFetchTimeoutMs
+        let p2 = try #require(run.gapRequest())
+        #expect(run.deliver(gateway.answer(p1)).isEmpty)
+        #expect(run.deliver(gateway.answer(p2)).isEmpty)
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(marks.mark?.syncedThrough == 3_000)
+        #expect(run.store.messages.isEmpty)
+        let asked = tapUntilDone(run, gateway, taps: 70)
+        #expect(asked.first == [[2_951, 3_000]] && asked.count == 60)
+        #expect(run.store.messages.count == 3_000)
+        #expect(run.store.olderMessages(client: run.client) == .nothingOlder)
+    }
+
+    @Test func aGapRequestInFlightAcrossACursorInvalidListsNothing() throws {
+        // Pairing a phone whose 3 000 SMS are all older than the window: the gap fetch's first page is history and the
+        // search for the floor starts. An SMS CURSOR_INVALID arrives while a probe is in flight: the mark is forgotten and
+        // the probe's answer (one row from the middle of that history) is ignored, not listed (WS-I §8.13; before, it was
+        // listed and "Load older" later started below it). The new first full sync and its gap fetch top the history
+        // again, and "Load older" reaches every row from the mark down to id 1.
+        let gateway = FakeGateway(windowInQuery: true)
+        gateway.add(oldHistory())
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks, now: t0)
+        run.connect()
+        #expect(run.firstCursorPage(gateway).isEmpty)
+        #expect(run.deliver(gateway.answer(try #require(run.gapRequest()))).isEmpty) // history: the search starts
+        let probe = try #require(run.gapRequest())
+        #expect(probe.syncRequest.pageSize == 1)
+        #expect(run.cursorInvalid(.sms).isEmpty)
+        #expect(marks.mark == nil)
+        let answer = gateway.answer(probe)
+        #expect(answer.smsPage.messages.count == 1)
+        #expect(run.deliver(answer).isEmpty)
+        #expect(run.store.messages.isEmpty)
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(marks.mark?.syncedThrough == 3_000)
+        #expect(run.store.messages.isEmpty)
+        let asked = tapUntilDone(run, gateway, taps: 70)
+        #expect(asked.first == [[2_951, 3_000]] && asked.count == 60)
+        #expect(run.store.messages.count == 3_000)
+        #expect(run.store.olderMessages(client: run.client) == .nothingOlder)
+    }
+
+    @Test func atTheCursorSyncsCapLoadOlderAlsoCarriesItOn() {
+        // The fixed gateway, 500 SMS older than the window and 1 500 from the last 60 days. The cursor sync stops at the
+        // session cap (20 pages: rows 501...1500), in the pairing process and again after each relaunch (it starts at the
+        // window's oldest row), so the newest 500 are missing. A "Load older messages" tap also lifts that cap
+        // (`PhoneCenter.loadMore`, as the button did before WS-I §8.11): the newer rows come with it, and the page below.
+        let gateway = FakeGateway(windowInQuery: true)
+        gateway.add((UInt64(1)...500).map { sms($0, read: true, at: t0 - 200 * day + $0 * 60_000) }
+                    + (UInt64(501)...2_000).map { sms($0, read: true, at: t0 - 60 * day + ($0 - 500) * 60_000) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks, now: t0)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(run.store.messages.keys.sorted() == Array(501...1_500))
+        #expect(run.loadMore(gateway).isEmpty)
+        #expect(run.store.messages.keys.sorted() == Array(451...2_000))
+        let relaunch = AppRun(marks: marks, now: t0 + day)
+        relaunch.connect()
+        #expect(relaunch.runSync(gateway).isEmpty)
+        #expect(relaunch.store.messages.keys.sorted() == Array(501...1_500))
+        #expect(relaunch.loadMore(gateway).isEmpty)
+        #expect(relaunch.store.messages.keys.sorted() == Array(451...2_000))
+        // Below the cap a tap only loads the page below.
+        let from = relaunch.sent.count
+        #expect(relaunch.loadMore(gateway).isEmpty)
+        #expect(relaunch.cursorRequests(from: from).isEmpty)
+        #expect(relaunch.store.messages.keys.sorted() == Array(401...2_000))
+        #expect(marks.mark == SmsNoticeMark(syncedThrough: 2_000, floorMs: t0))
     }
 
     @Test func anEarlierRequestsEmptyAnswerIsNotTakenForTheArmedOnes() throws {
@@ -1612,17 +1900,6 @@ private func synced(_ marks: SmsNoticeMarkStore) -> AppRun {
         let before = run.sent.count
         #expect(run.store.loadOlder(client: run.client) == .full)
         #expect(run.sent.count == before)
-    }
-
-    /// Taps "Load older" until it can ask nothing more (at most [taps] times); the ranges asked, tap by tap.
-    private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60) -> [[[UInt64]]] {
-        var asked: [[[UInt64]]] = []
-        for _ in 0..<taps where run.store.olderMessages(client: run.client) == .available {
-            let tap = run.tapLoadOlder(gateway)
-            #expect(tap.notices.isEmpty)
-            asked += tap.requests.map(ranges)
-        }
-        return asked
     }
 
     @Test(arguments: [false, true])

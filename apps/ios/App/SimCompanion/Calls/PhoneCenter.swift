@@ -124,6 +124,11 @@ final class PhoneCenter {
         case .smsPage? where commands.fetchDataset(answering: e.correlationID) == nil: pacer.answered(.sms) // not a gap fetch page
         case .callLogPage?: pacer.answered(.callLog)
         case .contactsPage?: pacer.answered(.contacts)
+        // A cursor refused (CURSOR_INVALID; also the earlier pairing's cursor at a new one): the client starts that dataset
+        // again from an empty cursor. Asked again at once, not after the pacer's time-out, which nothing may come to
+        // check on a quiet link (WS-I §8.13). Other errors keep the time-out: the same request would only be refused again.
+        case .error(let r)? where r.code == .cursorInvalid:
+            if let d = commands.syncDataset(answering: e.correlationID) { pacer.answered(d) }
         default: break
         }
         // The store asks the client which of its sync requests a page or an error answers: before the client forgets it.
@@ -223,6 +228,7 @@ final class PhoneCenter {
     /// calls goes, the stored SMS notice mark too.
     func clear() {
         store.clear()
+        window = SyncWindow() // the earlier phone's SMS dates must not arm the new pairing's requests (WS-I §8.13)
         RichTextCache.shared.clear()
         ussdLines.removeAll()
         ussdOps.removeAll()
@@ -423,11 +429,17 @@ final class PhoneCenter {
     // MARK: Sync
 
     /// The person asked for older history. SMS: one page older than the oldest one held, by explicit fetch
-    /// (`ConversationStore.loadOlder`: never notified, the cursor and the notice mark untouched). Call log: as before,
+    /// (`ConversationStore.loadOlder`: never notified, the cursor and the notice mark untouched); at the cursor sync's
+    /// session cap (more than 1 000 SMS inside the window; after a relaunch it starts again at the window's oldest row)
+    /// the tap also lifts the cap, so the newer rows the sync has not reached come too (WS-I §8.13). Call log: as before,
     /// the whole history from its cursor, past the session's page cap.
     func loadMore(_ d: SCv1_SyncDataset) {
         if d == .sms {
             store.loadOlder(client: commands)
+            if pacer.reachedCap(.sms) {
+                pacer.allowMore(.sms)
+                syncIfDue()
+            }
             version += 1
             return
         }

@@ -170,6 +170,11 @@ public final class ConversationStore {
     private var markTopsHistory = false
     /// An SMS row has been seen in this process (a page of any kind, or a received or changed event).
     private var seenSms = false
+    /// A page of the SMS cursor sync has come back in this process (with `seenSms` false: every one was empty).
+    private var smsCursorPaged = false
+    /// The row at the mark came back empty in this process (deleted on the Android phone): the ids just below it are
+    /// asked instead (`askMarkRowIfDue`). Dropped with the mark.
+    private var markRowGone = false
     /// "Load older": the fetch of the rows below the oldest one held (`loadOlder`).
     private var older = OlderFetch()
 
@@ -203,10 +208,12 @@ public final class ConversationStore {
         switch e.body {
         case .smsPage(let p)?:
             if !p.messages.isEmpty { seenSms = true }
+            if answers == .sms { smsCursorPaged = true }
             let request = answersGapFetch(e.correlationID)
             // A probe's row is not listed: one at or after the floor must still be new when the paging brings it.
             if case .probe(let from)? = request { return probePage(p, from: from) }
-            if request == .markRow { return [] } // its date only (`SyncWindow` sees it); history, never listed
+            if request == .markRow { return markRowPage(p) } // its dates only (`SyncWindow` sees them); never listed
+            if request == .stale { return [] } // asked for a mark `CURSOR_INVALID` forgot: that history's rows
             if request == nil, let range = answersOlderFetch(e.correlationID) { return olderPage(p, range: range) }
             var seen = Set<UInt64>()
             let fresh = p.messages.filter { messages[$0.id] == nil && seen.insert($0.id).inserted } // not held before
@@ -250,8 +257,10 @@ public final class ConversationStore {
             return [.missedCall(ref: m.callRef, number: m.presentation == .allowed ? m.number : "")]
         case .error(let r)?:
             // The gap fetch refused (e.g. permission revoked): it is over for this session; post what it found. The row at
-            // the mark refused: nothing is learnt (asked again in the next session).
-            if let request = answersGapFetch(e.correlationID) { return request == .markRow ? [] : gapEnded() }
+            // the mark refused: nothing is learnt (asked again in the next session). A request of a forgotten mark: nothing.
+            if let request = answersGapFetch(e.correlationID) {
+                return request == .markRow || request == .stale ? [] : gapEnded()
+            }
             // "Load older" refused: that tap is over; nothing is learnt about the ids below.
             if let range = answersOlderFetch(e.correlationID) {
                 if range == older.asked {
@@ -302,23 +311,25 @@ public final class ConversationStore {
     /// A page of the gap fetch: rows above the mark, oldest first. The last one (no `has_more`, or the session's page
     /// cap) posts the recovery; so does a late answer to a request that timed out after the fetch ended. A page of
     /// history (its newest row older than the floor) with more to come means the mark is below history the iPhone never
-    /// received: the fetch then searches for the floor's first row (`Locate`) instead of paging through it, and that
-    /// page's history is not listed (like probe rows; the cursor sync lists what is in its window). A page without
-    /// `has_more` puts the mark at the gateway's newest row: only then may the floor be pulled back to the clock.
+    /// received: the fetch then searches for the floor's first row (`Locate`) instead of paging through it. Rows older
+    /// than the floor are never listed from here, whatever the page answers (in order, a second answer of a range asked
+    /// again, a late one after the search began or the fetch ended): like probe rows, history is listed by the cursor
+    /// sync (what is in its window) or by "Load older" from the mark down, so no listed history row lies above rows
+    /// never listed (WS-I §8.13). A page without `has_more` puts the mark at the gateway's newest row: only then may the
+    /// floor be pulled back to the clock.
     private func gapPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
         var m = mark
+        list(p.messages.filter { $0.timestampMs >= m.floorMs })
         if let through = m.syncedThrough {
             recover(fresh, mark: m)
             m.syncedThrough = max(through, p.messages.map(\.id).max() ?? 0)
             setMark(m)
             if !gap.done, gap.locate == nil, p.hasMore_p, let newest = p.messages.max(by: { $0.id < $1.id }),
                newest.timestampMs < m.floorMs {
-                list(p.messages.filter { $0.timestampMs >= m.floorMs })
                 gap.locate = Locate()
                 return []
             }
         }
-        list(p.messages)
         if !gap.done, p.hasMore_p, gap.locate != nil || gap.pages < Self.maxGapPagesPerSession { return [] } // asked again
         let out = gapEnded()
         if !p.hasMore_p { pullFloorBackIfAhead() } // nothing above the mark now
@@ -473,15 +484,31 @@ public final class ConversationStore {
     }
 
     /// Once the gap fetch has found nothing above the mark (`markTopsHistory`), in a process that has seen no SMS row yet
-    /// (a relaunch with no new message), the row at the mark itself is asked: one id, page size 1, once per session
-    /// until a row is seen. Only its date counts: `SyncWindow` sees it, so the next windowed SMS request can be armed and
-    /// a gateway built before merge 6c3e2c2, whose windowed read never reaches the rows inside the window, is told apart
-    /// (WS-I §8.11, §8.12). It is never listed or notified and moves nothing here.
+    /// although a page of the cursor sync has come back (a relaunch with no new message, whose windowed page was empty),
+    /// the row at the mark itself is asked: one id, page size 1, once per session until a row is seen. Only its date
+    /// counts: `SyncWindow` sees it, so the next windowed SMS request can be armed and a gateway built before merge
+    /// 6c3e2c2, whose windowed read never reaches the rows inside the window, is told apart (WS-I §8.11, §8.12). When the
+    /// row came back empty (deleted), the `olderPageSize` ids up to the mark are asked instead, in the same session and
+    /// then once per session (`markRowPage`): the newest of their dates counts the same way (§8.13). Never listed or
+    /// notified; moves nothing here.
     private func askMarkRowIfDue(_ client: CommandClient, mark through: UInt64) {
-        guard markTopsHistory, !seenSms, !gap.markRowAsked, through >= 1, through <= UInt64(Int64.max),
-              let id = client.requestFetch(.sms, ranges: [through...through], pageSize: 1) else { return }
+        guard markTopsHistory, smsCursorPaged, !seenSms, !gap.markRowAsked, through >= 1, through <= UInt64(Int64.max) else { return }
+        let below = UInt64(Self.olderPageSize - 1)
+        let range = markRowGone ? (through > below ? through - below : 1)...through : through...through
+        guard let id = client.requestFetch(.sms, ranges: [range], pageSize: markRowGone ? UInt32(Self.olderPageSize) : 1)
+        else { return }
         gap.requests[id] = .markRow
         gap.markRowAsked = true
+    }
+
+    /// The answer to `askMarkRowIfDue`. Empty while only the row at the mark was asked: that row is gone, and the ids
+    /// just below it are asked next, in this session.
+    private func markRowPage(_ p: SCv1_SmsPage) -> [PhoneNotice] {
+        if p.messages.isEmpty, !markRowGone {
+            markRowGone = true
+            gap.markRowAsked = false
+        }
+        return []
     }
 
     private struct GapFetch {
@@ -490,14 +517,17 @@ public final class ConversationStore {
             case page
             /// The lowest row at or above `from` (page size 1), for `Locate`.
             case probe(from: UInt64)
-            /// The row at the mark, for its date only (`askMarkRowIfDue`); not part of the gap fetch's sequence.
+            /// The row at the mark (or the ids just below it), for its date only (`askMarkRowIfDue`); not part of the gap
+            /// fetch's sequence.
             case markRow
+            /// Sent for a mark that `forgetMark` dropped (SMS `CURSOR_INVALID`): its answer is ignored.
+            case stale
         }
 
         var session: UInt64 = 0
         /// The row at the mark has been asked in this session.
         var markRowAsked = false
-        /// This session's requests not answered yet, by message id.
+        /// This session's requests not answered yet, by message id (at most the session's pages, probes and mark rows).
         var requests: [Data: Request] = [:]
         /// The request sent last, and when: the next one waits for its answer or its time-out.
         var lastSent: Data?
@@ -782,9 +812,12 @@ public final class ConversationStore {
         storedMark = SmsNoticeMark()
         noticeMarks.clear()
         recovery = Recovery()
-        // Its requests are dropped (a late answer is shown, not notified); the session's allowance is not renewed.
-        gap = GapFetch(session: gap.session, pages: gap.pages, probes: gap.probes)
+        // Its requests' answers are ignored: rows of the forgotten mark's history, which would otherwise be listed, and
+        // "Load older" would start below them (WS-I §8.13); the new first full sync lists what is in its window. The
+        // session's allowance is not renewed.
+        gap = GapFetch(session: gap.session, requests: gap.requests.mapValues { _ in .stale }, pages: gap.pages, probes: gap.probes)
         markTopsHistory = false // a new first full sync sets a new mark; its gap fetch shows where history ends again
+        markRowGone = false
         // What "Load older" learnt about the gateway's ids below may not hold for its history now; a late answer is shown.
         // The rest of a range cut short is still asked first: the rows below it are listed, so a tap would start below them.
         older = OlderFetch(session: older.session, requests: older.requests, pending: older.pending)
@@ -909,5 +942,7 @@ public final class ConversationStore {
         noticedCalls.removeAll()
         forgetMark() // the stored SMS notice mark goes with the pairing
         older = OlderFetch(session: older.session, requests: older.requests) // and all "Load older" knew of its ids
+        seenSms = false // what was seen was the earlier phone's (`PhoneCenter.clear()` renews its `SyncWindow` too)
+        smsCursorPaged = false
     }
 }
