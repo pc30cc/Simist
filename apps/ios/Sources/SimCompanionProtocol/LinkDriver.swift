@@ -39,13 +39,19 @@ public protocol LinkPort: AnyObject {
     /// Drop the current connection, or cancel a pending connect, if any. Must not call back into the driver
     /// synchronously.
     func closeConnection()
-    /// Central: the peer of the connection just closed failed session setup, and the rejection back-off has reached
-    /// `LinkPolicy.rejectionExcludeAfterInARow` failures in a row (LINK.md 5.1 "Pending work"). From now on the port
-    /// neither holds, reports nor connects to that peer, and its scan goes on for any other, until
-    /// `readmitExcludedPeers()`; in memory only. A port that cannot tell peers apart does nothing (the default below).
-    /// Must not call back into the driver synchronously.
-    func excludeLastPeer()
-    /// Central: forget every peer `excludeLastPeer()` passed over (the rejection back-off was reset). A scan that is only
+    /// Central: who the peer of the last connection that became ready is, so that the rejection back-off counts each
+    /// peer's failures apart (LINK.md 5.1 "Pending work"): an opaque value the driver only compares, keeps in memory
+    /// until the back-off is reset and never logs (iOS: the peripheral's CoreBluetooth identifier). nil: the port cannot
+    /// tell peers apart (the default below); the driver then counts every peer as one.
+    var lastPeer: AnyHashable? { get }
+    /// Central: the peer of the connection just closed (`lastPeer`) failed session setup for the
+    /// `LinkPolicy.rejectionExcludeAfterInARow`-th time in a row or later (LINK.md 5.1 "Pending work"). For `forMs` from
+    /// now on the port neither holds, reports nor connects to that peer, and its scan goes on for any other; a later call
+    /// for the same peer starts its window again, and `readmitExcludedPeers()` ends every window at once. In memory only.
+    /// A port that cannot tell peers apart does nothing (the default below). Must not call back into the driver
+    /// synchronously.
+    func excludeLastPeer(forMs: Int64)
+    /// Central: forget every peer `excludeLastPeer(forMs:)` passed over (the rejection back-off was reset). A scan that is only
     /// looking starts again, so that it reports them again (iOS reports a peripheral once per scan). Must not call back
     /// into the driver synchronously.
     func readmitExcludedPeers()
@@ -55,7 +61,8 @@ public protocol LinkPort: AnyObject {
 
 public extension LinkPort {
     func openConnection(startDelayMs: Int64) { openConnection() }
-    func excludeLastPeer() {}
+    var lastPeer: AnyHashable? { nil }
+    func excludeLastPeer(forMs: Int64) {}
     func readmitExcludedPeers() {}
 }
 
@@ -244,9 +251,9 @@ public final class LinkDriver {
     /// e.g. in `linkStatus`.
     public var rejectedHandshakesInARow: Int { rejectionsInARow }
 
-    /// Central: the peers the port passes over since the back-off began (`LinkPort.excludeLastPeer`, one per rejection
-    /// from the `LinkPolicy.rejectionExcludeAfterInARow`-th on), 0 without. Read on the driver's context.
-    public var peersExcludedAfterRejections: Int { peersExcluded }
+    /// Central: how many peers the port was asked to pass over since the back-off began (`LinkPort.excludeLastPeer`;
+    /// each counted once, however often its window started again), 0 without. Read on the driver's context.
+    public var peersExcludedAfterRejections: Int { excludedPeers.count }
 
     private let outboundDirection: SCv1_Direction
     private let roleNumber: Int
@@ -325,8 +332,17 @@ public final class LinkDriver {
     private var rejectionsInARow = 0
     /// When the current rejection back-off ends (clock time): no connect of this side starts before then.
     private var rejectionBackoffEndsMs: Int64 = 0
-    /// Peers the port was asked to pass over (`LinkPort.excludeLastPeer`) since the back-off began.
-    private var peersExcluded = 0
+    /// Each peer's share of `rejectionsInARow`, by `LinkPort.lastPeer`: a peer is passed over only from its own
+    /// `LinkPolicy.rejectionExcludeAfterInARow`-th failure on (review round 7: with one shared count, a stray's twelve
+    /// passed the paired gateway over at the gateway's first failure).
+    private var rejectionsOfPeer: [AnyHashable: Int] = [:]
+    /// The peers the port was asked to pass over (`LinkPort.excludeLastPeer`) since the back-off began.
+    private var excludedPeers: Set<AnyHashable> = []
+    /// The current connection's peer has sent a record. A session-setup failure before that is this side's own (its key
+    /// read failed: `no keys for RECONNECT`): paced like any rejection, held against no peer (review round 7).
+    private var peerSentRecord = false
+    /// The key of a port that cannot tell peers apart (`LinkPort.lastPeer` nil).
+    private struct AnyPeer: Hashable {}
 
     public init(localRole: SCv1_PeerRole, port: LinkPort, clock: LinkClock, authenticator: LinkAuthenticator,
                 appVersion: String, capabilities: @escaping () -> [SCv1_CapabilityReport] = { [] },
@@ -676,21 +692,32 @@ public final class LinkDriver {
     /// discovery at once (the stored pairing's session never gives up), so without a pace a gateway that rejects every
     /// handshake is retried about every 2 s (EV-B04-BG-2 B12: 45 times in 78 s against an LT1 echo test). Until the
     /// back-off ends the next connect gets a start delay (`openConnection`), timed by the Bluetooth stack, never by a timer
-    /// of this process: the scan and then the pending connect are what is pending. From
-    /// `LinkPolicy.rejectionExcludeAfterInARow` failures in a row on, the port also passes over the peer that just
-    /// failed (`LinkPort.excludeLastPeer`) while its scan goes on for any other: the bound that does not depend on the
-    /// stack honouring the start delay, and one that no stray responder can turn against the paired gateway (review
-    /// round 6: the whole-central hold it replaces outlasted any peer that caused it, with nothing pending).
+    /// of this process: the scan and then the pending connect are what is pending. The count paces every connect, but a
+    /// peer is held responsible only for its own failures (`LinkPort.lastPeer`), and only for failures after it sent
+    /// something: a failure of this side before that (no keys) blames no peer. From a peer's own
+    /// `LinkPolicy.rejectionExcludeAfterInARow`-th failure in a row on, the port also passes that peer over for one
+    /// back-off cap (`LinkPort.excludeLastPeer`) while its scan goes on for any other: the bound that does not depend on
+    /// the stack honouring the start delay, as long as the peer keeps its identifier. The window ends by itself, since
+    /// the identifier is not authenticated (review round 7: a peer advertising from the gateway's address got the
+    /// gateway passed over until the owner acted); a reset ends it sooner (review round 6: the whole-central hold that
+    /// this replaces outlasted any peer that caused it, with nothing pending).
     private func noteSetupRejected() {
         rejectionsInARow += 1
         let delay = RejectionBackoff.delayMs(rejections: rejectionsInARow)
         rejectionBackoffEndsMs = clock.nowMs() + delay
-        guard rejectionsInARow >= LinkPolicy.rejectionExcludeAfterInARow else {
+        guard peerSentRecord else {
+            return diag("handshake rejected \(rejectionsInARow) times in a row: next attempt in \(delay) ms (this side failed before the peer sent anything: no peer is held responsible)")
+        }
+        let peer = port.lastPeer ?? AnyHashable(AnyPeer())
+        let ofPeer = (rejectionsOfPeer[peer] ?? 0) + 1
+        rejectionsOfPeer[peer] = ofPeer
+        guard ofPeer >= LinkPolicy.rejectionExcludeAfterInARow else {
             return diag("handshake rejected \(rejectionsInARow) times in a row: next attempt in \(delay) ms")
         }
-        peersExcluded += 1
-        port.excludeLastPeer()
-        diag("handshake rejected \(rejectionsInARow) times in a row: that peer is passed over until the app comes to the front, Stop/Start or a new pairing; the scan goes on, next attempt in \(delay) ms")
+        excludedPeers.insert(peer)
+        let window = Int64(LinkPolicy.rejectionBackoffMaxMs)
+        port.excludeLastPeer(forMs: window)
+        diag("handshake rejected \(rejectionsInARow) times in a row, \(ofPeer) by that peer: it is passed over for \(window) ms; the scan goes on, next attempt in \(delay) ms")
     }
 
     /// A definitive session-setup failure: the handshake rejected (Failed(AUTHENTICATE)) or NV1 rejected (Failed(NEGOTIATE)).
@@ -709,10 +736,11 @@ public final class LinkDriver {
     private func clearRejections(_ why: String) {
         guard rejectionsInARow > 0 else { return }
         diag("rejection back-off reset (\(why)) after \(rejectionsInARow) rejected handshake(s) in a row")
-        if peersExcluded > 0 { port.readmitExcludedPeers() }
+        if !excludedPeers.isEmpty { port.readmitExcludedPeers() }
         rejectionsInARow = 0
         rejectionBackoffEndsMs = 0
-        peersExcluded = 0
+        rejectionsOfPeer = [:]
+        excludedPeers = []
     }
 
     /// CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing.
@@ -837,6 +865,7 @@ public final class LinkDriver {
 
     private func adopt(_ t: UnitTransport) {
         transport = t
+        peerSentRecord = false
         connectOpen = false
         let r = RecordLink(transport: t)
         r.onRecord = { [weak self, weak t] channel, bytes in
@@ -1237,6 +1266,7 @@ public final class LinkDriver {
 
     private func onRecord(_ t: UnitTransport, _ channel: LinkFraming.Channel, _ bytes: [UInt8]) {
         guard t === transport else { return }
+        peerSentRecord = true
         switch machine.state {
         case .authenticating:
             guard let h = handshake else { return }

@@ -50,6 +50,39 @@ public enum CentralLinkRules {
         }
     }
 
+    /// The peripherals the central passes over after rejected session setups (LINK.md 5.1 "Pending work", rejection
+    /// back-off; `LinkPort.excludeLastPeer(forMs:)`), each until its window ends: its scan reports are ignored meanwhile
+    /// (`scanResult`, `excluded`). A window ends by itself, since the identifier it is keyed on (iOS: CoreBluetooth's,
+    /// derived from the over-the-air address) is not authenticated: a peer advertising from the paired gateway's address
+    /// could otherwise get the gateway passed over until the owner acted (review round 7). Passing a peer over again
+    /// starts its window again; a reset readmits every peer at once. Times are on one monotonic clock (iOS:
+    /// `CLOCK_MONOTONIC`, which goes on while the phone sleeps, so a window lasts its length in real time). A window's
+    /// end is only noticed at the peer's next scan report: iOS reports a peripheral once per scan, so that is the next
+    /// new scan (in front the discovery restart every 30 s; in the background a Bluetooth event, a refresh or the app's
+    /// restart after a failure). In memory only; the identifiers are never logged.
+    public struct PassedOver<ID: Hashable> {
+        private var untilMs: [ID: Int64] = [:]
+
+        public init() {}
+
+        /// Passes `id` over for `forMs` from `nowMs`.
+        public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = nowMs + max(0, forMs) }
+
+        /// Whether a scan report of `id` is ignored at `nowMs`.
+        public func contains(_ id: ID, nowMs: Int64) -> Bool { (untilMs[id] ?? .min) > nowMs }
+
+        /// How many peers are passed over at `nowMs`.
+        public func count(nowMs: Int64) -> Int { untilMs.values.filter { $0 > nowMs }.count }
+
+        /// Readmits every peer (a reset of the back-off); returns how many were listed, windows ended or not.
+        @discardableResult
+        public mutating func readmitAll() -> Int {
+            let n = untilMs.count
+            untilMs.removeAll()
+            return n
+        }
+    }
+
     /// The start delay of a connect that replaces a pending one (`replacePendingConnect`): what is left of the replaced
     /// connect's delay, so that a connect the driver paced after a failed connection (LINK.md 5.1 "Pending work") stays
     /// paced and starts when the replaced one would have. `startsAtMs` is when the replaced connect's delay ends, 0 for

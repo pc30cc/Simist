@@ -602,8 +602,10 @@ final class LinkSessionModel {
         var text = "\(d.rejectedHandshakesInARow) rejected handshake(s) in a row: the next connect starts later (rejection back-off)."
         let passed = d.peersExcludedAfterRejections
         if passed > 0 {
-            text += " \(passed) Bluetooth device(s) that kept rejecting are passed over; the search goes on for the others."
-            text += " Tap Stop, then Start, or leave the app and open it again, to try them again."
+            let minutes = LinkPolicy.rejectionBackoffMaxMs / 60_000 // the window of LinkDriver's excludeLastPeer(forMs:)
+            text += " \(passed) Bluetooth device(s) that kept rejecting are passed over for \(minutes) minutes after each rejection;"
+            text += " the search goes on for the others. Tap Stop, then Start, or leave the app and open it again, to try"
+            text += " them at once."
         }
         rejectionNote = text
     }

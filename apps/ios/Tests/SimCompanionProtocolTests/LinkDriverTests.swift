@@ -152,15 +152,19 @@ private final class FakePort: LinkPort {
     /// The start delay of the connect (0: at once).
     var onOpen: (Int64) -> Void = { _ in }
     var onClose: () -> Void = {}
-    var onExclude: () -> Void = {}
+    /// The window of the peer passed over (`LinkPort.excludeLastPeer(forMs:)`).
+    var onExclude: (Int64) -> Void = { _ in }
     var onReadmit: () -> Void = {}
+    /// `LinkPort.lastPeer`: nil, as a port that cannot tell peers apart, unless a world sets it.
+    var peer: () -> AnyHashable? = { nil }
     var erased = 0
     func startDiscovery() { onStart() }
     func stopDiscovery() { onStop() }
     func openConnection() { onOpen(0) }
     func openConnection(startDelayMs: Int64) { onOpen(startDelayMs) }
     func closeConnection() { onClose() }
-    func excludeLastPeer() { onExclude() }
+    var lastPeer: AnyHashable? { peer() }
+    func excludeLastPeer(forMs: Int64) { onExclude(forMs) }
     func readmitExcludedPeers() { onReadmit() }
     func eraseTrust() { erased += 1 }
 }
@@ -213,16 +217,32 @@ private final class World {
     var echoes = 0
     /// A second peripheral that advertises the service, next to the gateway or instead of it: any responder that sends
     /// every unit back (the LT1 echo test of an unpaired gateway, a hostile peer: anything that advertises the public
-    /// service UUID, review round 6). A scan reports it before the gateway.
+    /// service UUID, review round 6). A scan reports it before the gateway (unless `portScanRules`).
     var strayAdvertising = false
     /// Connections to the stray responder.
     var strayConnects = 0
-    /// The peers the companion's port passes over (`LinkPort.excludeLastPeer`): "gateway" or "stray".
-    var excluded: Set<String> = []
-    /// The peer the current scan reported (held, or connected to at once at its report).
-    private var target = "gateway"
-    /// The peer of the companion's last connection.
+    /// The identity (iOS: the CoreBluetooth identifier, derived from the over-the-air address) the stray advertises with
+    /// now: "stray" unless a test changes it (a new address, or the paired gateway's own address: review round 7).
+    var strayIdentity: () -> String = { "stray" }
+    /// The peers the companion's port passes over (`LinkPort.excludeLastPeer(forMs:)`), each until its window ends, as
+    /// the iPhone's port keeps them.
+    private var passedOver = CentralLinkRules.PassedOver<String>()
+    /// Every identity the companion has been connected to.
+    private var linkedIdentities: Set<String> = []
+    /// The identities passed over now ("gateway", "stray", or another identity of the stray).
+    var excluded: Set<String> { linkedIdentities.filter { passedOver.contains($0, nowMs: clock.now) } }
+    /// The peer the current scan reported (held, or connected to at once at its report): its identity, and whether that
+    /// identity is the stray's.
+    private var target: (id: String, stray: Bool) = ("gateway", false)
+    /// The identity of the companion's last connection.
     private(set) var lastLinked: String?
+    /// The identities the current scan has reported, passed over or not: iOS reports a peripheral once per scan.
+    private var reportedIDs: Set<String> = []
+    /// The scan follows the iPhone's port in full (review round 7): it runs next to a held peer and a pending connect
+    /// (`CentralLinkPort.stopDiscovery`), reports every peer once, the gateway first, and each report does what
+    /// `CentralLinkRules.scanResult` says (a newer report replaces a held peer or a pending connect, which keeps the rest
+    /// of its start delay). Otherwise a scan reports one peer and ends with the driver's `stopDiscovery`.
+    var portScanRules = false
     /// The Bluetooth stack ignores connect start delays: a connect issued with one starts at once.
     var startDelaysIgnored = false
     let gwRec = Recorder()
@@ -254,8 +274,14 @@ private final class World {
         gwPort.onStop = { [unowned self] in self.advertising = false }
         gwPort.onClose = { [unowned self] in if !self.gatewayDisconnectIgnored { self.breakLink(fromGateway: true) } }
         // A new scan (the iPhone's transport stops a running scan first): it reports the gateway again.
-        coPort.onStart = { [unowned self] in self.scanning = true; self.reportedThisScan = false; self.connectAsked = false }
-        coPort.onStop = { [unowned self] in self.scanning = false }
+        coPort.onStart = { [unowned self] in
+            self.scanning = true
+            self.reportedThisScan = false
+            self.connectAsked = false
+            self.reportedIDs = []
+        }
+        // As the iPhone's port with `portScanRules`: a transport that holds a peer or connects keeps its scan.
+        coPort.onStop = { [unowned self] in if !(self.portScanRules && (self.reportedThisScan || self.connectPending)) { self.scanning = false } }
         coPort.onOpen = { [unowned self] delay in self.issueConnect(delay) }
         coPort.onClose = { [unowned self] in
             self.coCloses += 1
@@ -266,16 +292,63 @@ private final class World {
             self.scanning = false // and, as the iPhone's transport does, its scan ends with it
             self.breakLink(fromGateway: false)
         }
-        // As the iPhone's port: the peer of the last connection, by its identity; readmitted peers are reported again.
-        coPort.onExclude = { [unowned self] in if let p = self.lastLinked { self.excluded.insert(p) } }
-        coPort.onReadmit = { [unowned self] in self.excluded.removeAll() }
+        // As the iPhone's port: the peer of the last connection, by its identity, for its window; readmitted peers are
+        // reported again (a scan that only looks starts again: `BLECentralTransport.rescan`).
+        coPort.peer = { [unowned self] in self.lastLinked.map { AnyHashable($0) } }
+        coPort.onExclude = { [unowned self] forMs in
+            if let p = self.lastLinked { self.passedOver.passOver(p, forMs: forMs, nowMs: self.clock.now) }
+        }
+        coPort.onReadmit = { [unowned self] in
+            self.passedOver.readmitAll()
+            if self.scanning && !self.reportedThisScan { self.reportedIDs = [] }
+        }
     }
 
-    /// The peer a scan reports now: the stray responder first, then the gateway; never one the port passes over.
-    private var visiblePeer: String? {
-        if strayAdvertising && !excluded.contains("stray") { return "stray" }
-        if advertising && reachable && !excluded.contains("gateway") { return "gateway" }
-        return nil
+    /// The peers that advertise now, in the order a scan reports them: the stray first, then the gateway (with
+    /// `portScanRules` the gateway first, so that the stray's report replaces it).
+    private var advertisingPeers: [(id: String, stray: Bool)] {
+        let gateway: [(id: String, stray: Bool)] = advertising && reachable ? [("gateway", false)] : []
+        let stray: [(id: String, stray: Bool)] = strayAdvertising ? [(strayIdentity(), true)] : []
+        return portScanRules ? gateway + stray : stray + gateway
+    }
+
+    /// One scan report, if one is due; false when none is. A peer passed over is reported and ignored
+    /// (`CentralLinkRules.scanResult`, `excluded`): this scan does not report it again, also once its window has ended.
+    private func scanReport() -> Bool {
+        guard scanning, gwEnd == nil, portScanRules ? !linkUpPending : !reportedThisScan,
+              let p = advertisingPeers.first(where: { !reportedIDs.contains($0.id) }) else { return false }
+        reportedIDs.insert(p.id)
+        let passed = passedOver.contains(p.id, nowMs: clock.now)
+        guard portScanRules else {
+            if passed { return true }
+            reportedThisScan = true
+            target = p
+            if connectAsked { // the transport connects to it at once and does not report it
+                connectAsked = false
+                pendConnect(0)
+            } else {
+                companion.peerFound()
+            }
+            return true
+        }
+        let stage: CentralLinkRules.Stage = connectPending ? .connectPending : (reportedThisScan ? .found : .looking)
+        switch CentralLinkRules.scanResult(at: stage, samePeripheral: reportedThisScan && p.id == target.id,
+                                           connectAsked: connectAsked, excluded: passed) {
+        case .connect:
+            target = p
+            reportedThisScan = true
+            connectAsked = false
+            pendConnect(0)
+        case .holdForConnect:
+            target = p
+            reportedThisScan = true
+            companion.peerFound()
+        case .replaceHeld, .replacePendingConnect:
+            target = p // a pending connect's delayed start stays: the replacement keeps the rest of the delay
+        case .keep, .ignore:
+            break
+        }
+        return true
     }
 
     /// The companion's `openConnection`: to the gateway its scan reported, or else to the first one it reports.
@@ -314,13 +387,15 @@ private final class World {
         connectToken += 1
         connects += 1
         connectTimes.append(gwClock.now)
-        let stray = target == "stray"
+        let stray = target.stray
         guard stray ? strayAdvertising : (reachable && advertising), !connectsFail else {
             scanning = false // the iPhone's transport ends its scan with a failed connect
             companion.connectFailed()
             return
         }
-        lastLinked = target
+        lastLinked = target.id
+        linkedIdentities.insert(target.id)
+        if portScanRules { scanning = false } // the link is up: the iPhone's transport ends its scan
         let (g, c) = PipeEnd.pair(net)
         gwEnd = g
         coEnd = c
@@ -384,17 +459,7 @@ private final class World {
             guardCount += 1
             precondition(guardCount < 10_000, "world did not settle")
             net.pump()
-            if scanning && !reportedThisScan && gwEnd == nil, let peer = visiblePeer {
-                reportedThisScan = true
-                target = peer
-                if connectAsked { // the transport connects to it at once and does not report it
-                    connectAsked = false
-                    pendConnect(0)
-                } else {
-                    companion.peerFound()
-                }
-                continue
-            }
+            if scanReport() { continue }
             if net.pending.isEmpty || net.stalled { return }
         }
     }
@@ -1475,6 +1540,19 @@ struct LinkDriverTests {
         #expect(CentralLinkRules.forgetsRestored(in: .unknown), "unknown is below powered on, like for bluetoothNotOn")
     }
 
+    @Test func aPeripheralIsPassedOverUntilItsWindowEnds() {
+        // Review round 7: the identifier is not authenticated, so no peripheral stays passed over until a person acts.
+        var p = CentralLinkRules.PassedOver<String>()
+        #expect(!p.contains("a", nowMs: 0) && p.count(nowMs: 0) == 0)
+        p.passOver("a", forMs: 300_000, nowMs: 1_000)
+        #expect(p.contains("a", nowMs: 1_000) && p.contains("a", nowMs: 300_999) && !p.contains("a", nowMs: 301_000))
+        #expect(!p.contains("b", nowMs: 1_000) && p.count(nowMs: 1_000) == 1 && p.count(nowMs: 301_000) == 0)
+        p.passOver("a", forMs: 300_000, nowMs: 301_000) // passed over again: a new window
+        p.passOver("b", forMs: 300_000, nowMs: 302_000)
+        #expect(p.contains("a", nowMs: 600_999) && !p.contains("a", nowMs: 601_000) && p.count(nowMs: 601_000) == 1)
+        #expect(p.readmitAll() == 2 && !p.contains("b", nowMs: 302_000) && p.readmitAll() == 0, "a reset readmits every one")
+    }
+
     @Test func aScanResultReplacesAPendingConnectUntilTheLinkIsUp() {
         // The session's transport holds what its scan finds until the driver asks (the back-off paces connects); the
         // LT1 link test asks at once.
@@ -2364,7 +2442,65 @@ private func echoWorld() -> World {
 
 private func rejectionLines(_ w: World) -> [String] { w.coRec.diagnostics.filter { $0.hasPrefix("handshake rejected ") } }
 
-private let excludeLine = "handshake rejected 12 times in a row: that peer is passed over until the app comes to the front, Stop/Start or a new pairing; the scan goes on, next attempt in 300000 ms"
+/// The line of a rejection that passes its peer over: the `n`-th in a row, the `ofPeer`-th by that peer (n >= 9: the
+/// back-off's cap is the next delay).
+private func excludeLine(_ n: Int, ofPeer: Int) -> String {
+    "handshake rejected \(n) times in a row, \(ofPeer) by that peer: it is passed over for 300000 ms; the scan goes on, next attempt in 300000 ms"
+}
+
+/// The line of a failure of this side before the peer sent anything (no keys): paced, held against no peer.
+private func localFailureLine(_ n: Int, delay: Int64) -> String {
+    "handshake rejected \(n) times in a row: next attempt in \(delay) ms (this side failed before the peer sent anything: no peer is held responsible)"
+}
+
+/// The shortest and the longest time between two connects from the `from`-th (0-based) on; nil with fewer than two.
+private func gaps(_ times: [Int64], from: Int) -> (shortest: Int64, longest: Int64)? {
+    guard times.count > from + 1 else { return nil }
+    let d = zip(times[from...], times[(from + 1)...]).map { $1 - $0 }
+    return (d.min()!, d.max()!)
+}
+
+/// The most connects within any hour (sliding by a second) from `start` on.
+private func perHourMax(_ times: [Int64], from start: Int64) -> Int {
+    let late = times.filter { $0 >= start }
+    return late.map { t in late.filter { $0 >= t && $0 < t + 3_600_000 }.count }.max() ?? 0
+}
+
+/// A companion keyring whose key read fails for the next `failNext` handshakes (`no keys for …`: a failure of this side
+/// before the peer sent anything, review round 7), else the toy keyring's.
+private final class FlakyKeyring: NoiseKeyring {
+    let inner: ToyNoiseKeyring
+    var failNext = 0
+    private(set) var faults = 0
+    init(_ inner: ToyNoiseKeyring) { self.inner = inner }
+    func initiatorMode() -> NoiseMode { inner.initiatorMode() }
+    func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+        if failNext > 0 {
+            failNext -= 1
+            faults += 1
+            return nil
+        }
+        return try inner.newHandshake(mode: mode, initiator: initiator, prologue: prologue)
+    }
+    func pairingBinding() -> [UInt8]? { inner.pairingBinding() }
+    func handshakeFailed(mode: NoiseMode?, initiator: Bool) { inner.handshakeFailed(mode: mode, initiator: initiator) }
+    func sessionConfirmed(mode: NoiseMode, initiator: Bool) { inner.sessionConfirmed(mode: mode, initiator: initiator) }
+}
+
+/// Noise on both phones, the companion's keyring `co`; the paired gateway out of range while a stray echo responder
+/// (an unpaired gateway's LT1 echo test) is rejected twelve times in a row and so passed over.
+private func strayTwelveWorld(_ co: NoiseKeyring, startDelaysIgnored: Bool) -> World {
+    let w = World(gwAuth: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 7)),
+                  coAuth: NoiseLinkAuthenticator(keyring: co))
+    restartOnDisconnect(w)
+    w.advertising = false
+    w.strayAdvertising = true
+    w.startDelaysIgnored = startDelaysIgnored
+    w.companion.start()
+    w.settle()
+    for _ in 0..<1_800 where w.strayConnects < 12 { w.advance(1_000) }
+    return w
+}
 
 struct RejectionBackoffTests {
     @Test func aGatewayThatRejectsEveryHandshakeIsRetriedAtABoundedPace() {
@@ -2375,30 +2511,45 @@ struct RejectionBackoffTests {
         let delays: [Int64] = [2_000, 4_000, 8_000, 16_000, 32_000, 64_000, 128_000, 256_000, 300_000, 300_000, 300_000]
         var times: [Int64] = [0]
         for d in delays { times.append(times.last! + d) }
-        #expect(w.connectTimes == times, "each connect after the back-off, no sooner: \(w.connectTimes)")
-        #expect(w.echoes == 12 && w.startDelays == delays, "\(w.startDelays)")
-        #expect(rejectionLines(w) == (1...11).map { "handshake rejected \($0) times in a row: next attempt in \(delays[$0 - 1]) ms" } + [excludeLine],
+        #expect(Array(w.connectTimes.prefix(12)) == times, "each connect after the back-off, no sooner: \(w.connectTimes)")
+        #expect(w.startDelays == delays, "a connect at a window's end starts at once (the back-off ended with it): \(w.startDelays)")
+        #expect(Array(rejectionLines(w).prefix(12)) == (1...11).map { "handshake rejected \($0) times in a row: next attempt in \(delays[$0 - 1]) ms" } + [excludeLine(12, ofPeer: 12)],
                 "\(rejectionLines(w))")
         let perMinute = stride(from: Int64(0), to: 3_600_000, by: 1_000).map { s in
             w.connectTimes.filter { $0 >= s && $0 < s + 60_000 }.count
         }.max() ?? 0
         #expect(perMinute <= 5, "attempts in any minute: \(perMinute)")
-        // From the twelfth on the port passes that peer over: the scan goes on (never a wait with nothing pending), and
-        // the peer that kept rejecting gets no further connect, ever.
+        // From the twelfth on the port passes that peer over for one back-off cap after each of its rejections: the scan
+        // goes on (never a wait with nothing pending), the peer gets at most one connect per window, and the window ends
+        // by itself (review round 7: the identifier is not authenticated): here at the next discovery restart.
         #expect(w.excluded == ["gateway"] && w.centralHasWork, "\(w.excluded) \(w.companion.state)")
-        #expect(w.companion.rejectedHandshakesInARow == 12 && w.companion.peersExcludedAfterRejections == 1, "what the app shows")
+        #expect(w.companion.rejectedHandshakesInARow == w.echoes && w.companion.peersExcludedAfterRejections == 1, "what the app shows")
+        #expect(w.echoes == w.connects && w.connects > 12, "\(w.connects)")
+        let afterTwelfth = gaps(w.connectTimes, from: 11)
+        #expect(afterTwelfth != nil && afterTwelfth!.shortest >= 300_000 && afterTwelfth!.longest <= 300_000 + Int64(LinkPolicy.discoveryTimeoutMs),
+                "\(w.connectTimes)")
+        #expect(rejectionLines(w).last == excludeLine(w.echoes, ofPeer: w.echoes), "\(rejectionLines(w).suffix(2))")
         #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("start refused") })
-        w.advance(24 * 3_600_000)
-        #expect(w.echoes == 12 && w.connects == 12 && w.centralHasWork, "\(w.connects) \(w.companion.state)")
+        let dayStart = w.clock.now
+        for _ in 0..<(24 * 60) {
+            w.advance(60_000)
+            if !w.centralHasWork { Issue.record("nothing pending at \(w.clock.now) ms"); break }
+        }
+        #expect(perHourMax(w.connectTimes, from: dayStart) <= 12 && (gaps(w.connectTimes, from: 11)?.shortest ?? 0) >= 300_000,
+                "at most one connect per window, 12 an hour: \(perHourMax(w.connectTimes, from: dayStart))")
 
-        // A Bluetooth stack that ignores the start delay: the twelve rejections come at once, then the same exclusion.
+        // A Bluetooth stack that ignores the start delay: the twelve rejections come at once, then the same pace, now
+        // bounded by the window alone (the peer keeps its identifier).
         let v = echoWorld()
         v.startDelaysIgnored = true
         v.companion.start()
         v.settle()
-        #expect(v.echoes == 12 && rejectionLines(v).last == excludeLine && v.centralHasWork, "\(rejectionLines(v))")
+        #expect(v.echoes == 12 && v.connectTimes == Array(repeating: 0, count: 12) && rejectionLines(v).last == excludeLine(12, ofPeer: 12) && v.centralHasWork,
+                "\(rejectionLines(v))")
         v.advance(24 * 3_600_000)
-        #expect(v.echoes == 12 && v.connects == 12 && v.centralHasWork)
+        let vGaps = gaps(v.connectTimes, from: 11)
+        #expect(vGaps != nil && vGaps!.shortest >= 300_000 && perHourMax(v.connectTimes, from: 3_600_000) <= 12 && v.centralHasWork,
+                "\(v.connectTimes.prefix(20))")
     }
 
     @Test func oneRejectionThenSuccessRecoversWithinTheFirstBackoff() {
@@ -2445,8 +2596,8 @@ struct RejectionBackoffTests {
         #expect(w.companion.state == .ready && w.clock.now == 6_000, "the re-issued connect starts at once, not 8 s later")
         #expect(w.coRec.diagnostics.contains("rejection back-off reset (app in front) after 3 rejected handshake(s) in a row"))
 
-        // A peer passed over too: the same gateway, now running its LK1 session, is passed over until the app comes to
-        // the front, which readmits it.
+        // A peer passed over too: the same gateway, now running its LK1 session, is passed over for its window; the app
+        // coming to the front readmits it at once.
         let h = echoWorld()
         h.startDelaysIgnored = true
         h.companion.start()
@@ -2455,12 +2606,12 @@ struct RejectionBackoffTests {
         h.echoGateway = false
         h.gateway.start()
         h.settle()
-        for _ in 0..<600 { h.advance(1_000) }
-        #expect(h.connects == 12 && h.companion.state != .ready && h.centralHasWork, "\(h.connects) \(h.companion.state)")
+        for _ in 0..<200 { h.advance(1_000) } // within the window
+        #expect(h.connects == 12 && h.companion.state != .ready && h.centralHasWork && h.excluded == ["gateway"], "\(h.connects) \(h.companion.state)")
         h.companion.resetRejectionBackoff("app in front")
         h.companion.refreshPendingConnect() // nothing pending: nothing to re-issue
         h.settle()
-        #expect(h.companion.state == .ready && h.coRec.authenticated == true && h.excluded.isEmpty)
+        #expect(h.companion.state == .ready && h.coRec.authenticated == true && h.excluded.isEmpty && h.clock.now == 200_000)
         #expect(h.coRec.diagnostics.contains("rejection back-off reset (app in front) after 12 rejected handshake(s) in a row"))
         #expect(h.companion.rejectedHandshakesInARow == 0 && h.companion.peersExcludedAfterRejections == 0)
     }
@@ -2507,10 +2658,11 @@ struct RejectionBackoffTests {
     }
 
     /// Review round 6: anything that advertises the public service UUID and answers message 1 is counted, a stray
-    /// responder too (the LT1 echo test of an unpaired gateway, a hostile peer). After `exclude_after_in_a_row`
-    /// rejections in a row the port passes that peer over and the scan goes on: never a wait with nothing pending, no
-    /// further connect to the stray, and the paired gateway, back in range next to the stray, reaches an authenticated
-    /// READY by itself (before, the hold outlasted the stray until the owner opened the app).
+    /// responder too (the LT1 echo test of an unpaired gateway, a hostile peer). From its own `exclude_after_in_a_row`-th
+    /// rejection in a row the port passes that peer over for a window and the scan goes on: never a wait with nothing
+    /// pending, at most one connect to the stray per window, and the paired gateway, back in range next to the stray,
+    /// reaches an authenticated READY by itself within one back-off (before round 6, the hold outlasted the stray until
+    /// the owner opened the app).
     @Test func aStrayResponderNeverKeepsTheCentralFromItsGateway() {
         for ignored in [false, true] {
             let w = echoWorld()
@@ -2520,7 +2672,7 @@ struct RejectionBackoffTests {
             w.startDelaysIgnored = ignored
             w.companion.start()
             w.settle()
-            for _ in 0..<1_800 { w.advance(1_000) } // twelve rejections at the back-off's pace (at once if ignored)
+            for _ in 0..<1_800 where w.strayConnects < 12 { w.advance(1_000) } // at the back-off's pace (at once if ignored)
             #expect(w.strayConnects == 12, "start delays ignored \(ignored): \(w.strayConnects)")
             #expect(w.centralHasWork, "the scan goes on (\(ignored)): \(w.companion.state)")
             #expect(w.excluded == ["stray"] && w.companion.peersExcludedAfterRejections == 1)
@@ -2528,13 +2680,19 @@ struct RejectionBackoffTests {
                 w.advance(1_000)
                 if !w.centralHasWork { Issue.record("nothing pending at \(w.clock.now) ms (\(ignored))"); break }
             }
-            #expect(w.strayConnects == 12 && w.connects == 12, "no further connect to the stray (\(ignored)): \(w.connects)")
+            let strayGaps = gaps(w.connectTimes, from: 11)
+            #expect(strayGaps != nil && strayGaps!.shortest >= 300_000 && w.strayConnects == w.connects,
+                    "at most one connect to the stray per window (\(ignored)): \(w.connectTimes)")
+            #expect(w.companion.peersExcludedAfterRejections == 1, "one peer, passed over again and again")
             // The paired gateway is back in range; the stray stays.
+            let strayBefore = w.strayConnects
             w.gateway.start()
             w.settle()
-            w.advance(1)
+            let back = w.clock.now
+            for _ in 0..<300 where w.companion.state != .ready { w.advance(1_000) }
             #expect(w.companion.state == .ready && w.coRec.authenticated == true, "\(ignored): \(w.companion.state)")
-            #expect(w.strayConnects == 12 && w.companion.rejectedHandshakesInARow == 0 && w.excluded.isEmpty)
+            #expect(w.clock.now - back <= 300_000 && w.strayConnects == strayBefore, "\(ignored): \(w.clock.now - back) ms")
+            #expect(w.companion.rejectedHandshakesInARow == 0 && w.excluded.isEmpty)
 
             // The gateway back right after the twelfth rejection: READY at most one back-off (300 s) later.
             let q = echoWorld()
@@ -2552,6 +2710,198 @@ struct RejectionBackoffTests {
             #expect(q.companion.state == .ready && q.coRec.authenticated == true, "\(ignored): \(q.companion.state)")
             #expect(q.clock.now - twelfth <= 300_000 && q.strayConnects == 12, "\(ignored): \(q.clock.now - twelfth) ms")
         }
+    }
+
+    /// Review round 7: the count paces every connect, but a peer is passed over only for its own failures. After a
+    /// stray's twelve (it is passed over), the paired gateway's own first rejection (an echo test on it, or an NV1 skew:
+    /// it answered) does not pass the gateway over, and neither does a failure of this side before the peer sent anything
+    /// (the iPhone's key read failed), not even fourteen in a row: the gateway, healthy again, reaches an authenticated
+    /// READY by itself at the back-off's pace. Before, one shared count passed the gateway over at its first counted
+    /// failure after the stray's twelve, until the owner acted.
+    @Test func aStraysRejectionsNeverPassThePairedGatewayOver() {
+        for ignored in [false, true] {
+            // The gateway answers and rejects once (an echo test on it), then runs its LK1 session.
+            let a = strayTwelveWorld(ToyNoiseKeyring(secret: 7), startDelaysIgnored: ignored)
+            #expect(a.strayConnects == 12 && a.excluded == ["stray"] && a.companion.peersExcludedAfterRejections == 1, "\(ignored)")
+            a.strayAdvertising = false
+            a.echoGateway = true
+            a.advertising = true
+            var passedOverAtItsRejection: (excluded: Set<String>, peers: Int)?
+            let restart = a.coRec.onState
+            a.coRec.onState = { [unowned a] s in
+                if s == .disconnected && a.echoGateway && a.echoes == 13 {
+                    passedOverAtItsRejection = (a.excluded, a.companion.peersExcludedAfterRejections)
+                    a.echoGateway = false // the owner stops the echo test and starts the LK1 session
+                    a.gateway.start()
+                }
+                restart?(s)
+            }
+            let echoAt = a.clock.now
+            for _ in 0..<600 where a.companion.state != .ready { a.advance(1_000) }
+            #expect(a.echoes == 13 && passedOverAtItsRejection?.excluded.contains("gateway") == false && passedOverAtItsRejection?.peers == 1,
+                    "\(ignored): \(String(describing: passedOverAtItsRejection))")
+            #expect(rejectionLines(a).dropFirst(12).first == "handshake rejected 13 times in a row: next attempt in 300000 ms", "\(ignored): \(rejectionLines(a).suffix(2))")
+            #expect(a.companion.state == .ready && a.coRec.authenticated == true && a.clock.now - echoAt <= 600_000,
+                    "\(ignored): \(a.companion.state) after \(a.clock.now - echoAt) ms")
+
+            // One failure of this side (the key read) on the gateway's first connection after the stray's twelve.
+            let co = FlakyKeyring(ToyNoiseKeyring(secret: 7))
+            let b = strayTwelveWorld(co, startDelaysIgnored: ignored)
+            b.strayAdvertising = false
+            co.failNext = 1
+            b.gateway.start()
+            b.settle()
+            let back = b.clock.now
+            for _ in 0..<600 where b.companion.state != .ready { b.advance(1_000) }
+            #expect(co.faults == 1 && rejectionLines(b).dropFirst(12).first == localFailureLine(13, delay: 300_000), "\(ignored): \(rejectionLines(b).suffix(2))")
+            #expect(b.companion.state == .ready && b.coRec.authenticated == true && b.clock.now - back <= 600_000,
+                    "\(ignored): \(b.companion.state) after \(b.clock.now - back) ms")
+
+            // Fourteen in a row on the paired gateway, no stray: paced, never passed over.
+            let co2 = FlakyKeyring(ToyNoiseKeyring(secret: 7))
+            co2.failNext = 14
+            let c = World(gwAuth: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 7)),
+                          coAuth: NoiseLinkAuthenticator(keyring: co2))
+            restartOnDisconnect(c)
+            c.startDelaysIgnored = ignored
+            c.gateway.start()
+            c.companion.start()
+            c.settle()
+            for _ in 0..<3_600 where c.companion.state != .ready { c.advance(1_000) }
+            #expect(co2.faults == 14 && rejectionLines(c).count == 14 && rejectionLines(c).allSatisfy { $0.hasSuffix("no peer is held responsible)") },
+                    "\(ignored): \(rejectionLines(c).suffix(2))")
+            #expect(c.companion.state == .ready && c.coRec.authenticated == true && !c.coRec.diagnostics.contains { $0.contains("by that peer") },
+                    "\(ignored): \(c.companion.state)")
+        }
+    }
+
+    /// Review round 7: the exclusion is keyed on an identifier nobody authenticates (iOS derives it from the over-the-air
+    /// address), so a peer advertising from the paired gateway's address, with the gateway out of range, gets the
+    /// gateway's identifier passed over. The window ends by itself: once the peer has gone the gateway, back and
+    /// healthy, reaches an authenticated READY at the first scan after the window, with the scan pending all along
+    /// (before, it stayed passed over until the owner acted).
+    @Test func aPeerPassedOverIsLookedForAgainAfterItsWindow() {
+        for ignored in [false, true] {
+            let w = echoWorld()
+            w.echoGateway = false
+            w.advertising = false // the paired gateway is out of range
+            w.strayAdvertising = true
+            w.strayIdentity = { "gateway" } // it advertises from the paired gateway's address
+            w.startDelaysIgnored = ignored
+            w.companion.start()
+            w.settle()
+            for _ in 0..<1_800 where w.strayConnects < 12 { w.advance(1_000) }
+            #expect(w.strayConnects == 12 && w.excluded == ["gateway"], "\(ignored): \(w.excluded)")
+            let twelfth = w.clock.now
+            w.strayAdvertising = false
+            w.gateway.start()
+            w.settle()
+            var nothingPending = false
+            for _ in 0..<400 where w.companion.state != .ready {
+                w.advance(1_000)
+                if !w.centralHasWork { nothingPending = true }
+            }
+            #expect(w.companion.state == .ready && w.coRec.authenticated == true, "\(ignored): \(w.companion.state)")
+            #expect(w.clock.now - twelfth >= 300_000 && w.clock.now - twelfth <= 300_000 + Int64(LinkPolicy.discoveryTimeoutMs),
+                    "\(ignored): READY \(w.clock.now - twelfth) ms after the twelfth")
+            #expect(!nothingPending && w.strayConnects == 12)
+        }
+    }
+
+    /// Review round 3 / 7: every later rejection of a peer passed over passes it over again (its window starts again),
+    /// and another peer, or the same responder under a new address, is counted apart: passed over at its own twelfth,
+    /// while the first stays passed over. The app counts each peer once.
+    @Test func everyLaterRejectionPassesItsPeerOverAgainAndAnotherPeerIsCountedApart() {
+        let w = echoWorld()
+        w.echoGateway = false
+        w.advertising = false
+        w.strayAdvertising = true
+        w.startDelaysIgnored = true // its rejections come back to back
+        var identity = "stray-a"
+        w.strayIdentity = { identity }
+        w.companion.start()
+        w.settle()
+        #expect(w.strayConnects == 12 && w.excluded == ["stray-a"] && w.companion.peersExcludedAfterRejections == 1)
+        #expect(rejectionLines(w).last == excludeLine(12, ofPeer: 12))
+        identity = "stray-b" // a new address
+        w.advance(Int64(LinkPolicy.discoveryTimeoutMs)) // the next scan reports it
+        #expect(w.strayConnects == 24 && w.excluded == ["stray-a", "stray-b"] && w.companion.peersExcludedAfterRejections == 2,
+                "\(w.strayConnects) \(w.excluded)")
+        #expect(Array(rejectionLines(w).dropFirst(12).prefix(11)) == (13...23).map { "handshake rejected \($0) times in a row: next attempt in 300000 ms" },
+                "\(rejectionLines(w))")
+        #expect(rejectionLines(w).last == excludeLine(24, ofPeer: 12), "\(rejectionLines(w).suffix(2))")
+        // Its window ends: its next rejection, its thirteenth, passes it over again; still two peers.
+        w.advance(300_000)
+        #expect(w.strayConnects == 25 && rejectionLines(w).last == excludeLine(25, ofPeer: 13), "\(w.strayConnects) \(rejectionLines(w).suffix(2))")
+        #expect(w.excluded == ["stray-b"] && w.companion.peersExcludedAfterRejections == 2, "\(w.excluded)")
+    }
+
+    /// Review round 7, with the scan as the iPhone's port runs it (`portScanRules`: next to a held peer and a pending
+    /// connect, every peer reported once, the gateway first, a newer report replacing a held peer or a pending connect,
+    /// which keeps the rest of its start delay). A stray with one identifier next to the paired gateway takes the
+    /// connects until its own twelfth, then the gateway reaches READY within one back-off. A stray that changes its
+    /// identifier faster than the back-off's delay (here every 60 s) takes every paced connect while it is in range
+    /// (documented, LINK.md 5.1: no identifier reaches twelve, and its newer report replaces the gateway's pending
+    /// connect); once it has gone the gateway reaches READY within one back-off, a discovery window and a reconnect
+    /// back-off. Never a wait with nothing pending.
+    @Test func withThePortsScanRulesAStrayKeepsTheGatewayAwayOnlyWhileItIsThere() {
+        for ignored in [false, true] {
+            let w = echoWorld()
+            w.portScanRules = true
+            w.echoGateway = false
+            w.advertising = false
+            w.strayAdvertising = true
+            w.startDelaysIgnored = ignored
+            // The gateway comes into range during the stray's third connection: from the next scan on both advertise,
+            // the gateway's report comes first and the stray's replaces the gateway's paced connect.
+            let restart = w.coRec.onState
+            w.coRec.onState = { [unowned w] s in
+                if s == .authenticating && w.strayConnects == 3 && !w.advertising { w.gateway.start() }
+                restart?(s)
+            }
+            var lastStrayConnect: Int64 = 0
+            w.companion.start()
+            w.settle()
+            for _ in 0..<3_600 where w.companion.state != .ready {
+                let before = w.strayConnects
+                w.advance(1_000)
+                if w.strayConnects != before { lastStrayConnect = w.clock.now }
+            }
+            #expect(w.companion.state == .ready && w.coRec.authenticated == true, "\(ignored): \(w.companion.state)")
+            // With the delay honoured the stray takes every paced connect until its own twelfth; ignored, the gateway's
+            // connect starts before the stray's report can replace it.
+            #expect(w.strayConnects == (ignored ? 3 : 12) && w.connects == w.strayConnects + 1, "\(ignored): \(w.strayConnects) of \(w.connects)")
+            #expect(w.clock.now - lastStrayConnect <= 300_000, "\(ignored): READY \(w.clock.now - lastStrayConnect) ms after the stray's last connect")
+        }
+
+        let r = echoWorld()
+        r.portScanRules = true
+        r.echoGateway = false
+        r.advertising = false // the paired gateway is away
+        r.strayAdvertising = true
+        r.strayIdentity = { [unowned r] in "stray#\(r.clock.now / 60_000)" }
+        r.companion.start()
+        r.settle()
+        for _ in 0..<1_800 { r.advance(1_000) }
+        r.gateway.start() // back for an hour, the stray stays
+        r.settle()
+        var nothingPending = false
+        for _ in 0..<3_600 {
+            r.advance(1_000)
+            if !r.centralHasWork { nothingPending = true }
+        }
+        #expect(r.connects == r.strayConnects && r.companion.state != .ready && r.companion.peersExcludedAfterRejections == 0,
+                "documented: it takes every paced connect while it is there: \(r.connects - r.strayConnects) gateway connect(s)")
+        r.strayAdvertising = false
+        let gone = r.clock.now
+        for _ in 0..<600 where r.companion.state != .ready {
+            r.advance(1_000)
+            if !r.centralHasWork { nothingPending = true }
+        }
+        #expect(r.companion.state == .ready && r.coRec.authenticated == true, "\(r.companion.state)")
+        #expect(r.clock.now - gone <= 300_000 + Int64(LinkPolicy.discoveryTimeoutMs + LinkPolicy.reconnectMaxBackoffMs),
+                "READY \(r.clock.now - gone) ms after the stray left")
+        #expect(!nothingPending)
     }
 
     /// Not covered (LINK.md 5.1 "Pending work", review round 5): a gateway that holds other keys (re-paired, reinstalled,

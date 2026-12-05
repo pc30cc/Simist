@@ -95,11 +95,12 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private var connectStartsAtMs: Int64 = 0
     /// The start delay the last connect was issued with (0: at once), for the port's `connectStarted` report.
     private(set) var connectStartDelayMs: Int64 = 0
-    /// Peripherals the port passes over after rejected session setups (`CentralLinkPort.excludeLastPeer`): their scan
-    /// reports change nothing (`CentralLinkRules.scanResult`, `excluded`). None for the LT1 link test.
+    /// Peripherals the port passes over after rejected session setups, each until its window ends
+    /// (`CentralLinkPort.excludeLastPeer(forMs:)`): their scan reports change nothing (`CentralLinkRules.scanResult`,
+    /// `excluded`). None for the LT1 link test.
     var isExcluded: (UUID) -> Bool = { _ in false }
 
-    /// The peripheral held, being connected to or linked; for the port's `excludeLastPeer`, never logged.
+    /// The peripheral held, being connected to or linked; for the port's `lastPeer`, never logged.
     var peripheralIdentifier: UUID? { peripheral?.identifier }
 
     init(central: SharedCentral, connectAsked: Bool = true) {

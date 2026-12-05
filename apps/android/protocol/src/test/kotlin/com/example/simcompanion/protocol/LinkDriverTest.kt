@@ -196,13 +196,25 @@ class LinkDriverTest {
         var strayAdvertising = false
         /** Connections to the stray responder. */
         var strayConnects = 0
-        /** The peers the companion's port passes over (LinkPort.excludeLastPeer): "gateway" or "stray". */
-        val excluded = mutableSetOf<String>()
-        /** The peer the current scan reported (held, or connected to at once at its report). */
-        private var target = "gateway"
-        /** The peer of the companion's last connection. */
+        /**
+         * The identity (iOS: the CoreBluetooth identifier, derived from the over-the-air address) the stray advertises
+         * with now: "stray" unless a test changes it (a new address, or the paired gateway's own address: review round 7).
+         */
+        var strayIdentity: () -> String = { "stray" }
+        /**
+         * The peers the companion's port passes over (LinkPort.excludeLastPeer), each with the end of its window, as the
+         * iPhone's port keeps them (CentralLinkRules.PassedOver, iOS only): passed over while the end lies ahead.
+         */
+        private val passedOverUntil = mutableMapOf<String, Long>()
+        /** The identities passed over now ("gateway", "stray", or another identity of the stray). */
+        val excluded: Set<String> get() = passedOverUntil.filterValues { it > clock.now }.keys
+        /** The peer the current scan reported (held, or connected to at once at its report): its identity, and whether that identity is the stray's. */
+        private var target = "gateway" to false
+        /** The identity of the companion's last connection. */
         var lastLinked: String? = null
             private set
+        /** The identities the current scan has reported, passed over or not: iOS reports a peripheral once per scan. */
+        private val reportedIds = mutableSetOf<String>()
         /** The Bluetooth stack ignores connect start delays: a connect issued with one starts at once. */
         var startDelaysIgnored = false
         val gwRec = Recorder()
@@ -217,7 +229,7 @@ class LinkDriverTest {
         }
         val coPort = object : LinkPort {
             // A new scan (the iPhone's transport stops a running scan first): it reports the gateway again.
-            override fun startDiscovery() { scanning = true; reportedThisScan = false; connectAsked = false }
+            override fun startDiscovery() { scanning = true; reportedThisScan = false; connectAsked = false; reportedIds.clear() }
             override fun stopDiscovery() { scanning = false }
             override fun openConnection() = issueConnect(0)
             override fun openConnection(startDelayMs: Long) = issueConnect(startDelayMs)
@@ -230,18 +242,22 @@ class LinkDriverTest {
                 scanning = false // and, as the iPhone's transport does, its scan ends with it
                 breakLink(fromGateway = false)
             }
-            // As the iPhone's port: the peer of the last connection, by identity; readmitted peers are reported again.
-            override fun excludeLastPeer() { lastLinked?.let { excluded += it } }
-            override fun readmitExcludedPeers() { excluded.clear() }
+            // As the iPhone's port: the peer of the last connection, by identity, for its window; readmitted peers are
+            // reported again (a scan that only looks starts again: BLECentralTransport.rescan).
+            override val lastPeer: Any? get() = lastLinked
+            override fun excludeLastPeer(forMs: Long) { lastLinked?.let { passedOverUntil[it] = clock.now + forMs } }
+            override fun readmitExcludedPeers() {
+                passedOverUntil.clear()
+                if (scanning && !reportedThisScan) reportedIds.clear()
+            }
             override fun eraseTrust() {}
         }
 
-        /** The peer a scan reports now: the stray responder first, then the gateway; never one the port passes over. */
-        private val visiblePeer: String?
-            get() = when {
-                strayAdvertising && "stray" !in excluded -> "stray"
-                advertising && reachable && "gateway" !in excluded -> "gateway"
-                else -> null
+        /** The peers that advertise now, in the order a scan reports them: the stray first, then the gateway. */
+        private val advertisingPeers: List<Pair<String, Boolean>>
+            get() = buildList {
+                if (strayAdvertising) add(strayIdentity() to true)
+                if (advertising && reachable) add("gateway" to false)
             }
 
         val gwCaps = listOf(
@@ -292,13 +308,13 @@ class LinkDriverTest {
             connectToken++
             connects++
             connectTimes += gwClock.now
-            val stray = target == "stray"
+            val stray = target.second
             if (!(if (stray) strayAdvertising else reachable && advertising) || connectsFail) {
                 scanning = false // the iPhone's transport ends its scan with a failed connect
                 companion.onConnectFailed()
                 return
             }
-            lastLinked = target
+            lastLinked = target.first
             val g = PipeEnd(net)
             val c = PipeEnd(net)
             g.peer = c
@@ -371,8 +387,12 @@ class LinkDriverTest {
             while (true) {
                 check(++guard < 10_000) { "world did not settle" }
                 net.pump()
-                val peer = if (scanning && !reportedThisScan && gwEnd == null) visiblePeer else null
+                val peer = if (scanning && !reportedThisScan && gwEnd == null) advertisingPeers.firstOrNull { it.first !in reportedIds } else null
                 if (peer != null) {
+                    reportedIds += peer.first
+                    // A peer passed over is reported and ignored: this scan does not report it again, also once its
+                    // window has ended (CentralLinkRules.scanResult, excluded).
+                    if (peer.first in excluded) continue
                     reportedThisScan = true
                     target = peer
                     if (connectAsked) { // the transport connects to it at once and does not report it
@@ -2389,8 +2409,64 @@ class LinkDriverTest {
 
     private fun rejectionLines(w: World) = w.coRec.diagnostics.filter { it.startsWith("handshake rejected ") }
 
-    private val excludeLine =
-        "handshake rejected 12 times in a row: that peer is passed over until the app comes to the front, Stop/Start or a new pairing; the scan goes on, next attempt in 300000 ms"
+    /** The line of a rejection that passes its peer over: the [n]-th in a row, the [ofPeer]-th by that peer (n >= 9). */
+    private fun excludeLine(n: Int, ofPeer: Int) =
+        "handshake rejected $n times in a row, $ofPeer by that peer: it is passed over for 300000 ms; the scan goes on, next attempt in 300000 ms"
+
+    /** The line of a failure of this side before the peer sent anything (no keys): paced, held against no peer. */
+    private fun localFailureLine(n: Int, delay: Long) =
+        "handshake rejected $n times in a row: next attempt in $delay ms (this side failed before the peer sent anything: no peer is held responsible)"
+
+    /** The shortest and the longest time between two connects from the [from]-th (0-based) on; null with fewer than two. */
+    private fun gaps(times: List<Long>, from: Int): Pair<Long, Long>? {
+        if (times.size <= from + 1) return null
+        val d = times.drop(from).zipWithNext { a, b -> b - a }
+        return d.min() to d.max()
+    }
+
+    /** The most connects within any hour from [start] on. */
+    private fun perHourMax(times: List<Long>, start: Long): Int {
+        val late = times.filter { it >= start }
+        return late.maxOfOrNull { t -> late.count { it >= t && it < t + 3_600_000 } } ?: 0
+    }
+
+    /**
+     * A companion keyring whose key read fails for the next [failNext] handshakes (`no keys for …`: a failure of this side
+     * before the peer sent anything, review round 7), else the toy keyring's.
+     */
+    private class FlakyKeyring(val inner: ToyNoiseKeyring) : NoiseKeyring {
+        var failNext = 0
+        var faults = 0
+            private set
+        override fun initiatorMode() = inner.initiatorMode()
+        override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? {
+            if (failNext > 0) {
+                failNext--
+                faults++
+                return null
+            }
+            return inner.newHandshake(mode, initiator, prologue)
+        }
+        override fun pairingBinding() = inner.pairingBinding()
+        override fun handshakeFailed(mode: NoiseMode?, initiator: Boolean) = inner.handshakeFailed(mode, initiator)
+        override fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) = inner.sessionConfirmed(mode, initiator)
+    }
+
+    /**
+     * Noise on both phones, the companion's keyring [co]; the paired gateway out of range while a stray echo responder (an
+     * unpaired gateway's LT1 echo test) is rejected twelve times in a row and so passed over.
+     */
+    private fun strayTwelveWorld(co: NoiseKeyring, startDelaysIgnored: Boolean): World {
+        val w = World(gwAuth = NoiseLinkAuthenticator(ToyNoiseKeyring(7)), coAuth = NoiseLinkAuthenticator(co))
+        restartOnDisconnect(w)
+        w.advertising = false
+        w.strayAdvertising = true
+        w.startDelaysIgnored = startDelaysIgnored
+        w.companion.start()
+        w.settle()
+        repeat(1_800) { if (w.strayConnects < 12) w.advance(1_000) }
+        return w
+    }
 
     @Test
     fun aGatewayThatRejectsEveryHandshakeIsRetriedAtABoundedPace() {
@@ -2400,35 +2476,45 @@ class LinkDriverTest {
         repeat(3_600) { w.advance(1_000) } // one hour
         val delays = listOf(2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 64_000L, 128_000L, 256_000L, 300_000L, 300_000L, 300_000L)
         val times = delays.runningFold(0L) { t, d -> t + d }
-        assertEquals(times, w.connectTimes, "each connect after the back-off, no sooner")
-        assertEquals(12, w.echoes)
-        assertEquals(delays, w.startDelays)
-        assertEquals((1..11).map { "handshake rejected $it times in a row: next attempt in ${delays[it - 1]} ms" } + excludeLine, rejectionLines(w))
+        assertEquals(times, w.connectTimes.take(12), "each connect after the back-off, no sooner")
+        assertEquals(delays, w.startDelays, "a connect at a window's end starts at once (the back-off ended with it)")
+        assertEquals((1..11).map { "handshake rejected $it times in a row: next attempt in ${delays[it - 1]} ms" } + excludeLine(12, 12), rejectionLines(w).take(12))
         val perMinute = (0L until 3_600_000L step 1_000L).maxOf { s -> w.connectTimes.count { it >= s && it < s + 60_000 } }
         assertTrue(perMinute <= 5, "attempts in any minute: $perMinute")
-        // From the twelfth on the port passes that peer over: the scan goes on (never a wait with nothing pending), and
-        // the peer that kept rejecting gets no further connect, ever.
+        // From the twelfth on the port passes that peer over for one back-off cap after each of its rejections: the scan
+        // goes on (never a wait with nothing pending), the peer gets at most one connect per window, and the window ends
+        // by itself (review round 7: the identifier is not authenticated): here at the next discovery restart.
         assertEquals(setOf("gateway"), w.excluded)
         assertTrue(w.centralHasWork, "${w.companion.state}")
-        assertEquals(12, w.companion.rejectedHandshakesInARow, "what the app shows")
+        assertEquals(w.echoes, w.companion.rejectedHandshakesInARow, "what the app shows")
         assertEquals(1, w.companion.peersExcludedAfterRejections)
+        assertEquals(w.connects, w.echoes)
+        assertTrue(w.connects > 12, "${w.connects}")
+        val afterTwelfth = checkNotNull(gaps(w.connectTimes, 11)) { "no connect after the twelfth: ${w.connectTimes}" }
+        assertTrue(afterTwelfth.first >= 300_000L && afterTwelfth.second <= 300_000L + LinkPolicy.DISCOVERY_TIMEOUT_MS, "${w.connectTimes}")
+        assertEquals(excludeLine(w.echoes, w.echoes), rejectionLines(w).last())
         assertFalse(w.coRec.diagnostics.any { it.startsWith("start refused") })
-        w.advance(24 * 3_600_000L)
-        assertEquals(12, w.echoes)
-        assertEquals(12, w.connects)
-        assertTrue(w.centralHasWork, "${w.companion.state}")
+        val dayStart = w.clock.now
+        repeat(24 * 60) {
+            w.advance(60_000)
+            assertTrue(w.centralHasWork, "nothing pending at ${w.clock.now} ms")
+        }
+        assertTrue(perHourMax(w.connectTimes, dayStart) <= 12, "at most one connect per window, 12 an hour")
+        assertTrue(checkNotNull(gaps(w.connectTimes, 11)) { "no connect after the twelfth: ${w.connectTimes}" }.first >= 300_000L)
 
-        // A Bluetooth stack that ignores the start delay: the twelve rejections come at once, then the same exclusion.
+        // A Bluetooth stack that ignores the start delay: the twelve rejections come at once, then the same pace, now
+        // bounded by the window alone (the peer keeps its identifier).
         val v = echoWorld()
         v.startDelaysIgnored = true
         v.companion.start()
         v.settle()
         assertEquals(12, v.echoes)
-        assertEquals(excludeLine, rejectionLines(v).last())
+        assertEquals(List(12) { 0L }, v.connectTimes)
+        assertEquals(excludeLine(12, 12), rejectionLines(v).last())
         assertTrue(v.centralHasWork)
         v.advance(24 * 3_600_000L)
-        assertEquals(12, v.echoes)
-        assertEquals(12, v.connects)
+        val vGaps = gaps(v.connectTimes, 11)!!
+        assertTrue(vGaps.first >= 300_000L && perHourMax(v.connectTimes, 3_600_000L) <= 12, "${v.connectTimes.take(20)}")
         assertTrue(v.centralHasWork)
     }
 
@@ -2485,8 +2571,8 @@ class LinkDriverTest {
         assertEquals(6_000L, w.clock.now)
         assertTrue(w.coRec.diagnostics.contains("rejection back-off reset (app in front) after 3 rejected handshake(s) in a row"))
 
-        // A peer passed over too: the same gateway, now running its LK1 session, is passed over until the app comes to
-        // the front, which readmits it.
+        // A peer passed over too: the same gateway, now running its LK1 session, is passed over for its window; the app
+        // coming to the front readmits it at once.
         val h = echoWorld()
         h.startDelaysIgnored = true
         h.companion.start()
@@ -2497,16 +2583,18 @@ class LinkDriverTest {
         h.echoGateway = false
         h.gateway.start()
         h.settle()
-        repeat(600) { h.advance(1_000) }
+        repeat(200) { h.advance(1_000) } // within the window
         assertEquals(12, h.connects)
         assertNotEquals(LinkState.READY, h.companion.state)
         assertTrue(h.centralHasWork)
+        assertEquals(setOf("gateway"), h.excluded)
         h.companion.resetRejectionBackoff("app in front")
         h.companion.refreshPendingConnect() // nothing pending: nothing to re-issue
         h.settle()
         assertEquals(LinkState.READY, h.companion.state)
         assertEquals(true, h.coRec.authenticated)
         assertTrue(h.excluded.isEmpty())
+        assertEquals(200_000L, h.clock.now)
         assertTrue(h.coRec.diagnostics.contains("rejection back-off reset (app in front) after 12 rejected handshake(s) in a row"))
         assertEquals(0, h.companion.rejectedHandshakesInARow)
         assertEquals(0, h.companion.peersExcludedAfterRejections)
@@ -2586,10 +2674,11 @@ class LinkDriverTest {
 
     /**
      * Review round 6: anything that advertises the public service UUID and answers message 1 is counted, a stray
-     * responder too (the LT1 echo test of an unpaired gateway, a hostile peer). After `exclude_after_in_a_row`
-     * rejections in a row the port passes that peer over and the scan goes on: never a wait with nothing pending, no
-     * further connect to the stray, and the paired gateway, back in range next to the stray, reaches an authenticated
-     * READY by itself (before, the hold outlasted the stray until the owner opened the app).
+     * responder too (the LT1 echo test of an unpaired gateway, a hostile peer). From its own `exclude_after_in_a_row`-th
+     * rejection in a row the port passes that peer over for a window and the scan goes on: never a wait with nothing
+     * pending, at most one connect to the stray per window, and the paired gateway, back in range next to the stray,
+     * reaches an authenticated READY by itself within one back-off (before round 6, the hold outlasted the stray until
+     * the owner opened the app).
      */
     @Test
     fun aStrayResponderNeverKeepsTheCentralFromItsGateway() {
@@ -2601,7 +2690,7 @@ class LinkDriverTest {
             w.startDelaysIgnored = ignored
             w.companion.start()
             w.settle()
-            repeat(1_800) { w.advance(1_000) } // twelve rejections at the back-off's pace (at once if ignored)
+            repeat(1_800) { if (w.strayConnects < 12) w.advance(1_000) } // at the back-off's pace (at once if ignored)
             assertEquals(12, w.strayConnects, "start delays ignored $ignored")
             assertTrue(w.centralHasWork, "the scan goes on ($ignored): ${w.companion.state}")
             assertEquals(setOf("stray"), w.excluded)
@@ -2610,15 +2699,20 @@ class LinkDriverTest {
                 w.advance(1_000)
                 assertTrue(w.centralHasWork, "nothing pending at ${w.clock.now} ms ($ignored)")
             }
-            assertEquals(12, w.strayConnects)
-            assertEquals(12, w.connects, "no further connect to the stray ($ignored)")
+            val strayGaps = checkNotNull(gaps(w.connectTimes, 11)) { "no connect to the stray after its twelfth ($ignored): ${w.connectTimes}" }
+            assertTrue(strayGaps.first >= 300_000L, "at most one connect to the stray per window ($ignored): ${w.connectTimes}")
+            assertEquals(w.connects, w.strayConnects)
+            assertEquals(1, w.companion.peersExcludedAfterRejections, "one peer, passed over again and again")
             // The paired gateway is back in range; the stray stays.
+            val strayBefore = w.strayConnects
             w.gateway.start()
             w.settle()
-            w.advance(1)
+            val back = w.clock.now
+            repeat(300) { if (w.companion.state != LinkState.READY) w.advance(1_000) }
             assertEquals(LinkState.READY, w.companion.state, "$ignored")
             assertEquals(true, w.coRec.authenticated)
-            assertEquals(12, w.strayConnects)
+            assertTrue(w.clock.now - back <= 300_000L, "$ignored: ${w.clock.now - back} ms")
+            assertEquals(strayBefore, w.strayConnects)
             assertEquals(0, w.companion.rejectedHandshakesInARow)
             assertTrue(w.excluded.isEmpty())
 
@@ -2640,5 +2734,154 @@ class LinkDriverTest {
             assertTrue(q.clock.now - twelfth <= 300_000L, "$ignored: ${q.clock.now - twelfth} ms")
             assertEquals(12, q.strayConnects)
         }
+    }
+
+    /**
+     * Review round 7: the count paces every connect, but a peer is passed over only for its own failures. After a stray's
+     * twelve (it is passed over), the paired gateway's own first rejection (an echo test on it, or an NV1 skew: it
+     * answered) does not pass the gateway over, and neither does a failure of this side before the peer sent anything
+     * (the iPhone's key read failed), not even fourteen in a row: the gateway, healthy again, reaches an authenticated
+     * READY by itself at the back-off's pace. Before, one shared count passed the gateway over at its first counted
+     * failure after the stray's twelve, until the owner acted.
+     */
+    @Test
+    fun aStraysRejectionsNeverPassThePairedGatewayOver() {
+        for (ignored in listOf(false, true)) {
+            // The gateway answers and rejects once (an echo test on it), then runs its LK1 session.
+            val a = strayTwelveWorld(ToyNoiseKeyring(7), ignored)
+            assertEquals(12, a.strayConnects, "$ignored")
+            assertEquals(setOf("stray"), a.excluded)
+            assertEquals(1, a.companion.peersExcludedAfterRejections)
+            a.strayAdvertising = false
+            a.echoGateway = true
+            a.advertising = true
+            var passedOverAtItsRejection: Pair<Set<String>, Int>? = null
+            val restart = a.coRec.onState
+            a.coRec.onState = { s ->
+                if (s == LinkState.DISCONNECTED && a.echoGateway && a.echoes == 13) {
+                    passedOverAtItsRejection = a.excluded to a.companion.peersExcludedAfterRejections
+                    a.echoGateway = false // the owner stops the echo test and starts the LK1 session
+                    a.gateway.start()
+                }
+                restart?.invoke(s)
+            }
+            val echoAt = a.clock.now
+            repeat(600) { if (a.companion.state != LinkState.READY) a.advance(1_000) }
+            assertEquals(13, a.echoes, "$ignored")
+            assertEquals(false, passedOverAtItsRejection?.first?.contains("gateway"), "$ignored: $passedOverAtItsRejection")
+            assertEquals(1, passedOverAtItsRejection?.second, "$ignored: $passedOverAtItsRejection")
+            assertEquals("handshake rejected 13 times in a row: next attempt in 300000 ms", rejectionLines(a).getOrNull(12), "$ignored: ${rejectionLines(a).takeLast(2)}")
+            assertEquals(LinkState.READY, a.companion.state, "$ignored")
+            assertEquals(true, a.coRec.authenticated)
+            assertTrue(a.clock.now - echoAt <= 600_000L, "$ignored: ${a.clock.now - echoAt} ms")
+
+            // One failure of this side (the key read) on the gateway's first connection after the stray's twelve.
+            val co = FlakyKeyring(ToyNoiseKeyring(7))
+            val b = strayTwelveWorld(co, ignored)
+            b.strayAdvertising = false
+            co.failNext = 1
+            b.gateway.start()
+            b.settle()
+            val back = b.clock.now
+            repeat(600) { if (b.companion.state != LinkState.READY) b.advance(1_000) }
+            assertEquals(1, co.faults)
+            assertEquals(localFailureLine(13, 300_000L), rejectionLines(b).getOrNull(12), "$ignored: ${rejectionLines(b).takeLast(2)}")
+            assertEquals(LinkState.READY, b.companion.state, "$ignored")
+            assertEquals(true, b.coRec.authenticated)
+            assertTrue(b.clock.now - back <= 600_000L, "$ignored: ${b.clock.now - back} ms")
+
+            // Fourteen in a row on the paired gateway, no stray: paced, never passed over.
+            val co2 = FlakyKeyring(ToyNoiseKeyring(7))
+            co2.failNext = 14
+            val c = World(gwAuth = NoiseLinkAuthenticator(ToyNoiseKeyring(7)), coAuth = NoiseLinkAuthenticator(co2))
+            restartOnDisconnect(c)
+            c.startDelaysIgnored = ignored
+            c.gateway.start()
+            c.companion.start()
+            c.settle()
+            repeat(3_600) { if (c.companion.state != LinkState.READY) c.advance(1_000) }
+            assertEquals(14, co2.faults)
+            assertEquals(14, rejectionLines(c).size, "$ignored")
+            assertTrue(rejectionLines(c).all { it.endsWith("no peer is held responsible)") }, "$ignored: ${rejectionLines(c).takeLast(2)}")
+            assertEquals(LinkState.READY, c.companion.state, "$ignored")
+            assertEquals(true, c.coRec.authenticated)
+            assertFalse(c.coRec.diagnostics.any { "by that peer" in it })
+        }
+    }
+
+    /**
+     * Review round 7: the exclusion is keyed on an identifier nobody authenticates (iOS derives it from the over-the-air
+     * address), so a peer advertising from the paired gateway's address, with the gateway out of range, gets the
+     * gateway's identifier passed over. The window ends by itself: once the peer has gone the gateway, back and healthy,
+     * reaches an authenticated READY at the first scan after the window, with the scan pending all along (before, it
+     * stayed passed over until the owner acted).
+     */
+    @Test
+    fun aPeerPassedOverIsLookedForAgainAfterItsWindow() {
+        for (ignored in listOf(false, true)) {
+            val w = echoWorld()
+            w.echoGateway = false
+            w.advertising = false // the paired gateway is out of range
+            w.strayAdvertising = true
+            w.strayIdentity = { "gateway" } // it advertises from the paired gateway's address
+            w.startDelaysIgnored = ignored
+            w.companion.start()
+            w.settle()
+            repeat(1_800) { if (w.strayConnects < 12) w.advance(1_000) }
+            assertEquals(12, w.strayConnects, "$ignored")
+            assertEquals(setOf("gateway"), w.excluded, "$ignored")
+            val twelfth = w.clock.now
+            w.strayAdvertising = false
+            w.gateway.start()
+            w.settle()
+            var nothingPending = false
+            repeat(400) {
+                if (w.companion.state != LinkState.READY) {
+                    w.advance(1_000)
+                    if (!w.centralHasWork) nothingPending = true
+                }
+            }
+            assertEquals(LinkState.READY, w.companion.state, "$ignored")
+            assertEquals(true, w.coRec.authenticated)
+            val after = w.clock.now - twelfth
+            assertTrue(after >= 300_000L && after <= 300_000L + LinkPolicy.DISCOVERY_TIMEOUT_MS, "$ignored: READY $after ms after the twelfth")
+            assertFalse(nothingPending)
+            assertEquals(12, w.strayConnects)
+        }
+    }
+
+    /**
+     * Review round 3 / 7: every later rejection of a peer passed over passes it over again (its window starts again), and
+     * another peer, or the same responder under a new address, is counted apart: passed over at its own twelfth, while
+     * the first stays passed over. The app counts each peer once.
+     */
+    @Test
+    fun everyLaterRejectionPassesItsPeerOverAgainAndAnotherPeerIsCountedApart() {
+        val w = echoWorld()
+        w.echoGateway = false
+        w.advertising = false
+        w.strayAdvertising = true
+        w.startDelaysIgnored = true // its rejections come back to back
+        var identity = "stray-a"
+        w.strayIdentity = { identity }
+        w.companion.start()
+        w.settle()
+        assertEquals(12, w.strayConnects)
+        assertEquals(setOf("stray-a"), w.excluded)
+        assertEquals(1, w.companion.peersExcludedAfterRejections)
+        assertEquals(excludeLine(12, 12), rejectionLines(w).last())
+        identity = "stray-b" // a new address
+        w.advance(LinkPolicy.DISCOVERY_TIMEOUT_MS.toLong()) // the next scan reports it
+        assertEquals(24, w.strayConnects)
+        assertEquals(setOf("stray-a", "stray-b"), w.excluded)
+        assertEquals(2, w.companion.peersExcludedAfterRejections)
+        assertEquals((13..23).map { "handshake rejected $it times in a row: next attempt in 300000 ms" }, rejectionLines(w).subList(12, 23))
+        assertEquals(excludeLine(24, 12), rejectionLines(w).last())
+        // Its window ends: its next rejection, its thirteenth, passes it over again; still two peers.
+        w.advance(300_000)
+        assertEquals(25, w.strayConnects)
+        assertEquals(excludeLine(25, 13), rejectionLines(w).last())
+        assertEquals(setOf("stray-b"), w.excluded)
+        assertEquals(2, w.companion.peersExcludedAfterRejections)
     }
 }

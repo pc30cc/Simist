@@ -36,10 +36,12 @@ final class MainQueueLinkClock: LinkClock {
 /// `closeConnection` ends all of it. Each connect it issues once the driver asked is reported (`connectStarted`), so
 /// that the driver re-issues a pending connect only one discovery window after it really started.
 ///
-/// Rejected session setups (LINK.md 5.1 "Pending work", rejection back-off): when the driver asks (`excludeLastPeer`),
-/// the peripheral of the last connection that became ready is passed over by every later transport of this port: its
-/// scan reports change nothing (`CentralLinkRules.scanResult`, `excluded`), while the scan goes on for any other.
-/// Identifiers are kept in memory for this session only and never logged; `readmitExcludedPeers` forgets them.
+/// Rejected session setups (LINK.md 5.1 "Pending work", rejection back-off): the driver counts each peer's failures
+/// apart by `lastPeer`, the CoreBluetooth identifier of the peripheral whose connection last became ready. When it asks
+/// (`excludeLastPeer(forMs:)`) that peripheral is passed over by every later transport of this port until its window
+/// ends (`CentralLinkRules.PassedOver`): its scan reports change nothing (`CentralLinkRules.scanResult`, `excluded`),
+/// while the scan goes on for any other. Identifiers are kept in memory for this session only and never logged;
+/// `readmitExcludedPeers` forgets them.
 ///
 /// Main queue only, like `BLECentralTransport`.
 final class CentralLinkPort: LinkPort {
@@ -51,8 +53,9 @@ final class CentralLinkPort: LinkPort {
     private var current: BLECentralTransport?
     private var connected = false
     private let central: SharedCentral
-    /// Peripherals passed over after rejected session setups (`excludeLastPeer`), by CoreBluetooth identifier.
-    private var excluded: Set<UUID> = []
+    /// Peripherals passed over after rejected session setups (`excludeLastPeer`), by CoreBluetooth identifier, each until
+    /// its window ends.
+    private var excluded = CentralLinkRules.PassedOver<UUID>()
     /// The peripheral of the last connection that became ready: the one a rejected session setup is about.
     private var lastLinked: UUID?
 
@@ -76,7 +79,7 @@ final class CentralLinkPort: LinkPort {
             guard let self, let t, self.current === t else { return }
             self.l2cap?.opened(channel, error)
         }
-        t.isExcluded = { [weak self] id in self?.excluded.contains(id) ?? false }
+        t.isExcluded = { [weak self] id in self?.excluded.contains(id, nowMs: CentralLinkPort.windowNowMs()) ?? false }
         current = t
         t.start()
     }
@@ -113,25 +116,35 @@ final class CentralLinkPort: LinkPort {
         later { t.close() }
     }
 
-    /// The driver: the last connection's session setup was rejected again (rejection back-off). Called right after
+    /// The driver's key for the peer of the last connection that became ready (rejection back-off): compared only,
+    /// never logged.
+    var lastPeer: AnyHashable? { lastLinked.map { AnyHashable($0) } }
+
+    /// The driver: that peer's session setup was rejected again (rejection back-off). Called right after
     /// `closeConnection()`, so the peripheral is the one `lastLinked` recorded when that connection became ready.
-    func excludeLastPeer() {
+    func excludeLastPeer(forMs: Int64) {
         guard let id = lastLinked else {
             onLine?("BLE no peripheral to pass over")
             return
         }
-        excluded.insert(id)
-        onLine?("BLE peripheral passed over after rejected handshakes (\(excluded.count) passed over); the scan goes on")
+        let now = Self.windowNowMs()
+        excluded.passOver(id, forMs: forMs, nowMs: now)
+        onLine?("BLE peripheral passed over for \(forMs) ms after rejected handshakes (\(excluded.count(nowMs: now)) passed over); the scan goes on")
     }
 
     /// The driver reset the rejection back-off: every peripheral passed over may be connected to again. A transport
     /// that only scans starts a new scan, so that one its scan already reported is reported again.
     func readmitExcludedPeers() {
-        guard !excluded.isEmpty else { return }
-        onLine?("BLE \(excluded.count) peripheral(s) passed over are looked for again")
-        excluded.removeAll()
+        let n = excluded.readmitAll()
+        guard n > 0 else { return }
+        onLine?("BLE \(n) peripheral(s) passed over are looked for again")
         current?.rescan()
     }
+
+    /// The clock of the windows: monotonic and, unlike `MainQueueLinkClock`'s uptime, it goes on while the iPhone
+    /// sleeps (`CLOCK_MONOTONIC`, as `SecureNoise`'s pairing window), so that a window ends after its length in real
+    /// time also in the background, where the phone sleeps between Bluetooth events (review round 7).
+    private static func windowNowMs() -> Int64 { Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1_000_000) }
 
     func eraseTrust() {
         onLine?("revoke: no pairing material is stored by this development session")

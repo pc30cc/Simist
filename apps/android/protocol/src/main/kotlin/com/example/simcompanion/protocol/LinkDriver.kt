@@ -65,13 +65,22 @@ interface LinkPort {
     fun closeConnection()
 
     /**
-     * Central: the peer of the connection just closed failed session setup, and the rejection back-off has reached
-     * [LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW] failures in a row (LINK.md 5.1 "Pending work"). From now on the
-     * port neither holds, reports nor connects to that peer, and its scan goes on for any other, until
-     * [readmitExcludedPeers]; in memory only. A port that cannot tell peers apart does nothing (this default). Must not
-     * call back into the driver synchronously.
+     * Central: who the peer of the last connection that became ready is, so that the rejection back-off counts each
+     * peer's failures apart (LINK.md 5.1 "Pending work"): an opaque value the driver only compares (equals/hashCode),
+     * keeps in memory until the back-off is reset and never logs (iOS: the peripheral's CoreBluetooth identifier). null:
+     * the port cannot tell peers apart (this default); the driver then counts every peer as one.
      */
-    fun excludeLastPeer() {}
+    val lastPeer: Any? get() = null
+
+    /**
+     * Central: the peer of the connection just closed ([lastPeer]) failed session setup for the
+     * [LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW]-th time in a row or later (LINK.md 5.1 "Pending work"). For [forMs]
+     * from now on the port neither holds, reports nor connects to that peer, and its scan goes on for any other; a later
+     * call for the same peer starts its window again, and [readmitExcludedPeers] ends every window at once. In memory
+     * only. A port that cannot tell peers apart does nothing (this default). Must not call back into the driver
+     * synchronously.
+     */
+    fun excludeLastPeer(forMs: Long) {}
 
     /**
      * Central: forget every peer [excludeLastPeer] passed over (the rejection back-off was reset). A scan that is only
@@ -287,10 +296,10 @@ class LinkDriver(
     val rejectedHandshakesInARow: Int get() = rejectionsInARow
 
     /**
-     * Central: the peers the port passes over since the back-off began ([LinkPort.excludeLastPeer], one per rejection
-     * from the [LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW]-th on), 0 without. Read on the driver's context.
+     * Central: how many peers the port was asked to pass over since the back-off began ([LinkPort.excludeLastPeer]; each
+     * counted once, however often its window started again), 0 without. Read on the driver's context.
      */
-    val peersExcludedAfterRejections: Int get() = peersExcluded
+    val peersExcludedAfterRejections: Int get() = excludedPeers.size
 
     private val outboundDirection = when (localRole) {
         PeerRole.PEER_ROLE_ANDROID_GATEWAY -> Direction.DIRECTION_GATEWAY_TO_COMPANION
@@ -393,8 +402,21 @@ class LinkDriver(
     /** When the current rejection back-off ends (clock time): no connect of this side starts before then. */
     private var rejectionBackoffEndsMs = 0L
 
-    /** Peers the port was asked to pass over ([LinkPort.excludeLastPeer]) since the back-off began. */
-    private var peersExcluded = 0
+    /**
+     * Each peer's share of [rejectionsInARow], by [LinkPort.lastPeer]: a peer is passed over only from its own
+     * [LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW]-th failure on (review round 7: with one shared count, a stray's
+     * twelve passed the paired gateway over at the gateway's first failure).
+     */
+    private val rejectionsOfPeer = HashMap<Any, Int>()
+
+    /** The peers the port was asked to pass over ([LinkPort.excludeLastPeer]) since the back-off began. */
+    private val excludedPeers = HashSet<Any>()
+
+    /**
+     * The current connection's peer has sent a record. A session-setup failure before that is this side's own (its key
+     * read failed: `no keys for RECONNECT`): paced like any rejection, held against no peer (review round 7).
+     */
+    private var peerSentRecord = false
 
     // ---- Inputs from the app ----
 
@@ -721,23 +743,37 @@ class LinkDriver(
      * discovery at once (the stored pairing's session never gives up), so without a pace a gateway that rejects every
      * handshake is retried about every 2 s (EV-B04-BG-2 B12: 45 times in 78 s against an LT1 echo test). Until the
      * back-off ends the next connect gets a start delay ([openConnection]), timed by the Bluetooth stack, never by a
-     * timer of this process: the scan and then the pending connect are what is pending. From
-     * [LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW] failures in a row on, the port also passes over the peer that just
-     * failed ([LinkPort.excludeLastPeer]) while its scan goes on for any other: the bound that does not depend on the
-     * stack honouring the start delay, and one that no stray responder can turn against the paired gateway (review
-     * round 6: the whole-central hold it replaces outlasted any peer that caused it, with nothing pending).
+     * timer of this process: the scan and then the pending connect are what is pending. The count paces every connect,
+     * but a peer is held responsible only for its own failures ([LinkPort.lastPeer]), and only for failures after it
+     * sent something: a failure of this side before that (no keys) blames no peer. From a peer's own
+     * [LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW]-th failure in a row on, the port also passes that peer over for one
+     * back-off cap ([LinkPort.excludeLastPeer]) while its scan goes on for any other: the bound that does not depend on
+     * the stack honouring the start delay, as long as the peer keeps its identifier. The window ends by itself, since
+     * the identifier is not authenticated (review round 7: a peer advertising from the gateway's address got the
+     * gateway passed over until the owner acted); a reset ends it sooner (review round 6: the whole-central hold that
+     * this replaces outlasted any peer that caused it, with nothing pending).
      */
     private fun noteSetupRejected() {
         rejectionsInARow++
         val delay = RejectionBackoff.delayMs(rejectionsInARow)
         rejectionBackoffEndsMs = clock.nowMs() + delay
-        if (rejectionsInARow < LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW) {
+        if (!peerSentRecord) {
+            return diag("handshake rejected $rejectionsInARow times in a row: next attempt in $delay ms (this side failed before the peer sent anything: no peer is held responsible)")
+        }
+        val peer = port.lastPeer ?: AnyPeer
+        val ofPeer = (rejectionsOfPeer[peer] ?: 0) + 1
+        rejectionsOfPeer[peer] = ofPeer
+        if (ofPeer < LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW) {
             return diag("handshake rejected $rejectionsInARow times in a row: next attempt in $delay ms")
         }
-        peersExcluded++
-        port.excludeLastPeer()
-        diag("handshake rejected $rejectionsInARow times in a row: that peer is passed over until the app comes to the front, Stop/Start or a new pairing; the scan goes on, next attempt in $delay ms")
+        excludedPeers += peer
+        val window = LinkPolicy.REJECTION_BACKOFF_MAX_MS.toLong()
+        port.excludeLastPeer(window)
+        diag("handshake rejected $rejectionsInARow times in a row, $ofPeer by that peer: it is passed over for $window ms; the scan goes on, next attempt in $delay ms")
     }
+
+    /** The key of a port that cannot tell peers apart ([LinkPort.lastPeer] null). */
+    private object AnyPeer
 
     /**
      * A definitive session-setup failure: the handshake rejected (Failed(AUTHENTICATE)) or NV1 rejected (Failed(NEGOTIATE)).
@@ -753,10 +789,11 @@ class LinkDriver(
     private fun clearRejections(why: String) {
         if (rejectionsInARow == 0) return
         diag("rejection back-off reset ($why) after $rejectionsInARow rejected handshake(s) in a row")
-        if (peersExcluded > 0) port.readmitExcludedPeers()
+        if (excludedPeers.isNotEmpty()) port.readmitExcludedPeers()
         rejectionsInARow = 0
         rejectionBackoffEndsMs = 0L
-        peersExcluded = 0
+        rejectionsOfPeer.clear()
+        excludedPeers.clear()
     }
 
     /** CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing. */
@@ -887,6 +924,7 @@ class LinkDriver(
 
     private fun adopt(t: UnitTransport) {
         transport = t
+        peerSentRecord = false
         connectOpen = false
         val r = RecordLink(t)
         r.onRecord = { channel, bytes -> post { onRecord(t, channel, bytes) } }
@@ -1282,6 +1320,7 @@ class LinkDriver(
 
     private fun onRecord(t: UnitTransport, channel: LinkFraming.Channel, bytes: ByteArray) {
         if (t !== transport) return
+        peerSentRecord = true
         when (machine.state) {
             LinkState.AUTHENTICATING -> {
                 val h = handshake ?: return

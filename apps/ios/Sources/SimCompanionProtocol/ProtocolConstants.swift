@@ -60,8 +60,8 @@ public enum LinkPolicy {
     public static let reconnectJitterRatioPercent = 25
 
     /// The central's pace after definitive session-setup failures in a row (constants.json `link.rejection_backoff`):
-    /// the n-th delays its next connect by `min(max, base * 2^(n-1))`; from `rejectionExcludeAfterInARow` on, the peer
-    /// that failed is also passed over (`LinkPort.excludeLastPeer`).
+    /// the n-th delays its next connect by `min(max, base * 2^(n-1))`; from a peer's own `rejectionExcludeAfterInARow`-th
+    /// failure in a row on, that peer is also passed over for `rejectionBackoffMaxMs` (`LinkPort.excludeLastPeer(forMs:)`).
     public static let rejectionBackoffBaseMs = 2_000
     public static let rejectionBackoffMaxMs = 300_000
     public static let rejectionExcludeAfterInARow = 12
