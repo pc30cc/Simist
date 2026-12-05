@@ -72,10 +72,15 @@ READY after it. The RESTORE step of B9/B13 is where the owner opens the app: res
 it ("Bn restore step shown"; older logs: the last silence answer before the restore, the RESTORE prompt came right after
 it), and ready_before_restore_step / first_event_before_restore_step say whether the READY and the first event came
 before the owner was asked to open the app (true: not by the owner's opening; false: at or after it; for the READY also
-false when the step was shown and no authenticated READY came at all; null when no RESTORE step was shown, e.g. the
-state ended by the owner, or for the event when none came). The place may be null (a capture gap); these two still
-answer. **ready_before_restore_step is the B9/B13 pass signal** (finding F5 of run 20261205-125741, as corrected in
-review): an occurrence passes only with an authenticated READY before the owner is asked to open the app. It is given
+false when the step was shown and no sign of a session came before it; null when no RESTORE step was shown, e.g. the
+state ended by the owner, or for the event when none came). The READY's answer is also null, not true, when the app
+came to the front (a front line as above, or "LK1 pending connect refreshed (asked by the app …)") after the last
+process start and before the READY: the owner opened it early, so the READY may be the owner's doing; and null, not
+false, when no iPhone READY line came but the gateway's authenticated READY or an authenticated "LK1 SYNTH recv" on the
+iPhone came before the step (a capture gap). ready_before_restore_step_reason says why it is null (else null). The
+place may be null (a capture gap); these two still answer. **ready_before_restore_step is the B9/B13 pass signal** (finding F5 of run 20261205-125741, as corrected in
+review): an occurrence passes only with an authenticated READY before the owner is asked to open the app and with the app
+not opened before it. It is given
 per occurrence and summarised as iphone_restart_pass (key -> true/false/null), reported, not a check (below).
 What the iPhone's central did after the restart (the iPhone's own lines from the process start on, iPhone clock, each
 relative to the owner's steps like the READY): first_found, the transport's first "LK1 BLE FOUND (RSSI …)" (the scan
@@ -89,8 +94,10 @@ still pending one discovery window after it started, or the app asked when it ca
 the refresh count); first_link_up, the first line that shows the link up: the driver's "LK1 link up: service discovery
 and subscribing within N ms" (builds with the pending work), else the transport's "LK1 BLE DISCOVERING_GATT" (its
 didConnect) or "LK1 BLE SUBSCRIBING" (any build: one line of a relay gap may be missing, so the first of them is the
-latest time by which the link was up). In run 20261205-125741 B9 the connect issued at 14:45:57.7 was replaced 38.0 s
-later without a link up: it stayed pending, without completing, until the owner opened the app.
+latest time by which the link was up). In run 20261205-125741 B9 the next connect line came 38.0 s
+after the one issued at 14:45:57.7, with no link up between: that connect stayed pending without completing, most
+likely until the owner opened the app (an inference: the capture has no line for the back-off's scan, so it may have
+been replaced about 20 s after it began, by an attempt whose fresh background scan reported the gateway only then).
 connect_timeouts (a diagnostic, not a criterion) lists every "LK1 CONNECTING -> X on timeout" after the restart, each
 with its time after the owner's steps and after the first READY (negative: before it), and link_up_before_it (a link-up
 line between the last connect issued before it and it; null without such a connect). In run 20261205-125741 the 10 s
@@ -204,7 +211,9 @@ CONNECT_FAILED = re.compile(r"^LK1 BLE (FAILED|DISCONNECTED)\b")
 CONNECT_OUTCOMES = ((LINK_UP, "link up"), (REFRESHED, "refreshed"), (CONNECT_ISSUED, "replaced"))
 IPHONE_RESTART_PASS = ("an authenticated READY on the iPhone before the run showed the RESTORE step, where the owner is "
                        "asked to open the app (ready_before_restore_step; finding F5 of run 20261205-125741 as corrected "
-                       "in review); not the absence of a CONNECTING timeout. Reported, not a check")
+                       "in review), with the app not opened before it (else null, with "
+                       "ready_before_restore_step_reason, as when only the gateway's READY shows the session); not the "
+                       "absence of a CONNECTING timeout. Reported, not a check")
 REFUSED = re.compile(r"^(?:LK1 )?SYNTH (refused|stopped|not sent)(.*)$")
 
 
@@ -559,10 +568,47 @@ def iphone_restart(sid, t0, t1, w0, act, io, gw):
         and m.group(1) == "CONNECTING" and m.group(3).lower() == "timeout"]
     # Before the owner was asked to open the app (Mac clock against the iPhone's; both on network time, far less apart
     # than a person takes to open an app): true means the READY or the event did not come from the owner's opening.
-    # The READY's answer is the B9/B13 pass signal: false also when the step was shown and no READY came at all.
-    out["ready_before_restore_step"] = None if shown is None else False if not ready else ready[0] < shown
+    # The READY's answer is the B9/B13 pass signal (restart_verdict): false also when the step was shown and no READY
+    # came at all; null, with a reason, when it cannot be judged.
+    out["ready_before_restore_step"], out["ready_before_restore_step_reason"] = restart_verdict(
+        shown, ready, after, t1, io, gw)
     out["first_event_before_restore_step"] = None if not recv or shown is None else recv[0] < shown
     return out
+
+
+def restart_verdict(shown, ready, after, t1, io, gw):
+    """B9/B13's pass signal and, when it is null, why: (True, None) for an authenticated iPhone READY before the RESTORE
+    step with the app not brought to the front between the process start and the READY (iOS's relaunch, not a person's
+    opening); (False, None) for a READY at or after the step, or none at all; (None, reason) without a RESTORE step,
+    when the app came to the front before the READY (the owner opened it before being asked: not judged), or when the
+    iPhone's READY line is missing but an authenticated line before the step shows a session (a capture gap can drop
+    a line: the gateway's authenticated READY, or an authenticated 'SYNTH recv' on the iPhone)."""
+    if shown is None:
+        return None, "no RESTORE step was shown"
+    if ready:
+        if ready[0] >= shown:
+            return False, None
+        front = next((t for t, x in io if after <= t <= ready[0] and front_line(x)), None)
+        if front is not None:
+            return None, f"not judged: the app came to the front at {hms(front)}, before the READY (opened before the RESTORE step)"
+        return True, None
+    seen = [(t, f"the gateway's authenticated READY at {hms(t)} (gateway clock)") for t, x in gw
+            if after <= t < min(shown, t1) and (m := READY.match(x)) and m.group(1) == "authenticated"]
+    seen += [(t, f"an authenticated 'SYNTH recv' on the iPhone at {hms(t)}") for t, x in io
+             if after <= t < min(shown, t1) and (m := RECV.match(x)) and m.group(3) == "true"]
+    if seen:
+        return None, f"no iPhone READY line (a capture gap?), but {min(seen)[1]}, before the RESTORE step"
+    return False, None  # the step was shown and no sign of a session came before it
+
+
+def front_line(x):
+    """An iPhone line that shows the app on screen: started in front, came to the front, became active (DIAG1), or a
+    connect refreshed because it came to the front."""
+    if (m := PROCESS.match(x)) or (m := APP.match(x)):
+        return m.group(1) == "front"
+    if APP_ACTIVE.match(x):
+        return True
+    return bool((m := REFRESHED.match(x)) and m.group(1) == "asked by the app")
 
 
 def connect_outcome(t, detail, lines, rel):
@@ -974,9 +1020,10 @@ def _self_test_20261205_like():
     assert b9["ready_before_restore_step"] is False and b9["first_event_before_restore_step"] is False, b9
     assert r["iphone_restart_pass"]["occurrences"] == {"B9": False}, r.get("iphone_restart_pass")
     assert "READY" in r["iphone_restart_pass"]["criterion"] and "iphone_restart_pass" not in r["checks"], r
-    # F5 as corrected in review: the background connect issued at 14:45:57.736 stayed pending without a link up until
-    # the next connect, issued after the owner opened the app, 38.0 s later; that one was up 1.4 s later (SUBSCRIBING:
-    # its DISCOVERING_GATT line is not in the log). The old build logged no FOUND and no refresh.
+    # F5 as corrected in review: the background connect issued at 14:45:57.736 stayed pending without a link up; the
+    # next connect line came 38.0 s later (most likely issued after the owner opened the app; an inference, the capture
+    # has no line for the back-off's scan, so the first may have been replaced at about 20 s); that one was up 1.4 s
+    # later (SUBSCRIBING: its DISCOVERING_GATT line is not in the log). The old build logged no FOUND and no refresh.
     assert b9["first_found"] is None and b9["refreshes"] == [], b9
     assert [(c["at"], c["start_delay_ms"], c["outcome"], c["outcome_after_s"], c["after_restore_step_s"])
             for c in b9["connects"]] == [("14:45:57.736", None, "replaced", 38.0, -2.4),
@@ -1531,18 +1578,73 @@ def _self_test_pending_work():
     # _self_test_step_skipped.
 
 
+def _self_test_restart_verdict():
+    """B9's pass signal when it cannot be judged: the owner opened the app before the RESTORE step (null, not a pass);
+    the iPhone's READY line lost to a capture gap while the gateway's authenticated READY, or an authenticated event on
+    the iPhone, shows a session before the step (null, not a fail); the app on screen only after a background READY
+    (still a pass)."""
+    rows = []
+    for base in (0, 10, 20, 30):  # four occurrences, ten minutes apart
+        rows += [f"12:{base:02d}:00.000 B9 setup iPhone restart", f"12:{base:02d}:30.000 B9 start iPhone restart",
+                 f"12:{base:02d}:30.010 B9 iPhone lock screen after boot (owner)",
+                 f"12:{base + 2:02d}:30.000 B9 iPhone first unlock (owner)",
+                 f"12:{base + 3:02d}:30.000 B9 trigger after 60 s silence rc=0",
+                 f"12:{base + 3:02d}:45.000 B9 owner: {ASK} -> y", f"12:{base + 3:02d}:45.500 B9 restore step shown",
+                 f"12:{base + 4:02d}:00.000 B9 restore done", f"12:{base + 4:02d}:01.000 B9 end"]
+    act = "\n".join(rows) + "\n"
+    R = "LK1 READY v1.1 send_limit=66560 B authenticated session={}"
+    ios = _lines(I, [
+        # B9: the owner opens the app at 12:03:05, before being asked (12:03:45.5): READY 1.5 s later, before the step.
+        ("12:02:31.000", "LK1 process start: app=background protected_data=yes"),
+        ("12:02:32.000", "LK1 BLE CONNECTING (RSSI -61 dBm)"),
+        ("12:03:05.000", "LK1 app front state=CONNECTING"),
+        ("12:03:05.010", "DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active"),
+        ("12:03:05.020", "LK1 pending connect refreshed (asked by the app): scanning and connecting again, not a failure"),
+        ("12:03:06.500", R.format(1)),
+        # B9#2: a background pass whose iPhone READY line the capture lost; the gateway logged its READY.
+        ("12:12:31.000", "LK1 process start: app=background protected_data=yes"),
+        ("12:12:32.000", "LK1 BLE CONNECTING (RSSI -61 dBm)"),
+        ("12:12:32.300", "LK1 link up: service discovery and subscribing within 10000 ms"),
+        # B9#3: the same with only the iPhone's authenticated receipt of the event left as a sign of the session.
+        ("12:22:31.000", "LK1 process start: app=background protected_data=yes"),
+        ("12:22:32.300", "LK1 link up: service discovery and subscribing within 10000 ms"),
+        ("12:23:31.000", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=58000"),
+        # B9#4: READY in the background, the app on screen afterwards but before the step: still a pass.
+        ("12:32:31.000", "LK1 process start: app=background protected_data=yes"),
+        ("12:32:33.000", R.format(1)),
+        ("12:33:00.000", "LK1 app front state=READY"),
+    ])
+    gw = _lines(G, [("12:12:32.900", "LK1 READY v1.1 send_limit=66560 B authenticated session=7")])
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, gw, act)
+    assert [x["key"] for x in r["states"]] == ["B9", "B9#2", "B9#3", "B9#4"], r["states"]
+    assert r["iphone_restart_pass"]["occurrences"] == {"B9": None, "B9#2": None, "B9#3": None, "B9#4": True}, r
+    v = {x["key"]: (x["iphone_restart"]["ready_before_restore_step"], x["iphone_restart"]["ready_before_restore_step_reason"])
+         for x in r["states"]}
+    assert v["B9"] == (None, "not judged: the app came to the front at 12:03:05.000, before the READY (opened before the "
+                             "RESTORE step)"), v
+    assert v["B9#2"] == (None, "no iPhone READY line (a capture gap?), but the gateway's authenticated READY at "
+                               "12:12:32.900 (gateway clock), before the RESTORE step"), v
+    assert v["B9#3"] == (None, "no iPhone READY line (a capture gap?), but an authenticated 'SYNTH recv' on the iPhone at "
+                               "12:23:31.000, before the RESTORE step"), v
+    assert v["B9#4"] == (True, None), v
+    assert all(r["checks"].values()), r["checks"]
+
+
 def _self_test():
     _self_test_old_format()
     _self_test_20261205_like()
     _self_test_new_format()
     _self_test_step_skipped()
     _self_test_pending_work()
+    _self_test_restart_verdict()
     print("self-test: OK (B0 baseline, B1-B3, B10 boot ordering, sent/queued and acked/not acknowledged lines (both "
           "missed-Pong forms), duplicate key, unauthenticated cases; a 20261205-125741-like log set in the older format; "
           "setup lines, the trigger after the restore (delivered, missing, skipped, off), B4/B11/B12 adapter lines, a "
           "stopped gateway that reconnects before Start (failed check), timed B9 twice and B13, capture notes; a "
           "state ended by the owner at its first unlock or gateway back; B9/B13 pass signal (READY before the RESTORE "
-          "step) with the iPhone's FOUND, paced connects, refreshes and link up; synthetic lines only)")
+          "step) with the iPhone's FOUND, paced connects, refreshes and link up, null when the app was opened first "
+          "or only the gateway's READY or an event shows the session; synthetic lines only)")
 
 
 def main():

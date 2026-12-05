@@ -396,7 +396,7 @@ MUTATIONS=(
   "PB9|scripts/mac/lk1-background-report.py|shown = max((t for t, x in mine if t < done and OWNER_ANSWER.match(x)), default=None)|shown = None|report_suite"
   # ... a READY after the owner was asked to open the app counts as before it (iOS's relaunch and the owner's
   # opening mixed up, finding F5) ...
-  "PB10|scripts/mac/lk1-background-report.py|else ready[0] < shown|else ready[0] > shown|report_suite"
+  "PB10|scripts/mac/lk1-background-report.py|if ready[0] >= shown:|if ready[0] < shown:|report_suite"
   # ... the iPhone's "CONNECTING -> RECONNECTING on timeout" (lower case) is missed (a diagnostic since F5 was
   # corrected: in run 20261205-125741 the timeout ended nothing) ...
   "PB11|scripts/mac/lk1-background-report.py|m.group(1) == \"CONNECTING\" and m.group(3).lower() == \"timeout\"|m.group(1) == \"CONNECTING\" and m.group(3) == \"Timeout\"|report_suite"
@@ -408,7 +408,7 @@ MUTATIONS=(
   "PB14|scripts/mac/lk1-background-report.py|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - on, 1)|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - w0, 1)|report_suite"
   # B9/B13's pass signal (merge of main into ws-g/ios-connect-pending; F5 as corrected in review): a RESTORE step shown
   # with no READY at all is not answered (null) instead of a fail ...
-  "PB15|scripts/mac/lk1-background-report.py|else False if not ready else ready[0] < shown|else None if not ready else ready[0] < shown|report_suite"
+  "PB15|scripts/mac/lk1-background-report.py|return False, None  # the step was shown and no sign of a session came before it|return None, None|report_suite"
   # ... the per-occurrence summary keys B9, B9#2, B9#3 by the state alone (later occurrences overwrite the first) ...
   "PB16|scripts/mac/lk1-background-report.py|restart_pass[key] = row[\"iphone_restart\"][\"ready_before_restore_step\"]|restart_pass[sid] = row[\"iphone_restart\"][\"ready_before_restore_step\"]|report_suite"
   # ... a paced connect's start delay ("starts in N ms") is not read ...
@@ -416,6 +416,11 @@ MUTATIONS=(
   # ... or a connect replaced by the next one counts as ended by a later link up (B9's first connect of run
   # 20261205-125741 would read as completed, the misreading the correction removed).
   "PB18|scripts/mac/lk1-background-report.py|(REFRESHED, \"refreshed\"), (CONNECT_ISSUED, \"replaced\"))|(REFRESHED, \"refreshed\"))|report_suite"
+  # Review round 3: a READY that came after the owner opened the app before the RESTORE step counts as a pass ...
+  "PB19|scripts/mac/lk1-background-report.py|front = next((t for t, x in io if after <= t <= ready[0] and front_line(x)), None)|front = None|report_suite"
+  # ... or an iPhone READY line lost to a capture gap reads as a fail although the gateway's READY or an authenticated
+  # event shows the session before the step.
+  "PB20|scripts/mac/lk1-background-report.py|    if seen:|    if False:|report_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
