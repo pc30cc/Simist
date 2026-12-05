@@ -940,7 +940,7 @@ class LinkDriver(
         val delay = ReconnectBackoff.delayMs(attempt, random.nextDouble())
         diag("reconnect attempt $attempt/${LinkPolicy.RECONNECT_MAX_ATTEMPTS} in $delay ms")
         // The central scans through the back-off (LINK.md 5.1 "Pending work"): with nothing pending, a suspended
-        // process could not be woken, and its back-off timer could not fire (EV-B04-BG-1 B9).
+        // process could not be woken, and its back-off timer could not fire.
         if (isCentral) lookAgain()
         backoffEndsMs = clock.nowMs() + delay
         attemptTimer = clock.schedule(delay) { post { beginAttempt() } }

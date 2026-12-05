@@ -921,7 +921,7 @@ public final class LinkDriver {
         let delay = ReconnectBackoff.delayMs(attempt: attempt, unitRandom: random.unit())
         diag("reconnect attempt \(attempt)/\(LinkPolicy.reconnectMaxAttempts) in \(delay) ms")
         // The central scans through the back-off (LINK.md 5.1 "Pending work"): with nothing pending, a suspended
-        // process could not be woken, and its back-off timer could not fire (EV-B04-BG-1 B9).
+        // process could not be woken, and its back-off timer could not fire.
         if isCentral { lookAgain() }
         backoffEndsMs = clock.nowMs() + delay
         attemptTimer = clock.schedule(afterMs: delay) { [weak self] in

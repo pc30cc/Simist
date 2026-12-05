@@ -162,8 +162,9 @@ and the locked iPhone was READY before the event (seen by the owner); after the 
 iPhone's Bluetooth was turned off and on (Settings or Control Center) and after a debug process end, the locked iPhone
 came back on its own and an event on the new session arrived. Open: the gateway does not recover after its own
 Bluetooth goes off and on (B4; fix on branch ws-g/bt-adapter-state, host-tested only); force quit and an iPhone restart
-need the user to open the app (after the restart the app found the gateway in the background but its 10 s connect
-timeout ended the attempt); a synthetic test event in flight when the link drops is lost (test events are never re-sent;
+need the user to open the app (after the restart the app found the gateway in the background, but its connect stayed
+pending about 38 s without completing until the owner opened the app; corrected in review: the 10 s connect timeout
+did not end it, EV-B04-BG-1 corrections); a synthetic test event in flight when the link drops is lost (test events are never re-sent;
 real SMS events would come back with the cursor sync the iPhone runs at each new session, host code only, but a message
 recovered that way posts no notification yet).
 Wording corrected 2026-12-05: in every state only the secure control link was observed; SMS, call control and cellular
@@ -204,7 +205,7 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      apps updated, pairing kept). After it: set Auto-Lock back to your usual value if you changed it, and **change the
      phones' passcode** (it was written in the chat; it was not used or stored by the session).
    - Next with you, at a time you choose: the B4 re-run once the gateway fix is merged and built (it installs the
-     gateway as an update); later the B9 re-run after the iPhone connect change, and a longer run on battery without a
+     gateway as an update); later the B9 re-run after the iPhone connect change (pass: READY before you open the app), and a longer run on battery without a
      debugger.
 2. **Next tasks (BACKLOG "Plan"):**
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way

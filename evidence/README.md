@@ -90,8 +90,9 @@ Device records so far:
   events only: received and posted after 60 s and 300 s of silence with the iPhone app on screen, in the background and
   locked, and after a gateway reboot (the gateway's BootReceiver started the session after the first unlock); the
   locked iPhone came back on its own after range loss, its Bluetooth off/on (Settings, Control Center) and a debug
-  process end; FAIL/open: gateway Bluetooth off/on (B4), iPhone restart (a 10 s connect timeout ended the background
-  connect), force quit (needs the user), synthetic events in flight lost at a link drop (see the record's correction about real SMS); report exit 0. PARTIAL; not
+  process end; FAIL/open: gateway Bluetooth off/on (B4), iPhone restart (the background connect stayed pending
+  about 38 s without completing until the owner opened the app; corrected in the record: the 10 s connect timeout
+  did not end it), force quit (needs the user), synthetic events in flight lost at a link drop (see the record's correction about real SMS); report exit 0. PARTIAL; not
   G2-LIFECYCLE evidence: synthetic, no SMS or call, not a battery run).
 
 None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` (revision 1) and `EV-B02-IOSREINSTALL-2` (revision 2) are the
