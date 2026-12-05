@@ -49,6 +49,13 @@ reader_suite() {
       --tests '*SmsProviderTest*' --tests '*CallLogReaderTest*' --tests '*ProviderSelectionTest*' \
       --tests '*AndroidGatewayDataTest*' >/dev/null 2>&1 )
 }
+# The gateway link test's start gate (LinkTestController.startRefusal, EV-B04-BG-2 F8), also `:app`: BLOCKED without
+# the Android SDK like app_suite.
+gate_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*LinkStartGateTest*' >/dev/null 2>&1 )
+}
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
 report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
@@ -343,12 +350,25 @@ MUTATIONS=(
   "PB13|scripts/mac/lk1-background-report.py|\"iphone_ready_after_it_s\": None if not ready else round(ready[0] - c[0], 1)|\"iphone_ready_after_it_s\": None if not ready else round(c[0] - ready[0], 1)|report_suite"
   # ... or the adapter-on -> advertising time is measured from the setup step instead of the reopen (F1).
   "PB14|scripts/mac/lk1-background-report.py|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - on, 1)|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - w0, 1)|report_suite"
+  # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
+  # tap again ...
+  "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"
+  # ... or because no state counts as paired ...
+  "KE2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|fun isPaired(state: PairingState?): Boolean = state == PairingState.PAIRED|fun isPaired(state: PairingState?): Boolean = false|gate_suite"
+  # ... a release build honours the opt-in extra (echo on a paired gateway, a session without keys) ...
+  "KE3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|val optIn = debug && allowUnauthenticated|val optIn = allowUnauthenticated|gate_suite"
+  # ... the opt-in no longer lets a paired debug gateway run the echo test ...
+  "KE4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED|if (paired) Refusal.ECHO_WHILE_PAIRED|gate_suite"
+  # ... a session without keys starts without the opt-in (the TEST_RESULTS #111 rule) ...
+  "KE5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.SESSION -> if (!keyring && !optIn) Refusal.SESSION_WITHOUT_KEYS else null|Mode.SESSION -> null|gate_suite"
+  # ... or the refusal line reads as an unauthenticated session to the device-run reports.
+  "KE6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|this phone is paired and the echo test has no authentication:|this phone is paired and the echo test is unauthenticated:|gate_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite; do
-  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite gate_suite; do
+  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == gate_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -368,7 +388,7 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite) && -z "$SDK" ]]; then
+  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == gate_suite) && -z "$SDK" ]]; then
     git -C "$WT" checkout -q -- "$file"
     say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")

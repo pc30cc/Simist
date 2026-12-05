@@ -35,7 +35,10 @@ import com.example.simcompanion.gateway.ui.PairingActions
 
 class MainActivity : ComponentActivity() {
     companion object {
-        /** `adb shell am start … --ez sc_link_test true` opens the link test and starts it (development builds). */
+        /**
+         * `adb shell am start … --ez sc_link_test true` opens the link test and starts it (development builds): the LT1
+         * echo test, which a gateway with a pairing refuses unless a debug build also gets EXTRA_LINK_UNAUTHENTICATED.
+         */
         const val EXTRA_LINK_TEST = "sc_link_test"
 
         /** With EXTRA_LINK_TEST: `--es sc_link_mode session` starts an LK1 session instead of the LT1 echo test. */
@@ -52,7 +55,10 @@ class MainActivity : ComponentActivity() {
 
         /**
          * Debug builds only, with EXTRA_LINK_TEST: `--ez sc_link_unauthenticated true` lets a gateway that has never set
-         * up pairing run the LK1 session without authentication (lk1-reconnect-run.sh). Without it, it starts none.
+         * up pairing run the LK1 session without authentication (lk1-reconnect-run.sh). Without it, it starts none. It
+         * also lets a paired gateway run the LT1 echo test (no `sc_link_mode`), which never authenticates; without it a
+         * paired gateway refuses that test (LinkTestController.startRefusal). A paired gateway's session authenticates
+         * with or without it.
          */
         const val EXTRA_LINK_UNAUTHENTICATED = "sc_link_unauthenticated"
 

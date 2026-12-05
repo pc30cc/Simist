@@ -24,6 +24,7 @@
     <string name="link_test_grant">اجازهٔ بلوتوث</string>
     <string name="link_test_start">شروع</string>
     <string name="link_test_stop">توقف</string>
+    <string name="link_test_echo_off_paired">«شروع» (آزمون بازتاب) خاموش است: این گوشی جفت شده است و آزمون بازتاب احراز هویت ندارد. از «شروع جلسه LK1» استفاده کنید.</string>
     <string name="link_test_status">وضعیت: %1$s\nATT MTU: %2$d (واحد %3$d بایت)\nاتصال‌ها: %4$d\nرکوردهای برگشتی: %5$d\nبایت‌های برگشتی: %6$d</string>
     <string name="link_test_last_error">آخرین خطا: %1$s</string>
     <string name="link_test_channel">آزمون پیوند</string>
