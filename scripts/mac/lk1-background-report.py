@@ -51,7 +51,11 @@ while its Bluetooth is off): gateway_adapter lists what the gateway logged about
 link lost, GATT server closed (central=yes|no)", "adapter on: GATT server opened again[ (attempt N of 4)]", "adapter on:
 GATT server not opened (…)" (with or without "Stop/Start is the manual recovery"), "advertising not started: …", the
 start refused with "Bluetooth is off", "stopped", "start: GATT server …", "advertising service", central lines and
-authenticated READYs; and whether advertising followed the last reopen. B12 adds stop_while_off: Stop seen, Bluetooth
+authenticated READYs, each with its time (the gateway's clock); whether advertising followed the last reopen, and the
+times from that reopen ("adapter on: GATT server opened again") to the first advertising and to the first authenticated
+READY after it (the F1 recovery time); and, when the run triggered after the restore, the gateway's clock of that
+trigger's SYNTH line (queued or refused) and whether the gateway was READY again (an authenticated READY after its last
+"adapter off") before it, all on one clock. B12 adds stop_while_off: Stop seen, Bluetooth
 off before it, anything the stopped gateway did before its next start (must be nothing), and the first READY after the
 start on each phone. Whether the gateway recovered after ON is reported, not asserted (it depends on the platform's
 Bluetooth stack, like event arrival); a stopped gateway that comes back by itself is a failed check (below).
@@ -372,7 +376,7 @@ def gateway_adapter(w0, t1, gw):
     """What the gateway logged about its adapter, server, advertising and session from w0 (setup or start) to t1."""
     lines = [(t, x) for t, x in gw if w0 <= t < t1]
     reopened = [t for t, x in lines if ADAPTER_ON.match(x)]
-    out = {"sequence": [lab for _, x in lines if (lab := adapter_label(x))],
+    out = {"sequence": [f"{hms(t)} {lab}" for t, x in lines if (lab := adapter_label(x))],
            "closed_central": [m.group(1) for _, x in lines if (m := ADAPTER_OFF.match(x))],
            "opened_again_attempts": [int(m.group(1) or 1) for _, x in lines if (m := ADAPTER_ON.match(x))],
            "not_opened": [m.group(1) for _, x in lines if (m := ADAPTER_NOT_OPENED.match(x))],
@@ -380,9 +384,31 @@ def gateway_adapter(w0, t1, gw):
                                          for _, x in lines),
            "advertising_not_started": [m.group(1) for _, x in lines if (m := ADV_NOT_STARTED.match(x))],
            "start_refused_bluetooth_off": sum(1 for _, x in lines if START_BT_OFF.match(x)),
-           "advertising_after_adapter_on": None}
+           "advertising_after_adapter_on": None, "adapter_on_to_advertising_s": None, "adapter_on_to_first_ready_s": None}
     if reopened:
-        out["advertising_after_adapter_on"] = any(t > reopened[-1] and ADVERTISING.match(x) for t, x in lines)
+        on = reopened[-1]
+        adv = next((t for t, x in lines if t > on and ADVERTISING.match(x)), None)
+        ready = next((t for t, x in lines if t > on and (m := READY.match(x)) and m.group(1) == "authenticated"), None)
+        out["advertising_after_adapter_on"] = adv is not None
+        out["adapter_on_to_advertising_s"] = None if adv is None else round(adv - on, 1)
+        out["adapter_on_to_first_ready_s"] = None if ready is None else round(ready - on, 1)
+    return out
+
+
+def restore_trigger_order(sid, w0, t0, t1, act, gw):
+    """B4/B11/B12: the gateway's line for the trigger after the restore (SYNTH queued/sent or refused, the first at or
+    after the run's trigger line, as for the events) and whether the gateway had an authenticated READY after its last
+    "adapter off" before that line. Gateway clock only; null without a restore trigger, its line or an "adapter off"."""
+    out = {"restore_trigger_gateway_clock": None, "ready_before_restore_trigger": None}
+    tt = next((t for t, x in act if t0 <= t < t1 and (m := RESTORE_TRIGGER.match(x)) and m.group(1) == sid), None)
+    g = None if tt is None else next((t for t, x in gw if tt <= t < t1 and (SENT.match(x) or REFUSED.match(x))), None)
+    if g is None:
+        return out
+    out["restore_trigger_gateway_clock"] = hms(g)
+    off = max((t for t, x in gw if w0 <= t < g and ADAPTER_OFF.match(x)), default=None)
+    if off is not None:
+        out["ready_before_restore_trigger"] = any(off < t < g and (m := READY.match(x)) and m.group(1) == "authenticated"
+                                                  for t, x in gw)
     return out
 
 
@@ -527,6 +553,7 @@ def report(log_dir, stamp):
             row["gateway_restart"] = gateway_restart(sid, t0, t1, act, gw)
         if sid in ADAPTER_STATES:
             row["gateway_adapter"] = gateway_adapter(w0, t1, gw)
+            row["gateway_adapter"] |= restore_trigger_order(sid, w0, t0, t1, act, gw)
         if sid == STOP_WHILE_OFF:
             row["stop_while_off"] = s = stop_while_off(w0, t1, gw, io)
             if s["stopped"]:
@@ -835,7 +862,9 @@ def _self_test_20261205_like():
     assert [(e["sent"], e["received"], e["owner_saw_notification"]) for e in b4["events"]] == [(True, False, "n"), (True, True, None)], b4["events"]
     a = b4["gateway_adapter"]
     assert a["closed_central"] == [] and a["opened_again_attempts"] == [] and a["advertising_after_adapter_on"] is None, a
-    assert a["sequence"] == ["stopped", "start", "advertising", "central connected", "READY"], a
+    assert a["sequence"] == ["13:46:47.989 stopped", "13:46:50.720 start", "13:46:50.779 advertising",
+                             "13:46:52.887 central connected", "13:46:54.238 READY"], a
+    assert a["adapter_on_to_advertising_s"] is None and a["ready_before_restore_trigger"] is None, a  # older log
     assert "stop_while_off" not in b4 and set(r["checks"]) == {"no_unauthenticated_session",
                                                               "events_only_over_authenticated_sessions",
                                                               "no_event_received_twice"}
@@ -1089,8 +1118,12 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     assert not b4["events"][0]["sent"] and b4["events"][0]["owner_saw_notification"] == "n", b4["events"]
     a = b4["gateway_adapter"]
     assert a["closed_central"] == ["yes"] and a["opened_again_attempts"] == [1] and a["advertising_after_adapter_on"], a
-    assert a["sequence"] == ["adapter off (central=yes)", "central disconnected", "adapter on: opened again",
-                             "advertising", "central connected", "READY"], a
+    assert a["sequence"] == ["11:05:10.000 adapter off (central=yes)", "11:05:10.010 central disconnected",
+                             "11:07:19.000 adapter on: opened again", "11:07:19.500 advertising",
+                             "11:07:21.000 central connected", "11:07:22.400 READY"], a
+    # The F1 recovery: advertising 0.5 s and READY 3.4 s after the reopen; READY before the restore trigger's line.
+    assert a["adapter_on_to_advertising_s"] == 0.5 and a["adapter_on_to_first_ready_s"] == 3.4, a
+    assert a["restore_trigger_gateway_clock"] == "11:07:50.200" and a["ready_before_restore_trigger"] is True, a
     e = b4["after_restore_event"]
     assert e["received"] and e["gateway_ack"] == "acked after 200 ms" and e["delay_raw_ms"] == 100, e
     assert e["delay_baseline_corrected_ms"] == 50 and e["notification"] == "posted" and e["owner_saw_notification"] == "y", e
@@ -1100,6 +1133,8 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     assert a["closed_central"] == ["no"] and a["opened_again_attempts"] == [2], a
     assert a["not_opened"] == ["addService refused; attempt 1 of 4"] and not a["manual_recovery_needed"], a
     assert a["advertising_after_adapter_on"] is True and a["advertising_not_started"] == [], a
+    assert a["adapter_on_to_advertising_s"] == 0.3 and a["adapter_on_to_first_ready_s"] == 23.0, a  # READY after Start
+    assert a["ready_before_restore_trigger"] is True, a
     e = s["B11"]["after_restore_event"]
     assert e["triggered"] and e["sent"] and not e["received"] and e["owner_saw_notification"] == "n", e
     assert e["gateway_ack"] == "not acknowledged: no Pong by the probe deadline, after 10000 ms", e
@@ -1112,6 +1147,8 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     assert s["B12"]["gateway"]["synthetic_refusals"] == ["SYNTH refused: no LK1 session running"], s["B12"]["gateway"]
     assert not s["B12"]["events"][0]["sent"] and s["B12"]["after_restore_event"]["received"], s["B12"]
     assert s["B12"]["after_restore_event"]["app"] == "front", s["B12"]["after_restore_event"]
+    a = s["B12"]["gateway_adapter"]  # no reopen while stopped; READY (after Start) before the restore trigger
+    assert a["adapter_on_to_advertising_s"] is None and a["ready_before_restore_trigger"] is True, a
     # B9 #1: lock screen -> first unlock 120.1 s; process start, READY (background) and first event after them.
     b9 = s["B9"]["iphone_restart"]
     assert b9["lock_screen_after_boot"] == "11:17:30.010" and b9["lock_screen_to_first_unlock_s"] == 120.1, b9
@@ -1190,7 +1227,17 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     assert a["manual_recovery_needed"] and a["opened_again_attempts"] == [] and a["advertising_after_adapter_on"] is None, a
     assert a["not_opened"] == ["addService refused; attempt 1 of 4", "openGattServer returned null; attempt 4 of 4"], a
     assert a["advertising_not_started"] == ["Bluetooth is OFF"], a
-    assert "adapter on: not opened (openGattServer returned null; attempt 4 of 4), Stop/Start needed" in a["sequence"], a
+    assert ("11:10:59.000 adapter on: not opened (openGattServer returned null; attempt 4 of 4), Stop/Start needed"
+            in a["sequence"]), a
+    assert a["adapter_on_to_advertising_s"] is None and a["adapter_on_to_first_ready_s"] is None, a
+    # B4's gateway READY only after the restore trigger reached it: the trigger came before the recovery.
+    late_gw = gw.replace(G.format("11:07:22.400", R.format(2)) + "\n", "").replace(
+        G.format("11:07:50.400", "SYNTH acked seq=1 after_ms=200"),
+        G.format("11:07:50.400", "SYNTH acked seq=1 after_ms=200") + "\n" + G.format("11:07:58.000", R.format(2)))
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, late_gw, act, status)
+    a = {x["key"]: x for x in r["states"]}["B4"]["gateway_adapter"]
+    assert a["ready_before_restore_trigger"] is False and a["adapter_on_to_first_ready_s"] == 39.0, a
     # Start pressed with the adapter off: the gateway's error, counted.
     start_line = G.format("11:14:10.000", "start: GATT server")
     off_gw = gw.replace(start_line, G.format("11:14:05.000", "error: Bluetooth is off") + "\n" + start_line)
