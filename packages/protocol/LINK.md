@@ -307,8 +307,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     back-off's pace. **B9 re-run criterion:** READY before the owner opens the app (the background report's
     `ready_before_restore_step`), not the absence of a CONNECTING timeout: CONNECTING has no timer before link up
     any more, so "no connect timeout" passes even if the background connect never completes, and a GATT setup
-    timeout after link up is not the F5 signature. Main's `lk1-background-report.py` (merged after this branch
-    began) still uses the connect timeouts as the F5 criterion and must change at the merge with main.
+    timeout after link up is not the F5 signature. `lk1-background-report.py` (from main) was changed right after the merge
+    with main: `ready_before_restore_step` per occurrence (summarised as `iphone_restart_pass`, reported, not an
+    exit-code check), `connect_timeouts` a diagnostic, and the lines above (`BLE FOUND`, each `BLE CONNECTING` with
+    its start delay and outcome, the refreshes, the first link up) in `iphone_restart`.
   Tests (both languages, same names): `aPendingConnectHasNoDeadlineBeforeTheLinkIsUp`,
   `gattSetupAfterLinkUpStillTimesOut`, `theCentralNeverWaitsWithNothingPending`,
   `aDiscoveryDuringBackoffStartsTheNextAttempt`, `aGatewayWhoseConnectsFailIsStillPaced`,

@@ -144,7 +144,9 @@ across it and the one first unlock about 120 s after the lock screen shows (B9, 
 with the gateway out of range until after the first unlock (B13). The report gives the gateway's adapter lines for
 B4/B11/B12 with their times (reopen → advertising → READY, and whether READY came before the event after the restore),
 and lock screen → first unlock → first process start, first authenticated READY and first event for B9/B13, whether
-these came before the owner was asked to open the app, and any CONNECTING timeout after the restart.
+these came before the owner was asked to open the app (the READY's answer is B9/B13's pass signal, see the amendment
+below), the iPhone central's connects, refreshes and first link up, and, as a diagnostic, any CONNECTING timeout after
+the restart.
 Per state: BLE state, authentication (RECONNECT, epoch), whether a synthetic event sent after a silence (1, 5, 15 min)
 arrives, whether its notification shows, and the delay from the gateway's send to the notification; and one more
 event after the state's recovery (the trigger after the owner's RESTORE step), reported apart from the silence events.
@@ -229,8 +231,13 @@ A short run first; then a longer run on battery with no debugger attached. A sta
 - **Re-run criterion for B9 (and B13).** Pass means READY before the owner opens the app (the background report's
   `ready_before_restore_step`). The absence of a CONNECTING timeout is not a criterion any more: CONNECTING has no
   timer before link up, so it would pass even if the background connect never completed, and a GATT setup timeout
-  after link up is not the F5 signature. Main's `scripts/mac/lk1-background-report.py` (merged after this amendment's
-  branch began; its docstring repeats the earlier F5 cause and its F5 check reads the connect timeouts) must be
-  changed at the merge with main, and should also report the new pending-work lines of LINK.md 5.1.
+  after link up is not the F5 signature. `scripts/mac/lk1-background-report.py` (merged from main after this
+  amendment's branch began, with the earlier F5 cause and the connect timeouts as its F5 check) was changed right after the
+  merge with main: `ready_before_restore_step` is the pass signal per occurrence (also false when the RESTORE step was
+  shown and no READY came), summarised as `iphone_restart_pass`, reported and not an exit-code check (whether iOS
+  completes a background connect after a restart is an observation, like event arrival); `connect_timeouts` stays a
+  diagnostic, with `link_up_before_it`; it also reports the pending-work lines of LINK.md 5.1 (`first_found`,
+  `connects` with their start delay and outcome, `refreshes`, `first_link_up`). On the run 20261205-125741 logs its
+  output on the earlier keys is unchanged.
 - **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KP1–KP16 / SP1–SP23
   (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway's GATT transport).

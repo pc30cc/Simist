@@ -389,7 +389,8 @@ MUTATIONS=(
   # ... a READY after the owner was asked to open the app counts as before it (iOS's relaunch and the owner's
   # opening mixed up, finding F5) ...
   "PB10|scripts/mac/lk1-background-report.py|else ready[0] < shown|else ready[0] > shown|report_suite"
-  # ... the iPhone's "CONNECTING -> RECONNECTING on timeout" (lower case) is missed (the F5 criterion) ...
+  # ... the iPhone's "CONNECTING -> RECONNECTING on timeout" (lower case) is missed (a diagnostic since F5 was
+  # corrected: in run 20261205-125741 the timeout ended nothing) ...
   "PB11|scripts/mac/lk1-background-report.py|m.group(1) == \"CONNECTING\" and m.group(3).lower() == \"timeout\"|m.group(1) == \"CONNECTING\" and m.group(3) == \"Timeout\"|report_suite"
   # ... a gateway READY after the restore trigger's line counts as recovered before it ...
   "PB12|scripts/mac/lk1-background-report.py|any(off < t < g and (m := READY.match(x))|any(off < t and (m := READY.match(x))|report_suite"
@@ -397,6 +398,16 @@ MUTATIONS=(
   "PB13|scripts/mac/lk1-background-report.py|\"iphone_ready_after_it_s\": None if not ready else round(ready[0] - c[0], 1)|\"iphone_ready_after_it_s\": None if not ready else round(c[0] - ready[0], 1)|report_suite"
   # ... or the adapter-on -> advertising time is measured from the setup step instead of the reopen (F1).
   "PB14|scripts/mac/lk1-background-report.py|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - on, 1)|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - w0, 1)|report_suite"
+  # B9/B13's pass signal (merge of main into ws-g/ios-connect-pending; F5 as corrected in review): a RESTORE step shown
+  # with no READY at all is not answered (null) instead of a fail ...
+  "PB15|scripts/mac/lk1-background-report.py|else False if not ready else ready[0] < shown|else None if not ready else ready[0] < shown|report_suite"
+  # ... the per-occurrence summary keys B9, B9#2, B9#3 by the state alone (later occurrences overwrite the first) ...
+  "PB16|scripts/mac/lk1-background-report.py|restart_pass[key] = row[\"iphone_restart\"][\"ready_before_restore_step\"]|restart_pass[sid] = row[\"iphone_restart\"][\"ready_before_restore_step\"]|report_suite"
+  # ... a paced connect's start delay ("starts in N ms") is not read ...
+  "PB17|scripts/mac/lk1-background-report.py|\"start_delay_ms\": None if not delay else int(delay.group(1))|\"start_delay_ms\": None|report_suite"
+  # ... or a connect replaced by the next one counts as ended by a later link up (B9's first connect of run
+  # 20261205-125741 would read as completed, the misreading the correction removed).
+  "PB18|scripts/mac/lk1-background-report.py|(REFRESHED, \"refreshed\"), (CONNECT_ISSUED, \"replaced\"))|(REFRESHED, \"refreshed\"))|report_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
