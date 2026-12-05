@@ -151,32 +151,46 @@ first; then a longer run on battery with no debugger attached. A state not run i
   then had no scan and no connect of its own, so nothing could wake the app; its timer ran when the owner opened the
   app (14:46:35.7), and READY followed 2 s later. The old driver did not cancel that connect at the timeout (no
   transport had been adopted, so nothing was closed); it was replaced only by the next attempt's transport, about 38 s
-  after it began, and it never completed meanwhile, also across the gateway's advertising restart at 14:46:27.0 (the
-  gateway logged no central). Why it did not complete is **not confirmed** (candidates: a new advertising address of
-  the unbonded gateway at each restart, iOS's scheduling of a background connect).
+  after it began, and it never completed meanwhile (the gateway logged no central). **Corrected after review:** the
+  gateway advertised without a restart from 14:45:56.969 to 14:46:26.937 (`android-bg.txt` lines 827–828), so for its
+  first ~29 s the connect was pending against that same advertisement: a new advertising address at a restart cannot
+  explain that window, and the replace rule (b) below would not have triggered there. The connect issued when the
+  owner opened the app (`BLE CONNECTING` 14:46:35.722) reached the gateway about 0.26 s later (`central connected`
+  14:46:35.980). Why the first did not complete is **not confirmed** (iOS's scheduling of a background connect is a
+  candidate); the decision below no longer relies on one pending connect for long (e).
 - **Decision 5 amended (reconnect while not in front).** (a) No deadline before the link is up: a new port input
   `linkUp` (the central's `didConnect`) arms the `connect` limit (10 s, the same constant), which then bounds service
   discovery and subscribing and is not extended when late (an exchange with the peer). Handshake, negotiation, probe
   and command timeouts are unchanged. (b) The companion's transport keeps its service scan next to a pending connect
   until the link is up; a scan result for another peripheral replaces the pending connect. (c) The central never
   waits with nothing pending: each back-off starts with the scan running (after dropping a connect or link that no
-  transport adopted); a discovery or a link up during the back-off starts the attempt at once; an attempt that found
-  the peer has no deadline until link up. Attempts are still counted and exhaustion still ends in DISCONNECTED.
+  transport adopted); an attempt that found the peer has no deadline until link up. Attempts are still counted and
+  exhaustion still ends in DISCONNECTED. (d) Pacing: after a lost session, or attempts that found nothing, a
+  discovery or a link up during the back-off starts the attempt at once (the back-off timer may not fire while the
+  app is suspended). After a connection that failed once the peer was found, the back-off is a real pause: a
+  discovery is held and the attempt connects when its timer begins it, so a gateway that advertises but fails every
+  connect is retried at the back-off's pace, not at once. For that the iPhone's transport only holds the gateway its
+  scan finds (`FOUND`) and connects when the driver asks. (e) Refresh: a connect still pending after one discovery
+  window (30 s), or when the app comes to the front, is re-issued (scan and connect again); not a failure and not
+  an attempt, and nothing happens without a pending connect. (f) A Bluetooth state other than powered on (off,
+  resetting, unknown) fails a transport that held the gateway, had a connect pending or had the link up, so the
+  driver learns of the loss and looks again (`CentralLinkRules.bluetoothNotOn`).
 - **Decision 3 amended (restoration).** A peripheral restored while a connect is pending (`.connecting`) is kept as
   the next transport's pending connect, not cancelled (no link and no session exist on it; it is the pending
   Bluetooth event a relaunch needs); only a restored connection (`.connected`) is dropped, so a new connection and a
   new RECONNECT handshake follow. A kept pending connect that completes before a transport took it over is dropped
   like a restored connection; with no session in the process it is cancelled, like the restored scan is stopped. The
-  rule is the pure function `CentralLinkRules.restored`; a restored BLE link is never a valid crypto session.
-- **Gateway.** It reports link up together with each connection (`GatewayLinkSession.onSubscribed`); its states,
-  timers and pacing are otherwise unchanged.
+  rules are the pure functions `CentralLinkRules.restored` (with `sessionWillRun`) and `restoredScanContinues`;
+  `SharedCentral` only carries them out. A restored BLE link is never a valid crypto session: every connection runs
+  a new Noise handshake.
+- **Gateway.** It reports link up together with each connection (`GatewayLinkSession.onSubscribed`); there link up
+  stands for `PeerFound` while DISCOVERING and changes nothing else, so its states, timers, pacing and logs are
+  unchanged.
 - **Not changed.** No keepalive of any kind (no audio, no periodic Ping as a condition of staying alive, no private
   API); Keychain and Keystore protection unchanged; the epoch and re-authentication rules unchanged.
-- **Risks (open, for the device run).** A connect that never completes while the same peripheral keeps advertising
-  is now kept until a newer advertisement replaces it, the link is stopped or the app restarts it (B9 shows such a
-  connect for 38 s, cause unconfirmed); a device run decides whether a bounded refresh of the pending connect (not a
-  failure, not an attempt) is needed. Because discoveries start attempts at once, a gateway that is found but whose
-  connects keep failing uses up the six attempts faster than before (then DISCONNECTED, and the stored pairing's
-  session starts discovery again). Whether iOS completes a pending connect, or delivers a scan result, to a suspended
-  app after a restart, and whether a kept restored pending connect completes, are UNKNOWN until run on the phones.
-- **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KB8–KB13 / SB8–SB15.
+- **Risks (open, for the device run).** Why the B9 connect did not complete is unconfirmed; the refresh bounds how
+  long one pending connect is relied on, it does not explain it. The refresh timer of a suspended app may fire late
+  (the scan and the connect stay pending meanwhile, so a Bluetooth event can still wake it). Whether iOS completes a
+  pending or re-issued connect, or delivers a scan result, to a suspended app after a restart, and whether a kept
+  restored pending connect completes, are UNKNOWN until run on the phones.
+- **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KB8–KB20 / SB8–SB26.
