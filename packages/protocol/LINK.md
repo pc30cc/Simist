@@ -338,8 +338,11 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     Android gateway's private address may change, and whether and how often iOS then reports it as a new peripheral
     is UNKNOWN (device evidence needed). So a paired gateway that itself rejected the 12th time (an NV1 skew that is
     then fixed by updating the gateway app, or B12's echo test followed by the LK1 session on the same gateway) is
-    connected to again only when the owner opens the app or after such a change of identifier. Every such case needs
-    a person anyway (an app update, the echo test stopped), the iPhone keeps scanning for any other peripheral
+    connected to again only when the owner opens the app or after such a change of identifier. The same holds if the
+    iPhone's own key read failed 12 times in a row (the local failure; the session does not start before the first
+    unlock, it waits for protected data, and the key is readable after it, `AfterFirstUnlockThisDeviceOnly`, so this
+    is a Keychain fault, not the lock screen). Every such case needs a person anyway (an app update, the echo test
+    stopped, a Keychain fault), the iPhone keeps scanning for any other peripheral
     meanwhile, and a stray can no longer cause it for the paired gateway: the stray, not the gateway, is passed over.
     An attacker that changes its address gets one paced connect per new identifier, and only while it is there.
     Retrying at the 300 s cap for ever with no exclusion (at most 12 an hour) bounds nothing if iOS does not honour the
