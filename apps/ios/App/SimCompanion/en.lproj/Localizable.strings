@@ -115,6 +115,10 @@
 "messages.not_connected" = "Not connected to the paired Android phone. Messages shown were received earlier in this app session.";
 "messages.empty" = "No messages yet. They appear once the Android phone has sent them over the secure link.";
 "messages.more" = "Load older messages";
+"messages.more.loading" = "Loading older messages…";
+"messages.more.none" = "No older messages on the Android phone";
+"messages.more.unknown" = "Older messages can be loaded once a message is listed";
+"messages.more.full" = "The list holds as many messages as it can";
 "messages.new" = "New message";
 "messages.to" = "To (number)";
 "messages.send" = "Send";

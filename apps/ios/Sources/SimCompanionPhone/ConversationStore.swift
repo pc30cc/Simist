@@ -28,6 +28,20 @@ public enum PhoneNotice: Equatable, Sendable {
     }
 }
 
+/// What "Load older messages" (the messages list's last row) can do now (`ConversationStore.olderMessages`).
+public enum OlderMessages: Equatable, Sendable {
+    /// A tap asks for the page of SMS just below the oldest one held.
+    case available
+    /// A request of the last tap is under way.
+    case loading
+    /// No SMS is held, so the oldest held gateway id is unknown: nothing can be asked (a tap does nothing).
+    case unknownOldest
+    /// The gateway holds no SMS below the oldest one held.
+    case nothingOlder
+    /// The list holds `ConversationStore.maxMessages`: an older row would be dropped again at once.
+    case full
+}
+
 /// A message sent from this iPhone, shown until the gateway lists it (matched by `operation_id`).
 public struct OutgoingMessage: Equatable, Sendable {
     public let operationID: Data
@@ -128,6 +142,16 @@ public final class ConversationStore {
     static let locateFirstStep: UInt64 = 64
     /// A gap fetch request without a page or error after this long may be asked again (as `SyncPacer.timeoutMs`).
     public static let gapFetchTimeoutMs: UInt64 = 15_000
+    /// Rows one "Load older" tap asks for at most (`max_page_items`), fewer when the list is nearly full.
+    public static let olderPageSize = 50
+    /// An empty "Load older" range is followed, in the same tap, by one this many times wider just below it.
+    static let olderWidenFactor: UInt64 = 8
+    /// Wider ranges one tap asks after empty answers at most; the last one reaches id 1, so "nothing older" is said only
+    /// when no row is left below. A tap sends at most `maxOlderWidenings` + 1 requests.
+    public static let maxOlderWidenings = 5
+    /// "Load older" requests of one session left unanswered (timed out) at most; then a tap waits for their answers or
+    /// the next session. A "Load older" request without an answer after `gapFetchTimeoutMs` ends its tap.
+    static let maxOlderUnanswered = 4
 
     private let noticeMarks: SmsNoticeMarkStore
     private let nowMs: () -> UInt64
@@ -139,6 +163,8 @@ public final class ConversationStore {
     private var recovery = Recovery()
     /// The fetch of the rows above the mark (`fetchGapIfDue`), once per session.
     private var gap = GapFetch()
+    /// "Load older": the fetch of the rows below the oldest one held (`loadOlder`).
+    private var older = OlderFetch()
 
     /// [noticeMarks]: where the SMS notice mark is kept across launches (the app: `SmsNoticeMarkFile`). [nowMs]: this
     /// iPhone's wall clock (ms since 1970): the time floor set by a first full sync and the gap fetch's time-out.
@@ -172,6 +198,7 @@ public final class ConversationStore {
             let request = answersGapFetch(e.correlationID)
             // A probe's row is not listed: one at or after the floor must still be new when the paging brings it.
             if case .probe(let from)? = request { return probePage(p, from: from) }
+            if request == nil, let range = answersOlderFetch(e.correlationID) { return olderPage(p, range: range) }
             var seen = Set<UInt64>()
             let fresh = p.messages.filter { messages[$0.id] == nil && seen.insert($0.id).inserted } // not held before
             if request != nil { return gapPage(p, fresh: fresh) } // it lists the page's rows itself
@@ -214,6 +241,14 @@ public final class ConversationStore {
         case .error(let r)?:
             // The gap fetch refused (e.g. permission revoked): it is over for this session; post what it found.
             if answersGapFetch(e.correlationID) != nil { return gapEnded() }
+            // "Load older" refused: that tap is over; nothing is learnt about the ids below.
+            if let range = answersOlderFetch(e.correlationID) {
+                if range == older.asked {
+                    older.asked = nil
+                    olderTapEnded()
+                }
+                return []
+            }
             // The gateway cannot resume the SMS sync (MESSAGES.md §5.3: unknown, expired, history deleted, store reset):
             // the client starts again from an empty cursor. The mark may not match that history: forget it, so the new
             // sync is a first full sync (silent) and sets a new mark and floor at its first page.
@@ -472,6 +507,169 @@ public final class ConversationStore {
         return gap.requests.removeValue(forKey: correlation)
     }
 
+    // MARK: Older messages ("Load older")
+
+    /// What "Load older messages" can do now, for the list's last row. Read-only.
+    public func olderMessages(client: CommandClient) -> OlderMessages {
+        let live = older.session == client.sessionNumber
+        if live, older.requests.count >= Self.maxOlderUnanswered { return .loading } // waits for their answers
+        if live, older.asked != nil, !olderTimedOut { return .loading }
+        switch olderStep(pageSize: max(1, min(Self.olderPageSize, Self.maxMessages - messages.count))) {
+        case .unknown: return .unknownOldest
+        case .nothing: return .nothingOlder
+        case .ask: return messages.count >= Self.maxMessages ? .full : .available
+        }
+    }
+
+    /// The person tapped "Load older messages": one page of the SMS just below the oldest one held (by gateway id), or
+    /// first the rest of a range the gateway cut short, with an explicit fetch (`sync_request.fetch_ids`, one range, no
+    /// cursor, not windowed: MESSAGES.md §5.3). A range that comes back empty is followed by one 8 times wider just below
+    /// it (`fetchOlderIfDue`), at most `maxOlderWidenings` times, the last down to id 1; then there is nothing older.
+    /// These rows are history: never notified, and neither the client's cursor, the notice mark, its floor nor a waiting
+    /// recovery moves. Nothing is asked when no SMS is held (the oldest held id is unknown), when nothing older is left,
+    /// when the list is full, while a request of an earlier tap is under way, or without a session that serves the SMS
+    /// sync. Returns what the list shows now.
+    @discardableResult
+    public func loadOlder(client: CommandClient) -> OlderMessages {
+        renewOlderSession(client)
+        if client.connected, older.requests.count < Self.maxOlderUnanswered, older.asked == nil || olderTimedOut {
+            older.wanted = true
+            older.empties = 0
+            sendOlder(client)
+        }
+        return olderMessages(client: client)
+    }
+
+    /// Goes on with the person's last tap after an empty answer (a wider range below it), and ends a tap whose request
+    /// timed out (its late answer still counts). Sends at most one request. The app calls it whenever the client may
+    /// sync, with `fetchGapIfDue`.
+    public func fetchOlderIfDue(client: CommandClient) {
+        renewOlderSession(client)
+        guard client.connected, older.wanted else { return }
+        if older.asked != nil {
+            if olderTimedOut { olderTapEnded() }
+            return
+        }
+        sendOlder(client)
+    }
+
+    private func sendOlder(_ client: CommandClient) {
+        let size = min(Self.olderPageSize, Self.maxMessages - messages.count)
+        guard size > 0, older.requests.count < Self.maxOlderUnanswered,
+              case .ask(let range) = olderStep(pageSize: size),
+              let id = client.requestFetch(.sms, ranges: [range], pageSize: UInt32(size)) else {
+            older.asked = nil
+            olderTapEnded()
+            return
+        }
+        older.requests[id] = range
+        older.asked = range
+        older.sentMs = nowMs()
+    }
+
+    private enum OlderStep: Equatable {
+        case ask(ClosedRange<UInt64>)
+        /// No SMS held: the oldest held id is unknown.
+        case unknown
+        /// No row is left below what is held and asked.
+        case nothing
+    }
+
+    /// The range the next request asks: the rest of a range cut short, else up to the oldest held id or the lowest id
+    /// already asked, whichever is lower, [pageSize] ids wide, wider after empty answers (the last one down to id 1).
+    private func olderStep(pageSize: Int) -> OlderStep {
+        if let rest = older.pending { return .ask(rest) }
+        if older.exhausted { return .nothing }
+        guard let oldest = messages.keys.min() else { return .unknown }
+        let top = min(oldest, older.below ?? oldest)
+        guard top > 1 else { return .nothing }
+        let hi = min(top - 1, UInt64(Int64.max)) // the gateway reads ids as signed 64-bit
+        var span = UInt64(max(1, pageSize))
+        for _ in 0..<older.empties { span = span > UInt64.max / Self.olderWidenFactor ? UInt64.max : span * Self.olderWidenFactor }
+        let lo = older.empties >= Self.maxOlderWidenings || span >= hi ? 1 : hi - span + 1
+        return .ask(lo...hi)
+    }
+
+    /// A page of "Load older" for [range]. Its rows inside the range are listed, except one above the notice mark at or
+    /// after the floor: that one may be a message whose event was lost, left for the gap fetch or the cursor sync, which
+    /// list it and notify it if it is new. Nothing is notified from here. The answer to the request sent last (also
+    /// after its tap timed out) says what is known below: the range was sent whole (no `has_more`), or up to its last
+    /// row sent (the rest is asked first by the next tap); an empty range widens the tap, or ends it at id 1 with
+    /// nothing older. Only one answer at a time moves that knowledge (`asked`).
+    private func olderPage(_ p: SCv1_SmsPage, range: ClosedRange<UInt64>) -> [PhoneNotice] {
+        let rows = p.messages.filter { range.contains($0.id) }
+        let m = mark
+        list(rows.filter { r in m.syncedThrough.map { r.id <= $0 || r.timestampMs < m.floorMs } ?? true })
+        guard range == older.asked else { return [] } // another answer for the same range came first: listed only
+        older.asked = nil
+        if p.hasMore_p {
+            if let last = rows.map(\.id).max() {
+                older.pending = last < range.upperBound ? (last + 1)...range.upperBound : nil
+                older.below = min(older.below ?? range.lowerBound, range.lowerBound)
+            }
+            olderTapEnded()
+            return []
+        }
+        older.pending = nil
+        older.below = min(older.below ?? range.lowerBound, range.lowerBound)
+        if !rows.isEmpty || !older.wanted {
+            olderTapEnded() // one page per tap
+        } else if range.lowerBound <= 1 {
+            older.exhausted = true
+            olderTapEnded()
+        } else {
+            older.empties += 1 // `fetchOlderIfDue` asks the wider range below it
+        }
+        return []
+    }
+
+    private func olderTapEnded() {
+        older.wanted = false
+        older.empties = 0
+    }
+
+    /// The request sent last has had no answer for `gapFetchTimeoutMs` (or the wall clock was set back since).
+    private var olderTimedOut: Bool {
+        let now = nowMs()
+        return now < older.sentMs || now - older.sentMs >= Self.gapFetchTimeoutMs
+    }
+
+    /// Requests die with a session; what is known about the gateway's ids is kept.
+    private func renewOlderSession(_ client: CommandClient) {
+        guard older.session != client.sessionNumber else { return }
+        older.session = client.sessionNumber
+        older.requests.removeAll()
+        older.asked = nil
+        olderTapEnded()
+    }
+
+    /// The "Load older" request [correlation] answers, if it is one of this session's; it is then no longer waited for.
+    private func answersOlderFetch(_ correlation: Data) -> ClosedRange<UInt64>? {
+        guard !correlation.isEmpty else { return nil }
+        return older.requests.removeValue(forKey: correlation)
+    }
+
+    private struct OlderFetch {
+        var session: UInt64 = 0
+        /// This session's requests not answered yet, by message id: the range each asked.
+        var requests: [Data: ClosedRange<UInt64>] = [:]
+        /// The range of the request sent last, until it is answered (also after its tap timed out).
+        var asked: ClosedRange<UInt64>?
+        var sentMs: UInt64 = 0
+        /// The person's last tap has not got its page yet.
+        var wanted = false
+        /// Empty answers of that tap so far.
+        var empties = 0
+        // What is known about the gateway's ids below the oldest held, kept for the pairing (dropped by `clear()` and the
+        // SMS sync's `CURSOR_INVALID`, with the mark).
+        /// The rest of a range the gateway cut short (`has_more`): asked first.
+        var pending: ClosedRange<UInt64>?
+        /// Every row from here up to the oldest one held then has been sent.
+        var below: UInt64?
+        /// No row below `below`.
+        var exhausted = false
+    }
+
     // MARK: Event notices and the stored mark
 
     /// The notice of a message received by `sms_event`, unless it was notified before (also by an earlier process of
@@ -536,6 +734,8 @@ public final class ConversationStore {
         recovery = Recovery()
         // Its requests are dropped (a late answer is shown, not notified); the session's allowance is not renewed.
         gap = GapFetch(session: gap.session, pages: gap.pages, probes: gap.probes)
+        // What "Load older" learnt about the gateway's ids may not hold for its history now; a late answer is shown.
+        older = OlderFetch(session: older.session, requests: older.requests)
     }
 
     /// Shows page rows in the list (bounded by `trim`).

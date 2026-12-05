@@ -34,8 +34,15 @@ struct MessagesView: View {
                     ConversationRow(phone: phone, conversation: c)
                 }
             }
-            if phone.reachedHistoryCap(.sms) {
-                Button("messages.more") { phone.loadMore(.sms) }
+            if phone.commands.connected, phone.serves(.smsSync) {
+                // SMS older than the oldest one held, one page per tap (ConversationStore.loadOlder).
+                switch phone.store.olderMessages(client: phone.commands) {
+                case .available: Button("messages.more") { phone.loadMore(.sms) }
+                case .loading: Text("messages.more.loading").font(.footnote).foregroundStyle(.secondary)
+                case .unknownOldest: Text("messages.more.unknown").font(.footnote).foregroundStyle(.secondary)
+                case .nothingOlder: Text("messages.more.none").font(.footnote).foregroundStyle(.secondary)
+                case .full: Text("messages.more.full").font(.footnote).foregroundStyle(.secondary)
+                }
             }
         }
         .listStyle(.plain)
