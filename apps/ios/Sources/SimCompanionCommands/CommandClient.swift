@@ -489,7 +489,8 @@ public final class CommandClient {
     /// pairing's phone goes: operations (destinations, texts, dialled numbers, digits, USSD codes and answers), the
     /// store's copies, the debug bodies, the recent messages and the missed calls. The session state (cursors, sync
     /// requests, sequences) is left as it is: no session of the stored pairing runs at these points (Unpair closes it;
-    /// a pairing commits before its READY), and the gateway refuses another pairing's cursor (`CURSOR_INVALID`).
+    /// a pairing commits before its READY), and the gateway refuses another pairing's cursor (`CURSOR_INVALID`). The
+    /// last `deviceStatus` (SIM labels, operator names, features) is kept too, until the next session's status replaces it.
     public func forgetPairing() {
         operations.removeAll()
         order.removeAll()
