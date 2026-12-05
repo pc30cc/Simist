@@ -75,8 +75,14 @@ def main():
     ios = q.read(d / f"lt1-ios-{stamp}.log", q.IOS)
     gw = q.read(d / f"lt1-android-{stamp}.log", q.AND)
     acts = q.read(d / f"lk1-life-{stamp}.log", q.ACT)
-    starts = [(t, m.group(1), m.group(2).strip(" :;")) for t, x, _ in acts if (m := STEP_START.match(x))]
-    ends = {m.group(1): t for t, x, _ in acts if (m := STEP_END.match(x))}
+    # A step's start is its FIRST "Sn start" line (one action can log several, e.g. gw-reboot, doze-on); its end is
+    # its first "Sn end" line.
+    starts, ends = [], {}
+    for t, x, _ in acts:
+        if (m := STEP_START.match(x)) and m.group(1) not in {s[1] for s in starts}:
+            starts.append((t, m.group(1), m.group(2).strip(" :;")))
+        elif (m := STEP_END.match(x)) and m.group(1) not in ends:
+            ends[m.group(1)] = t
     last = max([e[0] for e in acts + ios + gw] + [0]) + 1
     steps = {}
     for i, (t0, name, what) in enumerate(starts):
@@ -91,11 +97,16 @@ def main():
         # (its last "in front" line), a new iPhone process (a pid not seen before the step), the gateway started.
         later_i, later_g = during_i + after_i, during_g + after_g
         front = [t for t, x, _ in during_i if (m := APP_PLACE.match(x)) and m.group(1) == "in front"]
-        known = {p for t, _, p in ios if t < t0}
-        launch = next((t for t, _, p in during_i if p not in known), None)
-        gw_started = next((t for t, x, _ in acts if t0 <= t < t1 and "gateway session started" in x), None)
+        known, launches = {p for t, _, p in ios if t < t0}, []
+        for t, _, p in during_i:
+            if p not in known:
+                known.add(p)
+                launches.append(t)
+        launch = launches[-1] if launches else None  # the last new iPhone process of the step
+        gw_started = ([t for t, x, _ in acts if t0 <= t < t1 and "gateway session started rc=0" in x] or [None])[-1]
         moments = {
             "ios_back_in_front_ready_after_s": first_ready_after(later_i, front[-1]) if front else None,
+            "ios_processes_started": len(launches),
             "ios_new_process_ready_after_s": first_ready_after(later_i, launch) if launch is not None else None,
             "gateway_started_ready_after_s": first_ready_after(later_g, gw_started) if gw_started is not None else None,
         }
