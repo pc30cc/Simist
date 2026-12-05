@@ -12,9 +12,15 @@ import SimCompanionProtocol
 ///
 /// The manager is the process's one `SharedCentral` (ADR-0009 decision 2): it routes its delegate callbacks here by
 /// peripheral (connect, disconnect) and to the transport that scans (discovery). A transport may first be offered a
-/// peripheral iOS restored (`SharedCentral.takeRestoredPeripheral`): it connects to it again (a pending connect) while
-/// its scan runs, and takes whichever gateway answers first. Every connection discovers the service and the
-/// characteristics again and subscribes again; nothing of a restored connection is reused.
+/// peripheral iOS restored (`SharedCentral.takeRestoredPeripheral`): it connects to it (a pending connect) while its
+/// scan runs. Every connection discovers the service and the characteristics again and subscribes again; nothing of a
+/// restored connection is reused.
+///
+/// Pending work (LINK.md 5.1 "Pending work", rules in `CentralLinkRules`): the service scan runs until the link is up,
+/// also next to a pending connect, so that a Bluetooth event can always wake the app; a pending connect has no deadline
+/// (the driver bounds only service discovery and subscribing, from `DISCOVERING_GATT` on); a gateway that the scan
+/// finds while a connect to another peripheral is pending replaces that connect (an unbonded gateway's new address
+/// looks like a new peripheral).
 ///
 /// Flow control: units wait in a `BoundedUnitQueue` and are written only while CoreBluetooth
 /// reports `canSendWriteWithoutResponse`; `peripheralIsReady(toSendWriteWithoutResponse:)` resumes
@@ -65,8 +71,6 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private let shared: SharedCentral
     private var central: CBCentralManager? { shared.manager }
     private var peripheral: CBPeripheral?
-    /// The peripheral being connected was restored by iOS (pending connect); a gateway found by the scan replaces it.
-    private var connectingRestored = false
     private var writeCharacteristic: CBCharacteristic?
     private var notifyCharacteristic: CBCharacteristic?
     private var infoCharacteristic: CBCharacteristic?
@@ -172,7 +176,6 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private func resetLink() {
         peripheral?.delegate = nil
         peripheral = nil
-        connectingRestored = false
         writeCharacteristic = nil
         notifyCharacteristic = nil
         infoCharacteristic = nil
@@ -189,12 +192,22 @@ final class BLECentralTransport: NSObject, UnitTransport {
         }
     }
 
-    /// A peripheral iOS restored (untrusted, its old session gone): connect to it again while the scan keeps looking.
+    /// A peripheral iOS restored (untrusted, no session on it): connect to it (or take over the connect the old process
+    /// left pending) while the scan keeps looking.
     private func adoptRestored(_ p: CBPeripheral) {
         peripheral = p
-        connectingRestored = true
         set(.connecting, "restored peripheral, pending connect")
         shared.connect(p, for: self)
+    }
+
+    /// The rules' view of this transport's phase; nil while it does not look for or connect to the gateway.
+    private var stage: CentralLinkRules.Stage? {
+        switch phase {
+        case .scanning: return .looking
+        case .connecting: return .connectPending
+        case .discovering, .subscribing, .ready: return .linkUp
+        default: return nil
+        }
     }
 
     /// `SharedCentral`: a restored connection was dropped and may be connected to again.
@@ -231,29 +244,27 @@ extension BLECentralTransport {
     }
 
     func discovered(_ peripheral: CBPeripheral, rssi RSSI: NSNumber) {
-        if phase == .connecting && connectingRestored, let restored = self.peripheral {
-            // The scan found the gateway while a restored peripheral was pending: take the one that advertises now.
-            shared.stopScan(for: self)
-            connectingRestored = false
-            guard peripheral !== restored else { return } // the same one: its pending connect goes on
-            shared.cancel(restored, for: self)
+        guard wanted, closeFlush == nil, let stage else { return }
+        switch CentralLinkRules.scanResult(at: stage, samePeripheral: peripheral === self.peripheral) {
+        case .connect:
+            guard self.peripheral == nil else { return }
             self.peripheral = peripheral
+            set(.connecting, "RSSI \(RSSI.intValue) dBm") // the scan keeps running next to the pending connect
             shared.connect(peripheral, for: self)
-            return
+        case .replacePendingConnect:
+            if let old = self.peripheral { shared.cancel(old, for: self) }
+            self.peripheral = peripheral
+            set(.connecting, "RSSI \(RSSI.intValue) dBm, replaces the pending connect")
+            shared.connect(peripheral, for: self)
+        case .keepPendingConnect, .ignore:
+            break
         }
-        guard phase == .scanning, self.peripheral == nil else { return }
-        shared.stopScan(for: self)
-        self.peripheral = peripheral
-        set(.connecting, "RSSI \(RSSI.intValue) dBm")
-        shared.connect(peripheral, for: self)
     }
 
     func peripheralConnected(_ peripheral: CBPeripheral) {
         guard peripheral == self.peripheral else { return }
-        if connectingRestored {
-            connectingRestored = false
-            shared.stopScan(for: self)
-        }
+        // The link is up: the scan ends here (CentralLinkRules.scanRuns), and the driver's GATT setup limit starts.
+        shared.stopScan(for: self)
         peripheral.delegate = self
         set(.discovering)
         peripheral.discoverServices([Self.service])

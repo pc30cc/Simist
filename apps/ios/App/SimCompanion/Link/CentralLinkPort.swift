@@ -31,6 +31,9 @@ final class MainQueueLinkClock: LinkClock {
 /// notifications are enabled. That transport is then the connection's `UnitTransport`, so a
 /// superseded connection's callbacks are told apart by identity.
 ///
+/// The transport couples the scan and the connect (LINK.md 5.1 "Pending work"): its scan runs next to its pending
+/// connect until the link is up (`DISCOVERING_GATT`, reported to the driver as link up); `closeConnection` ends both.
+///
 /// Main queue only, like `BLECentralTransport`.
 final class CentralLinkPort: LinkPort {
     weak var driver: LinkDriver?
@@ -65,7 +68,8 @@ final class CentralLinkPort: LinkPort {
     }
 
     func stopDiscovery() {
-        // Only a transport that is still looking is stopped; one that found the gateway is connecting.
+        // Only a transport that is still looking is stopped; one that found the gateway is connecting, and keeps its
+        // scan next to the pending connect until the link is up.
         guard let t = current else { return }
         switch t.phase {
         case .idle, .waitingForBluetooth, .scanning, .poweredOff:
@@ -109,6 +113,8 @@ final class CentralLinkPort: LinkPort {
         switch p {
         case .connecting:
             driver?.peerFound()
+        case .discovering:
+            driver?.linkUp() // didConnect: from here the driver bounds service discovery and subscribing
         case .ready:
             connected = true
             l2cap?.transport = t
