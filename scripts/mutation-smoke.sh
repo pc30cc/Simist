@@ -42,6 +42,8 @@ link_suite() {
       --tests '*GattServerTransportAdapterPowerTest*' >/dev/null 2>&1 )
 }
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
+# The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
+report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -273,11 +275,24 @@ MUTATIONS=(
   "KB19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        startAfterAlreadyStarted = afterAlreadyStarted|        if (afterAlreadyStarted) startAfterAlreadyStarted = true|link_suite"
   # ... or before the service of the server opened at ON is registered.
   "KB20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|advertisingWanted && serviceReady && central == null|advertisingWanted && central == null|link_suite"
+  # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
+  # the restore ...
+  "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"
+  # ... a repeated state (--states B9,B9,B9) is no longer kept apart ...
+  "PB3|scripts/mac/lk1-background-report.py|key = sid if seen[sid] == 1 else f\"{sid}#{seen[sid]}\"|key = sid|report_suite"
+  # ... the answer after the restore is read from the silence questions ...
+  "PB4|scripts/mac/lk1-background-report.py|saw_restore = next((m.group(2) for t, x in mine if (m := OWNER_SAW_RESTORE.match(x))), None)|saw_restore = next((m.group(2) for t, x in mine if (m := OWNER_SAW.match(x))), None)|report_suite"
+  # ... a stopped gateway that comes back by itself before Start (B12) passes ...
+  "PB5|scripts/mac/lk1-background-report.py|stopped_gateway.append(not s[\"while_stopped\"])|stopped_gateway.append(True)|report_suite"
+  # ... the adapter lines of the owner's setup step (B4: Bluetooth off before the state's start line) are missed ...
+  "PB6|scripts/mac/lk1-background-report.py|row[\"gateway_adapter\"] = gateway_adapter(w0, t1, gw)|row[\"gateway_adapter\"] = gateway_adapter(t0, t1, gw)|report_suite"
+  # ... or a restart's times are measured from the lock screen instead of the first unlock (B9).
+  "PB7|scripts/mac/lk1-background-report.py|\"after_first_unlock_s\": None if unlock is None else round(t - unlock, 1)|\"after_first_unlock_s\": None if unlock is None else round(t - lock, 1)|report_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check app_suite media_suite link_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite; do
   if [[ ($s == app_suite || $s == media_suite || $s == link_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
