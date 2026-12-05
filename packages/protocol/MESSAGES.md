@@ -243,8 +243,12 @@ minor (a 1.0 sender never sets the fields).
   (`sms_page`, `call_log_page`, `contacts_page`), correlated. `next_cursor` is always set: with `has_more` the
   companion asks again with it; without, it stores it as the resume point for the next incremental sync.
   The gateway applies `min_timestamp_ms` (SMS, call log) in its read before paging, so rows dated before it
-  neither take a place in a page nor count for `has_more`, and `next_cursor` never passes a row inside the
-  window that was not sent (a page with none leaves the cursor unchanged).
+  neither take a place in a page nor count for `has_more`. For SMS, and for the call log after a cursor,
+  `next_cursor` never passes a row inside the window that was not sent (a page with none leaves the cursor
+  unchanged). Exception: a call-log request with an empty cursor is the gateway's "recent calls" read (spec
+  §18): one page of the newest rows inside the window, `has_more = false`; older calls inside the window are
+  not sent, and `next_cursor` is the call log's highest id at the read (the last row sent if the byte budget
+  cut the page; unchanged if the page is empty), so a sync from it brings only calls written after the read.
   Pages hold at most `max_page_items` and must fit `max_logical_payload_bytes`: the gateway stops filling a
   page before the byte budget (a page over 64 KiB is a fatal EV1 rejection, vector
   `rej-sms-page-over-payload-limit`). Pages are lower priority than call traffic.

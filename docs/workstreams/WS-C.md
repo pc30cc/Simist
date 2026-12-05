@@ -93,9 +93,11 @@ events other than a call-log `dataset_changed`, a USSD consent UI (WS-T Q5), his
 - `features` follow permissions, the dialer role and USSD consent at the moment of sending.
 - Cursors: 16 bytes (`"SC"`, version, dataset, 4 bytes of the epoch id, last id). Another epoch's or dataset's cursor
   is `CURSOR_INVALID` (RETRY_LATER). SMS pages run oldest first from id 0 with `min_timestamp_ms` applied in the
-  provider read, before the page limit (§4b); **call log with an
-  empty cursor returns only the newest page** (`has_more = false`, the "recent calls" scope of spec §18: WS-T's
-  reader has no oldest-first full read); contacts page by contact id. Pages stop before
+  provider read, before the page limit (§4b); **call log with an empty cursor returns only the newest page** inside
+  the window (`has_more = false`; a page sent whole sets `next_cursor` to the call log's highest id at the read,
+  §4c), the "recent calls" scope of spec §18: an oldest-first read (`CallLogReader.after`) exists since §4b and
+  serves paging after a cursor and `fetch_ids`, but full call-log history waits for the WS-T Q10 consent decision;
+  contacts page by contact id. Pages stop before
   `min(60 000 B, peer record limit − 2 KiB)`. A `fetch_ids` answer's `next_cursor` is a placeholder (the request's
   resume point); the iPhone client never stores it.
 - `sms_event` (RECEIVED, from WS-T's `SmsObserver`) and `dataset_changed` (call log) share one persisted sequence per
@@ -213,9 +215,10 @@ after a cursor, and its recent-calls page could shrink to the in-window rows amo
   cursor): once a windowed page has sent rows, older out-of-window rows with **lower ids** are not sent again from
   that cursor; they stay reachable with an empty cursor and no window (SMS) or with reconcile + `fetch_ids`
   (both datasets). Out-of-window rows with ids above the cursor (old dates written later, e.g. a restore) come with
-  the next request without a window.
+  the next request without a window (SMS, and the call log after a cursor; not after a recent-calls page, §4c).
 - **Recent calls (spec §18):** unchanged rule (empty call-log cursor: one page, the newest, `has_more = false`,
-  cursor = its highest id); the page is now the newest rows **inside** the window.
+  cursor = its highest id); the page is now the newest rows **inside** the window. (Cursor superseded in §4c: the
+  call log's highest id at the read, so old-dated rows written later are not paged in as new calls.)
 - **`fetch_ids` (`b197bef`, separate commit, pre-existing defects found on the way):** MESSAGES.md §5.3 says
   "exactly those ids"; now also stated that `min_timestamp_ms` does not apply. (a) The call-log fetch read
   `callLogAfter(0, n)` for a range starting at id 1, which meant "the newest n rows": wrong rows, and with a later
@@ -229,6 +232,15 @@ after a cursor, and its recent-calls page could shrink to the in-window rows amo
   with the **stored** cursor, so it reads only rows above the cursor. That was already so whenever a first windowed
   page had rows; with this fix it is the usual case. Older SMS need an empty cursor without a window (or reconcile +
   `fetch_ids`); no wire change is needed.
+- **Also not changed, for WS-I (added in §4c):** when **every** SMS on the gateway is older than the window, the
+  first windowed sync still answers an empty page with the cursor at 0 (the cursor rule above), and the iPhone
+  stores that cursor (`CommandClient` keeps `next_cursor` even for an empty page) and sends the window only while it
+  has **no** stored cursor (`PhoneCenter.syncIfDue`). Every later sync therefore asks from id 0 without a window and
+  pages the whole pre-window history (up to the pacer's 20 pages per session) before it reaches new messages; an
+  SMS recovered after a link drop can come pages later or in a later session. Same as on `a571f45`, so not a
+  regression of this fix, and no gateway change: the cursor must not pass those rows. Suggested WS-I follow-up:
+  keep sending the window (or treat the stored cursor as absent) until a page with at least one row has arrived.
+  No wire change is needed.
 - **Tests (host only: JVM fakes and Robolectric fake providers over in-memory SQLite, synthetic rows):**
   `CommandRouterTest` +11 (windowed first sync over old rows; a page boundary with rows outside the window; empty and
   all-old histories, cursor kept and a later unwindowed request paging the old rows; rows above the cursor reachable
@@ -258,6 +270,59 @@ after a cursor, and its recent-calls page could shrink to the in-window rows amo
 | 28 | **Final:** `./gradlew --offline :app:testDevelopmentDebugUnitTest :app:lintDevelopmentDebug` | `b197bef` | **exit 0**, BUILD SUCCESSFUL in 1m 22s; JUnit XML `:app` **210** tests (+17), 0 failures, 0 errors, 0 skipped; lint 0 errors, 8 warnings (the same 8 as before; none in a file changed here) |
 | 29 | **Final:** `./gradlew --offline :protocol:test :core:test` (both test tasks executed) | `b197bef` | **exit 0**: `:protocol` 711, `:core` 86, 0 failures, 0 errors |
 
+## 4c. Round 3, verifier findings on `ws-t/sync-window-in-query` (2026-12-05)
+
+Five minor findings on `a571f45..7bc7712`; each checked here first. Findings 1 and 4 are the same defect.
+
+- **1 and 4, MESSAGES.md §5.3 promised too much (fixed, docs):** the new sentence said `next_cursor` never passes
+  an unsent in-window row, for SMS and call log. An empty call-log cursor (recent calls, spec §18) sends only the
+  newest page inside the window with `has_more = false`, so older in-window calls are passed; MESSAGES.md did not
+  say so (confirmed with `recentCallsAreTheNewestRowsInsideTheWindowAndStillOnePage`: rows 1-4 in the window,
+  page size 3, page `[2, 3, 4]`, row 1 never sent). §5.3 now limits the guarantee to SMS and to the call log after a
+  cursor and states the recent-calls exception (one page, `has_more = false`, older in-window calls not sent, the
+  cursor as below). Wording only: no field, value or validator changes.
+- **2, recent-calls continuation without a bound (fixed, code, `c13eb90`):** reproduced first with the new router
+  test `recentCallsMoveTheCursorPastOldDatedRowsWrittenAfterThem` (calls 1-4 in the window, 5-40 with old dates
+  written later, as after a restored backup): on `7bc7712` the recent page set the cursor to 4, and the iPhone's next
+  sync (stored cursor, `min_timestamp_ms = 0`) paged all 36 old-dated rows as if they were new calls; the test
+  failed with `expected:<40> but was:<4>`. Now the router reads the call log's highest id first
+  (`GatewayData.callLogMaxId` over the new `CallLogReader.maxId`), reads the newest in-window page with
+  `_id <= ?` that id (`callLogNewest(…, maxId)`, `CallLogReader.since(…, upToId)`, `ProviderSelection.atMostId`, a
+  selection argument), and when the page is sent whole sets `next_cursor` to that id. No row inside the window lies
+  between the page's last row and that id (the page is the newest in-window rows up to it), so no in-window call is
+  passed; a call written after the read has a higher id and comes with the next sync (the id is read before the
+  page, so a call written in between is never behind the cursor: `aCallWrittenWhileRecentCallsAreReadIsNotPassed`).
+  A page cut by the byte budget still stops at its last row (`aRecentPageCutByTheByteBudgetStopsAtItsLastRow`), and
+  an empty page still leaves the cursor where it was (`anAllOldCallLogGivesAnEmptyRecentPageAndKeepsTheCursor`,
+  unchanged: the next sync is again the recent-calls read, one page). The existing recent-calls test now expects
+  cursor 6 instead of 4 (rows 5 and 6 are outside the window). The rows passed are old-dated, which is the history
+  the recent-calls rule excludes until WS-T Q10; they stay reachable with reconcile + `fetch_ids`. SMS is not
+  affected (SMS history is paged; old-dated SMS above the cursor come with the next request without a window, §4b).
+- **3, all-old SMS history still leads to a full pull on the iPhone (docs only):** confirmed by reading
+  `PhoneCenter.syncIfDue` (window only while `commands.cursors[d] == nil`) and `CommandClient` (`cursors[dataset] =
+  cursor` for every non-fetch page, also an empty one). Same on `a571f45`; the gateway cursor rule (empty page:
+  cursor unchanged) is what the task requires. Added to §4b as a WS-I follow-up (keep sending the window until a page
+  with rows has arrived). No gateway change, no wire change.
+- **5, WS-C §2.6 gave a stale reason (fixed, docs):** it said the empty call-log cursor returns one page because
+  WS-T's reader has no oldest-first read; `CallLogReader.after` exists since §4b. §2.6 now names the real reason
+  (the recent-calls scope of spec §18; full history waits for the WS-T Q10 consent decision) and the new cursor.
+- **Mutations:** KS3 and KS12 retargeted to the new call text (same mutation: the window applied after the limit /
+  dropped from the glue); new KS14-KS21: recent-calls cursor at the page's last row again (the finding); a
+  budget-cut page jumping to the highest id; the highest id read after the page; an empty page moving the cursor;
+  the id bound dropped from the builder, from `CallLogReader.read` or from `AndroidGatewayData`; `maxId` reading the
+  lowest id.
+- **Status:** IMPLEMENTED, AUTOMATED_TEST_VERIFIED **on the host only** (JVM fakes and Robolectric fake providers,
+  synthetic rows). Not run on a phone (the gateway has no SIM); the real call-log provider's handling of `_id <= ?`
+  and of the `_id DESC` + limit read for the highest id is not DEVICE_VERIFIED.
+
+| # | Command | Tree | Result |
+|---|---|---|---|
+| 30 | the three new router tests on the unfixed code: `./gradlew --offline :app:testDevelopmentDebugUnitTest --tests '*CommandRouterTest*'` (ANDROID_HOME=/root/android-sdk) | `7bc7712` + tests | **56 tests, 1 failed**: `recentCallsMoveTheCursorPastOldDatedRowsWrittenAfterThem` `the highest id when the page was read expected:<40> but was:<4>`; the race and budget tests pass (they pin behaviour that was already right) |
+| 31 | `*CommandRouterTest*`, `*SmsProviderTest*`, `*CallLogReaderTest*`, `*ProviderSelectionTest*`, `*AndroidGatewayDataTest*` | `c13eb90` | all pass: router 56, SMS reader 7, call-log reader 4, builder 1, glue 2 |
+| 32 | KS1–KS21 one at a time, read from the script's own `MUTATIONS` array (scratchpad runner: same replace and revert as the script, suites narrowed as `app_suite`/`reader_suite`, `--offline`) | `c13eb90` + script (`6f2c3c9`) | baselines `app_suite` and `reader_suite` pass; **21/21 caught**, each by failing tests (none by a compile error), each reverted; `apps/` equal to HEAD afterwards. The full `scripts/mutation-smoke.sh` (now 154 entries) was **not** run |
+| 33 | **Final:** `./gradlew --offline :app:testDevelopmentDebugUnitTest :app:lintDevelopmentDebug` | `6f2c3c9` (+ these doc edits) | **exit 0**, BUILD SUCCESSFUL in 2m 45s; JUnit XML `:app` **214** tests (+4), 0 failures, 0 errors, 0 skipped; lint 0 errors, 8 warnings (the same 8; none in a file changed here) |
+| 34 | **Final:** `./gradlew --offline :protocol:test :core:test` (both test tasks executed) | `6f2c3c9` | **exit 0**, 35 s: `:protocol` 711, `:core` 86, 0 failures, 0 errors |
+
 ## 5. Open questions for the coordinator
 1. **Mac build of the iOS app**: `project.yml` gained the `SimCompanionCommands` product; please `xcodegen generate`
    and build; `CommandDevView` and the `LinkSessionModel` hooks have not been compiled.
@@ -274,7 +339,9 @@ after a cursor, and its recent-calls page could shrink to the in-window rows amo
    `Call.Details.hasProperty(PROPERTY_EMERGENCY_CALLBACK_MODE)` / `isEmergencyNumber` on the handle) in WS-T.
 6. **Call-log history**: an empty call-log cursor returns only the newest page (§2.6); full history needs an
    oldest-first reader and the history-sync consent decision (WS-T Q10). (Since §4b an oldest-first read exists,
-   `CallLogReader.after`, used for paging after a cursor and for `fetch_ids`; the recent-calls rule is unchanged.)
+   `CallLogReader.after`, used for paging after a cursor and for `fetch_ids`; the recent-calls rule is unchanged,
+   and since §4c its cursor is the call log's highest id at the read, so it stays one page also when old-dated
+   rows are written after the recent calls.)
 7. **Horizon and ttl values** (30 s, 2 s tolerance, client ttl 10 s, client deadlines) are PROPOSED; tune with
    SIM-CONTROL-1 data (radio latency, background delays).
 8. **USSD consent** (WS-T Q5): `features` never lists USSD while `TelephonyGraph.ussdConsent` is false; the router
