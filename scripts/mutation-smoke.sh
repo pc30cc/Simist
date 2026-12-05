@@ -548,32 +548,38 @@ MUTATIONS=(
   "KP20|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (connectIsPending) armRefresh(maxOf(0L, startDelayMs)) }|if (connectIsPending) armRefresh() }|kotlin_suite"
   "SP28|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.armRefresh(startDelayMs: max(0, startDelayMs))|self.armRefresh()|swift_suite"
   # The central's rejection back-off (LINK.md 5.1 "Pending work", EV-B04-BG-2 F7): a definitive session-setup failure is not
-  # counted, the hold never comes, a connect ignores the back-off, the delay does not grow, a held driver starts anyway ...
+  # counted, no peer is ever passed over (review round 6: this replaced the round-5 hold), a connect ignores the back-off,
+  # the delay does not grow, the port is never told to pass the peer over ...
   "KP21|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            noteSetupRejected() // before the listener: the app restarts discovery from its DISCONNECTED status|            Unit|kotlin_suite"
   "SP29|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            noteSetupRejected() // before the listener: the app restarts discovery from its DISCONNECTED status|            _ = event|swift_suite"
-  "KP22|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (rejectionsInARow >= LinkPolicy.REJECTION_HOLD_AFTER_IN_A_ROW) {|if (false) {|kotlin_suite"
-  "SP30|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if rejectionsInARow >= LinkPolicy.rejectionHoldAfterInARow {|if false {|swift_suite"
+  "KP22|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (rejectionsInARow < LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW) {|if (true) {|kotlin_suite"
+  "SP30|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard rejectionsInARow >= LinkPolicy.rejectionExcludeAfterInARow else {|guard false else {|swift_suite"
   "KP23|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val delay = maxOf(startDelayMs, rest)|val delay = startDelayMs|kotlin_suite"
   "SP31|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|let delay = max(startDelayMs, rest)|let delay = startDelayMs|swift_suite"
   "KP24|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.REJECTION_BACKOFF_BASE_MS.toLong() shl exp|LinkPolicy.REJECTION_BACKOFF_BASE_MS.toLong()|kotlin_suite"
   "SP32|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|Int64(LinkPolicy.rejectionBackoffBaseMs) << Int64(exp)|Int64(LinkPolicy.rejectionBackoffBaseMs)|swift_suite"
-  "KP25|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (heldAfterRejections && machine.state == LinkState.DISCONNECTED) {|if (false) {|kotlin_suite"
-  "SP33|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if self.heldAfterRejections && self.machine.state == .disconnected {|if false {|swift_suite"
+  "KP25|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        port.excludeLastPeer()|        Unit|kotlin_suite"
+  "SP33|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        port.excludeLastPeer()|        _ = port|swift_suite"
   # ... the app's reset (front, new pairing), an authenticated READY or Stop resets nothing, or any return to DISCONNECTED
   # counts (a timeout's exhausted attempts too).
-  "KP26|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        clearRejections(why)|        Unit|kotlin_suite"
-  "SP34|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            self.clearRejections(why)|            _ = why|swift_suite"
+  "KP26|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|post { clearRejections(why) }|post { }|kotlin_suite"
+  "SP34|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|post { self.clearRejections(why) }|post { _ = why }|swift_suite"
   "KP27|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (session?.authenticated == true) clearRejections(\"authenticated READY\")|Unit|kotlin_suite"
   "SP35|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if session?.authenticated == true { clearRejections(\"authenticated READY\") }|_ = session|swift_suite"
   "KP28|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        clearRejections(\"stop\")|        Unit|kotlin_suite"
   "SP36|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            self.clearRejections(\"stop\")|            _ = self|swift_suite"
   "KP29|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|out.to == LinkState.DISCONNECTED && isSetupRejection(event)|out.to == LinkState.DISCONNECTED|kotlin_suite"
   "SP37|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|out.to == .disconnected && Self.isSetupRejection(event)|out.to == .disconnected|swift_suite"
-  # ... what the app shows of it (review round 5): the count or the hold reads as none.
+  # ... what the app shows of it (review round 5): the count or the peers passed over read as none.
   "KP30|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val rejectedHandshakesInARow: Int get() = rejectionsInARow|val rejectedHandshakesInARow: Int get() = 0|kotlin_suite"
   "SP38|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|public var rejectedHandshakesInARow: Int { rejectionsInARow }|public var rejectedHandshakesInARow: Int { 0 }|swift_suite"
-  "KP31|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val holdingAfterRejections: Boolean get() = heldAfterRejections|val holdingAfterRejections: Boolean get() = false|kotlin_suite"
-  "SP39|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|public var holdingAfterRejections: Bool { heldAfterRejections }|public var holdingAfterRejections: Bool { false }|swift_suite"
+  "KP31|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val peersExcludedAfterRejections: Int get() = peersExcluded|val peersExcludedAfterRejections: Int get() = 0|kotlin_suite"
+  "SP39|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|public var peersExcludedAfterRejections: Int { peersExcluded }|public var peersExcludedAfterRejections: Int { 0 }|swift_suite"
+  # ... a reset does not readmit the peers passed over (the paired gateway, once passed over, stays so after the app came
+  # to the front), or the iPhone's scan rule still holds or connects to a peripheral passed over (review round 6).
+  "KP32|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (peersExcluded > 0) port.readmitExcludedPeers()|Unit|kotlin_suite"
+  "SP40|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if peersExcluded > 0 { port.readmitExcludedPeers() }|_ = peersExcluded|swift_suite"
+  "SP41|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|if excluded { return .ignore }|_ = excluded|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"

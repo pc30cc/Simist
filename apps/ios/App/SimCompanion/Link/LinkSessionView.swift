@@ -69,7 +69,7 @@ struct LinkSessionView: View {
                 Section("linktest.section.status") {
                     LabeledContent("linktest.phase", value: model.state)
                     if let note = model.rejectionNote {
-                        Text(verbatim: note).font(.callout) // the rejection back-off or its hold (LINK.md 5.1)
+                        Text(verbatim: note).font(.callout) // the rejection back-off, any peer passed over (LINK.md 5.1)
                     }
                     LabeledContent("linksession.ready", value: "\(model.readySessions)")
                     LabeledContent("linksession.agreed", value: model.agreed ?? "–")

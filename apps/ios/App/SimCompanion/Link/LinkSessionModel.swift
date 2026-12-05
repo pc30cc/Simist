@@ -51,7 +51,7 @@ final class LinkSessionModel {
     /// unauthenticated development session. Never proof that a feature works.
     private(set) var peerCapabilities: [CapabilityReports.Entry] = []
     /// The driver's rejection back-off as the screen shows it (LINK.md 5.1 "Pending work"), nil without one: the phase
-    /// alone reads CONNECTING through a delayed connect and DISCONNECTED through the hold (review round 5).
+    /// alone reads CONNECTING through a delayed connect (review round 5) and says nothing of a peer passed over.
     private(set) var rejectionNote: String?
 
     static let pingInterval: Duration = .seconds(5)
@@ -206,7 +206,8 @@ final class LinkSessionModel {
         if running && activeKeyring !== p.keyring { stop() }
         if running {
             // The running session already authenticates with this pairing's keyring: a new pairing ends the rejection
-            // back-off (LINK.md 5.1 "Pending work", also a hold after rejections), and a connect it delayed starts now.
+            // back-off (LINK.md 5.1 "Pending work"; any peer passed over is readmitted), and a connect it delayed starts
+            // now.
             driver?.resetRejectionBackoff("new pairing")
             driver?.refreshPendingConnect()
             refreshRejectionNote()
@@ -394,7 +395,7 @@ final class LinkSessionModel {
         port = nil
         d?.stop()
         state = LinkState.disconnected.rawValue
-        rejectionNote = nil // Stop ends the back-off and the hold; the next Start makes a new driver
+        rejectionNote = nil // Stop ends the back-off and readmits any peer passed over; the next Start makes a new driver
         UIApplication.shared.isIdleTimerDisabled = false
         note("LK1 stopped")
     }
@@ -422,16 +423,13 @@ final class LinkSessionModel {
                 // The companion's user asked for a session: look again rather than stay idle, for a while.
                 restartsWithoutReady += 1
                 // The stored pairing's session keeps looking for its gateway (ADR-0009 decision 5: out of range and back,
-                // in the background too); only other sessions give up after a while. Except the driver's hold after
-                // rejected handshakes in a row (LINK.md 5.1 "Pending work"): it would refuse start(), and nothing is
-                // pending until the app comes to the front, Stop/Start or a new pairing.
+                // in the background too); only other sessions give up after a while. After rejected handshakes in a row
+                // the driver paces the next connect and, from the twelfth on, the port passes the peer that kept
+                // rejecting over while the scan goes on (LINK.md 5.1 "Pending work"): discovery restarts here as always.
                 let pairedSession = pairing?.state == .paired && activeKeyring != nil && activeKeyring === pairing?.keyring
                 if !pairedSession && restartsWithoutReady > Self.maxRestartsWithoutReady {
                     note("LK1 giving up after \(Self.maxRestartsWithoutReady) rounds without READY")
                     stop()
-                } else if let d = driver, d.holdingAfterRejections {
-                    note("LK1 discovery not restarted: holding after \(d.rejectedHandshakesInARow) rejected handshakes in a row "
-                         + "(tap Stop, then Start, or leave the app and open it again)")
                 } else {
                     note("LK1 restarting discovery (round \(restartsWithoutReady))")
                     driver?.start()
@@ -574,7 +572,7 @@ final class LinkSessionModel {
     private func setAppInFront(_ inFront: Bool, becameActive: Bool = false) {
         appInFront = inFront
         note("LK1 app \(inFront ? "front" : "background") state=\(state)\(becameActive ? " (became active)" : "")")
-        // In front the rejection back-off ends (a hold after rejections too: the search starts again), then a pending
+        // In front the rejection back-off ends (any peer passed over is readmitted and looked for again), then a pending
         // connect is re-issued at once (LINK.md 5.1 "Pending work"; B9, EV-B04-BG-2 F7); nothing without one.
         if inFront {
             driver?.resetRejectionBackoff("app in front")
@@ -601,11 +599,13 @@ final class LinkSessionModel {
             rejectionNote = nil
             return
         }
-        let n = d.rejectedHandshakesInARow
-        rejectionNote = d.holdingAfterRejections
-            ? "Held after \(n) rejected handshakes in a row: nothing is pending. Tap Stop, then Start, or leave the app "
-                + "and open it again."
-            : "\(n) rejected handshake(s) in a row: the next connect starts later (rejection back-off)."
+        var text = "\(d.rejectedHandshakesInARow) rejected handshake(s) in a row: the next connect starts later (rejection back-off)."
+        let passed = d.peersExcludedAfterRejections
+        if passed > 0 {
+            text += " \(passed) Bluetooth device(s) that kept rejecting are passed over; the search goes on for the others."
+            text += " Tap Stop, then Start, or leave the app and open it again, to try them again."
+        }
+        rejectionNote = text
     }
 
     func note(_ line: String) {

@@ -39,12 +39,24 @@ public protocol LinkPort: AnyObject {
     /// Drop the current connection, or cancel a pending connect, if any. Must not call back into the driver
     /// synchronously.
     func closeConnection()
+    /// Central: the peer of the connection just closed failed session setup, and the rejection back-off has reached
+    /// `LinkPolicy.rejectionExcludeAfterInARow` failures in a row (LINK.md 5.1 "Pending work"). From now on the port
+    /// neither holds, reports nor connects to that peer, and its scan goes on for any other, until
+    /// `readmitExcludedPeers()`; in memory only. A port that cannot tell peers apart does nothing (the default below).
+    /// Must not call back into the driver synchronously.
+    func excludeLastPeer()
+    /// Central: forget every peer `excludeLastPeer()` passed over (the rejection back-off was reset). A scan that is only
+    /// looking starts again, so that it reports them again (iOS reports a peripheral once per scan). Must not call back
+    /// into the driver synchronously.
+    func readmitExcludedPeers()
     /// Delete stored pairing material (Revoke).
     func eraseTrust()
 }
 
 public extension LinkPort {
     func openConnection(startDelayMs: Int64) { openConnection() }
+    func excludeLastPeer() {}
+    func readmitExcludedPeers() {}
 }
 
 /// The outcome of the AUTHENTICATE phase. `seal` and `open` protect one record each way; `open`
@@ -228,13 +240,13 @@ public final class LinkDriver {
     public var currentSessionID: [UInt8]? { session?.sessionID }
 
     /// Central: rejected handshakes in a row (LINK.md 5.1 "Pending work", rejection back-off), 0 without a back-off. For
-    /// the app's screen and log, which otherwise show a delayed connect as CONNECTING and the hold as DISCONNECTED. Read
-    /// on the driver's context, e.g. in `linkStatus`.
+    /// the app's screen and log, which otherwise show a delayed connect as CONNECTING. Read on the driver's context,
+    /// e.g. in `linkStatus`.
     public var rejectedHandshakesInARow: Int { rejectionsInARow }
 
-    /// Central: the hold after `LinkPolicy.rejectionHoldAfterInARow` rejected handshakes in a row: `start()` is refused
-    /// and nothing is pending until `resetRejectionBackoff`, Stop or revoke. Read on the driver's context.
-    public var holdingAfterRejections: Bool { heldAfterRejections }
+    /// Central: the peers the port passes over since the back-off began (`LinkPort.excludeLastPeer`, one per rejection
+    /// from the `LinkPolicy.rejectionExcludeAfterInARow`-th on), 0 without. Read on the driver's context.
+    public var peersExcludedAfterRejections: Int { peersExcluded }
 
     private let outboundDirection: SCv1_Direction
     private let roleNumber: Int
@@ -313,8 +325,8 @@ public final class LinkDriver {
     private var rejectionsInARow = 0
     /// When the current rejection back-off ends (clock time): no connect of this side starts before then.
     private var rejectionBackoffEndsMs: Int64 = 0
-    /// `LinkPolicy.rejectionHoldAfterInARow` failures in a row: `start()` is refused and nothing is pending.
-    private var heldAfterRejections = false
+    /// Peers the port was asked to pass over (`LinkPort.excludeLastPeer`) since the back-off began.
+    private var peersExcluded = 0
 
     public init(localRole: SCv1_PeerRole, port: LinkPort, clock: LinkClock, authenticator: LinkAuthenticator,
                 appVersion: String, capabilities: @escaping () -> [SCv1_CapabilityReport] = { [] },
@@ -346,16 +358,7 @@ public final class LinkDriver {
 
     // MARK: Inputs from the app
 
-    /// Start looking for the peer. Refused while the central holds after `LinkPolicy.rejectionHoldAfterInARow` rejected
-    /// handshakes in a row (`resetRejectionBackoff`, Stop or revoke ends the hold).
-    public func start() {
-        post {
-            if self.heldAfterRejections && self.machine.state == .disconnected {
-                return self.diag("start refused: holding after \(self.rejectionsInARow) rejected handshakes in a row (the app to the front, Stop/Start or a new pairing starts again)")
-            }
-            self.feed(.startDiscovery, nil)
-        }
-    }
+    public func start() { post { self.feed(.startDiscovery, nil) } }
 
     /// User disconnect. The Close(USER_DISCONNECT) record is best effort: the connection is dropped right after.
     public func stop() {
@@ -408,15 +411,11 @@ public final class LinkDriver {
     }
 
     /// Central: forget the rejection back-off (LINK.md 5.1 "Pending work"): the app came to the front, or a new pairing
-    /// was scanned (`why` is logged). After a hold the search starts again. A connect already pending with the
+    /// was scanned (`why` is logged). The peers the port passed over are readmitted. A connect already pending with the
     /// back-off's start delay keeps it until it is re-issued: the app calls `refreshPendingConnect()` next. Stop, revoke
     /// and an authenticated READY reset the back-off too. Nothing happens without one.
     public func resetRejectionBackoff(_ why: String) {
-        post {
-            let held = self.heldAfterRejections
-            self.clearRejections(why)
-            if held && self.machine.state == .disconnected { self.feed(.startDiscovery, nil) }
-        }
+        post { self.clearRejections(why) }
     }
 
     /// Send an application envelope body once READY (or DEGRADED). `fill` sets the body; the
@@ -677,19 +676,21 @@ public final class LinkDriver {
     /// discovery at once (the stored pairing's session never gives up), so without a pace a gateway that rejects every
     /// handshake is retried about every 2 s (EV-B04-BG-2 B12: 45 times in 78 s against an LT1 echo test). Until the
     /// back-off ends the next connect gets a start delay (`openConnection`), timed by the Bluetooth stack, never by a timer
-    /// of this process: the scan and then the pending connect are what is pending. At
-    /// `LinkPolicy.rejectionHoldAfterInARow` failures in a row the central holds instead, with nothing pending: the one
-    /// bound that does not depend on the stack honouring the start delay.
+    /// of this process: the scan and then the pending connect are what is pending. From
+    /// `LinkPolicy.rejectionExcludeAfterInARow` failures in a row on, the port also passes over the peer that just
+    /// failed (`LinkPort.excludeLastPeer`) while its scan goes on for any other: the bound that does not depend on the
+    /// stack honouring the start delay, and one that no stray responder can turn against the paired gateway (review
+    /// round 6: the whole-central hold it replaces outlasted any peer that caused it, with nothing pending).
     private func noteSetupRejected() {
         rejectionsInARow += 1
-        if rejectionsInARow >= LinkPolicy.rejectionHoldAfterInARow {
-            heldAfterRejections = true
-            rejectionBackoffEndsMs = 0
-            return diag("handshake rejected \(rejectionsInARow) times in a row: holding, no further attempt until the app comes to the front, Stop/Start or a new pairing")
-        }
         let delay = RejectionBackoff.delayMs(rejections: rejectionsInARow)
         rejectionBackoffEndsMs = clock.nowMs() + delay
-        diag("handshake rejected \(rejectionsInARow) times in a row: next attempt in \(delay) ms")
+        guard rejectionsInARow >= LinkPolicy.rejectionExcludeAfterInARow else {
+            return diag("handshake rejected \(rejectionsInARow) times in a row: next attempt in \(delay) ms")
+        }
+        peersExcluded += 1
+        port.excludeLastPeer()
+        diag("handshake rejected \(rejectionsInARow) times in a row: that peer is passed over until the app comes to the front, Stop/Start or a new pairing; the scan goes on, next attempt in \(delay) ms")
     }
 
     /// A definitive session-setup failure: the handshake rejected (Failed(AUTHENTICATE)) or NV1 rejected (Failed(NEGOTIATE)).
@@ -706,11 +707,12 @@ public final class LinkDriver {
     }
 
     private func clearRejections(_ why: String) {
-        guard rejectionsInARow > 0 || heldAfterRejections else { return }
+        guard rejectionsInARow > 0 else { return }
         diag("rejection back-off reset (\(why)) after \(rejectionsInARow) rejected handshake(s) in a row")
+        if peersExcluded > 0 { port.readmitExcludedPeers() }
         rejectionsInARow = 0
         rejectionBackoffEndsMs = 0
-        heldAfterRejections = false
+        peersExcluded = 0
     }
 
     /// CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing.

@@ -30,13 +30,18 @@ public enum CentralLinkRules {
         case replacePendingConnect
         /// The peripheral already held or being connected to: nothing changes.
         case keep
-        /// The link is up: the scan was stopped there, a late result changes nothing.
+        /// The link is up: the scan was stopped there, a late result changes nothing. Also any result for a peripheral
+        /// the port passes over after rejected session setups (`LinkPort.excludeLastPeer`): the scan goes on for others.
         case ignore
     }
 
     /// What a scan result does at `stage`; `samePeripheral` tells whether it is the peripheral held or being connected
-    /// to, `connectAsked` whether the driver has asked this transport to connect.
-    public static func scanResult(at stage: Stage, samePeripheral: Bool, connectAsked: Bool) -> ScanResult {
+    /// to, `connectAsked` whether the driver has asked this transport to connect, `excluded` whether the port passes
+    /// that peripheral over (LINK.md 5.1 "Pending work", rejection back-off): it is never held, connected to or used to
+    /// replace a held peripheral or a pending connect.
+    public static func scanResult(at stage: Stage, samePeripheral: Bool, connectAsked: Bool,
+                                  excluded: Bool = false) -> ScanResult {
+        if excluded { return .ignore }
         switch stage {
         case .looking: return connectAsked ? .connect : .holdForConnect
         case .found: return samePeripheral ? .keep : .replaceHeld

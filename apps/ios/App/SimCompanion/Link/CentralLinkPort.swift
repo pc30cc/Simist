@@ -36,6 +36,11 @@ final class MainQueueLinkClock: LinkClock {
 /// `closeConnection` ends all of it. Each connect it issues once the driver asked is reported (`connectStarted`), so
 /// that the driver re-issues a pending connect only one discovery window after it really started.
 ///
+/// Rejected session setups (LINK.md 5.1 "Pending work", rejection back-off): when the driver asks (`excludeLastPeer`),
+/// the peripheral of the last connection that became ready is passed over by every later transport of this port: its
+/// scan reports change nothing (`CentralLinkRules.scanResult`, `excluded`), while the scan goes on for any other.
+/// Identifiers are kept in memory for this session only and never logged; `readmitExcludedPeers` forgets them.
+///
 /// Main queue only, like `BLECentralTransport`.
 final class CentralLinkPort: LinkPort {
     weak var driver: LinkDriver?
@@ -46,6 +51,10 @@ final class CentralLinkPort: LinkPort {
     private var current: BLECentralTransport?
     private var connected = false
     private let central: SharedCentral
+    /// Peripherals passed over after rejected session setups (`excludeLastPeer`), by CoreBluetooth identifier.
+    private var excluded: Set<UUID> = []
+    /// The peripheral of the last connection that became ready: the one a rejected session setup is about.
+    private var lastLinked: UUID?
 
     init(central: SharedCentral) { self.central = central }
 
@@ -67,6 +76,7 @@ final class CentralLinkPort: LinkPort {
             guard let self, let t, self.current === t else { return }
             self.l2cap?.opened(channel, error)
         }
+        t.isExcluded = { [weak self] id in self?.excluded.contains(id) ?? false }
         current = t
         t.start()
     }
@@ -103,6 +113,26 @@ final class CentralLinkPort: LinkPort {
         later { t.close() }
     }
 
+    /// The driver: the last connection's session setup was rejected again (rejection back-off). Called right after
+    /// `closeConnection()`, so the peripheral is the one `lastLinked` recorded when that connection became ready.
+    func excludeLastPeer() {
+        guard let id = lastLinked else {
+            onLine?("BLE no peripheral to pass over")
+            return
+        }
+        excluded.insert(id)
+        onLine?("BLE peripheral passed over after rejected handshakes (\(excluded.count) passed over); the scan goes on")
+    }
+
+    /// The driver reset the rejection back-off: every peripheral passed over may be connected to again. A transport
+    /// that only scans starts a new scan, so that one its scan already reported is reported again.
+    func readmitExcludedPeers() {
+        guard !excluded.isEmpty else { return }
+        onLine?("BLE \(excluded.count) peripheral(s) passed over are looked for again")
+        excluded.removeAll()
+        current?.rescan()
+    }
+
     func eraseTrust() {
         onLine?("revoke: no pairing material is stored by this development session")
     }
@@ -136,6 +166,7 @@ final class CentralLinkPort: LinkPort {
             driver?.linkUp() // didConnect: from here the driver bounds service discovery and subscribing
         case .ready:
             connected = true
+            lastLinked = t.peripheralIdentifier
             l2cap?.transport = t
             driver?.connected(t)
         case .disconnected, .failed:

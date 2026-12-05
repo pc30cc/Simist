@@ -95,6 +95,12 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private var connectStartsAtMs: Int64 = 0
     /// The start delay the last connect was issued with (0: at once), for the port's `connectStarted` report.
     private(set) var connectStartDelayMs: Int64 = 0
+    /// Peripherals the port passes over after rejected session setups (`CentralLinkPort.excludeLastPeer`): their scan
+    /// reports change nothing (`CentralLinkRules.scanResult`, `excluded`). None for the LT1 link test.
+    var isExcluded: (UUID) -> Bool = { _ in false }
+
+    /// The peripheral held, being connected to or linked; for the port's `excludeLastPeer`, never logged.
+    var peripheralIdentifier: UUID? { peripheral?.identifier }
 
     init(central: SharedCentral, connectAsked: Bool = true) {
         shared = central
@@ -261,6 +267,13 @@ final class BLECentralTransport: NSObject, UnitTransport {
         }
     }
 
+    /// The port readmitted the peripherals it passed over: a new scan while this transport only looks, so that one its
+    /// scan already reported (and passed over) is reported again (iOS reports a peripheral once per scan).
+    func rescan() {
+        guard wanted, closeFlush == nil, phase == .scanning, let central, central.state == .poweredOn else { return }
+        shared.startScan(for: self)
+    }
+
     /// `SharedCentral`: a restored connection was dropped and may be connected to again.
     func restoredPeripheralAvailable() {
         guard wanted, phase == .scanning, peripheral == nil, let p = shared.takeRestoredPeripheral() else { return }
@@ -312,7 +325,7 @@ extension BLECentralTransport {
         guard wanted, closeFlush == nil, let stage else { return }
         let rssi = "RSSI \(RSSI.intValue) dBm"
         switch CentralLinkRules.scanResult(at: stage, samePeripheral: peripheral === self.peripheral,
-                                           connectAsked: connectAsked) {
+                                           connectAsked: connectAsked, excluded: isExcluded(peripheral.identifier)) {
         case .connect:
             connect(peripheral, rssi)
         case .holdForConnect:

@@ -14,7 +14,7 @@
   implementing: a timer that runs more than `check_interval_ms` late counts as this process's suspension (probe
   deadlines, the DEGRADED grace, the discovery timeout and reconnect attempts wait again; handshake timeouts do not);
   on entering DEGRADED one more probe is sent; the stored pairing's iPhone session never stops looking for its
-  gateway (except the rejection hold of amendment (g)); a restored connected peripheral is reconnected by a pending connect next to the service-filtered scan.
+  gateway (after rejected handshakes it passes the peer that kept rejecting over, amendment (g), and keeps scanning); a restored connected peripheral is reconnected by a pending connect next to the service-filtered scan.
   AccessorySetupKit not done (TN3115 note 5).
 - **Evidence it starts from:** lifecycle run EV-B04-LIFE-1 (TEST_RESULTS #163): the iPhone app in the background or
   locked logged nothing, the gateway saw 16.7–18.9 s of silence, went DEGRADED, made six reconnect attempts and kept
@@ -242,25 +242,38 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   every 1.8 s, about 2 000 an hour; `ios-bg.txt` 20:39:21.85 to 20:40:40.20, `restarting discovery (round 47)`).
   Decision: the central counts definitive session-setup failures in a row (a rejected handshake, Failed(AUTHENTICATE),
   or an NV1 rejection, Failed(NEGOTIATE)); after the n-th no connect starts before `min(300 000, 2 000 * 2^(n-1))` ms
-  (constants.json `link.rejection_backoff`, no jitter), and at 12 in a row it holds. BLE failures and timeouts are
-  transient and neither count nor reset the count. Reset: an authenticated READY, Stop (and the app's Start, a new
-  driver), revoke, the app coming to the front, a new pairing (`resetRejectionBackoff`, called by the app before
-  `refreshPendingConnect`). What is pending during the back-off: the scan, then a connect issued at once with the
-  rest of the back-off as its start delay, timed by the Bluetooth stack as in (d); the back-off arms no timer, so
-  "never wait with nothing pending" (c) holds through it. The hold is the one deliberate exception: after 12
-  rejections in a row nothing is pending until a person acts (the app to the front, Stop/Start, a new pairing), the
-  only bound that does not depend on iOS honouring the start delay (UNKNOWN for a suspended app; if ignored, 12
-  rejections back to back, then the hold). Trade-off: with the delay honoured, at most 5 attempts in any minute and
-  12 in about 24 minutes instead of about 2 000 an hour; recovery at most one back-off (≤ 300 s) after the gateway
-  accepts again, or at once when the owner opens the app (for B12's timing about 40 s after the LK1 start instead of
-  1.6 s, an estimate); after the hold, recovery waits for a person, accepted because what is counted (corrected in
-  review round 5) is a responder that does not run LK1's handshake and answers message 1 (the LT1 echo test, a
-  malformed or hostile peer), an NV1 incompatibility, or a local missing key: 12 of them over about 24 minutes mean
-  what answers cannot run a session with this iPhone as it is, which a person must fix anyway. Retrying at the cap
-  for ever (at most 12 an hour) was rejected: it bounds nothing if iOS ignores the delay. **Not covered (open):** a
+  (constants.json `link.rejection_backoff`, no jitter), and from the 12th in a row on the port also passes over the
+  peer whose session setup just failed (`LinkPort.excludeLastPeer`; the iPhone ignores that CoreBluetooth
+  identifier's scan reports, in memory) while the scan goes on for any other. BLE failures and timeouts are transient
+  and neither count nor reset the count. Reset (which also readmits the peers passed over): an authenticated READY,
+  Stop (and the app's Start, a new driver), revoke, the app coming to the front, a new pairing
+  (`resetRejectionBackoff`, called by the app before `refreshPendingConnect`). What is pending during the back-off:
+  the scan, then a connect issued at once with the rest of the back-off as its start delay, timed by the Bluetooth
+  stack as in (d); the back-off arms no timer, so "never wait with nothing pending" (c) holds through it, with no
+  exception. Passing a peer over is the bound that does not depend on iOS honouring the start delay (UNKNOWN for a
+  suspended app; if ignored, 12 rejections back to back, then no further connect to that peer). **Review round 6
+  replaced the round-5 hold** (after 12 rejections in a row `start()` was refused and nothing was pending until a
+  person acted): the iPhone connects to any peripheral that advertises the public service UUID and only Noise tells
+  them apart, so a stray responder (the LT1 echo test of an unpaired gateway; a paired gateway refuses that test since
+  c8770c7 unless a debug build was launched with `sc_link_unauthenticated`, EV-B04-BG-2 F8; or any hostile peer,
+  THREAT_MODEL TB1) could force the hold, which outlasted it: the paired iPhone stayed DISCONNECTED with nothing pending,
+  also with its real gateway back in range, until the owner opened the app (host model, 24 h). Now that stray gets
+  no further connect and the paired gateway is connected at most one back-off (300 s) after its scan report (tests
+  `aStrayResponderNeverKeepsTheCentralFromItsGateway`). Trade-off: with the delay honoured, at most 5 attempts in any
+  minute and 12 in about 24 minutes, then none to that peer, instead of about 2 000 an hour; recovery at most one
+  back-off (≤ 300 s) after the gateway accepts again, or at once when the owner opens the app (for B12's timing about
+  40 s after the LK1 start instead of 1.6 s, an estimate). Accepted: a peer passed over is tried again only after a
+  reset or, perhaps, under a new identifier (whether iOS reports an unbonded gateway whose private address changed as
+  a new peripheral is UNKNOWN), so a paired gateway that itself rejected the 12th time (an NV1 skew fixed later, B12's
+  echo test followed by the LK1 session on the same gateway) waits for the owner to open the app; each such case
+  needs a person anyway, the iPhone keeps scanning for any other peripheral, and a stray cannot cause it for the
+  paired gateway. What is counted (corrected in review round 5): a responder that does not run LK1's handshake and
+  answers message 1 (the LT1 echo test, a malformed or hostile peer), an NV1 incompatibility, or a local missing key.
+  Retrying at the cap for ever with no exclusion (at most 12 an hour) was rejected: it bounds nothing if iOS ignores
+  the delay. **Not covered (open):** a
   gateway with other keys or another pairing (re-paired with another iPhone, reinstalled, another gateway with this
   app) fails the companion's KK message 1 (`e, es, ss`) itself and drops the connection; the companion sees a lost
-  link or an authenticate timeout, both transient, so nothing is counted and there is no hold (tests
+  link or an authenticate timeout, both transient, so nothing is counted and nothing is passed over (tests
   `aGatewayWithOtherKeysIsNoRejection`). It stays paced only by the reconnect back-off and the gateway's idle pause
   (about 225 connections and handshakes an hour in a review model), so that part of EV-B04-BG-2 F7 ("a gateway
   with another key or pairing") is open; bounding it needs its own design, not a wider rejection count (a BLE drop
@@ -316,4 +329,5 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   occurrence is repeated (one more B9 or B13), never counted as true or false.
 - **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KP1–KP20 / SP1–SP28
   (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway's GATT transport); the rejection
-  back-off (g): KP21–KP29 / SP29–SP37, host tests only, nothing of it ran on a phone.
+  back-off (g): KP21–KP32 / SP29–SP41 (review round 6: KP22/SP30, KP25/SP33, KP26/SP34, KP31/SP39 retargeted to
+  passing a peer over, KP32/SP40/SP41 added) and the report's PB38–PB42, host tests only, nothing of it ran on a phone.

@@ -132,10 +132,10 @@
       "jitter_ratio_percent": 25
     },
     "rejection_backoff": {
-      "$comment": "The central's pace after definitive session-setup failures (LINK.md section 5.1 'Pending work', ADR-0009 amendment F7, PROPOSED; EV-B04-BG-2: 45 rejected handshakes in 78 s against an LT1 echo test). A rejected handshake (Failed(AUTHENTICATE)) or an NV1 rejection (Failed(NEGOTIATE)) in a row delays the central's next connect by min(max_ms, base_ms * 2^(n-1)), no jitter, timed by the Bluetooth stack as a connect start delay, never by an app timer. At hold_after_in_a_row failures in a row the central holds: it starts nothing until the app comes to the front, Stop/Start or a new pairing. BLE failures and timeouts never count; an authenticated READY, Stop/Start, a new pairing and the app coming to the front reset the count.",
+      "$comment": "The central's pace after definitive session-setup failures (LINK.md section 5.1 'Pending work', ADR-0009 amendment F7, PROPOSED; EV-B04-BG-2: 45 rejected handshakes in 78 s against an LT1 echo test). A rejected handshake (Failed(AUTHENTICATE)) or an NV1 rejection (Failed(NEGOTIATE)) in a row delays the central's next connect by min(max_ms, base_ms * 2^(n-1)), no jitter, timed by the Bluetooth stack as a connect start delay, never by an app timer. From exclude_after_in_a_row failures in a row on, the peer whose session setup just failed is also passed over (its scan reports are ignored, in memory) while the scan goes on for any other: never a hold with nothing pending, and no stray responder can keep the central from its paired gateway (review round 6). BLE failures and timeouts never count; an authenticated READY, Stop/Start, a new pairing and the app coming to the front reset the count and readmit the peers passed over.",
       "base_ms": 2000,
       "max_ms": 300000,
-      "hold_after_in_a_row": 12
+      "exclude_after_in_a_row": 12
     }
   },
   "pairing": {
