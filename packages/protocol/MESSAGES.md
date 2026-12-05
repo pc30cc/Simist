@@ -258,14 +258,19 @@ minor (a 1.0 sender never sets the fields).
   increasing sequence per gateway and pairing (persisted). A gap (`event_seq != last + 1`) or a restart makes
   the companion sync from its cursor; duplicates (`event_seq <= last`) are dropped.
 - **Companion behaviour: a message whose event was lost** (iPhone; no wire change; host-tested only). A lost
-  `sms_event` is not re-sent; the message comes back with the next session's cursor sync, and the iPhone notifies it
-  then, once: a page message that is new to the iPhone (not held, not notified from its event), in the inbox, unread,
-  and above its *notice mark* (the highest gateway id its SMS cursor sync of this pairing has delivered; ids follow
-  insertion order, as the cursor does). The first full sync of a pairing (no mark: fresh pairing, reinstall, after
-  `CURSOR_INVALID`, which forgets the mark) never notifies and sets the mark at its last page. At most 3 notices per
-  sync, then one summary notice. The mark (gateway ids only) is kept in an app file excluded from backups, so a
-  relaunched app still notifies the gap; it is deleted on unpair and at a new pairing. The iPhone's cursors stay in
-  memory with its message store, so after a relaunch it syncs from an empty cursor.
+  `sms_event` is not re-sent; the message comes back with a later page, and the iPhone notifies it then, once: a page
+  message that is new to the iPhone (not held, not notified from its event: same id and timestamp), in the inbox,
+  unread, above its *notice mark* (the highest gateway id its SMS sync of this pairing has delivered; ids follow
+  insertion order) and not older than the mark's *time floor* (the iPhone's clock when the pairing's first full sync
+  began). The first full sync (no mark: fresh pairing, reinstall, after `CURSOR_INVALID`, which forgets the mark) never
+  notifies and sets the mark at its last page. The floor keeps history silent even when that sync ended early: today
+  the gateway applies `min_timestamp_ms` after its row limit and computes `has_more` from the filtered rows, so a
+  windowed first page can be empty with `has_more` false (a gateway defect, to be fixed on the gateway). Once per
+  authenticated session the iPhone also asks for the rows above the mark with an explicit fetch
+  (`fetch_ids` [mark + 1, 2^63 - 1], at most 10 pages), so a relaunched app (empty cursor) gets the gap first. The
+  messages recovered by one sync or fetch are posted at its end: the newest 3 each, one summary for the others. The
+  mark (ids and times, no content) is kept in an app file excluded from backups; it is deleted on unpair and at a new
+  pairing. The iPhone's cursors stay in memory with its message store.
 
 ### 5.4 SMS (spec §17)
 - `sms_send`: an explicitly selected SIM (`sim_ref`), a destination, the body, and whether a delivery report
