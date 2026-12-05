@@ -284,14 +284,16 @@ minor (a 1.0 sender never sets the fields).
   a page of it is all older than the floor, it searches for the floor's first row with one-row fetches (`page_size` 1,
   about 2·log2 of the rows above the mark, at most 64 per session, each one that finds history raising the stored
   mark) and pages from there; rows of its pages older than the floor (also of a page asked again or answered late) and
-  the one-row answers are not listed, and the answers to its requests in flight when a `CURSOR_INVALID` forgets the
-  mark are ignored. A `CURSOR_INVALID` does not renew a session's 10 pages and 64 one-row fetches. So a relaunched app
-  (empty cursor) gets the gap in its first session when it is within 10 pages of the mark (after the search, if the mark
-  was low); a larger gap goes on in later sessions. The messages recovered by one sync or fetch are posted at its end
-  (also when the fetch can ask nothing more in the session): the newest 3 each, one summary for the others. The mark
-  (ids and times, no content) is kept in an app file excluded from backups; it is deleted on unpair and at a new
-  pairing. The iPhone's cursors stay in memory with its message store.
-- **Companion behaviour: the 90-day window and older messages** (iPhone, WS-I §8.11–§8.13; no wire change, no
+  the one-row answers are not listed, except that its last page (no `has_more`: no row above it) lists its rows inside
+  the 90-day window (a new message dated below the floor by clock skew, silent, is listed when it comes); the answers
+  to its requests in flight when a `CURSOR_INVALID` forgets the mark are ignored. A `CURSOR_INVALID` does not renew a
+  session's 10 pages and 64 one-row fetches. So a relaunched app (empty cursor) gets the gap in its first session when
+  it is within 10 pages of the mark (after the search, if the mark was low); a larger gap goes on in later sessions.
+  The messages recovered by one sync or fetch are posted at its end (also when the fetch can ask nothing more in the
+  session): the newest 3 each, one summary for the others. The mark (ids and times, no content) is kept in an app file
+  excluded from backups; it is deleted on unpair and at a new pairing. The iPhone's cursors stay in memory with its
+  message store.
+- **Companion behaviour: the 90-day window and older messages** (iPhone, WS-I §8.11–§8.14; no wire change, no
   gateway change; host-tested only). The iPhone sends `min_timestamp_ms` (its clock − 90 days) with each SMS cursor
   request until a page of that sync has brought at least one row since its cursor was last empty (first sync, relaunch,
   `CURSOR_INVALID`); then 0. When no SMS is dated inside the window, each sync therefore costs one empty page and the
@@ -307,12 +309,13 @@ minor (a 1.0 sender never sets the fields).
   is an explicit fetch of one id range just below the oldest gateway id the iPhone holds (`fetch_ids` one range, no
   cursor, `min_timestamp_ms` 0, `page_size` at most 50), one page per tap; with no SMS held, the first range ends at the
   notice mark once the fetch above the mark has found nothing there; at the cursor sync's session cap a tap also lets
-  that sync go on; a range that comes back empty is followed in the same tap by one 8 times wider just below it, at most
-  5 times, the last down to id 1. The gateway reads a fetched range upwards from its first id, so a range wider than the
-  page brings its lowest rows with `has_more`; the iPhone asks the rest of that range first at the next tap (also after
-  `CURSOR_INVALID`), and does not list a late answer of an earlier range that came with `has_more`. These pages are
-  history: they never notify and never move the cursor, the notice mark or its floor; a row above the mark dated at or
-  after the floor is not listed from them (the sync above the mark lists it, and notifies it if it is a lost message).
+  that sync go on, and the tap is offered there whatever is older; a range that comes back empty is followed in the
+  same tap by one 8 times wider just below it, at most 5 times, the last down to id 1. The gateway reads a fetched
+  range upwards from its first id, so a range wider than the page brings its lowest rows with `has_more`; the iPhone
+  asks the rest of that range first at the next tap (also after `CURSOR_INVALID`), and does not list a late answer of
+  an earlier range that came with `has_more`. These pages are history: they never notify and never move the cursor,
+  the notice mark or its floor; a row above the mark dated at or after the floor is not listed from them (the sync
+  above the mark lists it, and notifies it if it is a lost message).
 
 ### 5.4 SMS (spec §17)
 - `sms_send`: an explicitly selected SIM (`sim_ref`), a destination, the body, and whether a delivery report
