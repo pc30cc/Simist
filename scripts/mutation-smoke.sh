@@ -57,6 +57,16 @@ privacy_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*UnpairCleanupTest*' --tests '*LaunchExtrasTest*' --tests '*LinkNotificationTextTest*' >/dev/null 2>&1 )
 }
+# The gateway link test's start gate (LinkTestController.startRefusal, EV-B04-BG-2 F8), its use in start(), the start
+# buttons, and every launch extra acting once per launch (not again at a recreation or a relaunch from Recents), also
+# `:app` (Robolectric for all but the first): BLOCKED without the Android SDK like app_suite.
+gate_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*LinkStartGateTest*' --tests '*LinkTestControllerStartTest*' --tests '*LinkTestButtonsTest*' \
+      --tests '*MainActivityLinkExtrasTest*' --tests '*MainActivityLaunchCommandsTest*' \
+      --tests '*MainActivityLaunchSettingsTest*' >/dev/null 2>&1 )
+}
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
 report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
@@ -503,6 +513,45 @@ MUTATIONS=(
   "PB13|scripts/mac/lk1-background-report.py|\"iphone_ready_after_it_s\": None if not ready else round(ready[0] - c[0], 1)|\"iphone_ready_after_it_s\": None if not ready else round(c[0] - ready[0], 1)|report_suite"
   # ... or the adapter-on -> advertising time is measured from the setup step instead of the reopen (F1).
   "PB14|scripts/mac/lk1-background-report.py|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - on, 1)|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - w0, 1)|report_suite"
+  # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
+  # tap again ...
+  "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"
+  # ... or because no state counts as paired ...
+  "KE2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|fun isPaired(state: PairingState?): Boolean = state == PairingState.PAIRED|fun isPaired(state: PairingState?): Boolean = false|gate_suite"
+  # ... a release build honours the opt-in extra (echo on a paired gateway, a session without keys) ...
+  "KE3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|val optIn = debug && allowUnauthenticated|val optIn = allowUnauthenticated|gate_suite"
+  # ... the opt-in no longer lets a paired debug gateway run the echo test ...
+  "KE4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED|if (paired) Refusal.ECHO_WHILE_PAIRED|gate_suite"
+  # ... a session without keys starts without the opt-in (the TEST_RESULTS #111 rule) ...
+  "KE5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.SESSION -> if (!keyring && !optIn) Refusal.SESSION_WITHOUT_KEYS else null|Mode.SESSION -> null|gate_suite"
+  # ... or the refusal line reads as an unauthenticated session to the device-run reports.
+  "KE6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|this phone is paired and the echo test has no authentication:|this phone is paired and the echo test is unauthenticated:|gate_suite"
+  # ... start() does not ask the gate about the stored pairing (a tap on a paired gateway starts the echo again) ...
+  "KE7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|mode, paired = isPaired(pairingStateForStart()), keyring|mode, paired = false, keyring|gate_suite"
+  # ... or takes every gateway for paired (an unpaired gateway's echo test refused) ...
+  "KE8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|mode, paired = isPaired(pairingStateForStart()), keyring|mode, paired = true, keyring|gate_suite"
+  # ... the screen offers the echo Start on a paired phone again ...
+  "KE9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt|Button(onClick = onStart, enabled = hasPermissions && echoOffered)|Button(onClick = onStart, enabled = hasPermissions)|gate_suite"
+  # ... or no longer says why it is off ...
+  "KE10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt|if (!echoOffered) {|if (false) {|gate_suite"
+  # ... an activity recreation sets the launch's opt-in again (verifier finding on F8) ...
+  "KE11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch) applyLinkExtras(controller, intent); if (controller != null && launch) applyLaunch(controller, intent)|gate_suite"
+  # ... or starts the launch's test again ...
+  "KE12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch && intent.getBooleanExtra(EXTRA_LINK_TEST, false) && controller.hasPermissions()) LinkTestService.start(this, modeOf(intent)); if (controller != null && launch) applyLaunch(controller, intent)|gate_suite"
+  # ... or applies the launch's noise fixture again (a restore after process death: fixture keys, a PB1 window) ...
+  "KE13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch) applyNoiseFixture(controller, intent); if (controller != null && launch) applyLaunch(controller, intent)|gate_suite"
+  # ... or presses the launch's Pair, Cancel or Unpair again (the owner's pairing unpaired outside the agreed steps) ...
+  "KE14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch) applyPairingExtras(controller, intent); if (controller != null && launch) applyLaunch(controller, intent)|gate_suite"
+  # ... or sends the launch's synthetic events again (an event the background run did not trigger) ...
+  "KE15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch) applySyntheticEvents(controller, intent); if (controller != null && launch) applyLaunch(controller, intent)|gate_suite"
+  # ... a relaunch from Recents (no saved state; the task's base intent again, which can be the last am start) counts as a launch ...
+  "KE16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0|savedInstanceState == null|gate_suite"
+  # ... an am start into the running activity no longer acts (the run scripts' gw helper) ...
+  "KE17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|linkTest?.let { applyLaunch(it, intent) }||gate_suite"
+  # ... the screenshot setting is not kept in the saved state (a recreation makes the QA run's QR secure again) ...
+  "KE18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|outState.putBoolean(STATE_SECURE_QR, secureQr)||gate_suite"
+  # ... or a recreation selects the launch's link test tab again over the one shown.
+  "KE19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch && opensLinkTab(intent)) 1|if (controller != null && opensLinkTab(intent)) 1|gate_suite"
   # Gateway privacy fixes (PRIVACY_DATA_MAP RG18, RG3, RG10, RG6, RG8). RG18, SMS received while no pairing existed
   # reach a new pairing as live events again: the router's boundary at a new epoch dropped ...
   "PG1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.smsEventsFromNow()||app_suite"
@@ -561,8 +610,8 @@ MUTATIONS=(
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite; do
-  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite; do
+  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite || $s == gate_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -582,7 +631,7 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite) && -z "$SDK" ]]; then
+  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite || $suite == gate_suite) && -z "$SDK" ]]; then
     git -C "$WT" checkout -q -- "$file"
     say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")

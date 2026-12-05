@@ -23,6 +23,7 @@ import com.example.simcompanion.protocol.LinkIndication
 import com.example.simcompanion.protocol.LinkState
 import com.example.simcompanion.protocol.NoiseKeyring
 import com.example.simcompanion.protocol.NoiseLinkAuthenticator
+import com.example.simcompanion.protocol.PairingState
 import com.example.simcompanion.protocol.ReportingNoiseKeyring
 import com.example.simcompanion.protocol.ProtocolVersion
 import com.example.simcompanion.protocol.RecordLink
@@ -88,6 +89,40 @@ class LinkTestController private constructor(private val context: Context) {
         fun discoveryInfo(): ByteArray =
             "{\"lt\":1,\"lf\":1,\"pv\":\"${ProtocolVersion.MAJOR}.${ProtocolVersion.MINOR}\",\"role\":\"gateway\",\"auth\":\"none\"}"
                 .toByteArray(Charsets.US_ASCII)
+
+        /**
+         * A companion is stored (the pairing is PAIRED; no other state holds one, a paired phone unpairs before it pairs
+         * again). The screen then offers no LT1 echo Start, and [start] refuses the echo test without the debug opt-in.
+         */
+        fun isPaired(state: PairingState?): Boolean = state == PairingState.PAIRED
+
+        /**
+         * The start gate, decided without Bluetooth: why [start] must not start [mode], or null when it may.
+         * [paired]: [isPaired]. [keyring]: the session would authenticate (pairing or debug fixture keys). [debug] and
+         * [allowUnauthenticated]: `BuildConfig.DEBUG` and the launch extra `sc_link_unauthenticated`; only both together
+         * are the opt-in. SESSION without a keyring needs the opt-in (TEST_RESULTS #111); with one it always
+         * authenticates, opt-in or not. ECHO (LT1, never authenticated) needs the opt-in once a pairing is stored, so
+         * that a tap cannot start it on a paired phone (EV-B04-BG-2 F8); an unpaired gateway runs it as before.
+         */
+        fun startRefusal(mode: Mode, paired: Boolean, keyring: Boolean, debug: Boolean, allowUnauthenticated: Boolean): Refusal? {
+            val optIn = debug && allowUnauthenticated
+            return when (mode) {
+                Mode.SESSION -> if (!keyring && !optIn) Refusal.SESSION_WITHOUT_KEYS else null
+                Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null
+            }
+        }
+    }
+
+    /**
+     * Why a start was refused: [line] is logged, [reason] is the screen's last error. Neither says "unauthenticated" or
+     * "not authenticated": the device-run reports count such lines as an unauthenticated session, and a refusal is not one.
+     */
+    enum class Refusal(private val head: String, val reason: String) {
+        SESSION_WITHOUT_KEYS("LK1 not started", "no pairing: tap \"Pair an iPhone\" (no session without authentication)"),
+        ECHO_WHILE_PAIRED("LT1 echo not started", "this phone is paired and the echo test has no authentication: use \"Start LK1 session\""),
+        ;
+
+        val line: String get() = "$head: $reason"
     }
 
     private val _state = MutableStateFlow(State())
@@ -107,6 +142,9 @@ class LinkTestController private constructor(private val context: Context) {
      * Debug builds only, from the launch extra `sc_link_unauthenticated` (lk1-reconnect-run.sh): lets SESSION mode run
      * the LK1 session without authentication when the gateway has neither a pairing nor fixture keys. Without it such a
      * gateway starts no session until a pairing is begun; a release build never runs a session without authentication.
+     * The same opt-in lets a paired gateway run the LT1 echo test, which never authenticates ([startRefusal]); the
+     * screen's buttons never set it, and every `sc_link_test` launch sets it again (a recreation of the activity does
+     * not: MainActivity).
      */
     @Volatile
     var allowUnauthenticated = false
@@ -135,6 +173,14 @@ class LinkTestController private constructor(private val context: Context) {
     private val _pairing = MutableStateFlow(if (GatewayPairing.hasStoredTrust(context)) newPairing() else null)
     val pairingState: StateFlow<GatewayPairing?> = _pairing.asStateFlow()
     val pairing: GatewayPairing? get() = _pairing.value
+
+    /**
+     * The stored pairing's Cancel and Unpair as the debug launch extras `sc_pairing_cancel` and `sc_pairing_unpair` press
+     * them (MainActivity, once per launch). Host tests replace them to count the presses, since they cannot make a
+     * Keystore-sealed pairing; nothing in the app sets them.
+     */
+    internal var cancelPairingForLaunch: () -> Unit = { pairing?.cancel() }
+    internal var unpairForLaunch: () -> Unit = { pairing?.unpair() }
 
     /**
      * CLOSE_SESSION ends the gateway's own session at once; asking the central to disconnect alone is not enough.
@@ -180,7 +226,16 @@ class LinkTestController private constructor(private val context: Context) {
         else -> Auth.NONE
     }
 
-    /** Starts [mode]; false when nothing was started (no permissions, or a session that could not authenticate). */
+    /**
+     * The pairing state [start] gates the echo test on ([isPaired]): the stored pairing's. Host tests replace it, since
+     * they cannot make a Keystore-sealed pairing; nothing in the app sets it.
+     */
+    internal var pairingStateForStart: () -> PairingState? = { pairing?.ui?.value?.state }
+
+    /**
+     * Starts [mode]; false when nothing was started (no permissions, a session that could not authenticate, or the echo
+     * test on a paired gateway without the debug opt-in: [startRefusal]).
+     */
     fun start(mode: Mode = Mode.ECHO): Boolean {
         if (thread != null) return true
         if (!hasPermissions()) {
@@ -189,10 +244,13 @@ class LinkTestController private constructor(private val context: Context) {
         }
         val fixture = if (mode == Mode.SESSION) noiseKeyring else null
         val keyring = if (mode == Mode.SESSION) fixture ?: pairing?.keyring else null
-        if (mode == Mode.SESSION && keyring == null && !(BuildConfig.DEBUG && allowUnauthenticated)) {
-            val reason = "no pairing: tap \"Pair an iPhone\" (no session without authentication)"
-            log("LK1 not started: $reason")
-            set { it.copy(mode = mode, auth = Auth.NONE, phase = Phase.IDLE, lastError = reason) }
+        val refusal = startRefusal(
+            mode, paired = isPaired(pairingStateForStart()), keyring = keyring != null,
+            debug = BuildConfig.DEBUG, allowUnauthenticated = allowUnauthenticated,
+        )
+        if (refusal != null) {
+            log(refusal.line)
+            set { it.copy(mode = mode, auth = Auth.NONE, phase = Phase.IDLE, lastError = refusal.reason) }
             return false
         }
         val t = HandlerThread("sc-gatt").also { it.start() }

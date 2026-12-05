@@ -195,7 +195,13 @@ launch argument asks for it (`sc_link_unauthenticated`, for the development link
 no session until a pairing is begun. A release build never runs a session without authentication: the
 condition is compiled in (`BuildConfig.DEBUG`, `#if DEBUG`), and no release build has been run on the
 phones yet. `lk1-auth-gate-run.sh` checks the debug rules on the phones (EV-B02-AUTHGATE-1, cases U1–U4);
-the iPhone without any stored record is not in it (removing its Keychain data needs an uninstall).
+the iPhone without any stored record is not in it (removing its Keychain data needs an uninstall). The gateway's
+LT1 echo test (LINK.md section 8) never authenticates: a paired gateway refuses it (`LT1 echo not started: …`)
+unless a debug build was launched with the same `sc_link_unauthenticated` opt-in, and its screen disables the echo
+Start while paired (EV-B04-BG-2 F8, a tap by mistake). The opt-in, like the gateway's pairing extras
+(`sc_pairing_open`, `sc_pairing_cancel`, `sc_pairing_unpair`), is applied once per launch, not again when the activity
+is recreated or relaunched from Recents with an old intent (a recreation does not unpair again). Host tests only,
+with the pairing state given rather than read from the sealed record; not yet run on the phones.
 
 Reading the record (DECISIONS D19 item 4, since 6c7285f): neither app keeps the private key in memory between
 handshakes. At start each reads the record once for its public parts and erases it; for each handshake the keyring

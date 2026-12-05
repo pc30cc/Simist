@@ -227,7 +227,13 @@ RC1–RC16, tooling RT1–RT8. "Suggested" is a proposal, not implemented.
     `sc_pairing_attempt`) and the `sc_link_test` auto-start only when `BuildConfig.DEBUG`; other builds remove the
     fixture extras unread. The paired session never used these extras. Every `scripts/mac` run that sends them
     expects debug builds, so none is affected. Tests: LaunchExtrasTest (debug as a parameter); mutation smoke
-    PG14–PG17. The `BuildConfig.DEBUG` argument in `MainActivity` is checked by reading only.
+    PG14–PG17. The `BuildConfig.DEBUG` argument in `MainActivity` is checked by reading only. After the merge with
+    main's echo start guard (c8770c7) the gates compose in this order: `MainActivity.applyLaunch` acts on a launch's
+    extras once per launch and asks `LaunchExtras` first, so a release build removes the fixture extras unread and
+    starts nothing from a launch; only a debug build's launch start reaches `LinkTestController.startRefusal`, which
+    refuses the LT1 echo on a paired gateway without the `sc_link_unauthenticated` opt-in, as it refuses a tap (the
+    screen greys that Start out while paired). The order is checked by reading only: the host tests run debug
+    variants (LaunchExtrasTest takes `debug` as a parameter; the echo guard's tests run with `BuildConfig.DEBUG` true).
 - **RG7 — No lock-screen redaction on the gateway's call and missed-call notifications.** They set no visibility and
   no public version, so numbers and contact names show on the lock screen unless the user's setting hides them.
   - Code: `GW/telephony/calls/CallNotifications.kt`.

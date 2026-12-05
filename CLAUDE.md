@@ -69,6 +69,16 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   `scripts/mac/lk1-g1-report.py LOG_DIR STAMP`. Needs builds with `replayLastRecordForTest` (after 6c7285f).
   `scripts/mac/lk1-auth-gate-run.sh` — no session without authentication unless a debug argument asks for it, and
   never on a phone with a pairing (cases U1–U4); check it with `scripts/mac/lk1-auth-gate-report.py LOG_DIR STAMP`.
+  The gateway's LT1 echo test (never authenticated) is refused on a paired gateway unless a debug build gets the same
+  opt-in (`--ez sc_link_unauthenticated true`); its screen then disables the echo Start (EV-B04-BG-2 F8; not in U1–U4,
+  not run on a phone). The opt-in lasts until the next `sc_link_test` launch or the end of the process. Every launch
+  extra of the gateway's MainActivity (the opt-in and the start, the noise fixture, `sc_pairing_open`/`_cancel`/
+  `_unpair`, `sc_synthetic_event`) acts once per launch (a fresh start or an `am start` into the running activity),
+  never again when the activity is recreated (configuration change, restore after process death) or relaunched from
+  Recents with an old intent; `sc_pairing_allow_screenshot` is a setting kept in the saved state. Host tests: the gate
+  (`LinkStartGateTest`), its use in `start()` (`LinkTestControllerStartTest`), the buttons (`LinkTestButtonsTest`), the
+  launch extras (`MainActivityLinkExtrasTest`, `MainActivityLaunchCommandsTest`, `MainActivityLaunchSettingsTest`); the
+  pairing state is given there, not read from the Keystore-sealed record.
   `scripts/mac/lk1-keystore-run.sh APK` — the gateway's stored record across a restart, a reinstall and a restore of an
   old copy (cases K1–K5; it uninstalls the app: not while a person uses the phones); check it with
   `scripts/mac/lk1-keystore-report.py LOG_DIR STAMP`.
@@ -85,7 +95,9 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   (self-healing). `scripts/mac/lt1-gateway-matrix.sh` — drive the gateway through background/screen-off/foreground
   during an iPhone soak; `scripts/mac/lt1-soak-report.py LOG_DIR STAMP` summarises a soak per scheduled and per
   sampled gateway state. Start the gateway link test from adb with
-  `am start --activity-single-top -n …/…MainActivity --ez sc_link_test true` (plain `am start` misses a running app).
+  `am start --activity-single-top -n …/…MainActivity --ez sc_link_test true` (plain `am start` misses a running app):
+  that is the LT1 echo test; a paired gateway refuses it (`LT1 echo not started: …`) unless a debug build also gets
+  `--ez sc_link_unauthenticated true`. Add `--es sc_link_mode session` for the LK1 session.
 - Protobuf bytes are never canonical: compare parsed values (SF1), never re-serialized bytes.
 
 ## Conventions

@@ -47,6 +47,8 @@ import kotlinx.coroutines.launch
  * paired iPhone only while an iPhone is paired (state PAIRED), else as waiting with no iPhone paired (before the first
  * pairing, during a pairing attempt, after Unpair, REPAIR_REQUIRED); debug fixture keys as a debug test; and only an
  * unauthenticated run (LT1 echo, the debug opt-in session) as not authenticated. It carries no content and no names.
+ * A paired gateway runs the LT1 echo only with a debug build's opt-in (LinkTestController.startRefusal); a start the
+ * controller refuses shows the notification of what was asked only until stopSelf (startForeground has to come first).
  */
 class LinkTestService : Service() {
     companion object {
@@ -116,8 +118,9 @@ class LinkTestService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        // Nothing started (a session that could not authenticate, see LinkTestController.start): no foreground service,
-        // unless a later start request (a pairing begun meanwhile) is already queued.
+        // Nothing started (a session that could not authenticate, or the echo test on a paired gateway without the debug
+        // opt-in; see LinkTestController.startRefusal): no foreground service, unless a later start request (a pairing
+        // begun meanwhile) is already queued.
         if (!controller.start(mode)) {
             stopSelf(startId)
             return START_NOT_STICKY
