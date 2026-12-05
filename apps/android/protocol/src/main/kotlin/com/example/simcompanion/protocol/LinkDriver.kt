@@ -683,8 +683,8 @@ class LinkDriver(
     /** [SessionRenewalPolicy]: true when this check closed the session for renewal. */
     private fun renewIfDue(now: Long): Boolean {
         val policy = sessionRenewal ?: return false
+        // Due by construction: the renewal timer is armed for maxSessionAgeMs at READY (mutation smoke K27).
         val age = now - readyAtMs
-        if (age < policy.maxSessionAgeMs) return false
         if (!policy.renewNow()) {
             if (!renewalDeferredLogged) diag("session renewal due (age $age ms) but deferred: the link is in use")
             renewalDeferredLogged = true

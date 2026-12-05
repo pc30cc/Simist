@@ -132,9 +132,9 @@ MUTATIONS=(
   # would be cut) ...
   "K26|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        if (!policy.renewNow()) {|        if (false) {|kotlin_suite"
   "S29|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        guard policy.renewNow() else {|        guard true else {|swift_suite"
-  # ... or before it reaches its maximum age.
-  "K27|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        if (age < policy.maxSessionAgeMs) return false||kotlin_suite"
-  "S30|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        guard age >= policy.maxSessionAgeMs else { return false }||swift_suite"
+  # ... or before it reaches its maximum age (WS-B: the renewal timer armed at READY is the only age check).
+  "K27|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|sessionRenewal?.let { armRenewal(it.maxSessionAgeMs) }|sessionRenewal?.let { armRenewal(0L) }|kotlin_suite"
+  "S30|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if let policy = sessionRenewal { armRenewal(afterMs: policy.maxSessionAgeMs) }|if sessionRenewal != nil { armRenewal(afterMs: 0) }|swift_suite"
   # LS1 stream framing (FRAMING.md section 5): the limit never switches after the channel handshake ...
   "K28|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/StreamFraming.kt|        switched = true|        switched = false|kotlin_suite"
   "S31|apps/ios/Sources/SimCompanionProtocol/StreamFraming.swift|public func handshakeFinished() { switched = true }|public func handshakeFinished() { switched = false }|swift_suite"

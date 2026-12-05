@@ -85,8 +85,16 @@ silent audio. The `audio` mode is therefore used only for its documented purpose
   success, iOS xcframework + Swift tests on macOS + simulator build success** — the iPhone App code of this branch
   compiles. (Run 47501866650 for 8ea5db7: host tests failed on a Maven Central download of
   `kotlinx-serialization-json` pom, not on code; the run was then cancelled by the next push.)
-- Mutation smoke from a clean clone: baseline pass on kotlin, swift, vector, app and media suites; result in the
-  coordinator summary (the run takes over an hour).
+- Mutation smoke from a clean clone of 76c24ad (`ANDROID_HOME` set, so the app/media entries ran): baseline pass on
+  kotlin, swift, vector, app and media suites; 131 mutations caught, **all 15 new WS-B entries (KB1–KB7, SB1–SB7, PB1)
+  caught**; `main working tree unchanged: true`; exit 1 because **K27/S30 were no longer caught**. Cause: the renewal
+  check now runs on its own timer armed for `max_session_age_ms`, so the age guard inside `renewIfDue` had become a
+  second, redundant check (removing it changed nothing). Fix: the guard is removed (the timer is the one age check) and
+  K27/S30 now mutate the timer's arming delay to 0. Checked by hand in a copy of the tree: Kotlin `:protocol:test
+  --tests '*LinkDriverTest*'` exit 1 with K27 applied; Swift `anIdleSessionIsRenewedAfterItsMaximumAgeWithANewHandshake`
+  fails with S30 applied (29 handshakes instead of 1). The unmutated suites pass (`test-protocol.sh` exit 0, Swift 339
+  tests, differential 4041/0); every mutation target is found exactly once. A full mutation-smoke re-run after this fix
+  was not done (it takes over an hour).
 
 ## 4. Not run / not verified, and why
 

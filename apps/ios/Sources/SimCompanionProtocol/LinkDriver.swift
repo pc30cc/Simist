@@ -714,8 +714,8 @@ public final class LinkDriver {
     /// `SessionRenewalPolicy`: true when this check closed the session for renewal.
     private func renewIfDue(_ now: Int64) -> Bool {
         guard let policy = sessionRenewal else { return false }
+        // Due by construction: the renewal timer is armed for maxSessionAgeMs at READY (mutation smoke S30).
         let age = now - readyAtMs
-        guard age >= policy.maxSessionAgeMs else { return false }
         guard policy.renewNow() else {
             if !renewalDeferredLogged { diag("session renewal due (age \(age) ms) but deferred: the link is in use") }
             renewalDeferredLogged = true
