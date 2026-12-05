@@ -49,6 +49,14 @@ reader_suite() {
       --tests '*SmsProviderTest*' --tests '*CallLogReaderTest*' --tests '*ProviderSelectionTest*' \
       --tests '*AndroidGatewayDataTest*' >/dev/null 2>&1 )
 }
+# The gateway's privacy fixes outside the router and readers (PRIVACY_DATA_MAP RG3, RG6, RG8, RG18; Robolectric): Unpair
+# cleanup, the debug-only launch extras, the foreground notification's text. Also `:app`: BLOCKED without the Android SDK
+# like app_suite.
+privacy_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*UnpairCleanupTest*' --tests '*LaunchExtrasTest*' --tests '*LinkNotificationTextTest*' >/dev/null 2>&1 )
+}
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
 report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
@@ -495,12 +503,51 @@ MUTATIONS=(
   "PB13|scripts/mac/lk1-background-report.py|\"iphone_ready_after_it_s\": None if not ready else round(ready[0] - c[0], 1)|\"iphone_ready_after_it_s\": None if not ready else round(c[0] - ready[0], 1)|report_suite"
   # ... or the adapter-on -> advertising time is measured from the setup step instead of the reopen (F1).
   "PB14|scripts/mac/lk1-background-report.py|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - on, 1)|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - w0, 1)|report_suite"
+  # Gateway privacy fixes (PRIVACY_DATA_MAP RG18, RG3, RG10, RG6, RG8). RG18, SMS received while no pairing existed
+  # reach a new pairing as live events again: the router's boundary at a new epoch dropped ...
+  "PG1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (epoch != before) data.smsEventsFromNow()||app_suite"
+  # ... or run at every session, so rows missed within one pairing are no longer reported at the next session ...
+  "PG2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (epoch != before) data.smsEventsFromNow()|data.smsEventsFromNow()|app_suite"
+  # ... a row a poll read for an earlier subscription (posted late) is sent in a later session ...
+  "PG3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|post { if (s == subscription) onNewSms(message) }|post { onNewSms(message) }|app_suite"
+  # ... the observer's boundary leaves the cursor where it was ...
+  "PG4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|cursor = newest ?: UNKNOWN||reader_suite"
+  # ... or keeps the old cursor when the provider cannot be read at the boundary (not fail safe) ...
+  "PG5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|cursor = newest ?: UNKNOWN|if (newest != null) cursor = newest|reader_suite"
+  # ... a first start on an unreadable provider takes it for an empty one (the history reported once it is readable) ...
+  "PG6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|synchronized(this) { if (cursor < 0) reader.newestId()?.let { cursor = it } }|synchronized(this) { if (cursor < 0) cursor = reader.newestId() ?: 0 }|reader_suite"
+  # ... so does a poll with an unknown cursor ...
+  "PG7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|log.event(TelEvent.SMS_CURSOR, LogField.flag(\"unknown\", true))|log.event(TelEvent.SMS_CURSOR, LogField.flag(\"unknown\", true)); cursor = 0|reader_suite"
+  # ... or Unpair does not move the cursor.
+  "PG8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|runCatching { app.telephonyGraph().smsObserver.rebase() }|runCatching { }|privacy_suite"
+  # RG3, pairing-linked data outlives Unpair: revoke keeps the SIM references and event sequences ...
+  "PG9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|val removed = forgetEpochData(keep = null)|val removed = 0|app_suite"
+  # ... or the epoch with the former iPhone key's hash ...
+  "PG10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|if (had) store.remove(KEY)||app_suite"
+  # ... a new epoch keeps what earlier epochs left ...
+  "PG11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|val removed = forgetEpochData(keep = id)|val removed = 0|app_suite"
+  # ... or Unpair does not revoke.
+  "PG12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|runCatching { AuthorizationEpochs(store(app), { bytes(16) }, AndroidCommandLog()).revoke() }|runCatching { }|privacy_suite"
+  # RG10, a sent, outbox, draft, failed or queued row goes out as sms_event RECEIVED.
+  "PG13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (m.box != SmsBox.INBOX) return||app_suite"
+  # RG6, outside debug builds a launch starts the link test ...
+  "PG14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/LaunchExtras.kt|if (debug && intent.getBooleanExtra(MainActivity.EXTRA_LINK_TEST, false))|if (intent.getBooleanExtra(MainActivity.EXTRA_LINK_TEST, false))|privacy_suite"
+  # ... opens the link-test tab ...
+  "PG15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/LaunchExtras.kt|fun opensLinkTest(debug: Boolean, intent: Intent): Boolean = debug && (|fun opensLinkTest(debug: Boolean, intent: Intent): Boolean = (|privacy_suite"
+  # ... reads the fixture keys ...
+  "PG16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/LaunchExtras.kt|if (!debug) {|if (false) {|privacy_suite"
+  # ... or leaves them in the intent unread.
+  "PG17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/NoiseFixture.kt|fun discard(intent: Intent) = EXTRAS.forEach(intent::removeExtra)|fun discard(intent: Intent) = Unit|privacy_suite"
+  # RG8, the paired session's notification says "not authenticated" again (mapping, English text, Persian text).
+  "PG18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt|mode == Mode.SESSION && auth == Auth.NOISE_PAIRED_KEYS -> R.string.link_notification_text_paired|mode == Mode.SESSION && auth == Auth.NOISE_PAIRED_KEYS -> R.string.link_test_notification_text|privacy_suite"
+  "PG19|apps/android/app/src/main/res/values/strings.xml|Authenticated, encrypted Bluetooth link for the paired iPhone.|Development Bluetooth test, not authenticated.|privacy_suite"
+  "PG20|apps/android/app/src/main/res/values-fa/strings.xml|پیوند بلوتوث احراز هویت‌شده و رمزنگاری‌شده برای آیفون جفت‌شده.|آزمون توسعهٔ بلوتوث، بدون احراز هویت.|privacy_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite; do
-  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite; do
+  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -520,7 +567,7 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite) && -z "$SDK" ]]; then
+  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite) && -z "$SDK" ]]; then
     git -C "$WT" checkout -q -- "$file"
     say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")
