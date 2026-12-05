@@ -42,14 +42,31 @@ PROBE="count=20,sizes=16:1024:8192:65000"
 ts() { python3 -c 'import datetime; print(datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3])'; }
 act() { print -r -- "$(ts) $1" >> $LOG; }
 
-gw_restart() { # gw_restart LABEL EXTRAS...: force-stop, then start the gateway's LK1 session with EXTRAS
-  local label=$1; shift
+gw_stop() { # gw_stop LABEL: force-stop the gateway (its link service with it)
   $ADB shell am force-stop $PKG
-  act "$label gateway force-stop"
-  sleep 3
+  act "$1 gateway force-stop"
+}
+gw_start() { # gw_start LABEL EXTRAS...: start the gateway's LK1 session with EXTRAS
+  local label=$1; shift
   $ADB shell am start --activity-single-top -n $ACT --ez sc_link_test true --es sc_link_mode session "$@" \
     > /dev/null 2>&1
   act "$label gateway started${*:+ ($*)} rc=$?"
+}
+# Each case: gateway stopped, iPhone relaunched with the case's arguments while no gateway serves the link, then the
+# gateway started. So each case has exactly one authenticated session, between the case's own two processes. (Run
+# 20261205-094839 restarted the gateway first: the iPhone's previous process reconnected to it within 3 s, the probe
+# started on that session, and the iPhone's relaunch 4 s later dropped it: every offer failed with "no control session".)
+case_start() { # case_start LABEL IOS_ARGS -- GATEWAY_EXTRAS
+  local label=$1; shift
+  local -a iargs gextras
+  while (( $# )) && [[ $1 != -- ]]; do iargs+=("$1"); shift; done
+  (( $# )) && shift
+  gextras=("$@")
+  gw_stop $label
+  sleep 3
+  ios $label "${iargs[@]}"
+  sleep 5
+  gw_start $label "${gextras[@]}"
 }
 ios() { # ios LABEL ARGS...: relaunch the iPhone app in session mode with debug arguments
   local label=$1; shift
@@ -76,29 +93,21 @@ act "L2CAP device run begins (capture $STAMP)"
 screen
 
 act "L0 start"
-gw_restart L0
-sleep 4
-ios L0
+case_start L0 --
 sleep 40
 
 act "L1 start"
-gw_restart L1 --es sc_l2cap_probe "$PROBE,stale=1"
-sleep 4
-ios L1 -sc_l2cap_probe_echo YES -sc_l2cap_probe_stale YES
+case_start L1 -sc_l2cap_probe_echo YES -sc_l2cap_probe_stale YES -- --es sc_l2cap_probe "$PROBE,stale=1"
 if wait_for $ANDLOG "L2CAP probe finished" 240; then act "L1 probe finished"; else act "L1 probe did not finish within 240 s"; fi
 sleep 20 # Pings keep flowing on the same control session after the channels
 
 act "L2 start"
-gw_restart L2 --es sc_l2cap_probe "count=3,sizes=1024,stale=0"
-sleep 4
-ios L2
+case_start L2 -- --es sc_l2cap_probe "count=3,sizes=1024,stale=0"
 if wait_for $ANDLOG "L2CAP probe finished" 90; then act "L2 probe finished"; else act "L2 probe did not finish within 90 s"; fi
 sleep 15
 
 act "L3 start"
-gw_restart L3
-sleep 4
-ios L3
+case_start L3 --
 sleep 30
 screen
 
