@@ -19,8 +19,9 @@
 #     must have started from BootReceiver before the first trigger (the report checks the order);
 #   - B0 (iPhone app on screen) is the baseline: its delays estimate the cross-device clock skew for the report;
 #   - B4, B11, B12 are the gateway's own Bluetooth off/on (device run 20261205-125741 finding F1): with the iPhone
-#     connected, with no iPhone connected, and with the gateway app stopped while its Bluetooth is off (B11 and B12 use
-#     one 60 s silence, whatever --silences says);
+#     connected, with no iPhone connected, and with the gateway app stopped while its Bluetooth is off (B4, B11 and B12
+#     use one 60 s silence, whatever --silences says; B4 and B11 keep the gateway's Bluetooth off through it, from the
+#     SETUP step to the RESTORE step, so they differ only by whether a central was connected at off);
 #   - B9 and B13 restart the iPhone with a timed first unlock: the owner presses Enter when the lock screen shows after
 #     the boot, the script counts 120 s, then asks for the one first unlock (finding F5); B13 has the gateway out of
 #     range across the restart and brought back after the first unlock;
@@ -66,14 +67,14 @@ SETUP=(
   B1 "On the iPhone: open the app, wait for READY, then swipe up to the home screen (screen stays on)."
   B2 "On the iPhone: open the app, wait for READY, then press the side button to lock it. Leave it locked."
   B3 "Carry the gateway phone out of range (about 30 m or behind walls; unplug its USB cable if needed) and stay there. Leave the iPhone locked in place. Do not touch the gateway's Bluetooth."
-  B4 "On the iPhone: open the app, wait for READY, then lock it with the side button and leave it locked. Then turn the GATEWAY's Bluetooth off in its quick settings and leave it off. Leave both phones where they are."
+  B4 "On the iPhone: open the app, wait for READY, then lock it with the side button and leave it locked. Then turn the GATEWAY's Bluetooth off in its quick settings and leave it off (until the RESTORE step). Leave both phones where they are."
   B5 "On the iPhone: open the app, wait for READY, go to the home screen, then turn Bluetooth off in Settings > Bluetooth. Lock the iPhone."
   B6 "On the iPhone: open the app, wait for READY, go to the home screen, then turn Bluetooth off with the Control Center button. Lock the iPhone."
   B7 "On the iPhone: open the app, wait for READY, open Commands (development screen), tap 'End the process (debug: …)'. Lock the iPhone. Do not open the app again."
   B8 "On the iPhone: open the app, wait for READY, then force quit it (app switcher, swipe it up). Lock the iPhone."
   B9 "Restart the iPhone (side + volume, slide to power off, then on). Do NOT unlock it yet and do not open the app. Press Enter as soon as the iPhone shows its lock screen after the boot; the script then counts ${UNLOCK_AFTER} s and asks you for the first unlock."
   B10 "Nothing on the iPhone (leave it locked, app in the background). Do NOT open the gateway app at any point in this state. The script reboots the GATEWAY over adb after you press Enter (only the gateway)."
-  B11 "On the iPhone: open the app on the session tab, wait for READY, then tap Stop on that tab (next to Start; do NOT tap Unpair in the Pairing section below them: it unpairs at once). The iPhone's session ends: nothing on the iPhone connects or scans; its Bluetooth stays on. Keep the app on screen (if Auto-Lock locks the iPhone later, leave it). Wait about 15 s. Then turn the GATEWAY's Bluetooth off in its quick settings, wait about 10 s, and turn it on again. Do not tap Start on the iPhone yet."
+  B11 "On the iPhone: open the app on the session tab, wait for READY, then tap Stop on that tab (next to Start; do NOT tap Unpair in the Pairing section below them: it unpairs at once). The iPhone's session ends: nothing on the iPhone connects or scans; its Bluetooth stays on. Keep the app on screen (if Auto-Lock locks the iPhone later, leave it). Wait about 15 s. Then turn the GATEWAY's Bluetooth off in its quick settings and leave it off (until the RESTORE step, as in B4). Do not tap Start on the iPhone yet."
   B12 "On the iPhone: open the app on the session tab, wait for READY and keep the app on screen for the whole state. On the GATEWAY: turn its Bluetooth off in its quick settings; then, with Bluetooth still off, open the gateway app's link test tab and tap Stop (in the row with the two Start buttons; do NOT tap Unpair in the Pairing card below that row: it unpairs at once, with no question); then turn its Bluetooth on again. Do not tap any Start button on either phone."
   B13 "Carry the GATEWAY out of range (about 30 m or behind walls; unplug its USB cable if needed) and leave it there, its Bluetooth on and its app as it is. Back at the iPhone: restart it (side + volume, slide to power off, then on). Do NOT unlock it yet and do not open the app. Press Enter as soon as the iPhone shows its lock screen after the boot; the script then counts ${UNLOCK_AFTER} s, asks you for the first unlock, and then asks you to bring the gateway back."
 )
@@ -89,7 +90,7 @@ RESTORE=(
   B8 "Open the app from the home screen (a person's launch), wait for READY."
   B9 "Unlock the iPhone, open the app from the home screen (a person's launch) and wait for READY."
   B10 "Wait about 60 s more; now you may open the gateway app to look."
-  B11 "On the iPhone (unlock it if Auto-Lock locked it): tap Start on the session tab (not Unpair) and wait for READY; keep the app on screen."
+  B11 "Turn the GATEWAY's Bluetooth on again in its quick settings and wait about 60 s (as in B4; nothing connects, the iPhone's session is stopped). Then on the iPhone (unlock it if Auto-Lock locked it): tap Start on the session tab (not Unpair) and wait for READY; keep the app on screen."
   B12 "In the gateway app's link test tab tap 'Start LK1 session' (NOT 'Start': that one is the unauthenticated LT1 echo test; and NOT Unpair in the Pairing card below that row), then wait about 60 s with the iPhone app still on screen."
   B13 "Unlock the iPhone, open the app from the home screen (a person's launch) and wait for READY."
 )
@@ -98,20 +99,24 @@ EXPECT=(
   B1 "ADR-0009: link stays up; events arrive while the app is suspended; a notification shows."
   B2 "ADR-0009: as B1, on the lock screen."
   B3 "Link lost while away (the gateway's probe of the trigger misses or the LE link drops); reconnect with a new RECONNECT handshake when back, without opening the app (background scan); the event after the restore arrives."
-  B4 "Link lost at once: the gateway logs 'adapter off: link lost, GATT server closed (central=yes)'; at ON 'adapter on: GATT server opened again' (or '... (attempt N of 4)' after 'adapter on: GATT server not opened (...), next attempt in ... ms'), then 'advertising service'; the locked iPhone reconnects with a new RECONNECT handshake without opening the app, and the event after the restore arrives. Silence events while the gateway's Bluetooth is off are refused. 'adapter on: GATT server not opened (...): Stop/Start is the manual recovery' means the gateway gave up (F1 not fixed on this phone)."
+  B4 "The gateway's Bluetooth stays off from the SETUP step to the RESTORE step: the one 60 s silence with its trigger and question, about 1.5 min, as long as in B11, which differs only by having no central connected at off. Link lost at once: the gateway logs 'adapter off: link lost, GATT server closed (central=yes)'; at ON 'adapter on: GATT server opened again' (or '... (attempt N of 4)' after 'adapter on: GATT server not opened (...), next attempt in ... ms'), then 'advertising service'; the locked iPhone reconnects with a new RECONNECT handshake without opening the app, and the event after the restore arrives. Silence events while the gateway's Bluetooth is off are refused. 'adapter on: GATT server not opened (...): Stop/Start is the manual recovery' means the gateway gave up (F1 not fixed on this phone)."
   B5 "TN3115 'Bluetooth power toggled: No (note 2)' for a terminated app; an app still in memory gets the power-on update and scans again. Observation."
   B6 "TN3115 'Control Center Bluetooth button toggled: Yes (note 5)'; for a non-AccessorySetupKit app on iOS 26+ this is what the run measures."
   B7 "TN3115 'App crashed: Yes': iOS relaunches the app in the background for its Bluetooth events (pending scan/connect). Reported as a debug-button process end, not a system memory termination."
   B8 "TN3115 'App Force Quit by the user: No (note 5)': not relaunched for Bluetooth; events do not arrive until the person opens the app."
   B9 "TN3115 'Device restarted: Yes (note 4)': relaunch for Bluetooth events only after the first unlock; the background connect to the found gateway must not be ended by the 10 s CONNECTING timeout (F5 of run 20261205-125741). Observation: the report gives lock screen -> first unlock -> first process start -> first authenticated READY -> first event. Planned three times (--states B9,B9,B9)."
   B10 "Gateway BootReceiver starts the session service after the first unlock ('start: after boot …') before any trigger; the iPhone reconnects with a new handshake."
-  B11 "No central at off: 'adapter off: link lost, GATT server closed (central=no)' (central=yes means the iPhone was still connected: setup not met); at ON 'adapter on: GATT server opened again' (or '(attempt N of 4)'), then 'advertising service' on its own, never 'advertising not started: Bluetooth is OFF' after ON. Silence events are refused (the iPhone's session is stopped). After Start on the iPhone: central connected, a new RECONNECT handshake, READY, and the event after the restore arrives with the app on screen. The iPhone's Stop button is used rather than its Bluetooth switch: it ends the central without changing the iPhone's Bluetooth (no TN3115 power-toggle row), nothing on the iPhone scans or connects while the gateway's adapter goes off and on, and with the app on screen the reconnect after Start measures the gateway's recovery only, not iOS background rules."
+  B11 "No central at off: 'adapter off: link lost, GATT server closed (central=no)' (central=yes means the iPhone was still connected: setup not met). The gateway's Bluetooth stays off as long as in B4 (the one 60 s silence, from the SETUP step to the RESTORE step), so B4 and B11 differ only by the central. At ON (the RESTORE step) 'adapter on: GATT server opened again' (or '(attempt N of 4)'), then 'advertising service' on its own before the iPhone's Start, never 'advertising not started: Bluetooth is OFF' after ON. Silence events are refused (the iPhone's session is stopped). After Start on the iPhone: central connected, a new RECONNECT handshake, READY, and the event after the restore arrives with the app on screen. The iPhone's Stop button is used rather than its Bluetooth switch: it ends the central without changing the iPhone's Bluetooth (no TN3115 power-toggle row), nothing on the iPhone scans or connects while the gateway's adapter goes off and on, and with the app on screen the reconnect after Start measures the gateway's recovery only, not iOS background rules."
   B12 "'adapter off: link lost, GATT server closed (central=yes)', then 'stopped'. Bluetooth on while stopped: nothing (no 'adapter on: ...' line, no 'advertising service', no central, no READY; the report fails a check if the gateway logs one of these between 'stopped' and its next 'start: GATT server ...'). The silence event is refused ('SYNTH refused: no LK1 session running': the adb trigger never starts a session). After 'Start LK1 session': 'start: GATT server, LK1 session ...', 'advertising service', central connected, a new RECONNECT handshake, READY; only the event after the restore (after Start) is expected to arrive. The iPhone app stays on screen, so its scan runs all the time and would connect at once to a gateway that advertised while stopped."
   B13 "As B9, but no gateway is in range when iOS may relaunch the app: its service-filtered scan must stay pending and connect when the gateway is back, without opening the app (no deadline before the link is up, F5). Observation: the report adds gateway back -> first authenticated READY."
 )
-# One short silence instead of the run's list: these states hold no session during the silence (B11: the iPhone's
-# session is stopped; B12: the gateway app is stopped), so the silence events are expected to be refused.
+# One short silence instead of the run's list: these states hold no session during the silence (B4 and B11: the
+# gateway's Bluetooth is off, and in B11 the iPhone's session is stopped too; B12: the gateway app is stopped), so the
+# silence events are expected to be refused. B4 and B11 keep the gateway's Bluetooth off for the same time (this
+# silence, its trigger and its question): with the run's default list B4 was off about 22 min against 10 s in B11, so a
+# difference after ON could not be put down to the central alone (finding F1).
 SILENCE_FOR=(
+  B4 "60"
   B11 "60"
   B12 "60"
 )

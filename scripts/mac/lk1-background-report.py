@@ -953,10 +953,11 @@ def _self_test_new_format():
         ("11:09:06.000", "central disconnected"),
         ("11:09:06.100", "advertising service"),
         ("11:09:30.000", "adapter off: link lost, GATT server closed (central=no)"),
-        ("11:09:40.000", "adapter on: GATT server not opened (addService refused; attempt 1 of 4), next attempt in 1000 ms"),
-        ("11:09:41.000", "adapter on: GATT server opened again (attempt 2 of 4)"),
-        ("11:09:41.300", "advertising service"),
         ("11:10:50.050", "SYNTH refused: no authenticated READY session"),
+        # ON at the RESTORE step (off through the silence, as in B4), advertising before the iPhone's Start.
+        ("11:10:58.000", "adapter on: GATT server not opened (addService refused; attempt 1 of 4), next attempt in 1000 ms"),
+        ("11:10:59.000", "adapter on: GATT server opened again (attempt 2 of 4)"),
+        ("11:10:59.300", "advertising service"),
         ("11:11:21.000", "central connected (connection 1)"),
         ("11:11:22.000", R.format(3)),
         ("11:11:30.200", "SYNTH queued seq=1 t=6 session_ms=8000"),
@@ -1089,7 +1090,7 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     gave_up_gw = gw.replace("adapter on: GATT server opened again (attempt 2 of 4)",
                             "error: adapter on: GATT server not opened (openGattServer returned null; attempt 4 of 4): "
                             "Stop/Start is the manual recovery").replace(
-        "11:09:41.300 I/SCLinkTest( 900): advertising service", "11:09:41.300 I/SCLinkTest( 900): advertising not started: Bluetooth is OFF")
+        "11:10:59.300 I/SCLinkTest( 900): advertising service", "11:10:59.300 I/SCLinkTest( 900): advertising not started: Bluetooth is OFF")
     with tempfile.TemporaryDirectory() as d:
         r = _write(d, ios, gave_up_gw, act, status)
     a = {x["key"]: x for x in r["states"]}["B11"]["gateway_adapter"]
