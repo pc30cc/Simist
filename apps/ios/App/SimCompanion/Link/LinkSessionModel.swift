@@ -122,6 +122,9 @@ final class LinkSessionModel {
             MainActor.assumeIsolated {
                 guard let self, let p = self.pairing, self.activeKeyring === p.keyring else { return }
                 p.keyConfirmed(code)
+                // A new pairing is committed, before its READY and first sync: nothing of an earlier pairing is kept,
+                // the stored SMS notice mark included (its first sync is then a first full sync: no notices).
+                if p.state == .paired { self.phone.clear() }
             }
         }
         commands.onChange = { [weak self] in
@@ -226,7 +229,10 @@ final class LinkSessionModel {
     private func applyPairingArguments(_ defaults: UserDefaults = .standard) {
         guard !pairingArgumentsRead else { return }
         pairingArgumentsRead = true
-        if defaults.bool(forKey: "sc_pairing_unpair") { pairingForUse()?.unpair() }
+        if defaults.bool(forKey: "sc_pairing_unpair") {
+            pairingForUse()?.unpair()
+            phone.clear() // as `unpair()`: the stored SMS notice mark goes with the pairing
+        }
         if let text = defaults.string(forKey: "sc_pairing_scan"), let p = pairingForUse() {
             p.scanned(text)
         }

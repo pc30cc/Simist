@@ -115,6 +115,10 @@
 "messages.not_connected" = "Not connected to the paired Android phone. Messages shown were received earlier in this app session.";
 "messages.empty" = "No messages yet. They appear once the Android phone has sent them over the secure link.";
 "messages.more" = "Load older messages";
+"messages.more.loading" = "Loading older messages…";
+"messages.more.none" = "No older messages on the Android phone";
+"messages.more.unknown" = "Older messages can be loaded once the sync has finished";
+"messages.more.full" = "The list holds as many messages as it can";
 "messages.new" = "New message";
 "messages.to" = "To (number)";
 "messages.send" = "Send";
@@ -123,6 +127,8 @@
 "messages.unread %lld" = "%lld unread";
 "messages.cannot_reply" = "This sender cannot receive replies.";
 "messages.notification.unknown_sender" = "Unknown sender";
+"messages.notification.more_title" = "New messages";
+"messages.notification.more %lld" = "Other new messages: %lld";
 "messages.status.sending" = "Sending to the Android phone";
 "messages.status.accepted" = "Accepted by the Android phone";
 "messages.status.submitted" = "Handed to the network";

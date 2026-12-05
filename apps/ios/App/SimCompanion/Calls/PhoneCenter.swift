@@ -22,7 +22,9 @@ struct UssdLine: Identifiable, Equatable {
 @Observable
 final class PhoneCenter {
     @ObservationIgnored let commands: CommandClient
-    @ObservationIgnored let store = ConversationStore()
+    /// The SMS notice mark (gateway ids only) is kept in a file so that a relaunch's sync can still notify a message
+    /// whose event was lost (MESSAGES.md §5.3, companion behaviour); everything else in the store is memory only.
+    @ObservationIgnored let store = ConversationStore(noticeMarks: SmsNoticeMarkFile.applicationSupport())
     @ObservationIgnored private var planner = CallKitPlanner()
     @ObservationIgnored private var pacer = SyncPacer()
     @ObservationIgnored private let callKit = CallController()
@@ -59,10 +61,9 @@ final class PhoneCenter {
         }
     }
 
-    /// SMS and call-log history asked for on the first sync of a session without a stored cursor (PROPOSED: 90 days);
-    /// "Load older" asks for everything.
-    static let historyWindowMs: UInt64 = 90 * 24 * 3600 * 1000
-    @ObservationIgnored private var fullHistory: Set<SCv1_SyncDataset> = []
+    /// The cursor sync's 90-day window (`SyncWindow`, WS-I §8.11): SMS keep it until a page brings a row; the call log
+    /// as before (only without a stored cursor; "Load older calls" asks for everything).
+    @ObservationIgnored private var window = SyncWindow()
 
     init(commands: CommandClient) {
         self.commands = commands
@@ -116,16 +117,24 @@ final class PhoneCenter {
     /// A gateway envelope, before the command client applies it.
     func observe(_ e: SCv1_Envelope) {
         let authenticated = commands.connected
+        window.observe(e, client: commands) // before the client: which cursor request a page answers
         switch e.body {
         case .callState(let c)? where authenticated && c.status == .ended:
             planner.noteEnded(c.callRef, cause: c.endCause) // the client drops ENDED states; keep the cause for CallKit
-        case .smsPage?: pacer.answered(.sms)
+        case .smsPage? where commands.fetchDataset(answering: e.correlationID) == nil: pacer.answered(.sms) // not a gap fetch page
         case .callLogPage?: pacer.answered(.callLog)
         case .contactsPage?: pacer.answered(.contacts)
+        // A cursor refused (CURSOR_INVALID; also the earlier pairing's cursor at a new one): the client starts that dataset
+        // again from an empty cursor. Asked again at once, not after the pacer's time-out, which nothing may come to
+        // check on a quiet link (WS-I §8.13). Other errors keep the time-out: the same request would only be refused again.
+        case .error(let r)? where r.code == .cursorInvalid:
+            if let d = commands.syncDataset(answering: e.correlationID) { pacer.answered(d) }
         default: break
         }
-        let notices = store.observe(e, authenticated: authenticated)
+        // The store asks the client which of its sync requests a page or an error answers: before the client forgets it.
+        let notices = store.observe(e, client: commands)
         for n in notices { notifier.post(n, title: title(for: n)) }
+        if case .smsPage? = e.body, !notices.isEmpty { onLog?("PHONE sms sync notices=\(notices.count)") }
         switch e.body {
         case .smsPage?, .smsEvent?, .callLogPage?, .contactsPage?, .missedCall?: version += 1
         default: break
@@ -136,6 +145,8 @@ final class PhoneCenter {
         switch n {
         case .message(_, let address, _):
             return address.isEmpty ? String(localized: "messages.notification.unknown_sender") : displayName(address)
+        case .messageSummary:
+            return String(localized: "messages.notification.more_title")
         case .missedCall(_, let number):
             return displayName(number, presentation: number.isEmpty ? .unknown : .allowed)
         }
@@ -213,9 +224,11 @@ final class PhoneCenter {
         if screenCall == nil { showCallScreen = false }
     }
 
-    /// Unpair: everything this iPhone held about the Android phone's messages, contacts and calls goes.
+    /// Unpair, or a new pairing committed: everything this iPhone held about the Android phone's messages, contacts and
+    /// calls goes, the stored SMS notice mark too.
     func clear() {
         store.clear()
+        window = SyncWindow() // the earlier phone's SMS dates must not arm the new pairing's requests (WS-I §8.13)
         RichTextCache.shared.clear()
         ussdLines.removeAll()
         ussdOps.removeAll()
@@ -415,9 +428,23 @@ final class PhoneCenter {
 
     // MARK: Sync
 
-    /// The person asked for older history.
+    /// The person asked for older history. SMS: one page older than the oldest one held, by explicit fetch
+    /// (`ConversationStore.loadOlder`: never notified, the cursor and the notice mark untouched); at the cursor sync's
+    /// session cap (more than 1 000 SMS inside the window; after a relaunch it starts again at the window's oldest row)
+    /// the tap also lifts the cap, so the newer rows the sync has not reached come too (WS-I §8.13); `MessagesView`
+    /// offers the tap there whatever is older (`OlderMessages.offersTap`, §8.14), and a tap with nothing older to ask
+    /// only lifts the cap. Call log: as before, the whole history from its cursor, past the session's page cap.
     func loadMore(_ d: SCv1_SyncDataset) {
-        fullHistory.insert(d)
+        if d == .sms {
+            store.loadOlder(client: commands)
+            if pacer.reachedCap(.sms) {
+                pacer.allowMore(.sms)
+                syncIfDue()
+            }
+            version += 1
+            return
+        }
+        window.askEverything(d)
         pacer.allowMore(d)
         syncIfDue()
     }
@@ -432,17 +459,22 @@ final class PhoneCenter {
     }
 
     private func syncIfDue(force: Bool = false) {
+        // First the SMS rows above the notice mark, once per session, so they come before any cursor page of this round
+        // (MESSAGES.md §5.3; the store holds a cursor sync's recovery while this fetch is under way). A fetch that can
+        // ask nothing more in this session ends here and returns what it found.
+        let ended = store.fetchGapIfDue(client: commands)
+        for n in ended { notifier.post(n, title: title(for: n)) }
+        if !ended.isEmpty { onLog?("PHONE sms sync notices=\(ended.count)") }
+        store.fetchOlderIfDue(client: commands) // "Load older": a range that came back empty, a wider one below it
         let features = Set(commands.deviceStatus?.features ?? [])
-        let needs = force ? commands.needsSync.union([.sms, .callLog, .contacts]) : commands.needsSync
+        let needs = (force ? commands.needsSync.union([.sms, .callLog, .contacts]) : commands.needsSync).union(window.due)
         let due = pacer.due(needs: needs, wanted: [.sms, .callLog, .contacts], nowMs: nowMs()) { d in
             features.contains(d == .sms ? .smsSync : d == .callLog ? .callLogSync : .contactsSync)
         }
         let wall = UInt64(Date().timeIntervalSince1970 * 1000)
         for d in due {
-            // Without a stored cursor (first sync of this app run): only the recent history, unless "Load older".
-            let since = commands.cursors[d] == nil && !fullHistory.contains(d) && wall > Self.historyWindowMs
-                ? wall - Self.historyWindowMs : 0
-            if !commands.requestSync(d, sinceMs: since) { pacer.notSent(d) }
+            // Only the recent history until the sync has brought a row (SMS) or without a stored cursor (call log).
+            if !window.request(d, client: commands, wallMs: wall) { pacer.notSent(d) }
         }
     }
 }

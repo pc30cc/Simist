@@ -1,0 +1,32 @@
+20:14:00.900 background run start silences=[60 300 900] states=[B4 B11 B12] restore_trigger=on
+20:14:00.941 B4 setup gateway Bluetooth off, then on (its quick settings)
+20:17:21.988 B4 start gateway Bluetooth off, then on (its quick settings)
+20:17:22.046 B4 waiting 60 s of silence
+20:18:22.236 B4 trigger after 60 s silence rc=0
+20:25:28.436 B4 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+20:25:28.499 B4 restore step shown
+20:27:25.761 B4 restore done
+20:27:26.026 B4 trigger after restore rc=0
+20:27:49.874 B4 owner (after restore): Did a 'Test event' notification show on the iPhone within 15 s? -> y
+20:27:49.933 B4 end
+20:27:49.973 B11 setup gateway Bluetooth off, then on, with no iPhone connected
+20:29:56.598 B11 start gateway Bluetooth off, then on, with no iPhone connected
+20:29:56.656 B11 waiting 60 s of silence
+20:30:56.922 B11 trigger after 60 s silence rc=0
+20:32:09.381 B11 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+20:32:09.439 B11 restore step shown
+20:32:59.455 B11 restore done
+20:32:59.749 B11 trigger after restore rc=0
+20:33:38.636 B11 owner (after restore): Did a 'Test event' notification show on the iPhone within 15 s? -> y
+20:33:38.698 B11 end
+20:33:38.740 B12 setup gateway Stop pressed while its Bluetooth is off, Bluetooth on, then Start
+20:35:42.759 B12 start gateway Stop pressed while its Bluetooth is off, Bluetooth on, then Start
+20:35:42.818 B12 waiting 60 s of silence
+20:36:43.057 B12 trigger after 60 s silence rc=0
+20:37:45.042 B12 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+20:37:45.103 B12 restore step shown
+20:41:14.717 B12 restore done
+20:41:14.974 B12 trigger after restore rc=0
+20:41:53.920 B12 owner (after restore): Did a 'Test event' notification show on the iPhone within 15 s? -> y
+20:41:53.976 B12 end
+20:41:54.018 background run end

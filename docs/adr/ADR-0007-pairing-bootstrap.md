@@ -154,17 +154,24 @@ peer before key confirmation, KK reconnects with pinned keys only.
 - **Debug-only automation (revision 2):** both apps accept debug launch arguments / intent extras that open a window,
   hand a QR text to the scan path, cancel or unpair, for unattended device runs. None confirms a pairing: the
   `sc_pairing_autoconfirm` and `sc_pairing_reject` switches of revision 1 are removed. Runs of revision 1 with them
-  proved the handshake, storage and state machine, not a person comparing codes.
+  proved the handshake, storage and state machine, not a person comparing codes. On the gateway each extra acts once
+  per launch, never again when its activity is recreated or relaunched from Recents with an old intent (host tests
+  only: `MainActivityLaunchCommandsTest`).
 - **Screenshots of the QR:** while the QR is on screen the gateway's window is `FLAG_SECURE` (screenshots, screen
   recorders and the recents thumbnail get a blank frame), so another app cannot capture the PSK. Debug builds accept
   the extra `sc_pairing_allow_screenshot` that leaves it off, so the QA run can read the QR from a screenshot; its
-  case Q0 opens the window without the extra and expects three failed reads.
+  case Q0 opens the window without the extra and expects three failed reads. That setting belongs to the activity: it
+  lasts across a recreation and a restore after process death (saved state), and a new activity starts with
+  `FLAG_SECURE` (host tests only: `MainActivityLaunchSettingsTest`).
 - **Closing a session (decision 10, and, in revision 1, a rejected or expired code):** the gateway sends Close(SHUTDOWN) and drops
   the session keys at once (`LinkDriver.closeSession`, LINK.md 5.1). Asking Android to disconnect the iPhone was not
   enough: on the phones the session kept answering for 41 s after an unpair (EV-B02-PAIRQA-2, fixed in 3fb2653).
 - **No session without authentication once paired:** a phone that has a pairing never offers or accepts the
   development session without authentication; an iPhone whose pairing cannot authenticate starts no session until a
-  QR is scanned (742d3db; QA case Q9).
+  QR is scanned (742d3db; QA case Q9). A paired gateway also refuses the LT1 echo test, which never authenticates,
+  unless a debug build was launched with the `sc_link_unauthenticated` opt-in (applied once per launch, not again when
+  the activity is recreated or relaunched from Recents), and does not offer its Start button (EV-B04-BG-2 F8; host
+  tests only, with the pairing state given rather than read from the sealed record).
 
 ## Evidence
 - Host: TEST_RESULTS #102 onward (vectors, codec, window, attempt, flow, trust record; mutation smoke).

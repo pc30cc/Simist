@@ -1,0 +1,532 @@
+--------- beginning of main
+12-05 19:59:35.449 I/SCLinkTest(23046): LK1 pairing state PAIRED; trust sealed by a Keystore key (TRUSTED_ENVIRONMENT)
+12-05 20:13:44.834 I/SCLinkTest(23046): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 20:13:44.904 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:13:44.907 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:13:45.041 I/SCLinkTest(23046): advertising service
+12-05 20:13:45.147 I/SCLinkTest(23046): holding the link for the central
+12-05 20:13:45.147 I/SCLinkTest(23046): central connected (connection 1)
+12-05 20:13:45.556 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:13:46.587 I/SCLinkTest(23046): notifications enabled
+12-05 20:13:46.593 I/SCLinkTest(23046): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 20:13:46.594 I/SCLinkTest(23046): LK1 state CONNECTING
+12-05 20:13:46.596 I/SCLinkTest(23046): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 20:13:46.597 I/SCLinkTest(23046): LK1 state AUTHENTICATING
+12-05 20:13:46.737 I/SCLinkTest(23046): LK1 Noise RECONNECT as responder
+12-05 20:13:46.744 I/SCLinkTest(23046): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 20:13:46.765 I/SCLinkTest(23046): LK1 state NEGOTIATING
+12-05 20:13:46.785 I/SCLinkTest(23046): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 20:13:46.791 I/SCLinkTest(23046): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 20:13:46.805 I/SCLinkTest(23046): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 20:13:46.821 I/SCLinkTest(23046): LK1 NEGOTIATING -> READY on Negotiated
+12-05 20:13:46.822 I/SCLinkTest(23046): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 20:13:46.822 I/SCLinkTest(23046): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 20:13:46.869 I/SCLinkTest(23046): LK1 state READY
+12-05 20:17:01.255 I/SCLinkTest(23046): adapter off: link lost, GATT server closed (central=yes)
+12-05 20:17:01.257 I/SCLinkTest(23046): central disconnected
+12-05 20:17:01.258 I/SCLinkTest(23046): LK1 READY -> RECONNECTING on LinkLost
+12-05 20:17:01.259 I/SCLinkTest(23046): LK1 reconnect attempt 1/6 in 581 ms
+12-05 20:17:01.271 I/SCLinkTest(23046): LK1 state RECONNECTING
+12-05 20:17:11.862 I/SCLinkTest(23046): LK1 reconnect attempt 1: attempt timed out
+12-05 20:17:11.865 I/SCLinkTest(23046): LK1 reconnect attempt 2/6 in 1233 ms
+12-05 20:17:23.113 I/SCLinkTest(23046): LK1 reconnect attempt 2: attempt timed out
+12-05 20:17:23.115 I/SCLinkTest(23046): LK1 reconnect attempt 3/6 in 1814 ms
+12-05 20:17:34.942 I/SCLinkTest(23046): LK1 reconnect attempt 3: attempt timed out
+12-05 20:17:34.944 I/SCLinkTest(23046): LK1 reconnect attempt 4/6 in 4533 ms
+12-05 20:17:49.497 I/SCLinkTest(23046): LK1 reconnect attempt 4: attempt timed out
+12-05 20:17:49.499 I/SCLinkTest(23046): LK1 reconnect attempt 5/6 in 8740 ms
+12-05 20:18:08.262 I/SCLinkTest(23046): LK1 reconnect attempt 5: attempt timed out
+12-05 20:18:08.264 I/SCLinkTest(23046): LK1 reconnect attempt 6/6 in 12892 ms
+12-05 20:18:23.190 I/SCLinkTest(23046): SYNTH refused: no authenticated READY session
+12-05 20:18:31.174 I/SCLinkTest(23046): LK1 reconnect attempt 6: attempt timed out
+12-05 20:18:31.178 I/SCLinkTest(23046): LK1 RECONNECTING -> DISCONNECTED on ReconnectExhausted
+12-05 20:18:31.178 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:18:31.180 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:18:31.182 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:19:01.212 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:19:01.216 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:19:01.217 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:19:01.217 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:19:31.249 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:19:31.252 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:19:31.253 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:19:31.254 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:20:01.284 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:20:01.287 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:20:01.287 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:20:01.288 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:20:31.318 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:20:31.321 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:20:31.322 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:20:31.323 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:21:01.353 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:21:01.355 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:21:01.356 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:21:01.357 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:21:31.388 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:21:31.391 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:21:31.393 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:21:31.393 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:22:01.409 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:22:01.412 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:22:01.413 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:22:01.414 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:22:31.446 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:22:31.449 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:22:31.450 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:22:31.451 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:23:01.483 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:23:01.486 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:23:01.488 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:23:01.489 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:23:31.502 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:23:31.505 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:23:31.507 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:23:31.508 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:24:01.516 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:24:01.519 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:24:01.520 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:24:01.521 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:24:31.526 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:24:31.530 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:24:31.532 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:24:31.533 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:25:01.538 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:25:01.541 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:25:01.543 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:25:01.544 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:25:31.575 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:25:31.579 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:25:31.579 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:25:31.580 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:25:51.868 I/SCLinkTest(23046): adapter on: GATT server opened again
+12-05 20:25:51.944 I/SCLinkTest(23046): advertising service
+12-05 20:25:53.596 I/SCLinkTest(23046): holding the link for the central
+12-05 20:25:53.597 I/SCLinkTest(23046): central connected (connection 2)
+12-05 20:25:54.244 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:25:54.904 I/SCLinkTest(23046): notifications enabled
+12-05 20:25:54.906 I/SCLinkTest(23046): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 20:25:54.909 I/SCLinkTest(23046): LK1 state CONNECTING
+12-05 20:25:54.910 I/SCLinkTest(23046): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 20:25:54.912 I/SCLinkTest(23046): LK1 state AUTHENTICATING
+12-05 20:25:55.004 I/SCLinkTest(23046): LK1 Noise RECONNECT as responder
+12-05 20:25:55.024 I/SCLinkTest(23046): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 20:25:55.033 I/SCLinkTest(23046): LK1 state NEGOTIATING
+12-05 20:25:55.082 I/SCLinkTest(23046): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 20:25:55.086 I/SCLinkTest(23046): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 20:25:55.108 I/SCLinkTest(23046): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 20:25:55.138 I/SCLinkTest(23046): LK1 NEGOTIATING -> READY on Negotiated
+12-05 20:25:55.141 I/SCLinkTest(23046): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 20:25:55.141 I/SCLinkTest(23046): LK1 READY v1.1 send_limit=66560 B authenticated session=2
+12-05 20:25:55.194 I/SCLinkTest(23046): LK1 state READY
+12-05 20:26:48.211 I/SCLinkTest(23046): adapter off: link lost, GATT server closed (central=yes)
+12-05 20:26:48.212 I/SCLinkTest(23046): central disconnected
+12-05 20:26:48.217 I/SCLinkTest(23046): LK1 READY -> RECONNECTING on LinkLost
+12-05 20:26:48.218 I/SCLinkTest(23046): LK1 reconnect attempt 1/6 in 398 ms
+12-05 20:26:48.230 I/SCLinkTest(23046): LK1 state RECONNECTING
+12-05 20:26:58.633 I/SCLinkTest(23046): LK1 reconnect attempt 1: attempt timed out
+12-05 20:26:58.636 I/SCLinkTest(23046): LK1 reconnect attempt 2/6 in 782 ms
+12-05 20:27:00.989 I/SCLinkTest(23046): adapter on: GATT server opened again
+12-05 20:27:01.052 I/SCLinkTest(23046): advertising service
+12-05 20:27:05.756 I/SCLinkTest(23046): holding the link for the central
+12-05 20:27:05.758 I/SCLinkTest(23046): central connected (connection 3)
+12-05 20:27:06.159 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:27:06.825 I/SCLinkTest(23046): notifications enabled
+12-05 20:27:06.829 I/SCLinkTest(23046): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-05 20:27:06.831 I/SCLinkTest(23046): LK1 state AUTHENTICATING
+12-05 20:27:06.915 I/SCLinkTest(23046): LK1 Noise RECONNECT as responder
+12-05 20:27:06.932 I/SCLinkTest(23046): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 20:27:06.939 I/SCLinkTest(23046): LK1 state NEGOTIATING
+12-05 20:27:06.996 I/SCLinkTest(23046): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 20:27:07.000 I/SCLinkTest(23046): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 20:27:07.011 I/SCLinkTest(23046): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 20:27:07.023 I/SCLinkTest(23046): LK1 NEGOTIATING -> READY on Negotiated
+12-05 20:27:07.024 I/SCLinkTest(23046): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 20:27:07.024 I/SCLinkTest(23046): LK1 READY v1.1 send_limit=66560 B authenticated session=3
+12-05 20:27:07.046 I/SCLinkTest(23046): LK1 state READY
+12-05 20:27:26.974 I/SCLinkTest(23046): SYNTH series of 1 events, 2000 ms apart
+12-05 20:27:26.980 I/SCLinkTest(23046): SYNTH queued seq=1 t=21156009 session_ms=20041
+12-05 20:27:27.032 I/SCLinkTest(23046): SYNTH acked seq=1 after_ms=52
+12-05 20:29:00.463 I/SCLinkTest(23046): LK1 peer closed: CLOSE_REASON_USER_DISCONNECT
+12-05 20:29:00.465 I/SCLinkTest(23046): LK1 READY -> DISCONNECTED on Stop
+12-05 20:29:00.465 I/SCLinkTest(23046): disconnecting the central
+12-05 20:29:00.481 I/SCLinkTest(23046): GATT service registered again so the central sees the change
+12-05 20:29:00.508 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:29:00.514 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:29:00.514 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:29:00.553 I/SCLinkTest(23046): central disconnected
+12-05 20:29:00.583 I/SCLinkTest(23046): advertising service
+12-05 20:29:28.866 I/SCLinkTest(23046): adapter off: link lost, GATT server closed (central=no)
+12-05 20:29:30.516 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:29:30.518 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:29:30.518 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:29:30.520 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:30:00.551 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:30:00.555 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:30:00.557 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:30:00.558 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:30:30.590 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:30:30.592 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:30:30.594 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:30:30.595 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:30:57.883 I/SCLinkTest(23046): SYNTH refused: no authenticated READY session
+12-05 20:31:00.599 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:31:00.601 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:31:00.602 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:31:00.603 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:31:30.635 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:31:30.638 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:31:30.639 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:31:30.640 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:32:00.671 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:32:00.674 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:32:00.675 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:32:00.676 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:32:28.216 I/SCLinkTest(23046): adapter on: GATT server opened again
+12-05 20:32:28.345 I/SCLinkTest(23046): advertising service
+12-05 20:32:30.679 I/SCLinkTest(23046): LK1 DISCOVERING -> DISCONNECTED on Timeout
+12-05 20:32:30.688 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:32:30.689 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:32:30.699 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:32:30.742 I/SCLinkTest(23046): advertising service
+12-05 20:32:42.652 I/SCLinkTest(23046): holding the link for the central
+12-05 20:32:42.654 I/SCLinkTest(23046): central connected (connection 4)
+12-05 20:32:43.043 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:32:43.706 I/SCLinkTest(23046): notifications enabled
+12-05 20:32:43.709 I/SCLinkTest(23046): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 20:32:43.712 I/SCLinkTest(23046): LK1 state CONNECTING
+12-05 20:32:43.713 I/SCLinkTest(23046): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 20:32:43.714 I/SCLinkTest(23046): LK1 state AUTHENTICATING
+12-05 20:32:43.807 I/SCLinkTest(23046): LK1 Noise RECONNECT as responder
+12-05 20:32:43.823 I/SCLinkTest(23046): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 20:32:43.828 I/SCLinkTest(23046): LK1 state NEGOTIATING
+12-05 20:32:43.879 I/SCLinkTest(23046): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 20:32:43.880 I/SCLinkTest(23046): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 20:32:43.889 I/SCLinkTest(23046): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 20:32:43.901 I/SCLinkTest(23046): LK1 NEGOTIATING -> READY on Negotiated
+12-05 20:32:43.902 I/SCLinkTest(23046): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 20:32:43.902 I/SCLinkTest(23046): LK1 READY v1.1 send_limit=66560 B authenticated session=4
+12-05 20:32:43.923 I/SCLinkTest(23046): LK1 state READY
+12-05 20:33:00.709 I/SCLinkTest(23046): SYNTH series of 1 events, 2000 ms apart
+12-05 20:33:00.719 I/SCLinkTest(23046): SYNTH queued seq=1 t=21489748 session_ms=16886
+12-05 20:33:00.764 I/SCLinkTest(23046): SYNTH acked seq=1 after_ms=45
+12-05 20:34:21.372 I/SCLinkTest(23046): adapter off: link lost, GATT server closed (central=yes)
+12-05 20:34:21.375 I/SCLinkTest(23046): central disconnected
+12-05 20:34:21.378 I/SCLinkTest(23046): LK1 READY -> RECONNECTING on LinkLost
+12-05 20:34:21.378 I/SCLinkTest(23046): LK1 reconnect attempt 1/6 in 447 ms
+12-05 20:34:21.384 I/SCLinkTest(23046): LK1 state RECONNECTING
+12-05 20:34:31.834 I/SCLinkTest(23046): LK1 reconnect attempt 1: attempt timed out
+12-05 20:34:31.839 I/SCLinkTest(23046): LK1 reconnect attempt 2/6 in 900 ms
+12-05 20:34:42.753 I/SCLinkTest(23046): LK1 reconnect attempt 2: attempt timed out
+12-05 20:34:42.756 I/SCLinkTest(23046): LK1 reconnect attempt 3/6 in 1839 ms
+12-05 20:34:52.439 I/SCLinkTest(23046): LK1 RECONNECTING -> DISCONNECTED on Stop
+12-05 20:34:52.440 I/SCLinkTest(23046): LK1 state DISCONNECTED
+12-05 20:34:52.443 I/SCLinkTest(23046): stopped
+12-05 20:36:44.035 I/SCLinkTest(23046): SYNTH refused: no LK1 session running
+12-05 20:39:20.094 I/SCLinkTest(23046): start: GATT server, unauthenticated LT1 echo test
+12-05 20:39:20.149 I/SCLinkTest(23046): advertising service
+12-05 20:39:20.652 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:20.653 I/SCLinkTest(23046): central connected (session 1)
+12-05 20:39:21.057 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:21.840 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:22.022 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:22.066 I/SCLinkTest(23046): advertising service
+12-05 20:39:23.285 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:23.286 I/SCLinkTest(23046): central connected (session 2)
+12-05 20:39:23.686 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:24.461 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:24.650 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:24.700 I/SCLinkTest(23046): advertising service
+12-05 20:39:25.051 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:25.052 I/SCLinkTest(23046): central connected (session 3)
+12-05 20:39:25.682 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:26.463 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:26.642 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:26.703 I/SCLinkTest(23046): advertising service
+12-05 20:39:27.026 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:27.028 I/SCLinkTest(23046): central connected (session 4)
+12-05 20:39:27.435 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:28.217 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:28.427 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:28.471 I/SCLinkTest(23046): advertising service
+12-05 20:39:28.661 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:28.663 I/SCLinkTest(23046): central connected (session 5)
+12-05 20:39:29.070 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:29.852 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:30.031 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:30.071 I/SCLinkTest(23046): advertising service
+12-05 20:39:30.265 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:30.269 I/SCLinkTest(23046): central connected (session 6)
+12-05 20:39:30.675 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:31.458 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:31.637 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:31.681 I/SCLinkTest(23046): advertising service
+12-05 20:39:32.058 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:32.060 I/SCLinkTest(23046): central connected (session 7)
+12-05 20:39:32.461 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:33.241 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:33.453 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:33.509 I/SCLinkTest(23046): advertising service
+12-05 20:39:33.710 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:33.713 I/SCLinkTest(23046): central connected (session 8)
+12-05 20:39:34.107 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:34.925 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:35.109 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:35.160 I/SCLinkTest(23046): advertising service
+12-05 20:39:35.339 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:35.340 I/SCLinkTest(23046): central connected (session 9)
+12-05 20:39:35.745 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:36.527 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:36.719 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:36.772 I/SCLinkTest(23046): advertising service
+12-05 20:39:36.953 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:36.954 I/SCLinkTest(23046): central connected (session 10)
+12-05 20:39:37.365 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:38.149 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:38.329 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:38.387 I/SCLinkTest(23046): advertising service
+12-05 20:39:38.703 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:38.704 I/SCLinkTest(23046): central connected (session 11)
+12-05 20:39:39.359 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:40.168 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:40.383 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:40.441 I/SCLinkTest(23046): advertising service
+12-05 20:39:40.610 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:40.613 I/SCLinkTest(23046): central connected (session 12)
+12-05 20:39:41.263 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:42.048 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:42.258 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:42.299 I/SCLinkTest(23046): advertising service
+12-05 20:39:42.489 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:42.491 I/SCLinkTest(23046): central connected (session 13)
+12-05 20:39:42.899 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:43.682 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:43.861 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:43.931 I/SCLinkTest(23046): advertising service
+12-05 20:39:44.150 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:44.151 I/SCLinkTest(23046): central connected (session 14)
+12-05 20:39:44.550 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:45.362 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:45.544 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:45.583 I/SCLinkTest(23046): advertising service
+12-05 20:39:45.783 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:45.785 I/SCLinkTest(23046): central connected (session 15)
+12-05 20:39:46.186 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:46.997 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:47.178 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:47.224 I/SCLinkTest(23046): advertising service
+12-05 20:39:47.442 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:47.446 I/SCLinkTest(23046): central connected (session 16)
+12-05 20:39:47.835 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:48.616 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:48.787 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:48.828 I/SCLinkTest(23046): advertising service
+12-05 20:39:49.030 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:49.031 I/SCLinkTest(23046): central connected (session 17)
+12-05 20:39:49.437 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:50.223 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:50.401 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:50.450 I/SCLinkTest(23046): advertising service
+12-05 20:39:50.780 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:50.781 I/SCLinkTest(23046): central connected (session 18)
+12-05 20:39:51.195 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:51.975 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:52.158 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:52.209 I/SCLinkTest(23046): advertising service
+12-05 20:39:52.417 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:52.422 I/SCLinkTest(23046): central connected (session 19)
+12-05 20:39:52.817 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:53.598 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:53.778 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:53.829 I/SCLinkTest(23046): advertising service
+12-05 20:39:54.077 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:54.080 I/SCLinkTest(23046): central connected (session 20)
+12-05 20:39:54.721 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:55.502 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:55.683 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:55.753 I/SCLinkTest(23046): advertising service
+12-05 20:39:55.941 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:55.942 I/SCLinkTest(23046): central connected (session 21)
+12-05 20:39:56.581 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:57.363 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:57.543 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:57.591 I/SCLinkTest(23046): advertising service
+12-05 20:39:57.986 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:57.989 I/SCLinkTest(23046): central connected (session 22)
+12-05 20:39:58.381 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:39:59.163 I/SCLinkTest(23046): notifications enabled
+12-05 20:39:59.342 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:39:59.399 I/SCLinkTest(23046): advertising service
+12-05 20:39:59.579 I/SCLinkTest(23046): holding the link for the central
+12-05 20:39:59.581 I/SCLinkTest(23046): central connected (session 23)
+12-05 20:39:59.986 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:00.768 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:00.947 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:00.989 I/SCLinkTest(23046): advertising service
+12-05 20:40:01.346 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:01.348 I/SCLinkTest(23046): central connected (session 24)
+12-05 20:40:01.739 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:02.523 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:02.703 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:02.756 I/SCLinkTest(23046): advertising service
+12-05 20:40:02.948 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:02.949 I/SCLinkTest(23046): central connected (session 25)
+12-05 20:40:03.361 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:04.143 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:04.324 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:04.378 I/SCLinkTest(23046): advertising service
+12-05 20:40:04.594 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:04.598 I/SCLinkTest(23046): central connected (session 26)
+12-05 20:40:04.998 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:05.774 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:05.958 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:05.997 I/SCLinkTest(23046): advertising service
+12-05 20:40:06.214 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:06.217 I/SCLinkTest(23046): central connected (session 27)
+12-05 20:40:06.885 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:07.657 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:07.849 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:07.916 I/SCLinkTest(23046): advertising service
+12-05 20:40:08.547 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:08.549 I/SCLinkTest(23046): central connected (session 28)
+12-05 20:40:08.941 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:09.721 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:09.903 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:09.958 I/SCLinkTest(23046): advertising service
+12-05 20:40:10.204 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:10.208 I/SCLinkTest(23046): central connected (session 29)
+12-05 20:40:10.606 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:11.387 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:11.578 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:11.620 I/SCLinkTest(23046): advertising service
+12-05 20:40:11.817 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:11.819 I/SCLinkTest(23046): central connected (session 30)
+12-05 20:40:12.254 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:13.038 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:13.218 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:13.263 I/SCLinkTest(23046): advertising service
+12-05 20:40:13.448 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:13.451 I/SCLinkTest(23046): central connected (session 31)
+12-05 20:40:13.861 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:14.636 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:14.822 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:14.862 I/SCLinkTest(23046): advertising service
+12-05 20:40:15.083 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:15.088 I/SCLinkTest(23046): central connected (session 32)
+12-05 20:40:15.722 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:16.504 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:16.684 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:16.723 I/SCLinkTest(23046): advertising service
+12-05 20:40:16.986 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:16.988 I/SCLinkTest(23046): central connected (session 33)
+12-05 20:40:17.378 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:18.168 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:18.378 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:18.428 I/SCLinkTest(23046): advertising service
+12-05 20:40:18.648 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:18.651 I/SCLinkTest(23046): central connected (session 34)
+12-05 20:40:19.289 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:20.075 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:20.253 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:20.304 I/SCLinkTest(23046): advertising service
+12-05 20:40:20.665 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:20.667 I/SCLinkTest(23046): central connected (session 35)
+12-05 20:40:21.061 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:21.842 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:22.023 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:22.070 I/SCLinkTest(23046): advertising service
+12-05 20:40:22.253 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:22.255 I/SCLinkTest(23046): central connected (session 36)
+12-05 20:40:22.664 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:23.447 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:23.627 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:23.681 I/SCLinkTest(23046): advertising service
+12-05 20:40:23.883 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:23.884 I/SCLinkTest(23046): central connected (session 37)
+12-05 20:40:24.302 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:25.084 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:25.263 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:25.305 I/SCLinkTest(23046): advertising service
+12-05 20:40:25.498 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:25.500 I/SCLinkTest(23046): central connected (session 38)
+12-05 20:40:25.906 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:26.688 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:26.869 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:26.911 I/SCLinkTest(23046): advertising service
+12-05 20:40:27.117 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:27.121 I/SCLinkTest(23046): central connected (session 39)
+12-05 20:40:27.523 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:28.307 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:28.490 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:28.545 I/SCLinkTest(23046): advertising service
+12-05 20:40:28.717 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:28.718 I/SCLinkTest(23046): central connected (session 40)
+12-05 20:40:29.131 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:29.911 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:30.089 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:30.132 I/SCLinkTest(23046): advertising service
+12-05 20:40:30.311 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:30.313 I/SCLinkTest(23046): central connected (session 41)
+12-05 20:40:30.990 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:31.774 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:31.951 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:31.997 I/SCLinkTest(23046): advertising service
+12-05 20:40:32.207 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:32.209 I/SCLinkTest(23046): central connected (session 42)
+12-05 20:40:32.610 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:33.393 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:33.573 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:33.621 I/SCLinkTest(23046): advertising service
+12-05 20:40:33.843 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:33.845 I/SCLinkTest(23046): central connected (session 43)
+12-05 20:40:34.517 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:35.297 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:35.478 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:35.516 I/SCLinkTest(23046): advertising service
+12-05 20:40:35.738 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:35.741 I/SCLinkTest(23046): central connected (session 44)
+12-05 20:40:36.137 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:36.918 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:37.099 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:37.143 I/SCLinkTest(23046): advertising service
+12-05 20:40:37.363 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:37.365 I/SCLinkTest(23046): central connected (session 45)
+12-05 20:40:37.767 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:38.554 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:38.745 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:38.797 I/SCLinkTest(23046): advertising service
+12-05 20:40:39.002 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:39.004 I/SCLinkTest(23046): central connected (session 46)
+12-05 20:40:39.406 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:40.187 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:40.367 I/SCLinkTest(23046): central disconnected after 1 records / 49 bytes this session
+12-05 20:40:40.422 I/SCLinkTest(23046): advertising service
+12-05 20:40:40.965 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:40.968 I/SCLinkTest(23046): central connected (session 47)
+12-05 20:40:41.355 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:42.080 I/SCLinkTest(23046): stopped
+12-05 20:40:56.386 I/SCLinkTest(23046): start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+12-05 20:40:56.402 I/SCLinkTest(23046): LK1 DISCONNECTED -> DISCOVERING on StartDiscovery
+12-05 20:40:56.402 I/SCLinkTest(23046): LK1 state DISCOVERING
+12-05 20:40:56.445 I/SCLinkTest(23046): advertising service
+12-05 20:40:56.644 I/SCLinkTest(23046): holding the link for the central
+12-05 20:40:56.645 I/SCLinkTest(23046): central connected (connection 1)
+12-05 20:40:57.037 I/SCLinkTest(23046): ATT MTU 517 → unit 512 bytes
+12-05 20:40:57.822 I/SCLinkTest(23046): notifications enabled
+12-05 20:40:57.826 I/SCLinkTest(23046): LK1 DISCOVERING -> CONNECTING on PeerFound
+12-05 20:40:57.827 I/SCLinkTest(23046): LK1 state CONNECTING
+12-05 20:40:57.828 I/SCLinkTest(23046): LK1 CONNECTING -> AUTHENTICATING on Connected
+12-05 20:40:57.830 I/SCLinkTest(23046): LK1 state AUTHENTICATING
+12-05 20:40:57.921 I/SCLinkTest(23046): LK1 Noise RECONNECT as responder
+12-05 20:40:57.932 I/SCLinkTest(23046): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-05 20:40:57.936 I/SCLinkTest(23046): LK1 state NEGOTIATING
+12-05 20:40:58.007 I/SCLinkTest(23046): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-05 20:40:58.011 I/SCLinkTest(23046): LK1 NV1 agreed 1.1, send limit 66560 B
+12-05 20:40:58.024 I/SCLinkTest(23046): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-05 20:40:58.039 I/SCLinkTest(23046): LK1 NEGOTIATING -> READY on Negotiated
+12-05 20:40:58.041 I/SCLinkTest(23046): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-05 20:40:58.041 I/SCLinkTest(23046): LK1 READY v1.1 send_limit=66560 B authenticated session=1
+12-05 20:40:58.071 I/SCLinkTest(23046): LK1 state READY
+12-05 20:41:15.977 I/SCLinkTest(23046): SYNTH series of 1 events, 2000 ms apart
+12-05 20:41:15.981 I/SCLinkTest(23046): SYNTH queued seq=1 t=21985011 session_ms=18044
+12-05 20:41:16.026 I/SCLinkTest(23046): SYNTH acked seq=1 after_ms=45
