@@ -458,6 +458,11 @@ MUTATIONS=(
   "PB35|scripts/mac/lk1-background-report.py|        if SCANNING.match(x):|        if False:|report_suite"
   "PB36|scripts/mac/lk1-background-report.py|        if FOUND.match(x) or CONNECT_ISSUED.match(x):|        if FOUND.match(x):|report_suite"
   "PB37|scripts/mac/lk1-background-report.py|out[\"gateway_advertising\"] = [{\"at\": hms(t), **rel(t)} for t, x in gw if after <= t < t1 and ADVERTISING.match(x)]|out[\"gateway_advertising\"] = []|report_suite"
+  # B12's READY times are measured from any start (an LT1 echo start tapped first) instead of the LK1 session start, or
+  # the echo start is not reported apart, or a skipped boot start counts as B10's session start (EV-B04-BG-2 F11).
+  "PB38|scripts/mac/lk1-background-report.py|    lk1 = first(gw, LK1_START, ts, t1)|    lk1 = first(gw, GW_START, ts, t1)|report_suite"
+  "PB39|scripts/mac/lk1-background-report.py|        out[\"echo_start_after_stop\"] = {\"at\": hms(echo[0]), \"after_stop_s\": round(echo[0] - ts, 1)}|        pass|report_suite"
+  "PB40|scripts/mac/lk1-background-report.py|BOOT_SESSION_START = re.compile(r\"^start: after boot(?! skipped)\")|BOOT_SESSION_START = BOOT|report_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
