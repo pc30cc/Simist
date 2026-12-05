@@ -57,18 +57,27 @@ class CallLogReader(
      * [minDateMs] > 0 only rows dated at or after it: the window is part of the provider query, before the limit, so
      * rows outside it never take a place in the result (also not among the newest [cap]).
      */
-    fun since(since: Long, cap: Int = 1000, minDateMs: Long = 0): List<CallLogEntry> {
+    fun since(since: Long, cap: Int = 1000, minDateMs: Long = 0): List<CallLogEntry> =
+        if (since <= 0) read(null, newest = true, cap, minDateMs).reversed() else read(since, newest = false, cap, minDateMs)
+
+    /**
+     * Rows with id > [id], oldest first, at most [cap], also for [id] 0 (from the first row, unlike [since]); the
+     * [minDateMs] window as in [since]. For paging and explicit fetches by id.
+     */
+    fun after(id: Long, cap: Int, minDateMs: Long = 0): List<CallLogEntry> =
+        read(id.coerceAtLeast(0), newest = false, cap, minDateMs)
+
+    private fun read(afterId: Long?, newest: Boolean, cap: Int, minDateMs: Long): List<CallLogEntry> {
         val out = ArrayList<CallLogEntry>()
         val cols = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE,
             CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.PHONE_ACCOUNT_ID)
-        val full = since <= 0
-        val sel = ProviderSelection.afterIdInWindow(since.takeIf { !full }, minDateMs, CallLog.Calls._ID, CallLog.Calls.DATE)
+        val sel = ProviderSelection.afterIdInWindow(afterId, minDateMs, CallLog.Calls._ID, CallLog.Calls.DATE)
         val args = Bundle().apply {
             if (sel.sql != null) {
                 putString(ContentResolver.QUERY_ARG_SQL_SELECTION, sel.sql)
                 putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, sel.args.toTypedArray())
             }
-            putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${CallLog.Calls._ID} " + if (full) "DESC" else "ASC")
+            putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${CallLog.Calls._ID} " + if (newest) "DESC" else "ASC")
             putInt(ContentResolver.QUERY_ARG_LIMIT, cap)
         }
         try {
@@ -81,7 +90,7 @@ class CallLogReader(
         } catch (e: SecurityException) {
             log.event(TelEvent.PROVIDER_REFUSED, LogField.flag("callLog", true))
         }
-        return if (full) out.reversed() else out
+        return out
     }
 
     /** Every call-log id, ascending; null when unreadable. */

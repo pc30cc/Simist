@@ -85,10 +85,12 @@ interface GatewayData {
     fun smsAfter(afterId: Long, limit: Int, minDateMs: Long): List<SmsMessage>
     fun smsIds(): List<Long>?
     /**
-     * Call-log rows with id > [afterId] dated at or after [minDateMs] (0: no window), oldest first; [afterId] 0: the
-     * newest [limit] such rows (recent calls). The window is part of the read, before the limit, as for SMS.
+     * Call-log rows with id > [afterId] dated at or after [minDateMs] (0: no window), oldest first, at most [limit]
+     * (also for [afterId] 0: from the first row). The window is part of the read, before the limit, as for SMS.
      */
     fun callLogAfter(afterId: Long, limit: Int, minDateMs: Long): List<CallLogEntry>
+    /** The newest [limit] call-log rows dated at or after [minDateMs], oldest first (recent calls); window as above. */
+    fun callLogNewest(limit: Int, minDateMs: Long): List<CallLogEntry>
     fun callLogIds(): List<Long>?
     /** Contacts with at least one phone number. */
     fun contacts(): List<ContactRecord>
@@ -680,11 +682,12 @@ class CommandRouter(
         // has_more and next_cursor count only rows inside it. next_cursor is the last row sent: it never passes an
         // in-window row that was not sent, and a page with no row inside the window leaves the cursor where it was (a
         // later request without a window still pages through the older rows from there). Rows outside the window with
-        // ids below a moved cursor are not sent again from that cursor (SMS: an empty cursor without a window reads them).
+        // ids below a moved cursor are not sent again from that cursor; `fetch_ids` (exactly those ids, not windowed,
+        // MESSAGES.md §5.3) reads them, and for SMS also an empty cursor without a window.
         val minDate = if (r.minTimestampMs < 0) Long.MAX_VALUE else r.minTimestampMs // past Long.MAX_VALUE: no row
         val ok = when (d) {
             SyncDataset.SYNC_DATASET_SMS -> {
-                val rows = if (fetch.isNotEmpty()) fetchRanges(fetch, size) { a, n -> data.smsAfter(a, n, minDateMs = 0) }.filter { m -> fetch.any { m.providerId in it.first..it.second } }
+                val rows = if (fetch.isNotEmpty()) fetchRanges(fetch, size, { it.providerId }) { a, n -> data.smsAfter(a, n, minDateMs = 0) }
                 else data.smsAfter(last, size + 1, minDateMs = minDate)
                 val (page, more) = fill(rows, size) { m -> WireMapping.sms(m, m.subscriptionId?.let { simRefs.refFor(epoch, it) }) }
                 val next = if (fetch.isNotEmpty()) last else page.lastOrNull()?.first?.providerId ?: last
@@ -694,9 +697,8 @@ class CommandRouter(
                 }.also { log.event(CommandEvent.SYNC, LogField.enum("dataset", d), LogField.num("count", page.size.toLong())) }
             }
             SyncDataset.SYNC_DATASET_CALL_LOG -> {
-                val rows = if (fetch.isNotEmpty()) fetchRanges(fetch, size) { a, n -> data.callLogAfter(a.coerceAtLeast(0), n, minDateMs = 0) }
-                    .filter { c -> fetch.any { c.providerId in it.first..it.second } }.filter { it.dateMillis >= minDate }
-                else if (last == 0L) data.callLogAfter(0, size, minDateMs = minDate) // recent calls: the newest page only (spec §18)
+                val rows = if (fetch.isNotEmpty()) fetchRanges(fetch, size, { it.providerId }) { a, n -> data.callLogAfter(a, n, minDateMs = 0) }
+                else if (last == 0L) data.callLogNewest(size, minDateMs = minDate) // recent calls: the newest page only (spec §18)
                 else data.callLogAfter(last, size + 1, minDateMs = minDate)
                 val (page, more0) = fill(rows, size) { c -> WireMapping.callLogEntry(c, c.subscriptionId?.let { simRefs.refFor(epoch, it) }) }
                 val more = more0 && !(last == 0L && fetch.isEmpty())
@@ -722,14 +724,18 @@ class CommandRouter(
         if (!ok) log.event(CommandEvent.SEND_FAILED, LogField.enum("dataset", d))
     }
 
-    /** Rows of each requested id range, at most [limit] + 1 in all (one more tells "has more"). */
-    private fun <T> fetchRanges(ranges: List<Pair<Long, Long>>, limit: Int, after: (Long, Int) -> List<T>): List<T> {
+    /**
+     * Rows of each requested id range, at most [limit] + 1 in all (one more tells "has more"). Each range is read on its
+     * own and cut to itself: across a gap in the ids a read also returns rows of the next range, which must neither be
+     * sent twice nor use up the page before the next range is read.
+     */
+    private fun <T> fetchRanges(ranges: List<Pair<Long, Long>>, limit: Int, id: (T) -> Long, after: (Long, Int) -> List<T>): List<T> {
         val out = ArrayList<T>()
         for ((first, last) in ranges) {
             val want = (limit + 1 - out.size).coerceAtLeast(0)
             if (want == 0) break
             val span = (last - first + 1).coerceAtMost(want.toLong()).toInt()
-            out += after(first - 1, span)
+            out += after(first - 1, span).filter { id(it) in first..last }
         }
         return out
     }

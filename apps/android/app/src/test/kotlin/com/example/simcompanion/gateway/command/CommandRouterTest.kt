@@ -684,6 +684,41 @@ class CommandRouterTest {
         assertFalse(q.hasMore)
     }
 
+    @Test fun callLogFetchIdsReturnsExactlyThoseIdsFromTheFirstIdAndUnwindowed() {
+        data.callLog += (1L..6L).map { callAt(it, inWindow = it > 3) }
+        ready()
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CALL_LOG).setPageSize(10)
+            .setMinTimestampMs(windowStart).addFetchIds(IdRange.newBuilder().setFirst(1).setLast(2))
+            .addFetchIds(IdRange.newBuilder().setFirst(5).setLast(5))) })
+        assertEquals(listOf(1L, 2L, 5L), out.last().callLogPage.entriesList.map { it.id })
+        assertFalse(out.last().callLogPage.hasMore)
+    }
+
+    @Test fun fetchIdsSendsEachRequestedIdOnceAcrossIdGaps() {
+        data.sms += listOf(1L, 3L, 4L, 5L, 10L).map { sms(it) }
+        data.callLog += listOf(1L, 3L, 4L, 5L, 10L).map { callAt(it, inWindow = true) }
+        ready()
+        fun fetch(d: SyncDataset, size: Int, vararg ranges: Pair<Long, Long>) = cmd {
+            it.setSyncRequest(SyncRequest.newBuilder().setDataset(d).setPageSize(size)
+                .addAllFetchIds(ranges.map { (a, b) -> IdRange.newBuilder().setFirst(a).setLast(b).build() }))
+        }
+        for (d in listOf(SyncDataset.SYNC_DATASET_SMS, SyncDataset.SYNC_DATASET_CALL_LOG)) {
+            fun ids() = if (d == SyncDataset.SYNC_DATASET_SMS) out.last().smsPage.messagesList.map { it.id }
+                else out.last().callLogPage.entriesList.map { it.id }
+            fun more() = if (d == SyncDataset.SYNC_DATASET_SMS) out.last().smsPage.hasMore else out.last().callLogPage.hasMore
+            // Id 2 is gone: reading two rows after id 0 also returns 3, which belongs to the next range (sent once).
+            router.onEnvelope(fetch(d, 10, 1L to 2L, 3L to 3L))
+            assertEquals("$d", listOf(1L, 3L), ids())
+            // Rows read for one range but outside it (4, 5) do not use up the page: the next range is still read.
+            router.onEnvelope(fetch(d, 2, 1L to 3L, 10L to 10L))
+            assertEquals("$d", listOf(1L, 3L), ids())
+            assertTrue("$d: id 10 is still to come", more())
+            router.onEnvelope(fetch(d, 2, 1L to 2L, 10L to 10L))
+            assertEquals("$d", listOf(1L, 10L), ids())
+            assertFalse("$d", more())
+        }
+    }
+
     @Test fun syncWithoutPermissionIsRefused() {
         access.permissions -= TelephonyPermission.READ_SMS
         ready()
@@ -841,9 +876,9 @@ class CommandRouterTest {
         override fun smsAfter(afterId: Long, limit: Int, minDateMs: Long) =
             sms.inWindow(minDateMs) { it.dateMillis }.filter { it.providerId > afterId }.take(limit)
         override fun smsIds() = sms.map { it.providerId }
-        override fun callLogAfter(afterId: Long, limit: Int, minDateMs: Long) = callLog.inWindow(minDateMs) { it.dateMillis }.let { rows ->
-            if (afterId <= 0) rows.takeLast(limit) else rows.filter { it.providerId > afterId }.take(limit)
-        }
+        override fun callLogAfter(afterId: Long, limit: Int, minDateMs: Long) =
+            callLog.inWindow(minDateMs) { it.dateMillis }.filter { it.providerId > afterId }.take(limit)
+        override fun callLogNewest(limit: Int, minDateMs: Long) = callLog.inWindow(minDateMs) { it.dateMillis }.takeLast(limit)
         override fun callLogIds() = callLog.map { it.providerId }
         override fun contacts() = contacts
         override fun ussdConsent() = consent

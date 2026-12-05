@@ -270,6 +270,26 @@ class CallLogReaderTest {
         assertEquals(listOf(c3, c4, c5), reader.since(c2, cap = 5).map { it.providerId })
         assertEquals("_id > ?", p.lastSelection)
     }
+
+    @Test fun afterReadsOldestFirstAlsoFromIdZero() {
+        val p = Robolectric.setupContentProvider(FakeCallLogProvider::class.java, CallLog.AUTHORITY)
+        fun row(date: Long) = p.db.insert("calls", null, ContentValues().apply {
+            put("number", Synthetic.NUMBER_B); put("name", null as String?); put("date", date); put("duration", 5)
+            put("type", CallLog.Calls.MISSED_TYPE); put("subscription_id", null as String?)
+        })
+        val c1 = row(100)
+        val c2 = row(5_000)
+        val c3 = row(5_100)
+        val reader = CallLogReader(RuntimeEnvironment.getApplication().contentResolver, { null }, RecordingLog())
+        assertEquals("from the first row, not the newest", listOf(c1, c2), reader.after(0, cap = 2).map { it.providerId })
+        assertEquals("_id > ?", p.lastSelection)
+        assertEquals(listOf("0"), p.lastArgs)
+        assertEquals(listOf(c2, c3), reader.after(0, cap = 2, minDateMs = 5_000).map { it.providerId })
+        assertEquals(listOf("0", "5000"), p.lastArgs)
+        assertEquals(listOf(c3), reader.after(c2, cap = 2).map { it.providerId })
+        p.denyReads = true
+        assertTrue(reader.after(0, cap = 2).isEmpty())
+    }
 }
 
 /** The selection builder the readers share (no provider involved). */
