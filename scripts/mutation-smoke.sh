@@ -404,7 +404,7 @@ MUTATIONS=(
   "PB9|scripts/mac/lk1-background-report.py|shown = max((t for t, x in mine if t < done and OWNER_ANSWER.match(x)), default=None)|shown = None|report_suite"
   # ... a READY after the owner was asked to open the app counts as before it (iOS's relaunch and the owner's
   # opening mixed up, finding F5) ...
-  "PB10|scripts/mac/lk1-background-report.py|if ready[0] >= shown:|if ready[0] < shown:|report_suite"
+  "PB10|scripts/mac/lk1-background-report.py|    if ready and ready[0] < shown:|    if ready:|report_suite"
   # ... the iPhone's "CONNECTING -> RECONNECTING on timeout" (lower case) is missed (a diagnostic since F5 was
   # corrected: in run 20261205-125741 the timeout ended nothing) ...
   "PB11|scripts/mac/lk1-background-report.py|m.group(1) == \"CONNECTING\" and m.group(3).lower() == \"timeout\"|m.group(1) == \"CONNECTING\" and m.group(3) == \"Timeout\"|report_suite"
@@ -425,10 +425,39 @@ MUTATIONS=(
   # 20261205-125741 would read as completed, the misreading the correction removed).
   "PB18|scripts/mac/lk1-background-report.py|(REFRESHED, \"refreshed\"), (CONNECT_ISSUED, \"replaced\"))|(REFRESHED, \"refreshed\"))|report_suite"
   # Review round 3: a READY that came after the owner opened the app before the RESTORE step counts as a pass ...
-  "PB19|scripts/mac/lk1-background-report.py|front = next((t for t, x in io if after <= t <= ready[0] and front_line(x)), None)|front = None|report_suite"
+  "PB19|scripts/mac/lk1-background-report.py|front = next((t for t, x in io if front_from <= t <= ready[0] and front_line(x)), None)|front = None|report_suite"
   # ... or an iPhone READY line lost to a capture gap reads as a fail although the gateway's READY or an authenticated
   # event shows the session before the step.
   "PB20|scripts/mac/lk1-background-report.py|    if seen:|    if False:|report_suite"
+  # Review round 4 (F6-F10, F12, F14): a first iPhone READY after the step makes a fail although a sign of a session
+  # came before the step, or the gateway's SYNTH queued/acked lines are no sign ...
+  "PB21|scripts/mac/lk1-background-report.py|    end = min(shown, t1)|    end = min(shown, t1) if not ready else after|report_suite"
+  "PB22|scripts/mac/lk1-background-report.py|if after <= t < end and (SENT.match(x) or ACKED.match(x))]|if False]|report_suite"
+  # ... the restart's process start, READY and front check start at the SETUP step (the owner's own READY there, or an
+  # iOS relaunch before the restart, taken for the restart's), or the front check starts before the last process start ...
+  "PB23|scripts/mac/lk1-background-report.py|proc = first(io, PROCESS, lock, t1)|proc = first(io, PROCESS, w0, t1)|report_suite"
+  "PB24|scripts/mac/lk1-background-report.py|        after = lock|        after = w0|report_suite"
+  "PB25|scripts/mac/lk1-background-report.py|front_from = max([after] + [t for t, x in io if after <= t <= ready[0] and PROCESS.match(x)])|front_from = after|report_suite"
+  # ... a captured 'LK1 app background' before the READY, or a relay gap after the first unlock, is ignored, or the
+  # restart gap's tail (the seconds every restart loses) nulls a pass ...
+  "PB26|scripts/mac/lk1-background-report.py|(m := APP.match(x)) and m.group(1) == \"background\"),|False),|report_suite"
+  "PB27|scripts/mac/lk1-background-report.py|        if gap is not None:|        if False:|report_suite"
+  "PB28|scripts/mac/lk1-background-report.py|    return ge > lo and gs <= hi and not (gs < unlock and ge <= unlock + RESTART_GAP_AFTER_UNLOCK_S)|    return ge > lo and gs <= hi|report_suite"
+  # ... a pass read through the restart gap is not made, or is made with the app's background line or a receipt in front
+  # after the gap ...
+  "PB29|scripts/mac/lk1-background-report.py|    if basis:|    if False:|report_suite"
+  "PB30|scripts/mac/lk1-background-report.py|    if any(ge <= t <= r[0] and (PROCESS.match(x) or APP.match(x) or front_line(x)) for t, x in io):|    if False:|report_suite"
+  "PB31|scripts/mac/lk1-background-report.py|if g is None or r is None or r[1].group(4) == \"front\":|if g is None or r is None:|report_suite"
+  # ... DIAG1's app-active line alone, or the refresh asked by the app alone, does not show the app on screen, or an
+  # unauthenticated receipt counts as a sign of a session ...
+  "PB32|scripts/mac/lk1-background-report.py|    if APP_ACTIVE.match(x):|    if False:|report_suite"
+  "PB33|scripts/mac/lk1-background-report.py|return bool((m := REFRESHED.match(x)) and m.group(1) == \"asked by the app\")|return False|report_suite"
+  "PB34|scripts/mac/lk1-background-report.py|if after <= t < end and (m := RECV.match(x)) and m.group(3) == \"true\"]|if after <= t < end and (m := RECV.match(x))]|report_suite"
+  # ... a scan's first report is taken past the next scan, or a refreshed connect's CONNECTING (no FOUND line) is not
+  # a report, or the gateway's advertising starts are not listed.
+  "PB35|scripts/mac/lk1-background-report.py|        if SCANNING.match(x):|        if False:|report_suite"
+  "PB36|scripts/mac/lk1-background-report.py|        if FOUND.match(x) or CONNECT_ISSUED.match(x):|        if FOUND.match(x):|report_suite"
+  "PB37|scripts/mac/lk1-background-report.py|out[\"gateway_advertising\"] = [{\"at\": hms(t), **rel(t)} for t, x in gw if after <= t < t1 and ADVERTISING.match(x)]|out[\"gateway_advertising\"] = []|report_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
