@@ -112,7 +112,7 @@ struct RecentsList: View {
                         Button { phone.dial(e.number, sim: e.simRef.isEmpty ? nil : e.simRef) } label: {
                             Label("calls.action.call", systemImage: "phone")
                         }
-                        Button { UIPasteboard.general.string = e.number } label: { Label("calls.copy", systemImage: "doc.on.doc") }
+                        Button { LocalPasteboard.copy(e.number) } label: { Label("calls.copy", systemImage: "doc.on.doc") }
                     }
                 }
             }
@@ -194,7 +194,7 @@ struct ContactDetailView: View {
                             .buttonStyle(.borderless)
                     }
                     .contextMenu {
-                        Button { UIPasteboard.general.string = ph.number } label: { Label("calls.copy", systemImage: "doc.on.doc") }
+                        Button { LocalPasteboard.copy(ph.number) } label: { Label("calls.copy", systemImage: "doc.on.doc") }
                     }
                 }
             }

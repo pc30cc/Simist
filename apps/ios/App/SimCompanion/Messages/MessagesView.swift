@@ -338,7 +338,7 @@ private struct Bubble: View {
     private func handle(_ url: URL) -> OpenURLAction.Result {
         switch RichTextAction(url) {
         case .copyCode(let code):
-            UIPasteboard.general.string = code
+            LocalPasteboard.copy(code) // this iPhone only, for 120 s (RC5)
             return .handled
         case .phone(let number):
             phone.dial(number)
@@ -349,14 +349,14 @@ private struct Bubble: View {
     }
 
     @ViewBuilder private func menu(_ parsed: ParsedMessage) -> some View {
-        Button { UIPasteboard.general.string = MessageText.plain(item.body) } label: { Label("messages.copy", systemImage: "doc.on.doc") }
+        Button { LocalPasteboard.copy(MessageText.plain(item.body)) } label: { Label("messages.copy", systemImage: "doc.on.doc") }
         Button(action: onForward) { Label("messages.forward", systemImage: "arrowshape.turn.up.right") }
         ForEach(Array(parsed.entities.enumerated()), id: \.offset) { _, e in
             switch e.kind {
             case .code(let c):
-                Button { UIPasteboard.general.string = c } label: { Label("messages.copy_code \(c)", systemImage: "number") }
+                Button { LocalPasteboard.copy(c) } label: { Label("messages.copy_code \(c)", systemImage: "number") }
             case .link(let url):
-                Button { UIPasteboard.general.url = url } label: { Label("messages.copy_link", systemImage: "link") }
+                Button { LocalPasteboard.copy(url) } label: { Label("messages.copy_link", systemImage: "link") }
             case .phone(let n):
                 Button { phone.dial(n) } label: { Label("messages.call \(phone.formatted(n))", systemImage: "phone") }
             default:
