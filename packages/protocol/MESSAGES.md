@@ -347,8 +347,10 @@ lock-screen device runs of ADR-0009. It is **not** an application message:
 - Only **debug** builds send or act on it. The gateway sends it from an adb-triggered debug action
   (`--ei sc_synthetic_event N`, refused in release builds) over the authenticated session, one at a time, each with
   `LinkDriver.sendAcknowledged` (the event, then a probe Ping whose Pong must come within `link.liveness.probe_reply_ms`,
-  LINK.md 5.1), and logs `SYNTH sent seq=… t=…`. A debug iPhone build logs `SYNTH recv seq=… state=… authenticated=…
-  app=…` and posts a local notification "Test event N"; a release build ignores the body.
+  LINK.md 5.1), and logs `SYNTH queued seq=… t=…` (the link took the record), then `SYNTH acked seq=… after_ms=…` or
+  `SYNTH not acknowledged seq=…: …` (before device run 20261205-125741 it logged `SYNTH sent` at the queued point). A
+  Pong shows only that the iPhone's link received the record. A debug iPhone build logs `SYNTH recv seq=… state=…
+  authenticated=… app=…` and posts a local notification "Test event N"; a release build ignores the body.
 - `seq` (>= 1) numbers the events of one debug action; `sent_session_ms` repeats the gateway's session clock at sending.
   It carries no user data, never stands for an SMS or a call, and its result is never reported as one: the capability
   rows for locked or suspended delivery move only for the synthetic event (ADR-0009 Consequences).

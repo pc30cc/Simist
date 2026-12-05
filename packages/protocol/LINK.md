@@ -241,6 +241,11 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     any record received while DEGRADED feeds `QualityRecovered`. Commands keep the command client's deadlines. The
     driver answers every Ping in READY/DEGRADED, also when the app was woken in the background for it. Probe Pongs,
     including one that arrives after its deadline, are consumed by the driver, never passed to the app.
+    `sendAcknowledged` returning true means only that the transport took the record; its optional outcome callback
+    (Kotlin driver, used by the gateway) is told once, from a timer of its own and never inside a driver call,
+    ACKNOWLEDGED (the Pong came), NO_PONG (deadline missed) or SESSION_ENDED (the session ended, or the probe could not
+    be sent, first). On the phones a transport failure inside the send had ended the session before the call returned
+    and the event was logged as sent (device run 20261205-125741 B4). The Swift driver has no outcome callback yet.
   - *Heartbeats are optional.* A side may send a Heartbeat through `send` (e.g. the iPhone's development screen
     sends RTT Pings only while it is in front); the receiving driver consumes it. Neither driver sends any by itself.
   - *Suspended time is never a failure.* A timer that runs more than `check_interval_ms` (5 000) late means this
@@ -503,6 +508,13 @@ phone.
 - Writes are accepted only from the connected central, only on the companion→gateway
   characteristic, only as single non-prepared writes at offset 0; prepared (long) writes are
   refused because every LF1 unit fits one attribute value.
+- The gateway's own Bluetooth adapter going off and on: a GATT server ended by the adapter never calls back, so the
+  gateway transport listens to `BluetoothAdapter.ACTION_STATE_CHANGED` while it runs. At TURNING_OFF/OFF it forgets the
+  central (the driver is told of a disconnect at once and goes to RECONNECTING), clears its advertising state and closes
+  the server (logged `adapter off: link lost, GATT server closed (central=yes|no)`); at ON it opens a new server
+  (`adapter on: GATT server opened again`) and advertises once the service is registered, if the driver wants
+  discovery. Before this the gateway never advertised again until Stop/Start (device run 20261205-125741 B4). Starting
+  while Bluetooth is off still fails as before.
 
 ## 7. Tests (host)
 

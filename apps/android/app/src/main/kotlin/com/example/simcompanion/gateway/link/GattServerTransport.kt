@@ -1,6 +1,7 @@
 package com.example.simcompanion.gateway.link
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
@@ -15,7 +16,10 @@ import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
 import android.bluetooth.le.BluetoothLeAdvertiser
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.ParcelUuid
 import com.example.simcompanion.protocol.BleIdentifiers
@@ -38,6 +42,12 @@ import java.util.UUID
  * Trust: none. Only one central is served at a time; the central is not identified or authorized
  * here (the ADR-0005 handshake does that, above this layer). Nothing about the central (address,
  * name) is logged or reported.
+ *
+ * Adapter power: from a successful [start] to [close] the transport listens to the phone's own Bluetooth adapter
+ * (`ACTION_STATE_CHANGED`, on [handler]). A GATT server ended by the adapter going off never calls back, so without
+ * this the transport kept a dead server and central and never advertised again after Bluetooth came back (device run
+ * 20261205-125741 B4). Going off drops the central (reported as a disconnect) and closes the server; coming on opens
+ * a new server, and advertising resumes once its service is registered, if wanted.
  */
 @SuppressLint("MissingPermission") // LinkTestController checks BLUETOOTH_CONNECT/ADVERTISE before start()
 class GattServerTransport(
@@ -52,6 +62,9 @@ class GattServerTransport(
     maxQueuedUnits: Int = MAX_QUEUED_UNITS,
     maxQueuedBytes: Int = MAX_QUEUED_BYTES,
 ) : UnitTransport {
+
+    /** What the transport does on a `BluetoothAdapter.ACTION_STATE_CHANGED` broadcast ([adapterStep]). */
+    enum class AdapterStep { GO_DOWN, COME_UP, IGNORE }
 
     interface Listener {
         fun onAdvertising(active: Boolean, errorCode: Int?)
@@ -86,6 +99,18 @@ class GattServerTransport(
         val GATEWAY_TO_COMPANION: UUID = UUID.fromString(BleIdentifiers.CHARACTERISTIC_GATEWAY_TO_COMPANION_UUID)
         val DISCOVERY_INFO: UUID = UUID.fromString(BleIdentifiers.CHARACTERISTIC_DISCOVERY_INFO_UUID)
         val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+
+        /**
+         * The adapter-power decision (device run 20261205-125741 B4), pure for the host tests: TURNING_OFF or OFF takes a
+         * running transport down once; ON brings it up once after that. TURNING_ON, repeated states and anything after
+         * [close] are ignored.
+         */
+        fun adapterStep(state: Int, bluetoothOn: Boolean, closed: Boolean): AdapterStep = when {
+            closed -> AdapterStep.IGNORE
+            bluetoothOn && (state == BluetoothAdapter.STATE_TURNING_OFF || state == BluetoothAdapter.STATE_OFF) -> AdapterStep.GO_DOWN
+            !bluetoothOn && state == BluetoothAdapter.STATE_ON -> AdapterStep.COME_UP
+            else -> AdapterStep.IGNORE
+        }
     }
 
     private val manager: BluetoothManager? = context.getSystemService(BluetoothManager::class.java)
@@ -108,6 +133,10 @@ class GattServerTransport(
     private var receive: ((ByteArray) -> Unit)? = null
     private var closed = false
 
+    /** The adapter is on and [server] is open on it ([adapterStep]); set by a successful [start]. */
+    private var bluetoothOn = false
+    private var powerReceiverRegistered = false
+
     override val maxUnitBytes: Int get() = minOf(mtu - 3, MAX_ATTRIBUTE_VALUE_BYTES)
 
     val queuedUnits: Int get() = queue.size
@@ -123,12 +152,64 @@ class GattServerTransport(
         if (adapter == null) { listener.onTransportError("no Bluetooth adapter"); return false }
         if (!adapter.isEnabled) { listener.onTransportError("Bluetooth is off"); return false }
         discoveryInfo = info.copyOf()
-        val gattServer = manager.openGattServer(context, callback)
-        if (gattServer == null) { listener.onTransportError("openGattServer returned null"); return false }
-        server = gattServer
-        val service = buildService()
-        if (!gattServer.addService(service)) { listener.onTransportError("addService refused"); return false }
+        if (!openServer("")) return false
+        bluetoothOn = true
+        context.registerReceiver(powerReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), null, handler, Context.RECEIVER_NOT_EXPORTED)
+        powerReceiverRegistered = true
         return true // advertising starts in onServiceAdded
+    }
+
+    /** Open the GATT server and register the LK1 service; false (reported, [errorPrefix] first) when refused. */
+    private fun openServer(errorPrefix: String): Boolean {
+        val gattServer = manager?.openGattServer(context, callback)
+        if (gattServer == null) { listener.onTransportError("${errorPrefix}openGattServer returned null"); return false }
+        server = gattServer
+        if (!gattServer.addService(buildService())) { listener.onTransportError("${errorPrefix}addService refused"); return false }
+        return true
+    }
+
+    /** `BluetoothAdapter.ACTION_STATE_CHANGED`, delivered on [handler] (registered with it in [start]). */
+    private val powerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: Intent) {
+            if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
+            when (adapterStep(intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR), bluetoothOn, closed)) {
+                AdapterStep.GO_DOWN -> adapterOff()
+                AdapterStep.COME_UP -> adapterOn()
+                AdapterStep.IGNORE -> {}
+            }
+        }
+    }
+
+    /**
+     * The adapter is going off: the central's link and the GATT server die with it, and neither reports anything (device
+     * run 20261205-125741 B4: nothing logged at off; 77 s later a notification failed with code 28 and resetService ran
+     * on the dead server, so serviceReady stayed false and the gateway never advertised again). The central is
+     * forgotten before the driver is told, so the driver's closeConnection finds none and resetService does not run;
+     * the advertising flag and the advertiser's callback registration are cleared, so advertising can start again.
+     */
+    private fun adapterOff() {
+        bluetoothOn = false
+        val hadCentral = central
+        hadCentral?.let { d -> runCatching { server?.cancelConnection(d) } }
+        central = null
+        subscribed = false
+        inFlight = false
+        queue.clear()
+        connectionSerial++ // disarms the subscribe watchdog
+        runCatching { stopAdvertising() } // the platform may refuse once the adapter is no longer ON
+        advertising = false
+        advertiser = null
+        serviceReady = false
+        runCatching { server?.close() }
+        server = null
+        listener.onNote("adapter off: link lost, GATT server closed (central=${if (hadCentral != null) "yes" else "no"})")
+        if (hadCentral != null) listener.onCentralDisconnected()
+    }
+
+    /** The adapter is on again: a new GATT server; onServiceAdded advertises if wanted (else the driver's next request). */
+    private fun adapterOn() {
+        bluetoothOn = true
+        if (openServer("adapter on: ")) listener.onNote("adapter on: GATT server opened again")
     }
 
     /** The LK1 GATT service: companion-to-gateway writes, gateway-to-companion notifications, discovery info. */
@@ -219,6 +300,10 @@ class GattServerTransport(
     override fun close() {
         if (closed) return
         closed = true
+        if (powerReceiverRegistered) {
+            powerReceiverRegistered = false
+            runCatching { context.unregisterReceiver(powerReceiver) }
+        }
         stopAdvertising()
         central?.let { server?.cancelConnection(it) }
         server?.close()
@@ -255,7 +340,7 @@ class GattServerTransport(
     }
 
     private fun startAdvertising() {
-        if (advertising || closed) return
+        if (advertising || closed || !bluetoothOn) return
         val adv = manager?.adapter?.bluetoothLeAdvertiser
         if (adv == null) { listener.onTransportError("BLE advertising not supported"); return }
         advertiser = adv

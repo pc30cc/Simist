@@ -219,7 +219,7 @@ MUTATIONS=(
   "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
   "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"
   # ... an event that must be acknowledged is sent without its probe ...
-  "KB2|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        sendProbe() // the acknowledgement|        // the acknowledgement|kotlin_suite"
+  "KB2|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        sendProbe(onOutcome) // the acknowledgement|        // the acknowledgement|kotlin_suite"
   "SB2|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        sendProbe() // the acknowledgement|        // the acknowledgement|swift_suite"
   # ... the driver's probe Pongs (also late ones) reach the app ...
   "KB3|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (i < 0) return expiredProbes.remove(correlationId)|if (i < 0) return false|kotlin_suite"
