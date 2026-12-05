@@ -47,6 +47,10 @@
     <string name="pairing_start">جفت کردن آیفون</string>
     <string name="pairing_cancel">لغو</string>
     <string name="pairing_unpair">لغو جفت‌سازی</string>
+    <string name="pairing_unpair_dialog_title">جفت‌سازی با آیفون لغو شود؟</string>
+    <string name="pairing_unpair_dialog_text">این گوشی آیفون جفت‌شده را فراموش می‌کند و جلسهٔ آن را همین حالا می‌بندد. برای جفت‌سازی دوباره، آیفون باید یک کد QR تازه را از این گوشی اسکن کند.</string>
+    <string name="pairing_unpair_dialog_confirm">لغو جفت‌سازی</string>
+    <string name="pairing_unpair_dialog_keep">جفت‌سازی بماند</string>
     <string name="pairing_scan_hint">این کد را با SIM Companion روی آیفون اسکن کنید. فقط یک بار قابل استفاده است.</string>
     <string name="pairing_verifying_hint">آیفون کد را اسکن کرد. در حال بررسی اتصال امن…</string>
     <string name="pairing_seconds_left">%1$d ثانیه مانده</string>
