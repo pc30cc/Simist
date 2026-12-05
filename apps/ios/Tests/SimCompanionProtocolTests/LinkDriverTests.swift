@@ -767,7 +767,8 @@ struct LinkDriverTests {
 
     @Test func aPendingConnectHasNoDeadlineBeforeTheLinkIsUp() {
         // B9: CONNECTING's timer, armed on entry, fired about 9.7 s late and moved the driver to RECONNECTING; it cancelled
-        // nothing, and the connect stayed pending without completing until the owner opened the app (about 38 s).
+        // nothing, and the connect stayed pending without completing until the owner opened the app (at least
+        // about 20 s, most likely about 38 s).
         let w = World()
         w.connectsWait = true
         w.gateway.start()
@@ -1105,8 +1106,9 @@ struct LinkDriverTests {
     }
 
     @Test func aStuckPendingConnectIsRefreshedNotFailed() {
-        // B9: a connect stayed pending about 38 s while the gateway advertised; a new one completed 0.26 s after the
-        // app was opened. A pending connect is re-issued when the app comes to the front, and after a discovery window.
+        // B9: a connect stayed pending at least about 20 s (most likely about 38 s) while the gateway
+        // advertised; a new one completed 0.26 s after the app was opened. A pending connect is re-issued when the app
+        // comes to the front, and after a discovery window.
         let w = World()
         w.connectsWait = true
         w.gateway.start()
@@ -1135,6 +1137,41 @@ struct LinkDriverTests {
         w.companion.refreshPendingConnect() // READY: nothing to re-issue
         w.advance(Int64(LinkPolicy.discoveryTimeoutMs))
         #expect(w.coCloses == 2 && w.companion.state == .ready)
+    }
+
+    @Test func anOverdueRefreshLetsAQueuedLinkUpGoFirst() {
+        // The app is suspended past the refresh's due time while the gateway accepts the pending connect: the didConnect
+        // that wakes the app can be queued behind the overdue refresh timer. The refresh waits one turn, so the link up
+        // goes first and the completed connection is kept; with nothing queued behind it, it refreshes in that turn.
+        let pause = Int64(LinkPolicy.discoveryTimeoutMs + LinkPolicy.checkIntervalMs) + 1_000
+        let w = World(separateGatewayClock: true)
+        w.connectsWait = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.companion.state == .connecting && w.connectPending)
+        w.clock.jump(pause)
+        var answered = false
+        w.clock.advance(0) { // the overdue timer runs, then what CoreBluetooth queued behind it
+            if !answered && w.connectPending && w.coRec.diagnostics.contains(where: { $0.hasPrefix("refresh timer ran") }) {
+                answered = true
+                w.answerConnect()
+            }
+            w.settle()
+        }
+        #expect(w.coRec.diagnostics.contains("refresh timer ran 6000 ms late: this side was paused, a link up queued behind it goes first"))
+        #expect(answered && refreshCount(w) == 0 && w.coCloses == 0, "the completed connection was not cancelled")
+        #expect(w.companion.state == .ready && w.connects == 1)
+
+        let v = World(separateGatewayClock: true)
+        v.connectsWait = true
+        v.gateway.start()
+        v.companion.start()
+        v.settle()
+        v.clock.jump(pause)
+        v.clock.advance(0) { v.settle() }
+        #expect(refreshCount(v) == 1 && v.coCloses == 1 && v.connectPending, "refreshed in the same wake, not a new wait")
+        #expect(v.clock.now == pause && v.companion.state == .connecting)
     }
 
     @Test func aLinkUpOutsideAPendingConnectStartsTheGattLimit() {

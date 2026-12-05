@@ -912,7 +912,8 @@ class LinkDriverTest {
     @Test
     fun aPendingConnectHasNoDeadlineBeforeTheLinkIsUp() {
         // B9: CONNECTING's timer, armed on entry, fired about 9.7 s late and moved the driver to RECONNECTING; it cancelled
-        // nothing, and the connect stayed pending without completing until the owner opened the app (about 38 s).
+        // nothing, and the connect stayed pending without completing until the owner opened the app (at least
+        // about 20 s, most likely about 38 s).
         val w = World()
         w.connectsWait = true
         w.gateway.start()
@@ -1262,8 +1263,9 @@ class LinkDriverTest {
 
     @Test
     fun aStuckPendingConnectIsRefreshedNotFailed() {
-        // B9: a connect stayed pending about 38 s while the gateway advertised; a new one completed 0.26 s after the
-        // app was opened. A pending connect is re-issued when the app comes to the front, and after a discovery window.
+        // B9: a connect stayed pending at least about 20 s (most likely about 38 s) while the gateway
+        // advertised; a new one completed 0.26 s after the app was opened. A pending connect is re-issued when the app
+        // comes to the front, and after a discovery window.
         val w = World()
         w.connectsWait = true
         w.gateway.start()
@@ -1294,6 +1296,42 @@ class LinkDriverTest {
         w.companion.refreshPendingConnect() // READY: nothing to re-issue
         w.advance(LinkPolicy.DISCOVERY_TIMEOUT_MS.toLong())
         assertTrue(w.coCloses == 2 && w.companion.state == LinkState.READY)
+    }
+
+    @Test
+    fun anOverdueRefreshLetsAQueuedLinkUpGoFirst() {
+        // The app is suspended past the refresh's due time while the gateway accepts the pending connect: the didConnect
+        // that wakes the app can be queued behind the overdue refresh timer. The refresh waits one turn, so the link up
+        // goes first and the completed connection is kept; with nothing queued behind it, it refreshes in that turn.
+        val pause = (LinkPolicy.DISCOVERY_TIMEOUT_MS + LinkPolicy.CHECK_INTERVAL_MS).toLong() + 1_000L
+        val w = World(separateGatewayClock = true)
+        w.connectsWait = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertTrue(w.companion.state == LinkState.CONNECTING && w.connectPending)
+        w.clock.jump(pause)
+        var answered = false
+        w.clock.advance(0) { // the overdue timer runs, then what CoreBluetooth queued behind it
+            if (!answered && w.connectPending && w.coRec.diagnostics.any { it.startsWith("refresh timer ran") }) {
+                answered = true
+                w.answerConnect()
+            }
+            w.settle()
+        }
+        assertTrue("refresh timer ran 6000 ms late: this side was paused, a link up queued behind it goes first" in w.coRec.diagnostics)
+        assertTrue(answered && refreshCount(w) == 0 && w.coCloses == 0, "the completed connection was not cancelled")
+        assertTrue(w.companion.state == LinkState.READY && w.connects == 1)
+
+        val v = World(separateGatewayClock = true)
+        v.connectsWait = true
+        v.gateway.start()
+        v.companion.start()
+        v.settle()
+        v.clock.jump(pause)
+        v.clock.advance(0) { v.settle() }
+        assertTrue(refreshCount(v) == 1 && v.coCloses == 1 && v.connectPending, "refreshed in the same wake, not a new wait")
+        assertTrue(v.clock.now == pause && v.companion.state == LinkState.CONNECTING)
     }
 
     @Test

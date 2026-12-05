@@ -369,6 +369,12 @@ MUTATIONS=(
   "KP16|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|backoffEndsMs = clock.nowMs() + delay|backoffEndsMs = clock.nowMs()|kotlin_suite"
   "SP22|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|backoffEndsMs = clock.nowMs() + delay|backoffEndsMs = clock.nowMs()|swift_suite"
   "SP23|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connecting: return sessionWillRun ? .keepPendingConnect : .cancelPendingConnect|case .connecting: return .keepPendingConnect|swift_suite"
+  # Review round 3: an overdue refresh timer refreshes at once, ahead of a link up queued behind it (a completed
+  # connection cancelled), or its grace is a new full window instead of one turn (no refresh in the wake that ran it).
+  "KP17|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (late > LinkPolicy.CHECK_INTERVAL_MS) return@post refreshAfterAPause(late)|Unit|kotlin_suite"
+  "SP24|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if late > Int64(LinkPolicy.checkIntervalMs) { return self.refreshAfterAPause(late) }||swift_suite"
+  "KP18|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|refreshTimer = clock.schedule(0L) {|refreshTimer = clock.schedule(LinkPolicy.DISCOVERY_TIMEOUT_MS.toLong()) {|kotlin_suite"
+  "SP25|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|refreshTimer = clock.schedule(afterMs: 0) { [weak self] in|refreshTimer = clock.schedule(afterMs: Int64(LinkPolicy.discoveryTimeoutMs)) { [weak self] in|swift_suite"
   # Review round 3: a connect that replaces a paced one starts at once (its pacing lost).
   "SP26|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|startsAtMs > nowMs ? startsAtMs - nowMs : 0|0|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after

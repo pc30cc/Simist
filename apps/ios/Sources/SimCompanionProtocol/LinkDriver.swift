@@ -441,7 +441,8 @@ public final class LinkDriver {
     }
 
     /// Central: re-issue a pending connect now, e.g. when the app comes to the front (EV-B04-BG-1 B9: a connect pending
-    /// for about 38 s in the background was replaced when the app was opened, and the new one completed 0.26 s later).
+    /// for at least about 20 s, most likely about 38 s, in the background was replaced when the app was opened, and
+    /// the new one completed 0.26 s later).
     /// Not a failure and not an attempt; nothing happens unless a connect is pending (LINK.md 5.1 "Pending work").
     public func refreshPendingConnect() {
         post { if self.connectIsPending { self.refresh("asked by the app") } }
@@ -641,14 +642,32 @@ public final class LinkDriver {
 
     /// Central: a connect still pending after one discovery window (`LinkPolicy.discoveryTimeoutMs`) is re-issued
     /// (`refresh`). Not a deadline: the wait for the peer goes on, and a late timer only re-issues it later. A connect
-    /// can stay pending with no callback at all (B9: about 38 s while the gateway advertised; or lost in a Bluetooth
-    /// reset), so the central never relies on one pending connect forever.
+    /// can stay pending with no callback at all (B9: at least about 20 s, most likely about 38 s, while the gateway
+    /// advertised; or lost in a Bluetooth reset), so the central never relies on one pending connect forever. A
+    /// timer that runs more than `LinkPolicy.checkIntervalMs` late (this process was suspended) refreshes one
+    /// turn of the driver's context later: the Bluetooth event that woke the process, maybe the connect's link up,
+    /// may be queued behind it, and a link up handled first leaves nothing to refresh (`refreshAfterAPause`).
     private func armRefresh(startDelayMs: Int64 = 0) {
         refreshTimer?.cancel()
-        refreshTimer = clock.schedule(afterMs: Int64(LinkPolicy.discoveryTimeoutMs) + startDelayMs) { [weak self] in
+        let ms = Int64(LinkPolicy.discoveryTimeoutMs) + startDelayMs
+        let dueMs = clock.nowMs() + ms
+        refreshTimer = clock.schedule(afterMs: ms) { [weak self] in
             self?.post {
                 guard let self, self.connectIsPending else { return }
+                let late = self.clock.nowMs() - dueMs
+                if late > Int64(LinkPolicy.checkIntervalMs) { return self.refreshAfterAPause(late) }
                 self.refresh("no link up within \(LinkPolicy.discoveryTimeoutMs) ms")
+            }
+        }
+    }
+
+    /// One turn later (`schedule(afterMs: 0)`: behind what is already queued on the driver's context), and only once: a
+    /// grace for a queued link up, not a new wait (the app may run only briefly once woken, B9's condition (iii)).
+    private func refreshAfterAPause(_ late: Int64) {
+        diag("refresh timer ran \(late) ms late: this side was paused, a link up queued behind it goes first")
+        refreshTimer = clock.schedule(afterMs: 0) { [weak self] in
+            self?.post {
+                if let self, self.connectIsPending { self.refresh("no link up within \(LinkPolicy.discoveryTimeoutMs) ms") }
             }
         }
     }

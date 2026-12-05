@@ -471,7 +471,8 @@ class LinkDriver(
 
     /**
      * Central: re-issue a pending connect now, e.g. when the app comes to the front (EV-B04-BG-1 B9: a connect pending
-     * for about 38 s in the background was replaced when the app was opened, and the new one completed 0.26 s later).
+     * for at least about 20 s, most likely about 38 s, in the background was replaced when the app was opened, and
+     * the new one completed 0.26 s later).
      * Not a failure and not an attempt; nothing happens unless a connect is pending (LINK.md 5.1 "Pending work").
      */
     fun refreshPendingConnect() = post { if (connectIsPending) refresh("asked by the app") }
@@ -670,16 +671,34 @@ class LinkDriver(
     /**
      * Central: a connect still pending after one discovery window ([LinkPolicy.DISCOVERY_TIMEOUT_MS]) is re-issued
      * ([refresh]). Not a deadline: the wait for the peer goes on, and a late timer only re-issues it later. A connect
-     * can stay pending with no callback at all (B9: about 38 s while the gateway advertised; or lost in a Bluetooth
-     * reset), so the central never relies on one pending connect forever.
+     * can stay pending with no callback at all (B9: at least about 20 s, most likely about 38 s, while the gateway
+     * advertised; or lost in a Bluetooth reset), so the central never relies on one pending connect forever. A
+     * timer that runs more than [LinkPolicy.CHECK_INTERVAL_MS] late (this process was suspended) refreshes one
+     * turn of the driver's context later: the Bluetooth event that woke the process, maybe the connect's link up,
+     * may be queued behind it, and a link up handled first leaves nothing to refresh ([refreshAfterAPause]).
      */
     private fun armRefresh(startDelayMs: Long = 0L) {
         refreshTimer?.cancel()
-        refreshTimer = clock.schedule(LinkPolicy.DISCOVERY_TIMEOUT_MS + startDelayMs) {
+        val ms = LinkPolicy.DISCOVERY_TIMEOUT_MS + startDelayMs
+        val dueMs = clock.nowMs() + ms
+        refreshTimer = clock.schedule(ms) {
             post {
                 if (!connectIsPending) return@post
+                val late = clock.nowMs() - dueMs
+                if (late > LinkPolicy.CHECK_INTERVAL_MS) return@post refreshAfterAPause(late)
                 refresh("no link up within ${LinkPolicy.DISCOVERY_TIMEOUT_MS} ms")
             }
+        }
+    }
+
+    /**
+     * One turn later (`schedule(0)`: behind what is already queued on the driver's context), and only once: a grace for
+     * a queued link up, not a new wait (the app may run only briefly once woken, B9's condition (iii)).
+     */
+    private fun refreshAfterAPause(late: Long) {
+        diag("refresh timer ran $late ms late: this side was paused, a link up queued behind it goes first")
+        refreshTimer = clock.schedule(0L) {
+            post { if (connectIsPending) refresh("no link up within ${LinkPolicy.DISCOVERY_TIMEOUT_MS} ms") }
         }
     }
 
