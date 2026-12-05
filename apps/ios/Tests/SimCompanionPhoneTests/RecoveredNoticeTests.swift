@@ -2543,4 +2543,23 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
             #expect(run.runSync(gateway).isEmpty)
         }
     }
+
+    @Test func withoutAClientEachRecoveryKeepsItsOwnBound() {
+        // The store's API without a client (store tests) knows no session: each recovery is bounded by itself (the
+        // newest `maxRecoveredNotices`, one summary for the others), which also bounds what a waiting recovery holds.
+        let marks = MemorySmsNoticeMarkStore(mark(10))
+        let store = ConversationStore(noticeMarks: marks, nowMs: { floor0 + day })
+        func page(_ ms: [SCv1_SmsMessage]) -> SCv1_Envelope {
+            var p = SCv1_SmsPage()
+            p.messages = ms
+            var e = SCv1_Envelope()
+            e.smsPage = p
+            return e
+        }
+        #expect(store.observe(page((11...17).map { sms($0) }), authenticated: true, answers: .sms)
+                == [.messageSummary(count: 4, anchorID: 11), notice(15), notice(16), notice(17)])
+        #expect(store.observe(page((18...22).map { sms($0) }), authenticated: true, answers: .sms)
+                == [.messageSummary(count: 2, anchorID: 18), notice(20), notice(21), notice(22)])
+        #expect(marks.mark?.syncedThrough == 22)
+    }
 }
