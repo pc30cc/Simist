@@ -5,35 +5,66 @@ Usage: lk1-background-report.py LOG_DIR STAMP
        lk1-background-report.py --self-test
 
 Reads lt1-ios-STAMP.log and lt1-android-STAMP.log (capture-lt1.sh: iPhone LK1/LT1/DIAG1 lines, gateway SCLinkTest
-lines) and lk1-bg-STAMP.log (the run's steps). A state runs from its "Bn start" line to its "Bn end" line (or the next
-start). For each state it reports:
+lines), lk1-bg-STAMP.log (the run's steps) and, if present, lt1-ios-STAMP.status (the capture's own notes: relay and
+logcat restarts, the gateway away from adb). A state runs from its "Bn start" line to its "Bn end" line (or the next
+start). A state run more than once (--states B9,B9,B9, or one state per run invocation) gives one occurrence each, keyed
+"B9", "B9#2", "B9#3" in run order ("key"; "state" stays the id). Runs from this version on also log "Bn setup" when the
+SETUP step is shown: the owner's setup action (a Bluetooth switch, a restart) happens between it and "Bn start", so the
+sections that need it (during_setup, the adapter lines, the restart timings, capture notes) start there; older logs have
+no such line and every section stays cut by start and end. For each state occurrence it reports:
   - ble: the iPhone's BLE phases (LK1 BLE …) and restoration lines, the gateway's central connects/disconnects;
   - sessions: authenticated READY lines on each phone (each READY is a new session, i.e. a new epoch), RECONNECT
     handshakes, unauthenticated sessions (must be none), the gateway's "start: after boot" lines, iPhone process starts
     (a relaunch by iOS or a person);
-  - events: per trigger, the gateway's "SYNTH queued" line ("SYNTH sent" before device run 20261205-125741; both are
-    read), the gateway's acknowledgement line ("SYNTH acked …" or "SYNTH not acknowledged …: reason"; none in older
-    logs; "no Pong by the probe deadline (after_ms=M)" gives M, the time that event waited, which in a series can be
-    less than probe_reply_ms; the first form "no Pong within N ms" is read too, as a missed Pong whose wait was not
-    logged), the iPhone's "SYNTH recv" line (state, authenticated, app place), whether the notification was posted and
-    whether the owner saw it, and the delay send -> receive. "Queued" means the gateway's link took the record, not
-    that it left the phone; "acked" means the iPhone's link answered the probe after it, not that a notification showed.
+  - events: per trigger after a silence, the gateway's "SYNTH queued" line ("SYNTH sent" before device run
+    20261205-125741; both are read), the gateway's acknowledgement line ("SYNTH acked …" or "SYNTH not acknowledged …:
+    reason"; none in older logs; "no Pong by the probe deadline (after_ms=M)" gives M, the time that event waited, which
+    in a series can be less than probe_reply_ms; the first form "no Pong within N ms" is read too, as a missed Pong whose
+    wait was not logged), the iPhone's "SYNTH recv" line (state, authenticated, app place), whether the notification was
+    posted and whether the owner saw it, and the delay send -> receive. "Queued" means the gateway's link took the
+    record, not that it left the phone; "acked" means the iPhone's link answered the probe after it, not that a
+    notification showed;
+  - after_restore_event: the same for the one trigger after the owner's RESTORE step ("Bn trigger after restore rc=R",
+    its own question "Bn owner (after restore): …"), kept apart from the silence events: the owner's "new event after
+    recovery". Null for logs without restore lines (older runs); {"restore": …, "triggered": false} when the restore was
+    skipped or the run had --no-restore-trigger;
+  - during_setup (runs with setup lines): the iPhone's BLE phases and the gateway's central lines between "Bn setup" and
+    "Bn start" (e.g. the link drop when the owner switched Bluetooth off);
+  - capture_notes: the capture's status lines in the occurrence (a relay restart there means iPhone lines are missing).
 Clock basis: the raw delay is the iPhone's syslog time of "SYNTH recv" minus the gateway's logcat time of "SYNTH queued":
 two different device clocks (both on network time), so it includes their skew. B0 (the app on screen) is the per-run
 baseline: each event's delay is also given minus the median B0 delay ("baseline-corrected"), which removes most of the
 skew; both values stay observations, not measurements of the radio. A trigger is matched to the first gateway send
-after it and the first iPhone receipt after that send, both before the next trigger or the end of the state.
+after it and the first iPhone receipt after that send, both before the next trigger (after a silence or after the
+restore) or the end of the state.
 
 B10 (gateway restart): the gateway's "start: after boot" time, its first authenticated READY, whether that READY came
 before the first trigger reached the gateway (so the trigger's activity launch cannot have started the session), and
 the time from sys.boot_completed=1 (the gateway's clock, recorded by the run script) to that READY.
 
+B4, B11, B12 (the gateway's own Bluetooth off and on; B11 with no iPhone connected, B12 with the gateway app stopped
+while its Bluetooth is off): gateway_adapter lists what the gateway logged about its adapter, in order: "adapter off:
+link lost, GATT server closed (central=yes|no)", "adapter on: GATT server opened again[ (attempt N of 4)]", "adapter on:
+GATT server not opened (…)" (with or without "Stop/Start is the manual recovery"), "advertising not started: …", the
+start refused with "Bluetooth is off", "stopped", "start: GATT server …", "advertising service", central lines and
+authenticated READYs; and whether advertising followed the last reopen. B12 adds stop_while_off: Stop seen, Bluetooth
+off before it, anything the stopped gateway did before its next start (must be nothing), and the first READY after the
+start on each phone. Whether the gateway recovered after ON is reported, not asserted (it depends on the platform's
+Bluetooth stack, like event arrival); a stopped gateway that comes back by itself is a failed check (below).
+
+B9, B13 (iPhone restart; B13 with the gateway out of range until after the first unlock): iphone_restart gives the
+owner's lock-screen and first-unlock times (Mac clock; the run counts 120 s between them), B13's "gateway back", and the
+iPhone's first process start, first authenticated READY (with the app place then: background means iOS relaunched it,
+front means a person opened it) and first received event (iPhone clock), each relative to those steps.
+
 States are named as the run names them; B7 is a process ended from a debug button (TN3115's crash row), never a system
 memory termination ("ended by the system (memory)" stays NOT RUN unless it happens on its own).
 
-Checks (exit 1 if any fails): no unauthenticated session; every received event came over an authenticated session;
-no event received twice (key: the iPhone's session number and the event's gw_session_ms, unique per send in a
-session). Whether events arrive in a state is reported, not asserted: that is what the run observes.
+Checks (exit 1 if any fails): no unauthenticated session; every received event (silence or after restore) came over an
+authenticated session; no event received twice (key: the iPhone's session number and the event's gw_session_ms, unique
+per send in a session); and, only when a B12 occurrence logged the gateway's "stopped", that the stopped gateway neither
+reopened, advertised, accepted a central nor reached READY before its next start. Whether events arrive in a state is
+reported, not asserted: that is what the run observes.
 Prints JSON. Never prints record bytes, keys or identifiers (the logs carry none).
 """
 import json
@@ -45,11 +76,20 @@ from pathlib import Path
 IOS = re.compile(r"^\w{3}\s+\d+ (\d\d):(\d\d):(\d\d\.\d+) \S*\[(\d+)\] <\w+>: (.*)$")
 AND = re.compile(r"^\d\d-\d\d (\d\d):(\d\d):(\d\d\.\d+) \w/SCLinkTest\(\s*(\d+)\): (.*)$")
 ACT = re.compile(r"^(\d\d):(\d\d):(\d\d\.\d+) (.*)$")
+STATUS = re.compile(r"^\w{3}\s+\d+ (\d\d):(\d\d):(\d\d) capture: (.*)$")
 
 STATE_START = re.compile(r"^(B\d+) start (.*)$")
 STATE_END = re.compile(r"^(B\d+) end$")
+STATE_SETUP = re.compile(r"^(B\d+) setup ")
+STATE_SKIPPED = re.compile(r"^(B\d+) skipped by the owner")
 TRIGGER = re.compile(r"^(B\d+) trigger after (\d+) s silence")
 OWNER_SAW = re.compile(r"^(B\d+) owner: Did a 'Test event' notification show.*-> (\S+)$")
+RESTORE_DONE = re.compile(r"^(B\d+) restore (done|skipped by the owner)$")
+RESTORE_TRIGGER = re.compile(r"^(B\d+) trigger after restore rc=(\d+)")
+OWNER_SAW_RESTORE = re.compile(r"^(B\d+) owner \(after restore\): Did a 'Test event' notification show.*-> (\S+)$")
+LOCK_SCREEN = re.compile(r"^(B\d+) iPhone lock screen after boot \(owner\)")
+FIRST_UNLOCK = re.compile(r"^(B\d+) iPhone first unlock \(owner\)")
+GATEWAY_BACK = re.compile(r"^(B\d+) gateway back in range \(owner\)")
 
 READY = re.compile(r"^LK1 READY v\S+ send_limit=\d+ B (authenticated|UNAUTHENTICATED) session=(\d+)")
 UNAUTH = re.compile(r"NOT authenticated|UNAUTHENTICATED|unauthenticated LK1", re.I)
@@ -74,14 +114,36 @@ RECV = re.compile(r"^LK1 SYNTH recv seq=(\d+) state=(\w+) authenticated=(\w+) ap
 BOOT_DONE = re.compile(r"^(B\d+) gateway sys\.boot_completed=1 gateway_clock=(\d\d):(\d\d):(\d\d)")
 BASELINE = "B0"
 GATEWAY_RESTART = "B10"
+# The gateway's own Bluetooth off/on (GattServerTransport, merged after device run 20261205-125741 finding F1).
+ADAPTER_STATES = ("B4", "B11", "B12")
+STOP_WHILE_OFF = "B12"
+IPHONE_RESTARTS = ("B9", "B13")
+GATEWAY_OUT_OF_RANGE_RESTART = "B13"
+ADAPTER_OFF = re.compile(r"^adapter off: link lost, GATT server closed \(central=(yes|no)\)")
+ADAPTER_ON = re.compile(r"^adapter on: GATT server opened again(?: \(attempt (\d+) of \d+\))?$")
+ADAPTER_NOT_OPENED = re.compile(r"^(?:error: )?adapter on: GATT server not opened \((.*)\)"
+                                r"(: Stop/Start is the manual recovery|, next attempt in \d+ ms)$")
+ADV_NOT_STARTED = re.compile(r"^advertising not started: (.*)$")
+START_BT_OFF = re.compile(r"^error: Bluetooth is off$")
+GW_STOPPED = re.compile(r"^stopped$")
+GW_START = re.compile(r"^start: GATT server")
+ADVERTISING = re.compile(r"^advertising service$")
 CLOCK_BASIS = ("raw delay = iPhone syslog time of 'SYNTH recv' - gateway logcat time of 'SYNTH queued' (two device clocks, "
                "network time); baseline-corrected = raw - median raw delay of B0 (app on screen)")
+RESTART_CLOCK_BASIS = ("owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed "
+                       "Enter; process start, READY, event: the iPhone's clock (both on network time)")
 NOTIFIED = re.compile(r"^LK1 SYNTH notification (posted seq=(\d+) ok=(\w+)|not posted seq=(\d+): (.*))$")
 REFUSED = re.compile(r"^(?:LK1 )?SYNTH (refused|stopped|not sent)(.*)$")
 
 
 def secs(h, m, s):
     return int(h) * 3600 + int(m) * 60 + float(s)
+
+
+def hms(t):
+    """Seconds of the day as HH:MM:SS.mmm (the logs' own clock)."""
+    ms = round(t * 1000)
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d}.{ms % 1000:03d}"
 
 
 def read(path, rx):
@@ -98,23 +160,32 @@ def read(path, rx):
 
 
 def states(act):
-    """[(id, title, t0, t1)] in run order."""
-    out, open_ = [], None
+    """[(id, title, t0, t1, setup)] in run order; setup is the time of its "Bn setup" line or None (older logs)."""
+    out, open_, setup = [], None, {}
     for t, x in act:
-        if m := STATE_START.match(x):
+        if m := STATE_SETUP.match(x):
+            setup[m.group(1)] = t
+        elif m := STATE_SKIPPED.match(x):
+            setup.pop(m.group(1), None)
+        elif m := STATE_START.match(x):
             if open_:
-                out.append((*open_, t))
-            open_ = (m.group(1), m.group(2), t)
+                out.append((*open_[:3], t, open_[3]))
+            open_ = (m.group(1), m.group(2), t, setup.pop(m.group(1), None))
         elif (m := STATE_END.match(x)) and open_ and m.group(1) == open_[0]:
-            out.append((*open_, t))
+            out.append((*open_[:3], t, open_[3]))
             open_ = None
     if open_:
-        out.append((*open_, float("inf")))
+        out.append((*open_[:3], float("inf"), open_[3]))
     return out
 
 
 def within(lines, t0, t1):
     return [(t, x) for t, x in lines if t0 <= t < t1]
+
+
+def first(lines, rx, t0, t1=float("inf")):
+    """(time, match) of the first line in [t0, t1) that matches rx, or None."""
+    return next(((t, m) for t, x in lines if t0 <= t < t1 and (m := rx.match(x))), None)
 
 
 def phone(lines):
@@ -156,9 +227,39 @@ def not_acknowledged(reason):
     return f"not acknowledged: {reason}"
 
 
+def match_event(e, tt, end, sends, acks, recvs, notes):
+    """Fill event e for a trigger at tt whose window ends at end (the next trigger of any kind, or the state's end)."""
+    send = next(((t, seq) for t, seq in sends if tt <= t < end), None)
+    if send:
+        e["sent"] = True
+        e["seq"] = send[1]
+        e["gateway_ack"] = next((a for t, seq, a in acks if seq == send[1] and send[0] <= t < end), None)
+        recv = next(((t, m) for t, m in recvs if send[0] - 1.0 <= t < end), None)
+        if recv:
+            t, m = recv
+            e |= {"received": True, "link_state": m.group(2), "authenticated": m.group(3) == "true",
+                  "app": m.group(4), "delay_send_to_receive_ms": round((t - send[0]) * 1000)}
+            note = next((m2 for t2, m2 in notes if t <= t2 < end), None)
+            if note:
+                e["notification"] = "posted" if note.group(2) and note.group(3) == "true" else (
+                    "post failed" if note.group(2) else f"not posted: {note.group(5)}")
+    return e
+
+
 def events(state_id, t0, t1, act, gw, io):
-    triggers = [(t, int(m.group(2))) for t, x in act if (m := TRIGGER.match(x)) and m.group(1) == state_id and t0 <= t < t1]
-    saw = [m.group(2) for t, x in act if (m := OWNER_SAW.match(x)) and m.group(1) == state_id and t0 <= t < t1]
+    """(silence events, after-restore event or None, gateway refusals) of one state occurrence."""
+    mine = [(t, x) for t, x in act if t0 <= t < t1 and x.startswith(state_id + " ")]
+    triggers = [(t, int(m.group(2))) for t, x in mine if (m := TRIGGER.match(x))]
+    saw = [m.group(2) for t, x in mine if (m := OWNER_SAW.match(x))]
+    restore = next((m.group(2) for t, x in mine if (m := RESTORE_DONE.match(x))), None)
+    restore_trigger = next(((t, int(m.group(2))) for t, x in mine if (m := RESTORE_TRIGGER.match(x))), None)
+    saw_restore = next((m.group(2) for t, x in mine if (m := OWNER_SAW_RESTORE.match(x))), None)
+    # Every trigger ends the window of the one before it: a silence event never takes the after-restore send.
+    starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))
+
+    def window_end(tt):
+        return next((t for t in starts if t > tt), t1)
+
     sends = [(t, int(m.group(1))) for t, x in gw if (m := SENT.match(x))]
     acks = [(t, int(m.group(1)), f"acked after {m.group(2)} ms") for t, x in gw if (m := ACKED.match(x))]
     acks += [(t, int(m.group(1)), not_acknowledged(m.group(2))) for t, x in gw if (m := NOT_ACKED.match(x))]
@@ -168,25 +269,18 @@ def events(state_id, t0, t1, act, gw, io):
     refusals = [x for t, x in gw if REFUSED.match(x) and t0 <= t < t1]
     out = []
     for i, (tt, silence) in enumerate(triggers):
-        end = triggers[i + 1][0] if i + 1 < len(triggers) else t1
         e = {"silence_s": silence, "sent": False, "gateway_ack": None, "received": False, "notification": None,
              "owner_saw_notification": saw[i] if i < len(saw) else None}
-        send = next(((t, seq) for t, seq in sends if tt <= t < end), None)
-        if send:
-            e["sent"] = True
-            e["seq"] = send[1]
-            e["gateway_ack"] = next((a for t, seq, a in acks if seq == send[1] and send[0] <= t < end), None)
-            recv = next(((t, m) for t, m in recvs if send[0] - 1.0 <= t < end), None)
-            if recv:
-                t, m = recv
-                e |= {"received": True, "link_state": m.group(2), "authenticated": m.group(3) == "true",
-                      "app": m.group(4), "delay_send_to_receive_ms": round((t - send[0]) * 1000)}
-                note = next((m2 for t2, m2 in notes if t <= t2 < end), None)
-                if note:
-                    e["notification"] = "posted" if note.group(2) and note.group(3) == "true" else (
-                        "post failed" if note.group(2) else f"not posted: {note.group(5)}")
-        out.append(e)
-    return out, refusals
+        out.append(match_event(e, tt, window_end(tt), sends, acks, recvs, notes))
+    after = None
+    if restore_trigger:
+        tt, rc = restore_trigger
+        after = {"restore": restore, "triggered": True, "trigger_rc": rc, "sent": False, "gateway_ack": None,
+                 "received": False, "notification": None, "owner_saw_notification": saw_restore}
+        match_event(after, tt, window_end(tt), sends, acks, recvs, notes)
+    elif restore:
+        after = {"restore": restore, "triggered": False}
+    return out, after, refusals
 
 
 def median(xs):
@@ -211,7 +305,8 @@ def duplicates(io):
 
 
 def gateway_restart(sid, t0, t1, act, gw):
-    boot = next(((secs(*m.groups()[1:]), t) for t, x in act if (m := BOOT_DONE.match(x)) and m.group(1) == sid), None)
+    boot = next(((secs(*m.groups()[1:]), t) for t, x in act
+                 if t0 <= t < t1 and (m := BOOT_DONE.match(x)) and m.group(1) == sid), None)
     starts = [t for t, x in gw if t0 - 600 <= t < t1 and BOOT.match(x)]
     readies = [t for t, x in gw if t0 - 600 <= t < t1 and (m := READY.match(x)) and m.group(1) == "authenticated"]
     synth = [t for t, x in gw if t0 <= t < t1 and (SENT.match(x) or REFUSED.match(x))]
@@ -225,23 +320,145 @@ def gateway_restart(sid, t0, t1, act, gw):
     return out
 
 
+def adapter_label(x):
+    """A short label for a gateway line that tells what its GATT server, advertising or session did; None otherwise."""
+    if m := ADAPTER_OFF.match(x):
+        return f"adapter off (central={m.group(1)})"
+    if m := ADAPTER_ON.match(x):
+        return "adapter on: opened again" + (f" (attempt {m.group(1)})" if m.group(1) else "")
+    if m := ADAPTER_NOT_OPENED.match(x):
+        return f"adapter on: not opened ({m.group(1)})" + (", Stop/Start needed" if "Stop/Start" in m.group(2) else "")
+    if m := ADV_NOT_STARTED.match(x):
+        return f"advertising not started: {m.group(1)}"
+    if START_BT_OFF.match(x):
+        return "start refused: Bluetooth is off"
+    if GW_STOPPED.match(x):
+        return "stopped"
+    if GW_START.match(x):
+        return "start"
+    if ADVERTISING.match(x):
+        return "advertising"
+    if m := GW_CENTRAL.match(x):
+        return f"central {m.group(1)}"
+    if (m := READY.match(x)) and m.group(1) == "authenticated":
+        return "READY"
+    return None
+
+
+def gateway_adapter(w0, t1, gw):
+    """What the gateway logged about its adapter, server, advertising and session from w0 (setup or start) to t1."""
+    lines = [(t, x) for t, x in gw if w0 <= t < t1]
+    reopened = [t for t, x in lines if ADAPTER_ON.match(x)]
+    out = {"sequence": [lab for _, x in lines if (lab := adapter_label(x))],
+           "closed_central": [m.group(1) for _, x in lines if (m := ADAPTER_OFF.match(x))],
+           "opened_again_attempts": [int(m.group(1) or 1) for _, x in lines if (m := ADAPTER_ON.match(x))],
+           "not_opened": [m.group(1) for _, x in lines if (m := ADAPTER_NOT_OPENED.match(x))],
+           "manual_recovery_needed": any((m := ADAPTER_NOT_OPENED.match(x)) and "Stop/Start" in m.group(2)
+                                         for _, x in lines),
+           "advertising_not_started": [m.group(1) for _, x in lines if (m := ADV_NOT_STARTED.match(x))],
+           "start_refused_bluetooth_off": sum(1 for _, x in lines if START_BT_OFF.match(x)),
+           "advertising_after_adapter_on": None}
+    if reopened:
+        out["advertising_after_adapter_on"] = any(t > reopened[-1] and ADVERTISING.match(x) for t, x in lines)
+    return out
+
+
+def stop_while_off(w0, t1, gw, io):
+    """B12: from the gateway's "stopped" to its next "start: GATT server …" the gateway must do nothing (gateway clock)."""
+    stopped = first(gw, GW_STOPPED, w0, t1)
+    out = {"stopped": stopped is not None, "bluetooth_off_before_stop": None, "start_after_stop": False,
+           "while_stopped": [], "iphone_ready_while_stopped": 0, "gateway_first_ready_after_start_s": None,
+           "iphone_first_ready_after_start_s": None, "ready_only_after_start": None}
+    if not stopped:
+        return out
+    ts = stopped[0]
+    out["bluetooth_off_before_stop"] = first(gw, ADAPTER_OFF, w0, ts) is not None
+    start = first(gw, GW_START, ts, t1)
+    te = start[0] if start else t1
+    out["start_after_stop"] = start is not None
+    # Anything the stopped gateway did: its adapter followed, a server opened, advertising, a central or a READY (a
+    # disconnect is not coming back). The iPhone's READYs in that time are counted apart: another clock, observation.
+    out["while_stopped"] = [lab for t, x in gw if ts < t < te and (lab := adapter_label(x))
+                            and lab not in ("stopped", "central disconnected")]
+    out["iphone_ready_while_stopped"] = sum(1 for t, x in io if ts < t < te and (m := READY.match(x))
+                                            and m.group(1) == "authenticated")
+    if start:
+        g = first([(t, x) for t, x in gw if (m := READY.match(x)) and m.group(1) == "authenticated"], READY, te, t1)
+        i = first([(t, x) for t, x in io if (m := READY.match(x)) and m.group(1) == "authenticated"], READY, te, t1)
+        out["gateway_first_ready_after_start_s"] = round(g[0] - te, 1) if g else None
+        out["iphone_first_ready_after_start_s"] = round(i[0] - te, 1) if i else None  # two clocks: an observation
+        out["ready_only_after_start"] = not out["while_stopped"] and g is not None
+    return out
+
+
+def iphone_restart(sid, t0, t1, w0, act, io):
+    """B9/B13: the owner's lock screen / first unlock / gateway back (Mac clock), the iPhone's first process start,
+    authenticated READY and event after the restart (iPhone clock), each relative to the owner's steps."""
+    mine = [(t, x) for t, x in act if t0 <= t < t1 and x.startswith(sid + " ")]
+    lock = next((t for t, x in mine if LOCK_SCREEN.match(x)), None)
+    unlock = next((t for t, x in mine if FIRST_UNLOCK.match(x)), None)
+    back = next((t for t, x in mine if GATEWAY_BACK.match(x)), None)
+
+    def rel(t):
+        r = {"after_lock_screen_s": None if lock is None else round(t - lock, 1),
+             "after_first_unlock_s": None if unlock is None else round(t - unlock, 1)}
+        if sid == GATEWAY_OUT_OF_RANGE_RESTART:
+            r["after_gateway_back_s"] = None if back is None else round(t - back, 1)
+        return r
+
+    out = {"clock_basis": RESTART_CLOCK_BASIS,
+           "lock_screen_after_boot": None if lock is None else hms(lock),
+           "first_unlock": None if unlock is None else hms(unlock),
+           "lock_screen_to_first_unlock_s": None if lock is None or unlock is None else round(unlock - lock, 1)}
+    if sid == GATEWAY_OUT_OF_RANGE_RESTART:
+        out["gateway_back"] = None if back is None else hms(back)
+    # The new process's start line marks the restart on the iPhone's side; without it (a gap in the iPhone log) the
+    # owner's lock-screen step does, or the state's start in older logs. A READY of the old process cannot come later.
+    proc = first(io, PROCESS, w0, t1)
+    after = proc[0] if proc else (lock if lock is not None else t0)
+    out["first_process_start"] = None if not proc else {
+        "at": hms(proc[0]), "app": proc[1].group(1), "protected_data": proc[1].group(2), **rel(proc[0])}
+    ready = next(((t, m) for t, x in io if after <= t < t1 and (m := READY.match(x)) and m.group(1) == "authenticated"),
+                 None)
+    out["first_authenticated_ready"] = None
+    if ready:
+        place = None  # the app's place then: the last process start or app line before the READY
+        for t, x in io:
+            if after <= t <= ready[0]:
+                if m := PROCESS.match(x):
+                    place = m.group(1)
+                elif m := APP.match(x):
+                    place = m.group(1)
+        out["first_authenticated_ready"] = {"at": hms(ready[0]), "session": int(ready[1].group(2)), "app": place,
+                                            **rel(ready[0])}
+    recv = first(io, RECV, after, t1)
+    out["first_event_received"] = None if not recv else {"at": hms(recv[0]), "app": recv[1].group(4), **rel(recv[0])}
+    return out
+
+
 def report(log_dir, stamp):
     d = Path(log_dir)
     io = read(d / f"lt1-ios-{stamp}.log", IOS)
     gw = read(d / f"lt1-android-{stamp}.log", AND)
     act = read(d / f"lk1-bg-{stamp}.log", ACT)
+    status = read(d / f"lt1-ios-{stamp}.status", STATUS)
     result = {"stamp": stamp, "clock_basis": CLOCK_BASIS, "baseline_delay_ms": None, "states": [], "checks": {}}
     unauth = 0
     unauth_events = 0
+    stopped_gateway = []  # per B12 occurrence with a "stopped" line: did the stopped gateway stay down?
     rows = []
-    for sid, title, t0, t1 in states(act):
+    seen = {}
+    for sid, title, t0, t1, setup in states(act):
+        seen[sid] = seen.get(sid, 0) + 1
+        key = sid if seen[sid] == 1 else f"{sid}#{seen[sid]}"
+        w0 = t0 if setup is None else setup
         p_io = phone(within(io, t0, t1))
         p_gw = phone(within(gw, t0, t1))
-        ev, refusals = events(sid, t0, t1, act, gw, io)
+        ev, after, refusals = events(sid, t0, t1, act, gw, io)
         unauth += p_io["unauthenticated_lines"] + p_gw["unauthenticated_lines"]
-        unauth_events += sum(1 for e in ev if e.get("received") and not e.get("authenticated"))
+        unauth_events += sum(1 for e in ev + ([after] if after else []) if e.get("received") and not e.get("authenticated"))
         row = {
-            "state": sid, "title": title,
+            "state": sid, "key": key, "title": title,
             "iphone": {"ble": p_io["ble"], "down_states": p_io["down"], "authenticated_ready": p_io["ready_authenticated"],
                        "new_sessions_epochs": p_io["sessions"], "handshakes": p_io["modes"], "app": p_io["app"],
                        "process_starts": p_io["process_starts"], "late_timers": p_io["late_timers"]},
@@ -250,15 +467,33 @@ def report(log_dir, stamp):
                         "boot_starts": p_gw["boot_starts"], "synthetic_refusals": refusals},
             "events": ev,
             "events_received": sum(1 for e in ev if e["received"]), "events_sent": sum(1 for e in ev if e["sent"]),
+            "after_restore_event": after,
+            "during_setup": None,
+            "capture_notes": [f"{hms(t)} {x}" for t, x in status if w0 <= t < t1],
         }
+        if setup is not None:
+            s_io, s_gw = phone(within(io, setup, t0)), phone(within(gw, setup, t0))
+            unauth += s_io["unauthenticated_lines"] + s_gw["unauthenticated_lines"]
+            row["during_setup"] = {"seconds": round(t0 - setup, 1), "iphone_ble": s_io["ble"],
+                                   "iphone_down_states": s_io["down"], "gateway_central": s_gw["central"],
+                                   "gateway_down_states": s_gw["down"]}
         if sid == GATEWAY_RESTART:
             row["gateway_restart"] = gateway_restart(sid, t0, t1, act, gw)
+        if sid in ADAPTER_STATES:
+            row["gateway_adapter"] = gateway_adapter(w0, t1, gw)
+        if sid == STOP_WHILE_OFF:
+            row["stop_while_off"] = s = stop_while_off(w0, t1, gw, io)
+            if s["stopped"]:
+                stopped_gateway.append(not s["while_stopped"])
+        if sid in IPHONE_RESTARTS:
+            row["iphone_restart"] = iphone_restart(sid, t0, t1, w0, act, io)
         rows.append(row)
     base = median([e["delay_send_to_receive_ms"] for r in rows if r["state"] == BASELINE
-                   for e in r["events"] if "delay_send_to_receive_ms" in e])
+                   for e in r["events"] + ([r["after_restore_event"]] if r["after_restore_event"] else [])
+                   if "delay_send_to_receive_ms" in e])
     result["baseline_delay_ms"] = base
     for r in rows:
-        for e in r["events"]:
+        for e in r["events"] + ([r["after_restore_event"]] if r["after_restore_event"] else []):
             if "delay_send_to_receive_ms" in e:
                 e["delay_raw_ms"] = e.pop("delay_send_to_receive_ms")
                 e["delay_baseline_corrected_ms"] = None if base is None else round(e["delay_raw_ms"] - base)
@@ -267,23 +502,39 @@ def report(log_dir, stamp):
     result["checks"] = {"no_unauthenticated_session": unauth == 0,
                         "events_only_over_authenticated_sessions": unauth_events == 0,
                         "no_event_received_twice": dup == 0}
+    # A failed check, not an observation: whether events arrive depends on iOS and the radio, which the run observes;
+    # a gateway the person stopped is our own state machine, and nothing outside it can make it reopen its GATT server,
+    # advertise, accept a central or finish a handshake before its next start. Only gateway lines are compared (one
+    # clock). Present only when a B12 occurrence has the "stopped" line (the owner did the step), so older logs keep
+    # their three checks.
+    if stopped_gateway:
+        result["checks"]["stopped_gateway_stays_down"] = all(stopped_gateway)
     return result
 
 
 # ---------------------------------------------------------------- self test (synthetic log lines only)
 
-def _write(d, ios, gw, act):
+def _write(d, ios, gw, act, status=None):
     p = Path(d)
     (p / "lt1-ios-T.log").write_text(ios)
     (p / "lt1-android-T.log").write_text(gw)
     (p / "lk1-bg-T.log").write_text(act)
+    if status is not None:
+        (p / "lt1-ios-T.status").write_text(status)
     return report(d, "T")
 
 
-def _self_test():
-    I = "Dec  5 {} SimCompanion(SimCompanion)[101] <Notice>: {}"
-    G = "12-05 {} I/SCLinkTest( 900): {}"
-    ios = "\n".join(I.format(t, x) for t, x in [
+I = "Dec  5 {} SimCompanion(SimCompanion)[101] <Notice>: {}"
+G = "12-05 {} I/SCLinkTest( 900): {}"
+ASK = "Did a 'Test event' notification show on the iPhone within 15 s?"
+
+
+def _lines(fmt, rows):
+    return "\n".join(fmt.format(t, x) for t, x in rows) + "\n"
+
+
+def _self_test_old_format():
+    ios = _lines(I, [
         ("10:00:00.100", "LK1 process start: app=front protected_data=yes"),
         ("10:00:01.000", "LK1 BLE SCANNING"),
         ("10:00:02.000", "LK1 Noise RECONNECT as initiator"),
@@ -302,8 +553,8 @@ def _self_test():
         ("10:21:00.000", "LK1 Noise RECONNECT as initiator"),
         ("10:21:00.500", "LK1 READY v1.1 send_limit=66560 B authenticated session=3"),
         ("10:22:10.250", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=70000"),
-    ]) + "\n"
-    gw = "\n".join(G.format(t, x) for t, x in [
+    ])
+    gw = _lines(G, [
         ("10:00:02.600", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
         ("10:00:30.100", "SYNTH sent seq=1 t=100 session_ms=28000"),  # the line before device run 20261205-125741
         ("10:01:10.300", "SYNTH queued seq=1 t=123456 session_ms=68000"),
@@ -318,7 +569,7 @@ def _self_test():
         ("10:21:00.600", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
         ("10:22:10.100", "SYNTH queued seq=1 t=70000 session_ms=70000"),
         ("10:22:20.100", "SYNTH not acknowledged seq=1: no Pong by the probe deadline (after_ms=10000)"),
-    ]) + "\n"
+    ])
     act = """\
 10:00:05.000 B0 start baseline: iPhone app open on screen
 10:00:30.000 B0 trigger after 60 s silence rc=0
@@ -347,6 +598,7 @@ def _self_test():
         r = _write(d, ios, gw, act)
     s = {x["state"]: x for x in r["states"]}
     assert list(s) == ["B0", "B1", "B2", "B3", "B10"], list(s)
+    assert [x["key"] for x in r["states"]] == list(s), r["states"]
     assert r["baseline_delay_ms"] == 50 and "two device clocks" in r["clock_basis"], r["baseline_delay_ms"]
     e0 = s["B0"]["events"][0]
     assert e0["app"] == "front" and e0["delay_raw_ms"] == 50 and e0["delay_baseline_corrected_ms"] == 0, e0
@@ -369,6 +621,11 @@ def _self_test():
     assert s["B10"]["events"][0]["received"], s["B10"]["events"]
     assert s["B10"]["events"][0]["gateway_ack"] == "not acknowledged: no Pong by the probe deadline, after 10000 ms", s["B10"]["events"]
     assert s["B3"]["events"][0]["gateway_ack"] is None, s["B3"]["events"]
+    # Older logs: no restore, setup or capture lines, so none of the newer sections says anything.
+    assert all(x["after_restore_event"] is None and x["during_setup"] is None and x["capture_notes"] == []
+               for x in r["states"]), r["states"]
+    assert set(r["checks"]) == {"no_unauthenticated_session", "events_only_over_authenticated_sessions",
+                                "no_event_received_twice"}, r["checks"]
     assert all(r["checks"].values()), r["checks"]
     # The same gw_session_ms twice in one iPhone session is a duplicate (seq is always 1, so seq cannot tell).
     dup_ios = ios + I.format("10:22:11.000", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=70000") + "\n"
@@ -401,8 +658,477 @@ def _self_test():
         r = _write(d, ios, gw, act.replace(" B0 ", " B9 "))
     assert r["baseline_delay_ms"] is None
     assert all(e.get("delay_baseline_corrected_ms") is None for x in r["states"] for e in x["events"] if e.get("received"))
+
+
+def _self_test_20261205_like():
+    """A log set shaped like device run 20261205-125741: one state per run invocation, coordinator triggers and notes in
+    the action log, answers the report cannot pair, B10 before B9, the iPhone's start line lost in a relay gap. Older
+    format throughout: it must read as before (no restore or setup sections, three checks)."""
+    act = """\
+13:00:30.733 background run start silences=[60 300] states=[B0 B1 B2]
+13:00:40.308 B0 start baseline: iPhone app open on screen
+13:00:40.367 B0 waiting 60 s of silence
+13:01:40.628 B0 trigger after 60 s silence rc=0
+13:02:18.569 B0 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+13:02:18.628 B0 waiting 300 s of silence
+13:07:18.857 B0 trigger after 300 s silence rc=0
+13:07:41.305 B0 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+13:07:52.551 B0 end
+13:24:32.022 background run end
+13:24:38.898 background run start silences=[60] states=[B3]
+13:27:36.850 B3 start gateway carried out of range, then back
+13:27:36.910 B3 waiting 60 s of silence
+13:28:37.003 B3 trigger after 60 s silence rc=1
+13:33:43.287 B3 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+13:36:35.619 B3 trigger after 0 s silence rc=0 (coordinator, after the gateway came back and adb was reconnected)
+13:37:18.945 B3 trigger after 0 s silence rc=0 (coordinator, second trigger after the return: the first one was followed by a link drop)
+13:38:26.152 B3 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y (asked by the coordinator for the second trigger after the return)
+13:38:26.910 B3 end
+13:38:26.969 background run end
+13:38:39.464 background run start silences=[60] states=[B4]
+13:39:53.603 B4 start gateway Bluetooth off, then on (its quick settings)
+13:39:53.666 B4 waiting 60 s of silence
+13:40:53.893 B4 trigger after 60 s silence rc=0
+13:42:49.228 B4 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+13:47:33.409 B4 trigger after 39 s silence rc=0 (manual, after the gateway session was restarted by hand)
+13:50:22.046 B4 owner answer for the 13:47:33 manual trigger: 'Test event' notification shown on the locked iPhone -> y (owner: it came as soon as it was sent)
+13:50:22.825 B4 end
+13:50:22.866 background run end
+14:34:27.211 background run start silences=[60] states=[B10]
+14:34:38.615 B10 start gateway restart
+14:34:38.656 B10 gateway adb reboot
+14:35:22.214 B10 gateway sys.boot_completed=1 gateway_clock=14:35:22
+14:39:58.453 B10 owner: gateway unlocked once after boot gateway_clock=14:39:58
+14:39:58.492 B10 waiting 60 s of silence
+14:40:58.722 B10 trigger after 60 s silence rc=0
+14:42:31.688 B10 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+14:42:46.180 B10 end
+14:42:46.221 background run end
+14:42:47.989 background run start silences=[60] states=[B9]
+14:44:24.966 B9 start iPhone restart
+14:44:25.003 B9 waiting 60 s of silence
+14:45:25.221 B9 trigger after 60 s silence rc=0
+14:46:00.102 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+14:47:28.455 B9 trigger after 50 s silence rc=0 (manual, after the owner opened the app from the home screen)
+14:47:38.144 B9 end
+14:47:38.188 background run end
+"""
+    ios = _lines(I, [
+        ("13:00:00.000", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
+        ("13:01:40.700", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=60000"),
+        ("13:01:40.710", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("13:07:18.950", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=360000"),
+        ("13:07:18.960", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("13:35:20.000", "LK1 READY v1.1 send_limit=66560 B authenticated session=2"),
+        ("13:36:35.745", "LK1 BLE FAILED (gateway service invalidated)"),
+        ("13:36:38.830", "LK1 READY v1.1 send_limit=66560 B authenticated session=3"),
+        ("13:37:19.024", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=40000"),
+        ("13:37:19.030", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("13:39:36.000", "LK1 BLE DISCONNECTED"),
+        ("13:46:54.300", "LK1 READY v1.1 send_limit=66560 B authenticated session=4"),
+        ("13:47:33.550", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=39352"),
+        ("13:47:33.560", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("14:40:14.700", "LK1 READY v1.1 send_limit=66560 B authenticated session=5"),
+        ("14:40:58.790", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=51000"),
+        ("14:40:58.800", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("14:45:57.736", "LK1 BLE CONNECTING (RSSI -66 dBm)"),
+        ("14:46:17.413", "LK1 CONNECTING -> RECONNECTING on timeout"),
+        ("14:46:35.000", "LK1 app front state=RECONNECTING"),
+        ("14:46:37.835", "LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 139762 ms"),
+        ("14:47:28.550", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=50000"),
+        ("14:47:28.560", "LK1 SYNTH notification posted seq=1 ok=true"),
+    ])
+    gw = _lines(G, [
+        ("13:01:40.668", "SYNTH sent seq=1 t=1 session_ms=60000"),
+        ("13:07:18.918", "SYNTH sent seq=1 t=2 session_ms=360000"),
+        ("13:36:35.699", "SYNTH sent seq=1 t=3 session_ms=75000"),
+        ("13:36:35.783", "central disconnected"),
+        ("13:37:19.000", "SYNTH sent seq=1 t=4 session_ms=40000"),
+        ("13:40:53.966", "error: notifyCharacteristicChanged returned 28"),
+        ("13:40:53.981", "SYNTH sent seq=1 t=9820893 session_ms=255336"),
+        ("13:46:47.989", "stopped"),
+        ("13:46:50.720", "start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)"),
+        ("13:46:50.779", "advertising service"),
+        ("13:46:52.887", "central connected (connection 1)"),
+        ("13:46:54.238", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
+        ("13:47:33.503", "SYNTH sent seq=1 t=10220416 session_ms=39352"),
+        ("14:40:07.512", "start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service"),
+        ("14:40:14.655", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
+        ("14:40:58.796", "SYNTH sent seq=1 t=5 session_ms=51000"),
+        ("14:45:25.294", "SYNTH refused: no authenticated READY session"),
+        ("14:46:37.900", "LK1 READY v1.1 send_limit=66560 B authenticated session=2"),
+        ("14:47:28.554", "SYNTH sent seq=1 t=6 session_ms=50000"),
+    ])
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, gw, act)
+    assert [x["key"] for x in r["states"]] == ["B0", "B3", "B4", "B10", "B9"], [x["key"] for x in r["states"]]
+    s = {x["key"]: x for x in r["states"]}
+    assert set(r["checks"]) == {"no_unauthenticated_session", "events_only_over_authenticated_sessions",
+                                "no_event_received_twice"} and all(r["checks"].values()), r["checks"]
+    assert r["baseline_delay_ms"] == 32.0, r["baseline_delay_ms"]
+    # B3: the automatic trigger could not reach the gateway; the coordinator's two triggers stay silence-type events
+    # (as before): the first was lost in the link drop, the second received; the coordinator's answer pairs by order.
+    b3 = s["B3"]["events"]
+    assert [(e["silence_s"], e["sent"], e["received"]) for e in b3] == [(60, False, False), (0, True, False), (0, True, True)], b3
+    assert [e["owner_saw_notification"] for e in b3] == ["n", None, None], b3  # the coordinator's answer line has words after it
+    assert s["B3"]["after_restore_event"] is None and s["B3"]["during_setup"] is None
+    # B4: the old build logged none of the adapter lines; the Stop/Start by hand shows in the sequence; the manual
+    # answer line is not one the report pairs (owner_saw null, as before).
+    b4 = s["B4"]
+    assert [(e["sent"], e["received"], e["owner_saw_notification"]) for e in b4["events"]] == [(True, False, "n"), (True, True, None)], b4["events"]
+    a = b4["gateway_adapter"]
+    assert a["closed_central"] == [] and a["opened_again_attempts"] == [] and a["advertising_after_adapter_on"] is None, a
+    assert a["sequence"] == ["stopped", "start", "advertising", "central connected", "READY"], a
+    assert "stop_while_off" not in b4 and set(r["checks"]) == {"no_unauthenticated_session",
+                                                              "events_only_over_authenticated_sessions",
+                                                              "no_event_received_twice"}
+    g = s["B10"]["gateway_restart"]
+    assert g["ready_before_first_trigger"] is True and g["boot_completed_to_ready_s"] == 292.7, g
+    # B9 of the older format: no owner steps, no process start line (relay gap); the READY after the person opened the
+    # app is found from the state's start, with the app in front.
+    b9 = s["B9"]["iphone_restart"]
+    assert b9["lock_screen_after_boot"] is None and b9["first_unlock"] is None and b9["first_process_start"] is None, b9
+    fr = b9["first_authenticated_ready"]
+    assert fr["at"] == "14:46:37.835" and fr["app"] == "front" and fr["after_first_unlock_s"] is None, fr
+    assert b9["first_event_received"]["at"] == "14:47:28.550", b9
+    assert [(e["sent"], e["received"]) for e in s["B9"]["events"]] == [(False, False), (True, True)], s["B9"]["events"]
+
+
+def _self_test_new_format():
+    """Runs from this version on: setup lines, the trigger after the restore, the B4 variants, timed B9 (twice) and
+    B13, a restore skipped, a run with --no-restore-trigger, and the capture's notes."""
+    act = f"""\
+11:00:00.000 background run start silences=[60] states=[B0 B1 B2 B4 B11 B12 B9 B9 B13] restore_trigger=on
+11:00:01.000 B0 setup baseline: iPhone app open on screen
+11:00:05.000 B0 start baseline: iPhone app open on screen
+11:00:05.050 B0 waiting 60 s of silence
+11:01:05.000 B0 trigger after 60 s silence rc=0
+11:01:20.000 B0 owner: {ASK} -> y
+11:01:30.000 B0 restore done
+11:01:30.100 B0 trigger after restore rc=0
+11:01:45.000 B0 owner (after restore): {ASK} -> y
+11:01:46.000 B0 end
+11:01:47.000 B1 setup iPhone app in the background, screen on
+11:01:48.000 B1 skipped by the owner
+11:01:50.000 B1 setup iPhone app in the background, screen on
+11:01:52.000 B1 start iPhone app in the background, screen on
+11:02:52.000 B1 trigger after 60 s silence rc=0
+11:03:07.000 B1 owner: {ASK} -> y
+11:03:10.000 B1 restore done
+11:03:11.000 B1 end
+11:03:12.000 B2 setup iPhone locked
+11:03:20.000 B2 start iPhone locked
+11:04:20.000 B2 trigger after 60 s silence rc=0
+11:04:35.000 B2 owner: {ASK} -> y
+11:04:40.000 B2 restore skipped by the owner
+11:04:41.000 B2 end
+11:05:00.000 B4 setup gateway Bluetooth off, then on (its quick settings)
+11:05:20.000 B4 start gateway Bluetooth off, then on (its quick settings)
+11:05:20.050 B4 waiting 60 s of silence
+11:06:20.000 B4 trigger after 60 s silence rc=0
+11:06:35.000 B4 owner: {ASK} -> n
+11:07:50.000 B4 restore done
+11:07:50.100 B4 trigger after restore rc=0
+11:08:05.000 B4 owner (after restore): {ASK} -> y
+11:08:06.000 B4 end
+11:09:00.000 B11 setup gateway Bluetooth off, then on, with no iPhone connected
+11:09:50.000 B11 start gateway Bluetooth off, then on, with no iPhone connected
+11:09:50.050 B11 waiting 60 s of silence
+11:10:50.000 B11 trigger after 60 s silence rc=0
+11:11:05.000 B11 owner: {ASK} -> n
+11:11:30.000 B11 restore done
+11:11:30.100 B11 trigger after restore rc=0
+11:11:45.000 B11 owner (after restore): {ASK} -> n
+11:11:46.000 B11 end
+11:12:00.000 B12 setup gateway Stop pressed while its Bluetooth is off, Bluetooth on, then Start
+11:12:40.000 B12 start gateway Stop pressed while its Bluetooth is off, Bluetooth on, then Start
+11:12:40.050 B12 waiting 60 s of silence
+11:13:40.000 B12 trigger after 60 s silence rc=0
+11:13:55.000 B12 owner: {ASK} -> n
+11:15:10.000 B12 restore done
+11:15:10.100 B12 trigger after restore rc=0
+11:15:25.000 B12 owner (after restore): {ASK} -> y
+11:15:26.000 B12 end
+11:16:00.000 B9 setup iPhone restart
+11:17:30.000 B9 start iPhone restart
+11:17:30.010 B9 iPhone lock screen after boot (owner)
+11:17:30.020 B9 waiting 120 s before the first unlock
+11:19:30.110 B9 iPhone first unlock (owner)
+11:19:30.150 B9 waiting 60 s of silence
+11:20:30.200 B9 trigger after 60 s silence rc=0
+11:20:45.000 B9 owner: {ASK} -> y
+11:21:00.000 B9 restore done
+11:21:00.100 B9 trigger after restore rc=0
+11:21:15.000 B9 owner (after restore): {ASK} -> y
+11:21:16.000 B9 end
+11:22:00.000 B9 setup iPhone restart
+11:23:00.000 B9 start iPhone restart
+11:23:00.010 B9 iPhone lock screen after boot (owner)
+11:23:00.020 B9 waiting 120 s before the first unlock
+11:25:00.000 B9 iPhone first unlock (owner)
+11:25:00.050 B9 waiting 60 s of silence
+11:26:00.000 B9 trigger after 60 s silence rc=0
+11:26:15.000 B9 owner: {ASK} -> n
+11:26:40.000 B9 restore done
+11:26:40.100 B9 trigger after restore rc=0
+11:26:55.000 B9 owner (after restore): {ASK} -> y
+11:26:56.000 B9 end
+11:30:00.000 B13 setup iPhone restart with the gateway out of range; gateway back after the first unlock
+11:31:00.000 B13 start iPhone restart with the gateway out of range; gateway back after the first unlock
+11:31:00.010 B13 iPhone lock screen after boot (owner)
+11:31:00.020 B13 waiting 120 s before the first unlock
+11:33:00.000 B13 iPhone first unlock (owner)
+11:33:30.000 B13 gateway back in range (owner)
+11:33:30.050 B13 waiting 60 s of silence
+11:34:30.000 B13 trigger after 60 s silence rc=0
+11:34:45.000 B13 owner: {ASK} -> y
+11:35:00.000 B13 restore done
+11:35:00.100 B13 trigger after restore rc=0
+11:35:15.000 B13 owner (after restore): {ASK} -> y
+11:35:16.000 B13 end
+11:35:17.000 background run end
+"""
+    R = "LK1 READY v1.1 send_limit=66560 B authenticated session={}"
+    ios = _lines(I, [
+        ("10:59:00.000", R.format(1)),
+        ("11:01:05.140", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=60000"),
+        ("11:01:05.150", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("11:01:30.260", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=85000"),
+        ("11:01:30.270", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("11:02:52.200", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=background gw_session_ms=167000"),
+        ("11:04:20.200", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=255000"),
+        # B4: the drop during the setup, the reconnect after ON, the event after the restore.
+        ("11:05:10.100", "LK1 BLE DISCONNECTED"),
+        ("11:07:22.000", "LK1 Noise RECONNECT as initiator"),
+        ("11:07:22.500", R.format(2)),
+        ("11:07:50.300", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=28000"),
+        ("11:07:50.310", "LK1 SYNTH notification posted seq=1 ok=true"),
+        # B11: the iPhone's Stop and Start; the event after the restore is lost (sent, never received).
+        ("11:09:05.000", "LK1 stopped"),
+        ("11:11:20.000", "LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)"),
+        ("11:11:22.050", R.format(3)),
+        # B12: READY only after the gateway's Start; the event after the restore arrives.
+        ("11:14:13.080", R.format(4)),
+        ("11:15:10.260", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=57000"),
+        ("11:15:10.270", "LK1 SYNTH notification posted seq=1 ok=true"),
+        # B9 #1: relaunched in the background after the first unlock; READY and the first event before the restore.
+        ("11:19:31.000", "LK1 process start: app=background protected_data=yes"),
+        ("11:19:42.000", R.format(1)),
+        ("11:20:30.350", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=48000"),
+        ("11:20:30.360", "LK1 SYNTH notification posted seq=1 ok=true"),
+        ("11:20:58.000", "LK1 app front state=READY"),
+        ("11:21:00.250", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=78000"),
+        # B9 #2: no start line (relay gap), no READY until the person opened the app.
+        ("11:26:30.000", "LK1 app front state=RECONNECTING"),
+        ("11:26:32.000", R.format(1)),
+        ("11:26:40.260", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=8000"),
+        # B13: relaunched with no gateway in range; READY 10 s after it is back.
+        ("11:33:01.000", "LK1 process start: app=background protected_data=yes"),
+        ("11:33:40.000", R.format(1)),
+        ("11:34:30.300", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=50000"),
+        ("11:35:00.300", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=80000"),
+    ])
+    gw = _lines(G, [
+        ("10:59:00.100", R.format(1)),
+        ("11:01:05.100", "SYNTH queued seq=1 t=1 session_ms=60000"),
+        ("11:01:30.200", "SYNTH queued seq=1 t=2 session_ms=85000"),
+        ("11:02:52.100", "SYNTH queued seq=1 t=3 session_ms=167000"),
+        ("11:04:20.100", "SYNTH queued seq=1 t=4 session_ms=255000"),
+        # B4
+        ("11:05:10.000", "adapter off: link lost, GATT server closed (central=yes)"),
+        ("11:05:10.010", "central disconnected"),
+        ("11:06:20.080", "SYNTH refused: no authenticated READY session"),
+        ("11:07:19.000", "adapter on: GATT server opened again"),
+        ("11:07:19.500", "advertising service"),
+        ("11:07:21.000", "central connected (connection 1)"),
+        ("11:07:22.400", R.format(2)),
+        ("11:07:50.200", "SYNTH queued seq=1 t=5 session_ms=28000"),
+        ("11:07:50.400", "SYNTH acked seq=1 after_ms=200"),
+        # B11
+        ("11:09:06.000", "central disconnected"),
+        ("11:09:06.100", "advertising service"),
+        ("11:09:30.000", "adapter off: link lost, GATT server closed (central=no)"),
+        ("11:09:40.000", "adapter on: GATT server not opened (addService refused; attempt 1 of 4), next attempt in 1000 ms"),
+        ("11:09:41.000", "adapter on: GATT server opened again (attempt 2 of 4)"),
+        ("11:09:41.300", "advertising service"),
+        ("11:10:50.050", "SYNTH refused: no authenticated READY session"),
+        ("11:11:21.000", "central connected (connection 1)"),
+        ("11:11:22.000", R.format(3)),
+        ("11:11:30.200", "SYNTH queued seq=1 t=6 session_ms=8000"),
+        ("11:11:40.200", "SYNTH not acknowledged seq=1: no Pong by the probe deadline (after_ms=10000)"),
+        # B12
+        ("11:12:10.000", "adapter off: link lost, GATT server closed (central=yes)"),
+        ("11:12:10.010", "central disconnected"),
+        ("11:12:20.000", "stopped"),
+        ("11:13:40.050", "SYNTH refused: no LK1 session running"),
+        ("11:14:10.000", "start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)"),
+        ("11:14:10.050", "advertising service"),
+        ("11:14:12.000", "central connected (connection 1)"),
+        ("11:14:13.000", R.format(1)),
+        ("11:15:10.200", "SYNTH queued seq=1 t=7 session_ms=57000"),
+        # B9 #1
+        ("11:19:41.900", R.format(2)),
+        ("11:20:30.300", "SYNTH queued seq=1 t=8 session_ms=48000"),
+        ("11:21:00.200", "SYNTH queued seq=1 t=9 session_ms=78000"),
+        # B9 #2
+        ("11:26:00.050", "SYNTH refused: no authenticated READY session"),
+        ("11:26:31.900", R.format(3)),
+        ("11:26:40.200", "SYNTH queued seq=1 t=10 session_ms=8000"),
+        # B13
+        ("11:33:39.900", R.format(4)),
+        ("11:34:30.250", "SYNTH queued seq=1 t=11 session_ms=50000"),
+        ("11:35:00.250", "SYNTH queued seq=1 t=12 session_ms=80000"),
+    ])
+    status = """\
+Dec  5 11:30:20 capture: android: gateway not on adb (rebooting, unplugged or not yet connected), no logcat until it is back
+Dec  5 11:30:40 capture: iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again every 2 s until the iPhone answers
+Dec  5 11:31:20 capture: iPhone relay back after 40 s (lines of that gap are not recoverable)
+Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted (back on adb: lines since the last captured one)
+"""
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, gw, act, status)
+    keys = [x["key"] for x in r["states"]]
+    assert keys == ["B0", "B1", "B2", "B4", "B11", "B12", "B9", "B9#2", "B13"], keys
+    s = {x["key"]: x for x in r["states"]}
+    assert all(r["checks"].values()) and r["checks"].get("stopped_gateway_stays_down") is True, r["checks"]
+    # The baseline takes B0's after-restore event too (same place: the app on screen): median of 40 and 60 ms.
+    assert r["baseline_delay_ms"] == 50, r["baseline_delay_ms"]
+    a0 = s["B0"]["after_restore_event"]
+    assert a0["restore"] == "done" and a0["triggered"] and a0["trigger_rc"] == 0 and a0["received"], a0
+    assert a0["delay_raw_ms"] == 60 and a0["delay_baseline_corrected_ms"] == 10 and a0["owner_saw_notification"] == "y", a0
+    assert s["B0"]["events"][0]["owner_saw_notification"] == "y" and len(s["B0"]["events"]) == 1, s["B0"]["events"]
+    # A skipped setup does not count as this occurrence's setup; --no-restore-trigger and a skipped restore.
+    assert s["B1"]["during_setup"]["seconds"] == 2.0, s["B1"]["during_setup"]
+    assert s["B1"]["after_restore_event"] == {"restore": "done", "triggered": False}, s["B1"]["after_restore_event"]
+    assert s["B2"]["after_restore_event"] == {"restore": "skipped by the owner", "triggered": False}
+    # B4: the drop happened during the setup; refused while off; reopened, advertised, reconnected; delivered after.
+    b4 = s["B4"]
+    assert b4["during_setup"]["iphone_ble"] == ["DISCONNECTED"] and b4["during_setup"]["gateway_central"] == ["disconnected"], b4
+    assert not b4["events"][0]["sent"] and b4["events"][0]["owner_saw_notification"] == "n", b4["events"]
+    a = b4["gateway_adapter"]
+    assert a["closed_central"] == ["yes"] and a["opened_again_attempts"] == [1] and a["advertising_after_adapter_on"], a
+    assert a["sequence"] == ["adapter off (central=yes)", "central disconnected", "adapter on: opened again",
+                             "advertising", "central connected", "READY"], a
+    e = b4["after_restore_event"]
+    assert e["received"] and e["gateway_ack"] == "acked after 200 ms" and e["delay_raw_ms"] == 100, e
+    assert e["delay_baseline_corrected_ms"] == 50 and e["notification"] == "posted" and e["owner_saw_notification"] == "y", e
+    # B11: no central at off, one refused reopen then attempt 2, advertising with no central; the after-restore event
+    # is missing (queued, never received): reported, not a failed check.
+    a = s["B11"]["gateway_adapter"]
+    assert a["closed_central"] == ["no"] and a["opened_again_attempts"] == [2], a
+    assert a["not_opened"] == ["addService refused; attempt 1 of 4"] and not a["manual_recovery_needed"], a
+    assert a["advertising_after_adapter_on"] is True and a["advertising_not_started"] == [], a
+    e = s["B11"]["after_restore_event"]
+    assert e["triggered"] and e["sent"] and not e["received"] and e["owner_saw_notification"] == "n", e
+    assert e["gateway_ack"] == "not acknowledged: no Pong by the probe deadline, after 10000 ms", e
+    assert "delay_raw_ms" not in e and not s["B11"]["events"][0]["sent"], e
+    # B12: stopped while off, nothing while stopped, READY only after Start; refused silence, delivered after restore.
+    w = s["B12"]["stop_while_off"]
+    assert w["stopped"] and w["bluetooth_off_before_stop"] and w["start_after_stop"] and w["while_stopped"] == [], w
+    assert w["gateway_first_ready_after_start_s"] == 3.0 and w["iphone_first_ready_after_start_s"] == 3.1, w
+    assert w["ready_only_after_start"] is True and w["iphone_ready_while_stopped"] == 0, w
+    assert s["B12"]["gateway"]["synthetic_refusals"] == ["SYNTH refused: no LK1 session running"], s["B12"]["gateway"]
+    assert not s["B12"]["events"][0]["sent"] and s["B12"]["after_restore_event"]["received"], s["B12"]
+    assert s["B12"]["after_restore_event"]["app"] == "front", s["B12"]["after_restore_event"]
+    # B9 #1: lock screen -> first unlock 120.1 s; process start, READY (background) and first event after them.
+    b9 = s["B9"]["iphone_restart"]
+    assert b9["lock_screen_after_boot"] == "11:17:30.010" and b9["lock_screen_to_first_unlock_s"] == 120.1, b9
+    assert b9["first_process_start"] == {"at": "11:19:31.000", "app": "background", "protected_data": "yes",
+                                         "after_lock_screen_s": 121.0, "after_first_unlock_s": 0.9}, b9
+    assert b9["first_authenticated_ready"] == {"at": "11:19:42.000", "session": 1, "app": "background",
+                                               "after_lock_screen_s": 132.0, "after_first_unlock_s": 11.9}, b9
+    assert b9["first_event_received"]["after_first_unlock_s"] == 60.2, b9
+    assert b9["first_event_received"]["app"] == "locked-protected-data", b9
+    assert "gateway_back" not in b9, b9
+    assert s["B9"]["events"][0]["received"] and s["B9"]["after_restore_event"]["app"] == "front"
+    # B9 #2 is its own occurrence: no start line, READY only once the person opened the app.
+    b9b = s["B9#2"]["iphone_restart"]
+    assert b9b["first_process_start"] is None and b9b["first_authenticated_ready"]["app"] == "front", b9b
+    assert b9b["first_authenticated_ready"]["after_first_unlock_s"] == 92.0, b9b
+    assert not s["B9#2"]["events"][0]["sent"] and s["B9#2"]["events"][0]["owner_saw_notification"] == "n"
+    assert s["B9#2"]["after_restore_event"]["received"], s["B9#2"]["after_restore_event"]
+    # B13: the gateway back after the first unlock; READY 10 s later in the background; the capture's notes.
+    b13 = s["B13"]["iphone_restart"]
+    assert b13["gateway_back"] == "11:33:30.000", b13
+    assert b13["first_authenticated_ready"]["after_gateway_back_s"] == 10.0, b13
+    assert b13["first_authenticated_ready"]["app"] == "background", b13
+    assert b13["first_process_start"]["after_gateway_back_s"] == -29.0, b13
+    assert len(s["B13"]["capture_notes"]) == 4 and s["B13"]["capture_notes"][2].startswith("11:31:20.000 iPhone relay back"), s["B13"]
+    assert all(x["capture_notes"] == [] for x in r["states"] if x["state"] != "B13")
+
+    # The stopped gateway that comes back by itself before Start (it reopens, advertises, accepts the iPhone and
+    # reaches READY): a failed check, and the occurrence shows what it did.
+    wrong_gw = gw.replace(G.format("11:13:40.050", "SYNTH refused: no LK1 session running"), "\n".join([
+        G.format("11:12:30.000", "adapter on: GATT server opened again"),
+        G.format("11:12:30.400", "advertising service"),
+        G.format("11:12:32.000", "central connected (connection 1)"),
+        G.format("11:12:33.000", R.format(1)),
+        G.format("11:13:40.050", "SYNTH queued seq=1 t=99 session_ms=67000")]))
+    wrong_ios = ios.replace(I.format("11:14:13.080", R.format(4)),
+                            I.format("11:12:33.100", R.format(4)) + "\n" + I.format("11:14:13.080", R.format(5)))
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, wrong_ios, wrong_gw, act, status)
+    s = {x["key"]: x for x in r["states"]}
+    assert r["checks"]["stopped_gateway_stays_down"] is False, r["checks"]
+    w = s["B12"]["stop_while_off"]
+    assert w["while_stopped"] == ["adapter on: opened again", "advertising", "central connected", "READY"], w
+    assert w["ready_only_after_start"] is False and w["iphone_ready_while_stopped"] == 1, w
+    assert s["B12"]["events"][0]["sent"], s["B12"]["events"]  # the silence event now found a session: reported
+    # B12 without the gateway's "stopped" (the owner did not tap Stop): no check, the occurrence says so.
+    no_stop_gw = gw.replace(G.format("11:12:20.000", "stopped") + "\n", "")
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, no_stop_gw, act, status)
+    assert "stopped_gateway_stays_down" not in r["checks"], r["checks"]
+    assert {x["key"]: x for x in r["states"]}["B12"]["stop_while_off"]["stopped"] is False
+    # The gateway that gave up at ON (four refused tries): the manual recovery is reported, no advertising.
+    gave_up_gw = gw.replace("adapter on: GATT server opened again (attempt 2 of 4)",
+                            "error: adapter on: GATT server not opened (openGattServer returned null; attempt 4 of 4): "
+                            "Stop/Start is the manual recovery").replace(
+        "11:09:41.300 I/SCLinkTest( 900): advertising service", "11:09:41.300 I/SCLinkTest( 900): advertising not started: Bluetooth is OFF")
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, gave_up_gw, act, status)
+    a = {x["key"]: x for x in r["states"]}["B11"]["gateway_adapter"]
+    assert a["manual_recovery_needed"] and a["opened_again_attempts"] == [] and a["advertising_after_adapter_on"] is None, a
+    assert a["not_opened"] == ["addService refused; attempt 1 of 4", "openGattServer returned null; attempt 4 of 4"], a
+    assert a["advertising_not_started"] == ["Bluetooth is OFF"], a
+    assert "adapter on: not opened (openGattServer returned null; attempt 4 of 4), Stop/Start needed" in a["sequence"], a
+    # Start pressed with the adapter off: the gateway's error, counted.
+    start_line = G.format("11:14:10.000", "start: GATT server")
+    off_gw = gw.replace(start_line, G.format("11:14:05.000", "error: Bluetooth is off") + "\n" + start_line)
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, off_gw, act, status)
+    assert {x["key"]: x for x in r["states"]}["B12"]["gateway_adapter"]["start_refused_bluetooth_off"] == 1
+    # The answer after the restore is never taken for a silence question, and the after-restore send is never taken
+    # for a silence trigger whose own send is missing (B12's silence trigger was refused).
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, gw, act.replace("11:13:55.000 B12 owner: ", "11:13:55.000 B12 note: "), status)
+    b12 = {x["key"]: x for x in r["states"]}["B12"]
+    assert b12["events"][0]["owner_saw_notification"] is None and not b12["events"][0]["sent"], b12["events"]
+    assert b12["after_restore_event"]["owner_saw_notification"] == "y", b12["after_restore_event"]
+    # An unauthenticated event after the restore fails the check like any other.
+    bad_ios = ios.replace(
+        "11:15:10.260 SimCompanion(SimCompanion)[101] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true",
+        "11:15:10.260 SimCompanion(SimCompanion)[101] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=false")
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, bad_ios, gw, act, status)
+    assert not r["checks"]["events_only_over_authenticated_sessions"], r["checks"]
+    # An unauthenticated line during a setup is not missed.
+    bad_setup_gw = gw.replace("11:05:10.010 I/SCLinkTest( 900): central disconnected",
+                              "11:05:10.010 I/SCLinkTest( 900): start: GATT server, unauthenticated LK1 session test")
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, bad_setup_gw, act, status)
+    assert not r["checks"]["no_unauthenticated_session"], r["checks"]
+
+
+def _self_test():
+    _self_test_old_format()
+    _self_test_20261205_like()
+    _self_test_new_format()
     print("self-test: OK (B0 baseline, B1-B3, B10 boot ordering, sent/queued and acked/not acknowledged lines (both "
-          "missed-Pong forms), duplicate key, unauthenticated cases; synthetic lines only)")
+          "missed-Pong forms), duplicate key, unauthenticated cases; a 20261205-125741-like log set in the older format; "
+          "setup lines, the trigger after the restore (delivered, missing, skipped, off), B4/B11/B12 adapter lines, a "
+          "stopped gateway that reconnects before Start (failed check), timed B9 twice and B13, capture notes; "
+          "synthetic lines only)")
 
 
 def main():
