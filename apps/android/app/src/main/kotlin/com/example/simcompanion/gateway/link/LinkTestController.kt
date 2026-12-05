@@ -207,6 +207,12 @@ class LinkTestController private constructor(private val context: Context) {
     fun reportError(reason: String) = fail(reason)
 
     /**
+     * The pairing state [start] gates the echo test on ([isPaired]): the stored pairing's. Host tests replace it, since
+     * they cannot make a Keystore-sealed pairing; nothing in the app sets it.
+     */
+    internal var pairingStateForStart: () -> PairingState? = { pairing?.ui?.value?.state }
+
+    /**
      * Starts [mode]; false when nothing was started (no permissions, a session that could not authenticate, or the echo
      * test on a paired gateway without the debug opt-in: [startRefusal]).
      */
@@ -219,7 +225,7 @@ class LinkTestController private constructor(private val context: Context) {
         val fixture = if (mode == Mode.SESSION) noiseKeyring else null
         val keyring = if (mode == Mode.SESSION) fixture ?: pairing?.keyring else null
         val refusal = startRefusal(
-            mode, paired = isPaired(pairing?.ui?.value?.state), keyring = keyring != null,
+            mode, paired = isPaired(pairingStateForStart()), keyring = keyring != null,
             debug = BuildConfig.DEBUG, allowUnauthenticated = allowUnauthenticated,
         )
         if (refusal != null) {

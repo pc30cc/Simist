@@ -49,12 +49,14 @@ reader_suite() {
       --tests '*SmsProviderTest*' --tests '*CallLogReaderTest*' --tests '*ProviderSelectionTest*' \
       --tests '*AndroidGatewayDataTest*' >/dev/null 2>&1 )
 }
-# The gateway link test's start gate (LinkTestController.startRefusal, EV-B04-BG-2 F8), also `:app`: BLOCKED without
-# the Android SDK like app_suite.
+# The gateway link test's start gate (LinkTestController.startRefusal, EV-B04-BG-2 F8), its use in start(), the start
+# buttons and the launch extras across a recreation, also `:app` (Robolectric for the last three): BLOCKED without the
+# Android SDK like app_suite.
 gate_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
-      --tests '*LinkStartGateTest*' >/dev/null 2>&1 )
+      --tests '*LinkStartGateTest*' --tests '*LinkTestControllerStartTest*' --tests '*LinkTestButtonsTest*' \
+      --tests '*MainActivityLinkExtrasTest*' >/dev/null 2>&1 )
 }
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
@@ -363,6 +365,18 @@ MUTATIONS=(
   "KE5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.SESSION -> if (!keyring && !optIn) Refusal.SESSION_WITHOUT_KEYS else null|Mode.SESSION -> null|gate_suite"
   # ... or the refusal line reads as an unauthenticated session to the device-run reports.
   "KE6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|this phone is paired and the echo test has no authentication:|this phone is paired and the echo test is unauthenticated:|gate_suite"
+  # ... start() does not ask the gate about the stored pairing (a tap on a paired gateway starts the echo again) ...
+  "KE7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|mode, paired = isPaired(pairingStateForStart()), keyring|mode, paired = false, keyring|gate_suite"
+  # ... or takes every gateway for paired (an unpaired gateway's echo test refused) ...
+  "KE8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|mode, paired = isPaired(pairingStateForStart()), keyring|mode, paired = true, keyring|gate_suite"
+  # ... the screen offers the echo Start on a paired phone again ...
+  "KE9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt|Button(onClick = onStart, enabled = hasPermissions && echoOffered)|Button(onClick = onStart, enabled = hasPermissions)|gate_suite"
+  # ... or no longer says why it is off ...
+  "KE10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt|if (!echoOffered) {|if (false) {|gate_suite"
+  # ... an activity recreation sets the launch's opt-in again (verifier finding on F8) ...
+  "KE11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && freshLaunch) applyLinkExtras(controller, intent)|if (controller != null) applyLinkExtras(controller, intent)|gate_suite"
+  # ... or starts the launch's test again.
+  "KE12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (freshLaunch && autoStart && permissionsGranted|if (autoStart && permissionsGranted|gate_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

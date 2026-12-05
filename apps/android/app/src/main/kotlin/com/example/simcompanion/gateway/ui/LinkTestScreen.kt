@@ -61,9 +61,6 @@ fun LinkTestScreen(
     val s by state.collectAsState()
     val p by pairing.collectAsState()
     val pairingUi = p?.ui?.collectAsState()?.value
-    // No echo test Start on a paired phone (EV-B04-BG-2 F8: tapped by mistake next to "Start LK1 session"); the
-    // controller refuses it too. The button stays in place, disabled, so Stop and "Start LK1 session" do not move.
-    val echoOffered = !LinkTestController.isPaired(pairingUi?.state)
     val list = rememberLazyListState()
     // While a QR is shown, bring the pairing card into view.
     LaunchedEffect(pairingUi?.state) {
@@ -90,19 +87,14 @@ fun LinkTestScreen(
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!hasPermissions) {
-                        Button(onClick = onRequestPermissions) { Text(stringResource(R.string.link_test_grant)) }
-                    }
-                    Button(onClick = onStart, enabled = hasPermissions && echoOffered) { Text(stringResource(R.string.link_test_start)) }
-                    Button(onClick = onStartSession, enabled = hasPermissions) { Text(stringResource(R.string.link_session_start)) }
-                    OutlinedButton(onClick = onStop) { Text(stringResource(R.string.link_test_stop)) }
-                }
-                if (!echoOffered) {
-                    Text(stringResource(R.string.link_test_echo_off_paired), style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            LinkTestButtons(
+                hasPermissions = hasPermissions,
+                pairingState = pairingUi?.state,
+                onRequestPermissions = onRequestPermissions,
+                onStart = onStart,
+                onStartSession = onStartSession,
+                onStop = onStop,
+            )
         }
         item {
             PairingCard(
@@ -151,6 +143,36 @@ fun LinkTestScreen(
         item { Text(stringResource(R.string.link_test_log), style = MaterialTheme.typography.titleSmall) }
         items(s.log.asReversed()) { line ->
             Text(line, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/**
+ * The link test's start buttons, in [LinkTestScreen]. On a paired phone ([LinkTestController.isPaired] of
+ * [pairingState]) the echo test's Start is disabled in place, with a note below the row (EV-B04-BG-2 F8: tapped by
+ * mistake next to "Start LK1 session"); the controller refuses it too. Stop and "Start LK1 session" do not move.
+ */
+@Composable
+internal fun LinkTestButtons(
+    hasPermissions: Boolean,
+    pairingState: PairingState?,
+    onRequestPermissions: () -> Unit,
+    onStart: () -> Unit,
+    onStartSession: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val echoOffered = !LinkTestController.isPaired(pairingState)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!hasPermissions) {
+                Button(onClick = onRequestPermissions) { Text(stringResource(R.string.link_test_grant)) }
+            }
+            Button(onClick = onStart, enabled = hasPermissions && echoOffered) { Text(stringResource(R.string.link_test_start)) }
+            Button(onClick = onStartSession, enabled = hasPermissions) { Text(stringResource(R.string.link_session_start)) }
+            OutlinedButton(onClick = onStop) { Text(stringResource(R.string.link_test_stop)) }
+        }
+        if (!echoOffered) {
+            Text(stringResource(R.string.link_test_echo_off_paired), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
