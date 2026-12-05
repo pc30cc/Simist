@@ -422,17 +422,40 @@ struct CommandClientTests {
         missed.callRef = callRef
         missed.number = numberA
         w.client.receive(w.envelope { $0.missedCall = missed })
+        // The earlier gateway's sync cursor (its epoch's prefix and its last row ids), and one request still in flight.
+        #expect(w.client.requestSync(.sms))
+        var page = SCv1_SmsPage()
+        page.nextCursor = Data([0x53, 0x43, 1, 9, 9])
+        page.hasMore_p = true
+        w.client.receive(w.envelope(correlation: w.link.sent.last!.messageID) { $0.smsPage = page })
+        #expect(w.client.requestSync(.sms))
+        let inFlight = w.link.sent.last!
         #expect(w.client.operations.count == 2 && w.client.order.count == 2 && w.store.saved.count == 2)
         #expect(w.client.recentMessages.count == 1 && w.client.missedCalls.count == 1)
+        #expect(w.client.cursors[.sms] != nil && w.client.deviceStatus != nil)
         let changes = w.changes
         w.client.forgetPairing()
         #expect(w.client.operations.isEmpty && w.client.order.isEmpty && w.store.saved.isEmpty)
         #expect(w.client.recentMessages.isEmpty && w.client.missedCalls.isEmpty)
+        // Its cursors, sync requests and status (SIM labels, operator names, features) go too.
+        #expect(w.client.cursors.isEmpty && w.client.deviceStatus == nil)
         #expect(w.changes > changes, "the model changed")
         #if DEBUG
         #expect(!w.client.debugResendSameOperation(sms), "its debug body is gone too")
         #endif
-        // The client itself goes on: a new command is built, stored and sent.
+        // A late answer to the earlier request sets no cursor again.
+        w.client.receive(w.envelope(correlation: inFlight.messageID) { $0.smsPage = page })
+        #expect(w.client.cursors.isEmpty)
+        // The client itself goes on: the next pairing's session and status; its first sync request carries no cursor of
+        // the earlier gateway, and a new command is built, stored and sent.
+        w.client.sessionReady(minor: 1, authenticated: true, send: { [unowned w] f in w.link.send(f) })
+        var status = SCv1_DeviceStatus()
+        status.revision = 1
+        status.features = [.smsSend, .smsSync]
+        w.client.receive(w.envelope { $0.deviceStatus = status })
+        #expect(w.client.deviceStatus?.revision == 1)
+        #expect(w.client.requestSync(.sms))
+        #expect(w.link.sent.last!.syncRequest.cursor.isEmpty)
         let next = try w.client.sendSms(simRef: simRef, to: numberA, body: "synthetic text").get()
         #expect(w.client.order == [next] && w.store.saved.map(\.id) == [next])
     }
@@ -458,11 +481,25 @@ struct CommandClientTests {
         #expect(!w.client.debugResendSameOperation(settled[0]), "a dropped operation's debug body is gone")
         #expect(w.client.debugResendSameOperation(settled[settled.count - 1]))
         #endif
-        // Past its final deadline the waiting one is settled too: it goes first.
+        // Past its final deadline the waiting one may go, but only after every final one: its delivery report may still
+        // come, and would still apply (`OperationPhase.noAnswer`).
         w.now += CommandDeadlines().smsFinalMs
         let next = try w.client.sendSms(simRef: simRef, to: numberA, body: "synthetic last").get()
-        #expect(w.client.operations[waiting] == nil)
-        #expect(w.client.order.count == CommandClient.maxOperations && w.client.order.last == next)
+        #expect(w.client.operations[waiting] != nil)
+        #expect(w.client.order.count == CommandClient.maxOperations && w.client.order.first == waiting
+                && w.client.order.last == next)
+        // With nothing final left to drop, the oldest past its final deadline goes.
+        let late = World()
+        var sent: [Data] = []
+        for i in 0..<CommandClient.maxOperations {
+            let id = try late.client.sendSms(simRef: simRef, to: numberA, body: "synthetic \(i)").get()
+            late.update(id, .sentReported, rev: 1)
+            sent.append(id)
+        }
+        late.now += CommandDeadlines().smsFinalMs
+        let more = try late.client.sendSms(simRef: simRef, to: numberA, body: "synthetic more").get()
+        #expect(late.client.order == Array(sent.dropFirst()) + [more])
+        #expect(late.store.saved.map(\.id) == late.client.order)
         // All in flight: none is dropped, whatever the cap (each settles by its final deadline).
         let busy = World()
         for i in 0..<(CommandClient.maxOperations + 5) {
@@ -470,6 +507,24 @@ struct CommandClientTests {
         }
         #expect(busy.client.operations.count == CommandClient.maxOperations + 5)
         #expect(busy.store.saved.count == CommandClient.maxOperations + 5)
+    }
+
+    @Test func aLateDeliveryReportStillAppliesAfterManyLaterSends() throws {
+        // An SMS whose delivery report comes long after its final deadline (the recipient's phone was off), while the
+        // person sends more than `maxOperations` other commands, each settled: the final ones are dropped first, so the
+        // late report still reaches the bubble ("Delivered").
+        let w = World()
+        let first = try w.client.sendSms(simRef: simRef, to: numberA, body: "synthetic text").get()
+        w.update(first, .sentReported, rev: 1)
+        w.now += CommandDeadlines().smsFinalMs + 60_000
+        w.client.tick()
+        for i in 0..<CommandClient.maxOperations {
+            let id = try w.client.sendSms(simRef: simRef, to: numberA, body: "synthetic \(i)").get()
+            w.update(id, .deliveryReported, rev: 1)
+        }
+        #expect(w.client.operations.count == CommandClient.maxOperations)
+        w.update(first, .deliveryReported, rev: 2)
+        #expect(w.client.operations[first]?.phase == .deliveryReported)
     }
 
     @Test func olderDeviceStatusIsDropped() {

@@ -208,8 +208,8 @@ private final class AppRun {
     }
 
     /// Unpair, or a new pairing committed (`PhoneCenter.clear()`): the store and the sync window start afresh, and the
-    /// command client (one per process, in `LinkSessionModel`) forgets its operations, recent messages and missed calls
-    /// (`forgetPairing`) but keeps its cursors.
+    /// command client (one per process, in `LinkSessionModel`) forgets its operations, recent messages, missed calls,
+    /// sync cursors and last status (`forgetPairing`).
     func clear() {
         store.clear()
         window = SyncWindow()
@@ -1436,10 +1436,11 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
     @Test(arguments: [false, true])
     func aNewPairingInTheSameProcessStartsAFreshSyncWindow(windowInQuery: Bool) {
         // Phone A holds 20 SMS from the last 5 days: paired and synced, listed. Then unpaired and, in the same process,
-        // phone B paired, whose 3 000 SMS are all older than the window. The client still holds A's cursor; B answers
-        // it with CURSOR_INVALID (another epoch). B's sync then runs as in a fresh process: windowed requests only and
-        // none of B's old history listed (WS-I §8.11 (a)). Before WS-I §8.13 the window kept A's dates: the first
-        // windowed request to B was armed by them, B's empty answer dropped the window and the sync walked B's history.
+        // phone B paired, whose 3 000 SMS are all older than the window. The client forgot A's cursor with the pairing
+        // (`forgetPairing`, PRIVACY_DATA_MAP RC3): none of B's requests carries it. B's sync runs as in a fresh process:
+        // windowed requests only and none of B's old history listed (WS-I §8.11 (a)). Before WS-I §8.13 the window kept
+        // A's dates: the first windowed request to B was armed by them, B's empty answer dropped the window and the sync
+        // walked B's history. (Before the RC3 repair the client still sent A's cursor, which B refused.)
         let a = FakeGateway(windowInQuery: windowInQuery, epoch: 1)
         a.add((UInt64(1)...20).map { sms($0, read: true, at: t0 - 5 * day + $0 * 60_000) })
         let marks = MemorySmsNoticeMarkStore()
@@ -1460,17 +1461,20 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
             run.disconnect()
         }
         let cursor = run.cursorRequests(from: before)
-        #expect(cursor.count >= 4) // A's cursor refused, then one windowed page per session
+        #expect(cursor.first?.cursor.isEmpty == true) // nothing of A's gateway reaches B
+        #expect(cursor.allSatisfy { !$0.cursor.starts(with: Data("FG".utf8) + [1]) })
+        #expect(cursor.count >= 3) // one windowed page per session
         #expect(cursor.allSatisfy { $0.minTimestampMs > 0 }) // no walk from id 1 without the window
         #expect(run.store.messages.isEmpty)
         #expect(marks.mark?.syncedThrough == 3_000)
     }
 
     @Test func aCursorInvalidIsAskedAgainAtOnce() {
-        // The client's SMS cursor is refused (here the same phone paired again in the same process: a new epoch at the
-        // gateway). The client forgets it and the pacer is told the request was answered, so the sync is asked again at
-        // once from the start (`PhoneCenter.observe`), in the same session: on a quiet link no later change of the client
-        // would come to send it after the pacer's 15 s time-out (WS-I §8.13).
+        // The client's SMS cursor is refused (MESSAGES.md §5.3: the gateway cannot resume it, here a new epoch at the
+        // gateway under the same pairing on this iPhone; a new pairing no longer sends the earlier cursor, RC3). The client
+        // forgets it and the pacer is told the request was answered, so the sync is asked again at once from the start
+        // (`PhoneCenter.observe`), in the same session: on a quiet link no later change of the client would come to send
+        // it after the pacer's 15 s time-out (WS-I §8.13).
         let rows = (UInt64(1)...500).map { sms($0, read: true, at: t0 - 30 * day + $0 * 60_000) }
         let first = FakeGateway(windowInQuery: true, epoch: 1)
         first.add(rows)
@@ -1479,7 +1483,6 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
         #expect(run.runSync(first).isEmpty)
         #expect(run.store.messages.count == 500)
         run.disconnect()
-        run.clear()
         let again = FakeGateway(windowInQuery: true, epoch: 2)
         again.add(rows)
         run.connect()
