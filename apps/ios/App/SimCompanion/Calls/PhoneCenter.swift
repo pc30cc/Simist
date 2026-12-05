@@ -431,8 +431,9 @@ final class PhoneCenter {
     /// The person asked for older history. SMS: one page older than the oldest one held, by explicit fetch
     /// (`ConversationStore.loadOlder`: never notified, the cursor and the notice mark untouched); at the cursor sync's
     /// session cap (more than 1 000 SMS inside the window; after a relaunch it starts again at the window's oldest row)
-    /// the tap also lifts the cap, so the newer rows the sync has not reached come too (WS-I §8.13). Call log: as before,
-    /// the whole history from its cursor, past the session's page cap.
+    /// the tap also lifts the cap, so the newer rows the sync has not reached come too (WS-I §8.13); `MessagesView`
+    /// offers the tap there whatever is older (`OlderMessages.offersTap`, §8.14), and a tap with nothing older to ask
+    /// only lifts the cap. Call log: as before, the whole history from its cursor, past the session's page cap.
     func loadMore(_ d: SCv1_SyncDataset) {
         if d == .sms {
             store.loadOlder(client: commands)

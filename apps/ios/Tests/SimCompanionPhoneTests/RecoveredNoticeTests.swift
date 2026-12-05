@@ -223,6 +223,10 @@ private final class AppRun {
         return runSync(gateway, from: from)
     }
 
+    /// The messages list offers the "Load older messages" tap (`MessagesView`: `OlderMessages.offersTap` with
+    /// `PhoneCenter.reachedHistoryCap(.sms)`).
+    var offersLoadOlder: Bool { store.olderMessages(client: client).offersTap(syncCapped: pacer.reachedCap(.sms)) }
+
     /// The cursor `sync_request`s of [dataset] sent from index [from] on (explicit fetches left out).
     func cursorRequests(from: Int, _ dataset: SCv1_SyncDataset = .sms) -> [SCv1_SyncRequest] {
         sent[from...].compactMap { e in
@@ -1534,6 +1538,101 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
         #expect(asked.first == [[2_951, 3_000]] && asked.count == 60)
         #expect(run.store.messages.count == 3_000)
         #expect(run.store.olderMessages(client: run.client) == .nothingOlder)
+    }
+
+    @Test(arguments: [(false, false), (true, false), (false, true), (true, true)])
+    func aNewMessageDatedBelowTheFloorIsListedByTheGapFetchThatBringsIt(args: (Bool, Bool)) {
+        // 3 000 read SMS about 400 days old and 20 from the last 10 days, a fresh pairing (silent, mark 3 020). The link
+        // drops and an SMS arrives after the pairing, its event lost, dated below the floor: the Android clock 2 min
+        // behind the iPhone's (it arrives 1 min after the pairing), or the iPhone's clock 1 h ahead at the pairing and set
+        // right since (it arrives 10 min after). Silent by design (WS-I §8.2.1), and listed by the next session's gap
+        // fetch: its last page (no `has_more`) lists its rows inside the window too, since no row lies above it (WS-I
+        // §8.14). Before, on a gateway built before merge 6c3e2c2 it was listed only when the walk from id 1 reached it,
+        // sessions later; the fixed gateway's cursor page lists it in that session either way.
+        let (windowInQuery, iPhoneAhead) = args
+        let gateway = FakeGateway(windowInQuery: windowInQuery)
+        gateway.add((UInt64(1)...3_000).map { sms($0, read: true, at: t0 - 400 * day + $0 * 60_000) }
+                    + (UInt64(3_001)...3_020).map { sms($0, read: true, at: t0 - 10 * day + ($0 - 3_000) * 60_000) })
+        let marks = MemorySmsNoticeMarkStore()
+        let pairedAt = iPhoneAhead ? t0 + 3_600_000 : t0
+        let run = AppRun(marks: marks, now: pairedAt)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(marks.mark == SmsNoticeMark(syncedThrough: 3_020, floorMs: pairedAt))
+        run.disconnect()
+        gateway.add([sms(3_021, from: senderB, at: iPhoneAhead ? t0 + 600_000 : t0 + 60_000 - 120_000)])
+        run.clock.now = t0 + 900_000
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(run.store.messages[3_021] != nil)
+        // The floor ahead of the clock is pulled back at the end of that gap fetch; one behind it stays.
+        #expect(marks.mark == SmsNoticeMark(syncedThrough: 3_021, floorMs: iPhoneAhead ? t0 + 900_000 : t0))
+        for _ in 0..<3 {
+            run.disconnect()
+            run.clock.now += 60_000
+            run.connect()
+            #expect(run.runSync(gateway).isEmpty)
+        }
+        #expect(run.store.messages[3_021] != nil)
+    }
+
+    @Test(arguments: [false, true])
+    func aGapPageListsHistoryOnlyInsideTheWindowAndOnlyFromItsLastPage(windowInQuery: Bool) throws {
+        // (1) 30 SMS about 200 days old: the windowed first page is empty (mark 0) and the gap fetch's only page (no
+        // `has_more`) is history outside the window: not listed; "Load older" lists it from the mark down.
+        let small = FakeGateway(windowInQuery: windowInQuery)
+        small.add((UInt64(1)...30).map { sms($0, read: $0 % 3 != 0, at: t0 - 200 * day + $0 * 60_000) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks, now: t0)
+        run.connect()
+        #expect(run.runSync(small).isEmpty)
+        #expect(run.store.messages.isEmpty)
+        #expect(marks.mark == SmsNoticeMark(syncedThrough: 30, floorMs: t0))
+        #expect(tapUntilDone(run, small) == [[[1, 30]]])
+        #expect(run.store.messages.count == 30)
+        // (2) A relaunch with a stored mark (20) below 180 rows of history inside the window (a search cut short): the gap
+        // page with more above it starts the search and lists none of its rows (WS-I §8.13 R3); the cursor sync lists
+        // that history from the window's start, in order.
+        let recent = FakeGateway(windowInQuery: windowInQuery)
+        recent.add((UInt64(1)...200).map { sms($0, read: true, at: t0 - 30 * day + $0 * 60_000) })
+        let lowMarks = MemorySmsNoticeMarkStore(SmsNoticeMark(syncedThrough: 20, floorMs: t0))
+        let relaunch = AppRun(marks: lowMarks, now: t0 + day)
+        relaunch.connect()
+        let page = recent.answer(try #require(relaunch.gapRequest()))
+        #expect(page.smsPage.hasMore_p && page.smsPage.messages.first?.id == 21)
+        #expect(relaunch.deliver(page).isEmpty)
+        #expect(relaunch.store.messages.isEmpty)
+        #expect(relaunch.runSync(recent).isEmpty)
+        #expect(relaunch.store.messages.keys.sorted() == Array(1...200))
+        #expect(lowMarks.mark == SmsNoticeMark(syncedThrough: 200, floorMs: t0))
+    }
+
+    @Test(arguments: [false, true])
+    func withEverySmsInsideTheWindowTheTapIsStillOfferedAtTheCap(windowInQuery: Bool) {
+        // 2 520 SMS, all from the last 60 days: the cursor sync lists ids 1...1000 and stops at its session cap, and no row
+        // is older than the oldest held ("nothing older"). The list still offers the tap at the cap (`offersTap`, as
+        // `MessagesView` shows it), since it also lets the cursor sync go on (WS-I §8.13 R7, §8.14); before, the row read
+        // "nothing older" without a button, and the newest 1 520 waited for the next session or a pull to refresh. The
+        // same in the pairing process and after a relaunch; once the sync is through, no tap is offered.
+        let gateway = FakeGateway(windowInQuery: windowInQuery)
+        gateway.add((UInt64(1)...2_520).map { sms($0, read: true, at: t0 - 60 * day + $0 * 60_000) })
+        let marks = MemorySmsNoticeMarkStore()
+        for run in [AppRun(marks: marks, now: t0), AppRun(marks: marks, now: t0 + day)] {
+            run.connect()
+            #expect(run.runSync(gateway).isEmpty)
+            #expect(run.store.messages.keys.sorted() == Array(1...1_000))
+            #expect(run.store.olderMessages(client: run.client) == .nothingOlder)
+            #expect(run.offersLoadOlder)
+            #expect(run.loadMore(gateway).isEmpty)
+            #expect(run.store.messages.keys.sorted() == Array(1...2_000))
+            #expect(run.offersLoadOlder)
+            #expect(run.loadMore(gateway).isEmpty)
+            #expect(run.store.messages.count == 2_520)
+            #expect(run.store.olderMessages(client: run.client) == .nothingOlder)
+            #expect(!run.offersLoadOlder)
+            run.disconnect()
+        }
+        #expect(marks.mark == SmsNoticeMark(syncedThrough: 2_520, floorMs: t0))
     }
 
     @Test(arguments: [false, true])

@@ -41,6 +41,13 @@ public enum OlderMessages: Equatable, Sendable {
     case nothingOlder
     /// The list holds `ConversationStore.maxMessages`: an older row would be dropped again at once.
     case full
+
+    /// Whether the messages list offers the "Load older messages" tap (`PhoneCenter.loadMore(.sms)`): when a page below
+    /// the oldest held can be asked, and whenever the cursor sync has reached its session cap ([syncCapped]:
+    /// `SyncPacer.reachedCap(.sms)`), since the tap also lets that sync go on. With every SMS inside the 90-day window
+    /// nothing is older than the oldest held, and the newest would otherwise wait for the next session or a pull to
+    /// refresh (WS-I §8.14). A tap with nothing to ask below asks nothing there.
+    public func offersTap(syncCapped: Bool) -> Bool { self == .available || syncCapped }
 }
 
 /// A message sent from this iPhone, shown until the gateway lists it (matched by `operation_id`).
@@ -313,14 +320,18 @@ public final class ConversationStore {
     /// cap) posts the recovery; so does a late answer to a request that timed out after the fetch ended. A page of
     /// history (its newest row older than the floor) with more to come means the mark is below history the iPhone never
     /// received: the fetch then searches for the floor's first row (`Locate`) instead of paging through it. Rows older
-    /// than the floor are never listed from here, whatever the page answers (in order, a second answer of a range asked
-    /// again, a late one after the search began or the fetch ended): like probe rows, history is listed by the cursor
-    /// sync (what is in its window) or by "Load older" from the mark down, so no listed history row lies above rows
-    /// never listed (WS-I §8.13). A page without `has_more` puts the mark at the gateway's newest row: only then may the
-    /// floor be pulled back to the clock.
+    /// than the floor are not listed from a page with more above it, whatever the page answers (in order, a second
+    /// answer of a range asked again, a late one after the search began or the fetch ended): like probe rows, history is
+    /// listed by the cursor sync (what is in its window) or by "Load older" from the mark down, so no listed history row
+    /// lies above rows never listed (WS-I §8.13). A page without `has_more` holds the gateway's newest rows, none above
+    /// it: its rows inside the cursor sync's window are listed too (that sync lists them anyway), so a message that
+    /// arrived after the pairing dated below the floor (clock skew: silent) is listed when it comes (§8.14); older ones
+    /// are left to "Load older". Such a page puts the mark at the gateway's newest row: only then may the floor be
+    /// pulled back to the clock.
     private func gapPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
         var m = mark
-        list(p.messages.filter { $0.timestampMs >= m.floorMs })
+        let listedFrom = p.hasMore_p ? m.floorMs : min(m.floorMs, windowStart)
+        list(p.messages.filter { $0.timestampMs >= listedFrom })
         if let through = m.syncedThrough {
             recover(fresh, mark: m)
             m.syncedThrough = max(through, p.messages.map(\.id).max() ?? 0)
@@ -560,6 +571,12 @@ public final class ConversationStore {
 
     /// Asked in this session and not ended: a cursor page's recovery waits for the gap fetch's end.
     private var gapUnderWay: Bool { !gap.done && gap.lastSent != nil }
+
+    /// The start of the cursor sync's 90-day window by this iPhone's clock (`SyncWindow`; 0: no window).
+    private var windowStart: UInt64 {
+        let now = nowMs()
+        return now > SyncWindow.historyMs ? now - SyncWindow.historyMs : 0
+    }
 
     /// The gap fetch request [correlation] answers, if it is one of this session's; it is then no longer waited for.
     private func answersGapFetch(_ correlation: Data) -> GapFetch.Request? {

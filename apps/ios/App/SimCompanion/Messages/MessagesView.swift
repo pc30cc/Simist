@@ -35,9 +35,12 @@ struct MessagesView: View {
                 }
             }
             if phone.commands.connected, phone.serves(.smsSync) {
-                // SMS older than the oldest one held, one page per tap (ConversationStore.loadOlder).
+                // SMS older than the oldest one held, one page per tap (ConversationStore.loadOlder). At the cursor
+                // sync's session cap the tap is offered whatever is older: it also lets that sync go on (loadMore).
                 switch phone.store.olderMessages(client: phone.commands) {
-                case .available: Button("messages.more") { phone.loadMore(.sms) }
+                case let older where older.offersTap(syncCapped: phone.reachedHistoryCap(.sms)):
+                    Button("messages.more") { phone.loadMore(.sms) }
+                case .available: EmptyView() // always offered by the case above
                 case .loading: Text("messages.more.loading").font(.footnote).foregroundStyle(.secondary)
                 case .unknownOldest: Text("messages.more.unknown").font(.footnote).foregroundStyle(.secondary)
                 case .nothingOlder: Text("messages.more.none").font(.footnote).foregroundStyle(.secondary)
