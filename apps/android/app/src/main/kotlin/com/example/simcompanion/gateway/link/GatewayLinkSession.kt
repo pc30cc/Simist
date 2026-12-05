@@ -49,7 +49,7 @@ class HandlerLinkClock(private val handler: Handler) : LinkClock {
  * its own [ConnectionUnits], so the driver can tell a superseded connection's callbacks apart.
  */
 class GatewayLinkSession(
-    handler: Handler,
+    private val handler: Handler,
     private val server: GattServerTransport,
     appVersion: String,
     capabilities: () -> List<CapabilityReport>,
@@ -84,6 +84,9 @@ class GatewayLinkSession(
 
     private var current: ConnectionUnits? = null
 
+    /** READY (or DEGRADED) with an authenticated session: the only time a debug synthetic event may be sent. */
+    private var authenticatedReady = false
+
     private val port = object : LinkPort {
         override fun startDiscovery() = server.setAdvertising(true)
         override fun stopDiscovery() = server.setAdvertising(false)
@@ -110,6 +113,7 @@ class GatewayLinkSession(
             override fun onStatus(state: LinkState, indication: LinkIndication?) {
                 // No channel outlives its control session (LINK.md 5.3): listeners and streams close, SESSION_ENDED.
                 if (state != LinkState.READY && state != LinkState.DEGRADED) {
+                    authenticatedReady = false
                     media?.onSessionEnded()
                     channels?.endSession()
                 }
@@ -118,6 +122,7 @@ class GatewayLinkSession(
             }
             override fun onReady(agreed: NegotiationOutcome.Agreed, peerCapabilities: List<CapabilityReport>, authenticated: Boolean) {
                 events.onLine("LK1 peer capabilities ${CapabilityReports.summary(peerCapabilities)}: ${LocalCapabilityReports.describe(peerCapabilities)}")
+                authenticatedReady = authenticated
                 val sid = driver.currentSessionId
                 if (channels != null && authenticated && sid != null) {
                     channels.startSession(sid, agreed.minor.toInt())
@@ -165,6 +170,24 @@ class GatewayLinkSession(
     }
 
     fun start() = driver.start()
+
+    /**
+     * Debug builds only (ADR-0009 decision 8): send [count] synthetic test events over the authenticated session, one
+     * at a time, each acknowledged by a probe (SyntheticEventSender). Refused in release builds. Link thread only.
+     */
+    fun sendSyntheticEvents(count: Int, debugBuild: Boolean) {
+        val s = synthetic ?: SyntheticEventSender(
+            debugBuild = debugBuild,
+            nowMs = { SystemClock.elapsedRealtime() },
+            schedule = { delay, task -> handler.postDelayed(task, delay) },
+            authenticatedReady = { authenticatedReady },
+            sendAcknowledged = { fill -> driver.sendAcknowledged(LinkFraming.Channel.CONTROL, fill) },
+            log = events::onLine,
+        ).also { synthetic = it }
+        s.start(count)
+    }
+
+    private var synthetic: SyntheticEventSender? = null
 
     fun stop() = driver.stop()
 
