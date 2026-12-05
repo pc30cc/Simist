@@ -671,6 +671,9 @@ MUTATIONS=(
   "PG32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/common/Access.kt|prefs.edit(commit = true) { values.forEach|prefs.edit { values.forEach|reader_suite"
   # RG8: a start the controller refuses starts the foreground service (its notification names a test that never runs).
   "PG33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt|if (controller.refuseStart(mode)) return||gate_suite"
+  # RG18 (both sides): the activation poll's rows are posted, so a request handled after the Ready is answered first and
+  # the iPhone's opening is over before the backlog arrives.
+  "PG34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (Thread.currentThread() === activating) {|if (false) {|app_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

@@ -168,8 +168,16 @@ class CommandRouterTest {
     private var inSeq = 0L
     private var outSeq = 0L
 
+    /** Tasks the router posted to its link thread, when [queuePosts] holds them back (a handler's queue). */
+    private val queued = ArrayDeque<() -> Unit>()
+    private var queuePosts = false
+
+    private fun runQueued() {
+        while (queued.isNotEmpty()) queued.removeFirst()()
+    }
+
     init {
-        router.attach({ it() }) { ch, fill ->
+        router.attach({ if (queuePosts) queued += it else it() }) { ch, fill ->
             if (!linkUp) return@attach false
             val b = Envelope.newBuilder().setProtocolMajor(1).setProtocolMinor(1)
                 .setMessageId(ByteString.copyFrom(bytes(16))).setSessionId(session)
@@ -959,6 +967,31 @@ class CommandRouterTest {
         assertEquals("skipped rows take no sequence number (no gap)", listOf(1L), ev.map { it.eventSeq })
     }
 
+    @Test fun theActivationsRowsLeaveBeforeTheAnswerToARequestHandledAfterTheReady() {
+        // The link thread handles every record of a unit in one drain, and GATT writes are queued to it in order, so a
+        // request the iPhone sent at READY can be handled right after the Ready, before anything posted meanwhile. The
+        // rows of the subscription's first poll (reported inside subscribe, as AndroidGatewayData's poll does) must leave
+        // before its answer: the iPhone's opening, which counts them as backlog, ends at its first answer (MESSAGES.md
+        // §5.3, PRIVACY_DATA_MAP RG18).
+        queuePosts = true
+        data.sms += listOf(sms(10), sms(11))
+        data.atSubscribe = listOf(sms(10), sms(11))
+        ready() // the Ready record: activation, subscription, its poll
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_SMS).setPageSize(10)) })
+        runQueued()
+        val kinds = out.map { it.bodyCase }
+        val page = kinds.indexOf(Envelope.BodyCase.SMS_PAGE)
+        val events = kinds.indices.filter { kinds[it] == Envelope.BodyCase.SMS_EVENT }
+        assertEquals(kinds.toString(), 2, events.size)
+        assertTrue(kinds.toString(), page >= 0 && events.all { it < page })
+        // A row the observer reports later (from another thread) is still posted to the link thread.
+        data.sink!!.onSms(sms(12))
+        assertEquals(2, out.count { it.hasSmsEvent() })
+        runQueued()
+        assertEquals(listOf(10L, 11L, 12L), out.filter { it.hasSmsEvent() }.map { it.smsEvent.message.id })
+        assertEquals(listOf(1L, 2L, 3L), out.filter { it.hasSmsEvent() }.map { it.smsEvent.eventSeq })
+    }
+
     @Test fun aRowPolledForAnEarlierSessionIsNotSentInALaterOne() {
         ready()
         val earlier = data.sink!!
@@ -1135,7 +1168,12 @@ class CommandRouterTest {
             boundaries++; order += "boundary"
             if (endProcessAtBoundary) throw ProcessEnded()
         }
-        override fun subscribe(sink: GatewayData.Sink) { this.sink = sink; order += "subscribe" }
+        /** Rows the subscription's first poll reports, before subscribe returns (as AndroidGatewayData's poll). */
+        var atSubscribe: List<SmsMessage> = emptyList()
+        override fun subscribe(sink: GatewayData.Sink) {
+            this.sink = sink; order += "subscribe"
+            for (m in atSubscribe) sink.onSms(m)
+        }
         override fun unsubscribe() { sink = null }
     }
 }

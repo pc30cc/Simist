@@ -108,6 +108,11 @@ interface GatewayData {
      * only what arrives after this point. The boundary is stored on disk when this returns (before the new epoch).
      */
     fun smsEventsFromNow()
+
+    /**
+     * Starts reporting to [sink]. What arrived while no session was subscribed may be reported before this returns, on
+     * the calling thread (the router's link thread: those rows are sent at once); later rows come on other threads.
+     */
     fun subscribe(sink: Sink)
     fun unsubscribe()
 
@@ -129,7 +134,8 @@ interface GatewayData {
  * same. The router never resends anything and never resubmits: every journaled outcome comes from the executors.
  *
  * Threading: every public method runs on the link thread. Listener callbacks from the telephony layer come on other
- * threads and are moved to the link thread with the attached `post`.
+ * threads and are moved to the link thread with the attached `post`; the SMS rows of the subscription's first poll,
+ * which runs on the link thread at activation, are sent there at once (`activating`).
  */
 class CommandRouter(
     private val calls: CallCommandExecutor,
@@ -265,7 +271,12 @@ class CommandRouter(
         log.event(CommandEvent.SESSION_ACTIVE, LogField.num("minor", minor.toLong()))
         if (!subscribed) {
             subscribed = true
-            data.subscribe(sinkFor(++subscription))
+            activating = Thread.currentThread()
+            try {
+                data.subscribe(sinkFor(++subscription))
+            } finally {
+                activating = null
+            }
         }
         sendDeviceStatus(null)
         sendCallSnapshot(null)
@@ -285,8 +296,24 @@ class CommandRouter(
         if (authorization() == PairingAuthorization.None) epochs.revoke()
     }
 
+    /**
+     * The link thread while [tryActivate] subscribes. The subscription's first poll runs there, inside
+     * [GatewayData.subscribe]: its rows (what arrived while no session was active) are sent at once, so they leave before
+     * the answer to any request the link handles after the Ready, also one in the Ready's own unit or queued behind it
+     * (the iPhone sends its first requests at READY). Posted, they went out after those answers, where the iPhone's
+     * opening rule (MESSAGES.md §5.3) no longer counts them as backlog. Rows from the observer's other threads are posted.
+     */
+    @Volatile
+    private var activating: Thread? = null
+
     private fun sinkFor(s: Int) = object : GatewayData.Sink {
-        override fun onSms(message: SmsMessage) = post { if (s == subscription) onNewSms(message) }
+        override fun onSms(message: SmsMessage) {
+            if (Thread.currentThread() === activating) {
+                if (s == subscription) onNewSms(message)
+            } else {
+                post { if (s == subscription) onNewSms(message) }
+            }
+        }
         override fun onCallLogChanged() = post { sendDatasetChanged(SyncDataset.SYNC_DATASET_CALL_LOG) }
         override fun onDeviceStatusChanged() = post { if (active) sendDeviceStatus(null) }
     }
