@@ -26,6 +26,11 @@ A PASS here does **not** establish a supported production path (LAB-001, spec §
 3. The person drives the run with `scripts/mac/lab-001-run.sh`; summarise with `scripts/mac/lab-001-report.py LOG_DIR STAMP`.
 
 ## Steps (mapped to the hypotheses)
+> **Note 2026-12-05 (CALL-AUDIO-1):** on AOSP main `isPstnCallAudioInterceptable()` has no call-state condition (it
+> is true when both telephony devices are listed, S42); the call-state gate is in the track and record builders. The
+> idle expectation "false/absent" below therefore does not follow from AOSP: record the idle value as measured; it
+> shows whether the hidden API answers for the shell uid on this build, not whether audio flows.
+
 - **H2 — interceptable.** Probe with the call idle (expect false/absent), then during a live A↔C call (expect true).
   `lab-001-run.sh` records both `probe` snapshots.
 - **H3 — downlink capture.** With the call up, C plays the **synthetic phrase** (`SynthPhrase`). The helper captures
