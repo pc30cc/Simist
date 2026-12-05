@@ -27,12 +27,13 @@ final class MainQueueLinkClock: LinkClock {
 
 /// The companion's `LinkPort` (LINK.md section 5.1): each discovery uses a fresh
 /// `BLECentralTransport` over the process's one `SharedCentral` (ADR-0009 decision 2: no new manager per attempt),
-/// which connects to the first gateway it finds and reports `ready` once
-/// notifications are enabled. That transport is then the connection's `UnitTransport`, so a
-/// superseded connection's callbacks are told apart by identity.
+/// which holds the first gateway it finds (`FOUND`, reported as `peerFound`), connects to it when the driver asks
+/// (`openConnection`) and reports `ready` once notifications are enabled. That transport is then the connection's
+/// `UnitTransport`, so a superseded connection's callbacks are told apart by identity.
 ///
-/// The transport couples the scan and the connect (LINK.md 5.1 "Pending work"): its scan runs next to its pending
-/// connect until the link is up (`DISCOVERING_GATT`, reported to the driver as link up); `closeConnection` ends both.
+/// The transport couples the scan and the connect (LINK.md 5.1 "Pending work"): its scan runs next to a held gateway
+/// and a pending connect until the link is up (`DISCOVERING_GATT`, reported to the driver as link up);
+/// `closeConnection` ends all of it.
 ///
 /// Main queue only, like `BLECentralTransport`.
 final class CentralLinkPort: LinkPort {
@@ -54,7 +55,7 @@ final class CentralLinkPort: LinkPort {
             later { old.stop() }
         }
         connected = false
-        let t = BLECentralTransport(central: central)
+        let t = BLECentralTransport(central: central, connectAsked: false) // the driver asks (openConnection)
         t.onPhase = { [weak self, weak t] phase, detail in
             guard let self, let t, self.current === t else { return }
             self.phase(phase, detail, of: t)
@@ -68,8 +69,8 @@ final class CentralLinkPort: LinkPort {
     }
 
     func stopDiscovery() {
-        // Only a transport that is still looking is stopped; one that found the gateway is connecting, and keeps its
-        // scan next to the pending connect until the link is up.
+        // Only a transport that is still looking is stopped; one that found the gateway holds it for `openConnection`
+        // or is connecting, and keeps its scan next to it until the link is up.
         guard let t = current else { return }
         switch t.phase {
         case .idle, .waitingForBluetooth, .scanning, .poweredOff:
@@ -80,8 +81,8 @@ final class CentralLinkPort: LinkPort {
         }
     }
 
-    /// The transport connects as soon as it finds the gateway, so there is nothing to open.
-    func openConnection() {}
+    /// The transport connects to the gateway it holds, or else to the first one its scan finds.
+    func openConnection() { current?.openConnection() }
 
     func closeConnection() {
         guard let t = current else { return }
@@ -111,8 +112,11 @@ final class CentralLinkPort: LinkPort {
     private func phase(_ p: BLECentralTransport.Phase, _ detail: String?, of t: BLECentralTransport) {
         onLine?("BLE \(p.rawValue)\(detail.map { " (\($0))" } ?? "")")
         switch p {
-        case .connecting:
+        case .found:
             driver?.peerFound()
+        case .connecting:
+            // A connect the driver did not ask for (a restored peripheral taken over) is reported as found.
+            if !t.connectAsked { driver?.peerFound() }
         case .discovering:
             driver?.linkUp() // didConnect: from here the driver bounds service discovery and subscribing
         case .ready:

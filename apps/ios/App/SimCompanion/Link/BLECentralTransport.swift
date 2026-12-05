@@ -17,10 +17,14 @@ import SimCompanionProtocol
 /// restored connection is reused.
 ///
 /// Pending work (LINK.md 5.1 "Pending work", rules in `CentralLinkRules`): the service scan runs until the link is up,
-/// also next to a pending connect, so that a Bluetooth event can always wake the app; a pending connect has no deadline
-/// (the driver bounds only service discovery and subscribing, from `DISCOVERING_GATT` on); a gateway that the scan
-/// finds while a connect to another peripheral is pending replaces that connect (an unbonded gateway's new address
-/// looks like a new peripheral).
+/// also next to a held gateway and a pending connect, so that a Bluetooth event can always wake the app; a pending
+/// connect has no deadline (the driver bounds only service discovery and subscribing, from `DISCOVERING_GATT` on, and
+/// re-issues a connect that stays pending); a gateway that the scan finds while a connect to another peripheral is
+/// pending replaces that connect (an unbonded gateway's new address looks like a new peripheral). For the link
+/// session (`connectAsked` false) the scan only holds the gateway it finds (`FOUND`) and connects when the driver asks
+/// (`openConnection`), so that the driver's back-off paces connects to a gateway that keeps failing them; the LT1 link
+/// test connects at once. A Bluetooth state other than powered on fails a transport that held, connected to or was
+/// linked to the gateway (no other callback reports that loss), so the driver looks again.
 ///
 /// Flow control: units wait in a `BoundedUnitQueue` and are written only while CoreBluetooth
 /// reports `canSendWriteWithoutResponse`; `peripheralIsReady(toSendWriteWithoutResponse:)` resumes
@@ -42,6 +46,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
         case unauthorized = "NOT_ALLOWED"
         case unsupported = "UNSUPPORTED"
         case scanning = "SCANNING"
+        case found = "FOUND"
         case connecting = "CONNECTING"
         case discovering = "DISCOVERING_GATT"
         case subscribing = "SUBSCRIBING"
@@ -80,9 +85,15 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private var queue = BoundedUnitQueue(maxUnits: 8_192, maxBytes: 262_144)
     private var receive: (([UInt8]) -> Void)?
     private var wanted = false
+    /// Whether this transport connects to the gateway its scan finds: at once (the LT1 link test), or once the driver
+    /// asked (`openConnection`; the LK1 session's port creates it with false).
+    private(set) var connectAsked: Bool
+    /// The signal strength of the held gateway, for the `CONNECTING` line.
+    private var heldRSSI: Int?
 
-    init(central: SharedCentral) {
+    init(central: SharedCentral, connectAsked: Bool = true) {
         shared = central
+        self.connectAsked = connectAsked
         super.init()
     }
 
@@ -130,6 +141,13 @@ final class BLECentralTransport: NSObject, UnitTransport {
 
     func onReceive(_ handler: @escaping ([UInt8]) -> Void) { receive = handler }
 
+    /// The driver asks to connect: to the held gateway now, or else to the first one the scan reports.
+    func openConnection() {
+        connectAsked = true
+        guard CentralLinkRules.connectsOnOpen(at: stage), let p = peripheral else { return }
+        connect(p, heldRSSI.map { "RSSI \($0) dBm" })
+    }
+
     /// Opens an L2CAP channel to `psm` on the connected gateway (ADR-0008); the result arrives through
     /// `onL2CAPChannel`. False when the GATT link is not ready. The PSM comes only from an authenticated offer.
     func openL2CAPChannel(psm: Int) -> Bool {
@@ -176,6 +194,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private func resetLink() {
         peripheral?.delegate = nil
         peripheral = nil
+        heldRSSI = nil
         writeCharacteristic = nil
         notifyCharacteristic = nil
         infoCharacteristic = nil
@@ -193,10 +212,15 @@ final class BLECentralTransport: NSObject, UnitTransport {
     }
 
     /// A peripheral iOS restored (untrusted, no session on it): connect to it (or take over the connect the old process
-    /// left pending) while the scan keeps looking.
+    /// left pending) while the scan keeps looking. At once, also before the driver asks: the port reports it as found.
     private func adoptRestored(_ p: CBPeripheral) {
+        connect(p, "restored peripheral, pending connect")
+    }
+
+    /// A pending connect; the scan keeps running next to it (`CentralLinkRules.scanRuns`).
+    private func connect(_ p: CBPeripheral, _ detail: String?) {
         peripheral = p
-        set(.connecting, "restored peripheral, pending connect")
+        set(.connecting, detail)
         shared.connect(p, for: self)
     }
 
@@ -204,6 +228,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private var stage: CentralLinkRules.Stage? {
         switch phase {
         case .scanning: return .looking
+        case .found: return .found
         case .connecting: return .connectPending
         case .discovering, .subscribing, .ready: return .linkUp
         default: return nil
@@ -232,39 +257,57 @@ final class BLECentralTransport: NSObject, UnitTransport {
 /// Callbacks of the shared manager, routed here by `SharedCentral`.
 extension BLECentralTransport {
     func centralStateChanged(_ central: CBCentralManager) {
+        if central.state == .poweredOn { return scanIfPossible(central) }
+        if CentralLinkRules.bluetoothNotOn(at: stage) == .endPendingWork {
+            // The held gateway, the pending connect or the link went with the radio; no other callback says so.
+            return fail("Bluetooth \(Self.bluetoothStateName(central.state))")
+        }
+        resetLink()
         switch central.state {
-        case .poweredOn: scanIfPossible(central)
-        case .poweredOff:
-            resetLink()
-            set(.poweredOff)
+        case .poweredOff: set(.poweredOff)
         case .unauthorized: set(.unauthorized)
         case .unsupported: set(.unsupported)
         default: set(.waitingForBluetooth)
         }
     }
 
+    private static func bluetoothStateName(_ state: CBManagerState) -> String {
+        switch state {
+        case .poweredOff: return "off"
+        case .resetting: return "resetting"
+        case .unauthorized: return "not allowed"
+        case .unsupported: return "unsupported"
+        case .poweredOn: return "on"
+        default: return "state unknown"
+        }
+    }
+
     func discovered(_ peripheral: CBPeripheral, rssi RSSI: NSNumber) {
         guard wanted, closeFlush == nil, let stage else { return }
-        switch CentralLinkRules.scanResult(at: stage, samePeripheral: peripheral === self.peripheral) {
+        let rssi = "RSSI \(RSSI.intValue) dBm"
+        switch CentralLinkRules.scanResult(at: stage, samePeripheral: peripheral === self.peripheral,
+                                           connectAsked: connectAsked) {
         case .connect:
-            guard self.peripheral == nil else { return }
+            connect(peripheral, rssi)
+        case .holdForConnect:
             self.peripheral = peripheral
-            set(.connecting, "RSSI \(RSSI.intValue) dBm") // the scan keeps running next to the pending connect
-            shared.connect(peripheral, for: self)
+            heldRSSI = RSSI.intValue
+            set(.found, rssi) // the port reports peerFound; the driver asks for the connect (openConnection)
+        case .replaceHeld:
+            self.peripheral = peripheral
+            heldRSSI = RSSI.intValue
         case .replacePendingConnect:
             if let old = self.peripheral { shared.cancel(old, for: self) }
-            self.peripheral = peripheral
-            set(.connecting, "RSSI \(RSSI.intValue) dBm, replaces the pending connect")
-            shared.connect(peripheral, for: self)
-        case .keepPendingConnect, .ignore:
+            connect(peripheral, rssi + ", replaces the pending connect")
+        case .keep, .ignore:
             break
         }
     }
 
     func peripheralConnected(_ peripheral: CBPeripheral) {
         guard peripheral == self.peripheral else { return }
-        // The link is up: the scan ends here (CentralLinkRules.scanRuns), and the driver's GATT setup limit starts.
-        shared.stopScan(for: self)
+        // The link is up: the scan ends here, and the driver's GATT setup limit starts.
+        if !CentralLinkRules.scanRuns(at: .linkUp) { shared.stopScan(for: self) }
         peripheral.delegate = self
         set(.discovering)
         peripheral.discoverServices([Self.service])

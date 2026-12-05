@@ -540,6 +540,8 @@ final class LinkSessionModel {
     private func setAppInFront(_ inFront: Bool) {
         appInFront = inFront
         note("LK1 app \(inFront ? "front" : "background") state=\(state)")
+        // In front a pending connect is re-issued at once (LINK.md 5.1 "Pending work"; B9); nothing without one.
+        if inFront { driver?.refreshPendingConnect() }
         // Diagnostic Pings only while in front (ADR-0009 decision 4); the link itself needs none.
         if inFront && state == LinkState.ready.rawValue && driver != nil {
             startPings()

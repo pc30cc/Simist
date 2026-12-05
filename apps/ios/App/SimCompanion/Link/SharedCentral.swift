@@ -14,15 +14,16 @@ import SimCompanionProtocol
 /// `didDisconnectPeripheral`) and to every registered transport (`centralManagerDidUpdateState`). No transport makes a
 /// manager of its own.
 ///
-/// Restoration (`CentralLinkRules.restored`; ADR-0009 decision 3, amended 2026-12-05): a restored peripheral is
-/// untrusted and the old session keys died with the old process (ADR-0008 decision 7). A restored *connected*
-/// peripheral is disconnected once Bluetooth is on; after its disconnect it is offered to the next transport that looks
-/// for the gateway, which connects to it again (a pending connect, next to its service-filtered scan), so both phones
-/// run a fresh RECONNECT handshake. A restored *pending connect* has no link and no session yet: it is kept, not
-/// cancelled, and the next transport takes it over (it is the pending Bluetooth event that can wake the app); if it
-/// completes before a transport took it over, it is a connection no transport made and is dropped like a restored one.
-/// A restored scan, and a kept pending connect, continue when a session will run, and are stopped otherwise. Nothing
-/// but the CoreBluetooth objects is restored.
+/// Restoration (ADR-0009 decision 3, amended 2026-12-05): a restored peripheral is untrusted and the old session keys
+/// died with the old process (ADR-0008 decision 7). Every decision is `CentralLinkRules.restored` /
+/// `restoredScanContinues` (tested on Linux); this class only carries them out. A restored *connected* peripheral is
+/// disconnected once Bluetooth is on; after its disconnect it is offered to the next transport that looks for the
+/// gateway, which connects to it again (a pending connect, next to its service-filtered scan), so both phones run a
+/// fresh RECONNECT handshake. A restored *pending connect* has no link and no session yet: it is kept, not cancelled,
+/// and the next transport takes it over (it is the pending Bluetooth event that can wake the app); if it completes
+/// before a transport took it over, it is judged again as a connection no transport made, and dropped. A restored scan,
+/// and a kept pending connect, continue when a session will run, and are stopped otherwise. Nothing but the
+/// CoreBluetooth objects is restored.
 ///
 /// Main queue only (the manager delivers on the main queue). Logs carry counts and states only, never identifiers.
 final class SharedCentral: NSObject {
@@ -90,7 +91,7 @@ final class SharedCentral: NSObject {
     func stopScan(for t: BLECentralTransport) {
         guard scanner === t else { return }
         scanner = nil
-        manager?.stopScan()
+        if let m = manager, m.state == .poweredOn { m.stopScan() } // a scan ends with the radio anyway
     }
 
     func connect(_ p: CBPeripheral, for t: BLECentralTransport) {
@@ -101,7 +102,8 @@ final class SharedCentral: NSObject {
 
     func cancel(_ p: CBPeripheral, for t: BLECentralTransport) {
         if let o = owners[p.identifier], o.transport === t || o.transport == nil { owners.removeValue(forKey: p.identifier) }
-        manager?.cancelPeripheralConnection(p)
+        // A connect or connection ends with the radio anyway (CentralLinkRules.bluetoothNotOn).
+        if let m = manager, m.state == .poweredOn { m.cancelPeripheralConnection(p) }
     }
 
     /// A restored peripheral (disconnected again by this process) for a fresh connection, at most once.
@@ -111,28 +113,44 @@ final class SharedCentral: NSObject {
 
     // MARK: Restoration
 
-    /// Once Bluetooth is on: drop restored connections (a new handshake must run on a new connection), and keep or stop
-    /// the restored scan.
+    /// Once Bluetooth is on: carry out the rules for every restored peripheral no transport has taken over (drop the
+    /// connections: a new handshake must run on a new connection; keep or cancel the pending connects), and keep or
+    /// stop the restored scan.
     private func settleRestoration(_ m: CBCentralManager) {
         guard !restorationSettled, m.state == .poweredOn else { return }
         restorationSettled = true
-        for p in restoredConnected {
-            m.cancelPeripheralConnection(p)
+        var toDrop = restoredConnected
+        var cancelled = 0
+        for p in restoredForAdoption where owners[p.identifier] == nil {
+            switch CentralLinkRules.restored(Self.restoredState(p.state), sessionWillRun: sessionWillRun) {
+            case .dropConnection: toDrop.append(p) // completed meanwhile
+            case .cancelPendingConnect:
+                m.cancelPeripheralConnection(p) // still offered if a session starts later
+                cancelled += 1
+            case .keepPendingConnect, .offerForConnect: break
+            }
         }
-        if !restoredConnected.isEmpty {
-            onLine?("BLE restored connection(s) dropped: \(restoredConnected.count); a new connection runs a new handshake")
+        for p in toDrop { drop(p, m) }
+        if !toDrop.isEmpty {
+            onLine?("BLE restored connection(s) dropped: \(toDrop.count); a new connection runs a new handshake")
         }
-        if restoredScan && !sessionWillRun && scanner == nil {
+        if restoredScan && !CentralLinkRules.restoredScanContinues(sessionWillRun: sessionWillRun,
+                                                                   transportScanning: scanner != nil) {
             m.stopScan()
             onLine?("BLE restored scan stopped: no session in this process")
         } else if restoredScan {
             onLine?("BLE restored scan continues with the session")
         }
-        let kept = restoredForAdoption.filter { $0.state == .connecting && owners[$0.identifier] == nil }
-        if !kept.isEmpty && !sessionWillRun {
-            for p in kept { m.cancelPeripheralConnection(p) } // still offered if a session starts later
-            onLine?("BLE restored pending connect(s) cancelled: \(kept.count); no session in this process")
+        if cancelled > 0 {
+            onLine?("BLE restored pending connect(s) cancelled: \(cancelled); no session in this process")
         }
+    }
+
+    /// `CentralLinkRules.Restored.dropConnection`: disconnected now, offered for a new connection after its disconnect.
+    private func drop(_ p: CBPeripheral, _ m: CBCentralManager) {
+        restoredForAdoption.removeAll { $0 === p }
+        if !restoredConnected.contains(where: { $0 === p }) { restoredConnected.append(p) }
+        m.cancelPeripheralConnection(p)
     }
 
     private static func restoredState(_ s: CBPeripheralState) -> CentralLinkRules.RestoredState {
@@ -154,14 +172,15 @@ extension SharedCentral: CBCentralManagerDelegate {
         var pending = 0
         for p in peripherals {
             p.delegate = self // adopted; the transport that connects to it again takes it over
-            switch CentralLinkRules.restored(Self.restoredState(p.state)) {
+            // Only sorted here: CoreBluetooth takes commands once Bluetooth is on (settleRestoration carries them out).
+            switch CentralLinkRules.restored(Self.restoredState(p.state), sessionWillRun: sessionWillRun) {
             case .dropConnection:
                 connected += 1
                 restoredConnected.append(p)
             case .keepPendingConnect:
                 pending += 1
                 restoredForAdoption.append(p) // not cancelled: the next transport takes over the pending connect
-            case .offerForConnect:
+            case .cancelPendingConnect, .offerForConnect:
                 restoredForAdoption.append(p)
             }
         }
@@ -183,14 +202,14 @@ extension SharedCentral: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         if let t = owners[peripheral.identifier]?.transport { return t.peripheralConnected(peripheral) }
-        if let i = restoredForAdoption.firstIndex(where: { $0 === peripheral }) {
-            // A kept pending connect completed before a transport took it over: a connection no transport made is
-            // dropped like a restored connection (CentralLinkRules.restored(.connected)), and offered again after its
-            // disconnect (a new connection, a new handshake).
-            restoredForAdoption.remove(at: i)
-            restoredConnected.append(peripheral)
-            central.cancelPeripheralConnection(peripheral)
+        guard restoredForAdoption.contains(where: { $0 === peripheral }) else { return }
+        // A kept pending connect completed before a transport took it over: judged again in its new state.
+        switch CentralLinkRules.restored(.connected, sessionWillRun: sessionWillRun) {
+        case .dropConnection:
+            drop(peripheral, central) // offered again after its disconnect: a new connection, a new handshake
             onLine?("BLE restored pending connect completed before a link took it over: dropped; a new connection runs a new handshake")
+        case .keepPendingConnect, .cancelPendingConnect, .offerForConnect:
+            break
         }
     }
 
