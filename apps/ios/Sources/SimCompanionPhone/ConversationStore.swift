@@ -174,9 +174,8 @@ public final class ConversationStore {
             if case .probe(let from)? = request { return probePage(p, from: from) }
             var seen = Set<UInt64>()
             let fresh = p.messages.filter { messages[$0.id] == nil && seen.insert($0.id).inserted } // not held before
-            for m in p.messages { put(m) }
-            trim()
-            if request != nil { return gapPage(p, fresh: fresh) }
+            if request != nil { return gapPage(p, fresh: fresh) } // it lists the page's rows itself
+            list(p.messages)
             if answers == .sms { return syncPage(p, fresh: fresh) }
         case .smsEvent(let ev)?:
             switch ev.kind {
@@ -237,7 +236,7 @@ public final class ConversationStore {
     /// floor's first row instead of walking that history (`Locate`). Once a mark exists, a page's messages may be
     /// recovered (`recover`) and the mark moves to the page's highest id.
     private func syncPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
-        var m = pageMark()
+        var m = mark
         let highest = p.messages.map(\.id).max() ?? 0
         if let through = m.syncedThrough {
             recover(fresh, mark: m)
@@ -256,21 +255,27 @@ public final class ConversationStore {
     /// A page of the gap fetch: rows above the mark, oldest first. The last one (no `has_more`, or the session's page
     /// cap) posts the recovery; so does a late answer to a request that timed out after the fetch ended. A page of
     /// history (its newest row older than the floor) with more to come means the mark is below history the iPhone never
-    /// received: the fetch then searches for the floor's first row (`Locate`) instead of paging through it.
+    /// received: the fetch then searches for the floor's first row (`Locate`) instead of paging through it, and that
+    /// page's history is not listed (like probe rows; the cursor sync lists what is in its window). A page without
+    /// `has_more` puts the mark at the gateway's newest row: only then may the floor be pulled back to the clock.
     private func gapPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
-        var m = pageMark()
+        var m = mark
         if let through = m.syncedThrough {
             recover(fresh, mark: m)
             m.syncedThrough = max(through, p.messages.map(\.id).max() ?? 0)
             setMark(m)
             if !gap.done, gap.locate == nil, p.hasMore_p, let newest = p.messages.max(by: { $0.id < $1.id }),
                newest.timestampMs < m.floorMs {
+                list(p.messages.filter { $0.timestampMs >= m.floorMs })
                 gap.locate = Locate()
                 return []
             }
         }
+        list(p.messages)
         if !gap.done, p.hasMore_p, gap.locate != nil || gap.pages < Self.maxGapPagesPerSession { return [] } // asked again
-        return gapEnded()
+        let out = gapEnded()
+        if !p.hasMore_p { pullFloorBackIfAhead() } // nothing above the mark now
+        return out
     }
 
     /// The answer to a probe of the search for the floor's first row: the lowest row at or above [from] (page size 1).
@@ -280,20 +285,23 @@ public final class ConversationStore {
     /// are paged as usual. Rows are never notified or listed from here.
     private func probePage(_ p: SCv1_SmsPage, from: UInt64) -> [PhoneNotice] {
         guard !gap.done, var search = gap.locate else { return [] } // a late answer after the search ended
-        var m = pageMark()
+        var m = mark
         guard let through = m.syncedThrough else { return [] }
         if let row = p.messages.first, row.timestampMs < m.floorMs {
             m.syncedThrough = max(through, row.id)
             setMark(m)
             if !p.hasMore_p { // the newest row is history: nothing above the mark
                 gap.locate = nil
-                return gapEnded()
+                let out = gapEnded()
+                pullFloorBackIfAhead()
+                return out
             }
             if search.noHistoryFrom == nil { search.step = search.step > UInt64(Int64.max) / 2 ? UInt64(Int64.max) : search.step * 2 }
         } else if from > through {
             search.noHistoryFrom = min(search.noHistoryFrom ?? from, from)
         }
-        if let hi = search.noHistoryFrom, hi <= (m.syncedThrough ?? through) + 1 { // found
+        // Compared without adding: a gateway row id of 2^64 − 1 (never from Android) must not overflow.
+        if let hi = search.noHistoryFrom, hi - 1 <= (m.syncedThrough ?? through) { // found (hi > through ≥ 0)
             searchOver()
             return gap.done ? gapEnded() : []
         }
@@ -308,7 +316,7 @@ public final class ConversationStore {
         if gap.pages >= Self.maxGapPagesPerSession { gap.done = true }
     }
 
-    /// The gap fetch is over for this session (its last page, the page cap, or an error answering it).
+    /// The gap fetch is over for this session (its last page, a cap, nothing more to ask, or an error answering it).
     private func gapEnded() -> [PhoneNotice] {
         gap.done = true
         return postRecovery()
@@ -373,34 +381,46 @@ public final class ConversationStore {
     /// floor), it searches for the floor's first row with single-row fetches (`Locate`, about 2·log2 of the rows above
     /// the mark) and pages from there. The app calls this whenever the client may sync, before its cursor requests; it
     /// sends at most one request at a time, at most `maxGapPagesPerSession` pages and `maxLocateProbesPerSession` probes
-    /// per session. True when it sent one.
+    /// per session (a `CURSOR_INVALID` does not renew them). When it can ask nothing more in this session (a cap, or the
+    /// mark at 2^63 − 1) and its last request is answered or timed out, the fetch is over: it returns the notices of what
+    /// it found, for the app to post like `observe`'s (otherwise empty: those come with the pages).
     @discardableResult
-    public func fetchGapIfDue(client: CommandClient) -> Bool {
-        guard client.connected else { return false }
+    public func fetchGapIfDue(client: CommandClient) -> [PhoneNotice] {
+        guard client.connected else { return [] }
         if gap.session != client.sessionNumber { gap = GapFetch(session: client.sessionNumber) } // requests die with a session
-        guard !gap.done, let through = mark.syncedThrough, through < UInt64(Int64.max) else { return false }
-        // Only the request sent last is waited for: an earlier one that timed out and was asked again is not.
-        if let last = gap.lastSent, client.fetchDataset(answering: last) != nil,
-           nowMs() < gap.sentMs + Self.gapFetchTimeoutMs { return false } // in flight
-        if let hi = gap.locate?.noHistoryFrom, hi <= through + 1 { searchOver() } // a cursor page passed the search
-        guard !gap.done else { return false }
-        let request: GapFetch.Request
-        if let search = gap.locate {
-            guard gap.probes < Self.maxLocateProbesPerSession else { return false }
-            request = .probe(from: search.next(above: through))
-        } else {
-            guard gap.pages < Self.maxGapPagesPerSession else { return false }
-            request = .page
+        guard !gap.done, let through = mark.syncedThrough else { return [] }
+        // Only the request sent last is waited for: an earlier one that timed out and was asked again is not. The wall
+        // clock set back since it was sent counts as a time-out (else it would wait until the clock caught up).
+        if let last = gap.lastSent, client.fetchDataset(answering: last) != nil {
+            let now = nowMs()
+            if now >= gap.sentMs, now - gap.sentMs < Self.gapFetchTimeoutMs { return [] } // in flight
+        }
+        if let hi = gap.locate?.noHistoryFrom, hi - 1 <= through { searchOver() } // a cursor page passed the search
+        var request: GapFetch.Request?
+        if !gap.done, through < UInt64(Int64.max) {
+            if let search = gap.locate {
+                if gap.probes < Self.maxLocateProbesPerSession { request = .probe(from: search.next(above: through)) }
+            } else if gap.pages < Self.maxGapPagesPerSession {
+                request = .page
+            }
+        }
+        guard let request else {
+            // Nothing more to ask in this session: over. A fetch that asked nothing leaves the cursor sync's recovery to it.
+            if gap.lastSent == nil {
+                gap.done = true
+                return []
+            }
+            return gapEnded() // its last request answered or timed out
         }
         let first: UInt64
         if case .probe(let from) = request { first = from } else { first = through + 1 }
         guard let id = client.requestFetch(.sms, ranges: [first...UInt64(Int64.max)], pageSize: request == .page ? 50 : 1)
-        else { return false }
+        else { return [] }
         gap.requests[id] = request // an earlier one that timed out may still be answered: its answer counts too
         gap.lastSent = id
         gap.sentMs = nowMs()
         if request == .page { gap.pages += 1 } else { gap.probes += 1 }
-        return true
+        return []
     }
 
     private struct GapFetch {
@@ -474,14 +494,17 @@ public final class ConversationStore {
         return m
     }
 
-    /// The mark for a page, its floor never ahead of this iPhone's clock: a floor set while the clock was ahead (and so
-    /// above every message that arrives until the clock gets there) is pulled back to the clock once it is seen behind
-    /// it; the page stores it. Recoveries are silent only until then, not until the clock reaches the old floor.
-    private func pageMark() -> SmsNoticeMark {
+    /// Called when a gap fetch page or probe without `has_more` has put the mark at the gateway's newest row (its
+    /// recovery posted): a floor ahead of this iPhone's clock (set while the clock was ahead, so above every message
+    /// that arrives until the clock gets there) is pulled back to the clock, and stored. Every row above the mark is
+    /// then inserted after this moment, so none is history of the first full sync, whatever the clock reads. Never while
+    /// the mark may be below history: a clock reading before the pairing (set back by hand, reset) would open it.
+    private func pullFloorBackIfAhead() {
         var m = mark
         let now = nowMs()
-        if m.syncedThrough != nil, m.floorMs > now { m.floorMs = now }
-        return m
+        guard m.syncedThrough != nil, m.floorMs > now else { return }
+        m.floorMs = now
+        setMark(m)
     }
 
     /// What the file keeps: the mark held back below a recovery not posted yet, so a process that ends before posting
@@ -504,13 +527,20 @@ public final class ConversationStore {
         if s.isEmpty { noticeMarks.clear() } else { noticeMarks.save(s) }
     }
 
-    /// No mark, no recovery waiting, no gap fetch: the stored file goes too.
+    /// No mark, no recovery waiting, no gap fetch until a new mark is set: the stored file goes too.
     private func forgetMark() {
         loadedMark = SmsNoticeMark()
         storedMark = SmsNoticeMark()
         noticeMarks.clear()
         recovery = Recovery()
-        gap = GapFetch(session: gap.session)
+        // Its requests are dropped (a late answer is shown, not notified); the session's allowance is not renewed.
+        gap = GapFetch(session: gap.session, pages: gap.pages, probes: gap.probes)
+    }
+
+    /// Shows page rows in the list (bounded by `trim`).
+    private func list(_ rows: [SCv1_SmsMessage]) {
+        for m in rows { put(m) }
+        trim()
     }
 
     private func put(_ m: SCv1_SmsMessage) {

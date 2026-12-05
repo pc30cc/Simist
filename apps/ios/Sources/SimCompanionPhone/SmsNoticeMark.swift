@@ -29,7 +29,8 @@ public struct SmsNoticeMark: Equatable, Sendable {
     public var syncedThrough: UInt64?
     /// This iPhone's wall clock (ms since 1970) when that first page arrived: every row the gateway held then is history,
     /// so a page message whose timestamp is older is never notified, whatever its id. Set once per mark; pulled back to
-    /// the clock if the clock is later seen behind it (it was set while the clock was ahead). 0 with no mark.
+    /// the clock if the clock is later seen behind it (it was set while the clock was ahead), but only when the gap
+    /// fetch has just put the mark at the gateway's newest row (never while the mark may be below history). 0 with no mark.
     public var floorMs: UInt64
     /// Messages above `syncedThrough` already notified (from `sms_event`), oldest first, so a later page or a
     /// relaunch's sync does not notify them again.

@@ -440,8 +440,11 @@ final class PhoneCenter {
 
     private func syncIfDue(force: Bool = false) {
         // First the SMS rows above the notice mark, once per session, so they come before any cursor page of this round
-        // (MESSAGES.md §5.3; the store holds a cursor sync's recovery while this fetch is under way).
-        store.fetchGapIfDue(client: commands)
+        // (MESSAGES.md §5.3; the store holds a cursor sync's recovery while this fetch is under way). A fetch that can
+        // ask nothing more in this session ends here and returns what it found.
+        let ended = store.fetchGapIfDue(client: commands)
+        for n in ended { notifier.post(n, title: title(for: n)) }
+        if !ended.isEmpty { onLog?("PHONE sms sync notices=\(ended.count)") }
         let features = Set(commands.deviceStatus?.features ?? [])
         let needs = force ? commands.needsSync.union([.sms, .callLog, .contacts]) : commands.needsSync
         let due = pacer.due(needs: needs, wanted: [.sms, .callLog, .contacts], nowMs: nowMs()) { d in
