@@ -105,7 +105,7 @@ interface GatewayData {
     /**
      * A new pairing's first authorized session (PRIVACY_DATA_MAP RG18): the SMS on the phone now are its history, never
      * live events (the cursor sync lists them without notifying). Called before [subscribe], whose poll then reports
-     * only what arrives after this point.
+     * only what arrives after this point. The boundary is stored on disk when this returns (before the new epoch).
      */
     fun smsEventsFromNow()
     fun subscribe(sink: Sink)
@@ -239,8 +239,10 @@ class CommandRouter(
 
     /**
      * A new pairing's first authorized session: the SMS on the phone now are its history (RG18). The boundary comes
-     * before the new epoch is stored, so a process that ends between the two repeats it at its next start (no epoch of
-     * this pairing found yet) instead of skipping it.
+     * before the new epoch is stored, and it is on disk when [GatewayData.smsEventsFromNow] returns (its one write is
+     * committed: KeyValueStore.putLongs), while the epoch is applied later. So a process that ends between the two, or
+     * before the epoch reaches the disk, repeats the boundary at its next start (no epoch of this pairing found yet)
+     * instead of skipping it, whatever other writes of either prefs file are queued.
      */
     private fun newEpoch(peerKeyHash: String): String {
         data.smsEventsFromNow()

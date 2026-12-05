@@ -667,6 +667,8 @@ MUTATIONS=(
   "PG30|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|cursor = if (window.size >= CAP && window.last().providerId < newest) window.last().providerId else newest|news.lastOrNull()?.let { cursor = it.providerId }|reader_suite"
   # ... or SMS beyond one poll's 200 rows after such a boundary are passed unread ...
   "PG31|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|window.size >= CAP && window.last().providerId < newest|false|reader_suite"
+  # ... or the boundary is applied, not committed (a later write of the new epoch can reach the disk first).
+  "PG32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/common/Access.kt|prefs.edit(commit = true) { values.forEach|prefs.edit { values.forEach|reader_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

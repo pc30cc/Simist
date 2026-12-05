@@ -5,7 +5,9 @@ package com.example.simcompanion.gateway.telephony
 import android.content.ContentProvider
 import android.content.ContentResolver
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.MatrixCursor
@@ -18,6 +20,7 @@ import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Telephony
 import com.example.simcompanion.gateway.telephony.calllog.CallLogReader
 import com.example.simcompanion.gateway.telephony.calllog.CallLogType
+import com.example.simcompanion.gateway.telephony.common.PrefsKeyValueStore
 import com.example.simcompanion.gateway.telephony.common.ProviderSelection
 import com.example.simcompanion.gateway.telephony.common.Refusal
 import com.example.simcompanion.gateway.telephony.common.TelephonyRole
@@ -40,6 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 
 /**
  * An in-memory SQLite table behind a fake provider; [denyReads] emulates a revoked permission, [failReads] a provider
@@ -461,6 +465,34 @@ class SmsProviderTest {
         assertEquals(200, o.poll())
         assertEquals("the rest by id at the next poll", 5, o.poll())
         assertEquals(live, got)
+    }
+
+    @Test fun theBoundaryIsOnDiskWhenItReturns() {
+        // A new pairing's boundary (prefs `telephony`) must reach the disk before the new epoch (prefs `commands`), also
+        // when another edit of `telephony` is waiting: an apply()'s write is skipped for a newer edit of the same file,
+        // whose write is queued behind the epoch's (RG18; the router's newEpoch). So the one write is committed.
+        val app = RuntimeEnvironment.getApplication()
+        val writes = ArrayList<String>()
+        val store = PrefsKeyValueStore(RecordingPrefs(app.getSharedPreferences("telephony_boundary_test", Context.MODE_PRIVATE), writes))
+        val newest = arrive(Synthetic.NUMBER_A, "history", 1)
+        SmsObserver(reader, resolver, store, log, { wall }).rebase()
+        assertEquals("one edit, committed", listOf("commit"), writes)
+        assertEquals(newest, store.getLong(SmsObserver.KEY_CURSOR, 0))
+        assertEquals(wall, store.getLong(SmsObserver.KEY_FLOOR, 0))
+        val file = File(app.dataDir, "shared_prefs/telephony_boundary_test.xml")
+        assertTrue("written when rebase returns", file.readText().contains(SmsObserver.KEY_FLOOR))
+    }
+
+    /** SharedPreferences whose editors record how each edit is written. */
+    private class RecordingPrefs(private val inner: SharedPreferences, private val writes: MutableList<String>) :
+        SharedPreferences by inner {
+        override fun edit(): SharedPreferences.Editor = RecordingEditor(inner.edit(), writes)
+    }
+
+    private class RecordingEditor(private val inner: SharedPreferences.Editor, private val writes: MutableList<String>) :
+        SharedPreferences.Editor by inner {
+        override fun commit(): Boolean = inner.commit().also { writes += "commit" }
+        override fun apply() = inner.apply().also { writes += "apply" }
     }
 
     @Test fun newestIdTellsAnEmptyProviderFromAnUnreadableOne() {
