@@ -50,6 +50,8 @@ reader_suite() {
       --tests '*AndroidGatewayDataTest*' >/dev/null 2>&1 )
 }
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
+# The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
+report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -367,11 +369,39 @@ MUTATIONS=(
   "KP16|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|backoffEndsMs = clock.nowMs() + delay|backoffEndsMs = clock.nowMs()|kotlin_suite"
   "SP22|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|backoffEndsMs = clock.nowMs() + delay|backoffEndsMs = clock.nowMs()|swift_suite"
   "SP23|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connecting: return sessionWillRun ? .keepPendingConnect : .cancelPendingConnect|case .connecting: return .keepPendingConnect|swift_suite"
+  # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
+  # the restore ...
+  "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"
+  # ... a repeated state (--states B9,B9,B9) is no longer kept apart ...
+  "PB3|scripts/mac/lk1-background-report.py|key = sid if seen[sid] == 1 else f\"{sid}#{seen[sid]}\"|key = sid|report_suite"
+  # ... the answer after the restore is read from the silence questions ...
+  "PB4|scripts/mac/lk1-background-report.py|saw_restore = next((m.group(2) for t, x in mine if (m := OWNER_SAW_RESTORE.match(x))), None)|saw_restore = next((m.group(2) for t, x in mine if (m := OWNER_SAW.match(x))), None)|report_suite"
+  # ... a stopped gateway that comes back by itself before Start (B12) passes ...
+  "PB5|scripts/mac/lk1-background-report.py|stopped_gateway.append(not s[\"while_stopped\"])|stopped_gateway.append(True)|report_suite"
+  # ... the adapter lines of the owner's setup step (B4: Bluetooth off before the state's start line) are missed ...
+  "PB6|scripts/mac/lk1-background-report.py|row[\"gateway_adapter\"] = gateway_adapter(w0, t1, gw)|row[\"gateway_adapter\"] = gateway_adapter(t0, t1, gw)|report_suite"
+  # ... a restart's times are measured from the lock screen instead of the first unlock (B9) ...
+  "PB7|scripts/mac/lk1-background-report.py|\"after_first_unlock_s\": None if unlock is None else round(t - unlock, 1)|\"after_first_unlock_s\": None if unlock is None else round(t - lock, 1)|report_suite"
+  # ... the app's place ignores DIAG1's app-active line (B9 of run 20261205-125741 had no "LK1 app front" line) ...
+  "PB8|scripts/mac/lk1-background-report.py|                elif APP_ACTIVE.match(x):|                elif False:|report_suite"
+  # ... an older log without "Bn restore step shown" gets no RESTORE step (the last silence answer before it) ...
+  "PB9|scripts/mac/lk1-background-report.py|shown = max((t for t, x in mine if t < done and OWNER_ANSWER.match(x)), default=None)|shown = None|report_suite"
+  # ... a READY after the owner was asked to open the app counts as before it (iOS's relaunch and the owner's
+  # opening mixed up, finding F5) ...
+  "PB10|scripts/mac/lk1-background-report.py|else ready[0] < shown|else ready[0] > shown|report_suite"
+  # ... the iPhone's "CONNECTING -> RECONNECTING on timeout" (lower case) is missed (the F5 criterion) ...
+  "PB11|scripts/mac/lk1-background-report.py|m.group(1) == \"CONNECTING\" and m.group(3).lower() == \"timeout\"|m.group(1) == \"CONNECTING\" and m.group(3) == \"Timeout\"|report_suite"
+  # ... a gateway READY after the restore trigger's line counts as recovered before it ...
+  "PB12|scripts/mac/lk1-background-report.py|any(off < t < g and (m := READY.match(x))|any(off < t and (m := READY.match(x))|report_suite"
+  # ... B13's iPhone READY is measured the wrong way from the gateway's first central ...
+  "PB13|scripts/mac/lk1-background-report.py|\"iphone_ready_after_it_s\": None if not ready else round(ready[0] - c[0], 1)|\"iphone_ready_after_it_s\": None if not ready else round(c[0] - ready[0], 1)|report_suite"
+  # ... or the adapter-on -> advertising time is measured from the setup step instead of the reopen (F1).
+  "PB14|scripts/mac/lk1-background-report.py|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - on, 1)|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - w0, 1)|report_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check app_suite media_suite link_suite reader_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite; do
   if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done

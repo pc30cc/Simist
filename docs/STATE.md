@@ -160,13 +160,18 @@ an event after 60 s and 300 s of silence was received and its notification poste
 background and **locked** (the owner saw each); after a gateway reboot the gateway started itself after the first unlock
 and the locked iPhone was READY before the event (seen by the owner); after the gateway went out of range, after the
 iPhone's Bluetooth was turned off and on (Settings or Control Center) and after a debug process end, the locked iPhone
-came back on its own and an event on the new session arrived. Open: the gateway does not recover after its own
-Bluetooth goes off and on (B4; fix on branch ws-g/bt-adapter-state, host-tested only); force quit and an iPhone restart
-need the user to open the app (after the restart the app found the gateway in the background, but its connect stayed
-pending about 38 s without completing until the owner opened the app; corrected in review: the 10 s connect timeout
-did not end it, EV-B04-BG-1 corrections); a synthetic test event in flight when the link drops is lost (test events are never re-sent;
-real SMS events would come back with the cursor sync the iPhone runs at each new session, host code only, but a message
-recovered that way posts no notification yet).
+came back on its own and an event on the new session arrived. Open: the gateway did not recover after its own
+Bluetooth went off and on (B4; fix merged d1a09af, TR #176, #178: host tests, mutation smoke and CI only, not yet built
+on the Mac, installed or re-run); force quit and an iPhone restart need the user to open the app (after the restart the
+app found the gateway in the background, but its connect stayed pending about 38 s without completing until the
+owner opened the app; corrected in review: the 10 s connect timeout did not end it, EV-B04-BG-1 corrections; change on
+branch ws-g/ios-connect-pending, in its second review round, host only); a synthetic test event in flight when the link drops is
+lost (test events are never re-sent; real SMS events would come back with the cursor sync the iPhone runs at each new
+session, host code only; a notification for a message recovered that way is on branch ws-i/sync-recovered-notify, in its
+third review round). Found on the way and fixed (merged 6c3e2c2, TR #177, host only): the gateway applied the 90-day sync
+window after the page limit, so a first sync could end early. The run tooling for the re-runs (an event after each
+restore, B11/B12 gateway Bluetooth variants, timed restarts B9/B13, capture restarts after a reboot) is merged (f27d2d1,
+TR #179, host-checked only).
 Wording corrected 2026-12-05: in every state only the secure control link was observed; SMS, call control and cellular
 audio are not verified on a real SIM in any state, the foreground included. Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 and LAB-001 H2–H4 need a live call with a consenting third line (D04 authorizes the lab) |
@@ -204,9 +209,10 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
    - Done with you on 2026-12-05 12:57–14:52: the ADR-0009 background run B0–B10 (TR #173, synthetic events only; both
      apps updated, pairing kept). After it: set Auto-Lock back to your usual value if you changed it, and **change the
      phones' passcode** (it was written in the chat; it was not used or stored by the session).
-   - Next with you, at a time you choose: the B4 re-run once the gateway fix is merged and built (it installs the
-     gateway as an update); later the B9 re-run after the iPhone connect change (pass: READY before you open the app), and a longer run on battery without a
-     debugger.
+   - Next with you, at a time you choose: the B4 re-run (B4, B11, B12; the gateway fix is merged, d1a09af; it still has
+     to be built on the Mac and installed as an update, pairing kept); later the B9 re-run (B9 three times, B13; pass:
+     READY before you open the app) after the iPhone connect change is merged and built, and a longer run on battery
+     without a debugger.
 2. **Next tasks (BACKLOG "Plan"):**
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
@@ -229,9 +235,11 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      idle-silence rule, bounded exchanges, debug synthetic events) and the gateway's start after boot (BOOT_COMPLETED,
      after the first unlock only; nothing before it, the trust record stays in credential-encrypted storage); WS-B coded
      it (merged a8d9bec, run on the phones TR #173). Next from that run (BACKLOG B04): the gateway's recovery after its
-     Bluetooth goes off and on (branch ws-g/bt-adapter-state); a notification for a message recovered by the cursor sync
-     after a link drop (the sync itself is in the design, MESSAGES.md 5.3); the iPhone's connect with no deadline before the link is up and never waiting with nothing
-     pending; the B3 service-invalidation cause (HCI snoop). Open: AccessorySetupKit needs proof with this gateway before any proposal (research record
+     Bluetooth goes off and on (merged d1a09af, TR #176; Mac build and the B4/B11/B12 re-run with the owner next); a
+     notification for a message recovered by the cursor sync after a link drop (branch ws-i/sync-recovered-notify, third
+     review round); the iPhone's connect with no deadline before the link is up and never waiting with nothing pending
+     (branch ws-g/ios-connect-pending, second review round); the gateway's sync window inside the provider query (merged
+     6c3e2c2, TR #177); the run tooling (merged f27d2d1, TR #179); the B3 service-invalidation cause (HCI snoop). Open: AccessorySetupKit needs proof with this gateway before any proposal (research record
      `docs/lab/ASK-1-…`: on TN3115 a relaunch after a restart does not need it, note 4; note 5 concerns force quit and
      the Control Center toggle; it would switch the whole app to ASK-only CoreBluetooth, and iOS cannot follow an
      unbonded rotating address; corrected 2026-12-05, an earlier line here said a restart needed it).
