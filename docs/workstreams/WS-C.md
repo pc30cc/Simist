@@ -233,7 +233,8 @@ after a cursor, and its recent-calls page could shrink to the in-window rows amo
 - **Not changed, for the iPhone side (WS-I):** "Load older" (`PhoneCenter.loadMore`) sends `min_timestamp_ms = 0`
   with the **stored** cursor, so it reads only rows above the cursor. That was already so whenever a first windowed
   page had rows; with this fix it is the usual case. Older SMS need an empty cursor without a window (or reconcile +
-  `fetch_ids`); no wire change is needed.
+  `fetch_ids`); no wire change is needed. (Done on the iPhone in WS-I §8.11: "Load older messages" now fetches the
+  ids just below the oldest one held with `fetch_ids`; no gateway change.)
 - **Also not changed, for WS-I (added in §4c):** when **every** SMS on the gateway is older than the window, the
   first windowed sync still answers an empty page with the cursor at 0 (the cursor rule above), and the iPhone
   stores that cursor (`CommandClient` keeps `next_cursor` even for an empty page) and sends the window only while it
@@ -242,7 +243,8 @@ after a cursor, and its recent-calls page could shrink to the in-window rows amo
   SMS recovered after a link drop can come pages later or in a later session. Same as on `a571f45`, so not a
   regression of this fix, and no gateway change: the cursor must not pass those rows. Suggested WS-I follow-up:
   keep sending the window (or treat the stored cursor as absent) until a page with at least one row has arrived.
-  No wire change is needed.
+  No wire change is needed. (Done on the iPhone in WS-I §8.11, with a check for a gateway built before this fix; the
+  call log needed nothing: its empty cursor is the recent-calls read, one page, never a walk.)
 - **Tests (host only: JVM fakes and Robolectric fake providers over in-memory SQLite, synthetic rows):**
   `CommandRouterTest` +11 (windowed first sync over old rows; a page boundary with rows outside the window; empty and
   all-old histories, cursor kept and a later unwindowed request paging the old rows; rows above the cursor reachable
