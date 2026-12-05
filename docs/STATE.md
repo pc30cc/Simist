@@ -163,7 +163,9 @@ iPhone's Bluetooth was turned off and on (Settings or Control Center) and after 
 came back on its own and an event on the new session arrived. Open: the gateway does not recover after its own
 Bluetooth goes off and on (B4; fix on branch ws-g/bt-adapter-state, host-tested only); force quit and an iPhone restart
 need the user to open the app (after the restart the app found the gateway in the background but its 10 s connect
-timeout ended the attempt); an event in flight when the link drops is lost (no re-send yet).
+timeout ended the attempt); a synthetic test event in flight when the link drops is lost (test events are never re-sent;
+real SMS events would come back with the cursor sync the iPhone runs at each new session, host code only, but a message
+recovered that way posts no notification yet).
 Wording corrected 2026-12-05: in every state only the secure control link was observed; SMS, call control and cellular
 audio are not verified on a real SIM in any state, the foreground included. Reconnect (B04). SMS / calls / media (C01–C03) |
 | **Physical tests still blocked** | Every G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 and LAB-001 H2–H4 need a live call with a consenting third line (D04 authorizes the lab) |
@@ -226,8 +228,8 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      idle-silence rule, bounded exchanges, debug synthetic events) and the gateway's start after boot (BOOT_COMPLETED,
      after the first unlock only; nothing before it, the trust record stays in credential-encrypted storage); WS-B coded
      it (merged a8d9bec, run on the phones TR #173). Next from that run (BACKLOG B04): the gateway's recovery after its
-     Bluetooth goes off and on (branch ws-g/bt-adapter-state); a bounded re-send of events in flight after the next
-     authenticated session; the iPhone's connect with no deadline before the link is up and never waiting with nothing
+     Bluetooth goes off and on (branch ws-g/bt-adapter-state); a notification for a message recovered by the cursor sync
+     after a link drop (the sync itself is in the design, MESSAGES.md 5.3); the iPhone's connect with no deadline before the link is up and never waiting with nothing
      pending; the B3 service-invalidation cause (HCI snoop). Open: AccessorySetupKit needs proof with this gateway before any proposal (research record
      `docs/lab/ASK-1-…`: on TN3115 a relaunch after a restart does not need it, note 4; note 5 concerns force quit and
      the Control Center toggle; it would switch the whole app to ASK-only CoreBluetooth, and iOS cannot follow an

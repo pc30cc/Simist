@@ -86,7 +86,7 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
   debug builds, USB power): **not a gate result**. Delivered on the locked iPhone after 60 s and 300 s of silence and
   after a gateway reboot; came back on its own after range loss, iPhone Bluetooth off/on and a debug process end; FAIL
   or open: gateway Bluetooth off/on (B4, fix host-tested only), iPhone restart (background connect ended by a 10 s
-  timeout), force quit (needs the user), events in flight lost at a link drop, no battery run, no real SMS or call
+  timeout), force quit (needs the user), synthetic events in flight lost at a link drop (real SMS: cursor sync at the next session, host code only, no notification for a recovered message yet), no battery run, no real SMS or call
 - devices: the gateway phone has **no SIM**; there is no third handset / consenting remote line
 - G2-MEDIA: no supported production path for genuine bidirectional cellular media has been
   established (ADR-0006 rev 2); LAB-001 requires D04
