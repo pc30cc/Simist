@@ -684,9 +684,10 @@ class CommandRouter(
         val size = r.pageSize
         val fetch = r.fetchIdsList.map { it.first to it.last }
         // The window (`min_timestamp_ms`, a uint64; 0 = none) is part of the provider read, before the page limit, so
-        // has_more and next_cursor count only rows inside it. next_cursor is the last row sent: it never passes an
-        // in-window row that was not sent, and a page with no row inside the window leaves the cursor where it was (a
-        // later request without a window still pages through the older rows from there). Rows outside the window with
+        // has_more and next_cursor count only rows inside it. next_cursor is the last row sent (SMS, call log after a
+        // cursor; recent calls below): it never passes an in-window row that was not sent, and a page with no row
+        // inside the window leaves the cursor where it was (a later request without a window still pages through the
+        // older rows from there). Rows outside the window with
         // ids below a moved cursor are not sent again from that cursor; `fetch_ids` (exactly those ids, not windowed,
         // MESSAGES.md §5.3) reads them, and for SMS also an empty cursor without a window.
         val minDate = if (r.minTimestampMs < 0) Long.MAX_VALUE else r.minTimestampMs // past Long.MAX_VALUE: no row
