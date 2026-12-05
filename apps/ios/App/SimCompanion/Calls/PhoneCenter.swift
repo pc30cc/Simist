@@ -461,7 +461,7 @@ final class PhoneCenter {
         let wall = UInt64(Date().timeIntervalSince1970 * 1000)
         for d in due {
             // Only the recent history until the sync has brought a row (SMS) or without a stored cursor (call log).
-            if !commands.requestSync(d, sinceMs: window.sinceMs(d, client: commands, wallMs: wall)) { pacer.notSent(d) }
+            if !window.request(d, client: commands, wallMs: wall) { pacer.notSent(d) }
         }
     }
 }

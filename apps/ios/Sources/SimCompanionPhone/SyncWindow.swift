@@ -1,6 +1,6 @@
 // The time window of the iPhone's cursor sync (WS-I §8.11): the `min_timestamp_ms` each cursor `sync_request` carries.
-// `PhoneCenter.syncIfDue` asks it for every cursor request and shows it every gateway envelope before the command
-// client does. Gateway timestamps and a flag only: never a number, a text or a name; never logged.
+// `PhoneCenter.syncIfDue` sends every cursor request through it (`request`) and shows it every gateway envelope before
+// the command client does. Gateway timestamps, a request id and flags only: never a number, a text or a name; never logged.
 
 import Foundation
 import SimCompanionCommands
@@ -17,12 +17,14 @@ import SimCompanionProtocol
 ///
 /// A gateway built before merge 6c3e2c2 applies the window after its row limit: from the start it reads only the oldest
 /// `page_size + 1` rows, so its windowed page can be empty while rows inside the window exist further up, and with the
-/// window kept its cursor sync would never reach them. When a windowed SMS answer comes back empty although an SMS dated
-/// inside that same window had already been seen on this iPhone (a page of any request, or an event) before the request
-/// was sent, the gateway did not apply the window in its read: the window is dropped for that cursor and the sync is
-/// asked again at once (`due`), paging from the start as before this rule. The gateway compares the row's own date with
-/// the request's `min_timestamp_ms`, as this check does, so clocks do not matter; only a seen row deleted before the
-/// request can trigger it on the fixed gateway (then the sync pages as before this rule).
+/// window kept its cursor sync would never reach them. A windowed SMS request sent after an SMS dated inside its window
+/// had been seen on this iPhone (a page of any request, or an event) is *armed*; when the answer to that request (by its
+/// id: an earlier request's late answer proves nothing) comes back empty, the gateway did not apply the window in its
+/// read: the window is dropped for that cursor and the sync is asked again at once (`due`), paging from the start as
+/// before this rule. The gateway compares the row's own date with the request's `min_timestamp_ms`, as this check does,
+/// so clocks do not matter; only a seen row deleted before the request can trigger it on the fixed gateway (then the sync
+/// pages as before this rule). A relaunched process has seen nothing: `ConversationStore` then asks the row at the notice
+/// mark once (normally the newest row), whose date this window sees like any page's.
 ///
 /// **Call log:** unchanged (the window only without a stored cursor, none once the person asked for everything). After
 /// merge 6c3e2c2 (`c13eb90`) a call-log request from an empty cursor, or from one that never moved, is the gateway's
@@ -39,8 +41,9 @@ public struct SyncWindow: Sendable {
     private var smsOpen = false
     /// The newest gateway timestamp of an SMS row seen on this process's authenticated sessions (any page, any event).
     private var newestSeenMs: UInt64?
-    /// The SMS request sent last carried the window and an SMS dated inside it had been seen before it was sent.
-    private var smsArmed = false
+    /// The SMS cursor request sent last, if it was armed (windowed, sent after an SMS dated inside its window was seen):
+    /// the only answer whose emptiness drops the window. Cleared by its page; the next SMS request sent replaces it.
+    private var armedID: Data?
     /// Datasets to ask again at once, whatever the client's `needsSync` says (`PhoneCenter.syncIfDue` adds them).
     public private(set) var due: Set<SCv1_SyncDataset> = []
     /// Call log only: the person asked for everything ("Load older calls"): no window, also without a cursor.
@@ -48,8 +51,18 @@ public struct SyncWindow: Sendable {
 
     public init() {}
 
+    /// Sends the cursor request for [d] with its window (`sinceMs`, [wallMs]: this iPhone's wall clock, ms since 1970)
+    /// and keeps its id if it is armed. Returns false when nothing was sent (`CommandClient.requestSyncID`).
+    public mutating func request(_ d: SCv1_SyncDataset, client: CommandClient, wallMs: UInt64) -> Bool {
+        let since = sinceMs(d, client: client, wallMs: wallMs)
+        let armed = since > 0 && (newestSeenMs ?? 0) >= since
+        guard let id = client.requestSyncID(d, sinceMs: since) else { return false }
+        if d == .sms { armedID = armed ? id : nil }
+        return true
+    }
+
     /// The `min_timestamp_ms` of the cursor request for [d] about to be sent ([wallMs]: this iPhone's wall clock, ms
-    /// since 1970); 0 is no window. Call it once per request, just before `CommandClient.requestSync`.
+    /// since 1970); 0 is no window. `request` calls it once per request.
     public mutating func sinceMs(_ d: SCv1_SyncDataset, client: CommandClient, wallMs: UInt64) -> UInt64 {
         due.remove(d)
         let absent = client.cursors[d] == nil
@@ -57,11 +70,7 @@ public struct SyncWindow: Sendable {
         switch d {
         case .sms:
             if absent { smsOpen = false } // a first sync, a relaunch, CURSOR_INVALID: windowed again
-            guard !smsOpen, since > 0 else {
-                smsArmed = false
-                return 0
-            }
-            smsArmed = (newestSeenMs ?? 0) >= since
+            guard !smsOpen, since > 0 else { return 0 }
             return since
         case .callLog:
             return absent && !everything.contains(d) ? since : 0
@@ -80,13 +89,14 @@ public struct SyncWindow: Sendable {
         switch e.body {
         case .smsPage(let p)?:
             if client.syncDataset(answering: e.correlationID) == .sms {
+                let armed = e.correlationID == armedID
+                if armed { armedID = nil }
                 if !p.messages.isEmpty {
                     smsOpen = true // the cursor moved past a row: the sync goes on from it without the window
-                } else if smsArmed, !smsOpen {
+                } else if armed, !smsOpen {
                     smsOpen = true // a row inside the window exists and the windowed read did not see it
                     due.insert(.sms)
                 }
-                smsArmed = false
             }
             for m in p.messages { seen(m.timestampMs) }
         case .smsEvent(let ev)? where ev.kind == .received || ev.kind == .changed:

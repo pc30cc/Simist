@@ -117,7 +117,7 @@
 "messages.more" = "Load older messages";
 "messages.more.loading" = "Loading older messages…";
 "messages.more.none" = "No older messages on the Android phone";
-"messages.more.unknown" = "Older messages can be loaded once a message is listed";
+"messages.more.unknown" = "Older messages can be loaded once the sync has finished";
 "messages.more.full" = "The list holds as many messages as it can";
 "messages.new" = "New message";
 "messages.to" = "To (number)";

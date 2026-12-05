@@ -258,9 +258,16 @@ public final class CommandClient {
     /// are skipped (0 = no lower bound; contacts ignore it).
     @discardableResult
     public func requestSync(_ dataset: SCv1_SyncDataset, pageSize: UInt32 = 50, sinceMs: UInt64 = 0) -> Bool {
-        guard connected, let send else { return false }
+        requestSyncID(dataset, pageSize: pageSize, sinceMs: sinceMs) != nil
+    }
+
+    /// `requestSync`, returning the request's message id (its page or error carries it as correlation; WS-I: the sync
+    /// window keeps the id of the one request whose empty answer it may judge); nil when nothing was sent.
+    @discardableResult
+    public func requestSyncID(_ dataset: SCv1_SyncDataset, pageSize: UInt32 = 50, sinceMs: UInt64 = 0) -> Data? {
+        guard connected, let send else { return nil }
         let feature: SCv1_CatalogueFeature = dataset == .sms ? .smsSync : dataset == .callLog ? .callLogSync : .contactsSync
-        guard serves(feature) else { return false }
+        guard serves(feature) else { return nil }
         var r = SCv1_SyncRequest()
         r.dataset = dataset
         r.cursor = cursors[dataset] ?? Data()
@@ -271,8 +278,9 @@ public final class CommandClient {
             id = e.messageID
             e.syncRequest = r
         }
-        if ok { syncRequests[id] = (dataset, false) }
-        return ok
+        guard ok else { return nil }
+        syncRequests[id] = (dataset, false)
+        return id
     }
 
     /// The dataset of the cursor sync request (`requestSync`) that an envelope correlated to [correlation] answers (its
