@@ -257,6 +257,15 @@ minor (a 1.0 sender never sets the fields).
 - **Events.** `sms_event` (RECEIVED, CHANGED, REMOVED) and `dataset_changed` carry `event_seq`, one
   increasing sequence per gateway and pairing (persisted). A gap (`event_seq != last + 1`) or a restart makes
   the companion sync from its cursor; duplicates (`event_seq <= last`) are dropped.
+- **Companion behaviour: a message whose event was lost** (iPhone; no wire change; host-tested only). A lost
+  `sms_event` is not re-sent; the message comes back with the next session's cursor sync, and the iPhone notifies it
+  then, once: a page message that is new to the iPhone (not held, not notified from its event), in the inbox, unread,
+  and above its *notice mark* (the highest gateway id its SMS cursor sync of this pairing has delivered; ids follow
+  insertion order, as the cursor does). The first full sync of a pairing (no mark: fresh pairing, reinstall, after
+  `CURSOR_INVALID`, which forgets the mark) never notifies and sets the mark at its last page. At most 3 notices per
+  sync, then one summary notice. The mark (gateway ids only) is kept in an app file excluded from backups, so a
+  relaunched app still notifies the gap; it is deleted on unpair and at a new pairing. The iPhone's cursors stay in
+  memory with its message store, so after a relaunch it syncs from an empty cursor.
 
 ### 5.4 SMS (spec §17)
 - `sms_send`: an explicitly selected SIM (`sim_ref`), a destination, the body, and whether a delivery report

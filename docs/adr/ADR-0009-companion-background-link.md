@@ -90,6 +90,10 @@
 6. **What an event does in the background.** A gateway envelope that the app handles (a message, a call, the debug
    synthetic event of decision 8) is processed in the ~10 s the system gives and, when the user would see it, posted as
    a local notification (UNUserNotificationCenter) or reported to CallKit; nothing else runs.
+   *Amendment 2026-12-05 (WS-I, host-tested only):* a received SMS whose event was lost at a link drop (B3) or when
+   the system relaunched the app as a new process (B7) is notified when the next session's cursor sync brings it, once,
+   never for a first full sync; a small file of gateway ids survives the relaunch for this (MESSAGES.md §5.3
+   "Companion behaviour", `docs/workstreams/WS-I.md` §8). The synthetic test event stays never re-sent.
 7. **Before the first unlock.** If the system relaunches the app before the first unlock after a restart (protected
    data unavailable), the Keychain trust is unreadable: the app waits for `protectedDataDidBecomeAvailable` and never
    treats "unreadable" as "absent" (the install check keeps its rule: an item from another install is deleted only
