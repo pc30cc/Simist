@@ -29,7 +29,11 @@
 #     shown, "Bn start <state>", "Bn trigger after Ns silence rc=R", "Bn owner: …", "Bn restore done", "Bn trigger
 #     after restore rc=R", "Bn owner (after restore): …", for B9/B13 "Bn iPhone lock screen after boot (owner)" and "Bn
 #     iPhone first unlock (owner)", for B13 "Bn gateway back in range (owner)", "Bn end"); lk1-background-report.py
-#     LOG_DIR STAMP cuts the run by these lines.
+#     LOG_DIR STAMP cuts the run by these lines;
+#   - an "s" at a step inside a state (B9/B13 FIRST UNLOCK, B13 GATEWAY BACK, B10's gateway unlock) ends that state
+#     ("Bn <step> skipped by the owner: state ended", then "Bn end"): no step that did not happen is logged as done;
+#   - input typed before a prompt shows (a second Enter during the 120 s count or a silence) is thrown away, so only an
+#     answer typed at the prompt counts.
 # Nothing here installs, removes or pairs anything; no key, QR or pairing state is read or written; no identifier of a
 # phone is read or logged. Exit codes: 0 done, 2 usage, 3 BLOCKED (no capture / no adb device), 4 the owner stopped the run.
 emulate -L zsh
@@ -137,14 +141,20 @@ LOG=$OUT/lk1-bg-$STAMP.log
 
 ts() { python3 -c 'import datetime; print(datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3])'; }
 act() { print -r -- "$(ts) $1" >> $LOG; print -r -- "$1"; }
+# Throw away whole lines typed before the prompt (zsh `read -t 0` reads only what is already there: a line from a
+# terminal, which in its normal mode is ready only after Enter, or from a pipe); at most 100, so an endless producer
+# on stdin cannot hold the run here.
+drain_input() { local junk i; for i in {1..100}; do read -t 0 -r junk || break; done; }
 owner() {
   local answer
+  drain_input
   print -n -- "$1 [Enter = done, s = skip this state, q = stop the run] "
   read -r answer
   case $answer in q) act "$2 owner stopped the run"; exit 4 ;; s) return 1 ;; *) return 0 ;; esac
 }
 ask() {
   local answer
+  drain_input
   print -n -- "$2 (y/n) "
   read -r answer
   act "$1 owner: $2 -> ${answer:-?}"
@@ -152,6 +162,7 @@ ask() {
 # The question after the restore trigger: its own line, so the report never mixes it with the silence questions.
 ask_after_restore() {
   local answer
+  drain_input
   print -n -- "$2 (y/n) "
   read -r answer
   act "$1 owner (after restore): $2 -> ${answer:-?}"
@@ -184,6 +195,7 @@ gw_online() {
   return 1
 }
 # B9/B13: the owner pressed Enter when the lock screen showed after the boot (the SETUP step); count, then the first unlock.
+# Returns 1 when the owner skipped the first unlock (the state then ends; nothing is logged as unlocked).
 iphone_first_unlock() {
   local r
   act "$1 iPhone lock screen after boot (owner)"
@@ -193,7 +205,8 @@ iphone_first_unlock() {
     sleep $(( r < 10 ? r : 10 ))
   done
   print
-  owner "   FIRST UNLOCK: unlock the iPhone now (Face ID or passcode) and press Enter at once; then lock it again with the side button. Do not open the app." $1 || true
+  owner "   FIRST UNLOCK: unlock the iPhone now (Face ID or passcode) and press Enter at once; then lock it again with the side button. Do not open the app." $1 || {
+    act "$1 first unlock skipped by the owner: state ended"; return 1; }
   act "$1 iPhone first unlock (owner)"
 }
 
@@ -208,13 +221,17 @@ for b in $ORDER; do
       act "$b gateway adb reboot"
       $ADB reboot
       gw_wait_boot $b
-      owner "   Unlock the GATEWAY once (first unlock after boot), then lock it again. Do NOT open the gateway app." $b || true
+      if ! owner "   Unlock the GATEWAY once (first unlock after boot), then lock it again. Do NOT open the gateway app." $b; then
+        act "$b gateway unlock skipped by the owner: state ended"; act "$b end"; continue
+      fi
       act "$b owner: gateway unlocked once after boot gateway_clock=$($ADB shell date +%H:%M:%S 2>/dev/null | tr -d '\r')"
       ;;
     B9|B13)
-      iphone_first_unlock $b
+      iphone_first_unlock $b || { act "$b end"; continue; }
       if [[ $b == B13 ]]; then
-        owner "   GATEWAY BACK: carry the gateway back next to the iPhone now (plug its USB cable into the Mac again if you unplugged it) and press Enter when it is there." $b || true
+        if ! owner "   GATEWAY BACK: carry the gateway back next to the iPhone now (plug its USB cable into the Mac again if you unplugged it) and press Enter when it is there." $b; then
+          act "$b gateway back skipped by the owner: state ended"; act "$b end"; continue
+        fi
         act "$b gateway back in range (owner)"
         gw_online $b || true
       fi

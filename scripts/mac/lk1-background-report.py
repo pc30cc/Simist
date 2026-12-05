@@ -30,7 +30,9 @@ no such line and every section stays cut by start and end. For each state occurr
     skipped or the run had --no-restore-trigger;
   - during_setup (runs with setup lines): the iPhone's BLE phases and the gateway's central lines between "Bn setup" and
     "Bn start" (e.g. the link drop when the owner switched Bluetooth off);
-  - capture_notes: the capture's status lines in the occurrence (a relay restart there means iPhone lines are missing).
+  - capture_notes: the capture's status lines in the occurrence (a relay restart there means iPhone lines are missing);
+  - ended_by_the_owner: the step at which the owner ended the state with "s" ("first unlock", "gateway back", "gateway
+    unlock"; the run logs "Bn <step> skipped by the owner: state ended"), else null; the step is then not logged as done.
 Clock basis: the raw delay is the iPhone's syslog time of "SYNTH recv" minus the gateway's logcat time of "SYNTH queued":
 two different device clocks (both on network time), so it includes their skew. B0 (the app on screen) is the per-run
 baseline: each event's delay is also given minus the median B0 delay ("baseline-corrected"), which removes most of the
@@ -90,6 +92,7 @@ OWNER_SAW_RESTORE = re.compile(r"^(B\d+) owner \(after restore\): Did a 'Test ev
 LOCK_SCREEN = re.compile(r"^(B\d+) iPhone lock screen after boot \(owner\)")
 FIRST_UNLOCK = re.compile(r"^(B\d+) iPhone first unlock \(owner\)")
 GATEWAY_BACK = re.compile(r"^(B\d+) gateway back in range \(owner\)")
+STEP_ENDED = re.compile(r"^(B\d+) (.+) skipped by the owner: state ended$")
 
 READY = re.compile(r"^LK1 READY v\S+ send_limit=\d+ B (authenticated|UNAUTHENTICATED) session=(\d+)")
 UNAUTH = re.compile(r"NOT authenticated|UNAUTHENTICATED|unauthenticated LK1", re.I)
@@ -470,6 +473,8 @@ def report(log_dir, stamp):
             "after_restore_event": after,
             "during_setup": None,
             "capture_notes": [f"{hms(t)} {x}" for t, x in status if w0 <= t < t1],
+            "ended_by_the_owner": next((m.group(2) for t, x in act if t0 <= t < t1 and (m := STEP_ENDED.match(x))
+                                        and m.group(1) == sid), None),
         }
         if setup is not None:
             s_io, s_gw = phone(within(io, setup, t0)), phone(within(gw, setup, t0))
@@ -1120,15 +1125,45 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     assert not r["checks"]["no_unauthenticated_session"], r["checks"]
 
 
+def _self_test_step_skipped():
+    """An "s" at the FIRST UNLOCK or GATEWAY BACK step ends the state: nothing is taken as unlocked or back."""
+    act = """\
+12:00:00.000 B9 setup iPhone restart
+12:01:00.000 B9 start iPhone restart
+12:01:00.010 B9 iPhone lock screen after boot (owner)
+12:01:00.020 B9 waiting 120 s before the first unlock
+12:03:05.000 B9 first unlock skipped by the owner: state ended
+12:03:05.010 B9 end
+12:04:00.000 B13 setup iPhone restart with the gateway out of range; gateway back after the first unlock
+12:05:00.000 B13 start iPhone restart with the gateway out of range; gateway back after the first unlock
+12:05:00.010 B13 iPhone lock screen after boot (owner)
+12:07:00.000 B13 iPhone first unlock (owner)
+12:09:00.000 B13 gateway back skipped by the owner: state ended
+12:09:00.010 B13 end
+"""
+    ios = _lines(I, [("12:07:01.000", "LK1 process start: app=background protected_data=yes")])
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, "", act)
+    s = {x["key"]: x for x in r["states"]}
+    assert s["B9"]["ended_by_the_owner"] == "first unlock" and s["B9"]["events"] == [], s["B9"]
+    b9 = s["B9"]["iphone_restart"]
+    assert b9["first_unlock"] is None and b9["lock_screen_to_first_unlock_s"] is None, b9
+    assert s["B13"]["ended_by_the_owner"] == "gateway back", s["B13"]
+    b13 = s["B13"]["iphone_restart"]
+    assert b13["first_unlock"] == "12:07:00.000" and b13["gateway_back"] is None, b13
+    assert b13["first_process_start"]["after_first_unlock_s"] == 1.0, b13
+
+
 def _self_test():
     _self_test_old_format()
     _self_test_20261205_like()
     _self_test_new_format()
+    _self_test_step_skipped()
     print("self-test: OK (B0 baseline, B1-B3, B10 boot ordering, sent/queued and acked/not acknowledged lines (both "
           "missed-Pong forms), duplicate key, unauthenticated cases; a 20261205-125741-like log set in the older format; "
           "setup lines, the trigger after the restore (delivered, missing, skipped, off), B4/B11/B12 adapter lines, a "
-          "stopped gateway that reconnects before Start (failed check), timed B9 twice and B13, capture notes; "
-          "synthetic lines only)")
+          "stopped gateway that reconnects before Start (failed check), timed B9 twice and B13, capture notes; a "
+          "state ended by the owner at its first unlock or gateway back; synthetic lines only)")
 
 
 def main():
