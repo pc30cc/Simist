@@ -456,7 +456,8 @@ MUTATIONS=(
   "PB21|scripts/mac/lk1-background-report.py|    end = min(shown, t1)|    end = min(shown, t1) if not ready else after|report_suite"
   "PB22|scripts/mac/lk1-background-report.py|if after <= t < end and (SENT.match(x) or ACKED.match(x))]|if False]|report_suite"
   # ... the restart's process start, READY and front check start at the SETUP step (the owner's own READY there, or an
-  # iOS relaunch before the restart, taken for the restart's), or the front check starts before the last process start ...
+  # iOS relaunch before the restart, taken for the restart's), or in an older log without the lock-screen step the front
+  # check starts before the last process start ...
   "PB23|scripts/mac/lk1-background-report.py|proc = first(io, PROCESS, lock, t1)|proc = first(io, PROCESS, w0, t1)|report_suite"
   "PB24|scripts/mac/lk1-background-report.py|        after = lock|        after = w0|report_suite"
   "PB25|scripts/mac/lk1-background-report.py|front_from = max([after] + [t for t, x in io if after <= t <= ready[0] and PROCESS.match(x)])|front_from = after|report_suite"
@@ -485,6 +486,11 @@ MUTATIONS=(
   "PB38|scripts/mac/lk1-background-report.py|    lk1 = first(gw, LK1_START, ts, t1)|    lk1 = first(gw, GW_START, ts, t1)|report_suite"
   "PB39|scripts/mac/lk1-background-report.py|        out[\"echo_start_after_stop\"] = {\"at\": hms(echo[0]), \"after_stop_s\": round(echo[0] - ts, 1)}|        pass|report_suite"
   "PB40|scripts/mac/lk1-background-report.py|BOOT_SESSION_START = re.compile(r\"^start: after boot(?! skipped)\")|BOOT_SESSION_START = BOOT|report_suite"
+  # With the lock-screen step logged, the owner's opening in a process that ended before iOS's relaunch is passed over
+  # (the front check from the last process start, as in round 4), or the reason does not say it was such a process
+  # (review round 5).
+  "PB41|scripts/mac/lk1-background-report.py|        if lock is None:|        if True:|report_suite"
+  "PB42|scripts/mac/lk1-background-report.py|return \" in an earlier process after the restart\" if t < relaunch else \"\"|return \"\"|report_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
