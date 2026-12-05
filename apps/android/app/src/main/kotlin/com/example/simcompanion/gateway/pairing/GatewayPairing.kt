@@ -39,8 +39,9 @@ class GatewayPairing(
     context: Context,
     private val log: (String) -> Unit,
     /**
-     * Unpair, once the peer is forgotten: remove what the pairing left outside the trust record (the command layer's
-     * epoch data, the SMS observer's cursor; CommandHost.forgetPairing, PRIVACY_DATA_MAP RG3/RG18). Main thread.
+     * Remove what a pairing left outside the trust record (the command layer's epoch data, the SMS observer's cursor;
+     * CommandHost.forgetPairing, PRIVACY_DATA_MAP RG3/RG18): at Unpair once the peer is forgotten, and at a start that
+     * finds no paired companion (never paired, unpaired, or a record found unreadable: REPAIR_REQUIRED). Main thread.
      */
     private val forgetPairingData: () -> Unit,
     /** Close the current link session (the companion is disconnected; a forgotten peer is refused afterwards). */
@@ -89,6 +90,11 @@ class GatewayPairing(
         val peerPublic = record.peerPublic
         peerStored = peerPublic != null
         record.erase()
+        // No paired companion: nothing of an earlier pairing stays outside the record. A record found unreadable never
+        // runs Unpair's step, and an Unpair whose step was cut short by the process ending is completed here (RG3).
+        if (peerPublic == null) {
+            runCatching { forgetPairingData() }.onFailure { log("pairing: cleanup at start failed: ${it.javaClass.simpleName}") }
+        }
         flow = PairingFlow(initial)
         val window = PairingWindow(localPublic, { SystemClock.elapsedRealtime() }, { n -> ByteArray(n).also(rng::nextBytes) })
         keyring = GatewayNoiseKeyring(::readLocalPrivate, window, peerPublic, ::onWindowChange)
