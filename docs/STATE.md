@@ -160,16 +160,22 @@ an event after 60 s and 300 s of silence was received and its notification poste
 background and **locked** (the owner saw each); after a gateway reboot the gateway started itself after the first unlock
 and the locked iPhone was READY before the event (seen by the owner); after the gateway went out of range, after the
 iPhone's Bluetooth was turned off and on (Settings or Control Center) and after a debug process end, the locked iPhone
-came back on its own and an event on the new session arrived. Open: the gateway did not recover after its own
-Bluetooth went off and on (B4; fix merged d1a09af, TR #176, #178: host tests, mutation smoke and CI only, not yet built
-on the Mac, installed or re-run); force quit and an iPhone restart need the user to open the app (after the restart the
+came back on its own and an event on the new session arrived. The gateway's recovery after its own Bluetooth went off
+and on (B4; fix merged d1a09af, TR #176) was built on the Mac (TR #182) and re-run with the owner (TR #183–#184,
+`evidence/EV-B04-BG-2.json`, synthetic events, PARTIAL): in B4, B11 and B12 the gateway came back on its own and the
+event after each restore was delivered and seen; the report failed (exit 1) only because the gateway's debug echo Start
+was tapped in B12 and the iPhone rejected 45 handshakes. From that run: F8, a paired gateway refuses the echo start
+(merged c8770c7, TR #187, host only); F7 (the central's rejection back-off; from the 12th rejection in a row the peer
+is passed over while the scan goes on, review round 6), F9 and F11 on branch ws-g/ios-connect-pending, host only; F10
+(the run tooling's session start after an install) open. Open: force quit and an iPhone restart need the user to open
+the app (after the restart the
 app found the gateway in the background, but its connect stayed pending without completing, at least about 20 s and
 most likely about 38 s until the owner opened the app (an inference: the capture has no line for the back-off's scan);
 corrected in review: the 10 s connect timeout did not end it, EV-B04-BG-1 corrections; change on branch
 ws-g/ios-connect-pending, host-tested only, App code not compiled here: it helps B9 only if (i) a pending connect completes when it has no deadline, (ii) the gateway's advertising address changes, or (iii) the app runs when the 30 s refresh is due (LINK.md 5.1), each UNKNOWN until the B9/B13 re-run); a synthetic test event in flight when the link drops is
 lost (test events are never re-sent; real SMS events would come back with the cursor sync the iPhone runs at each new
-session, host code only; a notification for a message recovered that way is on branch ws-i/sync-recovered-notify, in its
-third review round). Found on the way and fixed (merged 6c3e2c2, TR #177, host only): the gateway applied the 90-day sync
+session, host code only; a notification for a message recovered that way is merged, 06ab9e8, TR #185, host-tested
+only). Found on the way and fixed (merged 6c3e2c2, TR #177, host only): the gateway applied the 90-day sync
 window after the page limit, so a first sync could end early. The run tooling for the re-runs (an event after each
 restore, B11/B12 gateway Bluetooth variants, timed restarts B9/B13, capture restarts after a reboot) is merged (f27d2d1,
 TR #179, host-checked only).
@@ -210,10 +216,11 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
    - Done with you on 2026-12-05 12:57–14:52: the ADR-0009 background run B0–B10 (TR #173, synthetic events only; both
      apps updated, pairing kept). After it: set Auto-Lock back to your usual value if you changed it, and **change the
      phones' passcode** (it was written in the chat; it was not used or stored by the session).
-   - Next with you, at a time you choose: the B4 re-run (B4, B11, B12; the gateway fix is merged, d1a09af; it still has
-     to be built on the Mac and installed as an update, pairing kept); later the B9 re-run (B9 three times, B13; pass:
-     READY before you open the app) after the iPhone connect change is merged and built, and a longer run on battery
-     without a debugger.
+   - Done with you on 2026-12-05 19:59–20:42: the B4 re-run (B4, B11, B12 on 63e54b9, both apps updated, pairing kept;
+     TR #183–#184, synthetic events, PARTIAL: the gateway came back on its own in all three; report exit 1 only because
+     of the echo Start tapped in B12, F8, refused by a paired gateway since c8770c7).
+   - Next with you, at a time you choose: the B9 re-run (B9 three times, B13; pass: READY before you open the app)
+     after the iPhone connect change is merged and built, and a longer run on battery without a debugger.
 2. **Next tasks (BACKLOG "Plan"):**
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
@@ -236,11 +243,14 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      idle-silence rule, bounded exchanges, debug synthetic events) and the gateway's start after boot (BOOT_COMPLETED,
      after the first unlock only; nothing before it, the trust record stays in credential-encrypted storage); WS-B coded
      it (merged a8d9bec, run on the phones TR #173). Next from that run (BACKLOG B04): the gateway's recovery after its
-     Bluetooth goes off and on (merged d1a09af, TR #176; Mac build and the B4/B11/B12 re-run with the owner next); a
-     notification for a message recovered by the cursor sync after a link drop (branch ws-i/sync-recovered-notify, third
-     review round); the iPhone's connect with no deadline before the link is up and never waiting with nothing pending
-     (branch ws-g/ios-connect-pending, host-tested only; helps B9 only under (i)–(iii) of LINK.md 5.1, UNKNOWN until
-     the B9/B13 re-run); the gateway's sync window inside the provider query (merged
+     Bluetooth goes off and on (merged d1a09af, TR #176; built TR #182 and re-run with the owner TR #183–#184: it came
+     back on its own in B4, B11 and B12, EV-B04-BG-2, PARTIAL); a notification for a message recovered by the cursor
+     sync after a link drop (merged 06ab9e8, TR #185, host only); the gateway refuses the unauthenticated echo start
+     while paired (EV-B04-BG-2 F8, merged c8770c7, TR #187, host only); the iPhone's connect with no deadline before the
+     link is up and never waiting with nothing pending (branch ws-g/ios-connect-pending, host-tested only; helps B9 only
+     under (i)–(iii) of LINK.md 5.1, UNKNOWN until the B9/B13 re-run; on the same branch EV-B04-BG-2 F7, the central's
+     rejection back-off, which from the 12th rejection in a row passes that peer over while the scan goes on (review
+     round 6), F9 and F11; F10 open); the gateway's sync window inside the provider query (merged
      6c3e2c2, TR #177); the run tooling (merged f27d2d1, TR #179); the B3 service-invalidation cause (HCI snoop). Open: AccessorySetupKit needs proof with this gateway before any proposal (research record
      `docs/lab/ASK-1-…`: on TN3115 a relaunch after a restart does not need it, note 4; note 5 concerns force quit and
      the Control Center toggle; it would switch the whole app to ASK-only CoreBluetooth, and iOS cannot follow an

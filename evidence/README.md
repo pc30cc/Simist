@@ -95,6 +95,14 @@ Device records so far:
   inference, see the record's third correction; corrected in the record: the 10 s connect timeout
   did not end it), force quit (needs the user), synthetic events in flight lost at a link drop (see the record's correction about real SMS); report exit 0. PARTIAL; not
   G2-LIFECYCLE evidence: synthetic, no SMS or call, not a battery run).
+- `EV-B04-BG-2.json` (ADR-0009 background re-run with the owner present, states B4, B11, B12, both apps 63e54b9,
+  synthetic events only, TR #183–#184: after its Bluetooth went off and on, with and without the iPhone connected, and
+  after a Stop while off and a Start, the gateway came back on its own (F1 of EV-B04-BG-1 fixed on the phones), the
+  locked iPhone reconnected by itself in B4 and the event after each restore was delivered and seen; report exit 1
+  only because the owner first tapped the gateway's debug Start of the unauthenticated LT1 echo test in B12 and the
+  iPhone rejected 45 handshakes (nothing accepted). Findings F7–F11 (rejection back-off, echo-start hazard, stale
+  run-script text, session start after an install, report start line). PARTIAL; not G2-LIFECYCLE evidence: synthetic,
+  no SMS or call, not a battery run; B9 and B13 not run).
 
 None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` (revision 1) and `EV-B02-IOSREINSTALL-2` (revision 2) are the
 person-run pairings that G1 needs, but G1 stays BLOCKED until its other conditions are met (docs/STATE.md).
