@@ -17,8 +17,11 @@
 # the gateway's reboot stayed alive on "waiting for device" and delivered nothing (saved by hand). Now a gateway that
 # leaves adb stops the logcat, none is started while it is away, and when it is back (and, after a reboot, has
 # sys.boot_completed=1, waited for at most 120 s) a new logcat starts; uptime going backwards is a reboot even if the
-# gateway was never seen away. Every 30 s the newest SCLinkTest line on the gateway (`logcat -d -t`) is compared with
-# the newest captured one: a stream that stays alive but falls behind is restarted. Notes go to lt1-ios-$STAMP.status.
+# gateway was never seen away. Every 30 s the newest SCLinkTest line on the gateway (`adb shell logcat -d -t`) is
+# compared with the newest captured one: a stream that stays alive but falls behind is restarted. That check goes
+# through `adb shell`, which fails at once when no gateway is on adb; `adb logcat` itself would wait for one ("- waiting
+# for device -", the hang above) and block the watchdog if the gateway left adb (a reboot, a cable pulled) between
+# `get-state` and the check. Notes go to lt1-ios-$STAMP.status.
 #
 # The iPhone relay is watched: on 2026-12-04 a long-running `idevicesyslog -p SimCompanion` kept
 # running but delivered nothing for 25 minutes. The relay now runs unfiltered into awk, which
@@ -97,7 +100,8 @@ note() { print -r -- "$(date '+%b %e %H:%M:%S') capture: $1" >> $STATUS; }
     local have dev
     have=$(last_time)
     [[ -n $have ]] || return 1
-    dev=$($ADB logcat -d -v time -t "$have" -s SCLinkTest:I 2>/dev/null | grep -o "$TIME_RX" | tail -1)
+    # One argument for the gateway's shell, the time quoted there ($have holds digits, '-', ' ', ':' and '.' only).
+    dev=$($ADB shell "logcat -d -v time -t '$have' -s SCLinkTest:I" 2>/dev/null | grep -o "$TIME_RX" | tail -1)
     [[ -n $dev && $dev > $have ]] || return 1
     sleep 3
     have=$(last_time)
