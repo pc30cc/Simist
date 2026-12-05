@@ -1,0 +1,5 @@
+capture 20261205-102753
+capture-lt1.sh sha256 e274f7639eb0555e
+lk1-lifecycle-act.sh sha256 e94f71fc6a3015a4 (d46c99c)
+lk1-lifecycle-report.py first run sha256 5a58b0c19e1b47d9 (1081d1e), second run sha256 e886f0510df1f320 (0fbc6b0)
+phones: gateway 4e06dac, iPhone cfd36b0 (installed at 09:48-10:05, nothing installed during this run)

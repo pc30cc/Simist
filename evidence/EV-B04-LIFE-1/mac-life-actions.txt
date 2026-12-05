@@ -1,0 +1,48 @@
+10:28:08.036 lifecycle run begins (capture 20261205-102753; gateway 4e06dac, iPhone cfd36b0; the owner at the phones)
+10:28:08.086 S0 before the owner unlocks
+10:28:08.805 gateway: isKeyguardShowing=true mWakefulness=Dozing deviceidle mState=ACTIVE app running20858 service isForeground=true
+10:31:01.786 S0 owner: iPhone unlocked, app opened
+10:31:42.381 S0 the app was in the background since 10:30:45: iPhone app launched rc=0
+10:32:08.015 S1 prepare: gateway KEYCODE_WAKEUP rc=0
+10:32:10.685 gateway: isKeyguardShowing=false mWakefulness=Awake deviceidle mState=ACTIVE app running20858 service isForeground=true
+10:32:14.948 S1 start: gateway screen off for 300 s; gateway KEYCODE_SLEEP rc=0
+10:32:17.749 gateway: isKeyguardShowing=true mWakefulness=Dozing deviceidle mState=ACTIVE app running20858 service isForeground=true
+10:37:26.270 S1 end: 300 s with the gateway screen off (it stays off for S2)
+10:37:27.016 gateway: isKeyguardShowing=true mWakefulness=Dozing deviceidle mState=ACTIVE app running20858 service isForeground=true
+10:37:27.275 S2 start: forced deep Doze for 300 s, gateway screen off; gateway battery unplug (for the OS only) rc=0
+10:37:27.846 S2 start: forced deep Doze for 300 s, gateway screen off; gateway deviceidle force-idle rc=0
+10:37:28.800 gateway: isKeyguardShowing=true mWakefulness=Awake deviceidle mState=IDLE app running20858 service isForeground=true
+10:37:43.148 S2 screen off again (the simulated unplug had woken it): gateway KEYCODE_SLEEP rc=0
+10:37:45.907 gateway: isKeyguardShowing=true mWakefulness=Dozing deviceidle mState=IDLE app running20858 service isForeground=true
+10:42:38.938 S2 end: Doze off after 300 s; gateway deviceidle unforce rc=0
+10:42:39.121 S2 end: Doze off after 300 s; gateway battery reset rc=0
+10:42:39.720 gateway: isKeyguardShowing=true mWakefulness=Dozing deviceidle mState=ACTIVE app running20858 service isForeground=true
+10:42:39.770 S3 start: the owner is asked to send the iPhone app to the home screen for 120 s (iPhone unlocked, screen on), then open it again
+10:48:09.645 S3 end: the owner reports the app was on the home screen 120 s and is open again
+10:48:10.394 gateway: isKeyguardShowing=true mWakefulness=Dozing deviceidle mState=ACTIVE app running20858 service isForeground=true
+10:48:19.846 S4 start: the owner is asked to lock the iPhone with the app on screen (side button) for 120 s, then unlock it with the app in front
+10:52:41.985 S4 end: the owner reports the iPhone was locked 120 s and is unlocked with the app in front
+10:52:48.554 S5 start: the owner is asked to close the iPhone app from the app switcher (force quit), wait 60 s, then open it from the home screen
+10:55:55.005 S5 owner: app reopened; the owner reports the status shows failed
+10:56:32.524 S5 Mac relaunch in session mode (the home-screen launch had started the debug LT1 soak, refused by the gateway): iPhone app launched rc=0
+10:56:59.457 S5 end: session READY after the Mac relaunch; the home-screen launch of this debug build runs the LT1 soak (defect to fix)
+10:56:59.506 S6 start: gateway reboot with the iPhone app in front; gateway adb reboot
+10:57:45.902 S6 start: gateway reboot with the iPhone app in front; gateway adb sees the device again
+10:57:46.168 S6 start: gateway reboot with the iPhone app in front; gateway sys.boot_completed=1
+10:57:46.966 gateway: isKeyguardShowing=true mWakefulness=Awake deviceidle mState=ACTIVE app not running service none
+10:58:08.866 S6 after boot, before any start (30 s observation follows)
+10:58:09.582 gateway: isKeyguardShowing=true mWakefulness=Awake deviceidle mState=ACTIVE app not running service none
+10:58:10.823 S6 gateway start after the reboot: gateway session started rc=1
+10:58:13.509 gateway: isKeyguardShowing=true mWakefulness=Awake deviceidle mState=ACTIVE app not running service none
+10:58:37.513 S6 after boot: am start refused, 'Activity class ... does not exist' (Error type 3) while the gateway is locked before its first unlock (credential-encrypted storage not available; the app is not direct-boot aware); the owner is asked to unlock the gateway
+11:01:03.031 S6 the owner unlocked the gateway
+11:01:04.091 gateway: isKeyguardShowing=false mWakefulness=Awake deviceidle mState=ACTIVE app not running service none
+11:01:04.516 S6 gateway start after the first unlock: gateway session started rc=0
+11:01:07.527 gateway: isKeyguardShowing=false mWakefulness=Awake deviceidle mState=ACTIVE app running7674 service isForeground=true
+11:01:29.773 S6 end: gateway READY after its start; the iPhone app (in front throughout) reconnected
+11:01:29.822 S7 start: the owner is asked to restart the iPhone, unlock it, and not open the app (the Mac launches it in session mode: the home-screen launch of cfd36b0 runs the LT1 soak)
+11:04:01.027 S7 the owner reports the iPhone restarted and unlocked
+11:04:10.165 S7 Mac launch in session mode after the iPhone restart: iPhone app launched rc=0
+11:04:37.336 S7 end: after the iPhone restart, install check passed, PAIRED from the Keychain, READY authenticated
+11:04:37.389 lifecycle run ends
+11:04:38.100 gateway: isKeyguardShowing=false mWakefulness=Awake deviceidle mState=ACTIVE app running7674 service isForeground=true

@@ -76,6 +76,12 @@ Device records so far:
   ended the LE link 7.7 s after the last channel closed, fixed in 4e06dac; run 3 (gateway 4e06dac, iPhone cfd36b0)
   PASS: 20 BULK records byte-equal at 135 kbit/s, a stale offer refused at the channel handshake's first message, the
   decline of an unused purpose, the control session unaffected; BULK with debug users only, no call, no MEDIA).
+- `EV-B04-LIFE-1.json` (lifecycle observation with the owner present, steps S1–S7, gateway 4e06dac, iPhone cfd36b0:
+  READY held with the gateway's screen off and in forced deep Doze; the iPhone app in the background or locked loses
+  the session and is READY by RECONNECT 2.4–2.6 s after it is in front (no iPhone background delivery yet); report FAIL
+  on S5 only: a home-screen launch of the debug iPhone build ran the LT1 soak, refused by the paired gateway (fixed in
+  1081d1e, not re-run); after a gateway reboot no start by itself and none before the first unlock; after an iPhone
+  restart READY 2.1 s after launch. Not G2-LIFECYCLE evidence: no SMS or call in any state).
 
 None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` (revision 1) and `EV-B02-IOSREINSTALL-2` (revision 2) are the
 person-run pairings that G1 needs, but G1 stays BLOCKED until its other conditions are met (docs/STATE.md).

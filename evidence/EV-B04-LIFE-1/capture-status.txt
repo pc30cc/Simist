@@ -1,0 +1,4 @@
+Dec  5 10:27:54 capture: started for 80 min
+Dec  5 10:57:08 capture: android logcat ended, restarting
+Dec  5 11:02:58 capture: iPhone relay silent for 35 s, restarting
+Dec  5 11:03:39 capture: iPhone relay silent for 40 s, restarting
