@@ -320,7 +320,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     timer runs (the one-turn grace above); how long a fresh background scan takes to report an advertising gateway
     (B9's alternative reading above: `BLE SCANNING` → `BLE FOUND` in the re-run). Known race, not a stall: a
     `didDisconnect` for a cancelled connect that arrives after a new scan reported the same gateway is routed to the
-    new transport and fails it (its scan ends with it); the driver then retries at the back-off's pace. **B9 re-run
+    new transport and fails it (its scan ends with it); the driver then retries at the back-off's pace. UNKNOWN there:
+    whether CoreBluetooth still holds that transport's own connect pending, with no owner (the transport does not
+    cancel it again, since a second cancel brings another late `didDisconnect`; an ownerless `didConnect` is ignored,
+    and the next transport issues its connect to the same gateway again). **B9 re-run
     criterion:** READY before the owner opens the app (the background report's `ready_before_restore_step`), not
     the absence of a CONNECTING timeout: CONNECTING has no timer before link up any more, so "no connect timeout"
     passes even if the background connect never completes, and a GATT setup timeout after link up is not the F5
