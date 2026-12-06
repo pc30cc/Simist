@@ -94,12 +94,15 @@ class ShellActions(
     val leave: () -> Unit = {},
 )
 
-/** Where the shell is: a setup step (Welcome and Home included), Settings, the licences or Diagnostics. */
+/**
+ * Where the shell is: a setup step (Welcome and Home included), Settings, the licences or Diagnostics. Settings and its
+ * pages remember the step Settings was opened from ([from]: Welcome or Home), so Back returns there.
+ */
 sealed interface ShellRoute {
     data class Setup(val step: GatewaySetupFlow.Step) : ShellRoute
-    data object Settings : ShellRoute
-    data object Licences : ShellRoute
-    data object Diagnostics : ShellRoute
+    data class Settings(val from: GatewaySetupFlow.Step) : ShellRoute
+    data class Licences(val from: GatewaySetupFlow.Step) : ShellRoute
+    data class Diagnostics(val from: GatewaySetupFlow.Step) : ShellRoute
 
     companion object {
         /** Kept across a recreation (saved state); never stored anywhere else, so every new start begins afresh. */
@@ -107,18 +110,23 @@ sealed interface ShellRoute {
             save = {
                 when (it) {
                     is Setup -> "setup:${it.step.name}"
-                    Settings -> "settings"
-                    Licences -> "licences"
-                    Diagnostics -> "diagnostics"
+                    is Settings -> "settings:${it.from.name}"
+                    is Licences -> "licences:${it.from.name}"
+                    is Diagnostics -> "diagnostics:${it.from.name}"
                 }
             },
             restore = { s ->
-                when {
-                    s.startsWith("setup:") -> GatewaySetupFlow.Step.entries.firstOrNull { it.name == s.removePrefix("setup:") }?.let(::Setup)
-                    s == "settings" -> Settings
-                    s == "licences" -> Licences
-                    s == "diagnostics" -> Diagnostics
-                    else -> null
+                val step = GatewaySetupFlow.Step.entries.firstOrNull { it.name == s.substringAfter(':') }
+                if (step == null) {
+                    null
+                } else {
+                    when (s.substringBefore(':')) {
+                        "setup" -> Setup(step)
+                        "settings" -> Settings(step)
+                        "licences" -> Licences(step)
+                        "diagnostics" -> Diagnostics(step)
+                        else -> null
+                    }
                 }
             },
         )
@@ -129,7 +137,8 @@ sealed interface ShellRoute {
  * The gateway shell's navigation (no navigation library): route state and the system Back. A paired phone opens on
  * Home, any other on Welcome ([GatewaySetupFlow.start]). A pairing that completes moves the Pair step on to Paired, one
  * that is lost moves Paired back to Pair ([GatewaySetupFlow.settle]). Back walks the setup back ([GatewaySetupFlow.back])
- * and leaves the shell from Welcome and Home; Settings goes back to Home, its pages to Settings.
+ * and leaves the shell from Welcome and Home; Settings goes back to the step it was opened from (Welcome or Home, so an
+ * unpaired phone is not dropped on Home outside the setup), its pages to Settings.
  */
 @Composable
 fun ShellApp(facts: ShellFacts, actions: ShellActions, diagnostics: @Composable () -> Unit = {}) {
@@ -150,11 +159,16 @@ fun ShellApp(facts: ShellFacts, actions: ShellActions, diagnostics: @Composable 
 
     fun next(step: GatewaySetupFlow.Step) = go(GatewaySetupFlow.next(step, facts.setup))
 
+    fun settings(from: GatewaySetupFlow.Step) {
+        route = ShellRoute.Settings(from)
+    }
+
     BackHandler {
         when (val r = shown) {
             is ShellRoute.Setup -> GatewaySetupFlow.back(r.step, facts.setup)?.let(::go) ?: actions.leave()
-            ShellRoute.Settings -> go(GatewaySetupFlow.Step.HOME)
-            ShellRoute.Licences, ShellRoute.Diagnostics -> route = ShellRoute.Settings
+            is ShellRoute.Settings -> go(r.from)
+            is ShellRoute.Licences -> settings(r.from)
+            is ShellRoute.Diagnostics -> settings(r.from)
         }
     }
 
@@ -162,7 +176,7 @@ fun ShellApp(facts: ShellFacts, actions: ShellActions, diagnostics: @Composable 
 
     when (shown) {
         is ShellRoute.Setup -> when (val step = shown.step) {
-            GatewaySetupFlow.Step.WELCOME -> WelcomeScreen(onStart = { next(step) }, onSettings = { route = ShellRoute.Settings })
+            GatewaySetupFlow.Step.WELCOME -> WelcomeScreen(onStart = { next(step) }, onSettings = { settings(step) })
             GatewaySetupFlow.Step.NEARBY -> NearbyStep(facts, actions, onBack = back(step), onNext = { next(step) })
             GatewaySetupFlow.Step.BLUETOOTH -> BluetoothStep(facts, actions, onBack = back(step), onNext = { next(step) })
             GatewaySetupFlow.Step.PAIR -> PairStep(facts, actions, onBack = back(step))
@@ -171,17 +185,17 @@ fun ShellApp(facts: ShellFacts, actions: ShellActions, diagnostics: @Composable 
             GatewaySetupFlow.Step.BATTERY -> BatteryStep(facts, actions, onBack = back(step), onNext = { next(step) })
             GatewaySetupFlow.Step.HOME -> HomeScreen(
                 facts, actions,
-                onSettings = { route = ShellRoute.Settings },
+                onSettings = { settings(step) },
                 onShowPairing = { go(GatewaySetupFlow.Step.PAIR) },
             )
         }
-        ShellRoute.Settings -> SettingsScreen(
+        is ShellRoute.Settings -> SettingsScreen(
             facts, actions,
-            onBack = { go(GatewaySetupFlow.Step.HOME) },
-            onLicences = { route = ShellRoute.Licences },
-            onDiagnostics = { route = ShellRoute.Diagnostics },
+            onBack = { go(shown.from) },
+            onLicences = { route = ShellRoute.Licences(shown.from) },
+            onDiagnostics = { route = ShellRoute.Diagnostics(shown.from) },
         )
-        ShellRoute.Licences -> LicencesScreen(onBack = { route = ShellRoute.Settings })
-        ShellRoute.Diagnostics -> DiagnosticsPage(onBack = { route = ShellRoute.Settings }, content = diagnostics)
+        is ShellRoute.Licences -> LicencesScreen(onBack = { settings(shown.from) })
+        is ShellRoute.Diagnostics -> DiagnosticsPage(onBack = { settings(shown.from) }, content = diagnostics)
     }
 }
