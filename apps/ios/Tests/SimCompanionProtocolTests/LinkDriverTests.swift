@@ -3029,7 +3029,7 @@ struct RejectionBackoffTests {
                      changed[0] = 9
                      return (c, changed)
                  }),
-            Case(name: "handshake record on bulk", reason: { $0.hasPrefix("handshake record on ") }, gw: ToyNoiseKeyring(secret: 7),
+            Case(name: "handshake record on bulk", reason: { $0 == "handshake record on bulk" }, gw: ToyNoiseKeyring(secret: 7),
                  co: FirstRecordRewritten(NoiseLinkAuthenticator(keyring: pinned())) { _, r in (.bulk, r) }),
         ]
         let expected = [
