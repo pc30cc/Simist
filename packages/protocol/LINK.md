@@ -799,9 +799,16 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   (section 5.1, "Unanswered handshakes and the not-answered hint"), never as a rejection, and changes nothing else.
   The companion does not fall back from RECONNECT to PAIRING
   when the gateway has lost its pin: pairing is QR only (ADR-0007 revision 2; ADR-0005 item 3). Tests:
-  `everyPreReadyRefusalLooksTheSameOnTheWire`, `aRefusedReconnectEndsAuthenticatingAtTheGatewaysDrop`,
-  `withoutTheGatewaysDropTheAuthenticateTimeoutStillBounds` (`LinkDriverTest` / `LinkDriverTests`),
-  `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`, real library). Host-tested only: on the phones the iPhone's view of the drop was
+  `everyPreReadyRefusalLooksTheSameOnTheWire` (`LinkDriverTest` / `LinkDriverTests`, toy keyrings: through both drivers,
+  every cause above but one: no pin, other keys, no pairing window, an unknown mode, a handshake record on BULK and a
+  message 1 with a payload, each with no unit from the gateway; and at PAIRING message 3 a wrong PSK and a window closed
+  before message 3, each with message 2's unit only; then the same drop and pause),
+  `aRefusedReconnectEndsAuthenticatingAtTheGatewaysDrop`, `withoutTheGatewaysDropTheAuthenticateTimeoutStillBounds`
+  (`LinkDriverTest` / `LinkDriverTests`),
+  `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`, real library); mutation smoke KP40/SP51 (a notice on
+  every cause), KP57/SP72 (on a message 1 with a payload only). `unexpected first record` (an empty first record) is not
+  run through a driver: it cannot arrive, since LF1 refuses an empty record (`EMPTY_RECORD`) before the authenticator
+  sees it. Host-tested only: on the phones the iPhone's view of the drop was
   measured in READY (TEST_RESULTS #140), not in AUTHENTICATING.
   **Rules for any future wire refusal notice** (none exists; rejected for now, ADR-0005 amendment 2026-12-06): one
   merged code only, never split by cause (a split such as "try later" against "refused" would tell anyone in range
@@ -1031,9 +1038,10 @@ phone.
   `{"lt":1,"lf":1,"pv":…,"role":"gateway","auth":"none"}`, with no field that tells anyone in range whether a pairing
   exists or a pairing window is open. The companion treats the drop only as a lost link (on iOS `didModifyServices` is
   the transport's link loss), never as authenticated and never as a rejection. Tests:
-  `everyPreReadyRefusalLooksTheSameOnTheWire` (Kotlin, Swift), `aDroppedCentralSeesTheServiceChangeAtOnce`
-  (`GattServerTransportAdapterPowerTest`, Robolectric), `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`,
-  real library); mutation smoke KB21, KP39/SP50, KP40/SP51, K52, K53. These show the same units, the same drop and the
+  `everyPreReadyRefusalLooksTheSameOnTheWire` (Kotlin, Swift; the causes it runs: section 5.2, "Failure"),
+  `aDroppedCentralSeesTheServiceChangeAtOnce` (`GattServerTransportAdapterPowerTest`, Robolectric),
+  `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`, real library); mutation smoke KB21, KP39/SP50,
+  KP40/SP51, KP57/SP72, K52, K53. These show the same units, the same drop and the
   same pause for every cause, on a fake clock: not the same timing. Not run on the phones in AUTHENTICATING: which BLE
   event the iPhone sees and when is device check D1 of the amendment.
   **Open residual: the drop's timing may differ by cause (RISKS R23; not measured).** With a pin (RECONNECT) or an open

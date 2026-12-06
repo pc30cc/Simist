@@ -889,6 +889,9 @@ MUTATIONS=(
   # ... or a refused handshake is answered by a record before any session exists (a planted refusal notice).
   "KP40|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|            keyring.handshakeFailed(mode, initiator)|            keyring.handshakeFailed(mode, initiator); if (!initiator) send(LinkFraming.Channel.CONTROL, byteArrayOf(0))|kotlin_suite"
   "SP51|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|keyring.handshakeFailed(mode: mode, initiator: initiator)|keyring.handshakeFailed(mode: mode, initiator: initiator); if !initiator { send(.control, [0]) }|swift_suite"
+  # ... or such a notice is planted on one cause only: a message 1 that decrypts to a payload.
+  "KP57|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|if (e.readMessage(message).isNotEmpty()) return@step fail(\"unexpected handshake payload\")|if (e.readMessage(message).isNotEmpty()) { if (!initiator) send(LinkFraming.Channel.CONTROL, byteArrayOf(0)); return@step fail(\"unexpected handshake payload\") }|kotlin_suite"
+  "SP72|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|guard try e.readMessage(message).isEmpty else { return fail(\"unexpected handshake payload\") }|guard try e.readMessage(message).isEmpty else { if !initiator { send(.control, [0]) }; return fail(\"unexpected handshake payload\") }|swift_suite"
   # Unanswered handshakes (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005 amendment 2026-12-06,
   # decision 3): the central counts a handshake whose link ended before any record from the peer. A peer that answered
   # (the LT1 echo test, a handshake that then timed out or lost its link) is counted too ...

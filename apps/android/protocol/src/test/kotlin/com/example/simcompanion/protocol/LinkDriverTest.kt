@@ -2868,6 +2868,23 @@ class LinkDriverTest {
         override fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) = inner.sessionConfirmed(mode, initiator)
     }
 
+    /** The app's gateway keyring refuses a finished PAIRING whose window closed before message 3 (NoiseKeys.kt). */
+    private class PairingRefused : IllegalStateException("the pairing window closed before this PAIRING's message 3")
+
+    /**
+     * A gateway keyring whose pairing window closes before message 3: the finished PAIRING responder is refused where
+     * the app's GatewayNoiseKeyring refuses it, when the handshake turns into its transport (`noise PairingRefused`).
+     */
+    private class WindowClosesBeforeMessage3(private val inner: ToyNoiseKeyring) : NoiseKeyring by inner {
+        override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? {
+            val e = inner.newHandshake(mode, initiator, prologue)
+            if (mode != NoiseMode.PAIRING || initiator) return e
+            return object : NoiseHandshakeEngine by e {
+                override fun intoTransport(): NoiseTransport = throw PairingRefused()
+            }
+        }
+    }
+
     /** [inner], with its first handshake record changed on its way out by [rewrite] (a peer that sends another one). */
     private class FirstRecordRewritten(
         private val inner: LinkAuthenticator,
@@ -2894,13 +2911,16 @@ class LinkDriverTest {
     /**
      * The refusal contract before a session exists (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06,
      * decision 1; today's behaviour, locked): whatever the reason the gateway refuses the companion's message 1 (no pin,
-     * other keys, no pairing window, an unknown mode, a handshake record on another channel), it hands its transport
-     * nothing (counted where the gateway hands units to it, so a unit lost in the drop would still count), asks for
-     * the central's drop once in the same driver turn, before it announces its pause, and pauses alike; the companion
-     * sees only a lost link in AUTHENTICATING. No reason reaches the air. This runs toy keyrings on a fake clock, so
-     * it shows the same units, the same drop and the same pause for every cause, not the same timing: with a pin or an
-     * open window the app's gateway reads its sealed stored key before it fails (LINK.md 6, an open residual, device
-     * check D13).
+     * other keys, no pairing window, an unknown mode, a handshake record on another channel, a message 1 with a
+     * payload), it hands its transport nothing (counted where the gateway hands units to it, so a unit lost in the drop
+     * would still count), asks for the central's drop once in the same driver turn, before it announces its pause, and
+     * pauses alike; the companion sees only a lost link in AUTHENTICATING. A PAIRING refused at message 3 (a wrong PSK,
+     * or the window closed before message 3) hands its transport message 2 and nothing after it, then the same drop and
+     * pause; the companion, whose XK handshake finished, sees the lost link in NEGOTIATING. No reason reaches the air.
+     * An empty first record (`unexpected first record`) cannot arrive: LF1 refuses an empty record (EMPTY_RECORD)
+     * before the authenticator sees it. This runs toy keyrings on a fake clock, so it shows the same units, the same
+     * drop and the same pause for every cause, not the same timing: with a pin or an open window the app's gateway
+     * reads its sealed stored key before it fails (LINK.md 6, an open residual, device check D13).
      */
     @Test
     fun everyPreReadyRefusalLooksTheSameOnTheWire() {
@@ -2921,8 +2941,23 @@ class LinkDriverTest {
                 "handshake record on BULK", { it == "handshake record on BULK" }, ToyNoiseKeyring(7),
                 FirstRecordRewritten(NoiseLinkAuthenticator(pinned())) { _, r -> LinkFraming.Channel.BULK to r },
             ),
+            Case(
+                "a message 1 with a payload", { it == "unexpected handshake payload" }, ToyNoiseKeyring(7),
+                FirstRecordRewritten(NoiseLinkAuthenticator(pinned())) { c, r -> c to r + byteArrayOf(1) },
+            ),
         )
-        val seen = cases.map { case ->
+        // Refused at PAIRING message 3: the gateway already sent message 2 (one unit here).
+        val atMessage3 = listOf(
+            Case(
+                "wrong PSK", { it.startsWith("noise ") }, ToyNoiseKeyring(7),
+                NoiseLinkAuthenticator(ToyNoiseKeyring(7, psk = 5)),
+            ),
+            Case(
+                "window closed before message 3", { it == "noise PairingRefused" },
+                WindowClosesBeforeMessage3(ToyNoiseKeyring(7)), NoiseLinkAuthenticator(ToyNoiseKeyring(7)),
+            ),
+        )
+        fun observe(case: Case): List<String> {
             val w = World(gwAuth = NoiseLinkAuthenticator(case.gw), coAuth = case.co)
             w.gateway.start()
             w.companion.start()
@@ -2935,11 +2970,11 @@ class LinkDriverTest {
             assertEquals(0, w.gwRec.readyCount + w.coRec.readyCount, case.name)
             val pause = gw.indexOfFirst { it.startsWith("waiting for a new connection in ") }
             assertTrue(pause >= 0, "${case.name}: $gw")
-            listOf(
+            return listOf(
                 "units handed to the gateway's transport: ${w.gwEnds.single().sentUnits.size}",
                 "closeConnection: ${w.gwCloseAt.size}, before the pause: ${w.gwCloseAt.all { it <= pause }}",
                 "gateway: ${gw[pause]}",
-                "companion: ${w.coRec.diagnostics.filter { it.startsWith("AUTHENTICATING -> ") }}",
+                "companion: ${w.coRec.diagnostics.filter { it.startsWith("AUTHENTICATING -> ") || it.startsWith("NEGOTIATING -> ") }}",
             )
         }
         val expected = listOf(
@@ -2948,7 +2983,14 @@ class LinkDriverTest {
             "gateway: waiting for a new connection in 500 ms (failure 1 in a row)",
             "companion: [AUTHENTICATING -> RECONNECTING on LinkLost]",
         )
-        cases.zip(seen).forEach { (case, observed) -> assertEquals(expected, observed, case.name) }
+        cases.forEach { case -> assertEquals(expected, observe(case), case.name) }
+        val expectedAtMessage3 = listOf(
+            "units handed to the gateway's transport: 1",
+            "closeConnection: 1, before the pause: true",
+            "gateway: waiting for a new connection in 500 ms (failure 1 in a row)",
+            "companion: [AUTHENTICATING -> NEGOTIATING on Authenticated, NEGOTIATING -> RECONNECTING on LinkLost]",
+        )
+        atMessage3.forEach { case -> assertEquals(expectedAtMessage3, observe(case), case.name) }
     }
 
     /**

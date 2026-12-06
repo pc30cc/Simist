@@ -299,13 +299,14 @@ not the same timing.
 2. Lock today's refusal contract before READY with tests, no behaviour change (LINK.md 5.2 and 6): no record before a
    session exists, the sealed Close(PROTOCOL_ERROR) where one exists (NEGOTIATING). Done, host-tested only, no
    behaviour change (LINK.md 5.2 "Failure", section 6 "the refusal drop" and the replayed KK message 1; the doc comment
-   on `GattServerTransport.disconnectCentral`). Tests: `everyPreReadyRefusalLooksTheSameOnTheWire`, and
-   `silentPeerTimesOutIntoReconnect` and `aWrongPskIsSeenOnlyByTheGatewaySoTheCompanionNeverPinsAndPairsAgain`
+   on `GattServerTransport.disconnectCentral`). Tests: `everyPreReadyRefusalLooksTheSameOnTheWire` (the causes it runs:
+   LINK.md 5.2 "Failure"; a message 1 with a payload and the two refusals at PAIRING message 3 added with the review
+   fixes), and `silentPeerTimesOutIntoReconnect` and `aWrongPskIsSeenOnlyByTheGatewaySoTheCompanionNeverPinsAndPairsAgain`
    extended (Kotlin and Swift); `aRefusedReconnectSendsNothing` and
    `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens` (`NoiseLinkAuthenticatorTest`, real library);
    `aRefusedReconnectDoesNotCountAgainstTheWindow` extended (`PairingKeyringTest`);
    `aDroppedCentralSeesTheServiceChangeAtOnce` (`GattServerTransportAdapterPowerTest`). Mutations KB21, KP39/SP50,
-   KP40/SP51, K52 and K53, with the new `secure_suite` of `scripts/mutation-smoke.sh` (needs cargo). The Close in
+   KP40/SP51, KP57/SP72, K52 and K53, with the new `secure_suite` of `scripts/mutation-smoke.sh` (needs cargo). The Close in
    NEGOTIATING is today's code, not re-tested by this step: only the earlier
    `incompatibleMajorIsClosedWithProtocolError` and `readyBeforeHelloIsAProtocolFailure` check it, on the development
    path without a sealed session.
