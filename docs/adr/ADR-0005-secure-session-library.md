@@ -281,7 +281,8 @@ not the same timing.
    authenticated Revoke first; the receiving companion forgets its pin and stops reconnecting.
 3. The iPhone's copy of the gateway's data after a remote Revoke: kept until the user deletes it or a new pairing
    commits (recommended), or cleared at once as a local Unpair does.
-4. The hint's wording in English and Persian, and the residual that anyone in range can raise it.
+4. The hint's wording in English and Persian (including its "since": a time on the day the iPhone first saw an
+   unanswered handshake, a date and time on any later day), and the residual that anyone in range can raise it.
 5. About 225 connection attempts an hour against a gateway that lost its pin, bounded by the gateway's idle pause and
    with the battery cost unmeasured, until the battery run, instead of companion pacing or a wire notice now.
 
@@ -305,11 +306,13 @@ not the same timing.
 4. The iPhone's hint (a pure gate in `SimCompanionProtocol`, the app's footnote and strings). Built on branch
    `ws-r/refusal-owner` and held there: not merged until the owner accepts its wording and the residual that anyone
    in range can raise it (owner decision 4 above, DECISIONS D20 question 4). The gate and the app's bookkeeping are
-   host-tested only (`UnansweredHint.shows`, `UnansweredHint.Tracker`; `UnansweredHintTests`, mutation SP62). The
-   app's wiring (`LinkSessionModel.notAnsweredHint`, refreshed after each driver status, when the app comes to the
-   front and at Stop; the footnote in `LinkSessionView` above the unchanged Unpair; the lines `LK1 hint shown (K
-   unanswered handshakes)` and `LK1 hint cleared`) is not built on the Mac yet and has not run on the phones (device
-   checks D1–D5, D8). The English and Persian strings carry the proposed text, marked as awaiting the owner's wording.
+   host-tested only (`UnansweredHint.shows`, `UnansweredHint.Tracker`, `UnansweredHint.Shown.sinceNeedsDate`;
+   `UnansweredHintTests`, mutations SP62, SP70, SP71). The app's wiring (`LinkSessionModel.notAnsweredHint`,
+   refreshed after each driver status, when the app comes to the front and at Stop; the footnote in `LinkSessionView`
+   above the unchanged Unpair, whose "since" is a time on its first day and a date and time on any later day; the
+   lines `LK1 hint shown (K unanswered handshakes)` and `LK1 hint cleared`) is not built on the Mac yet and has not
+   run on the phones (device checks D1–D5, D8). The English and Persian strings carry the proposed text, marked as
+   awaiting the owner's wording.
 5. The gateway's bounded drain before it drops a central. Done, host-tested only (`GattServerTransport`,
    `DRAIN_BEFORE_DISCONNECT_MS` = 250, not a wire value; LINK.md section 6 "The bounded drain before the drop"). The
    transport cannot tell an authenticated unit from a handshake unit, so it waits for whatever the gateway already

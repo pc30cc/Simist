@@ -440,8 +440,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     driven by an unauthenticated count would let anyone in range slow the recovery to a healthy gateway. So the
     "another key or pairing" part of EV-B04-BG-2 F7 is now seen, not bounded. The driver exposes
     `unansweredHandshakesSinceReady` and `notRecognisedHintDue` (read on the driver's context; always 0 and false on
-    the gateway; the iPhone's footnote that reads them is described at the end of this item). Tests
-    (Kotlin and Swift, same names; mutations KP41–KP50, SP52–SP61): the three above,
+    the gateway; the iPhone's footnote that reads them is described in the paragraph *The iPhone's footnote* below).
+    Tests (Kotlin and Swift, same names; mutations KP41–KP50, SP52–SP61): the three above,
     `theHintNeedsSixUnansweredHandshakesOverTwoMinutes`, `onlyAnAuthenticatedReadyClearsTheHint`,
     `aRecordFromThePeerMeansAnswered`, `anLf1ErrorFromThePeerIsNotUnanswered`, `aLocalCloseIsNotUnanswered`,
     `aLossBeforeTheFirstHandshakeRecordIsNotCounted`, `anUnansweredPairingIsCountedButChangesNothing`,
@@ -458,15 +458,18 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     `UnansweredHint.shows(due:pairingState:storedPairingSession:)` (`SimCompanionProtocol`) is true: the hint is due,
     the pairing is PAIRED (a scan is refused while PAIRED, so every handshake is then a RECONNECT), and the running
     session is the stored pairing's own (never debug fixture keys, never a development session). It gives the count
-    and the time the app first saw a count above zero from this driver (`UnansweredHint.Tracker`; wall clock, seen at
-    a refresh, so approximate). `LinkSessionModel` refreshes it after each driver status, when the app comes to the
-    front and at Stop (a new driver starts at zero); it only reads the driver. The footnote is text only: the state
-    still reads "Paired", it offers no action beyond the existing Unpair, and it is never persisted or notified. The
-    app logs `LK1 hint shown (K unanswered handshakes)` when it appears and `LK1 hint cleared` when it goes (an
-    authenticated READY, leaving PAIRED, Stop). Its English and Persian text is the design's proposal, marked as
-    awaiting the owner, not final. Tests `UnansweredHintTests` (Swift, Linux; mutation SP62); the wiring in
-    `LinkSessionModel` and `LinkSessionView` is not built on Linux, has not been built on the Mac and has not run on a
-    phone (device checks D1–D5 and D8).
+    and when the app first saw a count above zero from this driver (`UnansweredHint.Tracker`; wall clock, seen at a
+    refresh, so approximate): its time alone on that calendar day and its date and time on any later day
+    (`UnansweredHint.Shown.sinceNeedsDate`), because only an authenticated READY or a new driver resets it and the
+    stored pairing's session keeps looking for its gateway without end (ADR-0009 decision 5), so it can be days old;
+    the view redraws the footnote every minute. `LinkSessionModel` refreshes it after each driver status, when the app
+    comes to the front and at Stop (a new driver starts at zero); it only reads the driver. The footnote is text only:
+    the state still reads "Paired", it offers no action beyond the existing Unpair, and it is never persisted or
+    notified. The app logs `LK1 hint shown (K unanswered handshakes)` when it appears and `LK1 hint cleared` when it
+    goes (an authenticated READY, leaving PAIRED, Stop). Its English and Persian text is the design's proposal, marked
+    as awaiting the owner, not final. Tests `UnansweredHintTests` (Swift, Linux; mutations SP62, SP70, SP71); the
+    wiring in `LinkSessionModel` and `LinkSessionView` is not built on Linux, has not been built on the Mac and has
+    not run on a phone (device checks D1–D5 and D8).
     Logs (the app adds `LK1 `): one line per back-off, `handshake rejected N times in a row: next attempt in X ms`
     ("handshake" covers an NV1 rejection too), followed by ` (this side failed before the peer sent anything: no
     peer is held responsible)` for a local failure; from a peer's own 12th on `handshake rejected N times in a row, M
