@@ -120,3 +120,21 @@ jobs:
         env:
           ADMIN_E2E_DB_ADMIN_URL: postgres://postgres:ci-only-not-a-secret@127.0.0.1:5432/postgres?sslmode=disable
         run: scripts/admin-e2e.sh
+
+  images:
+    name: Container images build (API, web; not pushed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build both images and check the API image runs as non-root
+        run: |
+          docker build -t panel-api:ci services/api
+          docker build -t panel-web:ci apps/admin
+          docker image inspect panel-api:ci --format 'api user={{.Config.User}} size={{.Size}}'
+          docker image inspect panel-web:ci --format 'web user={{.Config.User}} size={{.Size}}'
+          test "$(docker image inspect panel-api:ci --format '{{.Config.User}}')" = "nonroot:nonroot"
+          test "$(docker image inspect panel-web:ci --format '{{.Config.User}}')" = "node"
+          docker run --rm panel-api:ci openapi | head -3
