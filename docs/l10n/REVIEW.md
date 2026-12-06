@@ -35,13 +35,13 @@ Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question; the 
 ## Android (apps/android/app/src/main/res/<folder>/strings_shell.xml)
 | App | Language | Folder | Status | Reviewer | Date | Notes |
 |---|---|---|---|---|---|---|
-| Android | en | values | NOT_WRITTEN | — | — | Source; written in U5; English copy review by a person pending |
-| Android | ar | values-ar | NOT_WRITTEN | — | — | Draft written in U5 |
-| Android | zh-Hans | values-b+zh+Hans | NOT_WRITTEN | — | — | Draft written in U5 |
-| Android | id | values-in | NOT_WRITTEN | — | — | Draft written in U5 |
-| Android | fa | values-fa | NOT_WRITTEN | — | — | Draft written in U5, beside the existing development strings.xml; owner can review |
-| Android | tr | values-tr | NOT_WRITTEN | — | — | Draft written in U5 |
-| Android | ur | values-ur | NOT_WRITTEN | — | — | Draft written in U5 |
+| Android | en | values | SOURCE | — | — | Source; written in U5 (2026-12-06); English copy review by a person pending |
+| Android | ar | values-ar | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5; Modern Standard Arabic readable in Egypt (owner question); six plural forms |
+| Android | zh-Hans | values-b+zh+Hans | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5; "Linked" as 已关联 (glossary row) |
+| Android | id | values-in | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5; Android reads Locale `id` from values-in |
+| Android | fa | values-fa | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5, beside the existing development strings.xml (unchanged); owner can review |
+| Android | tr | values-tr | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5; "Linked" as "Bağlantı etkin" (glossary row) |
+| Android | ur | values-ur | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5; Urdu letters ی ک ہ ھ ے; "Linked" as لنک شدہ (glossary row) |
 
 ## Glossary (docs/l10n/GLOSSARY.md)
 | App | Language | File | Status | Reviewer | Date | Notes |
