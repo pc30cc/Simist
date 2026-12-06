@@ -91,6 +91,17 @@ class TransportAndRetryTest {
     }
 
     @Test
+    fun `a 429 on a GET is not repeated either`() {
+        server.addAccount(EMAIL, PASSWORD)
+        val h = Harness(server.origin)
+        h.session.signIn(EMAIL, PASSWORD).ok()
+        server.rateLimited["/v1/customer/me"] = 30
+        assertEquals(AccountError.RateLimited(30), h.session.overview().err())
+        assertEquals(1, server.count("GET", "/v1/customer/me"))
+        assertEquals(AccountSession.State.SignedIn, h.session.state(), "a rate limit keeps the session")
+    }
+
+    @Test
     fun `a redirect is not followed and nothing reaches its target`() {
         val elsewhere = FakeAccountServer()
         try {
