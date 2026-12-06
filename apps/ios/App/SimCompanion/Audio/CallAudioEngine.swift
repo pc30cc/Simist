@@ -24,8 +24,10 @@ import SimCompanionMedia
 /// route change, the end of an interruption and a 1 s watchdog each go through `EngineDecision` (whose `sessionActive`
 /// is CallKit's activation as the coordinator holds it: set by `start`, cleared by `stop`) and `EngineRecovery`: keep,
 /// restart the same engine, rebuild a new AVAudioEngine around the same pipeline (the uplink restarts as a new MF1
-/// stream, DISCONTINUITY, on a rebuild only), or retry 100 ms later. When the retries run out the state becomes
-/// `.failed` and `onFailed` tells `MediaCallAudio` (main queue), which stops the engine and tells the coordinator.
+/// stream, DISCONTINUITY, on a rebuild only; the playout low-water mark forgets the old engine's render sizes), or
+/// retry 100 ms later. Restarts, rebuilds and retries share one budget of 20 steps, refilled only after 10 s of
+/// running with no step (review round 1). When it runs out the state becomes `.failed` and `onFailed` tells
+/// `MediaCallAudio` (main queue), which stops the engine and tells the coordinator.
 /// Voice processing that cannot be enabled, or an engine that cannot start with it, is retried once in a new
 /// AVAudioEngine with voice processing off (`vp=off`) for the rest of this call; each call tries it again.
 final class CallAudioEngine: @unchecked Sendable {
@@ -100,7 +102,7 @@ final class CallAudioEngine: @unchecked Sendable {
             }
             callKitActive = true
             state = .running
-            recovery.engineRunning()
+            recovery.engineRunning(nowMs: clock())
             observeSession()
             startTimers(pipeline)
             let s = audioSession
@@ -334,13 +336,19 @@ final class CallAudioEngine: @unchecked Sendable {
         }
     }
 
-    /// The same AVAudioEngine again (it stopped itself with unchanged formats); a failed start rebuilds.
+    /// The same AVAudioEngine again (it stopped itself with unchanged formats); a failed start rebuilds. Each restart
+    /// takes a step of the recovery budget (review round 1), so an engine that keeps stopping ends in `fail`.
     private func restart(_ why: String) {
         guard let engine else { return rebuild(why) }
+        switch recovery.beginStep(nowMs: clock(), rebuild: false) {
+        case .go: break
+        case .gaveUp: return fail(why)
+        case .none: return
+        }
         do {
             try engine.start()
             restarts += 1
-            recovery.engineRunning()
+            recovery.engineRunning(nowMs: clock())
             log.notice("MEDIA1 engine started again after \(why, privacy: .public) n=\(self.restarts, privacy: .public)")
         } catch {
             log.error("MEDIA1 engine restart failed after \(why, privacy: .public): \(String(describing: error), privacy: .public); rebuilding")
@@ -351,13 +359,18 @@ final class CallAudioEngine: @unchecked Sendable {
     /// A new AVAudioEngine around the same pipeline; the uplink restarts as a new MF1 stream (DISCONTINUITY) so the
     /// gateway's jitter buffer starts over. A failed rebuild retries later.
     private func rebuild(_ why: String) {
-        recovery.noteRebuild(nowMs: clock())
+        switch recovery.beginStep(nowMs: clock(), rebuild: true) {
+        case .go: break
+        case .gaveUp: return fail(why)
+        case .none: return
+        }
         teardownIO()
         engine = AVAudioEngine()
         pipeline?.restartUplink()
+        pipeline?.resetRenderSize() // the new engine's render requests set the low-water mark again
         do {
             try buildWithFallback()
-            recovery.engineRunning()
+            recovery.engineRunning(nowMs: clock())
             log.notice("MEDIA1 engine rebuilt after \(why, privacy: .public) n=\(self.recovery.totalRebuilds, privacy: .public) vp=\(self.voiceProcessing ? "on" : "off", privacy: .public)")
         } catch {
             teardownIO()
@@ -367,7 +380,7 @@ final class CallAudioEngine: @unchecked Sendable {
     }
 
     private func scheduleRetry(_ why: String) {
-        switch recovery.nextRetry() {
+        switch recovery.nextRetry(nowMs: clock()) {
         case .after(let ms):
             retryPending = true
             queue.asyncAfter(deadline: .now() + .milliseconds(Int(ms))) { [weak self] in

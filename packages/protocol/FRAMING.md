@@ -317,7 +317,10 @@ gateway's link Handler, the iPhone's main queue) drains it in order. The thresho
 3. **Backlog.** The channel reports its send backlog: frames queued in the transport plus the frame being written
    (`ChannelStream.pendingSends`, `L2capChannel.sendBacklog`; 0 for a channel that is not bound). While it is at
    least `max_backlog_frames` (4) the head record waits (`waits`), until the backlog falls or the record ages out.
-   Bytes already handed to the platform's Bluetooth stack are not visible in the backlog.
+   The queue is drained when the audio side offers a record (every 20 ms while the call's audio runs), not on the
+   transport's can-send signal: a waiting record leaves at the first drain after the backlog has fallen, at most one
+   frame time later, or is dropped there by rule 2. Bytes already handed to the platform's Bluetooth stack are not
+   visible in the backlog.
 4. **Bound.** At most `max_queued_frames` (5) records wait; offering one more drops the oldest
    (`dropped_overflow`). With rules 3 and 4, media never reaches the transport's own bound (8 frames, after which
    the stream refuses and the channel closes).

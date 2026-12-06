@@ -320,6 +320,18 @@ MUTATIONS=(
   # Audio r2 U6, the playout rules r2 prototyped in the reference: r2 drains a head without the QUIET hint outside a
   # forced drop (speech cut by the quiet drain).
   "PM1|packages/test-vectors/generator/gen_media_vectors.py|and self.quiet.get(self.next, False) and len(self.buf) > self.target + slack):|and len(self.buf) > self.target + slack):|media_vector_suite"
+  # Audio r2 review round 1 (ids after the plan's U7 names SM10-SM13, KM8-KM11 and PM2, which stay reserved): a new
+  # pipeline ignores the call's mute state until it is set again (the first frames after a start or retry unmuted) ...
+  "SM14|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|muted = uplinkMuted // the state before any capture|muted = false // the state before any capture|swift_suite"
+  # ... the low-water mark never forgets a large render request, nor after a downlink reset or a rebuild ...
+  "SM15|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|if windowRead >= readWindow { previousWindowMax = windowMax; windowMax = 0; windowRead = 0 }|if windowRead >= readWindow { windowRead = 0 }|swift_suite"
+  "SM16|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|public func clear() { lock.with { r = 0; w = 0; count = 0; forgetReadSizes() } }|public func clear() { lock.with { r = 0; w = 0; count = 0 } }|swift_suite"
+  "SM17|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|public func resetRenderSize() { ring.resetReadSizes() }|public func resetRenderSize() {}|swift_suite"
+  # ... the iPhone's uplink sender posts a drain per record (the main queue's backlog grows while it stalls) ...
+  "SM18|apps/ios/Sources/SimCompanionMedia/QueuedRecordSender.swift|if drainPosted { return false } // one drain waits already: it takes this record too|// one drain waits already: it takes this record too|swift_suite"
+  # ... an engine restart or rebuild costs no recovery budget, or any run refills it (a start-then-stop loop forever) ...
+  "SM19|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|guard take() else { return .gaveUp } // a restart or rebuild uses the budget too|// a restart or rebuild uses the budget too|swift_suite"
+  "SM20|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|if let since = runningSinceMs, nowMs - since >= Self.stableMs { retriesUsed = 0 }|if runningSinceMs != nil { retriesUsed = 0 }|swift_suite"
   # WS-B liveness (LINK.md 5.1, ADR-0009 decision 4): a missed probe deadline is not a failure ...
   "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
   "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"

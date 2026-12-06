@@ -20,7 +20,8 @@ import SimCompanionProtocol
 /// tried once more.
 ///
 /// Audio r2 U4: local mute (CallKit's CXSetMutedCallAction) is honoured only while the engine carries the call: the
-/// uplink is then encoded from zeros (MF1 unchanged), kept across engine restarts and cleared at the call's end. At
+/// uplink is then encoded from zeros (MF1 unchanged), kept across engine restarts and cleared at the call's end; a new
+/// pipeline is made in the call's mute state, before its engine captures anything (review round 1). At
 /// activation the microphone permission is logged; `micWarning` (for the UI later) follows it and the engine's silence
 /// check. Each engine run ends with a counts-only summary line.
 @MainActor
@@ -37,11 +38,13 @@ final class MediaCallAudio {
     /// The microphone looks unusable for this call (for the UI later; nil when fine or unknown).
     private(set) var micWarning: MicWarning?
     var onLog: ((String) -> Void)?
+    /// The media-services-reset observer, removed when this object goes.
+    private let resetObserver = ObserverToken()
 
     init() {
         link.owner = self
-        NotificationCenter.default.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil,
-                                               queue: .main) { [weak self] _ in
+        resetObserver.token = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.mediaServicesWereReset() }
         }
     }
@@ -129,10 +132,19 @@ final class MediaCallAudio {
 
     private static let clock: @Sendable () -> Int64 = { Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
 
+    /// The uplink's send queue in front of `channel`, drained on the main queue, the channel manager's context
+    /// (`QueuedRecordSender`, SimCompanionMedia, host-tested).
+    private static func sender(on channel: L2capChannel) -> QueuedRecordSender {
+        QueuedRecordSender(clock: Self.clock, post: { block in DispatchQueue.main.async { block() } },
+                           backlog: { channel.sendBacklog }, send: { channel.send($0) })
+    }
+
     private func startEngine() {
         guard let channel = link.channel, let session = activeSession else { return startFailed("no channel or session") }
-        let s = QueuedRecordSender(channel: channel, clock: Self.clock)
-        guard let pipeline = CallMediaPipeline(clock: Self.clock, sendRecord: { record in s.send(record) }) else {
+        let s = Self.sender(on: channel)
+        // Made in the call's mute state: the engine's first captured frame already follows it.
+        guard let pipeline = CallMediaPipeline(uplinkMuted: uplinkMuted, clock: Self.clock,
+                                               sendRecord: { record in s.send(record) }) else {
             s.close()
             return startFailed("Opus unavailable")
         }
@@ -140,7 +152,6 @@ final class MediaCallAudio {
             s.close()
             return startFailed("engine")
         }
-        pipeline.setUplinkMuted(uplinkMuted)
         engine = e
         sender = s
         link.pipeline = pipeline
@@ -296,36 +307,8 @@ final class MediaChannelLink: ChannelHandler {
     }
 }
 
-/// The pipeline's uplink records (capture side) through `MediaSendQueue` (FRAMING.md 7.7) to `L2capChannel.send` on
-/// the main queue, the channel's context: an offered record schedules a drain there (at most one waits, however long
-/// the main queue stalls), which drops records older than 60 ms and waits while the channel's send backlog is 4 frames
-/// or more, so a Bluetooth hold-up drops stale frames before sealing instead of filling the transport (whose overflow
-/// would close the channel). Nothing is sent after `close()`.
-final class QueuedRecordSender: @unchecked Sendable {
-    let queue = MediaSendQueue()
-    private let channel: L2capChannel // used on the main queue only
-    private let clock: @Sendable () -> Int64
-    private let lock = AudioLock()
-    private var drainPosted = false
-
-    init(channel: L2capChannel, clock: @escaping @Sendable () -> Int64) {
-        self.channel = channel
-        self.clock = clock
-    }
-
-    func send(_ record: [UInt8]) {
-        guard queue.offer(record, nowMs: clock()) else { return }
-        let post: Bool = lock.with {
-            if drainPosted { return false }
-            drainPosted = true
-            return true
-        }
-        guard post else { return }
-        DispatchQueue.main.async { [self] in
-            lock.with { drainPosted = false }
-            queue.drain(nowMs: clock(), backlog: { channel.sendBacklog }, send: { channel.send($0) })
-        }
-    }
-
-    func close() { queue.close() }
+/// A NotificationCenter block observer's token, removed when the holder goes.
+final class ObserverToken: @unchecked Sendable {
+    var token: NSObjectProtocol?
+    deinit { if let token { NotificationCenter.default.removeObserver(token) } }
 }

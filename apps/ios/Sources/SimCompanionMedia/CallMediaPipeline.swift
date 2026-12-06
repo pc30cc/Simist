@@ -27,16 +27,27 @@ public final class AudioLock: @unchecked Sendable {
 /// Fixed-size Float sample ring between a real-time audio thread and a timer: the playout feeder and the render thread,
 /// or the capture sink node and the capture pump. Preallocated; the real-time side only copies under `AudioLock`. When
 /// full, a write drops the oldest samples (counted).
+///
+/// Render request sizes (review round 1): `largestRead` is the largest request of the current and the previous window
+/// of `readWindowSamples` samples read (2 s of 16 kHz playout), so one large request (a route change, a rebuild) stops
+/// raising the playout low-water mark after at most two windows; `clear()` and `resetReadSizes()` forget it at once.
+/// `largestReadSeen` keeps the largest of the ring's life for the end-of-call summary.
 public final class SampleRing: @unchecked Sendable {
+    /// The window of `largestRead`, in samples read.
+    public static let readWindowSamples = 32_000
+
     private let lock = AudioLock()
     private let buf: UnsafeMutablePointer<Float>
     public let capacity: Int
+    private let readWindow: Int
     private var r = 0, w = 0, count = 0
-    private var _overwritten = 0, _shortfall = 0, _largestRead = 0
+    private var _overwritten = 0, _shortfall = 0, _largestSeen = 0
+    private var windowMax = 0, previousWindowMax = 0, windowRead = 0
 
-    public init(capacity: Int) {
-        precondition(capacity > 0)
+    public init(capacity: Int, readWindow: Int = SampleRing.readWindowSamples) {
+        precondition(capacity > 0 && readWindow > 0)
         self.capacity = capacity
+        self.readWindow = readWindow
         buf = .allocate(capacity: capacity)
         buf.initialize(repeating: 0, count: capacity)
     }
@@ -46,8 +57,10 @@ public final class SampleRing: @unchecked Sendable {
     /// Samples dropped because the ring was full / samples the render thread asked for and did not get.
     public var overwritten: Int { lock.with { _overwritten } }
     public var shortfall: Int { lock.with { _shortfall } }
-    /// The largest render request seen (`read(into:_:)`), in samples.
-    public var largestRead: Int { lock.with { _largestRead } }
+    /// The largest recent render request (`read(into:_:)`, this window and the previous one), in samples.
+    public var largestRead: Int { lock.with { Swift.max(windowMax, previousWindowMax) } }
+    /// The largest render request since the ring was made (the summary's `largest_read`).
+    public var largestReadSeen: Int { lock.with { _largestSeen } }
 
     public func write(_ src: [Float]) {
         lock.with {
@@ -95,7 +108,10 @@ public final class SampleRing: @unchecked Sendable {
     @discardableResult
     public func read(into dst: UnsafeMutablePointer<Float>, _ n: Int) -> Int {
         lock.with {
-            if n > _largestRead { _largestRead = n }
+            if n > windowMax { windowMax = n }
+            if n > _largestSeen { _largestSeen = n }
+            windowRead += n
+            if windowRead >= readWindow { previousWindowMax = windowMax; windowMax = 0; windowRead = 0 }
             let k = min(n, count)
             for i in 0..<k { dst[i] = buf[r]; r = (r + 1) % capacity }
             count -= k
@@ -104,7 +120,14 @@ public final class SampleRing: @unchecked Sendable {
         }
     }
 
-    public func clear() { lock.with { r = 0; w = 0; count = 0 } }
+    /// Empties the ring and forgets the recent render request sizes.
+    public func clear() { lock.with { r = 0; w = 0; count = 0; forgetReadSizes() } }
+
+    /// Forgets the recent render request sizes (a rebuilt engine renders in its own sizes); keeps the audio.
+    public func resetReadSizes() { lock.with { forgetReadSizes() } }
+
+    /// Under the lock.
+    private func forgetReadSizes() { windowMax = 0; previousWindowMax = 0; windowRead = 0 }
 }
 
 /// Collects captured samples of any chunk size into 20 ms frames (`MediaConstants.frameSamples`).
@@ -134,8 +157,9 @@ public struct PcmFrameChunker: Sendable {
 public final class CallMediaPipeline: @unchecked Sendable {
     /// Ring capacity in frames (200 ms).
     public static let ringFrames = 10
-    /// The low-water mark (audio r2 U4): 30 ms, or the largest render request seen plus 10 ms, whichever is larger,
-    /// capped one frame below the ring's capacity; the ring then holds about 30-50 ms instead of 40-60 ms.
+    /// The low-water mark (audio r2 U4): 30 ms, or the largest recent render request plus 10 ms, whichever is larger,
+    /// capped one frame below the ring's capacity; the ring then holds about 30-50 ms instead of 40-60 ms. "Recent" is
+    /// the ring's two windows of 2 s (`SampleRing.largestRead`), so one large request does not delay the whole call.
     public static let lowWaterMinSamples = 480
     public static let lowWaterMarginSamples = 160
 
@@ -146,24 +170,28 @@ public final class CallMediaPipeline: @unchecked Sendable {
     private let sendRecord: @Sendable ([UInt8]) -> Void
     private let clock: @Sendable () -> Int64
     public let ring: SampleRing
-    private var muted = false
+    private var muted: Bool
     private var mutedFrames: Int64 = 0
     private var timing = FrameTiming()
     private let zeroFrame = [Int16](repeating: 0, count: MediaConstants.frameSamples)
 
-    public init(encoder: VoiceEncoder, decoder: VoiceDecoder, config: JitterConfig = JitterConfig(),
+    /// `uplinkMuted`: the call's mute state when the pipeline is made (review round 1), so the first frame a new
+    /// engine captures already follows it.
+    public init(encoder: VoiceEncoder, decoder: VoiceDecoder, config: JitterConfig = JitterConfig(), uplinkMuted: Bool = false,
                 clock: @escaping @Sendable () -> Int64, sendRecord: @escaping @Sendable ([UInt8]) -> Void) {
         receiver = MediaReceiver(expected: .downlink, decoder: decoder, config: config)
         sender = MediaSender(stream: .uplink, encoder: encoder)
         self.clock = clock
         self.sendRecord = sendRecord
+        muted = uplinkMuted // the state before any capture
         ring = SampleRing(capacity: MediaConstants.frameSamples * CallMediaPipeline.ringFrames)
     }
 
     /// libopus encoder and decoder with the media.opus profile; nil if libopus refused to start.
-    public convenience init?(clock: @escaping @Sendable () -> Int64, sendRecord: @escaping @Sendable ([UInt8]) -> Void) {
+    public convenience init?(uplinkMuted: Bool = false, clock: @escaping @Sendable () -> Int64,
+                             sendRecord: @escaping @Sendable ([UInt8]) -> Void) {
         guard let e = LibOpusEncoder(), let d = LibOpusDecoder() else { return nil }
-        self.init(encoder: e, decoder: d, clock: clock, sendRecord: sendRecord)
+        self.init(encoder: e, decoder: d, uplinkMuted: uplinkMuted, clock: clock, sendRecord: sendRecord)
     }
 
     /// A record from the media channel (any thread).
@@ -216,7 +244,11 @@ public final class CallMediaPipeline: @unchecked Sendable {
     /// The next uplink frame starts a new stream (after the audio route changed or the engine restarted).
     public func restartUplink() { lock.with { sender.restart(); chunker.reset() } }
 
+    /// The downlink starts afresh (an interruption ended): the jitter buffer, the ring and its render request sizes.
     public func resetDownlink() { lock.with { receiver.reset() }; ring.clear() }
+
+    /// A rebuilt engine renders in its own request sizes: the low-water mark starts again from them.
+    public func resetRenderSize() { ring.resetReadSizes() }
 
     public var receiverStats: JitterStats { lock.with { receiver.stats } }
 
@@ -247,7 +279,7 @@ public final class CallMediaPipeline: @unchecked Sendable {
         let low = lowWaterSamples
         return lock.with {
             Summary(downlink: receiver.stats, timing: timing, ringShortfall: ring.shortfall, ringOverwritten: ring.overwritten,
-                    largestRead: ring.largestRead, lowWater: low, uplinkSent: sender.sent, uplinkMuted: mutedFrames)
+                    largestRead: ring.largestReadSeen, lowWater: low, uplinkSent: sender.sent, uplinkMuted: mutedFrames)
         }
     }
 }

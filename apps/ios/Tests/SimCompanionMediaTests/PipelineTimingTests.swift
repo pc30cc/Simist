@@ -77,6 +77,78 @@ import Testing
         #expect(pipeline.ring.available == 960)
     }
 
+    /// Review round 1: one large render request raises the mark only for the window it fell in and the next one
+    /// (2 s each of 16 kHz playout); then the mark follows the requests the device makes now.
+    @Test func lowWaterForgetsALargeRequestAfterTwoWindows() throws {
+        let made = CallMediaPipeline(clock: { 0 }, sendRecord: { _ in })
+        let pipeline = try #require(made)
+        let cap = pipeline.ring.capacity
+        #expect(SampleRing.readWindowSamples == 32_000)
+        var tmp = [Float](repeating: 0, count: 4096)
+        func render(_ n: Int, times: Int = 1) {
+            for _ in 0..<times { tmp.withUnsafeMutableBufferPointer { _ = pipeline.ring.read(into: $0.baseAddress!, n) } }
+        }
+        render(160, times: 10)
+        render(4000) // a route change asks for 250 ms once
+        #expect(pipeline.lowWaterSamples == cap - 320, "capped one frame below capacity")
+        // The rest of this window (32 000 - 1600 - 4000 = 26 400 samples, 165 requests of 160) still remembers it ...
+        render(160, times: 164)
+        #expect(pipeline.ring.largestRead == 4000)
+        render(160) // ... the window closes with this request: the next window still remembers it
+        #expect(pipeline.ring.largestRead == 4000, "the previous window's largest still counts")
+        render(160, times: 199) // 31 840 samples into the next window
+        #expect(pipeline.ring.largestRead == 4000)
+        render(160) // the second window closes: the large request is forgotten
+        #expect(pipeline.ring.largestRead == 160)
+        #expect(pipeline.lowWaterSamples == 480)
+        #expect(pipeline.ring.largestReadSeen == 4000, "the summary keeps the largest of the call")
+        #expect(pipeline.summary.largestRead == 4000)
+    }
+
+    /// Review round 1: the downlink reset (an interruption ended) and a rebuilt engine forget the request sizes at once.
+    @Test func resetDownlinkAndRebuildForgetTheRequestSize() throws {
+        let made = CallMediaPipeline(clock: { 0 }, sendRecord: { _ in })
+        let pipeline = try #require(made)
+        var tmp = [Float](repeating: 0, count: 2048)
+        tmp.withUnsafeMutableBufferPointer { _ = pipeline.ring.read(into: $0.baseAddress!, 1024) }
+        #expect(pipeline.lowWaterSamples == 1184)
+        pipeline.resetDownlink()
+        #expect(pipeline.ring.largestRead == 0)
+        #expect(pipeline.lowWaterSamples == 480)
+        tmp.withUnsafeMutableBufferPointer { _ = pipeline.ring.read(into: $0.baseAddress!, 1024) }
+        #expect(pipeline.fillPlayout() == 4, "1184 samples need four frames")
+        pipeline.resetRenderSize()
+        #expect(pipeline.ring.largestRead == 0)
+        #expect(pipeline.lowWaterSamples == 480)
+        #expect(pipeline.ring.available == 1280, "a rebuild keeps the audio already queued")
+        #expect(pipeline.ring.largestReadSeen == 1024)
+    }
+
+    /// Review round 1: a pipeline made for a muted call sends silence from its very first frame (an engine start or a
+    /// start retry while muted never leaks the microphone), and follows unmute afterwards.
+    @Test func aPipelineMadeMutedSendsSilenceFromItsFirstFrame() throws {
+        let sent = Box<[[UInt8]]>([])
+        let made = CallMediaPipeline(uplinkMuted: true, clock: { 0 }, sendRecord: { sent.value.append($0) })
+        let pipeline = try #require(made)
+        #expect(pipeline.uplinkMuted)
+        for i in 0..<10 { pipeline.captured(SyntheticSignal.frame(i)) }
+        #expect(sent.value.count == 10)
+        #expect(pipeline.summary.uplinkMuted == 10, "every frame from the first was muted")
+        let dec = try #require(LibOpusDecoder())
+        var pcm: [Int16] = []
+        for r in sent.value { pcm += try #require(dec.decode(try MediaFrame.decode(r, expected: .uplink).payload)) }
+        let peak = pcm.map { abs(Int($0)) }.max() ?? 0
+        #expect(peak < 104, "muted from the first frame: peak \(peak)")
+        pipeline.setUplinkMuted(false)
+        pipeline.captured(SyntheticSignal.frame(10))
+        #expect(pipeline.summary.uplinkMuted == 10)
+        #expect(pipeline.summary.uplinkSent == 11)
+        // The default is unmuted.
+        let madePlain = CallMediaPipeline(clock: { 0 }, sendRecord: { _ in })
+        let plain = try #require(madePlain)
+        #expect(!plain.uplinkMuted)
+    }
+
     /// FrameTiming on synthetic arrival times.
     @Test func frameTimingOnSyntheticArrivals() {
         var t = FrameTiming()
