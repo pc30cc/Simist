@@ -167,7 +167,8 @@ event after each restore was delivered and seen; the report failed (exit 1) only
 was tapped in B12 and the iPhone rejected 45 handshakes. From that run: F8, a paired gateway refuses the echo start
 (merged c8770c7, TR #187, host only); F7 (the central's rejection back-off; from a peer's own 12th rejection in a row that
 peer is passed over for 300 s at a time while the scan goes on, review rounds 6 and 7), F9 and F11 merged b33fc1e (TR #189), host only; F10
-(the run tooling's session start after an install) open. Open: force quit and an iPhone restart need the user to open
+(the run tooling's session start after an install): start script `scripts/mac/lk1-background-start.sh` added (host
+syntax check only, not run on a phone). Open: force quit and an iPhone restart need the user to open
 the app (after the restart the
 app found the gateway in the background, but its connect stayed pending without completing, at least about 20 s and
 most likely about 38 s until the owner opened the app (an inference: the capture has no line for the back-off's scan);
@@ -250,7 +251,7 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      link is up and never waiting with nothing pending (merged b33fc1e, TR #189, host-tested only; helps B9 only
      under (i)–(iii) of LINK.md 5.1, UNKNOWN until the B9/B13 re-run; with it EV-B04-BG-2 F7, the central's
      rejection back-off, which from a peer's own 12th rejection in a row passes that peer over for 300 s at a time
-     while the scan goes on (review rounds 6 and 7), F9 and F11; F10 open); the gateway's sync window inside the provider query (merged
+     while the scan goes on (review rounds 6 and 7), F9 and F11; F10, the start script, added with a host syntax check only); the gateway's sync window inside the provider query (merged
      6c3e2c2, TR #177); the privacy fixes from `docs/PRIVACY_DATA_MAP.md` on both apps (merged 4ccd51f, TR #191,
      host-tested only: gateway RG18 boundary, RG3, RG6, RG8, RG10; iPhone RG18 notices, RC1–RC5, RC11; residuals listed
      there; RG1, the gateway journal's fingerprint key stored as raw bytes, not Keystore-wrapped, stays open for an owner

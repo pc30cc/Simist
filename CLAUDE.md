@@ -82,6 +82,10 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   `scripts/mac/lk1-keystore-run.sh APK` — the gateway's stored record across a restart, a reinstall and a restore of an
   old copy (cases K1–K5; it uninstalls the app: not while a person uses the phones); check it with
   `scripts/mac/lk1-keystore-report.py LOG_DIR STAMP`.
+  `scripts/mac/lk1-background-start.sh COMMIT TAG MINUTES` — with the owner only: updates both apps in place to the Mac
+  build of COMMIT (nothing uninstalled, pairing kept), starts a capture and the gateway's LK1 session, and sends the start
+  again (at most 3 times) until the gateway logs its session start line (EV-B04-BG-2 F10); then
+  `scripts/mac/lk1-background-run.sh` (ADR-0009 states), checked with `scripts/mac/lk1-background-report.py`.
 - `scripts/mac/sim-control-run.sh` / `sim-control-report.py` — SIM-CONTROL-1 (real SIM, consenting participant);
   `scripts/mac/sim-control-preflight.sh` / `sim-control-preflight-report.py` — SIM-CONTROL-0, the same command path
   without a SIM (stops unless every slot reads ABSENT; refusals only, nothing sent or dialled).
