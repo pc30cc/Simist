@@ -341,9 +341,13 @@ not the same timing.
    window opened → `LinkTestController.resumeDiscoveryNow` → `GatewayLinkSession.resumeDiscoveryNow`); no peer event,
    timer or transport callback reaches it. Tests: `theGatewayEndsItsIdlePauseWhenAPairingWindowOpens`,
    `resumeDiscoveryNowOutsideAPauseDoesNothing`, `aPeerCannotEndTheIdlePause` (Kotlin and Swift);
-   `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`); the step from
-   `MainActivity` to the controller needs a Keystore-sealed pairing and is not host-tested (the launch-extra tests
-   pass unchanged). Mutations KP51/SP63, KP52/SP64, KP56/SP69, KB32–KB34. Not run on the phones (device check D14:
+   `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`, through the test's copy
+   of the controller's listener) and, added with the review fixes,
+   `onlyTheControllersResumeEndsTheRunningSessionsIdlePause` (the real `LinkTestController`: its listener and its
+   `resumeDiscoveryNow`). Not host-tested, as both need a
+   Keystore-sealed pairing: the step from `MainActivity` to the controller (the launch-extra tests pass unchanged), and
+   `GatewayPairing.begin` running its callback only when the window opened. Mutations KP51/SP63, KP52/SP64,
+   KP56/SP69, KB32–KB34, KB37–KB40. Not run on the phones (device check D14:
    Pair tapped while a running session's pause is pending, after the gateway's Unpair with the iPhone away; the first
    Pair after a reinstall, D6, starts a new session with no pause, so it does not reach this code).
 7. The authenticated Revoke on Unpair: merged only after the owner accepts owner decisions 2 and 3 of "Owner decisions

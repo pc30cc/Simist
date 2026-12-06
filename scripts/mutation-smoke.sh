@@ -971,6 +971,13 @@ MUTATIONS=(
   "KB32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|fun onCentralDisconnected() = lost()|fun onCentralDisconnected() { lost(); driver.resumeDiscoveryNow(\"central disconnected\") }|link_suite"
   "KB33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        driver.onConnected(u)|        driver.onConnected(u); driver.resumeDiscoveryNow(\"subscribed\")|link_suite"
   "KB34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|    fun onTransportError() {|    fun onTransportError() { driver.resumeDiscoveryNow(\"transport error\")|link_suite"
+  # The same through LinkTestController, which real transport events pass through: its listener ends the pause on the
+  # central leaving, a central subscribing or a transport error ...
+  "KB37|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|                it.onCentralDisconnected()|                it.onCentralDisconnected(); it.resumeDiscoveryNow(\"central disconnected\")|link_suite"
+  "KB38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|            session?.onSubscribed(enabled)|            session?.onSubscribed(enabled); session?.resumeDiscoveryNow(\"subscribed\")|link_suite"
+  "KB39|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|if (s != null) s.onTransportError() else transport?.disconnectCentral()|if (s != null) { s.onTransportError(); s.resumeDiscoveryNow(\"transport error\") } else transport?.disconnectCentral()|link_suite"
+  # ... or the controller's resumeDiscoveryNow, the gateway's Pair, no longer reaches the running session.
+  "KB40|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|handler?.post { session?.resumeDiscoveryNow(why) }|handler?.post { }|link_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

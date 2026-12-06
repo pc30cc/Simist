@@ -649,10 +649,15 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   `theGatewayEndsItsIdlePauseWhenAPairingWindowOpens`, `resumeDiscoveryNowOutsideAPauseDoesNothing`,
   `aPeerCannotEndTheIdlePause` (`LinkDriverTest` / `LinkDriverTests`);
   `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`: `GatewayLinkSession`'s
-  transport callbacks during a pause). The step from `MainActivity` to the controller needs a Keystore-sealed pairing
-  and is not host-tested. Mutation smoke KP51/SP63 (a failed handshake ends its own pause), KP52/SP64 (the count not
-  reset), KP56/SP69 (a connection in DISCONNECTED ends the pause), KB32–KB34 (the session's central-disconnected,
-  subscribed and transport-error callbacks end it). Host-tested only; not run on the phones. Device check D14 needs a
+  transport callbacks during a pause, through the test's copy of the controller's listener) and, with the review
+  fixes, `onlyTheControllersResumeEndsTheRunningSessionsIdlePause` (the same through the real `LinkTestController` on
+  its link thread, a debug build's opt-in session without keys: its own listener, and its `resumeDiscoveryNow`). Not
+  host-tested: the step from `MainActivity` to the controller, and `GatewayPairing.begin` running its callback only
+  when the window opened (both need a Keystore-sealed pairing). Mutation smoke KP51/SP63 (a failed handshake ends its
+  own pause), KP52/SP64 (the count not reset), KP56/SP69 (a connection in DISCONNECTED ends the pause), KB32–KB34 (the
+  session's central-disconnected, subscribed and transport-error callbacks end it), KB37–KB39 (the controller's
+  listener ends it on the same events), KB40 (the controller's `resumeDiscoveryNow` does not reach the session).
+  Host-tested only; not run on the phones. Device check D14 needs a
   running session with a pause pending at the Pair tap: the gateway paired and its session running, the iPhone away
   (out of range or its Bluetooth off, so that it keeps its pin), Unpair on the gateway; with the iPhone back, its
   refused handshakes grow the pause; once `LK1 waiting for a new connection in 16000 ms (failure n in a row)` appears
