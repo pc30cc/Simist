@@ -1,6 +1,7 @@
 // The product shell's root (D17-UI-PLAN.md section 8, "Shell root"; debug-only development preview, owner decision
-// D21). It replaces the development TabView at the app's root (`SimCompanionApp`), never overlays it, so exactly one
-// call presenter is mounted: the shell's own `ShellCallPresenter`, bound to the live `PhoneCenter`.
+// D21). It replaces the development TabView at the app's root (`SimCompanionApp`), never overlays it, so at most one
+// call presenter is mounted: the live shell's own `ShellCallPresenter`, bound to the live `PhoneCenter`. The sample
+// phone mounts none: a live call leaves it for the live shell first (`LiveCallRule`, COPY-RULES.md section 6).
 //
 // The system TabView with Calls, Contacts, Messages and Settings, one NavigationStack per tab; the round keypad button
 // at the trailing corner of Calls and Contacts; the sample banner on every tab and sheet of the sample phone; a link
@@ -55,7 +56,6 @@ private struct ShellTabs: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        let inputs = model.linkInputs
         TabView(selection: $model.selectedTab) {
             ForEach(ShellTab.allCases, id: \.self) { tab in
                 NavigationStack {
@@ -75,21 +75,39 @@ private struct ShellTabs: View {
         .modifier(ShellTabBarBehavior())
         .tint(ShellTheme.accent)
         .safeAreaInset(edge: .top, spacing: 0) {
-            ShellBars(model: model, switchMode: switchMode)
+            ShellBars(model: model, switchMode: switchMode, leave: leave)
         }
         .sheet(isPresented: $model.keypadShown) {
             KeypadSheet(model: model, switchMode: switchMode)
         }
-        .modifier(ShellCallPresenter(phone: model.phone))
-        .onChange(of: inputs, initial: true) { _, new in
-            model.reduce(new)
-        }
-        .onChange(of: scenePhase) { _, phase in
+        // The call screen and its return banner in the live shell only; the sample phone gives way to a live call.
+        .modifier(ShellCallPresenter(phone: model.mode == .live ? model.phone : nil))
+        .modifier(LiveCallLeavesSample(phone: model.phone, mode: model.mode, switchMode: switchMode))
+        // The link status reduces by itself (`LiveLinkStatus`); Bluetooth access is read again here.
+        .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { model.refreshStatus() }
         }
-        .task(id: model.nextStatusChangeMs) { [model] in
-            await model.waitForScheduledChange()
-        }
+    }
+}
+
+/// A live call leaves the sample phone (COPY-RULES.md section 6; D17-UI-PLAN.md section 4, rule 6; U7 review R4):
+/// while the sample phone is open and the live phone shows a call (`PhoneCenter.screenCall` or `dialingNumber`), the
+/// shell switches to the live phone, whose call presenter shows the call screen or its return banner. Nothing in the
+/// live call changes; the sample phone only reads whether there is one.
+private struct LiveCallLeavesSample: ViewModifier {
+    let phone: PhoneCenter?
+    let mode: ShellMode
+    let switchMode: (ShellMode) -> Void
+
+    func body(content: Content) -> some View {
+        let shown = phone.map {
+            LiveCallRule.liveCallShown(screenCall: $0.screenCall != nil, dialing: $0.dialingNumber != nil)
+        } ?? false
+        content
+            .onChange(of: shown, initial: true) { _, shown in
+                let next = LiveCallRule.mode(mode, liveCallShown: shown)
+                if next != mode { switchMode(next) }
+            }
     }
 }
 
@@ -97,6 +115,7 @@ private struct ShellTabs: View {
 private struct ShellBars: View {
     let model: ShellModel
     let switchMode: (ShellMode) -> Void
+    let leave: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -104,17 +123,42 @@ private struct ShellBars: View {
                 SampleBannerView(banner: banner) { switchMode(.live) }
             }
             if let status = model.status, status.showsBanner {
-                LinkStatusBar(status: status)
+                LinkStatusBar(status: status, leave: leave)
             }
         }
     }
 }
 
-/// The live link's status when it is not "Linked": its symbol, word and one sentence; "Open Settings" when Bluetooth is
-/// not allowed. Pairing from the shell comes with the setup flow (U8): until then the bar names the state only.
+/// The live link's status when it is not "Linked": its symbol, word and one sentence, and at most one action: "Open
+/// Settings" when Bluetooth is not allowed. Pairing (U8) and starting the link are not in the shell yet: until then a
+/// state that asks for them says so and offers "Development screens", where both are (U7 review R1, R5).
 private struct LinkStatusBar: View {
     let status: CompanionStatus
+    /// Leaves the shell for the development screens (the LK1 session tab: Start, Stop and pairing).
+    let leave: () -> Void
     @Environment(\.openURL) private var openURL
+
+    /// The one action the bar offers.
+    private enum BarAction {
+        case openSettings(URL)
+        case developmentScreens
+    }
+
+    private var barAction: BarAction? {
+        if status.action == .openSettings, let url = URL(string: UIApplication.openSettingsURLString) {
+            return .openSettings(url)
+        }
+        #if DEBUG
+        if status.developmentScreensNote != nil { return .developmentScreens }
+        #endif
+        return nil
+    }
+
+    /// The note above the "Development screens" button: where to pair or start for now.
+    private var developmentScreensNote: ShellKey? {
+        if case .developmentScreens? = barAction { return status.developmentScreensNote }
+        return nil
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: ShellMetrics.grid * 3) {
@@ -140,9 +184,15 @@ private struct LinkStatusBar: View {
                     .font(.footnote)
                     .foregroundStyle(ShellTheme.textSecondary)
                 }
+                if let note = developmentScreensNote {
+                    Text(shell: note)
+                        .font(.footnote)
+                        .foregroundStyle(ShellTheme.textSecondary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if status.action == .openSettings, let url = URL(string: UIApplication.openSettingsURLString) {
+            switch barAction {
+            case .openSettings(let url)?:
                 Button {
                     openURL(url)
                 } label: {
@@ -152,6 +202,16 @@ private struct LinkStatusBar: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(ShellTheme.accent)
+            case .developmentScreens?:
+                Button(action: leave) {
+                    Text(shell: .developerScreens)
+                        .font(.footnote.weight(.semibold))
+                        .frame(minHeight: ShellMetrics.touchMin)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(ShellTheme.accent)
+            case nil:
+                EmptyView()
             }
         }
         .padding(.horizontal, ShellMetrics.screenMargin)

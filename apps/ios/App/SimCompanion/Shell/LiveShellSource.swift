@@ -11,8 +11,11 @@
 // - The status is `commands.deviceStatus` itself, nil before the first one and after "Delete copies": nil is
 //   "Checking with your Android phone", never "Not shared" (`PhoneCenter.serves` would read nil as empty).
 // - Messages, calls and contacts are `PhoneCenter.store`, read after `phone.version`.
+// - Whether the LK1 session runs is `session.running`: false after Stop on the development screens, and then the link
+//   status is "Link stopped on this iPhone", never "Looking" (U7 review R1).
 // - Bluetooth access is `CBManager.authorization`, which is not observable: the shell reads it again when the app
 //   becomes active.
+// The link status itself is reduced once per process by `LiveLinkStatus`.
 //
 // Actions go to the same calls the development screens use. Emergency numbers never get here
 // (`ShellSource.call(_:sim:)` routes them to this iPhone's own Phone app first).
@@ -69,10 +72,11 @@ final class LiveShellSource: ShellSource {
         .live(linked: badge == .linked, served: deviceStatus.map { Set($0.features) })
     }
 
-    /// The inputs of the link status (`CompanionStatusReducer`).
+    /// The inputs of the link status (`CompanionStatusReducer`, held by `LiveLinkStatus`). `running` is false after
+    /// Stop on the development screens: a stopped session looks for nothing (U7 review R1).
     var linkInputs: LinkInputs {
         LinkInputs(bluetooth: Self.bluetoothAccess(), link: linkState, pairing: pairingState,
-                   commandsConnected: commandsConnected)
+                   commandsConnected: commandsConnected, sessionRunning: session.running)
     }
 
     func perform(_ action: ShellAction) -> ShellActionOutcome {

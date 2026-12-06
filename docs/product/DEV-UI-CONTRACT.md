@@ -74,7 +74,7 @@ it: `@State private var surface = AppSurface.initial` once and nothing that pers
 `.tag(2)`, `PreviewEntryView`, `.tag(3)`, `case .shell(let mode):`, `ShellRootView(`, `tab = AppSurface.sessionTab`,
 `surface = .development`, then `#else DiagnosticsView() #endif`. The shell mounts its own `ShellCallPresenter`
 (D17-UI-PLAN.md section 5) on its root; `scripts/check-shell-ui.sh` keeps the live link session (`CompanionLinkService`,
-`LiveShellSource`) inside `#if DEBUG` in the shell's files.
+`LiveShellSource`, `LiveLinkStatus`) inside `#if DEBUG` in the shell's files.
 
 **`apps/ios/project.yml`:** unchanged apart from the `SimCompanionShell` dependency (U7) and THIRD_PARTY_NOTICES as a
 resource (U10). Bundle id `com.example.simcompanion.companion.dev`, `CFBundleDisplayName` "SIM Companion (dev)",

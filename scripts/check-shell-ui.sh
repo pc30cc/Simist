@@ -26,8 +26,8 @@
 #   - glass: glassEffect, GlassEffectContainer, .glass/.glassProminent, tabBarMinimizeBehavior or
 #     backgroundExtensionEffect outside the then-branch of `if #available(iOS 26…)` or a declaration marked
 #     `@available(iOS 26…)` (Liquid Glass on the navigation layer only, never on iOS 17–25);
-#   - debug_only: `CompanionLinkService` or `LiveShellSource` outside an `#if DEBUG` region (the live link session
-#     exists only in debug builds; the shell views compile into Release);
+#   - debug_only: `CompanionLinkService`, `LiveShellSource` or `LiveLinkStatus` outside an `#if DEBUG` region (the live
+#     link session exists only in debug builds; the shell views compile into Release);
 #   - demo: PhoneCenter, CommandClient, CallController, LocalNotifier, CompanionLinkService, LinkSessionModel or
 #     CallScreenPresenter named in the sample phone's code (Shell/Demo/** and Sources/SimCompanionShell/Demo*.swift):
 #     the sample phone has no command path;
@@ -359,7 +359,7 @@ SF_DIRECTION = re.compile(r"\"(?:chevron|arrow)\.(?:left|right)\b")
 GLASS = re.compile(r"\.glassEffect\w*\(|\bGlassEffectContainer\b|\.glass(?:Prominent)?\b|\.tabBarMinimizeBehavior\(|"
                    r"\.backgroundExtensionEffect\(")
 AVAILABLE_26 = re.compile(r"(\bif\s+|\belse\s+if\s+|,\s*)#available\(\s*iOS\s+(\d+)|@available\(\s*iOS\s+(\d+)")
-DEBUG_ONLY = re.compile(r"\b(?:CompanionLinkService|LiveShellSource)\b")
+DEBUG_ONLY = re.compile(r"\b(?:CompanionLinkService|LiveShellSource|LiveLinkStatus)\b")
 DEMO_NAMES = re.compile(r"\b(?:PhoneCenter|CommandClient|CallController|LocalNotifier|CompanionLinkService|"
                         r"LinkSessionModel|CallScreenPresenter)\b")
 
@@ -384,6 +384,7 @@ SWIFT_FAILING = [
     ("glass", "if #available(iOS 18.0, *) {\n        c.buttonStyle(.glassProminent)\n    }"),
     ("debug_only", "let session = CompanionLinkService.shared.session"),
     ("debug_only", "let source = LiveShellSource(session: s)"),
+    ("debug_only", "let link = LiveLinkStatus.shared"),
     ("debug_only", "#if DEBUG\n    let a = 1\n    #else\n    let s = CompanionLinkService.shared\n    #endif"),
     ("debug_only", "#if !DEBUG\n    let s = LiveShellSource.self\n    #endif"),
 ]
