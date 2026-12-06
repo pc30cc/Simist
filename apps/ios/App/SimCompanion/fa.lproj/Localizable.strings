@@ -103,6 +103,9 @@
 "calls.log.blocked" = "مسدود";
 "calls.log.other" = "تماس";
 "calls.notification.missed" = "تماس بی‌پاسخ";
+"calls.notification.incoming" = "تماس ورودی روی گوشی اندروید شما";
+"calls.notification.answered_on_android" = "روی گوشی اندروید شما پاسخ داده شد: برای صحبت آن را بردارید";
+"calls.notification.connected_on_android" = "روی گوشی اندروید شما وصل شد: برای صحبت آن را بردارید";
 "calls.ussd.open" = "کد USSD";
 "calls.ussd.title" = "کد USSD";
 "calls.ussd.notice" = "کد با هر لمس یک بار از راه گوشی اندروید فرستاده می‌شود. ممکن است کدی بسته بخرد یا تنظیمی را تغییر دهد؛ هرگز خودبه‌خود دوباره فرستاده نمی‌شود. منوهایی که پاسخ می‌خواهند پشتیبانی نمی‌شوند.";
@@ -166,6 +169,12 @@
 "calls.return_to_call" = "برای بازگشت به تماس لمس کنید";
 "calls.search" = "جست‌وجوی نام یا شماره";
 "calls.setting.recents" = "نمایش تماس‌ها در برنامهٔ Phone";
+"calls.setting.system_screen" = "زنگ روی صفحهٔ تماس آیفون";
+"calls.setting.system_screen.unavailable" = "صفحهٔ تماس آیفون: در دسترس نیست";
+"calls.intent.title %@" = "با %@ تماس گرفته شود؟";
+"calls.intent.call_with %@" = "تماس با سیم‌کارت %@";
+"calls.intent.message" = "تماس روی گوشی اندروید شما برقرار می‌شود و صدای آن همان‌جا می‌ماند.";
+"calls.intent.cancel" = "لغو";
 "calls.status.calling" = "در حال تماس…";
 "messages.copy" = "کپی";
 "messages.copy_code %@" = "کپی کد %@";
