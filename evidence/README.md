@@ -121,4 +121,7 @@ These are L2 evidence only. They never count toward G1/G2. Commands and interpre
 Rules: real commit/build ids and timestamps only; synthetic or consenting test data only;
 no phone numbers, IMSI/ICCID/IMEI, message bodies, OTPs, contacts or call audio;
 simulator/mock/loopback runs are labelled with their real `environment_kind` and never
-count toward G1/G2.
+count toward G1/G2. SIM-CONTROL run logs: the begins line's line tag (or the older unsalted
+sha256 field) is replaced by `<withheld>` in every committed copy, and
+`scripts/check-line-tag-withheld.sh` must exit 0 before every evidence commit
+(`docs/lab/SIM-CONTROL-1.md` section 5).
