@@ -1,0 +1,250 @@
+{
+  "stamp": "20261206-194102",
+  "cases": {
+    "C0": {
+      "status": "PASS",
+      "checks": {
+        "gateway: device_status with >= 1 SIM": true,
+        "iPhone: status with >= 1 SIM": true
+      },
+      "sims": [
+        1,
+        1
+      ],
+      "gateway_lines": 2,
+      "iphone_lines": 2
+    },
+    "S1": {
+      "status": "PASS",
+      "checks": {
+        "gateway: one SMS command, fresh, not a replay": true,
+        "gateway: submitted once (SC-TEL)": true,
+        "gateway: SENT_REPORTED sent to the iPhone": true,
+        "iPhone: sent_reported or delivery_reported": true,
+        "participant: exactly one message": true
+      },
+      "op": "445ac08f",
+      "gateway_states": [
+        "SUBMITTED",
+        "SENT_REPORTED",
+        "DELIVERY_REPORTED"
+      ],
+      "iphone_phases": [
+        "sending",
+        "submitted",
+        "sent_reported",
+        "delivery_reported"
+      ],
+      "delivery_report": "observed",
+      "fresh_commands": {
+        "SMS_SEND": 1
+      },
+      "stale_commands": {},
+      "sms_submitted": 1,
+      "gateway_lines": 8,
+      "iphone_lines": 4
+    },
+    "X1": {
+      "status": "PASS",
+      "checks": {
+        "gateway: answered as a replay": true,
+        "gateway: nothing submitted (SC-TEL)": true,
+        "gateway: duplicate update sent": true,
+        "iPhone: the debug resend was sent": true,
+        "participant: still one message": true
+      },
+      "replays": 1,
+      "fresh_commands": {},
+      "stale_commands": {},
+      "sms_submitted": 0,
+      "gateway_lines": 3,
+      "iphone_lines": 2
+    },
+    "X2": {
+      "status": "PASS",
+      "checks": {
+        "gateway: refused as stale": true,
+        "gateway: nothing submitted (SC-TEL)": true,
+        "gateway: REFUSED COMMAND_EXPIRED sent": true,
+        "iPhone: refused, command_expired": true,
+        "participant: nothing received": true
+      },
+      "op": "7ad0a951",
+      "fresh_commands": {},
+      "stale_commands": {
+        "SMS_SEND": 1
+      },
+      "sms_submitted": 0,
+      "gateway_lines": 3,
+      "iphone_lines": 2
+    },
+    "S2": {
+      "status": "PASS",
+      "checks": {
+        "gateway: sms event sent": true,
+        "iPhone: sms_event received": true,
+        "owner: shown on the iPhone": true
+      },
+      "iphone_sms_event_kinds": [
+        "received"
+      ],
+      "fresh_commands": {},
+      "stale_commands": {},
+      "sms_events": 1,
+      "gateway_lines": 3,
+      "iphone_lines": 1
+    },
+    "C1": {
+      "status": "PASS",
+      "checks": {
+        "gateway: dial completed (call observed)": true,
+        "gateway: call ACTIVE observed": true,
+        "gateway: call ENDED observed": true,
+        "persons: connected and ended on both": true,
+        "gateway: END from the iPhone completed": true
+      },
+      "call_statuses": [
+        "CONNECTING",
+        "DIALING",
+        "ENDING",
+        "ENDED",
+        "CONNECTING",
+        "DIALING",
+        "ACTIVE",
+        "ACTIVE",
+        "ENDING",
+        "ENDED"
+      ],
+      "fresh_commands": {
+        "CALL_END": 2,
+        "CALL_PLACE": 2
+      },
+      "stale_commands": {},
+      "call_refs": 2,
+      "gateway_lines": 44,
+      "iphone_lines": 26
+    },
+    "C2": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: dial completed (call observed)": true,
+        "gateway: call ACTIVE observed": true,
+        "gateway: call ENDED observed": true,
+        "persons: connected and ended on both": true,
+        "no END command from the iPhone": false
+      },
+      "call_statuses": [
+        "CONNECTING",
+        "DIALING",
+        "ACTIVE",
+        "ACTIVE",
+        "ENDING",
+        "ENDED",
+        "CONNECTING",
+        "DIALING",
+        "ACTIVE",
+        "ACTIVE",
+        "ENDED"
+      ],
+      "fresh_commands": {
+        "CALL_END": 1,
+        "CALL_PLACE": 2
+      },
+      "stale_commands": {},
+      "call_refs": 2,
+      "gateway_lines": 40,
+      "iphone_lines": 22
+    },
+    "C3": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: RINGING_IN observed": true,
+        "gateway: ANSWER completed": true,
+        "gateway: HOLD completed": false,
+        "gateway: UNHOLD completed": false,
+        "gateway: DTMF completed": false,
+        "gateway: END completed": true
+      },
+      "call_statuses": [
+        "RINGING_IN",
+        "ACTIVE",
+        "ENDING",
+        "ENDED"
+      ],
+      "hold": [],
+      "unhold": [],
+      "hold_refusals": [],
+      "unhold_refusals": [],
+      "tone_heard": "no",
+      "fresh_commands": {
+        "CALL_ANSWER": 1,
+        "CALL_END": 1
+      },
+      "stale_commands": {},
+      "call_refs": 1,
+      "gateway_lines": 23,
+      "iphone_lines": 14
+    },
+    "C4": {
+      "status": "PASS",
+      "checks": {
+        "gateway: RINGING_IN observed": true,
+        "gateway: REJECT completed": true,
+        "gateway: call ENDED observed": true,
+        "participant: rejected": true
+      },
+      "call_statuses": [
+        "RINGING_IN",
+        "ACTIVE",
+        "HELD",
+        "ACTIVE",
+        "ENDING",
+        "ENDED",
+        "RINGING_IN",
+        "ENDED"
+      ],
+      "fresh_commands": {
+        "CALL_ANSWER": 1,
+        "CALL_DTMF": 3,
+        "CALL_END": 1,
+        "CALL_HOLD": 1,
+        "CALL_REJECT": 1,
+        "CALL_UNHOLD": 1
+      },
+      "stale_commands": {},
+      "call_refs": 2,
+      "gateway_lines": 51,
+      "iphone_lines": 29
+    },
+    "C5": {
+      "status": "PASS",
+      "checks": {
+        "gateway: missed call sent": true,
+        "iPhone: missed call received": true
+      },
+      "call_statuses": [
+        "RINGING_IN",
+        "ENDED"
+      ],
+      "fresh_commands": {},
+      "stale_commands": {},
+      "call_refs": 1,
+      "gateway_lines": 9,
+      "iphone_lines": 3
+    },
+    "E1": {
+      "status": "HOST_ONLY",
+      "note": "never dialled on a phone; host tests only"
+    }
+  },
+  "privacy": {
+    "phone_like_lines": {
+      "sim-control-20261206-194102.log": 0,
+      "sim-cmd-android-20261206-194102.log": 0,
+      "lt1-ios-20261206-194102.log": 0
+    },
+    "consenting_line_checked": false,
+    "clean": true
+  },
+  "result": "FAIL"
+}

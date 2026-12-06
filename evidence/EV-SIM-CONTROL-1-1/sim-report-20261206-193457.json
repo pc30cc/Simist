@@ -1,0 +1,79 @@
+{
+  "stamp": "20261206-193457",
+  "cases": {
+    "C0": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: device_status with >= 1 SIM": false,
+        "iPhone: status with >= 1 SIM": true
+      },
+      "sims": [],
+      "gateway_lines": 0,
+      "iphone_lines": 5
+    },
+    "S1": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: one SMS command, fresh, not a replay": false,
+        "gateway: submitted once (SC-TEL)": false,
+        "gateway: SENT_REPORTED sent to the iPhone": false,
+        "iPhone: sent_reported or delivery_reported": false,
+        "participant: exactly one message": true
+      },
+      "op": null,
+      "gateway_states": [],
+      "iphone_phases": [],
+      "delivery_report": "not reported (not a failure)",
+      "gateway_lines": 0,
+      "iphone_lines": 8
+    },
+    "X1": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: answered as a replay": false,
+        "gateway: nothing submitted (SC-TEL)": true,
+        "gateway: duplicate update sent": false,
+        "iPhone: the debug resend was sent": false,
+        "participant: still one message": false
+      },
+      "replays": 0,
+      "gateway_lines": 0,
+      "iphone_lines": 0
+    },
+    "X2": {
+      "status": "NOT_RUN"
+    },
+    "S2": {
+      "status": "NOT_RUN"
+    },
+    "C1": {
+      "status": "NOT_RUN"
+    },
+    "C2": {
+      "status": "NOT_RUN"
+    },
+    "C3": {
+      "status": "NOT_RUN"
+    },
+    "C4": {
+      "status": "NOT_RUN"
+    },
+    "C5": {
+      "status": "NOT_RUN"
+    },
+    "E1": {
+      "status": "HOST_ONLY",
+      "note": "never dialled on a phone; host tests only"
+    }
+  },
+  "privacy": {
+    "phone_like_lines": {
+      "sim-control-20261206-193457.log": 1,
+      "sim-cmd-android-20261206-193457.log": 0,
+      "lt1-ios-20261206-193457.log": 0
+    },
+    "consenting_line_checked": false,
+    "clean": false
+  },
+  "result": "FAIL"
+}
