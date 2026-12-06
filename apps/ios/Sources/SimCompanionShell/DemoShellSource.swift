@@ -15,6 +15,7 @@
 // in-app sample call preview is refused while a live call exists.
 
 import Foundation
+import SimCompanionCommands
 import SimCompanionPhone
 import SimCompanionProtocol
 
@@ -65,9 +66,24 @@ public protocol ShellSource: AnyObject {
     var featureContext: FeatureContext { get }
     /// Performs an action. Callers go through `call(_:sim:)` for calls, so an emergency number never gets here.
     func perform(_ action: ShellAction) -> ShellActionOutcome
+    /// The last refusal or failure of an action started on the shell's screens (live: `PhoneCenter.lastIssue`); never
+    /// any for the sample phone, which does nothing.
+    var lastIssue: CommandIssue? { get }
+    /// A message's delivery status: from this iPhone's operation for it (live), else from the Android phone's box
+    /// (`DeliveryStatus.of`): an own message without its operation is never shown as sent.
+    func deliveryStatus(_ item: ThreadItem) -> DeliveryStatus
+    /// The last row of the conversation list ("Load older messages" and its states); nil without one (the sample
+    /// phone, or no live list to page: not linked, or messages not shared).
+    var olderFooter: OlderFooter? { get }
 }
 
 extension ShellSource {
+    public var lastIssue: CommandIssue? { nil }
+
+    public func deliveryStatus(_ item: ThreadItem) -> DeliveryStatus { DeliveryStatus.of(item, operation: nil) }
+
+    public var olderFooter: OlderFooter? { nil }
+
     /// The Android phone card.
     public var card: GatewayCard { GatewayCard.of(deviceStatus) }
 
