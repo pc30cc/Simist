@@ -22,6 +22,9 @@ include(":core")
 // Kotlin binding of the Rust secure-session spike (ADR-0005 candidate A, PROPOSED). Its tests build
 // the host library with cargo first; nothing else depends on it yet.
 include(":securesession")
+// Customer account client (ADR-0013, PROPOSED; D24 item 9): the only module that may use the network. Pure Kotlin/JVM,
+// depends on no telephony, SMS, contacts, link, pairing or secure-session code (scripts/check-network-isolation.sh).
+include(":account")
 
 // The Android application needs an Android SDK. It is included only when one is
 // configured, and scripts/build-android.sh FAILS (exit 3) instead of silently skipping

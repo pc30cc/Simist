@@ -1,0 +1,185 @@
+package com.example.simcompanion.account
+
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+
+/** Bounded timeouts and retries, no redirects, bounded answers (ADR-0013 "Transport", "Requests"). */
+class TransportAndRetryTest {
+    private val server = FakeAccountServer()
+    private val short = UrlConnectionTransport.Timeouts(connectMillis = 1_000, readMillis = 300, hardDeadlineMillis = 2_000)
+
+    @AfterEach
+    fun stop() = server.close()
+
+    @Test
+    fun `a POST is not repeated after a timeout, because it may have reached the server`() {
+        server.addAccount(EMAIL, PASSWORD)
+        server.delayMillis["/v1/customer/login"] = 1_500
+        val h = Harness(server.origin, timeouts = short)
+        assertEquals(AccountError.Network(TransportException.Kind.TIMEOUT, sent = true), h.session.signIn(EMAIL, PASSWORD).err())
+        assertEquals(1, server.count("POST", "/v1/customer/login"))
+        assertTrue(h.sleeper.sleeps.isEmpty())
+    }
+
+    @Test
+    fun `a GET is repeated after a timeout, at most three attempts with bounded backoff`() {
+        server.delayMillis["/v1/public/legal"] = 1_500
+        val h = Harness(server.origin, timeouts = short)
+        val started = System.nanoTime()
+        assertEquals(AccountError.Network(TransportException.Kind.TIMEOUT, sent = true), h.client.legal().err())
+        assertEquals(3, server.count("GET", "/v1/public/legal"))
+        assertEquals(listOf(500L, 1_500L), h.sleeper.sleeps.toList())
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 3 * 2_000 + 1_000, "each attempt ends by its deadline")
+    }
+
+    @Test
+    fun `a GET answered 503 is repeated and can then succeed`() {
+        server.forceNext("/v1/public/legal", 503, 502)
+        val h = Harness(server.origin)
+        assertEquals("2026-12-01", h.client.legal().ok().termsVersion)
+        assertEquals(3, server.count("GET", "/v1/public/legal"))
+    }
+
+    @Test
+    fun `no attempt starts after the retry budget`() {
+        server.forceNext("/v1/public/legal", 503, 503, 503)
+        val clock = FakeClock()
+        val h = Harness(server.origin, clock = clock, sleeper = RecordingSleeper(clock), retry = RetryPolicy(3, listOf(6_000), 5_000))
+        assertEquals(AccountError.Server(503), h.client.legal().err())
+        assertEquals(2, server.count("GET", "/v1/public/legal"), "the backoff used up the budget: no third attempt")
+    }
+
+    @Test
+    fun `a request that never reached a server is repeated a bounded number of times, then reported`() {
+        val closedPort = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        val attempts = AtomicInteger()
+        val endpoint = ServiceEndpoint.developmentOverride("http://127.0.0.1:$closedPort")!!
+        val real = UrlConnectionTransport(endpoint, Harness.USER_AGENT, short)
+        val sleeper = RecordingSleeper()
+        val api = AccountApi({ attempts.incrementAndGet(); real.execute(it) }, RetryPolicy(), FakeClock(), sleeper)
+        val r = api.login(EMAIL, PASSWORD, "6f1c3c2e-6b4b-4c41-9b0e-3b8d2f0f4a11")
+        assertEquals(AccountError.Network(TransportException.Kind.NETWORK, sent = false), r.err())
+        assertEquals(3, attempts.get(), "safe to repeat (nothing was sent), but never more than three attempts")
+        assertEquals(listOf(500L, 1_500L), sleeper.sleeps.toList())
+    }
+
+    @Test
+    fun `a server that sends one byte at a time is cut off by the hard deadline`() {
+        server.dripMillisPerByte["/v1/public/legal"] = 200
+        val t = UrlConnectionTransport.Timeouts(connectMillis = 1_000, readMillis = 1_000, hardDeadlineMillis = 1_200)
+        val h = Harness(server.origin, timeouts = t, retry = RetryPolicy(maxAttempts = 1))
+        val started = System.nanoTime()
+        assertEquals(AccountError.Network(TransportException.Kind.TIMEOUT, sent = true), h.client.legal().err())
+        val ms = (System.nanoTime() - started) / 1_000_000
+        assertTrue(ms < 3_000, "ended after $ms ms, not after the whole slow body")
+    }
+
+    @Test
+    fun `a 429 is not repeated and carries Retry-After`() {
+        server.addAccount(EMAIL, PASSWORD)
+        server.rateLimited["/v1/customer/login"] = 60
+        val h = Harness(server.origin)
+        assertEquals(AccountError.RateLimited(60), h.session.signIn(EMAIL, PASSWORD).err())
+        assertEquals(1, server.count("POST", "/v1/customer/login"))
+    }
+
+    @Test
+    fun `a redirect is not followed and nothing reaches its target`() {
+        val elsewhere = FakeAccountServer()
+        try {
+            server.redirectTo["/v1/public/legal"] = elsewhere.origin
+            server.redirectTo["/v1/customer/login"] = elsewhere.origin
+            server.addAccount(EMAIL, PASSWORD)
+            val h = Harness(server.origin)
+            assertEquals(AccountError.Server(302), h.client.legal().err())
+            assertEquals(AccountError.Server(302), h.session.signIn(EMAIL, PASSWORD).err())
+            assertEquals(0, elsewhere.count("GET", "/v1/public/legal"))
+            assertEquals(0, elsewhere.count("POST", "/v1/customer/login"), "the password never goes to the redirect target")
+        } finally {
+            elsewhere.close()
+        }
+    }
+
+    @Test
+    fun `a captive portal page is an unexpected answer, not a success`() {
+        server.htmlAnswer["/v1/public/legal"] = true
+        assertEquals(AccountError.Server(200), Harness(server.origin).client.legal().err())
+    }
+
+    @Test
+    fun `an oversized answer is refused and not repeated`() {
+        server.hugeAnswer["/v1/public/legal"] = true
+        assertEquals(
+            AccountError.Network(TransportException.Kind.RESPONSE_TOO_LARGE, sent = true),
+            Harness(server.origin).client.legal().err(),
+        )
+        assertEquals(1, server.count("GET", "/v1/public/legal"))
+    }
+
+    @Test
+    fun `a TLS failure is reported and never repeated`() {
+        val accepted = AtomicInteger()
+        val plain = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
+        val acceptor = thread(isDaemon = true) {
+            try {
+                while (true) {
+                    plain.accept().use { s ->
+                        accepted.incrementAndGet()
+                        s.getOutputStream().write("HTTP/1.1 400 Bad Request\r\n\r\n".toByteArray())
+                    }
+                }
+            } catch (e: Exception) {
+                // closed
+            }
+        }
+        try {
+            val endpoint = ServiceEndpoint.release("https://127.0.0.1:${plain.localPort}")!!
+            val api = AccountApi(UrlConnectionTransport(endpoint, Harness.USER_AGENT, short), RetryPolicy(), FakeClock(), RecordingSleeper())
+            assertEquals(AccountError.Network(TransportException.Kind.TLS, sent = false), api.legal().err())
+            assertEquals(1, accepted.get())
+        } finally {
+            plain.close()
+            acceptor.join(1_000)
+        }
+    }
+
+    @Test
+    fun `requests carry the fixed user agent and ask for their own connection`() {
+        Harness(server.origin).client.legal().ok()
+        assertEquals(listOf(Harness.USER_AGENT), server.userAgents.toList())
+        assertFalse(server.userAgents.single().contains("Dalvik"))
+        assertEquals("close", server.connectionHeaders.single().lowercase())
+    }
+
+    @Test
+    fun `error codes map to what the screens can say`() {
+        val h = Harness(server.origin)
+        assertEquals(AccountError.Invalid("password"), h.api.signup(EMAIL, "short", "en", server.legal).err())
+        assertEquals(
+            AccountError.Invalid("accept_terms_version"),
+            h.api.signup(EMAIL, PASSWORD, "en", LegalVersions("old", "old", null)).err(),
+        )
+        assertEquals(AccountError.LinkInvalid, h.api.verify("x".repeat(43)).err())
+        server.forceNext("/v1/customer/login", 500)
+        assertEquals(AccountError.Server(500), h.session.signIn(EMAIL, PASSWORD).err())
+        assertEquals(1, server.count("POST", "/v1/customer/login"), "a POST answered 500 is not repeated")
+        server.forceNext("/v1/public/legal", 418)
+        assertEquals(AccountError.Refused(418, "forced"), h.client.legal().err())
+    }
+
+    @Test
+    fun `the transport refuses paths outside the account API`() {
+        val t = UrlConnectionTransport(ServiceEndpoint.developmentOverride(server.origin)!!, Harness.USER_AGENT)
+        for (p in listOf("/admin", "/v1/../admin", "//evil.example/v1/x")) {
+            val e = runCatching { t.execute(HttpRequest(HttpMethod.GET, p)) }.exceptionOrNull()
+            assertTrue(e is IllegalArgumentException, "refused: $p")
+        }
+    }
+}
