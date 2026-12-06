@@ -895,6 +895,12 @@ MUTATIONS=(
   "US3|apps/ios/Sources/SimCompanionShell/ShellFeature.swift|if self == .callAudioOnIPhone { return .notYet }|if self == .callAudioOnIPhone { return .inTesting }|swift_suite"
   "US4|apps/ios/Sources/SimCompanionShell/CompanionStatus.swift|cannotReachAfterMs: Int64 = 60_000|cannotReachAfterMs: Int64 = 600_000|swift_suite"
   "US5|apps/ios/Sources/SimCompanionShell/EmergencyNumbers.swift|isEmergency(typed) ? .system : .gateway|isEmergency(typed) ? .gateway : .gateway|swift_suite"
+  # D17 UI shell lists and sample phone (D21, step U3; pure Swift, host-tested). The made-up phone must keep every
+  # number in the fictional 555-0100..0199 range, keep everything it shows flagged as sample (no real command path),
+  # and the Calls list's Missed filter must keep only missed and declined calls.
+  "US6|apps/ios/Sources/SimCompanionShell/DemoDataset.swift|(100...199).contains(line)|(100...999).contains(line)|swift_suite"
+  "US7|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|public let isSample = true|public let isSample = false|swift_suite"
+  "US8|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|if filter == .missed { shown = shown.filter { CallKind.of(\$0.type).isMissed } }||swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
