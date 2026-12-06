@@ -966,6 +966,28 @@ MUTATIONS=(
   # only after 24 hours instead of from the next calendar day.
   "SP70|apps/ios/Sources/SimCompanionProtocol/UnansweredHint.swift|!calendar.isDate(since, inSameDayAs: now)|false|swift_suite"
   "SP71|apps/ios/Sources/SimCompanionProtocol/UnansweredHint.swift|!calendar.isDate(since, inSameDayAs: now)|now.timeIntervalSince(since) >= 86_400|swift_suite"
+  # The authenticated Revoke on Unpair (ADR-0007 decision 10 amendment, PROPOSED; held on ws-r/refusal-owner until the
+  # owner accepts it; LINK.md 5.1 "Revoke on Unpair", PAIRING.md section 8): Unpair while PAIRED no longer tells the
+  # peer first ...
+  "K54|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingFlow.kt|listOf(PairingAction.SEND_REVOKE, PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION)|listOf(PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION)|kotlin_suite"
+  "S59|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|[.sendRevoke, .forgetPeer, .closeSession]|[.forgetPeer, .closeSession]|swift_suite"
+  # ... the peer's Revoke also deletes this phone's own trust record ...
+  "K55|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingFlow.kt|PairingAction.CLOSE_SESSION) // peer's Revoke|PairingAction.CLOSE_SESSION, PairingAction.CLEAR_TRUST) // peer's Revoke|kotlin_suite"
+  "S60|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|[.forgetPeer, .closeSession]) // peer's Revoke|[.forgetPeer, .closeSession, .clearTrust]) // peer's Revoke|swift_suite"
+  # ... or is accepted outside PAIRED ...
+  "K56|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingFlow.kt|            PairingState.PAIRED -> PairingState.REVOKED to listOf(PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION) // peer's Revoke|            PairingState.PAIRED, PairingState.REPAIR_REQUIRED -> PairingState.REVOKED to listOf(PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION) // peer's Revoke|kotlin_suite"
+  "S61|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|case (.peerRevoked, .paired):|case (.peerRevoked, .paired), (.peerRevoked, .repairRequired):|swift_suite"
+  # ... the driver sends it on a session without authentication ...
+  "KP53|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|session?.authenticated != true) {|false) {|kotlin_suite"
+  "SP65|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard readyNow, self.session?.authenticated == true else {|guard readyNow else {|swift_suite"
+  # ... reports a Revoke received without authentication to the app ...
+  "KP54|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"Revoke ignored: no authenticated session\")|listener.onPeerRevoked()|kotlin_suite"
+  "SP66|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|diag(\"Revoke ignored: no authenticated session\")|listener?.linkPeerRevoked()|swift_suite"
+  # ... or reports one received before READY instead of failing the session.
+  "KP55|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|else -> protocolFailure(\"\${e.bodyCase} before READY\")|else -> if (e.bodyCase == Envelope.BodyCase.REVOKE) listener.onPeerRevoked() else protocolFailure(\"\${e.bodyCase} before READY\")|kotlin_suite"
+  "SP67|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|protocolFailure(\"\\(bodyName(e)) before READY\")|if case .revoke = body { listener?.linkPeerRevoked() } else { protocolFailure(\"\\(bodyName(e)) before READY\") }|swift_suite"
+  # The iPhone acts on a reported Revoke on a session that is not its stored pairing's own.
+  "SP68|apps/ios/Sources/SimCompanionProtocol/PeerRevokeGate.swift|authenticated && pairingState == .paired && storedPairingSession|authenticated && pairingState == .paired|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
