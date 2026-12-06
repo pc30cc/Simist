@@ -122,7 +122,7 @@ jobs:
       - name: LAB-001 lab module tests and build (labhelper tests, lab glue tests, lab debug APK)
         run: |
           cd apps/android
-          ./gradlew --max-workers=2 :labhelper:test :app:testLabDebugUnitTest --tests 'com.example.simcompanion.gateway.lab.*' :app:assembleLabDebug
+          ./gradlew --max-workers=2 :labhelper:test :app:testLabDebugUnitTest --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' :app:assembleLabDebug
       - name: LAB-001 isolation check (no lab/helper/hidden-API symbols in the development variants)
         run: scripts/check-lab-isolation.sh
       - name: Keep test and lint reports (7 days)

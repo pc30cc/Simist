@@ -1,0 +1,132 @@
+package com.example.simcompanion.gateway.lab
+
+import com.example.simcompanion.lab.helper.Frames
+import com.example.simcompanion.lab.helper.HelperAuth
+import com.example.simcompanion.lab.helper.StartReport
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.SecureRandom
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/**
+ * The lab bridge against a fake helper on a loopback socket of this host (audio r2 U2): the helper's side of the
+ * challenge (HelperAuth), HELLO, and START answered by the real StartReport. BRIDGING only on `started: true`; a START
+ * answered `started: false` and a helper that goes away while bridging both reach onFailed. Synthetic frames only; no
+ * phone, no call, no audio. Robolectric for android.util.Log and org.json.
+ */
+@RunWith(RobolectricTestRunner::class)
+class HelperBridgeTest {
+    private val token = "00112233445566778899aabbccddeeff"
+    private val server = ServerSocket().apply { bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0)) }
+    private val commands = LinkedBlockingQueue<Int>()
+    @Volatile private var helperOut: DataOutputStream? = null
+    @Volatile private var helperSocket: Socket? = null
+
+    /** The fake helper: authenticates, says HELLO, then records every frame type the bridge sends. */
+    private val helper = Thread {
+        runCatching {
+            val s = server.accept()
+            helperSocket = s
+            val input = DataInputStream(s.getInputStream().buffered())
+            val o = DataOutputStream(s.getOutputStream().buffered())
+            val proof = HelperAuth.helperVerify(input, o, token, ByteArray(16).also { SecureRandom().nextBytes(it) })!!
+            HelperAuth.writeProof(o, proof)
+            helperOut = o
+            Frames.write(o, Frames.HELLO, JSONObject().put("version", 1).toString().toByteArray())
+            while (true) {
+                val (type, _) = Frames.read(input) ?: break
+                commands.put(type)
+            }
+        }
+    }.apply { isDaemon = true; start() }
+
+    @After
+    fun tearDown() {
+        runCatching { helperSocket?.close() }
+        runCatching { server.close() }
+    }
+
+    private fun answer(o: JSONObject) = synchronized(this) { Frames.write(helperOut!!, Frames.INFO, o.toString().toByteArray()) }
+
+    private fun waitFor(what: String, cond: () -> Boolean) {
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!cond()) {
+            assertTrue("timed out waiting for $what", System.nanoTime() < end)
+            Thread.sleep(5)
+        }
+    }
+
+    private fun connected(): Pair<HelperBridge, MutableList<String>> {
+        val b = HelperBridge(server.localPort, token)
+        val failures = CopyOnWriteArrayList<String>()
+        b.onFailed = { failures += it }
+        assertTrue(b.connect())
+        waitFor("CONNECTED") { b.state == LabCallAudioPort.State.CONNECTED }
+        return b to failures
+    }
+
+    @Test
+    fun aStartAnsweredWithoutCaptureFailsAndNeverBridges() {
+        val (b, failures) = connected()
+        b.start()
+        assertEquals(Frames.START, commands.poll(5, TimeUnit.SECONDS))
+        answer(StartReport.build(16000, "intercept", IllegalStateException(), "intercept", null, true))
+        waitFor("onFailed") { failures.isNotEmpty() }
+        assertEquals(listOf(HelperBridge.REASON_NO_CAPTURE), failures.toList())
+        assertEquals(LabCallAudioPort.State.CONNECTED, b.state)
+        // An answer nobody waits for (no START pending) fails nothing.
+        answer(StartReport.build(16000, "intercept", IllegalStateException(), "intercept", null, true))
+        answer(JSONObject().put("probe", JSONObject().put("sdk", 1)))
+        Thread.sleep(100)
+        assertEquals(1, failures.size)
+        b.close()
+        assertEquals("closing a bridge that never bridged fails nothing", 1, failures.size)
+    }
+
+    @Test
+    fun aStartWithCaptureBridgesAndTheHelperGoingAwayFailsOnce() {
+        val (b, failures) = connected()
+        b.start()
+        assertEquals(Frames.START, commands.poll(5, TimeUnit.SECONDS))
+        answer(StartReport.build(16000, "intercept", null, "intercept", UnsupportedOperationException(), null))
+        waitFor("BRIDGING") { b.state == LabCallAudioPort.State.BRIDGING }
+        assertTrue(failures.isEmpty())
+        helperSocket!!.close() // the helper process ended (killed, USB gone)
+        waitFor("onFailed") { failures.isNotEmpty() }
+        assertEquals(listOf(HelperBridge.REASON_CONNECTION_ENDED), failures.toList())
+        assertEquals(LabCallAudioPort.State.DISCONNECTED, b.state)
+        b.close()
+        Thread.sleep(50)
+        assertEquals("once", 1, failures.size)
+    }
+
+    @Test
+    fun aBridgeStoppedBeforeItsHelperGoesAwayFailsNothing() {
+        val (b, failures) = connected()
+        b.start()
+        assertEquals(Frames.START, commands.poll(5, TimeUnit.SECONDS))
+        answer(StartReport.build(16000, "intercept", null, "intercept", null, true))
+        waitFor("BRIDGING") { b.state == LabCallAudioPort.State.BRIDGING }
+        b.stop()
+        assertEquals(Frames.STOP, commands.poll(5, TimeUnit.SECONDS))
+        assertEquals(LabCallAudioPort.State.CONNECTED, b.state)
+        helperSocket!!.close()
+        waitFor("DISCONNECTED") { b.state == LabCallAudioPort.State.DISCONNECTED }
+        Thread.sleep(50)
+        assertFalse(failures.isNotEmpty())
+    }
+}

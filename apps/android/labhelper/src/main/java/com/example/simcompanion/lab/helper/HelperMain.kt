@@ -135,14 +135,14 @@ object HelperMain {
             rate = cfg.optInt("rate", 16000)
             val capMethod = cfg.optString("capture", CallAudio.captureMethods.firstOrNull() ?: "voice_downlink")
             val injMethod = cfg.optString("inject", CallAudio.injectMethods.firstOrNull() ?: "telephony_tx")
-            val errors = org.json.JSONArray()
-            val cap = runCatching { CallAudio.openCapture(capMethod, rate) }.onFailure { errors.put("capture:$capMethod ${CallAudio.describe(it)}") }.getOrNull()
-            val inj = runCatching { CallAudio.openInject(injMethod, rate) }.onFailure { errors.put("inject:$injMethod ${CallAudio.describe(it)}") }.getOrNull()
+            val capRes = runCatching { CallAudio.openCapture(capMethod, rate) }
+            val injRes = runCatching { CallAudio.openInject(injMethod, rate) }
+            val cap = capRes.getOrNull()
+            val inj = injRes.getOrNull()
             capture = cap; inject = inj; running = true
-            info(JSONObject().put("started", true).put("capture", cap?.name ?: JSONObject.NULL)
-                .put("inject", inj?.name ?: JSONObject.NULL).put("routed", inj?.routedTo() ?: JSONObject.NULL)
-                .put("routedToCall", inj?.let { CallAudio.routedToCall(it.routedType()) } ?: JSONObject.NULL)
-                .put("rate", rate).put("errors", errors))
+            // Honest answer (audio r2 U2): `started` only when capture opened; each direction's state and error class.
+            info(StartReport.build(rate, capMethod, capRes.exceptionOrNull(), injMethod, injRes.exceptionOrNull(),
+                inj?.let { CallAudio.routedToCall(it.routedType()) }))
             cap?.let { c ->
                 Thread({
                     val frame = ShortArray(rate / 50)
