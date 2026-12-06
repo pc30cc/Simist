@@ -380,13 +380,15 @@ during the gateway's back-off. Each cut counted as a failed connection on the iP
 which iOS refused (`invalidParameters`, code not logged).
 
 - **Decision 5(a) amended (bounded exchange limits).** `link.timeouts_ms.negotiate` is 15 s (was 5 s, now equal to
-  `authenticate`), and the GATT setup after link up has its own limit `gatt_setup` (20 s), on both platforms; `connect`
-  (10 s) now only bounds a reconnect attempt's scan window. The gateway's subscribe guard (from the central's
-  connection) is the same `gatt_setup`, so the gateway never drops a central the iPhone still gives time to
-  subscribe. All limits stay bounded and late ones are not extended (owner rule: authentication and exchanges keep
-  bounded timeouts). Costs: a replayed KK message 1 (the gateway answers it, then waits for a Hello that never comes)
-  holds the gateway's responder for 15 s instead of 5 s; a stray central that connects and never subscribes holds the
-  gateway, which serves one central at a time, for up to 20 s instead of 10 s. LINK.md 5.1 "Exchange limits".
+  `authenticate`), and the GATT setup after link up has its own limit `gatt_setup` (20 s), on both platforms;
+  `connect` (10 s) now only bounds a reconnect attempt's scan window. The gateway's subscribe guard is the same
+  `gatt_setup`, but it runs from the gateway's own `STATE_CONNECTED`, which comes before the iPhone's `didConnect`
+  (about 9.8 s and 6 s before in B9 #1), so the gateway can still drop a central that the iPhone would have waited for
+  (review of this change: an earlier text said it never would). All limits stay bounded and late ones are not extended
+  (owner rule: authentication and exchanges keep bounded timeouts). Costs: a replayed KK message 1 (the gateway
+  answers it, then waits for a Hello that never comes) holds the gateway's responder for 15 s instead of 5 s; a stray
+  central that connects and never subscribes holds the gateway, which serves one central at a time, for up to 20 s
+  instead of 10 s. LINK.md 5.1 "Exchange limits".
 - **Gateway link up at the central's connection (amends the 2026-12-05 "Gateway" item).** The gateway reports link up
   when a central connects, before it subscribes, once per connection (`GatewayLinkSession.onCentralConnected`; at the
   subscription only if the connection was not seen). While DISCOVERING nothing changes (PeerFound still comes with the
@@ -439,6 +441,7 @@ which iOS refused (`invalidParameters`, code not logged).
   `boundedTimersThatFireLateSayHowLateOncePerFiring`, `theReportingKeyringTimesEachHandshakesStepsOnALineOfItsOwn`;
   `:app` `CentralLinkUpTest`, `GatewayLinkSessionTest` (Robolectric: the session's mapping of the central's events to
   the driver) and `GattServerTransportAdapterPowerTest.aCentralThatDoesNotSubscribeIsDroppedAfterTheGattSetupLimit`;
-  Swift `TransportDiagnosticsTests`; the constants parity tests. Mutation entries KP1, KP13, KP39–KP52, KB21–KB25,
-  KB47–KB51, SP15, SP50–SP72 (each shown to fail its suite in a throwaway copy; the full smoke was not run). Not
-  covered by a test: LinkTestController's forwarding of the transport's events to the session.
+  Swift `TransportDiagnosticsTests`; the constants parity tests; the run report's self-test. Mutation entries KP1,
+  KP13, KP39–KP52, KB21–KB25, KB47–KB51, SP15, SP50–SP72, PB60–PB61 (each shown to fail its suite in a throwaway copy;
+  the full smoke was not run). Not covered by a test: LinkTestController's forwarding of the transport's events to the
+  session.

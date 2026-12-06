@@ -251,7 +251,9 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   not finish still fails within them (owner rule). Costs: a replayed KK message 1 (the gateway answers it, then waits
   for a Hello that never comes) holds the gateway's responder for 15 s instead of 5 s; a stray central that connects
   and never subscribes holds the gateway, which serves one central at a time, for up to 20 s instead of 10 s
-  ("Transport guards" below). No device run has used these limits yet.
+  ("Transport guards" below). No device run has used these limits yet. Tests: `gattSetupAfterLinkUpStillTimesOut`
+  (both languages), the constants parity tests, and
+  `GattServerTransportAdapterPowerTest.aCentralThatDoesNotSubscribeIsDroppedAfterTheGattSetupLimit` (gateway app).
 - **Pending work** (the central; PROPOSED, host-tested only; ADR-0009 amendment 2026-12-05; EV-B04-BG-1 B9,
   TEST_RESULTS #173 F5). A suspended iPhone app runs only when a Bluetooth event wakes it, and its timers may fire
   late or not at all (iOS's clock does not advance in sleep). After an iPhone restart its background scan found the
@@ -527,6 +529,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     cancelled, as any failed one; a disconnect is not (no second late didDisconnect). After an iPhone restart in B9 #1
     of EV-B04-BG-3 the restored connects failed and each counted, so the next connects went out paced, with start
     delays that iOS refused (`invalidParameters`). Any other connect, and a link that was up, fails as before.
+    Test (Swift only; the rule and the driver with a port that carries it out):
+    `aRestoredPendingConnectThatEndsBeforeLinkUpIsNotAFailedConnection`.
   - *Logs.* New lines only: `link up: service discovery and subscribing within N ms`, `reconnect attempt n: peer
     found during the back-off, the attempt starts now` (or `link up during …`), `reconnect attempt n: peer found
     during the back-off after k failed connection(s): connecting, the connect starts when the back-off ends, in N
@@ -560,7 +564,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     with the READY's peripheral in memory, and no identifier is ever logged. A DEBUG build launched with
     `-sc_start_delay_probe front|background` runs no link session and logs only its probe's `PROBE start delay …`
     lines (ADR-0009, amendment of 2026-12-06, option D). `BLE CONNECTING`, `on timeout`, `READY … authenticated
-    session=N after N ms` and `timer ran N ms late` keep their formats.
+    session=N after N ms` and `timer ran N ms late` keep their formats. Tests of the EV-B04-BG-3 lines (both
+    languages, same names): `boundedTimersThatFireLateSayHowLateOncePerFiring`,
+    `theReportingKeyringTimesEachHandshakesStepsOnALineOfItsOwn`; Swift `TransportDiagnosticsTests` (send waits, the
+    restart summary, the start-delay probe's plan and lines).
   - *Risk (open).* Why the B9 connect did not complete is unconfirmed; the refresh bounds how long one pending
     connect is relied on, it does not explain it. As said above, these rules change B9's outcome only through (i),
     (ii) or (iii). UNKNOWN until run on the phones: whether a pending or re-issued connect completes for a suspended
@@ -614,7 +621,7 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   `aConnectThatFailsInAnAttemptPacesTheNextOne`, `anAttemptStartedByItsTimerHasNoDeadlineOnceThePeerIsFound`,
   `aStuckPendingConnectIsRefreshedNotFailed`, `aLinkUpOutsideAPendingConnectStartsTheGattLimit`,
   `aConnectFailureOutsideAnAttemptLooksAgain`, `aConnectThePortStartedItselfRunsANewHandshake`,
-  `aFrozenClockStillReconnectsOnAScanResult`, `aPeripheralReportsLinkUpTogetherWithPeerFound`,
+  `aFrozenClockStillReconnectsOnAScanResult`, `aPeripheralReportsLinkUpAtTheCentralsConnection`,
   `aFrozenClockAfterAFailedConnectStillReconnects`, `aPacedConnectIsReissuedAtOnceWhenTheAppComesToTheFront`,
   `anOverdueRefreshLetsAQueuedLinkUpGoFirst`, `aScanReportThatWakesTheAppStartsAConnectTheRefreshKeeps`,
   `aConnectIssuedLateInTheWindowGetsAWholeWindow`, `aRefreshTimerAtMostFiveSecondsLateLetsAQueuedLinkUpGoFirst`;
@@ -722,12 +729,15 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   memory (docs/security/RA-001-snow-key-state.md). Tests: `LinkDriverTest` / `LinkDriverTests`,
   `anIdleSessionIsRenewedAfterItsMaximumAgeWithANewHandshake`, `renewalWaitsWhileTheLinkIsInUse`,
   `withoutARenewalPolicyASessionIsNeverRenewed`.
-- **Transport guards for the same case.** The gateway's GATT server disconnects a central that does
-  not enable notifications within `gatt_setup` (20 s; a literal 10 s until EV-B04-BG-3 F12) of connecting (a restarted
-  gateway app inherits the old LE link). The guard and the iPhone's GATT setup limit are the same constant, so the
-  gateway never drops a central the iPhone still gives time to subscribe. Cost: a stray central (one that connects
-  and never subscribes) holds the gateway, which serves one central at a time, for up to 20 s instead of 10 s. The iPhone's central fails the connection when notifications are switched off while ready
-  or when the gateway service is invalidated (`didModifyServices`).
+- **Transport guards for the same case.** The gateway's GATT server disconnects a central that does not enable
+  notifications within `gatt_setup` (20 s; a literal 10 s until EV-B04-BG-3 F12) of connecting (a restarted gateway
+  app inherits the old LE link). The guard and the iPhone's GATT setup limit are the same constant, but they do not
+  start together: the guard (and, in RECONNECTING, the gateway driver's attempt limit) runs from the gateway's own
+  `STATE_CONNECTED`, the iPhone's limit from its later `didConnect` (about 9.8 s and 6 s later in B9 #1 of
+  EV-B04-BG-3, two clocks), so the gateway can still drop a central that the iPhone would have waited for; 20 s only
+  leaves more room than 10 s did. Cost: a stray central (one that connects and never subscribes) holds the gateway,
+  which serves one central at a time, for up to 20 s instead of 10 s. The iPhone's central fails the connection when
+  notifications are switched off while ready or when the gateway service is invalidated (`didModifyServices`).
 
 ### 5.2 Noise authenticator (B02 spike; ADR-0005 candidate A, PROPOSED)
 
