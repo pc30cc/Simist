@@ -94,7 +94,7 @@ class GatewayLinkSession(
         override fun closeConnection() {
             current?.detach()
             current = null
-            server.disconnectCentral()
+            server.disconnectCentral() // the drop of a refused central too (LINK.md section 6): cancel, service change
         }
         override fun eraseTrust() = events.onLine("revoke: no pairing material is stored by this development session")
     }
@@ -216,6 +216,13 @@ class GatewayLinkSession(
      */
     fun endSession() = driver.closeSession()
 
+    /**
+     * End the driver's idle pause now, because the gateway's own UI opened a pairing window (LinkDriver.resumeDiscoveryNow,
+     * LINK.md 5.1 "Idle restart"): called only from LinkTestController.resumeDiscoveryNow, after MainActivity's Pair. No
+     * callback of the transport, the driver or the pairing calls it, so no peer can shorten the pause. Link thread only.
+     */
+    fun resumeDiscoveryNow(why: String) = driver.resumeDiscoveryNow(why)
+
     fun onTransportError() {
         val u = current ?: return
         lost()
@@ -242,7 +249,8 @@ class GatewayLinkSession(
             try {
                 server.send(unit)
             } catch (e: RuntimeException) {
-                // Queue full or oversized unit: the link cannot stay consistent, so it is dropped.
+                // Queue full or oversized unit: the link cannot stay consistent, so it is dropped, at once (the
+                // transport does not wait for queued units once one was lost: GattServerTransport.unitLostOnLink).
                 events.onLine("LK1 send failed: ${e.javaClass.simpleName}")
                 server.disconnectCentral()
             }
