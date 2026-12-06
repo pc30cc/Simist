@@ -304,6 +304,12 @@ MUTATIONS=(
   "SM5|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|if retriesUsed < Self.maxRetries {|if true {|swift_suite"
   # ... or a failed start leaves engineRunning set (never retried).
   "SM6|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|engineRunning = false // the start failed: only a scheduled retry or a condition change starts it again||swift_suite"
+  # Audio r2 U4, iPhone capture and playout: local mute is ignored (the uplink keeps the microphone) ...
+  "SM7|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|public func setUplinkMuted(_ m: Bool) { lock.with { muted = m } }|public func setUplinkMuted(_ m: Bool) {}|swift_suite"
+  # ... the sink node's ring ignores the stride (an interleaved input mixes channels into the uplink) ...
+  "SM8|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|                j += step|                j += 1|swift_suite"
+  # ... or the microphone silence check never fires.
+  "SM9|apps/ios/Sources/SimCompanionMedia/CaptureSilenceCheck.swift|if !silentReported && captured >= Int64(rate) * Int64(Self.silentAfterSeconds) {|if false {|swift_suite"
   # WS-B liveness (LINK.md 5.1, ADR-0009 decision 4): a missed probe deadline is not a failure ...
   "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
   "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"
