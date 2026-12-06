@@ -3,7 +3,8 @@
 // an exhaustive switch, so a new case in the core does not compile until it has a key here.
 // - `CommandIssue` keeps its en/fa table in Swift for the development screens (CommandIssue.swift, unchanged).
 // - `DeliveryStatus.key` names the development table's `messages.status.*`; the shell uses its own `delivery.*` keys.
-// - Pairing: the pair step's failure comes from the pairing state and from whether `lastProblem` is set, never from
+// - Pairing: the pair step's failure comes from the pairing state and from whether `lastProblem` is set after a scan
+//   made in that pair step (`PairStepScans`; a `lastProblem` left from an earlier scan is not this step's), never from
 //   its English text: a problem while paired is "already paired" (scanned again without unpairing), any other problem
 //   is "not accepted" (a code that was rejected).
 
@@ -136,7 +137,8 @@ public enum IssueKeys {
         }
     }
 
-    /// The pair step's failure, if any. `hasProblem` is `CompanionPairing.lastProblem != nil`.
+    /// The pair step's failure, if any. `hasProblem` is `PairStepScans.hasProblem(lastProblemSet:)`: a
+    /// `CompanionPairing.lastProblem` set by a scan made in this pair step, never one left from before.
     public static func pairingProblem(_ state: PairingState, hasProblem: Bool) -> PairingProblem? {
         if hasProblem { return state == .paired ? .alreadyPaired : .notAccepted }
         switch state {
