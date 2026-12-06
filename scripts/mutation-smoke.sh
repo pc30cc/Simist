@@ -798,12 +798,14 @@ MUTATIONS=(
   "PS10|scripts/mac/sim-control-report.py|if own and run_log and own in text:|if own and own in text:|sim_report_suite"
   "PS11|scripts/mac/sim-control-report.py|STAMP_FORM = re.compile(r\"[0-9]{8}-[0-9]{6}\")|STAMP_FORM = re.compile(r\"\d{8}-\d{6}\")|sim_report_suite"
   "PS12|scripts/mac/sim-control-report.py|PHONE_LIKE = re.compile(r\"(?<![0-9a-fA-F=])\+?\d{7,}|PHONE_LIKE = re.compile(r\"(?<![0-9a-fA-F=])\+?\d{8,}|sim_report_suite"
-  # ... the pre-flight passes no stamp, the attempts information stops counting, C3's CONDITIONAL rule widens, or a
-  # check is loosened to always hold (every check is the failing one of some self-test variant) ...
+  # ... the pre-flight passes no stamp, the attempts information stops counting, C3's CONDITIONAL rule widens to any
+  # HOLD/UNHOLD not completed, S2 takes any sms_event, or a check is loosened to always hold (every check is the
+  # failing one of some self-test variant) ...
   "PS6|scripts/mac/sim-control-preflight-report.py|R.privacy([act_path, gw_path, ios_path], stamp)|R.privacy([act_path, gw_path, ios_path], None)|sim_report_suite"
   "PS7|scripts/mac/sim-control-report.py|out[\"call_refs\"] = len({f.get(\"ref\") for f in gw(g, \"CALL\")})|out[\"call_refs\"] = 1|sim_report_suite"
   "PS13|scripts/mac/sim-control-report.py|out[\"stale_commands\"] = dict(sorted(kinds.items()))|out[\"stale_commands\"] = {}|sim_report_suite"
-  "PS8|scripts/mac/sim-control-report.py|(\"gateway: HOLD completed\", \"gateway: UNHOLD completed\")|(\"gateway: HOLD completed\", \"gateway: UNHOLD completed\", \"gateway: DTMF completed\")|sim_report_suite"
+  "PS8|scripts/mac/sim-control-report.py|if \"ACTION_NOT_SUPPORTED\" in refusals(g, kind))|if True)|sim_report_suite"
+  "PS17|scripts/mac/sim-control-report.py|any(e == \"sms_event\" and f.get(\"kind\") == \"received\" for _, _, e, f in i)|any(e == \"sms_event\" for _, _, e, f in i)|sim_report_suite"
   "PS14|scripts/mac/sim-control-report.py|\"gateway: nothing submitted (SC-TEL)\": not gw(g, \"SMS_SUBMIT\", replayed=\"false\"),|\"gateway: nothing submitted (SC-TEL)\": True,|sim_report_suite"
   "PS15|scripts/mac/sim-control-report.py|\"gateway: ANSWER completed\": \"COMPLETED\" in call_ops(g, \"CALL_ANSWER\"),|\"gateway: ANSWER completed\": True,|sim_report_suite"
   "PS16|scripts/mac/sim-control-preflight-report.py|\"iPhone: refused, command_expired\": any(|\"iPhone: refused, command_expired\": True or any(|sim_report_suite"

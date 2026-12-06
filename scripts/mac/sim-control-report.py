@@ -15,7 +15,8 @@ Gateway lines are read as `logcat -v time` writes them: a tag shorter than 8 cha
 (never a check), per command kind in the case window the new operations that were not stale (fresh_commands: COMMAND
 replayed=false fresh=true) and those that were stale (stale_commands: COMMAND replayed=false fresh=false), the SMS
 submitted (sms_submitted) or observed (sms_events), and the distinct calls seen (call_refs), so that a second send, tap
-or dial within one case shows in the JSON. C3 also lists the gateway's refusals of the HOLD/UNHOLD commands
+or dial within one case shows in the JSON. C3 is CONDITIONAL only when HOLD/UNHOLD were refused with
+ACTION_NOT_SUPPORTED (the case table). C3 also lists the gateway's refusals of the HOLD/UNHOLD commands
 (hold_refusals, unhold_refusals: "-" when not refused, ACTION_NOT_SUPPORTED when the call does not offer the action;
 the update's error code is then ERROR_CODE_UNSUPPORTED_CAPABILITY) and S2 the kinds of the iPhone's sms_event lines
 (iphone_sms_event_kinds), as information.
@@ -177,7 +178,7 @@ def case(name, g, i, persons):
         return case_stale(g, i, persons)
     if name == "S2":
         return {"gateway: sms event sent": bool(gw(g, "EVENT")),
-                "iPhone: sms_event received": any(e == "sms_event" for _, _, e, _ in i),
+                "iPhone: sms_event received": any(e == "sms_event" and f.get("kind") == "received" for _, _, e, f in i),
                 "owner: shown on the iPhone": persons.get("iphone_shows") == "yes"}, \
             {"iphone_sms_event_kinds": [f.get("kind") for _, _, e, f in i if e == "sms_event"]}, ()
     if name in ("C1", "C2"):
@@ -200,7 +201,8 @@ def case(name, g, i, persons):
                 "gateway: END completed": "COMPLETED" in call_ops(g, "CALL_END")}, \
             {"call_statuses": st, "hold": hold, "unhold": unhold, "hold_refusals": refusals(g, "CALL_HOLD"),
              "unhold_refusals": refusals(g, "CALL_UNHOLD"), "tone_heard": persons.get("heard_tone")}, \
-            ("gateway: HOLD completed", "gateway: UNHOLD completed")
+            tuple(k for k, kind in (("gateway: HOLD completed", "CALL_HOLD"), ("gateway: UNHOLD completed", "CALL_UNHOLD"))
+                  if "ACTION_NOT_SUPPORTED" in refusals(g, kind))
     if name == "C4":
         return {"gateway: RINGING_IN observed": "RINGING_IN" in st,
                 "gateway: REJECT completed": "COMPLETED" in call_ops(g, "CALL_REJECT"),
@@ -686,11 +688,10 @@ def _self_test_cases():
         c1 = rv["cases"]["C1"]
         assert c1["fresh_commands"] == {"CALL_END": 2, "CALL_PLACE": 2} and c1["call_refs"] == 2, c1
 
-        # C3: the report gives CONDITIONAL (not a failed run) when the only failing checks are HOLD/UNHOLD completed,
-        # and FAIL when anything else is missing. It does not look at why HOLD/UNHOLD did not complete: the case table
-        # (SIM-CONTROL-1.md section 4) allows CONDITIONAL only for a refusal with ACTION_NOT_SUPPORTED, so hold_refusals
-        # and unhold_refusals (information) show the gateway's refusals. Only the table's case is fixed here, in the
-        # gateway's real form: COMMAND state=REFUSED refusal=ACTION_NOT_SUPPORTED, no SUBMITTED update, an update
+        # C3: HOLD/UNHOLD refused by the gateway with ACTION_NOT_SUPPORTED (the call does not offer the action) is
+        # CONDITIONAL, not a failed run; HOLD/UNHOLD not completed for any other reason (never sent, FAILED, refused
+        # otherwise), or anything else missing, is a FAIL (the case table, SIM-CONTROL-1.md section 4). The refusal in
+        # the gateway's real form: COMMAND state=REFUSED refusal=ACTION_NOT_SUPPORTED, no SUBMITTED update, an update
         # REFUSED with ERROR_CODE_UNSUPPORTED_CAPABILITY (WireMapping.errorFor), the iPhone at refused/unsupported, and
         # for HOLD no HELD state.
         def refused(E2, op):
@@ -722,6 +723,23 @@ def _self_test_cases():
         assert c3["hold_refusals"] == ["ACTION_NOT_SUPPORTED"] and c3["unhold_refusals"] == ["ACTION_NOT_SUPPORTED"], c3
         assert rv["result"].startswith("PASS"), rv["result"]
         _expect(_run(refused(E, _OP["C3h"])), "C3", "CONDITIONAL", conds[1][1])
+        # Not refused with ACTION_NOT_SUPPORTED: never sent, FAILED, or refused for another reason is a FAIL.
+        never = [e for e in E if not any(x in e[-1] for x in ("CALL_HOLD", "callHold", "CALL_UNHOLD", "callUnhold",
+                                                                "CALL_STATUS_HELD", "status=held"))]
+        rv = _run(never)
+        _expect(rv, "C3", "FAIL", ["gateway: HOLD completed", "gateway: UNHOLD completed"])
+        assert rv["result"] == "FAIL", rv["result"]
+        failed = _swap(E, f"UPDATE op={_OP['C3h'][:8]} kind=OPERATION_KIND_CALL_HOLD state=OPERATION_STATE_COMPLETED "
+                          "rev=320 dup=false error=ERROR_CODE_UNSPECIFIED",
+                       f"UPDATE op={_OP['C3h'][:8]} kind=OPERATION_KIND_CALL_HOLD state=OPERATION_STATE_FAILED "
+                       "rev=384 dup=false error=ERROR_CODE_CARRIER_REJECTED")
+        _expect(_run(failed), "C3", "FAIL", ["gateway: HOLD completed"])
+        other = _swap(refused(E, _OP["C3h"]), "refusal=ACTION_NOT_SUPPORTED", "refusal=CALL_ENDED")
+        _expect(_run(other), "C3", "FAIL", ["gateway: HOLD completed"])
+        # S2 needs an sms_event of kind received on the iPhone (a changed or removed message is not the incoming SMS).
+        for kind in ("changed", "removed"):
+            _expect(_run(_swap(E, "sms_event seq=2 kind=received", f"sms_event seq=2 kind={kind}")), "S2", "FAIL",
+                    ["iPhone: sms_event received"])
         _expect(_run(_without(both, "op=d7cfc0a3", "OPERATION_STATE_COMPLETED")), "C3", "FAIL",
                 ["gateway: HOLD completed", "gateway: UNHOLD completed", "gateway: DTMF completed"])
         _expect(_run(_without(refused(E, _OP["C3h"]), "op=e0dc0ca3", "OPERATION_STATE_COMPLETED")), "C3", "FAIL",
@@ -823,8 +841,8 @@ def _self_test():
     print("self-test: OK (logcat lines with the tag padded and unpadded, nothing looser; idevicesyslog lines with and "
           "without the image name; every case's PASS fixture; a FAIL for each case when a line it needs is missing or a "
           "person says no, with every check the failing one of some variant; S1 sent twice; X2 tapped twice and C1 "
-          "dialled twice (PASS, attempts in the information); C3 CONDITIONAL when HOLD/UNHOLD are refused with "
-          "ACTION_NOT_SUPPORTED (the gateway's real form), the refusals shown; NOT_RUN; the privacy scan: the run's own "
+          "dialled twice (PASS, attempts in the information); C3 CONDITIONAL only when HOLD/UNHOLD are refused with "
+          "ACTION_NOT_SUPPORTED (the gateway's real form), FAIL when never sent or failed; S2 only kind=received; NOT_RUN; the privacy scan: the run's own "
           "stamp in the begins line not counted, any other 7+ digit run on that line counted, the stamp elsewhere and "
           "phone-like runs counted, the SC_TEST_LINE digits found in the unmodified line; synthetic lines only)")
 
