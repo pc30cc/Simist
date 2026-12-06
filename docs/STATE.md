@@ -299,7 +299,8 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      SC1-F9) does not settle it; the owner's optional restore of the phone's own default phone app; fixes for SC1-F5 (a repeat-tap
      guard), SC1-F7 (CallKit refused on this iPhone), SC1-F10 (seal before the size check) and SC1-F11 (the procedure's
      rule for a deliberate second attempt), host-tested first; merging claude/sim-line-hash (SC1-F8). SIM-CONTROL-0,
-     the no-SIM pre-flight (TR #168–#169), was not run. Call audio: each leg with its proof and blockers in
+     the no-SIM pre-flight (TR #168–#169), was not run and is no longer needed (SIM-CONTROL-1 ran the same path with
+     the SIM; with the SIM in, its guard stops it). Call audio: each leg with its proof and blockers in
      `docs/lab/CALL-AUDIO-1-…` (the technical path is unproven in both directions; the SIM, one blocker of four, is in
      place since 2026-12-06).
 ## Resume
