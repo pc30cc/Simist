@@ -20,6 +20,7 @@ import android.bluetooth.le.BluetoothLeAdvertiser
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
 import com.example.simcompanion.gateway.link.GattServerTransport.AdapterStep
@@ -27,6 +28,10 @@ import com.example.simcompanion.gateway.link.GattServerTransport.Companion.DRAIN
 import com.example.simcompanion.protocol.LinkFraming
 import com.example.simcompanion.protocol.LinkIndication
 import com.example.simcompanion.protocol.LinkState
+import com.example.simcompanion.protocol.NoiseHandshakeEngine
+import com.example.simcompanion.protocol.NoiseKeyring
+import com.example.simcompanion.protocol.NoiseLinkAuthenticator
+import com.example.simcompanion.protocol.NoiseMode
 import com.example.simcompanion.protocol.TransportOverflowException
 import java.time.Duration
 import org.junit.After
@@ -1348,6 +1353,42 @@ class GattServerTransportAdapterPowerTest {
         tr.close()
     }
 
+    /**
+     * The central turns notifications off during the drain: nothing more can leave, so the drain ends with the drop at
+     * once, as a drop asked of a central not subscribed is at once, not at the 250 ms bound.
+     */
+    @Test
+    fun aDrainEndsWhenTheCentralTurnsNotificationsOff() {
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central)
+        val server = tr.server()!!
+        tr.send(byteArrayOf(1))
+        tr.send(byteArrayOf(2)) // one unit in flight, one queued
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+        tr.disconnectCentral()
+        assertEquals(emptyList<String>(), ScriptedServer.calls)
+        val cccd = server.getService(GattServerTransport.SERVICE)
+            .getCharacteristic(GattServerTransport.GATEWAY_TO_COMPANION).getDescriptor(GattServerTransport.CCCD)
+        shadowOf(server).gattServerCallback.onDescriptorWriteRequest(
+            central, 2, cccd, false, true, 0, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE,
+        )
+        idle()
+        assertEquals("dropped at once", dropCalls, ScriptedServer.calls)
+        assertEquals(
+            listOf(drainLine(2), "subscribed false", "disconnecting the central (the central turned notifications off)", serviceChanged),
+            rec.lines.drop(before),
+        )
+        assertTrue("the bound is removed from the handler", boundRemoved())
+        notificationSent(server, central) // the unit that was in flight: nothing more is sent
+        idleFor(1_000)
+        assertEquals("the bound drops nothing more", dropCalls, ScriptedServer.calls)
+        assertEquals(4, rec.lines.size - before)
+        assertFalse(rec.lines.any { it.startsWith("error") })
+        tr.close()
+    }
+
     /** Stop during the drain: its bound is removed, and nothing runs on the closed server. */
     @Test
     fun closeDuringADrainCancelsIt() {
@@ -1473,7 +1514,10 @@ class GattServerTransportAdapterPowerTest {
         override fun onLine(line: String) { lines += line }
     }
 
-    /** The transport's events reach [session] as LinkTestController's listener passes them on; [rec] records them too. */
+    /**
+     * The transport's events reach [session] as LinkTestController's listener passes them on (a copy of it;
+     * [onlyTheControllersResumeEndsTheRunningSessionsIdlePause] runs the controller's own); [rec] records them too.
+     */
     private class ToSession(private val rec: Recorder) : GattServerTransport.Listener by rec {
         lateinit var session: GatewayLinkSession
         override fun onSubscribed(enabled: Boolean) { rec.onSubscribed(enabled); session.onSubscribed(enabled) }
@@ -1492,14 +1536,65 @@ class GattServerTransportAdapterPowerTest {
         idle()
     }
 
+    /** A gateway that lost its pin and has no window open: it can run no handshake (newHandshake gives null). */
+    private object NoKeys : NoiseKeyring {
+        override fun initiatorMode() = NoiseMode.RECONNECT
+        override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? = null
+        override fun pairingBinding(): ByteArray? = null
+    }
+
     /**
-     * The gateway app's LK1 session over this transport, wired as LinkTestController wires it (a development session
-     * without keys, enough for the pause): after a central's failed negotiation the session pauses 500 ms, and nothing
-     * the transport reports during the pause ends it early: the drop at the drain's bound, the central leaving, the
-     * service registered again, a central connecting and subscribing again (the driver closes that connection) and
-     * writing a record that reaches nobody, a transport error. Only GatewayLinkSession.resumeDiscoveryNow ends a pause
-     * early, which only the gateway's Pair calls (MainActivity, LinkTestController): after the next failure, at once.
-     * Host-tested only (Robolectric).
+     * The refusal drop through the gateway app's session (LINK.md section 6, the refusal contract before READY): a
+     * gateway with no pinned key refuses a RECONNECT message 1 (`cannot run RECONNECT`) and sends nothing, and the
+     * driver's closeConnection reaches GattServerTransport.disconnectCentral through GatewayLinkSession's port: the
+     * cancel and the service change at once, with no notification before or after. Over the real NoiseLinkAuthenticator
+     * with a keyring stub that holds no keys (the app's Keystore-sealed keyring is not built here); the transport's
+     * events reach the session through the test's copy of LinkTestController's listener ([ToSession]). Host-tested only
+     * (Robolectric).
+     */
+    @Test
+    fun aRefusedHandshakeDropsTheCentralThroughTheSession() {
+        val rec = Recorder()
+        val events = SessionLines()
+        val toSession = ToSession(rec)
+        val main = Handler(Looper.getMainLooper())
+        val tr = GattServerTransport(app, main, toSession, autoAdvertise = false)
+        val session = GatewayLinkSession(
+            main, tr, "0.1.0 (1)", capabilities = { emptyList() }, events = events,
+            authenticator = NoiseLinkAuthenticator(NoKeys),
+        )
+        toSession.session = session
+        assertTrue(tr.start(LinkTestController.discoveryInfo()))
+        val server = tr.server()!!
+        serviceAdded(server)
+        session.start()
+        idle()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        connectAndSubscribe(server, central)
+        assertFalse(tr.advertisingWanted())
+        val before = rec.lines.size
+        ScriptedServer.calls.clear()
+
+        // An iPhone that still pins this gateway: its KK message 1 (mode byte, then bytes the gateway never reads).
+        write(server, central, byteArrayOf(NoiseMode.RECONNECT.wire.toByte()) + ByteArray(48) { 0x55 })
+        assertTrue(events.lines.joinToString("\n"), events.lines.contains("LK1 handshake failed: cannot run RECONNECT"))
+        assertEquals("no record, then the drop at once", dropCalls, ScriptedServer.calls)
+        assertTrue(shadowOf(server).isConnectionCancelled(central))
+        assertEquals(listOf("disconnecting the central", serviceChanged), rec.lines.drop(before))
+        idleFor(1_000)
+        assertEquals("nothing is sent later either", dropCalls, ScriptedServer.calls)
+        assertFalse(rec.lines.any { it.startsWith("error") })
+        tr.close()
+    }
+
+    /**
+     * The gateway app's LK1 session over this transport, wired through the test's copy of LinkTestController's listener
+     * ([ToSession]; a development session without keys, enough for the pause): after a central's failed negotiation the
+     * session pauses 500 ms, and nothing the transport reports during the pause ends it early: the drop at the drain's
+     * bound, the central leaving, the service registered again, a central connecting and subscribing again (the driver
+     * closes that connection) and writing a record that reaches nobody, a transport error. Only
+     * GatewayLinkSession.resumeDiscoveryNow ends a pause early, which only the gateway's Pair calls (MainActivity,
+     * LinkTestController): after the next failure, at once. Host-tested only (Robolectric).
      */
     @Test
     fun onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly() {
@@ -1560,5 +1655,107 @@ class GattServerTransportAdapterPowerTest {
             events.lines.filter { it.startsWith("LK1 idle pause ended") },
         )
         tr.close()
+    }
+
+    /** LinkTestController is process-wide ([LinkTestController.get]); Robolectric keeps static state between tests. */
+    private fun newControllerProcess() {
+        LinkTestController::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
+    }
+
+    private fun LinkTestController.peek(name: String): Any? =
+        LinkTestController::class.java.getDeclaredField(name).apply { isAccessible = true }.get(this)
+
+    /**
+     * The same rule through the real LinkTestController, on its own link thread (`sc-gatt`): a debug build's SESSION
+     * with the opt-in (`sc_link_unauthenticated`, a development session without keys). The transport's events reach the
+     * session through the controller's own listener, and none of them ends the pause early: the drop at the drain's
+     * bound, the central leaving, the service registered again, a central connecting and subscribing again and writing
+     * a record, a transport error. Only LinkTestController.resumeDiscoveryNow does (MainActivity calls it after its
+     * Pair opened a window; that step needs a Keystore-sealed pairing and is not run here). Host-tested only
+     * (Robolectric).
+     */
+    @Test
+    fun onlyTheControllersResumeEndsTheRunningSessionsIdlePause() {
+        newControllerProcess()
+        val controller = LinkTestController.get(app)
+        val linkThread: HandlerThread
+        try {
+            controller.allowUnauthenticated = true
+            assertTrue(controller.start(LinkTestController.Mode.SESSION))
+            linkThread = controller.peek("thread") as HandlerThread
+            val looper = linkThread.looper
+            fun linkIdle() = shadowOf(looper).idle()
+            fun linkIdleFor(ms: Long) = shadowOf(looper).idleFor(Duration.ofMillis(ms))
+            fun log() = controller.state.value.log
+            linkIdle()
+            val tr = controller.peek("transport") as GattServerTransport
+            val server = tr.server()!!
+            val callback = shadowOf(server).gattServerCallback
+            callback.onServiceAdded(BluetoothGatt.GATT_SUCCESS, server.getService(GattServerTransport.SERVICE))
+            linkIdle()
+            assertTrue("the session advertises: ${log()}", tr.advertisingWanted())
+            val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+            val cccd = server.getService(GattServerTransport.SERVICE)
+                .getCharacteristic(GattServerTransport.GATEWAY_TO_COMPANION).getDescriptor(GattServerTransport.CCCD)
+            val toGateway = server.getService(GattServerTransport.SERVICE).getCharacteristic(GattServerTransport.COMPANION_TO_GATEWAY)
+            fun connectAndSubscribe() {
+                shadowOf(server).notifyConnection(central)
+                linkIdle()
+                callback.onDescriptorWriteRequest(central, 1, cccd, false, true, 0, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+                linkIdle()
+            }
+            fun write(record: ByteArray) {
+                for (unit in LinkFraming.encode(LinkFraming.Channel.CONTROL, 0, record, GattServerTransport.DEFAULT_ATT_MTU - 3)) {
+                    callback.onCharacteristicWriteRequest(central, 1, toGateway, false, false, 0, unit)
+                }
+                linkIdle()
+            }
+            fun leave() {
+                shadowOf(server).notifyDisconnection(central)
+                linkIdle()
+                callback.onServiceAdded(BluetoothGatt.GATT_SUCCESS, server.getService(GattServerTransport.SERVICE))
+                linkIdle()
+            }
+            fun failedNegotiation() {
+                connectAndSubscribe()
+                assertFalse(tr.advertisingWanted())
+                write(byteArrayOf(0x7F, 0x7F, 0x7F)) // no EV1 envelope: a definitive NEGOTIATE failure
+            }
+
+            failedNegotiation()
+            assertTrue(log().joinToString("\n"), log().contains("LK1 waiting for a new connection in 500 ms (failure 1 in a row)"))
+            linkIdleFor(DRAIN_BEFORE_DISCONNECT_MS) // the drain's bound: the drop
+            leave()
+            connectAndSubscribe() // the driver closes this connection: no session during the pause
+            assertTrue(log().joinToString("\n"), log().contains("LK1 connection in DISCONNECTED: closed"))
+            write(byteArrayOf(0x7F))
+            val listener = controller.peek("listener") as GattServerTransport.Listener
+            Handler(looper).post { listener.onTransportError("notification failed with status 257") }
+            linkIdle()
+            leave()
+            linkIdleFor(500 - DRAIN_BEFORE_DISCONNECT_MS - 1)
+            assertFalse("the pause runs its full 500 ms: ${log()}", tr.advertisingWanted())
+            linkIdleFor(1)
+            assertTrue("advertising again at the pause's end", tr.advertisingWanted())
+
+            failedNegotiation()
+            assertTrue(log().joinToString("\n"), log().contains("LK1 waiting for a new connection in 1000 ms (failure 2 in a row)"))
+            linkIdleFor(DRAIN_BEFORE_DISCONNECT_MS)
+            leave()
+            assertFalse(tr.advertisingWanted())
+            controller.resumeDiscoveryNow("pairing window opened") // MainActivity's, once the gateway's Pair opened a window
+            linkIdle()
+            assertTrue("advertising again at once", tr.advertisingWanted())
+            assertEquals(
+                listOf("LK1 idle pause ended (pairing window opened) after 2 failure(s) in a row"),
+                log().filter { it.startsWith("LK1 idle pause ended") },
+            )
+        } finally {
+            val t = controller.peek("thread") as HandlerThread?
+            controller.stop()
+            t?.join(5_000)
+            newControllerProcess()
+        }
+        assertFalse("the link thread ended", linkThread.isAlive)
     }
 }

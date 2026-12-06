@@ -441,8 +441,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     "another key or pairing" part of EV-B04-BG-2 F7 is now seen, not bounded. The driver exposes
     `unansweredHandshakesSinceReady` and `notRecognisedHintDue` (read on the driver's context; always 0 and false on
     the gateway; the iPhone's footnote that reads them is described in the paragraph *The iPhone's footnote* below).
-    Tests (Kotlin and Swift, same names; mutations KP41–KP50, SP52–SP61): the three above,
-    `theHintNeedsSixUnansweredHandshakesOverTwoMinutes`, `onlyAnAuthenticatedReadyClearsTheHint`,
+    Tests (Kotlin and Swift, same names; mutations KP41–KP50, SP52–SP61, and KP58/SP73 for the due line logged again
+    after a reset): the three above,
+    `theHintNeedsSixUnansweredHandshakesOverTwoMinutes`, `onlyAnAuthenticatedReadyClearsTheHint` (also a second run
+    after the reset, with its own due line),
     `aRecordFromThePeerMeansAnswered`, `anLf1ErrorFromThePeerIsNotUnanswered`, `aLocalCloseIsNotUnanswered`,
     `aLossBeforeTheFirstHandshakeRecordIsNotCounted`, `anUnansweredPairingIsCountedButChangesNothing`,
     `theGatewayNeverCountsUnanswered`. Nothing of this has run on the phones (device checks D1, D2 and D5 of the
@@ -665,10 +667,15 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   `theGatewayEndsItsIdlePauseWhenAPairingWindowOpens`, `resumeDiscoveryNowOutsideAPauseDoesNothing`,
   `aPeerCannotEndTheIdlePause` (`LinkDriverTest` / `LinkDriverTests`);
   `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`: `GatewayLinkSession`'s
-  transport callbacks during a pause). The step from `MainActivity` to the controller needs a Keystore-sealed pairing
-  and is not host-tested. Mutation smoke KP51/SP63 (a failed handshake ends its own pause), KP52/SP64 (the count not
-  reset), KP56/SP69 (a connection in DISCONNECTED ends the pause), KB32–KB34 (the session's central-disconnected,
-  subscribed and transport-error callbacks end it). Host-tested only; not run on the phones. Device check D14 needs a
+  transport callbacks during a pause, through the test's copy of the controller's listener) and, with the review
+  fixes, `onlyTheControllersResumeEndsTheRunningSessionsIdlePause` (the same through the real `LinkTestController` on
+  its link thread, a debug build's opt-in session without keys: its own listener, and its `resumeDiscoveryNow`). Not
+  host-tested: the step from `MainActivity` to the controller, and `GatewayPairing.begin` running its callback only
+  when the window opened (both need a Keystore-sealed pairing). Mutation smoke KP51/SP63 (a failed handshake ends its
+  own pause), KP52/SP64 (the count not reset), KP56/SP69 (a connection in DISCONNECTED ends the pause), KB32–KB34 (the
+  session's central-disconnected, subscribed and transport-error callbacks end it), KB37–KB39 (the controller's
+  listener ends it on the same events), KB40 (the controller's `resumeDiscoveryNow` does not reach the session).
+  Host-tested only; not run on the phones. Device check D14 needs a
   running session with a pause pending at the Pair tap: the gateway paired and its session running, the iPhone away
   (out of range or its Bluetooth off, so that it keeps its pin), Unpair on the gateway; with the iPhone back, its
   refused handshakes grow the pause; once `LK1 waiting for a new connection in 16000 ms (failure n in a row)` appears
@@ -844,9 +851,16 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   (section 5.1, "Unanswered handshakes and the not-answered hint"), never as a rejection, and changes nothing else.
   The companion does not fall back from RECONNECT to PAIRING
   when the gateway has lost its pin: pairing is QR only (ADR-0007 revision 2; ADR-0005 item 3). Tests:
-  `everyPreReadyRefusalLooksTheSameOnTheWire`, `aRefusedReconnectEndsAuthenticatingAtTheGatewaysDrop`,
-  `withoutTheGatewaysDropTheAuthenticateTimeoutStillBounds` (`LinkDriverTest` / `LinkDriverTests`),
-  `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`, real library). Host-tested only: on the phones the iPhone's view of the drop was
+  `everyPreReadyRefusalLooksTheSameOnTheWire` (`LinkDriverTest` / `LinkDriverTests`, toy keyrings: through both drivers,
+  every cause above but one: no pin, other keys, no pairing window, an unknown mode, a handshake record on BULK and a
+  message 1 with a payload, each with no unit from the gateway; and at PAIRING message 3 a wrong PSK and a window closed
+  before message 3, each with message 2's unit only; then the same drop and pause),
+  `aRefusedReconnectEndsAuthenticatingAtTheGatewaysDrop`, `withoutTheGatewaysDropTheAuthenticateTimeoutStillBounds`
+  (`LinkDriverTest` / `LinkDriverTests`),
+  `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`, real library); mutation smoke KP40/SP51 (a notice on
+  every cause), KP57/SP72 (on a message 1 with a payload only). `unexpected first record` (an empty first record) is not
+  run through a driver: it cannot arrive, since LF1 refuses an empty record (`EMPTY_RECORD`) before the authenticator
+  sees it. Host-tested only: on the phones the iPhone's view of the drop was
   measured in READY (TEST_RESULTS #140), not in AUTHENTICATING.
   **Rules for any future wire refusal notice** (none exists; rejected for now, ADR-0005 amendment 2026-12-06): one
   merged code only, never split by cause (a split such as "try later" against "refused" would tell anyone in range
@@ -1031,9 +1045,11 @@ phone.
   comes first, and then asks for the `cancelConnection` and the service change as above. So those units leave before
   the service change ends the iPhone's link; before this, `removeService` could run right after the last
   `notifyCharacteristicChanged`. The bound is local to the gateway, not a wire value. A notification that fails or is
-  refused is reported as before and ends the wait with the drop at once; the central's disconnect ends it with no
-  cancel and no service change (advertising resumes at once if wanted); Bluetooth going off and Stop end it with no
-  drop, and its timer is removed. With nothing queued the drop is at once as before. That is every refusal of a
+  refused is reported as before and ends the wait with the drop at once, and so does the central turning notifications
+  off (reported as before; nothing more can leave, as with a central not subscribed below); the central's disconnect
+  ends it with no cancel and no service change (advertising resumes at once if wanted); Bluetooth going off and Stop
+  end it with no drop, and its timer is removed. With nothing queued the drop is at once as before. That is every
+  refusal of a
   message 1, since the gateway has sent nothing on that connection, so the refusal drop below is unchanged for it; and
   normally a refused XKpsk3 message 3 too, since an honest initiator writes message 3 only after it has received all
   of message 2. A central that writes message 3 without waiting for message 2 (any central in range can, while a
@@ -1049,14 +1065,15 @@ phone.
   stays the connected one, so a second central is still cancelled and nothing is advertised; a further request to
   drop it changes nothing. Notes: `disconnecting the central once N queued unit(s) are sent (at most 250
   ms)`, then `disconnecting the central (queued units sent)`, `disconnecting the central (250 ms passed, N unit(s) not
-  sent)`, `disconnecting the central (a notification failed)` or `the central disconnected during the drain`. Tests
+  sent)`, `disconnecting the central (a notification failed)`, `disconnecting the central (the central turned
+  notifications off)` or `the central disconnected during the drain`. Tests
   (`GattServerTransportAdapterPowerTest`, Robolectric): `disconnectWaitsForQueuedNotificationsAtMost250Ms`,
   `aDropWaitsForTheOneUnitInFlight` (the case on the phones: at an ATT MTU of 517 a sealed Close is one unit, in flight
   and none queued), `disconnectWithAnEmptyQueueIsImmediate`, `aDrainEndsAtTheCentralsDisconnect`,
-  `aDrainEndsAtANotificationFailure`,
+  `aDrainEndsAtANotificationFailure`, `aDrainEndsWhenTheCentralTurnsNotificationsOff`,
   `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
-  `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB31. Not run
-  on the phones: how often the
+  `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB31, KB35.
+  Not run on the phones: how often the
   bound is reached, and whether the iPhone now gets the authenticated Close before `didModifyServices` (the replay
   probe, P3, and renewals, P4), is device check D10 of the amendment.
 - **The refusal drop (contract; ADR-0005 amendment 2026-12-06, decision 1, PROPOSED; today's behaviour, locked by host
@@ -1076,9 +1093,12 @@ phone.
   `{"lt":1,"lf":1,"pv":…,"role":"gateway","auth":"none"}`, with no field that tells anyone in range whether a pairing
   exists or a pairing window is open. The companion treats the drop only as a lost link (on iOS `didModifyServices` is
   the transport's link loss), never as authenticated and never as a rejection. Tests:
-  `everyPreReadyRefusalLooksTheSameOnTheWire` (Kotlin, Swift), `aDroppedCentralSeesTheServiceChangeAtOnce`
-  (`GattServerTransportAdapterPowerTest`, Robolectric), `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`,
-  real library); mutation smoke KB21, KP39/SP50, KP40/SP51, K52, K53. These show the same units, the same drop and the
+  `everyPreReadyRefusalLooksTheSameOnTheWire` (Kotlin, Swift; the causes it runs: section 5.2, "Failure"),
+  `aDroppedCentralSeesTheServiceChangeAtOnce` and `aRefusedHandshakeDropsTheCentralThroughTheSession`
+  (`GattServerTransportAdapterPowerTest`, Robolectric; the second runs the hop through `GatewayLinkSession`'s port, over
+  a keyring stub with no keys and the test's copy of `LinkTestController`'s listener, not the Keystore-sealed keyring),
+  `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`, real library); mutation smoke KB21, KB36, KP39/SP50,
+  KP40/SP51, KP57/SP72, K52, K53. These show the same units, the same drop and the
   same pause for every cause, on a fake clock: not the same timing. Not run on the phones in AUTHENTICATING: which BLE
   event the iPhone sees and when is device check D1 of the amendment.
   **Open residual: the drop's timing may differ by cause (RISKS R23; not measured).** With a pin (RECONNECT) or an open
@@ -1104,8 +1124,13 @@ phone.
   recorded companion's sealed Hello) or forged, fails to open in the new session (`LinkDriver.onSessionRecord`): a
   definitive NEGOTIATE failure (`protocol failure: record failed authentication`), so the gateway sends the sealed
   Close(PROTOCOL_ERROR), drops the central and starts its idle pause (`waiting for a new connection in …`), as for any
-  record that fails to open in NEGOTIATING (section 5.2, "Failure"). Staying silent after message 1 is therefore the
-  replayer's way to hold the slot longest. Tests: `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens`
+  record that fails to open in NEGOTIATING (section 5.2, "Failure"). Among a replayer's options after message 1,
+  staying silent therefore holds the slot longest (5 s). It is not the longest hold overall: a central that subscribes
+  and sends no message 1 at all holds the gateway in AUTHENTICATING up to the authenticate timeout (15 s), also
+  followed by the reconnect back-off rather than the idle pause (AUTHENTICATING + Timeout → RECONNECTING; read from
+  `LinkDriver.armStateTimer` and `LinkStateMachine`, no test checks the gateway's side of it), and it needs no recorded
+  traffic. A replayed message 1 therefore adds no slot holding beyond R23's "anyone in range can occupy the single GATT
+  link". Tests: `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens`
   (`NoiseLinkAuthenticatorTest`, real library: a recorded record does not open in the replayed session) and
   `silentPeerTimesOutIntoReconnect` (Kotlin, Swift, the silent case only: RECONNECTING at exactly 5 000 ms, one
   `closeConnection`, no `waiting for a new connection` line). No driver test replays a record in NEGOTIATING. Not run on
@@ -1178,7 +1203,8 @@ phone.
   limits reject without changing the queue; order survives 2 000 interleaved rounds; `clear`.
 - `LinkDriver` pending work of the central (section 5.1 "Pending work"; host only, no device run yet): the nineteen
   tests named there in both languages, the six rejection back-off tests, the eleven unanswered-handshake tests
-  (section 5.1, "Unanswered handshakes and the not-answered hint"), over the same world with a gateway that can leave a connect pending or fail
+  (section 5.1, "Unanswered handshakes and the not-answered hint": ten new, plus `aGatewayWithOtherKeysIsNoRejection`,
+  which is also one of the six, so sixteen distinct tests for the two), over the same world with a gateway that can leave a connect pending or fail
   every connect, a link that comes up before service discovery, a port that connects by itself, a scan that reports
   a peer once, a delayed connect, and a gateway clock that runs while the iPhone's is frozen; Swift also the three
   `CentralLinkRules` tests.

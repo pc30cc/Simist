@@ -178,7 +178,9 @@ Platform TLS libraries ship with the OS.
    trust.
 2. **No automatic fallback from RECONNECT to PAIRING.** Pairing stays QR only (ADR-0007 revision 2, D19 item 1): a
    PAIRING needs the fresh PSK of a QR the gateway shows on its own screen while a window is open. The companion keeps
-   no scanned payload beyond 120 s, never reuses one and never moves from KK to XKpsk3 by itself. On no
+   no scanned payload beyond 120 s, never reuses one after it expired or was consumed (it holds a payload at most
+   120 s, for every PAIRING attempt within that time, and erases its PSK at key confirmation: PAIRING.md section 4) and
+   never moves from KK to XKpsk3 by itself. On no
    unauthenticated signal (a drop, a service change, a timeout, a record before authentication, discovery info,
    scan reports, or the hint of decision 3) does it unpin, delete or rewrite a Keychain item or change its
    protection, change the pairing state, start, offer or schedule a PAIRING, persist anything, post a notification
@@ -228,10 +230,13 @@ Platform TLS libraries ship with the OS.
    denial of service only (no data deleted, nothing unlocked, no pairing started); it could already stop serving the
    iPhone by staying silent.
 5. **Gateway changes with no wire change.**
-   - Before it drops a central, the gateway waits at most 250 ms for already-queued authenticated units (Close,
-     Revoke) to be sent, so that they leave before the service change. With nothing queued, the normal case for every
-     refusal before a session exists, it drops at once. After a failure in NEGOTIATING its Close(PROTOCOL_ERROR) may
-     still be queued, and the drop waits for it (at most 250 ms).
+   - Before it drops a central, the gateway waits at most 250 ms for the units it already handed to the transport for
+     that central, queued or in flight, to be sent, so that they leave before the service change: normally sealed
+     records such as Close or Revoke. The transport cannot tell those from handshake units, so a handshake message
+     still queued or in flight is drained too (PAIRING message 2 when a central wrote message 3 before all of message 2
+     had left; step 5 below). With nothing queued or in flight, the case of every refused message 1 and normally of a
+     refused message 3, it drops at once. After a failure in NEGOTIATING its Close(PROTOCOL_ERROR) may still be queued
+     or in flight, and the drop waits for it (at most 250 ms).
    - The idle pause (500 ms doubling to 16 s, no jitter, reset at READY) still ends at its own timer, and it now also
      ends early when the gateway's own UI opens a pairing window (`resumeDiscoveryNow`, called only from that UI). No
      peer event, other timer or transport callback ends it early.
@@ -281,28 +286,36 @@ not the same timing.
    authenticated Revoke first; the receiving companion forgets its pin and stops reconnecting.
 3. The iPhone's copy of the gateway's data after a remote Revoke: kept until the user deletes it or a new pairing
    commits (recommended), or cleared at once as a local Unpair does.
-4. The hint's wording in English and Persian (including its "since": a time on the day the iPhone first saw an
-   unanswered handshake, a date and time on any later day), and the residual that anyone in range can raise it.
+4. The wording in English and Persian of the hint (including its "since": a time on the day the iPhone first saw an
+   unanswered handshake, a date and time on any later day) and of the removed-by-gateway text shown after a remote
+   Revoke (step 7), and the residual that anyone in range can raise the hint.
 5. About 225 connection attempts an hour against a gateway that lost its pin, bounded by the gateway's idle pause and
    with the battery cost unmeasured, until the battery run, instead of companion pacing or a wire notice now.
+6. The refusal drop's timing residual ("Also recorded" above): a prober in range may tell from the drop's timing after
+   its message 1 whether the gateway is paired or has an open window (not measured, device check D13); whether to
+   equalise it later, a behaviour change, or accept it.
 
 ### Implementation sequence (branch `ws-r/refusal`)
 1. This record (docs only).
 2. Lock today's refusal contract before READY with tests, no behaviour change (LINK.md 5.2 and 6): no record before a
    session exists, the sealed Close(PROTOCOL_ERROR) where one exists (NEGOTIATING). Done, host-tested only, no
    behaviour change (LINK.md 5.2 "Failure", section 6 "the refusal drop" and the replayed KK message 1; the doc comment
-   on `GattServerTransport.disconnectCentral`). Tests: `everyPreReadyRefusalLooksTheSameOnTheWire`, and
-   `silentPeerTimesOutIntoReconnect` and `aWrongPskIsSeenOnlyByTheGatewaySoTheCompanionNeverPinsAndPairsAgain`
+   on `GattServerTransport.disconnectCentral`). Tests: `everyPreReadyRefusalLooksTheSameOnTheWire` (the causes it runs:
+   LINK.md 5.2 "Failure"; a message 1 with a payload and the two refusals at PAIRING message 3 added with the review
+   fixes), and `silentPeerTimesOutIntoReconnect` and `aWrongPskIsSeenOnlyByTheGatewaySoTheCompanionNeverPinsAndPairsAgain`
    extended (Kotlin and Swift); `aRefusedReconnectSendsNothing` and
    `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens` (`NoiseLinkAuthenticatorTest`, real library);
    `aRefusedReconnectDoesNotCountAgainstTheWindow` extended (`PairingKeyringTest`);
-   `aDroppedCentralSeesTheServiceChangeAtOnce` (`GattServerTransportAdapterPowerTest`). Mutations KB21, KP39/SP50,
-   KP40/SP51, K52 and K53, with the new `secure_suite` of `scripts/mutation-smoke.sh` (needs cargo). The Close in
+   `aDroppedCentralSeesTheServiceChangeAtOnce` and, added with the review fixes,
+   `aRefusedHandshakeDropsTheCentralThroughTheSession` (`GattServerTransportAdapterPowerTest`: the drop through
+   `GatewayLinkSession`'s port, over a keyring stub with no keys). Mutations KB21, KB36, KP39/SP50,
+   KP40/SP51, KP57/SP72, K52 and K53, with the new `secure_suite` of `scripts/mutation-smoke.sh` (needs cargo). The Close in
    NEGOTIATING is today's code, not re-tested by this step: only the earlier
    `incompatibleMajorIsClosedWithProtocolError` and `readyBeforeHelloIsAProtocolFailure` check it, on the development
    path without a sealed session.
 3. Unanswered-handshake counting in both drivers, no UI (constants first, then LINK.md, Kotlin and Swift). Done,
-   host-tested only (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; mutations KP41–KP50, SP52–SP61).
+   host-tested only (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; mutations KP41–KP50, SP52–SP61,
+   and KP58/SP73 from the review fixes: the due line logged again for a run after the reset).
 4. The iPhone's hint (a pure gate in `SimCompanionProtocol`, the app's footnote and strings). Built on branch
    `ws-r/refusal-owner` and held there: not merged until the owner accepts its wording and the residual that anyone
    in range can raise it (owner decision 4 above, DECISIONS D20 question 4). The gate and the app's bookkeeping are
@@ -318,16 +331,18 @@ not the same timing.
    transport cannot tell an authenticated unit from a handshake unit, so it waits for whatever the gateway already
    queued (item 5 above names Close and Revoke; a unit of a sent handshake message can be one too: a central that
    writes PAIRING message 3 without waiting for message 2 can make that refusal wait for message 2's units, at most
-   250 ms, which tells it nothing message 2 did not). It also ends at once when a notification fails, and with no drop
+   250 ms, which tells it nothing message 2 did not). It also ends at once with the drop when a notification fails or
+   when the central turns notifications off (added with the review fixes), and with no drop
    at the central's disconnect, at Bluetooth off and at Stop; a drop asked after a unit was lost does not wait (a
    notification failed or was refused, or the transport could not queue a unit: the drop `GatewayLinkSession` asks
    for after `LK1 send failed`, with the connection still attached). Tests in `GattServerTransportAdapterPowerTest`:
    `disconnectWaitsForQueuedNotificationsAtMost250Ms`, `aDropWaitsForTheOneUnitInFlight`,
    `disconnectWithAnEmptyQueueIsImmediate`,
    `aDrainEndsAtTheCentralsDisconnect`, `aDrainEndsAtANotificationFailure`,
+   `aDrainEndsWhenTheCentralTurnsNotificationsOff`,
    `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
-   `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutations KB22–KB31 (KB21's
-   target still occurs once).
+   `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutations KB22–KB31 and KB35
+   (KB21's target still occurs once).
 6. The idle pause ended early only from the gateway's own UI. Done, host-tested only (LINK.md 5.1 "Idle restart",
    "Ending the pause from the gateway's own UI"). `LinkDriver.resumeDiscoveryNow(why)` in Kotlin and Swift: in a
    pending pause it cancels the pause, resets the failure count, logs `idle pause ended (<why>) after n failure(s) in a
@@ -336,13 +351,19 @@ not the same timing.
    window opened → `LinkTestController.resumeDiscoveryNow` → `GatewayLinkSession.resumeDiscoveryNow`); no peer event,
    timer or transport callback reaches it. Tests: `theGatewayEndsItsIdlePauseWhenAPairingWindowOpens`,
    `resumeDiscoveryNowOutsideAPauseDoesNothing`, `aPeerCannotEndTheIdlePause` (Kotlin and Swift);
-   `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`); the step from
-   `MainActivity` to the controller needs a Keystore-sealed pairing and is not host-tested (the launch-extra tests
-   pass unchanged). Mutations KP51/SP63, KP52/SP64, KP56/SP69, KB32–KB34. Not run on the phones (device check D14:
+   `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`, through the test's copy
+   of the controller's listener) and, added with the review fixes,
+   `onlyTheControllersResumeEndsTheRunningSessionsIdlePause` (the real `LinkTestController`: its listener and its
+   `resumeDiscoveryNow`). Not host-tested, as both need a
+   Keystore-sealed pairing: the step from `MainActivity` to the controller (the launch-extra tests pass unchanged), and
+   `GatewayPairing.begin` running its callback only when the window opened. Mutations KP51/SP63, KP52/SP64,
+   KP56/SP69, KB32–KB34, KB37–KB40. Not run on the phones (device check D14:
    Pair tapped while a running session's pause is pending, after the gateway's Unpair with the iPhone away; the first
    Pair after a reinstall, D6, starts a new session with no pause, so it does not reach this code).
-7. The authenticated Revoke on Unpair: merged only after the owner accepts decisions 2 and 3 above. Implemented on
-   the held branch `ws-r/refusal-owner` only, not merged (ADR-0007 decision 10 amendment, PROPOSED; host-tested only).
+7. The authenticated Revoke on Unpair: merged only after the owner accepts owner decisions 2 and 3 of "Owner decisions
+   needed" above (DECISIONS D20 (2) and (3): the ADR-0007 decision 10 amendment, and the iPhone's copy of the
+   gateway's data after a remote Revoke), not decisions 2 and 3 of "Decisions (PROPOSED)". Implemented on the held
+   branch `ws-r/refusal-owner` only, not merged (ADR-0007 decision 10 amendment, PROPOSED; host-tested only).
    PairingFlow (Kotlin, Swift): PAIRED + Unpair → REVOKED [`SEND_REVOKE`, `FORGET_PEER`, `CLOSE_SESSION`],
    REPAIR_REQUIRED + Unpair sends no Revoke, `PeerRevoked` only from PAIRED → REVOKED [`FORGET_PEER`,
    `CLOSE_SESSION`], never `CLEAR_TRUST`. `LinkDriver.sendRevokeIfOpen()` sends Revoke sealed only in READY or
@@ -351,8 +372,8 @@ not the same timing.
    before READY it stays a protocol failure. Both apps send it only on the stored pairing's own session; the gateway
    only logs an iPhone's Revoke; the iPhone acts on the gateway's only through `PeerRevokeGate` (authenticated,
    PAIRED, the stored pairing's session): pin forgotten, session stopped, data kept (never `phone.clear()` from a
-   remote message), a footnote under "Unpaired" (wording PROPOSED). No delete-data button: decision 3 is the
-   owner's. Tests: `pairedUnpairSendsRevokeFirst`, `repairRequiredUnpairSendsNoRevoke`,
+   remote message), a footnote under "Unpaired" (wording PROPOSED). No delete-data button: that is owner
+   decision 3 above. Tests: `pairedUnpairSendsRevokeFirst`, `repairRequiredUnpairSendsNoRevoke`,
    `peerRevokedFromPairedForgetsThePeerAndClosesTheSession`, `peerRevokedIsRefusedOutsidePaired`,
    `eventsThatDoNotApplyChangeNothing` (totality); `revokeIsSentOnlyInReadyOfAnAuthenticatedSession`,
    `revokeGoesOutBeforeTheCloseThatFollowsIt`, `aRevokeIsReportedOnlyForAnAuthenticatedSession`,

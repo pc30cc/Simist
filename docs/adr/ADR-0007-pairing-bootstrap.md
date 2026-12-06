@@ -243,11 +243,14 @@ peer before key confirmation, KK reconnects with pinned keys only.
   instead. For a planned unpair while both phones are connected the session is there, so decision 10's amendment
   tells the other phone with a sealed Revoke instead of leaving it to reconnect for ever.
 - **Unchanged.** Pairing stays QR only (revision 2, D19 item 1): no automatic fallback from RECONNECT to PAIRING, no
-  reuse of a scanned payload, no pairing without the fresh QR on the gateway's screen, "already paired: unpair first"
-  on the iPhone. The PB1 payload, the prologues, the window (120 s, single use, five failures), the commit at key
+  reuse of a scanned payload after it expired or was consumed (a payload lives at most 120 s, serves every PAIRING
+  attempt within that time, as the window's five failures expect, and its PSK is erased at key confirmation: PAIRING.md
+  section 4), no pairing without the fresh QR on the gateway's screen, "already paired: unpair first" on the iPhone.
+  The PB1 payload, the prologues, the window (120 s, single use, five failures), the commit at key
   confirmation, the storage and its protection, and the install binding are not touched. No new wire record; Revoke
   (EV1 field 25) exists since protocol 1.0 and its EV1 rules do not change.
 - **Owner decisions:** accept or reject each amendment; for decision 10, also what happens to the iPhone's copy of
   the gateway's data after a remote Revoke (kept until deleted or until a new pairing commits, recommended, or cleared
-  at once). The other owner questions of the design (the hint's wording, the attempt rate until the battery run) are
-  listed in ADR-0005's amendment.
+  at once). The other owner questions of the design (the wording of the hint and of the removed-by-gateway text shown
+  after a remote Revoke, the attempt rate until the battery run, and whether to equalise the refusal drop's timing
+  later) are listed in ADR-0005's amendment.

@@ -2796,6 +2796,35 @@ private final class NoPinKeyring: NoiseKeyring {
     func sessionConfirmed(mode: NoiseMode, initiator: Bool) { inner.sessionConfirmed(mode: mode, initiator: initiator) }
 }
 
+/// The app's gateway keyring refuses a finished PAIRING whose window closed before message 3 (NoiseKeys.kt).
+private struct PairingRefused: Error {}
+
+/// A gateway keyring whose pairing window closes before message 3: the finished PAIRING responder is refused where the
+/// app's GatewayNoiseKeyring refuses it, when the handshake turns into its transport (`noise PairingRefused…`).
+private final class WindowClosesBeforeMessage3: NoiseKeyring {
+    let inner: ToyNoiseKeyring
+    init(_ inner: ToyNoiseKeyring) { self.inner = inner }
+    func initiatorMode() -> NoiseMode { inner.initiatorMode() }
+    func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+        guard let e = try inner.newHandshake(mode: mode, initiator: initiator, prologue: prologue) else { return nil }
+        return mode == .pairing && !initiator ? RefusedAtTransport(e) : e
+    }
+    func pairingBinding() -> [UInt8]? { inner.pairingBinding() }
+    func handshakeFailed(mode: NoiseMode?, initiator: Bool) { inner.handshakeFailed(mode: mode, initiator: initiator) }
+    func sessionConfirmed(mode: NoiseMode, initiator: Bool) { inner.sessionConfirmed(mode: mode, initiator: initiator) }
+
+    private final class RefusedAtTransport: NoiseHandshakeEngine {
+        let inner: NoiseHandshakeEngine
+        init(_ inner: NoiseHandshakeEngine) { self.inner = inner }
+        func writeMessage(_ payload: [UInt8]) throws -> [UInt8] { try inner.writeMessage(payload) }
+        func readMessage(_ message: [UInt8]) throws -> [UInt8] { try inner.readMessage(message) }
+        func isFinished() -> Bool { inner.isFinished() }
+        func handshakeHash() throws -> [UInt8] { try inner.handshakeHash() }
+        func intoTransport() throws -> NoiseTransport { throw PairingRefused() }
+        func close() { inner.close() }
+    }
+}
+
 /// `inner`, with its first handshake record changed on its way out by `rewrite` (a peer that sends another one).
 private struct FirstRecordRewritten: LinkAuthenticator {
     let inner: LinkAuthenticator
@@ -3270,13 +3299,17 @@ struct RejectionBackoffTests {
 
     /// The refusal contract before a session exists (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06,
     /// decision 1; today's behaviour, locked): whatever the reason the gateway refuses the companion's message 1 (no
-    /// pin, other keys, no pairing window, an unknown mode, a handshake record on another channel), it hands its
-    /// transport nothing (counted where the gateway hands units to it, so a unit lost in the drop would still count),
-    /// asks for the central's drop once in the same driver turn, before it announces its pause, and pauses alike; the
-    /// companion sees only a lost link in AUTHENTICATING. No reason reaches the air. This runs toy keyrings on a fake
-    /// clock, so it shows the same units, the same drop and the same pause for every cause, not the same timing: with
-    /// a pin or an open window the app's gateway reads its sealed stored key before it fails (LINK.md 6, an open
-    /// residual, device check D13). Mirrors the Kotlin test.
+    /// pin, other keys, no pairing window, an unknown mode, a handshake record on another channel, a message 1 with a
+    /// payload), it hands its transport nothing (counted where the gateway hands units to it, so a unit lost in the drop
+    /// would still count), asks for the central's drop once in the same driver turn, before it announces its pause, and
+    /// pauses alike; the companion sees only a lost link in AUTHENTICATING. A PAIRING refused at message 3 (a wrong PSK,
+    /// or the window closed before message 3) hands its transport message 2 and nothing after it, then the same drop
+    /// and pause; the companion, whose XK handshake finished, sees the lost link in NEGOTIATING. No reason reaches the
+    /// air. An empty first record (`unexpected first record`) cannot arrive: LF1 refuses an empty record (emptyRecord)
+    /// before the authenticator sees it. This runs toy keyrings on a fake clock, so it shows the same units, the same
+    /// drop and the same pause for every cause, not the same timing: with a pin or an open window the app's gateway
+    /// reads its sealed stored key before it fails (LINK.md 6, an open residual, device check D13). Mirrors the Kotlin
+    /// test.
     @Test func everyPreReadyRefusalLooksTheSameOnTheWire() {
         struct Case {
             let name: String
@@ -3306,6 +3339,18 @@ struct RejectionBackoffTests {
                  }),
             Case(name: "handshake record on bulk", reason: { $0 == "handshake record on bulk" }, gw: ToyNoiseKeyring(secret: 7),
                  co: FirstRecordRewritten(NoiseLinkAuthenticator(keyring: pinned())) { _, r in (.bulk, r) }),
+            Case(name: "a message 1 with a payload", reason: { $0 == "unexpected handshake payload" }, gw: ToyNoiseKeyring(secret: 7),
+                 co: FirstRecordRewritten(NoiseLinkAuthenticator(keyring: pinned())) { c, r in (c, r + [1]) }),
+        ]
+        // Refused at PAIRING message 3: the gateway already sent message 2 (one unit here).
+        let wrongPsk = ToyNoiseKeyring(secret: 7)
+        wrongPsk.psk = 5
+        let atMessage3 = [
+            Case(name: "wrong PSK", reason: { $0.hasPrefix("noise ") },
+                 gw: ToyNoiseKeyring(secret: 7), co: NoiseLinkAuthenticator(keyring: wrongPsk)),
+            Case(name: "window closed before message 3", reason: { $0.hasPrefix("noise PairingRefused") },
+                 gw: WindowClosesBeforeMessage3(ToyNoiseKeyring(secret: 7)),
+                 co: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 7))),
         ]
         let expected = [
             "units handed to the gateway's transport: 0",
@@ -3313,7 +3358,13 @@ struct RejectionBackoffTests {
             "gateway: waiting for a new connection in 500 ms (failure 1 in a row)",
             "companion: [\"AUTHENTICATING -> RECONNECTING on linkLost\"]",
         ]
-        for c in cases {
+        let expectedAtMessage3 = [
+            "units handed to the gateway's transport: 1",
+            "closeConnection: 1, before the pause: true",
+            "gateway: waiting for a new connection in 500 ms (failure 1 in a row)",
+            "companion: [\"AUTHENTICATING -> NEGOTIATING on authenticated\", \"NEGOTIATING -> RECONNECTING on linkLost\"]",
+        ]
+        for (c, want) in cases.map({ ($0, expected) }) + atMessage3.map({ ($0, expectedAtMessage3) }) {
             let w = World(gwAuth: NoiseLinkAuthenticator(keyring: c.gw), coAuth: c.co)
             w.gateway.start()
             w.companion.start()
@@ -3333,9 +3384,9 @@ struct RejectionBackoffTests {
                 "units handed to the gateway's transport: \(end.sentUnits)",
                 "closeConnection: \(w.gwCloseAt.count), before the pause: \(w.gwCloseAt.allSatisfy { $0 <= pause })",
                 "gateway: \(gw[pause])",
-                "companion: \(w.coRec.diagnostics.filter { $0.hasPrefix("AUTHENTICATING -> ") })",
+                "companion: \(w.coRec.diagnostics.filter { $0.hasPrefix("AUTHENTICATING -> ") || $0.hasPrefix("NEGOTIATING -> ") })",
             ]
-            #expect(observed == expected, "\(c.name)")
+            #expect(observed == want, "\(c.name)")
         }
     }
 }
@@ -3516,7 +3567,8 @@ struct UnansweredHandshakeTests {
 
     /// Nothing but an authenticated READY resets the count (or a new driver): not a reset of the rejection back-off,
     /// not a refreshed connect, a discovery timeout, exhausted reconnect attempts, a rejection, a stop or a development
-    /// READY (never authenticated).
+    /// READY (never authenticated). After that reset a new run of unanswered handshakes counts from one, and its "hint is
+    /// due" line is logged again: once per run since the last reset.
     @Test func onlyAnAuthenticatedReadyClearsTheHint() {
         let co = pinnedKeyring()
         let gwAuth = Swappable(NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 9)))
@@ -3590,6 +3642,20 @@ struct UnansweredHandshakeTests {
         #expect(w.companion.unansweredHandshakesSinceReady == 0)
         #expect(!w.companion.notRecognisedHintDue)
         #expect(w.coRec.diagnostics.filter { $0.hasPrefix("unanswered handshakes reset") } == ["unanswered handshakes reset (authenticated READY) after \(n)"])
+        #expect(w.coRec.diagnostics.filter(isHintDueLine).count == 1, "the first run's due line")
+
+        // The gateway on other keys again: a second run counts from one and logs its own due line.
+        gwAuth.inner = NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 9))
+        let second = w.coRec.diagnostics.count
+        w.radioLoss()
+        for _ in 0..<600 { w.advance(1_000) }
+        let m = w.companion.unansweredHandshakesSinceReady
+        #expect(m >= LinkPolicy.unansweredHintAfterInARow && w.companion.notRecognisedHintDue, "\(m)")
+        #expect(w.coRec.diagnostics.dropFirst(second).contains {
+            $0.hasPrefix("handshake unanswered: ") && $0.hasSuffix(": 1 since the last authenticated READY (transient; nothing changed)")
+        }, "\(unansweredLines(w.coRec).dropFirst(n).prefix(2))")
+        #expect(w.coRec.diagnostics.filter(isHintDueLine).count == 2, "once per run: \(w.coRec.diagnostics.filter(isHintDueLine))")
+        #expect(w.coRec.diagnostics.dropFirst(second).filter(isHintDueLine).count == 1)
     }
 
     /// Any whole record from the peer means answered: a peer that answers message 1 and is then rejected (the LT1 echo

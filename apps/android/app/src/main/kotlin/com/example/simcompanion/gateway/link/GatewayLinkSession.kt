@@ -94,7 +94,7 @@ class GatewayLinkSession(
         override fun closeConnection() {
             current?.detach()
             current = null
-            server.disconnectCentral()
+            server.disconnectCentral() // the drop of a refused central too (LINK.md section 6): cancel, service change
         }
         override fun eraseTrust() = events.onLine("revoke: no pairing material is stored by this development session")
     }

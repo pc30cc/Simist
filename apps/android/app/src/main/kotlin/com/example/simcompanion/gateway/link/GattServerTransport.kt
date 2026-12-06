@@ -163,8 +163,8 @@ class GattServerTransport(
 
     /**
      * A drop of the central waits for its queued units ([disconnectCentral]). Ended, with [drainBound] removed from
-     * [handler], by [endDrain] or [stopDrain]: an empty queue, the bound, a notification failure, the central's
-     * disconnect, adapter off, [close].
+     * [handler], by [endDrain] or [stopDrain]: an empty queue, the bound, a notification failure, the central turning
+     * notifications off, the central's disconnect, adapter off, [close].
      */
     private var draining = false
     private val drainBound = Runnable { endDrain("$DRAIN_BEFORE_DISCONNECT_MS ms passed, ${unsentUnits()} unit(s) not sent") }
@@ -416,8 +416,10 @@ class GattServerTransport(
      * queued or in flight (the sealed Close, a Revoke, queued by the driver before it dropped the connection), the drop
      * waits until onNotificationSent leaves nothing queued or in flight, or [DRAIN_BEFORE_DISCONNECT_MS] passes,
      * whichever comes first, so that they leave before the service change ends the iPhone's link. A notification
-     * failure (reported as before) ends the wait at once with the drop; the central's disconnect ends it with no drop
-     * (nothing to drop, and advertising resumes at once if wanted); adapter off and [close] end it with no drop.
+     * failure (reported as before) ends the wait at once with the drop, and so does the central turning notifications
+     * off (reported as before; nothing more can leave, as for a central not subscribed); the central's disconnect ends
+     * it with no drop (nothing to drop, and advertising resumes at once if wanted); adapter off and [close] end it with
+     * no drop.
      * Nothing queued, the normal case of every refusal before a session exists, a central not subscribed, or one for which
      * a unit was already lost ([unitLostOnLink]: a notification failed or was refused, or [send] could not queue a unit,
      * after which GatewayLinkSession asks for the drop with the connection still attached): the drop at once, as before.
@@ -802,7 +804,9 @@ class GattServerTransport(
                     subscribed = enable
                     listener.onSubscribed(enable)
                 }
-                if (enable) pump()
+                // Nothing more can leave once notifications are off: a drain ends with the drop now, as a drop asked
+                // of a central not subscribed is at once (disconnectCentral), not at the bound.
+                if (enable) pump() else endDrain("the central turned notifications off")
             }
         }
 

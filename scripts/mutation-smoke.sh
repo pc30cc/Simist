@@ -879,6 +879,9 @@ MUTATIONS=(
   # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
   # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
   "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"
+  # ... or the gateway app's session does not pass the driver's closeConnection on to the transport, so a refused
+  # central is neither cancelled nor sees the service change ...
+  "KB36|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|server.disconnectCentral() // the drop of a refused central too|// no drop of a refused central|link_suite"
   # ... or the gateway's idle pause after a failed handshake is gone (it waits 500 ms after the first failure) ...
   "KP39|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val delay = ReconnectBackoff.delayMs(minOf(idleFailures, 31), 0.5)|val delay = ReconnectBackoff.delayMs(1, 0.5) * 0|kotlin_suite"
   "SP50|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|let delay = ReconnectBackoff.delayMs(attempt: min(idleFailures, 31), unitRandom: 0.5)|let delay = ReconnectBackoff.delayMs(attempt: 1, unitRandom: 0.5) * 0|swift_suite"
@@ -889,6 +892,9 @@ MUTATIONS=(
   # ... or a refused handshake is answered by a record before any session exists (a planted refusal notice).
   "KP40|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|            keyring.handshakeFailed(mode, initiator)|            keyring.handshakeFailed(mode, initiator); if (!initiator) send(LinkFraming.Channel.CONTROL, byteArrayOf(0))|kotlin_suite"
   "SP51|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|keyring.handshakeFailed(mode: mode, initiator: initiator)|keyring.handshakeFailed(mode: mode, initiator: initiator); if !initiator { send(.control, [0]) }|swift_suite"
+  # ... or such a notice is planted on one cause only: a message 1 that decrypts to a payload.
+  "KP57|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|if (e.readMessage(message).isNotEmpty()) return@step fail(\"unexpected handshake payload\")|if (e.readMessage(message).isNotEmpty()) { if (!initiator) send(LinkFraming.Channel.CONTROL, byteArrayOf(0)); return@step fail(\"unexpected handshake payload\") }|kotlin_suite"
+  "SP72|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|guard try e.readMessage(message).isEmpty else { return fail(\"unexpected handshake payload\") }|guard try e.readMessage(message).isEmpty else { if !initiator { send(.control, [0]) }; return fail(\"unexpected handshake payload\") }|swift_suite"
   # Unanswered handshakes (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005 amendment 2026-12-06,
   # decision 3): the central counts a handshake whose link ended before any record from the peer. A peer that answered
   # (the LT1 echo test, a handshake that then timed out or lost its link) is counted too ...
@@ -906,6 +912,9 @@ MUTATIONS=(
   # ... or the hint is due without its two-minute span ...
   "KP45|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|clock.nowMs() - firstUnansweredAtMs >= LinkPolicy.UNANSWERED_HINT_MIN_SPAN_MS|true|kotlin_suite"
   "SP56|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|clock.nowMs() - firstUnansweredAtMs >= Int64(LinkPolicy.unansweredHintMinSpanMs)|true|swift_suite"
+  # ... or the "hint is due" line is not logged again for a later run after an authenticated READY reset the count ...
+  "KP58|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        hintDueLogged = false||kotlin_suite"
+  "SP73|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        hintDueLogged = false||swift_suite"
   # ... or the authenticate timeout (a drop that never reached the companion) is not counted ...
   "KP46|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (armedIn == LinkState.AUTHENTICATING) noteUnanswered(\"authenticate timeout\")||kotlin_suite"
   "SP57|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if armedIn == .authenticating { self.noteUnanswered(\"authenticate timeout\") }||swift_suite"
@@ -944,6 +953,9 @@ MUTATIONS=(
   # ... or the drop counts only queued units, not the one in flight: a one-unit sealed Close (an ATT MTU of 517 on the
   # phones) is handed to the platform at once, so nothing is queued and the service change cuts it off again.
   "KB31|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unsent == 0) return dropCentral(|queue.size == 0) return dropCentral(|link_suite"
+  # ... or the central turning notifications off during the drain leaves the drop waiting for the bound, although
+  # nothing more can leave (a drop asked of a central not subscribed is at once).
+  "KB35|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|if (enable) pump() else endDrain(\"the central turned notifications off\")|if (enable) pump()|link_suite"
   # The gateway's idle pause ends early only from its own UI (LINK.md 5.1 "Idle restart"; ADR-0005 amendment 2026-12-06,
   # item 5): the failed handshake that starts a pause ends it at once (a peer event) ...
   "KP51|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"waiting for a new connection in \$delay ms (failure \$idleFailures in a row)\")|diag(\"waiting for a new connection in \$delay ms (failure \$idleFailures in a row)\"); resumeDiscoveryNow(\"a failed handshake\")|kotlin_suite"
@@ -959,6 +971,13 @@ MUTATIONS=(
   "KB32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|fun onCentralDisconnected() = lost()|fun onCentralDisconnected() { lost(); driver.resumeDiscoveryNow(\"central disconnected\") }|link_suite"
   "KB33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        driver.onConnected(u)|        driver.onConnected(u); driver.resumeDiscoveryNow(\"subscribed\")|link_suite"
   "KB34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|    fun onTransportError() {|    fun onTransportError() { driver.resumeDiscoveryNow(\"transport error\")|link_suite"
+  # The same through LinkTestController, which real transport events pass through: its listener ends the pause on the
+  # central leaving, a central subscribing or a transport error ...
+  "KB37|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|                it.onCentralDisconnected()|                it.onCentralDisconnected(); it.resumeDiscoveryNow(\"central disconnected\")|link_suite"
+  "KB38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|            session?.onSubscribed(enabled)|            session?.onSubscribed(enabled); session?.resumeDiscoveryNow(\"subscribed\")|link_suite"
+  "KB39|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|if (s != null) s.onTransportError() else transport?.disconnectCentral()|if (s != null) { s.onTransportError(); s.resumeDiscoveryNow(\"transport error\") } else transport?.disconnectCentral()|link_suite"
+  # ... or the controller's resumeDiscoveryNow, the gateway's Pair, no longer reaches the running session.
+  "KB40|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|handler?.post { session?.resumeDiscoveryNow(why) }|handler?.post { }|link_suite"
   # The iPhone's not-answered hint (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005 amendment
   # 2026-12-06, decision 3; the wording waits for the owner): the footnote shows in any pairing state, not only while PAIRED.
   "SP62|apps/ios/Sources/SimCompanionProtocol/UnansweredHint.swift|due && pairingState == .paired && storedPairingSession|due && storedPairingSession|swift_suite"
