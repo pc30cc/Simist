@@ -538,8 +538,12 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     AUTHENTICATING, NEGOTIATING), `reconnect attempt n: GATT setup limit fired N ms late` and `reconnect attempt n:
     back-off timer fired N ms late`. A note only: the timer does what it did, a late limit is not extended, and the
     line never says `this side was paused` (that is the waits' rule above, unchanged); the renewal, idle and refresh
-    timers and the attempt's scan window add no such line. `BLE CONNECTING`, `on timeout`, `READY … authenticated
-    session=N after N ms` and `timer ran N ms late` keep their formats.
+    timers and the attempt's scan window add no such line. Both apps also give their reporting keyring a clock, so
+    each handshake's steps get one line of their own when it finishes or ends: `Noise M handshake steps as R: keys N
+    ms, message k sent|read at N ms, …, finished at N ms` (or `ended at N ms before it finished`); `keys` is how long
+    the keyring took to give the engine (keys are read per handshake), each time counts from the handshake's start, and
+    the line is never appended to `Noise M as R` (the run report anchors that line's end). `BLE CONNECTING`, `on
+    timeout`, `READY … authenticated session=N after N ms` and `timer ran N ms late` keep their formats.
   - *Risk (open).* Why the B9 connect did not complete is unconfirmed; the refresh bounds how long one pending
     connect is relied on, it does not explain it. As said above, these rules change B9's outcome only through (i),
     (ii) or (iii). UNKNOWN until run on the phones: whether a pending or re-issued connect completes for a suspended

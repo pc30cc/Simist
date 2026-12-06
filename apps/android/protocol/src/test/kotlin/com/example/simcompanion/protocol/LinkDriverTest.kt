@@ -2145,6 +2145,62 @@ class LinkDriverTest {
     }
 
     @Test
+    fun theReportingKeyringTimesEachHandshakesStepsOnALineOfItsOwn() {
+        // EV-B04-BG-3 F12 option E: with a clock, each handshake's steps get one line of their own when the handshake
+        // finishes or ends (never appended to the `$`-anchored "Noise X as Y" line): how long the keyring took to give
+        // the engine (keys read per handshake), and when each message was sent or read, from the handshake's start.
+        val clock = FakeClock()
+        val lines = mutableListOf<String>()
+        val toy = ToyNoiseKeyring(7)
+        val slow = object : NoiseKeyring by toy {
+            override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? {
+                clock.jump(40) // reading the keys takes 40 ms
+                return toy.newHandshake(mode, initiator, prologue)
+            }
+        }
+        val co = ReportingNoiseKeyring(slow, clock) { lines += "co $it" }
+        val gw = ReportingNoiseKeyring(ToyNoiseKeyring(7), clock) { lines += "gw $it" }
+        val toGw = ArrayDeque<ByteArray>()
+        val toCo = ArrayDeque<ByteArray>()
+        val results = mutableListOf<String>()
+        val coRun = NoiseLinkAuthenticator(co).start(PeerRole.PEER_ROLE_IOS_COMPANION, { _, b -> toGw += b }) { results += "co $it" }
+        val gwRun = NoiseLinkAuthenticator(gw).start(PeerRole.PEER_ROLE_ANDROID_GATEWAY, { _, b -> toCo += b }) { results += "gw $it" }
+        clock.jump(100)
+        gwRun.onRecord(LinkFraming.Channel.CONTROL, toGw.removeFirst())
+        clock.jump(200)
+        coRun.onRecord(LinkFraming.Channel.CONTROL, toCo.removeFirst())
+        clock.jump(300)
+        gwRun.onRecord(LinkFraming.Channel.CONTROL, toGw.removeFirst())
+        assertEquals(2, results.size, results.toString())
+        assertEquals(
+            listOf(
+                "co Noise PAIRING as initiator",
+                "gw Noise PAIRING as responder",
+                "co Noise PAIRING handshake steps as initiator: keys 40 ms, message 1 sent at 40 ms, message 2 read at 340 ms, " +
+                    "message 3 sent at 340 ms, finished at 340 ms",
+                "gw Noise PAIRING handshake steps as responder: keys 0 ms, message 1 read at 0 ms, message 2 sent at 0 ms, " +
+                    "message 3 read at 500 ms, finished at 500 ms",
+            ),
+            lines,
+        )
+        // A handshake that ends before it finished (the link was lost): one line when it is dropped.
+        lines.clear()
+        val lost = NoiseLinkAuthenticator(co).start(PeerRole.PEER_ROLE_IOS_COMPANION, { _, _ -> }) { }
+        clock.jump(5_000)
+        lost.cancel()
+        lost.cancel()
+        assertEquals(
+            listOf(
+                "co Noise PAIRING as initiator",
+                "co Noise PAIRING handshake steps as initiator: keys 40 ms, message 1 sent at 40 ms, ended at 5040 ms before it finished",
+            ),
+            lines,
+        )
+        val mode = Regex("^Noise (PAIRING|RECONNECT) as (initiator|responder)$")
+        assertEquals(1, lines.count { mode.matches(it.drop(3)) }, "only the mode line matches its pattern")
+    }
+
+    @Test
     fun aWrongPskIsSeenOnlyByTheGatewaySoTheCompanionNeverPinsAndPairsAgain() {
         // XKpsk3: the PSK enters at message 3, which the companion writes; its own handshake finishes and only the
         // gateway sees the wrong PSK (EV-B02-LK1N-2 N5). The companion must not pin the gateway then, or it would

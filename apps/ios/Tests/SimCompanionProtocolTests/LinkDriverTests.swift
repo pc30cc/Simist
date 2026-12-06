@@ -2218,6 +2218,60 @@ struct NoiseLinkDriverTests {
         #expect(lines.last == "Noise RECONNECT as responder: no keys for it")
     }
 
+    @Test func theReportingKeyringTimesEachHandshakesStepsOnALineOfItsOwn() {
+        // EV-B04-BG-3 F12 option E: with a clock, each handshake's steps get one line of their own when the handshake
+        // finishes or ends (never appended to the `$`-anchored "Noise X as Y" line): how long the keyring took to give
+        // the engine (keys read per handshake), and when each message was sent or read, from the handshake's start.
+        final class SlowKeys: NoiseKeyring {
+            let inner: ToyNoiseKeyring
+            let clock: FakeClock
+            init(_ inner: ToyNoiseKeyring, _ clock: FakeClock) { self.inner = inner; self.clock = clock }
+            func initiatorMode() -> NoiseMode { inner.initiatorMode() }
+            func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+                clock.jump(40) // reading the keys takes 40 ms
+                return try inner.newHandshake(mode: mode, initiator: initiator, prologue: prologue)
+            }
+            func pairingBinding() -> [UInt8]? { inner.pairingBinding() }
+        }
+        let clock = FakeClock()
+        var lines: [String] = []
+        let co = ReportingNoiseKeyring(SlowKeys(ToyNoiseKeyring(secret: 7), clock), clock: clock) { lines.append("co \($0)") }
+        let gw = ReportingNoiseKeyring(ToyNoiseKeyring(secret: 7), clock: clock) { lines.append("gw \($0)") }
+        var toGw: [[UInt8]] = []
+        var toCo: [[UInt8]] = []
+        var results: [String] = []
+        let coRun = NoiseLinkAuthenticator(keyring: co).start(localRole: .iosCompanion, send: { _, b in toGw.append(b) },
+                                                              done: { results.append("co \($0)") })
+        let gwRun = NoiseLinkAuthenticator(keyring: gw).start(localRole: .androidGateway, send: { _, b in toCo.append(b) },
+                                                              done: { results.append("gw \($0)") })
+        clock.jump(100)
+        gwRun.onRecord(.control, toGw.removeFirst())
+        clock.jump(200)
+        coRun.onRecord(.control, toCo.removeFirst())
+        clock.jump(300)
+        gwRun.onRecord(.control, toGw.removeFirst())
+        #expect(results.count == 2, "\(results)")
+        #expect(lines == [
+            "co Noise PAIRING as initiator",
+            "gw Noise PAIRING as responder",
+            "co Noise PAIRING handshake steps as initiator: keys 40 ms, message 1 sent at 40 ms, message 2 read at 340 ms, "
+                + "message 3 sent at 340 ms, finished at 340 ms",
+            "gw Noise PAIRING handshake steps as responder: keys 0 ms, message 1 read at 0 ms, message 2 sent at 0 ms, "
+                + "message 3 read at 500 ms, finished at 500 ms",
+        ])
+        // A handshake that ends before it finished (the link was lost): one line when it is dropped.
+        lines.removeAll()
+        let lost = NoiseLinkAuthenticator(keyring: co).start(localRole: .iosCompanion, send: { _, _ in }, done: { _ in })
+        clock.jump(5_000)
+        lost.cancel()
+        lost.cancel()
+        #expect(lines == ["co Noise PAIRING as initiator",
+                          "co Noise PAIRING handshake steps as initiator: keys 40 ms, message 1 sent at 40 ms, "
+                              + "ended at 5040 ms before it finished"])
+        let mode = try! Regex("^Noise (PAIRING|RECONNECT) as (initiator|responder)$")
+        #expect(lines.filter { $0.dropFirst(3).wholeMatch(of: mode) != nil }.count == 1, "only the mode line matches its pattern")
+    }
+
     @Test func aFailedNoiseHandshakeIsDefinitiveAndNeverReachesReady() {
         let (w, _, _) = noiseWorld(gw: 7, co: 8)
         w.gateway.start()

@@ -299,7 +299,8 @@ class LinkTestController private constructor(private val context: Context) {
                     h, tr, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     capabilities = { LocalCapabilityReports.build(AndroidCapabilityEvaluator.evaluate(PlatformFactsCollector(context).collect())) },
                     events = sessionEvents,
-                    authenticator = keyring?.let { k -> NoiseLinkAuthenticator(ReportingNoiseKeyring(k) { log("LK1 $it") }) }
+                    // With a clock: each handshake's steps on a line of their own (EV-B04-BG-3 F12 option E).
+                    authenticator = keyring?.let { k -> NoiseLinkAuthenticator(ReportingNoiseKeyring(k, HandlerLinkClock(h)) { log("LK1 $it") }) }
                         ?: DevelopmentNoAuthentication,
                     // Commands only for the stored pairing's sessions: never debug fixture keys, never unauthenticated.
                     commands = if (keyring != null && fixture == null && keyring === pairing?.keyring) {

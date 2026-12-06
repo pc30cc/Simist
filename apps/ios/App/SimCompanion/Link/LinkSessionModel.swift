@@ -325,7 +325,8 @@ final class LinkSessionModel {
         let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
         activeKeyring = keyring
         let authenticator: LinkAuthenticator = keyring.map { k in
-            NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(k) { [weak self] l in
+            // With a clock: each handshake's steps on a line of their own (EV-B04-BG-3 F12 option E).
+            NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(k, clock: MainQueueLinkClock()) { [weak self] l in
                 MainActor.assumeIsolated { self?.note("LK1 \(l)") }
             })
         } ?? DevelopmentNoAuthentication()
