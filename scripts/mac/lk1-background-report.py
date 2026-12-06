@@ -2,6 +2,7 @@
 """Summarise the ADR-0009 background run with the owner (lk1-background-run.sh).
 
 Usage: lk1-background-report.py LOG_DIR STAMP
+       lk1-background-report.py --capture-check LOG_DIR STAMP
        lk1-background-report.py --self-test
 
 Reads lt1-ios-STAMP.log and lt1-android-STAMP.log (capture-lt1.sh: iPhone LK1/LT1/DIAG1 lines, gateway SCLinkTest
@@ -25,7 +26,10 @@ no such line and every section stays cut by start and end. For each state occurr
     wait was not logged), the iPhone's "SYNTH recv" line (state, authenticated, app place), whether the notification was
     posted and whether the owner saw it, and the delay send -> receive. "Queued" means the gateway's link took the
     record, not that it left the phone; "acked" means the iPhone's link answered the probe after it, not that a
-    notification showed;
+    notification showed. An event the gateway saw acked whose "SYNTH recv" is not in the iPhone capture is received
+    null, never false, with received_basis (report version 2; EV-B04-BG-3 F13: single iPhone lines can be missing from
+    the capture); not acknowledged and unsent events stay false. events_received counts the true ones only,
+    events_capture_lost the null ones (silence events, like events_received);
   - after_restore_event: the same for the one trigger after the owner's RESTORE step ("Bn trigger after restore rc=R",
     its own question "Bn owner (after restore): …"), kept apart from the silence events: the owner's "new event after
     recovery". Null for logs without restore lines (older runs); {"restore": …, "triggered": false} when the restore was
@@ -33,6 +37,14 @@ no such line and every section stays cut by start and end. For each state occurr
   - during_setup (runs with setup lines): the iPhone's BLE phases and the gateway's central lines between "Bn setup" and
     "Bn start" (e.g. the link drop when the owner switched Bluetooth off);
   - capture_notes: the capture's status lines in the occurrence (a relay restart there means iPhone lines are missing);
+  - capture_checks: the run's own "Bn capture: …" notes (lk1-background-run.sh calls --capture-check below after each
+    trigger's 15 s): an acknowledged event whose receipt the capture lacked at question time; a note, never an answer;
+  - capture_line_gaps (a diagnostic, never part of a verdict): where the iPhone capture lacks lines the app logged,
+    inferred per iPhone process from the app's own lines (pids compared in memory, never printed): a link state
+    transition whose from-state is not the last captured to-state ("after_state" and "next"), or an "LK1 reconnect
+    attempt" line while the last captured state is not RECONNECTING (the chain then goes on from RECONNECTING); the
+    chain starts again at "LK1 start:" and "LK1 process start". A lower bound: lost lines that leave the chain whole
+    (a loop back to the same state, any other line) are not seen (capture_line_gaps_basis);
   - ended_by_the_owner: the step at which the owner ended the state with "s" ("first unlock", "gateway back", "gateway
     unlock"; the run logs "Bn <step> skipped by the owner: state ended"), else null; the step is then not logged as done.
 Clock basis: the raw delay is the iPhone's syslog time of "SYNTH recv" minus the gateway's logcat time of "SYNTH queued":
@@ -107,6 +119,19 @@ occurrence passes only with an authenticated READY before the owner is asked to 
 opened before it. It is given per occurrence and summarised as iphone_restart_pass (key -> true/false/null), reported,
 not a check (below); how the occurrences of a run combine is LINK.md 5.1's rule (all of B9 x3 and B13 true; a false
 fails; a null is repeated, never counted).
+Report version 2 (EV-B04-BG-3 F14): first_authenticated_ready is the first iPhone READY the gateway also reached
+(two_sided true): one inside a gateway READY interval, from the gateway's last "central connected" before its
+authenticated READY to its first later line among a transition out of READY or DEGRADED, "central disconnected",
+"disconnecting the central", "adapter off" or the next "central connected", widened by TWO_SIDED_TOLERANCE_S for the
+two clocks. The restart timings follow it (its relative times, connect_timeouts' after_first_authenticated_ready_s,
+B13's iphone_ready_after_it_s). An iPhone READY the gateway never reached before it is first_one_sided_ready. When the
+gateway logged no central or READY line in the occurrence, first_authenticated_ready is the first iPhone READY as in
+version 1 (two_sided null). The pass signal is unchanged: it still judges the first iPhone READY after the restart,
+one-sided or not, and verdict_ready_two_sided says which kind that was (null without that READY or the gateway's
+lines). first_event_acked is the gateway's first "SYNTH acked" after the restart (gateway clock), so an event whose
+receipt the capture lost still shows when the first event reached the iPhone's link; capture_line_gaps_before_ready
+lists the capture_line_gaps between the first unlock and first_authenticated_ready (first_link_up, scans and connects
+may miss lines there).
 What the iPhone's central did after the restart (the iPhone's own lines from the lock-screen step on, iPhone clock,
 each relative to the owner's steps like the READY): scans, every "LK1 BLE SCANNING" with its first report, the
 transport's "FOUND (…)" or, for a refreshed connect that starts at the scan's first report with no FOUND line,
@@ -150,14 +175,32 @@ reported, not asserted: that is what the run observes. For the same reason B9/B1
 reported and changes no exit code: whether iOS relaunches the app after a restart and completes its connect depends on
 iOS and the radio, not on our own state machine alone; the checks fail only on what our code alone decides (no
 unauthenticated session or event, no duplicate, a stopped gateway that stays down).
-Prints JSON. Never prints record bytes, keys or identifiers (the logs carry none).
+Prints JSON with report_version (2; version 1 had no such field) and report_version_note (what changed). Never prints
+record bytes, keys or identifiers (the logs carry none).
+
+--capture-check LOG_DIR STAMP (lk1-background-run.sh, after each trigger's 15 s, before the question): prints one line
+when the last trigger of the state still open in lk1-bg-STAMP.log has an event that is received null by the rule above
+(the gateway logged its Pong, the iPhone capture has no "SYNTH recv" for it), else nothing. A note for the coordinator
+only: it never restarts the relay and never changes the run, the question or its timing. Exits 0 whether or not it
+prints, 2 on usage.
 """
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+REPORT_VERSION = 2
+REPORT_VERSION_NOTE = (
+    "version 2 (version 1 had no report_version field): an acknowledged event without a captured 'LK1 SYNTH recv' is "
+    "received null with received_basis (was false); iphone_restart.first_authenticated_ready is the first iPhone "
+    "READY the gateway also reached (was the first iPhone READY), and the restart timings follow it, while "
+    "ready_before_restore_step still judges the first iPhone READY (verdict_ready_two_sided); new fields: "
+    "events_capture_lost, capture_checks, capture_line_gaps (with capture_line_gaps_basis), and in iphone_restart "
+    "first_authenticated_ready.two_sided, first_one_sided_ready, first_event_acked, verdict_ready_two_sided, "
+    "capture_line_gaps_before_ready; iphone_restart_pass.ready_judged")
 IOS = re.compile(r"^\w{3}\s+\d+ (\d\d):(\d\d):(\d\d\.\d+) \S*\[(\d+)\] <\w+>: (.*)$")
 AND = re.compile(r"^\d\d-\d\d (\d\d):(\d\d):(\d\d\.\d+) \w/SCLinkTest\(\s*(\d+)\): (.*)$")
 ACT = re.compile(r"^(\d\d):(\d\d):(\d\d\.\d+) (.*)$")
@@ -178,6 +221,8 @@ GATEWAY_BACK = re.compile(r"^(B\d+) gateway back (?:next to the iPhone|in range)
 RESTORE_SHOWN = re.compile(r"^(B\d+) restore step shown$")
 OWNER_ANSWER = re.compile(r"^(B\d+) owner: ")
 STEP_ENDED = re.compile(r"^(B\d+) (.+) skipped by the owner: state ended$")
+# The run's note after a --capture-check that printed a line (lk1-background-run.sh): never an answer or a step.
+CAPTURE_CHECK = re.compile(r"^(B\d+) capture: (.*)$")
 
 READY = re.compile(r"^LK1 READY v\S+ send_limit=\d+ B (authenticated|UNAUTHENTICATED) session=(\d+)")
 UNAUTH = re.compile(r"NOT authenticated|UNAUTHENTICATED|unauthenticated LK1", re.I)
@@ -197,6 +242,15 @@ BOOT = re.compile(r"^start: after boot(.*)$")
 BOOT_SESSION_START = re.compile(r"^start: after boot(?! skipped)")
 GW_CENTRAL = re.compile(r"^central (connected|disconnected)")
 GW_CENTRAL_CONNECTED = re.compile(r"^central connected")
+# The gateway ends a central's connection: it saw the disconnect, or dropped the central itself (older gateway builds
+# re-register the service after this line without a "central disconnected").
+GW_LINK_ENDED = re.compile(r"^(?:central disconnected|disconnecting the central)")
+# An iPhone READY counts as reached by the gateway too when it lies inside one of the gateway's READY intervals widened
+# by this much on each side: the two phones' clocks (both on network time) differed by about 0.1-0.3 s in run
+# 20261206-114230 (the gateway received the iPhone's Hello before the iPhone logged sending it), and a READY needs a
+# handshake after the connection, which takes longer than this (EV-B04-BG-3 F14).
+TWO_SIDED_TOLERANCE_S = 1.0
+TWO_SIDED_STATES = ("READY", "DEGRADED")
 SENT = re.compile(r"^(?:LK1 )?SYNTH (?:sent|queued) seq=(\d+) t=(\d+)")
 ACKED = re.compile(r"^(?:LK1 )?SYNTH acked seq=(\d+) after_ms=(\d+)")
 NOT_ACKED = re.compile(r"^(?:LK1 )?SYNTH not acknowledged seq=(\d+): (.*)$")
@@ -206,6 +260,31 @@ NOT_ACKED = re.compile(r"^(?:LK1 )?SYNTH not acknowledged seq=(\d+): (.*)$")
 NO_PONG = re.compile(r"^no Pong by the probe deadline \(after_ms=(\d+)\)$")
 NO_PONG_FIRST_FORM = re.compile(r"^no Pong within \d+ ms$")
 RECV = re.compile(r"^LK1 SYNTH recv seq=(\d+) state=(\w+) authenticated=(\w+) app=([\w-]+)(?: gw_session_ms=(\d+))?")
+# What a Pong shows (SyntheticEventSender): the iPhone's link received the record, not that the app showed anything.
+RECEIVED_NULL_BASIS = ("the gateway's probe Pong came ({ack}): the iPhone's link received the record; no 'LK1 SYNTH "
+                       "recv' line is in the iPhone capture (lost in the capture or not logged); see "
+                       "owner_saw_notification")
+# The iPhone driver logs every accepted transition (LinkDriver "A -> B on e") before its actions, and its reconnect
+# attempt lines only in RECONNECTING; "LK1 start:" (Start) and "LK1 process start" begin a new chain.
+ATTEMPT = re.compile(r"^LK1 (reconnect attempt \d+)")
+CHAIN_START = re.compile(r"^LK1 (?:start:|process start)")
+CAPTURE_LINE_GAPS_BASIS = (
+    "lines the iPhone app logged that the capture lacks, inferred per iPhone process from the app's own lines: a link "
+    "state transition whose from-state is not the last captured to-state, or a reconnect attempt line while the last "
+    "captured state is not RECONNECTING (the app logs every accepted transition, and attempt lines only in "
+    "RECONNECTING); 'at' is the line after the loss (iPhone clock). A lower bound: lost lines that leave the chain "
+    "whole are not seen. A diagnostic, never part of a verdict")
+GAPS_BEFORE_READY_BASIS = (
+    "the capture_line_gaps from the first unlock (older logs: the restart's first line) to first_authenticated_ready "
+    "(none: to the RESTORE step or the end): first_link_up, scans and connects may miss lines there. Only the link "
+    "state chain is checked, so a single lost line of another kind, such as 'LK1 app front', is not seen. A "
+    "diagnostic: ready_before_restore_step does not use it")
+ONE_SIDED_BASIS = ("an iPhone authenticated READY inside none of the gateway's READY intervals (its 'central connected' "
+                   "before its authenticated READY to the end of that link, widened by TWO_SIDED_TOLERANCE_S): the "
+                   "gateway did not reach READY on that link (EV-B04-BG-3 F14)")
+VERDICT_READY = ("ready_before_restore_step judges the first iPhone authenticated READY after the restart, whether "
+                 "the gateway also reached it or not (verdict_ready_two_sided per occurrence); "
+                 "first_authenticated_ready and the restart timings use the first READY both phones reached")
 BOOT_DONE = re.compile(r"^(B\d+) gateway sys\.boot_completed=1 gateway_clock=(\d\d):(\d\d):(\d\d)")
 BASELINE = "B0"
 GATEWAY_RESTART = "B10"
@@ -314,6 +393,65 @@ def states(act):
     return out
 
 
+def read_with_pids(path):
+    """The iPhone's lines as (time, pid, text), deduplicated like read(). The pid only tells processes apart in memory;
+    it is never printed."""
+    out, seen = [], set()
+    if not path.exists():
+        return out
+    for line in path.read_text(errors="replace").splitlines():
+        m = IOS.match(line)
+        if m and line not in seen:
+            seen.add(line)
+            out.append((secs(*m.groups()[:3]), m.group(4), m.group(5)))
+    return out
+
+
+def capture_line_gaps(lines):
+    """[(time, gap)] for the whole iPhone capture (CAPTURE_LINE_GAPS_BASIS), from read_with_pids(); each gap is
+    {"at", "after_state", "next"}: the line after the loss, the last captured state, and that line's transition or
+    attempt."""
+    last, gaps = {}, []
+    for t, pid, x in lines:
+        if CHAIN_START.match(x):
+            last.pop(pid, None)
+        elif m := TRANSITION.match(x):
+            if pid in last and last[pid] != m.group(1):
+                gaps.append((t, {"at": hms(t), "after_state": last[pid],
+                                 "next": f"{m.group(1)} -> {m.group(2)} on {m.group(3)}"}))
+            last[pid] = m.group(2)
+        elif (m := ATTEMPT.match(x)) and pid in last and last[pid] != "RECONNECTING":
+            gaps.append((t, {"at": hms(t), "after_state": last[pid], "next": m.group(1)}))
+            last[pid] = "RECONNECTING"
+    return gaps
+
+
+def gateway_link_ended(x):
+    """A gateway line that ends a READY interval (see gateway_ready_intervals)."""
+    if m := TRANSITION.match(x):
+        return m.group(1) in TWO_SIDED_STATES and m.group(2) not in TWO_SIDED_STATES
+    return bool(GW_LINK_ENDED.match(x) or ADAPTER_OFF.match(x))
+
+
+def gateway_ready_intervals(gw):
+    """[(from, to)] per gateway authenticated READY (gateway clock): from the gateway's last "central connected" at or
+    before it (none: the READY itself) to its first later line that ends the link (gateway_link_ended) or the next
+    "central connected" (none: open)."""
+    out = []
+    for t, x in gw:
+        if (m := READY.match(x)) and m.group(1) == "authenticated":
+            start = max((tc for tc, xc in gw if tc <= t and GW_CENTRAL_CONNECTED.match(xc)), default=t)
+            end = min((te for te, xe in gw if te > t and (gateway_link_ended(xe) or GW_CENTRAL_CONNECTED.match(xe))),
+                      default=float("inf"))
+            out.append((start, end))
+    return out
+
+
+def two_sided(t, intervals):
+    """Whether an iPhone READY at t (iPhone clock) lies in a gateway READY interval, within TWO_SIDED_TOLERANCE_S."""
+    return any(a - TWO_SIDED_TOLERANCE_S <= t <= b + TWO_SIDED_TOLERANCE_S for a, b in intervals)
+
+
 def within(lines, t0, t1):
     return [(t, x) for t, x in lines if t0 <= t < t1]
 
@@ -380,6 +518,11 @@ def match_event(e, tt, end, sends, acks, recvs, notes):
             if note:
                 e["notification"] = "posted" if note.group(2) and note.group(3) == "true" else (
                     "post failed" if note.group(2) else f"not posted: {note.group(5)}")
+        elif (e["gateway_ack"] or "").startswith("acked"):
+            # The iPhone's link answered the probe after the record: not a missed event, but its receipt is not in the
+            # capture (EV-B04-BG-3 F13). Unknown, not false; a not acknowledged event stays false.
+            e["received"] = None
+            e["received_basis"] = RECEIVED_NULL_BASIS.format(ack=e["gateway_ack"])
     return e
 
 
@@ -569,9 +712,10 @@ def stop_while_off(w0, t1, gw, io):
     return out
 
 
-def iphone_restart(sid, t0, t1, w0, act, io, gw, gaps):
+def iphone_restart(sid, t0, t1, w0, act, io, gw, gaps, line_gaps=()):
     """B9/B13: the owner's lock screen / first unlock / gateway back (Mac clock), the iPhone's first process start,
-    authenticated READY and event after the restart (iPhone clock), each relative to the owner's steps."""
+    authenticated READY and event after the restart (iPhone clock), each relative to the owner's steps. line_gaps:
+    capture_line_gaps() of the whole iPhone capture."""
     mine = [(t, x) for t, x in act if t0 <= t < t1 and x.startswith(sid + " ")]
     lock = next((t for t, x in mine if LOCK_SCREEN.match(x)), None)
     unlock = next((t for t, x in mine if FIRST_UNLOCK.match(x)), None)
@@ -611,8 +755,17 @@ def iphone_restart(sid, t0, t1, w0, act, io, gw, gaps):
         after = proc[0] if proc else t0
     out["first_process_start"] = None if not proc else {
         "at": hms(proc[0]), "app": proc[1].group(1), "protected_data": proc[1].group(2), **rel(proc[0])}
-    ready = next(((t, m) for t, x in io if after <= t < t1 and (m := READY.match(x)) and m.group(1) == "authenticated"),
-                 None)
+    readies = [(t, m) for t, x in io if after <= t < t1 and (m := READY.match(x)) and m.group(1) == "authenticated"]
+    # The verdict's READY (restart_verdict, the front check): the first iPhone READY, one-sided or not, as in version 1.
+    ready = readies[0] if readies else None
+    # F14 of EV-B04-BG-3: the timings use the first iPhone READY the gateway also reached. Without any gateway central
+    # or READY line in the occurrence nothing can be compared: the first iPhone READY, two_sided null.
+    known = any(after <= t < t1 and (GW_CENTRAL.match(x) or ((m := READY.match(x)) and m.group(1) == "authenticated"))
+                for t, x in gw)
+    intervals = gateway_ready_intervals(gw) if known else []
+    both = next(((t, m) for t, m in readies if two_sided(t, intervals)), None) if known else ready
+    one = next(((t, m) for t, m in readies if (both is None or t < both[0]) and not two_sided(t, intervals)),
+               None) if known else None
     out["first_authenticated_ready"] = None
     # The front check (restart_verdict) runs from the lock-screen step: nobody can open the app before the first unlock,
     # so a front or background line after that step is the owner's opening after the restart, also in a process that
@@ -622,23 +775,32 @@ def iphone_restart(sid, t0, t1, w0, act, io, gw, gaps):
     if ready:
         if lock is None:
             front_from = max([after] + [t for t, x in io if after <= t <= ready[0] and PROCESS.match(x)])
+    if both:
         place = None  # the app's place then: the last process start, app line or app-active line before the READY
         for t, x in io:
-            if after <= t <= ready[0]:
+            if after <= t <= both[0]:
                 if m := PROCESS.match(x):
                     place = m.group(1)
                 elif m := APP.match(x):
                     place = m.group(1)
                 elif APP_ACTIVE.match(x):
                     place = "front"
-        out["first_authenticated_ready"] = {"at": hms(ready[0]), "session": int(ready[1].group(2)), "app": place,
-                                            **rel(ready[0])}
+        out["first_authenticated_ready"] = {"at": hms(both[0]), "session": int(both[1].group(2)), "app": place,
+                                            "two_sided": True if known else None, **rel(both[0])}
+    out["first_one_sided_ready"] = None if not one else {
+        "at": hms(one[0]), "session": int(one[1].group(2)), **rel(one[0]), "basis": ONE_SIDED_BASIS}
+    out["verdict_ready_two_sided"] = None if not ready or not known else two_sided(ready[0], intervals)
     recv = first(io, RECV, after, t1)
     out["first_event_received"] = None if not recv else {"at": hms(recv[0]), "app": recv[1].group(4), **rel(recv[0])}
+    # The gateway's first probe Pong after the restart (its clock): shows when the first event reached the iPhone's
+    # link also when the capture lost the receipt line (EV-B04-BG-3 B9#3).
+    ack = first(gw, ACKED, after, t1)
+    out["first_event_acked"] = None if not ack else {"at": hms(ack[0]), "clock": "gateway",
+                                                     "after_ms": int(ack[1].group(2)), **rel(ack[0])}
     if sid == GATEWAY_OUT_OF_RANGE_RESTART:
         c = first(gw, GW_CENTRAL_CONNECTED, unlock if unlock is not None else after, t1)
         out["gateway_first_central"] = None if not c else {
-            "at": hms(c[0]), **rel(c[0]), "iphone_ready_after_it_s": None if not ready else round(ready[0] - c[0], 1)}
+            "at": hms(c[0]), **rel(c[0]), "iphone_ready_after_it_s": None if not both else round(both[0] - c[0], 1)}
     mine_io = [(t, x) for t, x in io if after <= t < t1]
     out["scans"] = [scan_outcome(t, mine_io, rel) for t, x in mine_io if SCANNING.match(x)]
     found = first(mine_io, FOUND, after)
@@ -650,10 +812,14 @@ def iphone_restart(sid, t0, t1, w0, act, io, gw, gaps):
     out["first_link_up"] = None if not up else {"at": hms(up[0]), "line": up[1].group(1) or up[1].group(2), **rel(up[0])}
     out["connect_timeouts"] = [
         {"at": hms(t), "transition": f"{m.group(1)} -> {m.group(2)} on {m.group(3)}", **rel(t),
-         "after_first_authenticated_ready_s": None if not ready else round(t - ready[0], 1),
+         "after_first_authenticated_ready_s": None if not both else round(t - both[0], 1),
          "link_up_before_it": link_up_before(t, mine_io)}
         for t, x in io if after <= t < t1 and (m := TRANSITION.match(x))
         and m.group(1) == "CONNECTING" and m.group(3).lower() == "timeout"]
+    lo = unlock if unlock is not None else after
+    hi = both[0] if both else min(t1, shown if shown is not None else t1)
+    out["capture_line_gaps_before_ready"] = {"gaps": [g for t, g in line_gaps if lo <= t <= hi],
+                                             "basis": GAPS_BEFORE_READY_BASIS}
     # Before the owner was asked to open the app (Mac clock against the iPhone's; both on network time, far less apart
     # than a person takes to open an app): true means the READY or the event did not come from the owner's opening.
     # The READY's answer is the B9/B13 pass signal (restart_verdict): false also when the step was shown and no READY
@@ -824,7 +990,10 @@ def report(log_dir, stamp):
     act = read(d / f"lk1-bg-{stamp}.log", ACT)
     status = read(d / f"lt1-ios-{stamp}.status", STATUS)
     gaps = relay_gaps(status, max([t for t, _ in io + act + status], default=0) + 1)
-    result = {"stamp": stamp, "clock_basis": CLOCK_BASIS, "baseline_delay_ms": None, "states": [], "checks": {}}
+    line_gaps = capture_line_gaps(read_with_pids(d / f"lt1-ios-{stamp}.log"))
+    result = {"report_version": REPORT_VERSION, "report_version_note": REPORT_VERSION_NOTE, "stamp": stamp,
+              "clock_basis": CLOCK_BASIS, "capture_line_gaps_basis": CAPTURE_LINE_GAPS_BASIS, "baseline_delay_ms": None,
+              "states": [], "checks": {}}
     unauth = 0
     unauth_events = 0
     stopped_gateway = []  # per B12 occurrence with a "stopped" line: did the stopped gateway stay down?
@@ -851,9 +1020,13 @@ def report(log_dir, stamp):
                         "boot_starts": p_gw["boot_starts"], "synthetic_refusals": refusals},
             "events": ev,
             "events_received": sum(1 for e in ev if e["received"]), "events_sent": sum(1 for e in ev if e["sent"]),
+            "events_capture_lost": sum(1 for e in ev if e["received"] is None),
             "after_restore_event": after,
             "during_setup": None,
             "capture_notes": [f"{hms(t)} {x}" for t, x in status if w0 <= t < t1],
+            "capture_checks": [f"{hms(t)} {m.group(2)}" for t, x in act if t0 <= t < t1 and (m := CAPTURE_CHECK.match(x))
+                               and m.group(1) == sid],
+            "capture_line_gaps": [g for t, g in line_gaps if w0 <= t < t1],
             "ended_by_the_owner": next((m.group(2) for t, x in act if t0 <= t < t1 and (m := STEP_ENDED.match(x))
                                         and m.group(1) == sid), None),
         }
@@ -873,7 +1046,7 @@ def report(log_dir, stamp):
             if s["stopped"]:
                 stopped_gateway.append(not s["while_stopped"])
         if sid in IPHONE_RESTARTS:
-            row["iphone_restart"] = iphone_restart(sid, t0, t1, w0, act, io, gw, gaps)
+            row["iphone_restart"] = iphone_restart(sid, t0, t1, w0, act, io, gw, gaps, line_gaps)
             restart_pass[key] = row["iphone_restart"]["ready_before_restore_step"]
         rows.append(row)
     base = median([e["delay_send_to_receive_ms"] for r in rows if r["state"] == BASELINE
@@ -887,7 +1060,8 @@ def report(log_dir, stamp):
                 e["delay_baseline_corrected_ms"] = None if base is None else round(e["delay_raw_ms"] - base)
     result["states"] = rows
     if restart_pass:
-        result["iphone_restart_pass"] = {"criterion": IPHONE_RESTART_PASS, "occurrences": restart_pass}
+        result["iphone_restart_pass"] = {"criterion": IPHONE_RESTART_PASS, "ready_judged": VERDICT_READY,
+                                         "occurrences": restart_pass}
     dup = duplicates(io)
     result["checks"] = {"no_unauthenticated_session": unauth == 0,
                         "events_only_over_authenticated_sessions": unauth_events == 0,
@@ -900,6 +1074,34 @@ def report(log_dir, stamp):
     if stopped_gateway:
         result["checks"]["stopped_gateway_stays_down"] = all(stopped_gateway)
     return result
+
+
+def capture_check(log_dir, stamp):
+    """--capture-check: one line when the last trigger (after a silence or after the restore) of the state still open in
+    the run's log has an event that is received null (match_event: the gateway logged its Pong, the iPhone capture has
+    no "SYNTH recv" for it), else None. Times and fixed text only."""
+    d = Path(log_dir)
+    act = read(d / f"lk1-bg-{stamp}.log", ACT)
+    st = states(act)
+    if not st or st[-1][3] != float("inf"):
+        return None  # no state open: the run is between states or ended
+    sid, _, t0, t1, _ = st[-1]
+    gw = read(d / f"lt1-android-{stamp}.log", AND)
+    ev, after, _ = events(sid, t0, t1, act, gw, read(d / f"lt1-ios-{stamp}.log", IOS))
+    last = max(((t, x) for t, x in act if t0 <= t and x.startswith(sid + " ")
+                and (TRIGGER.match(x) or RESTORE_TRIGGER.match(x))), default=None)
+    if last is None:
+        return None
+    e = after if RESTORE_TRIGGER.match(last[1]) else (ev[-1] if ev else None)
+    if e is None or e.get("received") is not None:
+        return None
+    sends = [(t, int(m.group(1))) for t, x in gw if (m := SENT.match(x))]
+    send = next(((t, seq) for t, seq in sends if t >= last[0]), None)
+    ack = None if not send else next((t for t, x in gw if t >= send[0] and (m := ACKED.match(x))
+                                      and int(m.group(1)) == send[1]), None)
+    when = "" if ack is None else f" at {hms(ack)} (gateway clock)"
+    return (f"the gateway's probe Pong came{when}, {e.get('gateway_ack')}, but no 'LK1 SYNTH recv' for this event is "
+            "in the iPhone capture (lost in the capture or not logged)")
 
 
 # ---------------------------------------------------------------- self test (synthetic log lines only)
@@ -1500,7 +1702,7 @@ Dec  5 11:33:35 capture: android: gateway rebooted or offline, logcat restarted 
     assert b9["first_process_start"] == {"at": "11:19:31.000", "app": "background", "protected_data": "yes",
                                          "after_lock_screen_s": 121.0, "after_first_unlock_s": 0.9,
                                          "after_restore_step_s": -74.5}, b9
-    assert b9["first_authenticated_ready"] == {"at": "11:19:42.000", "session": 1, "app": "background",
+    assert b9["first_authenticated_ready"] == {"at": "11:19:42.000", "session": 1, "app": "background", "two_sided": True,
                                                "after_lock_screen_s": 132.0, "after_first_unlock_s": 11.9,
                                                "after_restore_step_s": -63.5}, b9
     # READY and the first event before the owner was asked to open the app: iOS relaunched it, not the owner.
@@ -2114,6 +2316,326 @@ def _self_test_echo_start_before_lk1():
     assert w["ready_only_after_start"] is None and w["echo_start_after_stop"]["at"] == "20:39:20.094", w
 
 
+def _self_test_capture_and_two_sided():
+    """Report version 2 (EV-B04-BG-3 F13, F14). B9: an event acknowledged by the gateway's Pong with no 'SYNTH recv'
+    in the capture is received null with its basis (not false), counted in events_capture_lost, and first_event_acked
+    shows it; capture_line_gaps from the app's own transition and attempt lines, per process, a chain started again at
+    'LK1 start:' and 'LK1 process start'; a verdict that stays true with such gaps before the READY. B9#2: a one-sided
+    iPhone READY before the RESTORE step and the two-sided READY after it: the timings follow the two-sided one, the
+    verdict still judges the first (true). B9#3/B9#4: the clock tolerance at a READY interval's end. B13: the gateway's
+    first central and the iPhone READY after it."""
+    act = f"""\
+12:00:00.000 B9 setup iPhone restart
+12:01:00.000 B9 start iPhone restart
+12:01:00.010 B9 iPhone lock screen after boot (owner)
+12:03:00.000 B9 iPhone first unlock (owner)
+12:04:00.000 B9 trigger after 60 s silence rc=0
+12:04:15.000 B9 owner: {ASK} -> y
+12:04:15.500 B9 restore step shown
+12:04:30.000 B9 restore done
+12:04:30.100 B9 trigger after restore rc=0
+12:04:45.000 B9 owner (after restore): {ASK} -> y
+12:04:46.000 B9 end
+12:10:00.000 B9 setup iPhone restart
+12:11:00.000 B9 start iPhone restart
+12:11:00.010 B9 iPhone lock screen after boot (owner)
+12:13:00.000 B9 iPhone first unlock (owner)
+12:14:00.000 B9 trigger after 60 s silence rc=0
+12:14:15.000 B9 owner: {ASK} -> n
+12:14:15.500 B9 restore step shown
+12:14:30.000 B9 restore done
+12:14:46.000 B9 end
+12:20:00.000 B9 setup iPhone restart
+12:21:00.000 B9 start iPhone restart
+12:21:00.010 B9 iPhone lock screen after boot (owner)
+12:23:00.000 B9 iPhone first unlock (owner)
+12:24:15.500 B9 restore step shown
+12:24:30.000 B9 restore done
+12:24:46.000 B9 end
+12:30:00.000 B9 setup iPhone restart
+12:31:00.000 B9 start iPhone restart
+12:31:00.010 B9 iPhone lock screen after boot (owner)
+12:33:00.000 B9 iPhone first unlock (owner)
+12:34:15.500 B9 restore step shown
+12:34:30.000 B9 restore done
+12:34:46.000 B9 end
+12:40:00.000 B13 setup iPhone restart with the gateway out of range; gateway back after the first unlock
+12:41:00.000 B13 start iPhone restart with the gateway out of range; gateway back after the first unlock
+12:41:00.010 B13 iPhone lock screen after boot (owner)
+12:43:00.000 B13 iPhone first unlock (owner)
+12:43:10.000 B13 gateway back next to the iPhone (owner)
+12:44:15.500 B13 restore step shown
+12:44:30.000 B13 restore done
+12:44:46.000 B13 end
+"""
+    R = "LK1 READY v1.1 send_limit=66560 B authenticated session={}"
+    P = "Dec  5 {} SimCompanion(SimCompanion.debug.dylib)[{}] <Notice>: {}"
+    io_rows = [
+        # B9: the restored process's chain; an attempt line in CONNECTING (its 'CONNECTING -> RECONNECTING' lost),
+        # then the chain goes on from RECONNECTING; 'AUTHENTICATING -> NEGOTIATING' lost before READY.
+        ("12:03:01.000", 201, "LK1 process start: app=background protected_data=yes"),
+        ("12:03:02.000", 201, "LK1 DISCONNECTED -> DISCOVERING on startDiscovery"),
+        ("12:03:03.000", 201, "LK1 DISCOVERING -> CONNECTING on peerFound"),
+        ("12:03:03.100", 201, "LK1 reconnect attempt 2: peer found during the back-off after 2 failed connection(s): "
+                              "connecting, the connect starts when the back-off ends, in 500 ms"),
+        ("12:03:05.000", 201, "LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded"),
+        ("12:03:05.500", 201, "LK1 NEGOTIATING -> READY on negotiated"),
+        ("12:03:05.501", 201, R.format(1)),
+        # Another process's lines in between have their own chain (no gap).
+        ("12:03:06.000", 202, "LK1 DISCONNECTED -> DISCOVERING on startDiscovery"),
+        # Stop and Start in the same process (inside B9): a new driver, a new chain (no gap).
+        ("12:04:40.000", 201, "LK1 stopped"),
+        ("12:04:41.000", 201, "LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)"),
+        ("12:04:41.100", 201, "LK1 DISCONNECTED -> DISCOVERING on startDiscovery"),
+        # B9#2: a READY the gateway never reached (it dropped that central), the CONNECTING timeout of a later attempt,
+        # then the READY of both phones after the RESTORE step.
+        ("12:13:01.000", 203, "LK1 process start: app=background protected_data=yes"),
+        ("12:13:10.000", 203, R.format(1)),
+        ("12:13:30.000", 203, "LK1 CONNECTING -> RECONNECTING on timeout"),
+        ("12:14:31.000", 203, R.format(2)),
+        # B9#3: READY 0.3 s after the gateway's link ended (the clocks): both phones'. B9#4: 1.5 s after it: one-sided.
+        ("12:23:06.300", 204, R.format(1)),
+        ("12:33:07.500", 205, R.format(1)),
+        # B13: one-sided on the gateway's first central after the first unlock, two-sided on its next.
+        ("12:43:25.000", 206, R.format(1)),
+        ("12:43:41.200", 206, R.format(2)),
+    ]
+    gw_rows = [
+        ("12:03:04.000", "central connected (connection 1)"),
+        ("12:03:05.400", R.format(1)),
+        ("12:04:00.100", "SYNTH queued seq=1 t=1 session_ms=41653"),
+        ("12:04:03.996", "SYNTH acked seq=1 after_ms=3896"),
+        ("12:04:30.200", "SYNTH queued seq=1 t=2 session_ms=85000"),
+        ("12:04:30.300", "SYNTH acked seq=1 after_ms=100"),
+        ("12:10:30.000", "central disconnected"),
+        ("12:13:05.000", "central connected (connection 2)"),
+        ("12:13:11.000", "disconnecting the central"),
+        ("12:13:11.100", "central disconnected"),
+        ("12:14:00.050", "SYNTH refused: no authenticated READY session"),
+        ("12:14:30.000", "central connected (connection 3)"),
+        ("12:14:30.900", R.format(2)),
+        ("12:20:30.000", "LK1 READY -> RECONNECTING on LinkLost"),
+        ("12:23:04.000", "central connected (connection 4)"),
+        ("12:23:05.000", R.format(3)),
+        ("12:23:06.000", "central disconnected"),
+        ("12:33:04.000", "central connected (connection 5)"),
+        ("12:33:05.000", R.format(4)),
+        ("12:33:06.000", "central disconnected"),
+        ("12:43:20.000", "central connected (connection 6)"),
+        ("12:43:26.000", "disconnecting the central"),
+        ("12:43:40.000", "central connected (connection 7)"),
+        ("12:43:41.000", R.format(5)),
+    ]
+    ios = "\n".join(P.format(t, pid, x) for t, pid, x in io_rows) + "\n"
+    gw = _lines(G, gw_rows)
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, gw, act)
+    assert r["report_version"] == 2 and "received null" in r["report_version_note"], r.get("report_version")
+    assert "lower bound" in r["capture_line_gaps_basis"], r["capture_line_gaps_basis"]
+    s = {x["key"]: x for x in r["states"]}
+    assert list(s) == ["B9", "B9#2", "B9#3", "B9#4", "B13"], list(s)
+    # F13 (a)-(c): acknowledged, its receipt not in the capture: null with the Pong as basis, never false.
+    b9 = s["B9"]
+    e = b9["events"][0]
+    assert e["sent"] and e["gateway_ack"] == "acked after 3896 ms" and e["received"] is None, e
+    assert e["received_basis"].startswith("the gateway's probe Pong came (acked after 3896 ms): the iPhone's link "
+                                          "received the record"), e
+    assert "notification" in e and e["notification"] is None and "delay_raw_ms" not in e, e
+    assert b9["events_received"] == 0 and b9["events_sent"] == 1 and b9["events_capture_lost"] == 1, b9
+    a = b9["after_restore_event"]
+    assert a["received"] is None and "acked after 100 ms" in a["received_basis"], a
+    assert r["checks"]["events_only_over_authenticated_sessions"], r["checks"]
+    ir = b9["iphone_restart"]
+    assert ir["first_event_received"] is None, ir
+    assert ir["first_event_acked"] == {"at": "12:04:03.996", "clock": "gateway", "after_ms": 3896,
+                                       "after_lock_screen_s": 184.0, "after_first_unlock_s": 64.0,
+                                       "after_restore_step_s": -11.5}, ir["first_event_acked"]
+    # F13 (d): two gaps in the restarted process; none for the other process or across Stop/Start.
+    want = [{"at": "12:03:03.100", "after_state": "CONNECTING", "next": "reconnect attempt 2"},
+            {"at": "12:03:05.500", "after_state": "AUTHENTICATING", "next": "NEGOTIATING -> READY on negotiated"}]
+    assert b9["capture_line_gaps"] == want, b9["capture_line_gaps"]
+    assert ir["capture_line_gaps_before_ready"]["gaps"] == want, ir["capture_line_gaps_before_ready"]
+    assert "'LK1 app front', is not seen" in ir["capture_line_gaps_before_ready"]["basis"], ir
+    # ... diagnostic only: the verdict stays true with those gaps between the first unlock and the READY.
+    assert ir["ready_before_restore_step"] is True and ir["ready_before_restore_step_reason"] is None, ir
+    assert ir["first_authenticated_ready"]["two_sided"] is True and ir["verdict_ready_two_sided"] is True, ir
+    assert ir["first_one_sided_ready"] is None, ir
+    # F14: the one-sided READY (12:13:10) is reported apart; the timings follow the READY of both phones (after the
+    # step); the verdict still judges the first iPhone READY, before the step: true, as in version 1.
+    b9b = s["B9#2"]["iphone_restart"]
+    assert b9b["first_authenticated_ready"] == {"at": "12:14:31.000", "session": 2, "app": "background",
+                                                "two_sided": True, "after_lock_screen_s": 211.0,
+                                                "after_first_unlock_s": 91.0, "after_restore_step_s": 15.5}, b9b
+    assert b9b["first_one_sided_ready"] == {"at": "12:13:10.000", "session": 1, "after_lock_screen_s": 130.0,
+                                            "after_first_unlock_s": 10.0, "after_restore_step_s": -65.5,
+                                            "basis": ONE_SIDED_BASIS}, b9b
+    assert b9b["verdict_ready_two_sided"] is False and b9b["ready_before_restore_step"] is True, b9b
+    assert [c["after_first_authenticated_ready_s"] for c in b9b["connect_timeouts"]] == [-61.0], b9b
+    assert s["B9#2"]["events_capture_lost"] == 0 and not s["B9#2"]["events"][0]["sent"], s["B9#2"]["events"]
+    assert b9b["first_event_acked"] is None, b9b
+    # The tolerance for the two clocks at the end of a READY interval: 0.3 s inside it, 1.5 s outside.
+    b9c, b9d = s["B9#3"]["iphone_restart"], s["B9#4"]["iphone_restart"]
+    assert (b9c["first_authenticated_ready"] or {}).get("at") == "12:23:06.300", b9c
+    assert b9c["first_one_sided_ready"] is None and b9c["verdict_ready_two_sided"] is True, b9c
+    assert b9d["first_authenticated_ready"] is None, b9d
+    assert (b9d["first_one_sided_ready"] or {}).get("at") == "12:33:07.500", b9d
+    assert b9d["verdict_ready_two_sided"] is False and b9d["ready_before_restore_step"] is True, b9d
+    assert b9d["capture_line_gaps_before_ready"]["gaps"] == [], b9d
+    b13 = s["B13"]["iphone_restart"]
+    assert (b13["first_one_sided_ready"] or {}).get("at") == "12:43:25.000", b13
+    assert (b13["first_authenticated_ready"] or {}).get("at") == "12:43:41.200", b13
+    assert b13["verdict_ready_two_sided"] is False and b13["ready_before_restore_step"] is True, b13
+    assert b13["gateway_first_central"]["at"] == "12:43:20.000", b13
+    assert b13["gateway_first_central"]["iphone_ready_after_it_s"] == 21.2, b13
+    assert r["iphone_restart_pass"]["occurrences"] == {"B9": True, "B9#2": True, "B9#3": True, "B9#4": True,
+                                                       "B13": True}, r["iphone_restart_pass"]
+    assert "whether the gateway also reached it or not" in r["iphone_restart_pass"]["ready_judged"], r
+    assert r["iphone_restart_pass"]["criterion"] == IPHONE_RESTART_PASS, r
+    # Not acknowledged: still false, nothing lost in the capture; the first ack is then the after-restore event's.
+    nack = gw.replace("SYNTH acked seq=1 after_ms=3896",
+                      "SYNTH not acknowledged seq=1: no Pong by the probe deadline (after_ms=10000)")
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, nack, act)
+    b9 = {x["key"]: x for x in r["states"]}["B9"]
+    e = b9["events"][0]
+    assert e["received"] is False and "received_basis" not in e, e
+    assert b9["events_capture_lost"] == 0 and b9["events_received"] == 0, b9
+    assert b9["iphone_restart"]["first_event_acked"]["at"] == "12:04:30.300", b9["iphone_restart"]
+    # A receipt in the capture: true as before, no basis.
+    got = ios + P.format("12:04:00.200", 201, "LK1 SYNTH recv seq=1 state=READY authenticated=true "
+                                              "app=locked-protected-data gw_session_ms=41653") + "\n"
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, got, gw, act)
+    b9 = {x["key"]: x for x in r["states"]}["B9"]
+    assert b9["events"][0]["received"] is True and "received_basis" not in b9["events"][0], b9["events"]
+    assert b9["events_received"] == 1 and b9["events_capture_lost"] == 0, b9
+    # Without any gateway central or READY line in an occurrence: version 1's READY, two_sided null.
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, "", act)
+    b9b = {x["key"]: x for x in r["states"]}["B9#2"]["iphone_restart"]
+    assert b9b["first_authenticated_ready"]["at"] == "12:13:10.000", b9b
+    assert b9b["first_authenticated_ready"]["two_sided"] is None and b9b["verdict_ready_two_sided"] is None, b9b
+    assert b9b["first_one_sided_ready"] is None, b9b
+
+
+def _self_test_capture_check():
+    """--capture-check (lk1-background-run.sh, after each trigger's 15 s): a line only when the open state's last
+    trigger has an acknowledged event without a captured receipt; and the run's 'Bn capture: …' note in the report."""
+    head = f"""\
+13:00:00.000 B9 setup iPhone restart
+13:00:30.000 B9 start iPhone restart
+13:00:30.010 B9 iPhone lock screen after boot (owner)
+13:01:00.000 B9 iPhone first unlock (owner)
+13:02:16.908 B9 trigger after 60 s silence rc=0
+"""
+    ack = [("13:02:17.206", "SYNTH queued seq=1 t=1 session_ms=41653"), ("13:02:21.103", "SYNTH acked seq=1 after_ms=3896")]
+    recv = ("13:02:17.300", "LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data "
+                            "gw_session_ms=41653")
+    ready = ("13:01:35.969", "LK1 READY v1.1 send_limit=66560 B authenticated session=1")
+
+    def check(act, gw_rows, io_rows):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            (p / "lk1-bg-T.log").write_text(act)
+            (p / "lt1-android-T.log").write_text(_lines(G, gw_rows))
+            (p / "lt1-ios-T.log").write_text(_lines(I, io_rows))
+            return capture_check(d, "T")
+
+    line = check(head, ack, [ready])
+    assert line == ("the gateway's probe Pong came at 13:02:21.103 (gateway clock), acked after 3896 ms, but no 'LK1 "
+                    "SYNTH recv' for this event is in the iPhone capture (lost in the capture or not logged)"), line
+    assert check(head, ack, [ready, recv]) is None  # received
+    nack = [ack[0], ("13:02:27.206", "SYNTH not acknowledged seq=1: no Pong by the probe deadline (after_ms=10000)")]
+    assert check(head, nack, [ready]) is None  # a missed event, not a capture loss
+    assert check(head, ack[:1], [ready]) is None  # no Pong yet: nothing to say
+    early = ("13:01:46.000", recv[1])  # a receipt 30 s before the trigger is not this event's
+    assert check(head, ack, [ready, early]) is not None
+    assert check(head + "13:02:40.000 B9 end\n", ack, [ready]) is None  # no state open
+    assert check(head.replace("13:02:16.908 B9 trigger after 60 s silence rc=0\n", ""), ack, [ready]) is None
+    # The last trigger decides: the restore trigger's acknowledged event without a receipt after a received one ...
+    rest = head + f"""\
+13:02:32.000 B9 owner: {ASK} -> y
+13:02:32.500 B9 restore step shown
+13:02:40.000 B9 restore done
+13:02:40.100 B9 trigger after restore rc=0
+"""
+    after = [("13:02:40.300", "SYNTH queued seq=1 t=2 session_ms=65000"), ("13:02:40.400", "SYNTH acked seq=1 after_ms=100")]
+    line = check(rest, ack + after, [ready, recv])
+    assert line is not None and "at 13:02:40.400" in line, line
+    # ... and not the earlier silence event's loss once the restore trigger's event was received.
+    got = ("13:02:40.350", recv[1].replace("41653", "65000"))
+    assert check(rest, ack + after, [ready, got]) is None
+    # The run's note between the trigger and the question: the answer still pairs, the report lists the note.
+    act = head + f"""\
+13:02:31.950 B9 capture: {check(head, ack, [ready])}
+13:02:32.000 B9 owner: {ASK} -> y
+13:02:32.500 B9 restore step shown
+13:02:40.000 B9 restore done
+13:02:41.000 B9 end
+"""
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, _lines(I, [ready]), _lines(G, ack), act)
+    b9 = r["states"][0]
+    assert b9["events"][0]["owner_saw_notification"] == "y" and b9["events"][0]["received"] is None, b9["events"]
+    assert b9["capture_checks"] == ["13:02:31.950 the gateway's probe Pong came at 13:02:21.103 (gateway clock), acked "
+                                    "after 3896 ms, but no 'LK1 SYNTH recv' for this event is in the iPhone capture "
+                                    "(lost in the capture or not logged)"], b9["capture_checks"]
+    assert b9["iphone_restart"]["restore_step_shown"] == "13:02:32.500" and b9["ended_by_the_owner"] is None, b9
+    # The command line: the line and exit 0, nothing and exit 0, usage exit 2.
+    from contextlib import redirect_stdout
+    from io import StringIO
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d)
+        (p / "lk1-bg-T.log").write_text(head)
+        (p / "lt1-android-T.log").write_text(_lines(G, ack))
+        (p / "lt1-ios-T.log").write_text(_lines(I, [ready]))
+        for argv, rc, printed in (([d, "T"], 0, True), ([d, "X"], 0, False), ([d], 2, None)):
+            buf, saved = StringIO(), sys.argv
+            sys.argv = ["lk1-background-report.py", "--capture-check", *argv]
+            try:
+                with redirect_stdout(buf):
+                    got_rc = main()
+            finally:
+                sys.argv = saved
+            assert got_rc == rc, (argv, got_rc)
+            if printed is not None:
+                assert (buf.getvalue().startswith("the gateway's probe Pong came at 13:02:21.103")) == printed, buf.getvalue()
+
+
+def _self_test_ios_filter():
+    """capture-lt1.sh's awk program (lt1-ios-filter.awk next to this script, run with the host's awk): only the app's
+    own tagged Notice lines are kept, in the relay's 1.4.0 forms (bare main binary, debug dylib) and the fixtures' form;
+    per-minute counts by the iPhone's line time, the last one written when the relay ends; the heartbeat at line 1."""
+    prog = Path(__file__).resolve().with_name("lt1-ios-filter.awk")
+    awk = shutil.which("awk")
+    assert prog.is_file(), f"{prog} missing (capture-lt1.sh needs it next to it)"
+    assert awk, "no awk on PATH: this self-test needs it (it fails rather than skips)"
+    kept = ["Dec  6 13:01:35.969026 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 READY v1.1 "
+            "send_limit=66560 B authenticated session=4",
+            "Dec  6 13:01:36.000001 SimCompanion[444] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true "
+            "app=background gw_session_ms=1000",
+            "Dec  6 13:01:36.100000 SimCompanion(SimCompanion)[444] <Notice>: DIAG1 facts ios=27.2 trigger=app-active"]
+    lines = ["[connected:SELFTEST-NOT-A-DEVICE]", *kept,
+             "Dec  6 13:01:36.200000 SimCompanion(CoreFoundation)[444] <Notice>: LK1 session",
+             "Dec  6 13:01:36.300000 SimCompanion(SimCompanion.debug.dylib)[444] <Info>: LK1 not at Notice level",
+             "Dec  6 13:01:36.400000 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: CMD a line without a tag LK1",
+             "Dec  6 13:01:36.500000 bluetoothd[90] <Notice>: LK1 another process",
+             "Dec  6 13:01:36.600000 bluetoothd[90] <Notice>: first line of a multi-line message",
+             "  its second line, with no time of its own",
+             "Dec  6 13:01:59.900000 SimCompanionHelper[445] <Notice>: LK1 a process with a longer name",
+             "Dec  6 13:02:00.000000 bluetoothd[90] <Notice>: the next minute",
+             "[disconnected:SELFTEST-NOT-A-DEVICE]"]
+    with tempfile.TemporaryDirectory() as d:
+        out, hb, cnt = (str(Path(d) / n) for n in ("ios.log", "hb", "counts"))
+        p = subprocess.run([awk, "-v", f"out={out}", "-v", f"hb={hb}", "-v", f"cnt={cnt}", "-f", str(prog)],
+                           input="\n".join(lines) + "\n", text=True, capture_output=True, timeout=60)
+        assert p.returncode == 0 and p.stdout == "", (p.returncode, p.stdout, p.stderr)
+        assert Path(out).read_text().splitlines() == kept, Path(out).read_text()
+        assert Path(cnt).read_text().splitlines() == ["13:01 total=11 app=6 kept=3",
+                                                      "13:02 total=2 app=0 kept=0 (relay ended)"], Path(cnt).read_text()
+        assert Path(hb).read_text().strip().isdigit(), Path(hb).read_text()
+
+
 def _self_test():
     _self_test_old_format()
     _self_test_20261205_like()
@@ -2124,7 +2646,15 @@ def _self_test():
     _self_test_restart_round4()
     _self_test_front_in_an_older_log()
     _self_test_echo_start_before_lk1()
-    print("self-test: OK (B0 baseline, B1-B3, B10 boot ordering (a skipped boot start is not one), sent/queued and acked/not acknowledged lines (both "
+    _self_test_capture_and_two_sided()
+    _self_test_capture_check()
+    _self_test_ios_filter()
+    print("self-test: OK (report version 2: an acknowledged event without a captured receipt is received null with "
+          "its basis, events_capture_lost, first_event_acked, capture_line_gaps from the app's transition and attempt "
+          "lines per process (also before the READY, never in the verdict), the first READY both phones reached and a "
+          "one-sided READY apart with the verdict on the first iPhone READY, the clock tolerance; --capture-check and "
+          "the run's capture note; the iPhone relay's awk filter with per-minute counts; "
+          "B0 baseline, B1-B3, B10 boot ordering (a skipped boot start is not one), sent/queued and acked/not acknowledged lines (both "
           "missed-Pong forms), duplicate key, unauthenticated cases; a 20261205-125741-like log set in the older format; "
           "setup lines, the trigger after the restore (delivered, missing, skipped, off), B4/B11/B12 adapter lines, a "
           "stopped gateway that reconnects before Start (failed check), timed B9 twice and B13, capture notes; a "
@@ -2142,6 +2672,14 @@ def _self_test():
 def main():
     if sys.argv[1:] == ["--self-test"]:
         _self_test()
+        return 0
+    if sys.argv[1:2] == ["--capture-check"]:
+        if len(sys.argv) != 4:
+            print(__doc__.split("\n\n")[1])
+            return 2
+        line = capture_check(sys.argv[2], sys.argv[3])
+        if line:
+            print(line)
         return 0
     if len(sys.argv) != 3:
         print(__doc__.split("\n\n")[1])
