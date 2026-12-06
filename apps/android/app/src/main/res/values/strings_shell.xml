@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gateway shell (D17 development preview, owner decision D21): the English source of the product screens'
+  strings. Debug builds open these screens only through the "New design (preview)" shortcut; the development
+  screens keep values/strings.xml, which is not changed. Our own wording (docs/product/COPY-RULES.md, terms in
+  docs/l10n/GLOSSARY.md, style in docs/l10n/STYLE.md). English copy review by a person pending (docs/l10n/REVIEW.md).
+  Every key starts with shell_. Positional arguments only. Checked by scripts/check-l10n.py and ShellStringsTest.
+-->
+<resources>
+    <!-- The app name (D01 placeholder); one entry, never translated or transliterated. -->
+    <string name="shell_app_name" translatable="false">SIM Companion</string>
+
+    <!-- Entry: the static shortcut on the launcher icon (developmentDebug only). -->
+    <string name="shell_shortcut_short">New design</string>
+    <string name="shell_shortcut_long">New design (preview)</string>
+    <string name="shell_preview_note">Development preview. Not the final design.</string>
+
+    <!-- Common -->
+    <string name="shell_next">Next</string>
+    <string name="shell_back">Back</string>
+    <string name="shell_skip">Skip</string>
+    <string name="shell_cancel">Cancel</string>
+    <string name="shell_refresh">Refresh</string>
+    <string name="shell_allow">Allow</string>
+    <string name="shell_allowed">Allowed</string>
+    <string name="shell_open_app_settings">Open app settings</string>
+    <string name="shell_setup_step">Setup %1$d of %2$d</string>
+
+    <!-- Status pills: always shown with a symbol, never colour alone. -->
+    <string name="shell_pill_works">Works</string>
+    <string name="shell_pill_in_testing">In testing</string>
+    <string name="shell_pill_not_yet">Not yet</string>
+
+    <!-- Welcome -->
+    <string name="shell_welcome_title">Your SIM stays on this phone</string>
+    <string name="shell_welcome_role">Keep this phone charged, with its SIM card, near your iPhone.</string>
+    <string name="shell_welcome_local">The two phones talk directly over Bluetooth. Nothing goes through a server.</string>
+    <string name="shell_welcome_testing">Pairing and the link work while the app is open on both phones. Messages and calls are still in testing.</string>
+    <string name="shell_welcome_shares">Your iPhone can use only what you allow on this phone.</string>
+    <string name="shell_welcome_start">Set up this phone</string>
+
+    <!-- Setup: nearby devices and notifications -->
+    <string name="shell_nearby_title">Nearby devices and notifications</string>
+    <string name="shell_nearby_body">Your iPhone finds this phone over Bluetooth.</string>
+    <string name="shell_nearby_item_title">Nearby devices</string>
+    <string name="shell_nearby_item_body">Needed. Lets your iPhone find this phone and link to it.</string>
+    <string name="shell_notifications_item_title">Notifications</string>
+    <string name="shell_notifications_item_body">Optional. Shows a notice while the link is on.</string>
+    <string name="shell_permission_settings_hint">Android won\'t ask again. Turn it on in app settings.</string>
+
+    <!-- Setup: Bluetooth -->
+    <string name="shell_bluetooth_title">Bluetooth</string>
+    <string name="shell_bluetooth_off_body">Bluetooth is off. Turn it on so your iPhone can find this phone.</string>
+    <string name="shell_bluetooth_on_body">Bluetooth is on.</string>
+    <string name="shell_bluetooth_turn_on">Turn on Bluetooth</string>
+
+    <!-- Setup: pair an iPhone. The QR code itself is never read out. -->
+    <string name="shell_pair_title">Pair an iPhone</string>
+    <string name="shell_pair_body">On your iPhone, open SIM Companion and scan the code this phone shows. Each code works once, for a short time.</string>
+    <string name="shell_pair_button">Pair an iPhone</string>
+    <string name="shell_pair_scan_hint">Scan this code with your iPhone.</string>
+    <plurals name="shell_pair_seconds_left">
+        <item quantity="one">%1$d second left</item>
+        <item quantity="other">%1$d seconds left</item>
+    </plurals>
+    <string name="shell_pair_verifying">Your iPhone read the code. Finishing the pairing…</string>
+    <string name="shell_pair_expired">The code expired before your iPhone used it.</string>
+    <string name="shell_pair_new_code">Show a new code</string>
+    <string name="shell_pair_again_body">This phone could not read its saved pairing. Pair your iPhone again.</string>
+    <string name="shell_pair_qr_description">Pairing code for your iPhone</string>
+    <string name="shell_pair_needs_nearby">Allow nearby devices first.</string>
+
+    <!-- Setup: paired -->
+    <string name="shell_paired_title">Paired with an iPhone</string>
+    <string name="shell_paired_body">Your iPhone is saved on this phone.</string>
+
+    <!-- Setup: phone and messages access (optional) -->
+    <string name="shell_access_title">Phone and messages access</string>
+    <string name="shell_access_body">Optional. Choose what your iPhone can use. You can change it later.</string>
+    <string name="shell_access_messages_body">Your iPhone can show the texts on this SIM.</string>
+    <string name="shell_access_send_texts_body">Your iPhone can send texts from this SIM.</string>
+    <string name="shell_access_call_history_body">Your iPhone can show this phone\'s recent calls.</string>
+    <string name="shell_access_contacts_body">Your iPhone can show this phone\'s contacts.</string>
+    <string name="shell_access_place_calls_body">Your iPhone can start calls on this SIM. For now you talk on this phone.</string>
+    <string name="shell_access_dialer_title">Default phone app</string>
+    <string name="shell_access_dialer_body">Answering and ending calls from your iPhone needs this app as the default phone app. For now, set it in the development dial pad.</string>
+    <string name="shell_access_dialer_held">This app is the default phone app.</string>
+    <string name="shell_access_dialer_not_held">This app is not the default phone app.</string>
+    <string name="shell_access_open_dial_pad">Open the development dial pad</string>
+
+    <!-- Setup: battery and background (read-only; no exemption request) -->
+    <string name="shell_battery_title">Battery and background</string>
+    <string name="shell_battery_restricted">Android may pause this app to save battery. The link can stop then.</string>
+    <string name="shell_battery_unrestricted">Android lets this app run in the background.</string>
+    <string name="shell_battery_open">Open battery settings</string>
+    <string name="shell_battery_advice">Keep this phone charging, and don\'t swipe the app away from recent apps.</string>
+
+    <!-- Home: the status hero. "Linked" only for the paired session when READY (GatewayStatus). -->
+    <string name="shell_home_title">This phone</string>
+    <string name="shell_status_permissions_title">Permissions needed</string>
+    <string name="shell_status_permissions_detail">Allow nearby devices so your iPhone can find this phone.</string>
+    <string name="shell_status_bluetooth_off_title">Bluetooth is off</string>
+    <string name="shell_status_bluetooth_off_detail">Turn on Bluetooth so your iPhone can reach this phone.</string>
+    <string name="shell_status_pairing_title">Pairing</string>
+    <string name="shell_status_pairing_detail">Scan the code on this phone with your iPhone.</string>
+    <string name="shell_status_show_code">Show the code</string>
+    <string name="shell_status_pair_again_title">Pair again</string>
+    <string name="shell_status_pair_again_detail">This phone could not read its saved pairing.</string>
+    <string name="shell_status_not_paired_title">Not paired</string>
+    <string name="shell_status_not_paired_detail">Pair an iPhone to use this phone from it.</string>
+    <string name="shell_status_dev_test_title">A development test is running</string>
+    <string name="shell_status_dev_test_detail">Stop it in the development screens, then turn on the link here.</string>
+    <string name="shell_status_link_off_title">Link is off</string>
+    <string name="shell_status_link_off_detail">Your iPhone can\'t reach this phone until the link is on.</string>
+    <string name="shell_status_turn_on_link">Turn on link</string>
+    <string name="shell_status_waiting_title">Waiting for your iPhone</string>
+    <string name="shell_status_waiting_detail">The link is on. Open SIM Companion on your iPhone nearby.</string>
+    <string name="shell_status_linked_title">Linked to your iPhone</string>
+    <string name="shell_status_linked_detail">Using your saved pairing</string>
+
+    <!-- Home: iPhone card and Forget this iPhone -->
+    <string name="shell_card_iphone">iPhone</string>
+    <string name="shell_iphone_paired">Paired</string>
+    <string name="shell_forget_iphone">Forget this iPhone</string>
+    <string name="shell_forget_title">Forget this iPhone?</string>
+    <string name="shell_forget_body">This phone removes its pairing and stops linking with your iPhone. On your iPhone, forget this phone too.</string>
+    <string name="shell_forget_confirm">Forget</string>
+    <string name="shell_forget_keep">Keep this iPhone</string>
+
+    <!-- Home: SIM cards (no line number, no device name) -->
+    <string name="shell_card_sims">SIM cards</string>
+    <plurals name="shell_sim_count">
+        <item quantity="one">%1$d SIM card</item>
+        <item quantity="other">%1$d SIM cards</item>
+    </plurals>
+    <string name="shell_sim_none">No SIM card</string>
+    <string name="shell_sim_needs_access">Allow phone access to show SIM cards</string>
+    <string name="shell_sim_slot">SIM %1$d</string>
+    <string name="shell_sim_roaming">Roaming</string>
+    <string name="shell_sim_default_calls">Default for calls</string>
+    <string name="shell_sim_default_texts">Default for texts</string>
+    <string name="shell_signal_bars">Signal %1$d of %2$d</string>
+    <string name="shell_signal_none">No signal</string>
+    <string name="shell_signal_poor">Weak</string>
+    <string name="shell_signal_moderate">Fair</string>
+    <string name="shell_signal_good">Good</string>
+    <string name="shell_signal_great">Very good</string>
+    <string name="shell_signal_unknown">Signal unknown</string>
+    <string name="shell_service_in">In service</string>
+    <string name="shell_service_emergency">Emergency calls only</string>
+    <string name="shell_service_none">No service</string>
+    <string name="shell_service_radio_off">Mobile network off</string>
+
+    <!-- Home: battery (a level word, never a percent) -->
+    <string name="shell_card_battery">Battery</string>
+    <string name="shell_battery_critical">Very low</string>
+    <string name="shell_battery_low">Low</string>
+    <string name="shell_battery_medium">Medium</string>
+    <string name="shell_battery_high">High</string>
+    <string name="shell_battery_full">Full</string>
+    <string name="shell_battery_unknown">Unknown</string>
+    <string name="shell_battery_charging">Charging</string>
+    <string name="shell_battery_not_charging">Not charging</string>
+
+    <!-- Home: what your iPhone can use (ServedFeatures mirrors what this phone serves) -->
+    <string name="shell_card_features">What your iPhone can use</string>
+    <string name="shell_feature_messages">Messages</string>
+    <string name="shell_feature_send_texts">Send texts</string>
+    <string name="shell_feature_call_history">Call history</string>
+    <string name="shell_feature_contacts">Contacts</string>
+    <string name="shell_feature_place_calls">Place calls</string>
+    <string name="shell_feature_answer_end">Answer and end calls</string>
+    <string name="shell_feature_ussd">USSD codes</string>
+    <string name="shell_feature_shared">Shared</string>
+    <string name="shell_feature_needs_permission">Needs permission</string>
+    <string name="shell_feature_needs_dialer">Needs default phone app</string>
+    <string name="shell_feature_not_offered">Not offered yet</string>
+    <string name="shell_feature_fix">Fix</string>
+    <string name="shell_feature_ussd_reason">USSD codes need their own consent screen, which isn\'t built yet.</string>
+    <string name="shell_feature_testing_note">Shared features are still in testing.</string>
+
+    <!-- Home: call audio (G2-MEDIA open; no toggle, no claim) -->
+    <string name="shell_card_call_audio">Call audio</string>
+    <string name="shell_call_audio_body">Call audio through the iPhone is not available yet. Calls from the iPhone use this phone\'s own earpiece or speaker.</string>
+    <string name="shell_call_audio_why">Moving call audio between the phones is still being tested.</string>
+
+    <!-- Settings -->
+    <string name="shell_settings_title">Settings</string>
+    <string name="shell_settings_language">Language</string>
+    <string name="shell_settings_language_system">Same as the phone</string>
+    <string name="shell_settings_diagnostics">Diagnostics</string>
+    <string name="shell_settings_licences">Open-source licences</string>
+    <string name="shell_settings_about">About</string>
+    <string name="shell_settings_version">Version %1$s (%2$d)</string>
+    <string name="shell_settings_developer">Developer</string>
+    <string name="shell_settings_open_dev">Open development screens</string>
+    <string name="shell_settings_dev_note">Test runs use the development screens.</string>
+</resources>
