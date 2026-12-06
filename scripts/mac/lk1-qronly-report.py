@@ -7,10 +7,11 @@ Reads lt1-ios-STAMP.log (iPhone, "LK1 " lines), lt1-android-STAMP.log (gateway, 
 lk1-qronly-STAMP.log (the run's actions). Each case runs from its "Rn start" line to the next case's; R3 and R8 are
 also checked after their iPhone relaunch / gateway Unpair. Prints JSON: per case, what each phone logged (authenticated
 READY lines, pairing states at start, pairing transitions, the gateway's window changes, handshake-check codes, Noise
-modes, handshake failures, Pongs, Close(SHUTDOWN) from the gateway, session starts, the iPhone's install check) and
-whether the case's expectation (lk1-qronly-run.sh header) held; then the QR reads, the leak count and an overall
-result. Exit 0 when every case passed, 1 otherwise. The phones' and the Mac's clocks are not synchronised (about
-±0.1 s); the actions checked are seconds apart.
+modes, handshake failures, Pongs, Close(SHUTDOWN) from the gateway, session starts, the iPhone's install check, and on
+builds with the authenticated Revoke the gateway's Revoke and the iPhone's move on it) and whether the case's
+expectation (lk1-qronly-run.sh header) held; R8 is judged on the Revoke path when either phone logged the Revoke, else
+as before it. Then the QR reads, the leak count and an overall result. Exit 0 when every case passed, 1 otherwise. The
+phones' and the Mac's clocks are not synchronised (about ±0.1 s); the actions checked are seconds apart.
 """
 import json
 import re
@@ -48,6 +49,13 @@ FORGOTTEN = "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]"
 # also lists SEND_REVOKE, and the iPhone's move on the gateway's Revoke is FORGOTTEN followed by PEER_REVOKED.
 UNPAIRED_REVOKE = "PAIRED->REVOKED [SEND_REVOKE, FORGET_PEER, CLOSE_SESSION]"
 PEER_REVOKED = re.compile(r"^LK1 pairing removed by the gateway \(authenticated Revoke\)")
+# The driver's lines (LINK.md 5.1 "Revoke on Unpair"): the Revoke sealed and sent, the Revoke received over an
+# authenticated session, and the gateway's own session close (its Close(SHUTDOWN)), which follows the Revoke.
+REVOKE_SENT = re.compile(r"^LK1 Revoke sent \(authenticated session\)$")
+TOLD_REVOKE = re.compile(r"^LK1 peer revoked the pairing \(authenticated Revoke\)$")
+CLOSED_HERE = re.compile(r"^LK1 session closed by this side$")
+# A pairing event the flow refused, e.g. the relaunched iPhone's unpair in UNPAIRED once the Revoke forgot its pin.
+IGNORED = re.compile(r"^LK1 pairing: (\w+) ignored in (\w+)$")
 CANCELLED = "PENDING_LOCAL_CONSENT->UNPAIRED [ERASE_ATTEMPT]"
 EXPIRED = "PENDING_LOCAL_CONSENT->EXPIRED_PAIRING_ATTEMPT [ERASE_ATTEMPT]"
 
@@ -75,7 +83,8 @@ def read(path, rx):
 def summary(lines):
     s = {"ready": 0, "states": [], "moves": [], "window": [], "codes": [], "modes": [], "failures": [],
          "install_check": [], "unauthenticated": 0, "autoconfirm": 0, "pongs": 0, "closed_by_peer": 0, "starts": 0,
-         "not_started": [], "t_consumed": None, "t_stored": None, "revoked_by_gateway": 0}
+         "not_started": [], "t_consumed": None, "t_stored": None, "revoked_by_gateway": 0, "revoke_sent": 0,
+         "told_revoke": 0, "ignored": [], "sent": []}
     for t, x, _ in lines:
         if READY.match(x):
             s["ready"] += 1
@@ -104,6 +113,15 @@ def summary(lines):
             s["closed_by_peer"] += 1
         elif PEER_REVOKED.match(x):
             s["revoked_by_gateway"] += 1
+        elif REVOKE_SENT.match(x):
+            s["revoke_sent"] += 1
+            s["sent"].append("Revoke")
+        elif CLOSED_HERE.match(x):
+            s["sent"].append("Close")
+        elif TOLD_REVOKE.match(x):
+            s["told_revoke"] += 1
+        elif m := IGNORED.match(x):
+            s["ignored"].append(f"{m.group(1)} {m.group(2)}")
         elif START.match(x):
             s["starts"] += 1
         elif m := NOT_STARTED.match(x):
@@ -151,6 +169,18 @@ def unpaired_here(s):
     return s["moves"].count(UNPAIRED_REVOKE) + s["moves"].count(FORGOTTEN) - s["revoked_by_gateway"] > 0
 
 
+def revoke_path(gw, io):
+    """R8 on builds with the authenticated Revoke: the gateway's Unpair sent one, or the iPhone acted on one. Either
+    line puts the case on the Revoke path, so a Revoke sent but not acted on fails it instead of passing as an older
+    build."""
+    return gw["revoke_sent"] >= 1 or io["revoked_by_gateway"] >= 1
+
+
+def revoke_before_close(sent):
+    """The gateway's Revoke left before its session close (Close(SHUTDOWN)), both from its link thread in that order."""
+    return "Revoke" in sent and "Close" in sent[sent.index("Revoke") + 1:]
+
+
 def no_session(gw, io):
     return {"no READY": gw["ready"] == 0 and io["ready"] == 0, "no handshake-check code": not gw["codes"] and not io["codes"]}
 
@@ -194,15 +224,32 @@ def expect(name, gw, io, after):
             "nothing stored": STORED not in gw["moves"] + io["moves"],
         }
     if name == "R8":
-        g, o, _ = after
-        return {
-            "gateway PAIRED -> REVOKED, peer forgotten, session closed": unpaired_here(gw),
-            "the iPhone's RECONNECT refused": any(f.startswith(NO_PIN) for f in gw["failures"]),
-            "iPhone unpaired: PAIRED -> REVOKED": unpaired_here(io),
+        g, o, (bg, bo) = after  # (bg, bo): the gateway's and the iPhone's lines from the Unpair to the relaunch
+        c = {"gateway PAIRED -> REVOKED, peer forgotten, session closed": unpaired_here(gw)}
+        if revoke_path(gw, io):
+            # The iPhone forgets its pin on the Revoke and stops: it never reconnects, and its stop can drop the
+            # gateway's Close(SHUTDOWN) behind the Revoke. The relaunched iPhone has no pin left (UNPAIRED), so its own
+            # unpair finds nothing to forget.
+            c |= {
+                "the gateway sent Revoke before its Close(SHUTDOWN)": revoke_before_close(gw["sent"]),
+                "the iPhone forgot its pairing on the Revoke: PAIRED -> REVOKED, session stopped":
+                    io["told_revoke"] >= 1 and io["revoked_by_gateway"] >= 1 and FORGOTTEN in io["moves"],
+                "no handshake from the Unpair to the relaunch (the iPhone does not reconnect)":
+                    not bo["modes"] and not bg["modes"] and not bg["failures"],
+                "the relaunched iPhone starts UNPAIRED, its unpair ignored":
+                    o["states"][:1] == ["UNPAIRED"] and "unpair UNPAIRED" in o["ignored"] and not o["moves"],
+            }
+        else:
+            c |= {
+                "the iPhone's RECONNECT refused": any(f.startswith(NO_PIN) for f in gw["failures"]),
+                "iPhone unpaired: PAIRED -> REVOKED": unpaired_here(io),
+            }
+        return c | {
             "the relaunched iPhone starts no session (logged 'not started')": bool(o["not_started"]) and o["starts"] == 0,
             "no handshake after the relaunch": not o["modes"] and not g["modes"] and UNKNOWN_MODE not in g["failures"],
             "no READY after the relaunch": g["ready"] == 0 and o["ready"] == 0,
-            # Close(SHUTDOWN) and no Pong after it: checked in main() over the Unpair-to-relaunch span.
+            # What the iPhone was told (Close(SHUTDOWN), or the Revoke) and no Pong after it: checked in main() over the
+            # Unpair-to-relaunch span.
         }
     return {}
 
@@ -243,15 +290,25 @@ def main():
             pid = case_ios[-1][2] if case_ios else None
             tr = tb if name == "R8" else ta
             relaunched = summary([e for e in case_ios if e[2] == pid and e[0] >= tr - 10])
-            after = (summary([e for e in gw if tr + 1 <= e[0] < t1]), relaunched, None)
+            between = None
             if name == "R8":
-                # The Close from the Unpair on (it arrives within ~0.1 s); Pongs from 1 s after the Unpair to the
-                # relaunch (a Pong already on its way may arrive just before the Close).
-                closes = summary([e for e in ios if ta - 0.5 <= e[0] < tb])["closed_by_peer"]
+                # From the Unpair to the relaunch, on both phones: no handshake on the Revoke path.
+                between = (summary([e for e in gw if ta <= e[0] < tb]), summary([e for e in ios if ta <= e[0] < tb]))
+            after = (summary([e for e in gw if tr + 1 <= e[0] < t1]), relaunched, between)
+            if name == "R8":
+                # The Close (or the Revoke before it) from the Unpair on (it arrives within ~0.1 s); Pongs from 1 s
+                # after the Unpair to the relaunch (a Pong already on its way may arrive just before the Close).
+                told = summary([e for e in ios if ta - 0.5 <= e[0] < tb])
+                closes, revokes = told["closed_by_peer"], told["told_revoke"]
                 pongs_after_close = summary([e for e in ios if ta + 1 <= e[0] < tb])["pongs"]
         checks = expect(name, g, o, after)
         if name == "R8":
-            checks["the iPhone told: Close(SHUTDOWN)"] = closes >= 1
+            if revoke_path(g, o):
+                # Its own stop, queued while the Revoke is handled, ends the link first, so the Close(SHUTDOWN)
+                # behind the Revoke is often never read: the Revoke counts as the iPhone being told.
+                checks["the iPhone told: Revoke (the Close(SHUTDOWN) behind it may go unread)"] = revokes >= 1
+            else:
+                checks["the iPhone told: Close(SHUTDOWN)"] = closes >= 1
             checks["no Pong after it"] = pongs_after_close == 0
         if name == "R0":
             checks["QR not readable from a screenshot (FLAG_SECURE): three failed reads"] = (

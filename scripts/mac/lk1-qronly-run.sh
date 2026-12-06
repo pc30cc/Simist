@@ -29,9 +29,13 @@
 #       own QR: refused (no window), no READY.
 #   R6  pair again: PAIRED on both phones (as R1).
 #   R7  QA-001 restart: both apps restarted from their stored trust: PAIRED at start, RECONNECT to READY, no PAIRING.
-#   R8  unpair during a session: the gateway's Unpair closes it (Close(SHUTDOWN) to the iPhone, no Pong after it) and
-#       the iPhone's RECONNECT is refused; the iPhone is then relaunched with its own unpair and no scan: no session,
-#       no handshake. The phones are left unpaired.
+#   R8  unpair during a session: the gateway's Unpair closes it (no Pong after it); the iPhone is then relaunched with
+#       its own unpair and no scan: no session, no handshake. The phones are left unpaired. Builds without the
+#       authenticated Revoke: Close(SHUTDOWN) to the iPhone, its RECONNECT is refused, and its unpair at the relaunch
+#       forgets its pin (PAIRED -> REVOKED). Builds with it (ADR-0007 decision 10 amendment, PROPOSED): the gateway
+#       sends Revoke before its Close(SHUTDOWN); the iPhone forgets its pin on the Revoke (PAIRED -> REVOKED, "pairing
+#       removed by the gateway") and stops, so it makes no handshake until the relaunch (its stop may leave the Close
+#       unread), and the relaunched iPhone starts UNPAIRED, its unpair ignored.
 # Two PAIRINGs on one QR at the same time (one iPhone cannot make them) are covered by host tests only
 # (PairingKeyringTest, PairingBootstrapTests).
 #
