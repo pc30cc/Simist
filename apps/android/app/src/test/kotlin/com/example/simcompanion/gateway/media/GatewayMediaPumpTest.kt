@@ -144,4 +144,33 @@ class GatewayMediaPumpTest {
         assertEquals(1, port.stops)
         assertTrue(logs.any { it == "media pump: channel closed reason=RELEASED" })
     }
+
+    @Test
+    fun aPortFailureStopsThePumpAndLogsOnlyTheReasonAndCounts() {
+        val port = FakePort()
+        val logs = ArrayList<String>()
+        val records = ArrayList<ByteArray>()
+        val pump = GatewayMediaPump(port, { records.add(it); true }, Clock(), log = { logs.add(it) })
+        pump.start()
+        val sink = port.sink!!
+        repeat(3) { sink.onDownlink(frame(it)) }
+        sink.onPortFailed("helper START opened no capture")
+        assertEquals(GatewayMediaPump.State.STOPPED, pump.state)
+        assertEquals(1, port.stops)
+        // Nothing is encoded after it, and a second report changes nothing.
+        sink.onDownlink(frame(4))
+        assertEquals(3, records.size)
+        sink.onPortFailed("helper connection ended")
+        assertEquals(1, port.stops)
+        assertEquals(1, logs.count { it.startsWith("media pump: port failed") })
+        assertTrue(logs.contains("media pump: port failed reason=helper START opened no capture"))
+        // The stop line carries counts: key=value pairs of numbers, stream names and frame error names, no payload.
+        val stopLine = logs.single { it.startsWith("media pump: stopped") }
+        assertTrue(stopLine, stopLine.contains("sent=3"))
+        val text = logs.joinToString("\n")
+        for (r in records) {
+            val hex = r.copyOfRange(MediaConstants.HEADER_BYTES, minOf(r.size, MediaConstants.HEADER_BYTES + 8)).joinToString("") { "%02x".format(it) }
+            assertFalse(text.contains(hex))
+        }
+    }
 }

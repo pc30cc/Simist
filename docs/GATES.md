@@ -103,4 +103,13 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
   separate handset (the owner's own) was used for SIM-CONTROL-1
 - G2-MEDIA: no supported production path for genuine bidirectional cellular media has been
   established (ADR-0006 rev 2); LAB-001 requires D04
+- G2-MEDIA lab procedure (audio r2 U8, 2026-12-06; DOCUMENTED, its tooling host-checked only, **not run**):
+  `docs/lab/G2-MEDIA-procedure.md`. What a lab pass would mean: a `g2media` run meeting every criterion there (spec §19
+  three devices, a real call with a consenting line C both ways, incoming and outgoing, three separated locations,
+  public data paths off, mute honoured, the people's verdicts) is evidence for the **lab configuration only**: a
+  shell-uid helper started from the Mac over USB, debug builds, those phones and OS builds. What it would not mean: a
+  supported production route, a capability flag, sales copy or a payment promise; product G2-MEDIA stays **BLOCKED**
+  until a supported route exists (ADR-0006 rev 2, D04, D23/ADR-0011). An M-run (`lab-001-run.sh media`) is a LAB-001
+  feasibility record only; host tests, synthetic tones, loopback, detector scores and counters are never evidence on
+  their own
 ## G3–G7: not started

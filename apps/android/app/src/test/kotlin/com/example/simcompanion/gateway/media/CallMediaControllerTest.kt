@@ -102,9 +102,28 @@ class CallMediaControllerTest {
         val last: FakeChannel get() = channels.last()
     }
 
+    /** Keeps the sink it was started with, so a test can fail it on "the port's thread" (audio r2 U2). */
     private class FakePort : CallAudioPort {
-        override fun start(sink: CallAudioPort.Sink) = true
+        var sink: CallAudioPort.Sink? = null
+        override fun start(sink: CallAudioPort.Sink): Boolean {
+            this.sink = sink
+            return true
+        }
         override fun stop() {}
+    }
+
+    /** The flavor's provider with an observable port (the lab bridge connecting or going). */
+    private class Ports(var port: CallAudioPort?) : CallAudioPortSource {
+        val listeners = mutableListOf<() -> Unit>()
+        override fun current() = port
+        override fun observe(listener: () -> Unit): AutoCloseable {
+            listeners += listener
+            return AutoCloseable { listeners -= listener }
+        }
+        fun change(p: CallAudioPort?) {
+            port = p
+            listeners.toList().forEach { it() }
+        }
     }
 
     private class FakePump(val port: CallAudioPort, val channel: MediaRecordChannel, val accept: Boolean) : MediaPump {
@@ -112,10 +131,17 @@ class CallMediaControllerTest {
         var stopped = 0
         val records = mutableListOf<ByteArray>()
         val closedReasons = mutableListOf<String>()
+        val portFailures = mutableListOf<String>()
+
+        private val sink = object : CallAudioPort.Sink {
+            override fun onDownlink(frame: ShortArray) {}
+            override fun nextUplink() = ShortArray(0)
+            override fun onPortFailed(reason: String) { portFailures += reason }
+        }
 
         override fun start(): Boolean {
             started++
-            return accept
+            return accept && port.start(sink)
         }
 
         override fun stop() {
@@ -136,9 +162,9 @@ class CallMediaControllerTest {
         val opener = Opener()
         val pumps = mutableListOf<FakePump>()
         val log = mutableListOf<String>()
-        var port: CallAudioPort? = port
+        val ports = Ports(port)
         val controller = CallMediaController(
-            ports = { this.port },
+            ports = ports,
             clock = world,
             post = { task -> world.queue += task },
             newPump = { p, ch -> FakePump(p, ch, pumpAccepts).also { pumps += it } },
@@ -270,8 +296,14 @@ class CallMediaControllerTest {
         assertEquals(0, r.opener.channels.size)
         assertEquals(0, r.controller.offersMade)
         assertEquals(1, r.log.count { it.contains("no call audio port") })
-        // The real development class says the same.
+        // The real development class says the same, and its default observe never calls back (it never changes).
         assertNull(FlavorCallAudioPorts.current())
+        val c = CallMediaController(FlavorCallAudioPorts, r.world, { task -> r.world.queue += task }, log = { r.log += it })
+        c.onSessionReady(r.opener)
+        c.onCall(call("c9", CallState.ACTIVE))
+        r.world.advance(60_000)
+        c.onSessionEnded()
+        assertEquals(0, r.opener.channels.size)
     }
 
     @Test
@@ -347,5 +379,75 @@ class CallMediaControllerTest {
         r.world.drain()
         assertEquals(3, ch.sent.size)
         assertTrue(r.pump.channel.send(byteArrayOf(6)))
+    }
+
+    @Test
+    fun aPortThatAppearsAfterActiveGivesExactlyOneOffer() {
+        val r = Rig(port = null)
+        r.controller.onSessionReady(r.opener)
+        assertEquals("observing from the session's start", 1, r.ports.listeners.size)
+        // A port with no ACTIVE call makes no offer.
+        r.ports.change(FakePort())
+        r.world.drain()
+        assertEquals(0, r.opener.channels.size)
+        r.ports.change(null)
+        r.world.drain()
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        assertEquals(0, r.opener.channels.size)
+        // The lab bridge connects during the ACTIVE call: the change is posted to the link context, then offered.
+        r.ports.change(FakePort())
+        assertEquals("nothing off the link context", 0, r.opener.channels.size)
+        r.world.drain()
+        assertEquals(1, r.opener.channels.size)
+        // More changes while that offer stands make no second channel.
+        r.ports.change(FakePort())
+        r.world.drain()
+        assertEquals(1, r.opener.channels.size)
+        r.opener.last.bind()
+        assertTrue(r.controller.pumping)
+        r.world.advance(60_000)
+        assertEquals(1, r.controller.offersMade)
+        // The session's end stops observing; a change after it offers nothing.
+        r.controller.onSessionEnded()
+        assertEquals(0, r.ports.listeners.size)
+        r.ports.change(FakePort())
+        r.world.drain()
+        assertEquals(1, r.opener.channels.size)
+    }
+
+    @Test
+    fun aPortFailureReleasesTheChannelAndUsesTheOneRetry() {
+        val port = FakePort()
+        val r = Rig(port = port)
+        r.controller.onSessionReady(r.opener)
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        val first = r.opener.last
+        first.bind()
+        assertTrue(r.controller.pumping)
+        val firstPump = r.pump
+        // The helper's START opened no capture: reported on the port's thread.
+        port.sink!!.onPortFailed("helper START opened no capture")
+        assertEquals("the pump hears it at once", listOf("helper START opened no capture"), firstPump.portFailures)
+        assertEquals("nothing released off the link context", 0, first.releases)
+        r.world.drain()
+        assertEquals(1, first.releases)
+        assertEquals(1, firstPump.stopped)
+        assertFalse(r.controller.active)
+        assertTrue(r.log.any { it == "media: call audio port failed (helper START opened no capture)" })
+        // The one retry, and its failure ends the offers for this call.
+        r.world.advance(CallMediaController.RETRY_DELAY_MS)
+        assertEquals("one retry", 2, r.opener.channels.size)
+        r.opener.last.bind()
+        assertTrue(r.controller.pumping)
+        port.sink!!.onPortFailed("helper connection ended")
+        r.world.advance(10 * 60_000)
+        assertEquals(1, r.opener.last.releases)
+        assertEquals("no loop", 2, r.opener.channels.size)
+        assertTrue(r.log.any { it.contains("no more MEDIA offers") })
+        // A failure reported after its attempt ended changes nothing.
+        port.sink!!.onPortFailed("helper connection ended")
+        r.world.advance(60_000)
+        assertEquals(1, r.opener.last.releases)
+        assertEquals(2, r.opener.channels.size)
     }
 }

@@ -5,6 +5,7 @@ import com.example.simcompanion.gateway.media.CallAudioPort
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,6 +14,7 @@ class LabMediaPortTest {
         override var state = LabCallAudioPort.State.CONNECTED
         override var onDownlink: ((ShortArray) -> Unit)? = null
         override var onStateChange: ((LabCallAudioPort.State) -> Unit)? = null
+        override var onFailed: ((String) -> Unit)? = null
         val offered = mutableListOf<ShortArray>()
         var started: Pair<String, String>? = null
         var stopped = 0
@@ -25,8 +27,10 @@ class LabMediaPortTest {
     private class FakeSink : CallAudioPort.Sink {
         val down = mutableListOf<ShortArray>()
         var pulls = 0
+        val failures = mutableListOf<String>()
         override fun onDownlink(frame: ShortArray) { down += frame }
         override fun nextUplink(): ShortArray { pulls++; return ShortArray(MediaConstants.FRAME_SAMPLES) { pulls.toShort() } }
+        override fun onPortFailed(reason: String) { failures += reason }
     }
 
     private fun ramp(n: Int, from: Int = 0) = ShortArray(n) { (from + it).toShort() }
@@ -76,6 +80,23 @@ class LabMediaPortTest {
         val wide = FakeLab(sampleRate = 48000)
         assertFalse(LabMediaPort(wide).start(FakeSink()))
         assertEquals(null, wide.started)
+    }
+
+    @Test fun aFailureFromTheBridgeReachesTheSinkOnceAndNothingAfterStop() {
+        val lab = FakeLab(); val sink = FakeSink(); val port = LabMediaPort(lab)
+        assertTrue(port.start(sink))
+        val fail = lab.onFailed!!
+        fail(HelperBridge.REASON_NO_CAPTURE)
+        fail(HelperBridge.REASON_CONNECTION_ENDED)
+        assertEquals("once per start", listOf(HelperBridge.REASON_NO_CAPTURE), sink.failures)
+        port.stop()
+        assertNull(lab.onFailed)
+        fail(HelperBridge.REASON_CONNECTION_ENDED) // a callback already in hand on the reader thread
+        assertEquals(1, sink.failures.size)
+        // A new start can report its own failure.
+        assertTrue(port.start(sink))
+        lab.onFailed!!(HelperBridge.REASON_CONNECTION_ENDED)
+        assertEquals(listOf(HelperBridge.REASON_NO_CAPTURE, HelperBridge.REASON_CONNECTION_ENDED), sink.failures)
     }
 
     @Test fun capturedSamplesAreCopiedNotShared() {
