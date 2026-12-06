@@ -90,7 +90,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     // Android phone card (GatewayCard)
     case batteryUnknown = "battery.unknown" // Battery: unknown
     case batteryLow = "battery.low" // Battery low
-    case batteryMedium = "battery.medium" // Battery about half
+    case batteryMedium = "battery.medium" // Battery medium
     case batteryHigh = "battery.high" // Battery high
     case batteryFull = "battery.full" // Battery full
     case batteryCharging = "battery.charging" // Charging

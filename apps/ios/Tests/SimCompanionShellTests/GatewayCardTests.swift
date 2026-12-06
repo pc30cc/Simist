@@ -50,6 +50,20 @@ private func report(_ s: SCv1_DeviceStatus) -> GatewayReport? {
         #expect(Set(BatteryBucket.allCases.map(\.symbol)).count == BatteryBucket.allCases.count)
     }
 
+    @Test func anUnknownBatteryIsNotDrawnAsALevel() {
+        // No battery_percent: no battery glyph at all (an empty battery would read as "flat").
+        #expect(BatteryBucket.unknown.symbol == "questionmark.circle")
+        #expect(!BatteryBucket.unknown.symbol.hasPrefix("battery"))
+        #expect(BatteryBucket.unknown.word == .batteryUnknown)
+        // Each known bucket's glyph level is the one nearest the middle of its range (0-20, 21-50, 51-94, 95-100).
+        let glyphs: [BatteryBucket: String] = [.low: "battery.0percent", .medium: "battery.25percent",
+                                               .high: "battery.75percent", .full: "battery.100percent"]
+        for (b, g) in glyphs { #expect(b.symbol == g, "\(b)") }
+        // The 21-50 bucket is "medium", never "half".
+        #expect(BatteryBucket.medium.word == .batteryMedium)
+        #expect(ShellKey.batteryMedium.rawValue == "battery.medium")
+    }
+
     @Test func neverAPrecisePercent() {
         // Two percents in one bucket give the same card: the number is not kept.
         #expect(report(status(battery: 25)) == report(status(battery: 45)))

@@ -41,12 +41,13 @@ public enum BatteryBucket: String, Sendable, CaseIterable {
         }
     }
 
-    /// SF Symbol name.
+    /// SF Symbol name. An unknown level has no battery glyph (an empty battery would read as "flat"); a known bucket
+    /// uses the level glyph nearest the middle of its range, so the drawing never shows a 21 % phone as half full.
     public var symbol: String {
         switch self {
-        case .unknown: return "battery.0percent"
-        case .low: return "battery.25percent"
-        case .medium: return "battery.50percent"
+        case .unknown: return "questionmark.circle"
+        case .low: return "battery.0percent"
+        case .medium: return "battery.25percent"
         case .high: return "battery.75percent"
         case .full: return "battery.100percent"
         }
