@@ -147,7 +147,6 @@
 "calls.contacts.not_served" = "The Android phone does not share its contacts now (permission off).";
 "calls.contacts.provider.toggle" = "Show in the Contacts app (test)";
 "calls.contacts.provider.note" = "A separate, read-only list in the iPhone's Contacts app, stored on this iPhone. Apps with access to your contacts, and Phone and Mail, can see these names and numbers. Turning this off or unpairing removes the list.";
-"calls.contacts.provider.unavailable" = "Needs iOS 18 and a build with the Contacts extension.";
 "calls.contacts.provider.denied" = "Not turned on. Allow it when iOS asks.";
 "calls.contacts.provider.failed" = "The list in the Contacts app could not be changed. Try again.";
 "calls.copy" = "Copy";

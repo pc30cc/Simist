@@ -4,7 +4,7 @@
 // only: made-up names, numbers in the fictional +1 555-0100xx range.
 
 import Foundation
-import SimCompanionPhone
+@testable import SimCompanionPhone
 import SimCompanionProtocol
 import Testing
 
@@ -268,6 +268,19 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
         #expect(!FileManager.default.fileExists(atPath: try #require(file.url).path))
         #expect(ProvidedContactsFile(directory: nil).read() == .none)
         #expect(!ProvidedContactsFile(directory: nil).write(list))
+    }
+
+    /// Review m5: a failed write keeps the earlier (good) file; only a file written but perhaps not excluded from backups
+    /// is removed.
+    @Test func aFailedWriteKeepsTheEarlierFileAndOnlyAnUnexcludedOneGoes() {
+        struct Refused: Error {}
+        var removed = 0
+        #expect(!ProvidedContactsFile.commit(write: { throw Refused() }, exclude: {}, remove: { removed += 1 }))
+        #expect(removed == 0, "the atomic write did not replace the earlier file: it stays")
+        #expect(!ProvidedContactsFile.commit(write: {}, exclude: { throw Refused() }, remove: { removed += 1 }))
+        #expect(removed == 1, "written but not excluded from backups: removed")
+        #expect(ProvidedContactsFile.commit(write: {}, exclude: {}, remove: { removed += 1 }))
+        #expect(removed == 1)
     }
 }
 

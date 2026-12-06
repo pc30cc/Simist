@@ -350,20 +350,26 @@ public final class ProvidedContactsFile: @unchecked Sendable {
         #if os(iOS)
         options.insert(.completeFileProtectionUntilFirstUserAuthentication)
         #endif
-        do {
-            try data.write(to: url, options: options)
+        return Self.commit(write: { try data.write(to: url, options: options) }, exclude: {
             #if canImport(Darwin)
             var values = URLResourceValues()
             values.isExcludedFromBackup = true // again after each write: an atomic write makes a new file
             var target = url
             try target.setResourceValues(values)
             #endif
-            return true
-        } catch {
-            // Never keep a file that may not be excluded from backups.
-            try? FileManager.default.removeItem(at: url)
+        }, remove: { try? FileManager.default.removeItem(at: url) })
+    }
+
+    /// The steps of `write`, apart for tests. A failed write leaves the earlier file as it was: an atomic write replaces
+    /// it only once complete, and that file was excluded from backups when it was written. A file written but perhaps not
+    /// excluded from backups is never kept: it is removed (the extension then provides nothing until the next read).
+    static func commit(write: () throws -> Void, exclude: () throws -> Void, remove: () -> Void) -> Bool {
+        do { try write() } catch { return false }
+        do { try exclude() } catch {
+            remove()
             return false
         }
+        return true
     }
 
     public func delete() {

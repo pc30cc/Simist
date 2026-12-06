@@ -138,7 +138,8 @@ struct ContactsList: View {
             SearchText.matches(search, names: [$0.displayName, $0.organization], numbers: $0.phones.map(\.number))
         }
         List {
-            ContactsProviderToggle(provider: phone.contactsProvider)
+            // Only in a build with the Contact Provider extension, on iOS 18 (review m2): never a switch that cannot work.
+            if phone.contactsProvider.available { ContactsProviderToggle(provider: phone.contactsProvider) }
             if !phone.serves(.contactsSync) {
                 Text("calls.contacts.not_served").font(.footnote)
             } else if all.isEmpty {
@@ -172,14 +173,13 @@ struct ContactsProviderToggle: View {
             Toggle(isOn: Binding(get: { provider.isOn }, set: { provider.set($0) })) {
                 Text("calls.contacts.provider.toggle")
             }
-            .disabled(!provider.available || provider.busy)
+            .disabled(provider.busy)
         } footer: {
             Text(LocalizedStringKey(footer)).font(.footnote)
         }
     }
 
     private var footer: String {
-        guard provider.available else { return "calls.contacts.provider.unavailable" }
         switch provider.issue {
         case .denied?: return "calls.contacts.provider.denied"
         case .failed?: return "calls.contacts.provider.failed"
