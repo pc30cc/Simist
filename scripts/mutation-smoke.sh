@@ -793,8 +793,8 @@ MUTATIONS=(
   # T2 and R1-1: capture_line_gaps_before_ready starts at the logged first unlock again (the app's lines from the
   # lock-screen step on, which first_link_up, scans and connects count, left out) or at the SETUP step (the old
   # process's gaps counted) ...
-  "PB62|scripts/mac/lk1-background-report.py|[g for t, g in line_gaps if after <= t <= hi]|[g for t, g in line_gaps if (unlock if unlock is not None else after) <= t <= hi]|report_suite"
-  "PB63|scripts/mac/lk1-background-report.py|[g for t, g in line_gaps if after <= t <= hi]|[g for t, g in line_gaps if w0 <= t <= hi]|report_suite"
+  "PB62|scripts/mac/lk1-background-report.py|[g for s, t, g in line_gaps if overlaps(s, t, after, hi)]|[g for s, t, g in line_gaps if overlaps(s, t, unlock if unlock is not None else after, hi)]|report_suite"
+  "PB63|scripts/mac/lk1-background-report.py|[g for s, t, g in line_gaps if overlaps(s, t, after, hi)]|[g for s, t, g in line_gaps if overlaps(s, t, w0, hi)]|report_suite"
   # ... ends at the occurrence's end instead of the RESTORE step (no READY of both phones) or that READY ...
   "PB64|scripts/mac/lk1-background-report.py|    hi = both[0] if both else min(t1, shown if shown is not None else t1)|    hi = both[0] if both else t1|report_suite"
   "PB65|scripts/mac/lk1-background-report.py|    hi = both[0] if both else min(t1, shown if shown is not None else t1)|    hi = t1|report_suite"
@@ -807,19 +807,45 @@ MUTATIONS=(
   # ... a line the capture holds twice is read twice (a false gap) ...
   "PB69|scripts/mac/lk1-background-report.py|            out.append((secs(*m.groups()[:3]), m.group(4), m.group(5)))|            out.append((secs(*m.groups()[:3]), m.group(4), m.group(5))); seen.discard(line)|report_suite"
   # ... an occurrence's gaps start at its start, not its SETUP step ...
-  "PB70|scripts/mac/lk1-background-report.py|\"capture_line_gaps\": [g for t, g in line_gaps if w0 <= t < t1],|\"capture_line_gaps\": [g for t, g in line_gaps if t0 <= t < t1],|report_suite"
+  "PB70|scripts/mac/lk1-background-report.py|\"capture_line_gaps\": [g for s, t, g in line_gaps if overlaps(s, t, w0, t1)],|\"capture_line_gaps\": [g for s, t, g in line_gaps if overlaps(s, t, t0, t1)],|report_suite"
   # ... capture_checks lists another state's note ...
   "PB71|scripts/mac/lk1-background-report.py|                               and m.group(1) == sid],|                               ],|report_suite"
   # ... or --capture-check gives the time of another seq's Pong.
   "PB72|scripts/mac/lk1-background-report.py|                                      and int(m.group(1)) == send[1]), None)|                                      ), None)|report_suite"
   # R1-2: a whole attempt lost (its number skipped, EV-B04-BG-3 B9#3) is not a gap ...
-  "PB73|scripts/mac/lk1-background-report.py|            elif pid in num and n > num[pid] + 1:|            elif False:|report_suite"
+  "PB73|scripts/mac/lk1-background-report.py|            elif pid in num and (n > num[pid] + 1 or n != num[pid] and not ATTEMPT_SCHEDULED.match(x)):|            elif False:|report_suite"
   # ... the number is not 0 again out of READY or DISCONNECTED (the line into it lost), or into them (the line out of
   # it lost) ...
   "PB74|scripts/mac/lk1-background-report.py|            if m.group(1) in ATTEMPT_RESET_STATES or m.group(2) in ATTEMPT_RESET_STATES:|            if m.group(2) in ATTEMPT_RESET_STATES:|report_suite"
   "PB75|scripts/mac/lk1-background-report.py|            if m.group(1) in ATTEMPT_RESET_STATES or m.group(2) in ATTEMPT_RESET_STATES:|            if m.group(1) in ATTEMPT_RESET_STATES:|report_suite"
   # ... or a chain start keeps the number of the pid's earlier process.
-  "PB76|scripts/mac/lk1-background-report.py|            num.pop(pid, None)|            pass|report_suite"
+  "PB76|scripts/mac/lk1-background-report.py|            for d in (last, num, chain, held):|            for d in (last, chain, held):|report_suite"
+  # Second review round of version 2 (T2-1): the gateway READY interval's edges: without a 'central connected' before
+  # the READY it starts at 0 instead of the READY (an iPhone READY 5 s before it two-sided), without a later gateway
+  # line it ends at the READY instead of staying open, the tolerance before its start is lost ...
+  "PB77|scripts/mac/lk1-background-report.py|GW_CENTRAL_CONNECTED.match(xc)), default=t)|GW_CENTRAL_CONNECTED.match(xc)), default=0.0)|report_suite"
+  "PB78|scripts/mac/lk1-background-report.py|default=float(\"inf\"))|default=t)|report_suite"
+  "PB79|scripts/mac/lk1-background-report.py|    return any(a - TWO_SIDED_TOLERANCE_S <= t <= b + TWO_SIDED_TOLERANCE_S for a, b in intervals)|    return any(a <= t <= b + TWO_SIDED_TOLERANCE_S for a, b in intervals)|report_suite"
+  # ... (T2-2) with no RESTORE step shown (the owner ended the state at the first unlock) the gaps before the READY end
+  # at the lock-screen step instead of the state's end ...
+  "PB80|scripts/mac/lk1-background-report.py|min(t1, shown if shown is not None else t1)|min(t1, shown if shown is not None else after)|report_suite"
+  # ... (T2-3) the app's place at the READY of both phones is read up to the first iPhone READY (one-sided) instead ...
+  "PB81|scripts/mac/lk1-background-report.py|            if after <= t <= both[0]:|            if after <= t <= ready[0]:|report_suite"
+  # ... (R2-1) an attempt line without its 'N/6 in' back-off line before it is not a gap, or a back-off line is one
+  # (every new attempt's first line would be a gap) ...
+  "PB82|scripts/mac/lk1-background-report.py| or n != num[pid] and not ATTEMPT_SCHEDULED.match(x))|)|report_suite"
+  "PB83|scripts/mac/lk1-background-report.py|n != num[pid] and not ATTEMPT_SCHEDULED.match(x)|n != num[pid]|report_suite"
+  # ... (R2-2) 'since' does not move to the app's 'LK1 state S' line of the state still held, moves to another
+  # state's line, or a lost attempt's 'since' is a later state line instead of the last chain line ...
+  "PB84|scripts/mac/lk1-background-report.py|            held[pid] = t  # the state still held here|            pass  # the state still held here|report_suite"
+  "PB85|scripts/mac/lk1-background-report.py| and last.get(pid) == m.group(1):|:|report_suite"
+  "PB86|scripts/mac/lk1-background-report.py|gap(chain[pid], t,|gap(held[pid], t,|report_suite"
+  # ... a gap is listed in a state, or before the READY, by its 'at' alone (a loss inside the window whose next line
+  # came after it is left out) ...
+  "PB87|scripts/mac/lk1-background-report.py|\"capture_line_gaps\": [g for s, t, g in line_gaps if overlaps(s, t, w0, t1)],|\"capture_line_gaps\": [g for s, t, g in line_gaps if w0 <= t < t1],|report_suite"
+  "PB88|scripts/mac/lk1-background-report.py|if overlaps(s, t, after, hi)]|if after <= t <= hi]|report_suite"
+  # ... or (R2-3) a gap outside every state is not reported.
+  "PB89|scripts/mac/lk1-background-report.py|result[\"capture_line_gaps_outside_states\"] = [g for s, t, g in line_gaps|result[\"capture_line_gaps_outside_states\"] = [g for s, t, g in ()|report_suite"
   # The iPhone relay's awk filter (capture-lt1.sh, F13 option 3; the report's self-test runs it with the host's awk):
   # the bare main-binary form ("SimCompanion[pid]", the 1.4.0 relay's for the main binary) is dropped ...
   "PA1|scripts/mac/lt1-ios-filter.awk|(\.debug\.dylib)?\))?\[|(\.debug\.dylib)?\))\[|report_suite"
@@ -834,6 +860,8 @@ MUTATIONS=(
   "PA5|scripts/mac/lt1-ios-filter.awk|\$3 ~ /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9]\./ && ||report_suite"
   # ... or the last minute's counts are not written when the relay ends.
   "PA6|scripts/mac/lt1-ios-filter.awk|END {|0 {|report_suite"
+  # (T2-4) The heartbeat is not written at the relay's first line (a relay that gives one line leaves it stale).
+  "PA7|scripts/mac/lt1-ios-filter.awk|NR % 100 == 1 {|NR % 100 == 2 {|report_suite"
   # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
   # tap again ...
   "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"
