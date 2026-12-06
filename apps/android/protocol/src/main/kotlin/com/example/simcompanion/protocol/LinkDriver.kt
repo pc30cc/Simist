@@ -532,13 +532,11 @@ class LinkDriver(
      * The connection to the peer is established (central: CoreBluetooth `didConnect`), before service discovery and
      * subscribing. Until then a connect is a wait for the peer with no deadline; from then on the GATT setup limit
      * ([LinkPolicy.GATT_SETUP_TIMEOUT_MS]) bounds service discovery and subscribing (LINK.md 5.1 "Pending work"). The
-     * peripheral learns of the central only with the connection and reports both together: there link up stands for
-     * PeerFound while DISCOVERING and changes nothing else, so its states, timers and logs are as before.
+     * peripheral reports it at the central's connection, before the central subscribes ([peripheralLinkUp]).
      */
     fun onLinkUp() = post {
-        if (!isCentral) { // the peripheral: as before, without the central's pending work
-            if (machine.state == LinkState.DISCOVERING) feed(LinkEvent.PeerFound, machine.epoch)
-            return@post
+        if (!isCentral) { // the peripheral: the central's connection, without the central's pending work
+            return@post peripheralLinkUp()
         }
         when (machine.state) {
             LinkState.DISCOVERING -> {
@@ -607,8 +605,17 @@ class LinkDriver(
         }
     }
 
-    /** Central only: the connection attempt failed before it opened. */
+    /**
+     * The connection attempt failed before it opened. Central: the connect failed, or its link went before service
+     * discovery and subscribing finished. Peripheral: a central that connected (link up) went before it subscribed.
+     */
     fun onConnectFailed() = post {
+        if (!isCentral) { // the peripheral: only an attempt's link up can fail; elsewhere nothing changes (as before)
+            if (machine.state == LinkState.RECONNECTING && attemptStage == AttemptStage.LINK_UP) {
+                endAttempt("the central disconnected before subscribing")
+            }
+            return@post
+        }
         connectOpen = false // whatever the port held for this connect is gone
         if (isCentral) looking = false // and the central's port may end its scan with it
         when {
@@ -1171,7 +1178,10 @@ class LinkDriver(
         attemptFoundPeer(rest)
     }
 
-    /** Central: a discovery (or a link up) during the back-off starts the next attempt now, not when the timer fires. */
+    /**
+     * A discovery or a link up during the back-off (central), or a central's connection (peripheral, EV-B04-BG-3 F12),
+     * starts the next attempt now, not when the timer fires.
+     */
     private fun startAttemptNow(what: String) {
         attemptTimer?.cancel()
         attemptTimer = null
@@ -1197,18 +1207,37 @@ class LinkDriver(
      * the handshake (a late limit is not extended: it bounds an exchange with the peer, not a wait for it).
      */
     private fun attemptLinkUp() {
-        if (attemptStage == AttemptStage.LINK_UP) return diag("link up again in RECONNECTING: ignored")
+        if (attemptStage == AttemptStage.LINK_UP) {
+            return diag(if (isCentral) "link up again in RECONNECTING: ignored" else "central connected again in RECONNECTING: ignored")
+        }
         attemptTimer?.cancel()
         cancelRefresh()
         attemptStage = AttemptStage.LINK_UP
         connectOpen = true
-        diag("link up: service discovery and subscribing within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms")
+        diag(
+            if (isCentral) "link up: service discovery and subscribing within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms"
+            else "central connected: it must subscribe within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms",
+        )
         attemptTimer = clock.schedule(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()) {
             post {
                 if (machine.state != LinkState.RECONNECTING || attemptStage != AttemptStage.LINK_UP) return@post
-                endAttempt("service discovery and subscribing timed out")
+                if (isCentral) endAttempt("service discovery and subscribing timed out") else endAttempt("the central did not subscribe in time")
             }
         }
+    }
+
+    /**
+     * The peripheral (gateway): a central connected, before it subscribes (EV-B04-BG-3 F12, LINK.md 5.1 "Gateway link
+     * up"). While DISCOVERING, and in any state but RECONNECTING, nothing changes: PeerFound comes with [onConnected] at
+     * the subscription, as before. In RECONNECTING it is the attempt's link up: the attempt's limit counts from the
+     * central's connection (`gatt_setup`), not from the attempt's start, and a central that connects during the back-off
+     * starts the attempt at once instead of being closed at its subscription (B9 #1 of EV-B04-BG-3: the gateway cut two
+     * connections by its attempt window, 3.5 s and 2.0 s after the iPhone connected, and closed one in its back-off).
+     */
+    private fun peripheralLinkUp() {
+        if (machine.state != LinkState.RECONNECTING) return
+        if (!attemptRunning) startAttemptNow("central connected")
+        attemptLinkUp() // the attempt's limit counts from the central's connection
     }
 
     /**

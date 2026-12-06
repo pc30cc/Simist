@@ -177,8 +177,14 @@ class LinkDriverTest {
         var coOpens = 0
         /** The gateway advertises, but every connect to it fails (a GATT server in a bad state, a disconnect at once). */
         var connectsFail = false
-        /** The gateway reports link up right before each connection, as GatewayLinkSession does. */
+        /**
+         * The gateway reports link up at the central's connection, before the central subscribes, as GatewayLinkSession
+         * does since EV-B04-BG-3 F12 (here: at the companion's link up, else right before the connection), and a central
+         * that goes before subscribing after that as a failed connect.
+         */
         var gatewayReportsLinkUp = false
+        /** The gateway was told of the pending connect's link up (it has not subscribed yet). */
+        private var gwLinkUpTold = false
         /**
          * Instead of the gateway's driver, the LT1 echo test answers each connect: every unit comes back as it was sent
          * (EV-B04-BG-2 B12), so a companion's Noise handshake reads its own message 1 and rejects it.
@@ -220,14 +226,25 @@ class LinkDriverTest {
         val gwRec = Recorder()
         val coRec = Recorder()
 
-        val gwPort = object : LinkPort {
+        val gwPort: LinkPort = object : LinkPort {
             override fun startDiscovery() { advertising = true; advertiseStarts++ }
             override fun stopDiscovery() { advertising = false }
             override fun openConnection() {}
-            override fun closeConnection() { if (!gatewayDisconnectIgnored) breakLink(fromGateway = true) }
+            override fun closeConnection() {
+                if (gatewayDisconnectIgnored) return
+                if (gwLinkUpTold) { // the gateway drops a central that has not subscribed: the companion's link goes
+                    gwLinkUpTold = false
+                    connectPending = false
+                    linkUpPending = false
+                    connectToken++
+                    scanning = false // the iPhone's transport ends its scan with a failed connect
+                    net.pending.addLast { companion.onConnectFailed() }
+                }
+                breakLink(fromGateway = true)
+            }
             override fun eraseTrust() { gwErased++ }
         }
-        val coPort = object : LinkPort {
+        val coPort: LinkPort = object : LinkPort {
             // A new scan (the iPhone's transport stops a running scan first): it reports the gateway again.
             override fun startDiscovery() { scanning = true; reportedThisScan = false; connectAsked = false; reportedIds.clear() }
             override fun stopDiscovery() { scanning = false }
@@ -235,6 +252,10 @@ class LinkDriverTest {
             override fun openConnection(startDelayMs: Long) = issueConnect(startDelayMs)
             override fun closeConnection() {
                 coCloses++
+                if (gwLinkUpTold) { // the central goes before it subscribed: a failed connect for the gateway
+                    gwLinkUpTold = false
+                    net.pending.addLast { gateway.onConnectFailed() }
+                }
                 connectToken++
                 connectPending = false // a pending connect is cancelled, a link that is up is dropped
                 connectAsked = false
@@ -264,11 +285,11 @@ class LinkDriverTest {
             CapabilityReport.newBuilder().setId(CapabilityId.CAPABILITY_ID_LOCAL_TRANSPORT)
                 .setState(CapabilityState.CAPABILITY_STATE_PREREQUISITES_PRESENT).build(),
         )
-        val gateway = LinkDriver(
+        val gateway: LinkDriver = LinkDriver(
             PeerRole.PEER_ROLE_ANDROID_GATEWAY, gwPort, gwClock, gwAuth, "0.1.0 (1)",
             capabilities = { gwCaps }, random = Random(seed), restartDiscoveryWhenIdle = true, listener = gwRec,
         )
-        val companion = LinkDriver(
+        val companion: LinkDriver = LinkDriver(
             PeerRole.PEER_ROLE_IOS_COMPANION, coPort, clock, coAuth, "0.1.0 (1)",
             random = Random(seed + 1), sessionRenewal = coRenewal, listener = coRec,
         )
@@ -311,6 +332,10 @@ class LinkDriverTest {
             val stray = target.second
             if (!(if (stray) strayAdvertising else reachable && advertising) || connectsFail) {
                 scanning = false // the iPhone's transport ends its scan with a failed connect
+                if (gwLinkUpTold) {
+                    gwLinkUpTold = false
+                    gateway.onConnectFailed()
+                }
                 companion.onConnectFailed()
                 return
             }
@@ -328,8 +353,10 @@ class LinkDriverTest {
                 companion.onConnected(c)
                 return
             }
-            // The peripheral learns of the central when it subscribes, just before the central is told.
-            if (gatewayReportsLinkUp) gateway.onLinkUp()
+            // The gateway is told of the central's connection (if not at its link up), then of its subscription, just
+            // before the central is told.
+            if (gatewayReportsLinkUp && !gwLinkUpTold) gateway.onLinkUp()
+            gwLinkUpTold = false
             gateway.onConnected(g)
             companion.onConnected(c)
         }
@@ -342,6 +369,10 @@ class LinkDriverTest {
             check(connectPending) { "no pending connect" }
             linkUpPending = true
             companion.onLinkUp()
+            if (gatewayReportsLinkUp && !target.second && !echoGateway && !silentGateway && !gwLinkUpTold) {
+                gwLinkUpTold = true // the gateway sees the central's connection now (GattServerTransport STATE_CONNECTED)
+                gateway.onLinkUp()
+            }
         }
 
         /** The gateway answers the pending connect: link up (unless [linkUpFirst] is false), then the connection. */
@@ -1621,12 +1652,18 @@ class LinkDriverTest {
     }
 
     @Test
-    fun aPeripheralReportsLinkUpTogetherWithPeerFound() {
-        // The gateway reports link up right before the connection (GatewayLinkSession): its states, timers and logs are
-        // as before, with nothing of the central's wording.
+    fun aPeripheralReportsLinkUpAtTheCentralsConnection() {
+        // The gateway reports link up at the central's connection, before it subscribes (GatewayLinkSession, EV-B04-BG-3
+        // F12). While DISCOVERING it changes nothing: PeerFound comes with the subscription, as before, with nothing of
+        // the central's wording.
         val w = World()
         w.gatewayReportsLinkUp = true
         w.gateway.start()
+        val before = w.gwRec.diagnostics.size
+        w.gateway.onLinkUp() // a central connected and went before subscribing, while DISCOVERING
+        w.gateway.onConnectFailed()
+        assertEquals(listOf(LinkState.DISCOVERING), w.gwRec.states)
+        assertEquals(before, w.gwRec.diagnostics.size, "nothing logged while DISCOVERING")
         w.companion.start()
         w.settle()
         assertEquals(
@@ -1637,16 +1674,90 @@ class LinkDriverTest {
         w.radioLoss()
         w.advance(1_000)
         assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
-        // During the gateway's back-off a link up changes nothing and logs nothing (no connection is accepted there).
+        // During the gateway's back-off a central's connection starts the attempt at once; the attempt then waits at
+        // most gatt_setup for the subscription.
         w.radioLoss()
         assertEquals(LinkState.RECONNECTING, w.gateway.state)
-        val lines = w.gwRec.diagnostics.size
         w.gateway.onLinkUp()
-        assertEquals(LinkState.RECONNECTING, w.gateway.state)
-        assertEquals(lines, w.gwRec.diagnostics.size)
+        assertTrue("reconnect attempt 1: central connected during the back-off, the attempt starts now" in w.gwRec.diagnostics)
+        assertTrue("central connected: it must subscribe within 20000 ms" in w.gwRec.diagnostics)
+        w.gateway.onLinkUp()
+        assertEquals("central connected again in RECONNECTING: ignored", w.gwRec.diagnostics.last())
+        w.reachable = false // this central never subscribes, and the companion cannot reach the gateway meanwhile
+        w.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
+        assertFalse(w.gwRec.diagnostics.any { it.endsWith("the central did not subscribe in time") })
+        w.advance(1)
+        assertTrue("reconnect attempt 1: the central did not subscribe in time" in w.gwRec.diagnostics)
+        // A subscription that comes after its attempt ended is closed (B(4): only an attempt takes a connection).
+        val late = PipeEnd(w.net)
+        w.gateway.onConnected(late)
+        assertEquals("connection in RECONNECTING: closed", w.gwRec.diagnostics.last())
+        w.reachable = true
         w.advance(30_000)
         assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
         assertFalse(w.gwRec.diagnostics.any { "link up" in it }, "no central wording on the peripheral")
+    }
+
+    @Test
+    fun aCentralThatConnectsDuringThePeripheralsBackOffIsUsed() {
+        // EV-B04-BG-3 B9 #1 connection 8: the iPhone's connection reached the gateway during its back-off and was closed
+        // at the subscription ("connection in RECONNECTING: closed"). Now its link up starts the attempt at once.
+        val w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.gateway.state)
+        w.radioLoss()
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+        w.advertising = true // a connect that reaches the gateway in its back-off (no time passes)
+        w.settle()
+        assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
+        assertTrue("reconnect attempt 1: central connected during the back-off, the attempt starts now" in w.gwRec.diagnostics)
+        assertTrue("RECONNECTING -> AUTHENTICATING on ReconnectSucceeded" in w.gwRec.diagnostics)
+        assertFalse(w.gwRec.diagnostics.any { it.startsWith("connection in RECONNECTING") })
+    }
+
+    @Test
+    fun thePeripheralsAttemptCountsFromTheCentralsConnection() {
+        // EV-B04-BG-3 B9 #1 connections 5 and 6: the gateway's attempt window ran from the attempt's start, so a slow
+        // central had 3.5 s and 2.0 s left after it connected. Now the central's connection bounds it by gatt_setup.
+        val w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.connectsWait = true
+        w.radioLoss()
+        w.advance(2_000) // the gateway's back-off (at most 625 ms) is over: it advertises; the companion's connect waits
+        assertTrue(w.connectPending)
+        w.advance(7_000) // 9 s: just inside the gateway's 10 s scan window
+        w.linkUpNow()
+        assertTrue("central connected: it must subscribe within 20000 ms" in w.gwRec.diagnostics)
+        w.advance(15_000) // slow service discovery and subscribing, inside gatt_setup
+        w.answerConnect()
+        w.settle()
+        assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
+        assertFalse(w.gwRec.diagnostics.any { it.endsWith("attempt timed out") || it.endsWith("did not subscribe in time") })
+    }
+
+    @Test
+    fun aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt() {
+        val w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.connectsWait = true
+        w.radioLoss()
+        w.advance(2_000)
+        w.linkUpNow()
+        val attempt = w.gwRec.diagnostics.last { it.startsWith("reconnect attempt ") && it.endsWith(" ms") }
+        w.companion.stop() // the companion drops its connect after the link came up: the central goes
+        w.settle()
+        assertTrue(w.gwRec.diagnostics.any { it.endsWith(": the central disconnected before subscribing") })
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+        assertTrue(w.gwRec.diagnostics.last { it.startsWith("reconnect attempt ") } != attempt, "the gateway backs off for its next attempt")
     }
 
     // ---- NV1 and EV1 failures against a scripted peer ----

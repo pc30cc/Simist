@@ -320,7 +320,7 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   a new Noise handshake.
 - **Gateway.** It reports link up together with each connection (`GatewayLinkSession.onSubscribed`); there link up
   stands for `PeerFound` while DISCOVERING and changes nothing else, so its states, timers, pacing and logs are
-  unchanged.
+  unchanged. (Amended 2026-12-06, below: link up at the central's connection, used in RECONNECTING.)
 - **Not changed.** No keepalive of any kind (no audio, no periodic Ping as a condition of staying alive, no private
   API); Keychain and Keystore protection unchanged; the epoch and re-authentication rules unchanged.
 - **Risks (open, for the device run).** Why the B9 connect did not complete is unconfirmed; the refresh bounds how
@@ -386,3 +386,14 @@ which iOS refused (`invalidParameters`, code not logged).
   bounded timeouts). Costs: a replayed KK message 1 (the gateway answers it, then waits for a Hello that never comes)
   holds the gateway's responder for 15 s instead of 5 s; a stray central that connects and never subscribes holds the
   gateway, which serves one central at a time, for up to 20 s instead of 10 s. LINK.md 5.1 "Exchange limits".
+- **Gateway link up at the central's connection (amends the 2026-12-05 "Gateway" item).** The gateway reports link up
+  when a central connects, before it subscribes, once per connection (`GatewayLinkSession.onCentralConnected`; at the
+  subscription only if the connection was not seen). While DISCOVERING nothing changes (PeerFound still comes with the
+  subscription; the proposal to arm CONNECTING at the connection was dropped in the design check). In RECONNECTING the
+  central's connection is the attempt's link up: the attempt is bounded by `gatt_setup` from it, not by its 10 s window
+  from the attempt's start (B9 #1 connections 5 and 6 had 3.5 s and 2.0 s left), and a connection during the back-off
+  starts the attempt at once instead of being closed at its subscription (connection 8). A central that goes before
+  subscribing, after its link up was reported, is a failed connect for the gateway's driver; a connection the driver
+  closed itself is forgotten (`CentralLinkUp`, JVM-tested). Decided: a connection given to the driver in RECONNECTING
+  without an attempt is still closed, since the session reports link up before every connection (a subscription after
+  its attempt ended is the only such case). LINK.md 5.1 "Gateway link up".

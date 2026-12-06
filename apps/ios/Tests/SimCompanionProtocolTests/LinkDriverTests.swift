@@ -206,8 +206,12 @@ private final class World {
     var coOpens = 0
     /// The gateway advertises, but every connect to it fails (a GATT server in a bad state, a disconnect at once).
     var connectsFail = false
-    /// The gateway reports link up right before each connection, as GatewayLinkSession does.
+    /// The gateway reports link up at the central's connection, before the central subscribes, as GatewayLinkSession
+    /// does since EV-B04-BG-3 F12 (here: at the companion's link up, else right before the connection), and a central
+    /// that goes before subscribing after that as a failed connect.
     var gatewayReportsLinkUp = false
+    /// The gateway was told of the pending connect's link up (it has not subscribed yet).
+    private var gwLinkUpTold = false
     /// Instead of the gateway's driver, the LT1 echo test answers each connect: every unit comes back as it was sent
     /// (EV-B04-BG-2 B12), so a companion's Noise handshake reads its own message 1 and rejects it.
     var echoGateway = false
@@ -272,7 +276,18 @@ private final class World {
                                random: seededRandom(8), sessionRenewal: coRenewal, listener: coRec)
         gwPort.onStart = { [unowned self] in self.advertising = true; self.advertiseStarts += 1 }
         gwPort.onStop = { [unowned self] in self.advertising = false }
-        gwPort.onClose = { [unowned self] in if !self.gatewayDisconnectIgnored { self.breakLink(fromGateway: true) } }
+        gwPort.onClose = { [unowned self] in
+            guard !self.gatewayDisconnectIgnored else { return }
+            if self.gwLinkUpTold { // the gateway drops a central that has not subscribed: the companion's link goes
+                self.gwLinkUpTold = false
+                self.connectPending = false
+                self.linkUpPending = false
+                self.connectToken += 1
+                self.scanning = false // the iPhone's transport ends its scan with a failed connect
+                self.net.pending.append { [unowned self] in self.companion.connectFailed() }
+            }
+            self.breakLink(fromGateway: true)
+        }
         // A new scan (the iPhone's transport stops a running scan first): it reports the gateway again.
         coPort.onStart = { [unowned self] in
             self.scanning = true
@@ -285,6 +300,10 @@ private final class World {
         coPort.onOpen = { [unowned self] delay in self.issueConnect(delay) }
         coPort.onClose = { [unowned self] in
             self.coCloses += 1
+            if self.gwLinkUpTold { // the central goes before it subscribed: a failed connect for the gateway
+                self.gwLinkUpTold = false
+                self.net.pending.append { [unowned self] in self.gateway.connectFailed() }
+            }
             self.connectToken += 1
             self.connectPending = false // a pending connect is cancelled, a link that is up is dropped
             self.connectAsked = false
@@ -390,6 +409,10 @@ private final class World {
         let stray = target.stray
         guard stray ? strayAdvertising : (reachable && advertising), !connectsFail else {
             scanning = false // the iPhone's transport ends its scan with a failed connect
+            if gwLinkUpTold {
+                gwLinkUpTold = false
+                gateway.connectFailed()
+            }
             companion.connectFailed()
             return
         }
@@ -406,7 +429,10 @@ private final class World {
             companion.connected(c)
             return
         }
-        if gatewayReportsLinkUp { gateway.linkUp() }
+        // The gateway is told of the central's connection (if not at its link up), then of its subscription, just before
+        // the central is told.
+        if gatewayReportsLinkUp && !gwLinkUpTold { gateway.linkUp() }
+        gwLinkUpTold = false
         gateway.connected(g)
         companion.connected(c)
     }
@@ -419,6 +445,10 @@ private final class World {
         guard connectPending else { Issue.record("no pending connect"); return } // a failure, not a crash
         linkUpPending = true
         companion.linkUp()
+        if gatewayReportsLinkUp && !target.stray && !echoGateway && !silentGateway && !gwLinkUpTold {
+            gwLinkUpTold = true // the gateway sees the central's connection now (GattServerTransport STATE_CONNECTED)
+            gateway.linkUp()
+        }
     }
 
     /// The gateway answers the pending connect: link up (unless `linkUpFirst` is false), then the connection.
@@ -1491,12 +1521,18 @@ struct LinkDriverTests {
         #expect(w.coRec.readyCount == 2)
     }
 
-    @Test func aPeripheralReportsLinkUpTogetherWithPeerFound() {
-        // The gateway reports link up right before the connection (GatewayLinkSession): its states, timers and logs are
-        // as before, with nothing of the central's wording.
+    @Test func aPeripheralReportsLinkUpAtTheCentralsConnection() {
+        // The gateway reports link up at the central's connection, before it subscribes (GatewayLinkSession, EV-B04-BG-3
+        // F12). While DISCOVERING it changes nothing: peerFound comes with the subscription, as before, with nothing of
+        // the central's wording.
         let w = World()
         w.gatewayReportsLinkUp = true
         w.gateway.start()
+        let before = w.gwRec.diagnostics.count
+        w.gateway.linkUp() // a central connected and went before subscribing, while DISCOVERING
+        w.gateway.connectFailed()
+        #expect(w.gwRec.states == [.discovering])
+        #expect(w.gwRec.diagnostics.count == before, "nothing logged while DISCOVERING")
         w.companion.start()
         w.settle()
         #expect(w.gwRec.states == [.discovering, .connecting, .authenticating, .negotiating, .ready])
@@ -1504,16 +1540,87 @@ struct LinkDriverTests {
         w.radioLoss()
         w.advance(1_000)
         #expect(w.gateway.state == .ready && w.companion.state == .ready)
-        // During the gateway's back-off a link up changes nothing and logs nothing (no connection is accepted there).
+        // During the gateway's back-off a central's connection starts the attempt at once; the attempt then waits at
+        // most gatt_setup for the subscription.
         w.radioLoss()
         #expect(w.gateway.state == .reconnecting)
-        let lines = w.gwRec.diagnostics.count
         w.gateway.linkUp()
-        #expect(w.gateway.state == .reconnecting)
-        #expect(w.gwRec.diagnostics.count == lines)
+        #expect(w.gwRec.diagnostics.contains("reconnect attempt 1: central connected during the back-off, the attempt starts now"))
+        #expect(w.gwRec.diagnostics.contains("central connected: it must subscribe within 20000 ms"))
+        w.gateway.linkUp()
+        #expect(w.gwRec.diagnostics.last == "central connected again in RECONNECTING: ignored")
+        w.reachable = false // this central never subscribes, and the companion cannot reach the gateway meanwhile
+        w.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
+        #expect(!w.gwRec.diagnostics.contains { $0.hasSuffix("the central did not subscribe in time") })
+        w.advance(1)
+        #expect(w.gwRec.diagnostics.contains("reconnect attempt 1: the central did not subscribe in time"))
+        // A subscription that comes after its attempt ended is closed (B(4): only an attempt takes a connection).
+        let (late, _) = PipeEnd.pair(w.net)
+        w.gateway.connected(late)
+        #expect(w.gwRec.diagnostics.last == "connection in RECONNECTING: closed")
+        w.reachable = true
         w.advance(30_000)
         #expect(w.gateway.state == .ready && w.companion.state == .ready)
         #expect(!w.gwRec.diagnostics.contains { $0.contains("link up") }, "no central wording on the peripheral")
+    }
+
+    @Test func aCentralThatConnectsDuringThePeripheralsBackOffIsUsed() {
+        // EV-B04-BG-3 B9 #1 connection 8: the iPhone's connection reached the gateway during its back-off and was closed
+        // at the subscription ("connection in RECONNECTING: closed"). Now its link up starts the attempt at once.
+        let w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .ready)
+        w.radioLoss()
+        #expect(w.gateway.state == .reconnecting)
+        w.advertising = true // a connect that reaches the gateway in its back-off (no time passes)
+        w.settle()
+        #expect(w.gateway.state == .ready && w.companion.state == .ready)
+        #expect(w.gwRec.diagnostics.contains("reconnect attempt 1: central connected during the back-off, the attempt starts now"))
+        #expect(w.gwRec.diagnostics.contains("RECONNECTING -> AUTHENTICATING on reconnectSucceeded"))
+        #expect(!w.gwRec.diagnostics.contains { $0.hasPrefix("connection in RECONNECTING") })
+    }
+
+    @Test func thePeripheralsAttemptCountsFromTheCentralsConnection() {
+        // EV-B04-BG-3 B9 #1 connections 5 and 6: the gateway's attempt window ran from the attempt's start, so a slow
+        // central had 3.5 s and 2.0 s left after it connected. Now the central's connection bounds it by gatt_setup.
+        let w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.connectsWait = true
+        w.radioLoss()
+        w.advance(2_000) // the gateway's back-off (at most 625 ms) is over: it advertises; the companion's connect waits
+        #expect(w.connectPending)
+        w.advance(7_000) // 9 s: just inside the gateway's 10 s scan window
+        w.linkUpNow()
+        #expect(w.gwRec.diagnostics.contains("central connected: it must subscribe within 20000 ms"))
+        w.advance(15_000) // slow service discovery and subscribing, inside gatt_setup
+        w.answerConnect()
+        w.settle()
+        #expect(w.gateway.state == .ready && w.companion.state == .ready)
+        #expect(!w.gwRec.diagnostics.contains { $0.hasSuffix("attempt timed out") || $0.hasSuffix("did not subscribe in time") })
+    }
+
+    @Test func aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt() {
+        let w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.connectsWait = true
+        w.radioLoss()
+        w.advance(2_000)
+        w.linkUpNow()
+        let attempt = w.gwRec.diagnostics.last { $0.hasPrefix("reconnect attempt ") && $0.hasSuffix(" ms") }
+        w.companion.stop() // the companion drops its connect after the link came up: the central goes
+        w.settle()
+        #expect(w.gwRec.diagnostics.contains { $0.hasSuffix(": the central disconnected before subscribing") })
+        #expect(w.gateway.state == .reconnecting)
+        #expect(w.gwRec.diagnostics.last { $0.hasPrefix("reconnect attempt ") } != attempt, "the gateway backs off for its next attempt")
     }
 
     @Test func aRestoredPendingConnectIsKeptAndAConnectionIsDropped() {

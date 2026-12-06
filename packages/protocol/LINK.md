@@ -188,7 +188,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
 - **`connected`** means units can flow both ways: the central reports it after service discovery
   and enabling notifications, the peripheral when the central has enabled notifications. A
   peripheral's `connected` while DISCOVERING implies `PeerFound`. **`linkUp`** comes before it: the
-  central's `didConnect`; the peripheral reports both together ("Pending work" below).
+  central's `didConnect`; the peripheral's central connection, before the central subscribes ("Gateway link up"
+  below; until EV-B04-BG-3 F12 the peripheral reported both together at the subscription).
 - **AUTHENTICATING.** `BEGIN_HANDSHAKE` creates the `RecordLink` and starts the authenticator;
   records arriving meanwhile go to the handshake. Success yields a `SecureSession` (session id,
   seal/open for one record each way, `authenticated` flag); failure is definitive.
@@ -216,7 +217,24 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   An attempt that opens a connection feeds `ReconnectSucceeded` (fresh epoch, fresh handshake); after 6 failed
   attempts the driver feeds `ReconnectExhausted`. The counter resets on READY. The central's rules for the
   back-off and for an attempt that found the peer are under "Pending work" below; the peripheral's pacing is
-  unchanged.
+  unchanged, but a central's connection is its attempt's link up ("Gateway link up" below).
+- **Gateway link up** (the peripheral; EV-B04-BG-3 F12; PROPOSED, host-tested only; ADR-0009 amendment 2026-12-06).
+  The gateway reports `linkUp` when a central connects (GattServerTransport's first `STATE_CONNECTED`), once per
+  connection, before the central subscribes; at the subscription only if the connection was not seen. While
+  DISCOVERING, and in every state but RECONNECTING, it changes nothing: `PeerFound` comes with `connected` at the
+  subscription, as before, and nothing is logged. In RECONNECTING it is the attempt's link up: the attempt's limit
+  becomes `gatt_setup` from the central's connection (`central connected: it must subscribe within 20000 ms`), no
+  longer the attempt's 10 s window from its start; a central that connects during the back-off starts the attempt
+  at once (`reconnect attempt n: central connected during the back-off, the attempt starts now`) instead of being
+  closed at its subscription. A central that goes before subscribing, after its link up was reported, is a failed
+  connect for the driver (`reconnect attempt n: the central disconnected before subscribing`); one that never
+  subscribes ends the attempt at the limit (`the central did not subscribe in time`). A connection the driver closed
+  itself (`closeConnection`) is forgotten. A connection given to the driver in RECONNECTING without an attempt is
+  still closed (`connection in RECONNECTING: closed`): since the session reports link up before every connection it
+  gives the driver, that is only a subscription after its attempt ended. Evidence: B9 #1 of EV-B04-BG-3, where the
+  gateway cut two connections by its attempt window, 3.5 s and 2.0 s after the iPhone connected, and closed one in
+  its back-off. Bookkeeping per connection: `CentralLinkUp` (gateway app, JVM-tested). The gateway also logs the
+  subscribe time: `notifications enabled (N ms after the central connected)`.
 - **Exchange limits** (EV-B04-BG-3 F12; PROPOSED, host-tested only; ADR-0009 decision 5(a) amendment 2026-12-06).
   `negotiate` is 15 s (5 s before) and the GATT setup after link up has its own limit, `gatt_setup` (20 s; before it
   used `connect`, 10 s, which now only bounds an attempt's scan window). In B9 #1 of EV-B04-BG-3, right after an iPhone
@@ -250,8 +268,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     limit (20 s; 10 s, the `connect` constant, until EV-B04-BG-3 F12) bounds service discovery and subscribing, like the handshake: an exchange with
     the peer, so a late limit is **not** extended (the late-timer rule of "Liveness" does not apply to it). The
     handshake, negotiation and probe timeouts are unchanged. While DISCOVERING `linkUp` implies `PeerFound`. The
-    peripheral (gateway) reports it right before `connected`; there it stands for `PeerFound` while DISCOVERING and
-    changes nothing else, so its states, timers and logs are as before (none of the central's lines below).
+    peripheral (gateway) reports it at the central's connection ("Gateway link up" above): only in RECONNECTING does
+    it change anything, and it logs none of the central's lines below.
   - *The scan runs until link up.* The companion's transport keeps its service scan next to a held gateway and a
     pending connect, and stops it at link up. For the link session the transport holds the gateway its scan finds
     (`BLE FOUND`, reported as `peerFound`) and connects only when the driver asks (`openConnection`), so the driver's
