@@ -139,7 +139,9 @@ class GatewayLinkSession(
             override fun onDiagnostic(line: String) = events.onLine("LK1 $line")
 
             // The iPhone unpaired while READY (ADR-0007 decision 10 amendment, PROPOSED): only logged here. The gateway
-            // changes no trust on a remote message; its next KK from that iPhone is refused as before.
+            // changes no trust on a remote message: it stays PAIRED with that iPhone's key, so a KK from that key would
+            // still be answered here; none comes, as the iPhone forgot the gateway's key at its Unpair and makes no
+            // RECONNECT until a new pairing.
             override fun onPeerRevoked() = events.onLine("LK1 Revoke from the iPhone: logged only, this gateway keeps its pairing")
             override fun onPairingConfirmed(code: String) {
                 commands?.onPairingConfirmed()
