@@ -751,11 +751,14 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   causes: `noise <exception>` (other keys, a bad message), `cannot run RECONNECT` (no pin), `cannot run PAIRING: no
   pairing window`, a PAIRING refused because its window closed before message 3 (`noise PairingRefused`), `unknown
   mode`, `unexpected first record`, `handshake record on <channel>` and `unexpected handshake payload`. Every one of
-  them gives the same records and the same BLE events: nothing after the record that failed (for a refused message 1,
-  nothing after the companion's message 1), then a disconnect request and a service change. Their timing may differ
-  by cause (section 6, the refusal drop: an open residual). The pause that follows is the same for every cause
-  (section 5.1, idle restart). Where a session exists (NEGOTIATING: an NV1 rejection, a record that fails to open,
-  a body before READY) the sealed Close(PROTOCOL_ERROR) is sent first, as before. A refused RECONNECT therefore ends the
+  them gives the same records and the same BLE events: nothing new after the record that failed (for a refused message
+  1, nothing after the companion's message 1; units of an earlier handshake message still queued or in flight, those
+  of PAIRING message 2 when a central wrote message 3 before all of message 2 had left, may finish leaving during the
+  gateway's bounded drain, at most 250 ms: section 6, "The bounded drain before the drop"), then a disconnect request
+  and a service change. Their timing may differ by cause (section 6, the refusal drop: an open residual). The pause
+  that follows is the same for every cause (section 5.1, idle restart). Where a session exists (NEGOTIATING: an NV1
+  rejection, a record that fails to open, a body before READY) the sealed Close(PROTOCOL_ERROR) is sent first, as
+  before. A refused RECONNECT therefore ends the
   companion's AUTHENTICATING at the gateway's drop, where iOS reports the service change (`didModifyServices`, the
   transport's link loss) or a disconnect, and otherwise at its authenticate timeout (15 s); both are transient
   (RECONNECTING), never a rejection and never authenticated. The companion counts either as an unanswered handshake
@@ -983,8 +986,10 @@ phone.
   for `cancelConnection` once and at once removes the LK1 service and registers it again, in the driver turn of the
   failure (for a refused message 1 nothing is queued, so the bounded drain above does not wait; for a refused PAIRING
   message 3 normally nothing is queued either, see above). No unauthenticated byte goes
-  out for it. Every cause gives the same sequence on the air: nothing after
-  the record that failed (for a refused message 1, no record at all), a disconnect request and a service change, then
+  out for it. Every cause gives the same sequence on the air: nothing new after the record that failed (for a refused
+  message 1, no record at all; units of an earlier handshake message still queued or in flight, those of PAIRING
+  message 2 when message 3 came before all of message 2 had left, may finish leaving during the bounded drain above,
+  at most 250 ms), a disconnect request and a service change, then
   advertising again once the central has gone, the service is registered again and the gateway's pause (the same for
   every cause) has ended. There is no reason code, no wait that depends on the cause (the bounded drain waits only
   for units the gateway already sent towards that central, which a refused message 1 never has), no new LF1 record
