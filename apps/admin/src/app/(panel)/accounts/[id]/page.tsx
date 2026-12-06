@@ -75,7 +75,9 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
             <Ltr>{data.email}</Ltr>
           </h1>
           <p className="muted small">
-            {t(`accounts.status_${data.status}`)} · {t('accounts.via')}: {t(`accounts.via_${data.created_via}`)} · {date(data.created_at)}
+            {t(`accounts.status_${data.status}`)} · {t('accounts.via')}: {t(`accounts.via_${data.created_via}`)} · {date(data.created_at)} ·{' '}
+            {data.email_verified ? <Badge tone="ok">{t('accounts.verified')}</Badge> : <Badge tone="warn">{t('accounts.unverified')}</Badge>}
+            {data.deletion_due_at && <> · {t('my.deletionPending', { date: date(data.deletion_due_at, false) })}</>}
           </p>
         </div>
         {can('accounts.write') && data.status !== 'DELETED' && (

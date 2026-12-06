@@ -15,6 +15,8 @@ export interface Account {
   created_via: string
   created_at: string
   entitled: boolean
+  email_verified: boolean
+  deletion_due_at: string | null
   attribution: { reseller_id: string; reseller_name: string; source: string; window_ends_at: string } | null
 }
 

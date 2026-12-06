@@ -21,6 +21,8 @@ type accountView struct {
 	CreatedVia  string       `json:"created_via"`
 	CreatedAt   time.Time    `json:"created_at"`
 	Entitled    bool         `json:"entitled"`
+	Verified    bool         `json:"email_verified"`
+	DeletionDue *time.Time   `json:"deletion_due_at"`
 	Attribution *attribution `json:"attribution"`
 }
 
@@ -36,6 +38,7 @@ const accountCols = `a.id, a.email, a.locale, a.status, a.created_via, a.created
 	EXISTS (SELECT 1 FROM entitlement_grants g WHERE g.account_id = a.id AND g.starts_at <= now()
 		AND (g.ends_at IS NULL OR g.ends_at > now())
 		AND NOT EXISTS (SELECT 1 FROM entitlement_revocations v WHERE v.grant_id = g.id)),
+	a.email_verified_at IS NOT NULL, a.deletion_due_at,
 	ra.reseller_id, r.display_name, ra.source, ra.attributed_at, ra.window_ends_at
 	FROM customer_accounts a LEFT JOIN referral_attributions ra ON ra.account_id = a.id
 	LEFT JOIN resellers r ON r.id = ra.reseller_id`
@@ -44,7 +47,8 @@ func scanAccount(r pgx.Rows) (accountView, error) {
 	var v accountView
 	var rid, rname, src *string
 	var at, ends *time.Time
-	err := r.Scan(&v.ID, &v.Email, &v.Locale, &v.Status, &v.CreatedVia, &v.CreatedAt, &v.Entitled, &rid, &rname, &src, &at, &ends)
+	err := r.Scan(&v.ID, &v.Email, &v.Locale, &v.Status, &v.CreatedVia, &v.CreatedAt, &v.Entitled, &v.Verified,
+		&v.DeletionDue, &rid, &rname, &src, &at, &ends)
 	if rid != nil {
 		v.Attribution = &attribution{*rid, *rname, *src, *at, *ends}
 	}

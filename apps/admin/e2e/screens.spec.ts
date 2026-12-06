@@ -6,6 +6,7 @@ const dir = process.env.SCREENSHOT_DIR
 test.skip(!dir, 'SCREENSHOT_DIR not set')
 
 test('screens', async ({ browser }) => {
+  test.setTimeout(240_000) // waits for fresh TOTP steps between sign-ins
   const L = logins()
   for (const [name, opts] of [
     ['light', { viewport: { width: 1280, height: 860 }, colorScheme: 'light' as const }],

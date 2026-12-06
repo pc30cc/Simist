@@ -5,10 +5,14 @@
   deployed anywhere. IMPLEMENTED and AUTOMATED_TEST_VERIFIED on a Linux host only (`docs/workstreams/WS-ADMIN.md`);
   no store, payment provider, mail sender or production secret is connected.
 - **Decides:** the server-side model for customer accounts, entitlements (licences), the administrative roles of spec
-  §28, the reseller (mobile shop) part of §28, the authentication of panel users, the audit trail, and how
-  configuration carries the product name and the public domain. It does **not** decide the customer-facing sign-in of
-  the mobile apps, store billing, offline signed entitlements (spec §26) or any entitlement check in the apps; those
-  need their own ADRs before any app talks to this server.
+  §28, the reseller (mobile shop) part of §28, the authentication of panel users and of customers (web and app,
+  D24 item 9), mail, the pricing panel, the audit trail, and how configuration carries the product name and the
+  public domain. It does **not** decide store billing, offline signed entitlements (spec §26) or what the apps do with
+  the entitlement they read; those need their own ADRs before any payment or enforcement exists.
+- **Owner additions after the first version (2026-12-06, via the coordinator; DECISIONS.md D24 items 8 and 9):**
+  two-step sign-in not required for now (§3, §12); customer accounts with email verification, a web customer area and
+  a token API for the apps (§9); mail (§10); a pricing panel (§11); Persian-first design and current stable versions
+  (§13).
 
 ## Context
 - Spec §24 (Go modular monolith, PostgreSQL, OpenAPI, versioned migrations, idempotency, identity from verified
@@ -53,8 +57,11 @@ code; times are UTC `timestamptz`. Append-only tables refuse UPDATE, DELETE and 
   change), length 12–128 (NIST SP 800-63B), no composition rules. No password is ever chosen by an administrator:
   new users and resets get a **single-use link** (256-bit token, SHA-256 verifier stored, 72 h) whose token sits in
   the URL **fragment**, so it never reaches a server log; the page removes it from the address bar.
-- Second factor: TOTP (RFC 6238 via `github.com/pquerna/otp`, SHA-1/6 digits/30 s for authenticator compatibility),
-  required for every administrative role and for `reseller_owner`; optional for `reseller_staff`. Steps ±1 accepted;
+- Second factor: TOTP (RFC 6238 via `github.com/pquerna/otp`, SHA-1/6 digits/30 s for authenticator compatibility).
+  **Not required by default** (owner's choice, D24 item 8, against spec §28 and ADMIN_SCOPE §3; see §12): a
+  super_admin setting `require_mfa` (off by default) makes it mandatory for every administrative role and
+  `reseller_owner`; any user may enrol voluntarily from "My account" and is then always asked for the code, and may
+  turn it off again (re-auth) while the policy is off. Steps ±1 accepted;
   a step at or below the last accepted one is refused (no replay). TOTP secrets are sealed at rest with AES-256-GCM
   (`DATA_ENCRYPTION_KEY`) bound to the user id. Ten one-time recovery codes, shown once, stored as SHA-256.
 - Sessions: 256-bit random id in a host-only cookie (`__Host-panel_session`, `Secure`, `HttpOnly`,
@@ -63,7 +70,7 @@ code; times are UTC `timestamptz`. Append-only tables refuse UPDATE, DELETE and 
   affected sessions.
 - CSRF: every unsafe method needs `X-CSRF-Token` = HMAC-SHA-256(`SESSION_SECRET`, session id); additionally `Origin`
   (when sent) must equal the request host and `Sec-Fetch-Site` must not be cross-site (also protects the login form).
-- Recent re-authentication (password + TOTP within 10 minutes) for sensitive changes: settings, staff, resellers,
+- Recent re-authentication (password, plus the TOTP code when the user has one, within 10 minutes) for sensitive changes: settings, staff, resellers,
   manual entitlements, sales and refunds, commission approvals, payouts, password change, seat release, release
   status.
 - Abuse: generic sign-in errors with equal work for unknown emails (dummy argon2 verify); per-IP and per-email token
@@ -122,11 +129,82 @@ setting and the default are. Changing the domain = point the new DNS name at the
 Package ids stay placeholders until D01.
 
 ### 8. Stack
-Go 1.26 (stdlib `net/http` routing, `pgx/v5`, `x/crypto`, `pquerna/otp`), PostgreSQL 16, embedded numbered migrations
+Go 1.27 (stdlib `net/http` routing, `pgx/v5`, `x/crypto`, `pquerna/otp`), PostgreSQL 18, embedded numbered migrations
 with checksums and an advisory lock; OpenAPI 3.1 generated from the route table and checked for freshness by a test.
-Next.js 16 + React 19 + TypeScript, Persian first (RTL), English second, Intl for Persian digits and the Solar Hijri
+Next.js 16.5 + React 19.3 + TypeScript 6 (strict), Persian first (RTL), English second, Intl for Persian digits and the Solar Hijri
 calendar, self-hosted Vazirmatn (OFL 1.1), per-response CSP nonce, no inline styles. Docker Compose with Caddy 2,
 non-root read-only containers, an internal network for the database.
+
+### 9. Customer accounts (D24 item 9)
+- Separate from staff and reseller identities (own tables, own cookie `__Host-customer_session`, own routes
+  `/v1/customer/*`); a staff session opens no customer route and the reverse (tests).
+- Sign-up: email + password (argon2id as staff), current terms and privacy versions accepted and recorded in the
+  append-only `customer_consents`; optional referral code (first-touch attribution, as §6). The answer is identical
+  for new and existing emails; an existing unverified address gets a fresh verification (cooldown), a verified one a
+  notice to its owner (at most hourly). The password is hashed in both branches so timing does not differ.
+- Email tokens (verification 48 h, reset 1 h, email change 24 h): 256-bit, single use, SHA-256 verifier stored,
+  delivered in the URL fragment; per-IP limits, per-account cooldown 60 s and at most 5 an hour; generic answers.
+  Sign-in requires a verified address (`email_unverified` is said only after the right password). Reset revokes every
+  session. Email change needs the current password and confirmation at the new address. Lockout after 10 failures.
+- **Web**: host-only cookie (Lax so emailed links land signed in; 14-day idle, 30-day absolute) + CSRF token.
+- **Apps**: `client=app` sign-in returns a 15-minute opaque access token and a 60-day refresh token (180 days absolute),
+  both random and stored only as hashes. Each session is bound to an `installation_id` that the app generates once as
+  a random UUID v4 (never derived from hardware, IMEI, advertising ids or the pairing); refresh must present the same
+  id. Refresh rotates both tokens; a rotated-away refresh token presented again revokes the whole session (copy
+  detection). Opaque tokens were chosen over JWTs: every request is checked against revocation, and no signing-key
+  management is needed.
+- Account: own licence (current grants), sanitized device pairs, production purchases, sessions (revocable one by
+  one or all), language. Deletion needs the password, waits `deletion_grace_days` (default 14, setting), can be
+  cancelled by signing in, then a job anonymises the account (email placeholder, no password, sessions revoked,
+  tokens deleted); financial facts stay for legal retention. The UI says that store subscriptions are not cancelled.
+- **The local link never waits for or depends on any of this** (§1). The apps may read `/v1/customer/me`; what they do
+  with it (offline grace, never cutting an active call) belongs to the §26 ADR.
+
+### 10. Mail
+Pluggable `Sender`: `smtp` (settings only from `MAIL_*` environment variables; STARTTLS required unless
+`MAIL_SMTP_TLS=tls` or, outside production, `none` for a local inbox), `log` (development only; refused in
+production because it prints links) and `hold` (production default: messages wait until the owner configures a
+provider). Messages are written to `mail_outbox` in the same transaction as the change and sent by a worker every 10 s
+with exponential back-off (1 min to 6 h, 10 attempts); after sending, bodies are cleared so single-use links do not
+remain. Persian (RTL) and English templates in HTML and plain text, filled with `APP_NAME`/`PUBLIC_DOMAIN` from the
+settings. Development: `compose.dev.yaml` adds Mailpit. Choosing a provider, its cost, and the SPF, DKIM and DMARC
+records are owner actions (Persian guide); none is configured here.
+
+### 11. Pricing panel
+Plans are products (kind and duration). Regional prices in integer minor units stay **DRAFT** until a super_admin
+approves them (`pricing.approve`, re-auth); any change of amount returns a price to DRAFT. Every change and approval is
+an append-only `price_history` row. Trial rules per product (days, eligibility "new accounts", active). Discount codes:
+percent or fixed amount, optional product, validity window, redemption cap, optionally linked to a reseller — a manual
+sale with such a code attributes a not yet attributed account to that reseller (source `discount_code`) and so feeds
+its commission ledger. The public `/pricing` page reads the same data and marks drafts. **No payment provider is
+connected**: nothing is charged anywhere. Selling in-app access through a store must follow that store's billing rules
+(for example Google Play's payments policy and Apple's App Store Review Guidelines 3.1); this is to be checked before any
+payment is connected, and external discount codes may not be usable inside store-distributed apps.
+
+### 12. Owner's choice on two-step sign-in (D24 item 8) and its risk
+The owner chose not to require two-step sign-in now. Kept: argon2id, rate limits and lockout, session expiry, CSRF,
+password re-authentication for sensitive changes, the audit chain, voluntary TOTP. **Risk:** a panel on the public
+internet whose administrators and reseller owners can sign in with a password alone; a phished or reused password is
+enough to act as that person (including approving payouts or changing settings). To be revisited, and the
+`require_mfa` setting switched on, before real customers or resellers use the panel.
+
+### 13. Design and versions (owner direction: Persian first, a good Persian typeface, current stable technology)
+Persian RTL is the primary experience: logical CSS properties, Persian digits and the Solar Hijri calendar for
+display (Intl), Persian validation and error texts, RTL time axis in charts; Vazirmatn variable font (OFL 1.1,
+self-hosted, weights 100–900, line height 1.7). Own design tokens (colour, radius, spacing, shadows) with light and
+dark themes, accessible contrast, keyboard focus, skip link, empty/loading/error states, a dashboard with accessible
+SVG charts. Versions checked against official sources on 2026-12-06: Go 1.27.4 (Go module proxy toolchain list),
+PostgreSQL 18.7, Node.js 26.14.0 LTS (nodejs.org index), Next.js 16.5.0 (App Router), React 19.3.1, TypeScript 6.0.3
+in strict mode — TypeScript 7.0.2 is the newest, but `typescript-eslint` does not support it yet, so 6.0 is used until it
+does. Locally the integration tests ran on PostgreSQL 16.15 (the container's only server); CI runs them on 18.7.
+
+### 14. Deliberately left out (for now)
+Store billing and purchase verification (Google Play, App Store, others), signed offline entitlements and their key
+management (spec §26), in-app trial start and eligibility enforcement, refunds initiated by customers, invoices and
+tax handling, a customer support inbox/contact form, social or phone-number sign-in (phone numbers stay off the server),
+CAPTCHA, WebAuthn/passkeys, staff email notifications, data export ("download my data"), multi-instance shared rate
+limiting, monitoring/alerting, and the Android/iOS sign-in screens (the coordinating session builds them against
+`openapi/openapi.yaml`).
 
 ## Alternatives considered
 - **Hosted identity service** (spec §24 allows it): rejected for now: a foreign SaaS may be unreachable from Iran

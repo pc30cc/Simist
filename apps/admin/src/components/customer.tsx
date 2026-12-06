@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useI18n } from './providers'
 
 /** Frame of the customer area and the public pages: brand, language switch, a narrow readable column. */
-export function CustomerShell({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
+export function CustomerShell({ children, actions, wide }: { children: React.ReactNode; actions?: React.ReactNode; wide?: boolean }) {
   const { t, branding, locale, setLocale } = useI18n()
   return (
     <div className="cust">
@@ -22,7 +22,7 @@ export function CustomerShell({ children, actions }: { children: React.ReactNode
           {actions}
         </nav>
       </header>
-      <main id="main" className="cust-main" tabIndex={-1}>
+      <main id="main" className={wide ? 'cust-main wide' : 'cust-main'} tabIndex={-1}>
         {children}
       </main>
       <footer className="cust-foot small muted">

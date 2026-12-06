@@ -19,6 +19,8 @@ interface Settings {
   default_currency: string
   require_mfa: boolean
   deletion_grace_days: number
+  terms_version: string
+  privacy_version: string
   sources: Record<string, string>
 }
 
@@ -45,6 +47,8 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
         commission_base: data.commission_base,
     default_currency: data.default_currency,
     deletion_grace_days: String(data.deletion_grace_days),
+    terms_version: data.terms_version,
+    privacy_version: data.privacy_version,
   }))
   const [requireMfa, setRequireMfa] = useState(data.require_mfa)
   const write = can('settings.write')
@@ -70,6 +74,8 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
     if (f.default_currency !== data.default_currency) body.default_currency = f.default_currency
     if (requireMfa !== data.require_mfa) body.require_mfa = requireMfa
     if (n('deletion_grace_days') !== data.deletion_grace_days) body.deletion_grace_days = n('deletion_grace_days')
+    if (f.terms_version !== data.terms_version) body.terms_version = f.terms_version
+    if (f.privacy_version !== data.privacy_version) body.privacy_version = f.privacy_version
     const r = await run(() => api<Settings>('PATCH', '/v1/admin/settings', body), t('settings.saved'))
     if (r) {
       setReason('')
@@ -109,7 +115,11 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
           <label className="check">
             <input type="checkbox" name="require_mfa" checked={requireMfa} onChange={(e) => setRequireMfa(e.target.checked)} /> {t('settings.requireMfa')}
           </label>
-          <div className="form-row">{field('deletion_grace_days', t('settings.deletionGrace'), { dir: 'ltr', numeric: true })}</div>
+          <div className="form-row">
+            {field('deletion_grace_days', t('settings.deletionGrace'), { dir: 'ltr', numeric: true })}
+            {field('terms_version', t('settings.termsVersion'), { dir: 'ltr' })}
+            {field('privacy_version', t('settings.privacyVersion'), { dir: 'ltr' })}
+          </div>
         </fieldset>
         {write && (
           <div className="card form">

@@ -23,7 +23,9 @@ export function BarChart({ title, points, format }: { title: string; points: Poi
   const slot = (w - pad.side * 2) / Math.max(1, ordered.length)
   const barW = Math.max(2, slot * 0.66)
   const total = points.reduce((a, p) => a + p.value, 0)
-  const ticks = ordered.filter((_, i) => i % 7 === 0 || i === ordered.length - 1)
+  // A label every 7 days, plus the last day unless it would sit on top of the previous label.
+  const last = ordered.length - 1
+  const ticks = ordered.filter((_, i) => i % 7 === 0 || (i === last && last % 7 >= 4))
   return (
     <figure className="chart">
       <figcaption className="chart-head">

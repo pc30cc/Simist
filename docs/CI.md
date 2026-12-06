@@ -71,9 +71,10 @@ change; `ci.yml` ignores those paths, so admin-only commits do not start the mob
 not start the admin jobs (a commit touching both starts both). `contents: read`, no secrets, nothing uploaded.
 | Job | Runner | Time limit | What it does |
 |---|---|---|---|
-| `api` | `ubuntu-24.04` + PostgreSQL 16.16 service | 15 min | `go vet`, `gofmt -l`, `go test -race` with `REQUIRE_DB=1` (integration tests on the service database, OpenAPI freshness), static build |
-| `web` | `ubuntu-24.04` | 15 min | Node 22.23.5 by sha256; `npm ci`, `npm audit --omit=dev --audit-level=high`, ESLint, `tsc`, unit tests, `next build`; `docker compose config` with `.env.example` |
-| `e2e` | `ubuntu-24.04` + PostgreSQL service | 20 min | Playwright Chromium against the local stack through `scripts/admin-e2e.sh` (synthetic seed) |
-Go comes from `GOTOOLCHAIN=go1.26.11` (downloaded and verified by the go command against sum.golang.org).
+| `api` | `ubuntu-24.04` + PostgreSQL 18.7 service | 15 min | `go vet`, `gofmt -l`, `go test -race` with `REQUIRE_DB=1` (integration tests on the service database, OpenAPI freshness), static build |
+| `web` | `ubuntu-24.04` | 15 min | Node 26.14.0 LTS by sha256; `npm ci`, `npm audit --omit=dev --audit-level=high`, ESLint, `tsc`, unit tests, `next build`; `docker compose config` with `.env.example` |
+| `e2e` | `ubuntu-24.04` + PostgreSQL 18.7 service | 20 min | Playwright Chromium against the local stack through `scripts/admin-e2e.sh` (synthetic seed) |
+| `images` | `ubuntu-24.04` | 15 min | `docker build` of the API and web images (not pushed); checks the non-root users |
+Go comes from `GOTOOLCHAIN=go1.27.4` (downloaded and verified by the go command against sum.golang.org).
 First run on d250878 (branch `claude/admin-panel`): api success 1 min 34 s, web success 34 s, e2e success 1 min 53 s
 (check-runs API). That commit also edited `ci.yml`, so the mobile jobs ran once as well.
