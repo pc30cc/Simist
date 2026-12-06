@@ -261,3 +261,21 @@
 "tour.next" = "اگلا";
 "tour.done" = "ہو گیا";
 "tour.progress" = "%1$lld از %2$lld";
+
+/* Preview tab of the development screens (tag 3), the shell root, the keypad button, the shell's own return-to-call
+   banner and the Developer section (U7). "Development screens" names the development TabView, never shown in
+   Release */
+"preview.tab" = "پیش منظر";
+"preview.title" = "نیا ڈیزائن";
+"preview.note" = "ڈیولپمنٹ کا پیش منظر۔ یہ حتمی ڈیزائن نہیں ہے۔";
+"preview.back" = "یہاں واپس آنے کے لیے نئے ڈیزائن میں ترتیبات کھولیں اور ڈیولپمنٹ اسکرینز پر ٹیپ کریں۔ ایپ بند کرنے سے بھی آپ یہاں واپس آ جاتے ہیں۔";
+"preview.open_shell" = "نیا ڈیزائن کھولیں";
+"preview.open_sample" = "نمونہ فون کھولیں";
+"preview.not_built" = "نئے ڈیزائن کا یہ حصہ ابھی پیش منظر میں نہیں ہے۔";
+"keypad.open" = "کی پیڈ";
+"call.return" = "اپنی کال پر واپس جائیں";
+"action.try_sample" = "نمونہ فون آزمائیں";
+"action.close" = "بند کریں";
+"developer.title" = "ڈیولپر";
+"developer.development_screens" = "ڈیولپمنٹ اسکرینز";
+"developer.development_screens.detail" = "نئے ڈیزائن سے نکلیں اور ٹیسٹ کے لیے استعمال ہونے والی اسکرینز پر واپس جائیں۔";

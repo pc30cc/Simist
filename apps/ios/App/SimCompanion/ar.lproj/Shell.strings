@@ -262,3 +262,21 @@
 "tour.next" = "التالي";
 "tour.done" = "تم";
 "tour.progress" = "%1$lld من %2$lld";
+
+/* Preview tab of the development screens (tag 3), the shell root, the keypad button, the shell's own return-to-call
+   banner and the Developer section (U7). "Development screens" names the development TabView, never shown in
+   Release */
+"preview.tab" = "معاينة";
+"preview.title" = "التصميم الجديد";
+"preview.note" = "معاينة للتطوير. ليس التصميم النهائي.";
+"preview.back" = "للعودة إلى هنا، افتح الإعدادات في التصميم الجديد واضغط على شاشات التطوير. إغلاق التطبيق يعيدك إلى هنا أيضًا.";
+"preview.open_shell" = "افتح التصميم الجديد";
+"preview.open_sample" = "افتح الهاتف التجريبي";
+"preview.not_built" = "هذا الجزء من التصميم الجديد غير موجود في المعاينة بعد.";
+"keypad.open" = "لوحة الأرقام";
+"call.return" = "العودة إلى مكالمتك";
+"action.try_sample" = "جرّب الهاتف التجريبي";
+"action.close" = "إغلاق";
+"developer.title" = "المطوّر";
+"developer.development_screens" = "شاشات التطوير";
+"developer.development_screens.detail" = "اخرج من التصميم الجديد وارجع إلى الشاشات المستخدمة في الاختبارات.";

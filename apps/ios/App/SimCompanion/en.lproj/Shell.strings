@@ -261,3 +261,21 @@
 "tour.next" = "Next";
 "tour.done" = "Done";
 "tour.progress" = "%1$lld of %2$lld";
+
+/* Preview tab of the development screens (tag 3), the shell root, the keypad button, the shell's own return-to-call
+   banner and the Developer section (U7). "Development screens" names the development TabView, never shown in
+   Release */
+"preview.tab" = "Preview";
+"preview.title" = "New design";
+"preview.note" = "Development preview. Not the final design.";
+"preview.back" = "To come back here, open Settings in the new design and tap Development screens. Closing the app brings you back too.";
+"preview.open_shell" = "Open the new design";
+"preview.open_sample" = "Open the sample phone";
+"preview.not_built" = "This part of the new design isn't in the preview yet.";
+"keypad.open" = "Keypad";
+"call.return" = "Back to your call";
+"action.try_sample" = "Try the sample phone";
+"action.close" = "Close";
+"developer.title" = "Developer";
+"developer.development_screens" = "Development screens";
+"developer.development_screens.detail" = "Leave the new design and go back to the screens used for tests.";

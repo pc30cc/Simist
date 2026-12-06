@@ -260,3 +260,21 @@
 "tour.next" = "下一步";
 "tour.done" = "完成";
 "tour.progress" = "%1$lld/%2$lld";
+
+/* Preview tab of the development screens (tag 3), the shell root, the keypad button, the shell's own return-to-call
+   banner and the Developer section (U7). "Development screens" names the development TabView, never shown in
+   Release */
+"preview.tab" = "预览";
+"preview.title" = "新设计";
+"preview.note" = "开发预览，并非最终设计。";
+"preview.back" = "要回到这里，请在新设计中打开“设置”，然后轻点“开发界面”。关闭应用也会让你回到这里。";
+"preview.open_shell" = "打开新设计";
+"preview.open_sample" = "打开示例手机";
+"preview.not_built" = "新设计的这一部分尚未加入预览。";
+"keypad.open" = "拨号键盘";
+"call.return" = "返回通话";
+"action.try_sample" = "试用示例手机";
+"action.close" = "关闭";
+"developer.title" = "开发者";
+"developer.development_screens" = "开发界面";
+"developer.development_screens.detail" = "离开新设计，返回用于测试的界面。";

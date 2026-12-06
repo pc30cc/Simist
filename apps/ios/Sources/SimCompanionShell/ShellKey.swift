@@ -267,6 +267,23 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case tourDone = "tour.done" // Done
     case tourProgress = "tour.progress" // %1$lld of %2$lld
 
+    // Preview tab of the development screens (`PreviewEntryView`, tag 3), shell root, keypad button, the shell's own
+    // return-to-call banner and the Developer section (U7)
+    case previewTab = "preview.tab" // Preview
+    case previewTitle = "preview.title" // New design
+    case previewNote = "preview.note" // A development preview of the new design. It isn't finished, and parts of it are missing.
+    case previewBack = "preview.back" // To come back here, open Settings in the new design and tap Development screens. Closing the app brings you back too.
+    case previewOpenShell = "preview.open_shell" // Open the new design
+    case previewOpenSample = "preview.open_sample" // Open the sample phone
+    case previewNotBuilt = "preview.not_built" // This part of the new design isn't in the preview yet.
+    case keypadOpen = "keypad.open" // Keypad
+    case callReturn = "call.return" // Back to your call
+    case actionTrySample = "action.try_sample" // Try the sample phone
+    case actionClose = "action.close" // Close
+    case developerTitle = "developer.title" // Developer
+    case developerScreens = "developer.development_screens" // Development screens
+    case developerScreensDetail = "developer.development_screens.detail" // Leave the new design and go back to the screens used for tests.
+
     /// The format arguments every translation of this key must carry, in order; empty for plain text.
     public var placeholders: [String] {
         switch self {

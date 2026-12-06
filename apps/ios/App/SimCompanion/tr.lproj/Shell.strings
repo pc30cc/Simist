@@ -260,3 +260,21 @@
 "tour.next" = "İleri";
 "tour.done" = "Bitti";
 "tour.progress" = "%1$lld/%2$lld";
+
+/* Preview tab of the development screens (tag 3), the shell root, the keypad button, the shell's own return-to-call
+   banner and the Developer section (U7). "Development screens" names the development TabView, never shown in
+   Release */
+"preview.tab" = "Önizleme";
+"preview.title" = "Yeni tasarım";
+"preview.note" = "Geliştirme önizlemesi. Son tasarım değildir.";
+"preview.back" = "Buraya dönmek için yeni tasarımda Ayarlar'ı açın ve Geliştirme ekranları'na dokunun. Uygulamayı kapatmak da sizi buraya geri getirir.";
+"preview.open_shell" = "Yeni tasarımı aç";
+"preview.open_sample" = "Örnek telefonu aç";
+"preview.not_built" = "Yeni tasarımın bu bölümü henüz önizlemede yok.";
+"keypad.open" = "Tuş takımı";
+"call.return" = "Aramanıza dönün";
+"action.try_sample" = "Örnek telefonu dene";
+"action.close" = "Kapat";
+"developer.title" = "Geliştirici";
+"developer.development_screens" = "Geliştirme ekranları";
+"developer.development_screens.detail" = "Yeni tasarımdan çıkın ve testler için kullanılan ekranlara dönün.";

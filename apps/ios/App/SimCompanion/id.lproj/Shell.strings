@@ -259,3 +259,21 @@
 "tour.next" = "Berikutnya";
 "tour.done" = "Selesai";
 "tour.progress" = "%1$lld dari %2$lld";
+
+/* Preview tab of the development screens (tag 3), the shell root, the keypad button, the shell's own return-to-call
+   banner and the Developer section (U7). "Development screens" names the development TabView, never shown in
+   Release */
+"preview.tab" = "Pratinjau";
+"preview.title" = "Desain baru";
+"preview.note" = "Pratinjau pengembangan. Bukan desain akhir.";
+"preview.back" = "Untuk kembali ke sini, buka Pengaturan di desain baru lalu ketuk Layar pengembangan. Menutup aplikasi juga membawa Anda kembali ke sini.";
+"preview.open_shell" = "Buka desain baru";
+"preview.open_sample" = "Buka ponsel contoh";
+"preview.not_built" = "Bagian desain baru ini belum ada di pratinjau.";
+"keypad.open" = "Papan tombol";
+"call.return" = "Kembali ke panggilan Anda";
+"action.try_sample" = "Coba ponsel contoh";
+"action.close" = "Tutup";
+"developer.title" = "Pengembang";
+"developer.development_screens" = "Layar pengembangan";
+"developer.development_screens.detail" = "Keluar dari desain baru dan kembali ke layar yang dipakai untuk pengujian.";
