@@ -187,10 +187,16 @@ public protocol LinkDriverListener: AnyObject {
     /// A PAIRING session reached READY: both sides have finished key confirmation. `code` is its confirmation code
     /// (PAIRING.md section 6) for the app's pairing flow. Called once per such session, just before `linkReady`.
     func linkPairingCode(_ code: String)
+    /// The peer sent Revoke (EV1 body field 25) in READY or DEGRADED of an authenticated session: it unpaired (ADR-0007
+    /// decision 10 amendment, PROPOSED; LINK.md 5.1 "Close session and Unpair"). Never called for a session without
+    /// authentication; a Revoke before READY is a protocol failure. The driver changes no link state and no trust by
+    /// itself: the app decides (the iPhone acts only for its stored pairing's session; the gateway only logs it).
+    func linkPeerRevoked()
 }
 
 public extension LinkDriverListener {
     func linkPairingCode(_ code: String) {}
+    func linkPeerRevoked() {}
     func linkStatus(_ state: LinkState, indication: LinkIndication?) {}
     func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool) {}
     func linkEnvelope(_ envelope: SCv1_Envelope) {}
@@ -447,6 +453,24 @@ public final class LinkDriver {
             self.cancelIdleRestart()
             self.clearRejections("revoke")
             self.feed(.revoked, nil)
+        }
+    }
+
+    /// This side's user unpaired while PAIRED (`PairingAction.sendRevoke`; ADR-0007 decision 10 amendment, PROPOSED;
+    /// LINK.md 5.1 "Close session and Unpair"): send Revoke, sealed in the current session, only in READY or DEGRADED of
+    /// an authenticated session; anywhere else nothing is sent (logged). The app ends the session right after
+    /// (CLOSE_SESSION: `closeSession()` on the gateway, `stop()` on the iPhone), so Revoke goes out just before that
+    /// Close. It changes no link state by itself. Mirrors LinkDriver.kt.
+    public func sendRevokeIfOpen() {
+        post {
+            let readyNow = self.machine.state == .ready || self.machine.state == .degraded
+            guard readyNow, self.session?.authenticated == true else {
+                self.diag("Revoke not sent: no authenticated READY session")
+                return
+            }
+            if self.sendEnvelope(.control, { $0.revoke = SCv1_Revoke() }) {
+                self.diag("Revoke sent (authenticated session)")
+            }
         }
     }
 
@@ -1416,6 +1440,14 @@ public final class LinkDriver {
             if !probeAnswered(e.correlationID) { listener?.linkEnvelope(e) }
         case .hello, .ready, .capabilities:
             diag("\(bodyName(e)) after READY: ignored")
+        case .revoke:
+            // Acted on only over an authenticated session; the app decides what it means (`linkPeerRevoked`).
+            if session?.authenticated == true {
+                diag("peer revoked the pairing (authenticated Revoke)")
+                listener?.linkPeerRevoked()
+            } else {
+                diag("Revoke ignored: no authenticated session")
+            }
         default:
             listener?.linkEnvelope(e)
         }

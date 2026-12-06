@@ -12,6 +12,7 @@ import com.example.simcompanion.protocol.v1.PeerRole
 import com.example.simcompanion.protocol.v1.Ping
 import com.example.simcompanion.protocol.v1.Pong
 import com.example.simcompanion.protocol.v1.Ready
+import com.example.simcompanion.protocol.v1.Revoke
 import com.google.protobuf.ByteString
 
 /** One-shot timers and the time base for [LinkDriver]; injected so host tests control time. */
@@ -258,6 +259,14 @@ class LinkDriver(
         fun onPairingConfirmed(code: String) {}
         fun onEnvelope(envelope: Envelope) {}
         fun onDiagnostic(line: String) {}
+
+        /**
+         * The peer sent Revoke (EV1 body field 25) in READY or DEGRADED of an authenticated session: it unpaired (ADR-0007
+         * decision 10 amendment, PROPOSED; LINK.md 5.1 "Close session and Unpair"). Never called for a session without
+         * authentication; a Revoke before READY is a protocol failure. The driver changes no link state and no trust by
+         * itself: the app decides (the iPhone acts only for its stored pairing's session; the gateway only logs it).
+         */
+        fun onPeerRevoked() {}
     }
 
     /**
@@ -497,6 +506,24 @@ class LinkDriver(
         cancelIdleRestart()
         clearRejections("revoke")
         feed(LinkEvent.Revoked, null)
+    }
+
+    /**
+     * This side's user unpaired while PAIRED (PairingAction.SEND_REVOKE; ADR-0007 decision 10 amendment, PROPOSED; LINK.md
+     * 5.1 "Close session and Unpair"): send Revoke, sealed in the current session, only in READY or DEGRADED of an
+     * authenticated session; anywhere else nothing is sent (logged). The app ends the session right after (CLOSE_SESSION:
+     * [closeSession] on the gateway, [stop] on the iPhone), so Revoke goes out just before that Close. It changes no
+     * link state by itself.
+     */
+    fun sendRevokeIfOpen() = post {
+        val readyNow = machine.state == LinkState.READY || machine.state == LinkState.DEGRADED
+        if (!readyNow || session?.authenticated != true) {
+            diag("Revoke not sent: no authenticated READY session")
+            return@post
+        }
+        if (sendEnvelope(LinkFraming.Channel.CONTROL) { it.setRevoke(Revoke.getDefaultInstance()) }) {
+            diag("Revoke sent (authenticated session)")
+        }
     }
 
     /**
@@ -1469,6 +1496,13 @@ class LinkDriver(
             Envelope.BodyCase.PONG -> if (!probeAnswered(e.correlationId)) listener.onEnvelope(e)
             Envelope.BodyCase.HELLO, Envelope.BodyCase.READY, Envelope.BodyCase.CAPABILITIES ->
                 diag("${e.bodyCase} after READY: ignored")
+            // Acted on only over an authenticated session; the app decides what it means ([Listener.onPeerRevoked]).
+            Envelope.BodyCase.REVOKE -> if (session?.authenticated == true) {
+                diag("peer revoked the pairing (authenticated Revoke)")
+                listener.onPeerRevoked()
+            } else {
+                diag("Revoke ignored: no authenticated session")
+            }
             else -> listener.onEnvelope(e)
         }
     }

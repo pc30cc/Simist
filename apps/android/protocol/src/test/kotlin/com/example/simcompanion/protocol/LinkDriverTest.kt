@@ -13,6 +13,7 @@ import com.example.simcompanion.protocol.v1.PeerRole
 import com.example.simcompanion.protocol.v1.Ping
 import com.example.simcompanion.protocol.v1.Pong
 import com.example.simcompanion.protocol.v1.Ready
+import com.example.simcompanion.protocol.v1.Revoke
 import com.example.simcompanion.protocol.v1.SyntheticEvent
 import com.google.protobuf.ByteString
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -117,6 +118,8 @@ class LinkDriverTest {
         val readyAndCodes = mutableListOf<String>()
         /** Called after each state change, inside the driver's input (as the iPhone's session model's status handler is). */
         var onState: ((LinkState) -> Unit)? = null
+        /** onPeerRevoked calls: an authenticated Revoke from the peer. */
+        var peerRevoked = 0
 
         override fun onStatus(state: LinkState, indication: LinkIndication?) {
             states += state; indications += indication
@@ -129,6 +132,7 @@ class LinkDriverTest {
         override fun onPairingConfirmed(code: String) { readyAndCodes += "code $code" }
         override fun onEnvelope(envelope: Envelope) { envelopes += envelope }
         override fun onDiagnostic(line: String) { diagnostics += line }
+        override fun onPeerRevoked() { peerRevoked++ }
     }
 
     /** Gateway (peripheral) and companion (central) drivers over one simulated BLE world. */
@@ -3624,5 +3628,142 @@ class LinkDriverTest {
             assertEquals(emptyList<String>(), unansweredLines(v.gwRec))
             assertEquals(0, v.companion.unansweredHandshakesSinceReady, "the companion sent nothing")
         }
+    }
+
+    // ---- Revoke on Unpair (ADR-0007 decision 10 amendment, PROPOSED; LINK.md 5.1 "Close session and Unpair") ----
+
+    private fun authenticatedReadyWorld(): World {
+        val (w, _, _) = noiseWorld()
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(true, w.gwRec.authenticated)
+        assertEquals(true, w.coRec.authenticated)
+        return w
+    }
+
+    private fun revokeLines(r: Recorder) = r.diagnostics.filter { "Revoke" in it }
+
+    private val revoke: (Envelope.Builder) -> Unit = { it.setRevoke(Revoke.getDefaultInstance()) }
+
+    /** sendRevokeIfOpen seals Revoke only in READY or DEGRADED of an authenticated session; anywhere else nothing goes out. */
+    @Test
+    fun revokeIsSentOnlyInReadyOfAnAuthenticatedSession() {
+        // READY of a development session (no authentication): nothing on the wire.
+        val s = Scripted()
+        s.hello()
+        s.send { it.setReady(Ready.getDefaultInstance()) }
+        assertEquals(LinkState.READY, s.driver.state)
+        val before = s.received.size
+        s.driver.sendRevokeIfOpen()
+        s.net.pump()
+        assertEquals(before, s.received.size, "nothing sent on a session without authentication")
+        assertEquals(listOf("Revoke not sent: no authenticated READY session"), revokeLines(s.rec))
+
+        // NEGOTIATING of an authenticated session, on either side: nothing either.
+        val (w, _, _) = noiseWorld()
+        w.gwRec.onState = { if (it == LinkState.NEGOTIATING) w.gateway.sendRevokeIfOpen() }
+        w.coRec.onState = { if (it == LinkState.NEGOTIATING) w.companion.sendRevokeIfOpen() }
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.gwRec.onState = null
+        w.coRec.onState = null
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(listOf("Revoke not sent: no authenticated READY session"), revokeLines(w.gwRec))
+        assertEquals(listOf("Revoke not sent: no authenticated READY session"), revokeLines(w.coRec))
+        assertEquals(0, w.gwRec.peerRevoked)
+        assertEquals(0, w.coRec.peerRevoked)
+
+        // READY of the authenticated session: sent, and the peer is told.
+        w.gateway.sendRevokeIfOpen()
+        w.settle()
+        assertEquals("Revoke sent (authenticated session)", revokeLines(w.gwRec).last())
+        assertEquals(1, w.coRec.peerRevoked)
+
+        // DEGRADED (a probe not answered yet): sent too.
+        w.net.stalled = true
+        w.companion.probe()
+        w.advance(LinkPolicy.PROBE_REPLY_MS.toLong())
+        assertEquals(LinkState.DEGRADED, w.companion.state)
+        w.companion.sendRevokeIfOpen()
+        assertEquals("Revoke sent (authenticated session)", revokeLines(w.coRec).last())
+        w.net.stalled = false
+        w.settle()
+        assertEquals(1, w.gwRec.peerRevoked)
+    }
+
+    /** The gateway's Unpair: Revoke, then Close(SHUTDOWN), then the drop (LinkTestController posts both in that order). */
+    @Test
+    fun revokeGoesOutBeforeTheCloseThatFollowsIt() {
+        val w = authenticatedReadyWorld()
+        w.gateway.sendRevokeIfOpen()
+        w.gateway.closeSession()
+        w.settle()
+        val sent = w.gwRec.diagnostics.indexOf("Revoke sent (authenticated session)")
+        val closed = w.gwRec.diagnostics.indexOf("session closed by this side")
+        assertTrue(sent in 0 until closed, w.gwRec.diagnostics.joinToString("\n"))
+        assertEquals(1, w.gwCloseAt.size)
+        assertTrue(w.gwCloseAt.single() > closed, "the drop comes after both records were handed to the transport")
+        // The companion read them in that order: Revoke first, then the Close.
+        val revoked = w.coRec.diagnostics.indexOf("peer revoked the pairing (authenticated Revoke)")
+        val peerClosed = w.coRec.diagnostics.indexOfFirst { "peer closed: CLOSE_REASON_SHUTDOWN" in it }
+        assertTrue(revoked in 0 until peerClosed, w.coRec.diagnostics.joinToString("\n"))
+        assertEquals(1, w.coRec.peerRevoked)
+    }
+
+    /** A Revoke from the peer is reported to the app only over an authenticated session, and never as an envelope. */
+    @Test
+    fun aRevokeIsReportedOnlyForAnAuthenticatedSession() {
+        val d = readyWorld() // a development session: no authentication
+        assertTrue(d.gateway.send(LinkFraming.Channel.CONTROL, revoke))
+        d.settle()
+        assertEquals(listOf("Revoke ignored: no authenticated session"), revokeLines(d.coRec))
+        assertEquals(0, d.coRec.peerRevoked)
+        assertTrue(d.coRec.envelopes.none { it.bodyCase == Envelope.BodyCase.REVOKE })
+        assertEquals(LinkState.READY, d.companion.state)
+
+        val w = authenticatedReadyWorld()
+        assertTrue(w.gateway.send(LinkFraming.Channel.CONTROL, revoke))
+        w.settle()
+        assertEquals(listOf("peer revoked the pairing (authenticated Revoke)"), revokeLines(w.coRec))
+        assertEquals(1, w.coRec.peerRevoked)
+        assertTrue(w.coRec.envelopes.none { it.bodyCase == Envelope.BodyCase.REVOKE })
+    }
+
+    /** Before READY a Revoke is a protocol failure, as any other body (existing behaviour, pinned). */
+    @Test
+    fun aRevokeBeforeReadyIsAProtocolFailure() {
+        val s = Scripted()
+        s.hello()
+        assertEquals(LinkState.NEGOTIATING, s.driver.state)
+        s.send(revoke)
+        assertEquals(LinkState.DISCONNECTED, s.driver.state)
+        assertTrue(s.rec.diagnostics.contains("protocol failure: REVOKE before READY"), s.rec.diagnostics.joinToString("\n"))
+        assertEquals(CloseReason.CLOSE_REASON_PROTOCOL_ERROR, s.received.last().close.reason)
+        assertEquals(0, s.rec.peerRevoked)
+    }
+
+    /** Being told of a Revoke changes no link state and no trust: the app decides (CLOSE_SESSION on the iPhone). */
+    @Test
+    fun aReportedRevokeChangesNoLinkStateByItself() {
+        val w = authenticatedReadyWorld()
+        val coStates = w.coRec.states.toList()
+        val gwStates = w.gwRec.states.toList()
+        w.gateway.sendRevokeIfOpen()
+        w.settle()
+        w.advance(1_000)
+        assertEquals(1, w.coRec.peerRevoked)
+        assertEquals(coStates, w.coRec.states)
+        assertEquals(gwStates, w.gwRec.states)
+        assertEquals(0, w.coErased)
+        assertEquals(0, w.gwErased)
+        // The session still carries records.
+        assertTrue(w.companion.send(LinkFraming.Channel.CONTROL) { it.setPing(Ping.newBuilder().setNonce(ByteString.copyFromUtf8("r1"))) })
+        w.settle()
+        assertEquals("r1", w.coRec.envelopes.last().pong.nonce.toStringUtf8())
     }
 }

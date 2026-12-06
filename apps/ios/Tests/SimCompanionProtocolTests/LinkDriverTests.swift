@@ -114,6 +114,8 @@ private final class Recorder: LinkDriverListener {
     var readyAndCodes: [String] = []
     /// Called after each state change, inside the driver's input (as LinkSessionModel's status handler is).
     var onState: ((LinkState) -> Void)?
+    /// `linkPeerRevoked` calls: an authenticated Revoke from the peer.
+    var peerRevoked = 0
 
     func linkStatus(_ state: LinkState, indication: LinkIndication?) {
         states.append(state)
@@ -130,6 +132,7 @@ private final class Recorder: LinkDriverListener {
     func linkPairingCode(_ code: String) { readyAndCodes.append("code \(code)") }
     func linkEnvelope(_ envelope: SCv1_Envelope) { envelopes.append(envelope) }
     func linkDiagnostic(_ line: String) { diagnostics.append(line) }
+    func linkPeerRevoked() { peerRevoked += 1 }
 }
 
 /// Deterministic randomness (SplitMix64) so jitter and message ids repeat across runs.
@@ -2566,6 +2569,139 @@ struct NoiseLinkDriverTests {
         h2.onRecord(.bulk, [1, 0, 7])
         let reasons = results.map { r -> String in if case .failure(let s) = r { return s } else { return "success" } }
         #expect(reasons == ["unknown mode", "handshake record on bulk"])
+    }
+
+    // MARK: Revoke on Unpair (ADR-0007 decision 10 amendment, PROPOSED; LINK.md 5.1 "Close session and Unpair")
+
+    private func authenticatedReadyWorld() -> World {
+        let (w, _, _) = noiseWorld()
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .ready)
+        #expect(w.companion.state == .ready)
+        #expect(w.gwRec.authenticated == true)
+        #expect(w.coRec.authenticated == true)
+        return w
+    }
+
+    private func revokeLines(_ r: Recorder) -> [String] { r.diagnostics.filter { $0.contains("Revoke") } }
+
+    private func revoke(_ e: inout SCv1_Envelope) { e.revoke = SCv1_Revoke() }
+
+    /// `sendRevokeIfOpen` seals Revoke only in READY or DEGRADED of an authenticated session; anywhere else nothing goes
+    /// out.
+    @Test func revokeIsSentOnlyInReadyOfAnAuthenticatedSession() {
+        // READY of a development session (no authentication): nothing on the wire.
+        let s = Scripted()
+        s.hello()
+        s.ready()
+        #expect(s.driver.state == .ready)
+        let before = s.received.count
+        s.driver.sendRevokeIfOpen()
+        s.net.pump()
+        #expect(s.received.count == before, "nothing sent on a session without authentication")
+        #expect(revokeLines(s.rec) == ["Revoke not sent: no authenticated READY session"])
+
+        // NEGOTIATING of an authenticated session, on either side: nothing either.
+        let (w, _, _) = noiseWorld()
+        w.gwRec.onState = { [unowned w] in if $0 == .negotiating { w.gateway.sendRevokeIfOpen() } }
+        w.coRec.onState = { [unowned w] in if $0 == .negotiating { w.companion.sendRevokeIfOpen() } }
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.gwRec.onState = nil
+        w.coRec.onState = nil
+        #expect(w.gateway.state == .ready)
+        #expect(w.companion.state == .ready)
+        #expect(revokeLines(w.gwRec) == ["Revoke not sent: no authenticated READY session"])
+        #expect(revokeLines(w.coRec) == ["Revoke not sent: no authenticated READY session"])
+        #expect(w.gwRec.peerRevoked == 0)
+        #expect(w.coRec.peerRevoked == 0)
+
+        // READY of the authenticated session: sent, and the peer is told.
+        w.gateway.sendRevokeIfOpen()
+        w.settle()
+        #expect(revokeLines(w.gwRec).last == "Revoke sent (authenticated session)")
+        #expect(w.coRec.peerRevoked == 1)
+
+        // DEGRADED (a probe not answered yet): sent too.
+        w.net.stalled = true
+        w.companion.probe()
+        w.advance(Int64(LinkPolicy.probeReplyMs))
+        #expect(w.companion.state == .degraded)
+        w.companion.sendRevokeIfOpen()
+        #expect(revokeLines(w.coRec).last == "Revoke sent (authenticated session)")
+        w.net.stalled = false
+        w.settle()
+        #expect(w.gwRec.peerRevoked == 1)
+    }
+
+    /// The gateway's Unpair: Revoke, then Close(SHUTDOWN), then the drop (LinkTestController posts both in that order).
+    @Test func revokeGoesOutBeforeTheCloseThatFollowsIt() {
+        let w = authenticatedReadyWorld()
+        w.gateway.sendRevokeIfOpen()
+        w.gateway.closeSession()
+        w.settle()
+        let sent = w.gwRec.diagnostics.firstIndex(of: "Revoke sent (authenticated session)") ?? -1
+        let closed = w.gwRec.diagnostics.firstIndex(of: "session closed by this side") ?? -1
+        #expect(sent >= 0 && sent < closed, "\(w.gwRec.diagnostics)")
+        #expect(w.gwCloseAt.count == 1)
+        #expect((w.gwCloseAt.first ?? -1) > closed, "the drop comes after both records were handed to the transport")
+        // The companion read them in that order: Revoke first, then the Close.
+        let revoked = w.coRec.diagnostics.firstIndex(of: "peer revoked the pairing (authenticated Revoke)") ?? -1
+        let peerClosed = w.coRec.diagnostics.firstIndex { $0.contains("peer closed: shutdown") } ?? -1
+        #expect(revoked >= 0 && revoked < peerClosed, "\(w.coRec.diagnostics)")
+        #expect(w.coRec.peerRevoked == 1)
+    }
+
+    /// A Revoke from the peer is reported to the app only over an authenticated session, and never as an envelope.
+    @Test func aRevokeIsReportedOnlyForAnAuthenticatedSession() {
+        let d = World.ready() // a development session: no authentication
+        #expect(d.gateway.send(.control, revoke))
+        d.settle()
+        #expect(revokeLines(d.coRec) == ["Revoke ignored: no authenticated session"])
+        #expect(d.coRec.peerRevoked == 0)
+        #expect(!d.coRec.envelopes.contains { if case .revoke? = $0.body { return true } else { return false } })
+        #expect(d.companion.state == .ready)
+
+        let w = authenticatedReadyWorld()
+        #expect(w.gateway.send(.control, revoke))
+        w.settle()
+        #expect(revokeLines(w.coRec) == ["peer revoked the pairing (authenticated Revoke)"])
+        #expect(w.coRec.peerRevoked == 1)
+        #expect(!w.coRec.envelopes.contains { if case .revoke? = $0.body { return true } else { return false } })
+    }
+
+    /// Before READY a Revoke is a protocol failure, as any other body (existing behaviour, pinned).
+    @Test func aRevokeBeforeReadyIsAProtocolFailure() {
+        let s = Scripted()
+        s.hello()
+        #expect(s.driver.state == .negotiating)
+        s.send(revoke)
+        #expect(s.driver.state == .disconnected)
+        #expect(s.rec.diagnostics.contains("protocol failure: revoke before READY"), "\(s.rec.diagnostics)")
+        #expect(s.received.last?.close.reason == .protocolError)
+        #expect(s.rec.peerRevoked == 0)
+    }
+
+    /// Being told of a Revoke changes no link state and no trust: the app decides (CLOSE_SESSION on the iPhone).
+    @Test func aReportedRevokeChangesNoLinkStateByItself() {
+        let w = authenticatedReadyWorld()
+        let coStates = w.coRec.states
+        let gwStates = w.gwRec.states
+        w.gateway.sendRevokeIfOpen()
+        w.settle()
+        w.advance(1_000)
+        #expect(w.coRec.peerRevoked == 1)
+        #expect(w.coRec.states == coStates)
+        #expect(w.gwRec.states == gwStates)
+        #expect(w.coPort.erased == 0)
+        #expect(w.gwPort.erased == 0)
+        // The session still carries records.
+        #expect(w.companion.send(.control, ping("r1")))
+        w.settle()
+        #expect(w.coRec.envelopes.last?.pong.nonce == Data("r1".utf8))
     }
 }
 
