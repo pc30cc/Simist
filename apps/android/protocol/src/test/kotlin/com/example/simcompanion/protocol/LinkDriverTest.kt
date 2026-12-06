@@ -2037,6 +2037,13 @@ class LinkDriverTest {
         assertTrue(w.gwRec.diagnostics.any { it.startsWith("handshake failed: noise") }, "${w.gwRec.diagnostics}")
         assertFalse(w.coRec.diagnostics.any { it.contains("handshake failed") }, "the companion's handshake finished")
         assertFalse(co.pinned, "nothing from the gateway opened, so the companion has not pinned it")
+        // The gateway's drop in the driver turn of its failure (LINK.md 5.2 "Failure") ends the companion's NEGOTIATING
+        // as a lost link, before its negotiate timeout: transient, never a rejection.
+        assertEquals(
+            listOf("NEGOTIATING -> RECONNECTING on LinkLost"),
+            w.coRec.diagnostics.filter { it.startsWith("NEGOTIATING -> ") },
+            "${w.coRec.diagnostics}",
+        )
         w.advance(3 * 30_000)
         assertEquals(0, w.coRec.readyCount + w.gwRec.readyCount)
         assertTrue(co.modes.size >= 2 && co.modes.all { it == NoiseMode.PAIRING }, "it pairs again, never RECONNECT: ${co.modes}")

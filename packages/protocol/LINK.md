@@ -693,13 +693,17 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   separate design first. A Noise message carries at most 65 519 B of plaintext, below
   `max_logical_payload_bytes` (65 536): `seal` returns nothing for a larger envelope and the driver
   does not send it.
-- **Failure.** Any error (decryption, wrong key or PSK, bad length, unknown mode) is definitive;
-  the handshake state is dropped and never retried (`Failed(AUTHENTICATE)`). With XK the initiator
-  finishes before the responder has checked message 3, so a wrong PSK surfaces at the companion
-  not as a handshake failure but as the negotiate timeout (no Hello from the gateway; on the
-  phones 5.2 s, EV-B02-LK1N-2). The gateway waits for a new connection (section 5.1, idle restart);
-  the companion treats the timeout as transient and reconnects with a new handshake, a PAIRING
-  again because nothing confirmed the last one.
+- **Failure.** Any error (decryption, wrong key or PSK, bad length, unknown mode) is definitive; the handshake state is
+  dropped and never retried (`Failed(AUTHENTICATE)`). With XK the initiator finishes before the responder has checked
+  message 3, so a wrong PSK surfaces at the companion not as a handshake failure but as the end of its NEGOTIATING with
+  no Hello from the gateway: at the gateway's drop (the refusal contract below; section 6, the refusal drop), where iOS
+  reports the service change or a disconnect as a lost link, and otherwise at its negotiate timeout (5 s). On the phones
+  it was the negotiate timeout, 5.2 s (EV-B02-LK1N-2), measured before the gateway re-registered its service when it
+  drops a central (ab6f0c7); the lost link at the drop is host-tested only
+  (`aWrongPskIsSeenOnlyByTheGatewaySoTheCompanionNeverPinsAndPairsAgain`, Kotlin and Swift) and not yet measured on the
+  phones (device check D7 of the ADR-0005 amendment 2026-12-06). The gateway waits for a new connection (section 5.1,
+  idle restart); the companion treats the lost link or the timeout as transient (RECONNECTING) and reconnects with a new
+  handshake, a PAIRING again because nothing confirmed the last one.
   **Refusals before a session exists (contract; ADR-0005 amendment 2026-12-06, decision 1, PROPOSED; it states today's
   behaviour, locked by host tests, no behaviour change).** On every definitive failure in AUTHENTICATING the gateway
   sends no record for it: no refusal, no reason, no Close (`sendCloseIfOpen` needs a session); a refused message 1 is

@@ -2059,6 +2059,10 @@ struct NoiseLinkDriverTests {
         #expect(w.gwRec.diagnostics.contains { $0.hasPrefix("handshake failed: noise") }, "\(w.gwRec.diagnostics)")
         #expect(!w.coRec.diagnostics.contains { $0.contains("handshake failed") }, "the companion's handshake finished")
         #expect(!co.pinned, "nothing from the gateway opened, so the companion has not pinned it")
+        // The gateway's drop in the driver turn of its failure (LINK.md 5.2 "Failure") ends the companion's NEGOTIATING
+        // as a lost link, before its negotiate timeout: transient, never a rejection.
+        #expect(w.coRec.diagnostics.filter { $0.hasPrefix("NEGOTIATING -> ") } == ["NEGOTIATING -> RECONNECTING on linkLost"],
+                "\(w.coRec.diagnostics)")
         w.advance(3 * 30_000)
         #expect(w.coRec.readyCount + w.gwRec.readyCount == 0)
         #expect(co.modes.count >= 2 && co.modes.allSatisfy { $0 == .pairing }, "it pairs again, never RECONNECT: \(co.modes)")
