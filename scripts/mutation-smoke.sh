@@ -729,6 +729,11 @@ MUTATIONS=(
   "SP67|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|if waitStartMs == nil { waitStartMs = nowMs }|waitStartMs = nowMs|swift_suite"
   "SP68|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|mostQueued = max(mostQueued, queued)||swift_suite"
   "SP69|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|readyOnRestored.map(yesNo) ?? \"unknown\"|readyOnRestored.map(yesNo) ?? \"no\"|swift_suite"
+  # Option D step 2 (DEBUG builds only): the start-delay probe's plan (a control, whole and fractional values near 1, 2.5,
+  # 5, 10 and 16 s), each connect bounded by its delay and a margin, and its two modes.
+  "SP70|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|[1, 1.25, 2, 2.5, 5, 5.47, 10, 10.25, 16, 16.5]|[1, 2, 5, 10, 16]|swift_suite"
+  "SP71|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|Int64(((seconds ?? 0) * 1_000).rounded()) + StartDelayProbe.marginMs|StartDelayProbe.marginMs|swift_suite"
+  "SP72|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|case \"background\": return .background|case \"background\": return .front|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"

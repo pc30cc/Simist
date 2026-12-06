@@ -44,4 +44,37 @@ import Testing
         #expect(CentralLinkRules.restartSummary(restored: true, readyOnRestored: nil, restoredConnectsEnded: 1, cpuMs: nil)
             .contains("READY on a restored peripheral unknown,"))
     }
+
+    @Test func theStartDelayProbePlansAControlThenWholeAndFractionalDelays() {
+        // EV-B04-BG-3 F12 option D step 2 (DEBUG builds only): which start delays iOS takes, whole seconds or not.
+        let plan = StartDelayProbe.plan
+        #expect(plan.first == StartDelayProbe.Step(seconds: nil), "a control without a start delay first")
+        #expect(plan.dropFirst().map(\.seconds) == [1, 1.25, 2, 2.5, 5, 5.47, 10, 10.25, 16, 16.5])
+        #expect(plan.dropFirst().filter { $0.whole }.map(\.seconds) == [1, 2, 5, 10, 16])
+        // Each connect is bounded: its delay and a margin, then it is cancelled.
+        #expect(plan.map(\.boundMs) == [10_000, 11_000, 11_250, 12_000, 12_500, 15_000, 15_470, 20_000, 20_250, 26_000, 26_500])
+        #expect(StartDelayProbe.mode("front") == .front)
+        #expect(StartDelayProbe.mode("background") == .background)
+        #expect(StartDelayProbe.mode(nil) == nil)
+        #expect(StartDelayProbe.mode("YES") == nil, "only a named mode starts it")
+    }
+
+    @Test func theStartDelayProbeLogsOutcomesOnlyUnderItsOwnPrefix() {
+        let control = StartDelayProbe.plan[0]
+        let fractional = StartDelayProbe.Step(seconds: 2.5)
+        let whole = StartDelayProbe.Step(seconds: 10)
+        #expect(StartDelayProbe.line(step: 1, of: 11, control, .connected, afterMs: 312)
+            == "PROBE start delay 1/11 none (control): connected after 312 ms")
+        #expect(StartDelayProbe.line(step: 5, of: 11, fractional, .failed("The specified parameters are invalid. (CBErrorDomain 1)"), afterMs: 4)
+            == "PROBE start delay 5/11 2.5 s (fractional): failed after 4 ms: The specified parameters are invalid. (CBErrorDomain 1)")
+        #expect(StartDelayProbe.line(step: 8, of: 11, whole, .disconnected("unknown"), afterMs: 10_020)
+            == "PROBE start delay 8/11 10 s (whole): disconnected after 10020 ms: unknown")
+        #expect(StartDelayProbe.line(step: 8, of: 11, whole, .noOutcome, afterMs: 20_003)
+            == "PROBE start delay 8/11 10 s (whole): no outcome after 20003 ms: cancelled")
+        for l in [StartDelayProbe.started(.background), StartDelayProbe.foundGateway, StartDelayProbe.done] {
+            #expect(l.hasPrefix("PROBE start delay"))
+        }
+        #expect(StartDelayProbe.started(.background)
+            == "PROBE start delay: 11 connects (DEBUG build), runs once the app is in the background; the link session is not started")
+    }
 }

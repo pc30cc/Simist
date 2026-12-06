@@ -406,3 +406,32 @@ which iOS refused (`invalidParameters`, code not logged).
   connect is still cancelled; a disconnect is not. Evidence: in B9 #1 the restored connects failed and each counted, so
   the following connects were paced with start delays that iOS refused. Still a new handshake on every connection; the
   restored link is never a session. LINK.md 5.1 "Restoration".
+- **Why iOS refused the paced connects (option D, steps 1 and 2).** Step 1: a failed connect now logs its error's
+  domain and code with its text (`BLE FAILED (connect failed: text (domain code))`), never an identifier. Step 2: a
+  DEBUG-only probe, `-sc_start_delay_probe front|background` (`StartDelayProbe`, Linux-tested; `StartDelayProbeRunner`
+  in the app, read only inside `#if DEBUG`): no link session runs; with a manager of its own (no restore identifier)
+  the probe connects to the gateway once per step, a control without a start delay, then a whole and a fractional
+  value near 1, 2.5, 5, 10 and 16 s, passed as the link passes them, and logs each outcome with the time it took under
+  its own prefix (`PROBE start delay n/11 …`, never `BLE CONNECTING`). Each connect is cancelled after its outcome and
+  bounded by its delay plus 10 s. `background` runs it once the app is in the background. Nothing changes in release
+  builds, and `SharedCentral.connect` keeps its start delays as they are (no rounding to whole seconds) until the
+  probe has run on the phones. Step 3 (acting on the probe's result) is not part of this change.
+- **Diagnostics (option E): few lines, once per event, no policy.** The bounded exchange timers (CONNECTING after link
+  up, AUTHENTICATING, NEGOTIATING, an attempt's `gatt_setup` limit) and the back-off timer say how late they fired,
+  from 1 s late on, in both drivers, never with the pause rule's words (`… fired N ms late`); the renewal, idle and
+  refresh timers add nothing. Each handshake's steps get a line of their own when it finishes or ends
+  (`ReportingNoiseKeyring` with the app's link clock; `Noise M as R` is unchanged). The iPhone logs `BLE send waiting
+  …` once per wait for the stack that lasted at least 500 ms, or once at link end during one (`SendWaitMeter`), and a
+  restart summary once per process at its first authenticated READY, yes or no only (`CentralLinkRules.restartSummary`;
+  `SharedCentral` compares the restored identifiers with the READY's peripheral in memory). The gateway logs its
+  subscribe time (`notifications enabled (N ms after the central connected)`; its `central connected` line is
+  unchanged). For TOOLING (not in this change): the run report does not read these lines yet, and its
+  `CONNECT_OUTCOMES` counts a `BLE CONNECTING` that follows the restored connect's line as `replaced`.
+- **Design and tests (host only).** Kotlin `LinkDriverTest` and Swift `LinkDriverTests`:
+  `aPeripheralReportsLinkUpAtTheCentralsConnection`, `aCentralThatConnectsDuringThePeripheralsBackOffIsUsed`,
+  `thePeripheralsAttemptCountsFromTheCentralsConnection`, `aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt`,
+  `aRestoredPendingConnectThatEndsBeforeLinkUpIsNotAFailedConnection` (Swift), `gattSetupAfterLinkUpStillTimesOut`,
+  `boundedTimersThatFireLateSayHowLateOncePerFiring`, `theReportingKeyringTimesEachHandshakesStepsOnALineOfItsOwn`;
+  `:app` `CentralLinkUpTest` and `GattServerTransportAdapterPowerTest.aCentralThatDoesNotSubscribeIsDroppedAfterTheGattSetupLimit`;
+  Swift `TransportDiagnosticsTests`; the constants parity tests. Mutation entries KP1, KP13, KP39–KP52, KB21–KB25,
+  SP15, SP50–SP72 (each shown to fail its suite in a throwaway copy; the full smoke was not run).

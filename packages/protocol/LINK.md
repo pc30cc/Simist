@@ -549,8 +549,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     process the iPhone logs `restart summary (first authenticated READY of this process): iOS restored Bluetooth state
     yes|no, READY on a restored peripheral yes|no|unknown, restored connects ended before link up N[, process CPU N
     ms]` (`CentralLinkRules.restartSummary`): `SharedCentral` compares the identifiers of the peripherals iOS restored
-    with the READY's peripheral in memory, and no identifier is ever logged. `BLE CONNECTING`, `on timeout`, `READY …
-    authenticated session=N after N ms` and `timer ran N ms late` keep their formats.
+    with the READY's peripheral in memory, and no identifier is ever logged. A DEBUG build launched with
+    `-sc_start_delay_probe front|background` runs no link session and logs only its probe's `PROBE start delay …`
+    lines (ADR-0009, amendment of 2026-12-06, option D). `BLE CONNECTING`, `on timeout`, `READY … authenticated
+    session=N after N ms` and `timer ran N ms late` keep their formats.
   - *Risk (open).* Why the B9 connect did not complete is unconfirmed; the refresh bounds how long one pending
     connect is relied on, it does not explain it. As said above, these rules change B9's outcome only through (i),
     (ii) or (iii). UNKNOWN until run on the phones: whether a pending or re-issued connect completes for a suspended
