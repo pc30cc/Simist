@@ -20,8 +20,9 @@ fun interface Sleeper {
 /**
  * Bounded retries (ADR-0013 "Requests"; owner rule: authentication and real in-flight requests keep bounded timeouts,
  * never infinite). At most [maxAttempts] attempts, separated by [backoffMillis]; no attempt starts once [budgetMillis]
- * have passed since the first. With [UrlConnectionTransport.Timeouts] (hard deadline 30 s per attempt) a call ends within
- * budget + one attempt's deadline + the backoffs: 40 + 30 + 2 = 72 s at most with the defaults.
+ * have passed since the first. With [UrlConnectionTransport.Timeouts] (hard deadline 30 s per attempt, noticed in a body at
+ * the next read, read timeout 15 s) a call ends within the budget + the last backoff + one deadline + one read timeout:
+ * 40 + 1.5 + 30 + 15 = 86.5 s at most with the defaults.
  *
  * What is repeated:
  * - a request that certainly did not reach the server (name lookup, connection, timeout before sending): any method;

@@ -71,7 +71,8 @@ class CapturingLogger : AccountLogger {
 class Harness(
     origin: String,
     val clock: FakeClock = FakeClock(),
-    val sleeper: RecordingSleeper = RecordingSleeper(),
+    // Advances the harness clock: a retry loop always ends by the budget (a lost attempt bound fails a test, never hangs).
+    val sleeper: RecordingSleeper = RecordingSleeper(clock),
     timeouts: UrlConnectionTransport.Timeouts = UrlConnectionTransport.Timeouts(2_000, 2_000, 5_000),
     retry: RetryPolicy = RetryPolicy(),
     val log: CapturingLogger = CapturingLogger(),

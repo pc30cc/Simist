@@ -62,8 +62,9 @@ class TransportAndRetryTest {
         val attempts = AtomicInteger()
         val endpoint = ServiceEndpoint.developmentOverride("http://127.0.0.1:$closedPort")!!
         val real = UrlConnectionTransport(endpoint, Harness.USER_AGENT, short)
-        val sleeper = RecordingSleeper()
-        val api = AccountApi({ attempts.incrementAndGet(); real.execute(it) }, RetryPolicy(), FakeClock(), sleeper)
+        val clock = FakeClock()
+        val sleeper = RecordingSleeper(clock)
+        val api = AccountApi({ attempts.incrementAndGet(); real.execute(it) }, RetryPolicy(), clock, sleeper)
         val r = api.login(EMAIL, PASSWORD, "6f1c3c2e-6b4b-4c41-9b0e-3b8d2f0f4a11")
         assertEquals(AccountError.Network(TransportException.Kind.NETWORK, sent = false), r.err())
         assertEquals(3, attempts.get(), "safe to repeat (nothing was sent), but never more than three attempts")

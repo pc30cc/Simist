@@ -81,8 +81,10 @@ requests (IP address, times, the user agent above, language, consents) is in PRI
   To revisit with the production domain.
 
 ### 4. Bounded time and retries
-- Connect timeout 10 s, read timeout 15 s, a hard deadline of 30 s per attempt (a watchdog disconnects a server that
-  drips bytes), at most 3 attempts within a 40 s budget, backoff 0.5 s then 1.5 s. Nothing retries forever.
+- Connect timeout 10 s, read timeout 15 s, a hard deadline of 30 s per attempt (before the body a watchdog closes the
+  connection; while the body is read, the reading thread checks the deadline after every read, so a server that drips
+  bytes is cut off at most one read timeout late; an abandoned exchange is closed on another thread), at most 3
+  attempts within a 40 s budget, backoff 0.5 s then 1.5 s. Nothing retries forever.
 - Retried: any request that certainly did not reach the server (connection refused, DNS, connect timeout); a `GET`
   after a broken connection or a 502/503/504. **Never retried:** a `POST` that may have been sent (sign-in, refresh and
   the rest are not idempotent), TLS failures, oversized answers, 4xx. **429** is never retried automatically; its

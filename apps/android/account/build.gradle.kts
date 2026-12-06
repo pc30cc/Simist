@@ -4,6 +4,8 @@
 // interfaces the app implements. The ONLY module allowed to reference network APIs (scripts/check-network-isolation.sh).
 // It depends on nothing telephony-, SMS-, contacts-, link-, pairing- or secure-session-related, and nothing depends on it
 // except the development debug build's account screens (apps/android/app/src/developmentDebug).
+import java.time.Duration
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }
@@ -26,6 +28,10 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Backstop to the per-test timeout (src/test/resources/junit-platform.properties): the whole task ends.
+    timeout.set(Duration.ofMinutes(15))
     // The fake account server in the tests binds 127.0.0.1 only: never a routable address, never a real service.
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    // scripts/test-protocol.sh runs Gradle with -q: name a failing test and its assertion there too (CI logs).
+    testLogging.quiet { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

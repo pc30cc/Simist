@@ -9,7 +9,7 @@ import java.net.URL
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLException
 
 /**
@@ -18,8 +18,10 @@ import javax.net.ssl.SSLException
  * anchors only), so a plain-HTTP origin is refused there unless the debug config allows its loopback host.
  *
  * Per request:
- * - bounded: a connect timeout, a read timeout per read, and a hard deadline for the whole exchange after which a
- *   watchdog closes the connection (a server that drips one byte at a time cannot hold a request open);
+ * - bounded: a connect timeout, a read timeout per read, and a hard deadline for the whole exchange: before the body
+ *   a watchdog closes the connection at the deadline, and while the body is read the reading thread stops at its first
+ *   read past it (a server that drips one byte at a time cannot hold a request open); an abandoned exchange is closed
+ *   on another thread, so the caller never waits for a close;
  * - no redirects followed (a 3xx is returned as is and treated as an unexpected answer), no response cache, no cookies
  *   kept by this client, a response of at most [maxResponseBytes];
  * - `Connection: close`: every request gets its own connection, so the HTTP stack never resends a request on a stale
@@ -52,11 +54,17 @@ class UrlConnectionTransport(
         }
         val url = URL(endpoint.origin + request.path)
         val conn = url.openConnection() as HttpURLConnection
-        val timedOut = AtomicBoolean(false)
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeouts.hardDeadlineMillis)
+        val phase = AtomicReference(Phase.EXCHANGE)
+        // Up to the body, the watchdog abandons the exchange at the deadline and closes the connection. Once the body is
+        // being read, the reading thread checks the deadline after every read instead (readBounded): the JDK's stack
+        // answers a close in the middle of a keep-alive body by first reading the rest of it while holding the lock the
+        // reading thread needs, which a server that drips bytes stretches out (seen in this module's tests).
         val watchdog = WATCHDOG.schedule({
-            timedOut.set(true)
-            conn.disconnect()
+            if (phase.compareAndSet(Phase.EXCHANGE, Phase.ABANDONED)) closeInBackground(conn, null)
         }, timeouts.hardDeadlineMillis, TimeUnit.MILLISECONDS)
+        var stream: InputStream? = null
+        var complete = false
         try {
             conn.instanceFollowRedirects = false
             conn.useCaches = false
@@ -77,31 +85,49 @@ class UrlConnectionTransport(
             try {
                 conn.connect() // name lookup, TCP and TLS: nothing of the request has left yet
             } catch (e: IOException) {
-                throw classify(e, sent = false, timedOut.get())
+                throw classify(e, sent = false, phase.get() == Phase.ABANDONED)
             }
             try {
                 if (body != null) conn.outputStream.use { it.write(body) }
                 val status = conn.responseCode
-                val stream: InputStream? = if (status >= 400) conn.errorStream else conn.inputStream
-                val text = stream?.use { readBounded(it) } ?: ""
-                if (timedOut.get()) throw TransportException(TransportException.Kind.TIMEOUT, sent = true)
-                return HttpResponse(status, text, conn.contentType, parseRetryAfter(conn.getHeaderField("Retry-After")))
+                stream = if (status >= 400) conn.errorStream else conn.inputStream
+                if (!phase.compareAndSet(Phase.EXCHANGE, Phase.BODY)) {
+                    throw TransportException(TransportException.Kind.TIMEOUT, sent = true) // the watchdog came first
+                }
+                val text = stream?.let { readBounded(it, deadline) } ?: ""
+                val response = HttpResponse(status, text, conn.contentType, parseRetryAfter(conn.getHeaderField("Retry-After")))
+                complete = true
+                return response
             } catch (e: TransportException) {
                 throw e
             } catch (e: IOException) {
-                throw classify(e, sent = true, timedOut.get())
+                throw classify(e, sent = true, phase.get() == Phase.ABANDONED)
             }
         } finally {
             watchdog.cancel(false)
-            conn.disconnect()
+            if (complete) {
+                closeQuietly(stream) // read to its end: nothing left to wait for
+                conn.disconnect()
+            } else if (phase.getAndSet(Phase.ABANDONED) != Phase.ABANDONED) {
+                closeInBackground(conn, stream) // never make the caller wait for a close (see the watchdog)
+            }
         }
     }
 
-    private fun readBounded(input: InputStream): String {
+    /** Where an exchange is: the watchdog may abandon it only before its body is being read. */
+    private enum class Phase { EXCHANGE, BODY, ABANDONED }
+
+    /**
+     * Reads the body, at most [maxResponseBytes]. The hard deadline is checked here after every read, by the reading
+     * thread itself (the watchdog leaves a body that is being read alone, see [execute]); each read is bounded by the read
+     * timeout, so a body that arrives a byte at a time ends at most one read timeout after the deadline.
+     */
+    private fun readBounded(input: InputStream, deadline: Long): String {
         val out = ByteArrayOutputStream()
         val buf = ByteArray(8192)
         while (true) {
             val n = input.read(buf)
+            if (System.nanoTime() - deadline >= 0) throw TransportException(TransportException.Kind.TIMEOUT, sent = true)
             if (n < 0) break
             if (out.size() + n > maxResponseBytes) {
                 throw TransportException(TransportException.Kind.RESPONSE_TOO_LARGE, sent = true)
@@ -119,10 +145,26 @@ class UrlConnectionTransport(
     }
 
     companion object {
-        /** One daemon thread closes connections that outlive their hard deadline. */
+        /** One daemon thread marks exchanges that outlive their hard deadline; it never waits on a connection itself. */
         private val WATCHDOG: ScheduledExecutorService = ScheduledThreadPoolExecutor(1) { r ->
             Thread(r, "account-http-deadline").apply { isDaemon = true }
         }.apply { removeOnCancelPolicy = true }
+
+        private fun closeQuietly(stream: InputStream?) {
+            try {
+                stream?.close()
+            } catch (e: IOException) {
+                // the answer is already complete
+            }
+        }
+
+        /** Closes an abandoned exchange on its own short-lived thread: a close can wait on the connection's lock. */
+        private fun closeInBackground(conn: HttpURLConnection, stream: InputStream?) {
+            Thread({
+                closeQuietly(stream)
+                conn.disconnect()
+            }, "account-http-close").apply { isDaemon = true }.start()
+        }
 
         internal fun parseRetryAfter(value: String?): Long? {
             val n = value?.trim()?.toLongOrNull() ?: return null
