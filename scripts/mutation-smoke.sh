@@ -85,7 +85,9 @@ ui_suite() {
 }
 # The gateway shell's models and strings (D17 preview, D21, step U5): GatewayStatus, ServedFeatures against the real
 # CommandRouter, PermissionChecklist, DeviceCardPresenter, ShellAvailability and the setup flow (JVM), and every shell_
-# string in the seven locales (ShellStringsTest, Robolectric). Also `:app`: BLOCKED without the Android SDK like app_suite.
+# string in the seven locales (ShellStringsTest, Robolectric); since step U6 also the shell's activity, screens and
+# navigation and the shell's Pair sequence (PairingLauncherTest). Also `:app`: BLOCKED without the Android SDK like
+# app_suite.
 shell_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
@@ -925,6 +927,14 @@ MUTATIONS=(
   "UA5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/QrCard.kt|window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)||shell_suite"
   # ... or ShellActivity is exported, so any installed app can start it (ShellLauncherTest).
   "UA6|apps/android/app/src/developmentDebug/AndroidManifest.xml|android:exported=\"false\"|android:exported=\"true\"|shell_suite"
+  # D17 shell, U6 review: the shell's Pair makes the pairing and starts the session but never opens the pairing window
+  # (PairingLauncherTest) ...
+  "UA9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/PairingLauncher.kt|p.begin()||shell_suite"
+  # ... the SIM card's Allow asks for Place calls' permissions, so showing the SIM cards also shares call placement
+  # (ShellHomeSemanticsTest) ...
+  "UA10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/HomeScreen.kt|PermissionChecklist.request(PermissionChecklist.SIM_CARDS, facts.permissions)|PermissionChecklist.request(PermissionChecklist.Item.PLACE_CALLS, facts.permissions)|shell_suite"
+  # ... or Back from Settings always goes to Home, so an unpaired phone leaves the setup (ShellNavigationTest).
+  "UA11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellApp.kt|is ShellRoute.Settings -> go(r.from)|is ShellRoute.Settings -> go(GatewaySetupFlow.Step.HOME)|shell_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
