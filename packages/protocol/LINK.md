@@ -440,7 +440,7 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     driven by an unauthenticated count would let anyone in range slow the recovery to a healthy gateway. So the
     "another key or pairing" part of EV-B04-BG-2 F7 is now seen, not bounded. The driver exposes
     `unansweredHandshakesSinceReady` and `notRecognisedHintDue` (read on the driver's context; always 0 and false on
-    the gateway); the iPhone's text under "Paired" that reads them is a later step of the amendment, not built. Tests
+    the gateway; the iPhone's footnote that reads them is described at the end of this item). Tests
     (Kotlin and Swift, same names; mutations KP41–KP50, SP52–SP61): the three above,
     `theHintNeedsSixUnansweredHandshakesOverTwoMinutes`, `onlyAnAuthenticatedReadyClearsTheHint`,
     `aRecordFromThePeerMeansAnswered`, `anLf1ErrorFromThePeerIsNotUnanswered`, `aLocalCloseIsNotUnanswered`,
@@ -452,6 +452,21 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     unanswered handshake at which the hint is due, `handshake unanswered K times over S s since the last authenticated
     READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on`;
     and at the authenticated READY that ends a count, `unanswered handshakes reset (authenticated READY) after K`.
+    *The iPhone's footnote* (step 4 of the amendment, on branch `ws-r/refusal-owner`, held: not merged until the owner
+    accepts its wording and the residual that anyone in range can raise it, DECISIONS D20 question 4). Under "Paired",
+    above the unchanged Unpair button and its confirmation, the app shows one footnote only when
+    `UnansweredHint.shows(due:pairingState:storedPairingSession:)` (`SimCompanionProtocol`) is true: the hint is due,
+    the pairing is PAIRED (a scan is refused while PAIRED, so every handshake is then a RECONNECT), and the running
+    session is the stored pairing's own (never debug fixture keys, never a development session). It gives the count
+    and the time the app first saw a count above zero from this driver (`UnansweredHint.Tracker`; wall clock, seen at
+    a refresh, so approximate). `LinkSessionModel` refreshes it after each driver status, when the app comes to the
+    front and at Stop (a new driver starts at zero); it only reads the driver. The footnote is text only: the state
+    still reads "Paired", it offers no action beyond the existing Unpair, and it is never persisted or notified. The
+    app logs `LK1 hint shown (K unanswered handshakes)` when it appears and `LK1 hint cleared` when it goes (an
+    authenticated READY, leaving PAIRED, Stop). Its English and Persian text is the design's proposal, marked as
+    awaiting the owner, not final. Tests `UnansweredHintTests` (Swift, Linux; mutation SP62); the wiring in
+    `LinkSessionModel` and `LinkSessionView` is not built on Linux, has not been built on the Mac and has not run on a
+    phone (device checks D1–D5 and D8).
     Logs (the app adds `LK1 `): one line per back-off, `handshake rejected N times in a row: next attempt in X ms`
     ("handshake" covers an NV1 rejection too), followed by ` (this side failed before the peer sent anything: no
     peer is held responsible)` for a local failure; from a peer's own 12th on `handshake rejected N times in a row, M
