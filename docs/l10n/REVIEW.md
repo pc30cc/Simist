@@ -2,8 +2,10 @@
 
 Status: **DOCUMENTED** (step U0, 2026-12-06, under D21). One row per app and language, plus the glossary. No language
 is recorded as complete before a native speaker has reviewed it (spec §22). `scripts/check-l10n.py` (U4, U5) reads the
-tables below and checks that every translated file whose row says `DRAFT_NEEDS_NATIVE_REVIEW` starts with the draft
-header `DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (<lang>)`.
+tables below and checks that every translated file whose row says `DRAFT_NEEDS_NATIVE_REVIEW` carries the draft
+header `DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (<lang>)` in its first comment: at the top of a
+`.strings` file, and right after the XML declaration in `Shell.stringsdict` and `strings_shell.xml`, where nothing may
+precede the declaration (`docs/l10n/STYLE.md` section 1).
 
 Status values:
 - `NOT_WRITTEN`: the file does not exist yet.
@@ -46,11 +48,11 @@ Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question; the 
 |---|---|---|---|---|---|---|
 | both | en | GLOSSARY.md | SOURCE | — | — | English copy review by a person pending |
 | both | ar | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Modern Standard Arabic readable in Egypt (owner question) |
-| both | zh-Hans | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
+| both | zh-Hans | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted as 已关联 (not 已连接, the usual "connected"; COPY-RULES section 4): confirm it reads naturally |
 | both | id | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
-| both | fa | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
-| both | tr | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
-| both | ur | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
+| both | fa | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted with پیوند, as the Persian development strings say for "link" (not متصل, the usual "connected"): confirm |
+| both | tr | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted as the phrase "Bağlantı etkin" (not "Bağlı", the usual "connected"); Turkish uses bağlantı for both link and connection: reviewer decides |
+| both | ur | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted as لنک شدہ (not منسلک, the usual "connected"): confirm the loan word reads naturally |
 
 ## How a review is recorded
 1. The reviewer reads the language's files in context (debug build or the optional U12 screenshot set) and the

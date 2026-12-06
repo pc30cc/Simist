@@ -27,9 +27,12 @@ untranslated string catalog as completed localization").
   English (Turkish and Indonesian often run longer; Urdu Nastaliq needs more line height).
 - **Apostrophes:** in Android XML escape them (`\'`); in `.strings` files use straight or typographic apostrophes as
   the language prefers, consistently within the file.
-- **Every translated file starts with** a comment holding the header
-  `DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (<lang>)`, and keeps it until a reviewer's row
-  in `docs/l10n/REVIEW.md` says otherwise.
+- **Every translated file carries the draft header**
+  `DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (<lang>)` in its first comment, and keeps it until a
+  reviewer's row in `docs/l10n/REVIEW.md` says otherwise. In a `.strings` file that comment opens the file. In an XML
+  file (`Shell.stringsdict`, which is a plist, and `strings_shell.xml`) nothing may come before the XML declaration
+  `<?xml …?>`, not even a comment, so the first comment comes right after the declaration (before or after the plist
+  `DOCTYPE`). `scripts/check-l10n.py` looks for the header in that first comment and accepts no later position.
 
 ## 2. English (source; `en`, Android `values`)
 - One spelling throughout the table. The plan's English uses British spelling ("Open-source licences"), like the rest
@@ -92,8 +95,9 @@ untranslated string catalog as completed localization").
 ## 9. Checks (when the string tables exist)
 - `python3 -I scripts/check-l10n.py` (U4 for iOS, U5 for Android): key parity across the seven languages, placeholder
   count/type/order parity, CLDR plural categories, no empty values, valid syntax, Android apostrophe escaping, draft
-  headers against `docs/l10n/REVIEW.md`, Arabic-script letter variants per language, no English left in a translation
-  except an allowlist (SIM, USSD, iPhone, Android), and the English deny-list from COPY-RULES.
+  headers against `docs/l10n/REVIEW.md` (in the first comment; in XML files right after the XML declaration),
+  Arabic-script letter variants per language, no English left in a translation except an allowlist (SIM, USSD,
+  iPhone, Android), and the English deny-list from COPY-RULES.
 - Linux `ShellCatalogTests` (U4): every `ShellKey` in all seven `Shell.strings`.
 - Robolectric `ShellStringsTest` (U5): every `shell_` id resolves in all seven locales, including Locale `id` →
   `values-in` and zh-CN / zh-SG → `values-b+zh+Hans`; plural quantities; RTL layout direction for ar, fa and ur.

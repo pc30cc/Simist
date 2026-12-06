@@ -20,16 +20,22 @@ their own wording and are not translated further.
 - Arabic uses ي and ك (U+064A, U+0643). Persian and Urdu use ی and ک (U+06CC, U+06A9). Urdu uses ہ (U+06C1), ھ
   (U+06BE) and ے (U+06D2) where Urdu spelling needs them.
 - Numbers, codes and phone numbers in examples stay in ASCII digits.
+- "Linked" is never drafted with the language's usual word for "connected" (`docs/product/COPY-RULES.md` section 4):
+  ar مرتبط (not متصل), zh-Hans 关联 (not 连接), id tertaut (not terhubung), fa پیوند (as the Persian development strings
+  already say for "link"; not متصل), ur لنک (not منسلک). Turkish uses "bağlantı" for both "link" and "connection", so
+  the draft is the phrase "Bağlantı etkin" rather than the plain status word "Bağlı"; the native reviewer decides
+  (`docs/l10n/REVIEW.md`).
 
 ## Status and link words
 | Key idea | English (source) | ar | zh-Hans | id | fa | tr | ur |
 |---|---|---|---|---|---|---|---|
-| Linked (status) | Linked | مرتبط | 已连接 | Tertaut | متصل | Bağlı | منسلک |
-| Not linked | Not linked | غير مرتبط | 未连接 | Tidak tertaut | متصل نیست | Bağlı değil | منسلک نہیں |
+| Linked (status) | Linked | مرتبط | 已关联 | Tertaut | پیوند برقرار است | Bağlantı etkin | لنک شدہ |
+| Not linked | Not linked | غير مرتبط | 未关联 | Tidak tertaut | پیوند برقرار نیست | Bağlantı yok | لنک نہیں |
 | Using your saved pairing (detail under Linked) | Using your saved pairing | يستخدم الإقران المحفوظ | 正在使用已保存的配对 | Memakai pemasangan yang tersimpan | با جفت‌سازی ذخیره‌شده | Kayıtlı eşleştirme kullanılıyor | محفوظ جوڑا استعمال ہو رہا ہے |
 | Looking for your Android phone | Looking for your Android phone | جارٍ البحث عن هاتف Android | 正在查找你的 Android 手机 | Mencari ponsel Android Anda | در جست‌وجوی گوشی Android شما | Android telefonunuz aranıyor | آپ کا Android فون تلاش ہو رہا ہے |
 | Can't reach your Android phone | Can't reach your Android phone | تعذّر الوصول إلى هاتف Android | 无法连接你的 Android 手机 | Ponsel Android Anda tidak terjangkau | گوشی Android شما در دسترس نیست | Android telefonunuza ulaşılamıyor | آپ کے Android فون تک رسائی نہیں ہو رہی |
-| Reconnecting | Reconnecting | جارٍ إعادة الربط | 正在重新连接 | Menautkan ulang | در حال اتصال دوباره | Yeniden bağlanıyor | دوبارہ منسلک ہو رہا ہے |
+| Reconnecting | Reconnecting | جارٍ إعادة الربط | 正在重新关联 | Menautkan ulang | در حال برقراری دوبارهٔ پیوند | Bağlantı yeniden kuruluyor | دوبارہ لنک ہو رہا ہے |
+| Checking with your Android phone (no status received yet) | Checking with your Android phone | جارٍ التحقق من هاتف Android | 正在向你的 Android 手机确认 | Memeriksa dengan ponsel Android Anda | در حال بررسی با گوشی Android شما | Android telefonunuz kontrol ediliyor | آپ کے Android فون سے تصدیق ہو رہی ہے |
 | Works (pill) | Works | يعمل | 可用 | Berfungsi | کار می‌کند | Çalışıyor | کام کرتا ہے |
 | In testing (pill) | In testing | قيد الاختبار | 测试中 | Dalam pengujian | در حال آزمایش | Test aşamasında | آزمائش میں |
 | Not yet (pill) | Not yet | ليس بعد | 暂不可用 | Belum tersedia | هنوز نه | Henüz yok | ابھی نہیں |
@@ -83,6 +89,7 @@ their own wording and are not translated further.
 | Copying note | In this test build, copying starts by itself once the phones are linked. Copies stay only in this app's memory, and closing the app removes them. |
 | Emergency | For emergencies use this iPhone's own Phone app. |
 | Device details not available | Not shared by this version yet |
+| Pair step 1 (iPhone setup; the gateway shortcut and button names) | On your Android phone, touch and hold the SIM Companion icon, choose New design (preview), then tap Pair an iPhone. |
 
 The translations of the fixed sentences are written with the string tables (U4, U5) and follow these terms.
 
@@ -90,7 +97,7 @@ The translations of the fixed sentences are written with the string tables (U4, 
 | Word or phrase | Why |
 |---|---|
 | "encrypted", "secure", and their translations, as a status | Owner question pending (RA-001 limits secure-link claims) |
-| "Connected" as the status word | Part of a phrase BACKLOG quotes from the reference screens; "Linked" is ours |
+| "Connected" as the status word, and its usual translation (متصل, 已连接, terhubung, Bağlı, منسلک) | Part of a phrase BACKLOG quotes from the reference screens; "Linked" is ours, in every language (rules above) |
 | "sample data" with "Leave" | Quoted from the reference screens; ours is "Sample phone · made-up data" with "Exit" |
 | "Trouble pairing? Share log" | Quoted from the reference screens; ours is "Pairing help" |
 | "Step 1 of 2" | Quoted from the reference screens; ours is "Setup 1 of 2" |
