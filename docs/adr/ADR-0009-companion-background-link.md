@@ -363,7 +363,12 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   diagnostic, with `link_up_before_it`; it also reports the pending-work lines of LINK.md 5.1 (`first_found`,
   `connects` with their start delay and outcome, `refreshes`, `first_link_up`; from review round 4 `scans`, each
   `BLE SCANNING` with its first `FOUND` or `CONNECTING` and the delay, and `gateway_advertising`). On the run
-  20261205-125741 logs its output on the earlier keys is unchanged. **Combination (written before the re-run):** the
+  20261205-125741 logs its output on the earlier keys is unchanged. Report version 2 (EV-B04-BG-3 F13, F14; LINK.md
+  5.1): the pass signal still judges the first authenticated iPhone READY, one-sided or not (`verdict_ready_two_sided`
+  says which); the restart timings use the first READY both phones reached, a READY only the iPhone reached is
+  reported apart; an event the gateway's probe Pong acknowledged without a captured `SYNTH recv` is `received: null`
+  with its basis, not false; `capture_line_gaps` (each with `since` and `at`; those outside every state in
+  `capture_line_gaps_outside_states`) stay a diagnostic. **Combination (written before the re-run):** the
   re-run's B9 passes only with three true B9 occurrences and a true B13; any false occurrence fails it; a null
   occurrence is repeated (one more B9 or B13), never counted as true or false.
 - **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KP1–KP20 / SP1–SP28
@@ -371,4 +376,7 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   back-off (g): KP21–KP32 / SP29–SP41 (review round 6: KP22/SP30, KP25/SP33, KP26/SP34, KP31/SP39 retargeted to
   passing a peer over, KP32/SP40/SP41 added; review round 7: KP22/SP30, KP25/SP33, KP31/SP39, KP32/SP40 retargeted
   to the per-peer count, KP33–KP38 / SP43–SP49 added for it and the window), SP42 (restored peripherals forgotten
-  also on `unknown`) and the report's PB38–PB42, host tests only, nothing of it ran on a phone.
+  also on `unknown`), the report's PB38–PB42 and report version 2's PB43–PB76 (PB13 retargeted from `ready` to
+  `both`, PB48 retargeted and PB56–PB76 added in its review; PB77–PB89 added and PB62, PB63, PB70, PB73, PB76
+  retargeted in its second review round) with the iPhone capture filter's PA1–PA7 and the run scripts' zsh behaviours
+  PZ1–PZ9 (`scripts/mac/zsh-self-test.zsh`), host tests only, nothing of it ran on a phone.

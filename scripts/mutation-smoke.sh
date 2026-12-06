@@ -81,11 +81,20 @@ secure_suite() {
   ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT CARGO="$CARGO_BIN" ./gradlew --no-daemon -q \
       :securesession:test --tests '*PairingKeyringTest*' --tests '*NoiseLinkAuthenticatorTest*' >/dev/null 2>&1 )
 }
+# The ADR-0009 run scripts' zsh behaviours (scripts/mac/zsh-self-test.zsh: MINUTES checks, the capture's filter guard and
+# the filter it keeps in memory, lk1-background-run.sh's capture check), on the host with stubs, about 15 s: BLOCKED
+# without zsh (the PZ entries).
+ZSH=$(command -v zsh || true)
+zsh_suite() {
+  [[ -n "$ZSH" ]] || return 3
+  ( cd "$WT" && "$ZSH" scripts/mac/zsh-self-test.zsh >/dev/null 2>&1 )
+}
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
   case "$1" in
     app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
+    zsh_suite) [[ -n "$ZSH" ]] || echo "no zsh" ;;
   esac
 }
 
@@ -713,7 +722,7 @@ MUTATIONS=(
   # ... a gateway READY after the restore trigger's line counts as recovered before it ...
   "PB12|scripts/mac/lk1-background-report.py|any(off < t < g and (m := READY.match(x))|any(off < t and (m := READY.match(x))|report_suite"
   # ... B13's iPhone READY is measured the wrong way from the gateway's first central ...
-  "PB13|scripts/mac/lk1-background-report.py|\"iphone_ready_after_it_s\": None if not ready else round(ready[0] - c[0], 1)|\"iphone_ready_after_it_s\": None if not ready else round(c[0] - ready[0], 1)|report_suite"
+  "PB13|scripts/mac/lk1-background-report.py|\"iphone_ready_after_it_s\": None if not both else round(both[0] - c[0], 1)|\"iphone_ready_after_it_s\": None if not both else round(c[0] - both[0], 1)|report_suite"
   # ... or the adapter-on -> advertising time is measured from the setup step instead of the reopen (F1).
   "PB14|scripts/mac/lk1-background-report.py|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - on, 1)|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - w0, 1)|report_suite"
   # B9/B13's pass signal (merge of main into ws-g/ios-connect-pending; F5 as corrected in review): a RESTORE step shown
@@ -771,6 +780,131 @@ MUTATIONS=(
   # (review round 5).
   "PB41|scripts/mac/lk1-background-report.py|        if lock is None:|        if True:|report_suite"
   "PB42|scripts/mac/lk1-background-report.py|return \" in an earlier process after the restart\" if t < relaunch else \"\"|return \"\"|report_suite"
+  # Report version 2 (EV-B04-BG-3 F13): an event the gateway's probe Pong acknowledged, its receipt not in the iPhone
+  # capture, is a missed event (false) again ...
+  "PB43|scripts/mac/lk1-background-report.py|            e[\"received\"] = None|            e[\"received\"] = False|report_suite"
+  # ... events_capture_lost also counts the events that were not sent or not acknowledged ...
+  "PB44|scripts/mac/lk1-background-report.py|\"events_capture_lost\": sum(1 for e in ev if e[\"received\"] is None)|\"events_capture_lost\": sum(1 for e in ev if not e[\"received\"])|report_suite"
+  # ... first_event_acked shows the gateway's send instead of its Pong ...
+  "PB45|scripts/mac/lk1-background-report.py|    ack = first(gw, ACKED, after, t1)|    ack = first(gw, SENT, after, t1)|report_suite"
+  # ... capture_line_gaps: a Stop and Start in the same process ('LK1 start:') does not begin a new chain ...
+  "PB46|scripts/mac/lk1-background-report.py|        if CHAIN_START.match(x):|        if x.startswith(\"LK1 process start\"):|report_suite"
+  # ... a transition that does not start from the last captured state is not a gap ...
+  "PB47|scripts/mac/lk1-background-report.py|            if pid in last and last[pid] != m.group(1):|            if False:|report_suite"
+  # ... or a 'reconnect attempt' line outside RECONNECTING is not one either (and does not move the chain there) ...
+  "PB48|scripts/mac/lk1-background-report.py|            if pid in last and last[pid] != \"RECONNECTING\":|            if False:|report_suite"
+  # ... or the gaps decide the B9/B13 verdict (a diagnostic only: with gaps before the READY it is not judged).
+  "PB49|scripts/mac/lk1-background-report.py|    out[\"ready_before_restore_step\"], out[\"ready_before_restore_step_reason\"] = restart_verdict(|    out[\"ready_before_restore_step\"], out[\"ready_before_restore_step_reason\"] = (None, \"capture line gaps\") if out[\"capture_line_gaps_before_ready\"][\"gaps\"] else restart_verdict(|report_suite"
+  # F14: every iPhone READY counts as one the gateway also reached ...
+  "PB50|scripts/mac/lk1-background-report.py|    return any(a - TWO_SIDED_TOLERANCE_S <= t <= b + TWO_SIDED_TOLERANCE_S for a, b in intervals)|    return True|report_suite"
+  # ... the clock tolerance at a READY interval's end is lost (0.3 s outside) or too wide (1.5 s inside) ...
+  "PB51|scripts/mac/lk1-background-report.py|TWO_SIDED_TOLERANCE_S = 1.0|TWO_SIDED_TOLERANCE_S = 0.0|report_suite"
+  "PB52|scripts/mac/lk1-background-report.py|TWO_SIDED_TOLERANCE_S = 1.0|TWO_SIDED_TOLERANCE_S = 2.0|report_suite"
+  # ... the timings use the first iPhone READY, one-sided or not, as in version 1 ...
+  "PB53|scripts/mac/lk1-background-report.py|    both = next(((t, m) for t, m in readies if two_sided(t, intervals)), None) if known else ready|    both = ready|report_suite"
+  # ... or the verdict judges the first two-sided READY instead of the first iPhone READY (its meaning changed).
+  "PB54|scripts/mac/lk1-background-report.py|        shown, ready, after, front_from, unlock, t1, io, gw, gaps)|        shown, both, after, front_from, unlock, t1, io, gw, gaps)|report_suite"
+  # --capture-check also speaks for an event that was not sent or not acknowledged (a missed event, not a capture loss).
+  "PB55|scripts/mac/lk1-background-report.py|    if e is None or e.get(\"received\") is not None:|    if e is None or e.get(\"received\"):|report_suite"
+  # Review of report version 2 (T1): each rule that ends a gateway READY interval, alone, is lost: 'disconnecting the
+  # central' (older gateway builds log no 'central disconnected' after it), 'adapter off', a transition out of READY or
+  # DEGRADED, the next 'central connected' (an iPhone READY 1.5 s after it then reads as two-sided) ...
+  "PB56|scripts/mac/lk1-background-report.py|disconnecting the central)\")|disconnecting the central, never)\")|report_suite"
+  "PB57|scripts/mac/lk1-background-report.py|    return bool(GW_LINK_ENDED.match(x) or ADAPTER_OFF.match(x))|    return bool(GW_LINK_ENDED.match(x))|report_suite"
+  "PB58|scripts/mac/lk1-background-report.py|        return m.group(1) in TWO_SIDED_STATES and m.group(2) not in TWO_SIDED_STATES|        return False|report_suite"
+  "PB59|scripts/mac/lk1-background-report.py|if te > t and (gateway_link_ended(xe) or GW_CENTRAL_CONNECTED.match(xe))|if te > t and gateway_link_ended(xe)|report_suite"
+  # ... READY -> DEGRADED ends it (an iPhone READY in the gateway's DEGRADED reads as one-sided) ...
+  "PB60|scripts/mac/lk1-background-report.py|TWO_SIDED_STATES = (\"READY\", \"DEGRADED\")|TWO_SIDED_STATES = (\"READY\",)|report_suite"
+  # ... or it starts at the gateway's READY, not its 'central connected' (an iPhone READY 2 s earlier one-sided).
+  "PB61|scripts/mac/lk1-background-report.py|start = max((tc for tc, xc in gw if tc <= t and GW_CENTRAL_CONNECTED.match(xc)), default=t)|start = t|report_suite"
+  # T2 and R1-1: capture_line_gaps_before_ready starts at the logged first unlock again (the app's lines from the
+  # lock-screen step on, which first_link_up, scans and connects count, left out) or at the SETUP step (the old
+  # process's gaps counted) ...
+  "PB62|scripts/mac/lk1-background-report.py|[g for s, t, g in line_gaps if overlaps(s, t, after, hi)]|[g for s, t, g in line_gaps if overlaps(s, t, unlock if unlock is not None else after, hi)]|report_suite"
+  "PB63|scripts/mac/lk1-background-report.py|[g for s, t, g in line_gaps if overlaps(s, t, after, hi)]|[g for s, t, g in line_gaps if overlaps(s, t, w0, hi)]|report_suite"
+  # ... ends at the occurrence's end instead of the RESTORE step (no READY of both phones) or that READY ...
+  "PB64|scripts/mac/lk1-background-report.py|    hi = both[0] if both else min(t1, shown if shown is not None else t1)|    hi = both[0] if both else t1|report_suite"
+  "PB65|scripts/mac/lk1-background-report.py|    hi = both[0] if both else min(t1, shown if shown is not None else t1)|    hi = t1|report_suite"
+  # ... an occurrence without any gateway line is compared with other occurrences' gateway lines ...
+  "PB66|scripts/mac/lk1-background-report.py|    known = any(after <= t < t1 and (GW_CENTRAL.match(x)|    known = any((GW_CENTRAL.match(x)|report_suite"
+  # ... or a one-sided READY after the two-sided one is first_one_sided_ready.
+  "PB67|scripts/mac/lk1-background-report.py|    one = next(((t, m) for t, m in readies if (both is None or t < both[0]) and not two_sided(t, intervals)),|    one = next(((t, m) for t, m in readies if not two_sided(t, intervals)),|report_suite"
+  # T3: 'LK1 process start' in a pid seen before (pids repeat after a restart) does not start a new chain ...
+  "PB68|scripts/mac/lk1-background-report.py|process start)\")|process started)\")|report_suite"
+  # ... a line the capture holds twice is read twice (a false gap) ...
+  "PB69|scripts/mac/lk1-background-report.py|            out.append((secs(*m.groups()[:3]), m.group(4), m.group(5)))|            out.append((secs(*m.groups()[:3]), m.group(4), m.group(5))); seen.discard(line)|report_suite"
+  # ... an occurrence's gaps start at its start, not its SETUP step ...
+  "PB70|scripts/mac/lk1-background-report.py|\"capture_line_gaps\": [g for s, t, g in line_gaps if overlaps(s, t, w0, t1)],|\"capture_line_gaps\": [g for s, t, g in line_gaps if overlaps(s, t, t0, t1)],|report_suite"
+  # ... capture_checks lists another state's note ...
+  "PB71|scripts/mac/lk1-background-report.py|                               and m.group(1) == sid],|                               ],|report_suite"
+  # ... or --capture-check gives the time of another seq's Pong.
+  "PB72|scripts/mac/lk1-background-report.py|                                      and int(m.group(1)) == send[1]), None)|                                      ), None)|report_suite"
+  # R1-2: a whole attempt lost (its number skipped, EV-B04-BG-3 B9#3) is not a gap ...
+  "PB73|scripts/mac/lk1-background-report.py|            elif pid in num and (n > num[pid] + 1 or n != num[pid] and not ATTEMPT_SCHEDULED.match(x)):|            elif False:|report_suite"
+  # ... the number is not 0 again out of READY or DISCONNECTED (the line into it lost), or into them (the line out of
+  # it lost) ...
+  "PB74|scripts/mac/lk1-background-report.py|            if m.group(1) in ATTEMPT_RESET_STATES or m.group(2) in ATTEMPT_RESET_STATES:|            if m.group(2) in ATTEMPT_RESET_STATES:|report_suite"
+  "PB75|scripts/mac/lk1-background-report.py|            if m.group(1) in ATTEMPT_RESET_STATES or m.group(2) in ATTEMPT_RESET_STATES:|            if m.group(1) in ATTEMPT_RESET_STATES:|report_suite"
+  # ... or a chain start keeps the number of the pid's earlier process.
+  "PB76|scripts/mac/lk1-background-report.py|            for d in (last, num, chain, held):|            for d in (last, chain, held):|report_suite"
+  # Second review round of version 2 (T2-1): the gateway READY interval's edges: without a 'central connected' before
+  # the READY it starts at 0 instead of the READY (an iPhone READY 5 s before it two-sided), without a later gateway
+  # line it ends at the READY instead of staying open, the tolerance before its start is lost ...
+  "PB77|scripts/mac/lk1-background-report.py|GW_CENTRAL_CONNECTED.match(xc)), default=t)|GW_CENTRAL_CONNECTED.match(xc)), default=0.0)|report_suite"
+  "PB78|scripts/mac/lk1-background-report.py|default=float(\"inf\"))|default=t)|report_suite"
+  "PB79|scripts/mac/lk1-background-report.py|    return any(a - TWO_SIDED_TOLERANCE_S <= t <= b + TWO_SIDED_TOLERANCE_S for a, b in intervals)|    return any(a <= t <= b + TWO_SIDED_TOLERANCE_S for a, b in intervals)|report_suite"
+  # ... (T2-2) with no RESTORE step shown (the owner ended the state at the first unlock) the gaps before the READY end
+  # at the lock-screen step instead of the state's end ...
+  "PB80|scripts/mac/lk1-background-report.py|min(t1, shown if shown is not None else t1)|min(t1, shown if shown is not None else after)|report_suite"
+  # ... (T2-3) the app's place at the READY of both phones is read up to the first iPhone READY (one-sided) instead ...
+  "PB81|scripts/mac/lk1-background-report.py|            if after <= t <= both[0]:|            if after <= t <= ready[0]:|report_suite"
+  # ... (R2-1) an attempt line without its 'N/6 in' back-off line before it is not a gap, or a back-off line is one
+  # (every new attempt's first line would be a gap) ...
+  "PB82|scripts/mac/lk1-background-report.py| or n != num[pid] and not ATTEMPT_SCHEDULED.match(x))|)|report_suite"
+  "PB83|scripts/mac/lk1-background-report.py|n != num[pid] and not ATTEMPT_SCHEDULED.match(x)|n != num[pid]|report_suite"
+  # ... (R2-2) 'since' does not move to the app's 'LK1 state S' line of the state still held, moves to another
+  # state's line, or a lost attempt's 'since' is a later state line instead of the last chain line ...
+  "PB84|scripts/mac/lk1-background-report.py|            held[pid] = t  # the state still held here|            pass  # the state still held here|report_suite"
+  "PB85|scripts/mac/lk1-background-report.py| and last.get(pid) == m.group(1):|:|report_suite"
+  "PB86|scripts/mac/lk1-background-report.py|gap(chain[pid], t,|gap(held[pid], t,|report_suite"
+  # ... a gap is listed in a state, or before the READY, by its 'at' alone (a loss inside the window whose next line
+  # came after it is left out) ...
+  "PB87|scripts/mac/lk1-background-report.py|\"capture_line_gaps\": [g for s, t, g in line_gaps if overlaps(s, t, w0, t1)],|\"capture_line_gaps\": [g for s, t, g in line_gaps if w0 <= t < t1],|report_suite"
+  "PB88|scripts/mac/lk1-background-report.py|if overlaps(s, t, after, hi)]|if after <= t <= hi]|report_suite"
+  # ... or (R2-3) a gap outside every state is not reported.
+  "PB89|scripts/mac/lk1-background-report.py|result[\"capture_line_gaps_outside_states\"] = [g for s, t, g in line_gaps|result[\"capture_line_gaps_outside_states\"] = [g for s, t, g in ()|report_suite"
+  # The iPhone relay's awk filter (capture-lt1.sh, F13 option 3; the report's self-test runs it with the host's awk):
+  # the bare main-binary form ("SimCompanion[pid]", the 1.4.0 relay's for the main binary) is dropped ...
+  "PA1|scripts/mac/lt1-ios-filter.awk|(\.debug\.dylib)?\))?\[|(\.debug\.dylib)?\))\[|report_suite"
+  # ... the image's name without the debug suffix ("SimCompanion(SimCompanion)", other versions, the reports' fixtures)
+  # is dropped ...
+  "PA2|scripts/mac/lt1-ios-filter.awk|(\.debug\.dylib)?\))|(\.debug\.dylib)\))|report_suite"
+  # ... the debug build's form ("SimCompanion(SimCompanion.debug.dylib)") is dropped ...
+  "PA3|scripts/mac/lt1-ios-filter.awk|(SimCompanion(\.debug\.dylib)?\)|(SimCompanion\)|report_suite"
+  # ... other levels than Notice are kept ...
+  "PA4|scripts/mac/lt1-ios-filter.awk|\$5 == \"<Notice>:\"|1|report_suite"
+  # ... a line without a time (a continuation line, the relay's own lines) starts a minute ...
+  "PA5|scripts/mac/lt1-ios-filter.awk|\$3 ~ /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9]\./ && ||report_suite"
+  # ... or the last minute's counts are not written when the relay ends.
+  "PA6|scripts/mac/lt1-ios-filter.awk|END {|0 {|report_suite"
+  # (T2-4) The heartbeat is not written at the relay's first line (a relay that gives one line leaves it stale).
+  "PA7|scripts/mac/lt1-ios-filter.awk|NR % 100 == 1 {|NR % 100 == 2 {|report_suite"
+  # The run scripts' zsh behaviours (T2-5, SH1; zsh-self-test.zsh): MINUTES 0 is taken by capture-lt1.sh or by
+  # lk1-background-start.sh ...
+  "PZ1|scripts/mac/capture-lt1.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
+  "PZ2|scripts/mac/lk1-background-start.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
+  # ... a missing or an empty filter does not stop capture-lt1.sh BLOCKED before it stops an earlier capture ...
+  "PZ3|scripts/mac/capture-lt1.sh|[[ -f \$FILTER ]]|[[ -n \$FILTER ]]|zsh_suite"
+  "PZ4|scripts/mac/capture-lt1.sh|[[ -n \$PROG ]]|[[ -n x ]]|zsh_suite"
+  # ... (SH1) each relay restart reads the filter file again (a file removed during the capture: no line kept) ...
+  "PZ5|scripts/mac/capture-lt1.sh|-v cnt=\"\$COUNTS\" \"\$PROG\" &|-v cnt=\"\$COUNTS\" -f \"\$FILTER\" &|zsh_suite"
+  # ... lk1-background-run.sh's capture check says nothing when the report fails, finds the report by ${0:A:h} inside
+  # its function (the function's name: the run's directory, not the script's), logs a line the report does not read,
+  # or logs and notes an empty result.
+  "PZ6|scripts/mac/lk1-background-run.sh|{ print '   (capture check unavailable)'; return 0; }|{ return 0; }|zsh_suite"
+  "PZ7|scripts/mac/lk1-background-run.sh|\$HERE/lk1-background-report.py --capture-check|\${0:A:h}/lk1-background-report.py --capture-check|zsh_suite"
+  "PZ8|scripts/mac/lk1-background-run.sh|act \"\$1 capture: \$r\"|act \"\$1 capture check: \$r\"|zsh_suite"
+  "PZ9|scripts/mac/lk1-background-run.sh|  [[ -n \$r ]]|  [[ -n x ]]|zsh_suite"
   # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
   # tap again ...
   "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"
@@ -989,7 +1123,7 @@ MUTATIONS=(
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi

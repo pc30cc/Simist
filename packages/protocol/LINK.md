@@ -578,7 +578,17 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     with main: `ready_before_restore_step` per occurrence (summarised as `iphone_restart_pass`, reported, not an
     exit-code check), `connect_timeouts` a diagnostic, and the lines above (`BLE FOUND`, each `BLE CONNECTING` with
     its start delay and outcome, the refreshes, the first link up; from review round 4 also `scans` and
-    `gateway_advertising`) in `iphone_restart`.
+    `gateway_advertising`) in `iphone_restart`. Report version 2 (`report_version` in its JSON; EV-B04-BG-3 F13,
+    F14): the verdict still judges the first authenticated iPhone READY, whether the gateway also reached it or not
+    (`verdict_ready_two_sided` says which), so the criterion above is unchanged; `first_authenticated_ready` and the
+    restart timings use the first READY both phones reached (the iPhone's READY inside a gateway READY interval, 1 s
+    allowed for the two clocks), and a READY only the iPhone reached is reported apart (`first_one_sided_ready`). An
+    event whose probe Pong the gateway logged but whose `SYNTH recv` is not in the iPhone capture is `received: null`
+    with its basis, not false (the Pong shows only that the iPhone's link received the record); `capture_line_gaps`
+    (from the app's own transition and attempt lines, also an attempt number skipped or an attempt line without its
+    `reconnect attempt N/6 in` back-off line; each with `since`, the last captured line before the loss, and `at`, the
+    next line after it; listed in every window their stretch overlaps, and in `capture_line_gaps_outside_states` when
+    it overlaps no state; a lower bound) are a diagnostic and never part of the verdict.
   Tests (both languages, same names): `aPendingConnectHasNoDeadlineBeforeTheLinkIsUp`,
   `gattSetupAfterLinkUpStillTimesOut`, `theCentralNeverWaitsWithNothingPending`,
   `aDiscoveryDuringBackoffStartsTheNextAttempt`, `aGatewayWhoseConnectsFailIsStillPaced`,
@@ -612,7 +622,16 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   KP26/SP34 and KP31/SP39 retargeted and KP32/SP40/SP41 added in review round 6 for passing a peer over; KP22/SP30,
   KP25/SP33, KP31/SP39 and KP32/SP40 retargeted in review round 7 to the per-peer count); SP42 (a restored peripheral
   is forgotten also on `unknown`, review round 6); review round 7's per-peer count and window KP33–KP38 /
-  SP43–SP49; the report's PB38–PB42.
+  SP43–SP49; the report's PB38–PB42; report version 2's PB43–PB76 (PB56–PB76 and PB48's retarget from its review: each
+  rule of the gateway's READY interval alone, the windows of `capture_line_gaps_before_ready` and `capture_line_gaps`,
+  a pid reused after a process start, a line captured twice, a skipped attempt number, `capture_checks` of another
+  state, `--capture-check`'s seq) with PB13 retargeted from `ready` to `both`, and the iPhone capture filter's PA1–PA6
+  (`lt1-ios-filter.awk`, run by the report's self-test); from the second review round of version 2 PB77–PB89 (the
+  READY interval's edges, the gaps before a READY when no RESTORE step was shown, the app's place at the READY of both
+  phones, the back-off line rule, `since`, the overlap windows, the gaps outside the states; PB62, PB63, PB70, PB73 and
+  PB76 retargeted), PA7 (the heartbeat at a relay's first line) and PZ1–PZ9 (`zsh-self-test.zsh`: MINUTES of
+  `capture-lt1.sh` and `lk1-background-start.sh`, the capture's filter guard and the filter it keeps in memory for
+  every relay restart, `lk1-background-run.sh`'s capture check); all host-only, nothing of it ran on a phone.
 - **Idle restart (gateway).** With `restartDiscoveryWhenIdle` the driver starts discovery again
   after a discovery timeout, after `ReconnectExhausted`, and after a peer's user disconnect, so the
   gateway keeps waiting for its companion. After a definitive authentication / negotiation failure
