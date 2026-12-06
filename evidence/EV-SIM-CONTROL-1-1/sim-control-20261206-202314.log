@@ -1,0 +1,14 @@
+20:24:14.491 SIM-CONTROL-1 begins (capture 20261206-202314, consenting line sha256 <withheld>, cases C0 C3)
+20:24:14.684 gateway screen: isKeyguardShowing=false
+20:24:14.835 gateway holds the dialer role: yes
+20:24:14.884 C0 start
+20:24:39.958 C0 step done: iPhone: LK1 session tab > Command test (development) > Refresh status.
+20:24:40.001 C0 waiting 5 s for the gateway's answers
+20:24:45.053 C0 end
+20:24:45.096 C3 start
+20:26:22.034 C3 step done: Participant: call the gateway's SIM. iPhone: tap ANSWER, then HOLD, UNHOLD, 'DTMF 1', END (wait a few s between).
+20:26:22.077 C3 waiting 5 s for the gateway's answers
+20:26:29.739 C3 person heard_tone=yes
+20:26:29.783 C3 end
+20:26:29.985 gateway screen: isKeyguardShowing=false
+20:26:30.030 SIM-CONTROL-1 ends

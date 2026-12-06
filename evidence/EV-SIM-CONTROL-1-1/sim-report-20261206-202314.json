@@ -1,0 +1,70 @@
+{
+  "stamp": "20261206-202314",
+  "cases": {
+    "C0": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: device_status with >= 1 SIM": false,
+        "iPhone: status with >= 1 SIM": false
+      },
+      "sims": [],
+      "gateway_lines": 0,
+      "iphone_lines": 0
+    },
+    "S1": {
+      "status": "NOT_RUN"
+    },
+    "X1": {
+      "status": "NOT_RUN"
+    },
+    "X2": {
+      "status": "NOT_RUN"
+    },
+    "S2": {
+      "status": "NOT_RUN"
+    },
+    "C1": {
+      "status": "NOT_RUN"
+    },
+    "C2": {
+      "status": "NOT_RUN"
+    },
+    "C3": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: RINGING_IN observed": false,
+        "gateway: ANSWER completed": false,
+        "gateway: HOLD completed": false,
+        "gateway: UNHOLD completed": false,
+        "gateway: DTMF completed": false,
+        "gateway: END completed": false
+      },
+      "call_statuses": [],
+      "hold": [],
+      "unhold": [],
+      "tone_heard": "yes",
+      "gateway_lines": 0,
+      "iphone_lines": 30
+    },
+    "C4": {
+      "status": "NOT_RUN"
+    },
+    "C5": {
+      "status": "NOT_RUN"
+    },
+    "E1": {
+      "status": "HOST_ONLY",
+      "note": "never dialled on a phone; host tests only"
+    }
+  },
+  "privacy": {
+    "phone_like_lines": {
+      "sim-control-20261206-202314.log": 1,
+      "sim-cmd-android-20261206-202314.log": 0,
+      "lt1-ios-20261206-202314.log": 0
+    },
+    "consenting_line_checked": false,
+    "clean": false
+  },
+  "result": "FAIL"
+}

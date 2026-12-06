@@ -1,0 +1,100 @@
+{
+  "stamp": "20261206-202314",
+  "cases": {
+    "C0": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: device_status with >= 1 SIM": true,
+        "iPhone: status with >= 1 SIM": false
+      },
+      "sims": [
+        1
+      ],
+      "gateway_lines": 1,
+      "iphone_lines": 0
+    },
+    "S1": {
+      "status": "NOT_RUN"
+    },
+    "X1": {
+      "status": "NOT_RUN"
+    },
+    "X2": {
+      "status": "NOT_RUN"
+    },
+    "S2": {
+      "status": "NOT_RUN"
+    },
+    "C1": {
+      "status": "NOT_RUN"
+    },
+    "C2": {
+      "status": "NOT_RUN"
+    },
+    "C3": {
+      "status": "PASS",
+      "checks": {
+        "gateway: RINGING_IN observed": true,
+        "gateway: ANSWER completed": true,
+        "gateway: HOLD completed": true,
+        "gateway: UNHOLD completed": true,
+        "gateway: DTMF completed": true,
+        "gateway: END completed": true
+      },
+      "call_statuses": [
+        "RINGING_IN",
+        "ACTIVE",
+        "HELD",
+        "ACTIVE",
+        "ENDING",
+        "ENDED"
+      ],
+      "hold": [
+        "SUBMITTED",
+        "COMPLETED"
+      ],
+      "unhold": [
+        "SUBMITTED",
+        "COMPLETED"
+      ],
+      "hold_refusals": [
+        "-"
+      ],
+      "unhold_refusals": [
+        "-"
+      ],
+      "tone_heard": "yes",
+      "fresh_commands": {
+        "CALL_ANSWER": 1,
+        "CALL_DTMF": 6,
+        "CALL_END": 1,
+        "CALL_HOLD": 1,
+        "CALL_UNHOLD": 1
+      },
+      "stale_commands": {},
+      "call_refs": 1,
+      "gateway_lines": 49,
+      "iphone_lines": 30
+    },
+    "C4": {
+      "status": "NOT_RUN"
+    },
+    "C5": {
+      "status": "NOT_RUN"
+    },
+    "E1": {
+      "status": "HOST_ONLY",
+      "note": "never dialled on a phone; host tests only"
+    }
+  },
+  "privacy": {
+    "phone_like_lines": {
+      "sim-control-20261206-202314.log": 0,
+      "sim-cmd-android-20261206-202314.log": 0,
+      "lt1-ios-20261206-202314.log": 0
+    },
+    "consenting_line_checked": false,
+    "clean": true
+  },
+  "result": "FAIL"
+}

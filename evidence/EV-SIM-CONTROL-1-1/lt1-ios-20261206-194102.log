@@ -1,0 +1,693 @@
+Dec  6 19:41:05.929241 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=166 rtt=62.0 ms median=76.9 ms session=2
+Dec  6 19:41:11.059006 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=167 rtt=53.2 ms median=76.6 ms session=2
+Dec  6 19:41:16.217858 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=168 rtt=67.0 ms median=76.6 ms session=2
+Dec  6 19:41:21.441580 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=169 rtt=66.6 ms median=76.5 ms session=2
+Dec  6 19:41:26.599464 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=170 rtt=60.4 ms median=76.5 ms session=2
+Dec  6 19:41:31.639179 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=171 rtt=90.1 ms median=76.5 ms session=2
+Dec  6 19:41:36.619652 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=172 rtt=48.1 ms median=76.5 ms session=2
+Dec  6 19:41:41.659614 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=173 rtt=62.9 ms median=76.5 ms session=2
+Dec  6 19:41:46.672062 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=174 rtt=47.6 ms median=76.5 ms session=2
+Dec  6 19:41:51.679760 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=175 rtt=44.1 ms median=75.5 ms session=2
+Dec  6 19:41:56.719351 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=176 rtt=37.9 ms median=75.5 ms session=2
+Dec  6 19:42:01.820183 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=177 rtt=54.8 ms median=75.5 ms session=2
+Dec  6 19:42:06.829427 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=178 rtt=40.3 ms median=75.5 ms session=2
+Dec  6 19:42:11.900322 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=179 rtt=39.8 ms median=75.0 ms session=2
+Dec  6 19:42:17.029699 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=180 rtt=82.1 ms median=75.5 ms session=2
+Dec  6 19:42:22.100487 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=181 rtt=61.8 ms median=75.0 ms session=2
+Dec  6 19:42:27.380011 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=182 rtt=66.5 ms median=75.0 ms session=2
+Dec  6 19:42:32.600745 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=183 rtt=62.3 ms median=74.7 ms session=2
+Dec  6 19:42:37.030357 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  6 19:42:37.030372 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.030406 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.030415 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030433 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030441 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030453 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030462 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030504 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030515 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030524 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030572 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030584 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030593 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030607 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030627 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.030637 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.030648 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.030656 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  6 19:42:37.030664 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030672 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.030681 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.030690 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.030704 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.030716 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030741 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030762 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.030771 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.030780 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 rows=27
+Dec  6 19:42:37.033562 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=active
+Dec  6 19:42:37.033575 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.033584 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.033593 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033603 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033612 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033621 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033632 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033708 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033723 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033732 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033742 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033750 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033758 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033771 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033781 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.033789 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.033797 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.033807 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  6 19:42:37.033817 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033828 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.033841 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.033862 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.033873 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.033883 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033892 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033912 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:42:37.033922 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  6 19:42:37.033930 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 rows=27
+Dec  6 19:42:37.700992 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=184 rtt=51.5 ms median=74.7 ms session=2
+Dec  6 19:42:42.860554 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=185 rtt=65.2 ms median=74.5 ms session=2
+Dec  6 19:42:48.080626 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=186 rtt=46.5 ms median=74.5 ms session=2
+Dec  6 19:42:53.120224 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=187 rtt=50.9 ms median=73.4 ms session=2
+Dec  6 19:42:58.370454 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=188 rtt=78.2 ms median=74.5 ms session=2
+Dec  6 19:43:03.622013 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=189 rtt=83.3 ms median=74.5 ms session=2
+Dec  6 19:43:07.700647 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 19:43:08.601381 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=190 rtt=51.1 ms median=74.5 ms session=2
+Dec  6 19:43:09.171482 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 19:43:13.641073 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=191 rtt=61.4 ms median=73.4 ms session=2
+Dec  6 19:43:18.681281 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=192 rtt=78.7 ms median=74.5 ms session=2
+Dec  6 19:43:23.751411 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=193 rtt=39.5 ms median=73.4 ms session=2
+Dec  6 19:43:28.851277 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=194 rtt=87.0 ms median=74.5 ms session=2
+Dec  6 19:43:33.890541 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=195 rtt=92.2 ms median=74.5 ms session=2
+Dec  6 19:43:38.931984 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=196 rtt=37.6 ms median=74.5 ms session=2
+Dec  6 19:43:44.241107 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=197 rtt=35.6 ms median=73.4 ms session=2
+Dec  6 19:43:49.281588 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=198 rtt=50.4 ms median=73.4 ms session=2
+Dec  6 19:43:52.266509 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=445ac08f kind=smsSend phase=sending rev=0 dup=false issue=-
+Dec  6 19:43:52.701265 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=445ac08f kind=smsSend phase=submitted rev=192 dup=false issue=-
+Dec  6 19:43:54.021254 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=445ac08f kind=smsSend phase=sent_reported rev=321 dup=false issue=-
+Dec  6 19:43:54.381528 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=199 rtt=44.7 ms median=73.3 ms session=2
+Dec  6 19:43:57.201163 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=445ac08f kind=smsSend phase=delivery_reported rev=385 dup=false issue=-
+Dec  6 19:43:59.602134 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=200 rtt=60.0 ms median=73.3 ms session=2
+Dec  6 19:44:04.723002 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=201 rtt=42.1 ms median=73.2 ms session=2
+Dec  6 19:44:09.863552 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=202 rtt=70.4 ms median=73.2 ms session=2
+Dec  6 19:44:14.992592 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=203 rtt=58.3 ms median=72.9 ms session=2
+Dec  6 19:44:20.211733 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=204 rtt=85.5 ms median=73.2 ms session=2
+Dec  6 19:44:25.252408 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=205 rtt=46.8 ms median=72.9 ms session=2
+Dec  6 19:44:30.292814 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=206 rtt=45.3 ms median=72.9 ms session=2
+Dec  6 19:44:35.632976 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=207 rtt=96.0 ms median=72.9 ms session=2
+Dec  6 19:44:40.672970 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=208 rtt=62.4 ms median=72.9 ms session=2
+Dec  6 19:44:45.682678 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=209 rtt=38.6 ms median=72.8 ms session=2
+Dec  6 19:44:50.873214 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=210 rtt=44.4 ms median=72.8 ms session=2
+Dec  6 19:44:56.062569 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=211 rtt=46.4 ms median=72.8 ms session=2
+Dec  6 19:45:01.072923 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=212 rtt=44.1 ms median=72.8 ms session=2
+Dec  6 19:45:06.413423 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=213 rtt=52.6 ms median=72.3 ms session=2
+Dec  6 19:45:11.603492 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=214 rtt=67.0 ms median=72.3 ms session=2
+Dec  6 19:45:16.763633 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=215 rtt=58.7 ms median=72.0 ms session=2
+Dec  6 19:45:21.983155 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=216 rtt=47.3 ms median=72.0 ms session=2
+Dec  6 19:45:27.143861 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=217 rtt=65.4 ms median=71.6 ms session=2
+Dec  6 19:45:32.304119 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=218 rtt=84.4 ms median=72.0 ms session=2
+Dec  6 19:45:35.392439 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD debug resend op=445ac08f sent=true
+Dec  6 19:45:35.482671 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=445ac08f kind=smsSend phase=delivery_reported rev=385 dup=true issue=-
+Dec  6 19:45:37.583515 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=219 rtt=48.4 ms median=71.6 ms session=2
+Dec  6 19:45:42.623684 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=220 rtt=38.4 ms median=71.6 ms session=2
+Dec  6 19:45:47.696745 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=221 rtt=89.9 ms median=71.6 ms session=2
+Dec  6 19:45:52.793458 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=222 rtt=80.4 ms median=72.0 ms session=2
+Dec  6 19:45:58.106746 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=223 rtt=70.7 ms median=71.6 ms session=2
+Dec  6 19:46:03.114345 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=224 rtt=43.8 ms median=71.6 ms session=2
+Dec  6 19:46:08.153488 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=225 rtt=69.0 ms median=71.6 ms session=2
+Dec  6 19:46:13.191732 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=226 rtt=89.8 ms median=71.6 ms session=2
+Dec  6 19:46:18.262241 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=227 rtt=84.8 ms median=71.6 ms session=2
+Dec  6 19:46:23.301581 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=228 rtt=77.3 ms median=72.0 ms session=2
+Dec  6 19:46:28.340452 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=229 rtt=42.8 ms median=71.6 ms session=2
+Dec  6 19:46:33.470571 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=230 rtt=47.8 ms median=71.6 ms session=2
+Dec  6 19:46:38.599910 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=231 rtt=68.7 ms median=71.6 ms session=2
+Dec  6 19:46:43.820662 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=232 rtt=76.4 ms median=71.6 ms session=2
+Dec  6 19:46:48.950638 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=233 rtt=59.9 ms median=71.6 ms session=2
+Dec  6 19:46:54.079872 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=234 rtt=44.4 ms median=71.6 ms session=2
+Dec  6 19:46:59.210342 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=235 rtt=58.0 ms median=71.4 ms session=2
+Dec  6 19:47:04.370603 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=236 rtt=51.3 ms median=71.4 ms session=2
+Dec  6 19:47:09.470590 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=237 rtt=41.6 ms median=70.9 ms session=2
+Dec  6 19:47:14.575097 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=238 rtt=42.8 ms median=70.9 ms session=2
+Dec  6 19:47:19.700843 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=239 rtt=58.9 ms median=70.7 ms session=2
+Dec  6 19:47:24.800247 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=240 rtt=53.2 ms median=70.7 ms session=2
+Dec  6 19:47:29.961412 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=241 rtt=42.8 ms median=70.6 ms session=2
+Dec  6 19:47:35.091113 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=242 rtt=62.5 ms median=70.6 ms session=2
+Dec  6 19:47:40.191525 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=243 rtt=85.3 ms median=70.6 ms session=2
+Dec  6 19:47:44.977806 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=7ad0a951 kind=smsSend phase=sending rev=0 dup=false issue=-
+Dec  6 19:47:45.049408 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=7ad0a951 kind=smsSend phase=refused rev=128 dup=false issue=command_expired
+Dec  6 19:47:45.501474 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=244 rtt=63.1 ms median=70.6 ms session=2
+Dec  6 19:47:50.661526 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=245 rtt=50.6 ms median=70.4 ms session=2
+Dec  6 19:47:55.941393 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=246 rtt=50.5 ms median=70.4 ms session=2
+Dec  6 19:48:01.221546 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=247 rtt=38.1 ms median=69.9 ms session=2
+Dec  6 19:48:06.414054 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=248 rtt=62.6 ms median=69.9 ms session=2
+Dec  6 19:48:11.601786 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=249 rtt=72.3 ms median=69.9 ms session=2
+Dec  6 19:48:16.732027 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=250 rtt=63.0 ms median=69.9 ms session=2
+Dec  6 19:48:21.952023 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=251 rtt=72.1 ms median=69.9 ms session=2
+Dec  6 19:48:27.052064 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=252 rtt=80.9 ms median=70.4 ms session=2
+Dec  6 19:48:32.062225 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=253 rtt=78.9 ms median=70.4 ms session=2
+Dec  6 19:48:37.101236 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=254 rtt=67.5 ms median=70.4 ms session=2
+Dec  6 19:48:42.382260 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=255 rtt=49.4 ms median=69.9 ms session=2
+Dec  6 19:48:47.571639 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=256 rtt=43.2 ms median=69.9 ms session=2
+Dec  6 19:48:52.731752 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=257 rtt=53.3 ms median=69.3 ms session=2
+Dec  6 19:48:57.831012 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=258 rtt=48.3 ms median=69.3 ms session=2
+Dec  6 19:49:03.111293 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=259 rtt=95.2 ms median=69.3 ms session=2
+Dec  6 19:49:08.181555 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=260 rtt=64.9 ms median=69.3 ms session=2
+Dec  6 19:49:13.312365 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=261 rtt=54.5 ms median=69.0 ms session=2
+Dec  6 19:49:18.592374 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=262 rtt=64.4 ms median=69.0 ms session=2
+Dec  6 19:49:23.604313 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=263 rtt=61.1 ms median=68.8 ms session=2
+Dec  6 19:49:28.611725 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=264 rtt=65.1 ms median=68.8 ms session=2
+Dec  6 19:49:33.832628 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=265 rtt=43.2 ms median=68.8 ms session=2
+Dec  6 19:49:39.022666 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=266 rtt=42.1 ms median=68.8 ms session=2
+Dec  6 19:49:44.272737 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=267 rtt=97.4 ms median=68.8 ms session=2
+Dec  6 19:49:49.402696 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=268 rtt=42.2 ms median=68.8 ms session=2
+Dec  6 19:49:54.442440 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=269 rtt=76.7 ms median=68.8 ms session=2
+Dec  6 19:49:59.602265 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=270 rtt=75.5 ms median=68.8 ms session=2
+Dec  6 19:50:02.164601 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD sms_event seq=2 kind=received
+Dec  6 19:50:02.224655 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 NOTIFY posted kind=sms ok=true
+Dec  6 19:50:04.763552 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=271 rtt=54.1 ms median=68.8 ms session=2
+Dec  6 19:50:09.982905 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=272 rtt=57.7 ms median=68.8 ms session=2
+Dec  6 19:50:15.022643 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=273 rtt=54.8 ms median=68.7 ms session=2
+Dec  6 19:50:20.183342 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=274 rtt=47.8 ms median=68.7 ms session=2
+Dec  6 19:50:25.373501 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=275 rtt=84.1 ms median=68.7 ms session=2
+Dec  6 19:50:30.443187 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=276 rtt=94.1 ms median=68.8 ms session=2
+Dec  6 19:50:35.572226 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=277 rtt=46.0 ms median=68.7 ms session=2
+Dec  6 19:50:40.672946 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=278 rtt=62.5 ms median=68.7 ms session=2
+Dec  6 19:50:45.682697 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=279 rtt=48.9 ms median=68.4 ms session=2
+Dec  6 19:50:50.783549 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=280 rtt=43.6 ms median=68.4 ms session=2
+Dec  6 19:50:55.792737 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=281 rtt=41.4 ms median=68.4 ms session=2
+Dec  6 19:51:00.864172 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=282 rtt=85.4 ms median=68.4 ms session=2
+Dec  6 19:51:06.024337 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=283 rtt=91.0 ms median=68.4 ms session=2
+Dec  6 19:51:11.334704 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=284 rtt=94.7 ms median=68.7 ms session=2
+Dec  6 19:53:17.314479 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 app front state=READY
+Dec  6 19:53:17.314496 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 L2CAP app in front: offers accepted
+Dec  6 19:53:18.326506 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  6 19:53:18.326529 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.326555 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.326583 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326607 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326631 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326684 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326706 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326729 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326751 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326776 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326799 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326825 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326850 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326873 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.326895 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.326919 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.326941 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.326965 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  6 19:53:18.326991 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.327016 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.327040 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.327074 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.327099 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.327124 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.327148 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.327172 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.327197 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.327219 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 rows=27
+Dec  6 19:53:18.330439 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=active
+Dec  6 19:53:18.330465 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.330486 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.330509 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330595 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330642 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330698 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330721 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330741 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330776 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330801 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330825 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330851 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330878 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330910 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.330940 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.330966 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.330987 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.331009 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  6 19:53:18.331029 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.331078 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.331101 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.331147 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.331173 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.331197 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.331233 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.331259 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 19:53:18.331282 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  6 19:53:18.331313 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: DIAG1 rows=27
+Dec  6 19:53:22.615662 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=287 rtt=86.1 ms median=68.8 ms session=2
+Dec  6 19:53:27.744903 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=288 rtt=88.5 ms median=68.8 ms session=2
+Dec  6 19:53:32.875781 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=289 rtt=84.5 ms median=68.8 ms session=2
+Dec  6 19:53:37.782369 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=d78ffb58 kind=callDial phase=sending rev=0 dup=false issue=-
+Dec  6 19:53:37.945416 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=d78ffb58 kind=callDial phase=submitted rev=192 dup=false issue=-
+Dec  6 19:53:37.956723 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=290 rtt=128.5 ms median=69.0 ms session=2
+Dec  6 19:53:38.155327 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=be6e2f5b status=connecting rev=1 actions=1
+Dec  6 19:53:38.159320 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=true
+Dec  6 19:53:38.188018 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 19:53:38.189301 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=d78ffb58 kind=callDial phase=completed rev=320 dup=false issue=-
+Dec  6 19:53:38.605330 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=be6e2f5b status=dialing rev=2 actions=1
+Dec  6 19:53:43.076266 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=291 rtt=58.9 ms median=68.8 ms session=2
+Dec  6 19:53:48.206175 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=292 rtt=52.8 ms median=68.8 ms session=2
+Dec  6 19:53:53.305889 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=293 rtt=60.1 ms median=68.8 ms session=2
+Dec  6 19:53:58.616418 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=294 rtt=92.5 ms median=68.8 ms session=2
+Dec  6 19:54:02.789996 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 19:54:03.836489 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=295 rtt=53.2 ms median=68.8 ms session=2
+Dec  6 19:54:07.711484 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 19:54:08.906755 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=296 rtt=51.6 ms median=68.8 ms session=2
+Dec  6 19:54:14.049108 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=297 rtt=59.4 ms median=68.7 ms session=2
+Dec  6 19:54:18.956521 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=298 rtt=44.8 ms median=68.7 ms session=2
+Dec  6 19:54:23.996833 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=299 rtt=40.6 ms median=68.4 ms session=2
+Dec  6 19:54:25.856410 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 19:54:29.036983 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=300 rtt=68.3 ms median=68.4 ms session=2
+Dec  6 19:54:29.438593 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=3ccf3cdb kind=callEnd phase=sending rev=0 dup=false issue=-
+Dec  6 19:54:29.516235 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=3ccf3cdb kind=callEnd phase=submitted rev=192 dup=false issue=-
+Dec  6 19:54:29.545924 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=be6e2f5b status=ending rev=3 actions=0
+Dec  6 19:54:29.908688 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=be6e2f5b status=ended rev=4 actions=0
+Dec  6 19:54:29.910599 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT ended reason=remoteEnded
+Dec  6 19:54:29.911164 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=false
+Dec  6 19:54:29.929827 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=3ccf3cdb kind=callEnd phase=completed rev=320 dup=false issue=-
+Dec  6 19:54:30.866447 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 19:54:34.200286 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=301 rtt=73.4 ms median=68.4 ms session=2
+Dec  6 19:54:39.207085 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=302 rtt=49.3 ms median=68.4 ms session=2
+Dec  6 19:54:44.217056 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=303 rtt=52.5 ms median=68.4 ms session=2
+Dec  6 19:54:49.406978 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=304 rtt=70.0 ms median=68.4 ms session=2
+Dec  6 19:54:50.697510 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 19:54:51.806692 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 19:54:54.567148 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=305 rtt=46.1 ms median=68.4 ms session=2
+Dec  6 19:54:55.531641 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=106a1063 kind=callDial phase=sending rev=0 dup=false issue=-
+Dec  6 19:54:55.676503 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=106a1063 kind=callDial phase=submitted rev=192 dup=false issue=-
+Dec  6 19:54:55.796772 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=158dd1f0 status=connecting rev=1 actions=1
+Dec  6 19:54:55.797691 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=true
+Dec  6 19:54:55.826829 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 19:54:55.827967 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=106a1063 kind=callDial phase=completed rev=320 dup=false issue=-
+Dec  6 19:54:55.976669 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=158dd1f0 status=dialing rev=2 actions=1
+Dec  6 19:54:59.577434 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=306 rtt=54.4 ms median=68.4 ms session=2
+Dec  6 19:55:04.526771 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=158dd1f0 status=active rev=3 actions=2
+Dec  6 19:55:04.589577 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=158dd1f0 status=active rev=4 actions=3
+Dec  6 19:55:04.622176 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=307 rtt=58.5 ms median=68.3 ms session=2
+Dec  6 19:55:09.687083 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=308 rtt=49.4 ms median=68.3 ms session=2
+Dec  6 19:55:14.756931 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=309 rtt=56.5 ms median=67.5 ms session=2
+Dec  6 19:55:15.010446 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 19:55:16.982829 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 19:55:20.141516 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=310 rtt=47.0 ms median=67.5 ms session=2
+Dec  6 19:55:20.385250 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=bffc882e kind=callEnd phase=sending rev=0 dup=false issue=-
+Dec  6 19:55:20.488602 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=bffc882e kind=callEnd phase=submitted rev=192 dup=false issue=-
+Dec  6 19:55:20.600362 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=158dd1f0 status=ending rev=5 actions=0
+Dec  6 19:55:21.117027 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=158dd1f0 status=ended rev=6 actions=0
+Dec  6 19:55:21.117520 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT ended reason=remoteEnded
+Dec  6 19:55:21.117569 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=false
+Dec  6 19:55:21.146101 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=bffc882e kind=callEnd phase=completed rev=320 dup=false issue=-
+Dec  6 19:55:24.897703 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=311 rtt=59.7 ms median=67.1 ms session=2
+Dec  6 19:55:30.207707 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=312 rtt=55.2 ms median=67.1 ms session=2
+Dec  6 19:55:35.398030 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=313 rtt=57.0 ms median=67.0 ms session=2
+Dec  6 19:55:40.648176 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=314 rtt=37.9 ms median=67.0 ms session=2
+Dec  6 19:55:45.928102 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=315 rtt=73.0 ms median=67.0 ms session=2
+Dec  6 19:55:51.028114 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=316 rtt=71.5 ms median=67.1 ms session=2
+Dec  6 19:55:56.157717 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=317 rtt=47.2 ms median=67.0 ms session=2
+Dec  6 19:56:01.438421 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=318 rtt=52.1 ms median=67.0 ms session=2
+Dec  6 19:56:06.598383 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=319 rtt=76.2 ms median=67.0 ms session=2
+Dec  6 19:56:11.818597 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=320 rtt=86.4 ms median=67.1 ms session=2
+Dec  6 19:56:17.128166 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=321 rtt=62.0 ms median=67.0 ms session=2
+Dec  6 19:56:22.407669 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=322 rtt=71.4 ms median=67.1 ms session=2
+Dec  6 19:56:27.598945 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=323 rtt=76.9 ms median=67.1 ms session=2
+Dec  6 19:56:32.608867 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=324 rtt=74.9 ms median=67.5 ms session=2
+Dec  6 19:56:37.888577 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=325 rtt=67.2 ms median=67.2 ms session=2
+Dec  6 19:56:43.108046 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=326 rtt=93.3 ms median=67.5 ms session=2
+Dec  6 19:56:48.238334 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=327 rtt=91.2 ms median=67.5 ms session=2
+Dec  6 19:56:53.309372 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=328 rtt=89.4 ms median=68.3 ms session=2
+Dec  6 19:56:58.588912 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=329 rtt=67.4 ms median=67.5 ms session=2
+Dec  6 19:57:03.898910 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=330 rtt=73.9 ms median=68.3 ms session=2
+Dec  6 19:57:09.179392 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=331 rtt=69.8 ms median=68.3 ms session=2
+Dec  6 19:57:14.309168 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=332 rtt=74.7 ms median=68.4 ms session=2
+Dec  6 19:57:19.589032 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=333 rtt=71.2 ms median=68.4 ms session=2
+Dec  6 19:57:24.599597 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=334 rtt=78.5 ms median=68.4 ms session=2
+Dec  6 19:57:29.668509 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=335 rtt=91.3 ms median=68.4 ms session=2
+Dec  6 19:57:34.680028 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=336 rtt=75.5 ms median=68.7 ms session=2
+Dec  6 19:57:40.020068 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=337 rtt=86.9 ms median=68.7 ms session=2
+Dec  6 19:57:45.209879 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=338 rtt=68.1 ms median=68.7 ms session=2
+Dec  6 19:57:50.370280 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=339 rtt=77.2 ms median=68.7 ms session=2
+Dec  6 19:57:55.589817 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=340 rtt=69.0 ms median=68.8 ms session=2
+Dec  6 19:58:00.782202 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=341 rtt=46.7 ms median=68.7 ms session=2
+Dec  6 19:58:05.879844 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=342 rtt=78.1 ms median=68.8 ms session=2
+Dec  6 19:58:11.222048 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=343 rtt=99.4 ms median=68.8 ms session=2
+Dec  6 19:58:16.291590 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=344 rtt=87.5 ms median=68.8 ms session=2
+Dec  6 19:58:21.600814 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=345 rtt=80.3 ms median=68.8 ms session=2
+Dec  6 19:58:26.610669 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=346 rtt=78.1 ms median=69.0 ms session=2
+Dec  6 19:58:31.711126 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=347 rtt=70.0 ms median=69.0 ms session=2
+Dec  6 19:58:36.721071 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=348 rtt=75.6 ms median=69.0 ms session=2
+Dec  6 19:58:41.760740 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=349 rtt=90.4 ms median=69.0 ms session=2
+Dec  6 19:58:46.771816 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=350 rtt=96.5 ms median=69.3 ms session=2
+Dec  6 19:58:51.751276 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=351 rtt=70.8 ms median=69.3 ms session=2
+Dec  6 19:58:56.790977 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=352 rtt=86.5 ms median=69.8 ms session=2
+Dec  6 19:59:01.801694 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=353 rtt=87.7 ms median=69.8 ms session=2
+Dec  6 19:59:06.841464 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=354 rtt=81.6 ms median=69.9 ms session=2
+Dec  6 19:59:12.001399 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=355 rtt=81.3 ms median=69.9 ms session=2
+Dec  6 19:59:17.011136 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=356 rtt=57.9 ms median=69.9 ms session=2
+Dec  6 19:59:22.142860 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=357 rtt=67.7 ms median=69.8 ms session=2
+Dec  6 19:59:27.301451 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=358 rtt=77.5 ms median=69.9 ms session=2
+Dec  6 19:59:32.312109 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=359 rtt=77.8 ms median=69.9 ms session=2
+Dec  6 19:59:37.352074 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=360 rtt=73.2 ms median=70.0 ms session=2
+Dec  6 19:59:42.601861 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=361 rtt=82.5 ms median=70.0 ms session=2
+Dec  6 19:59:47.701509 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=362 rtt=64.1 ms median=70.0 ms session=2
+Dec  6 19:59:52.832391 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=363 rtt=82.0 ms median=70.0 ms session=2
+Dec  6 19:59:58.052826 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=364 rtt=43.2 ms median=70.0 ms session=2
+Dec  6 20:00:03.211324 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=365 rtt=64.1 ms median=69.9 ms session=2
+Dec  6 20:00:08.402606 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=366 rtt=42.1 ms median=69.9 ms session=2
+Dec  6 20:00:13.562504 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=367 rtt=43.5 ms median=69.8 ms session=2
+Dec  6 20:00:18.902790 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=368 rtt=58.1 ms median=69.8 ms session=2
+Dec  6 20:00:23.941999 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=369 rtt=62.9 ms median=69.3 ms session=2
+Dec  6 20:00:28.922805 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=370 rtt=42.5 ms median=69.3 ms session=2
+Dec  6 20:00:34.265335 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=371 rtt=61.9 ms median=69.0 ms session=2
+Dec  6 20:00:39.572696 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=372 rtt=53.5 ms median=69.0 ms session=2
+Dec  6 20:00:44.583340 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=373 rtt=52.5 ms median=69.0 ms session=2
+Dec  6 20:00:49.713427 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=374 rtt=46.3 ms median=69.0 ms session=2
+Dec  6 20:00:54.783524 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=375 rtt=41.0 ms median=68.8 ms session=2
+Dec  6 20:01:00.063633 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=376 rtt=79.1 ms median=69.0 ms session=2
+Dec  6 20:01:05.222720 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=377 rtt=76.4 ms median=69.0 ms session=2
+Dec  6 20:01:10.293397 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=378 rtt=79.4 ms median=69.0 ms session=2
+Dec  6 20:01:15.633081 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=379 rtt=115.5 ms median=69.0 ms session=2
+Dec  6 20:01:20.704121 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=380 rtt=93.5 ms median=69.3 ms session=2
+Dec  6 20:01:25.865851 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=381 rtt=85.7 ms median=69.3 ms session=2
+Dec  6 20:01:31.054018 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=382 rtt=66.3 ms median=69.3 ms session=2
+Dec  6 20:01:34.266362 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=5dfae5db kind=callDial phase=sending rev=0 dup=false issue=-
+Dec  6 20:01:34.412514 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=5dfae5db kind=callDial phase=submitted rev=192 dup=false issue=-
+Dec  6 20:01:34.562492 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=4a588a93 status=connecting rev=1 actions=1
+Dec  6 20:01:34.563285 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=true
+Dec  6 20:01:34.590631 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:01:34.591867 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=5dfae5db kind=callDial phase=completed rev=320 dup=false issue=-
+Dec  6 20:01:34.802691 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=4a588a93 status=dialing rev=2 actions=1
+Dec  6 20:01:36.364072 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=383 rtt=53.6 ms median=69.0 ms session=2
+Dec  6 20:01:38.852750 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=4a588a93 status=active rev=3 actions=2
+Dec  6 20:01:38.882417 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=4a588a93 status=active rev=4 actions=3
+Dec  6 20:01:41.583995 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=384 rtt=66.2 ms median=69.0 ms session=2
+Dec  6 20:01:42.547329 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 20:01:43.532669 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 20:01:46.833660 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=385 rtt=50.1 ms median=69.0 ms session=2
+Dec  6 20:01:51.904266 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=386 rtt=48.4 ms median=69.0 ms session=2
+Dec  6 20:01:56.225130 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=fa794733 kind=callEnd phase=sending rev=0 dup=false issue=-
+Dec  6 20:01:56.312568 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=fa794733 kind=callEnd phase=submitted rev=192 dup=false issue=-
+Dec  6 20:01:56.343064 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=4a588a93 status=ending rev=5 actions=0
+Dec  6 20:01:56.943118 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=4a588a93 status=ended rev=6 actions=0
+Dec  6 20:01:56.943652 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT ended reason=remoteEnded
+Dec  6 20:01:56.944008 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=false
+Dec  6 20:01:56.974999 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=fa794733 kind=callEnd phase=completed rev=320 dup=false issue=-
+Dec  6 20:01:57.063088 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=387 rtt=95.0 ms median=69.0 ms session=2
+Dec  6 20:02:02.284441 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=388 rtt=43.3 ms median=69.0 ms session=2
+Dec  6 20:02:07.444696 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=389 rtt=53.5 ms median=68.8 ms session=2
+Dec  6 20:02:12.574971 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=390 rtt=57.1 ms median=68.8 ms session=2
+Dec  6 20:02:17.615265 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=391 rtt=54.5 ms median=68.8 ms session=2
+Dec  6 20:02:21.983986 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=ef19858b kind=callDial phase=sending rev=0 dup=false issue=-
+Dec  6 20:02:22.084515 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=ef19858b kind=callDial phase=submitted rev=192 dup=false issue=-
+Dec  6 20:02:22.234471 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=e6ce1765 status=connecting rev=1 actions=1
+Dec  6 20:02:22.235370 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=true
+Dec  6 20:02:22.262792 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=ef19858b kind=callDial phase=completed rev=320 dup=false issue=-
+Dec  6 20:02:22.263097 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:02:22.444789 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=e6ce1765 status=dialing rev=2 actions=1
+Dec  6 20:02:22.775055 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=392 rtt=59.6 ms median=68.8 ms session=2
+Dec  6 20:02:25.803822 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=e6ce1765 status=active rev=3 actions=2
+Dec  6 20:02:25.833833 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=e6ce1765 status=active rev=4 actions=3
+Dec  6 20:02:28.056105 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=393 rtt=44.3 ms median=68.7 ms session=2
+Dec  6 20:02:31.805014 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=e6ce1765 status=ended rev=5 actions=0
+Dec  6 20:02:31.805752 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT ended reason=remoteEnded
+Dec  6 20:02:31.805924 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=false
+Dec  6 20:02:33.398101 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=394 rtt=63.3 ms median=68.7 ms session=2
+Dec  6 20:02:38.585966 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=395 rtt=67.4 ms median=68.4 ms session=2
+Dec  6 20:02:43.836150 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=396 rtt=64.2 ms median=68.4 ms session=2
+Dec  6 20:02:48.846137 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=397 rtt=48.9 ms median=68.4 ms session=2
+Dec  6 20:02:54.186846 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=398 rtt=55.9 ms median=68.4 ms session=2
+Dec  6 20:02:59.527090 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=399 rtt=84.9 ms median=68.4 ms session=2
+Dec  6 20:03:04.569038 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=400 rtt=50.4 ms median=68.4 ms session=2
+Dec  6 20:03:09.847170 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=401 rtt=84.3 ms median=68.4 ms session=2
+Dec  6 20:03:15.126859 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=402 rtt=73.7 ms median=68.4 ms session=2
+Dec  6 20:03:20.229541 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=403 rtt=66.4 ms median=68.4 ms session=2
+Dec  6 20:03:25.329405 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=404 rtt=57.8 ms median=68.4 ms session=2
+Dec  6 20:03:30.577480 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=405 rtt=59.3 ms median=68.3 ms session=2
+Dec  6 20:03:35.827152 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=406 rtt=56.3 ms median=68.3 ms session=2
+Dec  6 20:03:41.047377 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=407 rtt=69.3 ms median=68.3 ms session=2
+Dec  6 20:03:46.057814 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=408 rtt=49.9 ms median=68.3 ms session=2
+Dec  6 20:03:51.368001 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=409 rtt=93.9 ms median=68.3 ms session=2
+Dec  6 20:03:56.588021 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=410 rtt=70.2 ms median=68.4 ms session=2
+Dec  6 20:04:01.658219 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=411 rtt=78.1 ms median=68.4 ms session=2
+Dec  6 20:04:06.818229 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=412 rtt=88.4 ms median=68.4 ms session=2
+Dec  6 20:04:12.098206 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=413 rtt=72.6 ms median=68.4 ms session=2
+Dec  6 20:04:17.438103 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=414 rtt=85.8 ms median=68.7 ms session=2
+Dec  6 20:04:22.600990 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=415 rtt=75.7 ms median=68.7 ms session=2
+Dec  6 20:04:27.758642 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=416 rtt=93.9 ms median=68.8 ms session=2
+Dec  6 20:04:32.887882 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=417 rtt=86.5 ms median=68.8 ms session=2
+Dec  6 20:04:38.138384 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=418 rtt=79.7 ms median=68.8 ms session=2
+Dec  6 20:04:43.298930 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=419 rtt=79.8 ms median=68.8 ms session=2
+Dec  6 20:04:48.608359 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=420 rtt=91.0 ms median=69.0 ms session=2
+Dec  6 20:04:53.738143 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=421 rtt=85.4 ms median=69.0 ms session=2
+Dec  6 20:04:58.838724 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=422 rtt=97.3 ms median=69.0 ms session=2
+Dec  6 20:05:04.148423 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=423 rtt=89.8 ms median=69.0 ms session=2
+Dec  6 20:05:09.400590 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=424 rtt=88.6 ms median=69.3 ms session=2
+Dec  6 20:05:14.589428 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=425 rtt=72.5 ms median=69.3 ms session=2
+Dec  6 20:05:19.749459 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=426 rtt=71.7 ms median=69.3 ms session=2
+Dec  6 20:05:25.059485 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=427 rtt=79.5 ms median=69.3 ms session=2
+Dec  6 20:05:30.158906 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=428 rtt=73.5 ms median=69.8 ms session=2
+Dec  6 20:05:35.378968 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=429 rtt=81.8 ms median=69.8 ms session=2
+Dec  6 20:05:40.599884 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=430 rtt=86.4 ms median=69.9 ms session=2
+Dec  6 20:05:45.611337 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=431 rtt=93.2 ms median=69.9 ms session=2
+Dec  6 20:05:50.679564 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=432 rtt=68.6 ms median=69.9 ms session=2
+Dec  6 20:05:55.779971 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=433 rtt=38.8 ms median=69.8 ms session=2
+Dec  6 20:05:57.008596 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 20:06:01.150077 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=434 rtt=75.6 ms median=69.9 ms session=2
+Dec  6 20:06:05.948829 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 20:06:06.160074 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=435 rtt=62.2 ms median=69.8 ms session=2
+Dec  6 20:06:11.229653 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=436 rtt=59.7 ms median=69.8 ms session=2
+Dec  6 20:06:16.360320 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=437 rtt=74.5 ms median=69.8 ms session=2
+Dec  6 20:06:21.580464 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=438 rtt=64.4 ms median=69.8 ms session=2
+Dec  6 20:06:26.590352 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=439 rtt=62.2 ms median=69.3 ms session=2
+Dec  6 20:06:31.630783 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=440 rtt=48.1 ms median=69.3 ms session=2
+Dec  6 20:06:36.880563 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=441 rtt=47.0 ms median=69.3 ms session=2
+Dec  6 20:06:40.268972 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=abb9e79b status=ringingIn rev=1 actions=3
+Dec  6 20:06:40.271199 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=true
+Dec  6 20:06:40.305724 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT incoming reported ok=false
+Dec  6 20:06:42.100731 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=442 rtt=43.0 ms median=69.3 ms session=2
+Dec  6 20:06:45.068201 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:06:47.320650 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=443 rtt=88.9 ms median=69.3 ms session=2
+Dec  6 20:06:48.068452 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:06:50.252649 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:06:51.218474 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:06:52.391127 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=444 rtt=48.1 ms median=69.3 ms session=2
+Dec  6 20:06:57.083914 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=c03b6fec kind=callAnswer phase=sending rev=0 dup=false issue=-
+Dec  6 20:06:57.158521 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=c03b6fec kind=callAnswer phase=submitted rev=192 dup=false issue=-
+Dec  6 20:06:57.430375 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=445 rtt=64.7 ms median=69.0 ms session=2
+Dec  6 20:06:57.818491 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=abb9e79b status=active rev=2 actions=3
+Dec  6 20:06:57.829318 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=c03b6fec kind=callAnswer phase=completed rev=320 dup=false issue=-
+Dec  6 20:06:57.830271 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:02.440508 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=446 rtt=53.6 ms median=69.0 ms session=2
+Dec  6 20:07:07.570810 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=447 rtt=55.3 ms median=69.0 ms session=2
+Dec  6 20:07:12.581778 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=448 rtt=39.0 ms median=69.0 ms session=2
+Dec  6 20:07:17.711492 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=449 rtt=49.2 ms median=68.8 ms session=2
+Dec  6 20:07:23.020809 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=450 rtt=48.1 ms median=68.8 ms session=2
+Dec  6 20:07:28.060858 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=451 rtt=52.3 ms median=68.8 ms session=2
+Dec  6 20:07:33.346020 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=452 rtt=50.5 ms median=68.8 ms session=2
+Dec  6 20:07:38.500853 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=453 rtt=92.3 ms median=68.8 ms session=2
+Dec  6 20:07:43.318395 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:43.604506 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=454 rtt=90.2 ms median=68.8 ms session=2
+Dec  6 20:07:46.425272 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:47.301847 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:47.797435 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:48.284149 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:48.589809 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=455 rtt=69.1 ms median=68.8 ms session=2
+Dec  6 20:07:48.600559 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:49.066222 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:49.825551 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:50.211140 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:50.560030 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:50.877203 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:51.142634 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:52.435478 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:53.118054 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:53.514343 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:07:53.861085 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=456 rtt=90.5 ms median=69.0 ms session=2
+Dec  6 20:07:58.961905 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=457 rtt=91.0 ms median=69.0 ms session=2
+Dec  6 20:08:04.061176 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=458 rtt=74.9 ms median=69.0 ms session=2
+Dec  6 20:08:09.072188 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=459 rtt=72.4 ms median=69.0 ms session=2
+Dec  6 20:08:14.351822 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=460 rtt=74.0 ms median=69.1 ms session=2
+Dec  6 20:08:19.572202 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=461 rtt=57.7 ms median=69.0 ms session=2
+Dec  6 20:08:24.672241 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=462 rtt=41.7 ms median=69.0 ms session=2
+Dec  6 20:08:28.393310 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 20:08:29.802307 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=463 rtt=67.3 ms median=69.0 ms session=2
+Dec  6 20:08:30.340770 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD status sims=1 features=[1, 2, 3, 5, 6, 7, 8, 9] roles=1
+Dec  6 20:08:35.082597 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=464 rtt=64.0 ms median=69.0 ms session=2
+Dec  6 20:08:40.182646 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=465 rtt=66.8 ms median=68.8 ms session=2
+Dec  6 20:08:45.372164 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=466 rtt=55.7 ms median=68.8 ms session=2
+Dec  6 20:08:50.652332 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=467 rtt=41.1 ms median=68.8 ms session=2
+Dec  6 20:08:55.691689 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=468 rtt=53.0 ms median=68.8 ms session=2
+Dec  6 20:09:00.762324 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=469 rtt=52.8 ms median=68.7 ms session=2
+Dec  6 20:09:05.862198 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=470 rtt=63.5 ms median=68.7 ms session=2
+Dec  6 20:09:11.143060 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=471 rtt=40.9 ms median=68.6 ms session=2
+Dec  6 20:09:16.305554 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=472 rtt=57.1 ms median=68.6 ms session=2
+Dec  6 20:09:18.424039 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=a4f20870 kind=callEnd phase=sending rev=0 dup=false issue=-
+Dec  6 20:09:18.489874 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=a4f20870 kind=callEnd phase=submitted rev=192 dup=false issue=-
+Dec  6 20:09:18.522477 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=abb9e79b status=ending rev=3 actions=0
+Dec  6 20:09:19.091421 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=abb9e79b status=ended rev=4 actions=0
+Dec  6 20:09:19.092049 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT ended reason=remoteEnded
+Dec  6 20:09:19.092187 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=false
+Dec  6 20:09:19.120335 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=a4f20870 kind=callEnd phase=completed rev=320 dup=false issue=-
+Dec  6 20:09:21.552702 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=473 rtt=39.5 ms median=68.4 ms session=2
+Dec  6 20:09:26.562013 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=474 rtt=38.1 ms median=68.4 ms session=2
+Dec  6 20:09:31.662598 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=475 rtt=55.6 ms median=68.4 ms session=2
+Dec  6 20:09:36.703533 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=476 rtt=70.3 ms median=68.4 ms session=2
+Dec  6 20:09:41.862606 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=477 rtt=73.0 ms median=68.4 ms session=2
+Dec  6 20:09:47.173028 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=478 rtt=94.3 ms median=68.6 ms session=2
+Dec  6 20:09:52.213720 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=479 rtt=49.1 ms median=68.4 ms session=2
+Dec  6 20:09:57.373094 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=480 rtt=47.6 ms median=68.4 ms session=2
+Dec  6 20:10:02.563780 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=481 rtt=50.6 ms median=68.4 ms session=2
+Dec  6 20:10:07.665305 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=482 rtt=62.6 ms median=68.4 ms session=2
+Dec  6 20:10:12.643684 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=483 rtt=38.8 ms median=68.3 ms session=2
+Dec  6 20:10:17.953474 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=484 rtt=74.0 ms median=68.4 ms session=2
+Dec  6 20:10:23.114135 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=485 rtt=56.1 ms median=68.3 ms session=2
+Dec  6 20:10:28.185165 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=486 rtt=56.0 ms median=68.3 ms session=2
+Dec  6 20:10:33.224138 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=487 rtt=44.2 ms median=68.1 ms session=2
+Dec  6 20:10:38.594588 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=488 rtt=81.8 ms median=68.3 ms session=2
+Dec  6 20:10:43.843868 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=489 rtt=40.3 ms median=68.1 ms session=2
+Dec  6 20:10:49.064783 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=490 rtt=76.8 ms median=68.3 ms session=2
+Dec  6 20:10:54.134895 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=491 rtt=46.6 ms median=68.1 ms session=2
+Dec  6 20:10:59.324998 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=492 rtt=83.4 ms median=68.3 ms session=2
+Dec  6 20:11:04.455066 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=493 rtt=62.2 ms median=68.1 ms session=2
+Dec  6 20:11:09.555079 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=494 rtt=42.6 ms median=68.1 ms session=2
+Dec  6 20:11:14.565272 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=495 rtt=39.6 ms median=67.7 ms session=2
+Dec  6 20:11:19.815242 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=496 rtt=44.6 ms median=67.7 ms session=2
+Dec  6 20:11:25.095508 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=497 rtt=95.7 ms median=67.7 ms session=2
+Dec  6 20:11:30.164818 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=498 rtt=50.8 ms median=67.7 ms session=2
+Dec  6 20:11:35.264956 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=499 rtt=52.1 ms median=67.5 ms session=2
+Dec  6 20:11:40.425645 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=500 rtt=75.3 ms median=67.7 ms session=2
+Dec  6 20:11:45.615938 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=501 rtt=103.8 ms median=67.7 ms session=2
+Dec  6 20:11:50.686041 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=502 rtt=74.4 ms median=68.1 ms session=2
+Dec  6 20:11:55.754504 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=503 rtt=69.0 ms median=68.1 ms session=2
+Dec  6 20:12:00.795988 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=504 rtt=91.0 ms median=68.3 ms session=2
+Dec  6 20:12:05.925981 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=505 rtt=55.2 ms median=68.1 ms session=2
+Dec  6 20:12:11.055316 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=506 rtt=94.5 ms median=68.3 ms session=2
+Dec  6 20:12:16.125186 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=507 rtt=72.0 ms median=68.3 ms session=2
+Dec  6 20:12:21.133924 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=508 rtt=76.9 ms median=68.4 ms session=2
+Dec  6 20:12:26.356116 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=509 rtt=91.4 ms median=68.4 ms session=2
+Dec  6 20:12:31.606376 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=510 rtt=94.9 ms median=68.4 ms session=2
+Dec  6 20:12:36.916499 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=511 rtt=78.4 ms median=68.4 ms session=2
+Dec  6 20:12:42.193732 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=512 rtt=66.1 ms median=68.4 ms session=2
+Dec  6 20:12:42.464367 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=99c9f616 status=ringingIn rev=1 actions=3
+Dec  6 20:12:42.465073 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=true
+Dec  6 20:12:42.498044 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT incoming reported ok=false
+Dec  6 20:12:46.351650 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=f9a9050f kind=callAnswer phase=sending rev=0 dup=false issue=-
+Dec  6 20:12:46.424358 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=f9a9050f kind=callAnswer phase=submitted rev=192 dup=false issue=-
+Dec  6 20:12:47.024293 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=99c9f616 status=active rev=2 actions=3
+Dec  6 20:12:47.037315 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=f9a9050f kind=callAnswer phase=completed rev=320 dup=false issue=-
+Dec  6 20:12:47.037409 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:12:47.325618 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=513 rtt=58.5 ms median=68.4 ms session=2
+Dec  6 20:12:52.455350 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=514 rtt=60.4 ms median=68.4 ms session=2
+Dec  6 20:12:57.555270 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=515 rtt=45.7 ms median=68.3 ms session=2
+Dec  6 20:13:00.089222 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=3dd1d5b1 kind=callHold phase=sending rev=0 dup=false issue=-
+Dec  6 20:13:00.164274 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=3dd1d5b1 kind=callHold phase=submitted rev=192 dup=false issue=-
+Dec  6 20:13:00.854328 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=99c9f616 status=held rev=3 actions=2
+Dec  6 20:13:00.866346 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:13:00.883365 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=3dd1d5b1 kind=callHold phase=completed rev=320 dup=false issue=-
+Dec  6 20:13:02.565701 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=516 rtt=43.5 ms median=68.3 ms session=2
+Dec  6 20:13:06.279059 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=daabd02d kind=callUnhold phase=sending rev=0 dup=false issue=-
+Dec  6 20:13:06.343978 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=daabd02d kind=callUnhold phase=submitted rev=192 dup=false issue=-
+Dec  6 20:13:06.918680 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=99c9f616 status=active rev=4 actions=3
+Dec  6 20:13:06.926364 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT transaction refused lost_provider=false
+Dec  6 20:13:06.943454 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=daabd02d kind=callUnhold phase=completed rev=320 dup=false issue=-
+Dec  6 20:13:07.695806 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=517 rtt=63.7 ms median=68.1 ms session=2
+Dec  6 20:13:12.475381 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=0e36bb5c kind=callDtmf phase=sending rev=0 dup=false issue=-
+Dec  6 20:13:12.553967 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=0e36bb5c kind=callDtmf phase=completed rev=320 dup=false issue=-
+Dec  6 20:13:12.917446 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=518 rtt=66.5 ms median=68.1 ms session=2
+Dec  6 20:13:18.105476 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=519 rtt=62.3 ms median=67.7 ms session=2
+Dec  6 20:13:18.174179 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=f8d5ddf6 kind=callDtmf phase=sending rev=0 dup=false issue=-
+Dec  6 20:13:18.285003 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=f8d5ddf6 kind=callDtmf phase=completed rev=320 dup=false issue=-
+Dec  6 20:13:20.865785 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=539335e5 kind=callDtmf phase=sending rev=0 dup=false issue=-
+Dec  6 20:13:20.956251 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=539335e5 kind=callDtmf phase=completed rev=320 dup=false issue=-
+Dec  6 20:13:23.116007 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=520 rtt=50.3 ms median=67.7 ms session=2
+Dec  6 20:13:25.046785 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=9235c26b kind=callEnd phase=sending rev=0 dup=false issue=-
+Dec  6 20:13:25.125085 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=9235c26b kind=callEnd phase=submitted rev=192 dup=false issue=-
+Dec  6 20:13:25.154193 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=99c9f616 status=ending rev=5 actions=0
+Dec  6 20:13:25.754888 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=99c9f616 status=ended rev=6 actions=0
+Dec  6 20:13:25.755516 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT ended reason=remoteEnded
+Dec  6 20:13:25.755674 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=false
+Dec  6 20:13:25.784091 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=9235c26b kind=callEnd phase=completed rev=320 dup=false issue=-
+Dec  6 20:13:28.218847 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=521 rtt=41.7 ms median=67.5 ms session=2
+Dec  6 20:13:33.586215 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=522 rtt=76.7 ms median=67.7 ms session=2
+Dec  6 20:13:38.566182 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=523 rtt=44.5 ms median=67.5 ms session=2
+Dec  6 20:13:43.906415 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=524 rtt=52.7 ms median=67.5 ms session=2
+Dec  6 20:13:49.006284 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=525 rtt=49.9 ms median=67.4 ms session=2
+Dec  6 20:13:54.166599 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=526 rtt=40.5 ms median=67.4 ms session=2
+Dec  6 20:13:59.325553 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=527 rtt=97.5 ms median=67.4 ms session=2
+Dec  6 20:14:04.455810 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=528 rtt=53.0 ms median=67.4 ms session=2
+Dec  6 20:14:09.587403 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=529 rtt=77.6 ms median=67.4 ms session=2
+Dec  6 20:14:14.566520 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=530 rtt=45.2 ms median=67.4 ms session=2
+Dec  6 20:14:19.756647 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=531 rtt=55.1 ms median=67.4 ms session=2
+Dec  6 20:14:24.977028 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=532 rtt=56.0 ms median=67.4 ms session=2
+Dec  6 20:14:30.318524 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=533 rtt=65.6 ms median=67.3 ms session=2
+Dec  6 20:14:35.447263 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=534 rtt=58.9 ms median=67.3 ms session=2
+Dec  6 20:14:40.697338 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=535 rtt=86.6 ms median=67.3 ms session=2
+Dec  6 20:14:45.677544 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=536 rtt=61.9 ms median=67.3 ms session=2
+Dec  6 20:14:50.686846 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=537 rtt=62.7 ms median=67.2 ms session=2
+Dec  6 20:14:55.847441 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=538 rtt=47.0 ms median=67.2 ms session=2
+Dec  6 20:15:01.187728 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=539 rtt=97.7 ms median=67.2 ms session=2
+Dec  6 20:15:06.497835 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=540 rtt=84.7 ms median=67.3 ms session=2
+Dec  6 20:15:11.597859 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=541 rtt=89.5 ms median=67.3 ms session=2
+Dec  6 20:15:16.757541 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=542 rtt=93.4 ms median=67.4 ms session=2
+Dec  6 20:15:21.797125 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=543 rtt=50.8 ms median=67.3 ms session=2
+Dec  6 20:15:27.167239 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=544 rtt=86.7 ms median=67.4 ms session=2
+Dec  6 20:15:32.388013 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=545 rtt=82.0 ms median=67.4 ms session=2
+Dec  6 20:15:37.578299 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=546 rtt=70.2 ms median=67.4 ms session=2
+Dec  6 20:15:42.738287 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=547 rtt=87.3 ms median=67.4 ms session=2
+Dec  6 20:15:47.838323 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=548 rtt=45.1 ms median=67.4 ms session=2
+Dec  6 20:15:48.107223 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=78839142 status=ringingIn rev=1 actions=3
+Dec  6 20:15:48.107934 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=true
+Dec  6 20:15:48.142243 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT incoming reported ok=false
+Dec  6 20:15:50.310565 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=1ca069ef kind=callReject phase=sending rev=0 dup=false issue=-
+Dec  6 20:15:50.386904 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=1ca069ef kind=callReject phase=submitted rev=192 dup=false issue=-
+Dec  6 20:15:50.746960 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=78839142 status=ended rev=2 actions=0
+Dec  6 20:15:50.747719 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT ended reason=unanswered
+Dec  6 20:15:50.748479 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=false
+Dec  6 20:15:50.772057 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD op=1ca069ef kind=callReject phase=completed rev=320 dup=false issue=-
+Dec  6 20:15:52.938521 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=549 rtt=38.1 ms median=67.4 ms session=2
+Dec  6 20:15:58.068361 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=550 rtt=67.2 ms median=67.4 ms session=2
+Dec  6 20:16:03.198521 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=551 rtt=63.9 ms median=67.3 ms session=2
+Dec  6 20:16:08.240660 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=552 rtt=43.9 ms median=67.3 ms session=2
+Dec  6 20:16:13.548931 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=553 rtt=41.2 ms median=67.2 ms session=2
+Dec  6 20:16:18.558716 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=554 rtt=49.9 ms median=67.2 ms session=2
+Dec  6 20:16:23.598817 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=555 rtt=54.5 ms median=67.2 ms session=2
+Dec  6 20:16:28.728903 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=556 rtt=79.9 ms median=67.2 ms session=2
+Dec  6 20:16:33.835099 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=557 rtt=40.3 ms median=67.2 ms session=2
+Dec  6 20:16:38.931796 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=558 rtt=42.6 ms median=67.2 ms session=2
+Dec  6 20:16:43.971868 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=559 rtt=64.4 ms median=67.1 ms session=2
+Dec  6 20:16:49.099616 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=560 rtt=94.8 ms median=67.2 ms session=2
+Dec  6 20:16:54.378337 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=561 rtt=92.0 ms median=67.2 ms session=2
+Dec  6 20:16:59.599058 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=562 rtt=92.6 ms median=67.2 ms session=2
+Dec  6 20:17:04.849415 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=563 rtt=72.9 ms median=67.2 ms session=2
+Dec  6 20:17:09.919560 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=564 rtt=97.9 ms median=67.3 ms session=2
+Dec  6 20:17:14.929280 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=565 rtt=76.2 ms median=67.3 ms session=2
+Dec  6 20:17:17.778212 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=46372106 status=ringingIn rev=1 actions=3
+Dec  6 20:17:17.778812 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=true
+Dec  6 20:17:17.814526 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT incoming reported ok=false
+Dec  6 20:17:19.969847 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=566 rtt=60.0 ms median=67.3 ms session=2
+Dec  6 20:17:25.099735 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=567 rtt=59.6 ms median=67.2 ms session=2
+Dec  6 20:17:30.349938 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=568 rtt=61.6 ms median=67.2 ms session=2
+Dec  6 20:17:33.051675 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD missed ref=46372106
+Dec  6 20:17:33.077554 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CMD call ref=46372106 status=ended rev=2 actions=0
+Dec  6 20:17:33.077941 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 CALLKIT ended reason=unanswered
+Dec  6 20:17:33.078239 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 MEDIA call up=false
+Dec  6 20:17:33.117972 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 NOTIFY posted kind=missed_call ok=true
+Dec  6 20:17:35.538435 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=569 rtt=37.9 ms median=67.2 ms session=2
+Dec  6 20:17:40.669766 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=570 rtt=58.9 ms median=67.2 ms session=2
+Dec  6 20:17:45.949711 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=571 rtt=56.2 ms median=67.1 ms session=2
+Dec  6 20:17:50.960207 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=572 rtt=38.1 ms median=67.1 ms session=2
+Dec  6 20:17:56.150227 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=573 rtt=47.0 ms median=67.0 ms session=2
+Dec  6 20:18:01.490456 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 PONG n=574 rtt=57.4 ms median=67.0 ms session=2
+Dec  6 20:18:05.769158 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 app background state=READY
+Dec  6 20:18:05.769179 SimCompanion(SimCompanion.debug.dylib)[441] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA

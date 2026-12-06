@@ -1,0 +1,146 @@
+{
+  "stamp": "20261206-194102",
+  "cases": {
+    "C0": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: device_status with >= 1 SIM": false,
+        "iPhone: status with >= 1 SIM": true
+      },
+      "sims": [],
+      "gateway_lines": 0,
+      "iphone_lines": 2
+    },
+    "S1": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: one SMS command, fresh, not a replay": false,
+        "gateway: submitted once (SC-TEL)": false,
+        "gateway: SENT_REPORTED sent to the iPhone": false,
+        "iPhone: sent_reported or delivery_reported": false,
+        "participant: exactly one message": true
+      },
+      "op": null,
+      "gateway_states": [],
+      "iphone_phases": [],
+      "delivery_report": "not reported (not a failure)",
+      "gateway_lines": 0,
+      "iphone_lines": 4
+    },
+    "X1": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: answered as a replay": false,
+        "gateway: nothing submitted (SC-TEL)": true,
+        "gateway: duplicate update sent": false,
+        "iPhone: the debug resend was sent": true,
+        "participant: still one message": true
+      },
+      "replays": 0,
+      "gateway_lines": 0,
+      "iphone_lines": 2
+    },
+    "X2": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: refused as stale": false,
+        "gateway: nothing submitted (SC-TEL)": true,
+        "gateway: REFUSED COMMAND_EXPIRED sent": false,
+        "iPhone: refused, command_expired": false,
+        "participant: nothing received": true
+      },
+      "op": "-",
+      "gateway_lines": 0,
+      "iphone_lines": 2
+    },
+    "S2": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: sms event sent": false,
+        "iPhone: sms_event received": true,
+        "owner: shown on the iPhone": true
+      },
+      "gateway_lines": 0,
+      "iphone_lines": 1
+    },
+    "C1": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: dial completed (call observed)": false,
+        "gateway: call ACTIVE observed": false,
+        "gateway: call ENDED observed": false,
+        "persons: connected and ended on both": true,
+        "gateway: END from the iPhone completed": false
+      },
+      "call_statuses": [],
+      "gateway_lines": 0,
+      "iphone_lines": 26
+    },
+    "C2": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: dial completed (call observed)": false,
+        "gateway: call ACTIVE observed": false,
+        "gateway: call ENDED observed": false,
+        "persons: connected and ended on both": true,
+        "no END command from the iPhone": true
+      },
+      "call_statuses": [],
+      "gateway_lines": 0,
+      "iphone_lines": 22
+    },
+    "C3": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: RINGING_IN observed": false,
+        "gateway: ANSWER completed": false,
+        "gateway: HOLD completed": false,
+        "gateway: UNHOLD completed": false,
+        "gateway: DTMF completed": false,
+        "gateway: END completed": false
+      },
+      "call_statuses": [],
+      "hold": [],
+      "unhold": [],
+      "tone_heard": "no",
+      "gateway_lines": 0,
+      "iphone_lines": 14
+    },
+    "C4": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: RINGING_IN observed": false,
+        "gateway: REJECT completed": false,
+        "gateway: call ENDED observed": false,
+        "participant: rejected": true
+      },
+      "call_statuses": [],
+      "gateway_lines": 0,
+      "iphone_lines": 29
+    },
+    "C5": {
+      "status": "FAIL",
+      "checks": {
+        "gateway: missed call sent": false,
+        "iPhone: missed call received": true
+      },
+      "call_statuses": [],
+      "gateway_lines": 0,
+      "iphone_lines": 3
+    },
+    "E1": {
+      "status": "HOST_ONLY",
+      "note": "never dialled on a phone; host tests only"
+    }
+  },
+  "privacy": {
+    "phone_like_lines": {
+      "sim-control-20261206-194102.log": 1,
+      "sim-cmd-android-20261206-194102.log": 0,
+      "lt1-ios-20261206-194102.log": 0
+    },
+    "consenting_line_checked": false,
+    "clean": false
+  },
+  "result": "FAIL"
+}
