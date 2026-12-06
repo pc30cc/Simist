@@ -941,11 +941,36 @@ phone.
   once, as after a gateway restart (TEST_RESULTS #86). Advertising resumes once the service is registered again and
   no central is connected. On the phones after a refused replayed record: the iPhone saw the change at once and was
   READY again 2.6 s after the refusal (TEST_RESULTS #140, P3). After a refused handshake: not yet measured.
+- **The bounded drain before the drop (ADR-0005 amendment 2026-12-06, item 5, PROPOSED; host-tested only).** When the
+  driver drops a connection while units the gateway already queued for the subscribed central are still queued or in
+  flight (the sealed Close(PROTOCOL_ERROR) after a failure in NEGOTIATING or a record that fails to open in READY, the
+  Close(SHUTDOWN) of a closed session, later the Revoke of an Unpair), `disconnectCentral` waits until
+  `onNotificationSent` leaves nothing queued or in flight, or `DRAIN_BEFORE_DISCONNECT_MS` (250 ms) passes, whichever
+  comes first, and then asks for the `cancelConnection` and the service change as above. So those units leave before
+  the service change ends the iPhone's link; before this, `removeService` could run right after the last
+  `notifyCharacteristicChanged`. The bound is local to the gateway, not a wire value. A notification that fails or is
+  refused is reported as before and ends the wait with the drop at once; the central's disconnect ends it with no
+  cancel and no service change (advertising resumes at once if wanted); Bluetooth going off and Stop end it with no
+  drop, and its timer is removed. With nothing queued, the normal case of every refusal before a session exists (a
+  refused KK sends nothing; message 2 of a refused XKpsk3 was sent before message 3 could fail), with a central not
+  subscribed, or after a notification to it failed, the drop is at once as before, so the refusal drop below is
+  unchanged. During the wait the LK1 session has already detached the connection, so writes from that central reach
+  nobody; it stays the connected central, so a second central is still cancelled and nothing is advertised; a further
+  request to drop it changes nothing. Notes: `disconnecting the central once N queued unit(s) are sent (at most 250
+  ms)`, then `disconnecting the central (queued units sent)`, `disconnecting the central (250 ms passed, N unit(s) not
+  sent)`, `disconnecting the central (a notification failed)` or `the central disconnected during the drain`. Tests
+  (`GattServerTransportAdapterPowerTest`, Robolectric): `disconnectWaitsForQueuedNotificationsAtMost250Ms`,
+  `disconnectWithAnEmptyQueueIsImmediate`, `aDrainEndsAtTheCentralsDisconnect`, `aDrainEndsAtANotificationFailure`,
+  `aDropAskedAtANotificationFailureIsImmediate`, `closeDuringADrainCancelsIt`,
+  `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB29. Not run on the phones: how often the
+  bound is reached, and whether the iPhone now gets the authenticated Close before `didModifyServices` (the replay
+  probe, P3, and renewals, P4), is device check D10 of the amendment.
 - **The refusal drop (contract; ADR-0005 amendment 2026-12-06, decision 1, PROPOSED; today's behaviour, locked by host
   tests).** A refusal before a session exists (section 5.2, "Failure") reaches the transport only as this drop:
   `LinkPort.closeConnection` → `GatewayLinkSession.closeConnection` → `GattServerTransport.disconnectCentral`, which asks
   for `cancelConnection` once and at once removes the LK1 service and registers it again, in the driver turn of the
-  failure. No unauthenticated byte goes out for it. Every cause gives the same sequence on the air: nothing after
+  failure (normally nothing is queued then, so the bounded drain above does not wait). No unauthenticated byte goes
+  out for it. Every cause gives the same sequence on the air: nothing after
   the record that failed (for a refused message 1, no record at all), a disconnect request and a service change, then
   advertising again once the central has gone, the service is registered again and the gateway's pause (the same for
   every cause) has ended. There is no reason code, no wait added for any cause, no new LF1 record type, channel, flag
