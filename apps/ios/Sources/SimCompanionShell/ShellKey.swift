@@ -1,0 +1,180 @@
+// The key registry of the product shell's string table (`Shell.strings` / `Shell.stringsdict` in the seven lproj
+// folders, step U4; docs/l10n). Every text the shell shows has a case here, so a view never passes a literal and the
+// catalogue test can require every key in every language. The development table (`Localizable.strings`, en/fa) is not
+// used for shell text and is never edited.
+//
+// Rules (docs/product/COPY-RULES.md, docs/l10n/GLOSSARY.md, docs/l10n/STYLE.md):
+// - Keys are dotted lower-case identifiers. A value with arguments uses positional specifiers only (`%1$@`, `%1$lld`),
+//   listed in `placeholders`; one key per sentence, never assembled from parts.
+// - The comment after each case is the English intent, as a starting point for the English table (U4), which is the
+//   source of the wording once it exists. Our own words only; no full-calling, quality or "encrypted" copy.
+
+public enum ShellKey: String, Sendable, CaseIterable {
+    // App
+    case appName = "app.name" // SIM Companion (placeholder, D01; not translated)
+
+    // Link status (LinkBadge, CompanionStatus)
+    case statusLinked = "status.linked" // Linked
+    case statusLinkedDetail = "status.linked.detail" // Using your saved pairing
+    case statusNotLinked = "status.not_linked" // Not linked
+    case statusNotPaired = "status.not_paired" // Not paired
+
+    // Recovery (CompanionStatus)
+    case recoveryBluetoothNotAllowed = "recovery.bluetooth_not_allowed" // Bluetooth isn't allowed
+    case recoveryBluetoothNotAllowedDetail = "recovery.bluetooth_not_allowed.detail" // Allow Bluetooth for SIM Companion in Settings.
+    case recoveryNotPairedDetail = "recovery.not_paired.detail" // Pair this iPhone with your Android phone to start.
+    case recoveryPairing = "recovery.pairing" // Pairing with your Android phone
+    case recoveryPairAgain = "recovery.pair_again" // Pair again
+    case recoveryPairAgainDetail = "recovery.pair_again.detail" // The saved pairing can't be used any more.
+    case recoveryUnpairedOnAndroid = "recovery.unpaired_on_android" // Unpaired on your Android phone
+    case recoveryUnpairedOnAndroidDetail = "recovery.unpaired_on_android.detail" // Your Android phone no longer has this pairing. Pair again to use it.
+    case recoveryReconnecting = "recovery.reconnecting" // Reconnecting
+    case recoveryLooking = "recovery.looking" // Looking for your Android phone
+    case recoveryCannotReach = "recovery.cannot_reach" // Can't reach your Android phone
+    case recoveryCannotReachDetail = "recovery.cannot_reach.detail" // Check these on both phones:
+    case recoveryTipNearby = "recovery.tip.nearby" // The Android phone is nearby.
+    case recoveryTipBluetooth = "recovery.tip.bluetooth" // Bluetooth is on on both phones.
+    case recoveryTipRunning = "recovery.tip.running" // SIM Companion is running on the Android phone.
+
+    // Actions
+    case actionOpenSettings = "action.open_settings" // Open Settings
+    case actionPairNow = "action.pair_now" // Pair now
+    case actionPairAgain = "action.pair_again" // Pair again
+    case actionScanNewCode = "action.scan_new_code" // Scan a new code
+    case actionForgetPairing = "action.forget_pairing" // Forget the pairing first
+    case actionOpenPhoneApp = "action.open_phone_app" // Open the Phone app
+
+    // Pills (ShellFeature, ReleaseFacts)
+    case pillWorks = "pill.works" // Works
+    case pillInTesting = "pill.in_testing" // In testing
+    case pillNotYet = "pill.not_yet" // Not yet
+    case pillNotShared = "pill.not_shared" // Not shared by your Android phone
+    case pillChecking = "pill.checking" // Checking with your Android phone
+    case pillSample = "pill.sample" // Sample
+
+    // Features (ShellFeature)
+    case featureReadMessages = "feature.read_messages" // Read messages
+    case featureSendTexts = "feature.send_texts" // Send texts
+    case featureCallHistory = "feature.call_history" // Call history
+    case featureContacts = "feature.contacts" // Contacts
+    case featurePlaceCalls = "feature.place_calls" // Place calls
+    case featureAnswerAndEndCalls = "feature.answer_end_calls" // Answer and end calls
+    case featureUssdCodes = "feature.ussd_codes" // USSD codes
+    case featureCallAudio = "feature.call_audio" // Call audio on this iPhone
+    case featureChooseWhatToCopy = "feature.choose_what_to_copy" // Choose what to copy
+    case featurePrivatePreviews = "feature.private_previews" // Message preview privacy
+
+    // Reasons (ShellFeature)
+    case reasonNotLinked = "reason.not_linked" // Link with your Android phone to use this.
+    case reasonNotSharedAllow = "reason.not_shared.allow" // Allow it in SIM Companion on that phone.
+    case reasonNotSharedDefaultPhoneApp = "reason.not_shared.default_phone_app" // It needs SIM Companion as the default phone app on that phone.
+    case reasonCallAudio = "reason.call_audio" // For now you talk on the Android phone.
+    case reasonUssdNotOffered = "reason.ussd_not_offered" // Your Android phone doesn't offer USSD codes yet.
+    case reasonChooseWhatToCopy = "reason.choose_what_to_copy" // For now copying starts by itself once the phones are linked.
+    case reasonPrivatePreviews = "reason.private_previews" // For now message notifications show the text.
+
+    // What works today (ReleaseFacts)
+    case whatWorksTitle = "whatworks.title" // What works today
+    case whatWorksLinkWhileOpen = "whatworks.link_while_open" // Pairing and the link between the phones, while the app is open on both phones
+    case whatWorksLinkInBackground = "whatworks.link_in_background" // The link with an app in the background, the screen locked or after a restart
+    case whatWorksMessagesHistoryContacts = "whatworks.messages_history_contacts" // Messages, call history, contacts
+    case whatWorksCalls = "whatworks.calls" // Placing, answering and ending calls
+    case whatWorksCallsNote = "whatworks.calls.note" // Calls go out on your Android phone's SIM. For now you talk on the Android phone.
+    case whatWorksCallAudio = "whatworks.call_audio" // Call audio on this iPhone
+    case whatWorksCallAudioNote = "whatworks.call_audio.note" // For now you talk on the Android phone.
+    case whatWorksUssdCodes = "whatworks.ussd_codes" // USSD codes
+    case whatWorksUssdCodesNote = "whatworks.ussd_codes.note" // Your Android phone doesn't offer them yet.
+
+    // Android phone card (GatewayCard)
+    case batteryUnknown = "battery.unknown" // Battery: unknown
+    case batteryLow = "battery.low" // Battery low
+    case batteryMedium = "battery.medium" // Battery about half
+    case batteryHigh = "battery.high" // Battery high
+    case batteryFull = "battery.full" // Battery full
+    case batteryCharging = "battery.charging" // Charging
+    case batteryNotCharging = "battery.not_charging" // Not charging
+    case signalUnknown = "signal.unknown" // Signal unknown
+    case signalNone = "signal.none" // No signal
+    case signalWeak = "signal.weak" // Weak signal
+    case signalFair = "signal.fair" // Fair signal
+    case signalGood = "signal.good" // Good signal
+    case signalStrong = "signal.strong" // Strong signal
+    case simNumbered = "sim.numbered" // SIM %1$lld
+    case simRoaming = "sim.roaming" // Roaming
+    case simDefaultForCalls = "sim.default_calls" // Default for calls
+    case simDefaultForTexts = "sim.default_texts" // Default for texts
+    case simDefaultsSetThere = "sim.defaults_set_there" // Set on the Android phone
+    case simNoneReported = "sim.none_reported" // Your Android phone reports no SIM card
+    case simServiceInService = "sim.service.in_service" // In service
+    case simServiceNoService = "sim.service.no_service" // No service
+    case simServiceEmergencyOnly = "sim.service.emergency_only" // Emergency calls only
+    case simServiceRadioOff = "sim.service.radio_off" // Mobile radio off
+    case simServiceUnknown = "sim.service.unknown" // Service unknown
+    case deviceDetailsNotShared = "device.details_not_shared" // Not shared by this version yet
+
+    // Setup (SetupFlow)
+    case setupChip = "setup.chip" // Setup %1$lld of %2$lld
+
+    // Pair step failures (IssueKeys.pairingProblem)
+    case pairingProblemExpired = "pairing.problem.expired" // The code ran out. Show a new code on your Android phone, then scan it.
+    case pairingProblemNotAccepted = "pairing.problem.not_accepted" // This code wasn't accepted. Scan a new code from your Android phone.
+    case pairingProblemAlreadyPaired = "pairing.problem.already_paired" // This iPhone is already paired. Forget that pairing first.
+    case pairingProblemPairAgain = "pairing.problem.pair_again" // The saved pairing can't be used any more. Pair again.
+
+    // Command issues (IssueKeys.key(CommandIssue)); "Nothing was sent" only where nothing was sent.
+    case issueNotConnected = "issue.not_connected" // Not linked to your Android phone. Nothing was sent.
+    case issueProtocolTooOld = "issue.protocol_too_old" // SIM Companion on your Android phone is too old for this. Nothing was sent.
+    case issueFeatureNotServed = "issue.feature_not_served" // Your Android phone doesn't offer this right now. Nothing was sent.
+    case issueInvalidNumber = "issue.invalid_number" // This number isn't valid. Nothing was sent.
+    case issueServiceCodeRefused = "issue.service_code_refused" // Codes with * or # can't be dialled as a number. Nothing was sent.
+    case issueInvalidDigit = "issue.invalid_digit" // This key can't be sent during the call.
+    case issueCallNotFound = "issue.call_not_found" // The call has ended.
+    case issueActionNotOffered = "issue.action_not_offered" // This isn't available for the call right now.
+    case issueEmergencyNumberRefused = "issue.emergency_number_refused" // Emergency numbers are never dialled through your Android phone from here. Use this iPhone's own Phone app.
+    case issueRoleNotHeld = "issue.role_not_held" // Refused: SIM Companion isn't the default phone or messages app on your Android phone.
+    case issuePermissionMissing = "issue.permission_missing" // Refused: a permission is missing on your Android phone.
+    case issueSimUnavailable = "issue.sim_unavailable" // Refused: the chosen SIM isn't available.
+    case issueConsentRequired = "issue.consent_required" // Refused: this needs your consent on your Android phone first.
+    case issueCommandExpired = "issue.command_expired" // Refused: the request arrived too late. Nothing was done.
+    case issueOperationConflict = "issue.operation_conflict" // Refused: this clashes with an earlier request. Nothing was done.
+    case issuePeerUnpaired = "issue.peer_unpaired" // Refused: the request belongs to an earlier pairing. Nothing was done.
+    case issueNoService = "issue.no_service" // Your Android phone has no mobile service.
+    case issueCarrierRejected = "issue.carrier_rejected" // The mobile network refused it.
+    case issueBusy = "issue.busy" // Your Android phone is busy with another request. Try again later.
+    case issueInvalidTarget = "issue.invalid_target" // Your Android phone refused this number or code.
+    case issueUnsupported = "issue.unsupported" // Your Android phone doesn't support this right now.
+    case issueGatewayStorageUnavailable = "issue.gateway_storage_unavailable" // Your Android phone couldn't record the request safely. Nothing was done.
+    case issueOutcomeUnknown = "issue.outcome_unknown" // Outcome unknown: it may or may not have happened. It wasn't repeated; sending again could do it twice.
+    case issueNoAnswer = "issue.no_answer" // No answer from your Android phone in time: the outcome is unknown. It wasn't repeated.
+    case issueFailed = "issue.failed" // It didn't work.
+
+    // Message delivery (IssueKeys.key(DeliveryStatus)); a missing report is never shown as a failure.
+    case deliverySending = "delivery.sending" // Sending
+    case deliveryAccepted = "delivery.accepted" // Accepted by your Android phone
+    case deliverySubmitted = "delivery.submitted" // Handed to the network
+    case deliverySent = "delivery.sent" // Sent
+    case deliveryDelivered = "delivery.delivered" // Delivered
+    case deliveryPartial = "delivery.partial" // %1$lld of %2$lld parts delivered
+    case deliveryFailed = "delivery.failed" // Not delivered
+    case deliveryNotSent = "delivery.not_sent" // Not sent
+    case deliveryUnknown = "delivery.unknown" // Outcome unknown
+    case deliveryQueued = "delivery.queued" // Waiting to send
+    case deliveryDraft = "delivery.draft" // Draft
+    case deliveryOther = "delivery.other" // Message
+    case deliveryReceived = "delivery.received" // Received
+
+    // Emergency numbers (EmergencyNumbers)
+    case emergencyUseOwnPhoneApp = "emergency.use_own_phone_app" // For emergencies use this iPhone's own Phone app.
+
+    /// The format arguments every translation of this key must carry, in order; empty for plain text.
+    public var placeholders: [String] {
+        switch self {
+        case .simNumbered: return ["%1$lld"]
+        case .setupChip, .deliveryPartial: return ["%1$lld", "%2$lld"]
+        default: return []
+        }
+    }
+
+    /// The table the shell's keys live in (`Shell.strings`), never the development table.
+    public static let table = "Shell"
+}

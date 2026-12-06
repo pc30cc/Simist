@@ -1,0 +1,210 @@
+// The link banner and recovery view (D17-UI-PLAN.md section 8, "Link banner and recovery"; COPY-RULES.md sections 4
+// and 7). One state at a time, each with a symbol, a word and at most one action. It is computed from what the app
+// can really observe: this iPhone's Bluetooth authorization (`CBManager.authorization`, a class property), the stored
+// pairing's state, the LK1 link state and `CommandClient.connected`. Nothing is guessed:
+// - No Bluetooth power state: whether Bluetooth is off on this iPhone is not observable without a change to the link
+//   code (`SharedCentral`), which is deferred (U14). "Can't reach your Android phone" lists it as a thing to check.
+// - No distance from signal strength ("getting far away" is not offered).
+//
+// "Looking for your Android phone" turns into "Can't reach your Android phone" when the iPhone has looked for 60 s or
+// more: since launch, since the last time it was linked, or since it started looking again after pairing or after
+// Bluetooth was allowed. The clock is injected (monotonic milliseconds), so the threshold is tested on Linux.
+
+import SimCompanionProtocol
+
+/// This iPhone's Bluetooth authorization for the app, as `CBManagerAuthorization` reports it. There is no power state.
+public enum BluetoothAccess: String, Sendable, CaseIterable {
+    case notDetermined
+    case restricted
+    case denied
+    case allowed
+}
+
+/// The one action a recovery state offers.
+public enum RecoveryAction: String, Sendable, CaseIterable {
+    /// Opens this app's page in iOS Settings (`UIApplication.openSettingsURLString`).
+    case openSettings
+    /// Opens the pair step (scan the Android phone's pairing code).
+    case pairNow
+    /// The same as `pairNow`, for a pairing that existed and can no longer be used.
+    case pairAgain
+
+    public var label: ShellKey {
+        switch self {
+        case .openSettings: return .actionOpenSettings
+        case .pairNow: return .actionPairNow
+        case .pairAgain: return .actionPairAgain
+        }
+    }
+}
+
+/// What the observable link inputs are now. (Not `Sendable`: `PairingState` is not.)
+public struct LinkInputs: Equatable {
+    public var bluetooth: BluetoothAccess
+    public var link: LinkState
+    public var pairing: PairingState
+    /// `CommandClient.connected`.
+    public var commandsConnected: Bool
+
+    public init(bluetooth: BluetoothAccess, link: LinkState, pairing: PairingState, commandsConnected: Bool) {
+        self.bluetooth = bluetooth
+        self.link = link
+        self.pairing = pairing
+        self.commandsConnected = commandsConnected
+    }
+}
+
+public enum CompanionStatus: String, Sendable, CaseIterable {
+    /// Bluetooth is denied or restricted for the app: Open Settings.
+    case bluetoothNotAllowed
+    /// No pairing, or the last pairing attempt ran out: Pair now.
+    case notPaired
+    /// A scanned pairing code is being confirmed (the pair step shows the seconds left and Cancel).
+    case pairing
+    /// This iPhone's pairing was forgotten or can no longer be read (REVOKED, REPAIR_REQUIRED): Pair again.
+    case pairAgain
+    /// The link reports that the Android phone revoked this pairing (LK1 REVOKED): Pair again.
+    case unpairedOnAndroid
+    /// `LinkBadge.linked`.
+    case linked
+    /// The link went quiet (DEGRADED) or is being re-established (RECONNECTING), within the looking window.
+    case reconnecting
+    /// Paired, not linked, looking for less than 60 s.
+    case looking
+    /// Paired, not linked, looking for 60 s or more. Shows the checklist.
+    case cannotReach
+
+    public var word: ShellKey {
+        switch self {
+        case .bluetoothNotAllowed: return .recoveryBluetoothNotAllowed
+        case .notPaired: return .statusNotPaired
+        case .pairing: return .recoveryPairing
+        case .pairAgain: return .recoveryPairAgain
+        case .unpairedOnAndroid: return .recoveryUnpairedOnAndroid
+        case .linked: return .statusLinked
+        case .reconnecting: return .recoveryReconnecting
+        case .looking: return .recoveryLooking
+        case .cannotReach: return .recoveryCannotReach
+        }
+    }
+
+    /// One sentence under the word, if any.
+    public var detail: ShellKey? {
+        switch self {
+        case .bluetoothNotAllowed: return .recoveryBluetoothNotAllowedDetail
+        case .notPaired: return .recoveryNotPairedDetail
+        case .pairing: return nil
+        case .pairAgain: return .recoveryPairAgainDetail
+        case .unpairedOnAndroid: return .recoveryUnpairedOnAndroidDetail
+        case .linked: return .statusLinkedDetail
+        case .reconnecting: return nil
+        case .looking: return nil
+        case .cannotReach: return .recoveryCannotReachDetail
+        }
+    }
+
+    /// The checklist "Can't reach your Android phone" shows: nearby; Bluetooth on on both phones; the app running there.
+    public var tips: [ShellKey] {
+        self == .cannotReach ? [.recoveryTipNearby, .recoveryTipBluetooth, .recoveryTipRunning] : []
+    }
+
+    public var action: RecoveryAction? {
+        switch self {
+        case .bluetoothNotAllowed: return .openSettings
+        case .notPaired: return .pairNow
+        case .pairAgain, .unpairedOnAndroid: return .pairAgain
+        case .pairing, .linked, .reconnecting, .looking, .cannotReach: return nil
+        }
+    }
+
+    public var tone: StatusTone {
+        switch self {
+        case .linked: return .success
+        case .pairing, .looking, .reconnecting: return .info
+        case .notPaired: return .neutral
+        case .bluetoothNotAllowed, .pairAgain, .unpairedOnAndroid: return .warning
+        case .cannotReach: return .danger
+        }
+    }
+
+    /// SF Symbol name.
+    public var symbol: String {
+        switch self {
+        case .bluetoothNotAllowed: return "hand.raised.fill"
+        case .notPaired, .pairAgain: return "qrcode.viewfinder"
+        case .pairing: return "hourglass"
+        case .unpairedOnAndroid: return "xmark.circle.fill"
+        case .linked: return "link"
+        case .reconnecting: return "arrow.triangle.2.circlepath"
+        case .looking: return "magnifyingglass"
+        case .cannotReach: return "exclamationmark.triangle.fill"
+        }
+    }
+
+    /// The banner is shown whenever the status is not `linked` (the shell root, setup and Settings).
+    public var showsBanner: Bool { self != .linked }
+
+    /// Statuses of a paired iPhone that is linked or looking for its Android phone (the looking window runs).
+    var isSearchingOrLinked: Bool {
+        switch self {
+        case .linked, .reconnecting, .looking, .cannotReach: return true
+        default: return false
+        }
+    }
+}
+
+/// The status reducer with an injected monotonic clock (milliseconds).
+public struct CompanionStatusReducer: Sendable {
+    /// How long the iPhone looks before it says it can't reach the Android phone.
+    public static let cannotReachAfterMs: Int64 = 60_000
+
+    /// When the current looking window started: launch, the last time linked, or the moment it started looking again.
+    public private(set) var lookingSinceMs: Int64
+    /// The status of the last `reduce`, nil before the first.
+    public private(set) var status: CompanionStatus?
+
+    public init(launchedAtMs: Int64) {
+        lookingSinceMs = launchedAtMs
+    }
+
+    public mutating func reduce(_ inputs: LinkInputs, nowMs: Int64) -> CompanionStatus {
+        let next: CompanionStatus
+        if inputs.bluetooth == .denied || inputs.bluetooth == .restricted {
+            next = .bluetoothNotAllowed
+        } else {
+            switch inputs.pairing {
+            case .unpaired, .expiredPairingAttempt: next = .notPaired
+            case .pendingLocalConsent: next = .pairing
+            case .revoked, .repairRequired: next = .pairAgain
+            case .paired:
+                if LinkBadge.of(link: inputs.link, pairing: inputs.pairing, commandsConnected: inputs.commandsConnected) == .linked {
+                    next = .linked
+                } else if inputs.link == .revoked {
+                    next = .unpairedOnAndroid
+                } else {
+                    // Starts looking again after a state that did not look (pairing, Bluetooth allowed, a revoke).
+                    if let previous = status, !previous.isSearchingOrLinked { lookingSinceMs = nowMs }
+                    if nowMs - lookingSinceMs >= Self.cannotReachAfterMs {
+                        next = .cannotReach
+                    } else if inputs.link == .degraded || inputs.link == .reconnecting {
+                        next = .reconnecting
+                    } else {
+                        next = .looking
+                    }
+                }
+            }
+        }
+        if next == .linked { lookingSinceMs = nowMs }
+        status = next
+        return next
+    }
+
+    /// When the status changes by itself if nothing else changes (looking or reconnecting turn into "Can't reach"):
+    /// the app schedules a redraw for it. Nil when no change is due.
+    public func nextChangeMs() -> Int64? {
+        switch status {
+        case .looking?, .reconnecting?: return lookingSinceMs + Self.cannotReachAfterMs
+        default: return nil
+        }
+    }
+}
