@@ -3,7 +3,8 @@
 # job and in the container. Step U1: the development-UI contract check (tests/dev-ui-contract.json) and its self-test,
 # which breaks one item of each check class on a copy and requires the check to fail on it. Step U5: the l10n check of
 # the Android shell's string tables (scripts/check-l10n.py) and its self-test. Later steps add the iOS tables to the
-# l10n check (U4) and the shell-UI lint (U7) here.
+# l10n check (U4). Step U6: the shell-UI lint of the gateway's Compose shell (scripts/check-shell-ui.sh: no literal
+# texts, start/end instead of left/right) and its self-test; U7 adds its SwiftUI scope.
 # Exit codes (scripts/lib.sh): 0 ok, 1 a check failed, 2 usage error or an unreadable contract (and no check failed).
 # Every check runs, whatever the earlier ones returned.
 source "$(dirname "$0")/lib.sh"
@@ -27,4 +28,8 @@ say "== Shell string tables (scripts/check-l10n.py; Android strings_shell.xml, d
 run python3 -I "$ROOT/scripts/check-l10n.py" --root "$ROOT" --android
 say "== Shell string tables self-test (each check class must bite)"
 run python3 -I "$ROOT/scripts/check-l10n.py" --root "$ROOT" --android --self-test
+say "== Shell UI lint (scripts/check-shell-ui.sh; the gateway's Compose shell)"
+run "$ROOT/scripts/check-shell-ui.sh" --root "$ROOT"
+say "== Shell UI lint self-test (each pattern must bite)"
+run "$ROOT/scripts/check-shell-ui.sh" --root "$ROOT" --self-test
 exit $status
