@@ -4,12 +4,14 @@ import android.app.Application
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattServer
 import android.bluetooth.BluetoothGattServerCallback
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
@@ -19,7 +21,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.example.simcompanion.gateway.link.GattServerTransport.AdapterStep
+import com.example.simcompanion.gateway.link.GattServerTransport.Companion.DRAIN_BEFORE_DISCONNECT_MS
 import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -73,7 +77,8 @@ class GattServerTransportAdapterPowerTest {
 
     /**
      * Robolectric's server, but addService is refused [refuseAddService] times (each such server is kept in [refused]).
-     * [calls] records cancelConnection, removeService and addService in the order they were asked, on any server.
+     * [calls] records cancelConnection, removeService, addService and each notification asked ("notify"), in the order
+     * they were asked, on any server. A notification is accepted (SUCCESS) unless [notifyResults] holds the next answer.
      */
     @Implements(BluetoothGattServer::class)
     class ScriptedServer : ShadowBluetoothGattServer() {
@@ -81,6 +86,13 @@ class GattServerTransportAdapterPowerTest {
             var refuseAddService = 0
             val refused = mutableListOf<ScriptedServer>()
             val calls = mutableListOf<String>()
+            val notifyResults = ArrayDeque<Int>()
+        }
+
+        @Implementation
+        fun notifyCharacteristicChanged(device: BluetoothDevice?, characteristic: BluetoothGattCharacteristic?, confirm: Boolean, value: ByteArray?): Int {
+            calls += "notify"
+            return notifyResults.removeFirstOrNull() ?: BluetoothStatusCodes.SUCCESS
         }
 
         @Implementation
@@ -156,12 +168,14 @@ class GattServerTransportAdapterPowerTest {
 
     private class Recorder : GattServerTransport.Listener {
         val lines = mutableListOf<String>()
+        /** Runs after an error is recorded, as the LT1 echo test's listener asks for the drop there. */
+        var onError: (() -> Unit)? = null
         override fun onAdvertising(active: Boolean, errorCode: Int?) { if (errorCode != null) lines += "advertising failed $errorCode" }
         override fun onCentralConnected() { lines += "central connected" }
         override fun onSubscribed(enabled: Boolean) { lines += "subscribed $enabled" }
         override fun onMtu(mtu: Int) {}
         override fun onCentralDisconnected() { lines += "central disconnected" }
-        override fun onTransportError(reason: String) { lines += "error: $reason" }
+        override fun onTransportError(reason: String) { lines += "error: $reason"; onError?.invoke() }
         override fun onNote(line: String) { if (!line.contains("hold the link")) lines += line }
     }
 
@@ -177,6 +191,7 @@ class GattServerTransportAdapterPowerTest {
         ScriptedServer.refuseAddService = 0
         ScriptedServer.refused.clear()
         ScriptedServer.calls.clear()
+        ScriptedServer.notifyResults.clear()
         ScriptedAdvertiser.throwOnStart = false
         ScriptedAdvertiser.throwAfterRegistering = false
         ScriptedAdvertiser.leakBeforeStart = 0
@@ -979,6 +994,275 @@ class GattServerTransportAdapterPowerTest {
             assertEquals("cancelled once", 1, ScriptedServer.calls.count { it == "cancelConnection" })
         }
         assertFalse(rec.lines.any { it.startsWith("error") || it.startsWith("advertising failed") })
+        tr.close()
+    }
+
+    // ---- The bounded drain before a drop (ADR-0005 amendment 2026-12-06, item 5, PROPOSED), host-tested only ----
+
+    /** What a drop asks of the platform, in order: the cancel, then the service change. */
+    private val dropCalls = listOf("cancelConnection", "removeService", "addService")
+    private val serviceChanged = "GATT service registered again so the central sees the change"
+
+    private fun drainLine(units: Int) = "disconnecting the central once $units queued unit(s) are sent (at most 250 ms)"
+
+    /** [central] connects to [server] and subscribes. */
+    private fun connectAndSubscribe(server: BluetoothGattServer, central: BluetoothDevice) {
+        shadowOf(server).notifyConnection(central)
+        idle()
+        subscribe(server, central)
+    }
+
+    /** A started transport in the LK1 driver's mode, discovery on, with [central] connected and subscribed. */
+    private fun subscribedCentral(rec: Recorder, central: BluetoothDevice): GattServerTransport {
+        val tr = started(rec, autoAdvertise = false)
+        tr.setAdvertising(true)
+        connectAndSubscribe(tr.server()!!, central)
+        return tr
+    }
+
+    /** The central of a finished drop leaves and the service is registered again; then [central] comes back. */
+    private fun reconnect(server: BluetoothGattServer, central: BluetoothDevice) {
+        shadowOf(server).notifyDisconnection(central)
+        idle()
+        serviceAdded(server)
+        connectAndSubscribe(server, central)
+    }
+
+    /**
+     * No task is due on the main looper within the drain's bound once posted tasks have run: the only one left in these
+     * tests is the subscribe watchdog, 10 s after the connection, not the bound, 250 ms after the drop was asked.
+     */
+    private fun boundRemoved(): Boolean {
+        idle()
+        val next = shadowOf(Looper.getMainLooper()).nextScheduledTaskTime
+        return next == Duration.ZERO || next.toMillis() > SystemClock.uptimeMillis() + DRAIN_BEFORE_DISCONNECT_MS
+    }
+
+    /** The platform reports the notification in flight to [central] sent with [status]. */
+    private fun notificationSent(server: BluetoothGattServer, central: BluetoothDevice, status: Int = BluetoothGatt.GATT_SUCCESS) {
+        shadowOf(server).gattServerCallback.onNotificationSent(central, status)
+        idle()
+    }
+
+    /**
+     * Units queued before the drop (a sealed Close, a Revoke) leave before the service change: the drop waits for
+     * onNotificationSent to leave nothing queued or in flight, and at most 250 ms.
+     */
+    @Test
+    fun disconnectWaitsForQueuedNotificationsAtMost250Ms() {
+        assertEquals(250L, DRAIN_BEFORE_DISCONNECT_MS)
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central)
+        val server = tr.server()!!
+        // A record of two units queued by the driver just before it dropped the connection: one in flight, one queued.
+        tr.send(byteArrayOf(1))
+        tr.send(byteArrayOf(2))
+        assertEquals(1, tr.queuedUnits)
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+
+        tr.disconnectCentral()
+        assertEquals("nothing dropped while units wait", emptyList<String>(), ScriptedServer.calls)
+        assertEquals(listOf(drainLine(2)), rec.lines.drop(before))
+        tr.disconnectCentral() // a request during the drain changes nothing
+        notificationSent(server, central) // the first unit left: the second goes out
+        assertEquals(listOf("notify"), ScriptedServer.calls)
+        assertFalse("the central stays the connected one", tr.advertisingAsked())
+        notificationSent(server, central) // the last unit left: the drop now
+        assertEquals(listOf("notify") + dropCalls, ScriptedServer.calls)
+        assertEquals(listOf(drainLine(2), "disconnecting the central (queued units sent)", serviceChanged), rec.lines.drop(before))
+        idleFor(1_000)
+        assertEquals("the bound drops nothing more", listOf("notify") + dropCalls, ScriptedServer.calls)
+        assertEquals(3, rec.lines.size - before)
+
+        // The bound: no notification is reported sent, so the drop comes at 250 ms.
+        reconnect(server, central)
+        tr.send(byteArrayOf(3))
+        tr.send(byteArrayOf(4))
+        ScriptedServer.calls.clear()
+        val again = rec.lines.size
+        tr.disconnectCentral()
+        idleFor(DRAIN_BEFORE_DISCONNECT_MS - 1)
+        assertEquals(emptyList<String>(), ScriptedServer.calls)
+        idleFor(1)
+        assertEquals(dropCalls, ScriptedServer.calls)
+        assertEquals(
+            listOf(drainLine(2), "disconnecting the central (250 ms passed, 2 unit(s) not sent)", serviceChanged),
+            rec.lines.drop(again),
+        )
+        assertFalse(rec.lines.any { it.startsWith("error") || it.startsWith("advertising failed") })
+        tr.close()
+    }
+
+    /** Nothing queued (every refusal before a session exists), or nothing that can leave: the drop at once, as before. */
+    @Test
+    fun disconnectWithAnEmptyQueueIsImmediate() {
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central)
+        val server = tr.server()!!
+        tr.send(byteArrayOf(1))
+        notificationSent(server, central) // sent: nothing queued or in flight
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+        tr.disconnectCentral()
+        assertEquals(dropCalls, ScriptedServer.calls)
+        assertEquals(listOf("disconnecting the central", serviceChanged), rec.lines.drop(before))
+        idleFor(1_000)
+        assertEquals(dropCalls, ScriptedServer.calls)
+        assertEquals(2, rec.lines.size - before)
+
+        // A central that is not subscribed: its queued unit cannot leave, so the drop is at once too.
+        shadowOf(server).notifyDisconnection(central)
+        idle()
+        serviceAdded(server)
+        shadowOf(server).notifyConnection(central)
+        idle()
+        tr.send(byteArrayOf(2))
+        assertEquals(1, tr.queuedUnits)
+        ScriptedServer.calls.clear()
+        val again = rec.lines.size
+        tr.disconnectCentral()
+        assertEquals(dropCalls, ScriptedServer.calls)
+        assertEquals(listOf("disconnecting the central", serviceChanged), rec.lines.drop(again))
+        assertFalse(rec.lines.any { it.startsWith("error") })
+        tr.close()
+    }
+
+    /** The central leaves during the drain: nothing to drop or change, and advertising resumes at once if wanted. */
+    @Test
+    fun aDrainEndsAtTheCentralsDisconnect() {
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central) // discovery wanted, as after a refused handshake
+        val server = tr.server()!!
+        tr.send(byteArrayOf(1))
+        tr.send(byteArrayOf(2))
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+        tr.disconnectCentral()
+        shadowOf(server).notifyDisconnection(central)
+        idle()
+        assertEquals("no cancel and no service change", emptyList<String>(), ScriptedServer.calls)
+        assertTrue("advertising at once: the service was not changed", tr.advertisingAsked())
+        assertEquals(listOf(drainLine(2), "the central disconnected during the drain", "central disconnected"), rec.lines.drop(before))
+        // The next central connects within what was the drain's bound: the ended drain never drops it.
+        val next = adapter.getRemoteDevice(byteArrayOf(0, 0, 0, 0, 0, 1)) // a placeholder device, no real address
+        connectAndSubscribe(server, next)
+        idleFor(1_000)
+        assertEquals("the bound does nothing", emptyList<String>(), ScriptedServer.calls)
+        assertEquals(listOf("central connected", "subscribed true"), rec.lines.drop(before + 3))
+        assertEquals(next, tr.central())
+        tr.close()
+    }
+
+    /** A notification that fails, or that the platform refuses, is reported as before and ends the drain with the drop. */
+    @Test
+    fun aDrainEndsAtANotificationFailure() {
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central)
+        val server = tr.server()!!
+        rec.onError = { tr.disconnectCentral() } // as the LT1 echo test's listener does
+        tr.send(byteArrayOf(1))
+        tr.send(byteArrayOf(2))
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+        tr.disconnectCentral()
+        notificationSent(server, central, BluetoothGatt.GATT_FAILURE)
+        assertEquals("dropped at once, and once", dropCalls, ScriptedServer.calls)
+        assertEquals(
+            listOf(drainLine(2), "error: notification failed with status ${BluetoothGatt.GATT_FAILURE}", "disconnecting the central (a notification failed)", serviceChanged),
+            rec.lines.drop(before),
+        )
+        idleFor(1_000)
+        assertEquals(dropCalls, ScriptedServer.calls)
+
+        // The platform refuses the next notification (notifyCharacteristicChanged's answer).
+        rec.onError = null
+        reconnect(server, central)
+        tr.send(byteArrayOf(3))
+        tr.send(byteArrayOf(4))
+        ScriptedServer.notifyResults.addLast(BluetoothStatusCodes.ERROR_UNKNOWN) // unit 4
+        ScriptedServer.calls.clear()
+        val again = rec.lines.size
+        tr.disconnectCentral()
+        notificationSent(server, central) // unit 3 left; unit 4 is refused
+        assertEquals(listOf("notify") + dropCalls, ScriptedServer.calls)
+        assertEquals(
+            listOf(drainLine(2), "error: notifyCharacteristicChanged returned ${BluetoothStatusCodes.ERROR_UNKNOWN}", "disconnecting the central (a notification failed)", serviceChanged),
+            rec.lines.drop(again),
+        )
+        idleFor(1_000)
+        assertEquals(listOf("notify") + dropCalls, ScriptedServer.calls)
+        tr.close()
+    }
+
+    /**
+     * A notification fails with no drain running and the drop is asked while the error is reported (the session's
+     * onTransportError, LinkTestController): the units left cannot arrive in order, so the drop is at once, as before.
+     */
+    @Test
+    fun aDropAskedAtANotificationFailureIsImmediate() {
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central)
+        val server = tr.server()!!
+        rec.onError = { tr.disconnectCentral() }
+        tr.send(byteArrayOf(1))
+        tr.send(byteArrayOf(2))
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+        notificationSent(server, central, BluetoothGatt.GATT_FAILURE)
+        assertEquals(dropCalls, ScriptedServer.calls)
+        assertEquals(
+            listOf("error: notification failed with status ${BluetoothGatt.GATT_FAILURE}", "disconnecting the central", serviceChanged),
+            rec.lines.drop(before),
+        )
+        idleFor(1_000)
+        assertEquals(dropCalls, ScriptedServer.calls)
+        tr.close()
+    }
+
+    /** Stop during the drain: its bound is removed, and nothing runs on the closed server. */
+    @Test
+    fun closeDuringADrainCancelsIt() {
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central)
+        val server = tr.server()!!
+        tr.send(byteArrayOf(1))
+        tr.send(byteArrayOf(2))
+        tr.disconnectCentral()
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+        tr.close()
+        assertEquals("close's own cancel only", listOf("cancelConnection"), ScriptedServer.calls)
+        assertTrue("the bound is removed from the handler", boundRemoved())
+        shadowOf(server).gattServerCallback.onNotificationSent(central, BluetoothGatt.GATT_SUCCESS) // a late event
+        idleFor(1_000)
+        assertEquals(listOf("cancelConnection"), ScriptedServer.calls)
+        assertEquals("nothing reported after close", before, rec.lines.size)
+    }
+
+    /** Bluetooth goes off during the drain: the link is gone, so no drop and no service change on the dead server. */
+    @Test
+    fun adapterOffDuringADrainEndsItWithNoServiceChange() {
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central)
+        tr.send(byteArrayOf(1))
+        tr.send(byteArrayOf(2))
+        tr.disconnectCentral()
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+        adapterState(BluetoothAdapter.STATE_TURNING_OFF)
+        assertEquals("adapter off's own cancel only", listOf("cancelConnection"), ScriptedServer.calls)
+        assertTrue("the bound is removed from the handler", boundRemoved())
+        idleFor(1_000)
+        assertEquals(listOf("cancelConnection"), ScriptedServer.calls)
+        assertEquals(listOf("adapter off: link lost, GATT server closed (central=yes)", "central disconnected"), rec.lines.drop(before))
         tr.close()
     }
 

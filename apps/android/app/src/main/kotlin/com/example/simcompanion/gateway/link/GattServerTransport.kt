@@ -37,7 +37,8 @@ import java.util.UUID
  *
  * Flow control: Android allows one outstanding notification per connection. Outgoing units wait
  * in a [BoundedUnitQueue] and are sent one at a time, the next after `onNotificationSent`. A full
- * queue throws from [send] (the link is then failed, never grown).
+ * queue throws from [send] (the link is then failed, never grown). A drop of the central waits for the units queued or
+ * in flight at most [DRAIN_BEFORE_DISCONNECT_MS] ([disconnectCentral]).
  *
  * Trust: none. Only one central is served at a time; the central is not identified or authorized
  * here (the ADR-0005 handshake does that, above this layer). Nothing about the central (address,
@@ -107,6 +108,14 @@ class GattServerTransport(
         const val SUBSCRIBE_TIMEOUT_MS = 10_000L
 
         /**
+         * The longest [disconnectCentral] waits for units already queued or in flight to the subscribed central (an
+         * authenticated Close or Revoke) before it drops it (ADR-0005 amendment 2026-12-06, item 5, PROPOSED; LINK.md
+         * section 6). Local to the gateway, never on the wire: one unit leaves per connection interval (7.5-50 ms), so
+         * a Close of a few units fits. Not measured on the phones (device check D10).
+         */
+        const val DRAIN_BEFORE_DISCONNECT_MS = 250L
+
+        /**
          * Waits before the 2nd, 3rd and 4th try to open the GATT server after the adapter came on, when a try is refused
          * (openGattServer null, addService refused, or the service refused later by onServiceAdded with an error status);
          * after the 4th the gateway stays dark until Stop/Start.
@@ -151,6 +160,17 @@ class GattServerTransport(
     private val queue = BoundedUnitQueue(maxQueuedUnits, maxQueuedBytes)
     private var receive: ((ByteArray) -> Unit)? = null
     private var closed = false
+
+    /**
+     * A drop of the central waits for its queued units ([disconnectCentral]). Ended, with [drainBound] removed from
+     * [handler], by [endDrain] or [stopDrain]: an empty queue, the bound, a notification failure, the central's
+     * disconnect, adapter off, [close].
+     */
+    private var draining = false
+    private val drainBound = Runnable { endDrain("$DRAIN_BEFORE_DISCONNECT_MS ms passed, ${unsentUnits()} unit(s) not sent") }
+
+    /** A notification to the current central failed or was refused: its units can no longer arrive in order, so no drain. */
+    private var notificationFailedOnLink = false
 
     /**
      * The adapter is on ([adapterStep]); set by a successful [start] and at ON, also while [server] could not be opened
@@ -258,6 +278,7 @@ class GattServerTransport(
      */
     private fun adapterOff() {
         bluetoothOn = false
+        stopDrain() // the link is gone with the adapter: no drop, and no resetService on the dead server
         val hadCentral = central
         hadCentral?.let { d -> runCatching { server?.cancelConnection(d) } }
         central = null
@@ -379,13 +400,51 @@ class GattServerTransport(
      * disconnected and the service is registered again, if wanted. On the phones the central (iPhone) stayed connected
      * after a cancel alone until its own timeout (EV-B02-LK1N-2), so the note records each request for the device
      * evidence. Host test: GattServerTransportAdapterPowerTest.aDroppedCentralSeesTheServiceChangeAtOnce.
+     *
+     * Bounded drain (ADR-0005 amendment 2026-12-06, item 5, PROPOSED): when the central is subscribed and units are
+     * queued or in flight (the sealed Close, a Revoke, queued by the driver before it dropped the connection), the drop
+     * waits until onNotificationSent leaves nothing queued or in flight, or [DRAIN_BEFORE_DISCONNECT_MS] passes,
+     * whichever comes first, so that they leave before the service change ends the iPhone's link. A notification
+     * failure (reported as before) ends the wait at once with the drop; the central's disconnect ends it with no drop
+     * (nothing to drop, and advertising resumes at once if wanted); adapter off and [close] end it with no drop.
+     * Nothing queued, the normal case of every refusal before a session exists, a central not subscribed, or one whose
+     * notification already failed: the drop at once, as before. A request during a wait changes nothing (the wait ends
+     * with the drop). The central stays the connected one meanwhile: a second central is still cancelled and nothing is
+     * advertised. Host tests: GattServerTransportAdapterPowerTest (disconnectWaitsForQueuedNotificationsAtMost250Ms and
+     * the drain tests after it). Not run on the phones (device check D10).
      */
     fun disconnectCentral() {
+        if (central == null || draining) return
+        val unsent = unsentUnits()
+        if (!subscribed || notificationFailedOnLink || unsent == 0) return dropCentral("disconnecting the central")
+        draining = true
+        listener.onNote("disconnecting the central once $unsent queued unit(s) are sent (at most $DRAIN_BEFORE_DISCONNECT_MS ms)")
+        handler.postDelayed(drainBound, DRAIN_BEFORE_DISCONNECT_MS)
+    }
+
+    /** Units queued for the central or in flight to it. */
+    private fun unsentUnits(): Int = queue.size + if (inFlight) 1 else 0
+
+    /** Ask to cancel the central's connection and at once change the LK1 service ([resetService]); [note] says why. */
+    private fun dropCentral(note: String) {
         central?.let {
-            listener.onNote("disconnecting the central")
+            listener.onNote(note)
             server?.cancelConnection(it)
             resetService()
         }
+    }
+
+    /** End a drain of [disconnectCentral] ([why]) and drop the central now. */
+    private fun endDrain(why: String) {
+        if (!draining) return
+        stopDrain()
+        dropCentral("disconnecting the central ($why)")
+    }
+
+    /** End a drain of [disconnectCentral], if any, with no drop; its bound is removed from [handler]. */
+    private fun stopDrain() {
+        draining = false
+        handler.removeCallbacks(drainBound)
     }
 
     /**
@@ -409,6 +468,7 @@ class GattServerTransport(
     override fun close() {
         if (closed) return
         closed = true
+        stopDrain() // its bound never runs on the closed server
         stopFollowingAdapter()
         stopAdvertising()
         central?.let { server?.cancelConnection(it) }
@@ -439,11 +499,22 @@ class GattServerTransport(
                     return
                 }
                 else -> {
-                    listener.onTransportError("notifyCharacteristicChanged returned $rc")
+                    notificationFailed("notifyCharacteristicChanged returned $rc")
                     return
                 }
             }
         }
+    }
+
+    /**
+     * A notification was refused or failed: reported as before, then a drain of [disconnectCentral] ends with the drop.
+     * In that order, so a listener that asks for the drop while told (the LT1 echo test) finds the drain still running and
+     * the central is dropped once. A drop asked from here on, the session's own after the error included, is at once.
+     */
+    private fun notificationFailed(reason: String) {
+        notificationFailedOnLink = true
+        listener.onTransportError(reason)
+        endDrain("a notification failed")
     }
 
     /** [afterAlreadyStarted]: the one more start after a refusal as already started ([advertisingStartFailed]). */
@@ -597,6 +668,7 @@ class GattServerTransport(
                             mtu = DEFAULT_ATT_MTU
                             subscribed = false
                             inFlight = false
+                            notificationFailedOnLink = false
                             queue.clear()
                             stopAdvertising()
                             // Hold the link for this central. The iPhone opened it, so no app of ours held it, and
@@ -623,6 +695,10 @@ class GattServerTransport(
                     }
                     BluetoothProfile.STATE_DISCONNECTED -> {
                         if (device == central) {
+                            if (draining) {
+                                stopDrain() // nothing left to drop; the service is unchanged, so advertising may resume now
+                                listener.onNote("the central disconnected during the drain")
+                            }
                             central = null
                             subscribed = false
                             inFlight = false
@@ -723,10 +799,11 @@ class GattServerTransport(
                 inFlight = false
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     // A lost unit desynchronizes LF1 reassembly at the peer: fail the link.
-                    listener.onTransportError("notification failed with status $status")
+                    notificationFailed("notification failed with status $status")
                     return@post
                 }
                 pump()
+                if (draining && unsentUnits() == 0) endDrain("queued units sent")
             }
         }
     }
