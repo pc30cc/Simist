@@ -1,5 +1,6 @@
 // Host tests of the shell's Settings logic (step U10; D17-UI-PLAN.md section 8): the Settings rows and their order,
-// the developer row only in debug builds and the sample phone's row only in the live shell; the three "Not yet" rows;
+// the developer row only in debug builds, the sample phone's row only in the live shell and the sample call preview's
+// row only in the sample phone (U11); the three "Not yet" rows;
 // the copied-data delete, refused during a call or while an operation is in flight and followed by a refresh only when
 // linked, and when such a refusal ends by itself; Help's connection check (round trip only while linked, one next step
 // per link status, "nothing to do" only when nothing is "Not shared"); the notification
@@ -18,8 +19,16 @@ import Testing
         #expect(SettingsPage.rows(sample: false, debug: false)
                 == [.simCards, .copiedData, .general, .samplePhone, .tour, .help, .about])
         #expect(SettingsPage.rows(sample: true, debug: true)
-                == [.simCards, .copiedData, .general, .tour, .help, .about, .developer])
+                == [.simCards, .copiedData, .general, .sampleCall, .tour, .help, .about, .developer])
         #expect(!SettingsPage.rows(sample: true, debug: false).contains(.developer))
+        // The sample call preview only in the sample phone; the sample phone's own row only in the live shell.
+        for debug in [false, true] {
+            #expect(SettingsPage.rows(sample: true, debug: debug).contains(.sampleCall))
+            #expect(!SettingsPage.rows(sample: true, debug: debug).contains(.samplePhone))
+            #expect(!SettingsPage.rows(sample: false, debug: debug).contains(.sampleCall))
+        }
+        #expect(SettingsPage.sampleCall.title == .sampleCallOpen && SettingsPage.sampleCall.detail == .sampleCallOpenDetail)
+        #expect(!SettingsPage.sampleCall.opensPage)
         // The card and the licences are pages, never rows of their own.
         for sample in [false, true] {
             for debug in [false, true] {

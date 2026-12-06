@@ -3,8 +3,9 @@
 // seven languages the app ships, named in their own language.
 //
 // - The Android phone card is at the top of Settings and opens "Your Android phone"; the rows follow: SIM cards,
-//   Copied data, General, the sample phone (live shell only: the sample phone's own banner has Exit), Guided tour,
-//   Help, About, and Developer (debug builds only; the view passes whether it is one).
+//   Copied data, General, the sample phone (live shell only: the sample phone's own banner has Exit) or, in the sample
+//   phone, "Show a sample call" (its in-app call preview, U11), Guided tour, Help, About, and Developer (debug builds
+//   only; the view passes whether it is one).
 // - Only three "Not yet" rows are shown (`ShellFeature.settingsNotYet`): call audio on this iPhone, choosing what to
 //   copy, private message previews. Left-out features have no row and no text (D17-UI-PLAN.md section 10).
 // - Language is chosen in iOS Settings (the app's own page lists the seven localizations); the shell never overrides
@@ -19,6 +20,8 @@ public enum SettingsPage: String, Hashable, Sendable, CaseIterable {
     case general
     /// Opens the sample phone (live shell only).
     case samplePhone
+    /// Shows the in-app sample call preview (sample phone only; `DemoCallPreview`, U11).
+    case sampleCall
     /// Starts the guided tour.
     case tour
     case help
@@ -35,6 +38,7 @@ public enum SettingsPage: String, Hashable, Sendable, CaseIterable {
         case .copiedData: return .settingsCopiedData
         case .general: return .settingsGeneral
         case .samplePhone: return .actionTrySample
+        case .sampleCall: return .sampleCallOpen
         case .tour: return .settingsTour
         case .help: return .settingsHelp
         case .about: return .settingsAbout
@@ -49,6 +53,7 @@ public enum SettingsPage: String, Hashable, Sendable, CaseIterable {
         case .general: return .settingsGeneralDetail
         case .help: return .settingsHelpDetail
         case .developer: return .developerScreensDetail
+        case .sampleCall: return .sampleCallOpenDetail
         case .androidPhone, .simCards, .copiedData, .samplePhone, .tour, .about, .licences: return nil
         }
     }
@@ -61,6 +66,7 @@ public enum SettingsPage: String, Hashable, Sendable, CaseIterable {
         case .copiedData: return "tray.full"
         case .general: return "gearshape"
         case .samplePhone: return "theatermasks.fill"
+        case .sampleCall: return "phone.circle.fill"
         case .tour: return "map"
         case .help: return "questionmark.circle.fill"
         case .about: return "info.circle"
@@ -76,7 +82,7 @@ public enum SettingsPage: String, Hashable, Sendable, CaseIterable {
         case .simCards: return ShellTokens.Tile.sim
         case .copiedData: return ShellTokens.Tile.messages
         case .general, .about, .licences, .developer: return ShellTokens.Tile.settings
-        case .samplePhone, .tour: return ShellTokens.Tile.privacy
+        case .samplePhone, .sampleCall, .tour: return ShellTokens.Tile.privacy
         case .help: return ShellTokens.Tile.help
         }
     }
@@ -85,15 +91,15 @@ public enum SettingsPage: String, Hashable, Sendable, CaseIterable {
     public var opensPage: Bool {
         switch self {
         case .androidPhone, .simCards, .copiedData, .general, .help, .about, .licences: return true
-        case .samplePhone, .tour, .developer: return false
+        case .samplePhone, .sampleCall, .tour, .developer: return false
         }
     }
 
-    /// The rows under the Android phone card, in order. [sample]: the sample phone is shown (its banner has Exit);
-    /// [debug]: a debug build (only it has the development screens).
+    /// The rows under the Android phone card, in order. [sample]: the sample phone is shown (its banner has Exit; its
+    /// call preview has a row of its own); [debug]: a debug build (only it has the development screens).
     public static func rows(sample: Bool, debug: Bool) -> [SettingsPage] {
         var rows: [SettingsPage] = [.simCards, .copiedData, .general]
-        if !sample { rows.append(.samplePhone) }
+        rows.append(sample ? .sampleCall : .samplePhone)
         rows += [.tour, .help, .about]
         if debug { rows.append(.developer) }
         return rows
