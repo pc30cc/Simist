@@ -112,14 +112,25 @@ final class LiveShellSource: ShellSource {
         let _ = session.commandsVersion
         let _ = phone.version
         let commands = phone.commands
-        let operations = commands.operations.values.map {
-            OperationSnapshot(phase: $0.phase, finalDeadlineMs: $0.finalDeadlineMs)
-        }
         return DeleteCopies.decide(liveCalls: commands.calls.count, dialing: phone.dialingNumber != nil,
-                                   operations: operations,
-                                   nowMs: DispatchTime.now().uptimeNanoseconds / 1_000_000,
+                                   operations: operationSnapshots, nowMs: Self.commandClockMs(),
                                    linked: badge == .linked)
     }
+
+    /// When a refusal for an operation in flight ends by itself. A sent SMS waiting for its delivery report changes
+    /// nothing in the command client when its final deadline passes, so Copied data waits for this (U10 review R2).
+    var deleteCopiesRecheck: DeleteCopiesRecheck? {
+        let _ = session.commandsVersion
+        let _ = phone.version
+        return DeleteCopies.recheck(operations: operationSnapshots, nowMs: Self.commandClockMs())
+    }
+
+    private var operationSnapshots: [OperationSnapshot] {
+        phone.commands.operations.values.map { OperationSnapshot(phase: $0.phase, finalDeadlineMs: $0.finalDeadlineMs) }
+    }
+
+    /// The command client's clock: uptime milliseconds.
+    private static func commandClockMs() -> UInt64 { DispatchTime.now().uptimeNanoseconds / 1_000_000 }
 
     func perform(_ action: ShellAction) -> ShellActionOutcome {
         switch action {

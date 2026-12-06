@@ -1,12 +1,14 @@
 // "Copied data" (D17-UI-PLAN.md section 8, Settings; COPY-RULES.md section 5; step U10): what this iPhone holds now,
 // copied from the Android phone (messages, call history, contacts, each with its count while it is shared, else its
-// pill and reason), where the copies live (only in this app's memory; message notifications stay after the app
-// closes), and "Delete copies from this iPhone".
+// pill and reason), "Choose what to copy" as "Not yet" with its reason (until U14), where the copies live (only in
+// this app's memory; message notifications stay after the app closes), and "Delete copies from this iPhone".
 //
 // The delete asks first (a destructive confirmation dialog). It is refused, with the reason shown here and in the note
-// after the tap, during a call and while a message or call is still being sent (`DeleteCopies`, through the source's
-// `deleteCopies`): it would forget what is under way. Once deleted, the copies come back at the next link or with pull
-// to refresh. The sample phone deletes nothing and says so.
+// after the tap, during a call and while a message or call still waits for its result (`DeleteCopies`, through the
+// source's `deleteCopies`): it would forget what is under way. A sent SMS waits for its delivery report until its final
+// deadline, and nothing in the command client changes when that passes, so the page waits for the source's
+// `deleteCopiesRecheck` and redraws then: the reason goes away once deleting is allowed (U10 review R2). Once deleted,
+// the copies come back at the next link or with pull to refresh. The sample phone deletes nothing and says so.
 
 import SimCompanionShell
 import SwiftUI
@@ -14,10 +16,14 @@ import SwiftUI
 struct CopiedDataView: View {
     let model: ShellModel
     @State private var deleteAsked = false
+    /// Bumped when a refusal's deadline passes, so the body reads `deleteCopies` again.
+    @State private var recheckRound = 0
 
     var body: some View {
+        let _ = recheckRound
         let source = model.source
         let context = source.featureContext
+        let recheck = source.deleteCopiesRecheck
         ScrollView {
             VStack(alignment: .leading, spacing: ShellMetrics.cardGap) {
                 Text(shell: .copiedLead)
@@ -27,6 +33,11 @@ struct CopiedDataView: View {
                 ShellCard {
                     ForEach(ShellFeature.shareStep, id: \.self) { feature in
                         CopiedRow(feature: feature, context: context, count: ShareStepView.count(feature, source.store))
+                    }
+                }
+                if let choose = UnavailableRow(feature: .chooseWhatToCopy, context: context) {
+                    ShellCard {
+                        choose
                     }
                 }
                 ShellCard {
@@ -57,6 +68,16 @@ struct CopiedDataView: View {
         }
         .navigationTitle(Text(shell: SettingsPage.copiedData.title))
         .refreshable { model.perform(.refresh) }
+        .task(id: RecheckWait(deadlineMs: recheck?.deadlineMs, round: recheckRound)) {
+            // The command client's clock is uptime, which stops while the iPhone sleeps: so does this clock.
+            guard let recheck else { return }
+            do {
+                try await Task.sleep(for: Duration.milliseconds(recheck.inMs + 50), clock: SuspendingClock())
+            } catch {
+                return // cancelled: the page went, or the wait changed
+            }
+            recheckRound += 1
+        }
         .confirmationDialog(Text(shell: .copiedDeleteTitle), isPresented: $deleteAsked, titleVisibility: .visible) {
             Button(role: .destructive) {
                 model.deleteCopies()
@@ -71,6 +92,12 @@ struct CopiedDataView: View {
             Text(shell: .copiedDeleteMessage)
         }
     }
+}
+
+/// Names the wait for a refusal's deadline: a new deadline, or a new round after a wait ended, starts a new wait.
+private struct RecheckWait: Hashable {
+    let deadlineMs: UInt64?
+    let round: Int
 }
 
 /// One kind of copy: its pill ("In testing", "Sample"), then its count while it is shared, or its reason.

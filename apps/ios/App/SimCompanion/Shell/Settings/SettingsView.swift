@@ -1,5 +1,6 @@
 // Settings of the iPhone shell (D17-UI-PLAN.md section 8, "Settings"; step U10). The first page of the Settings tab:
-// the Android phone card at the top (link pill, battery; opens "Your Android phone"), then the rows in the order
+// the Android phone card at the top (the two phones and the link, link pill, battery, carriers; opens "Your Android
+// phone"), then the rows in the order
 // `SettingsPage.rows` gives: SIM cards, Copied data, General, the sample phone (live shell only), Guided tour, Help,
 // About; then the three features that are "Not yet" with their reasons (`ShellFeature.settingsNotYet`), and in debug
 // builds the Developer section (`DeveloperSection`). Left-out features have no row.
@@ -113,15 +114,16 @@ private struct SettingsDestination: View {
     }
 }
 
-/// The Android phone card at the top of Settings: title, link pill and battery, with the way into its page.
+/// The Android phone card at the top of Settings: the two phones and the link (`LinkGraphic`, moving only while
+/// "Linked"), title, link pill, battery and the SIM cards' carriers (or "no SIM card"), with the way into its page.
 private struct AndroidPhoneSummary: View {
     let source: any ShellSource
 
     var body: some View {
         let badge = source.badge
         ShellCard {
+            LinkGraphic(linked: badge == .linked)
             HStack(alignment: .center, spacing: ShellMetrics.grid * 3) {
-                IconTile(symbol: SettingsPage.androidPhone.symbol, color: SettingsPage.androidPhone.tile)
                 VStack(alignment: .leading, spacing: ShellMetrics.grid * 1.5) {
                     Text(shell: SettingsPage.androidPhone.title)
                         .font(.shellCardTitle)
@@ -134,6 +136,21 @@ private struct AndroidPhoneSummary: View {
                             .foregroundStyle(ShellTheme.textSecondary)
                     case .reported(let report):
                         BatteryLine(report: report)
+                        if let none = report.noSimText {
+                            Text(shell: none)
+                                .font(.subheadline)
+                                .foregroundStyle(ShellTheme.textSecondary)
+                        } else {
+                            ForEach(Array(report.carriers.enumerated()), id: \.offset) { _, carrier in
+                                Label {
+                                    Text(verbatim: carrier)
+                                } icon: {
+                                    Image(systemName: "simcard")
+                                }
+                                .font(.subheadline)
+                                .foregroundStyle(ShellTheme.textSecondary)
+                            }
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

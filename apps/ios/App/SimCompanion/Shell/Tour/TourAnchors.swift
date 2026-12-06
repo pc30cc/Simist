@@ -6,6 +6,9 @@
 //
 // Frames are measured with `onGeometryChange` in the global space rather than with anchor preferences: the anchors sit
 // inside each tab's NavigationStack and ScrollView, from which preferences do not reliably reach the shell root.
+// A tab the TabView brings back keeps its views, so their geometry may not change and `onGeometryChange` need not
+// call its action again: each mark keeps the last frame it measured and writes it back when it appears, after it was
+// dropped on disappear (U10 review R3). A real change of geometry still writes the new frame through the action.
 
 import Observation
 import SimCompanionShell
@@ -32,13 +35,19 @@ final class TourFrames {
 private struct TourAnchorMark: ViewModifier {
     let anchor: TourAnchor
     let frames: TourFrames
+    /// The last frame measured here; written back on appear.
+    @State private var measured: CGRect?
 
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
             } action: { frame in
+                measured = frame
                 frames.set(anchor, frame)
+            }
+            .onAppear {
+                if let measured { frames.set(anchor, measured) }
             }
             .onDisappear { frames.set(anchor, nil) }
             // Settings scrolls the step's anchor into view (`ScrollViewReader`).
