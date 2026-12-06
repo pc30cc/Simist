@@ -36,7 +36,6 @@
 "recovery.tip.running" = "SIM Companion 正在 Android 手机上运行。";
 "recovery.link_stopped" = "此 iPhone 上的关联已停止";
 "recovery.link_stopped.detail" = "目前没有在查找你的 Android 手机。";
-"recovery.pair_on_development_screens" = "目前请在开发界面中配对。";
 "recovery.start_on_development_screens" = "目前请在开发界面中启动关联。";
 
 /* Actions */
@@ -282,3 +281,49 @@
 "developer.title" = "开发者";
 "developer.development_screens" = "开发界面";
 "developer.development_screens.detail" = "离开新设计，返回用于测试的界面。";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+"welcome.title" = "欢迎";
+"welcome.lead" = "信息和电话都通过你的 Android 手机的 SIM 卡进行。";
+"welcome.fact.nearby" = "你的 Android 手机（装有 SIM 卡）需要在附近，并运行 SIM Companion。";
+"welcome.fact.bluetooth" = "两部手机直接通过 Bluetooth 关联。";
+"welcome.fact.no_server" = "所有内容都不经过服务器。";
+"action.set_up" = "开始设置";
+"pair.title" = "与你的 Android 手机配对";
+"pair.step.open" = "在 Android 手机上，按住 SIM Companion 图标，选择“新设计（预览）”，然后轻点“配对 iPhone”。";
+"pair.step.scan" = "扫描你的 Android 手机显示的配对码。";
+"action.scan" = "扫描配对码";
+"pair.waiting.detail" = "在完成之前，请让两部手机保持靠近。";
+"pair.help.title" = "配对帮助";
+"pair.help.code_time" = "每个配对码只能使用一次，有效期两分钟。如果过期，请在 Android 手机上显示新的配对码。";
+"pair.help.frame" = "拿稳此 iPhone，让整个配对码位于取景框内。";
+"pair.help.one_iphone" = "你的 Android 手机只与一部 iPhone 配对。如果它已与另一部 iPhone 配对，请先在 Android 手机上取消配对。";
+"pair.help.nearby" = "让两部手机保持靠近，并打开 Bluetooth。";
+"action.cancel" = "取消";
+"action.back" = "返回";
+"scan.title" = "扫描配对码";
+"scan.hint" = "将相机对准 Android 手机上的配对码。";
+"scan.camera" = "用于扫描配对码的相机";
+"scan.read" = "已读取配对码";
+"scan.denied.title" = "未允许使用相机";
+"scan.denied.detail" = "要扫描配对码，请在“设置”中允许 SIM Companion 使用相机。";
+"forget.title" = "要忘记你的 Android 手机吗？";
+"forget.message" = "此 iPhone 会忘记该配对，并删除已复制的内容：信息、通话记录、联系人以及此应用的通知。要重新关联，请重新配对。";
+"forget.confirm" = "忘记";
+"forget.keep" = "保留";
+"share.title" = "你的 Android 手机共享的内容";
+"share.lead" = "此 iPhone 只复制你的 Android 手机与它共享的内容。";
+"share.note" = "在此测试版本中，两部手机关联后会自动开始复制。副本只保存在此应用的内存中，关闭应用即会清除。信息通知在应用关闭后仍会留在此 iPhone 上。";
+"action.continue" = "继续";
+"ready.title" = "一切就绪";
+"ready.android_phone" = "你的 Android 手机";
+"ready.sims" = "SIM 卡";
+"ready.features" = "你可以使用的功能";
+"device.details" = "名称、型号和系统版本";
+"action.start" = "开始";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "关联状态";
+"link.details" = "详情";

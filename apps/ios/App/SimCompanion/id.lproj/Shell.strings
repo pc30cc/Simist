@@ -35,7 +35,6 @@
 "recovery.tip.running" = "SIM Companion berjalan di ponsel Android.";
 "recovery.link_stopped" = "Tautan dihentikan di iPhone ini";
 "recovery.link_stopped.detail" = "Saat ini ponsel Android Anda tidak sedang dicari.";
-"recovery.pair_on_development_screens" = "Untuk sementara, pemasangan dilakukan di layar pengembangan.";
 "recovery.start_on_development_screens" = "Untuk sementara, mulai tautan di layar pengembangan.";
 
 /* Actions */
@@ -281,3 +280,49 @@
 "developer.title" = "Pengembang";
 "developer.development_screens" = "Layar pengembangan";
 "developer.development_screens.detail" = "Keluar dari desain baru dan kembali ke layar yang dipakai untuk pengujian.";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+"welcome.title" = "Selamat datang";
+"welcome.lead" = "Pesan teks dan panggilan berjalan lewat SIM ponsel Android Anda.";
+"welcome.fact.nearby" = "Ponsel Android Anda, dengan SIM-nya, tetap berada di dekat Anda dan menjalankan SIM Companion.";
+"welcome.fact.bluetooth" = "Kedua ponsel bertaut langsung lewat Bluetooth.";
+"welcome.fact.no_server" = "Tidak ada yang melewati server.";
+"action.set_up" = "Siapkan";
+"pair.title" = "Pasangkan dengan ponsel Android Anda";
+"pair.step.open" = "Di ponsel Android Anda, sentuh lama ikon SIM Companion, pilih Desain baru (pratinjau), lalu ketuk Pasangkan iPhone.";
+"pair.step.scan" = "Pindai kode yang ditampilkan ponsel Android Anda.";
+"action.scan" = "Pindai kode";
+"pair.waiting.detail" = "Dekatkan kedua ponsel sampai proses ini selesai.";
+"pair.help.title" = "Bantuan pemasangan";
+"pair.help.code_time" = "Setiap kode hanya berlaku sekali, selama dua menit. Jika habis, tampilkan kode baru di ponsel Android Anda.";
+"pair.help.frame" = "Pegang iPhone ini agar seluruh kode berada di dalam bingkai.";
+"pair.help.one_iphone" = "Ponsel Android Anda dipasangkan dengan satu iPhone. Jika sudah dipasangkan dengan iPhone lain, batalkan pemasangan di ponsel Android itu dulu.";
+"pair.help.nearby" = "Dekatkan kedua ponsel dan nyalakan Bluetooth.";
+"action.cancel" = "Batal";
+"action.back" = "Kembali";
+"scan.title" = "Pindai kode";
+"scan.hint" = "Arahkan kamera ke kode di ponsel Android Anda.";
+"scan.camera" = "Kamera untuk memindai kode pemasangan";
+"scan.read" = "Kode terbaca";
+"scan.denied.title" = "Kamera tidak diizinkan";
+"scan.denied.detail" = "Untuk memindai kode, izinkan kamera untuk SIM Companion di Pengaturan.";
+"forget.title" = "Lupakan ponsel Android Anda?";
+"forget.message" = "iPhone ini melupakan pemasangan dan menghapus yang telah disalinnya: pesan, riwayat panggilan, kontak, dan notifikasi aplikasi ini. Untuk bertaut lagi, pasangkan lagi.";
+"forget.confirm" = "Lupakan";
+"forget.keep" = "Pertahankan";
+"share.title" = "Yang dibagikan ponsel Android Anda";
+"share.lead" = "iPhone ini hanya menyalin yang dibagikan ponsel Android Anda kepadanya.";
+"share.note" = "Di versi uji ini, penyalinan dimulai sendiri setelah kedua ponsel bertaut. Salinan hanya ada di memori aplikasi ini, dan menutup aplikasi akan menghapusnya. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
+"action.continue" = "Lanjutkan";
+"ready.title" = "Semua siap";
+"ready.android_phone" = "Ponsel Android Anda";
+"ready.sims" = "Kartu SIM";
+"ready.features" = "Yang dapat Anda gunakan";
+"device.details" = "Nama, model, dan versi sistem";
+"action.start" = "Mulai";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "Status tautan";
+"link.details" = "Detail";

@@ -24,5 +24,61 @@
 			<key>other</key><string>%1$lld پیام خوانده‌نشده</string>
 		</dict>
 	</dict>
+	<key>pair.seconds_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld ثانیه مانده است</string>
+			<key>other</key><string>%1$lld ثانیه مانده است</string>
+		</dict>
+	</dict>
+	<key>share.count.messages</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>تا اینجا %1$lld پیام کپی شده است</string>
+			<key>other</key><string>تا اینجا %1$lld پیام کپی شده است</string>
+		</dict>
+	</dict>
+	<key>share.count.calls</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>تا اینجا %1$lld تماس کپی شده است</string>
+			<key>other</key><string>تا اینجا %1$lld تماس کپی شده است</string>
+		</dict>
+	</dict>
+	<key>share.count.contacts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>تا اینجا %1$lld مخاطب کپی شده است</string>
+			<key>other</key><string>تا اینجا %1$lld مخاطب کپی شده است</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

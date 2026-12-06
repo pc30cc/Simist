@@ -37,7 +37,6 @@
 "recovery.tip.running" = "SIM Companion is running on the Android phone.";
 "recovery.link_stopped" = "Link stopped on this iPhone";
 "recovery.link_stopped.detail" = "Nothing is looking for your Android phone.";
-"recovery.pair_on_development_screens" = "For now, pairing is on the development screens.";
 "recovery.start_on_development_screens" = "For now, start the link on the development screens.";
 
 /* Actions */
@@ -283,3 +282,49 @@
 "developer.title" = "Developer";
 "developer.development_screens" = "Development screens";
 "developer.development_screens.detail" = "Leave the new design and go back to the screens used for tests.";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+"welcome.title" = "Welcome";
+"welcome.lead" = "Texts and calls go through your Android phone's SIM.";
+"welcome.fact.nearby" = "Your Android phone, with its SIM, stays nearby and runs SIM Companion.";
+"welcome.fact.bluetooth" = "The two phones link directly over Bluetooth.";
+"welcome.fact.no_server" = "Nothing goes through a server.";
+"action.set_up" = "Set up";
+"pair.title" = "Pair with your Android phone";
+"pair.step.open" = "On your Android phone, touch and hold the SIM Companion icon, choose New design (preview), then tap Pair an iPhone.";
+"pair.step.scan" = "Scan the code your Android phone shows.";
+"action.scan" = "Scan the code";
+"pair.waiting.detail" = "Keep both phones close until this finishes.";
+"pair.help.title" = "Pairing help";
+"pair.help.code_time" = "Each code works once, for two minutes. If it runs out, show a new one on your Android phone.";
+"pair.help.frame" = "Hold this iPhone so the whole code is inside the frame.";
+"pair.help.one_iphone" = "Your Android phone pairs with one iPhone. If it is paired with another iPhone, unpair it there first.";
+"pair.help.nearby" = "Keep both phones close, with Bluetooth on.";
+"action.cancel" = "Cancel";
+"action.back" = "Back";
+"scan.title" = "Scan the code";
+"scan.hint" = "Point the camera at the code on your Android phone.";
+"scan.camera" = "Camera for scanning the pairing code";
+"scan.read" = "Code read";
+"scan.denied.title" = "The camera isn't allowed";
+"scan.denied.detail" = "To scan the code, allow the camera for SIM Companion in Settings.";
+"forget.title" = "Forget your Android phone?";
+"forget.message" = "This iPhone forgets the pairing and deletes what it copied: messages, call history, contacts and this app's notifications. To link again, pair again.";
+"forget.confirm" = "Forget";
+"forget.keep" = "Keep";
+"share.title" = "What your Android phone shares";
+"share.lead" = "This iPhone copies only what your Android phone shares with it.";
+"share.note" = "In this test build, copying starts by itself once the phones are linked. Copies stay only in this app's memory, and closing the app removes them. Message notifications stay on this iPhone after the app closes.";
+"action.continue" = "Continue";
+"ready.title" = "You're set";
+"ready.android_phone" = "Your Android phone";
+"ready.sims" = "SIM cards";
+"ready.features" = "What you can use";
+"device.details" = "Name, model and system version";
+"action.start" = "Start";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "Link status";
+"link.details" = "Details";

@@ -36,7 +36,6 @@
 "recovery.tip.running" = "SIM Companion, Android telefonda çalışıyor.";
 "recovery.link_stopped" = "Bu iPhone'da bağlantı durduruldu";
 "recovery.link_stopped.detail" = "Şu anda Android telefonunuz aranmıyor.";
-"recovery.pair_on_development_screens" = "Şimdilik eşleştirme geliştirme ekranlarından yapılıyor.";
 "recovery.start_on_development_screens" = "Şimdilik bağlantıyı geliştirme ekranlarından başlatın.";
 
 /* Actions */
@@ -282,3 +281,49 @@
 "developer.title" = "Geliştirici";
 "developer.development_screens" = "Geliştirme ekranları";
 "developer.development_screens.detail" = "Yeni tasarımdan çıkın ve testler için kullanılan ekranlara dönün.";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+"welcome.title" = "Hoş geldiniz";
+"welcome.lead" = "Mesajlar ve aramalar Android telefonunuzun SIM kartı üzerinden gider.";
+"welcome.fact.nearby" = "SIM kartıyla birlikte Android telefonunuz yakında kalır ve SIM Companion'ı çalıştırır.";
+"welcome.fact.bluetooth" = "İki telefon doğrudan Bluetooth üzerinden bağlantı kurar.";
+"welcome.fact.no_server" = "Hiçbir şey bir sunucudan geçmez.";
+"action.set_up" = "Kur";
+"pair.title" = "Android telefonunuzla eşleştirin";
+"pair.step.open" = "Android telefonunuzda SIM Companion simgesine dokunup basılı tutun, Yeni tasarım (önizleme) seçeneğini seçin, ardından iPhone eşleştir'e dokunun.";
+"pair.step.scan" = "Android telefonunuzun gösterdiği kodu tarayın.";
+"action.scan" = "Kodu tara";
+"pair.waiting.detail" = "Bu işlem bitene kadar iki telefonu yakın tutun.";
+"pair.help.title" = "Eşleştirme yardımı";
+"pair.help.code_time" = "Her kod bir kez ve iki dakika boyunca çalışır. Süresi dolarsa Android telefonunuzda yeni bir kod gösterin.";
+"pair.help.frame" = "Kodun tamamı çerçevenin içinde kalacak şekilde bu iPhone'u tutun.";
+"pair.help.one_iphone" = "Android telefonunuz tek bir iPhone ile eşleşir. Başka bir iPhone ile eşleştirilmişse önce Android telefonda eşleştirmeyi kaldırın.";
+"pair.help.nearby" = "İki telefonu yakın tutun ve Bluetooth'u açık bırakın.";
+"action.cancel" = "İptal";
+"action.back" = "Geri";
+"scan.title" = "Kodu tara";
+"scan.hint" = "Kamerayı Android telefonunuzdaki koda doğrultun.";
+"scan.camera" = "Eşleştirme kodunu taramak için kamera";
+"scan.read" = "Kod okundu";
+"scan.denied.title" = "Kameraya izin verilmedi";
+"scan.denied.detail" = "Kodu taramak için Ayarlar'da SIM Companion'a kamera izni verin.";
+"forget.title" = "Android telefonunuz unutulsun mu?";
+"forget.message" = "Bu iPhone eşleştirmeyi unutur ve kopyaladıklarını siler: mesajlar, arama geçmişi, kişiler ve bu uygulamanın bildirimleri. Yeniden bağlantı için yeniden eşleştirin.";
+"forget.confirm" = "Unut";
+"forget.keep" = "Koru";
+"share.title" = "Android telefonunuzun paylaştıkları";
+"share.lead" = "Bu iPhone yalnızca Android telefonunuzun onunla paylaştıklarını kopyalar.";
+"share.note" = "Bu test sürümünde kopyalama, telefonlar arasında bağlantı kurulunca kendiliğinden başlar. Kopyalar yalnızca bu uygulamanın belleğinde kalır ve uygulamayı kapatmak onları siler. Mesaj bildirimleri, uygulama kapandıktan sonra da bu iPhone'da kalır.";
+"action.continue" = "Devam";
+"ready.title" = "Her şey hazır";
+"ready.android_phone" = "Android telefonunuz";
+"ready.sims" = "SIM kartlar";
+"ready.features" = "Kullanabilecekleriniz";
+"device.details" = "Ad, model ve sistem sürümü";
+"action.start" = "Başla";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "Bağlantı durumu";
+"link.details" = "Ayrıntılar";

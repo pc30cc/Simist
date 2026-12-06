@@ -38,7 +38,6 @@
 "recovery.tip.running" = "برنامهٔ SIM Companion روی گوشی Android در حال اجراست.";
 "recovery.link_stopped" = "پیوند در این iPhone متوقف شده است";
 "recovery.link_stopped.detail" = "اکنون هیچ جست‌وجویی برای گوشی Android شما انجام نمی‌شود.";
-"recovery.pair_on_development_screens" = "فعلاً جفت‌سازی در صفحه‌های توسعه انجام می‌شود.";
 "recovery.start_on_development_screens" = "فعلاً پیوند را از صفحه‌های توسعه شروع کنید.";
 
 /* Actions */
@@ -284,3 +283,49 @@
 "developer.title" = "توسعه‌دهنده";
 "developer.development_screens" = "صفحه‌های توسعه";
 "developer.development_screens.detail" = "از طراحی جدید خارج شوید و به صفحه‌هایی برگردید که برای آزمایش به کار می‌روند.";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+"welcome.title" = "خوش آمدید";
+"welcome.lead" = "پیامک‌ها و تماس‌ها از طریق سیم‌کارت گوشی Android شما انجام می‌شوند.";
+"welcome.fact.nearby" = "گوشی Android شما همراه با سیم‌کارتش نزدیک می‌ماند و SIM Companion روی آن اجرا می‌شود.";
+"welcome.fact.bluetooth" = "دو گوشی مستقیماً از طریق Bluetooth به هم پیوند می‌خورند.";
+"welcome.fact.no_server" = "هیچ چیزی از سرور عبور نمی‌کند.";
+"action.set_up" = "راه‌اندازی";
+"pair.title" = "جفت کردن با گوشی Android شما";
+"pair.step.open" = "در گوشی Android خود، نماد SIM Companion را لمس کنید و نگه دارید، «طراحی جدید (پیش‌نمایش)» را انتخاب کنید، سپس روی «جفت کردن iPhone» بزنید.";
+"pair.step.scan" = "کدی را که گوشی Android شما نشان می‌دهد اسکن کنید.";
+"action.scan" = "اسکن کد";
+"pair.waiting.detail" = "تا پایان این کار، دو گوشی را نزدیک هم نگه دارید.";
+"pair.help.title" = "راهنمای جفت‌سازی";
+"pair.help.code_time" = "هر کد فقط یک بار و به مدت دو دقیقه کار می‌کند. اگر تمام شد، کد جدیدی در گوشی Android خود نمایش دهید.";
+"pair.help.frame" = "این iPhone را طوری نگه دارید که کل کد داخل کادر باشد.";
+"pair.help.one_iphone" = "گوشی Android شما فقط با یک iPhone جفت می‌شود. اگر با iPhone دیگری جفت است، اول در همان گوشی Android جفت‌سازی را لغو کنید.";
+"pair.help.nearby" = "دو گوشی را نزدیک هم و با Bluetooth روشن نگه دارید.";
+"action.cancel" = "لغو";
+"action.back" = "بازگشت";
+"scan.title" = "اسکن کد";
+"scan.hint" = "دوربین را به سمت کد روی گوشی Android خود بگیرید.";
+"scan.camera" = "دوربین برای اسکن کد جفت‌سازی";
+"scan.read" = "کد خوانده شد";
+"scan.denied.title" = "اجازهٔ استفاده از دوربین داده نشده است";
+"scan.denied.detail" = "برای اسکن کد، در تنظیمات به SIM Companion اجازهٔ استفاده از دوربین را بدهید.";
+"forget.title" = "گوشی Android شما فراموش شود؟";
+"forget.message" = "این iPhone جفت‌سازی را فراموش می‌کند و آنچه را کپی کرده است حذف می‌کند: پیام‌ها، سابقهٔ تماس‌ها، مخاطبان و اعلان‌های این برنامه. برای پیوند دوباره، دوباره جفت کنید.";
+"forget.confirm" = "فراموش کردن";
+"forget.keep" = "نگه داشتن";
+"share.title" = "آنچه گوشی Android شما به اشتراک می‌گذارد";
+"share.lead" = "این iPhone فقط آنچه را گوشی Android شما با آن به اشتراک می‌گذارد کپی می‌کند.";
+"share.note" = "در این نسخهٔ آزمایشی، کپی کردن پس از برقراری پیوند دو گوشی خودبه‌خود شروع می‌شود. کپی‌ها فقط در حافظهٔ این برنامه می‌مانند و با بستن برنامه پاک می‌شوند. اعلان‌های پیام پس از بسته شدن برنامه روی این iPhone می‌مانند.";
+"action.continue" = "ادامه";
+"ready.title" = "همه‌چیز آماده است";
+"ready.android_phone" = "گوشی Android شما";
+"ready.sims" = "سیم‌کارت‌ها";
+"ready.features" = "آنچه می‌توانید استفاده کنید";
+"device.details" = "نام، مدل و نسخهٔ سیستم";
+"action.start" = "شروع";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "وضعیت پیوند";
+"link.details" = "جزئیات";

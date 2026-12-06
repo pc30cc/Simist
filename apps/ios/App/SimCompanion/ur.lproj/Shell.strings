@@ -37,7 +37,6 @@
 "recovery.tip.running" = "\U200FAndroid فون پر SIM Companion چل رہا ہے۔";
 "recovery.link_stopped" = "اس iPhone پر لنک رکا ہوا ہے";
 "recovery.link_stopped.detail" = "ابھی آپ کا Android فون تلاش نہیں ہو رہا۔";
-"recovery.pair_on_development_screens" = "فی الحال جوڑا ڈیولپمنٹ اسکرینز پر بنتا ہے۔";
 "recovery.start_on_development_screens" = "فی الحال لنک ڈیولپمنٹ اسکرینز سے شروع کریں۔";
 
 /* Actions */
@@ -283,3 +282,49 @@
 "developer.title" = "ڈیولپر";
 "developer.development_screens" = "ڈیولپمنٹ اسکرینز";
 "developer.development_screens.detail" = "نئے ڈیزائن سے نکلیں اور ٹیسٹ کے لیے استعمال ہونے والی اسکرینز پر واپس جائیں۔";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+"welcome.title" = "خوش آمدید";
+"welcome.lead" = "ٹیکسٹ پیغامات اور کالز آپ کے Android فون کے SIM سے جاتی ہیں۔";
+"welcome.fact.nearby" = "آپ کا Android فون اپنے SIM کے ساتھ قریب رہتا ہے اور اس پر SIM Companion چلتا ہے۔";
+"welcome.fact.bluetooth" = "دونوں فون براہِ راست Bluetooth کے ذریعے لنک ہوتے ہیں۔";
+"welcome.fact.no_server" = "کچھ بھی کسی سرور سے نہیں گزرتا۔";
+"action.set_up" = "سیٹ اپ کریں";
+"pair.title" = "اپنے Android فون سے جوڑا بنائیں";
+"pair.step.open" = "اپنے Android فون پر SIM Companion کے آئیکن کو دبا کر رکھیں، «نیا ڈیزائن (پیش منظر)» منتخب کریں، پھر «iPhone کا جوڑا بنائیں» پر ٹیپ کریں۔";
+"pair.step.scan" = "آپ کا Android فون جو کوڈ دکھائے اسے اسکین کریں۔";
+"action.scan" = "کوڈ اسکین کریں";
+"pair.waiting.detail" = "یہ مکمل ہونے تک دونوں فون قریب رکھیں۔";
+"pair.help.title" = "جوڑا بنانے میں مدد";
+"pair.help.code_time" = "ہر کوڈ صرف ایک بار، دو منٹ کے لیے کام کرتا ہے۔ اگر اس کا وقت ختم ہو جائے تو اپنے Android فون پر نیا کوڈ دکھائیں۔";
+"pair.help.frame" = "اس iPhone کو ایسے پکڑیں کہ پورا کوڈ فریم کے اندر ہو۔";
+"pair.help.one_iphone" = "آپ کا Android فون ایک ہی iPhone سے جوڑا بناتا ہے۔ اگر اس کا جوڑا کسی اور iPhone سے بنا ہوا ہے تو پہلے Android فون پر جوڑا ختم کریں۔";
+"pair.help.nearby" = "دونوں فون قریب رکھیں اور Bluetooth آن رکھیں۔";
+"action.cancel" = "منسوخ کریں";
+"action.back" = "واپس";
+"scan.title" = "کوڈ اسکین کریں";
+"scan.hint" = "کیمرہ اپنے Android فون پر موجود کوڈ کی طرف کریں۔";
+"scan.camera" = "جوڑا بنانے کا کوڈ اسکین کرنے کے لیے کیمرہ";
+"scan.read" = "کوڈ پڑھ لیا گیا";
+"scan.denied.title" = "کیمرے کی اجازت نہیں ہے";
+"scan.denied.detail" = "کوڈ اسکین کرنے کے لیے ترتیبات میں SIM Companion کو کیمرے کی اجازت دیں۔";
+"forget.title" = "کیا اپنا Android فون بھول جائیں؟";
+"forget.message" = "یہ iPhone جوڑا بھول جاتا ہے اور جو کچھ اس نے کاپی کیا تھا اسے حذف کر دیتا ہے: پیغامات، کال ہسٹری، رابطے اور اس ایپ کی اطلاعات۔ دوبارہ لنک کرنے کے لیے دوبارہ جوڑا بنائیں۔";
+"forget.confirm" = "بھول جائیں";
+"forget.keep" = "رہنے دیں";
+"share.title" = "آپ کا Android فون کیا شیئر کرتا ہے";
+"share.lead" = "یہ iPhone صرف وہی کاپی کرتا ہے جو آپ کا Android فون اس کے ساتھ شیئر کرتا ہے۔";
+"share.note" = "اس ٹیسٹ ورژن میں فونز کے لنک ہوتے ہی کاپی کرنا خود بخود شروع ہو جاتا ہے۔ کاپیاں صرف اس ایپ کی میموری میں رہتی ہیں، اور ایپ بند کرنے سے ختم ہو جاتی ہیں۔ پیغامات کی اطلاعات ایپ بند ہونے کے بعد بھی اس iPhone پر رہتی ہیں۔";
+"action.continue" = "جاری رکھیں";
+"ready.title" = "سب تیار ہے";
+"ready.android_phone" = "آپ کا Android فون";
+"ready.sims" = "\U200FSIM کارڈز";
+"ready.features" = "آپ کیا استعمال کر سکتے ہیں";
+"device.details" = "نام، ماڈل اور سسٹم ورژن";
+"action.start" = "شروع کریں";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "لنک کی حالت";
+"link.details" = "تفصیلات";

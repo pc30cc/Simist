@@ -28,5 +28,77 @@
 			<key>other</key><string>%1$lld رسالة غير مقروءة</string>
 		</dict>
 	</dict>
+	<key>pair.seconds_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key><string>الوقت المتبقي: %1$lld ثانية</string>
+			<key>one</key><string>الوقت المتبقي: %1$lld ثانية</string>
+			<key>two</key><string>الوقت المتبقي: %1$lld ثانيتان</string>
+			<key>few</key><string>الوقت المتبقي: %1$lld ثوانٍ</string>
+			<key>many</key><string>الوقت المتبقي: %1$lld ثانية</string>
+			<key>other</key><string>الوقت المتبقي: %1$lld ثانية</string>
+		</dict>
+	</dict>
+	<key>share.count.messages</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key><string>تم نسخ %1$lld رسالة حتى الآن</string>
+			<key>one</key><string>تم نسخ %1$lld رسالة حتى الآن</string>
+			<key>two</key><string>تم نسخ %1$lld رسالتين حتى الآن</string>
+			<key>few</key><string>تم نسخ %1$lld رسائل حتى الآن</string>
+			<key>many</key><string>تم نسخ %1$lld رسالة حتى الآن</string>
+			<key>other</key><string>تم نسخ %1$lld رسالة حتى الآن</string>
+		</dict>
+	</dict>
+	<key>share.count.calls</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key><string>تم نسخ %1$lld مكالمة حتى الآن</string>
+			<key>one</key><string>تم نسخ %1$lld مكالمة حتى الآن</string>
+			<key>two</key><string>تم نسخ %1$lld مكالمتين حتى الآن</string>
+			<key>few</key><string>تم نسخ %1$lld مكالمات حتى الآن</string>
+			<key>many</key><string>تم نسخ %1$lld مكالمة حتى الآن</string>
+			<key>other</key><string>تم نسخ %1$lld مكالمة حتى الآن</string>
+		</dict>
+	</dict>
+	<key>share.count.contacts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key><string>تم نسخ %1$lld جهة اتصال حتى الآن</string>
+			<key>one</key><string>تم نسخ %1$lld جهة اتصال حتى الآن</string>
+			<key>two</key><string>تم نسخ %1$lld جهتي اتصال حتى الآن</string>
+			<key>few</key><string>تم نسخ %1$lld جهات اتصال حتى الآن</string>
+			<key>many</key><string>تم نسخ %1$lld جهة اتصال حتى الآن</string>
+			<key>other</key><string>تم نسخ %1$lld جهة اتصال حتى الآن</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

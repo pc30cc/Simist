@@ -41,7 +41,6 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case recoveryTipRunning = "recovery.tip.running" // SIM Companion is running on the Android phone.
     case recoveryLinkStopped = "recovery.link_stopped" // Link stopped on this iPhone
     case recoveryLinkStoppedDetail = "recovery.link_stopped.detail" // Nothing is looking for your Android phone.
-    case recoveryPairOnDevelopmentScreens = "recovery.pair_on_development_screens" // For now, pairing is on the development screens.
     case recoveryStartOnDevelopmentScreens = "recovery.start_on_development_screens" // For now, start the link on the development screens.
 
     // Actions
@@ -288,10 +287,59 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case developerScreens = "developer.development_screens" // Development screens
     case developerScreensDetail = "developer.development_screens.detail" // Leave the new design and go back to the screens used for tests.
 
+    // Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares", Ready
+    case welcomeTitle = "welcome.title" // Welcome
+    case welcomeLead = "welcome.lead" // Texts and calls go through your Android phone's SIM.
+    case welcomeFactNearby = "welcome.fact.nearby" // Your Android phone, with its SIM, stays nearby and runs SIM Companion.
+    case welcomeFactBluetooth = "welcome.fact.bluetooth" // The two phones link directly over Bluetooth.
+    case welcomeFactNoServer = "welcome.fact.no_server" // Nothing goes through a server.
+    case actionSetUp = "action.set_up" // Set up
+    case pairTitle = "pair.title" // Pair with your Android phone
+    case pairStepOpen = "pair.step.open" // On your Android phone, touch and hold the SIM Companion icon, choose New design (preview), then tap Pair an iPhone.
+    case pairStepScan = "pair.step.scan" // Scan the code your Android phone shows.
+    case actionScan = "action.scan" // Scan the code
+    case pairWaitingDetail = "pair.waiting.detail" // Keep both phones close until this finishes.
+    case pairSecondsLeft = "pair.seconds_left" // %1$lld seconds left (plural: Shell.stringsdict)
+    case pairHelpTitle = "pair.help.title" // Pairing help
+    case pairHelpCodeTime = "pair.help.code_time" // Each code works once, for two minutes. If it runs out, show a new one on your Android phone.
+    case pairHelpFrame = "pair.help.frame" // Hold this iPhone so the whole code is inside the frame.
+    case pairHelpOneIPhone = "pair.help.one_iphone" // Your Android phone pairs with one iPhone. If it is paired with another iPhone, unpair it there first.
+    case pairHelpNearby = "pair.help.nearby" // Keep both phones close, with Bluetooth on.
+    case actionCancel = "action.cancel" // Cancel
+    case actionBack = "action.back" // Back
+    case scanTitle = "scan.title" // Scan the code
+    case scanHint = "scan.hint" // Point the camera at the code on your Android phone.
+    case scanCamera = "scan.camera" // Camera for scanning the pairing code
+    case scanRead = "scan.read" // Code read
+    case scanDeniedTitle = "scan.denied.title" // The camera isn't allowed
+    case scanDeniedDetail = "scan.denied.detail" // To scan the code, allow the camera for SIM Companion in Settings.
+    case forgetTitle = "forget.title" // Forget your Android phone?
+    case forgetMessage = "forget.message" // This iPhone forgets the pairing and deletes what it copied: messages, call history, contacts and this app's notifications. To link again, pair again.
+    case forgetConfirm = "forget.confirm" // Forget
+    case forgetKeep = "forget.keep" // Keep
+    case shareTitle = "share.title" // What your Android phone shares
+    case shareLead = "share.lead" // This iPhone copies only what your Android phone shares with it.
+    case shareCountMessages = "share.count.messages" // %1$lld messages copied so far (plural: Shell.stringsdict)
+    case shareCountCalls = "share.count.calls" // %1$lld calls copied so far (plural: Shell.stringsdict)
+    case shareCountContacts = "share.count.contacts" // %1$lld contacts copied so far (plural: Shell.stringsdict)
+    case shareNote = "share.note" // In this test build, copying starts by itself once the phones are linked. Copies stay only in this app's memory, and closing the app removes them. Message notifications stay on this iPhone after the app closes.
+    case actionContinue = "action.continue" // Continue
+    case readyTitle = "ready.title" // You're set
+    case readyAndroidPhone = "ready.android_phone" // Your Android phone
+    case readySims = "ready.sims" // SIM cards
+    case readyFeatures = "ready.features" // What you can use
+    case deviceDetails = "device.details" // Name, model and system version
+    case actionStart = "action.start" // Start
+
+    // Link banner and recovery view (U8)
+    case linkTitle = "link.title" // Link status
+    case linkDetails = "link.details" // Details
+
     /// The format arguments every translation of this key must carry, in order; empty for plain text.
     public var placeholders: [String] {
         switch self {
-        case .simNumbered, .threadsUnreadCount: return ["%1$lld"]
+        case .simNumbered, .threadsUnreadCount, .pairSecondsLeft, .shareCountMessages, .shareCountCalls, .shareCountContacts:
+            return ["%1$lld"]
         case .setupChip, .deliveryPartial, .tourProgress: return ["%1$lld", "%2$lld"]
         case .demoMessageCode: return ["%1$@"]
         default: return []
@@ -300,7 +348,12 @@ public enum ShellKey: String, Sendable, CaseIterable {
 
     /// True for a key whose text depends on a count: it lives in `Shell.stringsdict` (CLDR plural categories of each
     /// language) and is never in `Shell.strings`.
-    public var isPlural: Bool { self == .threadsUnreadCount }
+    public var isPlural: Bool {
+        switch self {
+        case .threadsUnreadCount, .pairSecondsLeft, .shareCountMessages, .shareCountCalls, .shareCountContacts: return true
+        default: return false
+        }
+    }
 
     /// The table the shell's keys live in (`Shell.strings`), never the development table.
     public static let table = "Shell"

@@ -38,7 +38,6 @@
 "recovery.tip.running" = "تطبيق SIM Companion يعمل على هاتف Android.";
 "recovery.link_stopped" = "الربط متوقف على جهاز iPhone هذا";
 "recovery.link_stopped.detail" = "لا يجري البحث عن هاتف Android الآن.";
-"recovery.pair_on_development_screens" = "حاليًا، يتم الإقران من شاشات التطوير.";
 "recovery.start_on_development_screens" = "حاليًا، ابدأ الربط من شاشات التطوير.";
 
 /* Actions */
@@ -284,3 +283,49 @@
 "developer.title" = "المطوّر";
 "developer.development_screens" = "شاشات التطوير";
 "developer.development_screens.detail" = "اخرج من التصميم الجديد وارجع إلى الشاشات المستخدمة في الاختبارات.";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+"welcome.title" = "مرحبًا";
+"welcome.lead" = "تمر الرسائل النصية والمكالمات عبر شريحة SIM في هاتف Android.";
+"welcome.fact.nearby" = "يبقى هاتف Android وفيه شريحة SIM قريبًا منك، ويعمل عليه تطبيق SIM Companion.";
+"welcome.fact.bluetooth" = "يرتبط الهاتفان مباشرةً عبر Bluetooth.";
+"welcome.fact.no_server" = "لا يمر أي شيء عبر خادم.";
+"action.set_up" = "إعداد";
+"pair.title" = "الإقران مع هاتف Android";
+"pair.step.open" = "على هاتف Android، المس أيقونة SIM Companion مع الاستمرار، واختر «التصميم الجديد (معاينة)»، ثم اضغط على «إقران جهاز iPhone».";
+"pair.step.scan" = "امسح رمز الإقران الذي يعرضه هاتف Android.";
+"action.scan" = "مسح الرمز";
+"pair.waiting.detail" = "أبقِ الهاتفين قريبين حتى تنتهي العملية.";
+"pair.help.title" = "مساعدة في الإقران";
+"pair.help.code_time" = "يعمل كل رمز مرة واحدة لمدة دقيقتين. إذا انتهت مدته، فاعرض رمزًا جديدًا على هاتف Android.";
+"pair.help.frame" = "أمسك جهاز iPhone هذا بحيث يكون الرمز كله داخل الإطار.";
+"pair.help.one_iphone" = "يقترن هاتف Android بجهاز iPhone واحد. إذا كان مقترنًا بجهاز iPhone آخر، فألغِ الإقران عليه أولًا.";
+"pair.help.nearby" = "أبقِ الهاتفين قريبين مع تشغيل Bluetooth.";
+"action.cancel" = "إلغاء";
+"action.back" = "رجوع";
+"scan.title" = "مسح الرمز";
+"scan.hint" = "وجّه الكاميرا نحو الرمز على هاتف Android.";
+"scan.camera" = "الكاميرا لمسح رمز الإقران";
+"scan.read" = "تمت قراءة الرمز";
+"scan.denied.title" = "الكاميرا غير مسموح بها";
+"scan.denied.detail" = "لمسح الرمز، اسمح باستخدام الكاميرا لتطبيق SIM Companion في الإعدادات.";
+"forget.title" = "هل تريد نسيان هاتف Android؟";
+"forget.message" = "ينسى جهاز iPhone هذا الإقران ويحذف ما نسخه: الرسائل وسجل المكالمات وجهات الاتصال وإشعارات هذا التطبيق. للربط مرة أخرى، أعِد الإقران.";
+"forget.confirm" = "نسيان";
+"forget.keep" = "إبقاء";
+"share.title" = "ما يشاركه هاتف Android";
+"share.lead" = "ينسخ جهاز iPhone هذا فقط ما يشاركه معه هاتف Android.";
+"share.note" = "في هذا الإصدار التجريبي، يبدأ النسخ تلقائيًا بمجرد ارتباط الهاتفين. تبقى النسخ في ذاكرة هذا التطبيق فقط، وتُزال عند إغلاقه. تبقى إشعارات الرسائل على جهاز iPhone هذا بعد إغلاق التطبيق.";
+"action.continue" = "متابعة";
+"ready.title" = "كل شيء جاهز";
+"ready.android_phone" = "هاتف Android";
+"ready.sims" = "شرائح SIM";
+"ready.features" = "ما يمكنك استخدامه";
+"device.details" = "الاسم والطراز وإصدار النظام";
+"action.start" = "بدء";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "حالة الربط";
+"link.details" = "التفاصيل";

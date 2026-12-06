@@ -23,5 +23,61 @@
 			<key>other</key><string>%1$lld نہ پڑھے گئے پیغامات</string>
 		</dict>
 	</dict>
+	<key>pair.seconds_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld سیکنڈ باقی ہے</string>
+			<key>other</key><string>%1$lld سیکنڈ باقی ہیں</string>
+		</dict>
+	</dict>
+	<key>share.count.messages</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>اب تک %1$lld پیغام کاپی ہوا</string>
+			<key>other</key><string>اب تک %1$lld پیغامات کاپی ہوئے</string>
+		</dict>
+	</dict>
+	<key>share.count.calls</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>اب تک %1$lld کال کاپی ہوئی</string>
+			<key>other</key><string>اب تک %1$lld کالز کاپی ہوئیں</string>
+		</dict>
+	</dict>
+	<key>share.count.contacts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>اب تک %1$lld رابطہ کاپی ہوا</string>
+			<key>other</key><string>اب تک %1$lld رابطے کاپی ہوئے</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -145,15 +145,17 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         }
     }
 
-    /// Until the shell has its own pair step (U8) and a way to start the link, the development screens do these. The
-    /// link bar then shows this note and one "Development screens" button (debug builds only, like every entry to the
-    /// shell), so a state that asks to pair or to start never leaves the user without a way on (U7 review R5). Nil for
-    /// the states the shell handles itself or that have nothing to do on this iPhone.
+    /// The shell has no Start of its own yet, so the development screens start a stopped link. The link banner and
+    /// the recovery view then show this note and one "Development screens" button (debug builds only, like every entry
+    /// to the shell), so the stopped state never leaves the user without a way on (U7 review R5). The pairing states
+    /// open the shell's own pair step (U8, `action`). Nil for the states the shell handles itself or that have nothing
+    /// to do on this iPhone.
     public var developmentScreensNote: ShellKey? {
         switch self {
-        case .notPaired, .pairAgain, .unpairedOnAndroid: return .recoveryPairOnDevelopmentScreens
         case .linkStopped: return .recoveryStartOnDevelopmentScreens
-        case .bluetoothNotAllowed, .pairing, .linked, .linkNotUsable, .reconnecting, .looking, .cannotReach: return nil
+        case .bluetoothNotAllowed, .notPaired, .pairing, .pairAgain, .unpairedOnAndroid, .linked, .linkNotUsable,
+             .reconnecting, .looking, .cannotReach:
+            return nil
         }
     }
 

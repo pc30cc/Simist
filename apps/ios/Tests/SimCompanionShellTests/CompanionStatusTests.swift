@@ -252,18 +252,16 @@ private var linkedInputs: LinkInputs { inputs(.ready, .paired, connected: true) 
         #expect(CompanionStatusReducer.firstWindowStart(launchedAtMs: open + 1, nowMs: open, readySinceSessionStart: false) == open)
     }
 
-    @Test func statesTheShellCannotActOnYetPointToTheDevelopmentScreens() {
-        // Until the pair step (U8) and a Start in the shell exist, the link bar says where to go and offers one
-        // "Development screens" button (U7 review R5); Open Settings stays the one action of its state.
-        #expect(CompanionStatus.notPaired.developmentScreensNote == .recoveryPairOnDevelopmentScreens)
-        #expect(CompanionStatus.pairAgain.developmentScreensNote == .recoveryPairOnDevelopmentScreens)
-        #expect(CompanionStatus.unpairedOnAndroid.developmentScreensNote == .recoveryPairOnDevelopmentScreens)
+    @Test func onlyTheStoppedLinkPointsToTheDevelopmentScreens() {
+        // The shell has its own pair step (U8): the pairing states offer Pair now / Pair again there. Until a Start
+        // exists in the shell, a stopped link says where to start it and offers one "Development screens" button (U7
+        // review R5); no state with an action of its own also points to the development screens.
+        #expect(CompanionStatus.notPaired.action == .pairNow)
+        #expect(CompanionStatus.pairAgain.action == .pairAgain)
+        #expect(CompanionStatus.unpairedOnAndroid.action == .pairAgain)
         #expect(CompanionStatus.linkStopped.developmentScreensNote == .recoveryStartOnDevelopmentScreens)
-        for s in CompanionStatus.allCases {
-            if s.action == .pairNow || s.action == .pairAgain { #expect(s.developmentScreensNote == .recoveryPairOnDevelopmentScreens, "\(s)") }
-            if s.action == .openSettings { #expect(s.developmentScreensNote == nil, "\(s)") }
-        }
-        for s in [CompanionStatus.bluetoothNotAllowed, .pairing, .linked, .linkNotUsable, .reconnecting, .looking, .cannotReach] {
+        #expect(CompanionStatus.linkStopped.action == nil)
+        for s in CompanionStatus.allCases where s != .linkStopped {
             #expect(s.developmentScreensNote == nil, "\(s)")
         }
     }
