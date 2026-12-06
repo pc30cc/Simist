@@ -77,6 +77,10 @@ private struct ShellContent: View {
         }
         // The call screen and its return banner in the live shell only; the sample phone gives way to a live call.
         .modifier(ShellCallPresenter(phone: model.mode == .live ? model.phone : nil))
+        // A call from the shell that fails once CallKit starts it closes the call screen: its note says why (U9 review R3).
+        .onChange(of: model.liveCallProgress) { _, now in
+            model.liveCallChanged(now)
+        }
         .modifier(LiveCallLeavesSample(phone: model.phone, mode: model.mode, switchMode: switchMode))
         .modifier(StatusAnnouncer(status: model.status))
         // Setup follows the pairing (the pair step moves on once PAIRED); a pairing made in the pair sheet closes it.

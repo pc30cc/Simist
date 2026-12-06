@@ -18,7 +18,8 @@
 //
 // Actions (U9): calls, texts, refresh and paging go through the source (`ShellSource.call` routes an emergency number
 // to this iPhone's own Phone app first); what came of each is one note (`ActionNotice`), shown by `ShellNoticeHost`.
-// A call from the keypad waits for its sheet to go (`pendingCall`), so the call screen can appear.
+// A call from the keypad waits for its sheet to go (`pendingCall`), so the call screen can appear. A call that fails once
+// CallKit starts it, after its note was worked out, gets a note of its own (`PlacedCallWatch`, U9 review R3).
 
 import Foundation
 import Observation
@@ -70,6 +71,9 @@ final class ShellModel {
     /// "Exit" on the sample banner of a sheet: the shell root switches to the live phone (U9).
     var sampleExitAsked = false
     @ObservationIgnored private var noticeTimer: Task<Void, Never>?
+    /// A call handed to the live phone whose failure, should it come once CallKit starts it, is still to be told (U9
+    /// review R3).
+    @ObservationIgnored private var placedCall = PlacedCallWatch()
 
     /// Seconds a note stays on screen.
     static let noticeShownFor: Duration = .seconds(4)
@@ -162,9 +166,27 @@ final class ShellModel {
     }
 
     /// Calls [number] through the Android phone, or, for an emergency number, returns the URL for this iPhone's own
-    /// Phone app (`ShellSource.call` routes it before any source sees it).
+    /// Phone app (`ShellSource.call` routes it before any source sees it). A call the live phone took is watched until
+    /// it becomes a call on the Android phone or fails (`liveCallChanged`).
     func call(_ number: String, sim: Data?) -> URL? {
-        show(source.call(number, sim: sim))
+        let outcome = source.call(number, sim: sim)
+        let url = show(outcome)
+        placedCall.started(handedOver: outcome == .handedOver, now: liveCallProgress)
+        return url
+    }
+
+    /// The live phone's call state, read in a view body (observation of `PhoneCenter`); nil for the sample phone, whose
+    /// calls never reach it.
+    var liveCallProgress: LiveCallProgress? {
+        guard mode == .live, let phone else { return nil }
+        return LiveCallProgress(lastIssue: phone.lastIssue, dialing: phone.dialingNumber != nil,
+                                callBound: phone.screenCall != nil)
+    }
+
+    /// The live phone's call state changed: a call from the shell that failed after it was handed over (the request
+    /// sent once CallKit started the call) gets its note, once. The call screen has closed by then (U9 review R3).
+    func liveCallChanged(_ now: LiveCallProgress?) {
+        if let issue = placedCall.changed(now) { show(ActionNotice.issue(issue)) }
     }
 
     /// The keypad's call, once its sheet has gone.

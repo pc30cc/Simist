@@ -4,11 +4,14 @@
 // - A missed or declined call shows its symbol and word, and its name in the danger colour: never colour alone.
 // - A SIM badge only when the Android phone reports more than one SIM.
 // - A row opens the number's details (the contact's, when the number is a contact's), where Call, Message and Copy
-//   are, with the reason for any that is not offered. A swipe offers Call, and the context menu Call and Copy number;
-//   Call only while placing calls is offered. A withheld or unknown caller has nothing to call back, copy or open. A
+//   are, with the reason for any that is not offered. A swipe offers Call and Message, and the context menu Call,
+//   Message and Copy number; Call only while placing calls is offered, Message only while sending texts is and the
+//   number can take a text (U9 review R9). A withheld or unknown caller has nothing to call back, text, copy or open. A
 //   call goes through `ShellModel.call`: an emergency number goes to this iPhone's own Phone app, never to the Android
 //   phone. No row places a call on a plain tap.
-// - The footnote says where calls go: out on the Android phone's SIM, and for now you talk on the Android phone.
+// - Above the rows, call history and placing calls carry their "In testing" pills while they show live data (U9 review
+//   R4). The footnote says where calls go: out on the Android phone's SIM, in testing, and for now you talk on the
+//   Android phone.
 
 import SimCompanionPhone
 import SimCompanionShell
@@ -17,6 +20,8 @@ import SwiftUI
 struct ShellRecentsView: View {
     let model: ShellModel
     @State private var presenter = RecentsPresenter()
+    /// The conversation "Message" opened.
+    @State private var opened: ShellOpenedThread?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -34,6 +39,12 @@ struct ShellRecentsView: View {
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+                let testing = context.inTesting(ShellFeature.recentsList)
+                if !testing.isEmpty {
+                    ShellInTestingHeader(features: testing)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
                 if let note = outcome.note {
                     ShellListNote(note: note)
                         .listRowBackground(Color.clear)
@@ -49,7 +60,7 @@ struct ShellRecentsView: View {
                 }
             } footer: {
                 Label {
-                    Text(shell: .whatWorksCallsNote)
+                    Text(shell: .recentsNote)
                 } icon: {
                     Image(systemName: "phone.connection")
                 }
@@ -63,6 +74,9 @@ struct ShellRecentsView: View {
         .searchable(text: $presenter.query, prompt: Text(shell: .searchPrompt))
         .refreshable { model.perform(.refresh) }
         .navigationTitle(Text(shell: .tabCalls))
+        .navigationDestination(item: $opened) { thread in
+            ShellThreadView(model: model, address: thread.address)
+        }
     }
 
     @ViewBuilder private func recentRow(_ row: RecentRow) -> some View {
@@ -86,6 +100,18 @@ struct ShellRecentsView: View {
                     }
                     .tint(Color(shell: ShellTokens.Tile.calls))
                 }
+                if row.message.isAvailable {
+                    Button {
+                        opened = ShellOpenedThread(address: number)
+                    } label: {
+                        Label {
+                            Text(shell: .actionMessage)
+                        } icon: {
+                            Image(systemName: "message.fill")
+                        }
+                    }
+                    .tint(Color(shell: ShellTokens.Tile.messages))
+                }
             }
             .contextMenu {
                 if row.callBack.isAvailable {
@@ -96,6 +122,17 @@ struct ShellRecentsView: View {
                             Text(shell: .actionCall)
                         } icon: {
                             Image(systemName: "phone")
+                        }
+                    }
+                }
+                if row.message.isAvailable {
+                    Button {
+                        opened = ShellOpenedThread(address: number)
+                    } label: {
+                        Label {
+                            Text(shell: .actionMessage)
+                        } icon: {
+                            Image(systemName: "message")
                         }
                     }
                 }

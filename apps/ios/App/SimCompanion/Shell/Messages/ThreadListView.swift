@@ -6,6 +6,8 @@
 // - "Load older messages" and its states as the development screen offers them (`ShellSource.olderFooter`); none on
 //   the sample phone.
 // - No delete, mark read or edit: the Android phone never offers `SMS_MODIFY`.
+// - Reading and sending texts carry their "In testing" pills above the list while they show live data (U9 review R4).
+// - VoiceOver reads a preview's one-time code as a word, never its digits (`ThreadRow.spokenPreview`, U9 review R2).
 
 import SimCompanionShell
 import SwiftUI
@@ -31,6 +33,12 @@ struct ShellThreadListView: View {
             .pickerStyle(.segmented)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            let testing = context.inTesting(ShellFeature.messagesList)
+            if !testing.isEmpty {
+                ShellInTestingHeader(features: testing)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
             if let note = outcome.note {
                 ShellListNote(note: note)
                     .listRowBackground(Color.clear)
@@ -113,6 +121,7 @@ struct ShellThreadRowView: View {
                     .font(.subheadline)
                     .foregroundStyle(ShellTheme.textSecondary)
                     .lineLimit(2)
+                    .modifier(ShellSpokenLabel(spoken: row.spokenPreview(codeWord: ShellKey.spokenCode.localized)))
                 if row.unread > 0 || row.sim != nil {
                     HStack(spacing: ShellMetrics.grid * 2) {
                         if row.unread > 0 {

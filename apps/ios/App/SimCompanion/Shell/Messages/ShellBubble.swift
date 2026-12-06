@@ -7,9 +7,13 @@
 // - The delivery status under an own message is a symbol and a word (`IssueKeys`), with its issue under it; an
 //   unknown outcome is never drawn like "Sent".
 // - A one-time code is copied only by an explicit tap: on the code itself, or "Copy code" in the menu, whose label and
-//   spoken name carry no digits. Copies stay on this iPhone for two minutes (`LocalPasteboard`).
-// - A number in the text is a link only while placing calls is offered; a tap asks first ("Call <number>"), and the
-//   call goes through `ShellModel.call`, which sends an emergency number to this iPhone's own Phone app.
+//   spoken name carry no digits. Copies stay on this iPhone for two minutes (`LocalPasteboard`). VoiceOver reads the
+//   code as a word, never its digits, and while it runs the code is no link (`SpokenText`, U9 review R2).
+// - A number in the text is a link only while placing calls is offered, whoever sent the text (U9 review R5); a tap asks
+//   first ("Call <number>"), and the call goes through `ShellModel.call`, which sends an emergency number to this
+//   iPhone's own Phone app.
+// - The text is parsed once, by `RichTextCache`, the app's one cache of parsed texts, which Unpair and a new pairing
+//   clear (`PhoneCenter.clear`, PRIVACY_DATA_MAP C8); the shell keeps no copy of its own (`ShellRichText`, U9 review R1).
 // - Web links and e-mail addresses open in the system's apps on a tap; postal addresses are plain text.
 
 import SimCompanionPhone
@@ -22,6 +26,7 @@ struct ShellBubble: View {
     let canCall: Bool
     let perform: (BubbleAction) -> Void
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var askedNumber: String?
 
     var body: some View {
@@ -29,13 +34,14 @@ struct ShellBubble: View {
         let mine = item.isMine
         // `BubbleShape` is drawn in left-to-right coordinates; in a right-to-left layout the sides swap.
         let onRight = (direction == .leftToRight) == mine
-        let rich = ShellRichText.shared.entry(id: item.id, body: item.body, mine: mine, canCall: canCall)
-        let actions = BubbleAction.menu(rich.parsed.entities, canCall: canCall)
+        let parsed = RichTextCache.shared.entry(id: item.id, body: item.body, mine: mine).parsed
+        let text = ShellRichText.render(parsed, mine: mine, canCall: canCall, codeAsLink: !voiceOver)
+        let actions = BubbleAction.menu(parsed.entities, canCall: canCall)
         VStack(alignment: mine ? .trailing : .leading, spacing: ShellMetrics.grid) {
             HStack(spacing: 0) {
                 if mine { Spacer(minLength: ShellMetrics.grid * 12) }
-                Text(rich.text)
-                    .environment(\.layoutDirection, rich.parsed.rightToLeft ? .rightToLeft : .leftToRight)
+                Text(text)
+                    .environment(\.layoutDirection, parsed.rightToLeft ? .rightToLeft : .leftToRight)
                     .multilineTextAlignment(.leading)
                     .foregroundStyle(mine ? ShellTheme.buttonLabel : ShellTheme.textPrimary)
                     .padding(.horizontal, ShellMetrics.grid * 3)
@@ -43,6 +49,7 @@ struct ShellBubble: View {
                     .background(mine ? AnyShapeStyle(Self.mineFill) : AnyShapeStyle(ShellTheme.cardTint),
                                 in: BubbleShape(mine: onRight, tail: entry.tail))
                     .environment(\.openURL, OpenURLAction { url in open(url) })
+                    .modifier(ShellSpokenLabel(spoken: SpokenText.message(parsed, codeWord: ShellKey.spokenCode.localized)))
                     .contextMenu {
                         ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
                             Button {
@@ -147,75 +154,16 @@ struct ShellDeliveryLine: View {
     }
 }
 
-/// A message body as drawn: sender formatting (*bold*, _italic_, ~strike~, `code`), links, e-mail addresses, numbers
-/// (while calls are offered) and one-time codes as links the bubble handles, in token colours. Parsed once per message
-/// (`MessageText.parse`), held in memory only, never logged.
-@MainActor
-final class ShellRichText {
-    static let shared = ShellRichText()
-    struct Entry {
-        let text: AttributedString
-        let parsed: ParsedMessage
-    }
+/// Replaces what VoiceOver reads with [spoken] when there is one: a text holding a one-time code is read with the code
+/// as a word, never its digits (`SpokenText`; COPY-RULES.md section 5; U9 review R2). Any other text keeps its own label.
+struct ShellSpokenLabel: ViewModifier {
+    let spoken: String?
 
-    nonisolated static let codeScheme = "shell-code"
-    nonisolated static let phoneScheme = "shell-phone"
-    private var cache: [String: Entry] = [:]
-
-    func entry(id: String, body: String, mine: Bool, canCall: Bool) -> Entry {
-        let key = "\(id)|\(mine ? 1 : 0)|\(canCall ? 1 : 0)|\(body.count)|\(body.hashValue)"
-        if let entry = cache[key] { return entry }
-        if cache.count > 3_000 { cache.removeAll(keepingCapacity: true) }
-        let parsed = MessageText.parse(body)
-        let entry = Entry(text: Self.render(parsed, mine: mine, canCall: canCall), parsed: parsed)
-        cache[key] = entry
-        return entry
-    }
-
-    static func render(_ p: ParsedMessage, mine: Bool, canCall: Bool) -> AttributedString {
-        var a = AttributedString(p.text)
-        for s in p.styles {
-            guard let r = Range(s.range, in: a) else { continue }
-            var intent = a[r].inlinePresentationIntent ?? []
-            if s.style.contains(.bold) { intent.insert(.stronglyEmphasized) }
-            if s.style.contains(.italic) { intent.insert(.emphasized) }
-            if s.style.contains(.strike) { intent.insert(.strikethrough) }
-            if s.style.contains(.mono) { intent.insert(.code) }
-            a[r].inlinePresentationIntent = intent
+    @ViewBuilder func body(content: Content) -> some View {
+        if let spoken {
+            content.accessibilityLabel(Text(verbatim: spoken))
+        } else {
+            content
         }
-        let linkColour = mine ? ShellTheme.buttonLabel : ShellTheme.accent
-        for e in p.entities {
-            guard let r = Range(e.range, in: a) else { continue }
-            switch e.kind {
-            case .link(let url):
-                a[r].link = url
-            case .email(let address):
-                guard let url = URL(string: "mailto:\(address)") else { continue }
-                a[r].link = url
-            case .phone(let number):
-                guard canCall, let url = URL(string: "\(phoneScheme):\(number)") else { continue }
-                a[r].link = url
-            case .address:
-                continue
-            case .code(let code):
-                guard let url = URL(string: "\(codeScheme):\(code)") else { continue }
-                a[r].link = url
-                a[r].inlinePresentationIntent = (a[r].inlinePresentationIntent ?? []).union(.stronglyEmphasized)
-                a[r].backgroundColor = mine ? ShellTheme.backgroundTop.opacity(0.35) : ShellTheme.accent.opacity(0.28)
-                a[r].foregroundColor = mine ? ShellTheme.buttonLabel : ShellTheme.textPrimary
-                continue
-            }
-            a[r].foregroundColor = linkColour
-            a[r].underlineStyle = .single
-        }
-        if p.rightToLeft {
-            // Left-to-right isolate … pop isolate, inserted back to front so earlier ranges stay valid.
-            for range in p.isolates.sorted(by: { $0.location > $1.location }) {
-                guard let r = Range(range, in: a) else { continue }
-                a.characters.insert(PhoneFormat.pdi, at: r.upperBound)
-                a.characters.insert(PhoneFormat.lri, at: r.lowerBound)
-            }
-        }
-        return a
     }
 }

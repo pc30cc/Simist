@@ -12,6 +12,8 @@
 // - A number for the Android phone is placed once the sheet has gone (`ShellModel.pendingCall`): the call screen is a
 //   full-screen cover on the shell's root. The sample phone's call does nothing and says so, in the sheet.
 // - Touch and hold 0 for +; touch and hold Delete to clear. The SIM chooser when there is more than one SIM.
+// - The keys grow with the text size, but never past the sheet's width: three keys and their gaps always fit, with
+//   smaller gaps at the accessibility sizes (`KeypadPresenter.keySize`, U9 review R7).
 
 import Observation
 import SimCompanionShell
@@ -30,7 +32,18 @@ struct ShellKeypadSheet: View {
     @State private var sim: Data?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @ScaledMetric(relativeTo: .largeTitle) private var callSize = ShellTokens.Size.keypadKey
+    @ScaledMetric(relativeTo: .largeTitle) private var scaledKey = ShellTokens.Size.keypadKey
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The width the keys share (the sheet's width less its margins); 0 until measured.
+    @State private var contentWidth: CGFloat = 0
+
+    /// The gap between two keys of a row, smaller at the accessibility text sizes.
+    private var keyGap: CGFloat { typeSize.isAccessibilitySize ? ShellMetrics.grid * 3 : ShellMetrics.grid * 6 }
+
+    /// A key's diameter: scaled with the text size, capped to the width (U9 review R7).
+    private var keySize: CGFloat {
+        CGFloat(KeypadPresenter.keySize(scaled: Double(scaledKey), width: Double(contentWidth), gap: Double(keyGap)))
+    }
 
     var body: some View {
         let context = model.listContext
@@ -57,7 +70,7 @@ struct ShellKeypadSheet: View {
                     if case .call = state.route {
                         ShellSimChooser(sims: model.source.deviceStatus?.sims ?? [], selection: $sim)
                     }
-                    ShellKeypadGrid(input: input)
+                    ShellKeypadGrid(input: input, keySize: keySize, gap: keyGap)
                     controls(state)
                     Label {
                         Text(shell: .whatWorksCallsNote)
@@ -70,6 +83,11 @@ struct ShellKeypadSheet: View {
                 }
                 .padding(.horizontal, ShellMetrics.screenMargin)
                 .padding(.vertical, ShellMetrics.grid * 3)
+            }
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.width
+            } action: { width in
+                contentWidth = max(0, width - 2 * ShellMetrics.screenMargin)
             }
             .shellScreenBackground()
             .navigationTitle(Text(shell: .keypadOpen))
@@ -136,7 +154,7 @@ struct ShellKeypadSheet: View {
     private func controls(_ state: KeypadState) -> some View {
         HStack {
             Color.clear
-                .frame(width: CGFloat(callSize), height: CGFloat(callSize))
+                .frame(width: keySize, height: keySize)
                 .accessibilityHidden(true)
             Spacer()
             Button {
@@ -145,7 +163,7 @@ struct ShellKeypadSheet: View {
                 Image(systemName: "phone.fill")
                     .font(.title.weight(.semibold))
                     .foregroundStyle(ShellTheme.tileGlyph)
-                    .frame(width: CGFloat(callSize), height: CGFloat(callSize))
+                    .frame(width: keySize, height: keySize)
                     .background(state.callButton.isAvailable ? Color(shell: ShellTokens.Tile.calls) : ShellTheme.buttonDisabled,
                                 in: Circle())
                     .contentShape(Circle())
@@ -160,7 +178,7 @@ struct ShellKeypadSheet: View {
                 Image(systemName: "delete.backward")
                     .font(.title2)
                     .foregroundStyle(ShellTheme.textSecondary)
-                    .frame(width: CGFloat(callSize), height: CGFloat(callSize))
+                    .frame(width: keySize, height: keySize)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -194,13 +212,15 @@ struct ShellKeypadSheet: View {
 /// The twelve keys in their fixed order, never mirrored.
 private struct ShellKeypadGrid: View {
     let input: ShellKeypadInput
+    let keySize: CGFloat
+    let gap: CGFloat
 
     var body: some View {
-        Grid(horizontalSpacing: ShellMetrics.grid * 6, verticalSpacing: ShellMetrics.grid * 4) {
+        Grid(horizontalSpacing: gap, verticalSpacing: ShellMetrics.grid * 4) {
             ForEach(KeypadPresenter.keys, id: \.self) { row in
                 GridRow {
                     ForEach(row, id: \.self) { key in
-                        ShellKeypadKey(key: key) { character in
+                        ShellKeypadKey(key: key, size: keySize) { character in
                             input.typed = KeypadPresenter.append(input.typed, character)
                         }
                     }
@@ -214,22 +234,25 @@ private struct ShellKeypadGrid: View {
 /// One key: its digit and the letters under it. 0 types + when touched and held.
 private struct ShellKeypadKey: View {
     let key: KeypadKey
+    /// The diameter (`ShellKeypadSheet.keySize`).
+    let size: CGFloat
     let press: (String) -> Void
-    @ScaledMetric(relativeTo: .largeTitle) private var size = ShellTokens.Size.keypadKey
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         VStack(spacing: 0) {
             Text(verbatim: key.digit)
                 .font(.system(.title, design: .rounded).weight(.medium))
+                .minimumScaleFactor(0.5)
             if !key.letters.isEmpty {
                 Text(verbatim: key.letters)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(ShellTheme.textSecondary)
+                    .minimumScaleFactor(0.5)
             }
         }
         .foregroundStyle(ShellTheme.textPrimary)
-        .frame(width: CGFloat(size), height: CGFloat(size))
+        .frame(width: size, height: size)
         .background(reduceTransparency ? ShellTheme.cardSolid : ShellTheme.cardTint, in: Circle())
         .contentShape(Circle())
         .accessibilityElement(children: .ignore)

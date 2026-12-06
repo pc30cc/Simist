@@ -3,9 +3,11 @@
 // passed, bubbles in their own text direction (`ShellBubble`), the delivery status under own messages.
 //
 // - The composer is offered while the sender can take replies; a sender that is not a phone number gets "You can't
-//   reply to this sender" instead. Send follows sending texts (its reason is shown when it is not offered); a send
-//   that was not handed to the Android phone keeps the draft, and so does the sample phone, which sends nothing.
-// - The call button is there only while placing calls is offered; a call goes through `ShellModel.call`.
+//   reply to this sender" instead. Send follows sending texts (its reason is shown when it is not offered, and while it
+//   is offered the note that sending texts is in testing, U9 review R4); a send that was not handed to the Android
+//   phone keeps the draft, and so does the sample phone, which sends nothing.
+// - The call button is there only while placing calls is offered and the sender is a number; a number inside a text
+//   is callable while placing calls is offered, whoever sent it. A call goes through `ShellModel.call`.
 // - "Forward" opens a new message with the text; "Copy", "Copy code" and "Copy link" copy to this iPhone only.
 
 import SimCompanionPhone
@@ -25,7 +27,10 @@ struct ShellThreadView: View {
         let context = model.listContext
         let items = model.source.store.thread(PhoneFormat.matchKey(address))
         let drawn = presenter.entries(items, status: { model.source.deliveryStatus($0) })
-        let canCall = context.action(.placeCalls).isAvailable && NumberShape.canReply(to: address)
+        // Numbers inside the texts are callable while placing calls is offered, whoever sent them (U9 review R5); the
+        // sender itself only when it is a number.
+        let callsOffered = context.action(.placeCalls).isAvailable
+        let canCallSender = callsOffered && NumberShape.canReply(to: address)
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
@@ -49,7 +54,7 @@ struct ShellThreadView: View {
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, ShellMetrics.grid * 2)
                             }
-                            ShellBubble(entry: entry, canCall: canCall) { action in
+                            ShellBubble(entry: entry, canCall: callsOffered) { action in
                                 run(action, on: entry.item)
                             }
                             .id(entry.id)
@@ -67,7 +72,7 @@ struct ShellThreadView: View {
         .navigationTitle(Text(verbatim: ShellFormat.title(context.title(number: address))))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if canCall {
+            if canCallSender {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         if let url = model.call(address, sim: nil) { openURL(url) }
@@ -136,9 +141,10 @@ private struct ShellReplyBar: View {
             .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin)
             .padding(.horizontal, ShellMetrics.screenMargin)
             .background(ShellTheme.cardSolid)
-        case .composer:
+        case .composer(let sending):
             ShellComposer(sims: model.source.deviceStatus?.sims ?? [], text: $draft, sim: $sim,
-                          send: ThreadPresenter.send(draft, to: address, context: context)) {
+                          send: ThreadPresenter.send(draft, to: address, context: context),
+                          note: sending.isAvailable ? .composeNote : nil) {
                 if model.send(draft, to: address, sim: sim) { draft = "" }
             }
         }

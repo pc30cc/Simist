@@ -6,7 +6,9 @@
 // - Send follows sending texts and needs text that can be sent to a number that can take a text
 //   (`ThreadPresenter.send`); its reason is shown when sending texts is not offered. The parts count and the
 //   characters left show how many SMS the text takes. A send that was not handed to the Android phone keeps the draft.
-// - The note says that sending texts is in testing and that the text goes out on the Android phone's SIM.
+// - The note says that sending texts is in testing and that the text goes out on the Android phone's SIM; a
+//   conversation's composer shows it too (U9 review R4).
+// - The text field takes the text's own direction once it has a letter, and the layout's until then (U9 review R8).
 // - The SIM chooser only when the Android phone reports more than one SIM.
 
 import SimCompanionPhone
@@ -148,13 +150,27 @@ struct ShellComposer: View {
     @Binding var sim: Data?
     /// `ThreadPresenter.send`.
     let send: ActionState
+    /// A note above the field: "Sending texts is in testing…" in a conversation (U9 review R4); the compose sheet shows
+    /// it above, under "To".
+    var note: ShellKey? = nil
     let onSend: () -> Void
     @ScaledMetric(relativeTo: .title) private var sendSize = 32.0
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         VStack(alignment: .leading, spacing: ShellMetrics.grid * 2) {
             if case .unavailable(let reason?) = send {
                 ShellReasonLine(reason: reason)
+            }
+            if let note {
+                Label {
+                    Text(shell: note)
+                } icon: {
+                    Image(systemName: "paperplane")
+                }
+                .font(.footnote)
+                .foregroundStyle(ShellTheme.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             ShellSimChooser(sims: sims, selection: $sim)
             HStack(alignment: .bottom, spacing: ShellMetrics.grid * 2) {
@@ -167,7 +183,9 @@ struct ShellComposer: View {
                 .padding(.vertical, ShellMetrics.grid * 2)
                 .background(ShellTheme.cardTint, in: RoundedRectangle(cornerRadius: ShellMetrics.innerRadius,
                                                                        style: .continuous))
-                .environment(\.layoutDirection, MessageText.isRightToLeft(text) ? .rightToLeft : .leftToRight)
+                // The text's own direction once it has a letter; until then the layout's, so an empty field's
+                // placeholder and caret sit on the language's side (U9 review R8).
+                .environment(\.layoutDirection, fieldDirection)
                 Button(action: onSend) {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.system(size: CGFloat(sendSize)))
@@ -190,5 +208,13 @@ struct ShellComposer: View {
         .padding(.horizontal, ShellMetrics.screenMargin)
         .padding(.vertical, ShellMetrics.grid * 2)
         .background(ShellTheme.cardSolid)
+    }
+
+    private var fieldDirection: LayoutDirection {
+        switch ThreadPresenter.typingRightToLeft(text) {
+        case true?: return .rightToLeft
+        case false?: return .leftToRight
+        case nil: return layoutDirection
+        }
     }
 }
