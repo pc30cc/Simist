@@ -33,7 +33,10 @@ enum CallIntentRoute {
     }
 
     /// The D17 keypad rule (`EmergencyNumbers` on `claude/ws-u-ui-ios`, `SimCompanionShell`), copied until that branch
-    /// lands; then this is replaced by `EmergencyNumbers.isEmergency`. [n] is a dial string (`PhoneFormat.dialString`).
+    /// lands; then this is replaced by `EmergencyNumbers.isEmergency`. [n] is a dial string (`PhoneFormat.dialString`):
+    /// Persian and Arabic-Indic digits are ASCII by then (`StartCallIntentTests`), so ASCII digits are all it needs.
+    /// The gateway refuses an emergency number as well (`emergencyNumberRefused`); this sends it to the iPhone's own
+    /// emergency call instead.
     nonisolated static func isEmergency(_ n: String) -> Bool {
         guard !n.isEmpty, n.allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }
         return emergencyNumbers.contains(n)

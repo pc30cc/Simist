@@ -40,6 +40,16 @@ private func isEmergency(_ n: String) -> Bool { emergencyStandIn.contains(n) }
         #expect(seen == ["112", "911", "112", "911"], "the predicate gets the dial string")
     }
 
+    @Test func anEmergencyNumberInPersianOrArabicIndicDigitsReachesTheRuleAsASCII() {
+        var seen: [String] = []
+        let check: (String) -> Bool = { seen.append($0); return isEmergency($0) }
+        #expect(StartCallIntent.parse(activityType: type, handle: "\u{06F1}\u{06F1}\u{06F2}", enabled: true, isEmergency: check)
+                == .emergency(url: "tel:112"))
+        #expect(StartCallIntent.parse(activityType: type, handle: "\u{0669}\u{0661}\u{0661}", enabled: false, isEmergency: check)
+                == .emergency(url: "tel:911"))
+        #expect(seen == ["112", "911"])
+    }
+
     @Test func otherActivitiesAreNotCalls() {
         for t in ["NSUserActivityTypeBrowsingWeb", "INSendMessageIntent", "INStartAudioCallIntent", ""] {
             #expect(StartCallIntent.parse(activityType: t, handle: "+15550100042", enabled: true,
