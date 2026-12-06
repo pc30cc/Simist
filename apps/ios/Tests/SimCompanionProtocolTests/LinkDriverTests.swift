@@ -183,6 +183,10 @@ private final class World {
     var gatewayDisconnectIgnored = false
     var gwEnd: PipeEnd?
     var coEnd: PipeEnd?
+    /// The gateway driver's end of every connection it was given, in order: what it handed to its transport.
+    var gwEnds: [PipeEnd] = []
+    /// At each of the gateway's `closeConnection` calls: how many gateway diagnostics had been logged before it.
+    var gwCloseAt: [Int] = []
     var advertiseStarts = 0
     /// The gateway does not answer connects yet: `openConnection` leaves a pending connect (`answerConnect` ends it).
     var connectsWait = false
@@ -272,7 +276,10 @@ private final class World {
                                random: seededRandom(8), sessionRenewal: coRenewal, listener: coRec)
         gwPort.onStart = { [unowned self] in self.advertising = true; self.advertiseStarts += 1 }
         gwPort.onStop = { [unowned self] in self.advertising = false }
-        gwPort.onClose = { [unowned self] in if !self.gatewayDisconnectIgnored { self.breakLink(fromGateway: true) } }
+        gwPort.onClose = { [unowned self] in
+            self.gwCloseAt.append(self.gwRec.diagnostics.count)
+            if !self.gatewayDisconnectIgnored { self.breakLink(fromGateway: true) }
+        }
         // A new scan (the iPhone's transport stops a running scan first): it reports the gateway again.
         coPort.onStart = { [unowned self] in
             self.scanning = true
@@ -407,6 +414,7 @@ private final class World {
             return
         }
         if gatewayReportsLinkUp { gateway.linkUp() }
+        gwEnds.append(g)
         gateway.connected(g)
         companion.connected(c)
     }
@@ -1616,7 +1624,8 @@ struct LinkDriverTests {
 
 // MARK: NV1 and EV1 failures against a scripted peer
 
-/// A gateway driver connected to a scripted companion that speaks raw records.
+/// A gateway driver connected to a scripted companion that speaks raw records. `restartDiscoveryWhenIdle` as the app
+/// runs its gateway (GatewayLinkSession) when true.
 private final class Scripted {
     let clock = FakeClock()
     let net: Net
@@ -1627,9 +1636,11 @@ private final class Scripted {
     let c: PipeEnd
     let peer: RecordLink
     var received: [SCv1_Envelope] = []
+    /// The driver's `closeConnection` calls.
+    var closes = 0
     private var seq: UInt64 = 0
 
-    init() {
+    init(restartDiscoveryWhenIdle: Bool = false) {
         let n = Net()
         let pair = PipeEnd.pair(n)
         net = n
@@ -1638,7 +1649,8 @@ private final class Scripted {
         peer = RecordLink(transport: pair.1)
         driver = LinkDriver(localRole: .androidGateway, port: port, clock: clock,
                             authenticator: DevelopmentNoAuthentication(), appVersion: "0.1.0 (1)",
-                            random: seededRandom(3), listener: rec)
+                            random: seededRandom(3), restartDiscoveryWhenIdle: restartDiscoveryWhenIdle, listener: rec)
+        port.onClose = { [unowned self] in self.closes += 1 }
         peer.onRecord = { [unowned self] _, bytes in self.received.append(try! SCv1_Envelope(serializedBytes: bytes)) }
         driver.start()
         driver.connected(g)
@@ -1745,13 +1757,27 @@ struct LinkDriverNegotiationTests {
         #expect(s.rec.diagnostics.contains { $0.hasPrefix("protocol failure: EV1") })
     }
 
+    /// A peer that sends nothing in NEGOTIATING: the gateway's negotiate timeout is transient (RECONNECTING, the jittered
+    /// reconnect back-off), not a definitive failure. This is also where a replayed, recorded KK message 1 leaves the
+    /// gateway (ADR-0005 item 7, R23, pre-existing and not changed): it completes the KK responder (the authenticator
+    /// part: NoiseLinkAuthenticatorTest.aReplayedReconnectMessage1CompletesTheResponderButNothingOpens, Kotlin
+    /// :securesession), the replayer has no keys and sends nothing that opens, so the gateway, run as the app runs it,
+    /// leaves NEGOTIATING at exactly 5 000 ms for RECONNECTING, drops the connection once and does not announce its idle
+    /// pause (LINK.md 6). Mirrors the Kotlin test.
     @Test func silentPeerTimesOutIntoReconnect() {
-        let s = Scripted()
+        let s = Scripted(restartDiscoveryWhenIdle: true)
         s.clock.advance(Int64(LinkPolicy.negotiateTimeoutMs) - 1)
         #expect(s.driver.state == .negotiating)
+        #expect(s.closes == 0)
         s.clock.advance(1)
         #expect(s.driver.state == .reconnecting)
-        #expect(s.g.closed)
+        #expect(s.g.closed, "the timed-out connection is dropped")
+        #expect(s.closes == 1, "closeConnection once")
+        #expect(s.rec.diagnostics.contains("NEGOTIATING -> RECONNECTING on timeout"), "\(s.rec.diagnostics)")
+        #expect(s.rec.diagnostics.last?.hasPrefix("reconnect attempt 1/\(LinkPolicy.reconnectMaxAttempts) in ") == true,
+                "\(s.rec.diagnostics.last ?? "")")
+        s.clock.advance(10 * 60_000) // the reconnect back-off, its exhaustion and the discovery that follows
+        #expect(!s.rec.diagnostics.contains { $0.hasPrefix("waiting for a new connection in ") }, "no idle pause: \(s.rec.diagnostics)")
     }
 
     @Test func ev1MessageRejectionAfterReadyIsIgnored() {
@@ -2487,6 +2513,44 @@ private final class FlakyKeyring: NoiseKeyring {
     func sessionConfirmed(mode: NoiseMode, initiator: Bool) { inner.sessionConfirmed(mode: mode, initiator: initiator) }
 }
 
+/// A gateway keyring that holds no pin (its app reinstalled, or unpaired while the iPhone was away): no RECONNECT.
+private final class NoPinKeyring: NoiseKeyring {
+    let inner: ToyNoiseKeyring
+    init(_ inner: ToyNoiseKeyring) { self.inner = inner }
+    func initiatorMode() -> NoiseMode { inner.initiatorMode() }
+    func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+        mode == .reconnect ? nil : try inner.newHandshake(mode: mode, initiator: initiator, prologue: prologue)
+    }
+    func pairingBinding() -> [UInt8]? { inner.pairingBinding() }
+    func handshakeFailed(mode: NoiseMode?, initiator: Bool) { inner.handshakeFailed(mode: mode, initiator: initiator) }
+    func sessionConfirmed(mode: NoiseMode, initiator: Bool) { inner.sessionConfirmed(mode: mode, initiator: initiator) }
+}
+
+/// `inner`, with its first handshake record changed on its way out by `rewrite` (a peer that sends another one).
+private struct FirstRecordRewritten: LinkAuthenticator {
+    let inner: LinkAuthenticator
+    let rewrite: (LinkFraming.Channel, [UInt8]) -> (LinkFraming.Channel, [UInt8])
+    init(_ inner: LinkAuthenticator, rewrite: @escaping (LinkFraming.Channel, [UInt8]) -> (LinkFraming.Channel, [UInt8])) {
+        self.inner = inner
+        self.rewrite = rewrite
+    }
+    func start(localRole: SCv1_PeerRole, send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+               done: @escaping (HandshakeResult) -> Void) -> LinkHandshake {
+        final class First { var pending = true }
+        let first = First()
+        let rewrite = self.rewrite
+        return inner.start(localRole: localRole, send: { channel, record in
+            if first.pending {
+                first.pending = false
+                let (c, r) = rewrite(channel, record)
+                send(c, r)
+            } else {
+                send(channel, record)
+            }
+        }, done: done)
+    }
+}
+
 /// Noise on both phones, the companion's keyring `co`; the paired gateway out of range while a stray echo responder
 /// (an unpaired gateway's LT1 echo test) is rejected twelve times in a row and so passed over.
 private func strayTwelveWorld(_ co: NoiseKeyring, startDelaysIgnored: Bool) -> World {
@@ -2922,5 +2986,74 @@ struct RejectionBackoffTests {
         #expect(co.failures.isEmpty, "the companion's own handshake never fails: \(co.failures)")
         #expect(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on linkLost"), "\(w.coRec.diagnostics.suffix(5))")
         #expect(rejectionLines(w).isEmpty && w.companion.rejectedHandshakesInARow == 0 && w.companion.peersExcludedAfterRejections == 0)
+    }
+
+    /// The refusal contract before a session exists (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06,
+    /// decision 1; today's behaviour, locked): whatever the reason the gateway refuses the companion's message 1 (no
+    /// pin, other keys, no pairing window, an unknown mode, a handshake record on another channel), it hands its
+    /// transport nothing (counted where the gateway hands units to it, so a unit lost in the drop would still count),
+    /// asks for the central's drop once in the same driver turn, before it announces its pause, and pauses alike; the
+    /// companion sees only a lost link in AUTHENTICATING. No reason and no cause-specific delay reaches the air. Mirrors
+    /// the Kotlin test.
+    @Test func everyPreReadyRefusalLooksTheSameOnTheWire() {
+        struct Case {
+            let name: String
+            let reason: (String) -> Bool
+            let gw: NoiseKeyring
+            let co: LinkAuthenticator
+        }
+        func pinned() -> ToyNoiseKeyring {
+            let k = ToyNoiseKeyring(secret: 7)
+            k.pinned = true // RECONNECT, as for a stored pairing
+            return k
+        }
+        let noWindow = ToyNoiseKeyring(secret: 7)
+        noWindow.binding = nil
+        let cases = [
+            Case(name: "no pin", reason: { $0 == "cannot run RECONNECT" },
+                 gw: NoPinKeyring(ToyNoiseKeyring(secret: 7)), co: NoiseLinkAuthenticator(keyring: pinned())),
+            Case(name: "other keys", reason: { $0.hasPrefix("noise ") },
+                 gw: ToyNoiseKeyring(secret: 9), co: NoiseLinkAuthenticator(keyring: pinned())),
+            Case(name: "no pairing window", reason: { $0 == "cannot run PAIRING: no pairing window" },
+                 gw: noWindow, co: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 7))),
+            Case(name: "unknown mode", reason: { $0 == "unknown mode" }, gw: ToyNoiseKeyring(secret: 7),
+                 co: FirstRecordRewritten(NoiseLinkAuthenticator(keyring: pinned())) { c, r in
+                     var changed = r
+                     changed[0] = 9
+                     return (c, changed)
+                 }),
+            Case(name: "handshake record on bulk", reason: { $0.hasPrefix("handshake record on ") }, gw: ToyNoiseKeyring(secret: 7),
+                 co: FirstRecordRewritten(NoiseLinkAuthenticator(keyring: pinned())) { _, r in (.bulk, r) }),
+        ]
+        let expected = [
+            "units handed to the gateway's transport: 0",
+            "closeConnection: 1, before the pause: true",
+            "gateway: waiting for a new connection in 500 ms (failure 1 in a row)",
+            "companion: [\"AUTHENTICATING -> RECONNECTING on linkLost\"]",
+        ]
+        for c in cases {
+            let w = World(gwAuth: NoiseLinkAuthenticator(keyring: c.gw), coAuth: c.co)
+            w.gateway.start()
+            w.companion.start()
+            w.settle()
+            let gw = w.gwRec.diagnostics
+            let failed = gw.filter { $0.hasPrefix("handshake failed: ") }
+            #expect(failed.count == 1, "\(c.name): \(gw)")
+            #expect(failed.first.map { c.reason(String($0.dropFirst("handshake failed: ".count))) } == true,
+                    "\(c.name): \(failed)")
+            #expect(w.gwEnds.count == 1, "\(c.name)")
+            #expect(w.gwRec.readyCount + w.coRec.readyCount == 0, "\(c.name)")
+            guard let pause = gw.firstIndex(where: { $0.hasPrefix("waiting for a new connection in ") }), let end = w.gwEnds.first else {
+                Issue.record("\(c.name): no pause or no connection: \(gw)")
+                continue
+            }
+            let observed = [
+                "units handed to the gateway's transport: \(end.sentUnits)",
+                "closeConnection: \(w.gwCloseAt.count), before the pause: \(w.gwCloseAt.allSatisfy { $0 <= pause })",
+                "gateway: \(gw[pause])",
+                "companion: \(w.coRec.diagnostics.filter { $0.hasPrefix("AUTHENTICATING -> ") })",
+            ]
+            #expect(observed == expected, "\(c.name)")
+        }
     }
 }

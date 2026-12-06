@@ -151,6 +151,10 @@ class LinkDriverTest {
         var gatewayDisconnectIgnored = false
         var gwEnd: PipeEnd? = null
         var coEnd: PipeEnd? = null
+        /** The gateway driver's end of every connection it was given, in order: what it handed to its transport. */
+        val gwEnds = mutableListOf<PipeEnd>()
+        /** At each of the gateway's closeConnection calls: how many gateway diagnostics had been logged before it. */
+        val gwCloseAt = mutableListOf<Int>()
         var advertiseStarts = 0
         var connects = 0
         var gwErased = 0
@@ -224,7 +228,10 @@ class LinkDriverTest {
             override fun startDiscovery() { advertising = true; advertiseStarts++ }
             override fun stopDiscovery() { advertising = false }
             override fun openConnection() {}
-            override fun closeConnection() { if (!gatewayDisconnectIgnored) breakLink(fromGateway = true) }
+            override fun closeConnection() {
+                gwCloseAt += gwRec.diagnostics.size
+                if (!gatewayDisconnectIgnored) breakLink(fromGateway = true)
+            }
             override fun eraseTrust() { gwErased++ }
         }
         val coPort = object : LinkPort {
@@ -330,6 +337,7 @@ class LinkDriverTest {
             }
             // The peripheral learns of the central when it subscribes, just before the central is told.
             if (gatewayReportsLinkUp) gateway.onLinkUp()
+            gwEnds += g
             gateway.onConnected(g)
             companion.onConnected(c)
         }
@@ -1651,8 +1659,11 @@ class LinkDriverTest {
 
     // ---- NV1 and EV1 failures against a scripted peer ----
 
-    /** A gateway driver connected to a scripted companion that speaks raw records. */
-    private class Scripted {
+    /**
+     * A gateway driver connected to a scripted companion that speaks raw records. [restartDiscoveryWhenIdle] as the app
+     * runs its gateway (GatewayLinkSession) when true.
+     */
+    private class Scripted(restartDiscoveryWhenIdle: Boolean = false) {
         val clock = FakeClock()
         val net = Net()
         val rec = Recorder()
@@ -1666,7 +1677,7 @@ class LinkDriverTest {
         }
         val driver = LinkDriver(
             PeerRole.PEER_ROLE_ANDROID_GATEWAY, port, clock, DevelopmentNoAuthentication, "0.1.0 (1)",
-            random = Random(3), listener = rec,
+            random = Random(3), restartDiscoveryWhenIdle = restartDiscoveryWhenIdle, listener = rec,
         )
         val g = PipeEnd(net)
         val c = PipeEnd(net)
@@ -1779,14 +1790,28 @@ class LinkDriverTest {
         assertTrue(s.rec.diagnostics.any { it.startsWith("protocol failure: EV1") })
     }
 
+    /**
+     * A peer that sends nothing in NEGOTIATING: the gateway's negotiate timeout is transient (RECONNECTING, the jittered
+     * reconnect back-off), not a definitive failure. This is also where a replayed, recorded KK message 1 leaves the
+     * gateway (ADR-0005 item 7, R23, pre-existing and not changed): it completes the KK responder (the authenticator
+     * part: NoiseLinkAuthenticatorTest.aReplayedReconnectMessage1CompletesTheResponderButNothingOpens, :securesession),
+     * the replayer has no keys and sends nothing that opens, so the gateway, run as the app runs it, leaves NEGOTIATING
+     * at exactly 5 000 ms for RECONNECTING, drops the connection once and does not announce its idle pause (LINK.md 6).
+     */
     @Test
     fun silentPeerTimesOutIntoReconnect() {
-        val s = Scripted()
+        val s = Scripted(restartDiscoveryWhenIdle = true)
         s.clock.advance(LinkPolicy.NEGOTIATE_TIMEOUT_MS.toLong() - 1)
         assertEquals(LinkState.NEGOTIATING, s.driver.state)
+        assertEquals(0, s.closes)
         s.clock.advance(1)
         assertEquals(LinkState.RECONNECTING, s.driver.state)
         assertTrue(s.g.closed, "the timed-out connection is dropped")
+        assertEquals(1, s.closes, "closeConnection once")
+        assertTrue(s.rec.diagnostics.contains("NEGOTIATING -> RECONNECTING on Timeout"), s.rec.diagnostics.joinToString("\n"))
+        assertTrue(s.rec.diagnostics.last().startsWith("reconnect attempt 1/${LinkPolicy.RECONNECT_MAX_ATTEMPTS} in "), s.rec.diagnostics.last())
+        s.clock.advance(10 * 60_000L) // the reconnect back-off, its exhaustion and the discovery that follows
+        assertFalse(s.rec.diagnostics.any { it.startsWith("waiting for a new connection in ") }, "no idle pause: ${s.rec.diagnostics}")
     }
 
     @Test
@@ -2670,6 +2695,96 @@ class LinkDriverTest {
         assertEquals(emptyList<String>(), rejectionLines(w))
         assertEquals(0, w.companion.rejectedHandshakesInARow)
         assertEquals(0, w.companion.peersExcludedAfterRejections)
+    }
+
+    /** A gateway keyring that holds no pin (its app reinstalled, or unpaired while the iPhone was away): no RECONNECT. */
+    private class NoPinKeyring(val inner: ToyNoiseKeyring) : NoiseKeyring {
+        override fun initiatorMode() = inner.initiatorMode()
+        override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? =
+            if (mode == NoiseMode.RECONNECT) null else inner.newHandshake(mode, initiator, prologue)
+        override fun pairingBinding() = inner.pairingBinding()
+        override fun handshakeFailed(mode: NoiseMode?, initiator: Boolean) = inner.handshakeFailed(mode, initiator)
+        override fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) = inner.sessionConfirmed(mode, initiator)
+    }
+
+    /** [inner], with its first handshake record changed on its way out by [rewrite] (a peer that sends another one). */
+    private class FirstRecordRewritten(
+        private val inner: LinkAuthenticator,
+        private val rewrite: (LinkFraming.Channel, ByteArray) -> Pair<LinkFraming.Channel, ByteArray>,
+    ) : LinkAuthenticator {
+        override fun start(
+            localRole: PeerRole,
+            send: (LinkFraming.Channel, ByteArray) -> Unit,
+            done: (HandshakeResult) -> Unit,
+        ): Handshake {
+            var first = true
+            return inner.start(localRole, { channel, record ->
+                if (first) {
+                    first = false
+                    val (c, r) = rewrite(channel, record)
+                    send(c, r)
+                } else {
+                    send(channel, record)
+                }
+            }, done)
+        }
+    }
+
+    /**
+     * The refusal contract before a session exists (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06,
+     * decision 1; today's behaviour, locked): whatever the reason the gateway refuses the companion's message 1 (no pin,
+     * other keys, no pairing window, an unknown mode, a handshake record on another channel), it hands its transport
+     * nothing (counted where the gateway hands units to it, so a unit lost in the drop would still count), asks for
+     * the central's drop once in the same driver turn, before it announces its pause, and pauses alike; the companion
+     * sees only a lost link in AUTHENTICATING. No reason and no cause-specific delay reaches the air.
+     */
+    @Test
+    fun everyPreReadyRefusalLooksTheSameOnTheWire() {
+        class Case(val name: String, val reason: (String) -> Boolean, val gw: NoiseKeyring, val co: LinkAuthenticator)
+        fun pinned() = ToyNoiseKeyring(7).apply { pinned = true } // RECONNECT, as for a stored pairing
+        val cases = listOf(
+            Case("no pin", { it == "cannot run RECONNECT" }, NoPinKeyring(ToyNoiseKeyring(7)), NoiseLinkAuthenticator(pinned())),
+            Case("other keys", { it.startsWith("noise ") }, ToyNoiseKeyring(9), NoiseLinkAuthenticator(pinned())),
+            Case(
+                "no pairing window", { it == "cannot run PAIRING: no pairing window" },
+                ToyNoiseKeyring(7, binding = null), NoiseLinkAuthenticator(ToyNoiseKeyring(7)),
+            ),
+            Case(
+                "unknown mode", { it == "unknown mode" }, ToyNoiseKeyring(7),
+                FirstRecordRewritten(NoiseLinkAuthenticator(pinned())) { c, r -> c to r.copyOf().also { it[0] = 9 } },
+            ),
+            Case(
+                "handshake record on BULK", { it == "handshake record on BULK" }, ToyNoiseKeyring(7),
+                FirstRecordRewritten(NoiseLinkAuthenticator(pinned())) { _, r -> LinkFraming.Channel.BULK to r },
+            ),
+        )
+        val seen = cases.map { case ->
+            val w = World(gwAuth = NoiseLinkAuthenticator(case.gw), coAuth = case.co)
+            w.gateway.start()
+            w.companion.start()
+            w.settle()
+            val gw = w.gwRec.diagnostics
+            val failed = gw.filter { it.startsWith("handshake failed: ") }
+            assertEquals(1, failed.size, "${case.name}: $gw")
+            assertTrue(case.reason(failed.single().removePrefix("handshake failed: ")), "${case.name}: ${failed.single()}")
+            assertEquals(1, w.gwEnds.size, case.name)
+            assertEquals(0, w.gwRec.readyCount + w.coRec.readyCount, case.name)
+            val pause = gw.indexOfFirst { it.startsWith("waiting for a new connection in ") }
+            assertTrue(pause >= 0, "${case.name}: $gw")
+            listOf(
+                "units handed to the gateway's transport: ${w.gwEnds.single().sentUnits.size}",
+                "closeConnection: ${w.gwCloseAt.size}, before the pause: ${w.gwCloseAt.all { it <= pause }}",
+                "gateway: ${gw[pause]}",
+                "companion: ${w.coRec.diagnostics.filter { it.startsWith("AUTHENTICATING -> ") }}",
+            )
+        }
+        val expected = listOf(
+            "units handed to the gateway's transport: 0",
+            "closeConnection: 1, before the pause: true",
+            "gateway: waiting for a new connection in 500 ms (failure 1 in a row)",
+            "companion: [AUTHENTICATING -> RECONNECTING on LinkLost]",
+        )
+        cases.zip(seen).forEach { (case, observed) -> assertEquals(expected, observed, case.name) }
     }
 
     /**

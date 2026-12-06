@@ -371,9 +371,14 @@ class GattServerTransport(
     }
 
     /**
-     * Ask to drop the current central (e.g. after an LF1 error or a refused handshake). Advertising resumes when it
-     * disconnects, if wanted. On the phones the central (iPhone) stayed connected until its own timeout
-     * (EV-B02-LK1N-2), so the note records each request for the device evidence.
+     * Ask to drop the current central (e.g. after an LF1 error or a refused handshake): `cancelConnection`, then at once
+     * [resetService], so that a connected iPhone also sees a service change and ends its link. This is the gateway's half
+     * of the refusal contract before a session exists (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment
+     * 2026-12-06, decision 1): a refused message 1 is answered by no record, only by this drop, in the driver turn of
+     * the failure and the same for every cause; nothing in it says why. Advertising resumes once the central has
+     * disconnected and the service is registered again, if wanted. On the phones the central (iPhone) stayed connected
+     * after a cancel alone until its own timeout (EV-B02-LK1N-2), so the note records each request for the device
+     * evidence. Host test: GattServerTransportAdapterPowerTest.aDroppedCentralSeesTheServiceChangeAtOnce.
      */
     fun disconnectCentral() {
         central?.let {

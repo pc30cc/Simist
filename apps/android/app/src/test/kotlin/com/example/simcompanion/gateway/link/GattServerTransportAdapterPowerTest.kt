@@ -2,7 +2,9 @@ package com.example.simcompanion.gateway.link
 
 import android.app.Application
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattServer
 import android.bluetooth.BluetoothGattServerCallback
 import android.bluetooth.BluetoothGattService
@@ -69,22 +71,39 @@ class GattServerTransportAdapterPowerTest {
             if (onOpen?.invoke() == false) null else super.openGattServer(context, callback, transport, eattSupport)
     }
 
-    /** Robolectric's server, but addService is refused [refuseAddService] times (each such server is kept in [refused]). */
+    /**
+     * Robolectric's server, but addService is refused [refuseAddService] times (each such server is kept in [refused]).
+     * [calls] records cancelConnection, removeService and addService in the order they were asked, on any server.
+     */
     @Implements(BluetoothGattServer::class)
     class ScriptedServer : ShadowBluetoothGattServer() {
         companion object {
             var refuseAddService = 0
             val refused = mutableListOf<ScriptedServer>()
+            val calls = mutableListOf<String>()
         }
 
         @Implementation
         override fun addService(service: BluetoothGattService?): Boolean {
+            calls += "addService"
             if (refuseAddService > 0) {
                 refuseAddService--
                 refused += this
                 return false
             }
             return super.addService(service)
+        }
+
+        @Implementation
+        override fun removeService(service: BluetoothGattService?): Boolean {
+            calls += "removeService"
+            return super.removeService(service)
+        }
+
+        @Implementation
+        override fun cancelConnection(device: BluetoothDevice?) {
+            calls += "cancelConnection"
+            super.cancelConnection(device)
         }
     }
 
@@ -157,6 +176,7 @@ class GattServerTransportAdapterPowerTest {
         ScriptedManager.onOpen = null
         ScriptedServer.refuseAddService = 0
         ScriptedServer.refused.clear()
+        ScriptedServer.calls.clear()
         ScriptedAdvertiser.throwOnStart = false
         ScriptedAdvertiser.throwAfterRegistering = false
         ScriptedAdvertiser.leakBeforeStart = 0
@@ -901,6 +921,64 @@ class GattServerTransportAdapterPowerTest {
         assertEquals(1, opens)
         assertSame(first, tr.server())
         assertFalse(tr.advertisingAsked())
+        tr.close()
+    }
+
+    /** [central] subscribes to the gateway's notifications (its CCCD write on the gateway-to-companion characteristic). */
+    private fun subscribe(server: BluetoothGattServer, central: BluetoothDevice) {
+        val cccd = server.getService(GattServerTransport.SERVICE)
+            .getCharacteristic(GattServerTransport.GATEWAY_TO_COMPANION).getDescriptor(GattServerTransport.CCCD)
+        shadowOf(server).gattServerCallback.onDescriptorWriteRequest(
+            central, 1, cccd, false, true, 0, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE,
+        )
+        idle()
+    }
+
+    /**
+     * The drop of a refused central (LINK.md 6, the refusal contract before READY; ADR-0005 amendment 2026-12-06): the
+     * driver's closeConnection reaches disconnectCentral, which asks the platform to cancel the central's connection
+     * once and at once removes the LK1 service and registers it again, so a connected iPhone sees a service change
+     * (`didModifyServices`, its lost link) even when the cancel does not drop it. Advertising waits until the central has
+     * gone and the service is registered again, in either order. Host-tested only (Robolectric).
+     */
+    @Test
+    fun aDroppedCentralSeesTheServiceChangeAtOnce() {
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        tr.setAdvertising(true) // the LK1 driver's discovery
+        val server = tr.server()!!
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        for (serviceFirst in listOf(true, false)) {
+            shadowOf(server).notifyConnection(central)
+            idle()
+            subscribe(server, central)
+            assertFalse(tr.advertisingAsked())
+            val before = rec.lines.size
+            ScriptedServer.calls.clear()
+
+            tr.disconnectCentral() // a refused handshake: the driver's closeConnection
+            assertEquals("serviceFirst=$serviceFirst", listOf("cancelConnection", "removeService", "addService"), ScriptedServer.calls)
+            assertTrue(shadowOf(server).isConnectionCancelled(central))
+            assertEquals(
+                listOf("disconnecting the central", "GATT service registered again so the central sees the change"),
+                rec.lines.drop(before),
+            )
+            assertFalse("not while the central is connected", tr.advertisingAsked())
+            if (serviceFirst) {
+                serviceAdded(server)
+                assertFalse("the central has not gone yet", tr.advertisingAsked())
+                shadowOf(server).notifyDisconnection(central)
+                idle()
+            } else {
+                shadowOf(server).notifyDisconnection(central)
+                idle()
+                assertFalse("the service is not registered again yet", tr.advertisingAsked())
+                serviceAdded(server)
+            }
+            assertTrue("serviceFirst=$serviceFirst", tr.advertisingAsked())
+            assertEquals("cancelled once", 1, ScriptedServer.calls.count { it == "cancelConnection" })
+        }
+        assertFalse(rec.lines.any { it.startsWith("error") || it.startsWith("advertising failed") })
         tr.close()
     }
 
