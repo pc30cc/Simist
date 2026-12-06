@@ -542,8 +542,15 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     each handshake's steps get one line of their own when it finishes or ends: `Noise M handshake steps as R: keys N
     ms, message k sent|read at N ms, …, finished at N ms` (or `ended at N ms before it finished`); `keys` is how long
     the keyring took to give the engine (keys are read per handshake), each time counts from the handshake's start, and
-    the line is never appended to `Noise M as R` (the run report anchors that line's end). `BLE CONNECTING`, `on
-    timeout`, `READY … authenticated session=N after N ms` and `timer ran N ms late` keep their formats.
+    the line is never appended to `Noise M as R` (the run report anchors that line's end). The iPhone's transport says
+    `BLE send waiting N ms (at most k unit(s) queued), then sent` once at the end of a wait for the Bluetooth stack to
+    take more writes that lasted at least 500 ms, and `BLE send waiting N ms (k unit(s) still queued) when the link
+    ended` once when the link ends during one (`SendWaitMeter`, Linux-tested). At the first authenticated READY of a
+    process the iPhone logs `restart summary (first authenticated READY of this process): iOS restored Bluetooth state
+    yes|no, READY on a restored peripheral yes|no|unknown, restored connects ended before link up N[, process CPU N
+    ms]` (`CentralLinkRules.restartSummary`): `SharedCentral` compares the identifiers of the peripherals iOS restored
+    with the READY's peripheral in memory, and no identifier is ever logged. `BLE CONNECTING`, `on timeout`, `READY …
+    authenticated session=N after N ms` and `timer ran N ms late` keep their formats.
   - *Risk (open).* Why the B9 connect did not complete is unconfirmed; the refresh bounds how long one pending
     connect is relied on, it does not explain it. As said above, these rules change B9's outcome only through (i),
     (ii) or (iii). UNKNOWN until run on the phones: whether a pending or re-issued connect completes for a suspended

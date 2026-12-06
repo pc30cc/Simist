@@ -67,7 +67,8 @@ final class BLECentralTransport: NSObject, UnitTransport {
     static let closeFlushTimeoutMs = 1_000
 
     var onPhase: ((Phase, String?) -> Void)?
-    /// One-off lines of the transport that are no phase (a restored peripheral's connect that ended before link up).
+    /// One-off lines of the transport that are no phase (a restored peripheral's connect that ended before link up, a
+    /// long wait to send).
     var onNote: ((String) -> Void)?
     var onDiscoveryInfo: (([UInt8]) -> Void)?
     /// L2CAP channels (ADR-0008; WS-W): `peripheral(_:didOpen:error:)` of this link's peripheral, forwarded as is.
@@ -85,6 +86,8 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private var closeFlush: DispatchWorkItem?
     private var barrierSent = false
     private var queue = BoundedUnitQueue(maxUnits: 8_192, maxBytes: 262_144)
+    /// Waits for the stack to take more writes, one line per wait (`SendWaitMeter`, EV-B04-BG-3 F12 option E).
+    private var sendWait = SendWaitMeter()
     private var receive: (([UInt8]) -> Void)?
     private var wanted = false
     /// Whether this transport connects to the gateway its scan finds: at once (the LT1 link test), or once the driver
@@ -97,6 +100,9 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private var connectStartsAtMs: Int64 = 0
     /// The start delay the last connect was issued with (0: at once), for the port's `connectStarted` report.
     private(set) var connectStartDelayMs: Int64 = 0
+    /// The identifier of the peripheral this link is up with, for the restart summary's in-memory comparison
+    /// (`SharedCentral.restartFacts`); never logged.
+    var linkedPeripheralIdentifier: UUID? { stage == .linkUp ? peripheral?.identifier : nil }
     /// The pending connect is one to a peripheral iOS restored (`adoptRestored`), not one the driver asked for or paced:
     /// its end before link up is no failed connection (`CentralLinkRules.restoredConnectEnded`, EV-B04-BG-3 F12).
     private var restoredConnect = false
@@ -232,6 +238,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
         writeCharacteristic = nil
         notifyCharacteristic = nil
         infoCharacteristic = nil
+        if let line = sendWait.linkEnded(queued: queue.count, nowMs: Self.uptimeMs()) { onNote?(line) }
         queue.clear()
     }
 
@@ -321,6 +328,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
             p.writeValue(Data(unit), for: c, type: .withoutResponse)
             queue.poll()
         }
+        if let line = sendWait.pumped(queued: queue.count, nowMs: Self.uptimeMs()) { onNote?(line) }
         if closeFlush != nil, queue.peek() == nil, !barrierSent, let info = infoCharacteristic {
             barrierSent = true
             p.readValue(for: info)

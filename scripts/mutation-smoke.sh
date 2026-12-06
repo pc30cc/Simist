@@ -723,6 +723,12 @@ MUTATIONS=(
   "SP63|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|steps.message(\"sent\")||swift_suite"
   "SP64|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|steps.end(\"ended\")||swift_suite"
   "SP65|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|steps.add(\"keys \(clock.nowMs() - startMs) ms\")||swift_suite"
+  # Option E: one 'BLE send waiting' line per wait (at its end from 500 ms on, or at link end), and the restart summary
+  # (yes or no only).
+  "SP66|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|return waited >= Self.reportFromMs ? |return true ? |swift_suite"
+  "SP67|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|if waitStartMs == nil { waitStartMs = nowMs }|waitStartMs = nowMs|swift_suite"
+  "SP68|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|mostQueued = max(mostQueued, queued)||swift_suite"
+  "SP69|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|readyOnRestored.map(yesNo) ?? \"unknown\"|readyOnRestored.map(yesNo) ?? \"no\"|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"

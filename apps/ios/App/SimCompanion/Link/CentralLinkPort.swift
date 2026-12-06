@@ -51,6 +51,8 @@ final class CentralLinkPort: LinkPort {
     var l2cap: CentralL2capConnector?
 
     private var current: BLECentralTransport?
+    /// The current link's peripheral, for the restart summary's in-memory comparison only; never logged.
+    var linkedPeripheralIdentifier: UUID? { current?.linkedPeripheralIdentifier }
     private var connected = false
     private let central: SharedCentral
     /// Peripherals passed over after rejected session setups (`excludeLastPeer`), by CoreBluetooth identifier, each until

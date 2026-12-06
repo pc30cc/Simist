@@ -187,4 +187,17 @@ public enum CentralLinkRules {
         guard restored, !linkWasUp else { return .fail }
         return anotherRestored ? .adoptNextRestored : .rescan
     }
+
+    /// The restart summary (EV-B04-BG-3 F12 option E): one line per process, at its first authenticated READY. Yes or no
+    /// only: whether iOS restored this process's Bluetooth state, and whether the READY's peripheral is one iOS restored
+    /// (`SharedCentral` compares the identifiers in memory; none is ever logged; nil: no peripheral to compare with), with
+    /// how many restored connects ended before link up (`restoredConnectEnded`) and, when known, the process's CPU time.
+    public static func restartSummary(restored: Bool, readyOnRestored: Bool?, restoredConnectsEnded: Int, cpuMs: Int64?) -> String {
+        func yesNo(_ b: Bool) -> String { b ? "yes" : "no" }
+        var parts = ["iOS restored Bluetooth state \(yesNo(restored))",
+                     "READY on a restored peripheral \(readyOnRestored.map(yesNo) ?? "unknown")",
+                     "restored connects ended before link up \(restoredConnectsEnded)"]
+        if let cpuMs { parts.append("process CPU \(cpuMs) ms") }
+        return "restart summary (first authenticated READY of this process): " + parts.joined(separator: ", ")
+    }
 }

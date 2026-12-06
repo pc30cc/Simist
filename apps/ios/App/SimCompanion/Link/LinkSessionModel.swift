@@ -471,6 +471,27 @@ final class LinkSessionModel {
         if let t = lostAt { line += String(format: " after %.0f ms", Double(now() - t) / 1e6) }
         lostAt = nil
         note(line)
+        // Once per process, at its first authenticated READY (EV-B04-BG-3 F12 option E): yes or no only; SharedCentral
+        // compares the identifiers in memory.
+        if authenticated && !Self.restartSummaryLogged {
+            Self.restartSummaryLogged = true
+            let f = central.restartFacts(readyOn: port?.linkedPeripheralIdentifier)
+            note("LK1 " + CentralLinkRules.restartSummary(restored: f.restored, readyOnRestored: f.readyOnRestored,
+                                                          restoredConnectsEnded: f.restoredConnectsEnded,
+                                                          cpuMs: Self.processCpuMs()))
+        }
+    }
+
+    /// The restart summary is logged once per process.
+    private static var restartSummaryLogged = false
+
+    /// This process's CPU time (user and system), for the restart summary; nil when it cannot be read.
+    private static func processCpuMs() -> Int64? {
+        var usage = rusage()
+        guard getrusage(RUSAGE_SELF, &usage) == 0 else { return nil }
+        let us = Int64(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1_000_000
+            + Int64(usage.ru_utime.tv_usec) + Int64(usage.ru_stime.tv_usec)
+        return us / 1_000
     }
 
     private func envelope(_ e: SCv1_Envelope) {
