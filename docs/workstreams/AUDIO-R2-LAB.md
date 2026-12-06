@@ -61,3 +61,126 @@ gets a MEDIA offer there are device questions for the coordinator with the owner
 | U2-4 | `ANDROID_HOME=/root/android-sdk scripts/check-lab-isolation.sh` | **exit 0** in 4 min 19 s: `building developmentDebug developmentRelease labDebug ...`, `scanning developmentDebug`, `scanning developmentRelease`, `positive control labDebug: declares android.permission.INTERNET (loopback to the helper)`, `LAB ISOLATION: OK (no lab/helper/app_process/hidden-API symbols and no INTERNET in: developmentDebug developmentRelease; INTERNET in labDebug)` |
 | U2-5 | `grep -n gateway.media .github/workflows/ci.yml` | line 125: the lab step runs `--tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*'` |
 | U2-6 | `bash -n scripts/mutation-smoke.sh`; `grep -cF` of the LM1, KM5, KM6 target texts and of K49, K50, K51 | syntax OK; each target text found exactly **1** time |
+| U2-7 | Mutants, each applied once in a fresh clone of 8859363 under the session scratchpad (never this working tree), by a scratch driver that reads the committed `MUTATIONS` array, runs the entry's suite (the `media_suite` and `lab_suite` commands of `mutation-smoke.sh`), requires it to fail, reverts and checks the revert | baselines `media_suite` and `lab_suite` **pass**; **LM1, KM5, KM6 caught**; K49, K50, K51 (existing media mutants, re-run because U2 edits their file) still caught; every revert clean |
+| U2-8 | Negative control of the isolation check, in a fresh clone of 8859363 (scratchpad): `INTERNET` added to the **main** manifest (development and lab), then `ANDROID_HOME=/root/android-sdk scripts/check-lab-isolation.sh` | **exit 1** (caught): `FAIL [developmentDebug]: declares android.permission.INTERNET (only the lab flavor may, for its loopback socket)`, the same line for `[developmentRelease]`, `positive control labDebug: declares android.permission.INTERNET (loopback to the helper)`, `LAB ISOLATION: FAIL`. The clone was then discarded; this working tree was never edited for it. |
+
+## U8 — LAB-001 media step and the G2-MEDIA procedure and run tooling
+
+**Status:**
+- `scripts/mac/lab-001-report.py`: IMPLEMENTED and AUTOMATED_TEST_VERIFIED by its own `--self-test`, on synthetic
+  lines only.
+- `scripts/mac/lab-001-run.sh` and `scripts/mac/lab-helper-start.sh`: IMPLEMENTED.
+  - Their syntax is checked (`bash -n`) with this host's GNU bash 5.2.21; the Mac's `/bin/bash` 3.2 is not available
+    here. A scan for bash 4 constructs found none outside comments.
+  - They were dry-run against stub tools in the scratchpad: synthetic stand-ins for `adb`, `idevicesyslog`,
+    `idevice_id`, `ideviceinfo` and `sleep`. This exercises the scripts' logic only and is evidence of nothing on a
+    phone.
+- `docs/lab/G2-MEDIA-procedure.md` and the LAB-001 procedure: DOCUMENTED.
+- **Not run on a phone or on the Mac. G2-MEDIA is BLOCKED.**
+
+### What changed
+| Piece | Where | Change |
+|---|---|---|
+| Report | `scripts/mac/lab-001-report.py` | `--words N [--lists K] [--lang en\|fa]`: N different words from a built-in list (113 English, 96 Persian), K lists with no word in two of them, `random.SystemRandom`. `--scrub` / `--capture ios\|android`: line-by-line filters, flushed, that replace number-like tokens with `<n>` (7+ digits of any script, up to two of ` ().-/` between them, optional `+`; times, ISO dates, run stamps and 40-hex commits are kept). `--capture` keeps only the run's own lines (`CAPTURE_KEEP`). The media report (`LOG_DIR STAMP` with a `media-run-STAMP.log`): per case the people's verdict, checked against its own record (a case without a verdict FAILS; a PASS with under 4 of 5 words, a muted word heard, a step left out other than the headset, a control that did not act, or a call under 10 minutes FAILS; missing cases are NOT_RUN and the run INCOMPLETE); the phones' lines in the case window as counters (line kinds with count and first time, numeric fields' first/last/max, route port types, error lines); the setup record; the G2-MEDIA criteria; a privacy count of number-like tokens left in the three files. Output passes the scrubber; large values print as `<n>`. It never says more than "G2-MEDIA candidate for the lab configuration only", and only for a `g2media` run meeting every criterion. The H2–H5 table: H2 UNKNOWN without a snapshot (it said FAIL), the idle value is information only, H4 judged on line C's recorded answer only, H5 from the serving-helper checks. `--self-test` on synthetic lines. |
+| Run script | `scripts/mac/lab-001-run.sh` | Mac `/bin/bash` 3.2 compatible. **Modes `media` and `g2media`** (G2-MEDIA-procedure.md): precondition stops (exit 3: no python3, adb, USB Android device, libimobiledevice or iPhone; exit 4: lab app missing, serving helper not running, H2–H4 not recorded PASS, builds not of one commit, B not paired with the lab app, lab screen not CONNECTED, B's microphone not granted, and for `g2media` no line C, locations not separated, no isolation method or a data path on; exit 2: bad mode or word-list language); force-stops the `.dev` app; logs builds (no serial, no device name), A's clock difference, the setup answers; captures the phones' lines through `--capture` in their own process groups (stopped on exit); prints the tester's sheets once and B's lists per case (terminal only); records counts, yes/no answers, recovery times, M9's measured minutes and battery/temperature, notes and verdicts; warns when a case captured no new line. **H run:** records line C's H4 answer (`h4-far-end.txt`); H5 checks the serving helper with `pgrep -f` (running / not running only) and keeps its `SC.lab` lines since the disturbance; order screen lock, Wi-Fi off, process kill, reboot; asks for a restarted helper when it is not running before a case. Every log line passes `--scrub`; paths (which can hold the Mac account's name) go to the terminal only. |
+| Helper start | `scripts/mac/lab-helper-start.sh` | `mapfile` replaced (bash 3.2); `ANDROID_SERIAL` honoured (the old message promised it); the serial is never printed (the printed `am start` line has no `-s`); the token comment corrected (printed to the terminal only, also on the helper's command line on A); the token is minted with `od` and checked (with `xxd` absent it was silently empty); the helper's lifetime after USB or debugging ends marked UNKNOWN until H5 (it is started with `setsid`); a running / not running line. |
+| Procedure | `docs/lab/G2-MEDIA-procedure.md` (new) | The plan's `labProcedureUpdate`: scope (M-run vs G2-MEDIA run), what a pass would and would not mean, devices and people, preconditions, owner actions, word lists, cases M0–M10, what is logged and never logged, pass and fail (nothing loosened from spec §19 or GATES.md), evidence. |
+| LAB-001 | `docs/lab/LAB-001-procedure.md` | The media step rewritten (points to the procedure; U2's fixes; people speaking random words instead of the synthetic phrase and detectors); H2's idle expectation fixed (record as measured); H4 and H5 as the run now does them; the helper's lifetime UNKNOWN until H5 (the "adbd's process group" claim was wrong: `setsid`); evidence list. |
+| LAB-001 | `docs/lab/LAB-001-debugging-assisted-call-audio.md` | The H1 contradiction: "not run before D04" → run under D04 and passed. |
+| Gates | `docs/GATES.md` | One bullet under G2: what a lab pass would and would not mean. G2-MEDIA stays BLOCKED. |
+| Privacy map | `docs/PRIVACY_DATA_MAP.md` | T1 (the media capture and its filter/scrubber; `SC.lab`), T2 and RT2 (no serial any more; what remains), the `MEDIA1` note. |
+| CI | `.github/workflows/ci.yml` | A step runs the report's `--self-test` and `bash -n` on both scripts. |
+| Mutants | `scripts/mutation-smoke.sh` | New `lab_report_suite` (the report's `--self-test`), in the baseline loop; PM3 appended at the end. |
+
+### Commands and real results (Linux cloud container, 2026-12-06)
+| # | Command | Result |
+|---|---|---|
+| U8-1 | `bash -n scripts/mac/lab-001-run.sh && bash -n scripts/mac/lab-helper-start.sh` | OK (GNU bash 5.2.21). A `grep` for `mapfile`, `readarray`, `declare -A`, case-changing expansions, `\|&`, `&>>`, `;;&`, `coproc`, `wait -n`, `local -n`: none outside comments. |
+| U8-2 | `python3 -I scripts/mac/lab-001-report.py --self-test` | `lab-001-report self-test: OK`, exit 0. It covers: every case of a `g2media` and a `media` run parsed with its window counters; a missing verdict FAILS (case and run, exit 1); contradicted PASSes FAIL; missing cases INCOMPLETE; missing setup is never G2-MEDIA; synthetic numbers (7 forms, Persian digits included) never reach the report, the capture filters or the H table; protected times, dates, stamps and commits survive; the capture filters keep exactly the run's lines; the word lists hold only built-in words, distinct, in disjoint lists. |
+| U8-3 | `python3 -I scripts/mac/lab-001-report.py --words 5` | `pocket pumpkin fountain zebra sunset`, exit 0. `--words 5 --lists 2 --lang fa`: two lines of 5 words; `--words 0`: exit 2. |
+| U8-4 | `bash -n scripts/mutation-smoke.sh`; `grep -cF 'return "FAIL", ["no verdict recorded"]' scripts/mac/lab-001-report.py` | syntax OK; **1** |
+| U8-5 | PM3 applied once in a fresh clone of 671e9b1 (scratchpad), then the `lab_report_suite` command | baseline **pass**; **PM3 caught** (`SELF-TEST FAIL: missing verdict passed`, exit 1); revert clean |
+| U8-6 | Dry run `lab-001-run.sh media` with stub tools first on `PATH`, `LAB_LOGDIR` in the scratchpad, scripted answers. The stubs print synthetic lines: a device-naming relay header, another app's lines, an SMS line and a synthetic phone-like number. `sleep` is stubbed. | exit 0, no answer misread. Files: run log 102 lines, iPhone 18, gateway 27. None holds the header, the other app, the SMS lines, the stub serial or UDID, or the number. The report (exit 1): M0, M1, M3–M8 and M2 PASS. **M9 FAIL "call shorter than 10 minutes"**: with `sleep` stubbed the call lasted 0 minutes, so the 10-minute rule held. Privacy: 0 number-like tokens in all three files. Class: "LAB-001 feasibility record only". |
+| U8-7 | Dry run `lab-001-run.sh g2media` the same way | exit 0. The report parses all 17 cases: M9.out and M9.in FAIL (the same reason), the rest PASS. Every G2 criterion holds except "every case passed in both calls", so the class is "feasibility record only". Headsets: tested in M5. |
+| U8-8 | Precondition stops against the stubs | no iPhone → **3**; serving helper not running → **4**; H2–H4 not PASS → **4**; `g2media` with B's data on → **4**; `g2media` with no line C → **4**; lab screen not CONNECTED in M0 → **4**; input ends → **4**; unknown mode → **2**; `LAB_WORDS_LANG=xx` → **2**. The H run → 0: it writes `h4-far-end.txt` and the `h5-*` files, and the report table judges H4 on line C's answer. |
+| U8-9 | `lab-helper-start.sh` against the stubs | exit 0, no serial printed. With `ANDROID_SERIAL` naming no USB device → **3**. Found and fixed: without `xxd` the token was silently empty; it is now minted with `od` and checked. |
+| U8-10 | `python3 -I -c 'import yaml; yaml.safe_load(open(".github/workflows/ci.yml"))'` | parses |
+
+### Owner actions the G2-MEDIA procedure needs (plain words; full list in `docs/lab/G2-MEDIA-procedure.md`)
+1. **Before anything else, finish LAB-001 H2–H4 on phone A with a SIM.** The media runs ask for it and stop without it.
+2. **Find a consenting tester for line C.** They hold a separate phone line; it may be the owner's third SIM. The
+   tester says aloud at the start of each call that they agree.
+3. **Choose three rooms that cannot hear each other.**
+   - Phone A alone behind a closed door, face down on something soft, microphones covered.
+   - The owner with the iPhone in a second room.
+   - The tester in a third room or another building.
+4. **Turn off the internet paths for the whole run.**
+   - Phone A: mobile data and Wi-Fi off; calls and SMS stay on.
+   - iPhone: Wi-Fi and mobile data off; Bluetooth stays on.
+   - Both phones are connected to the Mac by cable.
+5. **Prepare the apps.**
+   - Install the lab app on A and the iPhone debug build, both built from the same commit.
+   - On the iPhone, remove the pairing with the `.dev` app and pair with the lab app's QR.
+   - Allow the iPhone app to use the microphone.
+6. **Turn on USB debugging on A yourself.** Then run `lab-helper-start.sh` and tap Connect in the lab screen.
+7. **Run `lab-001-run.sh g2media`** (or `media` for a feasibility run only) and answer its questions.
+   - Copy each tester sheet it prints onto its own paper, and give the sheets to the tester before they leave.
+8. **Make the calls and cause each disturbance yourself.** In every case, read the shown list aloud and type how many
+   of the 5 words each side heard. Disturbances: mute, speaker, headset, lock for 60 s, a timer, Bluetooth off for
+   10 s, a keypad key, hold, hang-up.
+9. **At the end:**
+   - turn USB debugging off on A;
+   - stop the helper or reboot A;
+   - turn the data paths back on;
+   - pair the iPhone with the `.dev` app again.
+
+### Records for the coordinator (not written here: STATE, BACKLOG and TEST_RESULTS are the coordinator's)
+- **TEST_RESULTS:** the commands and results above (U2-1 … U2-8, U8-1 … U8-10). All are host results. None is device
+  evidence and none is G2 evidence.
+- **STATE:** U2 and U8 are IMPLEMENTED and host-tested on `claude/audio-r2-lab`. G2-MEDIA stays BLOCKED. The next
+  device steps:
+  1. LAB-001 H2–H4 with a SIM in A;
+  2. the M-run;
+  3. the G2-MEDIA run with line C.
+
+  All three need the owner.
+- **BACKLOG, DEFER items from the plan:**
+  - B38: a second self-test pass with A's microphone muted. It needs mic-mute plumbing in the lab app; H4 and M4 use
+    acoustic isolation and the iPhone mute instead.
+  - Lab-only adoptions that wait for H2–H4 data: UplinkBuffer, policy_mix and inject route checks, path open gates and
+    restart, automatic fallback and "blocked" memory, voice-call volume hold and Telecom mic mute, vendor
+    setParameters keys, diagnostics snapshots, the 10 s hold over a link loss, and turning audio.uplink off.
+  - A media loopback/echo latency mode, which needs its own consented procedure.
+- **BACKLOG, new open points:**
+  - Run both scripts once under the Mac's `/bin/bash` 3.2. Only `bash -n` with bash 5.2 and a static scan ran here.
+  - `evidence/lab-001/<stamp>/` is still in the working tree and not ignored (PRIVACY_DATA_MAP RT2, partly addressed).
+  - The case windows rely on the three clocks agreeing. The run logs A's difference; the iPhone's is not measured.
+
+### Deviations from the plan, with reasons
+- **The capture filter is in Python, not awk** (`lab-001-report.py --capture`). This host's awk (mawk) buffers its
+  input, so a capture stopped at the end of a short run wrote nothing. In Python the filter streams line by line on
+  any Mac and is covered by the self-test. It is still the media mode's own filter: `capture-lt1.sh` is not used.
+- **H5 uses `pgrep -f` with the helper's class pattern, not `pidof`.** `pidof app_process` cannot tell the serving
+  helper from any other `app_process`. Only running / not running is printed. The H5 order changed so that the kill
+  comes after Wi-Fi off.
+- **Word lists:**
+  - Added `--lists K` (lists with no shared word) and `--lang fa` (a Persian list, for Persian-speaking testers).
+  - The tester's sheets are printed once, at the start, because the procedure has the tester take them on paper
+    before going to C. B's lists are shown per case, and M4's two lists are drawn when M4 starts.
+- **Case ids and order:**
+  - The G2-MEDIA run uses `M3.out` … `M9.in`.
+  - The M-run does M1 and M3–M8 in the outgoing call, then M2 and M9 in the incoming call.
+- **More lines captured than the plan names:** the iPhone's `LK1 CMD` and `LK1 state` lines, and the gateway's
+  `SC-CMD`, `SC-TEL` and four `SCLinkTest` line kinds. They are needed for M9's control delays and M6/M8's link and
+  call state. All are allowlisted log lines, and all are scrubbed.
+- **The report checks each PASS against its own counts and answers.** This is stricter than the plan, never looser.
+- **Changes outside U8's file list:**
+  - `.github/workflows/ci.yml`: the self-test and `bash -n`.
+  - `docs/PRIVACY_DATA_MAP.md`: T1, T2, RT2 and the `MEDIA1` note.
+- **The run asks and measures more than the plan names:**
+  - the H2–H4, same-commit and pairing preconditions;
+  - A's clock difference;
+  - M9's minutes and battery/temperature, read by the script;
+  - recovery seconds per M5 step.
+- **Not edited:** `docs/STATE.md`, `docs/BACKLOG.md`, `docs/TEST_RESULTS.md`, `CLAUDE.md`. The plan lists them; the
+  task forbids it. Their content is in the section above.
