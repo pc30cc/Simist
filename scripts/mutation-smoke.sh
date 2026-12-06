@@ -75,12 +75,27 @@ report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py -
 # launch keys and script launch forms, every mutation target exactly once, and the protected files' sha256.
 contract_suite() { python3 -I "$WT/scripts/check-dev-ui-contract.py" --root "$WT" >/dev/null 2>&1; }
 # The gateway's pairing QR as PairingCard.qrBitmap draws it, decoded back by zxing (Robolectric, QrBitmapDecodeTest):
-# the same text, ECC M, a 4-module quiet zone. Also `:app`: BLOCKED without the Android SDK like app_suite.
+# the same text, ECC M, a 4-module quiet zone; and the shell's QR card (ShellQrCardTest, step U6): FLAG_SECURE and
+# keep-screen-on only while a code is shown, no payload in accessibility text, never mirrored, at least 280 dp. Also
+# `:app`: BLOCKED without the Android SDK like app_suite.
 ui_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
-      --tests '*QrBitmapDecodeTest*' >/dev/null 2>&1 )
+      --tests '*QrBitmapDecodeTest*' --tests '*ShellQrCardTest*' >/dev/null 2>&1 )
 }
+# The gateway shell's models and strings (D17 preview, D21, step U5): GatewayStatus, ServedFeatures against the real
+# CommandRouter, PermissionChecklist, DeviceCardPresenter, ShellAvailability and the setup flow (JVM), and every shell_
+# string in the seven locales (ShellStringsTest, Robolectric); since step U6 also the shell's activity, screens and
+# navigation and the shell's Pair sequence (PairingLauncherTest). Also `:app`: BLOCKED without the Android SDK like
+# app_suite.
+shell_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests 'com.example.simcompanion.gateway.shell.*' >/dev/null 2>&1 )
+}
+# The shell's string tables (pure Python, scripts/check-l10n.py): keys, placeholders, plural categories, escaping, draft
+# headers against docs/l10n/REVIEW.md, letter variants, English left in a translation, the English deny-list.
+l10n_suite() { python3 -I "$WT/scripts/check-l10n.py" --root "$WT" >/dev/null 2>&1; }
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -886,12 +901,46 @@ MUTATIONS=(
   # from a screenshot; the shell's QR card draws the same bitmap).
   "UQ1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt|EncodeHintType.MARGIN to 4|EncodeHintType.MARGIN to 1|ui_suite"
   "UQ2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt|ErrorCorrectionLevel.M|ErrorCorrectionLevel.L|ui_suite"
+  # D17 shell (D21, step U5): the Home status says "Linked" for a READY session on debug fixture keys or without
+  # authentication (the stored pairing's keys no longer required) ...
+  "UA1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|link.auth == LinkTestController.Auth.NOISE_PAIRED_KEYS|true|shell_suite"
+  # ... the shell's feature card lists answering and ending calls without the default phone app role (the router does
+  # not) ...
+  "UA2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/ServedFeatures.kt|if (holdsDialer) {|if (true) {|shell_suite"
+  # ... call audio through the iPhone is shown as available while G2-MEDIA is open ...
+  "UA3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/ShellAvailability.kt|val callAudio: Availability = Availability.NOT_YET|val callAudio: Availability = Availability.AVAILABLE|shell_suite"
+  # ... or a language loses a string (Urdu "Roaming").
+  "UL6|apps/android/app/src/main/res/values-ur/strings_shell.xml|<string name=\"shell_sim_roaming\">رومنگ</string>||l10n_suite"
+  # U5 review: a failed start (FAILED, link thread still held) shows "Link is off" with "Turn on link", which then
+  # does nothing (U5-R3) ...
+  "UA7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|link.phase == LinkTestController.Phase.FAILED -> LINK_FAILED|false -> LINK_FAILED|shell_suite"
+  # ... the hero offers "Show the code" while the iPhone checks a code that is already gone (U5-R5) ...
+  "UA8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|-> if (i.verifying) PAIRING_VERIFYING else PAIRING|-> PAIRING|shell_suite"
+  # ... or a Persian sentence that starts with "iPhone" loses its right-to-left mark and is laid out left to right
+  # (U5-R1).
+  "UL7|apps/android/app/src/main/res/values-fa/strings_shell.xml|<string name=\"shell_access_messages_body\">&#x200F;|<string name=\"shell_access_messages_body\">|l10n_suite"
+  # D17 shell activity (step U6): the shell acts on a MainActivity launch extra (sc_pairing_open opens a pairing window
+  # from an intent; ShellActivityExtrasTest) ...
+  "UA4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|setContent {|if (intent.getBooleanExtra(\"sc_pairing_open\", false)) PairingLauncher.begin(this, controller); setContent {|shell_suite"
+  # ... the shell's QR card no longer makes the window secure, so a screenshot or recording shows the pairing code
+  # (ShellQrCardTest) ...
+  "UA5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/QrCard.kt|window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)||shell_suite"
+  # ... or ShellActivity is exported, so any installed app can start it (ShellLauncherTest).
+  "UA6|apps/android/app/src/developmentDebug/AndroidManifest.xml|android:exported=\"false\"|android:exported=\"true\"|shell_suite"
+  # D17 shell, U6 review: the shell's Pair makes the pairing and starts the session but never opens the pairing window
+  # (PairingLauncherTest) ...
+  "UA9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/PairingLauncher.kt|p.begin()||shell_suite"
+  # ... the SIM card's Allow asks for Place calls' permissions, so showing the SIM cards also shares call placement
+  # (ShellHomeSemanticsTest) ...
+  "UA10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/HomeScreen.kt|PermissionChecklist.request(PermissionChecklist.SIM_CARDS, facts.permissions)|PermissionChecklist.request(PermissionChecklist.Item.PLACE_CALLS, facts.permissions)|shell_suite"
+  # ... or Back from Settings always goes to Home, so an unpaired phone leaves the setup (ShellNavigationTest).
+  "UA11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellApp.kt|is ShellRoute.Settings -> go(r.from)|is ShellRoute.Settings -> go(GatewaySetupFlow.Step.HOME)|shell_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite contract_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite; do
-  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite || $s == gate_suite || $s == ui_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite; do
+  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite || $s == gate_suite || $s == ui_suite || $s == shell_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -911,7 +960,7 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite || $suite == gate_suite || $suite == ui_suite) && -z "$SDK" ]]; then
+  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite || $suite == gate_suite || $suite == ui_suite || $suite == shell_suite) && -z "$SDK" ]]; then
     git -C "$WT" checkout -q -- "$file"
     say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")

@@ -73,7 +73,8 @@ Rules:
   line: "Using your saved pairing". Other states: "Looking for your Android phone", "Can't reach your Android phone",
   "Reconnecting", "Not paired", "Pair again", "Bluetooth isn't allowed". Each has one action (section 7).
 - Gateway: "Linked to your iPhone" only for READY plus auth PAIRED. Others: "Waiting for your iPhone", "Link is off",
-  "Bluetooth is off", "Not paired", "Permissions needed".
+  "The link didn't start" (a failed start; its action restarts the link), "Pairing" (with the code, or "Your iPhone read
+  the code" while it is checked, then no action), "Bluetooth is off", "Not paired", "Permissions needed".
 - No distance claims from signal strength ("getting far away" is not offered).
 - The word "Connected" is not used as the status word (it is the start of a phrase BACKLOG quotes from the reference
   screens); "Linked" is ours. This holds in every language: a draft does not render "Linked" with the language's usual

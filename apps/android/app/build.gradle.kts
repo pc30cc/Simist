@@ -59,6 +59,14 @@ android {
                 variant.enable = false
             }
         }
+        // The gateway shell's "Open-source licences" page (D17 preview, developmentDebug only, like the shell): the
+        // repository's THIRD_PARTY_NOTICES, copied as is into generated assets (licences/THIRD_PARTY_NOTICES.txt).
+        onVariants(selector().withFlavor("channel" to "development").withBuildType("debug")) { variant ->
+            val copy = project.tasks.register<ThirdPartyNoticesAsset>("${variant.name}ThirdPartyNoticesAsset") {
+                notices.set(rootProject.layout.projectDirectory.file("../../THIRD_PARTY_NOTICES"))
+            }
+            variant.sources.assets?.addGeneratedSourceDirectory(copy, ThirdPartyNoticesAsset::outputDir)
+        }
     }
 
     buildTypes {
@@ -121,5 +129,23 @@ dependencies {
     // instead (src/test/resources/robolectric.properties). See docs/workstreams/WS-T.md.
     testImplementation("org.robolectric:robolectric:4.18.1") { // MIT
         exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
+    }
+}
+
+/** Copies the repository's THIRD_PARTY_NOTICES into an assets directory, as licences/THIRD_PARTY_NOTICES.txt. */
+abstract class ThirdPartyNoticesAsset : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val notices: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val dir = outputDir.get().asFile.resolve("licences")
+        dir.deleteRecursively()
+        dir.mkdirs()
+        notices.get().asFile.copyTo(dir.resolve("THIRD_PARTY_NOTICES.txt"), overwrite = true)
     }
 }
