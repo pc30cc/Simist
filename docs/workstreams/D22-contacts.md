@@ -1,7 +1,7 @@
 # D22 contacts — switch 3: the Android phone's contacts in the iPhone's Contacts app (ADR-0010 B1)
 
 - **Branch:** `claude/d22-contacts`, from `main` 8abc2c1 (ADR-0010 accepted by the owner, the recommended answer to
-  each question). **Design:** `docs/adr/ADR-0010-iphone-system-apps.md` section B and "Implementation outline" B.
+  each question); `main` 0a71c76 merged in (2653b60) for the review round (section 7). **Design:** `docs/adr/ADR-0010-iphone-system-apps.md` section B and "Implementation outline" B.
   **Rules:** `docs/workstreams/README.md`, CLAUDE.md. The calls part of D22 is another session's
   (`claude/d22-calls`); `CallKitPlanner`, `CallController`, `Audio/**`, `SimCompanionMedia`, `Shell/**`, the link,
   pairing, secure session and transports are untouched here.
@@ -16,7 +16,8 @@
     **IMPLEMENTED, BUILD_VERIFIED in the branch CI only**: unsigned simulator builds on GitHub's macos-26 runner with
     Xcode 26.6 (not the pinned 27.2), both the default build (`project.yml`) and the opt-in contacts build
     (`project-contacts.yml`: extension compiled and embedded, `SC_CONTACT_PROVIDER` path compiled), no Swift warnings
-    in the new files. No signed build, no device build, no run.
+    in the new files; again after the review fixes (section 7). No signed build, no device build, no run. The switch's
+    decisions (`ContactsProviderPolicy`) are host-tested; the glue around them is not.
   - **Nothing is DEVICE_VERIFIED.** ADR-0010 B1 asks for device tests T9–T11 before the switch is offered; the toggle
     here is a development toggle, off by default, in an opt-in build only.
 
@@ -24,22 +25,22 @@
 
 | Piece | Where | Notes |
 |---|---|---|
-| Stable id on the wire | `Contact.stable_id = 7` (bytes) in `envelope.proto`; `contact_stable_id_bytes` = 16 in `constants.json`; MESSAGES.md §4 row, §5.3 "Contacts: identity, revision and changes", §8; both validators; vectors | Empty or exactly 16 bytes, unique among the non-empty ids of a page. Additive in catalogue minor 1 (no minor bump): an older gateway leaves it empty and the iPhone falls back to the row id. 235 catalogue cases (new: `acc-contacts_page-no-stable-ids`, `inv-contacts_page-stable-id-short`, `-long`, `-duplicate`) |
-| Opaque id | `GW/telephony/contacts/Contacts.kt` `ContactIds`, `ContactIdSalt` | First 16 bytes of SHA-256(`"sc-contact-id-v1"`, 0x00, salt, UTF-8 `LOOKUP_KEY`). Salt: 32 SecureRandom bytes in `no_backup/telephony/contact-id-salt.bin`, written through a `.tmp` and a rename, kept in memory if it cannot be stored. Not key material, not reversible without the salt; the salt never leaves the gateway, the raw lookup key is never sent. Unpair (and a gateway start with no paired companion) deletes it: a later pairing gets unlinkable ids |
-| Revision | `ContactsReader.revisionOf` → `WireMapping.contact` | A 63-bit hash of the contact's raw contacts' `_ID:VERSION` (order-free), never 0 when the contact has a raw contact. Chosen over `CONTACT_LAST_UPDATED_TIMESTAMP`: no edit time leaves the gateway, a clock set back cannot repeat a value, and a join or split changes it. Opaque: compared, never ordered (MESSAGES.md) |
-| Change observer | `ContactsReader.observe/stop`, `AndroidGatewayData`, `CommandRouter.contactsChanged` / `checkContactsVersion` | Debounced: checked once the provider is quiet for 3 s, at the latest 30 s after the first change of a burst. `dataset_changed(CONTACTS)` only when the whole-book version (`ContactsReader.version()`) differs from the one this pairing last saw (`cmd_contacts_seen_<epoch>`, removed with the epoch). Also checked at each session activation (edits made while no session ran); the pairing's first session only records the version. Unreadable book: nothing sent, nothing recorded |
-| Refused read | `CommandRouter` contacts sync | `ContactsReader.all()` returns null when the provider refuses; the router answers `PERMISSION_REVOKED`, never an empty page (the iPhone must not delete on it) |
+| Stable id on the wire | `Contact.stable_id = 7` (bytes) in `envelope.proto`; `contact_stable_id_bytes` = 16 in `constants.json`; MESSAGES.md §4 row, §5.3 "Contacts: identity, revision and changes", §8; both validators; vectors | Empty or exactly 16 bytes, unique among the non-empty ids of a page. Additive in catalogue minor 1 under the pre-release exception (MESSAGES.md §9, NEGOTIATION.md §2): an older gateway leaves it empty and the iPhone falls back to the row id. 236 catalogue cases (new: `acc-contacts_page-no-stable-ids`, `acc-contacts_page-distinct-stable-ids`, `inv-contacts_page-stable-id-short`, `-long`, `-duplicate`) |
+| Opaque id | `GW/telephony/contacts/Contacts.kt` `ContactIds`, `ContactIdSalt` | First 16 bytes of SHA-256(`"sc-contact-id-v2"`, 0x00, salt, UTF-8 pairing epoch id, 0x00, UTF-8 `LOOKUP_KEY`) (v1 had no epoch; review n2). Two aggregates sharing a lookup key: the router sends the id with the lowest row id only (review M1). `Contact.id` (the aggregate row id) is the same across pairings; the gain is that `LOOKUP_KEY` never leaves the gateway. Salt: 32 SecureRandom bytes in `no_backup/telephony/contact-id-salt.bin`, written through a `.tmp` and a rename, kept in memory if it cannot be stored. Not key material, not reversible without the salt; the salt never leaves the gateway, the raw lookup key is never sent. Unpair (and a gateway start with no paired companion) deletes it: a later pairing gets unlinkable ids |
+| Revision | `ContactIds.revision` → `WireMapping.contact` | 63 bits of SHA-256(`"sc-contact-rev-v1"`, 0x00, salt, epoch, 0x00, the contact's raw contacts' `_ID:VERSION;` by row id), never 0 when the contact has a raw contact (salted since review m4). Chosen over `CONTACT_LAST_UPDATED_TIMESTAMP`: no edit time leaves the gateway, a clock set back cannot repeat a value, and a join or split changes it. Opaque: compared, never ordered (MESSAGES.md) |
+| Change observer | `ContactsReader.observe/stop`, `AndroidGatewayData`, `CommandRouter.contactsChanged` / `checkContactsVersion` | Debounced: checked once the provider is quiet for 3 s, at the latest 30 s after the first change of a burst. `dataset_changed(CONTACTS)` only when the whole-book version (`ContactsReader.version()`) differs from the one this pairing last saw (`cmd_contacts_seen_<epoch>`, removed with the epoch). Also checked at each session activation (edits made while no session ran); the pairing's first session only records the version. Unreadable book: nothing sent, nothing recorded. The version is recorded only once the event was handed to the link (review m1). The observer is kept only once registered; without READ_CONTACTS it is tried again at each device-status change and each contacts read (review n1; the call-log observer the same) |
+| Refused read | `CommandRouter` contacts sync (`contactsFor`) | `ContactsReader.all(epoch)` returns null when the provider refuses; the router answers `PERMISSION_REVOKED`, never an empty page (the iPhone must not delete on it). One read is kept for the pages of a fetch series while the book's version is the same (at most 60 s; dropped after the last page, at the session's end and at Unpair; review m7) |
 | Mapper | `IK/SimCompanionPhone/ProvidedContacts.swift` `ProvidedContactsMapper` | Item id `"<scope>.s.<hex stable id>"`, or `"<scope>.g.<gateway id>"` when the gateway sent none; scope = 8 random bytes (hex) made per list, so ids are scoped per pairing and per switch-on. One item per id (lowest gateway id wins), blank contacts dropped, at most 5 000 (`ConversationStore.maxContacts`) |
 | Planner | `ProvidedContactsPlanner` | Only a complete re-read reaches it. An empty read keeps the stored list (`.keep(.emptyRead)`), also for a first read. Otherwise a new generation with a log entry (updated and deleted ids), or only the read time when nothing changed. Log bounded (32 generations, 10 000 ids); its base moves |
 | Paging | `ProvidedContactsPaging` | Content pages and change batches for the extension. Markers `sc1|scope|base|target`; a marker of another list, older than the log, or of a list that changed during a content enumeration is expired; a change series keeps its target while newer generations are written; deletions first |
-| File | `ProvidedContactsFile` (`sc-provided-contacts-v1.json`) | In the App Group container `group.com.example.simcompanion.companion` (placeholder until D01). Atomic write with `completeFileProtectionUntilFirstUserAuthentication` (iOS), `isExcludedFromBackup` after each write (Darwin). `read()` tells none, list and unreadable apart: the extension answers unreadable with `cannotEnumerate`, never as "no contacts" |
-| Re-read | `ContactsReread` | Explicit fetches `fetch_ids [1, 2^63-1]`, then `[last+1, …]`, 50 per page, until `has_more` is false or 5 000 contacts. Wanted on switch-on, `dataset_changed(CONTACTS)`, pull to refresh, and at session start when no list is stored, it is 7 days old or the clock went back. An error page, a malformed page (an empty page with more, a row below the start), a continuation that could not be sent, or a session end fails the read and keeps the list. Two-step API (`start` / `sent` / `observe` → action) so sending never happens inside a mutation of the re-read (sending can end the session, which calls back) |
-| App glue | `IA/Calls/ContactsProviderSwitch.swift`; hooks in `PhoneCenter.swift` (+11/−2); toggle in `PhoneView.swift` | `ContactProviderManager` `enable()` / `disable()` / `isEnabled` / `signalEnumerator()` behind one seam, a new manager per call (not documented as Sendable). Switch off, Unpair and a new pairing: re-read reset, file deleted, `disable()`. The switch follows `isEnabled` at launch and whenever the app becomes active (turned off in Settings → same as switch off). `signalEnumerator()` after each changed list. Logs: counts and states only |
+| File | `ProvidedContactsFile` (`sc-provided-contacts-v1.json`) | In the App Group container `group.com.example.simcompanion.companion` (placeholder until D01). Atomic write with `completeFileProtectionUntilFirstUserAuthentication` (iOS), `isExcludedFromBackup` after each write (Darwin). `read()` tells none, list and unreadable apart: the extension answers unreadable with `cannotEnumerate`, never as "no contacts". A failed write keeps the earlier file; only a file written but not excluded from backups is removed (review m5) |
+| Re-read | `ContactsReread` | Explicit fetches `fetch_ids [1, 2^63-1]`, then `[last+1, …]`, 50 per page, until `has_more` is false or 5 000 contacts. Wanted on switch-on, `dataset_changed(CONTACTS)`, pull to refresh, and at session start when no list is stored, it is 7 days old or the clock went back. An error page, a malformed page (an empty page with more, a row below the start), a continuation that could not be sent, or a session end fails the read and keeps the list. Two-step API (`start` / `sent` / `observe` → action) so sending never happens inside a mutation of the re-read (sending can end the session, which calls back). Review m6: the first fetch waits for this session's `device_status` (`CommandClient.sessionNumber`); each request gets 15 s (`requestTimeoutMs`), then the read ends as interrupted and is wanted again. Review m1: a gap in `event_seq` wants a re-read |
+| App glue | `IA/Calls/ContactsProviderSwitch.swift`; hooks in `PhoneCenter.swift` (+11/−2); toggle in `PhoneView.swift` | `ContactProviderManager` `enable()` / `disable()` / `isEnabled` / `signalEnumerator()` behind one seam, a new manager per call (not documented as Sendable). Switch off, Unpair and a new pairing: the off stored, re-read reset, file deleted, `disable()`. Since review M2 the switch follows the person's stored choice (`IntegrationSettings`, `sc_d22_contacts_provider_v1`, and `sc_d22_contacts_provider_disable_pending_v1` for an off whose `disable()` has not finished), decided by the host-tested `ContactsProviderPolicy` at launch, on becoming active and when protected data becomes available; `isEnabled` only tells that the person turned the provider off in Settings. Provider calls run one at a time; a failed `disable()` is logged and called again. The toggle shows only where the switch is available (review m2). `signalEnumerator()` after each changed list. Logs: counts and states only |
 | Extension | `apps/ios/App/SimCompanionContacts/ContactsProviderExtension.swift` | `SimCompanionContactsExtension: ContactProviderExtension` (`@main`; not named `ContactProviderExtension`, which does not compile: Apple Developer Forums 760546); one `ContactItemEnumerator` for the root container reading the file at each call; `CNMutableContact` with the whole Android name as given name (organizations as `.organization`), numbers with `CNLabel*` labels (custom labels kept). No link, network or logs in the extension |
 | Opt-in project | `apps/ios/project-contacts.yml` (includes `project.yml`); `apps/ios/Entitlements/*.entitlements`; `scripts/build-ios.sh` with `SC_CONTACT_PROVIDER=1` | Adds the `extensionkit-extension` target (iOS 18.0, embedded in `Extensions/`), `-DSC_CONTACT_PROVIDER`, `-weak_framework ContactProvider` (the app stays at iOS 17.0) and the two entitlements files (App Group only). `project.yml` itself is unchanged apart from a comment; the default build's only difference is the new `ContactsProviderSwitch.swift`, which compiles as "unavailable" |
-| Strings | en/fa `Localizable.strings`: `calls.contacts.provider.toggle`, `.note`, `.unavailable`, `.denied`, `.failed` | The note says who can see the list (apps with Contacts access, Phone, Mail) and that switch-off and Unpair remove it |
+| Strings | en/fa `Localizable.strings`: `calls.contacts.provider.toggle`, `.note`, `.denied`, `.failed` (`.unavailable` removed with review m2) | The note says who can see the list (apps with Contacts access, Phone, Mail) and that switch-off and Unpair remove it |
 | Privacy | `docs/PRIVACY_DATA_MAP.md`: G26 (salt), C23 (the file and the provided contacts), G5 (`cmd_contacts_seen_<epoch>`), G14 (wire additions), scope facts, inventories, RC17 | |
-| Mutation smoke | `scripts/mutation-smoke.sh` KC1–KC14 (gateway, protocol), SC1–SC15 (iPhone, protocol); `reader_suite` also runs `ContactsReaderTest` | |
+| Mutation smoke | `scripts/mutation-smoke.sh` KC1–KC22 (gateway, protocol), SC1–SC23 (iPhone, protocol); `reader_suite` also runs `ContactsReaderTest` | |
 
 ## 2. Decisions, and deviations from ADR-0010
 
@@ -53,7 +54,10 @@
 - **The lookup key is never sent** (the ADR said "a lookup-key field"): an opaque salted id instead, per the task.
 - **Revision from the raw contacts' versions**, not `CONTACT_LAST_UPDATED_TIMESTAMP` (both allowed by the ADR).
 - **No minor bump** for `stable_id`: additive field in minor 1, as earlier minor-1 additions (`synthetic_event`,
-  device status fields). Empty means a gateway built before it.
+  device status fields). Empty means a gateway built before it. The coordinator accepted this with the exception
+  written down: MESSAGES.md §9 "Pre-release exception" (until the first public release, additive optional fields that
+  a peer can ignore stay in minor 1; cases `synthetic_event` 8ea5db7 and `stable_id`), pointed to from NEGOTIATION.md
+  §2.
 - **`PhoneCenter` calls go through `ContactsProviderSwitch`**, which `PhoneCenter` owns, to keep its edit small.
 - **No Contacts usage string**: the provider does not read the person's address book.
 - **A development toggle in the contacts list** (PhoneView), off by default; the Settings shell (`Shell/**`) is not
@@ -64,12 +68,14 @@
   record: `SC_CONTACT_PROVIDER=1 scripts/build-ios.sh simulator debug`. It is the only way to compile the extension
   without a Mac here (row 12 below). Drop it at the merge if it is not wanted.
 - **Finding:** the task brief said "debounced like the call-log one", but the call-log observer at 8abc2c1 has no
-  debounce (it reports each provider change). The contacts debounce here is its own.
+  debounce (it reports each provider change). The contacts debounce here is its own. **Follow-up** (coordinator: not in
+  this branch): give the call-log observer the same debounce.
 
 ## 3. Commands run (Linux container, 2026-12-06)
 
-All on this Linux container unless marked CI. Swift is `/root/swift-6.4.3/usr/bin/swift`. Final runs at head 2ed794e
-(the docs commit after it changes no code).
+First round, before the review. All on this Linux container unless marked CI. Swift is
+`/root/swift-6.4.3/usr/bin/swift`. Final runs at head 2ed794e (the docs commit after it changes no code). The runs of
+the review round are in section 7.
 
 | # | Command | Result | Status |
 |---|---|---|---|
@@ -112,9 +118,9 @@ All on this Linux container unless marked CI. Swift is `/root/swift-6.4.3/usr/bi
    both targets in Xcode (signing stays the owner's, spec §32). An unsigned compile check needs none of this:
    `SC_CONTACT_PROVIDER=1 scripts/build-ios.sh simulator debug`.
 
-## 6. Open questions
+## 6. Questions of the first round, answered by the coordinator
 
-- Is `Contact.stable_id` as an additive minor-1 field acceptable, or should the coordinator bump the catalogue minor?
-- Should the companion also use `reconcile_request` later (to mirror a real "all contacts deleted")?
-- Should the call-log observer get the same debounce?
-- Keep the CI step for the contacts build (about 20 s more on the macOS job in run 47707676447)?
+- `Contact.stable_id` stays an additive minor-1 field, with the pre-release exception written in MESSAGES.md §9.
+- No `reconcile_request` for contacts for now; RC17 (a real "all contacts deleted" is not mirrored) stays recorded.
+- The call-log debounce is not in this branch: a follow-up.
+- The CI step for the contacts build stays.
