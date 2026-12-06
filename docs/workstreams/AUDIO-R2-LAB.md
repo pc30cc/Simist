@@ -184,3 +184,73 @@ gets a MEDIA offer there are device questions for the coordinator with the owner
   - recovery seconds per M5 step.
 - **Not edited:** `docs/STATE.md`, `docs/BACKLOG.md`, `docs/TEST_RESULTS.md`, `CLAUDE.md`. The plan lists them; the
   task forbids it. Their content is in the section above.
+
+## Review fixes (independent review of e8056ce, 2026-12-06)
+
+The review found no blocker, one MAJOR and two NITs. All three are fixed on this branch. **Status:** IMPLEMENTED and
+host-tested: self-test, Gradle, the isolation check, mutants and stub dry runs. Nothing was run on a phone or the Mac.
+G2-MEDIA stays BLOCKED.
+
+The branch first merged origin/main 0a71c76 (8506b02). Two files conflicted, and both sides were kept:
+- `.github/workflows/ci.yml`: the header comment now names main's keyed line tag check and the LAB-001 self-test.
+- `docs/PRIVACY_DATA_MAP.md`:
+  - kept from main: the SIM-CONTROL-1 scope bullet, G19, and T2's keyed line tag;
+  - kept from this branch: the "No IP egress" bullet, G20 (`SC.lab`) and T1;
+  - T2 also says the run no longer writes the adb serial.
+
+The e8056ce push ran CI run 47710566957: success, 9 min 35 s.
+
+### What changed
+| Finding | Fix | Commit |
+|---|---|---|
+| **MAJOR:** the report could say "G2-MEDIA candidate" without the log facts the procedure asks of M6, M8 and M9, and a missing phone log was skipped | See "The MAJOR fix in detail" below. | 133fbdc |
+| **NIT:** the H run stored the injection track's routed device as "type:productName" (a Bluetooth headset's name is the owner's) | The helper (`labhelper/.../CallAudio.kt`) now writes `routedType` (an `AudioDeviceInfo` type, -1 for none), and `routedTo()` is gone. `lab-001-report.py --helper-json` rewrites an older helper's `"routed": "type:name"` as `"routedType": type` and scrubs number-like tokens; `lab-001-run.sh` passes the probe and selftest output through it. The H table never read `routed`, and no evidence template holds it. `LAB-001-procedure.md` updated. Mutation entry PM12. | 1aa1a7d |
+| **NIT:** `LabBridgeHolder` said it was cleared when its bridge closes, but only the lab screen cleared it | `HelperBridge.close()` now clears the holder after the failure callback, only if the holder still holds that bridge. Observers hear the change, so the media glue stops offering MEDIA for that bridge. The holder's comment now says who clears it. One new `HelperBridgeTest` test. Mutation entry LM2. | 2800e80 |
+| Not done, as asked | The INTERNET check in `check-lab-isolation.sh` is unchanged. Per the coordinator, it may become an exact permission list per variant at merge time if ADR-0013 is accepted. | — |
+
+### The MAJOR fix in detail (133fbdc)
+- **Phone logs:** in a `g2media` run, a missing or empty phone log (no line of the capture format) makes the run
+  INCOMPLETE. The report shows `phone_logs`, and a new criterion `phone_logs_present`.
+- **`log_facts` per case:** read from the phones' lines in each case window.
+  - **M6:** no MEDIA end or port failure; the link never leaves READY on either phone; both phones log media counters
+    throughout (at least 2 lines, no gap over 15 s).
+  - **M8:** the gateway logs the loss, then a new MEDIA offer, then the channel bound again; no port failure.
+  - **M9:** no MEDIA end or port failure before the hang-up. An end within 3 s before the first call-end line, or
+    after it, counts as asked for.
+  - **M9 counters:** at least max(12, seconds/10) counter lines per phone. Jitter depth at most 12 frames and target
+    at most 10 (the protocol's maximum target plus its drift slack). Neither may grow by more than 2 frames from the
+    median of the first third of the lines to the last third. Losses, and the gateway's channel drops, at most 1 %.
+- **The label:** if these facts do not hold, the report withholds it and says "needs log review". The facts never
+  change a case's status or the result.
+- **Tests:** one self-test run per fact. The jitter limits are checked against `constants.json`. Mutation entries
+  PM4–PM11.
+- **Docs:** `G2-MEDIA-procedure.md` says what the report reads.
+
+### Commands and real results (Linux cloud container, 2026-12-06)
+| # | Command | Result |
+|---|---|---|
+| R-1 | `python3 -I scripts/mac/lab-001-report.py --self-test` | `lab-001-report self-test: OK`, at each review commit and in a clean clone of 2800e80 |
+| R-2 | `bash -n` on `lab-001-run.sh`, `lab-helper-start.sh`, `mutation-smoke.sh` | OK, in a clean clone of 2800e80 |
+| R-3 | The Gradle set of U2-1, on a tree with the same content as 2800e80 | **BUILD SUCCESSFUL** in 1 min 30 s, 0 failures: labhelper 23; lab variant 35 (HelperBridgeTest 4); development 21 |
+| R-4 | `ANDROID_HOME=/root/android-sdk scripts/check-lab-isolation.sh` | **exit 0** in 184 s: `positive control labDebug: declares android.permission.INTERNET (loopback to the helper)`, `LAB ISOLATION: OK (… no INTERNET in: developmentDebug developmentRelease; INTERNET in labDebug)` |
+| R-5 | Mutants, each applied once in a fresh scratch clone of 2800e80 with the suites of `mutation-smoke.sh` (never this working tree) | Baselines `lab_report_suite` and `lab_suite` **pass**. **PM4–PM12 and LM2 caught**, PM3 and LM1 still caught, every revert clean, driver exit 0 |
+| R-6 | `grep -rn productName apps/android/labhelper/src apps/android/app/src` | no match |
+| R-7 | H-run dry run against the stub tools. The stub helper's selftest names a routed device ("18:Owner Synthpods Pro") and an error holds a synthetic number. | exit 0. `h3h4-selftest.json` holds `"routedType": 18` and `<n>`. No file holds the name, the number or the stub serial. All three JSON files parse; the H table reads them. |
+| R-8 | `g2media` dry run against the stub tools | exit 0; report exit 1 (M9.out/M9.in FAIL: `sleep` is stubbed, so 0 minutes). `phone_logs` both present; M6.out/M6.in log facts hold. M8 shows "gateway: no link loss logged"; M9 shows "9 media counter lines, fewer than 12" (the stubs simulate neither). Class: feasibility record. |
+
+### Notes
+- **Compatibility with `claude/audio-r2-ios` (a23a3c9):** the patterns match line prefixes, so they also fit the iOS
+  branch's lines.
+  - The iPhone lines `LK1 MEDIA channel bound/closed` and `LK1 MEDIA call up=` are unchanged there.
+  - The `depth=`/`target=` fields stay in the first segment of `MEDIA1 stats rx`.
+  - There, the gateway's `MEDIA channel ended …` and `media stopped …` lines gain a ` | <queue counters>` suffix.
+- **The thresholds are the report's rules for withholding the label, not spec §19 criteria:** the 15 s gap, 3 s clock
+  slack, max(12, seconds/10) lines and 1 % losses. Crossing one only sends the run to a person's log review. Nothing
+  in spec §19 or GATES.md is loosened.
+- **Deviations from the review's wording:**
+  - A missing or empty phone log gives INCOMPLETE (the review allowed FAIL or INCOMPLETE): it is missing evidence,
+    not a failed case.
+  - M8 also requires the channel to be bound again after the new offer, with no port failure.
+  - M6 also requires both phones' media counters throughout the case, as evidence that MEDIA kept flowing while B
+    was locked.
+- For the coordinator's TEST_RESULTS: R-1 … R-8 above, all host results. None is device or G2 evidence.
