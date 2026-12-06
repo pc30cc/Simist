@@ -130,11 +130,17 @@ link is READY, it sends an authenticated Revoke, and the iPhone, for its stored 
 forgets the pinned gateway key (C1 keeps the iPhone's own key pair and its Keychain protection) and stops its session.
 It deletes nothing else: a remote message never runs the Unpair cleanup (`PhoneCenter.clear()`). So the Android
 phone's data on the iPhone stays as after a link loss: in memory C8–C12 until the process ends; stored, the SMS
-notice mark C7 and the app's notifications C14; OS copies (C16 Recents if the switch was on, C20, C21) as before. All
-of it goes at this iPhone's own Unpair or when a new pairing commits (the existing cleanup). The screen says under
-"Unpaired" that the Android phone removed the pairing and that its messages and calls stay until a new pairing (wording
-PROPOSED). Whether to offer a button that deletes them at once is the owner's open decision (D20 question 3); no such
-button exists.
+notice mark C7 and the app's notifications C14; OS copies (C16 Recents if the switch was on, C20, C21) as before.
+This iPhone's own Unpair is not available afterwards: the pairing is REVOKED (UNPAIRED after a relaunch, because the
+stored record no longer names a gateway), `PairingFlow` refuses Unpair in both states, and the screen offers Unpair
+only while PAIRED. So in a release build the only cleanup in the app is the commit of a new pairing (the existing
+cleanup at key confirmation), which needs a fresh QR from an Android phone; until then C7 and C14 stay (the person can
+still remove the notifications in Notification Center), and the in-memory C8–C12 go when the process ends. A debug
+build's `-sc_pairing_unpair` launch argument also runs the cleanup. The screen says under "Unpaired" that the Android
+phone removed the pairing, that its messages and calls stay in the app until it is closed or a new pairing, and that
+notifications already shown stay until cleared or a new pairing (wording PROPOSED). A way to delete the data at once,
+a delete button or an Unpair offered in REVOKED that runs `PhoneCenter.clear()`, is what D20 question 3 would add if
+the owner chooses to keep the data; no such control exists.
 
 **Project configuration** (`apps/ios/project.yml`):
 - `UIBackgroundModes` is exactly `[audio, bluetooth-central]`, enforced by `scripts/build-ios.sh`.
