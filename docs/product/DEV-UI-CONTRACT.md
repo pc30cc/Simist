@@ -194,8 +194,9 @@ a tripwire to re-check the run texts below, not a ban.
   card below it" order still holds. The owner is asked to keep the system language or Persian for device runs (U13).
   Persian also changes the gateway's launcher label to "SIM Companion (توسعه)" (section 10).
 - **iOS development screens in the new languages** show English: `scripts/l10n.py sync-dev` (U4) generates
-  `Localizable.strings` for ar, zh-Hans, id, tr and ur byte-for-byte from en, so no raw keys appear. The en and fa
-  files are not touched.
+  `Localizable.strings` for ar, zh-Hans, id, tr and ur as a one-line header ("development screens, English by design,
+  generated; do not translate") followed by en's bytes, so no raw keys appear; `scripts/l10n.py sync-dev --check`
+  (scripts/test-ui.sh) and `ShellCatalogTests` fail when a copy drifts. The en and fa files are not touched.
 
 ## 8. Log lines emitted by UI actions or the UI lifecycle (tooling map F)
 - **Gateway buttons and launch starts** (LinkTestController.kt): start lines at 279-282
