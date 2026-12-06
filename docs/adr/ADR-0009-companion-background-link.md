@@ -394,10 +394,13 @@ which iOS refused (`invalidParameters`, code not logged).
   central's connection is the attempt's link up: the attempt is bounded by `gatt_setup` from it, not by its 10 s window
   from the attempt's start (B9 #1 connections 5 and 6 had 3.5 s and 2.0 s left), and a connection during the back-off
   starts the attempt at once instead of being closed at its subscription (connection 8). A central that goes before
-  subscribing, after its link up was reported, is a failed connect for the gateway's driver; a connection the driver
-  closed itself is forgotten (`CentralLinkUp`, JVM-tested). Decided: a connection given to the driver in RECONNECTING
-  without an attempt is still closed, since the session reports link up before every connection (a subscription after
-  its attempt ended is the only such case). LINK.md 5.1 "Gateway link up".
+  subscribing, after its link up was reported, is a failed connect for the gateway's driver; the driver is told nothing
+  more about a connection it closed itself until the central disconnects (`CentralLinkUp`, `GatewayLinkSession`,
+  JVM-tested). Decided: a connection given to the driver in RECONNECTING without an attempt is still closed, since the
+  session reports link up before every other connection (a subscription after its attempt ended is the only such
+  case). The review of this change found that a closed connection was forgotten instead, so such a subscription was
+  told as a new link up and started an attempt on the connection the driver had just dropped; fixed to the decision.
+  LINK.md 5.1 "Gateway link up".
 - **Decision 3 amended again (a restored pending connect that ends before link up).** The transport took such a connect
   over without the driver asking or pacing it, so its end (a failed connect, or a disconnect before `didConnect`) is
   no failed connection: nothing is reported to the driver, which stays in CONNECTING and paces nothing; the transport
@@ -430,9 +433,12 @@ which iOS refused (`invalidParameters`, code not logged).
   `BLE CONNECTING` after it had made it `replaced`; mutation entries PB60/PB61).
 - **Design and tests (host only).** Kotlin `LinkDriverTest` and Swift `LinkDriverTests`:
   `aPeripheralReportsLinkUpAtTheCentralsConnection`, `aCentralThatConnectsDuringThePeripheralsBackOffIsUsed`,
-  `thePeripheralsAttemptCountsFromTheCentralsConnection`, `aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt`,
+  `thePeripheralsAttemptCountsFromTheCentralsConnection`,
+  `aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt`,
   `aRestoredPendingConnectThatEndsBeforeLinkUpIsNotAFailedConnection` (Swift), `gattSetupAfterLinkUpStillTimesOut`,
   `boundedTimersThatFireLateSayHowLateOncePerFiring`, `theReportingKeyringTimesEachHandshakesStepsOnALineOfItsOwn`;
-  `:app` `CentralLinkUpTest` and `GattServerTransportAdapterPowerTest.aCentralThatDoesNotSubscribeIsDroppedAfterTheGattSetupLimit`;
+  `:app` `CentralLinkUpTest`, `GatewayLinkSessionTest` (Robolectric: the session's mapping of the central's events to
+  the driver) and `GattServerTransportAdapterPowerTest.aCentralThatDoesNotSubscribeIsDroppedAfterTheGattSetupLimit`;
   Swift `TransportDiagnosticsTests`; the constants parity tests. Mutation entries KP1, KP13, KP39–KP52, KB21–KB25,
-  SP15, SP50–SP72 (each shown to fail its suite in a throwaway copy; the full smoke was not run).
+  KB47–KB51, SP15, SP50–SP72 (each shown to fail its suite in a throwaway copy; the full smoke was not run). Not
+  covered by a test: LinkTestController's forwarding of the transport's events to the session.

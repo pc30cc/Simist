@@ -35,12 +35,13 @@ media_suite() {
       --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
 }
 # The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its subscribe guard, and the session's
-# link-up bookkeeping per central connection (EV-B04-BG-3 F12), also `:app` (Robolectric for the first): BLOCKED without
-# the Android SDK like app_suite.
+# link-up bookkeeping per central connection and its mapping to the driver (EV-B04-BG-3 F12), also `:app` (Robolectric
+# for the first and the last): BLOCKED without the Android SDK like app_suite.
 link_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
-      --tests '*GattServerTransportAdapterPowerTest*' --tests '*CentralLinkUpTest*' >/dev/null 2>&1 )
+      --tests '*GattServerTransportAdapterPowerTest*' --tests '*CentralLinkUpTest*' --tests '*GatewayLinkSessionTest*' \
+      >/dev/null 2>&1 )
 }
 # The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`), also `:app`: BLOCKED
 # without the Android SDK like app_suite.
@@ -696,11 +697,23 @@ MUTATIONS=(
   "KP45|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|else endAttempt(\"the central did not subscribe in time\")|else Unit|kotlin_suite"
   "SP56|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.endAttempt(\"the central did not subscribe in time\")||swift_suite"
   # ... and the gateway session's bookkeeping (CentralLinkUp): a subscribed central's loss reported as a failed connect,
-  # link up told twice for one connection, a connection the driver closed reported again, or the subscribe time lost.
+  # link up told twice for one connection (at its subscription, KB23; at a repeated connection report, KB47), a
+  # connection the driver closed told anew at its subscription (KB24, the behaviour before the review of this change) or
+  # its disconnect taken for a failed connect (KB48), or the subscribe time lost ...
   "KB22|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|val failedBeforeSubscribing = linkUpReported && !subscribed|val failedBeforeSubscribing = linkUpReported|link_suite"
   "KB23|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|if (linkUpReported) return false // told at the central's connection|if (false) return false // told at the central's connection|link_suite"
-  "KB24|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|fun closed() = forget()|fun closed() {}|link_suite"
+  "KB24|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|        if (linkUpReported) closedByDriver = true|        linkUpReported = false; subscribed = false|link_suite"
   "KB25|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|else -> \"notifications enabled (\${maxOf(0L, msAfterConnected)} ms after the central connected)\"|else -> \"notifications enabled\"|link_suite"
+  "KB47|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|if (linkUpReported) return false // this connection was told already|if (false) return false // this connection was told already|link_suite"
+  "KB48|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|        if (linkUpReported) closedByDriver = true|        Unit|link_suite"
+  # ... or the session's mapping of the central's events (GatewayLinkSession, the review's T2): no link up at the central's
+  # connection, link up told again at its subscription, or a central gone before subscribing taken for a lost link
+  # (nothing told) instead of a failed connect. (Dropping the session's centralLinkUp.closed() call changes nothing the
+  # driver can see: the closed connection's disconnect comes before any new connection, so no attempt is in its link up
+  # then; KB24/KB48 cover the rule. LinkTestController's forwarding to the session is not covered by a test.)
+  "KB49|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        if (centralLinkUp.connected()) driver.onLinkUp()|        Unit|link_suite"
+  "KB50|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        if (centralLinkUp.subscribed()) driver.onLinkUp()|        centralLinkUp.subscribed(); driver.onLinkUp()|link_suite"
+  "KB51|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|if (current != null) lost() else if (failedBeforeSubscribing) driver.onConnectFailed()|lost()|link_suite"
   # EV-B04-BG-3 F12, option A: a restored peripheral's pending connect that ends before link up is no failed connection
   # (the driver stays in CONNECTING and paces nothing). Bites: it counts again (SP57); a connect the driver asked for no
   # longer counts (SP58).

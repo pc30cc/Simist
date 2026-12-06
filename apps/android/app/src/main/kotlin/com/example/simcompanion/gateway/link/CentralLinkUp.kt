@@ -8,17 +8,24 @@ package com.example.simcompanion.gateway.link
  * ([GattServerTransport.Listener.onCentralConnected]), or at its subscription when the connection was not seen. A
  * central that goes before it subscribes, after its link up was reported, is a failed connect for the driver (else the
  * driver's attempt would wait out its GATT setup limit for a central that is gone). [closed] (the driver's
- * `closeConnection`) forgets the connection: the driver ended it itself and is told nothing more about it.
+ * `closeConnection`) marks the connection as closed by the driver until the central disconnects: the driver ended it
+ * itself and is told nothing more about it. Its subscription, if one still comes, is no link up, and its disconnect no
+ * failed connect; the session still gives such a subscription to the driver, which closes it in its back-off
+ * (`connection in RECONNECTING: closed`). Before the review of this change a closed connection was forgotten, so such
+ * a subscription was told as a new link up and started an attempt on a connection the driver had just dropped.
  */
 class CentralLinkUp {
+    /** The driver was told of this connection's link up: from its connection (or subscription) to its disconnect. */
     private var linkUpReported = false
     private var subscribed = false
+    private var closedByDriver = false
 
     /** The central connected: true when the driver must be told of its link up now. */
     fun connected(): Boolean {
-        subscribed = false
-        if (linkUpReported) return false
+        if (linkUpReported) return false // this connection was told already (its connection reported again)
         linkUpReported = true
+        subscribed = false
+        closedByDriver = false
         return true
     }
 
@@ -30,19 +37,21 @@ class CentralLinkUp {
         return true
     }
 
-    /** The central disconnected: true when the driver must be told of a failed connect (link up told, never subscribed). */
+    /**
+     * The central disconnected: true when the driver must be told of a failed connect (link up told, never subscribed,
+     * not closed by the driver). The next connection starts afresh.
+     */
     fun disconnected(): Boolean {
-        val failedBeforeSubscribing = linkUpReported && !subscribed
-        forget()
+        val failedBeforeSubscribing = linkUpReported && !subscribed && !closedByDriver
+        linkUpReported = false
+        subscribed = false
+        closedByDriver = false
         return failedBeforeSubscribing
     }
 
-    /** The driver closed the connection (LinkPort.closeConnection): nothing more is reported for it. */
-    fun closed() = forget()
-
-    private fun forget() {
-        linkUpReported = false
-        subscribed = false
+    /** The driver closed the connection (LinkPort.closeConnection): nothing more is reported for it until it is gone. */
+    fun closed() {
+        if (linkUpReported) closedByDriver = true
     }
 
     companion object {

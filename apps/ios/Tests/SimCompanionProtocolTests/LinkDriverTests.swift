@@ -1597,7 +1597,8 @@ struct LinkDriverTests {
         #expect(!w.gwRec.diagnostics.contains { $0.hasSuffix("the central did not subscribe in time") })
         w.advance(1)
         #expect(w.gwRec.diagnostics.contains("reconnect attempt 1: the central did not subscribe in time"))
-        // A subscription that comes after its attempt ended is closed (B(4): only an attempt takes a connection).
+        // A subscription that comes after its attempt ended is closed (B(4): only an attempt takes a connection). The
+        // gateway session gives it without a new link up: the driver closed that connection itself (CentralLinkUp).
         let (late, _) = PipeEnd.pair(w.net)
         w.gateway.connected(late)
         #expect(w.gwRec.diagnostics.last == "connection in RECONNECTING: closed")

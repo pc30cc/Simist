@@ -228,13 +228,20 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   at once (`reconnect attempt n: central connected during the back-off, the attempt starts now`) instead of being
   closed at its subscription. A central that goes before subscribing, after its link up was reported, is a failed
   connect for the driver (`reconnect attempt n: the central disconnected before subscribing`); one that never
-  subscribes ends the attempt at the limit (`the central did not subscribe in time`). A connection the driver closed
-  itself (`closeConnection`) is forgotten. A connection given to the driver in RECONNECTING without an attempt is
-  still closed (`connection in RECONNECTING: closed`): since the session reports link up before every connection it
-  gives the driver, that is only a subscription after its attempt ended. Evidence: B9 #1 of EV-B04-BG-3, where the
-  gateway cut two connections by its attempt window, 3.5 s and 2.0 s after the iPhone connected, and closed one in
-  its back-off. Bookkeeping per connection: `CentralLinkUp` (gateway app, JVM-tested). The gateway also logs the
-  subscribe time: `notifications enabled (N ms after the central connected)`.
+  subscribes ends the attempt at the limit (`the central did not subscribe in time`). The driver is told nothing more
+  about a connection it closed itself (`closeConnection`) until the central disconnects: a subscription that still
+  comes on it is no link up, and its disconnect no failed connect. The session still gives such a subscription to the
+  driver, and a connection given to the driver in RECONNECTING without an attempt is closed (`connection in
+  RECONNECTING: closed`); since the session reports link up before every other connection it gives the driver, that is
+  only a subscription after its attempt ended (one that comes once the next attempt runs is taken by it, as before).
+  Before the review of this change such a subscription was told as a new link up and started an attempt on the
+  connection the driver had just dropped. Evidence: B9 #1 of EV-B04-BG-3, where the gateway cut two connections by its
+  attempt window, 3.5 s and 2.0 s after the iPhone connected, and closed one in its back-off. Bookkeeping per
+  connection: `CentralLinkUp`, and its use by `GatewayLinkSession` (gateway app, JVM-tested: `CentralLinkUpTest`,
+  `GatewayLinkSessionTest`). The gateway also logs the subscribe time: `notifications enabled (N ms after the central
+  connected)`. Tests (both languages, same names): `aPeripheralReportsLinkUpAtTheCentralsConnection`,
+  `aCentralThatConnectsDuringThePeripheralsBackOffIsUsed`, `thePeripheralsAttemptCountsFromTheCentralsConnection`,
+  `aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt`.
 - **Exchange limits** (EV-B04-BG-3 F12; PROPOSED, host-tested only; ADR-0009 decision 5(a) amendment 2026-12-06).
   `negotiate` is 15 s (5 s before) and the GATT setup after link up has its own limit, `gatt_setup` (20 s; before it
   used `connect`, 10 s, which now only bounds an attempt's scan window). In B9 #1 of EV-B04-BG-3, right after an iPhone

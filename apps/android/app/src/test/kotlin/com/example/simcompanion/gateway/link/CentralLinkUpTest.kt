@@ -35,14 +35,32 @@ class CentralLinkUpTest {
     }
 
     @Test
-    fun aConnectionTheDriverClosedIsForgotten() {
+    fun theSameConnectionReportedTwiceIsToldOnce() {
+        // A second STATE_CONNECTED for one connection (the transport ignores it today): no second link up.
         val c = CentralLinkUp()
         assertTrue(c.connected())
-        c.closed() // the driver's closeConnection (its attempt ended): it needs no failed connect for it
-        assertFalse(c.disconnected())
+        assertFalse("told once per connection", c.connected())
+        assertTrue("still link up told, never subscribed", c.disconnected())
+        assertTrue("the next connection is told again", c.connected())
+    }
+
+    @Test
+    fun aConnectionTheDriverClosedIsReportedNoMore() {
+        // LINK.md 5.1 "Gateway link up": the driver ended it itself (closeConnection, e.g. its attempt's limit) and is told
+        // nothing more about it until the central is gone (review of EV-B04-BG-3 F12 option B: it used to be told anew).
+        val c = CentralLinkUp()
+        assertTrue(c.connected())
+        c.closed()
+        assertFalse("a subscription that still comes is no new link up", c.subscribed())
+        assertFalse("its disconnect is no failed connect", c.disconnected())
         assertTrue("a later connection is told again", c.connected())
         c.closed()
-        assertTrue("a central that stayed and subscribes later is told anew", c.subscribed())
+        assertFalse("a central the driver closed that goes before subscribing is no failed connect", c.disconnected())
+        assertTrue(c.connected())
+        // A closeConnection with no connection marks nothing: a subscription whose connection was not seen tells link up.
+        val d = CentralLinkUp()
+        d.closed()
+        assertTrue(d.subscribed())
     }
 
     @Test

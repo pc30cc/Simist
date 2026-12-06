@@ -97,7 +97,7 @@ class GatewayLinkSession(
         override fun closeConnection() {
             current?.detach()
             current = null
-            centralLinkUp.closed()
+            centralLinkUp.closed() // nothing more is reported for this connection (LINK.md 5.1 "Gateway link up")
             server.disconnectCentral()
         }
         override fun eraseTrust() = events.onLine("revoke: no pairing material is stored by this development session")
@@ -212,12 +212,16 @@ class GatewayLinkSession(
         current?.let { lost() }
         val u = ConnectionUnits()
         current = u
-        // Link up was told at the central's connection; a subscription whose connection was not seen tells it here.
+        // Link up was told at the central's connection; a subscription whose connection was not seen tells it here. A
+        // connection the driver closed is no link up: the driver gets it as is and closes it in its back-off.
         if (centralLinkUp.subscribed()) driver.onLinkUp()
         driver.onConnected(u)
     }
 
-    /** The central disconnected: a lost link once it subscribed, else a failed connect if its link up was told. */
+    /**
+     * The central disconnected: a lost link once it subscribed, else a failed connect if its link up was told (and the
+     * driver did not close the connection itself).
+     */
     fun onCentralDisconnected() {
         val failedBeforeSubscribing = centralLinkUp.disconnected()
         if (current != null) lost() else if (failedBeforeSubscribing) driver.onConnectFailed()

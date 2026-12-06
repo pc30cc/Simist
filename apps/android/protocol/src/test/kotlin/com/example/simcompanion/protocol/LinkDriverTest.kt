@@ -1689,7 +1689,8 @@ class LinkDriverTest {
         assertFalse(w.gwRec.diagnostics.any { it.endsWith("the central did not subscribe in time") })
         w.advance(1)
         assertTrue("reconnect attempt 1: the central did not subscribe in time" in w.gwRec.diagnostics)
-        // A subscription that comes after its attempt ended is closed (B(4): only an attempt takes a connection).
+        // A subscription that comes after its attempt ended is closed (B(4): only an attempt takes a connection). The
+        // gateway session gives it without a new link up: the driver closed that connection itself (CentralLinkUp).
         val late = PipeEnd(w.net)
         w.gateway.onConnected(late)
         assertEquals("connection in RECONNECTING: closed", w.gwRec.diagnostics.last())
