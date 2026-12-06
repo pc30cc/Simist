@@ -33,7 +33,8 @@ ACCOUNT_PKG='Lcom/example/simcompanion/account/'
 GLUE_PKG='Lcom/example/simcompanion/gateway/account/'
 NET_RE='L(java/net|javax/net|android/net/http|android/net/ssl|android/webkit|okhttp3|org/apache/http|com/android/volley|io/ktor|retrofit2|org/chromium/net)/[A-Za-z0-9_$/]+;|Ljava/nio/channels/(Server)?SocketChannel;|Ljava/nio/channels/(DatagramChannel|AsynchronousSocketChannel|AsynchronousServerSocketChannel);'
 NOT_NET_RE='^L(java/net/URI|java/net/URISyntaxException);$'
-NET_STRING_RE='"[^"]*(java\.net\.|javax\.net\.|okhttp3\.|org\.apache\.http\.|android\.net\.http\.|android\.webkit\.)'
+# [.] rather than \. : awk -v turns escapes into characters (gawk warns and drops the backslash, leaving "any character").
+NET_STRING_RE='"[^"]*(java[.]net[.]|javax[.]net[.]|okhttp3[.]|org[.]apache[.]http[.]|android[.]net[.]http[.]|android[.]webkit[.])'
 
 # extract DUMP OUT: one line per finding, "KIND<TAB>CLASS<TAB>WHAT"; KIND is NET (network type), NETSTR (network class
 # name in a string), NETDEF (the APK defines a class in a network package), ACCDEP (an :account class reaching Android
