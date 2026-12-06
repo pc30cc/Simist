@@ -725,9 +725,15 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   pairing's session while paired`. Tests: `revokeIsSentOnlyInReadyOfAnAuthenticatedSession`,
   `revokeGoesOutBeforeTheCloseThatFollowsIt`, `aRevokeIsReportedOnlyForAnAuthenticatedSession`,
   `aRevokeBeforeReadyIsAProtocolFailure`, `aReportedRevokeChangesNoLinkStateByItself` (`LinkDriverTest` /
-  `LinkDriverTests`); `PeerRevokeGateTests`; the flow tests in PAIRING.md section 8. The app wiring (gateway
-  `GatewayPairing` / `LinkTestController`, iPhone `CompanionPairing` / `LinkSessionModel`) is not host-tested; the
-  iPhone's is not built on Linux. Device check D9 (Unpair on each phone while READY) not run.
+  `LinkDriverTests`); `PeerRevokeGateTests`; the flow tests in PAIRING.md section 8. The gateway app's half is
+  host-tested through the real `GatewayPairing` and `LinkTestController`, over a test-only stand-in for the Keystore
+  provider and a synthetic stored record (`LinkTestControllerRevokeTest`): Unpair while PAIRED hands the Revoke to the
+  stored pairing's session ahead of `CLOSE_SESSION`'s close, and never to a session on debug fixture keys. No session
+  there reaches READY (the secure-session library is not loaded on the JVM), so the sealed send itself is left to the
+  drivers' tests. Mutation smoke KB44 (a session on other keys gets the Revoke), KB45 (`SEND_REVOKE` does nothing),
+  KB46 (the Revoke posted after the close). Not host-tested: the gateway's Unpair button (with its confirmation) up to
+  `GatewayPairing.unpair`, and the iPhone's wiring (`CompanionPairing` / `LinkSessionModel`), which is not built on
+  Linux. Device check D9 (Unpair on each phone while READY) not run.
 - **Liveness** (`link.liveness`, PROPOSED; ADR-0009 decision 4, revised 2026-12-05). **Idle silence is never a
   failure.** Neither driver judges a link by the time since its last record, and nobody requires a Heartbeat or a
   periodic Ping: a companion app that iOS suspends in the background or on the lock screen sends nothing for minutes,

@@ -237,9 +237,10 @@ peer before key confirmation, KK reconnects with pinned keys only.
   "Paired", wording awaiting the owner; device checks D1–D5 and D8 not run) and decision 10's Revoke (step 7:
   PairingFlow `SEND_REVOKE` / `PeerRevoked`, `LinkDriver.sendRevokeIfOpen` and the authenticated-only Revoke report,
   `PeerRevokeGate`, both apps' wiring; device check D9 not run), with the recommended data choice (kept, no delete
-  button). The flows, the drivers, `UnansweredHint` and `PeerRevokeGate` are host-tested only; the apps' wiring is not
-  host-tested, and the iPhone's is not built on the Mac yet. The accepted text of decisions 8 and 10 stands until the
-  owner decides; each amendment is written beside it, marked PROPOSED.
+  button). The flows, the drivers, `UnansweredHint`, `PeerRevokeGate` and the gateway app's routing of the Revoke
+  (LINK.md 5.1 "Revoke on Unpair") are host-tested only; the iPhone app's wiring is not host-tested and not built on
+  the Mac yet. The accepted text of decisions 8 and 10 stands until the owner decides; each amendment is written beside
+  it, marked PROPOSED.
 - **Why.** A gateway that lost its pin (reinstalled, unpaired while the iPhone was away, paired with another iPhone)
   refuses the companion's KK message 1 and sends nothing, because before a session nothing can be authenticated
   (ADR-0005, amendment 2026-12-06, the design this follows). Decision 8 as written moves the companion to

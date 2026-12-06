@@ -199,7 +199,8 @@ class LinkTestController private constructor(private val context: Context) {
 
     /**
      * Link thread. Revoke only on a session that authenticates with the stored pairing's keyring (never debug fixture
-     * keys); the driver then sends it only in READY or DEGRADED of an authenticated session and logs either way.
+     * keys); the driver then sends it only in READY or DEGRADED of an authenticated session and logs either way. Host
+     * test: LinkTestControllerRevokeTest (mutations KB44-KB46).
      */
     private fun sendRevokeOnStoredPairingSession() {
         val s = session ?: return

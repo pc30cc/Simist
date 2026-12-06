@@ -140,10 +140,10 @@ Platform TLS libraries ship with the OS.
   Pair, and nothing else, end its idle pause early. Steps 4 and 7 are built only on the held branch
   `ws-r/refusal-owner` and not merged until the owner answers (DECISIONS D20 (2) to (4)): step 4 adds the iPhone's
   not-answered hint (its gate and bookkeeping host-tested only, the app's wiring not built on the Mac yet, the wording
-  a proposal); step 7 adds the authenticated Revoke on Unpair (the flows, the drivers and `PeerRevokeGate` host-tested
-  only, the iPhone app's wiring not built on the Mac yet, device check D9 not run). Nothing of it is built into an app
-  or measured on a phone. What is later built under it stays host-tested only until the device checks below run with
-  the owner.
+  a proposal); step 7 adds the authenticated Revoke on Unpair (the flows, the drivers, `PeerRevokeGate` and the
+  gateway app's routing of the Revoke host-tested only, the iPhone app's wiring not built on the Mac yet, device check
+  D9 not run). Nothing of it is built into an app or measured on a phone. What is later built under it stays
+  host-tested only until the device checks below run with the owner.
   Decisions 1, 2, 3 and 5 change no wire format. Decision 4, and the reading of REPAIR_REQUIRED in decision 3, need
   the owner's acceptance of the PROPOSED amendments to ADR-0007 decisions 8 and 10 (DECISIONS D20). The accepted
   text above is unchanged.
@@ -387,8 +387,11 @@ not the same timing.
    `eventsThatDoNotApplyChangeNothing` (totality); `revokeIsSentOnlyInReadyOfAnAuthenticatedSession`,
    `revokeGoesOutBeforeTheCloseThatFollowsIt`, `aRevokeIsReportedOnlyForAnAuthenticatedSession`,
    `aRevokeBeforeReadyIsAProtocolFailure`, `aReportedRevokeChangesNoLinkStateByItself` (Kotlin and Swift);
-   `PeerRevokeGateTests`. Mutations K54/S59, K55/S60, K56/S61, KP53–KP55/SP65–SP67, SP68. The app wiring is not
-   host-tested (the iPhone's is not built on Linux); device check D9 not run.
+   `PeerRevokeGateTests`; the gateway app's half through the real `GatewayPairing` and `LinkTestController` over the
+   test-only Keystore stand-in (`LinkTestControllerRevokeTest`: Unpair while PAIRED hands the Revoke to the stored
+   pairing's session ahead of the close, never to a session on debug fixture keys; no session there reaches READY).
+   Mutations K54/S59, K55/S60, K56/S61, KP53–KP55/SP65–SP67, SP68, KB44–KB46. Not host-tested: the gateway's Unpair
+   button up to `GatewayPairing.unpair`, and the iPhone's wiring (not built on Linux); device check D9 not run.
 8. Close-out: RISKS R23, THREAT_MODEL, TEST_PLAN, TRACEABILITY, test results.
 
 Merge note for steps 4 and 7 (held on `ws-r/refusal-owner`): their branch and hold status is written only here (the

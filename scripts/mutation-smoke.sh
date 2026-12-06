@@ -35,13 +35,14 @@ media_suite() {
       --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
 }
 # The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, the gateway app's LK1
-# session over it (its idle pause), and the gateway's Pair ending that pause once its window opened (GatewayPairing.begin,
-# MainActivity), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
+# session over it (its idle pause), the gateway's Pair ending that pause once its window opened (GatewayPairing.begin,
+# MainActivity), and its Unpair handing the Revoke to the stored pairing's session before the close (GatewayPairing,
+# LinkTestController), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
 link_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*GattServerTransportAdapterPowerTest*' --tests '*GatewayPairingBeginTest*' \
-      --tests '*MainActivityPairTest*' >/dev/null 2>&1 )
+      --tests '*MainActivityPairTest*' --tests '*LinkTestControllerRevokeTest*' >/dev/null 2>&1 )
 }
 # The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`), also `:app`: BLOCKED
 # without the Android SDK like app_suite.
@@ -1013,6 +1014,11 @@ MUTATIONS=(
   "SP67|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|protocolFailure(\"\\(bodyName(e)) before READY\")|if case .revoke = body { listener?.linkPeerRevoked() } else { protocolFailure(\"\\(bodyName(e)) before READY\") }|swift_suite"
   # The iPhone acts on a reported Revoke on a session that is not its stored pairing's own.
   "SP68|apps/ios/Sources/SimCompanionProtocol/PeerRevokeGate.swift|authenticated && pairingState == .paired && storedPairingSession|authenticated && pairingState == .paired|swift_suite"
+  # The gateway app's half (LinkTestControllerRevokeTest): the controller hands the Revoke also to a session on other
+  # keys (debug fixture keys), GatewayPairing's SEND_REVOKE does nothing, or the Revoke is posted after the close.
+  "KB44|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|activeKeyring != null && activeKeyring === pairing?.keyring|activeKeyring != null|link_suite"
+  "KB45|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|PairingAction.SEND_REVOKE -> sendRevoke()|PairingAction.SEND_REVOKE -> {}|link_suite"
+  "KB46|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|sendRevoke = { handler?.post { sendRevokeOnStoredPairingSession() } }|sendRevoke = { handler?.postDelayed({ sendRevokeOnStoredPairingSession() }, 1) }|link_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
