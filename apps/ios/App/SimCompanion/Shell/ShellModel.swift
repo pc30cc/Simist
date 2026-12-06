@@ -275,10 +275,10 @@ final class ShellModel {
         }
     }
 
-    /// A button of the sample call preview: nothing happens, and the note says so.
+    /// A button of the sample call preview: nothing happens, and the note says so (through the sample phone).
     func tapSampleCall(_ control: DemoCallControl) {
-        guard let shown = sampleCall else { return }
-        show(shown.preview.tap(control))
+        guard sampleCall != nil, let outcome = DemoSourceAdapter.tapCallPreview(source, control) else { return }
+        show(outcome)
     }
 
     // MARK: Guided tour (U10)

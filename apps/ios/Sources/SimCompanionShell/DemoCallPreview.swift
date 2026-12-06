@@ -6,12 +6,14 @@
 // It is a picture and nothing more:
 // - It never uses CallKit, plays no ringtone or sound and opens no audio session (spec §15); its code names none of
 //   them (scripts/check-shell-ui.sh, class demo).
-// - Its buttons do nothing and say so ("Sample phone: no call was made."), like every other action of the sample phone.
+// - Its buttons do nothing and say so ("Sample phone: no call was made."), like every other action of the sample phone;
+//   a tap goes through the sample phone (`DemoShellSource.tapCallPreview`), which leaves its store as it is.
 // - It says what it is ("A preview with made-up data. Nothing rings, no sound plays and no call is made.") and where a
 //   real call's audio is today ("For now you talk on the Android phone."; call audio on this iPhone is "Not yet").
 // - It is refused while a live call exists (`LiveCallRule.samplePreview`), so it never sits over a real call screen;
 //   a live call that starts while it is open leaves the sample phone, and the preview with it (`LiveCallRule.mode`).
-// - It is built only from a `DemoShellSource`: no live source can give one.
+// - It is built only from a `DemoShellSource`, and only while that is the sample phone (`isSample`, checked like
+//   `DemoShellSource.perform` does, whatever the flag says): no live source can give one.
 
 import Foundation
 import SimCompanionPhone
@@ -63,7 +65,7 @@ public struct DemoCallPreview: Equatable, Sendable {
     public let note: ShellKey
     /// "For now you talk on the Android phone." (call audio on this iPhone is "Not yet": G2-MEDIA is open).
     public let audioNote: ShellKey
-    /// Always flagged as sample: the preview exists only in the sample phone.
+    /// Flagged as sample, from the source (`ListContext.sample`): the preview exists only in the sample phone.
     public let isSample: Bool
     public let controls: [DemoCallControl]
 
@@ -85,13 +87,22 @@ public struct DemoCallPreview: Equatable, Sendable {
         state = .callTypeIncoming
         note = .sampleCallNote
         audioNote = .reasonCallAudio
-        isSample = true
+        isSample = context.sample
         controls = DemoCallControl.allCases
     }
 
-    /// What a tap on [control] does: nothing, and the note says so. The sample phone's store is never touched.
-    public func tap(_ control: DemoCallControl) -> ShellActionOutcome {
-        .sampleNothingDone(.sampleNoCall)
+    /// The preview of [dataset]'s sample call, or why it does not open: nil unless [context] is the sample phone's
+    /// (`ListContext.sample`, which is the source's `isSample`); refused while a live call is shown ([liveCallShown],
+    /// `LiveCallRule.liveCallShown`).
+    static func opening(dataset: DemoDataset, context: ListContext, liveCallShown: Bool) -> DemoCallPreviewOpening? {
+        guard context.sample else { return nil } // no preview outside the sample phone, whatever the source is
+        if case .unavailable(let reason) = LiveCallRule.samplePreview(liveCallShown: liveCallShown) {
+            return .refused(reason ?? .samplePreviewDuringCall)
+        }
+        let call = dataset.sampleCall
+        let sims = dataset.deviceStatus.sims
+        let simRef = sims.indices.contains(call.simIndex) ? sims[call.simIndex].simRef : nil
+        return .show(DemoCallPreview(call: call, context: context, simRef: simRef))
     }
 }
 
@@ -104,14 +115,16 @@ public enum DemoCallPreviewOpening: Equatable, Sendable {
 
 extension DemoShellSource {
     /// The sample call preview, or why it does not open: refused while a live call is shown ([liveCallShown],
-    /// `LiveCallRule.liveCallShown`). [region]: the iPhone's region for number formatting.
-    public func callPreview(region: String?, liveCallShown: Bool) -> DemoCallPreviewOpening {
-        if case .unavailable(let reason) = LiveCallRule.samplePreview(liveCallShown: liveCallShown) {
-            return .refused(reason ?? .samplePreviewDuringCall)
-        }
-        let call = dataset.sampleCall
-        let sims = dataset.deviceStatus.sims
-        let simRef = sims.indices.contains(call.simIndex) ? sims[call.simIndex].simRef : nil
-        return .show(DemoCallPreview(call: call, context: listContext(region: region), simRef: simRef))
+    /// `LiveCallRule.liveCallShown`); nil unless this is the sample phone (`isSample`, like `perform`).
+    /// [region]: the iPhone's region for number formatting.
+    public func callPreview(region: String?, liveCallShown: Bool) -> DemoCallPreviewOpening? {
+        DemoCallPreview.opening(dataset: dataset, context: listContext(region: region), liveCallShown: liveCallShown)
+    }
+
+    /// What a tap on [control] of the sample call preview does: nothing, and the note says so ("Sample phone: no call
+    /// was made."). The sample phone's store is left as it is; outside the sample phone nothing at all (like `perform`).
+    public func tapCallPreview(_ control: DemoCallControl) -> ShellActionOutcome {
+        guard isSample else { return .unavailable(nil) } // no command path, whatever the flag says
+        return .sampleNothingDone(.sampleNoCall)
     }
 }

@@ -1,13 +1,14 @@
 // Host tests of the in-app sample call preview (step U11; D17-UI-PLAN.md section 8, "Sample call preview";
 // COPY-RULES.md sections 5 and 6): it shows the sample phone's made-up caller (a fictional number in its left-to-right
-// isolate, the SIM it comes in on, flagged as sample), its buttons do nothing and say so without touching the sample
-// phone's store, it is refused while a live call exists, it names no CallKit, sound or live path, and its words say
-// what it is (made-up, nothing rings, no call is made, you talk on the Android phone) in all seven languages.
+// isolate, the SIM it comes in on, flagged as sample by the source), only the sample phone gives one, its buttons go
+// through the sample phone and do nothing and say so without touching the sample phone's store, it is refused while a
+// live call exists, it names no CallKit, sound or live path, and its words say what it is (made-up, nothing rings, no
+// call is made, you talk on the Android phone) in all seven languages.
 
 import Foundation
 import SimCompanionPhone
 import SimCompanionProtocol
-import SimCompanionShell
+@testable import SimCompanionShell
 import Testing
 
 private let now: UInt64 = 1_800_000_000_000
@@ -26,7 +27,7 @@ private func walk(_ value: Any, depth: Int) -> [String] {
     private func source() throws -> DemoShellSource { DemoShellSource(nowMs: now, text: try shellText("en")) }
 
     private func preview(_ src: DemoShellSource, region: String? = "US") throws -> DemoCallPreview {
-        guard case .show(let p) = src.callPreview(region: region, liveCallShown: false) else {
+        guard case .show(let p)? = src.callPreview(region: region, liveCallShown: false) else {
             throw PreviewRefused()
         }
         return p
@@ -51,23 +52,47 @@ private func walk(_ value: Any, depth: Int) -> [String] {
         #expect(p.initials == ContactsPresenter.initials(call.name) && !p.initials.isEmpty)
         #expect(p.avatarTile == ContactsPresenter.avatarTile(call.name))
         #expect(p.state == .callTypeIncoming && p.note == .sampleCallNote && p.audioNote == .reasonCallAudio)
-        #expect(p.isSample)
+        #expect(p.isSample && p.isSample == src.isSample)
         #expect(p.controls == [.decline, .answer])
         // The same data gives the same preview.
         #expect(try preview(try source()) == p)
     }
 
+    @Test func onlyTheSamplePhoneGivesOne() throws {
+        let src = try source()
+        // The source's flag decides, as for `perform`: a preview exactly when it is the sample phone.
+        #expect((src.callPreview(region: "US", liveCallShown: false) != nil) == src.isSample)
+        // A context that is not the sample phone's gets none, with or without a live call.
+        let live = ListContext(sample: false, features: .live(linked: true, served: nil),
+                               sims: src.dataset.deviceStatus.sims, region: "US", name: { src.store.name(for: $0) })
+        for liveCallShown in [false, true] {
+            #expect(DemoCallPreview.opening(dataset: src.dataset, context: live, liveCallShown: liveCallShown) == nil)
+        }
+        // The flag comes from the context, never a constant.
+        #expect(!DemoCallPreview(call: src.dataset.sampleCall, context: live, simRef: nil).isSample)
+        // The sample phone's own context gives the same preview as the source, flagged from that context.
+        let opening = DemoCallPreview.opening(dataset: src.dataset, context: src.listContext(region: "US"),
+                                              liveCallShown: false)
+        #expect(opening == src.callPreview(region: "US", liveCallShown: false))
+        guard case .show(let p)? = opening else { throw PreviewRefused() }
+        #expect(p.isSample)
+    }
+
     @Test func itsButtonsDoNothingAndSaySo() throws {
         let src = try source()
-        let p = try preview(src)
-        let before = (src.store.conversations, src.store.recents, src.store.contactList)
+        _ = try preview(src)
+        let store = src.store
+        let before = (store.messages, store.outgoing, store.callLog, store.missedCalls, store.contacts)
+        #expect(!before.0.isEmpty && !before.2.isEmpty && !before.4.isEmpty)
         for control in DemoCallControl.allCases {
-            let outcome = p.tap(control)
+            let outcome = src.tapCallPreview(control)
             #expect(outcome == .sampleNothingDone(.sampleNoCall), "\(control)")
             #expect(ActionNotice.of(outcome, lastIssue: nil)?.text == .sampleNoCall, "\(control)")
         }
-        #expect(src.store.conversations == before.0 && src.store.recents == before.1 && src.store.contactList == before.2)
-        #expect(src.store.outgoing.isEmpty)
+        // The taps go through the sample phone, which keeps its store as it was: no call in its recents, nothing sent.
+        #expect(store.messages == before.0 && store.outgoing == before.1 && store.callLog == before.2)
+        #expect(store.missedCalls == before.3 && store.contacts == before.4)
+        #expect(store.outgoing.isEmpty)
     }
 
     @Test func refusedWhileALiveCallExists() throws {
@@ -76,7 +101,7 @@ private func walk(_ value: Any, depth: Int) -> [String] {
         // A live call on screen, or one being dialled, refuses it; none lets it open.
         let shown = LiveCallRule.liveCallShown(screenCall: false, dialing: true)
         #expect(src.callPreview(region: nil, liveCallShown: shown) == .refused(.samplePreviewDuringCall))
-        if case .show = src.callPreview(region: nil, liveCallShown: false) {} else {
+        if case .show? = src.callPreview(region: nil, liveCallShown: false) {} else {
             Issue.record("refused without a live call")
         }
         #expect(ActionNotice.of(.unavailable(.samplePreviewDuringCall), lastIssue: nil)?.text == .samplePreviewDuringCall)

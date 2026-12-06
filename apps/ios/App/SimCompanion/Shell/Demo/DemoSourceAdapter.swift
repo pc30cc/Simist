@@ -28,9 +28,14 @@ enum DemoSourceAdapter {
     }
 
     /// The sample call preview of [source], or why it does not open (a live call is shown); nil for any source that is
-    /// not the sample phone, which has no preview.
+    /// not the sample phone, which has no preview (`DemoShellSource.callPreview` checks `isSample`).
     static func callPreview(_ source: any ShellSource, liveCallShown: Bool) -> DemoCallPreviewOpening? {
-        guard let sample = source as? DemoShellSource, sample.isSample else { return nil }
-        return sample.callPreview(region: ShellFormat.region, liveCallShown: liveCallShown)
+        (source as? DemoShellSource)?.callPreview(region: ShellFormat.region, liveCallShown: liveCallShown)
+    }
+
+    /// A tap on [control] of the sample call preview, through the sample phone ("Sample phone: no call was made.",
+    /// its store left as it is); nil for any other source.
+    static func tapCallPreview(_ source: any ShellSource, _ control: DemoCallControl) -> ShellActionOutcome? {
+        (source as? DemoShellSource)?.tapCallPreview(control)
     }
 }
