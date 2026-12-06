@@ -3630,7 +3630,7 @@ class LinkDriverTest {
         }
     }
 
-    // ---- Revoke on Unpair (ADR-0007 decision 10 amendment, PROPOSED; LINK.md 5.1 "Close session and Unpair") ----
+    // ---- Revoke on Unpair (ADR-0007 decision 10 amendment, PROPOSED; LINK.md 5.1 "Revoke on Unpair") ----
 
     private fun authenticatedReadyWorld(): World {
         val (w, _, _) = noiseWorld()

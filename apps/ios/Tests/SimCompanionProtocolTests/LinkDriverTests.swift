@@ -2571,7 +2571,7 @@ struct NoiseLinkDriverTests {
         #expect(reasons == ["unknown mode", "handshake record on bulk"])
     }
 
-    // MARK: Revoke on Unpair (ADR-0007 decision 10 amendment, PROPOSED; LINK.md 5.1 "Close session and Unpair")
+    // MARK: Revoke on Unpair (ADR-0007 decision 10 amendment, PROPOSED; LINK.md 5.1 "Revoke on Unpair")
 
     private func authenticatedReadyWorld() -> World {
         let (w, _, _) = noiseWorld()

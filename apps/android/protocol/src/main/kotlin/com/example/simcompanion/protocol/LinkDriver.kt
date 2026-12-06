@@ -262,7 +262,7 @@ class LinkDriver(
 
         /**
          * The peer sent Revoke (EV1 body field 25) in READY or DEGRADED of an authenticated session: it unpaired (ADR-0007
-         * decision 10 amendment, PROPOSED; LINK.md 5.1 "Close session and Unpair"). Never called for a session without
+         * decision 10 amendment, PROPOSED; LINK.md 5.1 "Revoke on Unpair"). Never called for a session without
          * authentication; a Revoke before READY is a protocol failure. The driver changes no link state and no trust by
          * itself: the app decides (the iPhone acts only for its stored pairing's session; the gateway only logs it).
          */
@@ -510,7 +510,7 @@ class LinkDriver(
 
     /**
      * This side's user unpaired while PAIRED (PairingAction.SEND_REVOKE; ADR-0007 decision 10 amendment, PROPOSED; LINK.md
-     * 5.1 "Close session and Unpair"): send Revoke, sealed in the current session, only in READY or DEGRADED of an
+     * 5.1 "Revoke on Unpair"): send Revoke, sealed in the current session, only in READY or DEGRADED of an
      * authenticated session; anywhere else nothing is sent (logged). The app ends the session right after (CLOSE_SESSION:
      * [closeSession] on the gateway, [stop] on the iPhone), so Revoke goes out just before that Close. It changes no
      * link state by itself.
