@@ -70,6 +70,17 @@ gate_suite() {
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
 report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
+# D17 UI guard rails (D21; docs/product/DEV-UI-CONTRACT.md). The development-UI contract (pure Python): the quoted
+# labels with their en/fa values, the verbatim debug literals, structure and log anchors, ids, the QR constants, the
+# launch keys and script launch forms, every mutation target exactly once, and the protected files' sha256.
+contract_suite() { python3 -I "$WT/scripts/check-dev-ui-contract.py" --root "$WT" >/dev/null 2>&1; }
+# The gateway's pairing QR as PairingCard.qrBitmap draws it, decoded back by zxing (Robolectric, QrBitmapDecodeTest):
+# the same text, ECC M, a 4-module quiet zone. Also `:app`: BLOCKED without the Android SDK like app_suite.
+ui_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*QrBitmapDecodeTest*' >/dev/null 2>&1 )
+}
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -860,12 +871,27 @@ MUTATIONS=(
   # RG18 (both sides): the activation poll's rows are posted, so a request handled after the Ready is answered first and
   # the iPhone's opening is over before the backlog arrives.
   "PG34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (Thread.currentThread() === activating) {|if (false) {|app_suite"
+  # D17 UI guard rails (D21, step U1). The development-UI contract check fails when a label the run texts quote changes
+  # (iPhone "Keep pairing", gateway "Start LK1 session"), a debug button's text changes ("DTMF 1"), the iPhone root's
+  # scenePhase hook stops writing trigger=app-active (APP_ACTIVE, B9), the gateway's pairing card leaves list position 3
+  # (auto-scroll), or the iPhone's display name changes. The check does not count contract_suite targets itself, so
+  # each entry is caught by a label, literal, anchor, order, project or hash check.
+  "UC1|apps/ios/App/SimCompanion/en.lproj/Localizable.strings|\"Keep pairing\"|\"Keep the pairing\"|contract_suite"
+  "UC2|apps/android/app/src/main/res/values/strings.xml|>Start LK1 session<|>Start session<|contract_suite"
+  "UC3|apps/ios/App/SimCompanion/Link/CommandDevView.swift|Button(\"DTMF 1\")|Button(\"DTMF one\")|contract_suite"
+  "UC4|apps/ios/App/SimCompanion/SimCompanionApp.swift|trigger: \"app-active\"|trigger: \"appear\"|contract_suite"
+  "UC5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt|private const val PAIRING_ITEM = 3|private const val PAIRING_ITEM = 4|contract_suite"
+  "UC6|apps/ios/project.yml|INFOPLIST_KEY_CFBundleDisplayName: \"SIM Companion (dev)\"|INFOPLIST_KEY_CFBundleDisplayName: \"SIM Companion (debug)\"|contract_suite"
+  # ... and the gateway's pairing QR as drawn loses its 4-module quiet zone or error correction M (the scripts read it
+  # from a screenshot; the shell's QR card draws the same bitmap).
+  "UQ1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt|EncodeHintType.MARGIN to 4|EncodeHintType.MARGIN to 1|ui_suite"
+  "UQ2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt|ErrorCorrectionLevel.M|ErrorCorrectionLevel.L|ui_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite; do
-  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite || $s == gate_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check report_suite contract_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite; do
+  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite || $s == gate_suite || $s == ui_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -885,7 +911,7 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite || $suite == gate_suite) && -z "$SDK" ]]; then
+  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite || $suite == gate_suite || $suite == ui_suite) && -z "$SDK" ]]; then
     git -C "$WT" checkout -q -- "$file"
     say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")
