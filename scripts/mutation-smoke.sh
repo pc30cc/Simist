@@ -907,6 +907,9 @@ MUTATIONS=(
   "UA3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/ShellAvailability.kt|val callAudio: Availability = Availability.NOT_YET|val callAudio: Availability = Availability.AVAILABLE|shell_suite"
   # ... or a language loses a string (Urdu "Roaming").
   "UL6|apps/android/app/src/main/res/values-ur/strings_shell.xml|<string name=\"shell_sim_roaming\">رومنگ</string>||l10n_suite"
+  # U5 review: a Persian sentence that starts with "iPhone" loses its right-to-left mark and is laid out left to right
+  # (U5-R1).
+  "UL7|apps/android/app/src/main/res/values-fa/strings_shell.xml|<string name=\"shell_access_messages_body\">&#x200F;|<string name=\"shell_access_messages_body\">|l10n_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

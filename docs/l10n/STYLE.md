@@ -21,6 +21,13 @@ untranslated string catalog as completed localization").
   one-time codes and the pairing payload always stay in ASCII digits and left-to-right: an LTR environment in fields,
   and LRI…PDI isolates (U+2066 … U+2069) inside sentences. Persian, Arabic-Indic and Latin digits typed into the keypad
   are folded to ASCII for the number only; message text is never changed.
+- **Direction of right-to-left text (ar, fa, ur).** The platform lays a text out in the direction of its first strong
+  character (Android: Compose's default text direction in a right-to-left layout, TextView's FIRSTSTRONG_RTL), so a
+  value that would start with a Latin word ("iPhone شما ...", "Bluetooth ...", "%1$d SIM ...") starts with U+200F
+  RIGHT-TO-LEFT MARK (in Android XML `&#x200F;`), or is reworded to start with a word of the language. Code-like Latin
+  inside a sentence (a version name such as `0.0.1-p00-dev`, a label such as "SIM 2") sits in an LRI…PDI isolate
+  (`&#x2066;…&#x2069;`) and stays left to right; a `%n$s` argument always does. Left-to-right languages carry no
+  right-to-left mark. `scripts/check-l10n.py` (class `direction`) and `ShellStringsTest` check this.
 - **Names that stay as they are:** iPhone, Android, SIM, USSD, the app name (`app.name`, D01 placeholder).
 - **Accessibility labels** are full words, never a code's digits or the QR text.
 - **Layout safety:** no fixed text heights, no single-line truncation of titles, room for 30–40% longer text than
@@ -97,7 +104,11 @@ untranslated string catalog as completed localization").
   count/type/order parity, CLDR plural categories, no empty values, valid syntax, Android apostrophe escaping, draft
   headers against `docs/l10n/REVIEW.md` (in the first comment; in XML files right after the XML declaration),
   Arabic-script letter variants per language, no English left in a translation except an allowlist (SIM, USSD,
-  iPhone, Android), and the English deny-list from COPY-RULES.
+  iPhone, Android), the English deny-list from COPY-RULES, and the direction of each value (section 1: ar, fa and ur
+  values start right to left, `%n$s` and "Latin word + number" isolated, isolates closed; LTR languages start left to
+  right).
 - Linux `ShellCatalogTests` (U4): every `ShellKey` in all seven `Shell.strings`.
 - Robolectric `ShellStringsTest` (U5): every `shell_` id resolves in all seven locales, including Locale `id` →
-  `values-in` and zh-CN / zh-SG → `values-b+zh+Hans`; plural quantities; RTL layout direction for ar, fa and ur.
+  `values-in` and zh-CN / zh-SG → `values-b+zh+Hans`; plural quantities; RTL layout direction for ar, fa and ur, the
+  app's `android:supportsRtl`, every ar/fa/ur value right to left by `TextDirectionHeuristics.FIRSTSTRONG_RTL` (and
+  every other value left to right), and the version name and "SIM 2" kept in order inside right-to-left text.

@@ -3,7 +3,11 @@
   Gateway shell (D17 development preview, owner decision D21): Arabic (Modern Standard Arabic readable in Egypt; letters ي and ك) draft of
   values/strings_shell.xml. Shown in debug builds only. Terms: docs/l10n/GLOSSARY.md; style: docs/l10n/STYLE.md;
   review state: docs/l10n/REVIEW.md. Keep keys, placeholders and plural categories in step with the English
-  source (scripts/check-l10n.py and ShellStringsTest). -->
+  source (scripts/check-l10n.py and ShellStringsTest).
+  Direction (STYLE.md section 1): a value whose first letter would be Latin (iPhone, Android, Bluetooth, SIM,
+  USSD) starts with &#x200F; (RIGHT-TO-LEFT MARK), so that Android lays it out right to left; code-like Latin
+  inside a sentence (the version name, "SIM n") sits in &#x2066;...&#x2069; (LRI...PDI) and stays left to right.
+  Checked by scripts/check-l10n.py [direction] and ShellStringsTest. -->
 <resources>
     <string name="shell_shortcut_short">التصميم الجديد</string>
     <string name="shell_shortcut_long">التصميم الجديد (معاينة)</string>
@@ -33,9 +37,9 @@
     <string name="shell_notifications_item_title">الإشعارات</string>
     <string name="shell_notifications_item_body">اختياري. يعرض إشعارًا ما دام الربط قيد التشغيل.</string>
     <string name="shell_permission_settings_hint">لن يطلب Android ذلك مرة أخرى. يمكن تفعيله من إعدادات التطبيق.</string>
-    <string name="shell_bluetooth_title">Bluetooth</string>
-    <string name="shell_bluetooth_off_body">Bluetooth متوقف. يجب تشغيله ليتمكن جهاز iPhone من العثور على هذا الهاتف.</string>
-    <string name="shell_bluetooth_on_body">Bluetooth قيد التشغيل.</string>
+    <string name="shell_bluetooth_title">&#x200F;Bluetooth</string>
+    <string name="shell_bluetooth_off_body">&#x200F;Bluetooth متوقف. يجب تشغيله ليتمكن جهاز iPhone من العثور على هذا الهاتف.</string>
+    <string name="shell_bluetooth_on_body">&#x200F;Bluetooth قيد التشغيل.</string>
     <string name="shell_bluetooth_turn_on">تشغيل Bluetooth</string>
     <string name="shell_pair_title">إقران جهاز iPhone</string>
     <string name="shell_pair_body">على جهاز iPhone، افتح SIM Companion وامسح الرمز الذي يعرضه هذا الهاتف. كل رمز يعمل مرة واحدة ولفترة قصيرة.</string>
@@ -77,7 +81,7 @@
     <string name="shell_home_title">هذا الهاتف</string>
     <string name="shell_status_permissions_title">الأذونات مطلوبة</string>
     <string name="shell_status_permissions_detail">يلزم السماح بالأجهزة القريبة ليتمكن جهاز iPhone من العثور على هذا الهاتف.</string>
-    <string name="shell_status_bluetooth_off_title">Bluetooth متوقف</string>
+    <string name="shell_status_bluetooth_off_title">&#x200F;Bluetooth متوقف</string>
     <string name="shell_status_bluetooth_off_detail">يجب تشغيل Bluetooth ليتمكن جهاز iPhone من الوصول إلى هذا الهاتف.</string>
     <string name="shell_status_pairing_title">جارٍ الإقران</string>
     <string name="shell_status_pairing_detail">امسح الرمز الظاهر على هذا الهاتف باستخدام جهاز iPhone.</string>
@@ -95,7 +99,7 @@
     <string name="shell_status_waiting_detail">الربط قيد التشغيل. افتح SIM Companion على جهاز iPhone القريب.</string>
     <string name="shell_status_linked_title">مرتبط بجهاز iPhone</string>
     <string name="shell_status_linked_detail">يستخدم الإقران المحفوظ</string>
-    <string name="shell_card_iphone">iPhone</string>
+    <string name="shell_card_iphone">&#x200F;iPhone</string>
     <string name="shell_iphone_paired">مقترن</string>
     <string name="shell_forget_iphone">نسيان جهاز iPhone هذا</string>
     <string name="shell_forget_title">هل تريد نسيان جهاز iPhone هذا؟</string>
@@ -113,7 +117,7 @@
     </plurals>
     <string name="shell_sim_none">لا توجد شريحة SIM</string>
     <string name="shell_sim_needs_access">يلزم السماح بالوصول إلى الهاتف لعرض شرائح SIM</string>
-    <string name="shell_sim_slot">SIM %1$d</string>
+    <string name="shell_sim_slot">&#x200F;&#x2066;SIM %1$d&#x2069;</string>
     <string name="shell_sim_roaming">تجوال</string>
     <string name="shell_sim_default_calls">الافتراضية للمكالمات</string>
     <string name="shell_sim_default_texts">الافتراضية للرسائل النصية</string>
@@ -161,7 +165,7 @@
     <string name="shell_settings_diagnostics">التشخيص</string>
     <string name="shell_settings_licences">تراخيص المصادر المفتوحة</string>
     <string name="shell_settings_about">حول التطبيق</string>
-    <string name="shell_settings_version">الإصدار %1$s (%2$d)</string>
+    <string name="shell_settings_version">الإصدار &#x2066;%1$s&#x2069; (%2$d)</string>
     <string name="shell_settings_developer">المطوّر</string>
     <string name="shell_settings_open_dev">فتح شاشات التطوير</string>
     <string name="shell_settings_dev_note">تستخدم عمليات الاختبار شاشات التطوير.</string>

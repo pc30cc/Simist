@@ -30,6 +30,13 @@ they stay byte-identical (scripts/check-dev-ui-contract.py). Check classes, each
                 "connected" (the status says Linked), the phrases BACKLOG quotes from the reference app's screens,
                 "Step n of m", internal terms (LK1, LT1, GATT, L2CAP, PSK, Noise, gateway, catalogue), other product
                 names, and "companion" outside the app name
+  direction     the paragraph direction Android picks from the text (the first strong character; Compose's default
+                text direction in an RTL layout and TextView's FIRSTSTRONG_RTL; STYLE.md sections 1 and 3): with
+                placeholders filled in, every ar, fa and ur value starts right to left (its first strong character is
+                R or AL, e.g. U+200F RIGHT-TO-LEFT MARK, and no isolate or embedding comes before it), and every en,
+                zh-Hans, id and tr value starts left to right; in ar, fa and ur a %n$s sits alone in an isolate
+                (U+2066 or U+2068 before it, U+2069 after it), a Latin word followed by a number is inside an isolate
+                ("SIM 2" stays one left-to-right label), and every isolate is closed
 
 The checks catch obvious mistakes only; a person still reviews the English copy and a native speaker each language.
 
@@ -48,6 +55,7 @@ import re
 import shutil
 import sys
 import tempfile
+import unicodedata
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
@@ -90,6 +98,12 @@ FORBIDDEN_LETTERS = {
     "ur": {"\u064A": "Arabic yeh ي", "\u0643": "Arabic kaf ك", "\u0649": "alef maksura ى", "\u0647": "Arabic heh ه"},
 }
 NON_LATIN = {"ar", "fa", "ur", "zh-Hans"}
+RTL = {"ar", "fa", "ur"}
+# Bidi classes that decide a paragraph's direction (strong) or hide what follows from that decision (embeddings,
+# isolates): the first of them must be strong and of the language's direction.
+DIRECTION_DECIDERS = {"L", "R", "AL", "LRE", "LRO", "RLE", "RLO", "LRI", "RLI", "FSI"}
+ISOLATE_OPEN = "\u2066\u2067\u2068"   # LRI, RLI, FSI
+PDI = "\u2069"
 APP_NAME = "SIM Companion"
 ALLOWED_WORDS = {"SIM", "USSD", "iPhone", "Android", "Bluetooth", "QR"}
 
@@ -320,6 +334,58 @@ def check_value(root, t, label, value, fail):
         fail("placeholders", name, f"{label}: a % that is not a positional %n$s / %n$d (or %%)")
 
 
+def sample(value):
+    """The value as shown: %n$d as a number, %n$s as a version name (Latin), %% as %."""
+    return PLACEHOLDER.sub(lambda m: "%" if m.group(0) == "%%" else ("2" if m.group(2) == "d" else "0.0.1-p00-dev"),
+                           value)
+
+
+def first_decider(text):
+    """(bidi class, character) of the first character that decides or hides the paragraph direction, or None."""
+    for ch in text:
+        b = unicodedata.bidirectional(ch)
+        if b in DIRECTION_DECIDERS:
+            return b, ch
+    return None
+
+
+def check_direction(name, lang, label, value, fail):
+    shown = sample(value)
+    first = first_decider(shown)
+    if lang in RTL:
+        if first is None or first[0] not in ("R", "AL"):
+            what = "nothing" if first is None else f"{first[1]!r} (U+{ord(first[1]):04X}, {first[0]})"
+            fail("direction", name, f"{label}: starts left to right in a right-to-left language: the first strong "
+                                    f"character is {what}; start with &#x200F; or a word in {lang}")
+        depth = 0
+        for ch in value:
+            if ch in ISOLATE_OPEN:
+                depth += 1
+            elif ch == PDI:
+                if depth == 0:
+                    fail("direction", name, f"{label}: U+2069 without an isolate to close")
+                else:
+                    depth -= 1
+        if depth:
+            fail("direction", name, f"{label}: {depth} isolate(s) not closed with U+2069")
+        for m in re.finditer(r"%\d+\$s", value):
+            before = value[m.start() - 1] if m.start() else ""
+            after = value[m.end()] if m.end() < len(value) else ""
+            if before not in ("\u2066", "\u2068") or after != PDI:
+                fail("direction", name, f"{label}: {m.group(0)} (Latin text) is not alone in an isolate: write "
+                                        f"&#x2066;{m.group(0)}&#x2069;")
+        # Outside the isolates, %n$d shown as a number; a %n$s is checked above.
+        outside = PLACEHOLDER.sub(lambda m: "%" if m.group(0) == "%%" else ("2" if m.group(2) == "d" else " "),
+                                  re.sub("[" + ISOLATE_OPEN + "][^" + PDI + "]*" + PDI, " ", value))
+        m = re.search(r"[A-Za-z]+ *[0-9]", outside)
+        if m:
+            fail("direction", name, f"{label}: {m.group(0)!r}, a Latin word followed by a number, is not inside an "
+                                    "isolate (it would show as number, then word)")
+    elif first is not None and first[0] != "L":
+        fail("direction", name, f"{label}: starts right to left in a left-to-right language (U+{ord(first[1]):04X}, "
+                                f"{first[0]})")
+
+
 def check_tables(root, tables, ledger, fail):
     en = tables["en"]
     if not en.ok:
@@ -395,6 +461,9 @@ def check_tables(root, tables, ledger, fail):
             for ch, what in forbidden.items():
                 if ch in value:
                     fail("letters", name, f"{label}: {what} (U+{ord(ch):04X}) is not {lang} spelling")
+        # direction
+        for label, value in values(t):
+            check_direction(name, lang, label, value, fail)
         # english left
         if lang != "en":
             for label, value in values(t):
@@ -493,6 +562,16 @@ def _breakers(res, review):
          lambda: _edit(p("en"), r"(<string name=\"shell_status_linked_title\">)[^<]*", r"\1Connected to your iPhone")),
         ("denylist", "'encrypted' in English",
          lambda: _edit(p("en"), r"(<string name=\"shell_status_linked_detail\">)[^<]*", r"\1Encrypted link")),
+        ("direction", "the right-to-left mark removed from a fa value that starts with iPhone",
+         lambda: _edit(p("fa"), r"(<string name=\"shell_access_messages_body\">)&#x200F;", r"\1")),
+        ("direction", "the version name not isolated in ur",
+         lambda: _edit(p("ur"), r"&#x2066;(%1\$s)&#x2069;", r"\1")),
+        ("direction", "\"SIM n\" not isolated in ar",
+         lambda: _edit(p("ar"), r"(<string name=\"shell_sim_slot\">&#x200F;)&#x2066;(SIM %1\$d)&#x2069;", r"\1\2")),
+        ("direction", "an isolate left open in fa",
+         lambda: _edit(p("fa"), r"(%1\$s)&#x2069;", r"\1")),
+        ("direction", "a right-to-left mark in tr",
+         lambda: _edit(p("tr"), r"(<string name=\"shell_next\">)", r"\1&#x200F;")),
     ]
 
 
