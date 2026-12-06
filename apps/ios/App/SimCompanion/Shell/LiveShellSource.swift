@@ -17,8 +17,8 @@
 //   becomes active.
 // The link status itself is reduced once per process by `LiveLinkStatus`.
 //
-// Actions go to the same calls the development screens use. Emergency numbers never get here
-// (`ShellSource.call(_:sim:)` routes them to this iPhone's own Phone app first).
+// Actions go to the same calls the development screens use, pairing included (`ShellPairing`, the shell's pair step).
+// Emergency numbers never get here (`ShellSource.call(_:sim:)` routes them to this iPhone's own Phone app first).
 
 #if DEBUG
 import CoreBluetooth
@@ -112,6 +112,22 @@ final class LiveShellSource: ShellSource {
         case .notDetermined: return .notDetermined
         @unknown default: return .notDetermined
         }
+    }
+}
+
+/// The shell's pair step (U8) on the development path's own pairing: the same calls the development screen makes, so
+/// the LK1 pairing transitions it logs are the same. `CompanionPairing` is observable (state, deadline, lastProblem).
+extension LiveShellSource: ShellPairing {
+    var pairingDeadline: Date? { session.pairing?.deadline }
+
+    var pairingProblemSet: Bool { session.pairing?.lastProblem != nil }
+
+    func pair(with text: String) {
+        session.pair(with: text)
+    }
+
+    func cancelPairing() {
+        session.cancelPairing()
     }
 }
 #endif
