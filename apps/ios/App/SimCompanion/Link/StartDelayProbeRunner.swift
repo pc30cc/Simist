@@ -11,9 +11,10 @@ import SimCompanionProtocol
 /// and `connect`) is neither used nor changed. It scans for the gateway's service, keeps the first peripheral reported
 /// (its identifier is never logged), stops the scan and connects to it once per step, with the step's start delay as the
 /// link's connects pass it (a Double number of seconds; none for the control). Each connect is cancelled after its
-/// outcome or once its bound passed; the next step starts after that (after the cancelled connection's didDisconnect when
-/// it had connected, so a late disconnect is never taken for the next step's). Only outcomes and their times are logged.
-/// A bound is a main-queue timer: while iOS keeps the process suspended it fires late, and the line says how long it was.
+/// outcome or once its bound passed, unless it ended with a didDisconnect; the next step starts only after that cancel's
+/// didDisconnect, or after `StartDelayProbe.settleMs` without one (a line says so), so a late disconnect of one step is not
+/// taken for the next step's outcome (`StartDelayProbe.then(after:)`). Only outcomes and their times are logged. A bound
+/// is a main-queue timer: while iOS keeps the process suspended it fires late, and the line says how long it was.
 final class StartDelayProbeRunner: NSObject {
     /// `-sc_start_delay_probe front|background`; nil when not asked for.
     static var requestedMode: StartDelayProbe.Mode? {
@@ -28,8 +29,10 @@ final class StartDelayProbeRunner: NSObject {
     /// When the current step's connect was issued; nil between steps.
     private var stepStartedMs: Int64?
     private var bound: LinkTimer?
-    /// The last step had connected: the next one waits for that connection's didDisconnect.
+    /// The last step's connect was cancelled: the next step waits for the cancel's didDisconnect, at most `settleMs`.
     private var waitingForDisconnect = false
+    private var settle: LinkTimer?
+    private var done = false
 
     init(log: @escaping (String) -> Void) {
         self.log = log
@@ -45,7 +48,11 @@ final class StartDelayProbeRunner: NSObject {
 
     private func next() {
         guard let m = manager, m.state == .poweredOn, let p = gateway, stepStartedMs == nil, !waitingForDisconnect else { return }
-        guard index < StartDelayProbe.plan.count else { return log(StartDelayProbe.done) }
+        guard index < StartDelayProbe.plan.count else {
+            if !done { log(StartDelayProbe.done) }
+            done = true
+            return
+        }
         let step = StartDelayProbe.plan[index]
         stepStartedMs = clock.nowMs()
         let options: [String: Any]? = step.seconds.map { [CBConnectPeripheralOptionStartDelayKey: NSNumber(value: $0)] }
@@ -53,7 +60,8 @@ final class StartDelayProbeRunner: NSObject {
         bound = clock.schedule(afterMs: step.boundMs) { [weak self] in self?.finish(.noOutcome) }
     }
 
-    /// The step's outcome: logged once, its connect cancelled, then the next step.
+    /// The step's outcome: logged once; then its connect is cancelled and the next step waits for the cancel's
+    /// didDisconnect, or, after a didDisconnect, the next step at once (`StartDelayProbe.then(after:)`).
     private func finish(_ outcome: StartDelayProbe.Outcome) {
         guard let started = stepStartedMs, let m = manager, let p = gateway else { return }
         stepStartedMs = nil
@@ -62,12 +70,27 @@ final class StartDelayProbeRunner: NSObject {
         let count = StartDelayProbe.plan.count
         log(StartDelayProbe.line(step: index + 1, of: count, StartDelayProbe.plan[index], outcome, afterMs: clock.nowMs() - started))
         index += 1
-        m.cancelPeripheralConnection(p)
-        if outcome == .connected {
-            waitingForDisconnect = true
-        } else {
-            next()
+        switch StartDelayProbe.then(after: outcome) {
+        case .next: next()
+        case .cancelThenAwaitDisconnect: cancelThenAwaitDisconnect(m, p)
         }
+    }
+
+    /// Cancels the connect; the next step starts once its didDisconnect came, or `settleMs` passed without one.
+    private func cancelThenAwaitDisconnect(_ m: CBCentralManager, _ p: CBPeripheral) {
+        m.cancelPeripheralConnection(p)
+        guard !waitingForDisconnect else { return } // already waiting for an earlier cancel's didDisconnect
+        waitingForDisconnect = true
+        settle = clock.schedule(afterMs: StartDelayProbe.settleMs) { [weak self] in self?.settled(byDisconnect: false) }
+    }
+
+    private func settled(byDisconnect: Bool) {
+        guard waitingForDisconnect else { return }
+        waitingForDisconnect = false
+        settle?.cancel()
+        settle = nil
+        if !byDisconnect { log(StartDelayProbe.settleLine(afterStep: index, of: StartDelayProbe.plan.count)) }
+        next()
     }
 
     private static func errorText(_ error: Error?) -> String {
@@ -99,8 +122,9 @@ extension StartDelayProbeRunner: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         guard peripheral === gateway else { return }
         if stepStartedMs == nil {
-            central.cancelPeripheralConnection(peripheral) // a connect cancelled after its step ended
-            return
+            // A connect cancelled after its step ended came up anyway: cancel it, and the next step waits for its
+            // didDisconnect as after any cancel.
+            return cancelThenAwaitDisconnect(central, peripheral)
         }
         finish(.connected)
     }
@@ -112,10 +136,7 @@ extension StartDelayProbeRunner: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         guard peripheral === gateway else { return }
-        if waitingForDisconnect {
-            waitingForDisconnect = false
-            return next()
-        }
+        if waitingForDisconnect { return settled(byDisconnect: true) }
         finish(.disconnected(Self.errorText(error)))
     }
 }

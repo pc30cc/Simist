@@ -747,6 +747,12 @@ MUTATIONS=(
   "SP70|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|[1, 1.25, 2, 2.5, 5, 5.47, 10, 10.25, 16, 16.5]|[1, 2, 5, 10, 16]|swift_suite"
   "SP71|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|Int64(((seconds ?? 0) * 1_000).rounded()) + StartDelayProbe.marginMs|StartDelayProbe.marginMs|swift_suite"
   "SP72|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|case \"background\": return .background|case \"background\": return .front|swift_suite"
+  # The probe waits for a cancel's didDisconnect before the next step (review of option D step 2: a late disconnect was
+  # taken for the next step's outcome): a didDisconnect cancelled again (SP74), a step without an outcome or a failed one
+  # not awaited (SP75), or the wait unbounded or gone (SP76). (SP73 is the refusal branches'.)
+  "SP74|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|if case .disconnected = outcome { return .next }||swift_suite"
+  "SP75|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|        return .cancelThenAwaitDisconnect|        return .next|swift_suite"
+  "SP76|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|public static let settleMs: Int64 = 5_000|public static let settleMs: Int64 = 0|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"

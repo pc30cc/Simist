@@ -59,6 +59,20 @@ import Testing
         #expect(StartDelayProbe.mode("YES") == nil, "only a named mode starts it")
     }
 
+    @Test func theStartDelayProbeWaitsForACancelsDisconnectBeforeTheNextStep() {
+        // Review of option D step 2: CoreBluetooth reports a cancelled pending connect with a late didDisconnect, which the
+        // next step took for its own outcome a few ms after its connect. Every outcome but a didDisconnect is cancelled,
+        // and the next step waits for the cancel's didDisconnect, bounded by settleMs.
+        #expect(StartDelayProbe.then(after: .noOutcome) == .cancelThenAwaitDisconnect)
+        #expect(StartDelayProbe.then(after: .failed("One or more parameters were invalid. (CBErrorDomain 1)")) == .cancelThenAwaitDisconnect)
+        #expect(StartDelayProbe.then(after: .connected) == .cancelThenAwaitDisconnect)
+        #expect(StartDelayProbe.then(after: .disconnected("unknown")) == .next, "no second cancel after a didDisconnect")
+        #expect(StartDelayProbe.settleMs == 5_000)
+        #expect(StartDelayProbe.settleLine(afterStep: 3, of: 11)
+            == "PROBE start delay: no disconnect within 5000 ms of the cancel after step 3/11; the next step starts "
+            + "(a later disconnect would be taken for its outcome)")
+    }
+
     @Test func theStartDelayProbeLogsOutcomesOnlyUnderItsOwnPrefix() {
         let control = StartDelayProbe.plan[0]
         let fractional = StartDelayProbe.Step(seconds: 2.5)
@@ -71,7 +85,8 @@ import Testing
             == "PROBE start delay 8/11 10 s (whole): disconnected after 10020 ms: unknown")
         #expect(StartDelayProbe.line(step: 8, of: 11, whole, .noOutcome, afterMs: 20_003)
             == "PROBE start delay 8/11 10 s (whole): no outcome after 20003 ms: cancelled")
-        for l in [StartDelayProbe.started(.background), StartDelayProbe.foundGateway, StartDelayProbe.done] {
+        for l in [StartDelayProbe.started(.background), StartDelayProbe.foundGateway, StartDelayProbe.done,
+                  StartDelayProbe.settleLine(afterStep: 1, of: 11)] {
             #expect(l.hasPrefix("PROBE start delay"))
         }
         #expect(StartDelayProbe.started(.background)

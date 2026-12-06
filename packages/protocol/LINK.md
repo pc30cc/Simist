@@ -567,7 +567,7 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     session=N after N ms` and `timer ran N ms late` keep their formats. Tests of the EV-B04-BG-3 lines (both
     languages, same names): `boundedTimersThatFireLateSayHowLateOncePerFiring`,
     `theReportingKeyringTimesEachHandshakesStepsOnALineOfItsOwn`; Swift `TransportDiagnosticsTests` (send waits, the
-    restart summary, the start-delay probe's plan and lines).
+    restart summary, the start-delay probe's plan, lines and waits).
   - *Risk (open).* Why the B9 connect did not complete is unconfirmed; the refresh bounds how long one pending
     connect is relied on, it does not explain it. As said above, these rules change B9's outcome only through (i),
     (ii) or (iii). UNKNOWN until run on the phones: whether a pending or re-issued connect completes for a suspended

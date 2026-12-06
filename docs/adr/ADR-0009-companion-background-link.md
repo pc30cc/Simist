@@ -417,10 +417,13 @@ which iOS refused (`invalidParameters`, code not logged).
   in the app, read only inside `#if DEBUG`): no link session runs; with a manager of its own (no restore identifier)
   the probe connects to the gateway once per step, a control without a start delay, then a whole and a fractional
   value near 1, 2.5, 5, 10 and 16 s, passed as the link passes them, and logs each outcome with the time it took under
-  its own prefix (`PROBE start delay n/11 …`, never `BLE CONNECTING`). Each connect is cancelled after its outcome and
-  bounded by its delay plus 10 s. `background` runs it once the app is in the background. Nothing changes in release
-  builds, and `SharedCentral.connect` keeps its start delays as they are (no rounding to whole seconds) until the
-  probe has run on the phones. Step 3 (acting on the probe's result) is not part of this change.
+  its own prefix (`PROBE start delay n/11 …`, never `BLE CONNECTING`). Each connect is bounded by its delay plus 10 s
+  and cancelled after its outcome (not after a `didDisconnect`); the next step starts only once that cancel's
+  `didDisconnect` came, or 5 s passed without one (a line says so), so a step's late disconnect is not taken for the
+  next step's outcome (review of this change: after a step without an outcome the next connect went out at once).
+  `background` runs it once the app is in the background. Nothing changes in release builds, and
+  `SharedCentral.connect` keeps its start delays as they are (no rounding to whole seconds) until the probe has run on
+  the phones. Step 3 (acting on the probe's result) is not part of this change.
 - **Diagnostics (option E): few lines, once per event, no policy.** The bounded exchange timers (CONNECTING after link
   up, AUTHENTICATING, NEGOTIATING, an attempt's `gatt_setup` limit) and the back-off timer say how late they fired,
   from 1 s late on, in both drivers, never with the pause rule's words (`… fired N ms late`); the renewal, idle and
@@ -442,6 +445,6 @@ which iOS refused (`invalidParameters`, code not logged).
   `:app` `CentralLinkUpTest`, `GatewayLinkSessionTest` (Robolectric: the session's mapping of the central's events to
   the driver) and `GattServerTransportAdapterPowerTest.aCentralThatDoesNotSubscribeIsDroppedAfterTheGattSetupLimit`;
   Swift `TransportDiagnosticsTests`; the constants parity tests; the run report's self-test. Mutation entries KP1,
-  KP13, KP39–KP52, KB21–KB25, KB47–KB51, SP15, SP50–SP72, PB60–PB61 (each shown to fail its suite in a throwaway copy;
-  the full smoke was not run). Not covered by a test: LinkTestController's forwarding of the transport's events to the
-  session.
+  KP13, KP39–KP52, KB21–KB25, KB47–KB51, SP15, SP50–SP72, SP74–SP76, PB60–PB61 (each shown to fail its suite in a
+  throwaway copy; the full smoke was not run). Not covered by a test: LinkTestController's forwarding of the
+  transport's events to the session.
