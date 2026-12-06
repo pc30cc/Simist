@@ -2,7 +2,8 @@
 
 Status: **DOCUMENTED** (step U0, 2026-12-06, under D21). Read against `main` at 8b6b677 (line numbers below are from
 that commit and drift; the quoted texts are what counts). The machine check that enforces this contract
-(`tests/dev-ui-contract.json` and `scripts/check-dev-ui-contract.py`) is step U1 and does not exist at this commit.
+(`tests/dev-ui-contract.json` and `scripts/check-dev-ui-contract.py`, run by `scripts/test-ui.sh`) is IMPLEMENTED in
+step U1 (section 13).
 
 ## 1. The rule
 In debug builds, everything that the following rely on stays reachable and unchanged:
@@ -269,12 +270,42 @@ Each target text must occur exactly once in its file, or the run fails (scripts/
 No existing mutation targets iOS `App/` files. The preview adds `contract_suite` entries (U1, U7) so that a change to a
 label, a debug literal, a structure anchor, a manifest id, the QR constants or the `scenePhase` hook fails the check.
 
-## 13. How the contract is checked (planned)
-- U1: `scripts/check-dev-ui-contract.py` (`python3 -I`, exit 0/1/2, `--root`, `--self-test`,
+Added by U1:
+
+| Ids | File | Suite |
+|---|---|---|
+| UC1 | iOS en.lproj Localizable.strings ("Keep pairing") | contract_suite |
+| UC2 | values/strings.xml ("Start LK1 session") | contract_suite |
+| UC3 | CommandDevView.swift (`Button("DTMF 1")`) | contract_suite |
+| UC4 | SimCompanionApp.swift (`trigger: "app-active"`) | contract_suite |
+| UC5 | LinkTestScreen.kt (`PAIRING_ITEM = 3`) | contract_suite |
+| UC6 | apps/ios/project.yml (display name) | contract_suite |
+| UQ1, UQ2 | PairingCard.kt (quiet zone 4, ECC M), through `QrBitmapDecodeTest` | ui_suite |
+
+## 13. How the contract is checked
+- U1 (IMPLEMENTED): `scripts/check-dev-ui-contract.py` (`python3 -I`, exit 0/1/2, `--root`, `--self-test`,
   `--update-hash FILE --reason TEXT`) over `tests/dev-ui-contract.json`: every quoted label with its exact en/fa value; the verbatim Swift
   debug literals and the anchored log and refusal texts; the `SimCompanionApp.swift` anchors; project.yml and manifest
   ids; `PAIRING_ITEM` and the order anchors; the QR constants and launch keys; every mutation-smoke target text exactly
   once; sha256 of the files in section 2. It runs in `scripts/test-ui.sh` in the CI host job and in the container.
+  - Check classes: `hash`, `label`, `literal`, `anchor`, `order`, `project`, `manifest`, `qr`, `launch_key`, `script`,
+    `mutation_target`. Each failure prints `FAIL [class] …`.
+  - `script` records the launch form of every `am start` and the `PKG=`/`ACT=` ids in each `scripts/mac/*.sh` (section
+    3), and the set of `sc_*` tokens the scripts send (section 4). A new or changed form or key fails until it is
+    reviewed and recorded in the JSON.
+  - `manifest` also requires `MainActivity` to be the only LAUNCHER entry across the manifests the development variant
+    merges (main, debug, development, developmentDebug), so a later `ShellActivity` with a launcher filter fails.
+  - `mutation_target` skips the `contract_suite` entries: each of them changes its own target text, so counting it
+    would catch every one of them regardless of the other classes. Their texts are pinned by the label, literal,
+    anchor, order, project or hash classes instead, and the self-test applies each of them and requires one of those.
+  - `--self-test` copies the covered files to a temporary folder, breaks one item of each class (and applies each
+    `contract_suite` entry of the mutation smoke), and requires the check to fail on that class; it also checks the exit
+    codes, `--update-hash` with and without `--reason`, and that its reader of the `MUTATIONS` array agrees with bash.
+  - `apps/android/app/src/test/.../ui/QrBitmapDecodeTest.kt` (Robolectric, LEGACY graphics) reads the pixels of
+    `qrBitmap()` back and decodes them with zxing's `QRCodeReader`: the same synthetic 124-character `SCPB:` text
+    (pairing-v1.json vectors), ECC M, a quiet zone of at least 4 modules on every side, only pure black and white.
+    The reader needs the bitmap scaled by whole factors (as the 280 dp image shows it); one pixel per module is too
+    small for its finder-pattern search. `PairingCard.kt` is not changed.
 - Before any merge to `main`: the full `scripts/mutation-smoke.sh` from a clean clone with ANDROID_HOME (446 existing
   entries plus the new ones).
 - U15 (with the owner, after his device tests): DIAG-001 Refresh read and one short script (lk1-qronly R0/R1 or
