@@ -8,9 +8,12 @@
 // and Contacts; the sample banner on every tab and sheet of the sample phone; the link banner (`LinkBanner`) while the
 // live link is not "Linked", whose "Pair now" and "Pair again" open the pair step in a sheet (setup uses its own pair
 // step instead). A pairing just made plays the success haptic (`.sensoryFeedback`, which follows the system's haptics
-// setting). Tab content arrives in later steps (Calls and the keypad U9, Contacts, Messages and Settings U10, the
-// sample phone and the tour U11): until then each tab shows what it will show and whether that is available, from
-// `ShellFeature`, plus a plain note that the screen is not in the preview yet. Nothing here writes a log line.
+// setting). Calls (Recents), Contacts, Messages and the keypad are the product views (U9) on the source's data; the
+// Messages tab's badge is the unread count. Settings arrives in U10 (and the sample phone and the tour in U11): until
+// then it shows the sample phone row, the three "Not yet" rows and the way back to the development screens, plus a
+// plain note that the screen is not in the preview yet. The keypad's call is placed once its sheet has gone
+// (`ShellModel.pendingCall`), so the call screen can appear; an emergency number opens this iPhone's own Phone app.
+// The note after an action (`ShellNoticeHost`) shows over each tab and sheet. Nothing here writes a log line.
 
 import SimCompanionProtocol
 import SimCompanionShell
@@ -88,6 +91,10 @@ private struct ShellContent: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { model.refreshStatus() }
         }
+        // "Exit" on a sheet's sample banner (U9).
+        .onChange(of: model.sampleExitAsked) { _, asked in
+            if asked { switchMode(.live) }
+        }
     }
 }
 
@@ -95,14 +102,17 @@ private struct ShellTabs: View {
     @Bindable var model: ShellModel
     let switchMode: (ShellMode) -> Void
     let leave: () -> Void
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
+        let unread = ThreadListPresenter.unreadCount(model.source.store)
         TabView(selection: $model.selectedTab) {
             ForEach(ShellTab.allCases, id: \.self) { tab in
                 NavigationStack {
-                    ShellTabPage(tab: tab, model: model, switchMode: switchMode, leave: leave)
+                    ShellTabScreen(tab: tab, model: model, switchMode: switchMode, leave: leave)
                         .modifier(ShellNavigationChrome())
                 }
+                .modifier(ShellNoticeHost(model: model))
                 .tabItem {
                     Label {
                         Text(shell: tab.title)
@@ -110,6 +120,7 @@ private struct ShellTabs: View {
                         Image(systemName: tab.symbol)
                     }
                 }
+                .badge(tab == .messages ? unread : 0)
                 .tag(tab)
             }
         }
@@ -118,8 +129,39 @@ private struct ShellTabs: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             ShellBars(model: model, switchMode: switchMode, leave: leave)
         }
-        .sheet(isPresented: $model.keypadShown) {
-            KeypadSheet(model: model, switchMode: switchMode)
+        // The keypad's call waits for the sheet to go: the call screen cannot appear over a sheet.
+        .sheet(isPresented: $model.keypadShown, onDismiss: {
+            if let url = model.placePendingCall() { openURL(url) }
+        }) {
+            ShellKeypadSheet(model: model)
+        }
+    }
+}
+
+/// One tab's root screen, with the round keypad button in Calls and Contacts.
+private struct ShellTabScreen: View {
+    let tab: ShellTab
+    let model: ShellModel
+    let switchMode: (ShellMode) -> Void
+    let leave: () -> Void
+
+    var body: some View {
+        Group {
+            switch tab {
+            case .calls: ShellRecentsView(model: model)
+            case .contacts: ShellContactsView(model: model)
+            case .messages: ShellThreadListView(model: model)
+            case .settings: ShellSettingsPage(model: model, switchMode: switchMode, leave: leave)
+            }
+        }
+        .shellScreenBackground()
+        .contentMargins(.bottom, tab.showsKeypadButton ? ShellMetrics.grid * 20 : 0, for: .scrollContent)
+        .overlay(alignment: .bottomTrailing) {
+            if tab.showsKeypadButton {
+                FloatingKeypadButton { model.keypadShown = true }
+                    .padding(.trailing, ShellMetrics.screenMargin)
+                    .padding(.bottom, ShellMetrics.screenMargin)
+            }
         }
     }
 }
@@ -204,9 +246,8 @@ private struct ShellBars: View {
     }
 }
 
-/// One tab until its screens arrive: what the tab will show and whether it is available now.
-private struct ShellTabPage: View {
-    let tab: ShellTab
+/// Settings until its screens arrive (U10).
+private struct ShellSettingsPage: View {
     let model: ShellModel
     let switchMode: (ShellMode) -> Void
     let leave: () -> Void
@@ -214,36 +255,13 @@ private struct ShellTabPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: ShellMetrics.cardGap) {
-                if tab == .settings {
-                    SettingsPreview(model: model, switchMode: switchMode, leave: leave)
-                } else {
-                    FeatureCard(features: Self.features(tab), context: model.source.featureContext)
-                    NotBuiltNote()
-                }
+                SettingsPreview(model: model, switchMode: switchMode, leave: leave)
             }
             .padding(.horizontal, ShellMetrics.screenMargin)
             .padding(.top, ShellMetrics.grid * 2)
-            .padding(.bottom, ShellMetrics.sectionGap + (tab.showsKeypadButton ? ShellMetrics.grid * 20 : 0))
+            .padding(.bottom, ShellMetrics.sectionGap)
         }
-        .shellScreenBackground()
-        .navigationTitle(Text(shell: tab.title))
-        .overlay(alignment: .bottomTrailing) {
-            if tab.showsKeypadButton {
-                FloatingKeypadButton { model.keypadShown = true }
-                    .padding(.trailing, ShellMetrics.screenMargin)
-                    .padding(.bottom, ShellMetrics.screenMargin)
-            }
-        }
-    }
-
-    /// The features each tab is about, in the order its screens will show them.
-    static func features(_ tab: ShellTab) -> [ShellFeature] {
-        switch tab {
-        case .calls: return [.callHistory, .placeCalls, .answerAndEndCalls, .callAudioOnIPhone]
-        case .contacts: return [.contacts]
-        case .messages: return [.readMessages, .sendTexts]
-        case .settings: return ShellFeature.settingsNotYet
-        }
+        .navigationTitle(Text(shell: ShellTab.settings.title))
     }
 }
 
@@ -340,56 +358,5 @@ private struct SettingsRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// The keypad sheet until the keypad arrives (U9): whether placing calls is available, the permanent call note and the
-/// not-built note. The sample banner stays on the sheet in the sample phone.
-private struct KeypadSheet: View {
-    let model: ShellModel
-    let switchMode: (ShellMode) -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: ShellMetrics.cardGap) {
-                    FeatureCard(features: [.placeCalls, .callAudioOnIPhone], context: model.source.featureContext)
-                    Label {
-                        Text(shell: .whatWorksCallsNote)
-                    } icon: {
-                        Image(systemName: "phone.connection")
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(ShellTheme.textSecondary)
-                    NotBuiltNote()
-                }
-                .padding(.horizontal, ShellMetrics.screenMargin)
-                .padding(.vertical, ShellMetrics.grid * 2)
-            }
-            .shellScreenBackground()
-            .navigationTitle(Text(shell: .keypadOpen))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Text(shell: .actionClose)
-                    }
-                }
-            }
-            .modifier(ShellNavigationChrome())
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if let banner = model.sampleBanner {
-                    SampleBannerView(banner: banner) {
-                        dismiss()
-                        switchMode(.live)
-                    }
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-        .tint(ShellTheme.accent)
     }
 }
