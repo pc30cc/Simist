@@ -3,14 +3,20 @@
 # job and in the container. Step U1: the development-UI contract check (tests/dev-ui-contract.json) and its self-test,
 # which breaks one item of each check class on a copy and requires the check to fail on it. Later steps add the l10n
 # check (U4) and the shell-UI lint (U7) here.
-# Exit codes (scripts/lib.sh): 0 ok, 1 a check failed, 2 usage error or an unreadable contract.
+# Exit codes (scripts/lib.sh): 0 ok, 1 a check failed, 2 usage error or an unreadable contract (and no check failed).
+# Every check runs, whatever the earlier ones returned.
 source "$(dirname "$0")/lib.sh"
 status=0
+# Runs one check and records its result; always returns 0, so that `set -e` (lib.sh) never ends the script early.
 run() {
   local rc=0
   "$@" || rc=$?
-  if [[ $rc -eq $EXIT_USAGE ]]; then [[ $status -eq 0 ]] && status=$EXIT_USAGE
-  elif [[ $rc -ne 0 ]]; then status=$EXIT_FAIL; fi
+  if [[ $rc -eq $EXIT_USAGE ]]; then
+    if [[ $status -eq 0 ]]; then status=$EXIT_USAGE; fi
+  elif [[ $rc -ne 0 ]]; then
+    status=$EXIT_FAIL
+  fi
+  return 0
 }
 say "== Development-UI contract (scripts/check-dev-ui-contract.py, tests/dev-ui-contract.json)"
 run python3 -I "$ROOT/scripts/check-dev-ui-contract.py" --root "$ROOT"
