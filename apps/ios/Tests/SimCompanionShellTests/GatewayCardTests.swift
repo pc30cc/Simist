@@ -119,6 +119,16 @@ private func report(_ s: SCv1_DeviceStatus) -> GatewayReport? {
         #expect(slotted.sims[0].name == .numbered(4))
     }
 
+    @Test func carriersForTheSettingsCardInOrderAsWritten() {
+        // A carrier as the SIM's name and a carrier under a label both count; a SIM without one adds none.
+        let r = report(status(sims: [sim(carrier: "Example Mobile", slot: 0), sim(label: "Work", carrier: "Sample Tel"),
+                                     sim(label: "Travel"), sim()]))!
+        #expect(r.carriers == ["Example Mobile", "Sample Tel"])
+        // No SIM (today's phones): no carrier, and the card says "no SIM card" instead.
+        let none = report(status(battery: 80))!
+        #expect(none.carriers.isEmpty && none.noSimText == .simNoneReported)
+    }
+
     @Test func signalBarsAndWords() {
         #expect(SignalBars.of(level: nil) == .unknown)
         #expect(SignalBars.of(level: 5) == .unknown)

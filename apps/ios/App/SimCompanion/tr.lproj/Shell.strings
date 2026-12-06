@@ -379,7 +379,7 @@
 "copied.delete.message" = "Bu işlem, bu iPhone'a kopyalanan mesajları, arama geçmişini ve kişileri ve bu uygulamanın bildirimlerini siler. Bir sonraki bağlantıda ya da Android telefonunuzun durumu geri geldiğinde aşağı çekip yenileyerek yeniden kopyalanırlar.";
 "copied.delete.confirm" = "Sil";
 "copied.refused.call" = "Arama sırasında yapılamaz. Arama bittikten sonra yeniden deneyin.";
-"copied.refused.in_flight" = "Bir mesaj ya da arama hâlâ gönderilirken yapılamaz. Biraz sonra yeniden deneyin.";
+"copied.refused.in_flight" = "Bir mesaj ya da arama hâlâ sonucunu beklerken yapılamaz. Birkaç dakika sonra yeniden deneyin.";
 "copied.deleted" = "Kopyalar bu iPhone'dan silindi.";
 "general.language" = "Dil";
 "general.language.note" = "Bu uygulamanın dilini Ayarlar uygulamasından seçin.";
@@ -393,6 +393,8 @@
 "help.check.round_trip" = "Son gidiş-dönüş süresi";
 "help.check.next" = "Sonraki adım";
 "help.next.none" = "Yapılacak bir şey yok. Telefonlar arasında bağlantı etkin.";
+"help.next.allow_all" = "Android telefonunuz henüz hiçbir şey paylaşmıyor. O telefonda SIM Companion'ı açın ve yukarıda listelenen bölümlere izin verin.";
+"help.next.allow_some" = "Bazı bölümler henüz paylaşılmıyor. Yukarıdaki her bölüm, Android telefonunuzda neyi değiştirmeniz gerektiğini söylüyor.";
 "help.next.wait_status" = "Android telefonunuz neleri paylaştığını bildirirken biraz bekleyin.";
 "help.next.wait_looking" = "İki telefonu yakın tutun. Bu iPhone, Android telefonunuzu aramaya devam ediyor.";
 "help.next.checklist" = "Yukarıdaki kontrol listesini adım adım uygulayın.";
@@ -407,6 +409,6 @@
 "about.version" = "Sürüm";
 "about.build" = "Derleme";
 "about.licences" = "Açık kaynak lisansları";
-"licences.note" = "Bu uygulamanın açık kaynak bölümlerinin lisansları, yayımlandıkları gibi İngilizce.";
+"licences.note" = "Projenin açık kaynak bölümleri ve lisanslarına dair kendi listesi; İngilizce, kaynak koduyla birlikte tutulduğu gibi. Yalnızca uygulamayı derlemek ya da test etmek için kullanılan ve uygulamada bulunmayan araçları da listeler.";
 "licences.missing" = "Lisans listesi bu derlemede yok.";
 "developer.build" = "Hata ayıklama derlemesi";

@@ -201,6 +201,14 @@ public struct GatewayReport: Equatable, Sendable {
 
     /// The text shown in place of the SIM list when there is none.
     public var noSimText: ShellKey? { sims.isEmpty ? .simNoneReported : nil }
+    /// The carriers of the SIM cards, in the gateway's order and as written (the Android phone card at the top of
+    /// Settings); a SIM whose carrier is not known adds none.
+    public var carriers: [String] {
+        sims.compactMap { sim in
+            if case .carrier(let carrier) = sim.name { return carrier }
+            return sim.carrier
+        }
+    }
     /// A SIM badge (Recents, Messages) and a SIM chooser (keypad, composer) appear only with more than one SIM.
     public var showsSimChoice: Bool { sims.count > 1 }
 }

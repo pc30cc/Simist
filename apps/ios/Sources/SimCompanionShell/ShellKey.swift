@@ -385,7 +385,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case copiedDeleteMessage = "copied.delete.message" // This deletes the messages, call history and contacts copied to this iPhone, and this app's notifications. They are copied again at the next link, or with pull to refresh once your Android phone's status is back.
     case copiedDeleteConfirm = "copied.delete.confirm" // Delete
     case copiedRefusedCall = "copied.refused.call" // Not during a call. Try again once the call has ended.
-    case copiedRefusedInFlight = "copied.refused.in_flight" // Not while a message or call is still being sent. Try again in a moment.
+    case copiedRefusedInFlight = "copied.refused.in_flight" // Not while a message or call is still waiting for its result. Try again in a few minutes.
     case copiedDeleted = "copied.deleted" // Copies deleted from this iPhone.
     case generalLanguage = "general.language" // Language
     case generalLanguageNote = "general.language.note" // Choose the language of this app in the Settings app.
@@ -399,6 +399,8 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case helpCheckRoundTrip = "help.check.round_trip" // Last round trip
     case helpCheckNext = "help.check.next" // Next step
     case helpNextNone = "help.next.none" // Nothing to do. The phones are linked.
+    case helpNextAllowAll = "help.next.allow_all" // Your Android phone shares nothing yet. Open SIM Companion on that phone and allow the parts listed above.
+    case helpNextAllowSome = "help.next.allow_some" // Some parts aren't shared yet. Each one above says what to change on your Android phone.
     case helpNextWaitStatus = "help.next.wait_status" // Wait a moment while your Android phone reports what it shares.
     case helpNextWaitLooking = "help.next.wait_looking" // Keep both phones close. This iPhone keeps looking for your Android phone.
     case helpNextChecklist = "help.next.checklist" // Go through the checklist above.
@@ -413,7 +415,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case aboutVersion = "about.version" // Version
     case aboutBuild = "about.build" // Build
     case aboutLicences = "about.licences" // Open-source licences
-    case licencesNote = "licences.note" // The licences of the open-source parts of this app, in English as published.
+    case licencesNote = "licences.note" // The project's own list of open-source parts and their licences, in English, as kept with its source code. It also lists tools used only to build or test the app, which are not in it.
     case licencesMissing = "licences.missing" // The licence list isn't in this build.
     case developerBuild = "developer.build" // Debug build
 

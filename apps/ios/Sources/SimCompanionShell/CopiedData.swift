@@ -5,7 +5,10 @@
 // - a call is live or being placed (`CommandClient.calls` not empty, or `PhoneCenter.dialingNumber` set);
 // - an operation is in flight: phase sending, accepted, submitted or sentReported (the phases `CommandClient.inUse`
 //   counts) and still within its own final deadline. Forgetting it would lose its outcome; an operation past its
-//   final deadline is settled as far as this iPhone waits, so it does not block the delete for ever.
+//   final deadline is settled as far as this iPhone waits, so it does not block the delete for ever. A sent SMS
+//   (sentReported) still waits for its delivery report, so the reason says "waiting for its result", not "being sent".
+// The command client reports no change when a sent SMS passes its final deadline (only `tick()` moves the other
+// phases), so `recheck` says when the refusal ends by itself and Copied data redraws then (U10 review R2).
 // Otherwise it is allowed, and when the phones are linked it is followed by `PhoneCenter.refresh()`, which asks the
 // Android phone's status again at once (until it is back the screens say "Checking with your Android phone"). The sync
 // cursors were forgotten, so the next sync starts from the beginning, as after a new pairing.
@@ -39,6 +42,20 @@ public enum DeleteCopiesDecision: Equatable, Sendable {
     }
 }
 
+/// When "Delete copies" may change by itself: the first operation in flight passes its final deadline.
+public struct DeleteCopiesRecheck: Hashable, Sendable {
+    /// That deadline on the command client's clock (ms); it names the wait, so a view restarts its wait only when it
+    /// changes.
+    public let deadlineMs: UInt64
+    /// Milliseconds from now until then (more than 0).
+    public let inMs: UInt64
+
+    public init(deadlineMs: UInt64, inMs: UInt64) {
+        self.deadlineMs = deadlineMs
+        self.inMs = inMs
+    }
+}
+
 public enum DeleteCopies {
     /// [liveCalls]: `CommandClient.calls.count`; [dialing]: `PhoneCenter.dialingNumber != nil`; [operations] and
     /// [nowMs] on the command client's monotonic clock; [linked]: `LinkBadge.linked`.
@@ -47,6 +64,15 @@ public enum DeleteCopies {
         if liveCalls > 0 || dialing { return .refused(.copiedRefusedCall) }
         if operations.contains(where: { isInFlight($0, nowMs: nowMs) }) { return .refused(.copiedRefusedInFlight) }
         return .allowed(refreshAfter: linked)
+    }
+
+    /// When a refusal for operations in flight ends by itself: the first final deadline among [operations] still in
+    /// flight at [nowMs]; nil when none is.
+    public static func recheck(operations: [OperationSnapshot], nowMs: UInt64) -> DeleteCopiesRecheck? {
+        guard let deadline = operations.filter({ isInFlight($0, nowMs: nowMs) }).map(\.finalDeadlineMs).min() else {
+            return nil
+        }
+        return DeleteCopiesRecheck(deadlineMs: deadline, inMs: deadline - nowMs)
     }
 
     /// Whether [operation] still waits for its outcome (the phases `CommandClient.inUse` counts, before its final

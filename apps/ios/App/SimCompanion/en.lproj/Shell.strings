@@ -382,7 +382,7 @@
 "copied.delete.message" = "This deletes the messages, call history and contacts copied to this iPhone, and this app's notifications. They are copied again at the next link, or with pull to refresh once your Android phone's status is back.";
 "copied.delete.confirm" = "Delete";
 "copied.refused.call" = "Not during a call. Try again once the call has ended.";
-"copied.refused.in_flight" = "Not while a message or call is still being sent. Try again in a moment.";
+"copied.refused.in_flight" = "Not while a message or call is still waiting for its result. Try again in a few minutes.";
 "copied.deleted" = "Copies deleted from this iPhone.";
 "general.language" = "Language";
 "general.language.note" = "Choose the language of this app in the Settings app.";
@@ -396,6 +396,8 @@
 "help.check.round_trip" = "Last round trip";
 "help.check.next" = "Next step";
 "help.next.none" = "Nothing to do. The phones are linked.";
+"help.next.allow_all" = "Your Android phone shares nothing yet. Open SIM Companion on that phone and allow the parts listed above.";
+"help.next.allow_some" = "Some parts aren't shared yet. Each one above says what to change on your Android phone.";
 "help.next.wait_status" = "Wait a moment while your Android phone reports what it shares.";
 "help.next.wait_looking" = "Keep both phones close. This iPhone keeps looking for your Android phone.";
 "help.next.checklist" = "Go through the checklist above.";
@@ -410,6 +412,6 @@
 "about.version" = "Version";
 "about.build" = "Build";
 "about.licences" = "Open-source licences";
-"licences.note" = "The licences of the open-source parts of this app, in English as published.";
+"licences.note" = "The project's own list of open-source parts and their licences, in English, as kept with its source code. It also lists tools used only to build or test the app, which are not in it.";
 "licences.missing" = "The licence list isn't in this build.";
 "developer.build" = "Debug build";

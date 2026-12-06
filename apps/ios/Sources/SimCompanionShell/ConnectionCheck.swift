@@ -6,6 +6,9 @@
 // - The next step is the status's own action where it has one (Open Settings, Pair now, Pair again), the development
 //   screens for a link stopped on this iPhone (debug builds), or one sentence. A READY link without the command session
 //   only says to check the version on the Android phone ("may be too old": the cause is not observable here).
+// - "Nothing to do" only when linked and nothing in the share list is "Not shared". Linked with a status that shares
+//   none of it (today's phones send features=[]) says so and points to SIM Companion on the Android phone; linked with
+//   some parts not shared points to the reason each of them shows (U10 review R1).
 // - The sample phone has no link status: its check says so and points to Exit.
 
 /// The one next step of the connection check.
@@ -46,17 +49,20 @@ public struct ConnectionCheck: Equatable, Sendable {
         let rtt: Int? = linked ? roundTripMs.flatMap { $0.isFinite && $0 >= 0 ? Int($0.rounded()) : nil } : nil
         let features = ShellFeature.readyList.map { FeatureLine(feature: $0, availability: $0.availability(context)) }
         return ConnectionCheck(status: status, badge: badge, roundTripMs: rtt, features: features,
-                               next: nextStep(status: status, context: context))
+                               next: nextStep(status: status, context: context, features: features))
     }
 
-    static func nextStep(status: CompanionStatus?, context: FeatureContext) -> ConnectionNextStep {
+    static func nextStep(status: CompanionStatus?, context: FeatureContext, features: [FeatureLine]) -> ConnectionNextStep {
         guard let status else { return .note(.helpNextSample) }
         if let action = status.action { return .action(action) }
         if let note = status.developmentScreensNote { return .developmentScreens(note) }
         switch status {
         case .linked:
             if case .live(_, .none) = context { return .note(.helpNextWaitStatus) }
-            return .note(.helpNextNone)
+            // "Not yet" parts (USSD codes, call audio) are not the Android phone's to share: only "Not shared" counts.
+            guard features.contains(where: { $0.availability == .notShared }) else { return .note(.helpNextNone) }
+            let sharesSome = features.contains { $0.availability == .inTesting }
+            return .note(sharesSome ? .helpNextAllowSome : .helpNextAllowAll)
         case .pairing: return .note(.pairWaitingDetail)
         case .linkNotUsable: return .note(.helpNextUpdate)
         case .reconnecting, .looking: return .note(.helpNextWaitLooking)

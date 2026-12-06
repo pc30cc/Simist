@@ -379,7 +379,7 @@
 "copied.delete.message" = "这会删除复制到此 iPhone 的信息、通话记录和联系人，以及此应用的通知。下次关联时会再次复制，或在你的 Android 手机的状态恢复后下拉刷新。";
 "copied.delete.confirm" = "删除";
 "copied.refused.call" = "通话期间无法执行。请在通话结束后重试。";
-"copied.refused.in_flight" = "信息或通话仍在发送中，暂时无法执行。请稍后重试。";
+"copied.refused.in_flight" = "信息或通话仍在等待结果，暂时无法执行。请几分钟后重试。";
 "copied.deleted" = "已从此 iPhone 删除副本。";
 "general.language" = "语言";
 "general.language.note" = "在“设置”应用中选择此应用的语言。";
@@ -393,6 +393,8 @@
 "help.check.round_trip" = "上次往返时间";
 "help.check.next" = "下一步";
 "help.next.none" = "无需操作。两部手机已关联。";
+"help.next.allow_all" = "你的 Android 手机尚未共享任何内容。请在那部手机上打开 SIM Companion，并允许上方列出的各项。";
+"help.next.allow_some" = "部分内容尚未共享。上方每一项都说明了需要在你的 Android 手机上更改什么。";
 "help.next.wait_status" = "请稍候，你的 Android 手机正在报告它共享的内容。";
 "help.next.wait_looking" = "让两部手机保持靠近。此 iPhone 会继续查找你的 Android 手机。";
 "help.next.checklist" = "请按上方的检查清单逐项检查。";
@@ -407,6 +409,6 @@
 "about.version" = "版本";
 "about.build" = "构建版本";
 "about.licences" = "开源许可";
-"licences.note" = "此应用中开源部分的许可，按发布时的英文原文显示。";
+"licences.note" = "本项目自己的开源组件及其许可列表，为英文，与源代码一同保存。其中也列出了仅用于构建或测试本应用的工具，这些工具不在应用中。";
 "licences.missing" = "此构建版本中没有许可列表。";
 "developer.build" = "调试构建版本";

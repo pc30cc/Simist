@@ -378,7 +378,7 @@
 "copied.delete.message" = "Ini menghapus pesan, riwayat panggilan, dan kontak yang disalin ke iPhone ini, serta notifikasi aplikasi ini. Semuanya disalin lagi saat tautan berikutnya, atau dengan tarik untuk menyegarkan setelah status ponsel Android Anda kembali.";
 "copied.delete.confirm" = "Hapus";
 "copied.refused.call" = "Tidak bisa selama panggilan. Coba lagi setelah panggilan berakhir.";
-"copied.refused.in_flight" = "Tidak bisa selagi pesan atau panggilan masih dikirim. Coba lagi sebentar lagi.";
+"copied.refused.in_flight" = "Tidak bisa selagi pesan atau panggilan masih menunggu hasilnya. Coba lagi dalam beberapa menit.";
 "copied.deleted" = "Salinan dihapus dari iPhone ini.";
 "general.language" = "Bahasa";
 "general.language.note" = "Pilih bahasa aplikasi ini di aplikasi Pengaturan.";
@@ -392,6 +392,8 @@
 "help.check.round_trip" = "Waktu bolak-balik terakhir";
 "help.check.next" = "Langkah berikutnya";
 "help.next.none" = "Tidak ada yang perlu dilakukan. Kedua ponsel tertaut.";
+"help.next.allow_all" = "Ponsel Android Anda belum membagikan apa pun. Buka SIM Companion di ponsel itu dan izinkan bagian yang tercantum di atas.";
+"help.next.allow_some" = "Beberapa bagian belum dibagikan. Setiap bagian di atas menjelaskan apa yang perlu diubah di ponsel Android Anda.";
 "help.next.wait_status" = "Tunggu sebentar selagi ponsel Android Anda melaporkan apa yang dibagikannya.";
 "help.next.wait_looking" = "Dekatkan kedua ponsel. iPhone ini terus mencari ponsel Android Anda.";
 "help.next.checklist" = "Periksa daftar di atas satu per satu.";
@@ -406,6 +408,6 @@
 "about.version" = "Versi";
 "about.build" = "Nomor build";
 "about.licences" = "Lisensi sumber terbuka";
-"licences.note" = "Lisensi bagian sumber terbuka aplikasi ini, dalam bahasa Inggris sesuai terbitannya.";
+"licences.note" = "Daftar milik proyek ini tentang bagian sumber terbuka dan lisensinya, dalam bahasa Inggris, sebagaimana disimpan bersama kode sumbernya. Daftar ini juga memuat alat yang hanya dipakai untuk membangun atau menguji aplikasi dan tidak ada di dalamnya.";
 "licences.missing" = "Daftar lisensi tidak ada di build ini.";
 "developer.build" = "Build debug";

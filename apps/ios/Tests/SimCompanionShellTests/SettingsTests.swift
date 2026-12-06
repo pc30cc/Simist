@@ -1,7 +1,8 @@
 // Host tests of the shell's Settings logic (step U10; D17-UI-PLAN.md section 8): the Settings rows and their order,
 // the developer row only in debug builds and the sample phone's row only in the live shell; the three "Not yet" rows;
 // the copied-data delete, refused during a call or while an operation is in flight and followed by a refresh only when
-// linked; Help's connection check (round trip only while linked, one next step per link status); the notification
+// linked, and when such a refusal ends by itself; Help's connection check (round trip only while linked, one next step
+// per link status, "nothing to do" only when nothing is "Not shared"); the notification
 // words; and the seven languages by their own names, the same as the app's lproj folders.
 
 import Foundation
@@ -101,6 +102,34 @@ import Testing
                 == .allowed(refreshAfter: false))
     }
 
+    @Test func aRefusalForOperationsInFlightEndsAtTheFirstFinalDeadline() {
+        // A sent SMS (sentReported) waits for its delivery report until its final deadline; nothing in the command
+        // client changes then, so the page waits for this (U10 review R2).
+        let sms = op(.sentReported, dueIn: 200_000)
+        #expect(DeleteCopies.recheck(operations: [sms], nowMs: now)
+                == DeleteCopiesRecheck(deadlineMs: now + 200_000, inMs: 200_000))
+        // The first deadline among those in flight; settled and past ones do not count.
+        let ops = [sms, op(.accepted, dueIn: 25_000), op(.completed, dueIn: 1_000), op(.submitted, dueIn: -5)]
+        #expect(DeleteCopies.recheck(operations: ops, nowMs: now) == DeleteCopiesRecheck(deadlineMs: now + 25_000, inMs: 25_000))
+        // At the deadline the delete is allowed and there is nothing left to wait for.
+        #expect(DeleteCopies.decide(liveCalls: 0, dialing: false, operations: [sms], nowMs: now + 200_000, linked: true)
+                == .allowed(refreshAfter: true))
+        #expect(DeleteCopies.recheck(operations: [sms], nowMs: now + 200_000) == nil)
+        #expect(DeleteCopies.recheck(operations: [], nowMs: now) == nil)
+        #expect(DeleteCopies.recheck(operations: [op(.deliveryReported, dueIn: 60_000)], nowMs: now) == nil)
+        // A recheck exists exactly when operations in flight refuse the delete, and it is always in the future.
+        for phase: OperationPhase in [.sending, .accepted, .submitted, .sentReported, .completed, .noAnswer] {
+            for due: Int64 in [-1, 0, 1, 9_000] {
+                let o = [op(phase, dueIn: due)]
+                let refused = DeleteCopies.decide(liveCalls: 0, dialing: false, operations: o, nowMs: now, linked: true)
+                    == .refused(.copiedRefusedInFlight)
+                let recheck = DeleteCopies.recheck(operations: o, nowMs: now)
+                #expect(refused == (recheck != nil), "\(phase) \(due)")
+                #expect(recheck.map { $0.inMs > 0 } ?? true, "\(phase) \(due)")
+            }
+        }
+    }
+
     @Test func theReasonsAreShellTextsWithoutArguments() {
         for key: ShellKey in [.copiedRefusedCall, .copiedRefusedInFlight] {
             #expect(key.placeholders.isEmpty && !key.isPlural)
@@ -141,9 +170,38 @@ import Testing
         #expect(next(.looking) == .note(.helpNextWaitLooking))
         #expect(next(.reconnecting) == .note(.helpNextWaitLooking))
         #expect(next(.cannotReach) == .note(.helpNextChecklist))
-        #expect(next(.linked, served) == .note(.helpNextNone))
+        #expect(next(.linked, .live(linked: true, served: Set(allCatalogueFeatures))) == .note(.helpNextNone))
         // Linked before the first status: wait, never "nothing to do".
         #expect(next(.linked, .live(linked: true, served: nil)) == .note(.helpNextWaitStatus))
+    }
+
+    @Test func nothingToDoOnlyWhenNothingIsNotShared() {
+        func next(_ served: Set<SCv1_CatalogueFeature>) -> ConnectionNextStep {
+            ConnectionCheck.of(status: .linked, badge: .linked, context: .live(linked: true, served: served),
+                               roundTripMs: nil).next
+        }
+        // Today's phones (features=[]): every part is "Not shared", so the step is to allow them on the Android phone,
+        // never "Nothing to do" (U10 review R1).
+        let none = ConnectionCheck.of(status: .linked, badge: .linked, context: .live(linked: true, served: []),
+                                      roundTripMs: nil)
+        #expect(none.features.contains { $0.availability == .notShared })
+        #expect(!none.features.contains { $0.availability == .inTesting })
+        #expect(none.next == .note(.helpNextAllowAll))
+        // Catalogue features behind no part of the list (events, modify, L2CAP) share none of it either.
+        #expect(next([.smsEvents, .callEvents, .smsModify, .l2Cap]) == .note(.helpNextAllowAll))
+        // Some parts shared, some not: each one shown says what to change.
+        #expect(next([.smsSync, .callLogSync, .contactsSync]) == .note(.helpNextAllowSome))
+        #expect(next([.ussd]) == .note(.helpNextAllowSome))
+        // Everything the Ready list can share is shared: USSD codes and call audio are "Not yet", not "Not shared".
+        let shareable = Set(ShellFeature.readyList.compactMap(\.catalogueFeature).filter { $0 != .ussd })
+        #expect(next(shareable) == .note(.helpNextNone))
+        #expect(next(Set(allCatalogueFeatures)) == .note(.helpNextNone))
+        // Not linked: the list says "Not linked", and the step is the status's own.
+        #expect(ConnectionCheck.of(status: .looking, badge: .notLinked, context: .live(linked: false, served: []),
+                                   roundTripMs: nil).next == .note(.helpNextWaitLooking))
+        for key: ShellKey in [.helpNextAllowAll, .helpNextAllowSome] {
+            #expect(key.placeholders.isEmpty && !key.isPlural)
+        }
     }
 
     @Test func sharesListIsTheReadyListWithItsAvailability() {

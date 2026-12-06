@@ -81,6 +81,9 @@ public protocol ShellSource: AnyObject {
     /// Whether "Delete copies from this iPhone" may run now (`DeleteCopies`); the sample phone deletes nothing and says
     /// so when asked.
     var deleteCopies: DeleteCopiesDecision { get }
+    /// When a refusal of "Delete copies" ends by itself (`DeleteCopies.recheck`), so Copied data redraws then; nil when
+    /// nothing in flight holds it (the sample phone never).
+    var deleteCopiesRecheck: DeleteCopiesRecheck? { get }
 }
 
 extension ShellSource {
@@ -93,6 +96,8 @@ extension ShellSource {
     public var roundTripMs: Double? { nil }
 
     public var deleteCopies: DeleteCopiesDecision { .allowed(refreshAfter: false) }
+
+    public var deleteCopiesRecheck: DeleteCopiesRecheck? { nil }
 
     /// The Android phone card.
     public var card: GatewayCard { GatewayCard.of(deviceStatus) }
