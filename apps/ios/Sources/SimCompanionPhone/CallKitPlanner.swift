@@ -77,13 +77,66 @@ public enum CallKitRefusal: String, Equatable, Sendable {
     public var notifies: Bool { self != .blockList }
 }
 
-/// Where a tap on the app's own call screen goes (NF-1).
-public enum ScreenActionRoute: Equatable, Sendable {
-    /// Through CallKit, which holds the call: its action comes back through `userAction`. If CallKit refuses the
-    /// transaction, `screenActionRefused` gives the call to send the command to directly.
-    case callKit(UUID)
-    /// Straight to the gateway (`CallKitPlanner.directRequest`).
-    case direct
+/// The `NSError` domains and codes CallKit refuses with. The App fills them from CallKit's own constants (CallKit cannot
+/// be imported on Linux); the mapping is host-tested here (NF-1).
+public struct CallKitErrorCodes: Equatable, Sendable {
+    /// `CXErrorDomainIncomingCall`, with `filteredByBlockList` and `filteredByDoNotDisturb`.
+    public var incomingCallDomain: String
+    public var blockList: Int
+    public var doNotDisturb: Int
+    /// `CXErrorDomain`, with `missingVoIPBackgroundMode`.
+    public var generalDomain: String
+    public var missingVoIPBackgroundMode: Int
+
+    public init(incomingCallDomain: String, blockList: Int, doNotDisturb: Int, generalDomain: String,
+                missingVoIPBackgroundMode: Int) {
+        self.incomingCallDomain = incomingCallDomain
+        self.blockList = blockList
+        self.doNotDisturb = doNotDisturb
+        self.generalDomain = generalDomain
+        self.missingVoIPBackgroundMode = missingVoIPBackgroundMode
+    }
+
+    /// Why CallKit refused a report or a transaction with this error: a code counts only in its own domain.
+    public func refusal(domain: String, code: Int) -> CallKitRefusal {
+        if domain == incomingCallDomain, code == blockList { return .blockList }
+        if domain == incomingCallDomain, code == doNotDisturb { return .doNotDisturb }
+        if domain == generalDomain, code == missingVoIPBackgroundMode { return .missingVoIPBackgroundMode }
+        return .other
+    }
+}
+
+/// What a tap on the app's own call screen did (NF-1 (b)); one gateway command per tap.
+public enum TapOutcome: Equatable, Sendable {
+    /// CallKit holds the call: request the action through it. CallKit's action comes back through `perform`; if CallKit
+    /// refuses the transaction, `screenTapRefused` sends the tap's command directly.
+    case throughCallKit(UUID)
+    /// Done: the tap's command went to the gateway (nil) or could not (the issue to show on the call screen).
+    case done(CommandIssue?)
+    /// Nothing more to do: CallKit performed the tap already, or the tap is unknown.
+    case nothing
+    /// A dial cancelled before it had a call, whose end CallKit refused: apply these steps (CallKit is told it ended;
+    /// the gateway gets the end once the call is bound).
+    case steps([CallKitStep])
+}
+
+/// What to do with a CallKit action after `perform` (NF-1, review of D22).
+public struct ActionOutcome: Equatable, Sendable {
+    /// Fulfil CallKit's action (false: fail it).
+    public var fulfill: Bool
+    /// Show this on the app's call screen (nil: leave what is shown).
+    public var issue: CommandIssue?
+    /// Open the app's call screen on this call (an answer).
+    public var showCall: Data?
+    /// Apply these once CallKit's action is fulfilled or failed.
+    public var steps: [CallKitStep]
+
+    public init(fulfill: Bool, issue: CommandIssue? = nil, showCall: Data? = nil, steps: [CallKitStep] = []) {
+        self.fulfill = fulfill
+        self.issue = issue
+        self.showCall = showCall
+        self.steps = steps
+    }
 }
 
 /// What CallKit may offer for a call: `CXCallUpdate.supportsHolding` / `supportsDTMF`.
@@ -120,6 +173,18 @@ public enum CallNoticeKind: String, Equatable, Sendable, CaseIterable {
     /// The notification's identifier: the kind and a call_ref prefix, never a number or a name.
     public func identifier(_ callRef: Data) -> String {
         "call-\(rawValue)-" + callRef.prefix(6).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Posted while the app is in front too: only the ring. In front, the call screen already says that the call's
+    /// audio stays on the Android phone (ADR-0010 "The honest limit" (3)).
+    public var postsWhileAppInFront: Bool { self == .incoming }
+
+    /// Of the identifiers of the notifications in Notification Center, the call notices that [isLive] (the plan's
+    /// `postedNoticeIdentifiers`) does not hold: a notice outlives the process that posted it (review of D22).
+    public static func staleIdentifiers(_ identifiers: [String], isLive: (String) -> Bool) -> [String] {
+        identifiers.filter { id in
+            allCases.contains { id.hasPrefix("call-\($0.rawValue)-") } && !isLive(id)
+        }
     }
 }
 
@@ -240,8 +305,22 @@ public struct CallKitPlanner {
     private var snapshotDueUntilMs: UInt64?
     /// The call's audio runs on the iPhone (Amendment 1; `mediaChanged`).
     private var mediaRunning = false
-    /// Taps on the app's call screen sent through CallKit whose action CallKit has not performed yet (NF-1).
-    private var screenTaps: [(uuid: UUID, action: CallUserAction, ref: Data)] = []
+    /// A tap on the app's call screen sent through CallKit whose action CallKit has not performed yet (NF-1).
+    private struct ScreenTap {
+        let uuid: UUID
+        let action: CallUserAction
+        /// The command it owes if CallKit refuses it or performs it for a call the plan let go: computed at the tap,
+        /// from the call's status then (nil: a dial cancelled before it had a call).
+        let owed: CallCommandRequest?
+    }
+
+    private var screenTaps: [ScreenTap] = []
+    /// Calls whose CallKit ring ended without an answer it could take (a refused report or answer) while the call was
+    /// not known (the link down, the snapshot not here yet): they ring as the incoming notice once known to ring.
+    private var noticeOwed: [Data] = []
+    /// Calls an answer was handed to the link for (CallKit's, or a tap's sent directly): a refused report posts no
+    /// notice for them.
+    private var answerSent: [Data] = []
     /// CallKit refused this app for good (`missingVoIPBackgroundMode`, NF-1): calls ring as notices whatever switch 1
     /// says, and switch 1 shows "Not available". Memory only: learnt again after a relaunch.
     public private(set) var callKitUnavailable = false
@@ -270,6 +349,10 @@ public struct CallKitPlanner {
     public func isCallKit(_ uuid: UUID) -> Bool { entries[uuid]?.callKit == true }
     /// The notices currently posted for [ref].
     public func notices(for ref: Data) -> Set<CallNoticeKind> { notices[ref] ?? [] }
+    /// The identifiers of every notice this plan holds (any other call notice in Notification Center is stale).
+    public var postedNoticeIdentifiers: Set<String> {
+        Set(notices.flatMap { ref, kinds in kinds.map { $0.identifier(ref) } })
+    }
     /// Incoming calls ring on the system call screen: switch 1, unless CallKit refused this app for good.
     public var ringsInCallKit: Bool { policy.systemCallScreen && !callKitUnavailable }
     /// A call dialled in the app goes through CallKit's start action (switch 1 and a media route, CallKit available).
@@ -351,6 +434,15 @@ public struct CallKitPlanner {
                 }
                 continue
             }
+            // A call whose CallKit ring ended while it was not known (a refused report or answer): its notice once it
+            // is known to ring.
+            if let i = noticeOwed.firstIndex(of: ref) {
+                noticeOwed.remove(at: i)
+                if !c.emergency, c.status == .ringingIn, notices[ref] == nil {
+                    steps.append(post(.incoming, ref, handle: c.presentation == .allowed ? c.number : ""))
+                }
+                continue
+            }
             // First seen: only a call ringing in, never an emergency call, never one up on the Android phone.
             guard !c.emergency, c.status == .ringingIn, c.direction == .incoming,
                   !released.contains(ref), notices[ref] == nil else { continue }
@@ -396,6 +488,8 @@ public struct CallKitPlanner {
                 }
             }
         }
+        // An owed notice for a call that is gone is not owed any more.
+        if known { noticeOwed.removeAll { now[$0] == nil } }
         // Notices: the incoming one goes as soon as the call stops ringing, every one when the call is gone.
         for ref in notices.keys.sorted(by: { $0.lexicographicallyPrecedes($1) }) {
             guard var kinds = notices[ref] else { continue }
@@ -479,7 +573,21 @@ public struct CallKitPlanner {
         if refusal == .missingVoIPBackgroundMode { callKitUnavailable = true }
         guard let e = entries[uuid], e.callKit, !e.started, let ref = e.ref else { return [] }
         release(uuid)
-        guard refusal.notifies, let c = calls[ref], c.status == .ringingIn else { return [] }
+        // Not for the person's own block list, nor for a call answered meanwhile (no notice flashes up).
+        guard refusal.notifies, !e.answered, !answerSent.contains(ref) else { return [] }
+        return ringAsNotice(ref)
+    }
+
+    /// [ref]'s CallKit ring ended without an answer it could take: the incoming notice now if the call is known to
+    /// ring, once it is if the call is not known (the link down, or the snapshot not here yet), never if it stopped.
+    private mutating func ringAsNotice(_ ref: Data) -> [CallKitStep] {
+        guard let c = calls[ref] else {
+            noticeOwed.removeAll { $0 == ref }
+            noticeOwed.append(ref)
+            if noticeOwed.count > 16 { noticeOwed.removeFirst(noticeOwed.count - 16) }
+            return []
+        }
+        guard c.status == .ringingIn else { return [] }
         return [post(.incoming, ref, handle: c.presentation == .allowed ? c.number : "")]
     }
 
@@ -493,24 +601,31 @@ public struct CallKitPlanner {
 
     // MARK: Session and CallKit
 
-    /// The session is lost: this iPhone can no longer control any call. A call ringing in CallKit is kept for
-    /// `ringReconnectGraceMs` (a short reconnect continues it under the same UUID); every other CallKit call ends (failed)
-    /// and continues on the Android phone, shown in the app only after the reconnect. Called again while the session
-    /// stays down (the call tick): after the grace, what still rings here ends and no call notice stays.
-    public mutating func sessionLost(nowMs: UInt64) -> [CallKitStep] {
+    /// The session is lost: this iPhone can no longer control any call. A call ringing in CallKit, and a call notice,
+    /// are kept for `ringReconnectGraceMs` (a short reconnect continues the call under the same UUID); every other
+    /// CallKit call ends (failed) and continues on the Android phone, shown in the app only after the reconnect. Called
+    /// again while the session stays down (the call tick): after the grace, what still rings here ends and no call
+    /// notice stays. [canWait]: the app is not in the background. Only then does the call tick run through the grace:
+    /// iOS suspends a background app, so a loss there (or the app going to the background during the grace) ends
+    /// everything at once, never leaving a stale ring or notice (review of D22).
+    public mutating func sessionLost(nowMs: UInt64, canWait: Bool = true) -> [CallKitStep] {
         var steps: [CallKitStep] = []
         calls.removeAll()
         let ordered = entries.sorted(by: { $0.key.uuidString < $1.key.uuidString })
-        guard let lost = lostAtMs else {
-            lostAtMs = nowMs
-            for (uuid, e) in ordered {
-                let ringing = e.callKit && !e.started && !e.answered && !e.endedByUser && e.lastStatus == .ringingIn
-                if ringing { continue } // kept through a short reconnect
-                steps += end(uuid, e)
+        let first = lostAtMs == nil
+        if first { lostAtMs = nowMs }
+        let lost = lostAtMs ?? nowMs
+        if canWait {
+            if first {
+                for (uuid, e) in ordered {
+                    let ringing = e.callKit && !e.started && !e.answered && !e.endedByUser && e.lastStatus == .ringingIn
+                    if ringing { continue } // kept through a short reconnect
+                    steps += end(uuid, e)
+                }
+                return steps
             }
-            return steps
+            guard nowMs >= lost + Self.ringReconnectGraceMs else { return [] }
         }
-        guard nowMs >= lost + Self.ringReconnectGraceMs else { return [] }
         for (uuid, e) in ordered { steps += end(uuid, e) }
         for ref in notices.keys.sorted(by: { $0.lexicographicallyPrecedes($1) }) {
             for k in (notices[ref] ?? []).sorted(by: { $0.rawValue < $1.rawValue }) {
@@ -575,20 +690,47 @@ public struct CallKitPlanner {
 
     // MARK: Taps on the app's call screen (NF-1)
 
-    /// A tap on the app's own call screen for [callRef]: through CallKit while CallKit holds the call (both stay in
-    /// step), else straight to the gateway.
-    public mutating func screenAction(_ action: CallUserAction, callRef: Data) -> ScreenActionRoute {
-        guard let uuid = byRef[callRef], entries[uuid]?.callKit == true else { return .direct }
-        screenTaps.append((uuid, action, callRef))
-        if screenTaps.count > 16 { screenTaps.removeFirst(screenTaps.count - 16) }
-        return .callKit(uuid)
+    /// A tap on the app's own call screen for [callRef], [status] the call's status now (`CommandClient.calls`): through
+    /// CallKit while CallKit holds the call (both stay in step), else its one command straight to the gateway with
+    /// [send] (nil: handed to the link; else why not). The command it owes is computed now, from the status the person
+    /// saw: a Decline refused later still rejects, never ends a call answered on the Android phone meanwhile.
+    public mutating func screenTap(_ action: CallUserAction, callRef: Data, status: SCv1_CallStatus?,
+                                   send: (CallCommandRequest) -> CommandIssue?) -> TapOutcome {
+        guard let req = Self.directRequest(action, callRef: callRef, status: status) else { return .done(.invalidDigit) }
+        if let uuid = byRef[callRef], entries[uuid]?.callKit == true {
+            addTap(ScreenTap(uuid: uuid, action: action, owed: req))
+            return .throughCallKit(uuid)
+        }
+        return .done(sendOwed(req, send))
     }
 
-    /// CallKit refused the transaction of a tap: the call to send its command to directly, once. Nil when CallKit
-    /// performed the action already (its command went through `userAction`) or the tap is unknown.
-    public mutating func screenActionRefused(_ action: CallUserAction, uuid: UUID) -> Data? {
-        guard let i = screenTaps.firstIndex(where: { $0.uuid == uuid && $0.action == action }) else { return nil }
-        return screenTaps.remove(at: i).ref
+    /// "Cancel" on the call screen while a call dialled here has no `call_ref` yet: through CallKit for a CallKit dial
+    /// (a tap like the others), else its end follows once it is bound.
+    public mutating func cancelDial() -> TapOutcome {
+        guard let uuid = unboundDial else { return .nothing }
+        if entries[uuid]?.callKit == true {
+            addTap(ScreenTap(uuid: uuid, action: .end, owed: nil))
+            return .throughCallKit(uuid)
+        }
+        _ = userAction(.end, uuid: uuid)
+        return .nothing
+    }
+
+    /// CallKit refused the transaction of a tap: its command goes to the gateway directly with [send], once. Nothing
+    /// when CallKit performed the action already (its command went through `perform`) or the tap is unknown.
+    public mutating func screenTapRefused(_ action: CallUserAction, uuid: UUID,
+                                          send: (CallCommandRequest) -> CommandIssue?) -> TapOutcome {
+        guard let tap = takeTap(action, uuid) else { return .nothing }
+        if let owed = tap.owed { return .done(sendOwed(owed, send)) }
+        // A cancelled dial: CallKit is told it ended; the gateway gets the end as soon as the call is bound, or now.
+        guard var e = entries[uuid], e.started else { return .nothing }
+        if let ref = e.ref {
+            guard let c = calls[ref], let req = Self.endRequest(c) else { return .nothing }
+            return .done(sendOwed(req, send))
+        }
+        e.endedByUser = true
+        entries[uuid] = e
+        return .steps([.reportEnded(uuid, .failed)])
     }
 
     /// CallKit's action [action] for [uuid] comes from a tap on the app's call screen (a failure is shown there).
@@ -609,12 +751,79 @@ public struct CallKitPlanner {
         }
     }
 
+    private mutating func addTap(_ tap: ScreenTap) {
+        screenTaps.append(tap)
+        if screenTaps.count > 16 { screenTaps.removeFirst(screenTaps.count - 16) }
+    }
+
+    /// The tap behind CallKit's [action] for [uuid], taken once.
+    private mutating func takeTap(_ action: CallUserAction, _ uuid: UUID) -> ScreenTap? {
+        guard let i = screenTaps.firstIndex(where: { $0.uuid == uuid && $0.action == action }) else { return nil }
+        return screenTaps.remove(at: i)
+    }
+
+    /// One command to the gateway; an answer is remembered (a refused report then posts no notice).
+    private mutating func sendOwed(_ req: CallCommandRequest, _ send: (CallCommandRequest) -> CommandIssue?) -> CommandIssue? {
+        let issue = send(req)
+        if issue == nil { noteSent(req) }
+        return issue
+    }
+
+    private mutating func noteSent(_ req: CallCommandRequest) {
+        guard case .answer(let ref) = req else { return }
+        answerSent.append(ref)
+        if answerSent.count > 16 { answerSent.removeFirst(answerSent.count - 16) }
+    }
+
     // MARK: CallKit actions
 
+    /// CallKit's action [action] for [uuid] (its own screen, a headset or a car, or a tap on the app's call screen sent
+    /// through it), with [send] handing one command to the command client (nil: handed to the link; else why not).
+    /// [connected]: the session is up (what a failed tap shows). The App only executes the outcome.
+    public mutating func perform(_ action: CallUserAction, uuid: UUID, connected: Bool,
+                                 send: (CallCommandRequest) -> CommandIssue?) -> ActionOutcome {
+        // Before `userAction`, which takes the tap once CallKit performs it.
+        let tapped = isScreenTap(action, uuid: uuid)
+        let ref = entries[uuid]?.ref
+        switch userAction(action, uuid: uuid) {
+        case .send(let requests):
+            for r in requests {
+                if let issue = send(r) {
+                    actionFailed(action, uuid: uuid)
+                    return ActionOutcome(fulfill: false, issue: issue, steps: answerFailed(action, uuid))
+                }
+                noteSent(r)
+            }
+            // The person's end is fulfilled: CallKit ends its call with the action, the plan lets it go (a decline
+            // the Android phone answered meanwhile is not left as a CallKit call).
+            if action == .end, ref != nil { release(uuid) }
+            return ActionOutcome(fulfill: true, showCall: action == .answer ? ref : nil)
+        case .fulfill, .fulfillAndDefer:
+            return ActionOutcome(fulfill: true)
+        case .fail:
+            // CallKit performed a tap for a call the plan let go meanwhile: the tap's command goes directly, once.
+            if entries[uuid] == nil, let tap = takeTap(action, uuid), let owed = tap.owed {
+                return ActionOutcome(fulfill: false, issue: sendOwed(owed, send))
+            }
+            let issue: CommandIssue? = tapped ? (connected ? .actionNotOffered : .notConnected) : nil
+            return ActionOutcome(fulfill: false, issue: issue, steps: answerFailed(action, uuid))
+        }
+    }
+
+    /// CallKit's answer of a call ringing here failed: iOS may drop that call, so the plan lets it go (CallKit is told
+    /// it ended) and the call rings as the incoming notice, now if it is known to ring, else once it is.
+    private mutating func answerFailed(_ action: CallUserAction, _ uuid: UUID) -> [CallKitStep] {
+        guard action == .answer, let e = entries[uuid], e.callKit, !e.started, let ref = e.ref else { return [] }
+        release(uuid)
+        return [.reportEnded(uuid, .failed)] + ringAsNotice(ref)
+    }
+
+    /// The decision for CallKit's [action] on [uuid] (`perform` sends it).
     public mutating func userAction(_ action: CallUserAction, uuid: UUID) -> CallActionDecision {
-        // CallKit performs it: a tap behind it is no longer owed a direct command (one command per tap).
-        if let i = screenTaps.firstIndex(where: { $0.uuid == uuid && $0.action == action }) { screenTaps.remove(at: i) }
         guard var e = entries[uuid] else { return .fail }
+        // CallKit performs it: a tap behind it is no longer owed a direct command (one command per tap). A tap for a
+        // call the plan let go stays owed (`perform` sends it).
+        if let i = screenTaps.firstIndex(where: { $0.uuid == uuid && $0.action == action }) { screenTaps.remove(at: i) }
         // The echo of a mirrored hold sends nothing.
         if case .setHeld(let h) = action, e.pendingHeld.remove(h) != nil {
             entries[uuid] = e
