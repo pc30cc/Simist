@@ -165,8 +165,8 @@ and on (B4; fix merged d1a09af, TR #176) was built on the Mac (TR #182) and re-r
 `evidence/EV-B04-BG-2.json`, synthetic events, PARTIAL): in B4, B11 and B12 the gateway came back on its own and the
 event after each restore was delivered and seen; the report failed (exit 1) only because the gateway's debug echo Start
 was tapped in B12 and the iPhone rejected 45 handshakes. From that run: F8, a paired gateway refuses the echo start
-(merged c8770c7, TR #187, host only); F7 (the central's rejection back-off; from the 12th rejection in a row the peer
-is passed over while the scan goes on, review round 6), F9 and F11 on branch ws-g/ios-connect-pending, host only; F10
+(merged c8770c7, TR #187, host only); F7 (the central's rejection back-off; from a peer's own 12th rejection in a row that
+peer is passed over for 300 s at a time while the scan goes on, review rounds 6 and 7), F9 and F11 on branch ws-g/ios-connect-pending, host only; F10
 (the run tooling's session start after an install) open. Open: force quit and an iPhone restart need the user to open
 the app (after the restart the
 app found the gateway in the background, but its connect stayed pending without completing, at least about 20 s and
@@ -249,8 +249,8 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      while paired (EV-B04-BG-2 F8, merged c8770c7, TR #187, host only); the iPhone's connect with no deadline before the
      link is up and never waiting with nothing pending (branch ws-g/ios-connect-pending, host-tested only; helps B9 only
      under (i)–(iii) of LINK.md 5.1, UNKNOWN until the B9/B13 re-run; on the same branch EV-B04-BG-2 F7, the central's
-     rejection back-off, which from the 12th rejection in a row passes that peer over while the scan goes on (review
-     round 6), F9 and F11; F10 open); the gateway's sync window inside the provider query (merged
+     rejection back-off, which from a peer's own 12th rejection in a row passes that peer over for 300 s at a time
+     while the scan goes on (review rounds 6 and 7), F9 and F11; F10 open); the gateway's sync window inside the provider query (merged
      6c3e2c2, TR #177); the run tooling (merged f27d2d1, TR #179); the B3 service-invalidation cause (HCI snoop). Open: AccessorySetupKit needs proof with this gateway before any proposal (research record
      `docs/lab/ASK-1-…`: on TN3115 a relaunch after a restart does not need it, note 4; note 5 concerns force quit and
      the Control Center toggle; it would switch the whole app to ASK-only CoreBluetooth, and iOS cannot follow an

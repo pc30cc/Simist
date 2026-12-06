@@ -14,7 +14,7 @@
   implementing: a timer that runs more than `check_interval_ms` late counts as this process's suspension (probe
   deadlines, the DEGRADED grace, the discovery timeout and reconnect attempts wait again; handshake timeouts do not);
   on entering DEGRADED one more probe is sent; the stored pairing's iPhone session never stops looking for its
-  gateway (after rejected handshakes it passes the peer that kept rejecting over, amendment (g), and keeps scanning); a restored connected peripheral is reconnected by a pending connect next to the service-filtered scan.
+  gateway (after rejected handshakes it passes the peer that kept rejecting over for 300 s at a time, amendment (g), and keeps scanning); a restored connected peripheral is reconnected by a pending connect next to the service-filtered scan.
   AccessorySetupKit not done (TN3115 note 5).
 - **Evidence it starts from:** lifecycle run EV-B04-LIFE-1 (TEST_RESULTS #163): the iPhone app in the background or
   locked logged nothing, the gateway saw 16.7–18.9 s of silence, went DEGRADED, made six reconnect attempts and kept
@@ -242,35 +242,58 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   every 1.8 s, about 2 000 an hour; `ios-bg.txt` 20:39:21.85 to 20:40:40.20, `restarting discovery (round 47)`).
   Decision: the central counts definitive session-setup failures in a row (a rejected handshake, Failed(AUTHENTICATE),
   or an NV1 rejection, Failed(NEGOTIATE)); after the n-th no connect starts before `min(300 000, 2 000 * 2^(n-1))` ms
-  (constants.json `link.rejection_backoff`, no jitter), and from the 12th in a row on the port also passes over the
-  peer whose session setup just failed (`LinkPort.excludeLastPeer`; the iPhone ignores that CoreBluetooth
-  identifier's scan reports, in memory) while the scan goes on for any other. BLE failures and timeouts are transient
-  and neither count nor reset the count. Reset (which also readmits the peers passed over): an authenticated READY,
+  (constants.json `link.rejection_backoff`, no jitter), and each peer's failures are also counted apart
+  (`LinkPort.lastPeer`, review round 7): from a peer's own 12th in a row on the port passes that peer over for one
+  back-off cap, 300 s, each later failure starting its window again (`LinkPort.excludeLastPeer(forMs:)`; the iPhone
+  ignores that CoreBluetooth identifier's scan reports meanwhile, in memory) while the scan goes on for any other. A
+  failure of this side before the peer sent anything (the iPhone's key read) is paced but held against no peer. BLE
+  failures and timeouts are transient and neither count nor reset the count. Reset (which also readmits the peers passed over): an authenticated READY,
   Stop (and the app's Start, a new driver), revoke, the app coming to the front, a new pairing
   (`resetRejectionBackoff`, called by the app before `refreshPendingConnect`). What is pending during the back-off:
   the scan, then a connect issued at once with the rest of the back-off as its start delay, timed by the Bluetooth
   stack as in (d); the back-off arms no timer, so "never wait with nothing pending" (c) holds through it, with no
   exception. Passing a peer over is the bound that does not depend on iOS honouring the start delay (UNKNOWN for a
-  suspended app; if ignored, 12 rejections back to back, then no further connect to that peer). **Review round 6
+  suspended app; if ignored, 12 rejections back to back, then one per window), but only for a peer that keeps its
+  identifier (review round 7): a new identifier is a new peer, so with AOSP's rotating private address (7 to 15 min)
+  up to 12 more per rotation, and no bound at all from the window if every new advertisement gets a new address and
+  iOS ignores the delay (the back-off still paces when the delay is honoured). **Review round 6
   replaced the round-5 hold** (after 12 rejections in a row `start()` was refused and nothing was pending until a
   person acted): the iPhone connects to any peripheral that advertises the public service UUID and only Noise tells
   them apart, so a stray responder (the LT1 echo test of an unpaired gateway; a paired gateway refuses that test since
   c8770c7 unless a debug build was launched with `sc_link_unauthenticated`, EV-B04-BG-2 F8; or any hostile peer,
   THREAT_MODEL TB1) could force the hold, which outlasted it: the paired iPhone stayed DISCONNECTED with nothing pending,
-  also with its real gateway back in range, until the owner opened the app (host model, 24 h). Now that stray gets
-  no further connect and the paired gateway is connected at most one back-off (300 s) after its scan report (tests
-  `aStrayResponderNeverKeepsTheCentralFromItsGateway`). Trade-off: with the delay honoured, at most 5 attempts in any
-  minute and 12 in about 24 minutes, then none to that peer, instead of about 2 000 an hour; recovery at most one
-  back-off (≤ 300 s) after the gateway accepts again, or at once when the owner opens the app (for B12's timing about
-  40 s after the LK1 start instead of 1.6 s, an estimate). Accepted: a peer passed over is tried again only after a
-  reset or, perhaps, under a new identifier (whether iOS reports an unbonded gateway whose private address changed as
-  a new peripheral is UNKNOWN), so a paired gateway that itself rejected the 12th time (an NV1 skew fixed later, B12's
-  echo test followed by the LK1 session on the same gateway) waits for the owner to open the app; each such case
-  needs a person anyway, the iPhone keeps scanning for any other peripheral, and a stray cannot cause it for the
-  paired gateway. What is counted (corrected in review round 5): a responder that does not run LK1's handshake and
-  answers message 1 (the LT1 echo test, a malformed or hostile peer), an NV1 incompatibility, or a local missing key.
-  Retrying at the cap for ever with no exclusion (at most 12 an hour) was rejected: it bounds nothing if iOS ignores
-  the delay. **Not covered (open):** a
+  also with its real gateway back in range, until the owner opened the app (host model, 24 h). **Review round 7
+  narrowed round 6:** with one shared count, a stray's twelve followed by one rejection, NV1 failure or key-read
+  fault on the gateway's connection passed the gateway over until the owner acted; and the set of identifiers passed
+  over lasted until a reset although the identifier is derived from the unauthenticated over-the-air address, so a
+  peer advertising from the gateway's address got the gateway passed over after it had gone. Now a stray's failures
+  are never held against the gateway (tests `aStraysRejectionsNeverPassThePairedGatewayOver`); a stray with its own
+  stable identifier gets 12 connects and then one per window, and the gateway is connected at most one back-off
+  (300 s) after its scan report (tests `aStrayResponderNeverKeepsTheCentralFromItsGateway`); the window ends by
+  itself, and in front the gateway passed over by an address-copying peer is connected again at the first scan
+  after it (tests `aPeerPassedOverIsLookedForAgainAfterItsWindow`). In the background the window's end takes effect
+  only at the next new scan: a late discovery timer is armed again instead of ending the scan, and iOS reports a
+  peripheral once per scan, so a peripheral already reported (and ignored) in the running scan comes back when the
+  app runs for another reason, after a failure, or at the front, unless iOS reports it anew after it went away and
+  came back (UNKNOWN). What a stray in range can still do: a newer scan report replaces a held or pending connect,
+  keeping the rest of the start delay (this lets a delayed connect follow a gateway whose address changed, B9), so a
+  stray that changes its identifier faster than the delay takes every paced connect while it stays (unpaced if iOS
+  ignores the delay); once it has gone the gateway reaches READY within about one back-off (tests
+  `withThePortsScanRulesAStrayKeepsTheGatewayAwayOnlyWhileItIsThere`). Keeping a held or pending connect on the last
+  authenticated peer during a back-off was not chosen: when the gateway's address changes during a delayed connect,
+  the connect to the old identifier never starts, a newer report could not replace it, and in the background nothing
+  would re-issue it (B9). Trade-off: with the delay honoured, at most 5 attempts in any minute and 12 in about 24
+  minutes, then at most one per 300 s window to that peer (12 an hour), instead of about 2 000 an hour; recovery at
+  most one back-off (≤ 300 s) after the gateway accepts again, or at once when the owner opens the app (for B12's
+  timing about 40 s after the LK1 start instead of 1.6 s, an estimate). Accepted: a paired gateway that itself failed
+  12 times in a row (an NV1 skew fixed later, B12's echo test followed by the LK1 session on the same gateway) is
+  passed over a window at a time: in front it is connected again at the first scan after its window (about 330 s at
+  most), in the background at the next new scan or when the owner opens the app, perhaps sooner under a new
+  identifier (whether iOS reports an unbonded gateway whose private address changed as a new peripheral is UNKNOWN).
+  The iPhone's own key-read failures never pass the gateway over. What is counted (corrected in review round 5): a
+  responder that does not run LK1's handshake and answers message 1 (the LT1 echo test, a malformed or hostile peer),
+  an NV1 incompatibility, or a local missing key (paced, blaming no peer). Retrying at the cap for ever with no
+  exclusion (at most 12 an hour) was rejected: it bounds nothing if iOS ignores the delay. **Not covered (open):** a
   gateway with other keys or another pairing (re-paired with another iPhone, reinstalled, another gateway with this
   app) fails the companion's KK message 1 (`e, es, ss`) itself and drops the connection; the companion sees a lost
   link or an authenticate timeout, both transient, so nothing is counted and nothing is passed over (tests
@@ -301,7 +324,11 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   Bluetooth event can still wake it). UNKNOWN until run on the phones: whether iOS completes a pending, delayed or
   re-issued connect, or delivers a scan result, to a suspended app after a restart; whether it honours a connect's
   start delay while the app is suspended or the phone sleeps (if it ignores it, the connect starts at once: no
-  stall, less pacing); whether a new background scan reports the same gateway again after the running scan is
+  stall, less pacing); whether the CoreBluetooth identifier of an unbonded Android peripheral changes after a
+  reconnect (the gateway app stops advertising while connected and starts again after) or every 7 to 15 min with
+  its private address, and whether a background scan reports a peripheral again after it went away and came back
+  (the rejection back-off's exclusion bounds a peer only while it keeps its identifier, and a peer passed over comes
+  back in the background only when it is reported again; review round 7, for the B12 and B9 re-runs); whether a new background scan reports the same gateway again after the running scan is
   stopped (the refresh relies on it); whether a kept restored pending connect completes; whether a connect aimed at
   an advertisement that had just stopped can complete (the advertising restarts above); whether `willEnterForeground`
   comes when the owner opens a process iOS launched in the background (B9 logged none; the scene-active fallback
@@ -331,5 +358,6 @@ A short run first; then a longer run on battery with no debugger attached. A sta
 - **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KP1–KP20 / SP1–SP28
   (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway's GATT transport); the rejection
   back-off (g): KP21–KP32 / SP29–SP41 (review round 6: KP22/SP30, KP25/SP33, KP26/SP34, KP31/SP39 retargeted to
-  passing a peer over, KP32/SP40/SP41 added), SP42 (restored peripherals forgotten also on `unknown`) and the report's
-  PB38–PB42, host tests only, nothing of it ran on a phone.
+  passing a peer over, KP32/SP40/SP41 added; review round 7: KP22/SP30, KP25/SP33, KP31/SP39, KP32/SP40 retargeted
+  to the per-peer count, KP33–KP38 / SP43–SP49 added for it and the window), SP42 (restored peripherals forgotten
+  also on `unknown`) and the report's PB38–PB42, host tests only, nothing of it ran on a phone.
