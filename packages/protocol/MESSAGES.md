@@ -271,12 +271,18 @@ minor (a 1.0 sender never sets the fields).
   Sent, outbox, draft, failed, queued and other rows (the gateway's own sends among them) are never sent as events,
   take no `event_seq`, and reach the companion with the cursor sync. The gateway reports each provider row once, in id
   order. Within one pairing, rows that arrive while no authorized session runs (out of range, link drop, restart) are
-  sent as events when the next session becomes active. Unpair, and a new pairing's first authorized session, make
+  sent as events when the next session becomes active, before anything else of that session: since 89da8ca they leave
+  before the device status, the call snapshot and the answer to any request the link handles after the session became
+  active (before it they were queued behind those answers). Unpair, and a new pairing's first authorized session, make
   every SMS on the phone at that moment history: no event is ever sent for it (the pairing's sync lists it). The
   gateway keeps the time of that moment; when its SMS store could not be read then, or was answered as empty
   (permission missing, provider error, a read the system answers with no rows), it sends events only for SMS dated at
   or after that time once a read works, so the history is never sent as events and an SMS that arrives after the
-  boundary still gets its event (one dated before it, by a clock set back, gets none; the sync lists it).
+  boundary still gets its event (one dated before it, by a clock set back, gets none; the sync lists it). Since a2076da
+  the first read that works then decides every row up to the newest one at that read: only those dated at or after the
+  boundary's time and at most 2 minutes after the read's own time become events (history dated ahead by a clock that
+  ran fast, or by a network timestamp, does not; history dated between the boundary and that read still does), and
+  later rows are taken by id. Since 8a7e053 the boundary is on disk before the new pairing's epoch is stored.
 - **Companion behaviour: a message whose event was lost** (iPhone; no wire change; host-tested only). A lost
   `sms_event` is not re-sent; the message comes back with a later page, and the iPhone notifies it then, once: a page
   message that is new to the iPhone (not held, not notified from its event: same id and timestamp), in the inbox,
@@ -312,7 +318,9 @@ minor (a 1.0 sender never sets the fields).
   RECEIVED, every SMS its observer has not reported yet, which can include those received while no authorized session
   ran (a long time out of range; on a gateway built before ca2859a also those received before a new pairing, which the
   gateway's boundary above now makes history); it sends them before it answers the iPhone's first request (up to 200
-  rows; the rest at its next provider change). Wall clocks are never assumed in sync, so the iPhone sorts a RECEIVED event for
+  rows; the rest at its next provider change). That order holds on gateways since 89da8ca; an earlier gateway queued
+  them behind the answer to a request the link handled right after the session became active, so they could arrive
+  after the opening. Wall clocks are never assumed in sync, so the iPhone sorts a RECEIVED event for
   an unread inbox message by where it arrives as well as by its date. The *session start* is the iPhone's own clock when
   it first sees the session; the session's *opening* lasts until its first answer to a sync or fetch request, at most 15
   seconds; the *date bound* is max(session start − 2 minutes, pairing time), the pairing time being the notice mark's
@@ -320,7 +328,10 @@ minor (a 1.0 sender never sets the fields).
   opening, an event dated before the bound is backlog, and in the pairing's first session every event of the opening is.
   After the opening, an event dated at or after the bound is notified from its event at once. An event whose arrival and
   date disagree (clock skew of more than 2 minutes, an SMS received during a short link drop, the rest of a large
-  backlog) is notified at once, at most 3 per session, and is backlog beyond that. A backlog event lists the message but
+  backlog) is notified at once, at most 3 per session, and is backlog beyond that; since 4ffb829 one beyond the 3 that is
+  dated before the pairing's time floor (which the recovery never passes: a gateway clock behind, near the pairing) is
+  counted at once in the session's one summary instead (a count, no sender or text; the recovery's summary, posted again
+  with the new count), never notified one by one. A backlog event lists the message but
   does not notify it. The next page of the explicit fetch above the mark or of the cursor sync that brings the message
   treats it as not yet known to the iPhone, so it is notified as the message of a lost event would be (above the mark,
   unread, not older than the floor; within the per-session bound above), and never twice (the mark then covers it). So

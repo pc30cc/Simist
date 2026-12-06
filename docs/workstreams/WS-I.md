@@ -950,6 +950,10 @@ code changed in this round.
   once while the session has room. Not chosen: an SMS sync after each backlog event (one more request, and still late);
   the 2 min grace before the pairing as well (it would notify pre-pairing SMS whenever the gateway's clock is ahead);
   ids at or below the newest row known at the session's start (the iPhone knows no such row before the first answer).
+  **Correction (repair round after the merge, §8.17):** the premise was read wrongly. The gateway posted those events
+  to its link thread, so a request the link handled right after the Ready (same drain, or queued before the posted
+  tasks) was answered first and the backlog could arrive after the opening (up to 3 of it then notified). Since 89da8ca
+  the gateway sends the activation's rows at once, before `device_status`, `call_snapshot` and any later answer.
 - *One recovery bound per session.* A later recovery in the same session adds to one summary only once 3 notices were
   posted. The summary keeps the identifier of its first post, so iOS replaces it; a replaced request alerts again
   (§8.2.6), so a session can alert for the summary once per later recovery: in practice twice (the gap fetch's at its
@@ -1025,3 +1029,21 @@ opening (not from a gateway that becomes active more than 15 s after READY). Wit
 gateway: after a time out of range it still sends the rows received meanwhile as events (up to 200 at activation, the
 rest at its next provider change), and the iPhone's opening rule lists them and leaves them to the recovery's bound per
 session (§8.16; its residuals stay, PRIVACY_DATA_MAP RG18). Device cases: §8.5 (2) and (5), §8.15 (1), §8.16 (1)-(4).
+
+**Repair round after the merge** (verifier findings on cac1b9f; host-tested only, each half on its own platform, no
+gateway code run against the iPhone code, nothing on a phone; PRIVACY_DATA_MAP RG8 and RG18 hold the details).
+- a2076da (gateway): after a boundary whose read failed or was soft-denied, the first read that works decides every row
+  up to the newest one then; only rows dated at or after the boundary and at most 2 min after that read become events.
+  History dated ahead of the boundary (a clock that ran fast, a network timestamp) was sent as live events before, and
+  a row dated further ahead later, when the clock passed its date. Left: history dated between the boundary and that
+  first read still comes as events.
+- 8a7e053 (gateway): the boundary's write is committed, so it is on disk before the new pairing's epoch (both were
+  applied, and Android can skip an applied write for a newer one queued behind the epoch's).
+- 89da8ca (gateway): the activation's rows are sent before anything else of the session (the correction in §8.16's
+  choices). Left: a gateway that becomes active after the iPhone's first answer, or more than 15 s after READY.
+- 4ffb829 (iPhone): a doubtful event beyond the session's 3 that is dated before the pairing's floor (a gateway clock
+  behind, near the pairing) was backlog that the recovery never takes, so the 4th and later live SMS of that session were
+  never notified; each is now counted at once in the session's one summary (a count, re-posted under its identifier, so
+  it can alert again for each). Doubtful events dated at or after the floor are still left to the recovery.
+- 0e2f85e (gateway, RG8): a start the link controller refuses starts no foreground service, so no notification names a
+  test that does not run.
