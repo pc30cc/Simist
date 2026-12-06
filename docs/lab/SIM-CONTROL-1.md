@@ -1,8 +1,11 @@
 # SIM-CONTROL-1 — SMS and call control over the authenticated link, with a real SIM (procedure)
 
-Status: **DOCUMENTED, NOT RUN** (WS-C, 2026-12-04). Nothing here has run on a phone: the gateway has no SIM yet and no
-consenting test line exists. The coordinator runs it with the owner and a consenting participant (D15). Until it
-has run and its report passes, C01/C02 over the link stay **AUTOMATED_TEST_VERIFIED on the host only**.
+Status: **RUN ONCE** on 2026-12-06 (`evidence/EV-SIM-CONTROL-1-1.json`, TEST_RESULTS #203–#206; written by WS-C on
+2026-12-04). Outcome: with one SIM of carrier 1 in the gateway and the owner's own line, C0, S1, X1, X2, S2, C1, C3,
+C4 and C5 passed on the phones (DEVICE_VERIFIED for that phone, SIM and carrier only, app in front), C2 failed and
+needs a clean re-run, a repeated C0 failed (most likely a capture loss), and E1 stays host only. The coordinator runs
+it with the owner and a consenting participant (D15). Whatever has not passed on the phones stays
+**AUTOMATED_TEST_VERIFIED on the host only**.
 
 Scripts: `scripts/mac/sim-control-run.sh` (guided steps, time stamps, the gateway's `SC-CMD`/`SC-TEL` lines) and
 `scripts/mac/sim-control-report.py LOG_DIR STAMP` (per-case verdict, privacy scan). Host checks of the tooling (CI):
