@@ -55,8 +55,10 @@
 "pairing.seconds_left %lld" = "%lld s left";
 /* The not-answered hint under "Paired" (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005
    amendment 2026-12-06, decision 3). PROPOSED text from the design, awaiting the owner's wording (DECISIONS D20
-   question 4); not final. %1$lld: unanswered handshakes since the last authenticated READY (6 or more); %2$@: the
-   time this iPhone first saw one (approximate). */
+   question 4); not final. %1$lld: unanswered handshakes since the last authenticated READY (6 or more); %2$@: when
+   this iPhone first saw one (approximate): its time alone on that day, its date and time on any later day ("since
+   14:05", "since 4 Dec 2026 at 14:05", in the user's own format; LinkSessionView,
+   UnansweredHint.Shown.sinceNeedsDate). */
 "pairing.not_answered %lld %@" = "Your Android phone, or a device posing as it, has not answered this iPhone's secure connection %1$lld times since %2$@. This happens if the Android phone was unpaired, reset, reinstalled or paired with another iPhone, and also when it is far away or another Bluetooth device interferes. Nothing was changed on this iPhone and it keeps trying. Only if you unpaired, reset or reinstalled the Android phone: tap Unpair here, then scan the new pairing code shown on the Android phone.";
 
 /* WS-C command development screen */

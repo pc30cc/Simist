@@ -70,6 +70,24 @@ import Testing
         #expect(t.shown == nil)
     }
 
+    @Test func theSinceCarriesItsDateOnALaterDay() throws {
+        // The stored pairing's session never gives up, so the first unanswered handshake can be from an earlier day:
+        // the footnote then names the date too, by calendar day in the user's time zone, not by 24 hours.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tehran"))
+        func at(_ day: Int, _ hour: Int, _ minute: Int) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute)))
+        }
+        let evening = UnansweredHint.Shown(count: 6, since: try at(4, 23, 10))
+        #expect(!evening.sinceNeedsDate(now: try at(4, 23, 10), calendar: calendar), "the same minute")
+        #expect(!evening.sinceNeedsDate(now: try at(4, 23, 59), calendar: calendar), "later the same day: the time alone")
+        #expect(evening.sinceNeedsDate(now: try at(5, 0, 30), calendar: calendar), "after midnight, 80 minutes later")
+        #expect(evening.sinceNeedsDate(now: try at(5, 15, 0), calendar: calendar), "the next afternoon")
+        #expect(evening.sinceNeedsDate(now: try at(6, 9, 0), calendar: calendar), "days later")
+        let morning = UnansweredHint.Shown(count: 6, since: try at(5, 0, 5))
+        #expect(!morning.sinceNeedsDate(now: try at(5, 23, 55), calendar: calendar), "almost 24 hours, the same day")
+    }
+
     @Test func aNewDriverStartsWithoutAFootnote() {
         // Stop drops the driver and the next Start makes a new one at zero (LinkSessionModel.stop/start).
         var t = UnansweredHint.Tracker()

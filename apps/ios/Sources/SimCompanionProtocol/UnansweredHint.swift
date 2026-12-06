@@ -26,6 +26,14 @@ public enum UnansweredHint {
             self.count = count
             self.since = since
         }
+
+        /// Whether the footnote's "since" needs its date as well as its time: `since` is not on `now`'s day in
+        /// `calendar` (its time zone). Only an authenticated READY or a new driver resets `since`, and the stored
+        /// pairing's session keeps looking for its gateway without end (ADR-0009 decision 5), so `since` can be from
+        /// an earlier day; a bare clock time would then read as today.
+        public func sinceNeedsDate(now: Date, calendar: Calendar) -> Bool {
+            !calendar.isDate(since, inSameDayAs: now)
+        }
     }
 
     /// A change worth one log line.

@@ -135,8 +135,7 @@ private struct PairingSection: View {
                 Button("pairing.cancel", action: cancel)
             case .paired:
                 if let hint = notAnswered {
-                    Text("pairing.not_answered \(hint.count) \(hint.since.formatted(date: .omitted, time: .shortened))")
-                        .font(.footnote)
+                    NotAnsweredFootnote(hint: hint)
                 }
                 UnpairButton(unpair: unpair)
             default:
@@ -145,6 +144,22 @@ private struct PairingSection: View {
             if let problem = pairing?.lastProblem {
                 Text(verbatim: problem).font(.footnote)
             }
+        }
+    }
+}
+
+/// The not-answered footnote's text. Its "since" is a clock time on the day the app first saw an unanswered handshake
+/// and carries the date too on any later day (`UnansweredHint.Shown.sinceNeedsDate`): only an authenticated READY or a
+/// new driver resets it and the stored pairing's session never gives up, so it can be days old, and a bare time would
+/// read as today. Re-read every minute, so the date appears at midnight while the screen is open.
+private struct NotAnsweredFootnote: View {
+    let hint: UnansweredHint.Shown
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            let withDate = hint.sinceNeedsDate(now: context.date, calendar: .current)
+            Text("pairing.not_answered \(hint.count) \(hint.since.formatted(date: withDate ? .abbreviated : .omitted, time: .shortened))")
+                .font(.footnote)
         }
     }
 }
