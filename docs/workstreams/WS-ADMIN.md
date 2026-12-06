@@ -1,0 +1,98 @@
+# WS-ADMIN — Web admin panel, reseller portal and their API (owner decision D24)
+
+Branch `claude/admin-panel` (from `main` at 6f2d0d1). Never merged to `main` without the owner. Nothing deployed.
+The coordinator moves the results below into the shared documents (`docs/STATE.md`, `docs/BACKLOG.md`,
+`docs/TEST_RESULTS.md`), and adds the WS-ADMIN row to `docs/workstreams/README.md`.
+
+## 1. Scope and files (owned by this workstream)
+| Area | Files |
+|---|---|
+| Decision record | `docs/adr/ADR-0012-accounts-entitlements-admin-resellers.md` (PROPOSED) |
+| API (Go modular monolith, PostgreSQL) | `services/api/**`: `cmd/api` (serve, migrate, create-admin, verify-audit, seed-synthetic, openapi, healthcheck), `internal/{config,db,security,authz,audit,commission,csvexport,diag,seed,server}`, migration `0001_init.sql`, `openapi/openapi.yaml` (generated, freshness-tested), `Dockerfile` |
+| Web (Next.js + TypeScript, Persian RTL first) | `apps/admin/**` (pages, components, `lib/i18n/{fa,en}.ts`, `proxy.ts` CSP, `public/fonts` Vazirmatn + OFL, `e2e/`, `Dockerfile`) |
+| Infrastructure | `infrastructure/{compose.yaml,Caddyfile,.env.example,backup.sh}` |
+| Scripts, CI | `scripts/admin-e2e.sh`, `.github/workflows/admin.yml`, path filters added to `.github/workflows/ci.yml` |
+| Shared documents edited (additions only) | `THIRD_PARTY_NOTICES` (admin section), `docs/PRIVACY_DATA_MAP.md` (section 4, one row of "Not implemented" updated), `docs/THREAT_MODEL.md` (A1–A12, T11 status), `docs/CI.md` (admin workflow), `docs/kb-fa/09-admin-panel.md` (new, Persian owner guide) |
+| Not touched | `apps/android`, `apps/ios`, `packages/`, `docs/STATE.md`, `docs/BACKLOG.md`, `docs/TEST_RESULTS.md`, `CLAUDE.md` |
+
+## 2. Status words
+| Item | Status |
+|---|---|
+| ADR-0012 | PROPOSED |
+| API: auth (argon2id, TOTP + recovery codes, sessions, CSRF, re-auth, rate limits, lockout), roles and authorization, audit chain, idempotency, accounts, entitlements, purchases/refunds (manual records), device pairs (sanitized), catalogue (draft prices), support (allowlisted diagnostics), releases, resellers, commission ledger, payouts (manual), statements (CSV), settings (brand, domain, commission terms) | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host, PostgreSQL 16) |
+| Web panel (all modules above + reseller portal, fa/en, Jalali dates, Persian digits, light/dark, responsive, CSP nonce) | IMPLEMENTED, BUILD_VERIFIED, AUTOMATED_TEST_VERIFIED (unit + Playwright against the local stack) |
+| CI `admin.yml` (api, web, e2e) | AUTOMATED_TEST_VERIFIED on GitHub (d250878: all success) |
+| CI `images` job (Docker builds) | added in 295561d; result: see §4 |
+| Compose stack, Caddy on-demand TLS, backups | IMPLEMENTED; `docker compose config` validated; **not run** (no Docker daemon in this container; no server) |
+| Deployment, DNS, first super_admin on a server | NOT DONE (owner actions; D24 item 4) |
+| Customer sign-in for the apps, store billing, signed offline entitlements, app entitlement checks | DEFERRED (separate ADRs, Phase F) |
+| Payment provider | NOT CONNECTED (D24 item 5) |
+| Commission rate and base | UNKNOWN — owner decision; empty by default, so nothing is computed |
+
+## 3. Commands and real results (Linux cloud container, 2026-12-06)
+Local PostgreSQL 16.15 (`initdb` under `/var/tmp`, port 55432, trust auth on localhost only; synthetic data).
+Go 1.26.0 (auto toolchain from `go.mod`), Node 22.23.5, Playwright 1.63.0 with the preinstalled Chromium.
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `go vet ./...`, `gofmt -l .` (services/api) | clean |
+| 2 | `TEST_DATABASE_URL=postgres://…/postgres REQUIRE_DB=1 go test -count=1 -v ./...` | **38 tests PASS, 0 fail**: security 7, authz 5, commission 3, csvexport 2, diag 2, server 19 (17 integration: login errors and lockout, rate limit, MFA step and replay, enrolment and recovery codes, CSRF/Origin/Sec-Fetch-Site, headers and cookie flags, re-auth and brand/domain settings incl. the TLS ask, last super_admin, the role × route authorization matrix, unauthenticated refusal, reseller isolation, idempotency, ledger sale/refund/payout, purchase-grant revocation refused, diagnostics allowlist, seat-only release, audit tamper detection; OpenAPI freshness; route table checks) |
+| 3 | same with `-race` | all packages ok (server 33.3 s) |
+| 4 | `api seed-synthetic --out …` on an empty database | ok: 10 logins, 24 accounts, 16 purchases through the real handlers; `api verify-audit` → `checked 84 entries, ok=true`; `UPDATE audit_events…`, `DELETE FROM purchases`, `TRUNCATE audit_events` each refused by trigger |
+| 5 | `go run ./cmd/api openapi > openapi/openapi.yaml`; PyYAML load | 60 paths, 72 operations; parses |
+| 6 | `npx tsc --noEmit`; `npx eslint .` (apps/admin) | clean |
+| 7 | `npm test` (Node test runner, `--experimental-strip-types`) | **9 tests pass**: fa/en key parity, placeholders, every `t('…')` key exists, Persian digits, money minor units (IRR 0 digits), Jalali dates, bps, query strings |
+| 8 | `npm audit --omit=dev --audit-level=high` | 0 vulnerabilities |
+| 9 | `API_PROXY_URL=… npx next build` | ok, 23 routes, all dynamic (per-response CSP nonce) |
+| 10 | `ADMIN_E2E_DB_ADMIN_URL=… scripts/admin-e2e.sh` | **7 Playwright tests pass** (+1 screenshot spec when `SCREENSHOT_DIR` is set): super admin Persian RTL dashboard, CSP nonce, brand change without rebuild; reseller owner portal, consent registration, masked customers, admin API 403; support manual grant with a Solar Hijri date; read-only role sees no mutation buttons, English switch gives LTR; phone width menu with no horizontal overflow; invite → password → TOTP enrolment → recovery codes → release-manager navigation; public referral page |
+| 11 | `docker compose config -q` (infrastructure, placeholders from `.env.example`) | ok (Compose v5.7.1) |
+| 12 | Screenshots (light, dark, phone) reviewed by eye | layout fixed twice (toolbar control widths, desktop menu button); not committed |
+
+Findings during the work that changed code: an orphaned `next start` from an early e2e run served an old build (the
+script now refuses busy ports and starts the standalone server from its folder, which also fixed the CSS MIME type);
+the seed's fast clock put grants a few minutes in the future (the seed clock now starts two hours back).
+
+## 4. CI runs (GitHub Actions, check-runs API)
+| Commit | Job | Result | Duration |
+|---|---|---|---|
+| d250878 | api | success | 1 min 34 s |
+| d250878 | web | success | 34 s |
+| d250878 | e2e | success | 1 min 53 s |
+| d250878 | mobile `ci.yml` jobs | ran once because that commit edited `ci.yml` (not an admin result) | — |
+| 295561d | images | see the final report (filled in below when read) | — |
+
+## 5. Security review of the diff (own review, 2026-12-06)
+Checked: authorization on every route (table-driven test), reseller scoping (session only, unknown fields refused,
+masking, no oracle), SQL (all values parameterised; dynamic column names only from fixed maps; LIKE input escaped),
+CSRF (token + Origin + Sec-Fetch-Site, login included), session handling (hash-only storage, rotation, idle/absolute
+limits, revocation on role/status/password change), secrets (none committed; `.env` ignored; TOTP sealed; invite
+tokens in URL fragments; seed refuses production), headers (API `default-src 'none'`, nosniff, no-store, DENY; web CSP
+nonce + `strict-dynamic`, no inline styles, `frame-ancestors 'none'`, HSTS at Caddy without `includeSubDomains` so
+other `webyar.app` names are unaffected), CSV injection, open redirect after login (`next` limited to local paths),
+on-demand TLS abuse (ask endpoint, internal listener only).
+- **Fixed:** a manual sale could be recorded against an inactive product (d55e29e, with a test).
+- **Accepted residuals:** (1) a person holding the password of a user who has not yet enrolled TOTP could enrol first
+  (inherent to first-login enrolment; accounts come from single-use links; THREAT_MODEL A12); (2) rate limits are per
+  API instance (lockout is in the database); (3) support notes are free text (warning only; PRIVACY_DATA_MAP RA-1);
+  (4) a database superuser can disable triggers — detected by the audit chain, not prevented; (5) a suspended (not
+  closed) reseller's attributed sales still create commission entries (decision for the owner).
+
+## 6. Not done and why
+- Deployment, DNS, server choice and cost, first super_admin on the real server: owner actions (D24 item 4).
+- Customer-facing sign-in, store billing and purchase verification, offline signed entitlements, app-side checks:
+  need their own ADRs and gates (spec §07 Phase F, §25, §26); purchases are manual records until then.
+- Email sending (invites are links handed over by a person): needs a sender and credentials (owner).
+- Restore drill, RPO/RTO, log retention caps, monitoring/alerts: need a server (spec §29).
+- Docker images run on a server: not done here (no daemon); the CI `images` job builds them.
+
+## 7. Owner actions
+1. Choose and pay for a server (suggested minimum: Ubuntu 24.04, 2 vCPU, 4 GB RAM, 40 GB SSD); measure reachability
+   from Iran if customers are there.
+2. DNS: `A 2tell → <server IPv4>` in the `webyar.app` zone (and AAAA if any).
+3. On the server: `infrastructure/.env` from `.env.example` with secrets from `openssl rand -base64 32`;
+   `docker compose up -d --build`.
+4. First super_admin: `docker compose exec api api create-admin --email … --name …`, open the link, set the password,
+   enrol TOTP, keep the recovery codes.
+5. Commission terms: rate, base (incl. store-fee treatment), attribution window, hold period, payout schedule.
+6. Backups: an `age` key kept off the server and a daily `backup.sh`.
+7. Approve or decline merging `claude/admin-panel` into `main`.
