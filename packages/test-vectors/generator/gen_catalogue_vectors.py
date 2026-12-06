@@ -405,6 +405,8 @@ ACCEPT_VARIANTS = [
      {"contacts.0.display_name": "مخاطب آزمایشی", "contacts.0.phones.1.label": "ماهواره"}, {}),
     ("contacts_page", "no-stable-ids", "Two contacts without stable_id (a gateway built before it): no duplicate",
      {"contacts.0.stable_id": "", "contacts.0.revision": "0"}, {}),
+    ("contacts_page", "distinct-stable-ids", "Two contacts with different stable_ids in one page",
+     {"contacts.1.stable_id": "5c02" * 8}, {}),
     ("call_log_page", "unknown-type", "Unknown type 12 accepted", {"entries.0.type": 12}, {}),
     ("ussd_request", "hash-code", "Code starting with #", {"code": "#31#"}, {}),
     ("ussd_response", "empty-text", "Empty response text", {"text": ""}, {}),

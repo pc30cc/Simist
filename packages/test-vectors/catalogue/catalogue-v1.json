@@ -3196,6 +3196,74 @@
    ]
   },
   {
+   "name": "acc-contacts_page-distinct-stable-ids",
+   "description": "Two contacts with different stable_ids in one page",
+   "local_role": "IOS_COMPANION",
+   "session_id_hex": "5c0f7e0e5c0f7e0e00112233445566ff",
+   "initial_last_sequence": "0",
+   "steps": [
+    {
+     "arrival_channel": 1,
+     "payload_hex": "080110011a10a0a100000000000000000000000000012210a0a100000000000000000000000001f62a105c0f7e0e5c0f7e0e00112233445566ff300138014001e207a7010a6c0801121353796e74686574696320436f6e7461637420311a0b4578616d706c65204f726722150a112b31202835353529203031302d30313432100122190a0a3535353031303031393910061a09536174656c6c697465280130043a105c015c015c015c015c015c015c015c010a2d0802121353796e74686574696320436f6e746163742032280130043a105c025c025c025c025c025c025c025c021208c0dec0dec0dec0de",
+     "expect": {
+      "outcome": "ACCEPT",
+      "body": "contacts_page",
+      "decoded": {
+       "protocol_major": 1,
+       "protocol_minor": 1,
+       "message_id": "a0a10000000000000000000000000001",
+       "correlation_id": "a0a100000000000000000000000001f6",
+       "session_id": "5c0f7e0e5c0f7e0e00112233445566ff",
+       "direction": 1,
+       "channel": 1,
+       "sequence": "1",
+       "operation_id": "",
+       "sent_session_ms": "0",
+       "ttl_ms": 0,
+       "body": {
+        "type": "contacts_page",
+        "fields": {
+         "contacts": [
+          {
+           "id": "1",
+           "display_name": "Synthetic Contact 1",
+           "organization": "Example Org",
+           "phones": [
+            {
+             "number": "+1 (555) 010-0142",
+             "type": 1,
+             "label": ""
+            },
+            {
+             "number": "5550100199",
+             "type": 6,
+             "label": "Satellite"
+            }
+           ],
+           "starred": true,
+           "revision": "4",
+           "stable_id": "5c015c015c015c015c015c015c015c01"
+          },
+          {
+           "id": "2",
+           "display_name": "Synthetic Contact 2",
+           "organization": "",
+           "phones": [],
+           "starred": true,
+           "revision": "4",
+           "stable_id": "5c025c025c025c025c025c025c025c02"
+          }
+         ],
+         "next_cursor": "c0dec0dec0dec0de",
+         "has_more": false
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
    "name": "acc-call_log_page-unknown-type",
    "description": "Unknown type 12 accepted",
    "local_role": "IOS_COMPANION",
