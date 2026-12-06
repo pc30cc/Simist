@@ -104,7 +104,8 @@ Still refused when checked: `protobuf.dev`, `noiseprotocol.org`, `docs.rs`,
   - **Restriction:** Desktop Commander blocks `sudo`.
 - **Gateway test phone** (connected to the Mac by USB, adb authorized by the owner):
   - Samsung SM-A185N, Android 17 / API 37, security patch 2026-10-05, SoC `s5e8365`;
-  - single-SIM configuration, **SIM slot reads ABSENT** (no SIM inserted);
+  - single-SIM configuration, **SIM slot reads ABSENT** (no SIM inserted); since 2026-12-06 one SIM of carrier 1
+    (SIM-CONTROL-1, TEST_RESULTS #203);
   - no Wi-Fi Aware;
   - BLE multiple advertisement supported.
 - **iPhones:** an iPhone19,7 on iOS 27.2.1 is connected by cable (paired, Developer Mode enabled), and a second one

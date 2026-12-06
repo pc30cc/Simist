@@ -107,8 +107,10 @@ Device records so far:
   SIM of carrier 1 in the gateway, the owner's own line on a separate handset as the consenting line, both apps
   ad99a58, the iPhone app in front, commands from its development command screen; four captures: 192916 ran no case
   (zsh case-list defect), 193457 stopped after two taps sent two SMS, 194102 all cases, 202314 C0 and C3 again).
-  DEVICE_VERIFIED for this phone, its one SIM and carrier 1 only: C0, S1, X1, X2, S2, C1, C3 (202314), C4, C5. FAIL:
-  C2 (194102), C3 (194102), C0 (202314, most likely a capture loss, SC1-F9). E1 HOST_ONLY. The run logs' begins line
+  DEVICE_VERIFIED for this phone, its one SIM and carrier 1 only: C0, S1, X1, X2, S2, C3 (202314), C4, C5. Not
+  counted: C1 (PASS in the report; dialled twice and the run not stopped, SC1-F11). FAIL in the report: S1 and X1
+  (193457: two taps sent two SMS, the run stopped), C2 (194102, still failing), C3 (194102), C0 (202314, most likely
+  a capture loss, SC1-F9). E1 HOST_ONLY. The run logs' begins line
   holds `<withheld>` in place of the 8-hex hash prefix (SC1-F8); `sim-report-fixed-STAMP.json` is the fixed report's
   output, `sim-report-STAMP.json` the ad99a58 report's (parity only, not results); `SHA256SUMS` covers the folder.
   PARTIAL; evidence toward G2-CONTROL, gate not yet decided; no call audio through the iPhone (not G2-MEDIA); no
