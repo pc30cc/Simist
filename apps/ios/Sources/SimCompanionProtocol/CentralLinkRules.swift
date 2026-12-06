@@ -164,4 +164,27 @@ public enum CentralLinkRules {
         if sessionWillRun { return true }
         return transportScanning
     }
+
+    public enum RestoredConnectEnded: Equatable, Sendable {
+        /// Another peripheral iOS restored waits: connect to it next, as the first was (the scan runs next to it).
+        case adoptNextRestored
+        /// No other restored peripheral: start a new scan and look again (iOS reports a peripheral once per scan, and
+        /// the running scan may have reported the gateway while the restored connect was pending).
+        case rescan
+        /// Not a restored connect, or its link was up: the transport fails as before, and the driver counts a failed
+        /// connection.
+        case fail
+    }
+
+    /// What ends a transport's pending connect before its link is up (a failed connect, or a disconnect before
+    /// `didConnect`). A connect to a peripheral iOS restored (ADR-0009 decision 3: the old process's pending connect,
+    /// taken over at launch; `restored`) is no connect the driver paced or asked for: its end is no failed connection, so
+    /// the driver neither leaves CONNECTING nor paces its next connects with a start delay (EV-B04-BG-3 F12: after an
+    /// iPhone restart the restored connects failed and each counted, so later connects went out with start delays that
+    /// iOS refused). The transport goes on with the next restored peripheral (`anotherRestored`), or else with a new
+    /// scan, whose report the driver's pending ask connects to at once. Any other connect, and a link that was up, fails.
+    public static func restoredConnectEnded(restored: Bool, linkWasUp: Bool, anotherRestored: Bool) -> RestoredConnectEnded {
+        guard restored, !linkWasUp else { return .fail }
+        return anotherRestored ? .adoptNextRestored : .rescan
+    }
 }

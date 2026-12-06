@@ -75,6 +75,10 @@ final class CentralLinkPort: LinkPort {
             guard let self, let t, self.current === t else { return }
             self.phase(phase, detail, of: t)
         }
+        t.onNote = { [weak self, weak t] line in
+            guard let self, let t, self.current === t else { return }
+            self.onLine?(line)
+        }
         t.onL2CAPChannel = { [weak self, weak t] channel, error in
             guard let self, let t, self.current === t else { return }
             self.l2cap?.opened(channel, error)

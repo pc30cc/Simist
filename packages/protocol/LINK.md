@@ -279,7 +279,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     (`CentralLinkRules.replacementStartDelayMs`). A transport the port replaces (a new discovery, a stop, a close) is
     retired at once: it neither scans nor connects any more, also on a Bluetooth state change delivered before its
     deferred teardown (else it could take the scan over and its teardown would end the only scan). A pending connect
-    that ends with a disconnect before link up ends the transport's scan too, as a failed one does. `CentralLinkRules.scanResult` / `connectsOnOpen` / `scanRuns`
+    that ends with a disconnect before link up ends the transport's scan too, as a failed one does; except a restored
+    peripheral's pending connect, which is no failed connection and goes on with a new scan (*Restoration* below). `CentralLinkRules.scanResult` / `connectsOnOpen` / `scanRuns`
     (Swift, iOS only).
   - *Never wait with nothing pending.* At the start of each back-off the central drops what it left pending (a
     connect or a link no transport adopted) and its scan runs. Once an attempt found the peer it has no deadline
@@ -509,7 +510,16 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     `CentralLinkRules.restored` / `restoredScanContinues` / `forgetsRestored` (Swift, iOS only); `SharedCentral` only
     carries them out.
     A transport that takes over a kept pending connect reports it as found, and the driver runs a new handshake on
-    the connection: a restored BLE link is never a session.
+    the connection: a restored BLE link is never a session. A restored peripheral's pending connect that ends before
+    link up (a failed connect, or a disconnect before `didConnect`) is **no failed connection** (EV-B04-BG-3 F12;
+    PROPOSED, host-tested only; `CentralLinkRules.restoredConnectEnded`): the driver did not ask for or pace it, so
+    the transport reports nothing to the driver, which stays in CONNECTING (no `Failed(CONNECT)`, no count of failed
+    connections, no start delay on later connects); the transport takes over the next restored peripheral, or else
+    starts a new scan (iOS reports a peripheral once per scan, and the running scan may already have reported the
+    gateway) whose report the driver's pending ask connects to at once, without a start delay. A failed connect is
+    cancelled, as any failed one; a disconnect is not (no second late didDisconnect). After an iPhone restart in B9 #1
+    of EV-B04-BG-3 the restored connects failed and each counted, so the next connects went out paced, with start
+    delays that iOS refused (`invalidParameters`). Any other connect, and a link that was up, fails as before.
   - *Logs.* New lines only: `link up: service discovery and subscribing within N ms`, `reconnect attempt n: peer
     found during the back-off, the attempt starts now` (or `link up during …`), `reconnect attempt n: peer found
     during the back-off after k failed connection(s): connecting, the connect starts when the back-off ends, in N
@@ -519,7 +529,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     connection with no owner dropped`, `app front state=S (became active)`, `BLE FOUND
     (RSSI … dBm)`, `BLE CONNECTING (RSSI … dBm, replaces the pending connect[, starts in N ms])`, `BLE CONNECTING
     (RSSI … dBm, starts in N ms)`, `BLE FAILED (Bluetooth …)`, the restoration counts and `BLE restored peripheral(s) forgotten: N; they went with
-    the radio, a new scan finds the gateway`. `BLE CONNECTING`, `on timeout`, `READY … authenticated session=N after
+    the radio, a new scan finds the gateway`; since EV-B04-BG-3 F12 `BLE restored peripheral's pending connect ended
+    before link up (connect failed: … (domain code) | disconnected: …): not a failed connection; the next restored
+    peripheral | a new scan` (never `BLE FAILED` or `BLE DISCONNECTED`; a `BLE SCANNING` and a `BLE CONNECTING` may
+    follow it), and connect errors with their domain and code (`BLE FAILED (connect failed: text (domain code))`). `BLE CONNECTING`, `on timeout`, `READY … authenticated session=N after
     N ms` and `timer ran N ms late` keep their formats.
   - *Risk (open).* Why the B9 connect did not complete is unconfirmed; the refresh bounds how long one pending
     connect is relied on, it does not explain it. As said above, these rules change B9's outcome only through (i),

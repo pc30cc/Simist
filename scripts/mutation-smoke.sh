@@ -701,6 +701,11 @@ MUTATIONS=(
   "KB23|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|if (linkUpReported) return false // told at the central's connection|if (false) return false // told at the central's connection|link_suite"
   "KB24|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|fun closed() = forget()|fun closed() {}|link_suite"
   "KB25|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|else -> \"notifications enabled (\${maxOf(0L, msAfterConnected)} ms after the central connected)\"|else -> \"notifications enabled\"|link_suite"
+  # EV-B04-BG-3 F12, option A: a restored peripheral's pending connect that ends before link up is no failed connection
+  # (the driver stays in CONNECTING and paces nothing). Bites: it counts again (SP57); a connect the driver asked for no
+  # longer counts (SP58).
+  "SP57|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|return anotherRestored ? .adoptNextRestored : .rescan|return .fail|swift_suite"
+  "SP58|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|guard restored, !linkWasUp else { return .fail }|guard !linkWasUp else { return .fail }|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"

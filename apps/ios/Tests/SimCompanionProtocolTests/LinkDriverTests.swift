@@ -247,6 +247,14 @@ private final class World {
     /// `CentralLinkRules.scanResult` says (a newer report replaces a held peer or a pending connect, which keeps the rest
     /// of its start delay). Otherwise a scan reports one peer and ends with the driver's `stopDiscovery`.
     var portScanRules = false
+    /// Peripherals iOS restored with a connect pending (ADR-0009 decision 3), each to a peripheral that is gone: the port
+    /// takes the first over when it starts looking, and each such connect fails at once. The port carries out
+    /// `CentralLinkRules.restoredConnectEnded` as the iPhone's transport does (EV-B04-BG-3 F12).
+    var restoredFailing = 0
+    /// The restored connects that ended before link up.
+    private(set) var restoredEnded = 0
+    /// The pending connect is a restored one (`restoredFailing`).
+    private var restoredConnect = false
     /// The Bluetooth stack ignores connect start delays: a connect issued with one starts at once.
     var startDelaysIgnored = false
     let gwRec = Recorder()
@@ -294,6 +302,7 @@ private final class World {
             self.reportedThisScan = false
             self.connectAsked = false
             self.reportedIDs = []
+            if self.restoredFailing > 0 { self.adoptRestored() } // the iPhone's transport takes one over at once
         }
         // As the iPhone's port with `portScanRules`: a transport that holds a peer or connects keeps its scan.
         coPort.onStop = { [unowned self] in if !(self.portScanRules && (self.reportedThisScan || self.connectPending)) { self.scanning = false } }
@@ -439,6 +448,39 @@ private final class World {
 
     /// The port holds a connect the driver did not ask for (on the iPhone: a restored pending connect taken over).
     func portConnectsByItself() { connectPending = true }
+
+    /// The port takes a restored pending connect over (`restoredFailing`): reported as found while the driver has not
+    /// asked for a connect, else as issued (`CentralLinkPort.phase`). It fails at once.
+    private func adoptRestored() {
+        restoredFailing -= 1
+        restoredConnect = true
+        connectPending = true
+        connectToken += 1
+        let token = connectToken
+        if connectAsked { companion.connectStarted(startDelayMs: 0) } else { companion.peerFound() }
+        net.pending.append { [unowned self] in self.restoredConnectFails(token) }
+    }
+
+    /// As `BLECentralTransport.restoredConnectEnded`: the next restored peripheral, or a new scan whose report the
+    /// driver's pending ask connects to at once; only `.fail` reports a failed connect.
+    private func restoredConnectFails(_ token: Int) {
+        guard token == connectToken, connectPending, restoredConnect else { return }
+        connectPending = false
+        restoredConnect = false
+        switch CentralLinkRules.restoredConnectEnded(restored: true, linkWasUp: false, anotherRestored: restoredFailing > 0) {
+        case .adoptNextRestored:
+            restoredEnded += 1
+            adoptRestored()
+        case .rescan:
+            restoredEnded += 1
+            scanning = true // a new scan: it reports the gateway again
+            reportedThisScan = false
+            reportedIDs = []
+        case .fail:
+            scanning = false
+            companion.connectFailed()
+        }
+    }
 
     /// The pending connect's link comes up (CoreBluetooth `didConnect`); service discovery has not finished.
     func linkUpNow() {
@@ -1621,6 +1663,30 @@ struct LinkDriverTests {
         #expect(w.gwRec.diagnostics.contains { $0.hasSuffix(": the central disconnected before subscribing") })
         #expect(w.gateway.state == .reconnecting)
         #expect(w.gwRec.diagnostics.last { $0.hasPrefix("reconnect attempt ") } != attempt, "the gateway backs off for its next attempt")
+    }
+
+    @Test func aRestoredPendingConnectThatEndsBeforeLinkUpIsNotAFailedConnection() {
+        // The rule (CentralLinkRules.restoredConnectEnded; iOS only).
+        #expect(CentralLinkRules.restoredConnectEnded(restored: true, linkWasUp: false, anotherRestored: true) == .adoptNextRestored)
+        #expect(CentralLinkRules.restoredConnectEnded(restored: true, linkWasUp: false, anotherRestored: false) == .rescan)
+        for another in [true, false] {
+            #expect(CentralLinkRules.restoredConnectEnded(restored: true, linkWasUp: true, anotherRestored: another) == .fail)
+            #expect(CentralLinkRules.restoredConnectEnded(restored: false, linkWasUp: false, anotherRestored: another) == .fail)
+            #expect(CentralLinkRules.restoredConnectEnded(restored: false, linkWasUp: true, anotherRestored: another) == .fail)
+        }
+        // EV-B04-BG-3 B9 #1: after the iPhone restart the restored pending connects failed and each counted as a failed
+        // connection, so later connects went out paced, with start delays iOS refused. Now the driver stays in
+        // CONNECTING: both restored connects end, a new scan reports the gateway, and its connect goes out at once.
+        let w = World()
+        w.restoredFailing = 2
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.restoredEnded == 2)
+        #expect(w.companion.state == .ready && w.gateway.state == .ready)
+        #expect(w.coRec.states == [.discovering, .connecting, .authenticating, .negotiating, .ready])
+        #expect(w.startDelays.isEmpty, "no paced connect")
+        #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("reconnect attempt") })
     }
 
     @Test func aRestoredPendingConnectIsKeptAndAConnectionIsDropped() {

@@ -317,7 +317,8 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   peripherals not yet taken over and the restored scan are forgotten: they went with the radio and no callback
   reports them (review round 5: a stale restored connection took a later link's disconnect away from its transport;
   review round 6: `unknown` was skipped, while the transports fail on it); a new scan finds the gateway. A restored BLE link is never a valid crypto session: every connection runs
-  a new Noise handshake.
+  a new Noise handshake. (Amended 2026-12-06, below: a kept pending connect that ends before link up is no failed
+  connection.)
 - **Gateway.** It reports link up together with each connection (`GatewayLinkSession.onSubscribed`); there link up
   stands for `PeerFound` while DISCOVERING and changes nothing else, so its states, timers, pacing and logs are
   unchanged. (Amended 2026-12-06, below: link up at the central's connection, used in RECONNECTING.)
@@ -397,3 +398,11 @@ which iOS refused (`invalidParameters`, code not logged).
   closed itself is forgotten (`CentralLinkUp`, JVM-tested). Decided: a connection given to the driver in RECONNECTING
   without an attempt is still closed, since the session reports link up before every connection (a subscription after
   its attempt ended is the only such case). LINK.md 5.1 "Gateway link up".
+- **Decision 3 amended again (a restored pending connect that ends before link up).** The transport took such a connect
+  over without the driver asking or pacing it, so its end (a failed connect, or a disconnect before `didConnect`) is
+  no failed connection: nothing is reported to the driver, which stays in CONNECTING and paces nothing; the transport
+  takes over the next restored peripheral, or starts a new scan whose report the driver's pending ask connects to at
+  once (`CentralLinkRules.restoredConnectEnded`, Linux-tested; `BLECentralTransport` carries it out). The failed
+  connect is still cancelled; a disconnect is not. Evidence: in B9 #1 the restored connects failed and each counted, so
+  the following connects were paced with start delays that iOS refused. Still a new handshake on every connection; the
+  restored link is never a session. LINK.md 5.1 "Restoration".
