@@ -1,0 +1,436 @@
+// Host tests of switch 3's pure logic (D22, ADR-0010 B1; MESSAGES.md §5.3 "Companion behaviour: the contacts list for
+// the Contacts app"): the mapper from the gateway's `Contact`, the planner that applies a complete re-read and never
+// empties the list, the extension's content and change paging, the shared file and the re-read driver. Synthetic data
+// only: made-up names, numbers in the fictional +1 555-0100xx range.
+
+import Foundation
+import SimCompanionPhone
+import SimCompanionProtocol
+import Testing
+
+private func number(_ n: Int) -> String { String(format: "+15550100%02d", n) }
+
+private func stable(_ n: UInt8) -> Data { Data(repeating: n, count: CatalogueLimits.contactStableIdBytes) }
+
+private func contact(_ id: UInt64, _ name: String, stableID: Data? = nil, phones: [(String, SCv1_PhoneType, String)]? = nil,
+                     organization: String = "", revision: UInt64 = 1) -> SCv1_Contact {
+    var c = SCv1_Contact()
+    c.id = id
+    c.displayName = name
+    c.organization = organization
+    c.revision = revision
+    c.stableID = stableID ?? stable(UInt8(truncatingIfNeeded: id))
+    for (n, t, l) in phones ?? [(number(Int(id % 100)), .mobile, "")] {
+        var p = SCv1_ContactPhone()
+        p.number = n
+        p.type = t
+        p.label = l
+        c.phones.append(p)
+    }
+    return c
+}
+
+private func book(_ n: Int) -> [SCv1_Contact] { (1...n).map { contact(UInt64($0), "Test Person \($0)") } }
+
+private func stored(_ read: [SCv1_Contact], scope: String = "aaaaaaaaaaaaaaaa", nowMs: UInt64 = 1_000) -> ProvidedContactList {
+    guard case .store(let l, _, _, _) = ProvidedContactsPlanner.apply(read: read, to: nil, nowMs: nowMs, newScope: { scope })
+    else { fatalError("no list") }
+    return l
+}
+
+private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs: UInt64 = 2_000) -> ProvidedContactList {
+    guard case .store(let l, _, _, _) = ProvidedContactsPlanner.apply(read: read, to: list, nowMs: nowMs) else {
+        fatalError("kept")
+    }
+    return l
+}
+
+@Suite struct ProvidedContactsMapperTests {
+    @Test func idsComeFromTheStableIdScopedToTheList() {
+        let a = ProvidedContactsMapper.item(contact(7, "Test Person A", stableID: stable(0xab)), scope: "s1")
+        #expect(a.id == "s1.s." + String(repeating: "ab", count: 16))
+        #expect(a.gatewayID == 7)
+        let b = ProvidedContactsMapper.item(contact(7, "Test Person A", stableID: stable(0xab)), scope: "s2")
+        #expect(a.id != b.id, "another pairing's list: other ids")
+        // No stable id (an older gateway, no lookup key) or a malformed one: the gateway id, still scoped.
+        #expect(ProvidedContactsMapper.item(contact(9, "Test Person B", stableID: Data()), scope: "s1").id == "s1.g.9")
+        #expect(ProvidedContactsMapper.item(contact(9, "Test Person B", stableID: Data([1, 2, 3])), scope: "s1").id == "s1.g.9")
+    }
+
+    @Test func phonesKeepTheirKindAndOnlyCustomKeepsALabel() {
+        let c = contact(3, "Test Person C", phones: [
+            (number(1), .mobile, ""), (number(2), .home, ""), (number(3), .work, ""), (number(4), .main, ""),
+            (number(5), .other, ""), (number(6), .custom, "Studio"), (number(7), .custom, ""), ("", .mobile, ""),
+        ])
+        let i = ProvidedContactsMapper.item(c, scope: "s")
+        #expect(i.phones.map(\.kind) == ["mobile", "home", "work", "main", "other", "custom", "other"])
+        #expect(i.phones.map(\.label) == ["", "", "", "", "", "Studio", ""])
+        #expect(i.phones.map(\.number) == (1...7).map(number))
+        #expect(Set(i.phones.map(\.kind)).isSubset(of: ProvidedContactPhone.kinds))
+    }
+
+    @Test func anOrganizationWithoutANameIsShownAsOne() {
+        let i = ProvidedContactsMapper.item(contact(4, "", organization: "Test Company"), scope: "s")
+        #expect(i.isOrganization)
+        #expect(!ProvidedContactsMapper.item(contact(5, "Test Person E", organization: "Test Company"), scope: "s").isOrganization)
+    }
+
+    @Test func scopesAreRandomHex() {
+        let a = ProvidedContactsMapper.newScope()
+        #expect(a.count == 16 && a.allSatisfy { $0.isHexDigit })
+        #expect(a != ProvidedContactsMapper.newScope())
+    }
+
+    @Test func oneItemPerIdAtMostTheBoundByGatewayId() {
+        var read = book(3)
+        read.append(contact(10, "Test Duplicate", stableID: stable(2))) // the same person twice: the lower gateway id wins
+        read.append(contact(11, "", stableID: stable(0x33), phones: [])) // nothing to show
+        let items = ProvidedContactsMapper.items(read, scope: "s")
+        #expect(items.map(\.gatewayID) == [1, 2, 3])
+        let many = (1...(ProvidedContactsPlanner.maxItems + 20)).map {
+            contact(UInt64($0), "Test Person \($0)", stableID: Data())
+        }
+        let capped = ProvidedContactsMapper.items(many.reversed(), scope: "s")
+        #expect(capped.count == ProvidedContactsPlanner.maxItems)
+        #expect(capped.last?.gatewayID == UInt64(ProvidedContactsPlanner.maxItems))
+    }
+}
+
+@Suite struct ProvidedContactsPlannerTests {
+    @Test func aFirstReadMakesAListWithANewScope() {
+        let plan = ProvidedContactsPlanner.apply(read: book(3), to: nil, nowMs: 5, newScope: { "0123456789abcdef" })
+        guard case .store(let l, let updated, let deleted, let changed) = plan else { Issue.record("kept"); return }
+        #expect((updated, deleted, changed) == (3, 0, true))
+        #expect(l.scope == "0123456789abcdef" && l.generation == 1 && l.logBase == 1 && l.changes.isEmpty)
+        #expect(l.items.map(\.id) == l.items.map(\.id).sorted())
+        #expect(l.items.allSatisfy { $0.id.hasPrefix("0123456789abcdef.") })
+        #expect(l.readAtMs == 5)
+    }
+
+    @Test func anEmptyOrRefusedReadNeverDeletes() {
+        let list = stored(book(3))
+        #expect(ProvidedContactsPlanner.apply(read: [], to: list, nowMs: 9) == .keep(.emptyRead))
+        #expect(ProvidedContactsPlanner.apply(read: [], to: nil, nowMs: 9) == .keep(.emptyRead))
+        let blank = contact(1, "", stableID: stable(1), phones: [])
+        #expect(ProvidedContactsPlanner.apply(read: [blank], to: list, nowMs: 9) == .keep(.emptyRead))
+    }
+
+    @Test func editsAdditionsAndDeletionsMakeOneGeneration() {
+        let list = stored(book(3))
+        var read = book(3)
+        read[0].displayName = "Test Person 1 Edited"
+        read.remove(at: 1) // contact 2 deleted on Android
+        read.append(contact(4, "Test Person 4"))
+        let plan = ProvidedContactsPlanner.apply(read: read, to: list, nowMs: 7)
+        guard case .store(let l, let updated, let deleted, let changed) = plan else { Issue.record("kept"); return }
+        #expect((updated, deleted, changed) == (2, 1, true))
+        #expect(l.generation == 2 && l.scope == list.scope && l.readAtMs == 7)
+        #expect(l.items.map(\.gatewayID).sorted() == [1, 3, 4])
+        let id = { (n: UInt64) in ProvidedContactsMapper.item(contact(n, ""), scope: list.scope).id }
+        #expect(l.changes == [ProvidedContactList.Change(generation: 2, updated: [id(1), id(4)].sorted(), deleted: [id(2)])])
+    }
+
+    @Test func anUnchangedReadOnlyRecordsItsTime() {
+        let list = stored(book(3))
+        let plan = ProvidedContactsPlanner.apply(read: book(3).reversed(), to: list, nowMs: 99)
+        guard case .store(let l, 0, 0, false) = plan else { Issue.record("\(plan)"); return }
+        var expected = list
+        expected.readAtMs = 99
+        #expect(l == expected)
+    }
+
+    @Test func aReaggregatedContactKeepsItsItem() {
+        let list = stored([contact(5, "Test Person R", stableID: stable(0x55))])
+        // Android gave the same person a new aggregate id; the stable id (from the lookup key) is the same.
+        let l = applied([contact(42, "Test Person R", stableID: stable(0x55))], to: list)
+        #expect(l.items.map(\.id) == list.items.map(\.id))
+        #expect(l.items.first?.gatewayID == 42)
+        #expect(l.changes.last?.deleted == [], "updated in place, never deleted and added")
+    }
+
+    @Test func theLogStaysBoundedAndMovesItsBase() {
+        var list = stored(book(2))
+        for i in 0..<(ProvidedContactList.maxChanges + 8) {
+            var read = book(2)
+            read[0].displayName = "Test Person 1 v\(i)"
+            list = applied(read, to: list)
+        }
+        #expect(list.changes.count == ProvidedContactList.maxChanges)
+        #expect(list.logBase == list.generation - UInt64(ProvidedContactList.maxChanges))
+    }
+}
+
+@Suite struct ProvidedContactsPagingTests {
+    private typealias P = ProvidedContactsPaging
+
+    @Test func contentComesInPagesOfOneGeneration() {
+        let list = stored(book(7))
+        guard case .page(let p1, let n1?, nil) = P.content(list, marker: nil, offset: 0, pageSize: 3) else {
+            Issue.record("first page"); return
+        }
+        #expect(p1 == Array(list.items[0..<3]) && n1.offset == 3)
+        guard case .page(let p2, let n2?, nil) = P.content(list, marker: n1.marker, offset: n1.offset, pageSize: 3) else {
+            Issue.record("second page"); return
+        }
+        #expect(p2 == Array(list.items[3..<6]))
+        guard case .page(let p3, nil, let end?) = P.content(list, marker: n2.marker, offset: n2.offset, pageSize: 3) else {
+            Issue.record("last page"); return
+        }
+        #expect(p3 == [list.items[6]])
+        #expect(P.Marker(end) == P.Marker(scope: list.scope, base: 1, target: 1))
+        // The app wrote a new generation during the enumeration: the system starts again.
+        var read = book(7)
+        read[6].displayName = "Test Person 7 Edited"
+        #expect(P.content(applied(read, to: list), marker: n2.marker, offset: n2.offset, pageSize: 3) == .expired)
+    }
+
+    @Test func noListProvidesNothing() {
+        guard case .page(let items, nil, let end?) = P.content(nil, marker: nil, offset: 0, pageSize: 10) else {
+            Issue.record("page"); return
+        }
+        #expect(items.isEmpty)
+        #expect(P.changes(nil, anchor: end, offset: 0, batchSize: 10) == .expired)
+    }
+
+    @Test func changesFollowTheLogAndEndAtTheCurrentGeneration() {
+        let list = stored(book(3))
+        let anchor = P.marker(list).data // what didFinishEnumeratingContent gave
+        guard case .batch(let none) = P.changes(list, anchor: anchor, offset: 0, batchSize: 10) else {
+            Issue.record("no change"); return
+        }
+        #expect(none.updated.isEmpty && none.deleted.isEmpty && !none.moreComing && P.Marker(none.anchor) == P.marker(list))
+        var read = book(3)
+        read[2].displayName = "Test Person 3 Edited"
+        read.remove(at: 0)
+        let next = applied(read, to: list)
+        guard case .batch(let b) = P.changes(next, anchor: anchor, offset: 0, batchSize: 10) else {
+            Issue.record("batch"); return
+        }
+        #expect(b.deleted == [list.items.first { $0.gatewayID == 1 }!.id])
+        #expect(b.updated.map(\.gatewayID) == [3])
+        #expect(!b.moreComing && b.offset == 0 && P.Marker(b.anchor) == P.marker(next))
+    }
+
+    @Test func aSeriesOfBatchesKeepsItsTargetWhileNewerGenerationsAreWritten() {
+        let list = stored(book(4))
+        let anchor = P.marker(list).data
+        var read = book(4)
+        for i in read.indices { read[i].displayName += " Edited" }
+        let gen2 = applied(read, to: list)
+        guard case .batch(let b1) = P.changes(gen2, anchor: anchor, offset: 0, batchSize: 3) else {
+            Issue.record("b1"); return
+        }
+        #expect(b1.updated.count == 3 && b1.moreComing && b1.offset == 3)
+        // Generation 3 deletes contact 4 before the system asks for the next batch.
+        let gen3 = applied(Array(read.prefix(3)), to: gen2)
+        guard case .batch(let b2) = P.changes(gen3, anchor: b1.anchor, offset: b1.offset, batchSize: 3) else {
+            Issue.record("b2"); return
+        }
+        #expect(b2.updated.isEmpty && b2.deleted.isEmpty, "contact 4 is gone: generation 3's own change deletes it")
+        #expect(!b2.moreComing && P.Marker(b2.anchor) == P.Marker(scope: list.scope, base: 2, target: 2))
+        guard case .batch(let b3) = P.changes(gen3, anchor: b2.anchor, offset: 0, batchSize: 3) else {
+            Issue.record("b3"); return
+        }
+        #expect(b3.deleted.count == 1 && b3.updated.isEmpty && P.Marker(b3.anchor) == P.marker(gen3))
+    }
+
+    @Test func anchorsOfAnotherListOrBeyondTheLogExpire() {
+        var list = stored(book(2))
+        let old = P.marker(list).data
+        #expect(P.changes(stored(book(2), scope: "bbbbbbbbbbbbbbbb"), anchor: old, offset: 0, batchSize: 5) == .expired)
+        #expect(P.changes(list, anchor: Data("garbage".utf8), offset: 0, batchSize: 5) == .expired)
+        #expect(P.changes(list, anchor: P.Marker(scope: list.scope, base: 9, target: 9).data, offset: 0, batchSize: 5) == .expired)
+        for i in 0..<(ProvidedContactList.maxChanges + 1) {
+            var read = book(2)
+            read[1].displayName = "Test Person 2 v\(i)"
+            list = applied(read, to: list)
+        }
+        #expect(P.changes(list, anchor: old, offset: 0, batchSize: 5) == .expired, "the log no longer reaches generation 1")
+    }
+}
+
+@Suite struct ProvidedContactsFileTests {
+    @Test func roundTripDamageAndDelete() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sc-provided-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = ProvidedContactsFile(directory: dir)
+        #expect(file.read() == .none)
+        let list = stored(book(3))
+        #expect(file.write(list))
+        #expect(file.read() == .list(list))
+        #expect(file.load() == list)
+        try Data("not json".utf8).write(to: try #require(file.url))
+        #expect(file.read() == .unreadable, "a damaged or locked file is never read as no contacts")
+        #expect(file.load() == nil)
+        file.delete()
+        #expect(file.read() == .none)
+        #expect(!FileManager.default.fileExists(atPath: try #require(file.url).path))
+        #expect(ProvidedContactsFile(directory: nil).read() == .none)
+        #expect(!ProvidedContactsFile(directory: nil).write(list))
+    }
+}
+
+@Suite struct ContactsRereadTests {
+    private final class Gateway {
+        var requests: [(id: Data, range: ClosedRange<UInt64>)] = []
+        var sendable = true
+        private var n: UInt8 = 0
+        func fetch(_ r: ClosedRange<UInt64>) -> Data? {
+            guard sendable else { return nil }
+            n += 1
+            let id = Data(repeating: n, count: 16)
+            requests.append((id, r))
+            return id
+        }
+    }
+
+    private func page(_ cs: [SCv1_Contact], more: Bool, to request: Data) -> SCv1_Envelope {
+        var e = SCv1_Envelope()
+        e.correlationID = request
+        var p = SCv1_ContactsPage()
+        p.contacts = cs
+        p.hasMore_p = more
+        p.nextCursor = Data([1])
+        e.contactsPage = p
+        return e
+    }
+
+    private func refused(_ request: Data) -> SCv1_Envelope {
+        var e = SCv1_Envelope()
+        e.correlationID = request
+        var r = SCv1_ErrorReport()
+        r.code = .permissionRevoked
+        e.error = r
+        return e
+    }
+
+    private func contactsChanged() -> SCv1_Envelope {
+        var e = SCv1_Envelope()
+        var d = SCv1_DatasetChanged()
+        d.dataset = .contacts
+        d.eventSeq = 1
+        e.datasetChanged = d
+        return e
+    }
+
+    @Test func readsEveryPageThenHandsOverTheWholeBook() {
+        let g = Gateway()
+        var r = ContactsReread()
+        let idle = r.startIfWanted(fetch: g.fetch)
+        #expect(!idle, "nothing wanted")
+        r.want()
+        let started = r.startIfWanted(fetch: g.fetch)
+        #expect(started && r.reading && !r.wanted)
+        #expect(g.requests.last?.range == 1...UInt64(Int64.max))
+        let all = book(5)
+        let step1 = r.observe(page(Array(all[0..<2]), more: true, to: g.requests[0].id), fetch: g.fetch)
+        #expect(step1 == nil)
+        #expect(g.requests.last?.range == 3...UInt64(Int64.max))
+        let step2 = r.observe(page(Array(all[0..<2]), more: true, to: g.requests[0].id), fetch: g.fetch)
+        #expect(step2 == nil,
+                "a late answer of an earlier request is not ours")
+        let step3 = r.observe(page(Array(all[2..<4]), more: true, to: g.requests[1].id), fetch: g.fetch)
+        #expect(step3 == nil)
+        let step4 = r.observe(page([all[4]], more: false, to: g.requests[2].id), fetch: g.fetch)
+        #expect(step4 == .complete(all))
+        #expect(!r.reading && g.requests.count == 3)
+    }
+
+    @Test func aRefusedReadKeepsTheListAndIsNotRetriedAtOnce() {
+        let g = Gateway()
+        var r = ContactsReread()
+        r.want()
+        r.startIfWanted(fetch: g.fetch)
+        _ = r.observe(page(book(2), more: true, to: g.requests[0].id), fetch: g.fetch)
+        let step5 = r.observe(refused(g.requests[1].id), fetch: g.fetch)
+        #expect(step5 == .failed(.refused))
+        #expect(!r.reading && !r.wanted)
+        // The store is never touched for a failed read: the planner gets only complete reads (and keeps on empty ones).
+        let list = stored(book(3))
+        #expect(ProvidedContactsPlanner.apply(read: [], to: list, nowMs: 1) == .keep(.emptyRead))
+    }
+
+    @Test func aSessionEndDropsTheReadAndWantsItAgain() {
+        let g = Gateway()
+        var r = ContactsReread()
+        let step6 = r.sessionEnded()
+        #expect(step6 == nil)
+        r.want()
+        r.startIfWanted(fetch: g.fetch)
+        _ = r.observe(page(book(2), more: true, to: g.requests[0].id), fetch: g.fetch)
+        let step7 = r.sessionEnded()
+        #expect(step7 == .failed(.interrupted))
+        #expect(r.wanted && !r.reading)
+        let step8 = r.observe(page(book(3), more: false, to: g.requests[1].id), fetch: g.fetch)
+        #expect(step8 == nil, "late answer ignored")
+        g.sendable = false
+        let step9 = r.startIfWanted(fetch: g.fetch)
+        #expect(!step9 && r.wanted, "no session: stays wanted")
+        g.sendable = true
+        let step10 = r.startIfWanted(fetch: g.fetch)
+        #expect(step10)
+        #expect(g.requests.last?.range == 1...UInt64(Int64.max), "a new read starts from the first id")
+    }
+
+    @Test func aChangeDuringTheReadAsksForAnotherOne() {
+        let g = Gateway()
+        var r = ContactsReread()
+        let step11 = r.observe(contactsChanged(), fetch: g.fetch)
+        #expect(step11 == nil)
+        #expect(r.wanted)
+        r.startIfWanted(fetch: g.fetch)
+        _ = r.observe(contactsChanged(), fetch: g.fetch)
+        let step12 = r.observe(page(book(1), more: false, to: g.requests[0].id), fetch: g.fetch)
+        #expect(step12 == .complete(book(1)))
+        #expect(r.wanted, "the edit may have come after the pages already read")
+    }
+
+    @Test func malformedOrUnsendablePagesEndTheRead() {
+        let g = Gateway()
+        var r = ContactsReread()
+        r.want()
+        r.startIfWanted(fetch: g.fetch)
+        let step13 = r.observe(page([], more: true, to: g.requests[0].id), fetch: g.fetch)
+        #expect(step13 == .failed(.malformed))
+        r.want()
+        r.startIfWanted(fetch: g.fetch)
+        _ = r.observe(page([contact(9, "Test Person 9")], more: true, to: g.requests[1].id), fetch: g.fetch)
+        let step14 = r.observe(page([contact(3, "Test Person 3")], more: true, to: g.requests[2].id), fetch: g.fetch)
+        #expect(step14
+                == .failed(.malformed), "a row below the requested start would loop")
+        r.want()
+        r.startIfWanted(fetch: g.fetch)
+        g.sendable = false
+        let step15 = r.observe(page(book(1), more: true, to: g.requests[3].id), fetch: g.fetch)
+        #expect(step15 == .failed(.interrupted))
+        #expect(r.wanted)
+        r.reset()
+        #expect(!r.wanted && !r.reading)
+    }
+
+    @Test func aBookOverTheBoundEndsAtTheBound() {
+        let g = Gateway()
+        var r = ContactsReread()
+        r.want()
+        r.startIfWanted(fetch: g.fetch)
+        var outcome: ContactsReread.Outcome?
+        var next: UInt64 = 1
+        while outcome == nil, g.requests.count < 200 {
+            let cs = (next..<(next + 50)).map { contact($0, "Test Person \($0)", stableID: Data()) }
+            next += 50
+            outcome = r.observe(page(cs, more: true, to: g.requests.last!.id), fetch: g.fetch)
+        }
+        guard case .complete(let read)? = outcome else { Issue.record("\(String(describing: outcome))"); return }
+        #expect(read.count == ProvidedContactsPlanner.maxItems)
+    }
+
+    @Test func aStaleOrMissingListIsReadAtSessionStart() {
+        let day: UInt64 = 86_400_000
+        let list = stored(book(1), nowMs: 10 * day)
+        #expect(ContactsReread.dueAtSessionStart(nil, nowMs: 0))
+        #expect(!ContactsReread.dueAtSessionStart(list, nowMs: 16 * day))
+        #expect(ContactsReread.dueAtSessionStart(list, nowMs: 17 * day))
+        #expect(ContactsReread.dueAtSessionStart(list, nowMs: 9 * day), "the clock went back")
+    }
+}
