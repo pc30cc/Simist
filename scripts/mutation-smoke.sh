@@ -959,6 +959,9 @@ MUTATIONS=(
   "KB32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|fun onCentralDisconnected() = lost()|fun onCentralDisconnected() { lost(); driver.resumeDiscoveryNow(\"central disconnected\") }|link_suite"
   "KB33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        driver.onConnected(u)|        driver.onConnected(u); driver.resumeDiscoveryNow(\"subscribed\")|link_suite"
   "KB34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|    fun onTransportError() {|    fun onTransportError() { driver.resumeDiscoveryNow(\"transport error\")|link_suite"
+  # The iPhone's not-answered hint (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005 amendment
+  # 2026-12-06, decision 3; the wording waits for the owner): the footnote shows in any pairing state, not only while PAIRED.
+  "SP62|apps/ios/Sources/SimCompanionProtocol/UnansweredHint.swift|due && pairingState == .paired && storedPairingSession|due && storedPairingSession|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
