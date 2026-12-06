@@ -909,6 +909,9 @@ MUTATIONS=(
   # ... or the hint is due without its two-minute span ...
   "KP45|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|clock.nowMs() - firstUnansweredAtMs >= LinkPolicy.UNANSWERED_HINT_MIN_SPAN_MS|true|kotlin_suite"
   "SP56|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|clock.nowMs() - firstUnansweredAtMs >= Int64(LinkPolicy.unansweredHintMinSpanMs)|true|swift_suite"
+  # ... or the "hint is due" line is not logged again for a later run after an authenticated READY reset the count ...
+  "KP58|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        hintDueLogged = false||kotlin_suite"
+  "SP73|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        hintDueLogged = false||swift_suite"
   # ... or the authenticate timeout (a drop that never reached the companion) is not counted ...
   "KP46|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (armedIn == LinkState.AUTHENTICATING) noteUnanswered(\"authenticate timeout\")||kotlin_suite"
   "SP57|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if armedIn == .authenticating { self.noteUnanswered(\"authenticate timeout\") }||swift_suite"

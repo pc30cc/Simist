@@ -3380,7 +3380,8 @@ class LinkDriverTest {
     /**
      * Nothing but an authenticated READY resets the count (or a new driver): not a reset of the rejection back-off,
      * not a refreshed connect, a discovery timeout, exhausted reconnect attempts, a rejection, a stop or a development
-     * READY (never authenticated).
+     * READY (never authenticated). After that reset a new run of unanswered handshakes counts from one, and its "hint is
+     * due" line is logged again: once per run since the last reset.
      */
     @Test
     fun onlyAnAuthenticatedReadyClearsTheHint() {
@@ -3457,6 +3458,21 @@ class LinkDriverTest {
         assertEquals(0, w.companion.unansweredHandshakesSinceReady)
         assertFalse(w.companion.notRecognisedHintDue)
         assertEquals(listOf("unanswered handshakes reset (authenticated READY) after $n"), w.coRec.diagnostics.filter { it.startsWith("unanswered handshakes reset") })
+        assertEquals(1, w.coRec.diagnostics.count { hintDueLine.matches(it) }, "the first run's due line")
+
+        // The gateway on other keys again: a second run counts from one and logs its own due line.
+        gwAuth.inner = NoiseLinkAuthenticator(ToyNoiseKeyring(9))
+        val second = w.coRec.diagnostics.size
+        w.radioLoss()
+        repeat(600) { w.advance(1_000) }
+        val m = w.companion.unansweredHandshakesSinceReady
+        assertTrue(m >= LinkPolicy.UNANSWERED_HINT_AFTER_IN_A_ROW && w.companion.notRecognisedHintDue, "$m")
+        assertTrue(
+            w.coRec.diagnostics.drop(second).any { it.startsWith("handshake unanswered: ") && it.endsWith(": 1 since the last authenticated READY (transient; nothing changed)") },
+            "${unansweredLines(w.coRec).drop(n).take(2)}",
+        )
+        assertEquals(2, w.coRec.diagnostics.count { hintDueLine.matches(it) }, "once per run: ${w.coRec.diagnostics.filter { hintDueLine.matches(it) }}")
+        assertEquals(1, w.coRec.diagnostics.drop(second).count { hintDueLine.matches(it) })
     }
 
     /**

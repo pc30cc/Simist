@@ -441,8 +441,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     "another key or pairing" part of EV-B04-BG-2 F7 is now seen, not bounded. The driver exposes
     `unansweredHandshakesSinceReady` and `notRecognisedHintDue` (read on the driver's context; always 0 and false on
     the gateway); the iPhone's text under "Paired" that reads them is a later step of the amendment, not built. Tests
-    (Kotlin and Swift, same names; mutations KP41–KP50, SP52–SP61): the three above,
-    `theHintNeedsSixUnansweredHandshakesOverTwoMinutes`, `onlyAnAuthenticatedReadyClearsTheHint`,
+    (Kotlin and Swift, same names; mutations KP41–KP50, SP52–SP61, and KP58/SP73 for the due line logged again after a
+    reset): the three above,
+    `theHintNeedsSixUnansweredHandshakesOverTwoMinutes`, `onlyAnAuthenticatedReadyClearsTheHint` (also a second run
+    after the reset, with its own due line),
     `aRecordFromThePeerMeansAnswered`, `anLf1ErrorFromThePeerIsNotUnanswered`, `aLocalCloseIsNotUnanswered`,
     `aLossBeforeTheFirstHandshakeRecordIsNotCounted`, `anUnansweredPairingIsCountedButChangesNothing`,
     `theGatewayNeverCountsUnanswered`. Nothing of this has run on the phones (device checks D1, D2 and D5 of the

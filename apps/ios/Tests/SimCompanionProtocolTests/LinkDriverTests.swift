@@ -3431,7 +3431,8 @@ struct UnansweredHandshakeTests {
 
     /// Nothing but an authenticated READY resets the count (or a new driver): not a reset of the rejection back-off,
     /// not a refreshed connect, a discovery timeout, exhausted reconnect attempts, a rejection, a stop or a development
-    /// READY (never authenticated).
+    /// READY (never authenticated). After that reset a new run of unanswered handshakes counts from one, and its "hint is
+    /// due" line is logged again: once per run since the last reset.
     @Test func onlyAnAuthenticatedReadyClearsTheHint() {
         let co = pinnedKeyring()
         let gwAuth = Swappable(NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 9)))
@@ -3505,6 +3506,20 @@ struct UnansweredHandshakeTests {
         #expect(w.companion.unansweredHandshakesSinceReady == 0)
         #expect(!w.companion.notRecognisedHintDue)
         #expect(w.coRec.diagnostics.filter { $0.hasPrefix("unanswered handshakes reset") } == ["unanswered handshakes reset (authenticated READY) after \(n)"])
+        #expect(w.coRec.diagnostics.filter(isHintDueLine).count == 1, "the first run's due line")
+
+        // The gateway on other keys again: a second run counts from one and logs its own due line.
+        gwAuth.inner = NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 9))
+        let second = w.coRec.diagnostics.count
+        w.radioLoss()
+        for _ in 0..<600 { w.advance(1_000) }
+        let m = w.companion.unansweredHandshakesSinceReady
+        #expect(m >= LinkPolicy.unansweredHintAfterInARow && w.companion.notRecognisedHintDue, "\(m)")
+        #expect(w.coRec.diagnostics.dropFirst(second).contains {
+            $0.hasPrefix("handshake unanswered: ") && $0.hasSuffix(": 1 since the last authenticated READY (transient; nothing changed)")
+        }, "\(unansweredLines(w.coRec).dropFirst(n).prefix(2))")
+        #expect(w.coRec.diagnostics.filter(isHintDueLine).count == 2, "once per run: \(w.coRec.diagnostics.filter(isHintDueLine))")
+        #expect(w.coRec.diagnostics.dropFirst(second).filter(isHintDueLine).count == 1)
     }
 
     /// Any whole record from the peer means answered: a peer that answers message 1 and is then rejected (the LT1 echo

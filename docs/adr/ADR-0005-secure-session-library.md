@@ -311,7 +311,8 @@ not the same timing.
    `incompatibleMajorIsClosedWithProtocolError` and `readyBeforeHelloIsAProtocolFailure` check it, on the development
    path without a sealed session.
 3. Unanswered-handshake counting in both drivers, no UI (constants first, then LINK.md, Kotlin and Swift). Done,
-   host-tested only (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; mutations KP41–KP50, SP52–SP61).
+   host-tested only (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; mutations KP41–KP50, SP52–SP61,
+   and KP58/SP73 from the review fixes: the due line logged again for a run after the reset).
 4. The iPhone's hint (a pure gate in `SimCompanionProtocol`, the app's footnote and strings).
 5. The gateway's bounded drain before it drops a central. Done, host-tested only (`GattServerTransport`,
    `DRAIN_BEFORE_DISCONNECT_MS` = 250, not a wire value; LINK.md section 6 "The bounded drain before the drop"). The
