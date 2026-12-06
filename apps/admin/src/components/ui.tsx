@@ -70,7 +70,8 @@ export function useAction() {
       try {
         const r = await fn()
         if (success) toast(success)
-        return r
+        // A 204 answer has no body: report success as true so callers can test the result.
+        return (r === undefined ? true : r) as R
       } catch (e) {
         if (!(e instanceof ApiError && e.code === 'reauth_required')) toast(errorText(e, t), true)
         return undefined

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -77,6 +78,33 @@ func (s *Server) handleDashboard(c *Ctx) error {
 	st, err := s.settings(ctx, c.Q)
 	if err != nil {
 		return err
+	}
+	series := func(key, sql string, args ...any) error {
+		pts, err := collect(ctx, c.Q, sql, args, func(r pgx.Rows) (map[string]any, error) {
+			var day time.Time
+			var v int64
+			err := r.Scan(&day, &v)
+			return map[string]any{"day": day.Format("2006-01-02"), "value": v}, err
+		})
+		if err == nil {
+			out[key] = pts
+		}
+		return err
+	}
+	const days = `SELECT d::date, %s FROM generate_series(current_date - 29, current_date, interval '1 day') d `
+	if authz.Allowed(role, authz.AccountsRead) {
+		if err := series("accounts_daily", fmt.Sprintf(days, `(SELECT count(*) FROM customer_accounts a
+			WHERE a.created_at >= d AND a.created_at < d + interval '1 day')`)+"ORDER BY 1"); err != nil {
+			return err
+		}
+	}
+	if authz.Allowed(role, authz.PurchasesRecord) {
+		if err := series("sales_daily", fmt.Sprintf(days, `(SELECT coalesce(sum(p.amount_minor), 0) FROM purchases p
+			WHERE p.environment = 'production' AND p.currency = $1 AND p.occurred_at >= d
+			AND p.occurred_at < d + interval '1 day')`)+"ORDER BY 1", st.DefaultCurrency); err != nil {
+			return err
+		}
+		out["sales_currency"] = st.DefaultCurrency
 	}
 	out["commission_terms_set"] = st.CommissionRateBps != nil && st.CommissionBase != ""
 	out["payment_provider_connected"] = false

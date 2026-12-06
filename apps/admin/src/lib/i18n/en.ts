@@ -52,6 +52,8 @@ const en: Dict = {
     goLogin: 'Go to sign in',
   },
   dashboard: {
+    chartAccounts: 'New accounts, 30 days',
+    chartSales: 'Recorded real sales, 30 days',
     title: 'Dashboard', accounts: 'Customer accounts', accountsNew: 'New accounts in 7 days',
     entitled: 'Accounts with an active licence', pairs: 'Assigned device pairs', openCases: 'Open support cases',
     resellers: 'Active resellers', openPayouts: 'Open payout requests', eligible: 'Commissions awaiting approval',
@@ -155,6 +157,10 @@ const en: Dict = {
     rate: 'Global commission rate (basis points; empty = not set)', base: 'Commission base (owner’s decision text)',
     basePlaceholder: 'e.g. settled revenue excluding tax and refunds; store fee: …', currency: 'Default currency',
     source: 'Source', source_default: 'Configuration default', source_settings: 'Set in the panel',
+    requireMfa: 'Require two-step sign-in for administrative roles and reseller owners',
+    requireMfaHint: 'Off for now by the owner\'s choice (D24 item 8). Leaving it off is a risk for a panel on the internet; revisit before real customers or resellers use it.',
+    security: 'Sign-in security',
+    deletionGrace: 'Customer account deletion grace period (days)',
     saved: 'Settings saved.', readOnly: 'Only a super admin can change settings.',
   },
   staff: {
@@ -167,6 +173,10 @@ const en: Dict = {
     title: 'My account', changePassword: 'Change password', newPassword: 'New password',
     changed: 'Password changed; other sessions were signed out.', revokeOthers: 'Sign out all other sessions',
     revoked: '{n} sessions signed out.', mfaOn: 'Two-step verification is on.', mfaOff: 'Two-step verification is off.',
+    mfaSetupIntro: 'Two-step verification is optional but recommended. Scan this QR code with an authenticator app and enter the six-digit code.',
+    mfaDisable: 'Turn off two-step verification',
+    mfaDisabled: 'Two-step verification turned off.',
+    mfaEnabled: 'Two-step verification turned on.',
     setupMfa: 'Set up two-step verification',
   },
   portal: {

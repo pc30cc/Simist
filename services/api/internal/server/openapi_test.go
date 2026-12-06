@@ -36,7 +36,7 @@ func TestEveryFullRouteHasPermission(t *testing.T) {
 		}
 		seen[k] = true
 		if r.Access == Full && r.Perm == "" && r.Path != "/v1/auth/reauth" && r.Path != "/v1/auth/password" &&
-			r.Path != "/v1/auth/sessions/revoke-others" && r.Path != "/v1/auth/locale" {
+			r.Path != "/v1/auth/sessions/revoke-others" && r.Path != "/v1/auth/locale" && r.Path != "/v1/auth/mfa/disable" {
 			t.Fatalf("%s has no permission", k)
 		}
 		if r.Idempotent && r.Method == "GET" {

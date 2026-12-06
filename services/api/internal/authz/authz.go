@@ -29,8 +29,10 @@ func (r Role) Valid() bool {
 // IsReseller: reseller roles are scoped to their own reseller; the scope comes from the session, never the request.
 func (r Role) IsReseller() bool { return r == ResellerOwner || r == ResellerStaff }
 
-// MFARequired: every administrative role and the reseller owner (who requests payouts) must use TOTP.
-func (r Role) MFARequired() bool { return r != ResellerStaff }
+// MFAEnforceable: the roles that must use TOTP when the super_admin setting require_mfa is on (every
+// administrative role and the reseller owner, who requests payouts). The setting is off by default (owner
+// decision D24 item 8); anyone may still enrol TOTP voluntarily.
+func (r Role) MFAEnforceable() bool { return r != ResellerStaff }
 
 type Permission string
 

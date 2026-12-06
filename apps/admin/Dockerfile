@@ -1,17 +1,17 @@
 # Web image: Next.js standalone server, non-root. The brand and domain are read from the API at run time.
-FROM node:22.23.5-alpine AS deps
+FROM node:26.14.0-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
-FROM node:22.23.5-alpine AS build
+FROM node:26.14.0-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npx next build
 
-FROM node:22.23.5-alpine
+FROM node:26.14.0-alpine
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/.next/standalone ./

@@ -645,3 +645,40 @@ dialog::backdrop {
 .row > label.field {
   flex: 0 1 160px;
 }
+
+/* Charts */
+.chart {
+  margin: 0;
+}
+.chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--muted);
+  margin-block-end: 6px;
+}
+.chart-head strong {
+  color: var(--text);
+  font-size: 1.15rem;
+}
+.chart-svg {
+  width: 100%;
+  height: 180px;
+  display: block;
+}
+.chart-bar {
+  fill: var(--accent);
+  opacity: 0.85;
+}
+.chart-bar:hover {
+  opacity: 1;
+}
+.chart-axis {
+  stroke: var(--border);
+}
+.chart-tick {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font);
+}

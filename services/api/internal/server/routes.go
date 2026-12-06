@@ -26,6 +26,7 @@ func (s *Server) buildRoutes() []Route {
 		{Method: P, Path: "/v1/auth/mfa/verify", Access: Partial, Summary: "second step: TOTP or recovery code", Handle: s.handleMFAVerify},
 		{Method: P, Path: "/v1/auth/mfa/setup", Access: Partial, Summary: "start TOTP enrolment", Handle: s.handleMFASetup},
 		{Method: P, Path: "/v1/auth/mfa/activate", Access: Partial, Summary: "confirm TOTP enrolment; returns recovery codes once", Handle: s.handleMFAActivate},
+		{Method: P, Path: "/v1/auth/mfa/disable", Access: Full, Reauth: true, Summary: "turn off own TOTP when the policy allows", Handle: s.handleMFADisable},
 		{Method: P, Path: "/v1/auth/logout", Access: Partial, Summary: "sign out", Handle: s.handleLogout},
 		{Method: P, Path: "/v1/auth/reauth", Access: Full, Summary: "confirm password and code for sensitive actions", Handle: s.handleReauth},
 		{Method: P, Path: "/v1/auth/password", Access: Full, Reauth: true, Summary: "change own password", Handle: s.handleChangePassword},

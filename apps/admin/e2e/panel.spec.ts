@@ -94,7 +94,7 @@ test('phone width: menu opens the navigation', async ({ browser }) => {
   await ctx.close()
 })
 
-test('invite: new release manager sets a password and enrols TOTP', async ({ page, browser }) => {
+test('invite: new release manager sets a password, signs in, enrols TOTP voluntarily', async ({ page, browser }) => {
   await signIn(page, L['superadmin@example.test']!)
   await page.getByRole('link', { name: 'کاربران پنل' }).click()
   await page.getByRole('button', { name: 'دعوت کاربر' }).click()
@@ -119,15 +119,16 @@ test('invite: new release manager sets a password and enrols TOTP', async ({ pag
   await p2.locator('input[name="email"]').fill('e2e.release@example.test')
   await p2.locator('input[name="password"]').fill('a long synthetic passphrase')
   await p2.locator('form button[type="submit"]').click()
-  await expect(p2.getByRole('heading', { name: 'راه‌اندازی تأیید دومرحله‌ای' })).toBeVisible()
+  // Two-step sign-in is optional by default (D24 item 8): straight to the dashboard, then voluntary enrolment.
+  await expect(p2.getByRole('heading', { name: 'پیشخوان' })).toBeVisible()
+  await p2.getByRole('link', { name: 'حساب من' }).click()
+  await p2.getByRole('button', { name: 'راه‌اندازی تأیید دومرحله‌ای' }).click()
   await expect(p2.locator('img.qr')).toBeVisible()
   const secret = (await p2.locator('bdi.mono').textContent())!.trim()
   await p2.locator('input[name="code"]').fill(await freshCode(secret))
   await p2.getByRole('button', { name: 'فعال‌سازی' }).click()
-  await expect(p2.getByRole('heading', { name: 'کدهای بازیابی' })).toBeVisible()
   await expect(p2.locator('.codes code')).toHaveCount(10)
-  await p2.getByRole('button', { name: 'کدها را ذخیره کردم' }).click()
-  await expect(p2.getByRole('heading', { name: 'پیشخوان' })).toBeVisible()
+  await expect(p2.getByText('تأیید دومرحله‌ای فعال است.')).toBeVisible()
   await expect(p2.getByRole('link', { name: 'نسخه‌ها' })).toBeVisible()
   await expect(p2.getByRole('link', { name: 'کاربران پنل' })).toHaveCount(0)
   await ctx.close()

@@ -240,11 +240,15 @@ func (s *Server) handleLogin(c *Ctx) error {
 		WHERE id = $1`, id, now); err != nil {
 		return err
 	}
+	st, err := s.settings(ctx, c.Tx)
+	if err != nil {
+		return err
+	}
 	state := "ACTIVE"
 	switch {
 	case totp:
-		state = "MFA_PENDING"
-	case role.MFARequired():
+		state = "MFA_PENDING" // enrolled users always give their code, whatever the policy
+	case st.RequireMFA && role.MFAEnforceable():
 		state = "MFA_ENROLL"
 	}
 	raw, err := s.newSession(c, id, state, state == "ACTIVE")
@@ -467,6 +471,29 @@ func (s *Server) handleMFAActivate(c *Ctx) error {
 		return err
 	}
 	return c.JSON(200, map[string]any{"session": v, "recovery_codes": codes})
+}
+
+// handleMFADisable lets a user turn off their own TOTP while the policy does not require it (re-auth needed).
+func (s *Server) handleMFADisable(c *Ctx) error {
+	st, err := s.settings(c.Context(), c.Tx)
+	if err != nil {
+		return err
+	}
+	if st.RequireMFA && c.User.Role.MFAEnforceable() {
+		return conflict("two-step verification is required for your role")
+	}
+	if !c.User.TOTPEnabled {
+		return conflict("two-step verification is not active")
+	}
+	ctx := c.Context()
+	if _, err := c.Tx.Exec(ctx, `UPDATE staff_users SET totp_enabled = false, totp_secret_enc = NULL, totp_last_step = 0,
+		updated_at = now() WHERE id = $1`, c.User.ID); err != nil {
+		return err
+	}
+	if _, err := c.Tx.Exec(ctx, `DELETE FROM staff_recovery_codes WHERE user_id = $1`, c.User.ID); err != nil {
+		return err
+	}
+	return c.Audit("auth.mfa_disabled", "staff_user", c.User.ID, "two-step verification turned off by its owner", nil, nil)
 }
 
 func (s *Server) newRecoveryCodes(c *Ctx) ([]string, error) {

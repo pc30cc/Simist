@@ -4,14 +4,14 @@ name: admin-panel
 
 services:
   db:
-    image: postgres:16.16-alpine
+    image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: panel
       POSTGRES_DB: panel
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U panel -d panel"]
       interval: 10s

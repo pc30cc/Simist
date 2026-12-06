@@ -22,9 +22,9 @@ defaults:
     shell: bash
 
 env:
-  GOTOOLCHAIN: go1.26.11 # fetched and checksum-verified by the go command (sum.golang.org)
-  NODE_URL: https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz
-  NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
+  GOTOOLCHAIN: go1.27.4 # fetched and checksum-verified by the go command (sum.golang.org)
+  NODE_URL: https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.xz
+  NODE_SHA256: 9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1
   NEXT_TELEMETRY_DISABLED: '1'
 
 jobs:
@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16.16-alpine
+        image: postgres:18.7-alpine
         env:
           POSTGRES_PASSWORD: ci-only-not-a-secret
         ports: ['5432:5432']
@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Node 22.23.5 (checksum pinned)
+      - name: Node 26.14.0 LTS (checksum pinned)
         run: |
           curl -sSfL -o "$RUNNER_TEMP/node.tar.xz" "$NODE_URL"
           echo "$NODE_SHA256  $RUNNER_TEMP/node.tar.xz" | sha256sum -c -
@@ -95,7 +95,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16.16-alpine
+        image: postgres:18.7-alpine
         env:
           POSTGRES_PASSWORD: ci-only-not-a-secret
         ports: ['5432:5432']
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Node 22.23.5 (checksum pinned)
+      - name: Node 26.14.0 LTS (checksum pinned)
         run: |
           curl -sSfL -o "$RUNNER_TEMP/node.tar.xz" "$NODE_URL"
           echo "$NODE_SHA256  $RUNNER_TEMP/node.tar.xz" | sha256sum -c -

@@ -17,6 +17,8 @@ interface Settings {
   commission_rate_bps: number | null
   commission_base: string
   default_currency: string
+  require_mfa: boolean
+  deletion_grace_days: number
   sources: Record<string, string>
 }
 
@@ -42,7 +44,9 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
         commission_rate_bps: data.commission_rate_bps === null ? '' : String(data.commission_rate_bps),
         commission_base: data.commission_base,
     default_currency: data.default_currency,
+    deletion_grace_days: String(data.deletion_grace_days),
   }))
+  const [requireMfa, setRequireMfa] = useState(data.require_mfa)
   const write = can('settings.write')
   const set = (k: string) => (v: string) => setF({ ...f, [k]: v })
   const field = (k: string, label: string, opts: { dir?: 'ltr'; numeric?: boolean; hint?: string; multiline?: boolean; placeholder?: string } = {}) => (
@@ -64,6 +68,8 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
     if (rate !== data.commission_rate_bps) body.commission_rate_bps = rate
     if (f.commission_base !== data.commission_base) body.commission_base = f.commission_base
     if (f.default_currency !== data.default_currency) body.default_currency = f.default_currency
+    if (requireMfa !== data.require_mfa) body.require_mfa = requireMfa
+    if (n('deletion_grace_days') !== data.deletion_grace_days) body.deletion_grace_days = n('deletion_grace_days')
     const r = await run(() => api<Settings>('PATCH', '/v1/admin/settings', body), t('settings.saved'))
     if (r) {
       setReason('')
@@ -96,6 +102,14 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
             {field('default_currency', t('settings.currency'), { dir: 'ltr' })}
           </div>
           {field('commission_base', t('settings.base'), { multiline: true, placeholder: t('settings.basePlaceholder') })}
+        </fieldset>
+        <fieldset className="card form" disabled={!write}>
+          <legend><h2>{t('settings.security')}</h2></legend>
+          <Notice kind="warn">{t('settings.requireMfaHint')}</Notice>
+          <label className="check">
+            <input type="checkbox" name="require_mfa" checked={requireMfa} onChange={(e) => setRequireMfa(e.target.checked)} /> {t('settings.requireMfa')}
+          </label>
+          <div className="form-row">{field('deletion_grace_days', t('settings.deletionGrace'), { dir: 'ltr', numeric: true })}</div>
         </fieldset>
         {write && (
           <div className="card form">

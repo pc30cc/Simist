@@ -29,6 +29,8 @@ type Settings struct {
 	CommissionRateBps     *int              `json:"commission_rate_bps"`
 	CommissionBase        string            `json:"commission_base"`
 	DefaultCurrency       string            `json:"default_currency"`
+	RequireMFA            bool              `json:"require_mfa"`
+	DeletionGraceDays     int               `json:"deletion_grace_days"`
 	Sources               map[string]string `json:"sources"` // key -> "default" | "settings"
 }
 
@@ -40,11 +42,14 @@ func (s *Server) defaults() Settings {
 		CommissionRateBps:     nil,
 		CommissionBase:        "",
 		DefaultCurrency:       "IRR",
+		RequireMFA:            false,
+		DeletionGraceDays:     14,
 	}
 }
 
 var settingKeys = []string{"app_name", "public_domain", "support_email", "attribution_window_days",
-	"commission_hold_days", "commission_rate_bps", "commission_base", "default_currency"}
+	"commission_hold_days", "commission_rate_bps", "commission_base", "default_currency", "require_mfa",
+	"deletion_grace_days"}
 
 func (s *Server) settings(ctx context.Context, q querier) (Settings, error) {
 	st := s.defaults()
@@ -81,6 +86,10 @@ func (s *Server) settings(ctx context.Context, q querier) (Settings, error) {
 			target = &st.CommissionBase
 		case "default_currency":
 			target = &st.DefaultCurrency
+		case "require_mfa":
+			target = &st.RequireMFA
+		case "deletion_grace_days":
+			target = &st.DeletionGraceDays
 		default:
 			continue
 		}
@@ -126,6 +135,8 @@ type settingsPatch struct {
 	CommissionRateBps     json.RawMessage `json:"commission_rate_bps"`
 	CommissionBase        *string         `json:"commission_base"`
 	DefaultCurrency       *string         `json:"default_currency"`
+	RequireMFA            *bool           `json:"require_mfa"`
+	DeletionGraceDays     *int            `json:"deletion_grace_days"`
 	Reason                string          `json:"reason"`
 }
 
@@ -198,6 +209,15 @@ func (s *Server) handlePatchSettings(c *Ctx) error {
 			return badRequest("default_currency", "an ISO 4217 code such as IRR or USD")
 		}
 		changes["default_currency"] = v
+	}
+	if in.RequireMFA != nil {
+		changes["require_mfa"] = *in.RequireMFA
+	}
+	if in.DeletionGraceDays != nil {
+		if *in.DeletionGraceDays < 0 || *in.DeletionGraceDays > 90 {
+			return badRequest("deletion_grace_days", "0 to 90 days")
+		}
+		changes["deletion_grace_days"] = *in.DeletionGraceDays
 	}
 	if len(changes) == 0 {
 		return badRequest("", "nothing to change")

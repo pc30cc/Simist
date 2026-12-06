@@ -912,6 +912,22 @@ paths:
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
+  /v1/auth/mfa/disable:
+    post:
+      summary: "turn off own TOTP when the policy allows"
+      operationId: post_v1_auth_mfa_disable
+      security: [{session: []}]
+      x-access: full session
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
   /v1/auth/mfa/setup:
     post:
       summary: "start TOTP enrolment"

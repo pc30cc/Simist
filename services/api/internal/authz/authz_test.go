@@ -47,7 +47,7 @@ func TestReadonlyCannotMutate(t *testing.T) {
 
 func TestMFA(t *testing.T) {
 	for _, r := range AllRoles {
-		if r.MFARequired() != (r != ResellerStaff) {
+		if r.MFAEnforceable() != (r != ResellerStaff) {
 			t.Fatalf("%s", r)
 		}
 	}

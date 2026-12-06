@@ -370,10 +370,92 @@ func TestMFAStepAndReplay(t *testing.T) {
 	}
 }
 
+// invite creates a user through the super_admin screen and accepts the link; returns a client with the password.
+func (e *env) invite(t *testing.T, sa *client, email, role string) *client {
+	t.Helper()
+	r := sa.req("POST", "/v1/admin/staff", map[string]any{"email": email, "display_name": "Test", "role": role,
+		"reason": "test invite"}, nil)
+	if r.Code != 201 {
+		t.Fatalf("create staff: %d %s", r.Code, r.Body)
+	}
+	var cr struct {
+		InviteURL string `json:"invite_url"`
+	}
+	r.decode(t, &cr)
+	tok := strings.SplitN(cr.InviteURL, "#t=", 2)[1]
+	anon := &client{t: t, e: e}
+	if r := anon.req("POST", "/v1/auth/invite/accept", map[string]string{"token": tok, "password": "a long synthetic passphrase"}, nil); r.Code != 204 {
+		t.Fatalf("accept: %d %s", r.Code, r.Body)
+	}
+	return &client{t: t, e: e, login: seed.Login{Email: email, Password: "a long synthetic passphrase"}}
+}
+
+func (c *client) loginState() string {
+	c.t.Helper()
+	c.e.clk.add(13 * time.Second)
+	r := c.req("POST", "/v1/auth/login", map[string]string{"email": c.login.Email, "password": c.login.Password}, nil)
+	var sv map[string]any
+	r.decode(c.t, &sv)
+	if tok, ok := sv["csrf_token"].(string); ok {
+		c.csrf = tok
+	}
+	st, _ := sv["state"].(string)
+	return st
+}
+
+// D24 item 8: two-step login is not required by default; it stays available and can be required by a setting.
+func TestMFAOptionalByDefault(t *testing.T) {
+	e := setup(t)
+	sa := e.signIn(t, "superadmin@example.test")
+	sa.reauth()
+	var st map[string]any
+	sa.req("GET", "/v1/admin/settings", nil, nil).decode(t, &st)
+	if st["require_mfa"] != false {
+		t.Fatalf("require_mfa default %v", st["require_mfa"])
+	}
+	c := e.invite(t, sa, "nomfa@example.test", "finance")
+	if s := c.loginState(); s != "ACTIVE" {
+		t.Fatalf("state without policy: %s", s)
+	}
+	if r := c.req("GET", "/v1/admin/dashboard", nil, nil); r.Code != 200 {
+		t.Fatalf("dashboard: %d", r.Code)
+	}
+	// Re-authentication with the password alone.
+	if r := c.req("POST", "/v1/auth/reauth", map[string]string{"password": c.login.Password}, nil); r.Code != 200 {
+		t.Fatalf("reauth: %d %s", r.Code, r.Body)
+	}
+	// Voluntary enrolment from a full session, then the code is asked at every sign-in.
+	var setup struct {
+		Secret string `json:"secret"`
+	}
+	c.req("POST", "/v1/auth/mfa/setup", nil, nil).decode(t, &setup)
+	c.login.TOTPSecret = setup.Secret
+	r := c.req("POST", "/v1/auth/mfa/activate", map[string]string{"code": c.code()}, nil)
+	if r.Code != 200 {
+		t.Fatalf("activate: %d %s", r.Code, r.Body)
+	}
+	if s := c.loginState(); s != "MFA_PENDING" {
+		t.Fatalf("state after voluntary enrolment: %s", s)
+	}
+	var sv map[string]any
+	c.req("POST", "/v1/auth/mfa/verify", map[string]string{"code": c.code()}, nil).decode(t, &sv)
+	c.csrf = sv["csrf_token"].(string)
+	if r := c.req("POST", "/v1/auth/mfa/disable", nil, nil); r.Code != 204 {
+		t.Fatalf("disable: %d %s", r.Code, r.Body)
+	}
+	if s := c.loginState(); s != "ACTIVE" {
+		t.Fatalf("state after disabling: %s", s)
+	}
+}
+
 func TestMFAEnrolmentRequiredForAdminRoles(t *testing.T) {
 	e := setup(t)
 	sa := e.signIn(t, "superadmin@example.test")
 	sa.reauth()
+	if r := sa.req("PATCH", "/v1/admin/settings", map[string]any{"require_mfa": true, "reason": "test policy on"}, nil); r.Code != 200 {
+		t.Fatalf("policy on: %d %s", r.Code, r.Body)
+	}
+	defer sa.req("PATCH", "/v1/admin/settings", map[string]any{"require_mfa": false, "reason": "test policy off"}, nil)
 	r := sa.req("POST", "/v1/admin/staff", map[string]any{"email": "newadmin@example.test", "display_name": "New",
 		"role": "release_manager", "reason": "test invite"}, nil)
 	if r.Code != 201 {
