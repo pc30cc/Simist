@@ -34,8 +34,8 @@ media_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
 }
-# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), also `:app` (Robolectric): BLOCKED without
-# the Android SDK like app_suite.
+# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, and the gateway app's LK1
+# session over it (its idle pause), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
 link_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
@@ -944,6 +944,21 @@ MUTATIONS=(
   # ... or the drop counts only queued units, not the one in flight: a one-unit sealed Close (an ATT MTU of 517 on the
   # phones) is handed to the platform at once, so nothing is queued and the service change cuts it off again.
   "KB31|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unsent == 0) return dropCentral(|queue.size == 0) return dropCentral(|link_suite"
+  # The gateway's idle pause ends early only from its own UI (LINK.md 5.1 "Idle restart"; ADR-0005 amendment 2026-12-06,
+  # item 5): the failed handshake that starts a pause ends it at once (a peer event) ...
+  "KP51|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"waiting for a new connection in \$delay ms (failure \$idleFailures in a row)\")|diag(\"waiting for a new connection in \$delay ms (failure \$idleFailures in a row)\"); resumeDiscoveryNow(\"a failed handshake\")|kotlin_suite"
+  "SP63|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|diag(\"waiting for a new connection in \\(delay) ms (failure \\(idleFailures) in a row)\")|diag(\"waiting for a new connection in \\(delay) ms (failure \\(idleFailures) in a row)\"); resumeDiscoveryNow(\"a failed handshake\")|swift_suite"
+  # ... or the gateway's Pair ends the pause but keeps the failure count (the next failure pauses up to 16 s, not 500 ms) ...
+  "KP52|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|idleFailures = 0 // a failure after this pauses 500 ms again|// a failure after this pauses 500 ms again|kotlin_suite"
+  "SP64|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.idleFailures = 0 // a failure after this pauses 500 ms again|// a failure after this pauses 500 ms again|swift_suite"
+  # ... or a central connecting during the pause (the driver closes that connection) ends it ...
+  "KP56|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"connection in \${machine.state}: closed\")|diag(\"connection in \${machine.state}: closed\"); resumeDiscoveryNow(\"a connection\")|kotlin_suite"
+  "SP69|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.diag(\"connection in \\(self.machine.state.rawValue): closed\")|self.diag(\"connection in \\(self.machine.state.rawValue): closed\"); self.resumeDiscoveryNow(\"a connection\")|swift_suite"
+  # ... or a transport callback that reaches the gateway app's session ends it: the central leaving, a central
+  # subscribing, a transport error (the path of the transport's own timers too).
+  "KB32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|fun onCentralDisconnected() = lost()|fun onCentralDisconnected() { lost(); driver.resumeDiscoveryNow(\"central disconnected\") }|link_suite"
+  "KB33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        driver.onConnected(u)|        driver.onConnected(u); driver.resumeDiscoveryNow(\"subscribed\")|link_suite"
+  "KB34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|    fun onTransportError() {|    fun onTransportError() { driver.resumeDiscoveryNow(\"transport error\")|link_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
