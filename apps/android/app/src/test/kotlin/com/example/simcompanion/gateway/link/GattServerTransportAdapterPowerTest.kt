@@ -1589,12 +1589,12 @@ class GattServerTransportAdapterPowerTest {
 
     /**
      * The gateway app's LK1 session over this transport, wired through the test's copy of LinkTestController's listener
-     * ([ToSession]; a development session without keys, enough for the pause): after a central's failed negotiation the session pauses 500 ms, and nothing
-     * the transport reports during the pause ends it early: the drop at the drain's bound, the central leaving, the
-     * service registered again, a central connecting and subscribing again (the driver closes that connection) and
-     * writing a record that reaches nobody, a transport error. Only GatewayLinkSession.resumeDiscoveryNow ends a pause
-     * early, which only the gateway's Pair calls (MainActivity, LinkTestController): after the next failure, at once.
-     * Host-tested only (Robolectric).
+     * ([ToSession]; a development session without keys, enough for the pause): after a central's failed negotiation the
+     * session pauses 500 ms, and nothing the transport reports during the pause ends it early: the drop at the drain's
+     * bound, the central leaving, the service registered again, a central connecting and subscribing again (the driver
+     * closes that connection) and writing a record that reaches nobody, a transport error. Only
+     * GatewayLinkSession.resumeDiscoveryNow ends a pause early, which only the gateway's Pair calls (MainActivity,
+     * LinkTestController): after the next failure, at once. Host-tested only (Robolectric).
      */
     @Test
     fun onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly() {
@@ -1657,7 +1657,7 @@ class GattServerTransportAdapterPowerTest {
         tr.close()
     }
 
-    /** LinkTestController is process-wide ([LinkTestController.get]), and Robolectric keeps static state between tests. */
+    /** LinkTestController is process-wide ([LinkTestController.get]); Robolectric keeps static state between tests. */
     private fun newControllerProcess() {
         LinkTestController::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
     }
@@ -1666,12 +1666,13 @@ class GattServerTransportAdapterPowerTest {
         LinkTestController::class.java.getDeclaredField(name).apply { isAccessible = true }.get(this)
 
     /**
-     * The same rule through the real LinkTestController, on its own link thread (`sc-gatt`): a debug build's SESSION with
-     * the opt-in (`sc_link_unauthenticated`, a development session without keys). The transport's events reach the
+     * The same rule through the real LinkTestController, on its own link thread (`sc-gatt`): a debug build's SESSION
+     * with the opt-in (`sc_link_unauthenticated`, a development session without keys). The transport's events reach the
      * session through the controller's own listener, and none of them ends the pause early: the drop at the drain's
-     * bound, the central leaving, the service registered again, a central connecting and subscribing again and writing a
-     * record, a transport error. Only LinkTestController.resumeDiscoveryNow does (MainActivity calls it after its Pair
-     * opened a window; that step needs a Keystore-sealed pairing and is not run here). Host-tested only (Robolectric).
+     * bound, the central leaving, the service registered again, a central connecting and subscribing again and writing
+     * a record, a transport error. Only LinkTestController.resumeDiscoveryNow does (MainActivity calls it after its
+     * Pair opened a window; that step needs a Keystore-sealed pairing and is not run here). Host-tested only
+     * (Robolectric).
      */
     @Test
     fun onlyTheControllersResumeEndsTheRunningSessionsIdlePause() {
