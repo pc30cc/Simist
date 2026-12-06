@@ -49,6 +49,14 @@ reader_suite() {
       --tests '*SmsProviderTest*' --tests '*CallLogReaderTest*' --tests '*ProviderSelectionTest*' \
       --tests '*AndroidGatewayDataTest*' >/dev/null 2>&1 )
 }
+# The gateway's privacy fixes outside the router and readers (PRIVACY_DATA_MAP RG3, RG6, RG8, RG18; Robolectric): Unpair
+# cleanup, the debug-only launch extras, the foreground notification's text. Also `:app`: BLOCKED without the Android SDK
+# like app_suite.
+privacy_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*UnpairCleanupTest*' --tests '*LaunchExtrasTest*' --tests '*LinkNotificationTextTest*' >/dev/null 2>&1 )
+}
 # The gateway link test's start gate (LinkTestController.startRefusal, EV-B04-BG-2 F8), its use in start(), the start
 # buttons, and every launch extra acting once per launch (not again at a recreation or a relaunch from Recents), also
 # `:app` (Robolectric for all but the first): BLOCKED without the Android SDK like app_suite.
@@ -190,7 +198,7 @@ MUTATIONS=(
   "K36|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|if (sentSessionMs > nowSessionMs + toleranceMs) return false||app_suite"
   # ... authorization: commands without an authenticated session, without a pairing, or in the old epoch ...
   "K37|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|this.authenticated = authenticated|this.authenticated = true|app_suite"
-  "K38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|epochs.revoke()|return epochs.current(\"no-pairing\")|app_suite"
+  "K38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (a == PairingAuthorization.None) epochs.revoke()|if (a == PairingAuthorization.None) return epochs.current(\"no-pairing\")|app_suite"
   "K39|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|pairingConfirmedPending = true|pairingConfirmedPending = false|app_suite"
   "K40|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|(it.key.peerId != ctx.peerId |(false |app_suite"
   # WS-C iPhone client: an operation is never sent again by itself (after a deadline, after a reconnect).
@@ -270,7 +278,7 @@ MUTATIONS=(
   # ... a message notified from its sms_event (also by the previous process) is notified again by a page ...
   "SN3|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|            && !m.wasNotified(msg.id, timestampMs: msg.timestampMs) {|            {|swift_suite"
   # ... a message already held (event, then page) is notified again ...
-  "SN4|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let fresh = p.messages.filter { messages[\$0.id] == nil && seen.insert(\$0.id).inserted }|let fresh = p.messages.filter { seen.insert(\$0.id).inserted }|swift_suite"
+  "SN4|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let fresh = p.messages.filter { (messages[\$0.id] == nil|let fresh = p.messages.filter { (true|swift_suite"
   # ... CURSOR_INVALID of the SMS sync keeps the old mark (the restart would notify) ...
   "SN5|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if r.code == .cursorInvalid, answers == .sms { forgetMark() }|_ = r|swift_suite"
   # ... one recovery posts a notice for every recovered message ...
@@ -414,6 +422,65 @@ MUTATIONS=(
   "SN30|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let listedFrom = p.hasMore_p ? m.floorMs :|let listedFrom = false ? m.floorMs :|swift_suite"
   # ... or the Load older tap is not offered at the cursor sync's cap when nothing is older than the oldest held.
   "SO23|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if syncCapped { return true } // the tap lifts the cursor sync's cap, whatever is older||swift_suite"
+  # Privacy RG18, iPhone side (PRIVACY_DATA_MAP): backlog sms_events (in the session's opening, dated before its live
+  # floor) are left to the sync's recovery; fails if ...
+  # ... every backlog event is notified at once again (a week of backlog on the lock screen one by one) ...
+  "PI1|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|        case .live:|        case .live, .backlog:|swift_suite"
+  # ... a message held from a backlog event is not new to the recovery (never notified, not even in the summary) ...
+  "PI2|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|backlog[\$0.id] != nil) && seen.insert(\$0.id).inserted }|false) && seen.insert(\$0.id).inserted }|swift_suite"
+  # ... an SMS received during a short link drop is no longer live (no grace before the session's start) ...
+  "PI3|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|start > Self.liveEventGraceMs ? start - Self.liveEventGraceMs : 0|start|swift_suite"
+  # ... the grace reaches before the pairing (an SMS received just before it notified) ...
+  "PI4|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let pairing = m.syncedThrough != nil ? min(m.floorMs, start) : start|let pairing: UInt64 = 0|swift_suite"
+  # ... or the session's start is not renewed for a new session (a later session's backlog taken for live).
+  "PI5|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|guard client.connected, noticeSession?.number != client.sessionNumber else { return }|guard client.connected, noticeSession == nil else { return }|swift_suite"
+  # Privacy RC3: the command client's records are capped (settled ones dropped first, never one in flight) and wiped at
+  # Unpair and a new pairing; fails if ...
+  # ... nothing is ever dropped (operations, texts and numbers grow for the life of the process) ...
+  "PI6|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|dropSettled(keeping: Self.maxOperations - 1) // room for this one||swift_suite"
+  # ... an operation still in flight is dropped (its delivery report or call result lost) ...
+  "PI7|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|now >= op.finalDeadlineMs // past its final deadline|true // past its final deadline|swift_suite"
+  # ... the store keeps the copies of dropped operations ...
+  "PI8|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|            store.forget(id)||swift_suite"
+  # ... a dropped operation's debug body is kept ...
+  "PI9|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|            bodies[id] = nil||swift_suite"
+  # ... Unpair keeps the store's copies ...
+  "PI10|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        store.forgetAll()||swift_suite"
+  # ... or keeps the missed calls.
+  "PI11|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        missedCalls.removeAll()||swift_suite"
+  # Privacy RC4: this iPhone's unlisted sends are capped; fails if they grow without limit.
+  "PI12|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if outgoing.count > Self.maxOutgoing { outgoing.removeFirst(outgoing.count - Self.maxOutgoing) }||swift_suite"
+  # Privacy repair round (WS-I §8.16): RG18 does not rest on the two phones' clocks alone, the recovery's bound is per
+  # session, and RC3 keeps late answers and drops the earlier pairing's cursors and status; fails if ...
+  # ... after the opening the date decides alone (a live SMS dated by a gateway clock behind waits for the next session) ...
+  "PI13|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|guard opening else { return datedLive ? .live : .doubtful }|guard opening else { return datedLive ? .live : .backlog }|swift_suite"
+  # ... in the opening a live date is trusted (a backlog dated by a gateway clock ahead notified one by one) ...
+  "PI14|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|return datedLive && !pairingSession ? .doubtful : .backlog|return datedLive ? .live : .backlog|swift_suite"
+  # ... Unpair or a new pairing keeps the sync cursors (the earlier gateway's epoch prefix and row ids sent to the next) ...
+  "PI15|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        cursors.removeAll()||swift_suite"
+  # ... doubtful event notices have no cap (the rest of a large backlog one by one) ...
+  "PI16|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|case .doubtful where s.doubtful < Self.maxDoubtfulEventNotices:|case .doubtful:|swift_suite"
+  # ... the pairing session's opening is not all history (a backlog dated ahead notified, up to the cap) ...
+  "PI17|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let pairingSession = m.syncedThrough == nil|let pairingSession = false && m.syncedThrough == nil|swift_suite"
+  # ... an answer does not end the opening (a live SMS early in the pairing session never notified) ...
+  "PI18|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|            noticeSession?.answered = true||swift_suite"
+  # ... the opening never ends without an answer ...
+  "PI19|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|now - s.startMs < Self.openingMaxMs|true|swift_suite"
+  # ... the recovery's bound is per recovery, not per session (eight notices after a big absence) ...
+  "PI20|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|let room = max(0, Self.maxRecoveredNotices - s.recovered)|let room = Self.maxRecoveredNotices|swift_suite"
+  # ... a later recovery of the session posts a second summary instead of the session's one ...
+  "PI21|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|anchorID: s.summary?.anchorID ?? lowest, count: (s.summary?.count ?? 0) + more)|anchorID: lowest, count: more)|swift_suite"
+  # ... an operation past its final deadline goes before final ones (its late delivery report lost) ...
+  "PI22|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|for pass in 0..<2 {|for pass in [1, 0] {|swift_suite"
+  # ... Unpair keeps the earlier phone's status (SIM labels, operator names) ...
+  "PI23|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        deviceStatus = nil||swift_suite"
+  # ... or a late sync answer of the earlier pairing sets its cursor again.
+  "PI24|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|        syncRequests = [:] // a late answer of the earlier pairing sets no cursor||swift_suite"
+  # Repair round after the merge (verifier findings on cac1b9f). RG18: a live SMS beyond the session's 3 doubtful notices
+  # that is dated before the pairing's floor (a gateway clock behind, near the pairing) is never notified ...
+  "PI25|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|case .doubtful where mark.syncedThrough != nil && msg.timestampMs < mark.floorMs:|case .doubtful where false:|swift_suite"
+  # ... or each such event replaces the session's summary with a count of one.
+  "PI26|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|count: (s.summary?.count ?? 0) + 1)|count: 1)|swift_suite"
   # Gateway Bluetooth off/on (B4): adapter off leaves the advertising callback registered with the platform, so the
   # start at ON is refused (ADVERTISE_FAILED_ALREADY_STARTED) and the gateway stays dark until Stop/Start.
   "KB8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        runCatching { stopAdvertising() } // the platform may refuse once the adapter is no longer ON||link_suite"
@@ -725,12 +792,80 @@ MUTATIONS=(
   "KE18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|outState.putBoolean(STATE_SECURE_QR, secureQr)||gate_suite"
   # ... or a recreation selects the launch's link test tab again over the one shown.
   "KE19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch && opensLinkTab(intent)) 1|if (controller != null && opensLinkTab(intent)) 1|gate_suite"
+  # Gateway privacy fixes (PRIVACY_DATA_MAP RG18, RG3, RG10, RG6, RG8). RG18, SMS received while no pairing existed
+  # reach a new pairing as live events again: the router's boundary at a new epoch dropped ...
+  "PG1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.smsEventsFromNow()||app_suite"
+  # ... or run at every session, so rows missed within one pairing are no longer reported at the next session ...
+  "PG2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val epoch = (if (pairingConfirmedPending) null else epochs.matching(a.peerKeyHash)) ?: newEpoch(a.peerKeyHash)|val epoch = (if (pairingConfirmedPending) null else epochs.matching(a.peerKeyHash))?.also { data.smsEventsFromNow() } ?: newEpoch(a.peerKeyHash)|app_suite"
+  # ... a row a poll read for an earlier subscription (posted late) is sent in a later session ...
+  "PG3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|post { if (s == subscription) onNewSms(message) }|post { onNewSms(message) }|app_suite"
+  # ... the observer's boundary leaves the cursor where it was ...
+  "PG4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|store.putLongs(mapOf(KEY_CURSOR to (newest ?: UNKNOWN), KEY_FLOOR to wallMs().coerceAtLeast(1)))|store.putLongs(mapOf(KEY_FLOOR to wallMs().coerceAtLeast(1)))|reader_suite"
+  # ... or keeps the old cursor when the provider cannot be read at the boundary (not fail safe) ...
+  "PG5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|store.putLongs(mapOf(KEY_CURSOR to (newest ?: UNKNOWN), KEY_FLOOR to wallMs().coerceAtLeast(1)))|store.putLongs(if (newest != null) mapOf(KEY_CURSOR to newest, KEY_FLOOR to wallMs().coerceAtLeast(1)) else mapOf(KEY_FLOOR to wallMs().coerceAtLeast(1)))|reader_suite"
+  # ... a cursor of 0 or unknown (a soft-denied or failed read, a first start) reports by id, not by the boundary's time:
+  # the history once reads work, the soft-denied read taken for an empty provider ...
+  "PG6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|val window = reader.after(0, CAP, minDateMs = floor)|val window = reader.after(0, CAP)|reader_suite"
+  # ... or the boundary keeps an older floor (what arrived while unpaired, after that floor, is reported) ...
+  "PG7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|store.putLongs(mapOf(KEY_CURSOR to (newest ?: UNKNOWN), KEY_FLOOR to wallMs().coerceAtLeast(1)))|store.putLongs(mapOf(KEY_CURSOR to (newest ?: UNKNOWN)))|reader_suite"
+  # ... or Unpair does not move the cursor.
+  "PG8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|runCatching { app.telephonyGraph().smsObserver.rebase() }|runCatching { }|privacy_suite"
+  # RG3, pairing-linked data outlives Unpair: revoke keeps the SIM references and event sequences ...
+  "PG9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|val removed = forgetEpochData(keep = null)|val removed = 0|app_suite"
+  # ... or the epoch with the former iPhone key's hash ...
+  "PG10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|if (had) store.remove(KEY)||app_suite"
+  # ... a new epoch keeps what earlier epochs left ...
+  "PG11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|val removed = forgetEpochData(keep = id)|val removed = 0|app_suite"
+  # ... or Unpair does not revoke.
+  "PG12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|runCatching { AuthorizationEpochs(store(app), { bytes(16) }, AndroidCommandLog()).revoke() }|runCatching { }|privacy_suite"
+  # RG10, a sent, outbox, draft, failed or queued row goes out as sms_event RECEIVED.
+  "PG13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (m.box != SmsBox.INBOX) return||app_suite"
+  # RG6, outside debug builds a launch starts the link test ...
+  "PG14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/LaunchExtras.kt|if (debug && intent.getBooleanExtra(MainActivity.EXTRA_LINK_TEST, false))|if (intent.getBooleanExtra(MainActivity.EXTRA_LINK_TEST, false))|privacy_suite"
+  # ... opens the link-test tab ...
+  "PG15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/LaunchExtras.kt|fun opensLinkTest(debug: Boolean, intent: Intent): Boolean = debug && (|fun opensLinkTest(debug: Boolean, intent: Intent): Boolean = (|privacy_suite"
+  # ... reads the fixture keys ...
+  "PG16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/LaunchExtras.kt|if (!debug) {|if (false) {|privacy_suite"
+  # ... or leaves them in the intent unread.
+  "PG17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/NoiseFixture.kt|fun discard(intent: Intent) = EXTRAS.forEach(intent::removeExtra)|fun discard(intent: Intent) = Unit|privacy_suite"
+  # RG8, the paired session's notification says "not authenticated" again (mapping, English text, Persian text).
+  "PG18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt|if (pairing == PairingState.PAIRED) R.string.link_notification_text_paired else R.string.link_notification_text_unpaired|R.string.link_test_notification_text|privacy_suite"
+  "PG19|apps/android/app/src/main/res/values/strings.xml|Authenticated, encrypted Bluetooth link for the paired iPhone.|Development Bluetooth test, not authenticated.|privacy_suite"
+  "PG20|apps/android/app/src/main/res/values-fa/strings.xml|پیوند بلوتوث احراز هویت‌شده و رمزنگاری‌شده برای آیفون جفت‌شده.|آزمون توسعهٔ بلوتوث، بدون احراز هویت.|privacy_suite"
+  # Repair round (verifier findings on the PG fixes). RG18: the new pairing's boundary is not wired to the observer ...
+  "PG21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|override fun smsEventsFromNow() = g.smsObserver.rebase()|override fun smsEventsFromNow() = Unit|privacy_suite"
+  # ... or the new epoch is stored before the boundary runs (a process ending between them skips the boundary).
+  "PG22|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|data.smsEventsFromNow()|epochs.beginPairing(peerKeyHash).also { data.smsEventsFromNow() }|app_suite"
+  # RG3: an Unpair landing between the router's authorization read and its epoch lookup is not seen again (a command
+  # runs and an epoch with the former key's hash is written) ...
+  "PG23|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (authorization() != a) {|if (false) {|app_suite"
+  # ... or a session change with no pairing (the close after Unpair, a REPAIR_REQUIRED start) does not revoke.
+  "PG24|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (authorization() == PairingAuthorization.None) epochs.revoke()||app_suite"
+  # RG8: the notification names the paired iPhone in every pairing state (text, title, English, Persian).
+  "PG25|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt|if (pairing == PairingState.PAIRED) R.string.link_notification_text_paired else R.string.link_notification_text_unpaired|R.string.link_notification_text_paired|privacy_suite"
+  "PG26|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt|pairing == PairingState.PAIRED -> R.string.link_notification_title_paired|true -> R.string.link_notification_title_paired|privacy_suite"
+  "PG27|apps/android/app/src/main/res/values/strings.xml|No iPhone is paired; the Bluetooth link is waiting for a pairing.|Authenticated, encrypted Bluetooth link for the paired iPhone.|privacy_suite"
+  "PG28|apps/android/app/src/main/res/values-fa/strings.xml|هیچ آیفونی جفت نشده است؛ پیوند بلوتوث در انتظار جفت کردن است.|پیوند بلوتوث احراز هویت‌شده و رمزنگاری‌شده برای آیفون جفت‌شده.|privacy_suite"
+  # Repair round after the merge (verifier findings on cac1b9f). RG18, an untrusted cursor: history dated after the
+  # floor although received before the boundary (a wall clock that ran fast) is reported ...
+  "PG29|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|val news = window.filter { it.dateMillis <= until }|val news = window|reader_suite"
+  # ... or reported later, once the clock passes its date (the cursor moves only with a reported row) ...
+  "PG30|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|cursor = if (window.size >= CAP && window.last().providerId < newest) window.last().providerId else newest|news.lastOrNull()?.let { cursor = it.providerId }|reader_suite"
+  # ... or SMS beyond one poll's 200 rows after such a boundary are passed unread ...
+  "PG31|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/sms/SmsProvider.kt|window.size >= CAP && window.last().providerId < newest|false|reader_suite"
+  # ... or the boundary is applied, not committed (a later write of the new epoch can reach the disk first).
+  "PG32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/common/Access.kt|prefs.edit(commit = true) { values.forEach|prefs.edit { values.forEach|reader_suite"
+  # RG8: a start the controller refuses starts the foreground service (its notification names a test that never runs).
+  "PG33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt|if (controller.refuseStart(mode)) return||gate_suite"
+  # RG18 (both sides): the activation poll's rows are posted, so a request handled after the Ready is answered first and
+  # the iPhone's opening is over before the backlog arrives.
+  "PG34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (Thread.currentThread() === activating) {|if (false) {|app_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite gate_suite; do
-  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == gate_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite; do
+  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite || $s == gate_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -750,7 +885,7 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == gate_suite) && -z "$SDK" ]]; then
+  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite || $suite == gate_suite) && -z "$SDK" ]]; then
     git -C "$WT" checkout -q -- "$file"
     say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")

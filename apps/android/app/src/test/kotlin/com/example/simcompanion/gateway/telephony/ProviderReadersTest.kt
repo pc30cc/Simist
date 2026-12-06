@@ -5,9 +5,12 @@ package com.example.simcompanion.gateway.telephony
 import android.content.ContentProvider
 import android.content.ContentResolver
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Bundle
@@ -17,6 +20,7 @@ import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Telephony
 import com.example.simcompanion.gateway.telephony.calllog.CallLogReader
 import com.example.simcompanion.gateway.telephony.calllog.CallLogType
+import com.example.simcompanion.gateway.telephony.common.PrefsKeyValueStore
 import com.example.simcompanion.gateway.telephony.common.ProviderSelection
 import com.example.simcompanion.gateway.telephony.common.Refusal
 import com.example.simcompanion.gateway.telephony.common.TelephonyRole
@@ -39,11 +43,21 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 
-/** An in-memory SQLite table behind a fake provider; [denyReads] emulates a revoked permission. */
+/**
+ * An in-memory SQLite table behind a fake provider; [denyReads] emulates a revoked permission, [failReads] a provider
+ * error that is not a permission refusal.
+ */
 abstract class FakeTableProvider(private val table: String, private val schema: String) : ContentProvider() {
     lateinit var db: SQLiteDatabase
     var denyReads = false
+    var failReads = false
+    /**
+     * A soft denial: the permission is granted but its app op is ignored, so the platform's provider transport answers
+     * every read with an empty cursor and no exception (`ContentProvider.Transport.query`).
+     */
+    var softDenyReads = false
     /** The real SMS provider silently ignores writes from an app that is not the default SMS app. */
     var ignoreWrites = false
     /** The last read's selection and its arguments, as the provider received them. */
@@ -58,6 +72,8 @@ abstract class FakeTableProvider(private val table: String, private val schema: 
 
     override fun query(uri: Uri, p: Array<String>?, sel: String?, args: Array<String>?, sort: String?): Cursor {
         if (denyReads) throw SecurityException("permission denied (test)")
+        if (failReads) throw IllegalStateException("provider error (test)")
+        if (softDenyReads) return MatrixCursor(p ?: arrayOf("_id"), 0)
         lastSelection = sel; lastArgs = args?.toList()
         return db.query(table, p, sel, args, null, null, sort)
     }
@@ -65,6 +81,8 @@ abstract class FakeTableProvider(private val table: String, private val schema: 
     override fun query(uri: Uri, p: Array<String>?, q: Bundle?, c: CancellationSignal?): Cursor {
         if (q == null) return query(uri, p, null, null, null)
         if (denyReads) throw SecurityException("permission denied (test)")
+        if (failReads) throw IllegalStateException("provider error (test)")
+        if (softDenyReads) return MatrixCursor(p ?: arrayOf("_id"), 0)
         val limit = if (q.containsKey(ContentResolver.QUERY_ARG_LIMIT)) q.getInt(ContentResolver.QUERY_ARG_LIMIT).toString() else null
         lastSelection = q.getString(ContentResolver.QUERY_ARG_SQL_SELECTION)
         lastArgs = q.getStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS)?.toList()
@@ -162,21 +180,33 @@ class SmsProviderTest {
         assertTrue(log.all.contains("PROVIDER_REFUSED"))
     }
 
+    // ---- the observer: rows dated when they arrive, as the provider dates a received SMS ----
+
+    /** The observer's wall clock (ms). */
+    private var wall = 1_000_000L
+
+    /** A row that arrives now: dated by the clock, which then moves on. */
+    private fun arrive(addr: String, body: String, thread: Long): Long =
+        row(addr, body, thread, date = wall).also { wall += 1_000 }
+
+    private fun observer(store: MemoryKeyValueStore, got: MutableList<Long>) =
+        SmsObserver(reader, resolver, store, log, { wall }).also { it.onNew = { m -> got += m.providerId } }
+
     @Test fun theObserverReportsEachNewRowOnceAndOnlyToAConsumer() {
         val store = MemoryKeyValueStore()
-        val old = row(Synthetic.NUMBER_A, "history", 1)
-        val observer = SmsObserver(reader, resolver, store, log)
+        val old = arrive(Synthetic.NUMBER_A, "history", 1)
+        val observer = SmsObserver(reader, resolver, store, log, { wall })
         val got = ArrayList<SmsMessage>()
         assertEquals("no consumer: the cursor does not move", 0, observer.poll())
         observer.onNew = { got += it }
         observer.poll()
         assertTrue("history at first start is not reported as new", got.isEmpty())
-        val n1 = row(Synthetic.NUMBER_B, "new one", 2)
+        val n1 = arrive(Synthetic.NUMBER_B, "new one", 2)
         observer.poll(); observer.poll()
         assertEquals(listOf(n1), got.map { it.providerId })
         // A restarted process continues from the stored cursor.
-        val n2 = row(Synthetic.NUMBER_B, "new two", 2)
-        val again = SmsObserver(reader, resolver, store, log).also { it.onNew = { m -> got += m } }
+        val n2 = arrive(Synthetic.NUMBER_B, "new two", 2)
+        val again = SmsObserver(reader, resolver, store, log, { wall }).also { it.onNew = { m -> got += m } }
         again.poll()
         assertEquals(listOf(n1, n2), got.map { it.providerId })
         assertTrue(old < n1)
@@ -184,13 +214,296 @@ class SmsProviderTest {
     }
 
     @Test fun theObserverDoesNotSkipTheFirstRowOfAnEmptyProvider() {
-        val observer = SmsObserver(reader, resolver, MemoryKeyValueStore(), log)
         val got = ArrayList<Long>()
-        observer.onNew = { got += it.providerId }
-        observer.poll() // cursor 0
-        val first = row(Synthetic.NUMBER_A, "first ever", 1)
+        val observer = observer(MemoryKeyValueStore(), got)
+        observer.poll() // an empty provider
+        val first = arrive(Synthetic.NUMBER_A, "first ever", 1)
         observer.poll()
         assertEquals(listOf(first), got)
+    }
+
+    // ---- pairing boundary (PRIVACY_DATA_MAP RG18) ----
+
+    @Test fun aPairingBoundaryMakesEverySmsAlreadyThereHistory() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        arrive(Synthetic.NUMBER_A, "history", 1)
+        val o = observer(store, got)
+        o.poll()
+        val reported = arrive(Synthetic.NUMBER_A, "while paired", 1)
+        o.poll()
+        assertEquals(listOf(reported), got)
+        // Unpaired (no consumer): rows pile up above the cursor ...
+        o.onNew = null
+        val unpaired1 = arrive(Synthetic.NUMBER_B, "while unpaired 1", 2)
+        val unpaired2 = arrive(Synthetic.NUMBER_B, "while unpaired 2", 2)
+        assertEquals(0, o.poll())
+        // ... until the boundary (Unpair, or the new pairing's first authorized session) passes them.
+        o.rebase()
+        assertEquals(unpaired2, store.longs[SmsObserver.KEY_CURSOR])
+        assertEquals("the boundary's time", wall, store.longs[SmsObserver.KEY_FLOOR])
+        o.onNew = { m -> got += m.providerId }
+        assertEquals("nothing received before the boundary is reported", 0, o.poll())
+        val after = arrive(Synthetic.NUMBER_B, "after the boundary", 2)
+        o.poll()
+        assertEquals(listOf(reported, after), got)
+        // A restarted process keeps the moved cursor.
+        val n = arrive(Synthetic.NUMBER_A, "after a restart", 1)
+        val again = ArrayList<Long>()
+        observer(store, again).poll()
+        assertEquals(listOf(n), again)
+        assertTrue(unpaired1 < unpaired2 && !log.all.contains("while unpaired"))
+        assertTrue(log.all.contains("SMS_CURSOR rebased=true unknown=false"))
+    }
+
+    @Test fun withoutABoundaryRowsMissedInOnePairingAreStillReported() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        val o = observer(store, got)
+        o.poll()
+        // Out of range or a link drop: no consumer, the cursor stays.
+        o.onNew = null
+        val m1 = arrive(Synthetic.NUMBER_A, "missed 1", 1)
+        val m2 = arrive(Synthetic.NUMBER_A, "missed 2", 1)
+        o.poll()
+        // The same pairing's next session: the missed rows come as before (the iPhone bounds their notices).
+        o.onNew = { m -> got += m.providerId }
+        o.poll()
+        assertEquals(listOf(m1, m2), got)
+    }
+
+    @Test fun aBoundaryOnAnUnreadableProviderReportsOnlyWhatArrivedAfterIt() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        val o = observer(store, got)
+        o.poll()
+        o.onNew = null
+        arrive(Synthetic.NUMBER_A, "while unpaired", 1)
+        sms.denyReads = true // READ_SMS revoked at the boundary
+        o.rebase()
+        assertEquals("unknown, never the old cursor", -1L, store.longs[SmsObserver.KEY_CURSOR])
+        o.onNew = { m -> got += m.providerId }
+        assertEquals(0, o.poll())
+        val meanwhile = arrive(Synthetic.NUMBER_A, "arrived while unreadable", 1)
+        sms.denyReads = false
+        assertEquals("once readable: what arrived after the boundary, nothing older", 1, o.poll())
+        val n = arrive(Synthetic.NUMBER_B, "new", 2)
+        o.poll()
+        assertEquals(listOf(meanwhile, n), got)
+        assertTrue(log.all.contains("SMS_CURSOR rebased=true unknown=true"))
+        assertFalse(log.all.contains("while un"))
+    }
+
+    @Test fun aLiveSmsAfterAnUnreadableBoundaryIsReportedOnce() {
+        arrive(Synthetic.NUMBER_A, "history 1", 1)
+        arrive(Synthetic.NUMBER_A, "history 2", 1)
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        val o = observer(store, got)
+        // SMS permissions granted only after the pairing: unreadable at its first session's boundary and subscription.
+        sms.denyReads = true
+        o.rebase()
+        o.start(android.os.Handler(android.os.Looper.getMainLooper()))
+        assertEquals(0, o.poll())
+        sms.denyReads = false // granted while the session runs
+        val live = arrive(Synthetic.NUMBER_B, "live", 2)
+        o.poll(); o.poll()
+        assertEquals("the SMS that woke the poll is reported, once; the history is not", listOf(live), got)
+        o.stop()
+    }
+
+    @Test fun aBoundaryOnASoftDeniedReadNeverReplaysTheHistory() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        arrive(Synthetic.NUMBER_A, "history 1", 1)
+        val o = observer(store, got)
+        o.poll() // a paired session
+        o.onNew = null
+        o.rebase() // Unpair, the provider readable
+        arrive(Synthetic.NUMBER_A, "history while unpaired 1", 1)
+        arrive(Synthetic.NUMBER_B, "history while unpaired 2", 2)
+        // The new pairing's first session: READ_SMS granted but its app op ignored, so every read is an empty cursor
+        // and no exception. Read as an empty provider ...
+        sms.softDenyReads = true
+        o.rebase()
+        assertEquals(0L, store.longs[SmsObserver.KEY_CURSOR])
+        o.onNew = { m -> got += m.providerId }
+        assertEquals(0, o.poll())
+        // ... yet once reads are allowed again only what arrived after this boundary is reported.
+        sms.softDenyReads = false
+        val n = arrive(Synthetic.NUMBER_B, "new", 2)
+        o.poll(); o.poll()
+        assertEquals(listOf(n), got)
+        assertFalse(log.all.contains("history"))
+    }
+
+    @Test fun aSoftDeniedFirstStartNeverReplaysTheHistoryEither() {
+        arrive(Synthetic.NUMBER_A, "history 1", 1)
+        arrive(Synthetic.NUMBER_A, "history 2", 1)
+        val got = ArrayList<Long>()
+        sms.softDenyReads = true
+        val o = observer(MemoryKeyValueStore(), got)
+        o.start(android.os.Handler(android.os.Looper.getMainLooper()))
+        assertEquals(0, o.poll())
+        sms.softDenyReads = false
+        val n = arrive(Synthetic.NUMBER_B, "new", 2)
+        o.poll()
+        assertEquals(listOf(n), got)
+        o.stop()
+    }
+
+    @Test fun aFailingMaxIdReadIsFailSafeToo() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        val o = observer(store, got)
+        o.poll()
+        o.onNew = null
+        arrive(Synthetic.NUMBER_A, "while unpaired", 1)
+        sms.failReads = true // not a permission refusal: the provider failed
+        o.rebase()
+        assertEquals(-1L, store.longs[SmsObserver.KEY_CURSOR])
+        sms.failReads = false
+        o.onNew = { m -> got += m.providerId }
+        o.poll()
+        assertTrue(got.isEmpty())
+        val n = arrive(Synthetic.NUMBER_B, "new", 2)
+        o.poll()
+        assertEquals(listOf(n), got)
+    }
+
+    @Test fun aFirstStartOnAnUnreadableProviderNeverReportsTheHistoryLater() {
+        arrive(Synthetic.NUMBER_A, "history 1", 1)
+        arrive(Synthetic.NUMBER_A, "history 2", 1)
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        sms.denyReads = true // READ_SMS not granted yet
+        val o = observer(store, got)
+        o.start(android.os.Handler(android.os.Looper.getMainLooper()))
+        assertEquals(0, o.poll())
+        assertNull("not taken for an empty provider", store.longs[SmsObserver.KEY_CURSOR]?.takeIf { it >= 0 })
+        sms.denyReads = false // granted later
+        assertEquals(0, o.poll())
+        assertTrue("the history is not reported as new", got.isEmpty())
+        val n = arrive(Synthetic.NUMBER_B, "new", 2)
+        o.poll()
+        assertEquals(listOf(n), got)
+        o.stop()
+    }
+
+    // History dated after the boundary although received before it: the wall clock ran fast while it arrived (then NITZ,
+    // NTP or the user set it back), or an SMS app stored a network timestamp that was ahead. Synthetic dates only.
+
+    @Test fun historyDatedAheadIsNotReportedAfterASoftDeniedBoundary() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        val h1 = row(Synthetic.NUMBER_A, "history dated ahead 1", 1, date = wall + 3_600_000)
+        val h2 = row(Synthetic.NUMBER_A, "history dated ahead 2", 1, date = wall + 3_600_500)
+        val o = observer(store, got)
+        o.onNew = null
+        // A new pairing's first authorized session with READ_SMS's app op ignored: an empty cursor, no exception.
+        sms.softDenyReads = true
+        o.rebase()
+        assertEquals(0L, store.longs[SmsObserver.KEY_CURSOR])
+        o.onNew = { m -> got += m.providerId }
+        assertEquals(0, o.poll())
+        sms.softDenyReads = false
+        val live = arrive(Synthetic.NUMBER_B, "live after the boundary", 2)
+        o.poll(); o.poll()
+        assertEquals("only the SMS that arrived after the boundary", listOf(live), got)
+        assertTrue(h1 < h2 && h2 < live)
+        assertFalse(log.all.contains("history"))
+    }
+
+    @Test fun historyDatedAheadIsDecidedOnceAndNotReportedWhenTheClockReachesItsDate() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        row(Synthetic.NUMBER_A, "history dated ahead", 1, date = wall + 3_600_000)
+        val o = observer(store, got)
+        o.onNew = null
+        sms.failReads = true // the boundary's read failed: cursor unknown
+        o.rebase()
+        sms.failReads = false
+        o.onNew = { m -> got += m.providerId }
+        assertEquals(0, o.poll()) // the first read that works: the row is history by its date
+        wall += 2 * 3_600_000 // later the clock passes the row's date
+        assertEquals(0, o.poll())
+        val live = arrive(Synthetic.NUMBER_B, "live", 2)
+        o.poll()
+        assertEquals(listOf(live), got)
+    }
+
+    @Test fun aHistoryRowInsertedAfterOneDatedAheadIsNotReportedEither() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        row(Synthetic.NUMBER_A, "history dated ahead", 1, date = wall + 3_600_000)
+        arrive(Synthetic.NUMBER_A, "history dated right, after it", 1) // inserted later, dated before the boundary
+        val o = observer(store, got)
+        o.onNew = null
+        sms.softDenyReads = true
+        o.rebase()
+        sms.softDenyReads = false
+        o.onNew = { m -> got += m.providerId }
+        assertEquals(0, o.poll())
+        val live = arrive(Synthetic.NUMBER_B, "live", 2)
+        o.poll(); o.poll()
+        assertEquals(listOf(live), got)
+        assertFalse(log.all.contains("history"))
+    }
+
+    @Test fun moreSmsThanOnePollAfterAnUntrustedBoundaryAreAllReported() {
+        val store = MemoryKeyValueStore()
+        val got = ArrayList<Long>()
+        arrive(Synthetic.NUMBER_A, "history", 1)
+        val o = observer(store, got)
+        o.onNew = null
+        sms.softDenyReads = true
+        o.rebase()
+        // 205 SMS arrive while the reads are still soft-denied (more than one poll's 200 rows).
+        val live = (1..205).map { arrive(Synthetic.NUMBER_B, "live", 2) }
+        sms.softDenyReads = false
+        o.onNew = { m -> got += m.providerId }
+        assertEquals(200, o.poll())
+        assertEquals("the rest by id at the next poll", 5, o.poll())
+        assertEquals(live, got)
+    }
+
+    @Test fun theBoundaryIsOnDiskWhenItReturns() {
+        // A new pairing's boundary (prefs `telephony`) must reach the disk before the new epoch (prefs `commands`), also
+        // when another edit of `telephony` is waiting: an apply()'s write is skipped for a newer edit of the same file,
+        // whose write is queued behind the epoch's (RG18; the router's newEpoch). So the one write is committed.
+        val app = RuntimeEnvironment.getApplication()
+        val writes = ArrayList<String>()
+        val store = PrefsKeyValueStore(RecordingPrefs(app.getSharedPreferences("telephony_boundary_test", Context.MODE_PRIVATE), writes))
+        val newest = arrive(Synthetic.NUMBER_A, "history", 1)
+        SmsObserver(reader, resolver, store, log, { wall }).rebase()
+        assertEquals("one edit, committed", listOf("commit"), writes)
+        assertEquals(newest, store.getLong(SmsObserver.KEY_CURSOR, 0))
+        assertEquals(wall, store.getLong(SmsObserver.KEY_FLOOR, 0))
+        val file = File(app.dataDir, "shared_prefs/telephony_boundary_test.xml")
+        assertTrue("written when rebase returns", file.readText().contains(SmsObserver.KEY_FLOOR))
+    }
+
+    /** SharedPreferences whose editors record how each edit is written. */
+    private class RecordingPrefs(private val inner: SharedPreferences, private val writes: MutableList<String>) :
+        SharedPreferences by inner {
+        override fun edit(): SharedPreferences.Editor = RecordingEditor(inner.edit(), writes)
+    }
+
+    private class RecordingEditor(private val inner: SharedPreferences.Editor, private val writes: MutableList<String>) :
+        SharedPreferences.Editor by inner {
+        override fun commit(): Boolean = inner.commit().also { writes += "commit" }
+        override fun apply() = inner.apply().also { writes += "apply" }
+    }
+
+    @Test fun newestIdTellsAnEmptyProviderFromAnUnreadableOne() {
+        assertEquals(0L, reader.newestId())
+        val a = row(Synthetic.NUMBER_A, "x", 1)
+        assertEquals(a, reader.newestId())
+        sms.denyReads = true
+        assertNull(reader.newestId())
+        sms.denyReads = false
+        sms.failReads = true
+        assertNull(reader.newestId())
     }
 
     @Test fun writesWithoutTheSmsRoleAreRefusedAndTouchNothing() {

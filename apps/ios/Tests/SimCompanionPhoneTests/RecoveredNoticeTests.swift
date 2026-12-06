@@ -207,11 +207,13 @@ private final class AppRun {
         return notices
     }
 
-    /// Unpair, or a new pairing committed (`PhoneCenter.clear()`): the store and the sync window start afresh. The
-    /// command client (one per process, in `LinkSessionModel`) keeps its cursors.
+    /// Unpair, or a new pairing committed (`PhoneCenter.clear()`): the store and the sync window start afresh, and the
+    /// command client (one per process, in `LinkSessionModel`) forgets its operations, recent messages, missed calls,
+    /// sync cursors and last status (`forgetPairing`).
     func clear() {
         store.clear()
         window = SyncWindow()
+        client.forgetPairing()
     }
 
     /// "Load older messages" tapped as `PhoneCenter.loadMore(.sms)` does it (the store's request; at the cursor sync's
@@ -738,7 +740,8 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
         let run = AppRun(marks: marks, now: floor0 + day)
         run.connect()
         #expect(run.event(sms(11)).isEmpty) // the same message again
-        let reused = sms(11, at: ts(11) + 3_600_000)
+        // Received now, during the session (a live event: one dated before the session is backlog, RG18).
+        let reused = sms(11, at: floor0 + day)
         let other = AppRun(marks: MemorySmsNoticeMarkStore(mark(10, notified: [11])), now: floor0 + day)
         other.connect()
         #expect(other.event(reused) == [notice(11)])
@@ -1216,7 +1219,11 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
         #expect(seen.event(sms(7, read: true, at: window - 1)).isEmpty) // read, and outside the window
         #expect(seen.answer(seen.windowedRequest(.sms), []).isEmpty)
         #expect(seen.window.due.isEmpty)
+        // Dated inside the window, long before this session, but it arrives after the session's first answer (its opening
+        // is over): doubtful (RG18: a live SMS dated by a gateway clock behind, or the rest of a large backlog), notified at
+        // once within `maxDoubtfulEventNotices`; listed.
         #expect(seen.event(sms(8, at: window + 1)) == [notice(8)])
+        #expect(seen.store.messages[8] != nil)
         let armed = seen.windowedRequest(.sms)
         #expect(armed.syncRequest.minTimestampMs == window)
         #expect(seen.answer(armed, []).isEmpty)
@@ -1429,10 +1436,11 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
     @Test(arguments: [false, true])
     func aNewPairingInTheSameProcessStartsAFreshSyncWindow(windowInQuery: Bool) {
         // Phone A holds 20 SMS from the last 5 days: paired and synced, listed. Then unpaired and, in the same process,
-        // phone B paired, whose 3 000 SMS are all older than the window. The client still holds A's cursor; B answers
-        // it with CURSOR_INVALID (another epoch). B's sync then runs as in a fresh process: windowed requests only and
-        // none of B's old history listed (WS-I §8.11 (a)). Before WS-I §8.13 the window kept A's dates: the first
-        // windowed request to B was armed by them, B's empty answer dropped the window and the sync walked B's history.
+        // phone B paired, whose 3 000 SMS are all older than the window. The client forgot A's cursor with the pairing
+        // (`forgetPairing`, PRIVACY_DATA_MAP RC3): none of B's requests carries it. B's sync runs as in a fresh process:
+        // windowed requests only and none of B's old history listed (WS-I §8.11 (a)). Before WS-I §8.13 the window kept
+        // A's dates: the first windowed request to B was armed by them, B's empty answer dropped the window and the sync
+        // walked B's history. (Before the RC3 repair the client still sent A's cursor, which B refused.)
         let a = FakeGateway(windowInQuery: windowInQuery, epoch: 1)
         a.add((UInt64(1)...20).map { sms($0, read: true, at: t0 - 5 * day + $0 * 60_000) })
         let marks = MemorySmsNoticeMarkStore()
@@ -1453,17 +1461,20 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
             run.disconnect()
         }
         let cursor = run.cursorRequests(from: before)
-        #expect(cursor.count >= 4) // A's cursor refused, then one windowed page per session
+        #expect(cursor.first?.cursor.isEmpty == true) // nothing of A's gateway reaches B
+        #expect(cursor.allSatisfy { !$0.cursor.starts(with: Data("FG".utf8) + [1]) })
+        #expect(cursor.count >= 3) // one windowed page per session
         #expect(cursor.allSatisfy { $0.minTimestampMs > 0 }) // no walk from id 1 without the window
         #expect(run.store.messages.isEmpty)
         #expect(marks.mark?.syncedThrough == 3_000)
     }
 
     @Test func aCursorInvalidIsAskedAgainAtOnce() {
-        // The client's SMS cursor is refused (here the same phone paired again in the same process: a new epoch at the
-        // gateway). The client forgets it and the pacer is told the request was answered, so the sync is asked again at
-        // once from the start (`PhoneCenter.observe`), in the same session: on a quiet link no later change of the client
-        // would come to send it after the pacer's 15 s time-out (WS-I §8.13).
+        // The client's SMS cursor is refused (MESSAGES.md §5.3: the gateway cannot resume it, here a new epoch at the
+        // gateway under the same pairing on this iPhone; a new pairing no longer sends the earlier cursor, RC3). The client
+        // forgets it and the pacer is told the request was answered, so the sync is asked again at once from the start
+        // (`PhoneCenter.observe`), in the same session: on a quiet link no later change of the client would come to send
+        // it after the pacer's 15 s time-out (WS-I §8.13).
         let rows = (UInt64(1)...500).map { sms($0, read: true, at: t0 - 30 * day + $0 * 60_000) }
         let first = FakeGateway(windowInQuery: true, epoch: 1)
         first.add(rows)
@@ -1472,7 +1483,6 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
         #expect(run.runSync(first).isEmpty)
         #expect(run.store.messages.count == 500)
         run.disconnect()
-        run.clear()
         let again = FakeGateway(windowInQuery: true, epoch: 2)
         again.add(rows)
         run.connect()
@@ -1852,18 +1862,20 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
         // A relaunch: stored mark 100 (floor `floor0`). Messages 101...104 arrived after the floor, unread; their events
         // were lost. 105's event was delivered and notified: the only message held. "Load older" from 105 asks
         // [55, 104]: 55...100 (at or below the mark: history, unread ones too) are listed, never notified; 101...104 are
-        // left for the gap fetch, which brings and notifies them, once.
+        // left for the gap fetch, which brings and notifies them, once. 105 arrived during this session (a live event).
         let gateway = FakeGateway(windowInQuery: true)
-        gateway.add((UInt64(1)...105).map { sms($0) })
+        let live = sms(105, at: floor0 + day)
+        gateway.add((UInt64(1)...104).map { sms($0) } + [live])
         let marks = MemorySmsNoticeMarkStore(mark(100))
         let run = AppRun(marks: marks, now: floor0 + day)
         run.connect()
-        #expect(run.event(sms(105)) == [notice(105)])
+        #expect(run.event(live) == [notice(105)])
         let tap = run.tapLoadOlder(gateway)
         #expect(tap.requests.map(ranges) == [[[55, 104]]])
         #expect(tap.notices.isEmpty)
         #expect(run.store.messages.keys.sorted() == Array(55...100) + [105])
-        #expect(marks.mark == mark(100, notified: [105]))
+        #expect(marks.mark == SmsNoticeMark(syncedThrough: 100, floorMs: floor0,
+                                            notified: [SmsNoticeMark.Notified(id: 105, timestampMs: floor0 + day)]))
         #expect(run.runSync(gateway) == [.messageSummary(count: 1, anchorID: 101), notice(102), notice(103), notice(104)])
         #expect(run.runSync(gateway).isEmpty)
         #expect(marks.mark?.syncedThrough == 105)
@@ -2231,5 +2243,392 @@ private func tapUntilDone(_ run: AppRun, _ gateway: FakeGateway, taps: Int = 60)
         #expect(second.answer(try #require(second.gapRequest()), [sms(4, from: senderB)]) == [notice(4, from: senderB)])
         second.store.clear()
         #expect(SmsNoticeMarkFile(directory: d).load() == nil)
+    }
+}
+
+/// RG18 (PRIVACY_DATA_MAP): when a session becomes active the gateway pushes every SMS its observer has not reported
+/// yet as `sms_event` RECEIVED; after a long time out of range or at a new pairing that is a backlog of messages
+/// received while no session ran. An event that arrives in the session's opening (before its first sync answer) dated
+/// before its live floor (`liveEventGraceMs` before the session's start, never before the pairing), and every event in
+/// the pairing session's opening, is listed but not notified by itself: the sync's recovery decides, as for a message
+/// whose event was lost (above the mark, unread, at or after the floor; the newest three each and one summary per
+/// session). After the opening an event dated at or after the floor is live. Where arrival and date disagree (clock
+/// skew, a short link drop, the rest of a large backlog) the event is notified at once, at most three per session.
+@Suite struct BacklogEventNoticeTests {
+    @Test(arguments: [false, true])
+    func aNewPairingsFirstSessionNotifiesNoneOfTheGatewaysBacklog(windowInQuery: Bool) {
+        // The RG18 example: the gateway was unpaired for a week and received 150 SMS (unread, inbox), then is paired to
+        // this iPhone. Its first authorized session pushes all 150 as events.
+        let t0 = base + 30 * day // the pairing session
+        let gateway = FakeGateway(windowInQuery: windowInQuery)
+        let backlog = (UInt64(1)...150).map { sms($0, at: t0 - 7 * day + $0 * 60_000) }
+        gateway.add(backlog)
+        let run = AppRun(marks: MemorySmsNoticeMarkStore(), now: t0)
+        run.connect()
+        var notices: [PhoneNotice] = []
+        for m in backlog { notices += run.event(m) }
+        #expect(notices.isEmpty)
+        #expect(run.store.messages.count == 150) // listed
+        // The first full sync and the gap fetch: history, older than the floor.
+        #expect(run.runSync(gateway).isEmpty)
+        // A live SMS of this session still gets its notice at once, and only once.
+        run.clock.now += 1_000
+        let live = sms(151, from: senderB, at: run.clock.now)
+        gateway.add([live])
+        #expect(run.event(live) == [notice(151, from: senderB)])
+        #expect(run.runSync(gateway).isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func aLongAbsencesBacklogIsOneRecoveryAndALiveSmsIsNotifiedAtOnce(windowInQuery: Bool) {
+        // A pairing in sync (mark 10, floor `floor0`), then out of range for a day while 150 SMS arrive (after the floor,
+        // unread). At the next session the gateway pushes them all as events, before the sync's answers.
+        let gateway = FakeGateway(windowInQuery: windowInQuery)
+        gateway.add((1...10).map { sms($0) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(marks.mark == mark(10))
+        run.disconnect()
+        let absent = (UInt64(11)...160).map { sms($0, at: floor0 + $0 * 60_000) }
+        gateway.add(absent)
+        run.clock.now = floor0 + day
+        run.connect()
+        var notices: [PhoneNotice] = []
+        for m in absent.prefix(100) { notices += run.event(m) }
+        #expect(notices.isEmpty)
+        // A live SMS in the middle of the burst: notified at once.
+        let live = sms(161, from: senderB, at: run.clock.now)
+        gateway.add([live])
+        #expect(run.event(live) == [notice(161, from: senderB)])
+        for m in absent.dropFirst(100) { notices += run.event(m) }
+        #expect(notices.isEmpty)
+        #expect(run.store.messages.count == 161) // all listed
+        // The session's sync brings them back: one recovery, the newest three each and one summary; 161 not again.
+        #expect(run.runSync(gateway) == [.messageSummary(count: 147, anchorID: 11), notice(158), notice(159), notice(160)])
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(marks.mark == mark(161))
+        // A relaunch notifies none of them again.
+        let relaunch = AppRun(marks: marks, now: floor0 + day + 60_000)
+        relaunch.connect()
+        #expect(relaunch.runSync(gateway).isEmpty)
+    }
+
+    @Test func anEventJustBeforeTheSessionIsNotifiedButNothingInThePairingSessionsOpeningIs() {
+        // A link drop of a few seconds (B3, B5, B6): an SMS received meanwhile comes as an event at the next session's
+        // start (its opening). Dated within `liveEventGraceMs` of that start it is notified at once (doubtful: within
+        // `maxDoubtfulEventNotices`); earlier, it is backlog.
+        let marks = MemorySmsNoticeMarkStore()
+        let run = synced(marks)
+        run.disconnect()
+        run.clock.now = floor0 + day
+        run.connect()
+        let start = run.clock.now
+        let justBefore = sms(11, at: start - ConversationStore.liveEventGraceMs)
+        let earlier = sms(12, at: start - ConversationStore.liveEventGraceMs - 1)
+        let readMeanwhile = sms(13, at: start - ConversationStore.liveEventGraceMs - 1)
+        #expect(run.event(justBefore) == [notice(11)])
+        #expect(run.event(earlier).isEmpty)
+        #expect(run.event(readMeanwhile).isEmpty)
+        // The page brings them back: 12 recovered, 11 not again, 13 read on the Android phone meanwhile: silent.
+        var read = readMeanwhile
+        read.read = true
+        #expect(run.syncPage([justBefore, earlier, read]) == [notice(12)])
+        #expect(marks.mark == mark(13))
+        // The pairing session (no mark from before it): what the gateway pushes in the session's opening is what it held
+        // before the pairing, whatever the date (a gateway clock ahead dates it at or after the start): listed, never
+        // notified, by its event or by the first full sync.
+        let fresh = AppRun(marks: MemorySmsNoticeMarkStore(), now: floor0)
+        fresh.connect()
+        #expect(fresh.event(sms(1, at: floor0 - 1)).isEmpty)
+        #expect(fresh.event(sms(2, at: floor0)).isEmpty)
+        #expect(fresh.syncPage([sms(1, at: floor0 - 1), sms(2, at: floor0)]).isEmpty) // its first full sync: silent
+        // After that first answer an event was received during the session: dated at or after its start, live; dated
+        // before it (a gateway clock behind this iPhone's), doubtful: notified at once too. The sync adds nothing.
+        fresh.clock.now += 1_000
+        #expect(fresh.event(sms(3, at: floor0 + 1_000)) == [notice(3)])
+        #expect(fresh.event(sms(4, at: floor0 - 60_000)) == [notice(4)])
+        #expect(fresh.syncPage([sms(3, at: floor0 + 1_000), sms(4, at: floor0 - 60_000)]).isEmpty)
+        // A session a minute after the pairing's: the grace never reaches before the pairing (its floor). In the opening,
+        // an SMS dated just before the pairing is its history: backlog, and the recovery keeps it silent; one received
+        // during the link drop, after the pairing, is notified at once.
+        fresh.disconnect()
+        fresh.clock.now = floor0 + 60_000
+        fresh.connect()
+        #expect(fresh.event(sms(5, at: floor0 - 10_000)).isEmpty)
+        #expect(fresh.event(sms(6, at: floor0 + 40_000)) == [notice(6)])
+        #expect(fresh.syncPage([sms(5, at: floor0 - 10_000), sms(6, at: floor0 + 40_000)]).isEmpty)
+    }
+
+    @Test func aBacklogEventIsNotifiedOnceByTheNextProcessWhenNoPageCameFirst() throws {
+        let marks = MemorySmsNoticeMarkStore()
+        let run = synced(marks)
+        run.disconnect()
+        run.clock.now = floor0 + day
+        run.connect()
+        #expect(run.event(sms(11)).isEmpty) // backlog: listed
+        #expect(run.store.messages[11] != nil)
+        #expect(marks.mark == mark(10)) // not remembered as notified
+        // iOS ends the process before any page; the next process's gap fetch brings it: notified once.
+        let second = AppRun(marks: marks, now: floor0 + day + 60_000)
+        second.connect()
+        let gap = try #require(second.gapRequest())
+        #expect(second.answer(gap, [sms(11)]) == [notice(11)])
+        #expect(second.event(sms(11)).isEmpty)
+        #expect(marks.mark == mark(11))
+    }
+
+    // Wall clocks are never assumed in sync (MESSAGES.md): the gateway dates an SMS by its own clock. Which events are
+    // backlog is decided by when they arrive on this iPhone too (the session's opening: before its first sync answer),
+    // so a skew of more than `liveEventGraceMs` neither holds back a live SMS nor lets a backlog through one by one.
+
+    @Test(arguments: [false, true])
+    func aLiveSmsIsNotifiedAtOnceWhenTheGatewayClockIsBehind(windowInQuery: Bool) {
+        // The gateway's clock 4 minutes behind this iPhone's. A pairing in sync (mark 10); a session a day later whose
+        // sync has answered (its opening is over). An SMS arrives 60 s into the session, dated by the gateway 3 minutes
+        // before the session began: notified at once, and never again (not by this session's sync, not by the next).
+        let gateway = FakeGateway(windowInQuery: windowInQuery)
+        gateway.add((1...10).map { sms($0) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        run.disconnect()
+        run.clock.now = floor0 + day
+        run.connect()
+        let start = run.clock.now
+        #expect(run.runSync(gateway).isEmpty)
+        run.clock.now = start + 60_000
+        let live = sms(11, from: senderB, at: run.clock.now - 4 * 60_000)
+        gateway.add([live])
+        #expect(run.event(live) == [notice(11, from: senderB)])
+        #expect(run.runSync(gateway).isEmpty)
+        run.disconnect()
+        run.clock.now += 3_600_000
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(marks.mark?.syncedThrough == 11)
+    }
+
+    @Test func aLiveSmsInThePairingSessionIsNotifiedWhenTheGatewayClockIsBehind() {
+        // A fresh pairing whose first full sync (silent) has answered: the session's opening is over. Two SMS then arrive,
+        // dated by a gateway clock behind this iPhone's: 30 s behind, 10 s after the start; 2 minutes behind, 30 s after
+        // it (both dated before the pairing by this iPhone's clock). Each is notified at once, and never again.
+        let t0 = base + 30 * day
+        let gateway = FakeGateway(windowInQuery: true)
+        gateway.add((UInt64(1)...5).map { sms($0, at: t0 - day + $0 * 60_000) })
+        let run = AppRun(marks: MemorySmsNoticeMarkStore(), now: t0)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        run.clock.now = t0 + 10_000
+        let a = sms(6, from: senderB, at: run.clock.now - 30_000)
+        gateway.add([a])
+        #expect(run.event(a) == [notice(6, from: senderB)])
+        run.clock.now = t0 + 30_000
+        let b = sms(7, at: run.clock.now - 120_000)
+        gateway.add([b])
+        #expect(run.event(b) == [notice(7)])
+        #expect(run.runSync(gateway).isEmpty)
+        run.disconnect()
+        run.clock.now = t0 + 3_600_000
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+    }
+
+    @Test func aBacklogDatedAheadByTheGatewayClockIsNotNotifiedOneByOne() {
+        // The gateway's clock 10 minutes ahead of this iPhone's: SMS it received in the 10 minutes before a session are
+        // dated after that session began. (a) A new pairing's first session: 20 such SMS pushed at its start (the opening)
+        // are listed, none notified; the first full sync is silent.
+        let t0 = base + 30 * day
+        let ahead: UInt64 = 10 * 60_000
+        let fresh = FakeGateway(windowInQuery: true)
+        let pushed = (UInt64(1)...20).map { sms($0, at: t0 - ahead + $0 * 30_000 + ahead) }
+        fresh.add(pushed)
+        let pairing = AppRun(marks: MemorySmsNoticeMarkStore(), now: t0)
+        pairing.connect()
+        var notices: [PhoneNotice] = []
+        for m in pushed { notices += pairing.event(m) }
+        #expect(notices.isEmpty)
+        #expect(pairing.store.messages.count == 20)
+        #expect(pairing.runSync(fresh).isEmpty)
+        // (b) A pairing in sync (mark 10), then a day away while 150 SMS arrive, one every 30 s up to the session's start.
+        // The newest 24 are dated at or after `liveFrom` (received in the last 12 minutes, dated 10 minutes ahead). In the
+        // opening they are doubtful: the first `maxDoubtfulEventNotices` are notified at once, the rest is backlog. The
+        // sync's recovery then posts its newest three and one summary.
+        let gateway = FakeGateway(windowInQuery: true)
+        gateway.add((1...10).map { sms($0) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        run.disconnect()
+        let start = floor0 + day
+        let away = (UInt64(11)...160).map { sms($0, at: start - (161 - $0) * 30_000 + ahead) }
+        gateway.add(away)
+        run.clock.now = start
+        run.connect()
+        notices = []
+        for m in away { notices += run.event(m) }
+        #expect(ConversationStore.maxDoubtfulEventNotices == 3)
+        #expect(notices == [notice(137), notice(138), notice(139)])
+        #expect(run.runSync(gateway) == [.messageSummary(count: 144, anchorID: 11), notice(158), notice(159), notice(160)])
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(marks.mark?.syncedThrough == 160)
+    }
+
+    @Test func eventsDatedBeforeTheSessionAfterItsOpeningAreBounded() {
+        // A session whose sync gives no answer within `openingMaxMs` (its opening is over), then 50 events dated while
+        // the iPhone was away: the rest of a backlog the gateway pushes later (over 200 rows at the session's start), or
+        // live SMS dated by a gateway clock far behind. The first `maxDoubtfulEventNotices` are notified at once; the
+        // others are backlog, for the recovery's bound. A live SMS dated in the session is still notified at once.
+        let gateway = FakeGateway(windowInQuery: true)
+        gateway.add((1...10).map { sms($0) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        run.disconnect()
+        let rest = (UInt64(11)...60).map { sms($0, at: floor0 + $0 * 60_000) }
+        gateway.add(rest)
+        run.clock.now = floor0 + day
+        run.connect()
+        run.clock.now += ConversationStore.openingMaxMs - 1
+        #expect(run.event(rest[0]).isEmpty) // still in the opening: backlog
+        run.clock.now += 1
+        var notices: [PhoneNotice] = []
+        for m in rest.dropFirst() { notices += run.event(m) }
+        #expect(notices == [notice(12), notice(13), notice(14)])
+        let live = sms(61, from: senderB, at: run.clock.now)
+        gateway.add([live])
+        #expect(run.event(live) == [notice(61, from: senderB)])
+        #expect(run.runSync(gateway) == [.messageSummary(count: 44, anchorID: 11), notice(58), notice(59), notice(60)])
+        #expect(run.runSync(gateway).isEmpty)
+        #expect(marks.mark?.syncedThrough == 61)
+    }
+
+    @Test func liveSmsBeyondTheDoubtfulCapInThePairingSessionAreCountedNotLost() {
+        // The gateway's clock 10 minutes behind this iPhone's. A new pairing's first full sync has answered (the opening
+        // is over); five SMS then arrive, one a minute, each event delivered, each dated before the session began and
+        // before the pairing's floor: doubtful. The first `maxDoubtfulEventNotices` are notified at once; the recovery's
+        // floor would never take the other two, so they are counted in the session's summary at once (posted again with
+        // the new count under one identifier). Nothing is notified again: not by the sync, a pull to refresh, the next
+        // session or a relaunch.
+        let t0 = base + 30 * day
+        let gateway = FakeGateway(windowInQuery: true)
+        gateway.add((UInt64(1)...5).map { sms($0, at: t0 - day + $0 * 60_000) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks, now: t0)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        let behind: UInt64 = 10 * 60_000
+        var atOnce: [PhoneNotice] = []
+        for (i, id) in (UInt64(6)...10).enumerated() {
+            run.clock.now = t0 + UInt64(i + 1) * 60_000
+            let m = sms(id, from: senderB, at: run.clock.now - behind)
+            gateway.add([m])
+            atOnce += run.event(m)
+        }
+        #expect(atOnce == [notice(6, from: senderB), notice(7, from: senderB), notice(8, from: senderB),
+                           .messageSummary(count: 1, anchorID: 9), .messageSummary(count: 2, anchorID: 9)])
+        #expect(Set(atOnce.map(\.identifier)).count == ConversationStore.maxDoubtfulEventNotices + 1)
+        var later = run.runSync(gateway)
+        _ = run.client.requestSync(.sms) // pull to refresh
+        if let r = run.sent.last { later += run.deliver(gateway.answer(r)) }
+        run.disconnect()
+        run.clock.now = t0 + 3_600_000
+        run.connect()
+        later += run.runSync(gateway)
+        let relaunch = AppRun(marks: marks, now: t0 + 2 * 3_600_000)
+        relaunch.connect()
+        later += relaunch.runSync(gateway)
+        #expect(later.isEmpty)
+        #expect(marks.mark?.syncedThrough == 10)
+    }
+
+    @Test func liveSmsBeyondTheDoubtfulCapShortlyAfterThePairingAreCountedNotLost() {
+        // The same clock lag in the pairing's second session, 3 minutes after it (a short link drop), its opening over:
+        // the two events beyond the cap are dated before the floor too. Far from the pairing they would be dated after
+        // it and left to the recovery (`eventsDatedBeforeTheSessionAfterItsOpeningAreBounded`).
+        let t0 = base + 30 * day
+        let gateway = FakeGateway(windowInQuery: true)
+        gateway.add((UInt64(1)...5).map { sms($0, at: t0 - day + $0 * 60_000) })
+        let marks = MemorySmsNoticeMarkStore()
+        let run = AppRun(marks: marks, now: t0)
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+        run.disconnect()
+        run.clock.now = t0 + 3 * 60_000
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty) // the opening is over
+        var atOnce: [PhoneNotice] = []
+        for (i, id) in (UInt64(6)...10).enumerated() {
+            run.clock.now = t0 + UInt64(4 + i) * 60_000
+            let m = sms(id, from: senderB, at: run.clock.now - 10 * 60_000)
+            gateway.add([m])
+            atOnce += run.event(m)
+        }
+        #expect(atOnce == [notice(6, from: senderB), notice(7, from: senderB), notice(8, from: senderB),
+                           .messageSummary(count: 1, anchorID: 9), .messageSummary(count: 2, anchorID: 9)])
+        run.disconnect()
+        run.clock.now = t0 + 3_600_000
+        run.connect()
+        #expect(run.runSync(gateway).isEmpty)
+    }
+
+    @Test func aBigBacklogGetsOneRecoveryBoundPerSession() {
+        // MESSAGES.md §5.3: at most `maxRecoveredNotices` notices and one summary per session. 650 SMS (unread, after the
+        // floor) arrive above mark 10 while the iPhone is away; at the next session (with or without their events first)
+        // the gap fetch stops at its page cap (rows 11...510) and posts its newest three and a summary; the cursor sync
+        // then brings 511...660, which only add to that summary: posted again under the same identifier with the new
+        // count, so Notification Center holds three messages and one summary.
+        for withEvents in [false, true] {
+            let gateway = FakeGateway(windowInQuery: true)
+            gateway.add((1...10).map { sms($0) })
+            let marks = MemorySmsNoticeMarkStore()
+            let run = AppRun(marks: marks)
+            run.connect()
+            #expect(run.runSync(gateway).isEmpty)
+            run.disconnect()
+            let away = (UInt64(11)...660).map { sms($0, at: floor0 + $0 * 60_000) }
+            gateway.add(away)
+            run.clock.now = floor0 + 30 * day
+            run.connect()
+            if withEvents {
+                var pushed: [PhoneNotice] = []
+                for m in away.prefix(200) { pushed += run.event(m) }
+                #expect(pushed.isEmpty)
+            }
+            let notices = run.runSync(gateway)
+            #expect(ConversationStore.maxGapPagesPerSession * 50 < away.count)
+            #expect(notices == [.messageSummary(count: 497, anchorID: 11), notice(508), notice(509), notice(510),
+                                .messageSummary(count: 647, anchorID: 11)])
+            #expect(Set(notices.map(\.identifier)).count == ConversationStore.maxRecoveredNotices + 1)
+            #expect(marks.mark?.syncedThrough == 660)
+            // The next session: a new bound, and nothing of these again.
+            run.disconnect()
+            run.clock.now += day
+            run.connect()
+            #expect(run.runSync(gateway).isEmpty)
+        }
+    }
+
+    @Test func withoutAClientEachRecoveryKeepsItsOwnBound() {
+        // The store's API without a client (store tests) knows no session: each recovery is bounded by itself (the
+        // newest `maxRecoveredNotices`, one summary for the others), which also bounds what a waiting recovery holds.
+        let marks = MemorySmsNoticeMarkStore(mark(10))
+        let store = ConversationStore(noticeMarks: marks, nowMs: { floor0 + day })
+        func page(_ ms: [SCv1_SmsMessage]) -> SCv1_Envelope {
+            var p = SCv1_SmsPage()
+            p.messages = ms
+            var e = SCv1_Envelope()
+            e.smsPage = p
+            return e
+        }
+        #expect(store.observe(page((11...17).map { sms($0) }), authenticated: true, answers: .sms)
+                == [.messageSummary(count: 4, anchorID: 11), notice(15), notice(16), notice(17)])
+        #expect(store.observe(page((18...22).map { sms($0) }), authenticated: true, answers: .sms)
+                == [.messageSummary(count: 2, anchorID: 18), notice(20), notice(21), notice(22)])
+        #expect(marks.mark?.syncedThrough == 22)
     }
 }

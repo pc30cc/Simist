@@ -36,8 +36,9 @@ import com.example.simcompanion.gateway.ui.PairingActions
 class MainActivity : ComponentActivity() {
     companion object {
         /**
-         * `adb shell am start … --ez sc_link_test true` opens the link test and starts it (development builds): the LT1
-         * echo test, which a gateway with a pairing refuses unless a debug build also gets EXTRA_LINK_UNAUTHENTICATED.
+         * `adb shell am start … --ez sc_link_test true` opens the link test and starts it (debug builds only:
+         * [LaunchExtras], PRIVACY_DATA_MAP RG6; other builds start it from the screen's buttons): the LT1 echo test,
+         * which a gateway with a pairing refuses unless a debug build also gets EXTRA_LINK_UNAUTHENTICATED.
          */
         const val EXTRA_LINK_TEST = "sc_link_test"
 
@@ -108,9 +109,11 @@ class MainActivity : ComponentActivity() {
         internal fun isLaunch(savedInstanceState: Bundle?, intent: Intent): Boolean =
             savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
 
-        /** A launch extra for the link test or a pairing window shows the link test tab. */
-        private fun opensLinkTab(intent: Intent): Boolean =
-            intent.getBooleanExtra(EXTRA_LINK_TEST, false) || intent.getBooleanExtra(EXTRA_PAIRING_OPEN, false)
+        /**
+         * A launch extra for the link test or a pairing window shows the link test tab: debug builds only
+         * ([LaunchExtras.opensLinkTest], PRIVACY_DATA_MAP RG6).
+         */
+        private fun opensLinkTab(intent: Intent): Boolean = LaunchExtras.opensLinkTest(BuildConfig.DEBUG, intent)
 
         fun modeOf(intent: Intent): LinkTestController.Mode =
             if (intent.getStringExtra(EXTRA_LINK_MODE) == "session") LinkTestController.Mode.SESSION else LinkTestController.Mode.ECHO
@@ -147,7 +150,8 @@ class MainActivity : ComponentActivity() {
         permissionsGranted = controller?.hasPermissions() == true
         // A recreation or a relaunch from Recents gets an earlier launch's intent again: it must not act on it again
         // (an unpair of the owner's pairing, a synthetic event the run did not trigger, the echo test on a paired debug
-        // gateway; verifier findings on EV-B04-BG-2 F8). A launch acts once: here or in onNewIntent.
+        // gateway; verifier findings on EV-B04-BG-2 F8). A launch acts once: here or in onNewIntent. What a launch may
+        // ask depends on the build (applyLaunch: LaunchExtras, RG6, then the controller's start gate).
         val launch = isLaunch(savedInstanceState, intent)
         if (BuildConfig.DEBUG && savedInstanceState != null) secureQr = savedInstanceState.getBoolean(STATE_SECURE_QR, true)
         if (controller != null && launch) applyLaunch(controller, intent)
@@ -234,14 +238,19 @@ class MainActivity : ComponentActivity() {
      *   no longer carries it); an `am start` without the extra leaves it as it is, as before, and a new activity (a
      *   fresh launch, a relaunch from Recents) starts with FLAG_SECURE.
      * Debug builds only, as before: the pairing extras and the screenshot setting ([applyPairingExtras]), the opt-in and
-     * the probe plan ([applyLinkExtras]); the controller refuses synthetic events in a release build.
+     * the probe plan ([applyLinkExtras]); the controller refuses synthetic events in a release build. Debug builds only
+     * since PRIVACY_DATA_MAP RG6 ([LaunchExtras]; the activity is exported, so any installed app can send these): the
+     * noise fixture (a release build removes its extras unread, NoiseFixture.discard), the `sc_link_test` start and the
+     * link test tab. The two gates compose in that order: a release build's launch starts nothing, so the controller's
+     * start gate (LinkTestController.startRefusal: no LT1 echo on a paired gateway without the opt-in) only ever sees a
+     * launch's start in a debug build, where it applies as to a tap; a release build's echo test starts only from the
+     * screen's button, which a paired phone greys out, and the same gate refuses it there too.
      */
     private fun applyLaunch(controller: LinkTestController, intent: Intent) {
         applyNoiseFixture(controller, intent)
         applyLinkExtras(controller, intent)
-        if (intent.getBooleanExtra(EXTRA_LINK_TEST, false) && controller.hasPermissions()) {
-            LinkTestService.start(this, modeOf(intent))
-        }
+        val startMode = LaunchExtras.linkTestStart(BuildConfig.DEBUG, intent)
+        if (startMode != null && controller.hasPermissions()) LinkTestService.start(this, startMode)
         applyPairingExtras(controller, intent)
         applySyntheticEvents(controller, intent)
     }
@@ -297,11 +306,11 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * B02 spike debug fixture: Noise keys, or a PB1 pairing window, from launch extras (NoiseFixture), development builds
-     * only. Once per launch ([applyLaunch]).
+     * B02 spike debug fixture: Noise keys, or a PB1 pairing window, from launch extras (NoiseFixture), debug builds only
+     * ([LaunchExtras]: other builds remove the extras unread). Once per launch ([applyLaunch]).
      */
     private fun applyNoiseFixture(controller: LinkTestController, intent: Intent) {
-        when (val f = NoiseFixture.read(intent) { controller.note("LK1 pairing window $it") }) {
+        when (val f = LaunchExtras.noiseFixture(BuildConfig.DEBUG, intent) { controller.note("LK1 pairing window $it") }) {
             NoiseFixture.Outcome.Absent -> Unit
             is NoiseFixture.Outcome.Invalid -> controller.reportError("Noise fixture refused: ${f.reason}")
             is NoiseFixture.Outcome.Keys -> controller.useNoise(f.keyring)

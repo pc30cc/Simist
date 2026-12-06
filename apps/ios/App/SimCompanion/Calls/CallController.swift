@@ -20,9 +20,9 @@ extension CallAudioHook {
 }
 
 /// CallKit for the gateway's calls (WS-I). Design adapted from Tether 1.3.3's CallController (MIT, d1f97d3 = 2tell-old
-/// b5998b5): its provider configuration (two call groups for hold / swap, DTMF, "Show calls in the Phone app" switch on
-/// by default), mirrored actions for what happens on the Android phone, its end reasons, and setting CallKit up again
-/// when iOS restarted its call daemon. `CallKitPlanner` (SimCompanionPhone, host-tested) decides; this class talks to
+/// b5998b5): its provider configuration (two call groups for hold / swap, DTMF, the "Show calls in the Phone app" switch,
+/// here off by default), mirrored actions for what happens on the Android phone, its end reasons, and setting CallKit up
+/// again when iOS restarted its call daemon. `CallKitPlanner` (SimCompanionPhone, host-tested) decides; this class talks to
 /// CXProvider / CXCallController only. Incoming calls are reported only while the app runs and only for calls the
 /// authenticated link reports: no PushKit, no VoIP push, no made-up calls, no silent audio (spec §15, §20).
 /// The provider's delegate queue is the main queue, so every callback runs on the main actor.
@@ -48,10 +48,12 @@ final class CallController: NSObject {
     private var rebuildPending = false
 
     static let phoneRecentsKey = "callsInPhoneRecents"
-    /// On by default, as Tether since 2026-12-01 (calls in the Phone app's Recents as with a SIM in the iPhone); a
-    /// stored "off" is kept.
+    /// Off unless the person turns the switch on (PRIVACY_DATA_MAP RC1, WS-I §2.7): with it on, iOS writes the Android
+    /// phone's numbers, contact names and SIM labels into the Phone app's call history, which is in device backups, may
+    /// sync through iCloud and outlives Unpair and the app. Only the switch stores a value (an earlier "on" or "off" is
+    /// kept); with none stored it is off. Tether turns it on by default since 2026-12-01; not taken.
     static var callsInPhoneRecents: Bool {
-        get { UserDefaults.standard.object(forKey: phoneRecentsKey) as? Bool ?? true }
+        get { UserDefaults.standard.object(forKey: phoneRecentsKey) as? Bool ?? false }
         set { UserDefaults.standard.set(newValue, forKey: phoneRecentsKey) }
     }
 

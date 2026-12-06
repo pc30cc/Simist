@@ -23,6 +23,7 @@ import com.example.simcompanion.gateway.telephony.journal.OperationJournal
 import com.example.simcompanion.gateway.telephony.journal.OperationKey
 import com.example.simcompanion.gateway.telephony.journal.OperationKind
 import com.example.simcompanion.gateway.telephony.journal.OperationState
+import com.example.simcompanion.gateway.telephony.sms.SmsBox
 import com.example.simcompanion.gateway.telephony.sms.SmsMessage
 import com.example.simcompanion.gateway.telephony.sms.SmsSendCommand
 import com.example.simcompanion.gateway.telephony.sms.SmsSendExecutor
@@ -100,6 +101,18 @@ interface GatewayData {
     /** Contacts with at least one phone number. */
     fun contacts(): List<ContactRecord>
     fun ussdConsent(): Boolean
+
+    /**
+     * A new pairing's first authorized session (PRIVACY_DATA_MAP RG18): the SMS on the phone now are its history, never
+     * live events (the cursor sync lists them without notifying). Called before [subscribe], whose poll then reports
+     * only what arrives after this point. The boundary is stored on disk when this returns (before the new epoch).
+     */
+    fun smsEventsFromNow()
+
+    /**
+     * Starts reporting to [sink]. What arrived while no session was subscribed may be reported before this returns, on
+     * the calling thread (the router's link thread: those rows are sent at once); later rows come on other threads.
+     */
     fun subscribe(sink: Sink)
     fun unsubscribe()
 
@@ -121,7 +134,8 @@ interface GatewayData {
  * same. The router never resends anything and never resubmits: every journaled outcome comes from the executors.
  *
  * Threading: every public method runs on the link thread. Listener callbacks from the telephony layer come on other
- * threads and are moved to the link thread with the attached `post`.
+ * threads and are moved to the link thread with the attached `post`; the SMS rows of the subscription's first poll,
+ * which runs on the link thread at activation, are sent there at once (`activating`).
  */
 class CommandRouter(
     private val calls: CallCommandExecutor,
@@ -155,6 +169,8 @@ class CommandRouter(
     private var active = false
     private var activationTries = 0
     private var subscribed = false
+    /** Counts subscriptions: a row a poll read for an earlier one (posted late) is never sent in a later session. */
+    private var subscription = 0
     private var statusRevision = 0L
 
     private class Watch(var lastRevision: Int, val since: Long)
@@ -212,21 +228,32 @@ class CommandRouter(
     /** The epoch when this session may run commands now, else null (and the epoch is revoked when no pairing exists). */
     private fun authorizedEpoch(): String? {
         if (!ready || !authenticated || minor < CATALOGUE_MINOR) return null
-        return when (val a = authorization()) {
-            is PairingAuthorization.Authorized -> {
-                if (pairingConfirmedPending) {
-                    pairingConfirmedPending = false
-                    epochs.beginPairing(a.peerKeyHash)
-                } else {
-                    epochs.current(a.peerKeyHash)
-                }
-            }
-            PairingAuthorization.Pending -> null
-            PairingAuthorization.None -> {
-                epochs.revoke()
-                null
-            }
+        val a = authorization()
+        if (a !is PairingAuthorization.Authorized) {
+            if (a == PairingAuthorization.None) epochs.revoke()
+            return null
         }
+        val epoch = (if (pairingConfirmedPending) null else epochs.matching(a.peerKeyHash)) ?: newEpoch(a.peerKeyHash)
+        // Unpair runs on the main thread (CommandHost.forgetPairing revokes there): one that landed since the read above
+        // finds no epoch, or this one was written after its revoke. Nothing runs, and the epoch goes again (RG3).
+        if (authorization() != a) {
+            epochs.revoke()
+            return null
+        }
+        return epoch
+    }
+
+    /**
+     * A new pairing's first authorized session: the SMS on the phone now are its history (RG18). The boundary comes
+     * before the new epoch is stored, and it is on disk when [GatewayData.smsEventsFromNow] returns (its one write is
+     * committed: KeyValueStore.putLongs), while the epoch is applied later. So a process that ends between the two, or
+     * before the epoch reaches the disk, repeats the boundary at its next start (no epoch of this pairing found yet)
+     * instead of skipping it, whatever other writes of either prefs file are queued.
+     */
+    private fun newEpoch(peerKeyHash: String): String {
+        data.smsEventsFromNow()
+        pairingConfirmedPending = false
+        return epochs.beginPairing(peerKeyHash)
     }
 
     private fun tryActivate() {
@@ -244,7 +271,12 @@ class CommandRouter(
         log.event(CommandEvent.SESSION_ACTIVE, LogField.num("minor", minor.toLong()))
         if (!subscribed) {
             subscribed = true
-            data.subscribe(sink)
+            activating = Thread.currentThread()
+            try {
+                data.subscribe(sinkFor(++subscription))
+            } finally {
+                activating = null
+            }
         }
         sendDeviceStatus(null)
         sendCallSnapshot(null)
@@ -259,10 +291,29 @@ class CommandRouter(
             subscribed = false
             data.unsubscribe()
         }
+        // Every session change with no pairing, so also the session close that follows every Unpair (CLOSE_SESSION, on
+        // this thread after the Unpair): an epoch or its data written by a command that raced the Unpair goes now (RG3).
+        if (authorization() == PairingAuthorization.None) epochs.revoke()
     }
 
-    private val sink = object : GatewayData.Sink {
-        override fun onSms(message: SmsMessage) = post { onNewSms(message) }
+    /**
+     * The link thread while [tryActivate] subscribes. The subscription's first poll runs there, inside
+     * [GatewayData.subscribe]: its rows (what arrived while no session was active) are sent at once, so they leave before
+     * the answer to any request the link handles after the Ready, also one in the Ready's own unit or queued behind it
+     * (the iPhone sends its first requests at READY). Posted, they went out after those answers, where the iPhone's
+     * opening rule (MESSAGES.md §5.3) no longer counts them as backlog. Rows from the observer's other threads are posted.
+     */
+    @Volatile
+    private var activating: Thread? = null
+
+    private fun sinkFor(s: Int) = object : GatewayData.Sink {
+        override fun onSms(message: SmsMessage) {
+            if (Thread.currentThread() === activating) {
+                if (s == subscription) onNewSms(message)
+            } else {
+                post { if (s == subscription) onNewSms(message) }
+            }
+        }
         override fun onCallLogChanged() = post { sendDatasetChanged(SyncDataset.SYNC_DATASET_CALL_LOG) }
         override fun onDeviceStatusChanged() = post { if (active) sendDeviceStatus(null) }
     }
@@ -627,7 +678,13 @@ class CommandRouter(
 
     // ---- SMS and dataset events ----
 
+    /**
+     * `sms_event` RECEIVED for a new inbox row only (PRIVACY_DATA_MAP RG10). Sent, outbox, draft, failed and queued rows,
+     * the gateway's own sends among them, are no received message: they reach the iPhone with the cursor sync, and the
+     * observer's cursor still moves past them.
+     */
     private fun onNewSms(m: SmsMessage) {
+        if (m.box != SmsBox.INBOX) return
         if (!active) return
         val epoch = authorizedEpoch() ?: return
         // The sequence moves even if the send fails: the companion then sees a gap and syncs (MESSAGES.md §5.3).

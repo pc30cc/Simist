@@ -182,8 +182,12 @@ class LinkTestController private constructor(private val context: Context) {
     internal var cancelPairingForLaunch: () -> Unit = { pairing?.cancel() }
     internal var unpairForLaunch: () -> Unit = { pairing?.unpair() }
 
-    /** CLOSE_SESSION ends the gateway's own session at once; asking the central to disconnect alone is not enough. */
-    private fun newPairing() = GatewayPairing(context, { log("LK1 $it") }) {
+    /**
+     * CLOSE_SESSION ends the gateway's own session at once; asking the central to disconnect alone is not enough.
+     * Unpair also removes the pairing's command data and moves the SMS observer's cursor (CommandHost.forgetPairing).
+     */
+    private fun newPairing() = GatewayPairing(context, log = { log("LK1 $it") },
+        forgetPairingData = { CommandHost.forgetPairing(context) }) {
         handler?.post {
             val s = session
             if (s != null) s.endSession() else transport?.disconnectCentral()
@@ -214,6 +218,14 @@ class LinkTestController private constructor(private val context: Context) {
     /** Errors found before the controller runs (permissions, service start refused). */
     fun reportError(reason: String) = fail(reason)
 
+    /** How a start of [mode] would authenticate now: the choice [start] makes (the service's notification names it). */
+    fun authFor(mode: Mode): Auth = when {
+        mode != Mode.SESSION -> Auth.NONE
+        noiseKeyring != null -> Auth.NOISE_FIXTURE_KEYS
+        pairing != null -> Auth.NOISE_PAIRED_KEYS
+        else -> Auth.NONE
+    }
+
     /**
      * The pairing state [start] gates the echo test on ([isPaired]): the stored pairing's. Host tests replace it, since
      * they cannot make a Keystore-sealed pairing; nothing in the app sets it.
@@ -221,8 +233,25 @@ class LinkTestController private constructor(private val context: Context) {
     internal var pairingStateForStart: () -> PairingState? = { pairing?.ui?.value?.state }
 
     /**
+     * Refuses a start of [mode] now, as [start] would ([startRefusal]): logs it and shows its reason, starts nothing.
+     * False when [start] may start it, or a test already runs (a start request then leaves it as it is). LinkTestService
+     * asks this before it starts the foreground service, so a refused start shows no notification (PRIVACY_DATA_MAP RG8).
+     */
+    fun refuseStart(mode: Mode): Boolean {
+        if (thread != null) return false
+        val keyring = if (mode == Mode.SESSION) noiseKeyring ?: pairing?.keyring else null
+        val refusal = startRefusal(
+            mode, paired = isPaired(pairingStateForStart()), keyring = keyring != null,
+            debug = BuildConfig.DEBUG, allowUnauthenticated = allowUnauthenticated,
+        ) ?: return false
+        log(refusal.line)
+        set { it.copy(mode = mode, auth = Auth.NONE, phase = Phase.IDLE, lastError = refusal.reason) }
+        return true
+    }
+
+    /**
      * Starts [mode]; false when nothing was started (no permissions, a session that could not authenticate, or the echo
-     * test on a paired gateway without the debug opt-in: [startRefusal]).
+     * test on a paired gateway without the debug opt-in: [startRefusal], [refuseStart]).
      */
     fun start(mode: Mode = Mode.ECHO): Boolean {
         if (thread != null) return true
@@ -230,17 +259,9 @@ class LinkTestController private constructor(private val context: Context) {
             fail("Bluetooth permissions not granted")
             return false
         }
+        if (refuseStart(mode)) return false
         val fixture = if (mode == Mode.SESSION) noiseKeyring else null
         val keyring = if (mode == Mode.SESSION) fixture ?: pairing?.keyring else null
-        val refusal = startRefusal(
-            mode, paired = isPaired(pairingStateForStart()), keyring = keyring != null,
-            debug = BuildConfig.DEBUG, allowUnauthenticated = allowUnauthenticated,
-        )
-        if (refusal != null) {
-            log(refusal.line)
-            set { it.copy(mode = mode, auth = Auth.NONE, phase = Phase.IDLE, lastError = refusal.reason) }
-            return false
-        }
         val t = HandlerThread("sc-gatt").also { it.start() }
         val h = Handler(t.looper)
         thread = t

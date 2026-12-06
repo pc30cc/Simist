@@ -69,6 +69,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import kotlin.random.Random
 
@@ -124,8 +125,38 @@ class CommandRouterTest {
     private var auth: PairingAuthorization = PairingAuthorization.Authorized("peer-key-hash-1")
     private val epochs = AuthorizationEpochs(store, { bytes(16) }, cmdLog)
 
-    private val router = CommandRouter(calls, registry, missed, sms, ussd, journal, access, data, { auth }, epochs,
-        SimRefs(store, bytes), CallRefs(bytes), EventSequence(store), { clock.elapsed }, { clock.wall }, scheduler, cmdLog)
+    private var authReads = 0
+    /** An Unpair lands right after the authorization read with this number (between two of the router's steps). */
+    private var unpairAfterRead: Int? = null
+
+    /** The router's view of the pairing (read on the link thread). */
+    private fun authorizationRead(): PairingAuthorization {
+        val a = auth
+        if (++authReads == unpairAfterRead) unpair()
+        return a
+    }
+
+    /** GatewayPairing FORGET_PEER on the main thread: the pin goes, then CommandHost.forgetPairing revokes (its own instance). */
+    private fun unpair() {
+        auth = PairingAuthorization.None
+        AuthorizationEpochs(store, { bytes(16) }, cmdLog).revoke()
+    }
+
+    private val router = CommandRouter(calls, registry, missed, sms, ussd, journal, access, data, { authorizationRead() },
+        epochs, SimRefs(store, bytes), CallRefs(bytes), EventSequence(store), { clock.elapsed }, { clock.wall }, scheduler, cmdLog)
+
+    /** A restarted process: a new router over the same stores, with nothing in memory. */
+    private fun restartedRouter(d: FakeData) = CommandRouter(calls, registry, missed, sms, ussd, journal, access, d,
+        { authorizationRead() }, AuthorizationEpochs(store, { bytes(16) }, cmdLog), SimRefs(store, bytes), CallRefs(bytes),
+        EventSequence(store), { clock.elapsed }, { clock.wall }, scheduler, cmdLog).also { it.attach({ t -> t() }) { _, _ -> true } }
+
+    private fun CommandRouter.readyNow() {
+        onLinkState(LinkState.NEGOTIATING)
+        onLinkState(LinkState.READY)
+        onReady(1, 66_560, true)
+    }
+
+    private fun epochKeys() = (store.strings.keys + store.longs.keys).filter { it.startsWith("cmd_") }.sorted()
 
     private val out = ArrayList<Envelope>()
     private var linkUp = true
@@ -137,8 +168,16 @@ class CommandRouterTest {
     private var inSeq = 0L
     private var outSeq = 0L
 
+    /** Tasks the router posted to its link thread, when [queuePosts] holds them back (a handler's queue). */
+    private val queued = ArrayDeque<() -> Unit>()
+    private var queuePosts = false
+
+    private fun runQueued() {
+        while (queued.isNotEmpty()) queued.removeFirst()()
+    }
+
     init {
-        router.attach({ it() }) { ch, fill ->
+        router.attach({ if (queuePosts) queued += it else it() }) { ch, fill ->
             if (!linkUp) return@attach false
             val b = Envelope.newBuilder().setProtocolMajor(1).setProtocolMinor(1)
                 .setMessageId(ByteString.copyFrom(bytes(16))).setSessionId(session)
@@ -830,6 +869,193 @@ class CommandRouterTest {
         assertFalse(e2 == epochs.current("other-key"))
     }
 
+    // ---- pairing boundary, epoch data, SMS boxes (PRIVACY_DATA_MAP RG18, RG3, RG10) ----
+
+    @Test fun aNewPairingsFirstAuthorizedSessionStartsSmsEventsFromNow() {
+        ready()
+        assertEquals("a new epoch: the boundary comes before the subscription's poll", listOf("boundary", "subscribe"), data.order)
+        // The same pairing again: a reconnect ...
+        router.onLinkState(LinkState.RECONNECTING)
+        ready()
+        assertEquals(1, data.boundaries)
+        // ... and a restarted process (a new router over the same store): missed rows are still reported there.
+        val data2 = FakeData()
+        val restarted = CommandRouter(calls, registry, missed, sms, ussd, journal, access, data2, { auth },
+            AuthorizationEpochs(store, { bytes(16) }, cmdLog), SimRefs(store, bytes), CallRefs(bytes), EventSequence(store),
+            { clock.elapsed }, { clock.wall }, scheduler, cmdLog)
+        restarted.attach({ it() }) { _, _ -> true }
+        restarted.onLinkState(LinkState.NEGOTIATING)
+        restarted.onLinkState(LinkState.READY)
+        restarted.onReady(1, 66_560, true)
+        assertEquals(listOf("subscribe"), data2.order)
+        // A new pairing (a PAIRING session confirmed, also of the same iPhone), and a pairing of another iPhone.
+        router.onLinkState(LinkState.RECONNECTING)
+        router.onPairingConfirmed()
+        ready()
+        assertEquals(2, data.boundaries)
+        router.onLinkState(LinkState.RECONNECTING)
+        auth = PairingAuthorization.Authorized("peer-key-hash-2")
+        ready()
+        assertEquals(3, data.boundaries)
+        // No pairing (unpaired): nothing runs, no boundary from the router (Unpair moves the cursor itself).
+        router.onLinkState(LinkState.RECONNECTING)
+        auth = PairingAuthorization.None
+        ready()
+        assertEquals(3, data.boundaries)
+    }
+
+    @Test fun aProcessEndingAtTheBoundaryRepeatsItAtTheNextStart() {
+        // The boundary (prefs `telephony`) and the epoch (prefs `commands`) are two writes: the process ends between them.
+        data.endProcessAtBoundary = true
+        try {
+            ready()
+            fail("the process ended")
+        } catch (e: ProcessEnded) {
+            // expected
+        }
+        assertEquals("the new pairing's epoch is stored only after its boundary", null, epochs.id())
+        val again = FakeData()
+        restartedRouter(again).readyNow()
+        assertEquals("so the restarted process runs the boundary again, before the poll", listOf("boundary", "subscribe"), again.order)
+        assertNotNull(epochs.id())
+    }
+
+    @Test fun anUnpairLandingBeforeTheEpochLookupRunsNothingAndLeavesNothing() {
+        ready()
+        out.clear()
+        unpairAfterRead = authReads + 1 // the router read "paired"; the Unpair's revoke runs before its epoch lookup
+        data.sink!!.onSms(sms(10))
+        assertTrue("no event for the unpaired iPhone", out.none { it.hasSmsEvent() })
+        assertEquals("no epoch with the former iPhone key's hash, no epoch data", emptyList<String>(), epochKeys())
+        router.onLinkState(LinkState.RECONNECTING) // CLOSE_SESSION
+        assertEquals(emptyList<String>(), epochKeys())
+    }
+
+    @Test fun anUnpairLandingAfterTheRecheckIsCleanedUpWhenTheSessionCloses() {
+        ready()
+        unpairAfterRead = authReads + 2 // after the router's second look: its event sequence is written after the revoke
+        data.sink!!.onSms(sms(10))
+        router.onLinkState(LinkState.RECONNECTING) // CLOSE_SESSION, which follows every Unpair on this thread
+        assertEquals(emptyList<String>(), epochKeys())
+    }
+
+    @Test fun aSessionChangeWithNoPairingRemovesALeftoverEpochSoTheSameIphonesNextPairingGetsItsBoundary() {
+        ready()
+        val first = epochs.id()!!
+        // A restart finds the stored trust unreadable (REPAIR_REQUIRED): no pairing, and no Unpair cleanup ran.
+        auth = PairingAuthorization.None
+        restartedRouter(FakeData()).onLinkState(LinkState.DISCOVERING)
+        assertEquals("the former iPhone key's hash is gone", null, epochs.id())
+        assertEquals(emptyList<String>(), epochKeys())
+        // The same iPhone pairs again; the process restarts before that pairing's first authorized session.
+        auth = PairingAuthorization.Authorized("peer-key-hash-1")
+        val again = FakeData()
+        restartedRouter(again).readyNow()
+        assertEquals("a new epoch, with its boundary", listOf("boundary", "subscribe"), again.order)
+        assertFalse(epochs.id() == first)
+    }
+
+    @Test fun onlyInboxRowsAreReceivedEvents() {
+        ready()
+        for ((i, box) in listOf(SmsBox.SENT, SmsBox.OUTBOX, SmsBox.DRAFT, SmsBox.FAILED, SmsBox.QUEUED, SmsBox.OTHER).withIndex()) {
+            data.sink!!.onSms(sms(20L + i).copy(box = box))
+        }
+        assertTrue("the gateway's own sends and other boxes are no received message", out.none { it.hasSmsEvent() })
+        data.sink!!.onSms(sms(30))
+        val ev = out.filter { it.hasSmsEvent() }.map { it.smsEvent }
+        assertEquals(listOf(30L), ev.map { it.message.id })
+        assertEquals("skipped rows take no sequence number (no gap)", listOf(1L), ev.map { it.eventSeq })
+    }
+
+    @Test fun theActivationsRowsLeaveBeforeTheAnswerToARequestHandledAfterTheReady() {
+        // The link thread handles every record of a unit in one drain, and GATT writes are queued to it in order, so a
+        // request the iPhone sent at READY can be handled right after the Ready, before anything posted meanwhile. The
+        // rows of the subscription's first poll (reported inside subscribe, as AndroidGatewayData's poll does) must leave
+        // before its answer: the iPhone's opening, which counts them as backlog, ends at its first answer (MESSAGES.md
+        // §5.3, PRIVACY_DATA_MAP RG18).
+        queuePosts = true
+        data.sms += listOf(sms(10), sms(11))
+        data.atSubscribe = listOf(sms(10), sms(11))
+        ready() // the Ready record: activation, subscription, its poll
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_SMS).setPageSize(10)) })
+        runQueued()
+        val kinds = out.map { it.bodyCase }
+        val page = kinds.indexOf(Envelope.BodyCase.SMS_PAGE)
+        val events = kinds.indices.filter { kinds[it] == Envelope.BodyCase.SMS_EVENT }
+        assertEquals(kinds.toString(), 2, events.size)
+        assertTrue(kinds.toString(), page >= 0 && events.all { it < page })
+        // A row the observer reports later (from another thread) is still posted to the link thread.
+        data.sink!!.onSms(sms(12))
+        assertEquals(2, out.count { it.hasSmsEvent() })
+        runQueued()
+        assertEquals(listOf(10L, 11L, 12L), out.filter { it.hasSmsEvent() }.map { it.smsEvent.message.id })
+        assertEquals(listOf(1L, 2L, 3L), out.filter { it.hasSmsEvent() }.map { it.smsEvent.eventSeq })
+    }
+
+    @Test fun aRowPolledForAnEarlierSessionIsNotSentInALaterOne() {
+        ready()
+        val earlier = data.sink!!
+        router.onLinkState(LinkState.RECONNECTING)
+        router.onPairingConfirmed()
+        ready()
+        earlier.onSms(sms(40)) // read by a poll of the earlier subscription, posted after the new session began
+        assertTrue(out.none { it.hasSmsEvent() })
+        data.sink!!.onSms(sms(41))
+        assertEquals(listOf(41L), out.filter { it.hasSmsEvent() }.map { it.smsEvent.message.id })
+    }
+
+    @Test fun unpairRemovesTheEpochWithItsSimRefsAndEventSequences() {
+        ready()
+        simRef()
+        data.sink!!.onSms(sms(10))
+        val epoch = epochs.id()!!
+        assertTrue(store.strings.containsKey(SimRefs.keyFor(epoch)))
+        assertTrue(store.longs.containsKey(EventSequence.keyFor(epoch)))
+        // Unpair (GatewayPairing FORGET_PEER: the pin goes, then CommandHost.forgetPairing revokes).
+        auth = PairingAuthorization.None
+        epochs.revoke()
+        assertEquals(null, epochs.id())
+        assertFalse(store.strings.containsKey(AuthorizationEpochs.KEY))
+        assertTrue("no pairing-linked key is left", (store.strings.keys + store.longs.keys).none { it.startsWith("cmd_") })
+        assertTrue(cmdLog.all.contains("EPOCH_REVOKED removed=2"))
+        // A command of the closing session runs nothing and writes nothing back.
+        out.clear()
+        router.onEnvelope(cmd { it.setStatusRequest(StatusRequest.getDefaultInstance()) })
+        assertTrue(out.isEmpty())
+        assertTrue((store.strings.keys + store.longs.keys).none { it.startsWith("cmd_") })
+        // A later pairing starts from nothing: a new epoch, new SIM references, the event sequence from 1.
+        router.onLinkState(LinkState.RECONNECTING)
+        router.onPairingConfirmed()
+        auth = PairingAuthorization.Authorized("peer-key-hash-1")
+        out.clear()
+        ready()
+        assertFalse(epochs.id() == epoch)
+        data.sink!!.onSms(sms(11))
+        assertEquals(1L, out.last { it.hasSmsEvent() }.smsEvent.eventSeq)
+        router.onEnvelope(smsSend(op(50)))
+        assertEquals(1, smsSent.size)
+    }
+
+    @Test fun aNewEpochRemovesWhatEarlierEpochsLeftAndAReconnectKeepsItsOwn() {
+        // Left by a build before this rule, or by a write that raced an Unpair.
+        val old = "00".repeat(16)
+        store.strings[SimRefs.keyFor(old)] = setOf("1:abcd")
+        store.longs[EventSequence.keyFor(old)] = 7
+        ready()
+        val epoch = epochs.id()!!
+        assertEquals(setOf(SimRefs.keyFor(epoch)), store.strings.keys.filter { it.startsWith(SimRefs.KEY_PREFIX) }.toSet())
+        assertFalse(store.longs.containsKey(EventSequence.keyFor(old)))
+        val ref = simRef()
+        data.sink!!.onSms(sms(12))
+        router.onLinkState(LinkState.RECONNECTING)
+        out.clear()
+        ready()
+        assertEquals(epoch, epochs.id())
+        assertEquals("the same pairing keeps its SIM references", ref, simRef())
+        data.sink!!.onSms(sms(13))
+        assertEquals("and its event sequence", 2L, out.last { it.hasSmsEvent() }.smsEvent.eventSeq)
+    }
+
     // ---- privacy ----
 
     @Test fun noNumberTextOrDigitReachesTheLogs() {
@@ -933,10 +1159,26 @@ class CommandRouterTest {
         override fun callLogIds() = callLog.map { it.providerId }
         override fun contacts() = contacts
         override fun ussdConsent() = consent
-        override fun subscribe(sink: GatewayData.Sink) { this.sink = sink }
+        var boundaries = 0
+        /** The order of pairing boundaries and subscriptions. */
+        val order = ArrayList<String>()
+        /** The process ends while the boundary runs. */
+        var endProcessAtBoundary = false
+        override fun smsEventsFromNow() {
+            boundaries++; order += "boundary"
+            if (endProcessAtBoundary) throw ProcessEnded()
+        }
+        /** Rows the subscription's first poll reports, before subscribe returns (as AndroidGatewayData's poll). */
+        var atSubscribe: List<SmsMessage> = emptyList()
+        override fun subscribe(sink: GatewayData.Sink) {
+            this.sink = sink; order += "subscribe"
+            for (m in atSubscribe) sink.onSms(m)
+        }
         override fun unsubscribe() { sink = null }
     }
 }
+
+private class ProcessEnded : RuntimeException()
 
 class RecordingCommandLog : CommandLog {
     val lines = ArrayList<String>()

@@ -30,6 +30,11 @@
     <string name="link_test_channel">آزمون پیوند</string>
     <string name="link_test_notification_title">آزمون پیوند SIM Companion در حال اجرا</string>
     <string name="link_test_notification_text">آزمون توسعهٔ بلوتوث، بدون احراز هویت. برای باز کردن لمس کنید.</string>
+    <string name="link_notification_title_paired">پیوند SIM Companion در حال اجرا</string>
+    <string name="link_notification_text_paired">پیوند بلوتوث احراز هویت‌شده و رمزنگاری‌شده برای آیفون جفت‌شده. برای باز کردن لمس کنید.</string>
+    <string name="link_notification_title_unpaired">SIM Companion: هیچ آیفونی جفت نشده است</string>
+    <string name="link_notification_text_unpaired">هیچ آیفونی جفت نشده است؛ پیوند بلوتوث در انتظار جفت کردن است. برای باز کردن لمس کنید.</string>
+    <string name="link_notification_text_fixture">آزمون توسعهٔ بلوتوث با کلیدهای اشکال‌زدایی. برای باز کردن لمس کنید.</string>
     <string name="link_test_log">گزارش</string>
     <string name="link_session_start">شروع جلسه LK1</string>
     <string name="link_session_status">جلسه LK1: %1$s\nاحراز هویت: %4$s\nجلسه‌های READY: %2$d\nپروتکل توافق‌شده: %3$s</string>

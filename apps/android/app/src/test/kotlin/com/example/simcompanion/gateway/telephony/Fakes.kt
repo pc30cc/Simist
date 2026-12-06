@@ -110,6 +110,8 @@ class MemoryKeyValueStore : KeyValueStore {
     override fun putLong(key: String, value: Long) { longs[key] = value }
     override fun getStrings(key: String) = strings[key] ?: emptySet()
     override fun putStrings(key: String, value: Set<String>) { strings[key] = value }
+    override fun keys(prefix: String) = (longs.keys + strings.keys).filterTo(HashSet()) { it.startsWith(prefix) }
+    override fun remove(key: String) { longs.remove(key); strings.remove(key) }
 }
 
 fun fingerprinter() = IntentFingerprinter(Synthetic.KEY)

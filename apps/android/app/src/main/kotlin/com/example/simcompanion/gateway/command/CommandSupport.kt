@@ -87,40 +87,60 @@ sealed interface PairingAuthorization {
  * - The journal's peer identity is `e:<epoch id>`, a random 16-byte id, never the key itself.
  * - Every committed pairing starts a NEW epoch ([beginPairing]), also when the same iPhone pairs again: an operation
  *   id of an old pairing can never match, replay or run in a new one.
- * - When the router finds no pairing ([PairingAuthorization.None], e.g. after an unpair) it [revoke]s the epoch; the
- *   next pairing then gets a new one in any case.
+ * - Unpair [revoke]s the epoch at once (GatewayPairing FORGET_PEER, CommandHost.forgetPairing; PRIVACY_DATA_MAP RG3),
+ *   and so does a gateway start without a paired companion (GatewayPairing), and the router when it finds no pairing
+ *   ([PairingAuthorization.None]: a command, or any session change, the close after Unpair included); the next pairing
+ *   then gets a new one in any case.
  * - A session whose pinned companion key differs from the epoch's key also gets a new epoch ([current]).
- * - Sim references and the event sequence are kept per epoch, so they are local to one pairing.
+ * - Sim references and the event sequence are kept per epoch, so they are local to one pairing. [revoke] removes those
+ *   of every epoch, and a new epoch removes those of every other epoch (also any left by a write that raced an Unpair,
+ *   or by builds before this rule), so none outlives its pairing past the next Unpair or pairing.
  * Old epochs' journal entries are content-free and age out with the journal's retention.
  */
 class AuthorizationEpochs(private val store: KeyValueStore, private val newId: () -> ByteArray, private val log: CommandLog) {
     private fun stored(): Pair<String, String>? = store.getStrings(KEY).singleOrNull()?.split(':', limit = 2)
         ?.takeIf { it.size == 2 && it[0].length == 32 }?.let { it[0] to it[1] }
 
+    /** The stored epoch id; null before the first authorized session and after [revoke]. */
+    @Synchronized
+    fun id(): String? = stored()?.first
+
+    /** The stored epoch when it belongs to the pairing with [peerKeyHash], else null (none, or another key's). */
+    @Synchronized
+    fun matching(peerKeyHash: String): String? = stored()?.takeIf { it.second == peerKeyHash }?.first
+
     /** The epoch for a session of the pairing with [peerKeyHash]; a new one when none matches. */
     @Synchronized
-    fun current(peerKeyHash: String): String {
-        stored()?.let { (id, hash) -> if (hash == peerKeyHash) return id }
-        return mint(peerKeyHash)
-    }
+    fun current(peerKeyHash: String): String = matching(peerKeyHash) ?: mint(peerKeyHash)
 
     /** A pairing with [peerKeyHash] was just committed: always a new epoch. */
     @Synchronized
     fun beginPairing(peerKeyHash: String): String = mint(peerKeyHash)
 
+    /** No pairing (Unpair, or none found): the epoch and its key's hash go, and every epoch's SIM refs and sequence. */
     @Synchronized
     fun revoke() {
-        if (stored() == null) return
-        store.putStrings(KEY, emptySet())
-        log.event(CommandEvent.EPOCH_REVOKED)
+        val had = store.getStrings(KEY).isNotEmpty()
+        if (had) store.remove(KEY)
+        val removed = forgetEpochData(keep = null)
+        if (had || removed > 0) log.event(CommandEvent.EPOCH_REVOKED, LogField.num("removed", removed.toLong()))
     }
 
     private fun mint(peerKeyHash: String): String {
         val id = newId().hex()
         require(id.length == 32)
         store.putStrings(KEY, setOf("$id:$peerKeyHash"))
-        log.event(CommandEvent.EPOCH_NEW, LogField.id("epoch", id.take(8)))
+        val removed = forgetEpochData(keep = id)
+        log.event(CommandEvent.EPOCH_NEW, LogField.id("epoch", id.take(8)), LogField.num("removed", removed.toLong()))
         return id
+    }
+
+    /** Removes the SIM references and event sequences of every epoch but [keep]; returns how many keys went. */
+    private fun forgetEpochData(keep: String?): Int {
+        val kept = keep?.let { setOf(SimRefs.keyFor(it), EventSequence.keyFor(it)) } ?: emptySet()
+        val doomed = (store.keys(SimRefs.KEY_PREFIX) + store.keys(EventSequence.KEY_PREFIX)) - kept
+        doomed.forEach(store::remove)
+        return doomed.size
     }
 
     companion object {
@@ -136,7 +156,7 @@ class AuthorizationEpochs(private val store: KeyValueStore, private val newId: (
  * choice of SIM stays valid across sessions of one pairing. Never a subscription id, ICCID, IMSI or number.
  */
 class SimRefs(private val store: KeyValueStore, private val random: (Int) -> ByteArray) {
-    private fun key(epoch: String) = "cmd_simrefs_$epoch"
+    private fun key(epoch: String) = keyFor(epoch)
 
     private fun table(epoch: String): Map<Int, String> = store.getStrings(key(epoch)).mapNotNull {
         val (s, r) = it.split(':', limit = 2).takeIf { p -> p.size == 2 } ?: return@mapNotNull null
@@ -161,6 +181,8 @@ class SimRefs(private val store: KeyValueStore, private val random: (Int) -> Byt
 
     companion object {
         const val REF_BYTES = 12
+        const val KEY_PREFIX = "cmd_simrefs_"
+        fun keyFor(epoch: String) = KEY_PREFIX + epoch
     }
 }
 
@@ -191,10 +213,15 @@ class CallRefs(private val random: (Int) -> ByteArray, private val capacity: Int
 class EventSequence(private val store: KeyValueStore) {
     @Synchronized
     fun next(epoch: String): Long {
-        val k = "cmd_event_seq_$epoch"
+        val k = keyFor(epoch)
         val n = store.getLong(k, 0) + 1
         store.putLong(k, n)
         return n
+    }
+
+    companion object {
+        const val KEY_PREFIX = "cmd_event_seq_"
+        fun keyFor(epoch: String) = KEY_PREFIX + epoch
     }
 }
 

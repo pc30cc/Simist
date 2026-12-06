@@ -992,7 +992,9 @@ only synthetic bytes, and is enabled only in development builds (Android `develo
   (`LinkTestButtonsTest`), each with the pairing state given rather than read from the
   Keystore-sealed record, and the launch extras (`MainActivityLinkExtrasTest`,
   `MainActivityLaunchCommandsTest`, `MainActivityLaunchSettingsTest`). The iPhone's LT1 tab exists
-  only with a debug launch argument.
+  only with a debug launch argument. A launch's `sc_link_test` start and its noise fixture act only
+  in debug builds (`LaunchExtras`, PRIVACY_DATA_MAP RG6): a release build starts the echo test only
+  from its button, under the same gate (host-tested only; no release build was run).
 - **Host tests.** Swift `LinkProbeTests` (9): the standard plan over a synchronous (re-entrant)
   loopback at MTU 20/182/512 and over a deferred loopback; injected-clock timing; corrupted echo;
   wrong channel; dropped echo → timeout, stale timers ignored; malformed unit; transport failure;

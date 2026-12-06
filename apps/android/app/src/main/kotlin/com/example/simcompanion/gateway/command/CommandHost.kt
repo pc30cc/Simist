@@ -19,14 +19,42 @@ import java.security.SecureRandom
  * pairing's keyring); debug fixture keys and unauthenticated sessions never do.
  *
  * Local data (spec §18): SharedPreferences `commands` (epoch id + the pinned key's SHA-256, SIM references, event
- * sequence) — no number, text or key. Backup and device transfer are excluded by `data_extraction_rules.xml`.
+ * sequence) — no number, text or key. Backup and device transfer are excluded by `data_extraction_rules.xml`. Unpair
+ * removes it ([forgetPairing]).
  */
 object CommandHost {
+    private const val PREFS = "commands"
+
     @Volatile
     private var router: CommandRouter? = null
 
     fun router(context: Context, pairing: () -> GatewayPairing?): CommandRouter =
         router ?: synchronized(this) { router ?: build(context.applicationContext, pairing).also { router = it } }
+
+    /**
+     * Unpair (GatewayPairing, action FORGET_PEER; main thread), after the pinned key is dropped, so the router already
+     * finds no pairing (PRIVACY_DATA_MAP RG3, RG18):
+     * - the authorization epoch (with the former iPhone key's SHA-256) and every epoch's SIM references and event
+     *   sequence are removed now, not at the next pairing;
+     * - the SMS observer's cursor moves to the provider's newest row ([SmsObserver.rebase]), so SMS received while no
+     *   pairing exists never reach a later pairing as live events. A row a session still open reports meanwhile is
+     *   dropped by the router (no pairing).
+     * Each step runs even if the other fails; a failure is logged by its class name only.
+     */
+    fun forgetPairing(context: Context) {
+        val app = context.applicationContext
+        runCatching { AuthorizationEpochs(store(app), { bytes(16) }, AndroidCommandLog()).revoke() }
+            .onFailure { failed("epoch not revoked", it) }
+        runCatching { app.telephonyGraph().smsObserver.rebase() }
+            .onFailure { failed("SMS cursor not moved", it) }
+    }
+
+    private fun failed(what: String, t: Throwable) =
+        android.util.Log.i(AndroidCommandLog.TAG, "unpair: $what: ${t.javaClass.simpleName}")
+
+    private fun store(app: Context) = PrefsKeyValueStore(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+    private val rng = SecureRandom()
+    private val bytes = { n: Int -> ByteArray(n).also(rng::nextBytes) }
 
     /** What the pairing says about the current session's authority (read on the link thread). */
     fun authorization(p: GatewayPairing?): PairingAuthorization {
@@ -41,9 +69,7 @@ object CommandHost {
 
     private fun build(app: Context, pairing: () -> GatewayPairing?): CommandRouter {
         val g = app.telephonyGraph()
-        val store = PrefsKeyValueStore(app.getSharedPreferences("commands", Context.MODE_PRIVATE))
-        val rng = SecureRandom()
-        val bytes = { n: Int -> ByteArray(n).also(rng::nextBytes) }
+        val store = store(app)
         val log = AndroidCommandLog()
         return CommandRouter(
             calls = g.callCommands, registry = g.callRegistry, missed = g.missedCalls, sms = g.smsSender, ussd = g.ussd,
@@ -71,6 +97,7 @@ class AndroidGatewayData(private val g: TelephonyGraph) : GatewayData {
     override fun callLogIds(): List<Long>? = g.callLog.allIds()
     override fun contacts(): List<ContactRecord> = g.contacts.all()
     override fun ussdConsent(): Boolean = g.ussdConsent
+    override fun smsEventsFromNow() = g.smsObserver.rebase()
 
     override fun subscribe(sink: GatewayData.Sink) {
         g.smsObserver.onNew = sink::onSms

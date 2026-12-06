@@ -174,7 +174,14 @@ When it is written: the static key pair when the app sets up its pairing state a
 readable record; the peer key only when the PAIRING session reached READY (key confirmation on both
 sides, PENDING_LOCAL_CONSENT → PAIRED, actions `ERASE_ATTEMPT` then `PERSIST_PEER`; ADR-0007 revision 2).
 No person's tap and no debug switch stores a peer. Unpair forgets the peer (in memory and stored) and
-closes the session. An attempt that ends before READY (cancel, expiry, too many failures, a refused
+closes the session. On the gateway, Unpair also removes what the pairing left outside the record
+(PRIVACY_DATA_MAP RG3, RG18; host-tested only, not checked on a device): the command layer's authorization
+epoch, with the SHA-256 of the former iPhone's key, and every epoch's SIM references and event sequence
+(SharedPreferences `commands`); and it moves the SMS observer's cursor to the newest SMS, so SMS received while
+no pairing exists are never sent to a later pairing as live events (MESSAGES.md §5.3). A new pairing's first authorized session moves that cursor again
+and removes any other epoch's data; a reconnect of the same pairing keeps both. A gateway start that finds no
+paired companion (a record found unreadable, REPAIR_REQUIRED after `CLEAR_TRUST`; none stored yet; or a record kept
+without a peer after Unpair) runs the same Unpair step (checked by reading only). An attempt that ends before READY (cancel, expiry, too many failures, a refused
 message 3) stores nothing; a session that ran on a pin that was never stored is closed and the pin
 forgotten. On the gateway, closing means the link driver's `closeSession()` (LINK.md section 5.1):
 Close(SHUTDOWN) to the iPhone and the session keys discarded at once, not only a request to the radio
@@ -195,6 +202,13 @@ Start while paired (EV-B04-BG-2 F8, a tap by mistake). The opt-in, like the gate
 (`sc_pairing_open`, `sc_pairing_cancel`, `sc_pairing_unpair`), is applied once per launch, not again when the activity
 is recreated or relaunched from Recents with an old intent (a recreation does not unpair again). Host tests only,
 with the pairing state given rather than read from the sealed record; not yet run on the phones.
+
+What else goes on the iPhone (app data, not the record; host-tested where named, not checked on a device): Unpair, and a
+new pairing when it is committed, delete what the app held about the earlier pairing's phone (its messages, contacts and
+call log, the SMS notice mark, this iPhone's unlisted sends, the command client's operations, recent messages, missed
+calls, sync cursors and last device status) and remove the app's delivered and pending message and missed-call
+notifications (PRIVACY_DATA_MAP RC2, RC3). Calls already in the Phone app's Recents, copies on other devices and the
+iPhone's own key pair stay.
 
 Reading the record (DECISIONS D19 item 4, since 6c7285f): neither app keeps the private key in memory between
 handshakes. At start each reads the record once for its public parts and erases it; for each handshake the keyring

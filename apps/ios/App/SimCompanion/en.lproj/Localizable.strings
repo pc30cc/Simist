@@ -1,5 +1,5 @@
 "diagnostics.title" = "Device diagnostics";
-"diagnostics.notice" = "Diagnostics-only build. Pairing, SMS, calls and call audio are not implemented yet. Nothing here means a feature works on this iPhone.";
+"diagnostics.notice" = "What this iPhone's own checks report (iOS version, Bluetooth). A state shown here is not proof that a feature works. Pairing, messages and calls are only in the LK1 session tab of debug builds; release builds show this screen alone.";
 "diagnostics.section.capabilities" = "Capabilities";
 "diagnostics.section.platform" = "Platform facts";
 "state.UNAVAILABLE" = "Unavailable";
@@ -26,7 +26,7 @@
 "linktest.unit" = "Unit size (bytes)";
 "tab.linksession" = "LK1 session";
 "linksession.title" = "LK1 session";
-"linksession.notice" = "Development test. This session runs the real link lifecycle (version negotiation, reconnect). It is authenticated and encrypted (Noise) only after pairing with the Android phone below, or with debug fixture keys; otherwise it is NOT authenticated. It carries only protocol test messages (pings), no messages or calls.";
+"linksession.notice" = "Development build. This session runs the real link to the Android phone (version negotiation, reconnect). With the pairing made below it is authenticated and encrypted (Noise) and carries the Android phone's messages, calls, call log and contacts. With debug fixture keys, or when it is NOT authenticated, it carries only test messages (pings, test events), never messages or calls.";
 "linksession.ready" = "Sessions reached READY";
 "linksession.agreed" = "Agreed protocol";
 "linksession.pings" = "Pings answered";
@@ -49,7 +49,7 @@
 "pairing.cancel" = "Cancel";
 "pairing.unpair" = "Unpair";
 "pairing.unpair.title" = "Unpair from the Android phone?";
-"pairing.unpair.body" = "This iPhone forgets the Android phone and closes the link now. The Android phone's messages, contacts and calls held on this iPhone are removed. To pair again, unpair on the Android phone too, then scan a new pairing code from it.";
+"pairing.unpair.body" = "This iPhone forgets the Android phone and closes the link now. This app deletes the Android phone's messages, contacts and call log it holds and its record of what you sent or dialled from here, and removes its message and missed-call notifications. Calls already listed in the iPhone's Phone app (Recents) and copies on other devices are not removed. To pair again, unpair on the Android phone too, then scan a new pairing code from it.";
 "pairing.unpair.confirm" = "Unpair";
 "pairing.unpair.keep" = "Keep pairing";
 "pairing.seconds_left %lld" = "%lld s left";

@@ -25,6 +25,17 @@ final class LocalNotifier {
         }
     }
 
+    /// Unpair, or a new pairing committed (`PhoneCenter.clear()`; PRIVACY_DATA_MAP RC2): this app's delivered and pending
+    /// notifications go from Notification Center: SMS (sender and text preview), the summary of recovered messages and
+    /// missed calls (caller). Everything the app posted goes, also the debug builds' synthetic test notices
+    /// (`SyntheticEventNotifier`, no user data): it posts no kind that must stay. Copies iOS keeps elsewhere are not
+    /// reached (Recents, backups).
+    func removeAll() {
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        onLog?("NOTIFY removed all")
+    }
+
     /// [title]: the contact's name or the formatted number (resolved by the caller from the Android phone's contacts).
     func post(_ notice: PhoneNotice, title: String) {
         let content = UNMutableNotificationContent()
@@ -36,7 +47,8 @@ final class LocalNotifier {
             content.threadIdentifier = "messages"
             content.sound = .default
         case .messageSummary(let count, _):
-            // More messages recovered by one sync than get a notice each: a count only.
+            // The session's one summary (ConversationStore): recovered messages beyond the session's notices, and
+            // doubtful events beyond the cap dated before the floor; a count only, posted again under its identifier.
             content.body = String(localized: "messages.notification.more \(count)")
             content.threadIdentifier = "messages"
             content.sound = .default

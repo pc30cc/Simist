@@ -45,18 +45,34 @@ class AndroidAccessStatus(private val context: Context) : AccessStatus {
         context.checkSelfPermission(permission.androidName) == PackageManager.PERMISSION_GRANTED
 }
 
-/** Small persistent settings (the SMS observer's cursor, the app's own block list). */
+/** Small persistent settings (the SMS observer's cursor, the app's own block list, the command router's epoch data). */
 interface KeyValueStore {
     fun getLong(key: String, default: Long): Long
     fun putLong(key: String, value: Long)
+
+    /**
+     * Several values in one write, on disk when this returns: a process that ends meanwhile keeps all of them or none, and
+     * one that ends just after keeps them, whatever else is waiting to be written (SharedPreferences: one edit, committed).
+     * The SMS observer's pairing boundary (RG18) must be stored before the new epoch that a later write stores.
+     */
+    fun putLongs(values: Map<String, Long>) = values.forEach { (k, v) -> putLong(k, v) }
     fun getStrings(key: String): Set<String>
     fun putStrings(key: String, value: Set<String>)
+
+    /** The stored keys that start with [prefix] (key names only; the values are not read). */
+    fun keys(prefix: String): Set<String>
+    fun remove(key: String)
 }
 
 /** SharedPreferences; the app's data-extraction rules keep it out of backups and device transfers. */
 class PrefsKeyValueStore(private val prefs: SharedPreferences) : KeyValueStore {
     override fun getLong(key: String, default: Long): Long = prefs.getLong(key, default)
     override fun putLong(key: String, value: Long) = prefs.edit { putLong(key, value) }
+    // commit, not apply: an apply()'s write can be skipped for a newer edit of the same file, which is queued behind a
+    // write of another file (the epoch's `commands`) and may never reach the disk if the process ends meanwhile.
+    override fun putLongs(values: Map<String, Long>) = prefs.edit(commit = true) { values.forEach { (k, v) -> putLong(k, v) } }
     override fun getStrings(key: String): Set<String> = prefs.getStringSet(key, emptySet())?.toSet() ?: emptySet()
     override fun putStrings(key: String, value: Set<String>) = prefs.edit { putStringSet(key, value.toSet()) }
+    override fun keys(prefix: String): Set<String> = prefs.all.keys.filterTo(HashSet()) { it.startsWith(prefix) }
+    override fun remove(key: String) = prefs.edit { remove(key) }
 }
