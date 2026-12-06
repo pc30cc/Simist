@@ -66,7 +66,8 @@ public struct ContactsReread: Sendable {
     /// back since it was read.
     public static func dueAtSessionStart(_ list: ProvidedContactList?, nowMs: UInt64) -> Bool {
         guard let list else { return true }
-        return nowMs < list.readAtMs || nowMs - list.readAtMs >= staleAfterMs
+        if nowMs < list.readAtMs { return true } // the clock went back
+        return nowMs - list.readAtMs >= staleAfterMs
     }
 
     /// The first range to fetch when a re-read is wanted and none is running; nil otherwise.

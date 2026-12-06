@@ -185,7 +185,7 @@ public enum ProvidedContactsPlanner {
                           updated: items.count, deleted: 0, changed: true)
         }
         let items = ProvidedContactsMapper.items(read, scope: list.scope)
-        guard !items.isEmpty else { return .keep(.emptyRead) }
+        guard !items.isEmpty else { return .keep(.emptyRead) } // a stored list is never emptied by a read
         guard let next = list.replacing(with: items) else {
             list.readAtMs = nowMs
             return .store(list, updated: 0, deleted: 0, changed: false)
