@@ -62,12 +62,16 @@
 "pairing.not_answered %lld %@" = "Your Android phone, or a device posing as it, has not answered this iPhone's secure connection %1$lld times since %2$@. This happens if the Android phone was unpaired, reset, reinstalled or paired with another iPhone, and also when it is far away or another Bluetooth device interferes. Nothing was changed on this iPhone and it keeps trying. Only if you unpaired, reset or reinstalled the Android phone: tap Unpair here, then scan the new pairing code shown on the Android phone.";
 /* Under "Unpaired" after the Android phone unpaired while connected and told this iPhone with an authenticated Revoke
    (ADR-0007 decision 10 amendment; DECISIONS D20 questions 2 and 3). PROPOSED text, awaiting the owner; not final.
-   Nothing is deleted on a remote message: the Android phone's messages and calls are held in memory only, so they stay
-   in the app until its process ends or a new pairing commits; the notifications already shown stay until the person
-   clears them or a new pairing commits (PRIVACY_DATA_MAP C8, C9, C14). This iPhone's Unpair is not offered in REVOKED
-   or UNPAIRED, and a button to delete the data waits for the owner's decision on it, so the text names only what
-   really ends them. */
-"pairing.revoked_by_gateway" = "Removed by your Android phone over the secure connection. This iPhone no longer connects to it. Its messages and calls stay in this app until the app is closed or you pair again; notifications already shown stay until you clear them or pair again.";
+   Nothing is deleted on a remote message: `PhoneCenter.clear()`, the only call that drops the Android phone's data,
+   runs only at this iPhone's own Unpair and at a new pairing's commit. So everything the Android phone left in memory
+   stays in the app until its process ends or a new pairing commits, and the text names all of it: messages
+   (PRIVACY_DATA_MAP C8), calls (C9), contacts (C10, still listed on the Contacts page), the record of what was sent or
+   dialled from here with the SIM and operator names (C11), and the USSD codes and answers (C12). The notifications
+   already shown stay until the person clears them or a new pairing commits (C14); the SMS notice mark (C7: row ids
+   and times, no content, nothing shown) stays too and is not named. This iPhone's Unpair is not offered in REVOKED or
+   UNPAIRED, and a button to delete the data waits for the owner's decision on it, so the text names only what really
+   ends them. */
+"pairing.revoked_by_gateway" = "Removed by your Android phone over the secure connection. This iPhone no longer connects to it. Its messages, contacts and call log, its SIM and operator names, and the record of what you sent or dialled from here (USSD codes and answers included) stay in this app until the app is closed or you pair again; notifications already shown stay until you clear them or pair again.";
 
 /* WS-C command development screen */
 "commands.dev.open" = "Command test (development)";

@@ -137,10 +137,11 @@ only while PAIRED. So in a release build the only cleanup in the app is the comm
 cleanup at key confirmation), which needs a fresh QR from an Android phone; until then C7 and C14 stay (the person can
 still remove the notifications in Notification Center), and the in-memory C8–C12 go when the process ends. A debug
 build's `-sc_pairing_unpair` launch argument also runs the cleanup. The screen says under "Unpaired" that the Android
-phone removed the pairing, that its messages and calls stay in the app until it is closed or a new pairing, and that
-notifications already shown stay until cleared or a new pairing (wording PROPOSED). A way to delete the data at once,
-a delete button or an Unpair offered in REVOKED that runs `PhoneCenter.clear()`, is what D20 question 3 would add if
-the owner chooses to keep the data; no such control exists.
+phone removed the pairing, that its messages, contacts and call log, its SIM and operator names and the record of what
+was sent or dialled from here, USSD codes and answers included (C8–C12), stay in the app until it is closed or a new
+pairing, and that notifications already shown stay until cleared or a new pairing (wording PROPOSED). A way to delete
+the data at once, a delete button or an Unpair offered in REVOKED that runs `PhoneCenter.clear()`, is what D20
+question 3 would add if the owner chooses to keep the data; no such control exists.
 
 **Project configuration** (`apps/ios/project.yml`):
 - `UIBackgroundModes` is exactly `[audio, bluetooth-central]`, enforced by `scripts/build-ios.sh`.
