@@ -594,6 +594,42 @@
       "why": "the release root stays DiagnosticsView only"
     },
     {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "WindowGroup {",
+      "count": 1,
+      "why": "one scene: the scenePhase hook covers every surface"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "var body: some Scene \\{[ \\t]*\\n[ \\t]*WindowGroup \\{[ \\t]*\\n[ \\t]*content[ \\t]*\\n(?:[ \\t]*//[^\\n]*\\n)*[ \\t]*\\.onChange\\(of: scenePhase, initial: true\\) \\{ _, phase in[ \\t]*\\n",
+      "count": 1,
+      "why": "the scenePhase hook is the first modifier on `content`, the WindowGroup's only view, outside #if DEBUG: it stays around both surfaces and in release builds (not moved into the development TabView or one branch)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "\\.onChange\\(of: scenePhase, initial: true\\) \\{ _, phase in[ \\t]*\\n[ \\t]*if phase == \\.active \\{[ \\t]*\\n[ \\t]*DiagnosticsLog\\.write\\(PlatformFactsProvider\\.collect\\(\\), trigger: \\\"app-active\\\"\\)[ \\t]*\\n[ \\t]*#if DEBUG[ \\t]*\\n(?:[ \\t]*//[^\\n]*\\n)*[ \\t]*CompanionLinkService\\.shared\\.sceneBecameActive\\(\\)[ \\t]*\\n[ \\t]*#endif[ \\t]*\\n",
+      "count": 1,
+      "why": "DIAG1 trigger=app-active is written in every build; only sceneBecameActive() is DEBUG (APP_ACTIVE, B9)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "\\.(?:fullScreenCover|sheet|popover|inspector)\\b",
+      "count": 0,
+      "why": "the product root replaces the development TabView (a switch on the surface); it is never presented over it, so exactly one CallScreenPresenter is mounted"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "\\.(?:overlay|background)\\b|\\bZStack\\b",
+      "count": 0,
+      "why": "the product root is never layered over or under the development TabView (one CallScreenPresenter)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "CallScreenPresenter",
+      "count": 0,
+      "why": "the root attaches no call-screen presenter of its own: LinkSessionView (development) or the shell root carries it, one at a time"
+    },
+    {
       "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
       "text": "SESSION_WITHOUT_KEYS(\"LK1 not started\", \"no pairing: tap \\\"Pair an iPhone\\\" (no session without authentication)\")",
       "why": "EV-B02-AUTHGATE-1, EV-B02-KEYSTORE-1, lk1-background-start.sh, auth-gate and keystore reports"
@@ -634,6 +670,30 @@
       "why": "every report regex reads SCLinkTest("
     },
     {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
+      "text": "private fun newPairing() = GatewayPairing(context, log = { log(\"LK1 $it\") },",
+      "count": 1,
+      "why": "the gateway's pairing lines carry the 'LK1 ' prefix the pairing reports parse"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt",
+      "text": "log(\"pairing state ${flow.state}; trust sealed by a Keystore key ($level)\")",
+      "count": 1,
+      "why": "'LK1 pairing state X; trust sealed by a Keystore key (L)': lk1-keystore-report.py STATE"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt",
+      "text": "log(\"pairing window $s\")",
+      "count": 1,
+      "why": "'LK1 pairing window X': lk1-pair-report.py, lk1-qronly-report.py WINDOW"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt",
+      "text": "log(\"pairing ${t.from} -> ${t.to}",
+      "count": 1,
+      "why": "'LK1 pairing X -> Y (…)': auth-gate, keystore, pairing-qa, qronly reports MOVE (Pair, Cancel, Unpair)"
+    },
+    {
       "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
       "text": "note(\"LK1 stopped\")",
       "why": "ios-reinstall, pairing-qa, qronly reports"
@@ -657,6 +717,42 @@
       "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
       "text": "logger.notice(\"\\(line, privacy: .public)\")",
       "why": "LK1 lines are Logger.notice (capture-lt1.sh)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "let p = CompanionPairing { [weak self] l in self?.note(\"LK1 \\(l)\") }",
+      "count": 1,
+      "why": "the iPhone's pairing lines carry the 'LK1 ' prefix the pairing reports parse"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "commands.onLog = { [weak self] l in MainActor.assumeIsolated { self?.note(\"LK1 \\(l)\") } }",
+      "count": 1,
+      "why": "the CommandClient's lines become 'LK1 CMD …' (sim-control-report.py IOS)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CompanionPairing.swift",
+      "text": "log(\"pairing state \\(initial.rawValue); trust in the Keychain",
+      "count": 1,
+      "why": "'LK1 pairing state X;': ios-reinstall, pairing-qa, qronly reports STATE"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CompanionPairing.swift",
+      "text": "log(\"pairing \\(t.from.rawValue) -> \\(t.to.rawValue)\"",
+      "count": 1,
+      "why": "'LK1 pairing X -> Y (…)': auth-gate, ios-reinstall, pairing-qa, qronly reports MOVE (Scan, Cancel, Unpair)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/SharedCentral.swift",
+      "text": "static let restoreIdentifier = \"com.example.simcompanion.companion.central\"",
+      "count": 1,
+      "why": "the same CoreBluetooth restore identifier on every launch, so iOS relaunches the app in the background and hands back its central (ADR-0009 decision 3; the B runs of lk1-background-run.sh)"
+    },
+    {
+      "file": "apps/ios/Sources/SimCompanionCommands/CommandClient.swift",
+      "text": "onLog?(\"CMD status sims=\\(s.sims.count) features=",
+      "count": 1,
+      "why": "'LK1 CMD status sims=N': sim-control-report.py, SIM-CONTROL-1 C0/N0 (Command test > Refresh status)"
     },
     {
       "file": "apps/ios/App/SimCompanion/Link/CompanionLinkService.swift",
@@ -972,12 +1068,15 @@
   "order": [
     {
       "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
-      "why": "the scenePhase hook sits on the WindowGroup content",
+      "why": "the scenePhase hook sits on the WindowGroup content, before (outside) the content it wraps",
       "texts": [
+        "var body: some Scene {",
         "WindowGroup {",
         ".onChange(of: scenePhase, initial: true)",
+        "DiagnosticsLog.write(",
         "trigger: \"app-active\"",
-        "CompanionLinkService.shared.sceneBecameActive()"
+        "CompanionLinkService.shared.sceneBecameActive()",
+        "@ViewBuilder private var content: some View {"
       ]
     },
     {

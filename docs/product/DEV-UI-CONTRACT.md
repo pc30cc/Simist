@@ -40,9 +40,16 @@ every plain, script or background launch.
 | Android | `apps/android/app/src/main/AndroidManifest.xml`, `apps/android/app/src/development/AndroidManifest.xml` | `MainActivity` exported LAUNCHER, portrait; `LinkTestService` foreground service; BootReceiver |
 
 **Not edited, covered by text anchors only** (not hashed, because other workstreams change them):
-`LinkSessionModel.swift`, `CompanionLinkService.swift`, `CompanionPairing.swift`, `SharedCentral.swift`,
-`DiagnosticsLog.swift` on iOS; `LinkTestController.kt` on Android. The anchors are the log and refusal texts of
-section 7.
+`LinkSessionModel.swift`, `CompanionLinkService.swift`, `CompanionPairing.swift`, `DiagnosticsLog.swift`,
+`LinkTestModel.swift`, `Sources/SimCompanionCommands/CommandClient.swift`,
+`Sources/SimCompanionProtocol/LinkDriver.swift` on iOS; `LinkTestController.kt` and `pairing/GatewayPairing.kt` on
+Android. The anchors are the log and refusal texts of section 8 that the reports and run texts parse (on both apps the
+`LK1 pairing X -> Y`, `LK1 pairing state …` and `LK1 pairing window …` lines; `LK1 CMD status sims=…`; the start,
+stop and refusal lines; `DIAG1 … trigger=app-active`; `LK1 app front`; the LT1 soak lines;
+`LK1 pending connect refreshed (asked by the app)`) and the wiring that gives the pairing and command lines their
+`LK1 ` prefix. `SharedCentral.swift` has no line a report parses; its one anchor is the CoreBluetooth restore
+identifier (`com.example.simcompanion.companion.central`), which must stay the same on every launch for the
+background relaunch of the B runs (ADR-0009 decision 3).
 
 **The one existing app source or view file the preview edits** (under `apps/ios/App/` and `apps/ios/Sources/`; on
 Android no existing source file is edited): `apps/ios/App/SimCompanion/SimCompanionApp.swift`. The existing build,
@@ -54,7 +61,12 @@ becomes a switch on an in-memory `@State` surface. The development branch is tod
 the default `LinkSessionView.launchedForLt1Soak ? 0 : 1`) plus one appended tag 3. The single
 `.onChange(of: scenePhase, initial: true)` that writes `DiagnosticsLog.write(…, trigger: "app-active")` and calls
 `CompanionLinkService.shared.sceneBecameActive()` stays on the `WindowGroup` content, around both surfaces. The
-`#else DiagnosticsView()` release branch is unchanged. These are anchored, not hashed.
+`#else DiagnosticsView()` release branch is unchanged. These are anchored, not hashed. The anchors also pin where the
+hook sits: it is the first modifier on `content` in the body's only `WindowGroup`, outside `#if DEBUG`, and the DIAG1
+write comes before the `#if DEBUG` that holds only `sceneBecameActive()` (so release builds keep the DIAG1 line). They
+forbid `.fullScreenCover`, `.sheet`, `.popover`, `.inspector`, `.overlay`, `.background`, `ZStack` and
+`CallScreenPresenter` in this file, so the product root can only replace the `TabView`, never sit over or under it,
+and exactly one `CallScreenPresenter` is mounted.
 
 **`apps/ios/project.yml`:** unchanged apart from the `SimCompanionShell` dependency (U7) and THIRD_PARTY_NOTICES as a
 resource (U10). Bundle id `com.example.simcompanion.companion.dev`, `CFBundleDisplayName` "SIM Companion (dev)",
@@ -301,6 +313,11 @@ Added by U1:
   - `--self-test` copies the covered files to a temporary folder, breaks one item of each class (and applies each
     `contract_suite` entry of the mutation smoke), and requires the check to fail on that class; it also checks the exit
     codes, `--update-hash` with and without `--reason`, and that its reader of the `MUTATIONS` array agrees with bash.
+    Its `SimCompanionApp.swift` cases move the scenePhase hook into the development branch, move the DIAG1 write
+    inside `#if DEBUG`, and present or layer a view over the development `TabView`; each must fail on `anchor` or
+    `order`. Its log cases change the pairing move and window lines and `CMD status sims=`; each must fail on `anchor`.
+  - `scripts/test-ui.sh` runs every check whatever the earlier ones returned, and exits 1 if any check failed, else 2
+    if any had a usage error, else 0.
   - `apps/android/app/src/test/.../ui/QrBitmapDecodeTest.kt` (Robolectric, LEGACY graphics) reads the pixels of
     `qrBitmap()` back and decodes them with zxing's `QRCodeReader`: the same synthetic 124-character `SCPB:` text
     (pairing-v1.json vectors), ECC M, a quiet zone of at least 4 modules on every side, only pure black and white.

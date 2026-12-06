@@ -9,7 +9,9 @@ pins them, and this script checks the tree against it:
   hash             sha256 of each protected file (the files the preview never edits)
   label            each quoted label with its exact English and Persian value, and the file that shows it
   literal          the verbatim Swift debug texts (Text(verbatim:), the debug buttons, the test-event notification)
-  anchor           log and refusal texts, the SimCompanionApp.swift root (scenePhase hook, tabs) and other anchors
+  anchor           log and refusal texts, the SimCompanionApp.swift root (the scenePhase hook on the WindowGroup
+                   content outside #if DEBUG, tabs, no view presented or layered over the root) and other anchors;
+                   `count: 0` pins forbid a text
   order            structure anchors that must appear in this order in their file (layout, list positions, tabs)
   project          apps/ios/project.yml ids the scripts use (bundle id, display name, target, background modes)
   manifest         the gateway's launcher activity, its attributes, the only LAUNCHER entry, the foreground service
@@ -551,6 +553,53 @@ def _write(root, rel, text):
     p.write_text(text, encoding="utf-8")
 
 
+_HOOK = ".onChange(of: scenePhase, initial: true) {"
+_RELEASE_ELSE = re.compile(r"\n[ \t]*#else[ \t]*\n[ \t]*DiagnosticsView\(\)")
+
+
+def _hook_span(s):
+    """(start, end) of the scenePhase hook with the comment lines above it, the end after its closing brace."""
+    i = s.find(_HOOK)
+    if i < 0 or s.count(_HOOK) != 1:
+        raise AssertionError(f"self-test mutation not applicable: {_HOOK!r} found {s.count(_HOOK)} times")
+    depth, j = 0, i + len(_HOOK) - 1
+    while j < len(s):
+        depth += {"{": 1, "}": -1}.get(s[j], 0)
+        j += 1
+        if depth == 0:
+            break
+    start = s.rfind("\n", 0, i)
+    while True:
+        prev = s.rfind("\n", 0, start)
+        if s[prev + 1:start].strip().startswith("//"):
+            start = prev
+        else:
+            break
+    return start, j
+
+
+def _move_root_hook_into_debug(root, rel):
+    """The scenePhase hook taken off the WindowGroup content and put at the end of the DEBUG branch of `content`."""
+    p = Path(root) / rel
+    s = p.read_text(encoding="utf-8")
+    a, b = _hook_span(s)
+    hook, s = s[a:b], s[:a] + s[b:]
+    m = _RELEASE_ELSE.search(s)
+    if not m:
+        raise AssertionError(f"self-test mutation not applicable: no '#else DiagnosticsView()' in {rel}")
+    p.write_text(s[:m.start()] + hook + s[m.start():], encoding="utf-8")
+
+
+def _add_to_debug_root(root, rel, modifier):
+    """A modifier appended to the DEBUG branch of `content` (an overlay or presentation of the product root)."""
+    p = Path(root) / rel
+    s = p.read_text(encoding="utf-8")
+    m = _RELEASE_ELSE.search(s)
+    if not m:
+        raise AssertionError(f"self-test mutation not applicable: no '#else DiagnosticsView()' in {rel}")
+    p.write_text(s[:m.start()] + "\n        " + modifier + s[m.start():], encoding="utf-8")
+
+
 def self_test(root, contract_path):
     contract = load_contract(contract_path)
     files = covered_files(root, contract)
@@ -604,9 +653,36 @@ def self_test(root, contract_path):
              lambda d: _replace_once(d, f"{ios}/Link/CommandDevView.swift", 'Button("DTMF 1")', 'Button("DTMF one")')),
             ("scenePhase hook anchor (unhashed file)", "anchor", None,
              lambda d: _replace_once(d, f"{ios}/SimCompanionApp.swift", 'trigger: "app-active"', 'trigger: "appear"')),
+            ("scenePhase hook moved into the development branch", ("anchor", "order"), None,
+             lambda d: _move_root_hook_into_debug(d, f"{ios}/SimCompanionApp.swift")),
+            ("DIAG1 app-active write moved inside #if DEBUG", "anchor", {"anchor"},
+             lambda d: _replace_once(d, f"{ios}/SimCompanionApp.swift",
+                                     'DiagnosticsLog.write(PlatformFactsProvider.collect(), trigger: "app-active")\n'
+                                     '                        #if DEBUG\n',
+                                     '#if DEBUG\n                        DiagnosticsLog.write('
+                                     'PlatformFactsProvider.collect(), trigger: "app-active")\n')),
+            ("product root presented over the development TabView", "anchor", {"anchor"},
+             lambda d: _add_to_debug_root(d, f"{ios}/SimCompanionApp.swift",
+                                          '.fullScreenCover(isPresented: .constant(true)) { Text(verbatim: "overlay") }')),
+            ("product root layered over the development TabView", "anchor", {"anchor"},
+             lambda d: _add_to_debug_root(d, f"{ios}/SimCompanionApp.swift",
+                                          '.overlay { Text(verbatim: "overlay") }')),
             ("gateway log anchor (unhashed file)", "anchor", {"anchor"},
              lambda d: _replace_once(d, f"{a}/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
                                      'log("stopped")', 'log("halted")')),
+            ("iPhone pairing move line (unhashed file)", "anchor", {"anchor"},
+             lambda d: _replace_once(d, f"{ios}/Link/CompanionPairing.swift",
+                                     r'log("pairing \(t.from.rawValue) -> \(t.to.rawValue)"',
+                                     r'log("pairing \(t.from.rawValue) => \(t.to.rawValue)"')),
+            ("gateway pairing move line (unhashed file)", "anchor", {"anchor"},
+             lambda d: _replace_once(d, f"{a}/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt",
+                                     'log("pairing ${t.from} -> ${t.to}', 'log("pairing ${t.from} => ${t.to}')),
+            ("gateway pairing window line (unhashed file)", "anchor", {"anchor"},
+             lambda d: _replace_once(d, f"{a}/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt",
+                                     'log("pairing window $s")', 'log("pairing window: $s")')),
+            ("iPhone 'LK1 CMD status' line (unhashed file)", "anchor", {"anchor"},
+             lambda d: _replace_once(d, "apps/ios/Sources/SimCompanionCommands/CommandClient.swift",
+                                     'onLog?("CMD status sims=', 'onLog?("CMD state sims=')),
             ("tab order (unhashed file)", "order", {"order"},
              lambda d: [_replace_once(d, f"{ios}/SimCompanionApp.swift", ".tag(1)", ".tag(9)"),
                         _replace_once(d, f"{ios}/SimCompanionApp.swift", ".tag(2)", ".tag(1)"),
@@ -663,10 +739,11 @@ def self_test(root, contract_path):
                 failures.append(f"{name}: {err}")
                 continue
             got = classes_of(d)
+            wanted = {want} if isinstance(want, str) else set(want or ())  # a tuple: any one of these classes
             if not got:
                 failures.append(f"{name}: the check passed on the mutated copy")
-            elif want and want not in got:
-                failures.append(f"{name}: failed only on {sorted(got)}, not on {want}")
+            elif wanted and not wanted & got:
+                failures.append(f"{name}: failed only on {sorted(got)}, not on {' or '.join(sorted(wanted))}")
             elif exact is not None and got != exact:
                 failures.append(f"{name}: failed on {sorted(got)}, expected exactly {sorted(exact)}")
             elif want is None and got <= {"mutation_target"}:
