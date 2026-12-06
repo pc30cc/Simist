@@ -1,7 +1,8 @@
 # Build and test on GitHub-hosted standard runners (owner decision D19, item 2; docs/CI.md).
 # Covered: protocol vectors + Kotlin + Swift (Linux) + differential tests, the Rust secure session (cargo test,
 # cargo deny, binding check, Kotlin binding tests), the Android debug build with unit tests and lint, the iOS
-# xcframework + Swift package tests on macOS and the unsigned iOS simulator build.
+# xcframework + Swift package tests on macOS and the unsigned iOS simulator build, the SIM-CONTROL reports'
+# self-tests and the run scripts' case lists under zsh.
 # Not covered, by design: signing, release builds, store uploads, release keys, device tests. No secrets are used.
 name: ci
 
@@ -66,6 +67,12 @@ jobs:
           rm "$RUNNER_TEMP/swift.tgz"
           echo "$RUNNER_TEMP/swift/usr/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/swift/usr/bin/swift" --version
+      - name: SIM-CONTROL reports (--self-test, synthetic lines) and the run scripts' case lists under zsh
+        run: |
+          sudo apt-get install -y -q --no-install-recommends zsh
+          python3 -I scripts/mac/sim-control-report.py --self-test
+          python3 -I scripts/mac/sim-control-preflight-report.py --self-test
+          scripts/check-sim-control-cases.sh
       - name: Protocol vectors, Kotlin, Swift, differential (scripts/test-protocol.sh)
         run: scripts/test-protocol.sh
       - name: Secure session (cargo test, cargo deny, bindings check, Kotlin binding tests)
