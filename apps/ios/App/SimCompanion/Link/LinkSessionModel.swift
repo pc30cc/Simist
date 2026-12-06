@@ -476,7 +476,9 @@ final class LinkSessionModel {
     /// (`PeerRevokeGate`): the pairing's `.peerRevoked` forgets the pin (memory and stored record; this iPhone's own key
     /// and the Keychain item's protection are untouched) and stops the session, so nothing reconnects. The Android
     /// phone's data held here is NOT deleted: a remote message never runs `phone.clear()` (only this iPhone's own Unpair
-    /// and a new pairing's commit do); whether to offer deleting it is the owner's decision (DECISIONS D20 question 3).
+    /// and a new pairing's commit do, and Unpair is offered only while PAIRED, so after this only a new pairing's commit
+    /// does; the in-memory data also goes when the process ends); whether to offer deleting it is the owner's decision
+    /// (DECISIONS D20 question 3).
     private func peerRevoked() {
         guard let p = pairing,
               PeerRevokeGate.accepts(authenticated: sessionAuthenticated, pairingState: p.state,
