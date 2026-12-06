@@ -12,6 +12,12 @@ import SimCompanionProtocol
 /// call is up, and only then is the channel kept while the app is in the background (ADR-0008 decision 7, amendment
 /// 2026-12-04: the documented `audio` background mode for an active call only; no keepalive, no silent audio).
 /// Main actor only. Logs carry states and counts only, never audio, numbers or keys.
+///
+/// Audio r2 U3: a start that fails is retried by the coordinator's rule (at most 3 times, 500 ms apart, while the three
+/// conditions hold); an engine whose own recovery gave up is stopped and reported (`engineGaveUp`). After a media-services
+/// reset, while a call is up and CallKit's activation stands, the category is set again and a new `CallAudioEngine` is
+/// built around the same pipeline; if it cannot start, the session is activated once for this reset and the start
+/// tried once more.
 @MainActor
 final class MediaCallAudio {
     private var coordinator = MediaCallCoordinator()
@@ -22,7 +28,13 @@ final class MediaCallAudio {
     private var activeSession: AVAudioSession?
     var onLog: ((String) -> Void)?
 
-    init() { link.owner = self }
+    init() {
+        link.owner = self
+        NotificationCenter.default.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.mediaServicesWereReset() }
+        }
+    }
 
     /// A new channel manager (a new authenticated session): MEDIA acceptor and background flag as of now.
     func install(on ch: L2capCompanionChannels) {
@@ -43,7 +55,9 @@ final class MediaCallAudio {
     }
 
     /// Before fulfilling CXStartCallAction / CXAnswerCallAction.
-    func prepareSession() throws { try CallAudioSession.configureForCall() }
+    func prepareSession() throws {
+        if let note = try CallAudioSession.configureForCall() { log("MEDIA audio session: \(note)") }
+    }
 
     func callAudioDidActivate(_ session: AVAudioSession) {
         activeSession = session
@@ -70,28 +84,105 @@ final class MediaCallAudio {
         case .none: return
         case .startEngine: startEngine()
         case .stopEngine: stopEngine()
+        case .retryStartLater:
+            let ms = MediaCallCoordinator.startRetryDelayMs
+            log("MEDIA engine start retry in \(ms) ms failures=\(coordinator.startFailures)")
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(ms))
+                guard let self else { return }
+                self.apply(self.coordinator.retryStart())
+            }
         }
     }
 
+    private static let clock: @Sendable () -> Int64 = { Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
+
     private func startEngine() {
-        guard let channel = link.channel, let session = activeSession else { return log("MEDIA engine not started: no channel or session") }
-        let clock: @Sendable () -> Int64 = { Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
-        let s = QueuedRecordSender(channel: channel, clock: clock)
-        guard let pipeline = CallMediaPipeline(clock: clock, sendRecord: { record in s.send(record) }) else {
-            return log("MEDIA engine not started: Opus unavailable")
-        }
-        let e = CallAudioEngine()
-        e.statsSuffix = { [s] in s.queue.logLine }
-        do {
-            try e.start(audioSession: session, pipeline: pipeline)
-        } catch {
+        guard let channel = link.channel, let session = activeSession else { return startFailed("no channel or session") }
+        let s = QueuedRecordSender(channel: channel, clock: Self.clock)
+        guard let pipeline = CallMediaPipeline(clock: Self.clock, sendRecord: { record in s.send(record) }) else {
             s.close()
-            return log("MEDIA engine not started: \(type(of: error))")
+            return startFailed("Opus unavailable")
+        }
+        guard let e = makeEngine(pipeline: pipeline, sender: s, session: session) else {
+            s.close()
+            return startFailed("engine")
         }
         engine = e
         sender = s
         link.pipeline = pipeline
+        coordinator.engineStarted()
         log("MEDIA engine started")
+    }
+
+    /// A new `CallAudioEngine` for the pipeline, started; nil (logged) if it did not start.
+    private func makeEngine(pipeline: CallMediaPipeline, sender s: QueuedRecordSender, session: AVAudioSession) -> CallAudioEngine? {
+        let e = CallAudioEngine()
+        e.statsSuffix = { [s] in s.queue.logLine }
+        e.onFailed = { [weak self, weak e] in
+            MainActor.assumeIsolated {
+                guard let self, let e else { return }
+                self.engineGaveUp(e)
+            }
+        }
+        do {
+            try e.start(audioSession: session, pipeline: pipeline)
+            return e
+        } catch {
+            log("MEDIA engine did not start: \(type(of: error))")
+            return nil
+        }
+    }
+
+    private func startFailed(_ why: String) {
+        log("MEDIA engine not started: \(why)")
+        apply(coordinator.engineStartFailed())
+    }
+
+    /// The running engine's own recovery gave up: stop it; only a change of a condition starts it again.
+    private func engineGaveUp(_ e: CallAudioEngine) {
+        guard e === engine else { return }
+        log("MEDIA engine gave up")
+        apply(coordinator.engineGaveUp())
+    }
+
+    /// mediaserverd restarted: every engine, node and converter is invalid. Only while a call is up and CallKit's
+    /// activation stands: the category again (no activation), then a new engine around the same pipeline; if it cannot
+    /// start, one `setActive(true)` for this reset (the reset may have deactivated the session; the call is still
+    /// CallKit's) and one more try. Otherwise nothing: CallController sets CallKit up again itself.
+    private func mediaServicesWereReset() {
+        guard coordinator.callUp, coordinator.audioActive,
+              EngineDecision.onMediaServicesReset(sessionActive: coordinator.audioActive) == .rebuild else { return }
+        log("MEDIA media services were reset")
+        do {
+            if let note = try CallAudioSession.configureForCall() { log("MEDIA audio session: \(note)") }
+        } catch {
+            log("MEDIA audio session not configured after the reset: \(type(of: error))")
+        }
+        guard let old = engine, let s = sender, let pipeline = link.pipeline else { return }
+        old.stop()
+        engine = nil
+        pipeline.restartUplink()
+        pipeline.resetDownlink()
+        let session = activeSession ?? AVAudioSession.sharedInstance()
+        if let e = makeEngine(pipeline: pipeline, sender: s, session: session) {
+            engine = e
+            return log("MEDIA engine rebuilt after the reset")
+        }
+        guard coordinator.callUp, coordinator.audioActive else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            log("MEDIA audio session not activated after the reset: code=\((error as NSError).code)")
+        }
+        if let e = makeEngine(pipeline: pipeline, sender: s, session: session) {
+            engine = e
+            return log("MEDIA engine rebuilt after the reset and an activation")
+        }
+        log("MEDIA engine not rebuilt after the reset")
+        // Nothing runs: stop the rest (pipeline, sender) the same way as a recovery that gave up.
+        engine = old
+        apply(coordinator.engineGaveUp())
     }
 
     private func stopEngine() {

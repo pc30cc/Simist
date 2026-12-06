@@ -297,6 +297,13 @@ MUTATIONS=(
   # ... or a dropped record's DISCONTINUITY is lost (a restarted sender then reads as a backward jump).
   "KM4|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|if (record.size > 2 && (record[2].toInt() and MediaConstants.FLAG_DISCONTINUITY) != 0) carry = true||core_media_suite"
   "SM3|apps/ios/Sources/SimCompanionMedia/MediaSendQueue.swift|if record.count > 2, record[2] & MediaConstants.flagDiscontinuity != 0 { carry = true }||swift_suite"
+  # Audio r2 U3, the iPhone engine's lifecycle: voice processing's channel counts read as new formats, so a running
+  # engine in the same rates is rebuilt (the rebuild loop) ...
+  "SM4|apps/ios/Sources/SimCompanionMedia/EngineDecision.swift|public func sameGraph(_ o: EngineFormat) -> Bool { inputRate == o.inputRate && outputRate == o.outputRate }|public func sameGraph(_ o: EngineFormat) -> Bool { self == o }|swift_suite"
+  # ... the engine's recovery never gives up ...
+  "SM5|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|if retriesUsed < Self.maxRetries {|if true {|swift_suite"
+  # ... or a failed start leaves engineRunning set (never retried).
+  "SM6|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|engineRunning = false // the start failed: only a scheduled retry or a condition change starts it again||swift_suite"
   # WS-B liveness (LINK.md 5.1, ADR-0009 decision 4): a missed probe deadline is not a failure ...
   "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
   "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"
