@@ -995,9 +995,11 @@ phone.
   comes first, and then asks for the `cancelConnection` and the service change as above. So those units leave before
   the service change ends the iPhone's link; before this, `removeService` could run right after the last
   `notifyCharacteristicChanged`. The bound is local to the gateway, not a wire value. A notification that fails or is
-  refused is reported as before and ends the wait with the drop at once; the central's disconnect ends it with no
-  cancel and no service change (advertising resumes at once if wanted); Bluetooth going off and Stop end it with no
-  drop, and its timer is removed. With nothing queued the drop is at once as before. That is every refusal of a
+  refused is reported as before and ends the wait with the drop at once, and so does the central turning notifications
+  off (reported as before; nothing more can leave, as with a central not subscribed below); the central's disconnect
+  ends it with no cancel and no service change (advertising resumes at once if wanted); Bluetooth going off and Stop
+  end it with no drop, and its timer is removed. With nothing queued the drop is at once as before. That is every
+  refusal of a
   message 1, since the gateway has sent nothing on that connection, so the refusal drop below is unchanged for it; and
   normally a refused XKpsk3 message 3 too, since an honest initiator writes message 3 only after it has received all
   of message 2. A central that writes message 3 without waiting for message 2 (any central in range can, while a
@@ -1013,14 +1015,15 @@ phone.
   stays the connected one, so a second central is still cancelled and nothing is advertised; a further request to
   drop it changes nothing. Notes: `disconnecting the central once N queued unit(s) are sent (at most 250
   ms)`, then `disconnecting the central (queued units sent)`, `disconnecting the central (250 ms passed, N unit(s) not
-  sent)`, `disconnecting the central (a notification failed)` or `the central disconnected during the drain`. Tests
+  sent)`, `disconnecting the central (a notification failed)`, `disconnecting the central (the central turned
+  notifications off)` or `the central disconnected during the drain`. Tests
   (`GattServerTransportAdapterPowerTest`, Robolectric): `disconnectWaitsForQueuedNotificationsAtMost250Ms`,
   `aDropWaitsForTheOneUnitInFlight` (the case on the phones: at an ATT MTU of 517 a sealed Close is one unit, in flight
   and none queued), `disconnectWithAnEmptyQueueIsImmediate`, `aDrainEndsAtTheCentralsDisconnect`,
-  `aDrainEndsAtANotificationFailure`,
+  `aDrainEndsAtANotificationFailure`, `aDrainEndsWhenTheCentralTurnsNotificationsOff`,
   `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
-  `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB31. Not run
-  on the phones: how often the
+  `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB31, KB35.
+  Not run on the phones: how often the
   bound is reached, and whether the iPhone now gets the authenticated Close before `didModifyServices` (the replay
   probe, P3, and renewals, P4), is device check D10 of the amendment.
 - **The refusal drop (contract; ADR-0005 amendment 2026-12-06, decision 1, PROPOSED; today's behaviour, locked by host

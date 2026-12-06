@@ -950,6 +950,9 @@ MUTATIONS=(
   # ... or the drop counts only queued units, not the one in flight: a one-unit sealed Close (an ATT MTU of 517 on the
   # phones) is handed to the platform at once, so nothing is queued and the service change cuts it off again.
   "KB31|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unsent == 0) return dropCentral(|queue.size == 0) return dropCentral(|link_suite"
+  # ... or the central turning notifications off during the drain leaves the drop waiting for the bound, although
+  # nothing more can leave (a drop asked of a central not subscribed is at once).
+  "KB35|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|if (enable) pump() else endDrain(\"the central turned notifications off\")|if (enable) pump()|link_suite"
   # The gateway's idle pause ends early only from its own UI (LINK.md 5.1 "Idle restart"; ADR-0005 amendment 2026-12-06,
   # item 5): the failed handshake that starts a pause ends it at once (a peer event) ...
   "KP51|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"waiting for a new connection in \$delay ms (failure \$idleFailures in a row)\")|diag(\"waiting for a new connection in \$delay ms (failure \$idleFailures in a row)\"); resumeDiscoveryNow(\"a failed handshake\")|kotlin_suite"

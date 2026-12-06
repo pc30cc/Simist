@@ -319,16 +319,18 @@ not the same timing.
    transport cannot tell an authenticated unit from a handshake unit, so it waits for whatever the gateway already
    queued (item 5 above names Close and Revoke; a unit of a sent handshake message can be one too: a central that
    writes PAIRING message 3 without waiting for message 2 can make that refusal wait for message 2's units, at most
-   250 ms, which tells it nothing message 2 did not). It also ends at once when a notification fails, and with no drop
+   250 ms, which tells it nothing message 2 did not). It also ends at once with the drop when a notification fails or
+   when the central turns notifications off (added with the review fixes), and with no drop
    at the central's disconnect, at Bluetooth off and at Stop; a drop asked after a unit was lost does not wait (a
    notification failed or was refused, or the transport could not queue a unit: the drop `GatewayLinkSession` asks
    for after `LK1 send failed`, with the connection still attached). Tests in `GattServerTransportAdapterPowerTest`:
    `disconnectWaitsForQueuedNotificationsAtMost250Ms`, `aDropWaitsForTheOneUnitInFlight`,
    `disconnectWithAnEmptyQueueIsImmediate`,
    `aDrainEndsAtTheCentralsDisconnect`, `aDrainEndsAtANotificationFailure`,
+   `aDrainEndsWhenTheCentralTurnsNotificationsOff`,
    `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
-   `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutations KB22–KB31 (KB21's
-   target still occurs once).
+   `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutations KB22–KB31 and KB35
+   (KB21's target still occurs once).
 6. The idle pause ended early only from the gateway's own UI. Done, host-tested only (LINK.md 5.1 "Idle restart",
    "Ending the pause from the gateway's own UI"). `LinkDriver.resumeDiscoveryNow(why)` in Kotlin and Swift: in a
    pending pause it cancels the pause, resets the failure count, logs `idle pause ended (<why>) after n failure(s) in a

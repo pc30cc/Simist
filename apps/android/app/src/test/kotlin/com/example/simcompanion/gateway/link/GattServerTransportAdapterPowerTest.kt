@@ -1348,6 +1348,42 @@ class GattServerTransportAdapterPowerTest {
         tr.close()
     }
 
+    /**
+     * The central turns notifications off during the drain: nothing more can leave, so the drain ends with the drop at
+     * once, as a drop asked of a central not subscribed is at once, not at the 250 ms bound.
+     */
+    @Test
+    fun aDrainEndsWhenTheCentralTurnsNotificationsOff() {
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central)
+        val server = tr.server()!!
+        tr.send(byteArrayOf(1))
+        tr.send(byteArrayOf(2)) // one unit in flight, one queued
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+        tr.disconnectCentral()
+        assertEquals(emptyList<String>(), ScriptedServer.calls)
+        val cccd = server.getService(GattServerTransport.SERVICE)
+            .getCharacteristic(GattServerTransport.GATEWAY_TO_COMPANION).getDescriptor(GattServerTransport.CCCD)
+        shadowOf(server).gattServerCallback.onDescriptorWriteRequest(
+            central, 2, cccd, false, true, 0, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE,
+        )
+        idle()
+        assertEquals("dropped at once", dropCalls, ScriptedServer.calls)
+        assertEquals(
+            listOf(drainLine(2), "subscribed false", "disconnecting the central (the central turned notifications off)", serviceChanged),
+            rec.lines.drop(before),
+        )
+        assertTrue("the bound is removed from the handler", boundRemoved())
+        notificationSent(server, central) // the unit that was in flight: nothing more is sent
+        idleFor(1_000)
+        assertEquals("the bound drops nothing more", dropCalls, ScriptedServer.calls)
+        assertEquals(4, rec.lines.size - before)
+        assertFalse(rec.lines.any { it.startsWith("error") })
+        tr.close()
+    }
+
     /** Stop during the drain: its bound is removed, and nothing runs on the closed server. */
     @Test
     fun closeDuringADrainCancelsIt() {
