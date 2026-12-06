@@ -1059,8 +1059,9 @@ class GattServerTransportAdapterPowerTest {
     }
 
     /**
-     * Units queued before the drop (a sealed Close, a Revoke) leave before the service change: the drop waits for
-     * onNotificationSent to leave nothing queued or in flight, and at most 250 ms.
+     * Units queued before the drop (a sealed Close; or units of PAIRING message 2 when a message 3 came early) leave
+     * before the service change: the drop waits for onNotificationSent to leave nothing queued or in flight, and at most
+     * 250 ms.
      */
     @Test
     fun disconnectWaitsForQueuedNotificationsAtMost250Ms() {
@@ -1110,9 +1111,9 @@ class GattServerTransportAdapterPowerTest {
     }
 
     /**
-     * The case the drain exists for on the phones: with an ATT MTU of 517 a unit carries 512 bytes, so a sealed Close or
-     * Revoke is one unit, handed to the platform at once. Nothing is queued, but that unit is in flight: the drop waits
-     * for its onNotificationSent, and at most 250 ms.
+     * The case the drain exists for on the phones: with an ATT MTU of 517 a unit carries 512 bytes, so a sealed Close is
+     * one unit, handed to the platform at once. Nothing is queued, but that unit is in flight: the drop waits for its
+     * onNotificationSent, and at most 250 ms.
      */
     @Test
     fun aDropWaitsForTheOneUnitInFlight() {
@@ -1671,8 +1672,7 @@ class GattServerTransportAdapterPowerTest {
      * session through the controller's own listener, and none of them ends the pause early: the drop at the drain's
      * bound, the central leaving, the service registered again, a central connecting and subscribing again and writing
      * a record, a transport error. Only LinkTestController.resumeDiscoveryNow does (MainActivity calls it after its
-     * Pair opened a window; that step needs a Keystore-sealed pairing and is not run here). Host-tested only
-     * (Robolectric).
+     * Pair opened a window: MainActivityPairTest). Host-tested only (Robolectric).
      */
     @Test
     fun onlyTheControllersResumeEndsTheRunningSessionsIdlePause() {

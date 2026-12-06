@@ -108,10 +108,13 @@ class GattServerTransport(
         const val SUBSCRIBE_TIMEOUT_MS = 10_000L
 
         /**
-         * The longest [disconnectCentral] waits for units already queued or in flight to the subscribed central (an
-         * authenticated Close or Revoke) before it drops it (ADR-0005 amendment 2026-12-06, item 5, PROPOSED; LINK.md
-         * section 6). Local to the gateway, never on the wire: one unit leaves per connection interval (7.5-50 ms), so
-         * a Close of a few units fits. Not measured on the phones (device check D10).
+         * The longest [disconnectCentral] waits for units already queued or in flight to the subscribed central before it
+         * drops it (ADR-0005 amendment 2026-12-06, item 5, PROPOSED; LINK.md section 6). Normally those are the sealed
+         * Close(PROTOCOL_ERROR) or Close(SHUTDOWN) the driver queued just before the drop; they can also be units of
+         * PAIRING message 2, unauthenticated, when a central wrote message 3 before all of message 2 had left and that
+         * message 3 failed (the transport cannot tell them apart; LINK.md section 6 records this residual). Local to the
+         * gateway, never on the wire: one unit leaves per connection interval (7.5-50 ms), so a Close of a few units
+         * fits. Not measured on the phones (device check D10).
          */
         const val DRAIN_BEFORE_DISCONNECT_MS = 250L
 
@@ -413,18 +416,21 @@ class GattServerTransport(
      * evidence. Host test: GattServerTransportAdapterPowerTest.aDroppedCentralSeesTheServiceChangeAtOnce.
      *
      * Bounded drain (ADR-0005 amendment 2026-12-06, item 5, PROPOSED): when the central is subscribed and units are
-     * queued or in flight (the sealed Close, a Revoke, queued by the driver before it dropped the connection), the drop
-     * waits until onNotificationSent leaves nothing queued or in flight, or [DRAIN_BEFORE_DISCONNECT_MS] passes,
-     * whichever comes first, so that they leave before the service change ends the iPhone's link. A notification
-     * failure (reported as before) ends the wait at once with the drop, and so does the central turning notifications
-     * off (reported as before; nothing more can leave, as for a central not subscribed); the central's disconnect ends
-     * it with no drop (nothing to drop, and advertising resumes at once if wanted); adapter off and [close] end it with
-     * no drop.
-     * Nothing queued, the normal case of every refusal before a session exists, a central not subscribed, or one for which
-     * a unit was already lost ([unitLostOnLink]: a notification failed or was refused, or [send] could not queue a unit,
-     * after which GatewayLinkSession asks for the drop with the connection still attached): the drop at once, as before.
-     * A request during a wait changes nothing (the wait ends with the drop). The central stays the connected one
-     * meanwhile: a second central is still cancelled and nothing is advertised. Host tests:
+     * queued or in flight, the drop waits until onNotificationSent leaves nothing queued or in flight, or
+     * [DRAIN_BEFORE_DISCONNECT_MS] passes, whichever comes first, so that they leave before the service change ends the
+     * iPhone's link. Normally those units are the sealed Close(PROTOCOL_ERROR) or Close(SHUTDOWN) queued by the driver
+     * just before it dropped the connection. They can also be unauthenticated units of PAIRING message 2: a central that
+     * writes message 3 before all of message 2 has left makes the refusal of that message 3 wait, at most
+     * [DRAIN_BEFORE_DISCONNECT_MS], for them (this transport cannot tell them from sealed units; LINK.md section 6
+     * records this residual). A notification failure (reported as before) ends the wait at once with the drop, and so
+     * does the central turning notifications off (reported as before; nothing more can leave, as for a central not
+     * subscribed); the central's disconnect ends it with no drop (nothing to drop, and advertising resumes at once if
+     * wanted); adapter off and [close] end it with no drop.
+     * Nothing queued (every refusal of a message 1, and normally that of a PAIRING message 3), a central not subscribed,
+     * or one for which a unit was already lost ([unitLostOnLink]: a notification failed or was refused, or [send] could
+     * not queue a unit, after which GatewayLinkSession asks for the drop with the connection still attached): the drop at
+     * once, as before. A request during a wait changes nothing (the wait ends with the drop). The central stays the
+     * connected one meanwhile: a second central is still cancelled and nothing is advertised. Host tests:
      * GattServerTransportAdapterPowerTest (disconnectWaitsForQueuedNotificationsAtMost250Ms and the drain tests after
      * it). Not run on the phones (device check D10).
      */

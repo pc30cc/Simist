@@ -10,8 +10,9 @@ acceptance: it needs every open item of ADR-0005 and the tests in docs/STATE.md.
 confirmed on both phones) was accepted earlier the same day (D15) and was PROPOSED before that. This ADR fills
 ADR-0005 checklist item 3 in part.
 **Amendments to decisions 8 and 10: PROPOSED 2026-12-06 (coordinator), awaiting the owner (DECISIONS D20); not
-accepted, not implemented.** They sit beside the accepted text of each decision and in the section "Proposed
-amendment 2026-12-06" at the end. Until the owner accepts them, decisions 8 and 10 as written stand.
+accepted; the hint and the Revoke they describe are held for the owner, not merged.** They sit beside the accepted
+text of each decision and in the section "Proposed amendment 2026-12-06" at the end. Until the owner accepts them,
+decisions 8 and 10 as written stand.
 Reversibility: medium (QR format; a new format version and prefix can replace it, both apps update together)
 
 ## Context

@@ -34,12 +34,14 @@ media_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
 }
-# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, and the gateway app's LK1
-# session over it (its idle pause), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
+# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, the gateway app's LK1
+# session over it (its idle pause), and the gateway's Pair ending that pause once its window opened (GatewayPairing.begin,
+# MainActivity), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
 link_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
-      --tests '*GattServerTransportAdapterPowerTest*' >/dev/null 2>&1 )
+      --tests '*GattServerTransportAdapterPowerTest*' --tests '*GatewayPairingBeginTest*' \
+      --tests '*MainActivityPairTest*' >/dev/null 2>&1 )
 }
 # The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`), also `:app`: BLOCKED
 # without the Android SDK like app_suite.
@@ -978,6 +980,11 @@ MUTATIONS=(
   "KB39|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|if (s != null) s.onTransportError() else transport?.disconnectCentral()|if (s != null) { s.onTransportError(); s.resumeDiscoveryNow(\"transport error\") } else transport?.disconnectCentral()|link_suite"
   # ... or the controller's resumeDiscoveryNow, the gateway's Pair, no longer reaches the running session.
   "KB40|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|handler?.post { session?.resumeDiscoveryNow(why) }|handler?.post { }|link_suite"
+  # ... or GatewayPairing.begin runs the Pair's callback also when the flow ignores Begin (no window opened: a paired
+  # gateway, a window already open), or never; or MainActivity's Pair passes it no callback.
+  "KB41|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|if (apply(PairingEvent.Begin) == null) return@onMain|if (apply(PairingEvent.Begin) == null) return@onMain onOpened()|link_suite"
+  "KB42|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|        onOpened()||link_suite"
+  "KB43|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|p.begin { controller.resumeDiscoveryNow(\"pairing window opened\") }|p.begin()|link_suite"
   # The iPhone's not-answered hint (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005 amendment
   # 2026-12-06, decision 3; the wording waits for the owner): the footnote shows in any pairing state, not only while PAIRED.
   "SP62|apps/ios/Sources/SimCompanionProtocol/UnansweredHint.swift|due && pairingState == .paired && storedPairingSession|due && storedPairingSession|swift_suite"
