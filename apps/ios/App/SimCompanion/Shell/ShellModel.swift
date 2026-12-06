@@ -20,6 +20,11 @@
 // to this iPhone's own Phone app first); what came of each is one note (`ActionNotice`), shown by `ShellNoticeHost`.
 // A call from the keypad waits for its sheet to go (`pendingCall`), so the call screen can appear. A call that fails once
 // CallKit starts it, after its note was worked out, gets a note of its own (`PlacedCallWatch`, U9 review R3).
+//
+// Settings and the tour (U10): the Settings tab's navigation path (`settingsPath`, so the tour can bring Settings back
+// to its first page), "Delete copies" and "Forget this phone" through the source with their own notes, and the guided
+// tour (`TourProgress`): each step selects its tab and closes the keypad; Done or Skip stores that the tour was seen
+// (`TourScript.seenDefaultsKey`). Where each step's anchor is on screen is in `tourFrames`.
 
 import Foundation
 import Observation
@@ -70,6 +75,12 @@ final class ShellModel {
     private(set) var noticeSerial = 0
     /// "Exit" on the sample banner of a sheet: the shell root switches to the live phone (U9).
     var sampleExitAsked = false
+    /// The pages pushed on the Settings tab (U10).
+    var settingsPath: [SettingsPage] = []
+    /// The guided tour; nil when it is not shown (U10).
+    private(set) var tour: TourProgress?
+    /// Where the tour's anchors are on screen (`View.tourAnchor`).
+    let tourFrames = TourFrames()
     @ObservationIgnored private var noticeTimer: Task<Void, Never>?
     /// A call handed to the live phone whose failure, should it come once CallKit starts it, is still to be told (U9
     /// review R3).
@@ -209,6 +220,70 @@ final class ShellModel {
     func perform(_ action: ShellAction) {
         let outcome = source.perform(action)
         if outcome != .handedOver && outcome != .ignored { show(outcome) }
+    }
+
+    // MARK: Settings (U10)
+
+    /// "Delete copies from this iPhone", once confirmed: "Copies deleted from this iPhone." when done, the reason when
+    /// refused (a call, a request still on its way), or what the sample phone did not do.
+    func deleteCopies() {
+        let outcome = source.perform(.deleteCopies)
+        if outcome == .handedOver {
+            show(ActionNotice(text: .copiedDeleted, tone: .success, symbol: "checkmark.circle"))
+        } else {
+            show(outcome)
+        }
+    }
+
+    /// "Forget this phone", once confirmed: the live phone forgets the pairing and what it copied
+    /// (`LinkSessionModel.unpair()`); Settings goes back to its first page, where the link banner offers "Pair now".
+    func forgetPhone() {
+        let outcome = source.perform(.forgetPhone)
+        if outcome == .handedOver {
+            settingsPath.removeAll()
+        } else {
+            show(outcome)
+        }
+    }
+
+    // MARK: Guided tour (U10)
+
+    /// Whether the tour was finished or skipped once (Ready offers it until then; Help and Settings always do).
+    static var tourSeen: Bool { UserDefaults.standard.bool(forKey: TourScript.seenDefaultsKey) }
+
+    /// Starts the tour at its first step.
+    func startTour() {
+        tour = TourProgress()
+        followTour()
+    }
+
+    /// Next, or Done on the last step.
+    func advanceTour() {
+        tour?.advance()
+        followTour()
+    }
+
+    /// The previous step (VoiceOver's paged sheet pages back).
+    func backTour() {
+        tour?.back()
+        followTour()
+    }
+
+    func skipTour() {
+        tour?.skip()
+        followTour()
+    }
+
+    /// Shows the step's tab (Settings at its first page) with nothing over it; stores "seen" once the tour is over.
+    private func followTour() {
+        guard let step = tour?.step else {
+            if tour != nil { tour = nil }
+            UserDefaults.standard.set(true, forKey: TourScript.seenDefaultsKey)
+            return
+        }
+        keypadShown = false
+        selectedTab = step.tab
+        if step.tab == .settings && !settingsPath.isEmpty { settingsPath.removeAll() }
     }
 
     /// The presenters' context, with the iPhone's region for number formatting.

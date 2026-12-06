@@ -4,7 +4,9 @@
 // with charging; the SIM list with signal bars and words; the Android phone's name, model and system version "Not shared
 // by this version yet". No status yet is "Checking with your Android phone", never "no SIM card". Notification
 // permission is asked here, once (`PhoneCenter.screenOpened()`; iOS shows its prompt only the first time).
-// "Take the tour" comes with the tour (U10/U11); until then Start is the only action.
+// Start opens the tabs; "Take the tour" (U10) opens them with the guided tour, offered until the tour was seen once
+// (Settings and Help always offer it). The SIM and battery lines are shared with Settings (SIM cards, the Android phone
+// card at the top of Settings).
 
 import SimCompanionShell
 import SwiftUI
@@ -13,6 +15,7 @@ struct ReadyView: View {
     let model: ShellModel
     let handlers: LinkStatusHandlers
     let start: () -> Void
+    let takeTour: () -> Void
 
     var body: some View {
         let source = model.source
@@ -37,6 +40,9 @@ struct ReadyView: View {
                 WhatWorksCard()
                 PrimaryGradientButton(title: .actionStart, action: start)
                     .padding(.top, ShellMetrics.grid * 2)
+                if !ShellModel.tourSeen {
+                    SecondaryButton(title: .actionTakeTour, action: takeTour)
+                }
             }
             .padding(.horizontal, ShellMetrics.screenMargin)
             .padding(.top, ShellMetrics.grid * 2)
@@ -113,7 +119,7 @@ struct AndroidPhoneCard: View {
 }
 
 /// Battery bucket and charging, as a symbol and words (never a precise percent).
-private struct BatteryLine: View {
+struct BatteryLine: View {
     let report: GatewayReport
 
     var body: some View {
@@ -137,7 +143,7 @@ private struct BatteryLine: View {
 }
 
 /// One SIM: its name as the Android phone reports it, signal bars and word, service, roaming and the read-only defaults.
-private struct SimLine: View {
+struct SimLine: View {
     let sim: SimCard
 
     var body: some View {

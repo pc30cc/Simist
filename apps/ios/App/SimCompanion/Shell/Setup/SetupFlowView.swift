@@ -31,7 +31,10 @@ struct SetupFlowView: View {
                 case .share:
                     ShareStepView(model: model, handlers: handlers) { model.handle(.continueTapped) }
                 case .ready:
-                    ReadyView(model: model, handlers: handlers) { model.handle(.start) }
+                    ReadyView(model: model, handlers: handlers, start: { model.handle(.start) }, takeTour: {
+                        model.handle(.start)
+                        model.startTour()
+                    })
                 case .finished, .samplePhone:
                     ShellBackground()
                 }

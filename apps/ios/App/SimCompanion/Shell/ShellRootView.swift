@@ -9,11 +9,12 @@
 // live link is not "Linked", whose "Pair now" and "Pair again" open the pair step in a sheet (setup uses its own pair
 // step instead). A pairing just made plays the success haptic (`.sensoryFeedback`, which follows the system's haptics
 // setting). Calls (Recents), Contacts, Messages and the keypad are the product views (U9) on the source's data; the
-// Messages tab's badge is the unread count. Settings arrives in U10 (and the sample phone and the tour in U11): until
-// then it shows the sample phone row, the three "Not yet" rows and the way back to the development screens, plus a
-// plain note that the screen is not in the preview yet. The keypad's call is placed once its sheet has gone
-// (`ShellModel.pendingCall`), so the call screen can appear; an emergency number opens this iPhone's own Phone app.
-// The note after an action (`ShellNoticeHost`) shows over each tab and sheet. Nothing here writes a log line.
+// Messages tab's badge is the unread count. Settings (U10, Shell/Settings/) has its own navigation path
+// (`ShellModel.settingsPath`). The guided tour (U10, Shell/Tour/) draws over the tabs, or pages in a sheet while
+// VoiceOver runs (`TourPresenter`); the keypad button and the link banner are its anchors here. The keypad's call is
+// placed once its sheet has gone (`ShellModel.pendingCall`), so the call screen can appear; an emergency number opens
+// this iPhone's own Phone app. The note after an action (`ShellNoticeHost`) shows over each tab and sheet. Nothing
+// here writes a log line.
 
 import SimCompanionProtocol
 import SimCompanionShell
@@ -112,20 +113,17 @@ private struct ShellTabs: View {
         let unread = ThreadListPresenter.unreadCount(model.source.store)
         TabView(selection: $model.selectedTab) {
             ForEach(ShellTab.allCases, id: \.self) { tab in
-                NavigationStack {
-                    ShellTabScreen(tab: tab, model: model, switchMode: switchMode, leave: leave)
-                        .modifier(ShellNavigationChrome())
-                }
-                .modifier(ShellNoticeHost(model: model))
-                .tabItem {
-                    Label {
-                        Text(shell: tab.title)
-                    } icon: {
-                        Image(systemName: tab.symbol)
+                ShellTabStack(tab: tab, model: model, switchMode: switchMode, leave: leave)
+                    .modifier(ShellNoticeHost(model: model))
+                    .tabItem {
+                        Label {
+                            Text(shell: tab.title)
+                        } icon: {
+                            Image(systemName: tab.symbol)
+                        }
                     }
-                }
-                .badge(tab == .messages ? unread : 0)
-                .tag(tab)
+                    .badge(tab == .messages ? unread : 0)
+                    .tag(tab)
             }
         }
         .modifier(ShellTabBarBehavior())
@@ -139,6 +137,32 @@ private struct ShellTabs: View {
         }) {
             ShellKeypadSheet(model: model)
         }
+        .modifier(TourPresenter(model: model))
+    }
+}
+
+/// One tab's navigation stack; Settings keeps its path in the model, so the tour can bring it back to its first page.
+private struct ShellTabStack: View {
+    let tab: ShellTab
+    @Bindable var model: ShellModel
+    let switchMode: (ShellMode) -> Void
+    let leave: () -> Void
+
+    var body: some View {
+        if tab == .settings {
+            NavigationStack(path: $model.settingsPath) {
+                screen
+            }
+        } else {
+            NavigationStack {
+                screen
+            }
+        }
+    }
+
+    private var screen: some View {
+        ShellTabScreen(tab: tab, model: model, switchMode: switchMode, leave: leave)
+            .modifier(ShellNavigationChrome())
     }
 }
 
@@ -155,7 +179,7 @@ private struct ShellTabScreen: View {
             case .calls: ShellRecentsView(model: model)
             case .contacts: ShellContactsView(model: model)
             case .messages: ShellThreadListView(model: model)
-            case .settings: ShellSettingsPage(model: model, switchMode: switchMode, leave: leave)
+            case .settings: SettingsView(model: model, switchMode: switchMode, leave: leave)
             }
         }
         .shellScreenBackground()
@@ -163,9 +187,24 @@ private struct ShellTabScreen: View {
         .overlay(alignment: .bottomTrailing) {
             if tab.showsKeypadButton {
                 FloatingKeypadButton { model.keypadShown = true }
+                    .modifier(KeypadTourAnchor(tab: tab, frames: model.tourFrames))
                     .padding(.trailing, ShellMetrics.screenMargin)
                     .padding(.bottom, ShellMetrics.screenMargin)
             }
+        }
+    }
+}
+
+/// The tour points at the keypad button of Calls (the step shows Calls).
+private struct KeypadTourAnchor: ViewModifier {
+    let tab: ShellTab
+    let frames: TourFrames
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if tab == .calls {
+            content.tourAnchor(.keypadButton, in: frames)
+        } else {
+            content
         }
     }
 }
@@ -245,122 +284,8 @@ private struct ShellBars: View {
             if let status = model.status, status.showsBanner {
                 LinkBanner(status: status,
                            handlers: LinkStatusHandlers(pair: { model.pairSheetShown = true }, leave: leave))
+                    .tourAnchor(.linkBanner, in: model.tourFrames)
             }
         }
-    }
-}
-
-/// Settings until its screens arrive (U10).
-private struct ShellSettingsPage: View {
-    let model: ShellModel
-    let switchMode: (ShellMode) -> Void
-    let leave: () -> Void
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: ShellMetrics.cardGap) {
-                SettingsPreview(model: model, switchMode: switchMode, leave: leave)
-            }
-            .padding(.horizontal, ShellMetrics.screenMargin)
-            .padding(.top, ShellMetrics.grid * 2)
-            .padding(.bottom, ShellMetrics.sectionGap)
-        }
-        .navigationTitle(Text(shell: ShellTab.settings.title))
-    }
-}
-
-/// The features of a tab with their pills and reasons.
-private struct FeatureCard: View {
-    let features: [ShellFeature]
-    let context: FeatureContext
-
-    var body: some View {
-        ShellCard {
-            ForEach(features, id: \.self) { feature in
-                if let row = UnavailableRow(feature: feature, context: context) {
-                    row
-                }
-            }
-        }
-    }
-}
-
-/// "This part of the new design isn't in the preview yet."
-private struct NotBuiltNote: View {
-    var body: some View {
-        Label {
-            Text(shell: .previewNotBuilt)
-        } icon: {
-            Image(systemName: "hammer")
-        }
-        .font(.footnote)
-        .foregroundStyle(ShellTheme.textTertiary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Settings until its screens arrive (U10): the sample phone, the three "Not yet" rows and, in debug builds, the way
-/// back to the development screens.
-private struct SettingsPreview: View {
-    let model: ShellModel
-    let switchMode: (ShellMode) -> Void
-    let leave: () -> Void
-
-    var body: some View {
-        if model.mode == .live {
-            ShellCard {
-                SettingsRow(symbol: "theatermasks.fill", tile: ShellTokens.Tile.privacy, title: .actionTrySample, detail: nil) {
-                    switchMode(.sample)
-                }
-            }
-        }
-        FeatureCard(features: ShellFeature.settingsNotYet, context: model.source.featureContext)
-        #if DEBUG
-        Text(shell: .developerTitle)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(ShellTheme.textSecondary)
-            .padding(.top, ShellMetrics.grid * 3)
-            .accessibilityAddTraits(.isHeader)
-        ShellCard {
-            SettingsRow(symbol: "hammer.fill", tile: ShellTokens.Tile.settings, title: .developerScreens,
-                        detail: .developerScreensDetail, action: leave)
-        }
-        #endif
-        NotBuiltNote()
-    }
-}
-
-/// A tappable row: icon tile, title, optional detail, `chevron.forward` (which mirrors by itself).
-private struct SettingsRow: View {
-    let symbol: String
-    let tile: ShellColor
-    let title: ShellKey
-    let detail: ShellKey?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: ShellMetrics.grid * 3) {
-                IconTile(symbol: symbol, color: tile)
-                VStack(alignment: .leading, spacing: ShellMetrics.grid / 2) {
-                    Text(shell: title)
-                        .font(.shellRow)
-                        .foregroundStyle(ShellTheme.textPrimary)
-                    if let detail {
-                        Text(shell: detail)
-                            .font(.subheadline)
-                            .foregroundStyle(ShellTheme.textSecondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(ShellTheme.textTertiary)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: ShellMetrics.rowMin)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }

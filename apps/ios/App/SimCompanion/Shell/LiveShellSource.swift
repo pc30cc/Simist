@@ -18,6 +18,8 @@
 // The link status itself is reduced once per process by `LiveLinkStatus`.
 //
 // Actions go to the same calls the development screens use, pairing included (`ShellPairing`, the shell's pair step).
+// "Delete copies from this iPhone" is refused during a call and while an operation waits for its outcome (U10,
+// `DeleteCopies`); "Forget this phone" is the development path's own `LinkSessionModel.unpair()`.
 // Emergency numbers never get here (`ShellSource.call(_:sim:)` routes them to this iPhone's own Phone app first), and a
 // service code is never dialled from the shell (U9).
 
@@ -99,6 +101,26 @@ final class LiveShellSource: ShellSource {
                                           syncCapped: phone.reachedHistoryCap(.sms))
     }
 
+    /// The last Ping round trip of the LK1 session (`LinkSessionModel.lastRttMs`, measured while READY and in front);
+    /// Help shows it only while "Linked" (`ConnectionCheck`).
+    var roundTripMs: Double? { session.lastRttMs }
+
+    /// Whether "Delete copies from this iPhone" may run now (`DeleteCopies`): not during a call on the Android phone or
+    /// one being placed, nor while an operation still waits for its outcome, which `PhoneCenter.clear()` would forget.
+    /// The operations' deadlines are on the command client's clock (uptime milliseconds, `LinkSessionModel.commands`).
+    var deleteCopies: DeleteCopiesDecision {
+        let _ = session.commandsVersion
+        let _ = phone.version
+        let commands = phone.commands
+        let operations = commands.operations.values.map {
+            OperationSnapshot(phase: $0.phase, finalDeadlineMs: $0.finalDeadlineMs)
+        }
+        return DeleteCopies.decide(liveCalls: commands.calls.count, dialing: phone.dialingNumber != nil,
+                                   operations: operations,
+                                   nowMs: DispatchTime.now().uptimeNanoseconds / 1_000_000,
+                                   linked: badge == .linked)
+    }
+
     func perform(_ action: ShellAction) -> ShellActionOutcome {
         switch action {
         case .call(let number, let sim):
@@ -114,11 +136,14 @@ final class LiveShellSource: ShellSource {
         case .sendText(let to, let body, let sim):
             return phone.sendMessage(to: to, body: body, sim: sim) ? .handedOver : .unavailable(nil)
         case .deleteCopies:
-            // The refusal rules (a live call, an operation in flight) come with the Copied data screen (U10).
-            let linked = badge == .linked
-            phone.clear()
-            if linked { phone.refresh() }
-            return .handedOver
+            switch deleteCopies {
+            case .refused(let reason):
+                return .unavailable(reason)
+            case .allowed(let refreshAfter):
+                phone.clear()
+                if refreshAfter { phone.refresh() }
+                return .handedOver
+            }
         case .forgetPhone:
             session.unpair()
             return .handedOver

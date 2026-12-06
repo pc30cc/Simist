@@ -64,6 +64,12 @@ enum ShellTheme {
     static var callBannerBackground: Color { Color(shell: ShellTokens.Banner.callBackground) }
     static var callBannerText: Color { Color(shell: ShellTokens.Banner.callText) }
 
+    // MARK: Guided tour
+
+    /// The scrim around the tour's spotlight: the flat background at 78 %, so the lit control and the tour card stand
+    /// out while the screen under it stays recognisable. The card itself is `cardSolid` (no tint over a scrim).
+    static var tourScrim: Color { Color(shell: ShellTokens.Background.flat, opacity: 0.78) }
+
     // MARK: Icon tiles
 
     static var tileGlyph: Color { Color(shell: ShellTokens.Tile.glyph) }
