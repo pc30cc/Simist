@@ -83,8 +83,9 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
      and after repeated unanswered handshakes shows a hint that is never stored and gates nothing (ADR-0005,
      amendment 2026-12-06, decision 3). Note: today's flow already has no remote entry into REPAIR_REQUIRED (only
      `TrustUnreadable` leads there, `PairingFlow` in Kotlin and Swift), so the code differs from the accepted text
-     above; until the owner decides, implementation steps 2–6 of that amendment knowingly keep that difference and
-     add no remote entry.
+     above; until the owner decides, implementation steps 2, 3, 5 and 6 of that amendment (done, host-tested only)
+     knowingly keep that difference and add no remote entry, and step 4 (held for the owner, not merged) adds none
+     either.
 9. **Storage** (ADR-0005 item 6; implementation follows this ADR):
    - X25519 keys are not a Keystore key type the Noise library can use, so on Android the static private key and
      the pinned peer key are stored encrypted with AES-256-GCM under a non-exportable Android Keystore key, in

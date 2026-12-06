@@ -1111,9 +1111,9 @@ class GattServerTransportAdapterPowerTest {
     }
 
     /**
-     * The case the drain exists for on the phones: with an ATT MTU of 517 a unit carries 512 bytes, so a sealed Close is
-     * one unit, handed to the platform at once. Nothing is queued, but that unit is in flight: the drop waits for its
-     * onNotificationSent, and at most 250 ms.
+     * The case the drain is expected to meet on the phones (not measured, device check D10): with the ATT MTU of 517
+     * seen in LT1 a unit carries 512 bytes, so a sealed Close is one unit, handed to the platform at once. Nothing is
+     * queued, but that unit is in flight: the drop waits for its onNotificationSent, and at most 250 ms.
      */
     @Test
     fun aDropWaitsForTheOneUnitInFlight() {
@@ -1411,7 +1411,7 @@ class GattServerTransportAdapterPowerTest {
         assertEquals("nothing reported after close", before, rec.lines.size)
     }
 
-    /** Bluetooth goes off during the drain: the link is gone, so no drop and no service change on the dead server. */
+    /** Bluetooth goes off during the drain: the link is gone, so only adapter off's own cancel, no service change. */
     @Test
     fun adapterOffDuringADrainEndsItWithNoServiceChange() {
         val rec = Recorder()

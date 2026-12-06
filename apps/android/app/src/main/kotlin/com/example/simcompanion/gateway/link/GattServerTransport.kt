@@ -285,7 +285,7 @@ class GattServerTransport(
      */
     private fun adapterOff() {
         bluetoothOn = false
-        stopDrain() // the link is gone with the adapter: no drop, and no resetService on the dead server
+        stopDrain() // the link is gone with the adapter: no resetService on the dead server, only the cancel below
         val hadCentral = central
         hadCentral?.let { d -> runCatching { server?.cancelConnection(d) } }
         central = null
@@ -425,7 +425,8 @@ class GattServerTransport(
      * records this residual). A notification failure (reported as before) ends the wait at once with the drop, and so
      * does the central turning notifications off (reported as before; nothing more can leave, as for a central not
      * subscribed); the central's disconnect ends it with no drop (nothing to drop, and advertising resumes at once if
-     * wanted); adapter off and [close] end it with no drop.
+     * wanted); adapter off and [close] end it with no service change (each cancels the central as it did before the
+     * drain, with no [resetService]).
      * Nothing queued (every refusal of a message 1, and normally that of a PAIRING message 3), a central not subscribed,
      * or one for which a unit was already lost ([unitLostOnLink]: a notification failed or was refused, or [send] could
      * not queue a unit, after which GatewayLinkSession asks for the drop with the connection still attached): the drop at

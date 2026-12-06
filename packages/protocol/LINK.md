@@ -829,7 +829,8 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   merged code only, never split by cause (a split such as "try later" against "refused" would tell anyone in range
   whether the gateway holds a pin or has an open window, because `GatewayNoiseKeyring.newHandshake` checks the pin or
   the window first); recognised by an exact length shorter than 16 B, the smallest Noise transport message, and so
-  shorter than any handshake message; and never fed into trust, pacing or a rejection count.
+  shorter than any handshake message; and fed at most into the not-answered hint (section 5.1, "Unanswered handshakes
+  and the not-answered hint"), never into trust, pacing or a rejection count.
 - **Failed PAIRINGs count.** Every failure is reported to `NoiseKeyring.handshakeFailed(mode, initiator)` (mode
   null when it was never known); the gateway's keyring counts PAIRING failures against its pairing window, which
   closes after `max_failures` (PAIRING.md section 3). A refused RECONNECT is not counted, whether the gateway
@@ -1003,7 +1004,8 @@ phone.
 - **The bounded drain before the drop (ADR-0005 amendment 2026-12-06, item 5, PROPOSED; host-tested only).** When the
   driver drops a connection while units the gateway already queued for the subscribed central are still queued or in
   flight (the sealed Close(PROTOCOL_ERROR) after a failure in NEGOTIATING or a record that fails to open in READY, the
-  Close(SHUTDOWN) of a closed session, later the Revoke of an Unpair), `disconnectCentral` waits until
+  Close(SHUTDOWN) of a closed session; the Revoke of an Unpair only if the owner accepts step 7 of that amendment,
+  PROPOSED and held, not on this tree), `disconnectCentral` waits until
   `onNotificationSent` leaves nothing queued or in flight, or `DRAIN_BEFORE_DISCONNECT_MS` (250 ms) passes, whichever
   comes first, and then asks for the `cancelConnection` and the service change as above. So those units leave before
   the service change ends the iPhone's link; before this, `removeService` could run right after the last
@@ -1011,9 +1013,9 @@ phone.
   refused is reported as before and ends the wait with the drop at once, and so does the central turning notifications
   off (reported as before; nothing more can leave, as with a central not subscribed below); the central's disconnect
   ends it with no cancel and no service change (advertising resumes at once if wanted); Bluetooth going off and Stop
-  end it with no drop, and its timer is removed. With nothing queued the drop is at once as before. That is every
-  refusal of a
-  message 1, since the gateway has sent nothing on that connection, so the refusal drop below is unchanged for it; and
+  end it with no service change: the central is cancelled as it was before the drain, with no `resetService`, and the
+  drain's timer is removed. With nothing queued the drop is at once as before. That is every refusal of a message 1,
+  since the gateway has sent nothing on that connection, so the refusal drop below is unchanged for it; and
   normally a refused XKpsk3 message 3 too, since an honest initiator writes message 3 only after it has received all
   of message 2. A central that writes message 3 without waiting for message 2 (any central in range can, while a
   pairing window is open) can make that refusal wait, at most 250 ms, for the units of message 2 still queued or in
@@ -1031,8 +1033,9 @@ phone.
   sent)`, `disconnecting the central (a notification failed)`, `disconnecting the central (the central turned
   notifications off)` or `the central disconnected during the drain`. Tests
   (`GattServerTransportAdapterPowerTest`, Robolectric): `disconnectWaitsForQueuedNotificationsAtMost250Ms`,
-  `aDropWaitsForTheOneUnitInFlight` (the case on the phones: at an ATT MTU of 517 a sealed Close is one unit, in flight
-  and none queued), `disconnectWithAnEmptyQueueIsImmediate`, `aDrainEndsAtTheCentralsDisconnect`,
+  `aDropWaitsForTheOneUnitInFlight` (the case expected on the phones, not measured: at the ATT MTU of 517 seen in LT1,
+  TEST_RESULTS #66, a sealed Close fits one unit, so it is in flight and none queued; device check D10),
+  `disconnectWithAnEmptyQueueIsImmediate`, `aDrainEndsAtTheCentralsDisconnect`,
   `aDrainEndsAtANotificationFailure`, `aDrainEndsWhenTheCentralTurnsNotificationsOff`,
   `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
   `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB31, KB35.

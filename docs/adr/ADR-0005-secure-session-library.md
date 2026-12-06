@@ -173,9 +173,9 @@ Platform TLS libraries ship with the OS.
      the READY case, TEST_RESULTS #140; not yet measured in AUTHENTICATING). Where iOS delivers neither the service
      change nor a disconnect, the 15 s authenticate timeout still bounds AUTHENTICATING, as today.
 
-   LINK.md will state this as a contract, with the rules any future notice must follow: one merged code; recognised
-   by an exact length shorter than any handshake or transport message; fed into the hint of decision 3, never into
-   trust.
+   LINK.md 5.2 ("Failure") states this as a contract (step 2 below, done), with the rules any future notice must
+   follow: one merged code; recognised by an exact length shorter than any handshake or transport message; fed at
+   most into the hint of decision 3, never into trust, pacing or a rejection count.
 2. **No automatic fallback from RECONNECT to PAIRING.** Pairing stays QR only (ADR-0007 revision 2, D19 item 1): a
    PAIRING needs the fresh PSK of a QR the gateway shows on its own screen while a window is open. The companion keeps
    no scanned payload beyond 120 s, never reuses one after it expired or was consumed (it holds a payload at most
@@ -324,8 +324,9 @@ not the same timing.
    queued (item 5 above names Close and Revoke; a unit of a sent handshake message can be one too: a central that
    writes PAIRING message 3 without waiting for message 2 can make that refusal wait for message 2's units, at most
    250 ms, which tells it nothing message 2 did not). It also ends at once with the drop when a notification fails or
-   when the central turns notifications off (added with the review fixes), and with no drop
-   at the central's disconnect, at Bluetooth off and at Stop; a drop asked after a unit was lost does not wait (a
+   when the central turns notifications off (added with the review fixes); it ends with no drop at the central's
+   disconnect, and with no service change at Bluetooth off and at Stop (the central is cancelled there as it was
+   before the drain, with no `resetService`); a drop asked after a unit was lost does not wait (a
    notification failed or was refused, or the transport could not queue a unit: the drop `GatewayLinkSession` asks
    for after `LK1 send failed`, with the connection still attached). Tests in `GattServerTransportAdapterPowerTest`:
    `disconnectWaitsForQueuedNotificationsAtMost250Ms`, `aDropWaitsForTheOneUnitInFlight`,

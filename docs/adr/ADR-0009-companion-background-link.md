@@ -305,8 +305,12 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   diagnostics only and host-tested only: LINK.md 5.1 "Unanswered handshakes and the not-answered hint"). It stays
   paced only by the reconnect back-off and the gateway's idle pause (about 225 connections and handshakes an hour in
   a review model), so that part of EV-B04-BG-2 F7 ("a gateway
-  with another key or pairing") is open; bounding it needs its own design, not a wider rejection count (a BLE drop
-  must stay transient). Details and logs: LINK.md 5.1 "Pending work", *Rejection back-off*.
+  with another key or pairing") is open. The ADR-0005 amendment 2026-12-06 (PROPOSED; DECISIONS D20 question 5)
+  gives it a design: it is counted and seen (B02/R23 step 3 above, diagnostics only; the iPhone's hint, step 4, is
+  held for the owner) and deliberately not bounded until the battery run and the owner's answer, neither by a
+  companion pace driven by that unauthenticated count (anyone in range could then slow the recovery to a healthy
+  gateway) nor by a wider rejection count (a BLE drop must stay transient). Details and logs: LINK.md 5.1 "Pending
+  work", *Rejection back-off*, and "Unanswered handshakes and the not-answered hint".
 - **Decision 3 amended (restoration).** A peripheral restored while a connect is pending (`.connecting`) is kept as
   the next transport's pending connect, not cancelled (no link and no session exist on it; it is the pending
   Bluetooth event a relaunch needs); only a restored connection (`.connected`) is dropped, so a new connection and a
