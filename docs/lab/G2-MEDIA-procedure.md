@@ -125,6 +125,17 @@ the listener wrote it down correctly.
   - a case never run is NOT_RUN, and the run is then INCOMPLETE.
 - Control delays under media (M9) are read from the report's counters: the first time of each line kind in the case
   window, on the iPhone (`LK1 CMD`) and on the gateway (`SC-CMD`).
+- The report also reads the log facts of M6, M8 and M9 from the phones' lines in each case window (`log_facts`;
+  audio r2 U8 review). They never change a case's status; without them the report gives no G2-MEDIA candidate
+  label (below):
+  - M6: no MEDIA channel end or port failure, the link never left READY on either phone, and both phones' media
+    counters logged throughout the case (at least 2 lines, never more than 15 s apart);
+  - M8: the gateway logs the link loss, then a new MEDIA offer, then the channel bound again; no port failure;
+  - M9: no MEDIA channel end or port failure before the hang-up (one within 3 s before the first call-end line of
+    either phone, or after it, was asked for); per phone at least max(12, seconds/10) counter lines; jitter depth at
+    most 12 frames and target at most 10 (the protocol's maximum target and drift slack), neither growing by more
+    than 2 frames from the median of the first third of the lines to the last third; frames lost, and the gateway's
+    channel drops, at most 1 % of the frames counted.
 
 ## What is logged
 Counts, states and numbers only. Every captured line passes the report's capture filter and scrubber before it
@@ -164,6 +175,11 @@ reaches the disk: number-like tokens become `<n>`.
   synthetic-phrase detector scores, or any speaker-next-to-phone arrangement. The counters support the people's
   verdicts; they never replace them.
 - An M-run is a LAB-001 feasibility record, also when every M-case passes.
+- The report's label needs the phones' logs too (audio r2 U8 review). In a `g2media` run a missing or empty phone
+  log (no line of the capture format) makes the run INCOMPLETE. When the people's verdicts, the setup and the logs
+  all hold but a log fact of M6, M8 or M9 does not, the report says "needs log review" and gives no candidate
+  label; a person reads those case windows. The log-fact thresholds are the report's rules for withholding the
+  label, never a reason to pass a case.
 
 ## Evidence
 - M-run: `evidence/lab-001/<stamp>/` (the run writes there by default; `LAB_LOGDIR` overrides it).

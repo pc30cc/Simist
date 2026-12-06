@@ -14,7 +14,8 @@ LOG_DIR STAMP (written by scripts/mac/lab-001-run.sh):
   JSON. Per case (M0-M10; in g2media M3-M9 once per call, as M3.out ... M9.in): the owner's verdict, the checks of
   docs/lab/G2-MEDIA-procedure.md on the recorded fields (words heard as counts out of 5, yes/no answers), and the
   phones' lines inside the case's window as counters (line kinds with their count and first time, and per numeric
-  key=value field its first, last and largest value). Then the setup record, the G2-MEDIA criteria, a privacy scan of
+  key=value field its first, last and largest value). For M6, M8 and M9 also the log facts the procedure asks for
+  (log_facts, below). Then the setup record, the state of the two phone logs, the G2-MEDIA criteria, a privacy scan of
   the three files and a result.
 
 The verdicts are the people's. A case without a verdict FAILS; a PASS that its own recorded counts or answers
@@ -23,24 +24,18 @@ never run is NOT_RUN. Counters only support the verdicts, never replace them. Ev
 report says "G2-MEDIA candidate for the lab configuration only": product G2-MEDIA stays BLOCKED (docs/GATES.md), and
 the gate's record is the owner's, in TEST_RESULTS.
 
-The run log's lines are "HH:MM:SS text" in the Mac's local time; the phones' lines carry their own clock. The case
-windows assume the three clocks agree to about a second (the run logs A's difference). Times are seconds of the day,
-so a case across midnight is still cut right.
-
---words N prints N different random words from a built-in list (macOS has no shuf); --lists K prints K such lists,
-one per line, with no word in two of them. --lang fa takes a Persian list. Never logged by the run script.
---scrub copies stdin to stdout line by line with every number-like token replaced by "<n>"; --capture ios|android
-does the same for the run's captures, keeping only the lines the run may keep (CAPTURE_KEEP): from the iPhone relay,
-SimCompanion lines at Notice or Error level starting "LK1 MEDIA", "LK1 CALLKIT", "LK1 CMD ", "LK1 state " or
-"MEDIA1 " (the relay's header, which names the device, and every other line are dropped); from the gateway's logcat,
-the tags SC.media, SC.lab, SC-CMD and SC-TEL, and SCLinkTest lines starting "LK1 media", "LK1 state", "LK1 READY" or
-"central connected/disconnected". Number-like: 7 or more digits (any script), with up to two of the separators
-" ().-/" between digits and an optional leading "+". Kept as they are: times (H:MM:SS[.ffffff]), dates
-(YYYY-MM-DD), run stamps (YYYYMMDDTHHMMSSZ) and full 40-hex commit ids. Everything this report prints passes the same
-scrubber; numbers it prints are counts, small values and times relative to a case's start.
---self-test checks the report on synthetic lines only.
-
-Exit codes (CLAUDE.md): 0 ok, 1 fail (a media case FAILED or the privacy scan found a number-like token), 2 usage.
+The label also needs the phones' logs (G2-MEDIA-procedure.md, "Pass and fail"). In a g2media run a missing or empty
+phone log (no line of the capture format) makes the run INCOMPLETE. And unless the log facts of M6, M8 and M9 hold in
+both calls the report says "needs log review" instead of the label:
+- M6 (lock): no MEDIA channel end or port failure, the link never left READY, and both phones' media counters were
+  logged throughout (at least 2 lines, never more than 15 s apart);
+- M8 (link loss): the gateway logged the loss, then a new MEDIA offer, then the channel bound again; no port failure;
+- M9 (long call): no MEDIA channel end or port failure before the hang-up (an end within 3 s before the first call
+  end line of either phone, or after it, was asked for); on each phone at least max(12, seconds/10) counter lines;
+  jitter depth at most 12 frames and target at most 10 (packages/protocol/constants.json: max target, plus the drift
+  slack); neither grew by more than 2 frames (the drift slack) from the median of the first third of the lines to the
+  median of the last third; frames lost, and the gateway's channel drops, at most 1 % of the frames counted.
+The log facts never fail a case and never make a feasibility record more; a person reviews the logs they flag.
 """
 import contextlib
 import io
@@ -94,6 +89,7 @@ def scrub_stream(inp, out, keep=None):
             continue
         out.write((scrub(line) + "\n").encode("utf-8"))
         out.flush()
+
 
 
 # --- word lists ------------------------------------------------------------------------------------------------------
@@ -373,15 +369,22 @@ def parse_phone_lines(path, rx, source):
     return out, text
 
 
-def window_counters(lines, start, end):
-    """Counters of the phone lines from the case's start to its end (plus 1 s); times are seconds of the day, so a
-    case across midnight still gets its lines (modulo one day)."""
+def in_window(lines, start, end):
+    """(seconds after the case's start, level, message) of the phone lines from the case's start to its end (plus
+    1 s); times are seconds of the day, so a case across midnight still gets its lines (modulo one day)."""
     dur = (end - start) % 86400
-    kinds, first, raw, routes, errors = {}, {}, {}, [], 0
+    out = []
     for t, level, msg in lines:
         rel = (t - start) % 86400
-        if rel > dur + 1:
-            continue
+        if rel <= dur + 1:
+            out.append((rel, level, msg))
+    return out
+
+
+def window_counters(lines, start, end):
+    """Counters of the phone lines in the case's window (in_window)."""
+    kinds, first, raw, routes, errors = {}, {}, {}, [], 0
+    for rel, level, msg in in_window(lines, start, end):
         k = kind(msg)
         kinds[k] = kinds.get(k, 0) + 1
         first.setdefault(k, small(rel))
@@ -400,6 +403,131 @@ def window_counters(lines, start, end):
                  for key, v in per.items()} for k, per in raw.items()}
     return {"lines": sum(kinds.values()), "errors": errors, "kinds": kinds, "first_s": first, "routes": routes,
             "stats": stats}
+
+
+# --- log facts behind the G2-MEDIA label (G2-MEDIA-procedure.md: M6, M8, M9) ---------------------------------------
+MAX_TARGET_FRAMES = 10   # packages/protocol/constants.json media.jitter.max_target_frames (the self-test compares)
+DRIFT_SLACK_FRAMES = 2   # media.jitter.drift_slack_frames: above target + slack the buffer drops frames for drift
+DEPTH_MAX = MAX_TARGET_FRAMES + DRIFT_SLACK_FRAMES
+GROWTH_MAX = DRIFT_SLACK_FRAMES  # frames, median of the first third of a call's counter lines to the last third
+LOSS_MAX = 0.01          # frames lost or dropped, as a share of the frames counted
+STATS_EVERY_S = 5        # both phones log media counters every 5 s (CallAudioEngine; GatewayMediaPump, 250 frames)
+STATS_GAP_MAX_S = 3 * STATS_EVERY_S
+CLOCK_SLACK_S = 3        # the two phones' clocks, and which side handles a hang-up first
+# (name, pattern) per phone, on the message as parse_phone_lines gives it (the gateway's starts with its tag).
+GW_MARKS = (
+    ("media_end", re.compile(r"^SCLinkTest: LK1 media: MEDIA channel ended\b")),
+    ("port_failed", re.compile(r"^SCLinkTest: LK1 media: (?:call audio port failed|MEDIA channel bound but the call "
+                               r"audio port did not start)|^SC\.media: media pump: port (?:failed|refused)")),
+    ("call_end", re.compile(r"^SCLinkTest: LK1 media: media stopped \(call ended\)"
+                            r"|^SC-TEL: CALL_(?:REMOVED\b|CHANGED\b.*\bstate=(?:ENDING|ENDED|FAILED)\b)")),
+    ("link_down", re.compile(r"^SCLinkTest: (?:central disconnected\b|LK1 state (?!READY\b|DEGRADED\b)[A-Z_]+"
+                             r"|LK1 media: media stopped \(control session ended\))")),
+    ("offer_made", re.compile(r"^SCLinkTest: LK1 media: MEDIA offer \d+ of \d+ made\b")),
+    ("bound", re.compile(r"^SCLinkTest: LK1 media: MEDIA channel bound, pump started\b")),
+)
+IOS_MARKS = (
+    ("media_end", re.compile(r"^LK1 MEDIA channel closed\b")),
+    ("call_end", re.compile(r"^LK1 MEDIA call up=false\b")),
+    ("link_down", re.compile(r"^LK1 state (?!READY\b|DEGRADED\b)[A-Z_]+")),
+    ("bound", re.compile(r"^LK1 MEDIA channel bound\b")),
+)
+STATS_LINE = {"iphone": re.compile(r"^MEDIA1 stats rx "), "gateway": re.compile(r"^SC\.media: media pump: tx ")}
+
+
+def _marks(wlines, table):
+    return [(rel, name) for rel, _level, msg in wlines for name, rx in table if rx.search(msg)]
+
+
+def _median(xs):
+    s = sorted(xs)
+    n = len(s)
+    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+
+
+def _rise(values):
+    """How much a cumulative counter rose; a fall is a restart (a new engine or pump), counted again from 0."""
+    total, prev = 0, None
+    for v in values:
+        if prev is not None:
+            total += v - prev if v >= prev else v
+        prev = v
+    return total
+
+
+def _counter_facts(side, series, dur, reasons, values):
+    """M9: counter lines often enough; jitter depth and target bounded, without steady growth; losses bounded."""
+    values[f"{side}_counter_lines"] = len(series)
+    need = max(12, int(dur // (2 * STATS_EVERY_S)))
+    if len(series) < need:
+        reasons.append(f"{side}: {len(series)} media counter lines, fewer than {need}")
+        return
+    for key, limit in (("rx.depth", DEPTH_MAX), ("rx.target", MAX_TARGET_FRAMES)):
+        xs = [n[key] for n in series if key in n]
+        if not xs:
+            reasons.append(f"{side}: no {key} in the counter lines")
+            continue
+        third = max(1, len(xs) // 3)
+        growth = _median(xs[-third:]) - _median(xs[:third])
+        values[f"{side}_{key}_max"] = small(max(xs))
+        values[f"{side}_{key}_growth"] = small(growth)
+        if max(xs) > limit:
+            reasons.append(f"{side}: {key} above {limit} frames")
+        if growth > GROWTH_MAX:
+            reasons.append(f"{side}: {key} grew through the call")
+    pairs = [("rx.lost", "rx.played")] + ([("tx.channel_drops", "tx.sent")] if side == "gateway" else [])
+    for bad, good in pairs:
+        rows = [n for n in series if bad in n and good in n]
+        b, g = _rise([n[bad] for n in rows]), _rise([n[good] for n in rows])
+        share = b / max(1, b + g)
+        values[f"{side}_{bad}_pct"] = round(100 * share, 1)
+        if share > LOSS_MAX:
+            reasons.append(f"{side}: {bad} above {LOSS_MAX:.0%} of the frames")
+
+
+def log_facts(base, ios_w, gw_w, dur):
+    """{"holds", "reasons", "values"}: what G2-MEDIA-procedure.md asks of M6, M8 and M9 from the phones' lines in the
+    case window (in_window). Supports the label only; never a case's status."""
+    reasons, values = [], {}
+    w = {"iphone": ios_w, "gateway": gw_w}
+    marks = {"iphone": _marks(ios_w, IOS_MARKS), "gateway": _marks(gw_w, GW_MARKS)}
+    ends = [rel for side in marks.values() for rel, name in side if name == "call_end"]
+    first_end = min(ends) if ends else None
+    if base in (6, 9):
+        for side in ("iphone", "gateway"):
+            unasked = [rel for rel, name in marks[side] if name in ("media_end", "port_failed")
+                       and (first_end is None or rel < first_end - CLOCK_SLACK_S)]
+            if unasked:
+                reasons.append(f"{side}: MEDIA channel ended or port failed without a hang-up ({len(unasked)}x)")
+    if base == 6:
+        for side in ("iphone", "gateway"):
+            if any(name == "link_down" for _, name in marks[side]):
+                reasons.append(f"{side}: link left READY")
+            times = [rel for rel, _level, msg in w[side] if STATS_LINE[side].search(msg)]
+            gaps = [b - a for a, b in zip(times, times[1:])]
+            values[f"{side}_counter_lines"] = len(times)
+            values[f"{side}_counter_max_gap_s"] = small(max(gaps)) if gaps else None
+            if len(times) < 2 or max(gaps) > STATS_GAP_MAX_S:
+                reasons.append(f"{side}: media counters not logged throughout (MEDIA not shown flowing)")
+    if base == 8:
+        gw = marks["gateway"]
+        loss = [rel for rel, name in gw if name in ("link_down", "media_end")]
+        if not loss:
+            reasons.append("gateway: no link loss logged")
+        else:
+            offers = [rel for rel, name in gw if name == "offer_made" and rel > min(loss)]
+            bound = [rel for rel, name in gw if name == "bound" and offers and rel > offers[0]]
+            if not offers:
+                reasons.append("gateway: MEDIA not offered again after the loss")
+            elif not bound:
+                reasons.append("gateway: MEDIA channel not bound again after the new offer")
+        if any(name == "port_failed" for _, name in gw):
+            reasons.append("gateway: call audio port failed")
+    if base == 9:
+        for side in ("iphone", "gateway"):
+            series = [numbers(msg) for _rel, _level, msg in w[side] if STATS_LINE[side].search(msg)]
+            _counter_facts(side, series, dur, reasons, values)
+    return {"holds": not reasons, "reasons": reasons, "values": values}
 
 
 def parse_run_log(text):
@@ -468,16 +596,27 @@ def media_report(d, stamp):
             continue
         status, reasons = judge(case, rec)
         entry = {"status": status, "reasons": reasons, "recorded": printable_fields(rec["fields"])}
+        base = base_of(case)
         if rec["start"] is not None and rec["end"] is not None:
-            entry["seconds"] = small(int((rec["end"] - rec["start"]) % 86400))
+            dur = (rec["end"] - rec["start"]) % 86400
+            entry["seconds"] = small(int(dur))
             entry["iphone"] = window_counters(ios, rec["start"], rec["end"])
             entry["gateway"] = window_counters(gw, rec["start"], rec["end"])
+            if base in (6, 8, 9):
+                entry["log_facts"] = log_facts(base, in_window(ios, rec["start"], rec["end"]),
+                                               in_window(gw, rec["start"], rec["end"]), dur)
+        elif base in (6, 8, 9):
+            entry["log_facts"] = {"holds": False, "reasons": ["case start or end line missing"], "values": {}}
         out_cases[case] = entry
 
     statuses = {c: e["status"] for c, e in out_cases.items()}
     privacy = {name: (number_like_count(t) if t is not None else "missing")
                for name, t in (("run_log", run_text), ("iphone", ios_text), ("gateway", gw_text))}
     privacy_ok = all(v == 0 for v in privacy.values() if v != "missing")
+    # A phone log with no line of the capture format is empty: nothing shows what the phones did.
+    phone_logs = {name: ("missing" if t is None else "empty" if not parsed else "present")
+                  for name, t, parsed in (("iphone", ios_text, ios), ("gateway", gw_text, gw))}
+    logs_ok = all(v == "present" for v in phone_logs.values())
 
     def yes(k):
         return setup.get(k) == "yes"
@@ -492,6 +631,9 @@ def media_report(d, stamp):
         "public_data_paths_off": yes("data_off_A") and yes("data_off_B"),
         "every_case_passed_in_both_calls": all(statuses.get(c) == "PASS" for c in g2_cases),
         "mute_honoured_both_calls": all(statuses.get(c) == "PASS" for c in ("M4.out", "M4.in")),
+        "phone_logs_present": logs_ok,
+        "log_facts_m6_m8_m9_both_calls": all(out_cases.get(c, {}).get("log_facts", {}).get("holds") is True
+                                             for c in g2_cases if base_of(c) in (6, 8, 9)),
     }
     # Headsets count as tested only when every M5 of the run PASSED with words counted on the headset step both ways.
     headset_tested = all(
@@ -500,13 +642,20 @@ def media_report(d, stamp):
         for c in expected_cases(mode) if base_of(c) == 5)
     if any(s == "FAIL" for s in statuses.values()) or not privacy_ok:
         result = "FAIL"
-    elif any(statuses.get(c) != "PASS" for c in expected_cases(mode)):
+    elif any(statuses.get(c) != "PASS" for c in expected_cases(mode)) or (mode == "g2media" and not logs_ok):
         result = "INCOMPLETE"
     else:
         result = "PASS"
-    evidence = ("G2-MEDIA candidate for the lab configuration only (the gate record is the owner's, in TEST_RESULTS)"
-                if mode == "g2media" and result == "PASS" and all(criteria.values())
-                else "LAB-001 feasibility record only (not G2-MEDIA evidence)")
+    # Everything but the log facts: the people's verdicts, the setup record, the phone logs, privacy.
+    label_ok = mode == "g2media" and result == "PASS" and all(
+        v for k, v in criteria.items() if k != "log_facts_m6_m8_m9_both_calls")
+    if label_ok and criteria["log_facts_m6_m8_m9_both_calls"]:
+        evidence = "G2-MEDIA candidate for the lab configuration only (the gate record is the owner's, in TEST_RESULTS)"
+    elif label_ok:
+        evidence = ("needs log review: no G2-MEDIA candidate, the phones' logs do not show what G2-MEDIA-procedure.md "
+                    "asks of M6, M8 and M9 (each case's log_facts); LAB-001 feasibility record only")
+    else:
+        evidence = "LAB-001 feasibility record only (not G2-MEDIA evidence)"
     report = {
         "mode": mode,
         "result": result,
@@ -514,6 +663,7 @@ def media_report(d, stamp):
         "setup": {k: (v if v in ("yes", "no", "independent", "owner_third_line", "none", "en", "fa") else "recorded")
                   for k, v in setup.items()},
         "builds_recorded": built,
+        "phone_logs": phone_logs,
         "g2_media_criteria": criteria,
         "headsets": "tested in M5" if headset_tested else "untested",
         "evidence_class": evidence,
@@ -576,8 +726,51 @@ def _syn_case(case, t0, fields, ios_msgs=(), gw_msgs=(), dur=20):
     run.append(f"{hms(t0 + dur)} {case} end")
     ios = [f"Dec  6 {hms(t0 + 2 + i)}.123456 SimCompanion(SimCompanion.debug.dylib)[812] <Notice>: {m}"
            for i, m in enumerate(ios_msgs)]
-    gw = [f"12-06 {hms(t0 + 2 + i)}.123 I/SC.media( 4321): {m}" for i, m in enumerate(gw_msgs)]
+    gw = []
+    for i, m in enumerate(gw_msgs):  # "TAG: message" for another tag than SC.media
+        tag, sep, rest = m.partition(": ")
+        tag, rest = (tag, rest) if sep and tag in ("SCLinkTest", "SC-TEL", "SC-CMD", "SC.lab") else ("SC.media", m)
+        gw.append(f"12-06 {hms(t0 + 2 + i)}.123 I/{tag}( 4321): {rest}")
     return run, ios, gw
+
+
+def _ios_stats(depth, lost=0, k=1):
+    return (f"MEDIA1 stats rx stream=downlink recv={250 * k} played={250 * k - lost} fec=0 plc=0 lost={lost} (0.0%) "
+            f"late=0 (0.0%) dup=0 ovf=0 drift_drop=0 stretch=0 underruns=0 resets=0 depth={depth} target=4 "
+            f"jitter_ms=12.5 decode_fail=0 frame_errors=[] | tx stream=uplink sent={250 * k} | ring_overwritten=0")
+
+
+def _gw_stats(depth, drops=0, k=1):
+    return (f"media pump: tx stream=downlink sent={250 * k} encode_fail=0 bad_frames=0 next_seq={250 * k} "
+            f"channel_drops={drops} | rx stream=uplink recv={250 * k} played={250 * k} fec=0 plc=0 lost=0 (0.0%) "
+            f"late=0 (0.0%) dup=0 ovf=0 drift_drop=0 stretch=0 underruns=0 resets=0 depth={depth} target=4 "
+            f"jitter_ms=10.0 decode_fail=0 frame_errors=[]")
+
+
+def _good_phone(case):
+    """Synthetic phone lines that show what the procedure asks of M6, M8 and M9 (other cases: a few lines)."""
+    base = base_of(case)
+    if base == 6:  # locked: counters keep coming, nothing ends
+        return ([_ios_stats(3, k=k) for k in range(1, 5)] + ["LK1 state READY"],
+                ["media pump: started"] + [_gw_stats(3, k=k) for k in range(1, 5)])
+    if base == 8:  # link loss, a new offer, bound again
+        return (["LK1 state RECONNECTING", "LK1 MEDIA channel closed", "LK1 state READY", "LK1 MEDIA channel bound"],
+                ["SCLinkTest: central disconnected", "SCLinkTest: LK1 media: media stopped (control session ended)",
+                 "SCLinkTest: central connected (session 3)", "SCLinkTest: LK1 media: MEDIA offer 1 of 2 made",
+                 "SCLinkTest: LK1 media: MEDIA channel bound, pump started", "media pump: started"])
+    if base == 9:  # 12 counter lines each, steady; the hang-up from B ends the channel
+        return ([_ios_stats(3 + k % 2, k=k) for k in range(1, 13)]
+                + ["LK1 MEDIA call up=false", "LK1 MEDIA channel closed"],
+                [_gw_stats(3 + k % 2, k=k) for k in range(1, 13)]
+                + ["SCLinkTest: LK1 media: MEDIA channel ended CLOSED by peer", "SC-TEL: CALL_REMOVED call=c1"])
+    return (["LK1 MEDIA channel bound", "MEDIA1 engine started in=[MicrophoneBuiltIn] out=[Receiver] rate=48000",
+             "MEDIA1 stats rx stream=downlink recv=250 played=248 depth=3 target=4 jitter_ms=12.5 | tx stream=uplink "
+             "sent=250",
+             "MEDIA1 stats rx stream=downlink recv=500 played=497 depth=5 target=4 jitter_ms=14.0 | tx stream=uplink "
+             "sent=500",
+             "LK1 CALLKIT audio session activated", "LK1 state ACTIVE"],
+            ["media pump: started",
+             "media pump: tx stream=downlink sent=250 channel_drops=0 | rx stream=uplink recv=249"])
 
 
 def _good_fields(case):
@@ -671,6 +864,13 @@ def self_test():
         check(buf.getvalue().decode("utf-8") == want, f"--capture {name} kept the wrong lines")
         check(number_like_count(buf.getvalue().decode("utf-8")) == 0, f"--capture {name} let a number through")
 
+    # 1c. The jitter limits of the log facts are the protocol's (when the repository's constants.json is there).
+    consts = pathlib.Path(__file__).resolve().parents[2] / "packages" / "protocol" / "constants.json"
+    if consts.is_file():
+        jit = json.loads(consts.read_text(encoding="utf-8"))["media"]["jitter"]
+        check((jit["max_target_frames"], jit["drift_slack_frames"]) == (MAX_TARGET_FRAMES, DRIFT_SLACK_FRAMES),
+              "the log facts' jitter limits differ from packages/protocol/constants.json")
+
     # 2. Word lists: only built-in words, distinct, disjoint lists, bounds.
     for lang in WORDS:
         pool = set(WORDS[lang])
@@ -694,22 +894,26 @@ def self_test():
         d = pathlib.Path(tmp)
         full_setup = {"line_c": "independent", "locations_separated": "yes", "isolation": "A face down, covered",
                       "data_off_A": "yes", "data_off_B": "yes", "h2_h4_pass": "yes", "words_lang": "en"}
-        ios_m = ["LK1 MEDIA channel bound", "MEDIA1 engine started in=[MicrophoneBuiltIn] out=[Receiver] rate=48000",
-                 "MEDIA1 stats rx stream=downlink recv=250 played=248 depth=3 target=4 jitter_ms=12.5 | tx stream=uplink sent=250",
-                 "MEDIA1 stats rx stream=downlink recv=500 played=497 depth=5 target=4 jitter_ms=14.0 | tx stream=uplink sent=500",
-                 "LK1 CALLKIT audio session activated", "LK1 state ACTIVE"]
-        gw_m = ["media pump: started", "media pump: tx stream=downlink sent=250 channel_drops=0 | rx stream=uplink recv=249"]
-
         # 3. Every case of a g2media run is parsed, with its window counters; all good gives PASS and the candidate.
-        g2 = [(c, _good_fields(c), ios_m, gw_m) for c in expected_cases("g2media")]
-        g2[expected_cases("g2media").index("M5.in")][1].update(
-            {"heard_at_B@headset": "NOT_RUN", "heard_at_C@headset": "NOT_RUN"})
-        _write_run(d, "S1", "g2media", g2, full_setup)
+        def g2_good():
+            runs = [(c, _good_fields(c)) + _good_phone(c) for c in expected_cases("g2media")]
+            runs[expected_cases("g2media").index("M5.in")][1].update(
+                {"heard_at_B@headset": "NOT_RUN", "heard_at_C@headset": "NOT_RUN"})
+            return runs
+
+        _write_run(d, "S1", "g2media", g2_good(), full_setup)
         r = media_report(d, "S1")
         check(set(r["cases"]) == set(expected_cases("g2media")), "g2media: not every case parsed")
         check(all(e["status"] == "PASS" for e in r["cases"].values()), "g2media: a good case did not PASS")
         check(r["result"] == "PASS" and all(r["g2_media_criteria"].values()), "g2media: result or criteria")
         check(r["evidence_class"].startswith("G2-MEDIA candidate for the lab configuration only"), "g2media: class")
+        check(r["phone_logs"] == {"iphone": "present", "gateway": "present"}, "g2media: phone logs")
+        for c in ("M6.out", "M6.in", "M8.out", "M8.in", "M9.out", "M9.in"):
+            check(r["cases"][c]["log_facts"] == {"holds": True, "reasons": [], "values": r["cases"][c]["log_facts"]
+                                                 ["values"]}, f"{c}: good phone lines, log facts do not hold")
+        check(r["cases"]["M9.out"]["log_facts"]["values"].get("gateway_rx.depth_growth") == 0,
+              "M9: growth not computed")
+        check("log_facts" not in r["cases"]["M7.out"], "log facts on a case that has none")
         check(r["setup"] == {"line_c": "independent", "locations_separated": "yes", "isolation": "recorded",
                              "data_off_A": "yes", "data_off_B": "yes", "h2_h4_pass": "yes", "words_lang": "en"},
               "g2media: setup record")
@@ -726,7 +930,7 @@ def self_test():
         check(r["product_g2_media"].startswith("BLOCKED"), "product G2-MEDIA not BLOCKED")
 
         # 4. An M-run: every case M0-M10 parsed; it is never more than a feasibility record.
-        mr = [(c, _good_fields(c), ios_m, gw_m) for c in expected_cases("media") + ["M10"]]
+        mr = [(c, _good_fields(c)) + _good_phone(c) for c in expected_cases("media") + ["M10"]]
         _write_run(d, "S2", "media", mr, full_setup)
         r = media_report(d, "S2")
         check(set(r["cases"]) == set(expected_cases("media") + ["M10"]), "media: not every case parsed")
@@ -758,6 +962,54 @@ def self_test():
         check(r["result"] == "INCOMPLETE" and r["cases"]["M9.in"]["status"] == "NOT_RUN", "missing cases")
         check(not r["g2_media_criteria"]["line_c_independent"] and not r["g2_media_criteria"]["public_data_paths_off"]
               and r["evidence_class"].startswith("LAB-001 feasibility"), "missing setup gave G2-MEDIA")
+
+        # 6b. The phones' logs behind the label. A missing or empty phone log: INCOMPLETE, never the candidate.
+        for stamp, which, how in (("L1", "ios", "missing"), ("L2", "android", "empty")):
+            _write_run(d, stamp, "g2media", g2_good(), full_setup)
+            p = d / f"media-{which}-{stamp}.log"
+            if how == "missing":
+                p.unlink()
+            else:
+                p.write_text("--------- beginning of main\n", encoding="utf-8")
+            r = media_report(d, stamp)
+            side = {"ios": "iphone", "android": "gateway"}[which]
+            check(r["phone_logs"][side] == how and r["result"] == "INCOMPLETE"
+                  and not r["g2_media_criteria"]["phone_logs_present"]
+                  and r["evidence_class"].startswith("LAB-001 feasibility"), f"a {how} {side} log gave the candidate")
+
+        def review(stamp, case, side, lines, want):
+            """A g2media run, all good but [case]'s [side] lines: the label is withheld for the reason [want]."""
+            runs = g2_good()
+            i = expected_cases("g2media").index(case)
+            runs[i] = runs[i][:2] + ((lines, runs[i][3]) if side == "iphone" else (runs[i][2], lines))
+            _write_run(d, stamp, "g2media", runs, full_setup)
+            r = media_report(d, stamp)
+            facts = r["cases"][case]["log_facts"]
+            check(r["result"] == "PASS" and r["cases"][case]["status"] == "PASS",
+                  f"{stamp}: log facts changed a verdict or the result")
+            check(not facts["holds"] and any(want in x for x in facts["reasons"]), f"{stamp}: {case} log facts: {want}")
+            check(not r["g2_media_criteria"]["log_facts_m6_m8_m9_both_calls"]
+                  and r["evidence_class"].startswith("needs log review"), f"{stamp}: {case} gave the candidate")
+
+        ios6, gw6 = _good_phone("M6.out")
+        ios9, gw9 = _good_phone("M9.out")
+        # M6: the MEDIA channel ended while B was locked; the link left READY; counters stopped while locked.
+        review("L3", "M6.out", "gateway", gw6[:2] + ["SCLinkTest: LK1 media: MEDIA channel ended LINK_LOST"] + gw6[2:],
+               "MEDIA channel ended or port failed without a hang-up")
+        review("L4", "M6.in", "iphone", ios6 + ["LK1 state RECONNECTING"], "link left READY")
+        review("L5", "M6.in", "iphone", ios6[:1] + ["LK1 MEDIA call up=true"], "media counters not logged throughout")
+        # M8: the loss is logged but no new MEDIA offer follows.
+        review("L6", "M8.in", "gateway",
+               ["SCLinkTest: central disconnected", "SCLinkTest: central connected (session 3)", "media pump: started"],
+               "MEDIA not offered again after the loss")
+        # M9: the channel ended before the hang-up; depth grew steadily; too few counter lines; losses above 1 %.
+        review("L7", "M9.in", "gateway", gw9[:5] + ["SCLinkTest: LK1 media: MEDIA channel ended LINK_LOST"] + gw9[5:],
+               "MEDIA channel ended or port failed without a hang-up")
+        review("L8", "M9.out", "iphone", [_ios_stats(d_, k=k) for k, d_ in enumerate(
+            (3, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12), 1)] + ios9[12:], "rx.depth grew through the call")
+        review("L9", "M9.out", "gateway", gw9[:6] + gw9[12:], "media counter lines, fewer than 12")
+        review("L10", "M9.in", "iphone", [_ios_stats(3, lost=5 * k, k=k) for k in range(1, 13)] + ios9[12:],
+               "rx.lost above 1% of the frames")
 
         # 7. No number-like token gets through: numbers in the run log's free text, in the phones' lines and as keys.
         noisy_run = [f"21:30:00 M7 note=called {n} back" for n in SYN_NUMBERS] + \
