@@ -1,19 +1,28 @@
 // The mapping between the gateway's calls (`call_state`, by `call_ref`) and CallKit's calls (by UUID), as a pure state
-// machine (WS-I). The App's `CallController` executes the steps with CXProvider / CXCallController; this file decides.
+// machine (WS-I). The App's `CallController` executes the steps with CXProvider / CXCallController and `PhoneCenter` the
+// notices and the call screen; this file decides.
 //
-// Behaviour follows Tether 1.3.3's CallController (design adapted, not code; MIT, d1f97d3 = 2tell-old b5998b5):
-// - A call RINGING_IN is reported with `reportNewIncomingCall` (the iPhone rings), while the app runs, only for calls
-//   the authenticated link reports. No PushKit, no VoIP push, never a made-up call (spec §15, §20).
-// - A call the user dials here: CXStartCallAction → `call_dial`; bound to its `call_ref` by the dial's `operation_id`.
-// - A call that is not ringing when first seen (dialled or answered on the Android phone, or live after a reconnect)
-//   is shown as a started call: a *mirrored* CXStartCallAction that sends nothing.
-// - Answered on the Android phone while ringing here: a mirrored CXAnswerCallAction (sends nothing). Held or resumed
-//   there: a mirrored CXSetHeldCallAction.
-// - The gateway's state is authoritative: CallKit actions become commands only when the call offers them; the call ends
-//   in CallKit when the gateway says so, when the dial fails or is not followed by a call within 30 s, or when the
-//   session is lost (the call continues on the Android phone and comes back as a started call after a reconnect).
-// Not taken from Tether: its automatic re-send of an end that the phone did not confirm within 2 s (this client never
-// resends), multi-client "answered elsewhere / move here", end tones, ringback, audio routes (media, WS-A).
+// Rules (owner decision D22; ADR-0010 Recommendation A, "The honest limit", Amendment 1):
+// - Switch 1 off (`CallKitPolicy.systemCallScreen`, the default): no call uses CallKit. A call ringing in is a
+//   notification from this app (`postNotice(.incoming)`), removed as soon as it stops ringing; the app's own call screen
+//   answers or declines it.
+// - Switch 1 on: only a call RINGING_IN is reported (`reportNewIncomingCall`), while the app runs and only for calls the
+//   authenticated link reports: no PushKit, no VoIP push, never a made-up call, never an emergency call (spec §15, §20).
+//   Once it is answered (on the iPhone, a headset or a car, or on the Android phone) its CallKit call ends with
+//   `answeredElsewhere` by a report: never by a `CXEndCallAction`, which the App maps to the gateway's end command. The
+//   call continues on the app's own call screen; an answer taken on the iPhone also gets the honest-limit notice (its
+//   voice stays on the Android phone). A decline on the iPhone rejects the call.
+// - Amendment 1: with a media route (`CallKitPolicy.mediaRoute`; today lab builds only) a call answered on the iPhone,
+//   or dialled in the app, keeps its CallKit call after the answer while its audio runs on the iPhone. If the audio does
+//   not start within `mediaStartWaitMs` or stops, the call falls back to the ring-only behaviour above. A call dialled in
+//   the app uses CXStartCallAction only with a media route; otherwise it is tracked here without CallKit.
+// - Never mirrored: a call dialled or answered on the Android phone, or live when the link comes back, is not reported
+//   to CallKit (it shows in the app only).
+// - A ringing call keeps its CallKit UUID through a short reconnect (`ringReconnectGraceMs`), so one call leaves one
+//   Recents entry; every other CallKit call ends when the session is lost (failed).
+// - CallKit's Hold and keypad follow the gateway's `supported_actions`; actions become commands only when offered.
+// Design origin: Tether 1.3.3's CallController (MIT, d1f97d3 = 2tell-old b5998b5), adapted (not code). Not taken from
+// Tether: mirroring, its automatic re-send of an unconfirmed end, multi-client "move here", end tones, ringback.
 
 import Foundation
 import SimCompanionCommands
@@ -29,21 +38,82 @@ public enum CallCommandRequest: Equatable, Sendable {
     case answer(Data), reject(Data), end(Data), hold(Data), unhold(Data), dtmf(Data, Character)
 }
 
-/// What the App does with CallKit.
+/// What the call plan reads from the switches (`IntegrationSettings.callKitPolicy`).
+public struct CallKitPolicy: Equatable, Sendable {
+    /// D22 switch 1: incoming gateway calls ring on the system call screen.
+    public var systemCallScreen: Bool
+    /// ADR-0010 Amendment 1: a call's audio can run on this iPhone (today lab builds only).
+    public var mediaRoute: Bool
+
+    public init(systemCallScreen: Bool = false, mediaRoute: Bool = false) {
+        self.systemCallScreen = systemCallScreen
+        self.mediaRoute = mediaRoute
+    }
+
+    /// The privacy default: no CallKit at all.
+    public static let off = CallKitPolicy()
+
+    /// A call dialled in the app goes through CallKit (CXStartCallAction) only with switch 1 and a media route.
+    public var dialsThroughCallKit: Bool { systemCallScreen && mediaRoute }
+}
+
+/// What CallKit may offer for a call: `CXCallUpdate.supportsHolding` / `supportsDTMF`.
+public struct CallKitCapabilities: Equatable, Sendable {
+    public var holding: Bool
+    public var dtmf: Bool
+
+    public init(holding: Bool, dtmf: Bool) {
+        self.holding = holding
+        self.dtmf = dtmf
+    }
+
+    /// From the gateway's `supported_actions`: Hold when it offers hold or unhold, the keypad when it offers DTMF.
+    public init(_ actions: [SCv1_CallAction]) {
+        holding = actions.contains(.hold) || actions.contains(.unhold)
+        dtmf = actions.contains(.dtmf)
+    }
+
+    public static let none = CallKitCapabilities(holding: false, dtmf: false)
+}
+
+/// A local notification about a call (posted and removed by `PhoneCenter`; never logged with its text).
+public enum CallNoticeKind: String, Equatable, Sendable, CaseIterable {
+    /// No CallKit for the call (switch 1 off, or CallKit refused the report): it rings as a notification from this app,
+    /// removed as soon as it stops ringing.
+    case incoming
+    /// An answer taken on the iPhone without iPhone audio: the call is connected on the Android phone (ADR-0010 "The
+    /// honest limit" (3)). Removed when the call ends.
+    case answeredOnAndroid = "answered"
+    /// A call dialled here whose audio never reached the iPhone or stopped (Amendment 1's fallback). Removed when the
+    /// call ends.
+    case connectedOnAndroid = "connected"
+
+    /// The notification's identifier: the kind and a call_ref prefix, never a number or a name.
+    public func identifier(_ callRef: Data) -> String {
+        "call-\(rawValue)-" + callRef.prefix(6).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+/// What the App does.
 public enum CallKitStep: Equatable, Sendable {
     /// `reportNewIncomingCall`; [handle] empty when the number is withheld or unknown.
-    case reportIncoming(UUID, handle: String)
-    /// A mirrored CXStartCallAction for a call that is already up on the Android phone (sends nothing).
-    case mirrorStart(UUID, handle: String)
-    /// A mirrored CXAnswerCallAction: answered on the Android phone (sends nothing).
-    case mirrorAnswer(UUID)
-    /// A mirrored CXSetHeldCallAction: held / resumed on the Android phone (sends nothing).
+    case reportIncoming(UUID, handle: String, CallKitCapabilities)
+    /// `reportCall(with:updated:)` with these capabilities (the gateway's offer changed).
+    case reportUpdate(UUID, CallKitCapabilities)
+    /// A CXSetHeldCallAction for a call kept in CallKit that was held or resumed on the Android phone (sends nothing).
     case requestHeld(UUID, Bool)
     case reportOutgoingConnecting(UUID)
     case reportOutgoingConnected(UUID)
     case reportEnded(UUID, CallEndReason)
     /// A command owed from an earlier CallKit action (the user ended an outgoing call before it had a `call_ref`).
     case send(CallCommandRequest)
+    /// A call dialled here became this call on the Android phone: the call screen shows it (no CallKit).
+    case dialBound(UUID, callRef: Data)
+    /// A call dialled here without CallKit failed or never became a call (no CallKit).
+    case dialFailed(UUID)
+    /// Post this notice ([handle]: the number for the title of an incoming one; empty otherwise).
+    case postNotice(CallNoticeKind, callRef: Data, handle: String)
+    case removeNotice(CallNoticeKind, callRef: Data)
 }
 
 /// An action from the CallKit UI.
@@ -55,7 +125,8 @@ public enum CallUserAction: Equatable, Sendable {
 public enum CallActionDecision: Equatable, Sendable {
     /// Send these commands; fulfill the action when all were handed to the link, else fail it.
     case send([CallCommandRequest])
-    /// Nothing to send (a mirrored action, or the gateway is already in that state): fulfill.
+    /// Nothing to send (a mirrored hold, the gateway is already in that state, or a decline while the link is down):
+    /// fulfill.
     case fulfill
     /// No `call_ref` yet (outgoing, dialling): fulfill now; the command follows as a `.send` step once bound.
     case fulfillAndDefer
@@ -65,134 +136,209 @@ public enum CallActionDecision: Equatable, Sendable {
 public struct CallKitPlanner {
     /// A dial the Android phone accepted but never followed with a call ends after this (Tether: 30 s).
     public static let dialWatchdogMs: UInt64 = 30_000
+    /// A ringing CallKit call is kept this long after the session is lost, so that a short reconnect continues it under
+    /// the same UUID (one call, one Recents entry). To be tuned by device test T7.
+    public static let ringReconnectGraceMs: UInt64 = 10_000
+    /// Amendment 1: after the answer (or the connection of a call dialled here) the call's audio must start on the
+    /// iPhone within this time, else the call falls back to the ring-only behaviour. The gateway offers MEDIA once the
+    /// call is ACTIVE (WS-G), valid 10 s, with one more offer 2 s after a failure.
+    public static let mediaStartWaitMs: UInt64 = 8_000
+
+    /// Statuses that mean an incoming call no longer rings because it was answered.
+    private static let answeredStatuses: Set<SCv1_CallStatus> = [.connecting, .active, .held]
+
+    private enum MediaKeep: Equatable {
+        case none
+        case waiting(sinceMs: UInt64)
+        case running
+    }
 
     private struct Entry {
         var ref: Data?
-        /// Shown to CallKit as an outgoing (started) call: dialled here or mirrored.
+        /// Shown to CallKit. False: a call dialled in the app without CallKit, tracked only until it has a `call_ref`.
+        let callKit: Bool
+        /// An outgoing call dialled here (true) or an incoming call that rang here (false).
         let started: Bool
         var dialOperation: Data?
         var dialStartedMs: UInt64?
-        /// CallKit has performed the start action (progress reports before that are held back).
-        var startPerformed: Bool
-        var mirrored: Bool
         var reportedConnecting = false
         var reportedConnected = false
         /// What CallKit believes about hold.
         var held = false
-        /// The user ended it in CallKit: it is gone there; nothing more is reported.
+        /// The user ended it in CallKit (or on the call screen while dialling): nothing more is reported.
         var endedByUser = false
-        /// Answered (in CallKit, or mirrored from the Android phone).
+        /// Answered on this iPhone (CallKit's answer action).
         var answered = false
         /// The last status the gateway reported.
         var lastStatus: SCv1_CallStatus = .unspecified
-        /// Mirrored actions pending on this call (their CallKit echo sends nothing).
-        var pendingMirror: Set<String> = []
+        /// What CallKit was last told it may offer.
+        var caps: CallKitCapabilities = .none
+        /// Amendment 1: kept after the answer for its audio on the iPhone.
+        var media: MediaKeep = .none
+        /// Held states CallKit will echo for a mirrored hold (their echo sends nothing).
+        var pendingHeld: Set<Bool> = []
+
+        init(ref: Data?, callKit: Bool, started: Bool, dialOperation: Data? = nil, dialStartedMs: UInt64? = nil,
+             lastStatus: SCv1_CallStatus = .unspecified, caps: CallKitCapabilities = .none) {
+            self.ref = ref
+            self.callKit = callKit
+            self.started = started
+            self.dialOperation = dialOperation
+            self.dialStartedMs = dialStartedMs
+            self.lastStatus = lastStatus
+            self.caps = caps
+        }
     }
+
+    /// Switch 1 and the media route. A change applies to calls that start ringing (or are dialled) after it.
+    public var policy: CallKitPolicy
 
     private let newUUID: () -> UUID
     private var entries: [UUID: Entry] = [:]
     private var byRef: [Data: UUID] = [:]
-    /// Refs the gateway ended: never reported to CallKit again.
+    /// Refs the gateway ended: never reported again.
     private var done: [Data] = []
+    /// Refs whose CallKit call ended while the call went on (at the answer, a refused report, a decline while the link
+    /// was down): never reported to CallKit again.
+    private var released: [Data] = []
     private var endCauses: [Data: SCv1_DisconnectCause] = [:]
     private var calls: [Data: SCv1_CallState] = [:]
+    /// Notices posted per call.
+    private var notices: [Data: Set<CallNoticeKind>] = [:]
+    /// When the session was lost (nil while connected).
+    private var lostAtMs: UInt64?
+    /// After a reconnect, until the session's call_snapshot (or the grace's end): an absent call is not yet gone.
+    private var snapshotDueUntilMs: UInt64?
+    /// The call's audio runs on the iPhone (Amendment 1; `mediaChanged`).
+    private var mediaRunning = false
 
-    public init(newUUID: @escaping () -> UUID = UUID.init) { self.newUUID = newUUID }
-
-    public func callRef(for uuid: UUID) -> Data? { entries[uuid]?.ref }
-    public func uuid(for ref: Data) -> UUID? { byRef[ref] }
-    public var activeUUIDs: [UUID] { Array(entries.keys) }
-    public var hasCalls: Bool { !entries.isEmpty }
-
-    // MARK: Start actions
-
-    /// The user's `CXStartCallAction` was turned into `call_dial` operation [operation].
-    public mutating func outgoingStarted(_ uuid: UUID, operation: Data, nowMs: UInt64 = 0) {
-        entries[uuid] = Entry(ref: nil, started: true, dialOperation: operation, dialStartedMs: nowMs, startPerformed: true,
-                              mirrored: false)
+    public init(policy: CallKitPolicy = .off, newUUID: @escaping () -> UUID = UUID.init) {
+        self.policy = policy
+        self.newUUID = newUUID
     }
 
-    /// True when [uuid] is a mirrored start: CallKit's start action for it sends nothing.
-    public func isMirroredStart(_ uuid: UUID) -> Bool { entries[uuid]?.mirrored == true }
+    public func callRef(for uuid: UUID) -> Data? { entries[uuid]?.ref }
+    /// The CallKit call of [ref], if CallKit shows it.
+    public func uuid(for ref: Data) -> UUID? { byRef[ref] }
+    public var activeUUIDs: [UUID] { Array(entries.keys) }
+    /// CallKit shows a call (the MEDIA channel is allowed only then, ADR-0008; CallKit is set up again only without one).
+    public var hasCalls: Bool { entries.values.contains { $0.callKit } }
+    /// Something here needs the clock (a dial's watchdog, the media wait, the reconnect grace).
+    public var needsClock: Bool {
+        !entries.isEmpty || ((lostAtMs != nil || snapshotDueUntilMs != nil) && !notices.isEmpty)
+    }
+    /// A call dialled here that has no `call_ref` yet (and was not ended by the user).
+    public var unboundDial: UUID? {
+        entries.filter { $0.value.ref == nil && $0.value.dialOperation != nil && !$0.value.endedByUser }
+            .keys.sorted { $0.uuidString < $1.uuidString }.first
+    }
+    public var hasUnboundDial: Bool { unboundDial != nil }
+    public func isCallKit(_ uuid: UUID) -> Bool { entries[uuid]?.callKit == true }
+    /// The notices currently posted for [ref].
+    public func notices(for ref: Data) -> Set<CallNoticeKind> { notices[ref] ?? [] }
 
-    /// CallKit performed the mirrored start action for [uuid]: progress that arrived before is reported now.
-    public mutating func startPerformed(_ uuid: UUID) -> [CallKitStep] {
-        guard var e = entries[uuid] else { return [] }
-        e.startPerformed = true
-        entries[uuid] = e
-        guard let ref = e.ref, let c = calls[ref] else { return [] }
-        return progress(uuid, c)
+    // MARK: Calls dialled here
+
+    /// A dial from the app became `call_dial` operation [operation]: through CallKit's start action ([callKit], only
+    /// with a media route), or tracked here without CallKit until it has a call.
+    public mutating func outgoingStarted(_ uuid: UUID, operation: Data, nowMs: UInt64 = 0, callKit: Bool) {
+        entries[uuid] = Entry(ref: nil, callKit: callKit, started: true, dialOperation: operation, dialStartedMs: nowMs)
     }
 
     // MARK: Gateway state
 
-    /// The gateway's ENDED `call_state` (observed before the command client drops it): the reason CallKit is told.
+    /// The gateway's ENDED `call_state` (observed before the command client drops it): the reason CallKit is told; the
+    /// call is never reported again.
     public mutating func noteEnded(_ ref: Data, cause: SCv1_DisconnectCause) {
         endCauses[ref] = cause
         if endCauses.count > 64 { endCauses.removeAll() }
+        markDone(ref)
     }
 
     /// The command client's live calls after a change, and the state of each pending dial operation.
-    /// [nowMs] (monotonic) runs the dial watchdog; nil skips it.
+    /// [nowMs] (monotonic) runs the dial watchdog and the media wait; nil skips them. [callsKnown]: the list is the
+    /// session's (`CommandClient.callsKnown`); after a reconnect a call missing from a list not known yet is kept until
+    /// the snapshot or the reconnect grace's end, so a ringing call is not ended and rung again under a new UUID.
     public mutating func update(calls now: [Data: SCv1_CallState], dialPhase: (Data) -> OperationPhase?,
-                                nowMs: UInt64? = nil) -> [CallKitStep] {
+                                nowMs: UInt64? = nil, callsKnown: Bool = true) -> [CallKitStep] {
         var steps: [CallKitStep] = []
         calls = now
-        // Bind outgoing calls dialled here to their call_ref.
-        for c in now.values where byRef[c.callRef] == nil && !c.operationID.isEmpty {
-            guard let (uuid, entry) = entries.first(where: { $0.value.ref == nil && $0.value.dialOperation == c.operationID }) else { continue }
+        if let lost = lostAtMs { snapshotDueUntilMs = lost + Self.ringReconnectGraceMs }
+        lostAtMs = nil
+        if callsKnown { snapshotDueUntilMs = nil }
+        if let until = snapshotDueUntilMs, let nowMs, nowMs >= until { snapshotDueUntilMs = nil }
+        let known = snapshotDueUntilMs == nil
+        let ordered = now.values.sorted { $0.callRef.lexicographicallyPrecedes($1.callRef) }
+        // Calls dialled here meet their call_ref.
+        for c in ordered where byRef[c.callRef] == nil && !c.operationID.isEmpty {
+            guard let (uuid, entry) = entries.first(where: { $0.value.ref == nil && $0.value.dialOperation == c.operationID })
+            else { continue }
             var e = entry
+            if !e.endedByUser { steps.append(.dialBound(uuid, callRef: c.callRef)) }
+            if e.endedByUser, let req = Self.endRequest(c) { steps.append(.send(req)) }
+            guard e.callKit else {
+                entries[uuid] = nil // the app's call screen follows the call from here
+                continue
+            }
             e.ref = c.callRef
             entries[uuid] = e
             byRef[c.callRef] = uuid
-            if e.endedByUser, let req = Self.endRequest(c) { steps.append(.send(req)) }
         }
-        for c in now.values.sorted(by: { $0.callRef.lexicographicallyPrecedes($1.callRef) }) {
-            if done.contains(c.callRef) { continue }
-            if let uuid = byRef[c.callRef], var e = entries[uuid] {
-                let previous = e.lastStatus
+        for c in ordered {
+            let ref = c.callRef
+            if done.contains(ref) { continue }
+            if let uuid = byRef[ref], var e = entries[uuid] {
                 e.lastStatus = c.status
                 entries[uuid] = e
                 if e.endedByUser { continue }
-                if !e.started && !e.answered && (c.status == .active || c.status == .held) && previous == .ringingIn {
-                    // Answered on the Android phone: CallKit stops ringing and shows the call as answered.
-                    e.answered = true
-                    e.pendingMirror.insert("answer")
-                    entries[uuid] = e
-                    steps.append(.mirrorAnswer(uuid))
+                if !e.started && !e.answered && Self.answeredStatuses.contains(c.status) {
+                    // Answered on the Android phone (or a headset there): the ring here stops, nothing is mirrored.
+                    release(uuid)
+                    steps.append(.reportEnded(uuid, .answeredElsewhere))
+                    continue
                 }
-                steps += progress(uuid, c)
+                let caps = CallKitCapabilities(c.supportedActions)
+                if caps != e.caps {
+                    entries[uuid]?.caps = caps
+                    steps.append(.reportUpdate(uuid, caps))
+                }
+                steps += progress(uuid, c, nowMs: nowMs)
                 if (c.status == .active || c.status == .held), let cur = entries[uuid], cur.answered || cur.started {
                     let held = c.status == .held
                     if held != cur.held {
-                        var x = cur
-                        x.held = held
-                        x.pendingMirror.insert(held ? "hold" : "unhold")
-                        entries[uuid] = x
+                        entries[uuid]?.held = held
+                        entries[uuid]?.pendingHeld.insert(held)
                         steps.append(.requestHeld(uuid, held))
                     }
                 }
                 continue
             }
-            guard !c.emergency, c.status != .unspecified, c.status != .unknown, c.status != .ending else { continue }
+            // First seen: only a call ringing in, never an emergency call, never one up on the Android phone.
+            guard !c.emergency, c.status == .ringingIn, c.direction == .incoming,
+                  !released.contains(ref), notices[ref] == nil else { continue }
             let handle = c.presentation == .allowed ? c.number : ""
-            let uuid = newUUID()
-            byRef[c.callRef] = uuid
-            if c.direction == .incoming && c.status == .ringingIn {
-                entries[uuid] = Entry(ref: c.callRef, started: false, startPerformed: false, mirrored: false, lastStatus: c.status)
-                steps.append(.reportIncoming(uuid, handle: handle))
+            if policy.systemCallScreen {
+                let uuid = newUUID()
+                let caps = CallKitCapabilities(c.supportedActions)
+                byRef[ref] = uuid
+                entries[uuid] = Entry(ref: ref, callKit: true, started: false, lastStatus: c.status, caps: caps)
+                steps.append(.reportIncoming(uuid, handle: handle, caps))
             } else {
-                // Dialled or answered on the Android phone, or live when the link came back: a started call.
-                var e = Entry(ref: c.callRef, started: true, startPerformed: false, mirrored: true, lastStatus: c.status)
-                e.held = false
-                entries[uuid] = e
-                steps.append(.mirrorStart(uuid, handle: handle))
+                steps.append(post(.incoming, ref, handle: handle))
+            }
+        }
+        // Amendment 1: a call kept for its audio whose audio did not start in time falls back to the ring-only screen.
+        if let nowMs {
+            for (uuid, e) in entries.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
+                guard case .waiting(let since) = e.media, nowMs >= since + Self.mediaStartWaitMs,
+                  let ref = e.ref, now[ref] != nil else { continue }
+                steps += fallBack(uuid)
             }
         }
         // Calls that are gone: ended by the gateway; dials without a call.
         for (uuid, e) in entries.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
             if let ref = e.ref {
-                guard now[ref] == nil else { continue }
+                guard now[ref] == nil, known else { continue }
                 finish(uuid, gatewayEnded: true)
                 if !e.endedByUser { steps.append(.reportEnded(uuid, reason(for: ref, entry: e))) }
             } else if let op = e.dialOperation {
@@ -204,16 +350,35 @@ public struct CallKitPlanner {
                 if let nowMs, let t = e.dialStartedMs, nowMs >= t + Self.dialWatchdogMs { failed = true }
                 if failed {
                     entries[uuid] = nil
-                    if !e.endedByUser { steps.append(.reportEnded(uuid, .failed)) }
+                    if !e.callKit {
+                        steps.append(.dialFailed(uuid))
+                    } else if !e.endedByUser {
+                        steps.append(.reportEnded(uuid, .failed))
+                    }
                 }
             }
+        }
+        // Notices: the incoming one goes as soon as the call stops ringing, every one when the call is gone.
+        for ref in notices.keys.sorted(by: { $0.lexicographicallyPrecedes($1) }) {
+            guard var kinds = notices[ref] else { continue }
+            let c = now[ref]
+            if c == nil && !known { continue }
+            if kinds.contains(.incoming), c?.status != .ringingIn {
+                kinds.remove(.incoming)
+                steps.append(.removeNotice(.incoming, callRef: ref))
+            }
+            if c == nil {
+                for k in kinds.sorted(by: { $0.rawValue < $1.rawValue }) { steps.append(.removeNotice(k, callRef: ref)) }
+                kinds.removeAll()
+            }
+            notices[ref] = kinds.isEmpty ? nil : kinds
         }
         return steps
     }
 
-    /// Outgoing progress, once per stage, only after CallKit performed the start action.
-    private mutating func progress(_ uuid: UUID, _ c: SCv1_CallState) -> [CallKitStep] {
-        guard var e = entries[uuid], e.started, e.startPerformed, !e.endedByUser else { return [] }
+    /// A call dialled here through CallKit: progress once per stage; at the connection the media wait starts.
+    private mutating func progress(_ uuid: UUID, _ c: SCv1_CallState, nowMs: UInt64?) -> [CallKitStep] {
+        guard var e = entries[uuid], e.callKit, e.started, !e.endedByUser else { return [] }
         var steps: [CallKitStep] = []
         switch c.status {
         case .dialing, .ringingOut, .connecting, .active, .held:
@@ -223,37 +388,132 @@ public struct CallKitPlanner {
         if (c.status == .active || c.status == .held) && !e.reportedConnected {
             e.reportedConnected = true
             steps.append(.reportOutgoingConnected(uuid))
+            // CallKit dials exist only with a media route: the call stays while its audio runs on the iPhone.
+            e.media = mediaRunning ? .running : .waiting(sinceMs: nowMs ?? 0)
         }
         entries[uuid] = e
         return steps
     }
 
-    /// The session is lost: this iPhone can no longer control any call, so CallKit ends them (failed). The calls
-    /// continue on the Android phone; after a reconnect they are shown again (a ringing one rings again).
-    public mutating func sessionLost() -> [CallKitStep] {
-        var steps: [CallKitStep] = []
-        for (uuid, e) in entries.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
-            finish(uuid, gatewayEnded: false)
-            if !e.endedByUser { steps.append(.reportEnded(uuid, .failed)) }
+    // MARK: After CallKit's answer, and the media
+
+    /// CallKit's answer action for [uuid] was fulfilled (the answer command is sent). Ring only: the CallKit call ends
+    /// with `answeredElsewhere` and the honest-limit notice follows. With a media route the call stays while its audio
+    /// starts (Amendment 1).
+    public mutating func answerPerformed(_ uuid: UUID, nowMs: UInt64) -> [CallKitStep] {
+        guard var e = entries[uuid], e.callKit, !e.started, e.answered, e.media == .none else { return [] }
+        if policy.mediaRoute {
+            e.media = mediaRunning ? .running : .waiting(sinceMs: nowMs)
+            entries[uuid] = e
+            return []
         }
-        calls.removeAll()
+        return fallBack(uuid)
+    }
+
+    /// Whether the call's audio runs on the iPhone (Amendment 1). Started: calls waiting for it are kept. Stopped (or it
+    /// failed to start): every call kept for it falls back to the ring-only behaviour at once.
+    public mutating func mediaChanged(running: Bool) -> [CallKitStep] {
+        mediaRunning = running
+        var steps: [CallKitStep] = []
+        for (uuid, e) in entries.sorted(by: { $0.key.uuidString < $1.key.uuidString }) where e.media != .none {
+            if running {
+                entries[uuid]?.media = .running
+            } else {
+                steps += fallBack(uuid)
+            }
+        }
         return steps
     }
 
-    /// CallKit reset (its daemon restarted, or the provider was rebuilt): it forgot every call. They are reported again
-    /// from the next update.
+    /// The ring-only end of a call CallKit shows: `answeredElsewhere` by a report (the Android phone carries the call),
+    /// and the notice that its voice stays there.
+    private mutating func fallBack(_ uuid: UUID) -> [CallKitStep] {
+        guard let e = entries[uuid], let ref = e.ref else { return [] }
+        release(uuid)
+        return [.reportEnded(uuid, .answeredElsewhere),
+                post(e.started ? .connectedOnAndroid : .answeredOnAndroid, ref, handle: "")]
+    }
+
+    /// CallKit refused to report [uuid] (Focus, the block list, a missing entitlement or mode…). It is never reported
+    /// again; with [notify] (not a refusal by the person's own Focus or block list) a call still ringing becomes the
+    /// incoming notice instead, so it is not silently lost.
+    public mutating func reportRefused(_ uuid: UUID, notify: Bool) -> [CallKitStep] {
+        guard let e = entries[uuid], e.callKit, !e.started, let ref = e.ref else { return [] }
+        release(uuid)
+        guard notify, let c = calls[ref], c.status == .ringingIn else { return [] }
+        return [post(.incoming, ref, handle: c.presentation == .allowed ? c.number : "")]
+    }
+
+    private mutating func post(_ kind: CallNoticeKind, _ ref: Data, handle: String) -> CallKitStep {
+        notices[ref, default: []].insert(kind)
+        return .postNotice(kind, callRef: ref, handle: handle)
+    }
+
+    // MARK: Session and CallKit
+
+    /// The session is lost: this iPhone can no longer control any call. A call ringing in CallKit is kept for
+    /// `ringReconnectGraceMs` (a short reconnect continues it under the same UUID); every other CallKit call ends (failed)
+    /// and continues on the Android phone, shown in the app only after the reconnect. Called again while the session
+    /// stays down (the call tick): after the grace, what still rings here ends and no call notice stays.
+    public mutating func sessionLost(nowMs: UInt64) -> [CallKitStep] {
+        var steps: [CallKitStep] = []
+        calls.removeAll()
+        let ordered = entries.sorted(by: { $0.key.uuidString < $1.key.uuidString })
+        guard let lost = lostAtMs else {
+            lostAtMs = nowMs
+            for (uuid, e) in ordered {
+                let ringing = e.callKit && !e.started && !e.answered && !e.endedByUser && e.lastStatus == .ringingIn
+                if ringing { continue } // kept through a short reconnect
+                steps += end(uuid, e)
+            }
+            return steps
+        }
+        guard nowMs >= lost + Self.ringReconnectGraceMs else { return [] }
+        for (uuid, e) in ordered { steps += end(uuid, e) }
+        for ref in notices.keys.sorted(by: { $0.lexicographicallyPrecedes($1) }) {
+            for k in (notices[ref] ?? []).sorted(by: { $0.rawValue < $1.rawValue }) {
+                steps.append(.removeNotice(k, callRef: ref))
+            }
+        }
+        notices.removeAll()
+        return steps
+    }
+
+    private mutating func end(_ uuid: UUID, _ e: Entry) -> [CallKitStep] {
+        finish(uuid, gatewayEnded: false)
+        if !e.callKit { return [.dialFailed(uuid)] }
+        return e.endedByUser ? [] : [.reportEnded(uuid, .failed)]
+    }
+
+    /// CallKit reset (its daemon restarted, or the provider was rebuilt): it forgot every call. A call still ringing is
+    /// reported again from the next update; nothing else is (no mirroring). Dials without CallKit are kept.
     public mutating func callKitReset() {
-        entries.removeAll()
-        byRef.removeAll()
+        for (uuid, e) in entries where e.callKit {
+            if let ref = e.ref { byRef[ref] = nil }
+            entries[uuid] = nil
+        }
     }
 
     private mutating func finish(_ uuid: UUID, gatewayEnded: Bool) {
         if let ref = entries[uuid]?.ref {
             byRef[ref] = nil
-            if gatewayEnded {
-                done.append(ref)
-                if done.count > 128 { done.removeFirst(done.count - 128) }
-            }
+            if gatewayEnded { markDone(ref) }
+        }
+        entries[uuid] = nil
+    }
+
+    private mutating func markDone(_ ref: Data) {
+        guard !done.contains(ref) else { return }
+        done.append(ref)
+        if done.count > 128 { done.removeFirst(done.count - 128) }
+    }
+
+    /// The CallKit call of [uuid] ends while the call goes on: never reported to CallKit again.
+    private mutating func release(_ uuid: UUID) {
+        if let ref = entries[uuid]?.ref {
+            byRef[ref] = nil
+            released.append(ref)
+            if released.count > 128 { released.removeFirst(released.count - 128) }
         }
         entries[uuid] = nil
     }
@@ -275,15 +535,16 @@ public struct CallKitPlanner {
 
     public mutating func userAction(_ action: CallUserAction, uuid: UUID) -> CallActionDecision {
         guard var e = entries[uuid] else { return .fail }
-        // The echo of a mirrored action sends nothing.
-        let mirrorKey: String?
-        switch action {
-        case .answer: mirrorKey = "answer"
-        case .setHeld(let h): mirrorKey = h ? "hold" : "unhold"
-        default: mirrorKey = nil
-        }
-        if let k = mirrorKey, e.pendingMirror.remove(k) != nil {
+        // The echo of a mirrored hold sends nothing.
+        if case .setHeld(let h) = action, e.pendingHeld.remove(h) != nil {
             entries[uuid] = e
+            return .fulfill
+        }
+        if lostAtMs != nil, e.ref != nil {
+            // The link is down (a ringing call kept for a short reconnect): nothing can reach the Android phone. A
+            // decline stops the ring here and the call is not shown here again; anything else fails.
+            guard action == .end else { return .fail }
+            release(uuid)
             return .fulfill
         }
         guard let ref = e.ref, let c = calls[ref] else {
@@ -344,8 +605,8 @@ public struct CallKitPlanner {
         }
     }
 
-    /// A mirrored action CallKit refused: forget that its echo is pending.
+    /// A mirrored hold CallKit refused: forget that its echo is pending.
     public mutating func mirrorFailed(_ uuid: UUID) {
-        entries[uuid]?.pendingMirror.removeAll()
+        entries[uuid]?.pendingHeld.removeAll()
     }
 }
