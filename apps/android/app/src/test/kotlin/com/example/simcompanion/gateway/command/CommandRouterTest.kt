@@ -709,6 +709,59 @@ class CommandRouterTest {
 
     private fun contactsChanges() = out.filter { it.hasDatasetChanged() && it.datasetChanged.dataset == SyncDataset.SYNC_DATASET_CONTACTS }
 
+    @Test fun contactsDebounceBoundariesArePinned() {
+        assertEquals(3_000L, CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals(30_000L, CommandRouter.CONTACTS_MAX_DELAY_MS)
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        ready()
+        data.contactsVersion = "book-2"
+        // A change every second from t = 0 to t = 29 s: the check runs at exactly t = 30 s, not a millisecond earlier.
+        for (i in 0 until 29) {
+            data.sink!!.onContactsChanged()
+            scheduler.advance(1_000)
+        }
+        data.sink!!.onContactsChanged()
+        scheduler.advance(999)
+        assertEquals(0, contactsChanges().size)
+        scheduler.advance(1)
+        assertEquals(1, contactsChanges().size)
+        // A single change: checked at exactly 3 s.
+        data.contactsVersion = "book-3"
+        data.sink!!.onContactsChanged()
+        scheduler.advance(2_999)
+        assertEquals(1, contactsChanges().size)
+        scheduler.advance(1)
+        assertEquals(2, contactsChanges().size)
+    }
+
+    /** Events have no acknowledgement: a change whose event could not be handed to the link is sent again (review m1). */
+    @Test fun aContactsChangeThatCouldNotBeSentIsSentAgainAtTheNextCheck() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        ready()
+        val key = EventSequence.contactsKeyFor(epochs.id()!!)
+        data.contactsVersion = "book-2"
+        linkUp = false
+        data.sink!!.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals(0, contactsChanges().size)
+        assertEquals("not recorded as seen", setOf("book-1"), store.strings[key])
+        linkUp = true
+        data.sink!!.onContactsChanged() // provider noise or the next edit: the version still differs
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals(1, contactsChanges().size)
+        assertEquals(setOf("book-2"), store.strings[key])
+        // Also at the next activation when nothing else changes.
+        data.contactsVersion = "book-3"
+        linkUp = false
+        data.sink!!.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        linkUp = true
+        router.onLinkState(LinkState.RECONNECTING)
+        ready()
+        assertEquals(2, contactsChanges().size)
+        assertEquals(setOf("book-3"), store.strings[key])
+    }
+
     @Test fun contactsChangesAreDebouncedAndSentOnlyWhenTheBookMoved() {
         access.permissions += TelephonyPermission.READ_CONTACTS
         ready()

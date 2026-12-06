@@ -723,12 +723,13 @@ class CommandRouter(
         }
     }
 
-    private fun sendDatasetChanged(dataset: SyncDataset) {
-        if (!active) return
-        val epoch = authorizedEpoch() ?: return
+    /** True when the event was handed to the link (events have no acknowledgement). */
+    private fun sendDatasetChanged(dataset: SyncDataset): Boolean {
+        if (!active) return false
+        val epoch = authorizedEpoch() ?: return false
         val seq = events.next(epoch)
         log.event(CommandEvent.DATASET_CHANGED, LogField.enum("dataset", dataset), LogField.num("seq", seq))
-        sendOrLog { it.setDatasetChanged(DatasetChanged.newBuilder().setDataset(dataset).setEventSeq(seq)) }
+        return sendOrLog { it.setDatasetChanged(DatasetChanged.newBuilder().setDataset(dataset).setEventSeq(seq)) }
     }
 
     /**
@@ -757,7 +758,9 @@ class CommandRouter(
      * `dataset_changed(CONTACTS)` when the address book's version differs from the one this pairing last saw (stored
      * per epoch, removed with it). The provider reports much that is no contact edit (usage statistics, sync state):
      * those keep the version and send nothing. The first session of a pairing only records the version (its sync reads
-     * the contacts anyway); an unreadable book (permission off) sends nothing and records nothing.
+     * the contacts anyway); an unreadable book (permission off) sends nothing and records nothing. A change is recorded
+     * only once its event was handed to the link: one that could not be sent is sent again at the next check (the next
+     * change or session activation).
      */
     private fun checkContactsVersion() {
         if (!active) return
@@ -766,8 +769,8 @@ class CommandRouter(
         if (version.isEmpty()) return
         val seen = events.contactsVersion(epoch)
         if (seen == version) return
+        if (seen != null && !sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)) return
         events.setContactsVersion(epoch, version)
-        if (seen != null) sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)
     }
 
     /**
