@@ -86,7 +86,8 @@ secure_suite() {
 }
 # The ADR-0009 run scripts' zsh behaviours (scripts/mac/zsh-self-test.zsh: MINUTES checks, the capture's filter guard and
 # the filter it keeps in memory, lk1-background-run.sh's capture check), on the host with stubs, about 15 s: BLOCKED
-# without zsh (the PZ entries).
+# without zsh (the PC entries; PC1-PC9 were PZ1-PZ9 on their branch, renumbered at the merge with main's
+# sim_cases_suite PZ1-PZ3).
 ZSH=$(command -v zsh || true)
 zsh_suite() {
   [[ -n "$ZSH" ]] || return 3
@@ -984,20 +985,20 @@ MUTATIONS=(
   "PA7|scripts/mac/lt1-ios-filter.awk|NR % 100 == 1 {|NR % 100 == 2 {|report_suite"
   # The run scripts' zsh behaviours (T2-5, SH1; zsh-self-test.zsh): MINUTES 0 is taken by capture-lt1.sh or by
   # lk1-background-start.sh ...
-  "PZ1|scripts/mac/capture-lt1.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
-  "PZ2|scripts/mac/lk1-background-start.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
+  "PC1|scripts/mac/capture-lt1.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
+  "PC2|scripts/mac/lk1-background-start.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
   # ... a missing or an empty filter does not stop capture-lt1.sh BLOCKED before it stops an earlier capture ...
-  "PZ3|scripts/mac/capture-lt1.sh|[[ -f \$FILTER ]]|[[ -n \$FILTER ]]|zsh_suite"
-  "PZ4|scripts/mac/capture-lt1.sh|[[ -n \$PROG ]]|[[ -n x ]]|zsh_suite"
+  "PC3|scripts/mac/capture-lt1.sh|[[ -f \$FILTER ]]|[[ -n \$FILTER ]]|zsh_suite"
+  "PC4|scripts/mac/capture-lt1.sh|[[ -n \$PROG ]]|[[ -n x ]]|zsh_suite"
   # ... (SH1) each relay restart reads the filter file again (a file removed during the capture: no line kept) ...
-  "PZ5|scripts/mac/capture-lt1.sh|-v cnt=\"\$COUNTS\" \"\$PROG\" &|-v cnt=\"\$COUNTS\" -f \"\$FILTER\" &|zsh_suite"
+  "PC5|scripts/mac/capture-lt1.sh|-v cnt=\"\$COUNTS\" \"\$PROG\" &|-v cnt=\"\$COUNTS\" -f \"\$FILTER\" &|zsh_suite"
   # ... lk1-background-run.sh's capture check says nothing when the report fails, finds the report by ${0:A:h} inside
   # its function (the function's name: the run's directory, not the script's), logs a line the report does not read,
   # or logs and notes an empty result.
-  "PZ6|scripts/mac/lk1-background-run.sh|{ print '   (capture check unavailable)'; return 0; }|{ return 0; }|zsh_suite"
-  "PZ7|scripts/mac/lk1-background-run.sh|\$HERE/lk1-background-report.py --capture-check|\${0:A:h}/lk1-background-report.py --capture-check|zsh_suite"
-  "PZ8|scripts/mac/lk1-background-run.sh|act \"\$1 capture: \$r\"|act \"\$1 capture check: \$r\"|zsh_suite"
-  "PZ9|scripts/mac/lk1-background-run.sh|  [[ -n \$r ]]|  [[ -n x ]]|zsh_suite"
+  "PC6|scripts/mac/lk1-background-run.sh|{ print '   (capture check unavailable)'; return 0; }|{ return 0; }|zsh_suite"
+  "PC7|scripts/mac/lk1-background-run.sh|\$HERE/lk1-background-report.py --capture-check|\${0:A:h}/lk1-background-report.py --capture-check|zsh_suite"
+  "PC8|scripts/mac/lk1-background-run.sh|act \"\$1 capture: \$r\"|act \"\$1 capture check: \$r\"|zsh_suite"
+  "PC9|scripts/mac/lk1-background-run.sh|  [[ -n \$r ]]|  [[ -n x ]]|zsh_suite"
   # A restored peripheral's pending connect that ended before link up (EV-B04-BG-3 F12 option A; the iPhone logs it in
   # place of BLE FAILED or DISCONNECTED) is taken for "replaced" by the scan's connect after it again, or one of its two
   # endings is not read (PB90/PB91, PB77/PB78 on their branch; numbered apart from the run tooling branch's PB43-PB89).

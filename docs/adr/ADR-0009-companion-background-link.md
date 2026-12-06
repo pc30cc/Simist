@@ -381,7 +381,8 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   also on `unknown`), the report's PB38–PB42 and report version 2's PB43–PB76 (PB13 retargeted from `ready` to
   `both`, PB48 retargeted and PB56–PB76 added in its review; PB77–PB89 added and PB62, PB63, PB70, PB73, PB76
   retargeted in its second review round) with the iPhone capture filter's PA1–PA7 and the run scripts' zsh behaviours
-  PZ1–PZ9 (`scripts/mac/zsh-self-test.zsh`), host tests only, nothing of it ran on a phone.
+  PC1–PC9 (`scripts/mac/zsh-self-test.zsh`; PZ1–PZ9 on their branch, renumbered at the merge with main, whose
+  SIM-CONTROL case-list entries are PZ1–PZ3), host tests only, nothing of it ran on a phone.
 
 ## Amendment 2026-12-06: the first background attempt after an iPhone restart (EV-B04-BG-3 F12)
 

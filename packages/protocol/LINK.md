@@ -714,9 +714,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   (`lt1-ios-filter.awk`, run by the report's self-test); from the second review round of version 2 PB77–PB89 (the
   READY interval's edges, the gaps before a READY when no RESTORE step was shown, the app's place at the READY of both
   phones, the back-off line rule, `since`, the overlap windows, the gaps outside the states; PB62, PB63, PB70, PB73 and
-  PB76 retargeted), PA7 (the heartbeat at a relay's first line) and PZ1–PZ9 (`zsh-self-test.zsh`: MINUTES of
-  `capture-lt1.sh` and `lk1-background-start.sh`, the capture's filter guard and the filter it keeps in memory for
-  every relay restart, `lk1-background-run.sh`'s capture check); all host-only, nothing of it ran on a phone.
+  PB76 retargeted), PA7 (the heartbeat at a relay's first line) and PC1–PC9 (PZ1–PZ9 on their branch;
+  `zsh-self-test.zsh`: MINUTES of `capture-lt1.sh` and `lk1-background-start.sh`, the capture's filter guard and the
+  filter it keeps in memory for every relay restart, `lk1-background-run.sh`'s capture check); all host-only, nothing
+  of it ran on a phone.
 - **Idle restart (gateway).** With `restartDiscoveryWhenIdle` the driver starts discovery again
   after a discovery timeout, after `ReconnectExhausted`, and after a peer's user disconnect, so the
   gateway keeps waiting for its companion. After a definitive authentication / negotiation failure
