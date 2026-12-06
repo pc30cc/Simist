@@ -921,6 +921,23 @@ MUTATIONS=(
   # ... or the gateway (peripheral) counts its own unanswered handshakes.
   "KP50|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!(isCentral && machine.state|if (!(machine.state|kotlin_suite"
   "SP61|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard isCentral, machine.state == .authenticating|guard machine.state == .authenticating|swift_suite"
+  # The gateway's bounded drain before it drops a central (LINK.md section 6; ADR-0005 amendment 2026-12-06, item 5):
+  # units already queued (a sealed Close) are cut off by the drop's service change ...
+  "KB22|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unsent == 0) return dropCentral(|true) return dropCentral(|link_suite"
+  # ... or the drop waits for them without its 250 ms bound ...
+  "KB23|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        handler.postDelayed(drainBound, DRAIN_BEFORE_DISCONNECT_MS)||link_suite"
+  # ... or a notification failure does not end the wait ...
+  "KB24|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        endDrain(\"a notification failed\")||link_suite"
+  # ... or the last unit sent does not end it (the drop always waits the full bound) ...
+  "KB25|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|if (draining && unsentUnits() == 0) endDrain(\"queued units sent\")||link_suite"
+  # ... or its bound stays on the handler after close() ...
+  "KB26|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        stopDrain() // its bound never runs on the closed server||link_suite"
+  # ... or after the central left (the bound then drops the next central) ...
+  "KB27|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|stopDrain() // nothing left to drop|// nothing left to drop|link_suite"
+  # ... or after adapter off ...
+  "KB28|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|stopDrain() // the link is gone with the adapter|// the link is gone with the adapter|link_suite"
+  # ... or a drop asked at a notification failure waits, although the units left can no longer arrive in order.
+  "KB29|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        notificationFailedOnLink = true||link_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
