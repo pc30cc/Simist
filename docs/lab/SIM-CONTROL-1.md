@@ -5,7 +5,10 @@ consenting test line exists. The coordinator runs it with the owner and a consen
 has run and its report passes, C01/C02 over the link stay **AUTOMATED_TEST_VERIFIED on the host only**.
 
 Scripts: `scripts/mac/sim-control-run.sh` (guided steps, time stamps, the gateway's `SC-CMD`/`SC-TEL` lines) and
-`scripts/mac/sim-control-report.py LOG_DIR STAMP` (per-case verdict, privacy scan). Code under test: the gateway's
+`scripts/mac/sim-control-report.py LOG_DIR STAMP` (per-case verdict, privacy scan). Host checks of the tooling (CI):
+`sim-control-report.py --self-test` and `sim-control-preflight-report.py --self-test` (synthetic lines in the real
+logcat and idevicesyslog formats: every case's PASS and FAIL, C3's CONDITIONAL, the privacy scan) and
+`scripts/check-sim-control-cases.sh` (the run scripts' default case lists under zsh). Code under test: the gateway's
 `gateway/command/CommandRouter.kt` over the WS-T executors, and the iPhone's `SimCompanionCommands` through its
 development screen ("Command test (development)" under the LK1 session tab, `CommandDevView.swift`).
 
@@ -63,9 +66,13 @@ than the horizon (30 s + 2 s tolerance) so that a command stamped at the session
 
 ## 5. Checking
 `scripts/mac/sim-control-report.py ~/simist-work/logs STAMP` (with `SC_TEST_LINE` still set, the privacy scan also
-looks for the line's digits). Exit 0 only when no case FAILED and no log line looks like a phone number. Record the
-command, the STAMP, the report's JSON (it contains no number or text) and the carrier/SIM description (operator name
-and slot only) in `docs/TEST_RESULTS.md` and an `evidence/EV-SIM-CONTROL-1-*.json` record (coordinator). Status words:
+looks for the line's digits). Exit 0 only when no case FAILED and no log line looks like a phone number (the run's own
+capture STAMP in the "begins" line is not counted; any other digit run on that line is). Record the command, the
+STAMP, the report's JSON (it contains no number or text) and the SIM slot used (slot only: the operator's name is
+withheld from the public repo, it hints at the owner's country) in `docs/TEST_RESULTS.md` and an
+`evidence/EV-SIM-CONTROL-1-*.json` record (coordinator). The report reads the gateway's lines as `logcat -v time`
+writes them, with the short tags padded (`I/SC-CMD  ( 4321): …`); the report before this fix (ad99a58's, used after
+the first real run on 2026-12-06) read none of them, so its verdicts on real logs are not evidence. Status words:
 each PASS case is DEVICE_VERIFIED for that phone, SIM and carrier only; CONDITIONAL cases stay CONDITIONAL; NOT_RUN and
 HOST_ONLY cases are not device evidence.
 
@@ -83,7 +90,8 @@ platform send or dial API (`SmsSender.submit`: stale → permission → argument
 before the platform.
 
 - Script: `scripts/mac/sim-control-preflight.sh [N0 N1 N2 N3 N4]`; report:
-  `scripts/mac/sim-control-preflight-report.py LOG_DIR STAMP` (it reuses `sim-control-report.py`'s parsers).
+  `scripts/mac/sim-control-preflight-report.py LOG_DIR STAMP` (it reuses `sim-control-report.py`'s parsers and privacy
+  scan; `--self-test` checks it on synthetic lines).
 - **Guard:** the script reads `getprop gsm.sim.state` and stops (exit 4) unless every slot is `ABSENT`; the report
   fails the run if the guard line is missing or not all `ABSENT`. With a SIM the run is SIM-CONTROL-1 and needs the
   participant's written consent and the cost accepted.
