@@ -886,6 +886,15 @@ MUTATIONS=(
   # from a screenshot; the shell's QR card draws the same bitmap).
   "UQ1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt|EncodeHintType.MARGIN to 4|EncodeHintType.MARGIN to 1|ui_suite"
   "UQ2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt|ErrorCorrectionLevel.M|ErrorCorrectionLevel.L|ui_suite"
+  # D17 UI shell logic (D21, step U2; pure Swift, host-tested). The shell must not open on a launch that carries a
+  # development argument (scripts and run texts keep the development screens), say "Linked" without an authenticated
+  # command session, offer call audio on this iPhone, wait ten minutes before "Can't reach", or send an emergency number
+  # to the gateway instead of this iPhone's own Phone app.
+  "US1|apps/ios/Sources/SimCompanionShell/AppSurface.swift|\"sc_link_mode\", \"sc_lab_tools\",|\"sc_lab_tools\",|swift_suite"
+  "US2|apps/ios/Sources/SimCompanionShell/LinkBadge.swift|commandsConnected && link == .ready|link == .ready|swift_suite"
+  "US3|apps/ios/Sources/SimCompanionShell/ShellFeature.swift|if self == .callAudioOnIPhone { return .notYet }|if self == .callAudioOnIPhone { return .inTesting }|swift_suite"
+  "US4|apps/ios/Sources/SimCompanionShell/CompanionStatus.swift|cannotReachAfterMs: Int64 = 60_000|cannotReachAfterMs: Int64 = 600_000|swift_suite"
+  "US5|apps/ios/Sources/SimCompanionShell/EmergencyNumbers.swift|isEmergency(typed) ? .system : .gateway|isEmergency(typed) ? .gateway : .gateway|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
