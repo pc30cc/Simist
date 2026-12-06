@@ -38,6 +38,14 @@ re-checked against the code when this map was written; row details come from the
   - into the OS stores named in the rows: notifications, CallKit call history, pasteboard and app snapshot on the
     iPhone; notifications, the system SMS sent box, the system call log and Recents snapshots on the gateway;
   - into logs.
+- **Account sign-in, development debug builds only (branch `claude/android-signin`, ADR-0013 PROPOSED; not on
+  `main`).** That build declares `INTERNET` (`AA/src/developmentDebug/AndroidManifest.xml`) for customer sign-in
+  alone, so the bullet above does not hold for it: account data (G26–G29) goes over HTTPS to one configured account
+  server, and nothing else. The build sets no server address by default (then nothing is sent); a debug-only
+  switch on the account screen can point it at a development server (G30). Development release, lab and any store
+  build declare no `INTERNET`, and no first-party class outside the `:account` module references a network API:
+  `scripts/check-network-isolation.sh` checks both on the built APKs (rules N1–N5). The permission is per app, not
+  per module: the isolation is enforced at build time, not at run time (RG20).
 
 **Path abbreviations:**
 - `GW` = `apps/android/app/src/main/kotlin/com/example/simcompanion/gateway`
@@ -45,6 +53,8 @@ re-checked against the code when this map was written; row details come from the
 - `IA` = `apps/ios/App/SimCompanion`
 - `IK` = `apps/ios/Sources`
 - `AA` = `apps/android/app`
+- `AC` = `apps/android/account/src/main/kotlin/com/example/simcompanion/account` (ADR-0013 branch)
+- `AD` = `apps/android/app/src/developmentDebug/kotlin/com/example/simcompanion/gateway/account` (ADR-0013 branch)
 
 Open risks are numbered in [Open privacy risks](#open-privacy-risks): RG = gateway, RC = companion, RT = tooling.
 The rows refer to them by number.
@@ -78,6 +88,11 @@ The rows refer to them by number.
 | G23 | Foreground service `LinkTestService` and `BootReceiver` | Keep the LK1 session (SMS events, calls, commands) alive off screen and restart it after a reboot | Service in development and lab manifests; BootReceiver in development only (not exported, not direct-boot aware) | None of its own; BootReceiver reads only **whether `trust-v1.bin` exists** and the Bluetooth grants | n/a | Starts SESSION mode with the stored keyring | START_NOT_STICKY; until Stop or process death | n/a | System (BOOT_COMPLETED), the user | Ongoing notification; Bluetooth permissions; pairing | Stop; uninstall | Low: decision lines in `SCLinkTest` | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (BootReceiverTest, `decide()` only); DEVICE_VERIFIED: service keeps the link off screen (#70; #163 S1/S2); BootReceiver started the session after the owner's first unlock (#173 B10). "Pairing stored" = "file exists" (RG5) | `GW/link/BootReceiver.kt`, `GW/link/LinkTestService.kt`, `GW/pairing/GatewayPairing.kt` (`hasStoredTrust`), `AA/src/development/AndroidManifest.xml` |
 | G24 | BLE advertising, discovery-info characteristic, Hello, capability reports | Let the iPhone find the gateway and negotiate | App constants, platform facts | None | n/a | Advertising: the fixed service UUID only (no name, no TX power). Discovery info (unauthenticated): `{lt, lf, pv, role: gateway, auth: none}`. In session: Hello with app version, capability states and tokens | While the service runs | n/a | Any nearby scanner (advertising, discovery info); the session peer | Bluetooth permissions; starting the service | Stop the service | Low | IMPLEMENTED; DEVICE_VERIFIED discovery and negotiation (#143, #161, #173) | `GW/link/GattServerTransport.kt`, `GW/link/LinkTestController.kt` (`discoveryInfo`), `GW/link/LocalCapabilityReports.kt` |
 | G25 | Platform facts and capability assessments | Honest capability state on screen and in Capabilities | SDK level, feature flags, adapter state, role and permission grants; no identifiers | Memory | n/a | Inside Capabilities (states, tokens) | Screen / one negotiation | n/a | Gateway user; the paired iPhone | Implicit (no prompts) | Process end | Low | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (AndroidCapabilityEvaluatorTest); observed on the device (#38) | `GW/PlatformFactsCollector.kt`, `GW/ui/DiagnosticsScreen.kt` |
+| G26 | Account email, password and pasted emailed-link tokens (ADR-0013, development debug only) | Customer sign-up, sign-in, email confirmation, password reset, deletion (D24 item 9) | Typed or pasted by the person on the account screen; the signed-in account's email also comes back from `/me` | Memory only: Compose `remember` fields (never the saved instance state); the `/me` answer while the screen shows. The password is never stored; the Recents thumbnail of the account screen is disabled | n/a | HTTPS (system CAs, no redirects) to the configured account server only: sign-up, login, verify, resend, reset start/finish, deletion | Screen and process lifetime | n/a (not stored) | The person at the phone; the account server | Typing it; sign-up needs the current Terms and Privacy versions ticked (sent as consent versions) | Leaving the screen; process end | Low: never logged (enum-only `SC-ACCOUNT` lines), model `toString()` masks the address | IMPLEMENTED; AUTOMATED_TEST_VERIFIED on the host (`:account:test` against a fake server on 127.0.0.1, `LogPrivacyTest`; `AccountGlueTest`). Not run against a real server or on a phone | `AC/AccountApi.kt`, `AC/AccountClient.kt`, `AD/AccountScreens.kt`, `AD/AccountController.kt` |
+| G27 | Account tokens: access token (15 min) and rotating refresh token (60 days, bound to G28) | Stay signed in; `/me`, sessions, sign-out, deletion | Login and refresh answers | Access token: memory only. Refresh token: `no_backup/account/session-v1.bin`, JSON v1 sealed with AES-256-GCM (format byte, 12-byte IV, AAD "SimCompanion account session v1"); a file that does not open is deleted and reads as signed out | Keystore alias `sc_account_wrap_v1` (not exportable, StrongBox when present, no user authentication, no unlocked-device requirement: ADR-0013 open item 3) | Bearer header and refresh body over HTTPS to the account server only | Until sign-out, a refused refresh (expired, revoked, replayed) or uninstall; replaced at every refresh | Excluded: `no_backup/`, data extraction rules exclude every domain, key not exportable | App uid; on debuggable builds `adb run-as` can copy the file but cannot open it | Signing in | Sign-out deletes file and key first, then tells the server; sign-out everywhere after the server confirmed; refused refresh; uninstall | Low: never logged, `toString()` redacted | IMPLEMENTED; AUTOMATED_TEST_VERIFIED on the host (`AccountSessionTest`: rotation, single-flight refresh, reuse ends the session, 401 → one refresh → one retry, clearing; `AccountGlueTest`: sealed file, key loss → signed out, over `FakeAndroidKeyStore`). The phone's Keystore and StrongBox: not run | `AC/AccountSession.kt`, `AC/SessionStore.kt`, `AD/AccountStorage.kt`, `AD/AccountGraph.kt` |
+| G28 | Installation id (random UUID v4) | The server binds the app session to it; refresh needs the same id | `UUID.randomUUID()` at first sign-in | `no_backup/account/installation-id`, plain text (not a secret) | n/a | Login and refresh bodies to the account server | Until uninstall or clear data (sign-out keeps it); a reinstall makes a new one | Excluded | App uid; the account server | Implicit with sign-in | Uninstall / clear data | Low: never logged. Lets the server link this install's sign-ins over time (by design); never derived from hardware, SIM or pairing | IMPLEMENTED; AUTOMATED_TEST_VERIFIED on the host (`EndpointAndStorageTest`, `AccountGlueTest`) | `AC/SessionStore.kt` (`FileInstallationId`) |
+| G29 | What the account server learns from the app | Server operation, sessions list, consent records (ADR-0012) | Each request | Server side (WS-ADMIN, ADR-0012); nothing extra on the phone | Server operator | The IP address and time of each request; `User-Agent: SimCompanion-Gateway/<versionName> (Android)` (no phone model or OS build); the email, installation id, UI language (`fa`/`en`) and accepted Terms/Privacy versions; the server lists each session with its user agent and times. Not sent: SMS, calls, call log, contacts, numbers, SIM data, device ids, pairing keys or fingerprint, link data, `device_pairs` | Server retention per ADR-0012 | n/a | Account server operator and admins (ADR-0012 roles) | Sign-up consent versions | Account deletion (grace period) and session revocation, per ADR-0012 | n/a | IMPLEMENTED (client side); the server side belongs to WS-ADMIN; not run against a real server | `AC/UrlConnectionTransport.kt` (headers), `AC/AccountApi.kt` (bodies) |
+| G30 | Development server setting (debug builds only) | Point the account client at a local or test server | Typed on the account screen's Development server page; off by default; changeable only while signed out | `shared_prefs/account_development.xml` (address and switch) | n/a | None itself; decides where G26–G28 go: HTTPS anywhere, or HTTP only to 127.0.0.1, localhost or 10.0.2.2 (network security config) | Until changed, uninstall or clear data | Excluded (data extraction rules) | App uid | The person at the phone; not a launch extra (MainActivity is exported) | Switch off; uninstall | Low: the banner shows it is in use; never logged | IMPLEMENTED; AUTOMATED_TEST_VERIFIED on the host (`AccountGlueTest`, `EndpointAndStorageTest`) | `AD/AccountGraph.kt` (`DevServerSetting`), `AA/src/developmentDebug/res/xml/network_security_config.xml` |
 
 **Gateway storage inventory.**
 - **Files:**
@@ -86,6 +101,9 @@ The rows refer to them by number.
   - `no_backup/telephony/fingerprint.key` (G10, unwrapped)
 - **Prefs:** `shared_prefs/commands.xml` (G5) and `shared_prefs/telephony.xml` (G8, plus G16 if it is ever written).
 - **Elsewhere:** no databases, no cache files, no external storage. One Keystore alias (G2).
+- **Account sign-in, development debug builds only (ADR-0013 branch):** `no_backup/account/session-v1.bin` (G27,
+  sealed by a second Keystore alias, `sc_account_wrap_v1`), `no_backup/account/installation-id` (G28) and
+  `shared_prefs/account_development.xml` (G30).
 - **What is sealed:** only G1 is sealed by the Keystore. Everything else relies on the app uid and file-based
   encryption. On debuggable builds `adb run-as` can read every unsealed file (#113 K1 shows DEBUGGABLE).
 - **Uninstall / clear data** removes everything. **In-app Unpair removes only the peer key from G1** (RG3, RG4). Since ca2859a Unpair also removes G5 and moves the G8 cursor (RG3, RG18), and since 4d8adbf so does a gateway start with no paired companion (REPAIR_REQUIRED included); the journal (G10), its fingerprint key and the gateway's key pair stay.
@@ -461,6 +479,18 @@ RC1–RC16, tooling RT1–RT8. "Suggested" is a proposal, not implemented.
   the confirmation code, RG9) or of DialerActivity (a typed number) can stay in Recents (platform behaviour, not
   checked on a device). This is the gateway counterpart of RC6.
   - Code: `GW/ui/PairingCard.kt` (FLAG_SECURE), `AA/src/main/AndroidManifest.xml`, `GW/telephony/ui/DialerActivity.kt`.
+- **RG20 — The account client is the gateway's first IP egress (ADR-0013 branch, development debug builds).**
+  - `INTERNET` is granted to the whole app process, not to the `:account` module: any code in a development debug
+    build could open a socket at run time. The isolation is a build-time property (`:account` is the only module
+    allowed to reference network APIs; `scripts/check-network-isolation.sh` N1–N3 on the dex, with a reviewed
+    allowlist of third-party classes), plus the absence of `INTERNET` in every other build (N4).
+  - A refresh whose answer is lost (the request reached the server, the reply did not) leaves the phone with a
+    rotated-away token; the next refresh is a replay and the server revokes the session (sign in again). Contract
+    gap reported to WS-ADMIN (`docs/workstreams/WS-ACCOUNT.md`).
+  - No certificate pinning (the domain can change, D24); system CAs only, user CAs not trusted.
+  - The refresh key has no unlocked-device requirement (like RG16; ADR-0013 open item 3).
+  - Code: `AA/src/developmentDebug/AndroidManifest.xml`, `AC/UrlConnectionTransport.kt`, `AC/AccountSession.kt`,
+    `AD/AccountStorage.kt`, `scripts/check-network-isolation.sh`.
 - **Minor.**
   - The trust file is renamed without fsync, so a crash can lose the record (REPAIR_REQUIRED). This is an
     availability problem, not a privacy one (`GW/pairing/KeystoreStorage.kt`, `FileBlobStore`).

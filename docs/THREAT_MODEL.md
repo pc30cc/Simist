@@ -7,6 +7,8 @@ record-protection controls depend on ADR-0005 (PROPOSED).
 Communication content (SMS bodies, numbers, call metadata, call audio), pairing keys and
 peer identities, command intents (send SMS, place/answer/end call), entitlement tokens
 (Phase F), diagnostics bundles.
+Since ADR-0013 (PROPOSED, branch `claude/android-signin`, development debug builds only): the customer account's
+email, password and tokens on the gateway (PRIVACY_DATA_MAP G26–G30).
 
 ## Trust boundaries
 ```
@@ -21,6 +23,9 @@ peer identities, command intents (send SMS, place/answer/end call), entitlement 
 - TB3 OS APIs: Android telephony/SMS permissions are powerful; least privilege.
 - TB4 local storage/backups on both phones.
 - TB5 build/supply chain (Gradle, SwiftPM, Rust crates later).
+- TB6 gateway ↔ customer account server over the internet (ADR-0013, development debug builds only): the network
+  path (Wi-Fi, carrier, captive portals) is hostile; the server is trusted for account data only and must never
+  receive communication content, pairing material or device identifiers.
 
 ## Threats → controls → tests
 | # | Threat | Control (planned/implemented) | Test | State |
@@ -38,6 +43,7 @@ peer identities, command intents (send SMS, place/answer/end call), entitlement 
 | T11 | Purchase-token replay / account takeover / admin compromise | Server verification, strong admin auth | QA-022..026 | Phase F (forbidden now) |
 | T12 | Debug-lab privilege route (if ever authorized) | Isolated test flavor, never in store builds, documented attack surface | QA-030 | not started; needs D04 |
 | T13 | Another app on the gateway phone forges a system broadcast or launch (fake missed call; debug launch extras) | Exported components need a system-held permission of their sender: SMS_RECEIVED `BROADCAST_SMS`, InCallService `BIND_INCALL_SERVICE`, screening `BIND_SCREENING_SERVICE`, missed calls `MODIFY_PHONE_STATE` (Telecom runs as the system uid). The launcher activity's `sc_*` extras (link test, pairing window, unpair, fixture keys) act only in debug builds (`BuildConfig.DEBUG`, `LINK_TEST_ENABLED`); in a debug build any app on the gateway phone can send them, so debug builds are for development phones only | `TelephonyManifestTest` (Robolectric, merged manifest) | receivers AUTOMATED_TEST_VERIFIED (host); **open:** a test that a release build ignores every `sc_*` extra, and removing the extras from release builds entirely before any store build |
+| T14 | Account sign-in in the gateway (ADR-0013, TB6): a network attacker reads or changes the traffic (HTTP downgrade, a captive portal, a redirect to another host); a stolen or copied refresh token is reused; guessing passwords; another app on the phone redirects the client to its own server; the new `INTERNET` permission becomes a way out for SMS, call, contact or pairing data | HTTPS only: network security config with cleartext off and system CAs only in every build (debug adds cleartext for 127.0.0.1, localhost and 10.0.2.2 only); no redirects followed, JSON answers required, 256 KiB cap, bounded timeouts and at most 3 attempts. Refresh token sealed under its own non-exportable Keystore key in `no_backup/`, bound by the server to a random installation id and rotated at every refresh, a replay revokes the session (server, ADR-0012); access token in memory only. Server lockout and rate limits (ADR-0012), with `Retry-After` honoured. The development server is set only on the non-exported account screen, while signed out, never by a launch extra. `INTERNET` and the client exist only in development debug builds; only the pure-JVM `:account` module (no Android, telephony, SMS, contacts, link or pairing code in reach) may reference network APIs, checked on the dex (`scripts/check-network-isolation.sh` N1–N5) | `:account:test` (fake HTTP server on 127.0.0.1: TransportAndRetryTest, AccountSessionTest, LogPrivacyTest, …), `AccountGlueTest` (Robolectric), `scripts/check-network-isolation.sh` on the built APK and `--self-test`, mutation entries NA1–NA12, NI1–NI3, NG1–NG4 | IMPLEMENTED; AUTOMATED_TEST_VERIFIED (host only). Not run: a phone, a real server, real TLS. **Open:** certificate pinning (domain not final, D24), a grace for a lost refresh answer (contract gap), the unlocked-device requirement on the refresh key, the release decision (no store build has `INTERNET`) |
 
 ## Out of scope / not promised
 Compromised, rooted or jailbroken devices; an attacker with the unlocked phone and the user's
