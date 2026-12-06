@@ -21,6 +21,11 @@
 // - A ringing call keeps its CallKit UUID through a short reconnect (`ringReconnectGraceMs`), so one call leaves one
 //   Recents entry; every other CallKit call ends when the session is lost (failed).
 // - CallKit's Hold and keypad follow the gateway's `supported_actions`; actions become commands only when offered.
+// - NF-1 (SC1-F7, docs/product/NATIVE-FEEL.md): a report CallKit refuses falls back, for that call, to the incoming
+//   notice of the switch-off path (not for the person's own block list); `missingVoIPBackgroundMode` makes CallKit
+//   unavailable for this app (switch 1 shows "Not available"; no `voip` mode is ever added). A tap on the app's call
+//   screen goes through CallKit while CallKit holds the call; if CallKit refuses that transaction the command goes to
+//   the gateway directly, exactly once per tap.
 // Design origin: Tether 1.3.3's CallController (MIT, d1f97d3 = 2tell-old b5998b5), adapted (not code). Not taken from
 // Tether: mirroring, its automatic re-send of an unconfirmed end, multi-client "move here", end tones, ringback.
 
@@ -55,6 +60,30 @@ public struct CallKitPolicy: Equatable, Sendable {
 
     /// A call dialled in the app goes through CallKit (CXStartCallAction) only with switch 1 and a media route.
     public var dialsThroughCallKit: Bool { systemCallScreen && mediaRoute }
+}
+
+/// Why CallKit refused to report an incoming call (the App maps the `NSError`; NF-1).
+public enum CallKitRefusal: String, Equatable, Sendable {
+    /// The person blocked the number on this iPhone (`filteredByBlockList`): nothing rings.
+    case blockList = "block_list"
+    /// The person's Focus (`filteredByDoNotDisturb`): the notice, which Focus treats like any notification.
+    case doNotDisturb = "do_not_disturb"
+    /// `CXError.Code.missingVoIPBackgroundMode`: CallKit is not available to this app (no `voip` mode, ADR-0010).
+    case missingVoIPBackgroundMode = "missing_voip_background_mode"
+    /// Anything else (not entitled, an unknown error…).
+    case other
+
+    /// The call rings as the incoming notice instead.
+    public var notifies: Bool { self != .blockList }
+}
+
+/// Where a tap on the app's own call screen goes (NF-1).
+public enum ScreenActionRoute: Equatable, Sendable {
+    /// Through CallKit, which holds the call: its action comes back through `userAction`. If CallKit refuses the
+    /// transaction, `screenActionRefused` gives the call to send the command to directly.
+    case callKit(UUID)
+    /// Straight to the gateway (`CallKitPlanner.directRequest`).
+    case direct
 }
 
 /// What CallKit may offer for a call: `CXCallUpdate.supportsHolding` / `supportsDTMF`.
@@ -211,6 +240,11 @@ public struct CallKitPlanner {
     private var snapshotDueUntilMs: UInt64?
     /// The call's audio runs on the iPhone (Amendment 1; `mediaChanged`).
     private var mediaRunning = false
+    /// Taps on the app's call screen sent through CallKit whose action CallKit has not performed yet (NF-1).
+    private var screenTaps: [(uuid: UUID, action: CallUserAction, ref: Data)] = []
+    /// CallKit refused this app for good (`missingVoIPBackgroundMode`, NF-1): calls ring as notices whatever switch 1
+    /// says, and switch 1 shows "Not available". Memory only: learnt again after a relaunch.
+    public private(set) var callKitUnavailable = false
 
     public init(policy: CallKitPolicy = .off, newUUID: @escaping () -> UUID = UUID.init) {
         self.policy = policy
@@ -236,6 +270,10 @@ public struct CallKitPlanner {
     public func isCallKit(_ uuid: UUID) -> Bool { entries[uuid]?.callKit == true }
     /// The notices currently posted for [ref].
     public func notices(for ref: Data) -> Set<CallNoticeKind> { notices[ref] ?? [] }
+    /// Incoming calls ring on the system call screen: switch 1, unless CallKit refused this app for good.
+    public var ringsInCallKit: Bool { policy.systemCallScreen && !callKitUnavailable }
+    /// A call dialled in the app goes through CallKit's start action (switch 1 and a media route, CallKit available).
+    public var dialsThroughCallKit: Bool { policy.dialsThroughCallKit && !callKitUnavailable }
 
     // MARK: Calls dialled here
 
@@ -317,7 +355,7 @@ public struct CallKitPlanner {
             guard !c.emergency, c.status == .ringingIn, c.direction == .incoming,
                   !released.contains(ref), notices[ref] == nil else { continue }
             let handle = c.presentation == .allowed ? c.number : ""
-            if policy.systemCallScreen {
+            if ringsInCallKit {
                 let uuid = newUUID()
                 let caps = CallKitCapabilities(c.supportedActions)
                 byRef[ref] = uuid
@@ -434,15 +472,19 @@ public struct CallKitPlanner {
                 post(e.started ? .connectedOnAndroid : .answeredOnAndroid, ref, handle: "")]
     }
 
-    /// CallKit refused to report [uuid] (Focus, the block list, a missing entitlement or mode…). It is never reported
-    /// again; with [notify] (not a refusal by the person's own Focus or block list) a call still ringing becomes the
-    /// incoming notice instead, so it is not silently lost.
-    public mutating func reportRefused(_ uuid: UUID, notify: Bool) -> [CallKitStep] {
+    /// CallKit refused to report [uuid] (NF-1). It is never reported again; unless the person's own block list refused
+    /// it, a call still ringing becomes the incoming notice of the switch-off path, removed when it stops ringing.
+    /// `missingVoIPBackgroundMode` also makes CallKit unavailable for the calls that follow.
+    public mutating func reportRefused(_ uuid: UUID, _ refusal: CallKitRefusal) -> [CallKitStep] {
+        if refusal == .missingVoIPBackgroundMode { callKitUnavailable = true }
         guard let e = entries[uuid], e.callKit, !e.started, let ref = e.ref else { return [] }
         release(uuid)
-        guard notify, let c = calls[ref], c.status == .ringingIn else { return [] }
+        guard refusal.notifies, let c = calls[ref], c.status == .ringingIn else { return [] }
         return [post(.incoming, ref, handle: c.presentation == .allowed ? c.number : "")]
     }
+
+    /// CallKit refused a transaction with `missingVoIPBackgroundMode` (NF-1): no CallKit for the calls that follow.
+    public mutating func markCallKitUnavailable() { callKitUnavailable = true }
 
     private mutating func post(_ kind: CallNoticeKind, _ ref: Data, handle: String) -> CallKitStep {
         notices[ref, default: []].insert(kind)
@@ -531,9 +573,47 @@ public struct CallKitPlanner {
         }
     }
 
+    // MARK: Taps on the app's call screen (NF-1)
+
+    /// A tap on the app's own call screen for [callRef]: through CallKit while CallKit holds the call (both stay in
+    /// step), else straight to the gateway.
+    public mutating func screenAction(_ action: CallUserAction, callRef: Data) -> ScreenActionRoute {
+        guard let uuid = byRef[callRef], entries[uuid]?.callKit == true else { return .direct }
+        screenTaps.append((uuid, action, callRef))
+        if screenTaps.count > 16 { screenTaps.removeFirst(screenTaps.count - 16) }
+        return .callKit(uuid)
+    }
+
+    /// CallKit refused the transaction of a tap: the call to send its command to directly, once. Nil when CallKit
+    /// performed the action already (its command went through `userAction`) or the tap is unknown.
+    public mutating func screenActionRefused(_ action: CallUserAction, uuid: UUID) -> Data? {
+        guard let i = screenTaps.firstIndex(where: { $0.uuid == uuid && $0.action == action }) else { return nil }
+        return screenTaps.remove(at: i).ref
+    }
+
+    /// CallKit's action [action] for [uuid] comes from a tap on the app's call screen (a failure is shown there).
+    public func isScreenTap(_ action: CallUserAction, uuid: UUID) -> Bool {
+        screenTaps.contains { $0.uuid == uuid && $0.action == action }
+    }
+
+    /// The gateway command of a tap sent directly: a decline of a call ringing in rejects it; DTMF one key per tap.
+    public static func directRequest(_ action: CallUserAction, callRef: Data,
+                                     status: SCv1_CallStatus?) -> CallCommandRequest? {
+        switch action {
+        case .answer: return .answer(callRef)
+        case .end: return status == .ringingIn ? .reject(callRef) : .end(callRef)
+        case .setHeld(let held): return held ? .hold(callRef) : .unhold(callRef)
+        case .dtmf(let digits):
+            guard digits.count == 1, let d = digits.first, "0123456789*#".contains(d) else { return nil }
+            return .dtmf(callRef, d)
+        }
+    }
+
     // MARK: CallKit actions
 
     public mutating func userAction(_ action: CallUserAction, uuid: UUID) -> CallActionDecision {
+        // CallKit performs it: a tap behind it is no longer owed a direct command (one command per tap).
+        if let i = screenTaps.firstIndex(where: { $0.uuid == uuid && $0.action == action }) { screenTaps.remove(at: i) }
         guard var e = entries[uuid] else { return .fail }
         // The echo of a mirrored hold sends nothing.
         if case .setHeld(let h) = action, e.pendingHeld.remove(h) != nil {

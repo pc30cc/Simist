@@ -536,17 +536,176 @@ private func sendsNoEnd(_ steps: [CallKitStep]) -> Bool {
 
     // MARK: CallKit refusals and resets
 
-    @Test func aRefusedReportBecomesTheIncomingNoticeUnlessThePersonsFocusRefusedIt() {
-        guard case (var p, let u)? = ringingInCallKit() else { Issue.record("no report"); return }
-        #expect(p.reportRefused(u, notify: true) == [.postNotice(.incoming, callRef: refA, handle: numberA)])
-        #expect(!p.hasCalls)
-        #expect(p.update(calls: [refA: ringing], dialPhase: noDial).isEmpty, "never reported again")
-        #expect(p.update(calls: [:], dialPhase: noDial) == [.removeNotice(.incoming, callRef: refA)])
-
+    // NF-1 (c): a refused report falls back, for that call, to the switch-off path's notice, removed when the call ends.
+    @Test func aRefusedReportBecomesTheIncomingNoticeForThatCall() {
+        for refusal in [CallKitRefusal.other, .doNotDisturb, .missingVoIPBackgroundMode] {
+            guard case (var p, let u)? = ringingInCallKit() else { Issue.record("no report"); return }
+            #expect(p.reportRefused(u, refusal) == [.postNotice(.incoming, callRef: refA, handle: numberA)], "\(refusal)")
+            #expect(!p.hasCalls)
+            #expect(p.notices(for: refA) == [.incoming])
+            #expect(p.update(calls: [refA: ringing], dialPhase: noDial).isEmpty, "never reported again")
+            p.noteEnded(refA, cause: .missed)
+            #expect(p.update(calls: [:], dialPhase: noDial) == [.removeNotice(.incoming, callRef: refA)])
+            #expect(p.notices(for: refA).isEmpty)
+        }
+        // Answered on the Android phone after the fallback: the notice goes at once.
         guard case (var q, let v)? = ringingInCallKit() else { Issue.record("no report"); return }
-        #expect(q.reportRefused(v, notify: false).isEmpty, "Do Not Disturb or the block list: nothing rings")
-        #expect(q.update(calls: [refA: ringing], dialPhase: noDial).isEmpty)
-        #expect(q.update(calls: [:], dialPhase: noDial).isEmpty)
+        _ = q.reportRefused(v, .other)
+        #expect(q.update(calls: [refA: call(refA, .active, rev: 2, actions: [.end])], dialPhase: noDial)
+                == [.removeNotice(.incoming, callRef: refA)])
+    }
+
+    @Test func aReportRefusedByThePersonsBlockListRingsNowhere() {
+        guard case (var p, let u)? = ringingInCallKit() else { Issue.record("no report"); return }
+        #expect(!CallKitRefusal.blockList.notifies)
+        #expect(p.reportRefused(u, .blockList).isEmpty)
+        #expect(!p.hasCalls)
+        #expect(p.update(calls: [refA: ringing], dialPhase: noDial).isEmpty)
+        #expect(p.update(calls: [:], dialPhase: noDial).isEmpty)
+    }
+
+    @Test func aRefusedReportOfACallThatStoppedRingingPostsNothing() {
+        guard case (var p, let u)? = ringingInCallKit() else { Issue.record("no report"); return }
+        #expect(p.update(calls: [refA: call(refA, .active, rev: 2)], dialPhase: noDial) == [.reportEnded(u, .answeredElsewhere)])
+        #expect(p.reportRefused(u, .other).isEmpty)
+        let other = UUID()
+        #expect(p.reportRefused(other, .other).isEmpty, "an unknown UUID")
+    }
+
+    // NF-1 (e): `missingVoIPBackgroundMode` makes CallKit unavailable: later calls ring as notices, nothing dials through it.
+    @Test func aMissingVoIPModeMakesCallKitUnavailableForTheCallsThatFollow() {
+        guard case (var p, let u)? = ringingInCallKit(withMedia) else { Issue.record("no report"); return }
+        #expect(p.ringsInCallKit)
+        #expect(p.dialsThroughCallKit)
+        _ = p.reportRefused(u, .missingVoIPBackgroundMode)
+        #expect(p.callKitUnavailable)
+        #expect(!p.ringsInCallKit)
+        #expect(!p.dialsThroughCallKit)
+        #expect(p.policy == withMedia, "the person's switch is not changed")
+        let second = call(refB, .ringingIn, rev: 1, actions: [.answer, .reject])
+        #expect(p.update(calls: [refA: ringing, refB: second], dialPhase: noDial)
+                == [.postNotice(.incoming, callRef: refB, handle: numberA)])
+        // Other refusals leave CallKit available.
+        for refusal in [CallKitRefusal.other, .doNotDisturb, .blockList] {
+            guard case (var q, let v)? = ringingInCallKit() else { Issue.record("no report"); return }
+            _ = q.reportRefused(v, refusal)
+            #expect(!q.callKitUnavailable, "\(refusal)")
+            #expect(q.ringsInCallKit)
+        }
+        var r = CallKitPlanner(policy: withMedia)
+        r.markCallKitUnavailable() // a transaction refused with the same code
+        #expect(!r.dialsThroughCallKit)
+        #expect(r.update(calls: [refA: ringing], dialPhase: noDial) == [.postNotice(.incoming, callRef: refA, handle: numberA)])
+    }
+
+    // NF-1 (b): a tap on the app's call screen.
+
+    @Test func aTapGoesThroughCallKitOnlyWhileCallKitHoldsTheCall() {
+        var off = CallKitPlanner()
+        _ = off.update(calls: [refA: ringing], dialPhase: noDial)
+        #expect(off.screenAction(.answer, callRef: refA) == .direct, "switch 1 off")
+        guard case (var p, let u)? = ringingInCallKit() else { Issue.record("no report"); return }
+        #expect(p.screenAction(.end, callRef: refB) == .direct, "a call CallKit does not hold")
+        #expect(p.screenAction(.answer, callRef: refA) == .callKit(u))
+        #expect(p.isScreenTap(.answer, uuid: u))
+        #expect(!p.isScreenTap(.end, uuid: u))
+        #expect(p.userAction(.answer, uuid: u) == .send([.answer(refA)]))
+        #expect(!p.isScreenTap(.answer, uuid: u), "performed")
+        _ = p.answerPerformed(u, nowMs: 1_000) // ring only: CallKit lets the call go
+        #expect(p.screenAction(.setHeld(true), callRef: refA) == .direct, "after the answer the app acts directly")
+        #expect(p.screenAction(.dtmf("5"), callRef: refA) == .direct)
+    }
+
+    @Test func aTapCallKitRefusedIsSentDirectlyOnce() {
+        guard case (var p, let u)? = ringingInCallKit() else { Issue.record("no report"); return }
+        #expect(p.screenAction(.end, callRef: refA) == .callKit(u))
+        #expect(p.screenActionRefused(.end, uuid: u) == refA)
+        #expect(p.screenActionRefused(.end, uuid: u) == nil, "once")
+        #expect(CallKitPlanner.directRequest(.end, callRef: refA, status: .ringingIn) == .reject(refA))
+        // A tap CallKit performed is never also sent directly.
+        #expect(p.screenAction(.answer, callRef: refA) == .callKit(u))
+        #expect(p.userAction(.answer, uuid: u) == .send([.answer(refA)]))
+        #expect(p.screenActionRefused(.answer, uuid: u) == nil)
+        #expect(p.screenActionRefused(.setHeld(true), uuid: UUID()) == nil, "unknown tap")
+    }
+
+    @Test func aRefusedTapIsStillSentWhenCallKitLetTheCallGoMeanwhile() {
+        guard case (var p, let u)? = ringingInCallKit() else { Issue.record("no report"); return }
+        #expect(p.screenAction(.end, callRef: refA) == .callKit(u))
+        _ = p.reportRefused(u, .other) // CallKit never had it: the transaction fails with an unknown UUID
+        #expect(p.screenActionRefused(.end, uuid: u) == refA)
+    }
+
+    @Test func directRequestsAreOneCommandPerTap() {
+        #expect(CallKitPlanner.directRequest(.answer, callRef: refA, status: .ringingIn) == .answer(refA))
+        #expect(CallKitPlanner.directRequest(.end, callRef: refA, status: .ringingIn) == .reject(refA))
+        for status: SCv1_CallStatus? in [.active, .held, .dialing, .ringingOut, .connecting, nil] {
+            #expect(CallKitPlanner.directRequest(.end, callRef: refA, status: status) == .end(refA))
+        }
+        #expect(CallKitPlanner.directRequest(.setHeld(true), callRef: refA, status: .active) == .hold(refA))
+        #expect(CallKitPlanner.directRequest(.setHeld(false), callRef: refA, status: .held) == .unhold(refA))
+        #expect(CallKitPlanner.directRequest(.dtmf("#"), callRef: refA, status: .active) == .dtmf(refA, "#"))
+        #expect(CallKitPlanner.directRequest(.dtmf("12"), callRef: refA, status: .active) == nil)
+        #expect(CallKitPlanner.directRequest(.dtmf(""), callRef: refA, status: .active) == nil)
+        #expect(CallKitPlanner.directRequest(.dtmf("A"), callRef: refA, status: .active) == nil)
+    }
+
+    @Test func withTheRealClientEachTapSendsExactlyOneCommand() throws {
+        var sent: [SCv1_Envelope] = []
+        let client = CommandClient(nowMs: { 1_000 }, random: { n in Data((0..<n).map { _ in UInt8.random(in: 0...255) }) })
+        client.sessionReady(minor: 1, authenticated: true) { fill in
+            var e = SCv1_Envelope()
+            fill(&e)
+            sent.append(e)
+            return true
+        }
+        var s = SCv1_DeviceStatus()
+        s.features = [.callControl, .callEvents, .callDial]
+        s.revision = 1
+        var status = SCv1_Envelope()
+        status.deviceStatus = s
+        client.receive(status)
+        var snapshot = SCv1_Envelope()
+        snapshot.callSnapshot = SCv1_CallSnapshot()
+        client.receive(snapshot)
+        var ring = SCv1_Envelope()
+        ring.callState = call(refA, .ringingIn, rev: 1, actions: [.answer, .reject])
+        client.receive(ring)
+        let phase: (Data) -> OperationPhase? = { client.operations[$0]?.phase }
+        var p = CallKitPlanner(policy: ringOnly)
+        guard case .reportIncoming(let u, _, _)? = p.update(calls: client.calls, dialPhase: phase).first else {
+            Issue.record("no report"); return
+        }
+        func send(_ r: CallCommandRequest) {
+            switch r {
+            case .answer(let ref): _ = client.answer(callRef: ref)
+            case .reject(let ref): _ = client.reject(callRef: ref)
+            case .end(let ref): _ = client.end(callRef: ref)
+            case .hold(let ref): _ = client.hold(callRef: ref)
+            case .unhold(let ref): _ = client.unhold(callRef: ref)
+            case .dtmf(let ref, let d): _ = client.dtmf(callRef: ref, digit: d)
+            }
+        }
+        // Tap "Answer": CallKit refuses the transaction, the answer goes directly, once.
+        #expect(p.screenAction(.answer, callRef: refA) == .callKit(u))
+        let refused = p.screenActionRefused(.answer, uuid: u)
+        let ref = try #require(refused)
+        send(try #require(CallKitPlanner.directRequest(.answer, callRef: ref, status: client.calls[ref]?.status)))
+        #expect(p.screenActionRefused(.answer, uuid: u) == nil)
+        #expect(sent.count == 1)
+        #expect(sent.last?.callCommand.action == .answer)
+        // The gateway answered: the CallKit call ends by a report, nothing more is sent.
+        var active = SCv1_Envelope()
+        active.callState = call(refA, .active, rev: 2, actions: [.end, .hold, .dtmf])
+        client.receive(active)
+        #expect(p.update(calls: client.calls, dialPhase: phase) == [.reportEnded(u, .answeredElsewhere)])
+        // Taps on the app's screen now go directly, one command each.
+        for tap in [CallUserAction.setHeld(true), .dtmf("7"), .end] {
+            #expect(p.screenAction(tap, callRef: refA) == .direct)
+            send(try #require(CallKitPlanner.directRequest(tap, callRef: refA, status: client.calls[refA]?.status)))
+        }
+        #expect(sent.count == 4)
+        #expect(sent.map(\.callCommand.action) == [.answer, .hold, .dtmf, .end])
     }
 
     @Test func aCallKitResetRingsARingingCallAgainAndKeepsDialsWithoutCallKit() {
