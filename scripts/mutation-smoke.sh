@@ -938,6 +938,9 @@ MUTATIONS=(
   "KB28|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|stopDrain() // the link is gone with the adapter|// the link is gone with the adapter|link_suite"
   # ... or a drop asked at a notification failure waits, although the units left can no longer arrive in order.
   "KB29|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unitLostOnLink = true // a notification failed or was refused||link_suite"
+  # ... or a unit the transport could not queue (queue full, unit too large) is not marked, so the drop that
+  # GatewayLinkSession then asks for, with the connection still attached, waits while later units follow the gap.
+  "KB30|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unitLostOnLink = true // a unit not queued||link_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
