@@ -477,6 +477,131 @@ MUTATIONS=(
   "KS19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|atMostId = upToId)|atMostId = null)|reader_suite"
   "KS20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.callLog.since(0, limit, minDateMs, upToId = maxId)|g.callLog.since(0, limit, minDateMs)|reader_suite"
   "KS21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|\${CallLog.Calls._ID} DESC\")|\${CallLog.Calls._ID} ASC\")|reader_suite"
+  # KP/SP: the central's pending work in the link drivers (ws-g/ios-connect-pending; named KB8-KB20 / SB8-SB26 on that
+  # branch before its merge with main, whose KB8-KB20 above are the gateway's GATT transport).
+  # Pending work of the central (LINK.md 5.1 "Pending work"; EV-B04-BG-1 B9): a deadline before link up; no GATT setup
+  # limit after link up (CONNECTING, then in an attempt); the back-off with nothing pending; a discovery during the
+  # back-off ignored; a stop that leaves the pending connect; a restored pending connect dropped; a pending connect
+  # that a newer advertisement of another peripheral does not replace.
+  "KP1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()|LinkPolicy.CONNECT_TIMEOUT_MS else LinkPolicy.CONNECT_TIMEOUT_MS|kotlin_suite"
+  "SP1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral && !linkIsUp { return armRefresh() }||swift_suite"
+  "KP2|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|kotlin_suite"
+  "SP2|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|swift_suite"
+  "KP3|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|endAttempt(\"service discovery and subscribing timed out\")|Unit|kotlin_suite"
+  "SP3|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.endAttempt(\"service discovery and subscribing timed out\")||swift_suite"
+  "KP4|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (isCentral) lookAgain()|Unit|kotlin_suite"
+  "SP4|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral { lookAgain() }||swift_suite"
+  "KP5|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning -> peerFoundInBackoff()|machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning && false -> peerFoundInBackoff()|kotlin_suite"
+  "SP5|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|} else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning {|} else if self.machine.state == .reconnecting && self.isCentral && !self.attemptRunning && false {|swift_suite"
+  "KP6|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|// Nothing is left pending once the link stops: a pending connect (also one with a start delay) is cancelled|connectOpen = false|kotlin_suite"
+  "SP6|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|// Nothing is left pending once the link stops: a pending connect (also one with a start delay) is cancelled|connectOpen = false|swift_suite"
+  "SP7|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connecting: return sessionWillRun ? .keepPendingConnect : .cancelPendingConnect|case .connecting: return .dropConnection|swift_suite"
+  "SP8|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connectPending: return samePeripheral ? .keep : .replacePendingConnect|case .connectPending: return .keep|swift_suite"
+  # Review of ws-g/ios-connect-pending: connects to a peer that keeps failing them are not paced (after a failed
+  # connection, then after a failed attempt); an attempt's scan window ends a pending connect; a pending connect that
+  # stays pending is never re-issued (by its timer, or when the app comes to the front); the peripheral takes the
+  # central's link-up path; a Bluetooth reset leaves a held gateway or pending connect; the session's transport
+  # connects without the driver's ask, or never to the gateway it holds; a restored pending connect is kept with no
+  # session (SP23, added in round 2); a restored scan is stopped while a transport scans.
+  "KP7|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (failedAfterFound == 0) {|if (true) {|kotlin_suite"
+  "SP9|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if failedAfterFound == 0 {|if true {|swift_suite"
+  "KP8|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|failedAfterFound++ // CONNECTING and later|Unit // CONNECTING and later|kotlin_suite"
+  "SP10|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|failedAfterFound += 1 // CONNECTING and later|_ = from // CONNECTING and later|swift_suite"
+  "KP9|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (isCentral && peerWasFound) failedAfterFound++|Unit|kotlin_suite"
+  "SP11|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral && peerWasFound { failedAfterFound += 1 }|_ = peerWasFound|swift_suite"
+  "KP10|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|attemptStage != AttemptStage.LOOKING) return@post|!attemptRunning) return@post|kotlin_suite"
+  "SP12|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard let self, self.machine.state == .reconnecting, self.attemptStage == .looking else { return }|guard let self, self.machine.state == .reconnecting, self.attemptRunning else { return }|swift_suite"
+  "KP11|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!connectIsPending) return@post|if (true) return@post|kotlin_suite"
+  "SP13|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard let self, self.connectIsPending else { return }|guard let self, self.connectIsPending, false else { return }|swift_suite"
+  "KP12|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|fun refreshPendingConnect() = post { if (connectIsPending) refresh(\"asked by the app\") }|fun refreshPendingConnect() = post { }|kotlin_suite"
+  "SP14|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|post { if self.connectIsPending { self.refresh(\"asked by the app\") } }|post { }|swift_suite"
+  "KP13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!isCentral) { // the peripheral: as before, without the central's pending work|if (false) {|kotlin_suite"
+  "SP15|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard self.isCentral else { // the peripheral: as before, without the central's pending work|guard true else {|swift_suite"
+  "SP16|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .found, .connectPending, .linkUp: return .endPendingWork|case .found, .connectPending, .linkUp: return .waitForBluetooth|swift_suite"
+  "SP17|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .looking: return connectAsked ? .connect : .holdForConnect|case .looking: return .connect|swift_suite"
+  "SP18|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public static func connectsOnOpen(at stage: Stage?) -> Bool { stage == .found }|public static func connectsOnOpen(at stage: Stage?) -> Bool { false }|swift_suite"
+  "SP19|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|return transportScanning|return false|swift_suite"
+  # Review round 2: a discovery during a paced back-off connects without its start delay (no pacing), or is held with
+  # no connect (nothing left that can wake a suspended app, the B9 symptom again), or the back-off's end is not
+  # recorded (start delay 0); the no-session case of a restored pending connect (its own entry, finding 8).
+  "KP14|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|attemptFoundPeer(rest)|attemptFoundPeer()|kotlin_suite"
+  "SP20|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|attemptFoundPeer(startDelayMs: rest)|attemptFoundPeer()|swift_suite"
+  "KP15|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        attemptFoundPeer(rest)|        Unit|kotlin_suite"
+  "SP21|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        attemptFoundPeer(startDelayMs: rest)||swift_suite"
+  "KP16|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|backoffEndsMs = clock.nowMs() + delay|backoffEndsMs = clock.nowMs()|kotlin_suite"
+  "SP22|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|backoffEndsMs = clock.nowMs() + delay|backoffEndsMs = clock.nowMs()|swift_suite"
+  "SP23|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .connecting: return sessionWillRun ? .keepPendingConnect : .cancelPendingConnect|case .connecting: return .keepPendingConnect|swift_suite"
+  # Review round 3, retargeted in round 4: a refresh timer refreshes at once, ahead of a link up queued behind it (a
+  # completed connection cancelled; round 4: also when the timer ran on time or at most check_interval_ms late), or its
+  # grace is a new full window instead of one turn (no refresh in the wake that ran it).
+  "KP17|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|refreshAfterATurn(late = clock.nowMs() - dueMs)|refresh(\"no link up\")|kotlin_suite"
+  "SP24|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.refreshAfterATurn(late: self.clock.nowMs() - dueMs)|self.refresh(\"no link up\")|swift_suite"
+  "KP18|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|refreshTimer = clock.schedule(0L) {|refreshTimer = clock.schedule(LinkPolicy.DISCOVERY_TIMEOUT_MS.toLong()) {|kotlin_suite"
+  "SP25|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|refreshTimer = clock.schedule(afterMs: 0) { [weak self] in|refreshTimer = clock.schedule(afterMs: Int64(LinkPolicy.discoveryTimeoutMs)) { [weak self] in|swift_suite"
+  # Review round 3: a connect that replaces a paced one starts at once (its pacing lost).
+  "SP26|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|startsAtMs > nowMs ? startsAtMs - nowMs : 0|0|swift_suite"
+  # Review round 4: the refresh window counts from the driver's ask, not from the connect the port issued (a scan report
+  # late in the window, or one that wakes the app with the refresh timer overdue, starts a connect the refresh cancels),
+  # or a connect issued with a start delay gets no more than one window.
+  "KP19|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|fun onConnectStarted(startDelayMs: Long = 0L) = post { if (connectIsPending) armRefresh(maxOf(0L, startDelayMs)) }|fun onConnectStarted(startDelayMs: Long = 0L) = post { }|kotlin_suite"
+  "SP27|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|post { if self.connectIsPending { self.armRefresh(startDelayMs: max(0, startDelayMs)) } }|post { }|swift_suite"
+  "KP20|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (connectIsPending) armRefresh(maxOf(0L, startDelayMs)) }|if (connectIsPending) armRefresh() }|kotlin_suite"
+  "SP28|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.armRefresh(startDelayMs: max(0, startDelayMs))|self.armRefresh()|swift_suite"
+  # The central's rejection back-off (LINK.md 5.1 "Pending work", EV-B04-BG-2 F7): a definitive session-setup failure is not
+  # counted, no peer is ever passed over (review round 6: this replaced the round-5 hold), a connect ignores the back-off,
+  # the delay does not grow, the port is never told to pass the peer over (review round 7: for one back-off cap) ...
+  "KP21|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            noteSetupRejected() // before the listener: the app restarts discovery from its DISCONNECTED status|            Unit|kotlin_suite"
+  "SP29|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            noteSetupRejected() // before the listener: the app restarts discovery from its DISCONNECTED status|            _ = event|swift_suite"
+  "KP22|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (ofPeer < LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW) {|if (true) {|kotlin_suite"
+  "SP30|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard ofPeer >= LinkPolicy.rejectionExcludeAfterInARow else {|guard false else {|swift_suite"
+  "KP23|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val delay = maxOf(startDelayMs, rest)|val delay = startDelayMs|kotlin_suite"
+  "SP31|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|let delay = max(startDelayMs, rest)|let delay = startDelayMs|swift_suite"
+  "KP24|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.REJECTION_BACKOFF_BASE_MS.toLong() shl exp|LinkPolicy.REJECTION_BACKOFF_BASE_MS.toLong()|kotlin_suite"
+  "SP32|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|Int64(LinkPolicy.rejectionBackoffBaseMs) << Int64(exp)|Int64(LinkPolicy.rejectionBackoffBaseMs)|swift_suite"
+  "KP25|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        port.excludeLastPeer(window)|        Unit|kotlin_suite"
+  "SP33|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        port.excludeLastPeer(forMs: window)|        _ = window|swift_suite"
+  # ... the app's reset (front, new pairing), an authenticated READY or Stop resets nothing, or any return to DISCONNECTED
+  # counts (a timeout's exhausted attempts too).
+  "KP26|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|post { clearRejections(why) }|post { }|kotlin_suite"
+  "SP34|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|post { self.clearRejections(why) }|post { _ = why }|swift_suite"
+  "KP27|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (session?.authenticated == true) clearRejections(\"authenticated READY\")|Unit|kotlin_suite"
+  "SP35|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if session?.authenticated == true { clearRejections(\"authenticated READY\") }|_ = session|swift_suite"
+  "KP28|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        clearRejections(\"stop\")|        Unit|kotlin_suite"
+  "SP36|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            self.clearRejections(\"stop\")|            _ = self|swift_suite"
+  "KP29|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|out.to == LinkState.DISCONNECTED && isSetupRejection(event)|out.to == LinkState.DISCONNECTED|kotlin_suite"
+  "SP37|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|out.to == .disconnected && Self.isSetupRejection(event)|out.to == .disconnected|swift_suite"
+  # ... what the app shows of it (review round 5): the count or the peers passed over read as none.
+  "KP30|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val rejectedHandshakesInARow: Int get() = rejectionsInARow|val rejectedHandshakesInARow: Int get() = 0|kotlin_suite"
+  "SP38|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|public var rejectedHandshakesInARow: Int { rejectionsInARow }|public var rejectedHandshakesInARow: Int { 0 }|swift_suite"
+  "KP31|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val peersExcludedAfterRejections: Int get() = excludedPeers.size|val peersExcludedAfterRejections: Int get() = 0|kotlin_suite"
+  "SP39|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|public var peersExcludedAfterRejections: Int { excludedPeers.count }|public var peersExcludedAfterRejections: Int { 0 }|swift_suite"
+  # ... a reset does not readmit the peers passed over (the paired gateway, once passed over, stays so after the app came
+  # to the front), or the iPhone's scan rule still holds or connects to a peripheral passed over (review round 6).
+  "KP32|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (excludedPeers.isNotEmpty()) port.readmitExcludedPeers()|Unit|kotlin_suite"
+  "SP40|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if !excludedPeers.isEmpty { port.readmitExcludedPeers() }|_ = excludedPeers|swift_suite"
+  "SP41|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|if excluded { return .ignore }|_ = excluded|swift_suite"
+  # ... or a state update to unknown keeps the restored peripherals listed, while the transports fail on it (review
+  # round 6, the behaviour before it).
+  "SP42|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public static func forgetsRestored(in state: ManagerState) -> Bool { state != .poweredOn }|public static func forgetsRestored(in state: ManagerState) -> Bool { state != .poweredOn && state != .unknown }|swift_suite"
+  # ... per peer (review round 7): one count for every peer again (a stray's twelve pass the paired gateway over at the
+  # gateway's first rejection), a failure of this side before the peer sent anything (its key read) is held against the
+  # peer, or the flag that tells them apart is never set or kept from the last connection ...
+  "SP43|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|let ofPeer = (rejectionsOfPeer[peer] ?? 0) + 1|let ofPeer = rejectionsInARow|swift_suite"
+  "KP33|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val ofPeer = (rejectionsOfPeer[peer] ?: 0) + 1|val ofPeer = rejectionsInARow|kotlin_suite"
+  "SP44|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard peerSentRecord else {|guard true else {|swift_suite"
+  "KP34|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!peerSentRecord) {|if (false) {|kotlin_suite"
+  "SP48|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|peerSentRecord = true|_ = channel|swift_suite"
+  "KP37|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|peerSentRecord = true|Unit|kotlin_suite"
+  "SP49|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        peerSentRecord = false||swift_suite"
+  "KP38|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        peerSentRecord = false|        Unit|kotlin_suite"
+  # ... only a peer's twelfth passes it over (a later rejection no longer starts its window again), a second peer passed
+  # over makes the app forget the first, or a window never ends (the paired gateway stays passed over after a peer
+  # advertised from its address, until a person acts).
+  "SP45|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard ofPeer >= LinkPolicy.rejectionExcludeAfterInARow else {|guard ofPeer == LinkPolicy.rejectionExcludeAfterInARow else {|swift_suite"
+  "KP35|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (ofPeer < LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW) {|if (ofPeer != LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW) {|kotlin_suite"
+  "SP46|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|excludedPeers.insert(peer)|excludedPeers = [peer]|swift_suite"
+  "KP36|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|excludedPeers += peer|run { excludedPeers.clear(); excludedPeers += peer }|kotlin_suite"
+  "SP47|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = nowMs + max(0, forMs) }|public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = .max }|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"
@@ -496,8 +621,9 @@ MUTATIONS=(
   "PB9|scripts/mac/lk1-background-report.py|shown = max((t for t, x in mine if t < done and OWNER_ANSWER.match(x)), default=None)|shown = None|report_suite"
   # ... a READY after the owner was asked to open the app counts as before it (iOS's relaunch and the owner's
   # opening mixed up, finding F5) ...
-  "PB10|scripts/mac/lk1-background-report.py|else ready[0] < shown|else ready[0] > shown|report_suite"
-  # ... the iPhone's "CONNECTING -> RECONNECTING on timeout" (lower case) is missed (the F5 criterion) ...
+  "PB10|scripts/mac/lk1-background-report.py|    if ready and ready[0] < shown:|    if ready:|report_suite"
+  # ... the iPhone's "CONNECTING -> RECONNECTING on timeout" (lower case) is missed (a diagnostic since F5 was
+  # corrected: in run 20261205-125741 the timeout ended nothing) ...
   "PB11|scripts/mac/lk1-background-report.py|m.group(1) == \"CONNECTING\" and m.group(3).lower() == \"timeout\"|m.group(1) == \"CONNECTING\" and m.group(3) == \"Timeout\"|report_suite"
   # ... a gateway READY after the restore trigger's line counts as recovered before it ...
   "PB12|scripts/mac/lk1-background-report.py|any(off < t < g and (m := READY.match(x))|any(off < t and (m := READY.match(x))|report_suite"
@@ -505,6 +631,61 @@ MUTATIONS=(
   "PB13|scripts/mac/lk1-background-report.py|\"iphone_ready_after_it_s\": None if not ready else round(ready[0] - c[0], 1)|\"iphone_ready_after_it_s\": None if not ready else round(c[0] - ready[0], 1)|report_suite"
   # ... or the adapter-on -> advertising time is measured from the setup step instead of the reopen (F1).
   "PB14|scripts/mac/lk1-background-report.py|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - on, 1)|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - w0, 1)|report_suite"
+  # B9/B13's pass signal (merge of main into ws-g/ios-connect-pending; F5 as corrected in review): a RESTORE step shown
+  # with no READY at all is not answered (null) instead of a fail ...
+  "PB15|scripts/mac/lk1-background-report.py|return False, None  # the step was shown and no sign of a session came before it|return None, None|report_suite"
+  # ... the per-occurrence summary keys B9, B9#2, B9#3 by the state alone (later occurrences overwrite the first) ...
+  "PB16|scripts/mac/lk1-background-report.py|restart_pass[key] = row[\"iphone_restart\"][\"ready_before_restore_step\"]|restart_pass[sid] = row[\"iphone_restart\"][\"ready_before_restore_step\"]|report_suite"
+  # ... a paced connect's start delay ("starts in N ms") is not read ...
+  "PB17|scripts/mac/lk1-background-report.py|\"start_delay_ms\": None if not delay else int(delay.group(1))|\"start_delay_ms\": None|report_suite"
+  # ... or a connect replaced by the next one counts as ended by a later link up (B9's first connect of run
+  # 20261205-125741 would read as completed, the misreading the correction removed).
+  "PB18|scripts/mac/lk1-background-report.py|(REFRESHED, \"refreshed\"), (CONNECT_ISSUED, \"replaced\"))|(REFRESHED, \"refreshed\"))|report_suite"
+  # Review round 3: a READY that came after the owner opened the app before the RESTORE step counts as a pass ...
+  "PB19|scripts/mac/lk1-background-report.py|front = next((t for t, x in io if front_from <= t <= ready[0] and front_line(x)), None)|front = None|report_suite"
+  # ... or an iPhone READY line lost to a capture gap reads as a fail although the gateway's READY or an authenticated
+  # event shows the session before the step.
+  "PB20|scripts/mac/lk1-background-report.py|    if seen:|    if False:|report_suite"
+  # Review round 4 (F6-F10, F12, F14): a first iPhone READY after the step makes a fail although a sign of a session
+  # came before the step, or the gateway's SYNTH queued/acked lines are no sign ...
+  "PB21|scripts/mac/lk1-background-report.py|    end = min(shown, t1)|    end = min(shown, t1) if not ready else after|report_suite"
+  "PB22|scripts/mac/lk1-background-report.py|if after <= t < end and (SENT.match(x) or ACKED.match(x))]|if False]|report_suite"
+  # ... the restart's process start, READY and front check start at the SETUP step (the owner's own READY there, or an
+  # iOS relaunch before the restart, taken for the restart's), or in an older log without the lock-screen step the front
+  # check starts before the last process start ...
+  "PB23|scripts/mac/lk1-background-report.py|proc = first(io, PROCESS, lock, t1)|proc = first(io, PROCESS, w0, t1)|report_suite"
+  "PB24|scripts/mac/lk1-background-report.py|        after = lock|        after = w0|report_suite"
+  "PB25|scripts/mac/lk1-background-report.py|front_from = max([after] + [t for t, x in io if after <= t <= ready[0] and PROCESS.match(x)])|front_from = after|report_suite"
+  # ... a captured 'LK1 app background' before the READY, or a relay gap after the first unlock, is ignored, or the
+  # restart gap's tail (the seconds every restart loses) nulls a pass ...
+  "PB26|scripts/mac/lk1-background-report.py|(m := APP.match(x)) and m.group(1) == \"background\"),|False),|report_suite"
+  "PB27|scripts/mac/lk1-background-report.py|        if gap is not None:|        if False:|report_suite"
+  "PB28|scripts/mac/lk1-background-report.py|    return ge > lo and gs <= hi and not (gs < unlock and ge <= unlock + RESTART_GAP_AFTER_UNLOCK_S)|    return ge > lo and gs <= hi|report_suite"
+  # ... a pass read through the restart gap is not made, or is made with the app's background line or a receipt in front
+  # after the gap ...
+  "PB29|scripts/mac/lk1-background-report.py|    if basis:|    if False:|report_suite"
+  "PB30|scripts/mac/lk1-background-report.py|    if any(ge <= t <= r[0] and (PROCESS.match(x) or APP.match(x) or front_line(x)) for t, x in io):|    if False:|report_suite"
+  "PB31|scripts/mac/lk1-background-report.py|if g is None or r is None or r[1].group(4) == \"front\":|if g is None or r is None:|report_suite"
+  # ... DIAG1's app-active line alone, or the refresh asked by the app alone, does not show the app on screen, or an
+  # unauthenticated receipt counts as a sign of a session ...
+  "PB32|scripts/mac/lk1-background-report.py|    if APP_ACTIVE.match(x):|    if False:|report_suite"
+  "PB33|scripts/mac/lk1-background-report.py|return bool((m := REFRESHED.match(x)) and m.group(1) == \"asked by the app\")|return False|report_suite"
+  "PB34|scripts/mac/lk1-background-report.py|if after <= t < end and (m := RECV.match(x)) and m.group(3) == \"true\"]|if after <= t < end and (m := RECV.match(x))]|report_suite"
+  # ... a scan's first report is taken past the next scan, or a refreshed connect's CONNECTING (no FOUND line) is not
+  # a report, or the gateway's advertising starts are not listed.
+  "PB35|scripts/mac/lk1-background-report.py|        if SCANNING.match(x):|        if False:|report_suite"
+  "PB36|scripts/mac/lk1-background-report.py|        if FOUND.match(x) or CONNECT_ISSUED.match(x):|        if FOUND.match(x):|report_suite"
+  "PB37|scripts/mac/lk1-background-report.py|out[\"gateway_advertising\"] = [{\"at\": hms(t), **rel(t)} for t, x in gw if after <= t < t1 and ADVERTISING.match(x)]|out[\"gateway_advertising\"] = []|report_suite"
+  # B12's READY times are measured from any start (an LT1 echo start tapped first) instead of the LK1 session start, or
+  # the echo start is not reported apart, or a skipped boot start counts as B10's session start (EV-B04-BG-2 F11).
+  "PB38|scripts/mac/lk1-background-report.py|    lk1 = first(gw, LK1_START, ts, t1)|    lk1 = first(gw, GW_START, ts, t1)|report_suite"
+  "PB39|scripts/mac/lk1-background-report.py|        out[\"echo_start_after_stop\"] = {\"at\": hms(echo[0]), \"after_stop_s\": round(echo[0] - ts, 1)}|        pass|report_suite"
+  "PB40|scripts/mac/lk1-background-report.py|BOOT_SESSION_START = re.compile(r\"^start: after boot(?! skipped)\")|BOOT_SESSION_START = BOOT|report_suite"
+  # With the lock-screen step logged, the owner's opening in a process that ended before iOS's relaunch is passed over
+  # (the front check from the last process start, as in round 4), or the reason does not say it was such a process
+  # (review round 5).
+  "PB41|scripts/mac/lk1-background-report.py|        if lock is None:|        if True:|report_suite"
+  "PB42|scripts/mac/lk1-background-report.py|return \" in an earlier process after the restart\" if t < relaunch else \"\"|return \"\"|report_suite"
   # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
   # tap again ...
   "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"

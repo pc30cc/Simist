@@ -236,5 +236,10 @@ struct XorShift: RandomNumberGenerator {
         #expect(r["base_backoff_ms"] == LinkPolicy.reconnectBaseBackoffMs)
         #expect(r["max_backoff_ms"] == LinkPolicy.reconnectMaxBackoffMs)
         #expect(r["jitter_ratio_percent"] == LinkPolicy.reconnectJitterRatioPercent)
+        let b = link["rejection_backoff"] as! [String: Any]
+        #expect(Set(b.keys) == ["$comment", "base_ms", "max_ms", "exclude_after_in_a_row"])
+        #expect(b["base_ms"] as? Int == LinkPolicy.rejectionBackoffBaseMs)
+        #expect(b["max_ms"] as? Int == LinkPolicy.rejectionBackoffMaxMs)
+        #expect(b["exclude_after_in_a_row"] as? Int == LinkPolicy.rejectionExcludeAfterInARow)
     }
 }

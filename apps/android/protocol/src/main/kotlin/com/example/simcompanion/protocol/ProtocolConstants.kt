@@ -66,6 +66,16 @@ object LinkPolicy {
     const val RECONNECT_MAX_BACKOFF_MS: Int = 16_000
     const val RECONNECT_JITTER_RATIO_PERCENT: Int = 25
 
+    /**
+     * The central's pace after definitive session-setup failures in a row (constants.json `link.rejection_backoff`):
+     * the n-th delays its next connect by `min(max, base * 2^(n-1))`; from a peer's own
+     * [REJECTION_EXCLUDE_AFTER_IN_A_ROW]-th failure in a row on, that peer is also passed over for
+     * [REJECTION_BACKOFF_MAX_MS] ([LinkPort.excludeLastPeer]).
+     */
+    const val REJECTION_BACKOFF_BASE_MS: Int = 2_000
+    const val REJECTION_BACKOFF_MAX_MS: Int = 300_000
+    const val REJECTION_EXCLUDE_AFTER_IN_A_ROW: Int = 12
+
     /** The timeout the driver arms on entering a timed state, in milliseconds. */
     fun timeoutMsFor(phase: LinkPhase): Int = when (phase) {
         LinkPhase.DISCOVERY -> DISCOVERY_TIMEOUT_MS

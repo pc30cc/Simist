@@ -14,7 +14,7 @@
   implementing: a timer that runs more than `check_interval_ms` late counts as this process's suspension (probe
   deadlines, the DEGRADED grace, the discovery timeout and reconnect attempts wait again; handshake timeouts do not);
   on entering DEGRADED one more probe is sent; the stored pairing's iPhone session never stops looking for its
-  gateway; a restored connected peripheral is reconnected by a pending connect next to the service-filtered scan.
+  gateway (after rejected handshakes it passes the peer that kept rejecting over for 300 s at a time, amendment (g), and keeps scanning); a restored connected peripheral is reconnected by a pending connect next to the service-filtered scan.
   AccessorySetupKit not done (TN3115 note 5).
 - **Evidence it starts from:** lifecycle run EV-B04-LIFE-1 (TEST_RESULTS #163): the iPhone app in the background or
   locked logged nothing, the gateway saw 16.7–18.9 s of silence, went DEGRADED, made six reconnect attempts and kept
@@ -22,6 +22,9 @@
 - **Note 2026-12-05 (after this ADR was written):** the S5 defect of EV-B04-LIFE-1 (a plain debug launch ran the
   unauthenticated LT1 soak) is closed for 1081d1e on the phones (TEST_RESULTS #166, EV-B04-S5FIX-1); decision 10 below
   (LT1 only with an explicit test argument, no LT1 tab in a plain launch) is still to be built (WS-B).
+- **Amendment 2026-12-05, pending work of the central (PROPOSED; IMPLEMENTED and AUTOMATED_TEST_VERIFIED on the host
+  only, not run on the phones):** amends decisions 3 and 5 after EV-B04-BG-1 B9 (TEST_RESULTS #173 F5); see the
+  section at the end.
 - **Decides:** what the companion app does with its BLE link when it is not in front, how both sides judge liveness
   then, how the link comes back after the process ends, and what the gateway does after a reboot. It does not change
   PB1, the pairing, the Noise handshakes, LS1 or the L2CAP rules of ADR-0008.
@@ -150,7 +153,9 @@ across it and the one first unlock about 120 s after the lock screen shows (B9, 
 with the gateway out of range until after the first unlock (B13). The report gives the gateway's adapter lines for
 B4/B11/B12 with their times (reopen → advertising → READY, and whether READY came before the event after the restore),
 and lock screen → first unlock → first process start, first authenticated READY and first event for B9/B13, whether
-these came before the owner was asked to open the app, and any CONNECTING timeout after the restart.
+these came before the owner was asked to open the app (the READY's answer is B9/B13's pass signal, see the amendment
+below), the iPhone central's connects, refreshes and first link up, and, as a diagnostic, any CONNECTING timeout after
+the restart.
 Per state: BLE state, authentication (RECONNECT, epoch), whether a synthetic event sent after a silence (1, 5, 15 min)
 arrives, whether its notification shows, and the delay from the gateway's send to the notification; and one more
 event after the state's recovery (the trigger after the owner's RESTORE step), reported apart from the silence events.
@@ -160,3 +165,204 @@ A short run first; then a longer run on battery with no debugger attached. A sta
 - App Store review must accept `bluetooth-central` for this use; the review note above is the basis.
 - The capability rows IOS_LOCKED_DELIVERY and IOS_SUSPENDED_DELIVERY move only on device evidence from this plan, and
   only for the synthetic event; SMS and calls need G2-CONTROL with a SIM.
+
+## Amendment 2026-12-05: pending work of the central (B9)
+- **Status:** PROPOSED. IMPLEMENTED in both drivers (Kotlin `:protocol`, Swift `SimCompanionProtocol`) and in the
+  iPhone's App code; AUTOMATED_TEST_VERIFIED on the host only (`LinkDriverTest` / `LinkDriverTests`, mutation smoke).
+  The App code is built only by Xcode and was not compiled here; nothing of it ran on a phone.
+- **Evidence.** EV-B04-BG-1 B9 (iPhone restart): the new app process's background scan found the gateway
+  (`BLE CONNECTING` 14:45:57.7). The driver's CONNECTING timer, armed on entry, fired at 14:46:17.4, about 9.7 s late
+  (the log does not show what ran the app then): `CONNECTING -> RECONNECTING on timeout`, `attempt 1/6 in 434 ms`.
+  That timeout cancelled nothing: no transport had been adopted, so nothing was closed, and the connect stayed
+  pending. Most likely the back-off's timer ran only when the owner opened the app (14:46:35.7) and that attempt's
+  transport replaced the pending connect, about 38 s after it began; READY followed 2 s later. That is an inference:
+  the capture has no line for the attempt's scan (it lost all of this process's earlier lines too), so the attempt may
+  also have run on time (about 14:46:18.0), replaced the pending connect after about 20 s, and its fresh background
+  scan reported the gateway only when the app came to the front (EV-B04-BG-1, third correction). The first connect
+  was pending at least about 20 s and never completed meanwhile (the gateway logged no central). The gateway
+  restarted advertising at 14:45:56.969 (`android-bg.txt` line 827), 0.77 s before the iPhone's connect
+  (14:45:57.736), and then advertised without a restart until 14:46:26.937 (line 828). It stops and restarts
+  advertising at every 30 s DISCOVERING timeout and between reconnect attempts (gaps up to 16.6 s, e.g. 14:44:30.160
+  to 14:44:46.828). Whether the connect targeted the new advertisement or the one that stopped at 14:45:56.88 (a scan
+  result delivered late) is **UNKNOWN**: the log does not show the address, and a connect aimed at an advertisement
+  that had stopped (if the address changed) might never complete. (Corrected in review round 4: an earlier text here
+  said a new advertising address at a restart cannot explain that window.) The re-run compares the gateway's
+  advertising restarts (the report's `gateway_advertising`) with the iPhone's connects, including those that replace
+  the pending connect (rule (b) below). The connect issued, from a new scan, when the owner opened the app
+  (`BLE CONNECTING` 14:46:35.722) reached the gateway about 0.26 s later (`central connected` 14:46:35.980). Why the
+  first did not complete is **not confirmed** (iOS's scheduling of a background connect is a candidate).
+  **Corrected in review (rounds 1 to 3):** earlier texts said the timer ended the connect, that it fired while the
+  app was suspended, and that nothing could wake the app, and gave the 38 s as observed; the timer cancelled
+  nothing, what ran the app at 14:46:17.4 is not known, the 38 s is the more likely of two readings, and the pending connect could have woken the app had it completed. Consequence: the CONNECTING
+  deadline did not end B9's connect, and (a) below alone would not have changed B9's outcome. Under B9's observed
+  conditions this amendment helps only if (i) a pending connect completes when it has no deadline, (ii) the gateway's
+  advertising address changes, so the scan kept next to the connect reports a new peripheral and wakes the app, or
+  (iii) the app runs when the 30 s refresh (e) is due, or the owner opens it. The decision no longer relies on one
+  pending connect for long (e).
+- **Decision 5 amended (reconnect while not in front).** (a) No deadline before the link is up: a new port input
+  `linkUp` (the central's `didConnect`) arms the `connect` limit (10 s, the same constant), which then bounds service
+  discovery and subscribing and is not extended when late (an exchange with the peer). Handshake, negotiation, probe
+  and command timeouts are unchanged. (b) The companion's transport keeps its service scan next to a pending connect
+  until the link is up; a scan result for another peripheral replaces the pending connect. (c) The central never
+  waits with nothing pending: each back-off starts with the scan running (after dropping a connect or link that no
+  transport adopted); an attempt that found the peer has no deadline until link up. Attempts are still counted and
+  exhaustion still ends in DISCONNECTED. (d) Pacing: a discovery or a link up during the back-off starts the
+  attempt at once and a discovery connects at once (the back-off timer may not fire while the app is suspended, and
+  a background scan reports a peripheral once, so after that report only a pending connect can wake the app for this
+  gateway): a discovery is never held without a connect. After a connection that failed once the peer was found the
+  back-off is still a real pause: the connect is issued at once with a start delay until the back-off ends, timed by
+  the iPhone's Bluetooth stack (`CBConnectPeripheralOptionStartDelayKey`, public API since iOS 6), not by a timer of
+  the app, so a gateway that advertises but fails every connect is retried at the back-off's pace, not at once. The
+  count of such failures resets on READY and at every return to DISCONNECTED or REVOKED; a new round paces itself
+  from its first failed connection. The iPhone's transport holds the gateway its scan finds (`FOUND`) and connects
+  only when the driver asks. (e) Refresh: a connect still pending one discovery window (30 s) after it was issued (a
+  delayed one: after its start delay), or when the app comes to the front, is re-issued: the connect is cancelled, a
+  new scan starts (the iPhone stops a running scan first, since iOS reports a peripheral once per scan) and the
+  first gateway it reports is connected to; not a failure and not an attempt, and nothing happens without a pending
+  connect. The window counts from the connect the port actually issued (a port input `connectStarted`, with its
+  start delay: a refreshed connect is issued only at the new scan's report), and every timer-driven refresh waits
+  one turn of the driver's context, so a Bluetooth event queued behind the timer (a link up, a connect issued at a
+  scan's report) goes first (review round 4: before, a scan report late in the window or one that woke the app with
+  the timer overdue started a connect the refresh cancelled; the iPhone's clock stops in sleep, so how late a timer
+  ran is no sign of a suspension). Coming to the front is `willEnterForeground`, or, when that did not mark the app
+  in front, its scene becoming active (EV-B04-BG-1 B9 logged DIAG1's app-active at the owner's opening but no `LK1 app
+  front`, ios-bg.txt:949-950; B7's opening logged it, line 790). A transport's deferred stop cancels only its own
+  connect, never a newer transport's to the same gateway, and clears the peripheral's delegate only if it is still
+  its own. A connection that completes with no owning transport (a cancel's late `didDisconnect` took its owner
+  away) is cancelled at once, since the gateway serves one central and stops advertising while connected; a
+  peripheral a transport connects to is no longer offered for adoption (review round 4, F3–F5; checked in a
+  CoreBluetooth stand-in, not on a phone).
+  (f) A Bluetooth state other than powered on (off,
+  resetting, unknown) fails a transport that held the gateway, had a connect pending or had the link up, so the
+  driver learns of the loss and looks again (`CentralLinkRules.bluetoothNotOn`).
+  (g) Rejection back-off (EV-B04-BG-2 F7, added in review round 5). Evidence: in B12 the owner started the gateway's
+  LT1 echo test first; per connection the gateway echoed one record (49 bytes) and the iPhone's Noise initiator
+  rejected it (`handshake failed: noise SecureError.Rejected`); each rejection is definitive (DISCONNECTED) and the app
+  restarts discovery at once for the stored pairing, so the iPhone logged 45 rejected handshakes in 78 s (one about
+  every 1.8 s, about 2 000 an hour; `ios-bg.txt` 20:39:21.85 to 20:40:40.20, `restarting discovery (round 47)`).
+  Decision: the central counts definitive session-setup failures in a row (a rejected handshake, Failed(AUTHENTICATE),
+  or an NV1 rejection, Failed(NEGOTIATE)); after the n-th no connect starts before `min(300 000, 2 000 * 2^(n-1))` ms
+  (constants.json `link.rejection_backoff`, no jitter), and each peer's failures are also counted apart
+  (`LinkPort.lastPeer`, review round 7): from a peer's own 12th in a row on the port passes that peer over for one
+  back-off cap, 300 s, each later failure starting its window again (`LinkPort.excludeLastPeer(forMs:)`; the iPhone
+  ignores that CoreBluetooth identifier's scan reports meanwhile, in memory) while the scan goes on for any other. A
+  failure of this side before the peer sent anything (the iPhone's key read) is paced but held against no peer. BLE
+  failures and timeouts are transient and neither count nor reset the count. Reset (which also readmits the peers passed over): an authenticated READY,
+  Stop (and the app's Start, a new driver), revoke, the app coming to the front, a new pairing
+  (`resetRejectionBackoff`, called by the app before `refreshPendingConnect`). What is pending during the back-off:
+  the scan, then a connect issued at once with the rest of the back-off as its start delay, timed by the Bluetooth
+  stack as in (d); the back-off arms no timer, so "never wait with nothing pending" (c) holds through it, with no
+  exception. Passing a peer over is the bound that does not depend on iOS honouring the start delay (UNKNOWN for a
+  suspended app; if ignored, 12 rejections back to back, then one per window), but only for a peer that keeps its
+  identifier (review round 7): a new identifier is a new peer, so with AOSP's rotating private address (7 to 15 min)
+  up to 12 more per rotation, and no bound at all from the window if every new advertisement gets a new address and
+  iOS ignores the delay (the back-off still paces when the delay is honoured). Nor does it bound the iPhone's own
+  key-read failure, which passes no peer over although the gateway keeps its identifier: if iOS ignores the delay, a
+  persistent Keychain fault is retried back to back (about every 2 s) for as long as it lasts (host model, review
+  round 8; round 6's shared count passed the gateway over at the 12th instead). **Review round 6
+  replaced the round-5 hold** (after 12 rejections in a row `start()` was refused and nothing was pending until a
+  person acted): the iPhone connects to any peripheral that advertises the public service UUID and only Noise tells
+  them apart, so a stray responder (the LT1 echo test of an unpaired gateway; a paired gateway refuses that test since
+  c8770c7 unless a debug build was launched with `sc_link_unauthenticated`, EV-B04-BG-2 F8; or any hostile peer,
+  THREAT_MODEL TB1) could force the hold, which outlasted it: the paired iPhone stayed DISCONNECTED with nothing pending,
+  also with its real gateway back in range, until the owner opened the app (host model, 24 h). **Review round 7
+  narrowed round 6:** with one shared count, a stray's twelve followed by one rejection, NV1 failure or key-read
+  fault on the gateway's connection passed the gateway over until the owner acted; and the set of identifiers passed
+  over lasted until a reset although the identifier is derived from the unauthenticated over-the-air address, so a
+  peer advertising from the gateway's address got the gateway passed over after it had gone. Now a stray's failures
+  are never held against the gateway (tests `aStraysRejectionsNeverPassThePairedGatewayOver`); a stray with its own
+  stable identifier gets 12 connects and then one per window, and the gateway is connected at most one back-off
+  (300 s) after its scan report (tests `aStrayResponderNeverKeepsTheCentralFromItsGateway`); the window ends by
+  itself, and in front the gateway passed over by an address-copying peer is connected again at the first scan
+  after it (tests `aPeerPassedOverIsLookedForAgainAfterItsWindow`). In the background the window's end takes effect
+  only at the next new scan: a late discovery timer is armed again instead of ending the scan, and iOS reports a
+  peripheral once per scan, so a peripheral already reported (and ignored) in the running scan comes back when the
+  app runs for another reason, after a failure, or at the front, unless iOS reports it anew after it went away and
+  came back (UNKNOWN). What a stray in range can still do: a newer scan report replaces a held or pending connect,
+  keeping the rest of the start delay (this lets a delayed connect follow a gateway whose address changed, B9), so a
+  stray that changes its identifier faster than the delay takes every paced connect while it stays (unpaced if iOS
+  ignores the delay); once it has gone the gateway reaches READY within about one back-off (tests
+  `withThePortsScanRulesAStrayKeepsTheGatewayAwayOnlyWhileItIsThere`). Keeping a held or pending connect on the last
+  authenticated peer during a back-off was not chosen: when the gateway's address changes during a delayed connect,
+  the connect to the old identifier never starts, a newer report could not replace it, and in the background nothing
+  would re-issue it (B9). Trade-off: with the delay honoured, at most 5 attempts in any minute and 12 in about 24
+  minutes, then at most one per 300 s window to that peer (12 an hour), instead of about 2 000 an hour; recovery at
+  most one back-off (≤ 300 s) after the gateway accepts again, or at once when the owner opens the app (for B12's
+  timing about 40 s after the LK1 start instead of 1.6 s, an estimate). Accepted: a paired gateway that itself failed
+  12 times in a row (an NV1 skew fixed later, B12's echo test followed by the LK1 session on the same gateway) is
+  passed over a window at a time: in front it is connected again at the first scan after its window (about 330 s at
+  most), in the background at the next new scan or when the owner opens the app, perhaps sooner under a new
+  identifier (whether iOS reports an unbonded gateway whose private address changed as a new peripheral is UNKNOWN).
+  The iPhone's own key-read failures never pass the gateway over. What is counted (corrected in review round 5): a
+  responder that does not run LK1's handshake and answers message 1 (the LT1 echo test, a malformed or hostile peer),
+  an NV1 incompatibility, or a local missing key (paced, blaming no peer). Retrying at the cap for ever with no
+  exclusion (at most 12 an hour) was rejected for a peer's failures: it bounds nothing if iOS ignores the delay
+  (it is what the iPhone's own key-read failure gets, above). **Not covered (open):** a
+  gateway with other keys or another pairing (re-paired with another iPhone, reinstalled, another gateway with this
+  app) fails the companion's KK message 1 (`e, es, ss`) itself and drops the connection; the companion sees a lost
+  link or an authenticate timeout, both transient, so nothing is counted and nothing is passed over (tests
+  `aGatewayWithOtherKeysIsNoRejection`). It stays paced only by the reconnect back-off and the gateway's idle pause
+  (about 225 connections and handshakes an hour in a review model), so that part of EV-B04-BG-2 F7 ("a gateway
+  with another key or pairing") is open; bounding it needs its own design, not a wider rejection count (a BLE drop
+  must stay transient). Details and logs: LINK.md 5.1 "Pending work", *Rejection back-off*.
+- **Decision 3 amended (restoration).** A peripheral restored while a connect is pending (`.connecting`) is kept as
+  the next transport's pending connect, not cancelled (no link and no session exist on it; it is the pending
+  Bluetooth event a relaunch needs); only a restored connection (`.connected`) is dropped, so a new connection and a
+  new RECONNECT handshake follow. A kept pending connect that completes before a transport took it over is dropped
+  like a restored connection; with no session in the process it is cancelled, like the restored scan is stopped. The
+  rules are the pure functions `CentralLinkRules.restored` (with `sessionWillRun`) and `restoredScanContinues`;
+  `SharedCentral` only carries them out. When Bluetooth leaves powered on (off, resetting, unknown, no longer
+  allowed, unsupported; `CentralLinkRules.forgetsRestored`, the same states in which a transport fails), the restored
+  peripherals not yet taken over and the restored scan are forgotten: they went with the radio and no callback
+  reports them (review round 5: a stale restored connection took a later link's disconnect away from its transport;
+  review round 6: `unknown` was skipped, while the transports fail on it); a new scan finds the gateway. A restored BLE link is never a valid crypto session: every connection runs
+  a new Noise handshake.
+- **Gateway.** It reports link up together with each connection (`GatewayLinkSession.onSubscribed`); there link up
+  stands for `PeerFound` while DISCOVERING and changes nothing else, so its states, timers, pacing and logs are
+  unchanged.
+- **Not changed.** No keepalive of any kind (no audio, no periodic Ping as a condition of staying alive, no private
+  API); Keychain and Keystore protection unchanged; the epoch and re-authentication rules unchanged.
+- **Risks (open, for the device run).** Why the B9 connect did not complete is unconfirmed; the refresh bounds how
+  long one pending connect is relied on, it does not explain it, and B9's outcome changes only through (i)–(iii)
+  above. The refresh timer of a suspended app may fire late (the scan and the connect stay pending meanwhile, so a
+  Bluetooth event can still wake it). UNKNOWN until run on the phones: whether iOS completes a pending, delayed or
+  re-issued connect, or delivers a scan result, to a suspended app after a restart; whether it honours a connect's
+  start delay while the app is suspended or the phone sleeps (if it ignores it, the connect starts at once: no
+  stall, less pacing; a persistent failure of the iPhone's own key read is then bounded by nothing else, about one
+  connect every 2 s while it lasts); whether the CoreBluetooth identifier of an unbonded Android peripheral changes
+  after a reconnect (the gateway app stops advertising while connected and starts again after) or every 7 to 15 min
+  with its private address, and whether a background scan reports a peripheral again after it went away and came back
+  (the rejection back-off's exclusion bounds a peer only while it keeps its identifier, and a peer passed over comes
+  back in the background only when it is reported again; review round 7, for the B12 and B9 re-runs); whether a new background scan reports the same gateway again after the running scan is
+  stopped (the refresh relies on it); whether a kept restored pending connect completes; whether a connect aimed at
+  an advertisement that had just stopped can complete (the advertising restarts above); whether `willEnterForeground`
+  comes when the owner opens a process iOS launched in the background (B9 logged none; the scene-active fallback
+  helps only if the scene's activation is reported then, as DIAG1's line was; the re-run notes whether `LK1 app
+  front` and `pending connect refreshed (asked by the app)` follow DIAG1 at the RESTORE step). Known race, not a
+  stall: a `didDisconnect` for a cancelled connect that arrives after a new scan reported the same gateway fails the
+  new transport, and the driver retries at the back-off's pace.
+- **Re-run criterion for B9 (and B13).** Pass means READY before the owner opens the app (the background report's
+  `ready_before_restore_step`). The absence of a CONNECTING timeout is not a criterion any more: CONNECTING has no
+  timer before link up, so it would pass even if the background connect never completed, and a GATT setup timeout
+  after link up is not the F5 signature. `scripts/mac/lk1-background-report.py` (merged from main after this
+  amendment's branch began, with the earlier F5 cause and the connect timeouts as its F5 check) was changed right after the
+  merge with main: `ready_before_restore_step` is the pass signal per occurrence (also false when the RESTORE step was
+  shown and no sign of a session came before it; null, with `ready_before_restore_step_reason`, when the app came to
+  the front or left it before the READY, when an iPhone relay gap after the first unlock may hide such a line, or
+  when no iPhone READY line came before the step but the gateway's READY or SYNTH lines or an authenticated event
+  show a session before it; true read through the capture's restart gap, with the reason stated, when the gateway's
+  READY lies in it and an authenticated background event follows before the step; the restart's lines from the
+  owner's lock-screen step on: review round 4), summarised as `iphone_restart_pass`, reported and not an exit-code check (whether iOS
+  completes a background connect after a restart is an observation, like event arrival); `connect_timeouts` stays a
+  diagnostic, with `link_up_before_it`; it also reports the pending-work lines of LINK.md 5.1 (`first_found`,
+  `connects` with their start delay and outcome, `refreshes`, `first_link_up`; from review round 4 `scans`, each
+  `BLE SCANNING` with its first `FOUND` or `CONNECTING` and the delay, and `gateway_advertising`). On the run
+  20261205-125741 logs its output on the earlier keys is unchanged. **Combination (written before the re-run):** the
+  re-run's B9 passes only with three true B9 occurrences and a true B13; any false occurrence fails it; a null
+  occurrence is repeated (one more B9 or B13), never counted as true or false.
+- **Design and tests:** LINK.md section 5.1 "Pending work"; tests named there; mutation smoke KP1–KP20 / SP1–SP28
+  (KB8–KB20 / SB8–SB26 before the merge with main, whose KB8–KB20 are the gateway's GATT transport); the rejection
+  back-off (g): KP21–KP32 / SP29–SP41 (review round 6: KP22/SP30, KP25/SP33, KP26/SP34, KP31/SP39 retargeted to
+  passing a peer over, KP32/SP40/SP41 added; review round 7: KP22/SP30, KP25/SP33, KP31/SP39, KP32/SP40 retargeted
+  to the per-peer count, KP33–KP38 / SP43–SP49 added for it and the window), SP42 (restored peripherals forgotten
+  also on `unknown`) and the report's PB38–PB42, host tests only, nothing of it ran on a phone.

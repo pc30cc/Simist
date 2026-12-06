@@ -50,6 +50,9 @@ final class LinkSessionModel {
     /// The gateway's capability reports from the last READY: what its local checks found, sent over an
     /// unauthenticated development session. Never proof that a feature works.
     private(set) var peerCapabilities: [CapabilityReports.Entry] = []
+    /// The driver's rejection back-off as the screen shows it (LINK.md 5.1 "Pending work"), nil without one: the phase
+    /// alone reads CONNECTING through a delayed connect (review round 5) and says nothing of a peer passed over.
+    private(set) var rejectionNote: String?
 
     static let pingInterval: Duration = .seconds(5)
 
@@ -201,6 +204,14 @@ final class LinkSessionModel {
     func pair(with text: String) {
         guard let p = pairingForUse(), p.scanned(text) else { return }
         if running && activeKeyring !== p.keyring { stop() }
+        if running {
+            // The running session already authenticates with this pairing's keyring: a new pairing ends the rejection
+            // back-off (LINK.md 5.1 "Pending work"; any peer passed over is readmitted), and a connect it delayed starts
+            // now.
+            driver?.resetRejectionBackoff("new pairing")
+            driver?.refreshPendingConnect()
+            refreshRejectionNote()
+        }
         start()
     }
 
@@ -384,6 +395,7 @@ final class LinkSessionModel {
         port = nil
         d?.stop()
         state = LinkState.disconnected.rawValue
+        rejectionNote = nil // Stop ends the back-off and readmits any peer passed over; the next Start makes a new driver
         UIApplication.shared.isIdleTimerDisabled = false
         note("LK1 stopped")
     }
@@ -392,6 +404,7 @@ final class LinkSessionModel {
 
     private func status(_ s: LinkState, _ indication: LinkIndication?) {
         state = s.rawValue
+        refreshRejectionNote()
         // No channel outlives its control session (LINK.md 5.3).
         if s != .ready && s != .degraded { channels?.endSession() }
         note("LK1 state \(s.rawValue)")
@@ -410,7 +423,9 @@ final class LinkSessionModel {
                 // The companion's user asked for a session: look again rather than stay idle, for a while.
                 restartsWithoutReady += 1
                 // The stored pairing's session keeps looking for its gateway (ADR-0009 decision 5: out of range and back,
-                // in the background too); only other sessions give up after a while.
+                // in the background too); only other sessions give up after a while. After rejected handshakes in a row
+                // the driver paces the next connect and, from the twelfth on, the port passes the peer that kept
+                // rejecting over while the scan goes on (LINK.md 5.1 "Pending work"): discovery restarts here as always.
                 let pairedSession = pairing?.state == .paired && activeKeyring != nil && activeKeyring === pairing?.keyring
                 if !pairedSession && restartsWithoutReady > Self.maxRestartsWithoutReady {
                     note("LK1 giving up after \(Self.maxRestartsWithoutReady) rounds without READY")
@@ -543,9 +558,27 @@ final class LinkSessionModel {
         }
     }
 
-    private func setAppInFront(_ inFront: Bool) {
+    /// The app's scene became active (`SimCompanionApp`'s scenePhase `.active`, where DIAG1's app-active line is logged).
+    /// It counts as coming to the front only when nothing marked the app in front before: when the owner opened the
+    /// process iOS had launched in the background after a restart (EV-B04-BG-1 B9) the app logged DIAG1's app-active but
+    /// no "LK1 app front" (ios-bg.txt:949-950; B7's opening logged it, line 790), so whether willEnterForeground comes
+    /// then is UNKNOWN (LINK.md 5.1 "Pending work"). After a willEnterForeground this does nothing.
+    func sceneBecameActive() {
+        guard !appInFront else { return }
+        setAppInFront(true, becameActive: true)
+    }
+
+    /// `becameActive`: marked in front by `sceneBecameActive`, with no `willEnterForeground` before it (logged as such).
+    private func setAppInFront(_ inFront: Bool, becameActive: Bool = false) {
         appInFront = inFront
-        note("LK1 app \(inFront ? "front" : "background") state=\(state)")
+        note("LK1 app \(inFront ? "front" : "background") state=\(state)\(becameActive ? " (became active)" : "")")
+        // In front the rejection back-off ends (any peer passed over is readmitted and looked for again), then a pending
+        // connect is re-issued at once (LINK.md 5.1 "Pending work"; B9, EV-B04-BG-2 F7); nothing without one.
+        if inFront {
+            driver?.resetRejectionBackoff("app in front")
+            driver?.refreshPendingConnect()
+            refreshRejectionNote()
+        }
         // Diagnostic Pings only while in front (ADR-0009 decision 4); the link itself needs none.
         if inFront && state == LinkState.ready.rawValue && driver != nil {
             startPings()
@@ -559,6 +592,23 @@ final class LinkSessionModel {
     }
 
     private func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
+
+    /// After each driver status and each reset of the back-off by the app: what `rejectionNote` shows.
+    private func refreshRejectionNote() {
+        guard let d = driver, d.rejectedHandshakesInARow > 0 else {
+            rejectionNote = nil
+            return
+        }
+        var text = "\(d.rejectedHandshakesInARow) rejected handshake(s) in a row: the next connect starts later (rejection back-off)."
+        let passed = d.peersExcludedAfterRejections
+        if passed > 0 {
+            let minutes = LinkPolicy.rejectionBackoffMaxMs / 60_000 // the window of LinkDriver's excludeLastPeer(forMs:)
+            text += " \(passed) Bluetooth device(s) that kept rejecting are passed over for \(minutes) minutes after each rejection;"
+            text += " the search goes on for the others. Tap Stop, then Start, or leave the app and open it again, to try"
+            text += " them at once."
+        }
+        rejectionNote = text
+    }
 
     func note(_ line: String) {
         logger.notice("\(line, privacy: .public)")

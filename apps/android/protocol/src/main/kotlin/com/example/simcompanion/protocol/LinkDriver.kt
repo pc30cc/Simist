@@ -29,19 +29,65 @@ fun interface LinkTimer {
 /**
  * The platform side of [LinkDriver] (LINK.md section 5): one implementation per role and
  * transport. The driver calls these on its serialized context; the port reports back through
- * [LinkDriver.onPeerFound], [LinkDriver.onConnected], [LinkDriver.onConnectFailed] and
- * [LinkDriver.onLinkLost] on the same context.
+ * [LinkDriver.onPeerFound], [LinkDriver.onLinkUp], [LinkDriver.onConnectStarted], [LinkDriver.onConnected],
+ * [LinkDriver.onConnectFailed] and [LinkDriver.onLinkLost] on the same context.
+ *
+ * Central (LINK.md 5.1 "Pending work"): the driver never relies on a scan surviving [closeConnection] or on a pending
+ * connect surviving [startDiscovery]; the companion's port couples them in one transport per attempt.
  */
 interface LinkPort {
     /** Central: scan for the service. Peripheral: advertise. */
     fun startDiscovery()
+
+    /**
+     * Central: stop looking. A central whose connect is pending may keep its own service scan next to it until the
+     * link is up (a newer advertisement of the peer then replaces the pending connect); it must not cancel the connect.
+     */
     fun stopDiscovery()
 
-    /** Central: connect to the peer last reported by onPeerFound. Peripheral: nothing to do. */
+    /**
+     * Central: connect to the peer last reported by onPeerFound; if the scan of the last [startDiscovery] has not
+     * reported one yet, to the first peer it reports (a refreshed pending connect). Peripheral: nothing to do. A port
+     * that issues the connect later than this call (at its scan's report) says when with [LinkDriver.onConnectStarted].
+     */
     fun openConnection()
 
-    /** Drop the current connection, if any. Must not call back into the driver synchronously. */
+    /**
+     * Central: [openConnection], but the connect starts only [startDelayMs] from now, timed by the platform's Bluetooth
+     * stack (iOS: `CBConnectPeripheralOptionStartDelayKey`), not by a timer of this process: a suspended process's
+     * timers do not run, while a delayed connect is pending work that can wake it (LINK.md 5.1 "Pending work"). The
+     * driver paces connects to a peer whose connections keep failing with it. A port that cannot delay a connect
+     * connects at once (this default).
+     */
+    fun openConnection(startDelayMs: Long) = openConnection()
+
+    /** Drop the current connection, or cancel a pending connect, if any. Must not call back into the driver synchronously. */
     fun closeConnection()
+
+    /**
+     * Central: who the peer of the last connection that became ready is, so that the rejection back-off counts each
+     * peer's failures apart (LINK.md 5.1 "Pending work"): an opaque value the driver only compares (equals/hashCode),
+     * keeps in memory until the back-off is reset and never logs (iOS: the peripheral's CoreBluetooth identifier). null:
+     * the port cannot tell peers apart (this default); the driver then counts every peer as one.
+     */
+    val lastPeer: Any? get() = null
+
+    /**
+     * Central: the peer of the connection just closed ([lastPeer]) failed session setup for the
+     * [LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW]-th time in a row or later (LINK.md 5.1 "Pending work"). For [forMs]
+     * from now on the port neither holds, reports nor connects to that peer, and its scan goes on for any other; a later
+     * call for the same peer starts its window again, and [readmitExcludedPeers] ends every window at once. In memory
+     * only. A port that cannot tell peers apart does nothing (this default). Must not call back into the driver
+     * synchronously.
+     */
+    fun excludeLastPeer(forMs: Long) {}
+
+    /**
+     * Central: forget every peer [excludeLastPeer] passed over (the rejection back-off was reset). A scan that is only
+     * looking starts again, so that it reports them again (iOS reports a peripheral once per scan). Must not call back
+     * into the driver synchronously.
+     */
+    fun readmitExcludedPeers() {}
 
     /** Delete stored pairing material (Revoke). */
     fun eraseTrust()
@@ -141,6 +187,19 @@ object ReconnectBackoff {
 }
 
 /**
+ * The central's pace after definitive session-setup failures in a row (LINK.md section 5.1 "Pending work", rejection
+ * back-off; constants.json `link.rejection_backoff`): the n-th (1-based) delays the next connect by
+ * `min(max, base * 2^(n-1))`, without jitter (one central, one gateway: nothing to spread).
+ */
+object RejectionBackoff {
+    fun delayMs(rejections: Int): Long {
+        require(rejections >= 1) { "rejections is 1-based" }
+        val exp = minOf(rejections - 1, 30)
+        return minOf(LinkPolicy.REJECTION_BACKOFF_MAX_MS.toLong(), LinkPolicy.REJECTION_BACKOFF_BASE_MS.toLong() shl exp)
+    }
+}
+
+/**
  * Session lifetime (LINK.md section 5.1 "Session lifetime"; DECISIONS D19 item 4). When a READY session is at least
  * [maxSessionAgeMs] old and [renewNow] says nothing is in use (no call, no pending operation, no transfer), the driver
  * closes it from this side with Close(SHUTDOWN) and reconnects: the new connection runs a new RECONNECT handshake from
@@ -229,6 +288,19 @@ class LinkDriver(
      */
     val currentSessionId: ByteArray? get() = session?.sessionId?.copyOf()
 
+    /**
+     * Central: rejected handshakes in a row (LINK.md 5.1 "Pending work", rejection back-off), 0 without a back-off. For
+     * the app's screen and log, which otherwise show a delayed connect as CONNECTING. Read on the driver's context,
+     * e.g. in onStatus.
+     */
+    val rejectedHandshakesInARow: Int get() = rejectionsInARow
+
+    /**
+     * Central: how many peers the port was asked to pass over since the back-off began ([LinkPort.excludeLastPeer]; each
+     * counted once, however often its window started again), 0 without. Read on the driver's context.
+     */
+    val peersExcludedAfterRejections: Int get() = excludedPeers.size
+
     private val outboundDirection = when (localRole) {
         PeerRole.PEER_ROLE_ANDROID_GATEWAY -> Direction.DIRECTION_GATEWAY_TO_COMPANION
         PeerRole.PEER_ROLE_IOS_COMPANION -> Direction.DIRECTION_COMPANION_TO_GATEWAY
@@ -239,6 +311,9 @@ class LinkDriver(
     } else {
         NegotiationOffer.ROLE_IOS_COMPANION
     }
+
+    /** The companion is the central (LINK.md 5.2): it scans and connects, so the rules for its pending work apply. */
+    private val isCentral = localRole == PeerRole.PEER_ROLE_IOS_COMPANION
 
     // Serialized input queue (re-entrancy guard).
     private val inbox = ArrayDeque<() -> Unit>()
@@ -283,14 +358,65 @@ class LinkDriver(
     private var readyAtMs = 0L
     private var renewalDeferredLogged = false
 
+    // Pending work (LINK.md 5.1 "Pending work").
+    /** CONNECTING: the port reported link up; the connect limit (service discovery and subscribing) runs from then on. */
+    private var linkIsUp = false
+    /** Central: a connect the driver asked for, or a link the port brought up, that no transport adopted yet. */
+    private var connectOpen = false
+    /** Central: the driver asked the port to scan and has not stopped it. */
+    private var looking = false
+    /** Central: re-issues a connect that is still pending after a discovery window ([refreshPendingConnect]). */
+    private var refreshTimer: LinkTimer? = null
+    /**
+     * Central: connections that ended before READY once the peer was found, since the last READY or the last return to
+     * DISCONNECTED or REVOKED. While it is not 0 the back-off is a real pause: a discovery during it connects at once,
+     * but with a start delay until the back-off ends ([LinkPort.openConnection] with a delay).
+     */
+    private var failedAfterFound = 0
+    /** Central: when the current back-off ends (clock time); a discovery before then after a failure is paced to it. */
+    private var backoffEndsMs = 0L
+
     // Reconnect pacing.
     private var attempt = 0
     private var attemptTimer: LinkTimer? = null
-    private var attemptRunning = false
+
+    /** What a running attempt waits for: the scan's result, the pending connect, or (after link up) the GATT setup. */
+    private enum class AttemptStage { LOOKING, CONNECT_PENDING, LINK_UP }
+
+    /** null between attempts (the back-off). */
+    private var attemptStage: AttemptStage? = null
+    private val attemptRunning: Boolean get() = attemptStage != null
 
     // restartDiscoveryWhenIdle after a failed AUTHENTICATE / NEGOTIATE: failures since the last READY, and the pause.
     private var idleFailures = 0
     private var idleTimer: LinkTimer? = null
+
+    // Rejection back-off (LINK.md 5.1 "Pending work"; EV-B04-BG-2 F7), central only.
+    /**
+     * Definitive session-setup failures in a row (a rejected handshake, Failed(AUTHENTICATE), or an NV1 rejection,
+     * Failed(NEGOTIATE)) since the last authenticated READY, Stop, revoke or [resetRejectionBackoff]. BLE failures and
+     * timeouts never count: they are transient, and the reconnect back-off paces them.
+     */
+    private var rejectionsInARow = 0
+
+    /** When the current rejection back-off ends (clock time): no connect of this side starts before then. */
+    private var rejectionBackoffEndsMs = 0L
+
+    /**
+     * Each peer's share of [rejectionsInARow], by [LinkPort.lastPeer]: a peer is passed over only from its own
+     * [LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW]-th failure on (review round 7: with one shared count, a stray's
+     * twelve passed the paired gateway over at the gateway's first failure).
+     */
+    private val rejectionsOfPeer = HashMap<Any, Int>()
+
+    /** The peers the port was asked to pass over ([LinkPort.excludeLastPeer]) since the back-off began. */
+    private val excludedPeers = HashSet<Any>()
+
+    /**
+     * The current connection's peer has sent a record. A session-setup failure before that is this side's own (its key
+     * read failed: `no keys for RECONNECT`): paced like any rejection, held against no peer (review round 7).
+     */
+    private var peerSentRecord = false
 
     // ---- Inputs from the app ----
 
@@ -299,6 +425,7 @@ class LinkDriver(
     /** User disconnect. The Close(USER_DISCONNECT) record is best effort: the connection is dropped right after. */
     fun stop() = post {
         cancelIdleRestart()
+        clearRejections("stop")
         sendCloseIfOpen(CloseReason.CLOSE_REASON_USER_DISCONNECT)
         feed(LinkEvent.Stop, null)
     }
@@ -338,8 +465,17 @@ class LinkDriver(
 
     fun revoke() = post {
         cancelIdleRestart()
+        clearRejections("revoke")
         feed(LinkEvent.Revoked, null)
     }
+
+    /**
+     * Central: forget the rejection back-off (LINK.md 5.1 "Pending work"): the app came to the front, or a new pairing
+     * was scanned ([why] is logged). The peers the port passed over are readmitted. A connect already pending with the
+     * back-off's start delay keeps it until it is re-issued: the app calls [refreshPendingConnect] next. Stop, revoke
+     * and an authenticated READY reset the back-off too. Nothing happens without one.
+     */
+    fun resetRejectionBackoff(why: String) = post { clearRejections(why) }
 
     /**
      * Send an application envelope body once READY (or DEGRADED). [fill] sets the body on the
@@ -386,13 +522,61 @@ class LinkDriver(
     fun onPeerFound() = post {
         when {
             machine.state == LinkState.DISCOVERING -> feed(LinkEvent.PeerFound, machine.epoch)
-            machine.state == LinkState.RECONNECTING && attemptRunning -> {
-                port.stopDiscovery()
-                port.openConnection()
-            }
+            machine.state == LinkState.RECONNECTING && attemptStage == AttemptStage.LOOKING -> attemptFoundPeer()
+            machine.state == LinkState.RECONNECTING && isCentral && !attemptRunning -> peerFoundInBackoff()
             else -> diag("peer found in ${machine.state}: ignored")
         }
     }
+
+    /**
+     * The connection to the peer is established (central: CoreBluetooth `didConnect`), before service discovery and
+     * subscribing. Until then a connect is a wait for the peer with no deadline; from then on the connect limit
+     * ([LinkPolicy.CONNECT_TIMEOUT_MS]) bounds service discovery and subscribing (LINK.md 5.1 "Pending work"). The
+     * peripheral learns of the central only with the connection and reports both together: there link up stands for
+     * PeerFound while DISCOVERING and changes nothing else, so its states, timers and logs are as before.
+     */
+    fun onLinkUp() = post {
+        if (!isCentral) { // the peripheral: as before, without the central's pending work
+            if (machine.state == LinkState.DISCOVERING) feed(LinkEvent.PeerFound, machine.epoch)
+            return@post
+        }
+        when (machine.state) {
+            LinkState.DISCOVERING -> {
+                // A connect the port started by itself (a restored pending connect it took over).
+                feed(LinkEvent.PeerFound, machine.epoch)
+                if (machine.state == LinkState.CONNECTING) noteLinkUp()
+            }
+            LinkState.CONNECTING -> noteLinkUp()
+            LinkState.RECONNECTING -> if (attemptRunning) {
+                attemptLinkUp()
+            } else {
+                // The link is already up: it is used, not dropped, whether or not the back-off is a pause.
+                startAttemptNow("link up")
+                attemptLinkUp()
+            }
+            else -> diag("link up in ${machine.state}: ignored")
+        }
+    }
+
+    /**
+     * Central only: the port has just issued a connect the driver asked for ([LinkPort.openConnection]) to its Bluetooth
+     * stack, with [startDelayMs] as given to the stack (0: at once). The companion's transport reports it at every
+     * connect it issues once asked: to the gateway it holds when the driver asks, else at its scan's first report of one
+     * (a refreshed connect), and again when a newer advertisement replaces the pending connect (keeping the rest of a
+     * start delay). The refresh window ([armRefresh]) then counts from this connect, not from the driver's ask, so a
+     * connect is never re-issued before it has been pending one discovery window (round 4 of the review: a scan report
+     * that came 29.5 s after a refresh, or that woke the app with the refresh timer overdue, started a connect that the
+     * refresh cancelled 0.5 s later, or one turn later). Nothing happens unless a connect is pending.
+     */
+    fun onConnectStarted(startDelayMs: Long = 0L) = post { if (connectIsPending) armRefresh(maxOf(0L, startDelayMs)) }
+
+    /**
+     * Central: re-issue a pending connect now, e.g. when the app comes to the front (EV-B04-BG-1 B9: a connect pending
+     * for at least about 20 s, most likely about 38 s, in the background was replaced when the app was opened, and
+     * the new one completed 0.26 s later).
+     * Not a failure and not an attempt; nothing happens unless a connect is pending (LINK.md 5.1 "Pending work").
+     */
+    fun refreshPendingConnect() = post { if (connectIsPending) refresh("asked by the app") }
 
     /**
      * A connection is open and units can flow both ways over [t]: the central calls this after service
@@ -425,9 +609,16 @@ class LinkDriver(
 
     /** Central only: the connection attempt failed before it opened. */
     fun onConnectFailed() = post {
+        connectOpen = false // whatever the port held for this connect is gone
+        if (isCentral) looking = false // and the central's port may end its scan with it
         when {
             machine.state == LinkState.CONNECTING -> feed(LinkEvent.Failed(LinkPhase.CONNECT), machine.epoch)
             machine.state == LinkState.RECONNECTING && attemptRunning -> endAttempt("connect failed")
+            isCentral && (machine.state == LinkState.DISCOVERING || machine.state == LinkState.RECONNECTING) -> {
+                // Never wait with nothing pending (LINK.md 5.1 "Pending work").
+                diag("connect failure in ${machine.state}: looking again")
+                startLooking()
+            }
             else -> diag("connect failure in ${machine.state}: ignored")
         }
     }
@@ -465,7 +656,15 @@ class LinkDriver(
         diag("$from -> ${out.to} on $event")
         stateTimer?.cancel()
         stateTimer = null
+        cancelRefresh()
+        linkIsUp = false
+        if (isCentral && out.to == LinkState.RECONNECTING && from != LinkState.READY && from != LinkState.DEGRADED) {
+            failedAfterFound++ // CONNECTING and later: the peer was found, and the connection failed before READY
+        }
         for (action in out.actions) perform(action)
+        if (isCentral && out.to == LinkState.DISCONNECTED && isSetupRejection(event)) {
+            noteSetupRejected() // before the listener: the app restarts discovery from its DISCONNECTED status
+        }
         armStateTimer()
         listener.onStatus(out.to, out.indication)
         afterSettled(event)
@@ -474,7 +673,9 @@ class LinkDriver(
     private fun armStateTimer() {
         val ms = when (machine.state) {
             LinkState.DISCOVERING -> LinkPolicy.DISCOVERY_TIMEOUT_MS
-            LinkState.CONNECTING -> LinkPolicy.CONNECT_TIMEOUT_MS
+            // No deadline before the link is up: a pending connect is a wait for the peer, not a failure (B9); the
+            // central re-issues one that stays pending. The peripheral reports link up with the connection: as before.
+            LinkState.CONNECTING -> if (linkIsUp || !isCentral) LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()
             LinkState.AUTHENTICATING -> LinkPolicy.AUTHENTICATE_TIMEOUT_MS
             LinkState.NEGOTIATING -> LinkPolicy.NEGOTIATE_TIMEOUT_MS
             LinkState.DEGRADED -> LinkPolicy.DEGRADED_GRACE_MS
@@ -487,7 +688,8 @@ class LinkDriver(
      * DISCOVERING and DEGRADED wait for the peer, not for an exchange of ours: a timer of theirs that runs more than
      * [LinkPolicy.CHECK_INTERVAL_MS] late (this process was suspended or frozen meanwhile, TEST_RESULTS #87) does not
      * end the wait, since the peer's records or the scan's result may be queued behind it; the wait is armed again.
-     * The handshake phases keep their bounded timeouts unchanged.
+     * The handshake phases keep their bounded timeouts unchanged, and so does CONNECTING, whose timer is armed only at
+     * link up and bounds service discovery and subscribing, an exchange with the peer.
      */
     private fun armStateTimerFor(ms: Long) {
         val epoch = machine.epoch
@@ -536,11 +738,181 @@ class LinkDriver(
         idleTimer = null
     }
 
+    /**
+     * Central: a definitive session-setup failure (LINK.md 5.1 "Pending work", rejection back-off). The app restarts
+     * discovery at once (the stored pairing's session never gives up), so without a pace a gateway that rejects every
+     * handshake is retried about every 2 s (EV-B04-BG-2 B12: 45 times in 78 s against an LT1 echo test). Until the
+     * back-off ends the next connect gets a start delay ([openConnection]), timed by the Bluetooth stack, never by a
+     * timer of this process: the scan and then the pending connect are what is pending. The count paces every connect,
+     * but a peer is held responsible only for its own failures ([LinkPort.lastPeer]), and only for failures after it
+     * sent something: a failure of this side before that (no keys) blames no peer. From a peer's own
+     * [LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW]-th failure in a row on, the port also passes that peer over for one
+     * back-off cap ([LinkPort.excludeLastPeer]) while its scan goes on for any other: the bound that does not depend on
+     * the stack honouring the start delay, as long as the peer keeps its identifier. The window ends by itself, since
+     * the identifier is not authenticated (review round 7: a peer advertising from the gateway's address got the
+     * gateway passed over until the owner acted); a reset ends it sooner (review round 6: the whole-central hold that
+     * this replaces outlasted any peer that caused it, with nothing pending).
+     */
+    private fun noteSetupRejected() {
+        rejectionsInARow++
+        val delay = RejectionBackoff.delayMs(rejectionsInARow)
+        rejectionBackoffEndsMs = clock.nowMs() + delay
+        if (!peerSentRecord) {
+            return diag("handshake rejected $rejectionsInARow times in a row: next attempt in $delay ms (this side failed before the peer sent anything: no peer is held responsible)")
+        }
+        val peer = port.lastPeer ?: AnyPeer
+        val ofPeer = (rejectionsOfPeer[peer] ?: 0) + 1
+        rejectionsOfPeer[peer] = ofPeer
+        if (ofPeer < LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW) {
+            return diag("handshake rejected $rejectionsInARow times in a row: next attempt in $delay ms")
+        }
+        excludedPeers += peer
+        val window = LinkPolicy.REJECTION_BACKOFF_MAX_MS.toLong()
+        port.excludeLastPeer(window)
+        diag("handshake rejected $rejectionsInARow times in a row, $ofPeer by that peer: it is passed over for $window ms; the scan goes on, next attempt in $delay ms")
+    }
+
+    /** The key of a port that cannot tell peers apart ([LinkPort.lastPeer] null). */
+    private object AnyPeer
+
+    /**
+     * A definitive session-setup failure: the handshake rejected (Failed(AUTHENTICATE)) or NV1 rejected (Failed(NEGOTIATE)).
+     * Timeouts and lost links are transient (RECONNECTING) and never count.
+     */
+    private fun isSetupRejection(event: LinkEvent): Boolean =
+        event is LinkEvent.Failed && (event.phase == LinkPhase.AUTHENTICATE || event.phase == LinkPhase.NEGOTIATE)
+
+    /** Central: what is left of the rejection back-off (0: none runs). */
+    private fun rejectionRestMs(): Long =
+        if (!isCentral || rejectionsInARow == 0) 0L else maxOf(0L, rejectionBackoffEndsMs - clock.nowMs())
+
+    private fun clearRejections(why: String) {
+        if (rejectionsInARow == 0) return
+        diag("rejection back-off reset ($why) after $rejectionsInARow rejected handshake(s) in a row")
+        if (excludedPeers.isNotEmpty()) port.readmitExcludedPeers()
+        rejectionsInARow = 0
+        rejectionBackoffEndsMs = 0L
+        rejectionsOfPeer.clear()
+        excludedPeers.clear()
+    }
+
+    /** CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing. */
+    private fun noteLinkUp() {
+        if (linkIsUp) return diag("link up again in CONNECTING: ignored")
+        linkIsUp = true
+        cancelRefresh()
+        diag("link up: service discovery and subscribing within ${LinkPolicy.CONNECT_TIMEOUT_MS} ms")
+        stateTimer?.cancel()
+        armStateTimer() // from link up: the GATT setup limit
+    }
+
+    private fun startLooking() {
+        port.startDiscovery()
+        looking = true
+    }
+
+    private fun stopLooking() {
+        port.stopDiscovery()
+        looking = false
+    }
+
+    /**
+     * [startDelayMs] > 0: the port's Bluetooth stack starts the connect that much later ([LinkPort.openConnection]). The
+     * connects the driver asks for all pass here: none is asked to start before the rejection back-off ends
+     * ([noteSetupRejected]).
+     */
+    private fun openConnection(startDelayMs: Long = 0L) {
+        val rest = rejectionRestMs()
+        val delay = maxOf(startDelayMs, rest)
+        if (rest > startDelayMs) diag("rejection back-off: the connect starts in $rest ms")
+        if (delay > 0) port.openConnection(delay) else port.openConnection()
+        if (isCentral) connectOpen = true
+    }
+
+    /** Central: whether a connect is pending (CONNECTING before link up, or an attempt that found the peer). */
+    private val connectIsPending: Boolean
+        get() = isCentral && when (machine.state) {
+            LinkState.CONNECTING -> !linkIsUp
+            LinkState.RECONNECTING -> attemptStage == AttemptStage.CONNECT_PENDING
+            else -> false
+        }
+
+    /**
+     * Central: a connect still pending one discovery window ([LinkPolicy.DISCOVERY_TIMEOUT_MS]) after it started is
+     * re-issued ([refresh]). Not a deadline: the wait for the peer goes on, and a late timer only re-issues it later. A
+     * connect can stay pending with no callback at all (B9: at least about 20 s, most likely about 38 s, while the
+     * gateway advertised; or lost in a Bluetooth reset), so the central never relies on one pending connect forever.
+     * Armed when the driver asks for the connect and again when the port reports that it issued it
+     * ([onConnectStarted]): a port that connects only at its scan's report gets the whole window from then. When the
+     * timer runs the refresh waits one turn of the driver's context ([refreshAfterATurn]).
+     */
+    private fun armRefresh(startDelayMs: Long = 0L) {
+        refreshTimer?.cancel()
+        val ms = LinkPolicy.DISCOVERY_TIMEOUT_MS + maxOf(startDelayMs, rejectionRestMs()) // from the connect's start
+        val dueMs = clock.nowMs() + ms
+        refreshTimer = clock.schedule(ms) {
+            post {
+                if (!connectIsPending) return@post
+                refreshAfterATurn(late = clock.nowMs() - dueMs)
+            }
+        }
+    }
+
+    /**
+     * One turn later (`schedule(0)`: behind what is already queued on the driver's context), and only once: a grace, not
+     * a new wait (the app may run only briefly once woken, B9's condition (iii)). The Bluetooth event that woke the
+     * process may be queued behind the timer: a link up leaves nothing to refresh, and a connect the port issues
+     * meanwhile ([onConnectStarted]) arms a new window, which cancels this one. Every timer-driven refresh waits this
+     * turn, not only a late one: the driver's clock (iOS: uptime) stops while the phone sleeps, so how late the timer ran
+     * says little about how long the process was suspended. A timer more than [LinkPolicy.CHECK_INTERVAL_MS] late is
+     * logged.
+     */
+    private fun refreshAfterATurn(late: Long) {
+        if (late > LinkPolicy.CHECK_INTERVAL_MS) {
+            diag("refresh timer ran $late ms late: this side was paused, a link up queued behind it goes first")
+        }
+        refreshTimer = clock.schedule(0L) {
+            post { if (connectIsPending) refresh("no link up within ${LinkPolicy.DISCOVERY_TIMEOUT_MS} ms") }
+        }
+    }
+
+    private fun cancelRefresh() {
+        refreshTimer?.cancel()
+        refreshTimer = null
+    }
+
+    /**
+     * Central: the pending connect is cancelled with its scan, then the scan and the connect start again (the port
+     * connects to the peer its new scan reports). The state, the attempt and its count stay as they are.
+     */
+    private fun refresh(why: String) {
+        diag("pending connect refreshed ($why): scanning and connecting again, not a failure")
+        port.closeConnection()
+        connectOpen = false
+        looking = false
+        startLooking()
+        openConnection()
+        armRefresh()
+    }
+
+    /**
+     * Central: never wait with nothing pending (LINK.md 5.1 "Pending work"). A connect or link the driver did not adopt
+     * failed or stalled: it is dropped. Then the service scan runs, so that a discovery can wake this process.
+     */
+    private fun lookAgain() {
+        if (connectOpen) {
+            port.closeConnection()
+            connectOpen = false
+            looking = false // the port may end its scan with the connect (the companion's transport does)
+        }
+        if (!looking) startLooking()
+    }
+
     private fun perform(action: LinkAction) {
         when (action) {
-            LinkAction.START_SCAN -> port.startDiscovery()
-            LinkAction.STOP_SCAN -> port.stopDiscovery()
-            LinkAction.OPEN_CONNECTION -> port.openConnection()
+            LinkAction.START_SCAN -> startLooking()
+            LinkAction.STOP_SCAN -> stopLooking()
+            LinkAction.OPEN_CONNECTION -> openConnection()
             LinkAction.BEGIN_HANDSHAKE -> beginHandshake()
             LinkAction.BEGIN_NEGOTIATION -> beginNegotiation()
             LinkAction.ENTER_READY -> enterReady()
@@ -552,6 +924,8 @@ class LinkDriver(
 
     private fun adopt(t: UnitTransport) {
         transport = t
+        peerSentRecord = false
+        connectOpen = false
         val r = RecordLink(t)
         r.onRecord = { channel, bytes -> post { onRecord(t, channel, bytes) } }
         r.onError = { code -> post { onFramingError(t, code) } }
@@ -611,6 +985,8 @@ class LinkDriver(
     private fun enterReady() {
         attempt = 0
         idleFailures = 0
+        failedAfterFound = 0
+        if (session?.authenticated == true) clearRejections("authenticated READY")
         val a = agreed ?: return
         readyAtMs = clock.nowMs()
         renewalDeferredLogged = false
@@ -758,26 +1134,95 @@ class LinkDriver(
         }
         val delay = ReconnectBackoff.delayMs(attempt, random.nextDouble())
         diag("reconnect attempt $attempt/${LinkPolicy.RECONNECT_MAX_ATTEMPTS} in $delay ms")
+        // The central scans through the back-off (LINK.md 5.1 "Pending work"): with nothing pending, a suspended
+        // process could not be woken, and its back-off timer could not fire.
+        if (isCentral) lookAgain()
+        backoffEndsMs = clock.nowMs() + delay
         attemptTimer = clock.schedule(delay) { post { beginAttempt() } }
     }
 
     private fun beginAttempt() {
-        if (machine.state != LinkState.RECONNECTING) return
-        attemptRunning = true
-        port.startDiscovery()
+        if (machine.state != LinkState.RECONNECTING || attemptRunning) return
+        attemptStage = AttemptStage.LOOKING
+        // The central's scan already runs since the back-off began; the peripheral advertises now.
+        if (!(isCentral && looking)) startLooking()
         armAttemptTimeout()
     }
 
     /**
-     * An attempt lasts at most `connect`. A timeout that runs more than [LinkPolicy.CHECK_INTERVAL_MS] late (this
-     * process was suspended while the scan went on) is not a failed attempt: the attempt gets another window, so
-     * suspended time never uses up the reconnect attempts (ADR-0009 decision 5).
+     * Central, a discovery during the back-off (LINK.md 5.1 "Pending work"). It starts the next attempt at once, and
+     * its connect is issued at once: the back-off timer may never fire while iOS keeps this process suspended or the
+     * phone sleeps, and the scan has reported the peer now, maybe for the last time (a background scan reports a
+     * peripheral once), so only a pending connect can still wake this process for it. After a connection that failed
+     * once the peer was found the back-off is still a real pause, or a peer that keeps failing would be retried without
+     * one: the connect is issued with a start delay until the back-off ends, timed by the port's Bluetooth stack, not
+     * by a timer of this process ([LinkPort.openConnection] with a delay). Never a discovery held without a connect.
+     */
+    private fun peerFoundInBackoff() {
+        if (failedAfterFound == 0) {
+            startAttemptNow("peer found")
+            return attemptFoundPeer()
+        }
+        val rest = maxOf(0L, backoffEndsMs - clock.nowMs())
+        attemptTimer?.cancel()
+        attemptTimer = null
+        attemptStage = AttemptStage.LOOKING
+        diag("reconnect attempt $attempt: peer found during the back-off after $failedAfterFound failed connection(s): connecting, the connect starts when the back-off ends, in $rest ms")
+        attemptFoundPeer(rest)
+    }
+
+    /** Central: a discovery (or a link up) during the back-off starts the next attempt now, not when the timer fires. */
+    private fun startAttemptNow(what: String) {
+        attemptTimer?.cancel()
+        attemptTimer = null
+        diag("reconnect attempt $attempt: $what during the back-off, the attempt starts now")
+        attemptStage = AttemptStage.LOOKING
+    }
+
+    /**
+     * The attempt's scan found the peer: connect ([startDelayMs] > 0: paced, [peerFoundInBackoff]). No deadline before
+     * the link is up (the attempt's scan window, if one is armed, ends nothing now: [armAttemptTimeout]); the port keeps
+     * its scan next to the pending connect, and a connect that stays pending one discovery window after it started is
+     * re-issued ([armRefresh]).
+     */
+    private fun attemptFoundPeer(startDelayMs: Long = 0L) {
+        attemptStage = AttemptStage.CONNECT_PENDING
+        stopLooking()
+        openConnection(startDelayMs)
+        if (isCentral) armRefresh(startDelayMs)
+    }
+
+    /**
+     * The attempt's link is up: service discovery and subscribing get the connect limit, bounded like the handshake (a
+     * late limit is not extended: it bounds an exchange with the peer, not a wait for it).
+     */
+    private fun attemptLinkUp() {
+        if (attemptStage == AttemptStage.LINK_UP) return diag("link up again in RECONNECTING: ignored")
+        attemptTimer?.cancel()
+        cancelRefresh()
+        attemptStage = AttemptStage.LINK_UP
+        connectOpen = true
+        diag("link up: service discovery and subscribing within ${LinkPolicy.CONNECT_TIMEOUT_MS} ms")
+        attemptTimer = clock.schedule(LinkPolicy.CONNECT_TIMEOUT_MS.toLong()) {
+            post {
+                if (machine.state != LinkState.RECONNECTING || attemptStage != AttemptStage.LINK_UP) return@post
+                endAttempt("service discovery and subscribing timed out")
+            }
+        }
+    }
+
+    /**
+     * While an attempt only scans it lasts at most `connect`. A timeout that runs more than
+     * [LinkPolicy.CHECK_INTERVAL_MS] late (this process was suspended while the scan went on) is not a failed attempt:
+     * the attempt gets another window, so suspended time never uses up the reconnect attempts (ADR-0009 decision 5).
+     * Once the peer is found the pending connect has no deadline, until link up: the window then ends nothing (the
+     * stage check below).
      */
     private fun armAttemptTimeout() {
         val dueMs = clock.nowMs() + LinkPolicy.CONNECT_TIMEOUT_MS
         attemptTimer = clock.schedule(LinkPolicy.CONNECT_TIMEOUT_MS.toLong()) {
             post {
-                if (machine.state != LinkState.RECONNECTING || !attemptRunning) return@post
+                if (machine.state != LinkState.RECONNECTING || attemptStage != AttemptStage.LOOKING) return@post
                 val late = clock.nowMs() - dueMs
                 val attemptPaused = late > LinkPolicy.CHECK_INTERVAL_MS
                 if (attemptPaused) {
@@ -791,21 +1236,39 @@ class LinkDriver(
     }
 
     private fun endAttempt(reason: String) {
+        val peerWasFound = attemptStage != AttemptStage.LOOKING
         diag("reconnect attempt $attempt: $reason")
         cancelAttempt()
-        port.stopDiscovery()
-        port.closeConnection()
+        if (isCentral && peerWasFound) failedAfterFound++
+        if (!isCentral) {
+            port.stopDiscovery()
+            port.closeConnection()
+        }
+        // The central keeps looking: the next back-off drops what this attempt left pending and scans (lookAgain).
         scheduleReconnect()
     }
 
     private fun cancelAttempt() {
         attemptTimer?.cancel()
         attemptTimer = null
-        attemptRunning = false
+        cancelRefresh()
+        attemptStage = null
     }
 
     private fun cleanup() {
-        if (attemptRunning) port.stopDiscovery()
+        if (isCentral) {
+            // Nothing is left pending once the link stops: a pending connect (also one with a start delay) is cancelled
+            // with the port's connection; the scan is stopped. The pacing count starts again with the next round.
+            if (connectOpen) {
+                port.closeConnection()
+                connectOpen = false
+                looking = false
+            }
+            if (looking) stopLooking()
+            failedAfterFound = 0
+        } else if (attemptRunning) {
+            port.stopDiscovery()
+        }
         cancelAttempt()
         attempt = 0
         dropConnection()
@@ -820,6 +1283,7 @@ class LinkDriver(
         records = null
         if (t != null) {
             port.closeConnection()
+            if (isCentral) looking = false // the central's port may end its scan with the connection
             t.close()
         }
     }
@@ -856,6 +1320,7 @@ class LinkDriver(
 
     private fun onRecord(t: UnitTransport, channel: LinkFraming.Channel, bytes: ByteArray) {
         if (t !== transport) return
+        peerSentRecord = true
         when (machine.state) {
             LinkState.AUTHENTICATING -> {
                 val h = handshake ?: return

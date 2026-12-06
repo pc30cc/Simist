@@ -200,6 +200,9 @@ class GatewayLinkSession(
         current?.let { lost() }
         val u = ConnectionUnits()
         current = u
+        // Link up and the connection together (LINK.md 5.1 "Pending work"): the peripheral learns of the central only
+        // here, so its states and timers are as before.
+        driver.onLinkUp()
         driver.onConnected(u)
     }
 

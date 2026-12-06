@@ -44,6 +44,15 @@ final class CompanionLinkService {
         if wantsSession { s.startWhenTrustReadable() }
         #endif
     }
+
+    /// The app's scene became active (`SimCompanionApp`): the session counts it as coming to the front when no
+    /// willEnterForeground did (`LinkSessionModel.sceneBecameActive`). Debug builds only, like the session.
+    func sceneBecameActive() {
+        #if DEBUG
+        guard started else { return }
+        session.sceneBecameActive()
+        #endif
+    }
 }
 
 /// Creates the link service when the process starts (scene-based SwiftUI app: the delegate still gets
