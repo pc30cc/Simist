@@ -125,7 +125,8 @@ Comparison and verdicts: `docs/product/2tell-old-comparison.md`; rules and file 
 
 ## B02/R23: refusals and a gateway that lost its pin (design PROPOSED 2026-12-06, D20)
 Design: ADR-0005, section "Amendment 2026-12-06"; ADR-0007 decisions 8 and 10, PROPOSED amendments awaiting the owner.
-Branch `ws-r/refusal`. What these steps build stays host-tested only until the device checks D1–D14 run with the owner.
+Branch `ws-r/refusal`; steps 2, 3, 5 and 6 merged into main in d2c947e (TEST_RESULTS #200–#201); steps 4 and 7 wait on
+`ws-r/refusal-owner`. What these steps build stays host-tested only until the device checks D1–D14 run with the owner.
 
 | Step | Work | State |
 |------|------|-------|
@@ -180,8 +181,14 @@ is promised (several touch platform limits), and calling features stay under G2/
 - **Alerts and shortcuts.** Phone getting far away (signal falls fast), out of reach (a minute after the link
   drops), with or without sound and vibration, low battery, SIM without signal for a minute; also on an Apple Watch;
   the Android phone's signal and battery in the Dynamic Island and on the lock screen (Live Activity).
-- **Use for calls and texts.** Guide the user to choose the app as the default calling and messaging app in the
-  iPhone's settings, where iOS offers it. Feasibility per iOS version and region: to be checked.
+- **Use for calls and texts.** Checked in ADR-0010 (PROPOSED): the default calling app is not possible with the
+  current design (it needs `voip` and real VoIP conversations; A4), and the default messaging app does not apply (it
+  only handles `im:` links; C1). Nothing to build.
+- **Inside the iPhone's own apps (D22; ADR-0010 PROPOSED).** Three switches in Settings, off until the user turns
+  them on or answers at setup: the iPhone's system call screen for the ring only (CallKit; after the answer the call
+  continues in the app, spec §15; the voice stays on the Android phone, G2-MEDIA BLOCKED), calls in the Phone app's
+  Recents, the Android contacts in the Contacts app (a Contact Provider extension, iOS 18+). SMS cannot go into
+  Messages (no API). Each switch waits for its device tests (ADR-0010) and the owner's answers (kb-fa 04, row 14).
 - **Help and troubleshooting.** The tour, a full guide, connection tests; the app version.
 
 ## Blocked tasks and the exact unblocking input

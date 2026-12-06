@@ -37,7 +37,9 @@ PKG=com.example.simcompanion.gateway.dev
 STAMP=$(cat $OUT/lt1-current)
 LOG=$OUT/sim-control-$STAMP.log
 CMDLOG=$OUT/sim-cmd-android-$STAMP.log
-CASES=(${@:-C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1})
+# zsh does not split ${@:-a b} into words: the default list must be a list (capture 20261206-192916 ran no case).
+# scripts/check-sim-control-cases.sh checks this line under zsh.
+if (( $# )); then CASES=("$@"); else CASES=(C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1); fi
 
 ts() { python3 -c 'import datetime; print(datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3])'; }
 act() { print -r -- "$(ts) $1" >> $LOG; }

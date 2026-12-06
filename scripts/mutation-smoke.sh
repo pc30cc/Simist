@@ -75,6 +75,17 @@ gate_suite() {
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
 report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
+# The SIM-CONTROL-1 / SIM-CONTROL-0 reports (pure Python): their --self-tests over synthetic logcat/idevicesyslog lines.
+sim_report_suite() {
+  ( cd "$WT" && python3 -I scripts/mac/sim-control-report.py --self-test && \
+      python3 -I scripts/mac/sim-control-preflight-report.py --self-test ) >/dev/null 2>&1
+}
+# The SIM-CONTROL run scripts' case lists under zsh (scripts/check-sim-control-cases.sh): BLOCKED without zsh.
+ZSH_BIN=$(command -v zsh 2>/dev/null || true)
+sim_cases_suite() {
+  [[ -n "$ZSH_BIN" ]] || return 3
+  ( cd "$WT" && ZSH_BIN="$ZSH_BIN" scripts/check-sim-control-cases.sh >/dev/null 2>&1 )
+}
 # The gateway's Noise keyring and the authenticator over the real Rust library (`:securesession`, JNA): the pairing
 # window's failure count and its refusal at message 3, a refused RECONNECT sending nothing. Its tests build the host
 # library with cargo (or $CARGO); without cargo the entries are BLOCKED, like the SDK suites without the Android SDK.
@@ -87,18 +98,17 @@ secure_suite() {
 # The ADR-0009 run scripts' zsh behaviours (scripts/mac/zsh-self-test.zsh: MINUTES checks, the capture's filter guard and
 # the filter it keeps in memory, lk1-background-run.sh's capture check), on the host with stubs, about 15 s: BLOCKED
 # without zsh (the PC entries; PC1-PC9 were PZ1-PZ9 on their branch, renumbered at the merge with main's
-# sim_cases_suite PZ1-PZ3).
-ZSH=$(command -v zsh || true)
+# sim_cases_suite PZ1-PZ3). The zsh found for sim_cases_suite above (ZSH_BIN).
 zsh_suite() {
-  [[ -n "$ZSH" ]] || return 3
-  ( cd "$WT" && "$ZSH" scripts/mac/zsh-self-test.zsh >/dev/null 2>&1 )
+  [[ -n "$ZSH_BIN" ]] || return 3
+  ( cd "$WT" && "$ZSH_BIN" scripts/mac/zsh-self-test.zsh >/dev/null 2>&1 )
 }
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
   case "$1" in
     app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
-    zsh_suite) [[ -n "$ZSH" ]] || echo "no zsh" ;;
+    sim_cases_suite|zsh_suite) [[ -n "$ZSH_BIN" ]] || echo "no zsh" ;;
   esac
 }
 
@@ -1004,6 +1014,37 @@ MUTATIONS=(
   # endings is not read (PB90/PB91, PB77/PB78 on their branch; numbered apart from the run tooling branch's PB43-PB89).
   "PB90|scripts/mac/lk1-background-report.py|        elif RESTORED_ENDED.match(x):|        elif False:|report_suite"
   "PB91|scripts/mac/lk1-background-report.py|(the next restored peripheral|(the next restored device|report_suite"
+  # SIM-CONTROL-1 report (first real run, 2026-12-06): the gateway pattern without the whitespace logcat puts between a
+  # short tag and "(" (it read no gateway line of a real run) ...
+  "PS1|scripts/mac/sim-control-report.py|SC-TEL)\s*\(\s*\d+\)|SC-TEL)\(\s*\d+\)|sim_report_suite"
+  # ... the privacy scan counts the run's own capture stamp again, takes it out wherever it is in the run log (also
+  # joined to other digits), in any file, or for any STAMP argument (not only one of the capture form, ASCII digits),
+  # searches the rest of the begins line only phone-like (a number after "=" or a hex letter passes), looks for
+  # SC_TEST_LINE's digits in the stamp-free text instead of the unmodified line, or counts only 8+ digit runs ...
+  "PS2|scripts/mac/sim-control-report.py|text = text.replace(own, \" begins (capture ,\", 1)|text = text|sim_report_suite"
+  "PS3|scripts/mac/sim-control-report.py|own = f\" begins (capture {stamp},\"|own = stamp|sim_report_suite"
+  "PS4|scripts/mac/sim-control-report.py|if stamp and STAMP_FORM.fullmatch(stamp) else None|if stamp else None|sim_report_suite"
+  "PS5|scripts/mac/sim-control-report.py|(tail and tail in line)|(tail and tail in text)|sim_report_suite"
+  "PS9|scripts/mac/sim-control-report.py|found = DIGIT_RUN.search(text)|found = PHONE_LIKE.search(text)|sim_report_suite"
+  "PS10|scripts/mac/sim-control-report.py|if own and run_log and own in text:|if own and own in text:|sim_report_suite"
+  "PS11|scripts/mac/sim-control-report.py|STAMP_FORM = re.compile(r\"[0-9]{8}-[0-9]{6}\")|STAMP_FORM = re.compile(r\"\d{8}-\d{6}\")|sim_report_suite"
+  "PS12|scripts/mac/sim-control-report.py|PHONE_LIKE = re.compile(r\"(?<![0-9a-fA-F=])\+?\d{7,}|PHONE_LIKE = re.compile(r\"(?<![0-9a-fA-F=])\+?\d{8,}|sim_report_suite"
+  # ... the pre-flight passes no stamp, the attempts information stops counting, C3's CONDITIONAL rule widens to any
+  # HOLD/UNHOLD not completed, S2 takes any sms_event, or a check is loosened to always hold (every check is the
+  # failing one of some self-test variant) ...
+  "PS6|scripts/mac/sim-control-preflight-report.py|R.privacy([act_path, gw_path, ios_path], stamp)|R.privacy([act_path, gw_path, ios_path], None)|sim_report_suite"
+  "PS7|scripts/mac/sim-control-report.py|out[\"call_refs\"] = len({f.get(\"ref\") for f in gw(g, \"CALL\")})|out[\"call_refs\"] = 1|sim_report_suite"
+  "PS13|scripts/mac/sim-control-report.py|out[\"stale_commands\"] = dict(sorted(kinds.items()))|out[\"stale_commands\"] = {}|sim_report_suite"
+  "PS8|scripts/mac/sim-control-report.py|if \"ACTION_NOT_SUPPORTED\" in refusals(g, kind))|if True)|sim_report_suite"
+  "PS17|scripts/mac/sim-control-report.py|any(e == \"sms_event\" and f.get(\"kind\") == \"received\" for _, _, e, f in i)|any(e == \"sms_event\" for _, _, e, f in i)|sim_report_suite"
+  "PS14|scripts/mac/sim-control-report.py|\"gateway: nothing submitted (SC-TEL)\": not gw(g, \"SMS_SUBMIT\", replayed=\"false\"),|\"gateway: nothing submitted (SC-TEL)\": True,|sim_report_suite"
+  "PS15|scripts/mac/sim-control-report.py|\"gateway: ANSWER completed\": \"COMPLETED\" in call_ops(g, \"CALL_ANSWER\"),|\"gateway: ANSWER completed\": True,|sim_report_suite"
+  "PS16|scripts/mac/sim-control-preflight-report.py|\"iPhone: refused, command_expired\": any(|\"iPhone: refused, command_expired\": True or any(|sim_report_suite"
+  # SIM-CONTROL run scripts under zsh (capture 20261206-192916): the default case list as one word again, or a case
+  # dropped from it.
+  "PZ1|scripts/mac/sim-control-run.sh|if (( \$# )); then CASES=(\"\$@\"); else CASES=(C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1); fi|CASES=(\${@:-C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1})|sim_cases_suite"
+  "PZ2|scripts/mac/sim-control-preflight.sh|if (( \$# )); then CASES=(\"\$@\"); else CASES=(N0 N1 N2 N3 N4); fi|CASES=(\${@:-N0 N1 N2 N3 N4})|sim_cases_suite"
+  "PZ3|scripts/mac/sim-control-run.sh|C4 C5 E1); fi|C4 C5); fi|sim_cases_suite"
   # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
   # tap again ...
   "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"
@@ -1233,7 +1274,7 @@ if [[ -n "$dup_ids" ]]; then say "duplicate mutation ids (one entry each): $(tr 
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi

@@ -242,7 +242,8 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      9–21 s late 16 times while it was off USB power; bounded, by design); F13 continued (iPhone lines missing from the
      capture across the restart).
    - Next with you, at a time you choose: the B9 ×3 + B13 re-run in one run with the F12 fixes once merged and built,
-     then a longer run on battery without a debugger (design PROPOSED, not implemented).
+     then a longer run on battery without a debugger (BAT-1, design PROPOSED in `docs/lab/BAT-1-design.md`, not
+     implemented; one owner question, kb-fa/04 row 13: may the debug gateway wake itself with an exact alarm at each event).
 2. **Next tasks (BACKLOG "Plan"):**
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
@@ -256,7 +257,11 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      with the owner on 2026-12-05 (TR #158–#161: run 3 PASS, BULK only; fixes 5912709 and 4e06dac). Next: the LAB-001
      media step (`docs/lab/LAB-001-procedure.md`; needs the owner, a QR re-pairing of the lab build and a live call with
      a consenting third line).
-   - B02: the companion's fallback from RECONNECT to PAIRING when the gateway lost its pin; a refusal signal (R23);
+   - B02: the companion's fallback from RECONNECT to PAIRING when the gateway lost its pin and a refusal signal (R23):
+     design PROPOSED (ADR-0005 amendment 2026-12-06: no refusal signal on the wire, no automatic fallback); steps 2, 3,
+     5 and 6 merged in d2c947e (TR #200–#201: all host suites, CI and the mutation smoke 505/505 pass; host-tested
+     only, device checks D1, D7, D11, D13 not run); steps 4 (the iPhone's hint) and 7 (the authenticated Revoke) wait
+     on ws-r/refusal-owner for the owner's D20 answers; step 8 (close-out of R23) after them.
      JNA ABI trimming and R8 rules; RA-001's review by 2027-01-04.
    - B03/B04: L2CAP BULK channels passed on the phones (TR #161); open: the MEDIA channel during a real call, the
      capability rows (L2CAP_CHANNEL still NOT_IMPLEMENTED in the reports). The lifecycle run is done (TR #163–#165:
