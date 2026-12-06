@@ -51,7 +51,8 @@ struct LinkSessionView: View {
                             .buttonStyle(.bordered)
                     }
                 }
-                PairingSection(pairing: model.pairing, notAnswered: model.notAnsweredHint, scan: { scanning = true },
+                PairingSection(pairing: model.pairing, notAnswered: model.notAnsweredHint,
+                               revokedByGateway: model.revokedByGateway, scan: { scanning = true },
                                cancel: model.cancelPairing, unpair: model.unpair)
                 #if DEBUG
                 Section {
@@ -116,10 +117,14 @@ struct LinkSessionView: View {
 /// session has checked both keys (no code to compare); unpair, after a confirmation (`UnpairButton`). While PAIRED, the
 /// not-answered hint (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005 amendment 2026-12-06,
 /// decision 3, PROPOSED, wording awaiting the owner) is a footnote above Unpair: text only, with no action of its own;
-/// the state still reads "Paired" and Unpair keeps its confirmation.
+/// the state still reads "Paired" and Unpair keeps its confirmation. After the Android phone unpaired and said so with
+/// an authenticated Revoke (ADR-0007 decision 10 amendment, PROPOSED, wording awaiting the owner), "Unpaired" carries a
+/// footnote saying so, above the usual Scan. No button deletes the Android phone's data here: that waits for the
+/// owner's decision on it (DECISIONS D20 question 3).
 private struct PairingSection: View {
     let pairing: CompanionPairing?
     let notAnswered: UnansweredHint.Shown?
+    let revokedByGateway: Bool
     let scan: () -> Void
     let cancel: () -> Void
     let unpair: () -> Void
@@ -139,6 +144,9 @@ private struct PairingSection: View {
                 }
                 UnpairButton(unpair: unpair)
             default:
+                if state == .revoked && revokedByGateway {
+                    Text("pairing.revoked_by_gateway").font(.footnote)
+                }
                 Button("pairing.scan", action: scan)
             }
             if let problem = pairing?.lastProblem {

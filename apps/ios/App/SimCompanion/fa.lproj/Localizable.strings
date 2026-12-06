@@ -59,6 +59,10 @@
    unanswered handshake and a date and time on any later day (LinkSessionView), so the text says "از %2$@" ("since"),
    not "از ساعت %2$@" ("since the hour"), which would not fit a date. */
 "pairing.not_answered %lld %@" = "گوشی اندروید شما، یا دستگاهی که خود را به‌جای آن جا می‌زند، از %2$@ تاکنون %1$lld بار به درخواست اتصال امن این آیفون پاسخ نداده است. این وضعیت وقتی پیش می‌آید که جفت‌سازی روی گوشی اندروید لغو شده باشد، یا آن گوشی بازنشانی شده باشد، یا برنامه روی آن دوباره نصب شده باشد، یا با آیفون دیگری جفت شده باشد؛ همچنین وقتی که گوشی اندروید دور باشد یا دستگاه بلوتوث دیگری تداخل ایجاد کند. در این آیفون هیچ چیزی تغییر داده نشده است و آیفون همچنان برای اتصال تلاش می‌کند. فقط اگر جفت‌سازی را روی گوشی اندروید لغو کرده‌اید، یا آن را بازنشانی کرده‌اید، یا برنامه را روی آن دوباره نصب کرده‌اید: اینجا «لغو جفت‌سازی» را لمس کنید، سپس کد جفت‌سازی تازه‌ای را که گوشی اندروید نشان می‌دهد اسکن کنید.";
+/* Under "Unpaired" after the Android phone unpaired while connected and told this iPhone with an authenticated Revoke
+   (ADR-0007 decision 10 amendment; DECISIONS D20 questions 2 and 3). PROPOSED text, a translation of the English
+   proposal, awaiting the owner; not final. */
+"pairing.revoked_by_gateway" = "گوشی اندروید شما از راه اتصال امن، جفت‌سازی با این آیفون را لغو کرد. این آیفون دیگر به آن وصل نمی‌شود. پیامک‌ها و تماس‌های آن تا وقتی که دوباره جفت کنید روی این آیفون می‌مانند.";
 
 /* WS-C command development screen */
 "commands.dev.open" = "آزمون فرمان‌ها (توسعه)";

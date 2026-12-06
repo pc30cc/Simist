@@ -60,6 +60,11 @@
    14:05", "since 4 Dec 2026 at 14:05", in the user's own format; LinkSessionView,
    UnansweredHint.Shown.sinceNeedsDate). */
 "pairing.not_answered %lld %@" = "Your Android phone, or a device posing as it, has not answered this iPhone's secure connection %1$lld times since %2$@. This happens if the Android phone was unpaired, reset, reinstalled or paired with another iPhone, and also when it is far away or another Bluetooth device interferes. Nothing was changed on this iPhone and it keeps trying. Only if you unpaired, reset or reinstalled the Android phone: tap Unpair here, then scan the new pairing code shown on the Android phone.";
+/* Under "Unpaired" after the Android phone unpaired while connected and told this iPhone with an authenticated Revoke
+   (ADR-0007 decision 10 amendment; DECISIONS D20 questions 2 and 3). PROPOSED text, awaiting the owner; not final. The
+   Android phone's data stays on this iPhone (nothing is deleted on a remote message); a button to delete it waits for
+   the owner's decision on that data, so the text names only a new pairing, whose commit deletes it. */
+"pairing.revoked_by_gateway" = "Removed by your Android phone over the secure connection. This iPhone no longer connects to it. Its messages and calls stay on this iPhone until you pair again.";
 
 /* WS-C command development screen */
 "commands.dev.open" = "Command test (development)";
