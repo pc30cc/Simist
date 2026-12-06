@@ -30,7 +30,8 @@ FICTIONAL="+1 202 555 0123"
 STAMP=$(cat $OUT/lt1-current)
 LOG=$OUT/sim-control-$STAMP.log
 CMDLOG=$OUT/sim-cmd-android-$STAMP.log
-CASES=(${@:-N0 N1 N2 N3 N4})
+# zsh does not split ${@:-a b} into words: the default list must be a list (scripts/check-sim-control-cases.sh).
+if (( $# )); then CASES=("$@"); else CASES=(N0 N1 N2 N3 N4); fi
 
 ts() { python3 -c 'import datetime; print(datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3])'; }
 act() { print -r -- "$(ts) $1" >> $LOG; }
