@@ -1044,8 +1044,10 @@ phone.
   exists or a pairing window is open. The companion treats the drop only as a lost link (on iOS `didModifyServices` is
   the transport's link loss), never as authenticated and never as a rejection. Tests:
   `everyPreReadyRefusalLooksTheSameOnTheWire` (Kotlin, Swift; the causes it runs: section 5.2, "Failure"),
-  `aDroppedCentralSeesTheServiceChangeAtOnce` (`GattServerTransportAdapterPowerTest`, Robolectric),
-  `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`, real library); mutation smoke KB21, KP39/SP50,
+  `aDroppedCentralSeesTheServiceChangeAtOnce` and `aRefusedHandshakeDropsTheCentralThroughTheSession`
+  (`GattServerTransportAdapterPowerTest`, Robolectric; the second runs the hop through `GatewayLinkSession`'s port, over
+  a keyring stub with no keys and the test's copy of `LinkTestController`'s listener, not the Keystore-sealed keyring),
+  `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`, real library); mutation smoke KB21, KB36, KP39/SP50,
   KP40/SP51, KP57/SP72, K52, K53. These show the same units, the same drop and the
   same pause for every cause, on a fake clock: not the same timing. Not run on the phones in AUTHENTICATING: which BLE
   event the iPhone sees and when is device check D1 of the amendment.

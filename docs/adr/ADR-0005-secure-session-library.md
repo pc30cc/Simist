@@ -305,7 +305,9 @@ not the same timing.
    extended (Kotlin and Swift); `aRefusedReconnectSendsNothing` and
    `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens` (`NoiseLinkAuthenticatorTest`, real library);
    `aRefusedReconnectDoesNotCountAgainstTheWindow` extended (`PairingKeyringTest`);
-   `aDroppedCentralSeesTheServiceChangeAtOnce` (`GattServerTransportAdapterPowerTest`). Mutations KB21, KP39/SP50,
+   `aDroppedCentralSeesTheServiceChangeAtOnce` and, added with the review fixes,
+   `aRefusedHandshakeDropsTheCentralThroughTheSession` (`GattServerTransportAdapterPowerTest`: the drop through
+   `GatewayLinkSession`'s port, over a keyring stub with no keys). Mutations KB21, KB36, KP39/SP50,
    KP40/SP51, KP57/SP72, K52 and K53, with the new `secure_suite` of `scripts/mutation-smoke.sh` (needs cargo). The Close in
    NEGOTIATING is today's code, not re-tested by this step: only the earlier
    `incompatibleMajorIsClosedWithProtocolError` and `readyBeforeHelloIsAProtocolFailure` check it, on the development

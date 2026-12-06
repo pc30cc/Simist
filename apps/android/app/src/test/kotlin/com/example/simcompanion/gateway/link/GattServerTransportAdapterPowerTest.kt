@@ -27,6 +27,10 @@ import com.example.simcompanion.gateway.link.GattServerTransport.Companion.DRAIN
 import com.example.simcompanion.protocol.LinkFraming
 import com.example.simcompanion.protocol.LinkIndication
 import com.example.simcompanion.protocol.LinkState
+import com.example.simcompanion.protocol.NoiseHandshakeEngine
+import com.example.simcompanion.protocol.NoiseKeyring
+import com.example.simcompanion.protocol.NoiseLinkAuthenticator
+import com.example.simcompanion.protocol.NoiseMode
 import com.example.simcompanion.protocol.TransportOverflowException
 import java.time.Duration
 import org.junit.After
@@ -1526,6 +1530,57 @@ class GattServerTransportAdapterPowerTest {
             shadowOf(server).gattServerCallback.onCharacteristicWriteRequest(central, 1, ch, false, false, 0, unit)
         }
         idle()
+    }
+
+    /** A gateway that lost its pin and has no window open: it can run no handshake (newHandshake gives null). */
+    private object NoKeys : NoiseKeyring {
+        override fun initiatorMode() = NoiseMode.RECONNECT
+        override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? = null
+        override fun pairingBinding(): ByteArray? = null
+    }
+
+    /**
+     * The refusal drop through the gateway app's session (LINK.md section 6, the refusal contract before READY): a
+     * gateway with no pinned key refuses a RECONNECT message 1 (`cannot run RECONNECT`) and sends nothing, and the
+     * driver's closeConnection reaches GattServerTransport.disconnectCentral through GatewayLinkSession's port: the
+     * cancel and the service change at once, with no notification before or after. Over the real NoiseLinkAuthenticator
+     * with a keyring stub that holds no keys (the app's Keystore-sealed keyring is not built here); the transport's
+     * events reach the session through the test's copy of LinkTestController's listener ([ToSession]). Host-tested only
+     * (Robolectric).
+     */
+    @Test
+    fun aRefusedHandshakeDropsTheCentralThroughTheSession() {
+        val rec = Recorder()
+        val events = SessionLines()
+        val toSession = ToSession(rec)
+        val main = Handler(Looper.getMainLooper())
+        val tr = GattServerTransport(app, main, toSession, autoAdvertise = false)
+        val session = GatewayLinkSession(
+            main, tr, "0.1.0 (1)", capabilities = { emptyList() }, events = events,
+            authenticator = NoiseLinkAuthenticator(NoKeys),
+        )
+        toSession.session = session
+        assertTrue(tr.start(LinkTestController.discoveryInfo()))
+        val server = tr.server()!!
+        serviceAdded(server)
+        session.start()
+        idle()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        connectAndSubscribe(server, central)
+        assertFalse(tr.advertisingWanted())
+        val before = rec.lines.size
+        ScriptedServer.calls.clear()
+
+        // An iPhone that still pins this gateway: its KK message 1 (mode byte, then bytes the gateway never reads).
+        write(server, central, byteArrayOf(NoiseMode.RECONNECT.wire.toByte()) + ByteArray(48) { 0x55 })
+        assertTrue(events.lines.joinToString("\n"), events.lines.contains("LK1 handshake failed: cannot run RECONNECT"))
+        assertEquals("no record, then the drop at once", dropCalls, ScriptedServer.calls)
+        assertTrue(shadowOf(server).isConnectionCancelled(central))
+        assertEquals(listOf("disconnecting the central", serviceChanged), rec.lines.drop(before))
+        idleFor(1_000)
+        assertEquals("nothing is sent later either", dropCalls, ScriptedServer.calls)
+        assertFalse(rec.lines.any { it.startsWith("error") })
+        tr.close()
     }
 
     /**

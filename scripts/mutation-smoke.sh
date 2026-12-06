@@ -879,6 +879,9 @@ MUTATIONS=(
   # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
   # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
   "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"
+  # ... or the gateway app's session does not pass the driver's closeConnection on to the transport, so a refused
+  # central is neither cancelled nor sees the service change ...
+  "KB36|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|server.disconnectCentral() // the drop of a refused central too|// no drop of a refused central|link_suite"
   # ... or the gateway's idle pause after a failed handshake is gone (it waits 500 ms after the first failure) ...
   "KP39|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val delay = ReconnectBackoff.delayMs(minOf(idleFailures, 31), 0.5)|val delay = ReconnectBackoff.delayMs(1, 0.5) * 0|kotlin_suite"
   "SP50|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|let delay = ReconnectBackoff.delayMs(attempt: min(idleFailures, 31), unitRandom: 0.5)|let delay = ReconnectBackoff.delayMs(attempt: 1, unitRandom: 0.5) * 0|swift_suite"
