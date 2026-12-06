@@ -75,11 +75,13 @@ report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py -
 # launch keys and script launch forms, every mutation target exactly once, and the protected files' sha256.
 contract_suite() { python3 -I "$WT/scripts/check-dev-ui-contract.py" --root "$WT" >/dev/null 2>&1; }
 # The gateway's pairing QR as PairingCard.qrBitmap draws it, decoded back by zxing (Robolectric, QrBitmapDecodeTest):
-# the same text, ECC M, a 4-module quiet zone. Also `:app`: BLOCKED without the Android SDK like app_suite.
+# the same text, ECC M, a 4-module quiet zone; and the shell's QR card (ShellQrCardTest, step U6): FLAG_SECURE and
+# keep-screen-on only while a code is shown, no payload in accessibility text, never mirrored, at least 280 dp. Also
+# `:app`: BLOCKED without the Android SDK like app_suite.
 ui_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
-      --tests '*QrBitmapDecodeTest*' >/dev/null 2>&1 )
+      --tests '*QrBitmapDecodeTest*' --tests '*ShellQrCardTest*' >/dev/null 2>&1 )
 }
 # The gateway shell's models and strings (D17 preview, D21, step U5): GatewayStatus, ServedFeatures against the real
 # CommandRouter, PermissionChecklist, DeviceCardPresenter, ShellAvailability and the setup flow (JVM), and every shell_
@@ -915,6 +917,14 @@ MUTATIONS=(
   # ... or a Persian sentence that starts with "iPhone" loses its right-to-left mark and is laid out left to right
   # (U5-R1).
   "UL7|apps/android/app/src/main/res/values-fa/strings_shell.xml|<string name=\"shell_access_messages_body\">&#x200F;|<string name=\"shell_access_messages_body\">|l10n_suite"
+  # D17 shell activity (step U6): the shell acts on a MainActivity launch extra (sc_pairing_open opens a pairing window
+  # from an intent; ShellActivityExtrasTest) ...
+  "UA4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|setContent {|if (intent.getBooleanExtra(\"sc_pairing_open\", false)) PairingLauncher.begin(this, controller); setContent {|shell_suite"
+  # ... the shell's QR card no longer makes the window secure, so a screenshot or recording shows the pairing code
+  # (ShellQrCardTest) ...
+  "UA5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/QrCard.kt|window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)||shell_suite"
+  # ... or ShellActivity is exported, so any installed app can start it (ShellLauncherTest).
+  "UA6|apps/android/app/src/developmentDebug/AndroidManifest.xml|android:exported=\"false\"|android:exported=\"true\"|shell_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
