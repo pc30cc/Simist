@@ -337,9 +337,15 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     **What the window bounds, and what it does not (review round 7).** Passing a peer over is the bound that does not
     depend on the stack honouring the start delay, which is UNKNOWN for a suspended app (*Risk* below), but only for
     a peer that keeps its identifier: such a peer gets 12 connects (back to back if iOS ignores the delay, about 20 s
-    at EV-B04-BG-2's pace), then at most one per window (300 s), also when iOS ignores the delay. A new identifier is
-    a new peer to the count: with AOSP's rotating private address (every 7 to 15 min, ASK-1 notes) that is up to 12
-    more per rotation; and a responder whose every new advertisement gets a new address (the gateway app stops
+    at EV-B04-BG-2's pace), then at most one per window (300 s), also when iOS ignores the delay. It bounds nothing
+    for this side's own failure before the peer sent anything (the key read above), which passes no peer over, also
+    with a gateway that keeps its identifier: only the start delay paces it, and if iOS ignores the delay a
+    persistent key-read fault is retried back to back, as fast as a connect and a GATT setup allow (about every 2 s),
+    for as long as it lasts (host model, review round 8: one hour of it with the delay ignored, 102 connects in one
+    burst, stopped only by the harness, none passed over; 21 in the hour with the delay honoured; round 6's shared
+    count passed the gateway over at the 12th instead). A new identifier is a new peer to the count: with AOSP's
+    rotating private address (every 7 to 15 min, ASK-1 notes) that is up to 12 more per rotation; and a responder
+    whose every new advertisement gets a new address (the gateway app stops
     advertising while a central is connected and starts again after the disconnect) is not bounded by the window at
     all if iOS also ignores the delay (one attempt about every 1.8 s, as in EV-B04-BG-2 B12; review round 7's host
     model of the shared count: 101 rejected connects in one burst, stopped only by the harness; with the per-peer
@@ -395,7 +401,7 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     it waits for protected data, and the key is readable after it, `AfterFirstUnlockThisDeviceOnly`, so such a
     failure is a Keychain fault, not the lock screen). Retrying at the 300 s cap for ever with no exclusion (at most 12
     an hour) bounds nothing if iOS does not honour the start delay; the window keeps that pace for a peer with one
-    identifier also then.
+    identifier also then, but not for the key read, which is retried that way (*What the window bounds* above).
     **Not covered (open): a gateway with other keys or another pairing.** A gateway re-paired with another iPhone,
     reinstalled (new keys), or another gateway running this app fails the companion's RECONNECT handshake first:
     Noise KK's message 1 (`e, es, ss`) does not decrypt there, so that gateway drops the connection (or stays
@@ -489,12 +495,13 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     connect is relied on, it does not explain it. As said above, these rules change B9's outcome only through (i),
     (ii) or (iii). UNKNOWN until run on the phones: whether a pending or re-issued connect completes for a suspended
     app; whether iOS honours a connect's start delay while the app is suspended or the phone sleeps (if it ignores
-    the delay the connect starts at once: no stall, less pacing); whether the CoreBluetooth identifier of an unbonded
-    Android peripheral changes after a reconnect (the gateway app stops advertising while connected and starts again
-    after) or every 7 to 15 min with its private address, and whether a background scan reports a peripheral again
-    after it went away and came back (the rejection back-off's exclusion bounds a peer only while it keeps its
-    identifier, and a peer passed over comes back in the background only when it is reported again; review round 7,
-    for the B12 and B9 re-runs); whether a new background scan reports the same
+    the delay the connect starts at once: no stall, less pacing; a persistent failure of the iPhone's own key read is
+    then bounded by nothing else, about one connect every 2 s while it lasts); whether the CoreBluetooth identifier
+    of an unbonded Android peripheral changes after a reconnect (the gateway app stops advertising while connected
+    and starts again after) or every 7 to 15 min with its private address, and whether a background scan reports a
+    peripheral again after it went away and came back (the rejection back-off's exclusion bounds a peer only while
+    it keeps its identifier, and a peer passed over comes back in the background only when it is reported again;
+    review round 7, for the B12 and B9 re-runs); whether a new background scan reports the same
     gateway again after the running one is stopped (the refresh relies on it); whether the refresh timer fires in
     time while the app is suspended (the scan and the connect stay pending meanwhile); whether a kept restored
     pending connect completes; whether a `didConnect` that woke the app is already queued when the refresh timer runs

@@ -256,7 +256,10 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   suspended app; if ignored, 12 rejections back to back, then one per window), but only for a peer that keeps its
   identifier (review round 7): a new identifier is a new peer, so with AOSP's rotating private address (7 to 15 min)
   up to 12 more per rotation, and no bound at all from the window if every new advertisement gets a new address and
-  iOS ignores the delay (the back-off still paces when the delay is honoured). **Review round 6
+  iOS ignores the delay (the back-off still paces when the delay is honoured). Nor does it bound the iPhone's own
+  key-read failure, which passes no peer over although the gateway keeps its identifier: if iOS ignores the delay, a
+  persistent Keychain fault is retried back to back (about every 2 s) for as long as it lasts (host model, review
+  round 8; round 6's shared count passed the gateway over at the 12th instead). **Review round 6
   replaced the round-5 hold** (after 12 rejections in a row `start()` was refused and nothing was pending until a
   person acted): the iPhone connects to any peripheral that advertises the public service UUID and only Noise tells
   them apart, so a stray responder (the LT1 echo test of an unpaired gateway; a paired gateway refuses that test since
@@ -293,7 +296,8 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   The iPhone's own key-read failures never pass the gateway over. What is counted (corrected in review round 5): a
   responder that does not run LK1's handshake and answers message 1 (the LT1 echo test, a malformed or hostile peer),
   an NV1 incompatibility, or a local missing key (paced, blaming no peer). Retrying at the cap for ever with no
-  exclusion (at most 12 an hour) was rejected: it bounds nothing if iOS ignores the delay. **Not covered (open):** a
+  exclusion (at most 12 an hour) was rejected for a peer's failures: it bounds nothing if iOS ignores the delay
+  (it is what the iPhone's own key-read failure gets, above). **Not covered (open):** a
   gateway with other keys or another pairing (re-paired with another iPhone, reinstalled, another gateway with this
   app) fails the companion's KK message 1 (`e, es, ss`) itself and drops the connection; the companion sees a lost
   link or an authenticate timeout, both transient, so nothing is counted and nothing is passed over (tests
@@ -324,9 +328,10 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   Bluetooth event can still wake it). UNKNOWN until run on the phones: whether iOS completes a pending, delayed or
   re-issued connect, or delivers a scan result, to a suspended app after a restart; whether it honours a connect's
   start delay while the app is suspended or the phone sleeps (if it ignores it, the connect starts at once: no
-  stall, less pacing); whether the CoreBluetooth identifier of an unbonded Android peripheral changes after a
-  reconnect (the gateway app stops advertising while connected and starts again after) or every 7 to 15 min with
-  its private address, and whether a background scan reports a peripheral again after it went away and came back
+  stall, less pacing; a persistent failure of the iPhone's own key read is then bounded by nothing else, about one
+  connect every 2 s while it lasts); whether the CoreBluetooth identifier of an unbonded Android peripheral changes
+  after a reconnect (the gateway app stops advertising while connected and starts again after) or every 7 to 15 min
+  with its private address, and whether a background scan reports a peripheral again after it went away and came back
   (the rejection back-off's exclusion bounds a peer only while it keeps its identifier, and a peer passed over comes
   back in the background only when it is reported again; review round 7, for the B12 and B9 re-runs); whether a new background scan reports the same gateway again after the running scan is
   stopped (the refresh relies on it); whether a kept restored pending connect completes; whether a connect aimed at
