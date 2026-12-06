@@ -4,7 +4,10 @@
 # which breaks one item of each check class on a copy and requires the check to fail on it. Step U4: the generated
 # English development tables of the five new lproj folders (scripts/l10n.py sync-dev --check), and the l10n check of
 # the iOS shell's string tables (scripts/check-l10n.py --ios: Shell.strings, Shell.stringsdict, InfoPlist.strings) and
-# its self-test. Later steps add the Android tables (U5) and the shell-UI lint (U7) here.
+# its self-test. Step U7: the shell-UI lint (scripts/check-shell-ui.sh: no literal texts, leading/trailing instead of
+# left/right, Liquid Glass only inside iOS 26 availability blocks, the live link session only in DEBUG, no live path in
+# the sample phone) over the iPhone's SwiftUI shell, and its self-test, which also covers the gateway's Compose scope
+# (U6). Later steps add the Android tables (U5) here.
 # Exit codes (scripts/lib.sh): 0 ok, 1 a check failed, 2 usage error or an unreadable contract (and no check failed).
 # Every check runs, whatever the earlier ones returned.
 source "$(dirname "$0")/lib.sh"
@@ -30,4 +33,8 @@ say "== Shell string tables (scripts/check-l10n.py --ios; Shell.strings, Shell.s
 run python3 -I "$ROOT/scripts/check-l10n.py" --root "$ROOT" --ios
 say "== Shell string tables self-test (each check class must bite)"
 run python3 -I "$ROOT/scripts/check-l10n.py" --root "$ROOT" --ios --self-test
+say "== Shell UI lint (scripts/check-shell-ui.sh; the iPhone's SwiftUI shell, and the gateway's Compose shell when present)"
+run "$ROOT/scripts/check-shell-ui.sh" --root "$ROOT"
+say "== Shell UI lint self-test (each pattern must bite)"
+run "$ROOT/scripts/check-shell-ui.sh" --root "$ROOT" --self-test
 exit $status
