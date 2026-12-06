@@ -8,6 +8,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!--
+      Loopback to the helper only: HelperBridge connects to 127.0.0.1:<port> of the shell-uid helper the tester's
+      computer started over USB, and Android needs INTERNET even for a loopback TCP socket (PRIVACY_DATA_MAP G22,
+      RG17). Nothing in the app opens any other socket. Lab flavor only: scripts/check-lab-isolation.sh fails if a
+      development variant's APK declares INTERNET, and requires it here (positive control).
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- The link test's foreground service, as in the development flavor (WS-G: the call media glue needs the link). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />

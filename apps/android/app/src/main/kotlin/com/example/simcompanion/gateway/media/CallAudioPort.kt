@@ -19,6 +19,13 @@ interface CallAudioPort {
          * device's pace, so the injection clock drives playout. Silence while the jitter buffer is buffering.
          */
         fun nextUplink(): ShortArray
+
+        /**
+         * The port failed after [start] returned true (the lab helper's START opened no capture, or its connection
+         * ended): no audio will come. The pump stops and the controller releases the channel (audio r2 U2). [reason]
+         * is a fixed phrase, never audio, numbers or names.
+         */
+        fun onPortFailed(reason: String)
     }
 
     /** Starts the call audio. Returns false when the port cannot run (helper absent, call not active). */

@@ -106,9 +106,21 @@ secure_suite() {
   ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT CARGO="$CARGO_BIN" ./gradlew --no-daemon -q \
       :securesession:test --tests '*PairingKeyringTest*' --tests '*NoiseLinkAuthenticatorTest*' >/dev/null 2>&1 )
 }
+# The LAB-001 lab module and the lab flavor's media glue (audio r2 U2): `:labhelper` (StartReport) and the lab variant's
+# gateway.lab.* and gateway.media.* tests. Android SDK (`:app`, and `:labhelper` is an Android library): BLOCKED
+# without it like app_suite.
+lab_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :labhelper:test :app:testLabDebugUnitTest \
+      --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' >/dev/null 2>&1 )
+}
+# The LAB-001 report (audio r2 U8, pure Python): its --self-test over synthetic lines (the media cases and their
+# verdict checks, the scrubber, the capture filters, the word lists, the H2-H5 table).
+lab_report_suite() { ( cd "$WT" && python3 -I scripts/mac/lab-001-report.py --self-test >/dev/null 2>&1 ); }
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
   case "$1" in
+    lab_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
     sim_cases_suite) [[ -n "$ZSH_BIN" ]] || echo "no zsh" ;;
@@ -321,8 +333,9 @@ MUTATIONS=(
   # Audio r2 U6, the playout rules r2 prototyped in the reference: r2 drains a head without the QUIET hint outside a
   # forced drop (speech cut by the quiet drain).
   "PM1|packages/test-vectors/generator/gen_media_vectors.py|and self.quiet.get(self.next, False) and len(self.buf) > self.target + slack):|and len(self.buf) > self.target + slack):|media_vector_suite"
-  # Audio r2 review round 1 (ids after the plan's U7 names SM10-SM13, KM8-KM11 and PM2, which stay reserved): a new
-  # pipeline ignores the call's mute state until it is set again (the first frames after a start or retry unmuted) ...
+  # Audio r2 review round 1 (ids after the plan's U7 names SM10-SM13, KM8-KM11 and PM2, which stay reserved, and
+  # after audio r2 lab's PM3-PM12, KM5, KM6): a new pipeline ignores the call's mute state until it is set again
+  # (the first frames after a start or retry unmuted) ...
   "SM14|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|muted = uplinkMuted // the state before any capture|muted = false // the state before any capture|swift_suite"
   # ... the low-water mark never forgets a large render request, nor after a downlink reset or a rebuild ...
   "SM15|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|if windowRead >= readWindow { previousWindowMax = windowMax; windowMax = 0; windowRead = 0 }|if windowRead >= readWindow { windowRead = 0 }|swift_suite"
@@ -337,8 +350,8 @@ MUTATIONS=(
   "KM12|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|r = r.copyOf() // the caller's array stays as it was offered|// the caller's array is flagged in place|media_suite"
   # ... or the r2 reference drifts without the gate check noticing: the quiet drain without the depth condition, or
   # the concealment bound loosened to r1 + 2000 (both left the exit status alone before the pinned output).
-  "PM3|packages/test-vectors/generator/gen_media_vectors.py|False) and len(self.buf) > self.target + slack):|False)):|media_vector_suite"
-  "PM4|packages/test-vectors/generator/gen_media_vectors.py|if b[\"concealed_ms_min\"] > a[\"concealed_ms_min\"] + 20:|if b[\"concealed_ms_min\"] > a[\"concealed_ms_min\"] + 2000:|media_vector_suite"
+  "PM13|packages/test-vectors/generator/gen_media_vectors.py|False) and len(self.buf) > self.target + slack):|False)):|media_vector_suite"
+  "PM14|packages/test-vectors/generator/gen_media_vectors.py|if b[\"concealed_ms_min\"] > a[\"concealed_ms_min\"] + 20:|if b[\"concealed_ms_min\"] > a[\"concealed_ms_min\"] + 2000:|media_vector_suite"
   # WS-B liveness (LINK.md 5.1, ADR-0009 decision 4): a missed probe deadline is not a failure ...
   "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
   "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"
@@ -1190,11 +1203,39 @@ MUTATIONS=(
   "SR15|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var postsWhileAppInFront: Bool { self == .incoming }|public var postsWhileAppInFront: Bool { true }|swift_suite"
   "SR16|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if domain == incomingCallDomain, code == blockList { return .blockList }|if code == blockList { return .blockList }|swift_suite"
   "SR17|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|let tapped = isScreenTap(action, uuid: uuid)|let tapped = false|swift_suite"
+  # Audio r2 U2 (the lab bridge fails honestly): the helper's START says started although capture did not open ...
+  "LM1|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/StartReport.kt|.put(\"started\", captureError == null)|.put(\"started\", true)|lab_suite"
+  # ... a port that appears after the call is ACTIVE gets no MEDIA offer ...
+  "KM5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|        evaluate() // a port that appeared after ACTIVE|        // a port that appeared after ACTIVE|media_suite"
+  # ... or a port that fails after its start does not release the MEDIA channel.
+  "KM6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|drop(release = true, why = \"call audio port failed\")|drop(release = false, why = \"call audio port failed\")|media_suite"
+  # Audio r2 U8: the LAB-001 report accepts a media case without the people's verdict.
+  "PM3|scripts/mac/lab-001-report.py|return \"FAIL\", [\"no verdict recorded\"]|return \"PASS\", []|lab_report_suite"
+  # Audio r2 U8 review: the G2-MEDIA label without the phones' logs. A missing or empty phone log is not seen ...
+  "PM4|scripts/mac/lab-001-report.py|    logs_ok = all(v == \"present\" for v in phone_logs.values())|    logs_ok = True|lab_report_suite"
+  # ... a MEDIA channel end before the hang-up (M6, M9) counts as asked for ...
+  "PM5|scripts/mac/lab-001-report.py|and (first_end is None or rel < first_end - CLOCK_SLACK_S)]|and False]|lab_report_suite"
+  # ... M8 needs no new MEDIA offer after the link loss ...
+  "PM6|scripts/mac/lab-001-report.py|reasons.append(\"gateway: MEDIA not offered again after the loss\")|pass|lab_report_suite"
+  # ... M9's jitter depth and target may grow through the call ...
+  "PM7|scripts/mac/lab-001-report.py|if growth > GROWTH_MAX:|if False:|lab_report_suite"
+  # ... M9's losses are not bounded ...
+  "PM8|scripts/mac/lab-001-report.py|if share > LOSS_MAX:|if False:|lab_report_suite"
+  # ... M6 needs no media counters while B is locked ...
+  "PM9|scripts/mac/lab-001-report.py|reasons.append(f\"{side}: media counters not logged throughout (MEDIA not shown flowing)\")|pass|lab_report_suite"
+  # ... M6 accepts a link that left READY ...
+  "PM10|scripts/mac/lab-001-report.py|reasons.append(f\"{side}: link left READY\")|pass|lab_report_suite"
+  # ... or the label ignores the log facts.
+  "PM11|scripts/mac/lab-001-report.py|if label_ok and criteria[\"log_facts_m6_m8_m9_both_calls\"]:|if label_ok:|lab_report_suite"
+  # Audio r2 U8 review: the H run keeps the routed device's product name from an older helper.
+  "PM12|scripts/mac/lab-001-report.py|text = rx.sub(to, text)|text = text|lab_report_suite"
+  # Audio r2 U2 review: a closed lab bridge stays the call audio port.
+  "LM2|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|LabBridgeHolder.clear(this)|LabBridgeHolder.clear(null)|lab_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite core_media_suite media_vector_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi

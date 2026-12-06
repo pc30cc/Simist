@@ -12,6 +12,10 @@ import com.example.simcompanion.gateway.media.CallAudioPort
  * frame is offered to the helper for injection. Frames of another size are re-chunked into
  * [MediaConstants.FRAME_SAMPLES]-sample frames first. A port at another sample rate is refused.
  *
+ * A failure the helper reports after [start] (its START opened no capture, or its connection ended:
+ * [LabCallAudioPort.onFailed]) reaches the sink once as [CallAudioPort.Sink.onPortFailed] (audio r2 U2); nothing
+ * reaches the sink after [stop].
+ *
  * Lab flavor only (LAB-001, ADR-0006 R9): it lives in `src/lab`, so the development and production builds never carry
  * it (`scripts/check-lab-isolation.sh`). Frames pass through memory only; nothing is stored or logged but counts.
  */
@@ -24,6 +28,7 @@ class LabMediaPort(
     private var sink: CallAudioPort.Sink? = null
     private val pending = ShortArray(MediaConstants.FRAME_SAMPLES)
     private var filled = 0
+    private var failed = false
 
     /** Downlink frames handed to the pump, and uplink frames offered to the helper (counts only). */
     @Volatile var downlinkFrames = 0L
@@ -37,8 +42,10 @@ class LabMediaPort(
         synchronized(lock) {
             this.sink = sink
             filled = 0
+            failed = false
         }
         lab.onDownlink = { frame -> onCaptured(frame) }
+        lab.onFailed = { reason -> onLabFailed(reason) }
         lab.start(captureMethod, injectMethod)
         return true
     }
@@ -50,7 +57,16 @@ class LabMediaPort(
             filled = 0
         }
         lab.onDownlink = null
+        lab.onFailed = null
         lab.stop()
+    }
+
+    /** Under the lock like [onCaptured]: once per start, and never after [stop] returned. */
+    internal fun onLabFailed(reason: String) = synchronized(lock) {
+        val s = sink ?: return
+        if (failed) return
+        failed = true
+        s.onPortFailed(reason)
     }
 
     internal fun onCaptured(samples: ShortArray) = synchronized(lock) {

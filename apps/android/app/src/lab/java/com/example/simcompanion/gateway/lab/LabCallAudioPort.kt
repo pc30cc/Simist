@@ -20,6 +20,12 @@ interface LabCallAudioPort {
     /** Observe state changes (connect, start, stop, error). Called on internal threads. */
     var onStateChange: ((State) -> Unit)?
 
+    /**
+     * Set by the consumer: the bridged session failed after [start] (the helper's START opened no capture, or the helper
+     * connection ended while bridging), so no audio will come. A fixed reason phrase; called on internal threads.
+     */
+    var onFailed: ((String) -> Unit)?
+
     /** Offer one uplink PCM frame to be injected into the call (app → helper). Dropped when not bridging. */
     fun offerUplink(frame: ShortArray)
 

@@ -108,7 +108,7 @@ object CallAudio {
     interface Inject {
         val name: String
         fun write(buf: ShortArray, n: Int = buf.size)
-        fun routedTo(): String
+        /** The routed device's type only (AudioDeviceInfo.TYPE_*; -1 for none), never its product name. */
         fun routedType(): Int
         fun stop()
     }
@@ -129,7 +129,6 @@ object CallAudio {
         return object : Inject {
             override val name = method
             override fun write(buf: ShortArray, n: Int) { track.write(buf, 0, n, AudioTrack.WRITE_BLOCKING) }
-            override fun routedTo(): String = track.routedDevice?.let { "${it.type}:${it.productName}" } ?: "none"
             override fun routedType(): Int = track.routedDevice?.type ?: -1
             override fun stop() { runCatching { track.stop() }; runCatching { track.release() } }
         }
@@ -194,7 +193,10 @@ object CallAudio {
 
     // ---- H4: inject the synthetic phrase into the uplink -------------------
 
-    /** Opens [method] injection and plays [phrase] [repeat] times; returns what Android routed the track to. */
+    /**
+     * Opens [method] injection and plays [phrase] [repeat] times; returns the type of the device Android routed the
+     * track to, never its product name (a Bluetooth headset's name is the owner's; audio r2 U8 review).
+     */
     fun injectPhrase(method: String, phrase: SynthPhrase, repeat: Int): JSONObject {
         val rate = phrase.sampleRate
         val r = JSONObject().put("method", method)
@@ -211,7 +213,7 @@ object CallAudio {
                     off += n
                 }
             }
-            r.put("ok", true).put("routed", inj.routedTo()).put("routedToCall", routedToCall(inj.routedType()))
+            r.put("ok", true).put("routedType", inj.routedType()).put("routedToCall", routedToCall(inj.routedType()))
         } catch (t: Throwable) {
             r.put("ok", false).put("error", describe(t))
         } finally {

@@ -14,6 +14,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** Where the call's audio comes from on this build: the flavor's provider ([FlavorCallAudioPorts]); null when none. */
 fun interface CallAudioPortSource {
     fun current(): CallAudioPort?
+
+    /**
+     * Calls [listener] (on any thread) when [current] may have changed, until the returned handle is closed (audio r2
+     * U2: the lab bridge connected or went). The development provider never changes, so by default nothing is called.
+     */
+    fun observe(listener: () -> Unit): AutoCloseable = AutoCloseable {}
 }
 
 /** Offers one MEDIA channel on the current control session (`L2capGatewayChannels.open(MEDIA, validForMs, handler)`). */
@@ -67,6 +73,7 @@ class CallMediaController(
     private var current: Attempt? = null
     private var retryTimer: LinkTimer? = null
     private var noPortLogged = false
+    private var portWatch: AutoCloseable? = null
 
     /** Counts for tests and the log. */
     var offersMade = 0
@@ -85,7 +92,17 @@ class CallMediaController(
         if (this.opener != null) onSessionEnded()
         this.opener = opener
         offers = 0
+        portWatch = ports.observe { post { portsChanged() } }
         evaluate()
+    }
+
+    /**
+     * The flavor's call audio port may have changed (the lab bridge connected or went): a call already ACTIVE gets its
+     * offer now, not only at its next state change (WS-G open question 4). Link context.
+     */
+    fun portsChanged() {
+        noPortLogged = false
+        evaluate() // a port that appeared after ACTIVE
     }
 
     /**
@@ -94,6 +111,8 @@ class CallMediaController(
      */
     fun onSessionEnded() {
         opener = null
+        portWatch?.close()
+        portWatch = null
         cancelRetry()
         drop(release = false, why = "control session ended")
     }
@@ -173,7 +192,18 @@ class CallMediaController(
         log("media: media stopped ($why) | ${a.sendQueue.logLine()}")
     }
 
-    private inner class Attempt(val port: CallAudioPort) : ChannelHandler {
+    private inner class Attempt(source: CallAudioPort) : ChannelHandler {
+        /** [source] as the pump sees it: a failure it reports after its start reaches [portFailed] (audio r2 U2). */
+        val port: CallAudioPort = object : CallAudioPort {
+            override fun start(sink: CallAudioPort.Sink) = source.start(object : CallAudioPort.Sink by sink {
+                override fun onPortFailed(reason: String) {
+                    sink.onPortFailed(reason) // the pump stops on the port's thread
+                    post { portFailed(reason) }
+                }
+            })
+
+            override fun stop() = source.stop()
+        }
         var channel: L2capChannel? = null
         var pump: MediaPump? = null
         @Volatile var closed = false
@@ -201,6 +231,14 @@ class CallMediaController(
                 log("media: MEDIA channel bound but the call audio port did not start")
                 scheduleRetry()
             }
+        }
+
+        /** The port failed after it started (link context): no audio for this attempt; release, one more offer at most. */
+        fun portFailed(reason: String) {
+            if (current !== this) return
+            log("media: call audio port failed ($reason)")
+            drop(release = true, why = "call audio port failed")
+            scheduleRetry()
         }
 
         override fun onRecord(channel: L2capChannel, record: ByteArray) {

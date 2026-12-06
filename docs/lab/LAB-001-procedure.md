@@ -9,8 +9,8 @@ A PASS here does **not** establish a supported production path (LAB-001, spec §
 ## Devices (spec §19, 3 devices)
 - **A** — the owner's Android gateway test phone, USB-connected to the Mac. Developer options and USB debugging are
   enabled **by the owner, on the phone, by hand** — never scripted (LAB-001 "Owner actions required").
-- **B** — the iPhone companion: not used by H2–H6; used by the media step after WS-G (section "Call audio on the
-  iPhone" below).
+- **B** — the iPhone companion: not used by H2–H6; used by the media step (section "Call audio on the iPhone" below,
+  and `docs/lab/G2-MEDIA-procedure.md`).
 - **C** — a **consenting** remote line. Its user agrees, out loud at the start, that a synthetic test phrase (not a
   real conversation) will be played and detected. No third party is ever recorded.
 
@@ -22,8 +22,11 @@ A PASS here does **not** establish a supported production path (LAB-001, spec §
    `scripts/mac/lab-helper-start.sh`. It mints a one-shot token, resolves the lab app's uid, and runs
    `adb shell CLASSPATH=<lab apk> app_process / com.example.simcompanion.lab.helper.HelperMain serve <port> <token> <uid>`.
    It refuses if there is no USB device, and it changes no setting. It never turns debugging on, never uses Wireless
-   debugging / `adb tcpip` / self-ADB (LAB-001 "Forbidden").
-3. The person drives the run with `scripts/mac/lab-001-run.sh`; summarise with `scripts/mac/lab-001-report.py LOG_DIR STAMP`.
+   debugging / `adb tcpip` / self-ADB (LAB-001 "Forbidden"). It prints the token to its terminal only (for the lab
+   screen's Connect) and never the phone's serial; the token is also on the helper's command line on A while it runs
+   (PRIVACY_DATA_MAP RT4).
+3. The person drives the run with `scripts/mac/lab-001-run.sh` (H2–H5; `media` for the media step); summarise with
+   `scripts/mac/lab-001-report.py LOG_DIR STAMP`. The scripts run on the Mac's `/bin/bash` 3.2.
 
 ## Steps (mapped to the hypotheses)
 > **Note 2026-12-05 (CALL-AUDIO-1):** on AOSP main `isPstnCallAudioInterceptable()` has no call-state condition (it
@@ -31,43 +34,58 @@ A PASS here does **not** establish a supported production path (LAB-001, spec §
 > idle expectation "false/absent" below therefore does not follow from AOSP: record the idle value as measured; it
 > shows whether the hidden API answers for the shell uid on this build, not whether audio flows.
 
-- **H2 — interceptable.** Probe with the call idle (expect false/absent), then during a live A↔C call (expect true).
-  `lab-001-run.sh` records both `probe` snapshots.
+- **H2 — interceptable.** Probe with the call idle and record the value as measured (information only, per the note
+  above: AOSP gives no reason to expect false while idle), then during a live A↔C call (expect true). `lab-001-run.sh`
+  records both `probe` snapshots; the report judges H2 on the call value only.
 - **H3 — downlink capture.** With the call up, C plays the **synthetic phrase** (`SynthPhrase`). The helper captures
   the downlink, computes an in-memory detector score (`ToneDetector`) and **discards the samples**. A score at or above
   `ToneDetector.PRESENT_THRESHOLD` means the far-end phrase was captured, not silence.
 - **H4 — uplink injection.** The helper injects the synthetic phrase into the uplink. The far end **C runs its own
   detector**; `VOICE_UPLINK` on A can be blind to injected audio, so H4 is judged on C, never on A (Tether's reported
-  failure mode, carried over). The report shows whether A's inject track routed to the call's uplink, but C's score is
-  the verdict.
-- **H5 — persistence and revocation.** For each disturbance the person causes — screen lock, helper process kill,
-  Wi-Fi off, reboot — the script re-probes and records whether the helper still responds. Time-to-recover and the
-  user's way to revoke (unplug USB / turn debugging off on the phone) are noted by hand.
+  failure mode, carried over). The run records C's answer (phrase found yes/no, and C's score if any) in
+  `h4-far-end.txt`, and the report judges H4 on it alone. It shows whether A's inject track routed to the call's
+  uplink as a note only.
+- **H5 — persistence and revocation.** For each disturbance the person causes — screen lock, Wi-Fi off, helper
+  process kill, reboot — the script checks whether the **serving** helper started by `lab-helper-start.sh` is still
+  running (`pgrep` over USB adb; it records only running / not running) and keeps its `SC.lab` lines since the
+  disturbance (`h5-<case>.txt`, `h5-<case>-sc-lab.log`). Before audio r2 U8 it started a new `app_process` probe,
+  which answered whatever had happened to the serving helper. Time-to-recover and the user's way to revoke (unplug
+  USB / turn debugging off on the phone) are noted by hand.
 - **H6 — attack surface.** See the threat notes below; recorded once per device/build.
 
-## Call audio on the iPhone (after WS-G; coordinator, 2026-12-04)
+## Call audio on the iPhone: the media step (M-run; rewritten by audio r2 U8, 2026-12-06)
 WS-G wires the lab helper's audio (`LabMediaPort` over the bridge the lab screen connected) to the L2CAP MEDIA channel
-of the authenticated session, and the iPhone plays and captures it through CallKit (`MediaCallAudio`). Only after
-H2–H4 have passed on A, and only with the owner present (D19 item 6), because it changes pairings:
-1. **The lab app has its own stored pairing** (its own application id, so its own Keystore record). The iPhone pairs
-   with it by the QR shown on the lab app, scanned by the owner. The iPhone keeps one pairing (one Keychain record),
-   so the owner first removes its pairing with the `.dev` build in the iPhone app; after the step the owner pairs the
-   iPhone with the `.dev` build again the same way.
-2. **One gateway at a time**: force-stop the `.dev` app on A before the step, so only the lab app serves the link
-   (both builds use the same GATT service).
-3. **Connect the helper before the call** (lab screen, Connect): the gateway offers the MEDIA channel when a call reaches
-   ACTIVE; a helper connected later is used only at the next call state change (WS-G open question 4).
-4. A↔C call with C's consent, the synthetic phrase only. Verdicts as in H3/H4, with B in the path: C's detector for
-   B's uplink, B's own capture for the downlink. **Never a recording; counts and detector scores only.**
-5. Measure, do not assume: with B's screen locked during the call, whether iOS keeps the L2CAP channel and the GATT
-   link (ADR-0008 decision 7 amendment). Only the owner locks B's screen; scripts never lock a screen.
-This is G2-MEDIA evidence only with the spec §19 three-device procedure; a lab run on the owner's phones is a
-feasibility record (LAB-001), never a product claim.
+of the authenticated session, and the iPhone plays and captures it through CallKit (`MediaCallAudio`). The step is
+`scripts/mac/lab-001-run.sh media`; its preconditions, cases M0–M10, word lists, logs and pass rules are those of
+`docs/lab/G2-MEDIA-procedure.md`, which also holds the G2-MEDIA run (`g2media`). In short:
+1. **Only after H2–H4 have passed on A**, with the owner present (D19 item 6), because it changes pairings. The run
+   asks and stops (exit 4) otherwise.
+2. **The lab app has its own stored pairing** (its own application id, so its own Keystore record). The owner removes
+   the iPhone's pairing with the `.dev` build, pairs it with the lab app by the lab app's QR, and pairs it with `.dev`
+   again after the step. **One gateway at a time:** the run force-stops the `.dev` app on A.
+3. **Connect the helper** (`lab-helper-start.sh`, then Connect in the lab screen). Since audio r2 U2 (host-tested
+   only) Connect runs off the main thread, the lab build may open its loopback socket (INTERNET in the lab manifest
+   only), a START that opened no capture fails instead of pretending, and a bridge connected after the call is ACTIVE
+   also gets a MEDIA offer.
+4. **Real calls with line C's consenting tester, people speaking random words** printed by the run (never the
+   synthetic phrase, never a recording). Each case records how many of 5 words were heard each way, the people's
+   verdict, and counters from the phones' media lines; the report checks each verdict against its record.
+5. **Measure, do not assume:** with B's screen locked during the call (M6), whether iOS keeps the L2CAP channel and
+   the GATT link (ADR-0008 decision 7 amendment). Only the owner locks B's screen; scripts never lock a screen.
+
+An M-run is a LAB-001 feasibility record, never a product claim. It is G2-MEDIA evidence only as the `g2media` run,
+with every criterion of `G2-MEDIA-procedure.md` met; even then only for the lab configuration, while product G2-MEDIA
+stays BLOCKED (`docs/GATES.md`).
 
 ## What is kept (evidence); never audio
 Kept, sanitized, under `evidence/lab-001/<stamp>/`: the `probe`/`selftest` JSON (SDK, model, uid, audio mode,
-interceptable flag, device list, **detector scores and RMS only**), the H5 event table, device model / Android version
-/ security patch / build fingerprint, and the isolation-check result. **Never kept:** any PCM, any recording, any
+interceptable flag, device list, **detector scores and RMS only**; the device an injection track was routed to as
+its type only, never its product name, which for a Bluetooth headset is the owner's: the helper writes
+`routedType`, and the run rewrites an older helper's `routed` "type:name" through `lab-001-report.py
+--helper-json`, audio r2 U8 review), line C's H4 answer, the H5 table and `SC.lab`
+lines, device model / Android version / security patch / build fingerprint (scrubbed of number-like tokens; never the
+serial since audio r2 U8), the isolation-check result, and for the media step the three scrubbed logs of
+`G2-MEDIA-procedure.md`. **Never kept:** any PCM, any recording, any
 real number or conversation. H3/H4 use the in-memory detector score; samples are discarded (LAB-001 "Forbidden":
 no audio is written to any file, log or network other than the authenticated link. Since WS-G the lab build runs
 the authenticated link, so in the media step below the call's audio leaves A only as MEDIA records of the session with
@@ -86,9 +104,11 @@ reach it:
   HMAC-SHA256, label-bound per direction). The token is minted per launch by the tester's computer and **never
   crosses the socket**. A process that squats the port but lacks the token is sent nothing and gets no audio.
 - **No self-ADB, no debugging toggles.** The app only connects to a helper the tester's computer started over USB; it
-  cannot start the helper, cannot pair with adbd, cannot enable Wireless debugging or `adb tcpip`. When the USB
-  session / debugging ends, the helper ends with it (it stays in adbd's process group), so the capability is not
-  persistent and is revoked by unplugging or turning debugging off.
+  cannot start the helper, cannot pair with adbd, cannot enable Wireless debugging or `adb tcpip`.
+- **Lifetime: UNKNOWN until H5.** `lab-helper-start.sh` starts the helper with `setsid`, in its own session, so it is
+  **not** in adbd's process group (this note said so before audio r2 U8, which was wrong). Whether it ends when the USB
+  session or debugging ends is measured by H5. Until then the owner stops it by hand (`pkill`) or reboots A after
+  each session, and turns debugging off.
 - **Residual risk to record.** While USB debugging is on, any process the owner runs as the shell uid on A has the
   shell's own privileges; the lab build must only be on A, only during a test session, and the owner turns debugging
   off afterwards. The helper's logs carry events/states/counts and detector scores only — no audio, no secrets.
