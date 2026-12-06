@@ -1,0 +1,60 @@
+# Translation review ledger (D17 product screens)
+
+Status: **DOCUMENTED** (step U0, 2026-12-06, under D21). One row per app and language, plus the glossary. No language
+is recorded as complete before a native speaker has reviewed it (spec §22). `scripts/check-l10n.py` (U4, U5) reads the
+tables below and checks that every translated file whose row says `DRAFT_NEEDS_NATIVE_REVIEW` starts with the draft
+header `DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (<lang>)`.
+
+Status values:
+- `NOT_WRITTEN`: the file does not exist yet.
+- `SOURCE`: the English source. Its copy review by a person is a separate column.
+- `DRAFT_NEEDS_NATIVE_REVIEW`: written by the implementing session (machine-drafted), shown in debug builds only,
+  marked in its header.
+- `IN_REVIEW`: a named native reviewer is working on it.
+- `REVIEWED`: a named native reviewer accepted it on the given date; the draft header is removed in the same commit.
+
+The development strings (iOS `en.lproj` / `fa.lproj` `Localizable.strings`, Android `values` / `values-fa`
+`strings.xml`) are not part of this ledger: they stay byte-identical (`docs/product/DEV-UI-CONTRACT.md`). The English
+development tables generated for ar, zh-Hans, id, tr and ur (U4) are not translations and are not reviewed here.
+
+Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question; the owner can review fa.
+
+## iOS (apps/ios/App/SimCompanion/<lang>.lproj: Shell.strings, Shell.stringsdict, InfoPlist.strings)
+| App | Language | lproj | Status | Reviewer | Date | Notes |
+|---|---|---|---|---|---|---|
+| iOS | en | en | NOT_WRITTEN | — | — | Source; written in U4; English copy review by a person pending |
+| iOS | ar | ar | NOT_WRITTEN | — | — | Draft written in U4 |
+| iOS | zh-Hans | zh-Hans | NOT_WRITTEN | — | — | Draft written in U4 |
+| iOS | id | id | NOT_WRITTEN | — | — | Draft written in U4 |
+| iOS | fa | fa | NOT_WRITTEN | — | — | Draft written in U4; owner can review |
+| iOS | tr | tr | NOT_WRITTEN | — | — | Draft written in U4 |
+| iOS | ur | ur | NOT_WRITTEN | — | — | Draft written in U4 |
+
+## Android (apps/android/app/src/main/res/<folder>/strings_shell.xml)
+| App | Language | Folder | Status | Reviewer | Date | Notes |
+|---|---|---|---|---|---|---|
+| Android | en | values | NOT_WRITTEN | — | — | Source; written in U5; English copy review by a person pending |
+| Android | ar | values-ar | NOT_WRITTEN | — | — | Draft written in U5 |
+| Android | zh-Hans | values-b+zh+Hans | NOT_WRITTEN | — | — | Draft written in U5 |
+| Android | id | values-in | NOT_WRITTEN | — | — | Draft written in U5 |
+| Android | fa | values-fa | NOT_WRITTEN | — | — | Draft written in U5, beside the existing development strings.xml; owner can review |
+| Android | tr | values-tr | NOT_WRITTEN | — | — | Draft written in U5 |
+| Android | ur | values-ur | NOT_WRITTEN | — | — | Draft written in U5 |
+
+## Glossary (docs/l10n/GLOSSARY.md)
+| App | Language | File | Status | Reviewer | Date | Notes |
+|---|---|---|---|---|---|---|
+| both | en | GLOSSARY.md | SOURCE | — | — | English copy review by a person pending |
+| both | ar | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Modern Standard Arabic readable in Egypt (owner question) |
+| both | zh-Hans | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
+| both | id | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
+| both | fa | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
+| both | tr | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
+| both | ur | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
+
+## How a review is recorded
+1. The reviewer reads the language's files in context (debug build or the optional U12 screenshot set) and the
+   glossary column.
+2. Corrections go into the glossary first, then into the string tables, in one commit.
+3. The row moves to `REVIEWED` with the reviewer's name or role (no contact details) and the date; the draft header is
+   removed from that language's files in the same commit; `scripts/check-l10n.py` must still pass.
