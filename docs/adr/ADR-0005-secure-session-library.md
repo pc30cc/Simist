@@ -315,7 +315,7 @@ not the same timing.
    `disconnectWithAnEmptyQueueIsImmediate`,
    `aDrainEndsAtTheCentralsDisconnect`, `aDrainEndsAtANotificationFailure`,
    `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
-   `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutations KB22–KB30 (KB21's
+   `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutations KB22–KB31 (KB21's
    target still occurs once).
 6. The idle pause ended early only from the gateway's own UI.
 7. The authenticated Revoke on Unpair: merged only after the owner accepts decisions 2 and 3 above.

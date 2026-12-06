@@ -973,7 +973,7 @@ phone.
   and none queued), `disconnectWithAnEmptyQueueIsImmediate`, `aDrainEndsAtTheCentralsDisconnect`,
   `aDrainEndsAtANotificationFailure`,
   `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
-  `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB30. Not run
+  `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB31. Not run
   on the phones: how often the
   bound is reached, and whether the iPhone now gets the authenticated Close before `didModifyServices` (the replay
   probe, P3, and renewals, P4), is device check D10 of the amendment.

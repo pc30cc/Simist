@@ -941,6 +941,9 @@ MUTATIONS=(
   # ... or a unit the transport could not queue (queue full, unit too large) is not marked, so the drop that
   # GatewayLinkSession then asks for, with the connection still attached, waits while later units follow the gap.
   "KB30|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unitLostOnLink = true // a unit not queued||link_suite"
+  # ... or the drop counts only queued units, not the one in flight: a one-unit sealed Close (an ATT MTU of 517 on the
+  # phones) is handed to the platform at once, so nothing is queued and the service change cuts it off again.
+  "KB31|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unsent == 0) return dropCentral(|queue.size == 0) return dropCentral(|link_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
