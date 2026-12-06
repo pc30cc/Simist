@@ -1,6 +1,8 @@
 // Host tests of the setup flow: Welcome, pair (1 of 2), share (2 of 2), Ready; a stored pairing skips setup; a pairing
 // that completes while Welcome is shown skips the pair step; the sample phone from Welcome; an expired code and a
-// pairing that needs renewing on the pair step; a problem left from an earlier scan is not the pair step's.
+// pairing that needs renewing on the pair step; a problem left from an earlier scan is not the pair step's; "Pair
+// again" in step 2 and Ready goes back to setup's own pair step (U8 review R4); a step opened while paired, a step that
+// sees the pairing made, and a step's own Forget (U8 review R1, R3); the pairing-made haptic (R7).
 
 import SimCompanionProtocol
 import SimCompanionShell
@@ -33,7 +35,7 @@ import Testing
 
     @Test func tapsThatDoNotBelongChangeNothing() {
         var f = SetupFlow(pairing: .unpaired)
-        for e in [SetupEvent.start, .continueTapped, .back, .exitSample] {
+        for e in [SetupEvent.start, .continueTapped, .back, .exitSample, .pairTapped] {
             do { let accepted = f.handle(e); #expect(!accepted) }
             #expect(f.step == .welcome)
         }
@@ -41,6 +43,7 @@ import Testing
         // The pair step moves on only when PAIRED, never with a tap.
         do { let accepted = f.handle(.continueTapped); #expect(!accepted) }
         do { let accepted = f.handle(.start); #expect(!accepted) }
+        do { let accepted = f.handle(.pairTapped); #expect(!accepted) }
         #expect(f.step == .pair)
         do { let accepted = f.handle(.back); #expect(accepted) }
         #expect(f.step == .welcome)
@@ -127,27 +130,142 @@ import Testing
     @Test func aProblemLeftFromAnEarlierScanIsNotThePairStepsFailure() {
         // `lastProblem` was set before this pair step (a scan while paired, then the pairing was forgotten): no scan in
         // this step yet, so the step shows the state's own reason, not "not accepted".
-        let fresh = PairStepScans()
-        #expect(!fresh.scannedInThisStep)
-        #expect(!fresh.hasProblem(lastProblemSet: true))
-        #expect(SetupFlow.pairStep(.unpaired, hasProblem: fresh.hasProblem(lastProblemSet: true), deadline: nil, now: 0)
-            == .scan)
+        for opening in PairingState.allCases where opening != .paired {
+            let fresh = PairStepScans(opening: opening)
+            #expect(!fresh.scannedInThisStep)
+            #expect(fresh.sawUnpaired)
+            #expect(!fresh.hasProblem(opening, lastProblemSet: true), "\(opening)")
+        }
+        let fresh = PairStepScans(opening: .unpaired)
+        #expect(fresh.stepState(.unpaired, lastProblemSet: true, deadline: nil, now: 0) == .scan)
         for state in [PairingState.revoked, .repairRequired] {
-            #expect(SetupFlow.pairStep(state, hasProblem: fresh.hasProblem(lastProblemSet: true), deadline: nil, now: 0)
+            #expect(PairStepScans(opening: state).stepState(state, lastProblemSet: true, deadline: nil, now: 0)
                 == .failed(.pairAgain), "\(state)")
         }
-        #expect(SetupFlow.pairStep(.expiredPairingAttempt, hasProblem: fresh.hasProblem(lastProblemSet: true),
-                                   deadline: nil, now: 0) == .failed(.expired))
+        #expect(PairStepScans(opening: .expiredPairingAttempt)
+            .stepState(.expiredPairingAttempt, lastProblemSet: true, deadline: nil, now: 0) == .failed(.expired))
         // A scan made in this step that was rejected: its problem is shown.
-        var scans = PairStepScans()
+        var scans = PairStepScans(opening: .unpaired)
         scans.scanned()
-        #expect(scans.hasProblem(lastProblemSet: true))
-        #expect(SetupFlow.pairStep(.unpaired, hasProblem: scans.hasProblem(lastProblemSet: true), deadline: nil, now: 0)
-            == .failed(.notAccepted))
+        #expect(scans.hasProblem(.unpaired, lastProblemSet: true))
+        #expect(scans.stepState(.unpaired, lastProblemSet: true, deadline: nil, now: 0) == .failed(.notAccepted))
         // An accepted scan cleared `lastProblem`.
-        #expect(!scans.hasProblem(lastProblemSet: false))
+        #expect(!scans.hasProblem(.pendingLocalConsent, lastProblemSet: false))
+        #expect(scans.stepState(.pendingLocalConsent, lastProblemSet: false, deadline: 120, now: 0)
+            == .waiting(secondsLeft: 120))
         // A new pair step starts clean.
-        #expect(PairStepScans() != scans)
-        #expect(!PairStepScans().hasProblem(lastProblemSet: true))
+        #expect(PairStepScans(opening: .unpaired) != scans)
+        #expect(!PairStepScans(opening: .unpaired).hasProblem(.unpaired, lastProblemSet: true))
+    }
+
+    @Test func aStepOpenedWhilePairedStartsAtAlreadyPaired() {
+        // "Pair again" for a pairing the Android phone no longer has: this iPhone still holds it (PAIRED), so the step
+        // asks to forget it first, whether or not `lastProblem` is set.
+        let opened = PairStepScans(opening: .paired)
+        #expect(!opened.sawUnpaired)
+        for problem in [false, true] {
+            #expect(opened.hasProblem(.paired, lastProblemSet: problem))
+            #expect(opened.stepState(.paired, lastProblemSet: problem, deadline: nil, now: 0) == .failed(.alreadyPaired))
+        }
+        #expect(PairingProblem.alreadyPaired.action == .forgetPairing)
+        // Nothing else changes while the pairing is still held.
+        var still = opened
+        still.pairingChanged(.paired)
+        #expect(still == opened)
+        #expect(still.stepState(.paired, lastProblemSet: false, deadline: nil, now: 0) == .failed(.alreadyPaired))
+    }
+
+    @Test func aStepThatSawNoPairingTakesPairedAsItsSuccess() {
+        // Opened without a pairing, a code scanned, confirmed: PAIRED is the step's success, not "already paired".
+        var scans = PairStepScans(opening: .unpaired)
+        scans.scanned()
+        scans.pairingChanged(.pendingLocalConsent)
+        #expect(scans.stepState(.pendingLocalConsent, lastProblemSet: false, deadline: 60, now: 0) == .waiting(secondsLeft: 60))
+        scans.pairingChanged(.paired)
+        #expect(!scans.hasProblem(.paired, lastProblemSet: false))
+        #expect(scans.stepState(.paired, lastProblemSet: false, deadline: nil, now: 0) == .paired)
+        // Opened while paired, forgotten elsewhere (the development screen), then paired in this step: success too.
+        var later = PairStepScans(opening: .paired)
+        later.pairingChanged(.revoked)
+        #expect(later.sawUnpaired)
+        #expect(later.stepState(.revoked, lastProblemSet: false, deadline: nil, now: 0) == .failed(.pairAgain))
+        later.scanned()
+        later.pairingChanged(.pendingLocalConsent)
+        later.pairingChanged(.paired)
+        #expect(later.stepState(.paired, lastProblemSet: false, deadline: nil, now: 0) == .paired)
+    }
+
+    @Test func theStepsOwnForgetStartsANewAttempt() {
+        // Opened while paired ("already paired"), Forget confirmed: REVOKED is where a new attempt starts, not the
+        // failure "The saved pairing can't be used any more" (U8 review R1). The problem of the scan made while paired
+        // (`lastProblem`, kept by unpair) is not the new attempt's.
+        var scans = PairStepScans(opening: .paired)
+        scans.forgotten()
+        scans.pairingChanged(.revoked)
+        #expect(scans.forgottenInThisStep)
+        #expect(!scans.hasProblem(.revoked, lastProblemSet: true))
+        #expect(scans.stepState(.revoked, lastProblemSet: true, deadline: nil, now: 0) == .scan)
+        #expect(scans.stepState(.revoked, lastProblemSet: false, deadline: nil, now: 0) == .scan)
+        // A code scanned after the Forget that was rejected (the state stays REVOKED): "not accepted".
+        var rejected = scans
+        rejected.scanned()
+        #expect(rejected.stepState(.revoked, lastProblemSet: true, deadline: nil, now: 0) == .failed(.notAccepted))
+        // An accepted one: the seconds left, then the step's success.
+        var accepted = scans
+        accepted.scanned()
+        accepted.pairingChanged(.pendingLocalConsent)
+        #expect(accepted.stepState(.pendingLocalConsent, lastProblemSet: false, deadline: 30, now: 0) == .waiting(secondsLeft: 30))
+        accepted.pairingChanged(.paired)
+        #expect(accepted.stepState(.paired, lastProblemSet: false, deadline: nil, now: 0) == .paired)
+        // A Forget that did not take (the state is still PAIRED): still "already paired", never the step's success.
+        var notTaken = PairStepScans(opening: .paired)
+        notTaken.forgotten()
+        #expect(notTaken.stepState(.paired, lastProblemSet: false, deadline: nil, now: 0) == .failed(.alreadyPaired))
+        // REVOKED that this step did not make keeps its reason.
+        #expect(PairStepScans(opening: .revoked).stepState(.revoked, lastProblemSet: false, deadline: nil, now: 0)
+            == .failed(.pairAgain))
+    }
+
+    @Test func pairAgainInStepTwoAndReadyUsesSetupsOwnPairStep() {
+        // The Android phone unpaired this iPhone during step 2 or Ready (still PAIRED here): "Pair again" goes back to
+        // setup's pair step, never to a pair sheet over setup (U8 review R4).
+        for tapsContinue in [false, true] {
+            var f = SetupFlow(pairing: .unpaired)
+            f.handle(.setUp)
+            f.pairingChanged(.pendingLocalConsent)
+            f.pairingChanged(.paired)
+            if tapsContinue { f.handle(.continueTapped) }
+            #expect(f.step == (tapsContinue ? .ready : .share))
+            do { let accepted = f.handle(.pairTapped); #expect(accepted) }
+            #expect(f.step == .pair)
+            #expect(f.step.chip.map { [$0.index, $0.of] } == [1, 2])
+            // Back while the pairing is still held returns to step 2.
+            do { let accepted = f.handle(.back); #expect(accepted) }
+            #expect(f.step == .share)
+            // Pair again, Forget (REVOKED): the pair step stays; a new pairing moves on to step 2.
+            f.handle(.pairTapped)
+            f.pairingChanged(.revoked)
+            #expect(f.step == .pair)
+            f.pairingChanged(.pendingLocalConsent)
+            #expect(f.step == .pair)
+            f.pairingChanged(.paired)
+            #expect(f.step == .share)
+        }
+        // Once setup is over, "Pair again" belongs to the link banner's sheet, not to setup.
+        var done = SetupFlow(pairing: .paired)
+        do { let accepted = done.handle(.pairTapped); #expect(!accepted) }
+        #expect(done.step == .finished)
+    }
+
+    @Test func onlyAPairingJustMadeIsASuccess() {
+        #expect(SetupFlow.pairingMade(from: .pendingLocalConsent, to: .paired))
+        for old in PairingState.allCases where old != .pendingLocalConsent {
+            #expect(!SetupFlow.pairingMade(from: old, to: .paired), "\(old)")
+        }
+        for new in PairingState.allCases where new != .paired {
+            #expect(!SetupFlow.pairingMade(from: .pendingLocalConsent, to: new), "\(new)")
+        }
+        #expect(!SetupFlow.pairingMade(from: nil, to: .paired))
+        #expect(!SetupFlow.pairingMade(from: nil, to: nil))
     }
 }

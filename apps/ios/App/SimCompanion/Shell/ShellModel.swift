@@ -52,7 +52,8 @@ final class ShellModel {
     private(set) var setup: SetupFlow?
     var selectedTab: ShellTab = .calls
     var keypadShown = false
-    /// The pair step in a sheet, from the link banner's "Pair now" or "Pair again" (and from the recovery view in setup).
+    /// The pair step in a sheet, from the link banner's "Pair now" or "Pair again" once setup is over. Setup has its own
+    /// pair step (`SetupEvent.pairTapped`), so the sheet never sits over it (U8 review R4).
     var pairSheetShown = false
 
     private let readStatus: @MainActor () -> CompanionStatus?
@@ -115,9 +116,10 @@ final class ShellModel {
         setup?.handle(event)
     }
 
-    /// The pairing state changed: setup follows it, and a pairing made in the pair sheet closes the sheet.
+    /// The pairing state changed: setup follows it, and a pairing made in the pair sheet closes the sheet. While setup
+    /// is shown the sheet stays closed: one pair step at a time, with one scan state (U8 review R4).
     func pairingChanged(_ state: PairingState) {
         setup?.pairingChanged(state)
-        if state == .paired { pairSheetShown = false }
+        if state == .paired || setupStep != nil { pairSheetShown = false }
     }
 }

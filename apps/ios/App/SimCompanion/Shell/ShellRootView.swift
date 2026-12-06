@@ -6,10 +6,11 @@
 // The live shell starts with setup (U8, `SetupFlowView`) unless a pairing is stored; then the system TabView with Calls,
 // Contacts, Messages and Settings, one NavigationStack per tab; the round keypad button at the trailing corner of Calls
 // and Contacts; the sample banner on every tab and sheet of the sample phone; the link banner (`LinkBanner`) while the
-// live link is not "Linked", whose "Pair now" and "Pair again" open the pair step in a sheet. Tab content arrives in
-// later steps (Calls and the keypad U9, Contacts, Messages and Settings U10, the sample phone and the tour U11): until
-// then each tab shows what it will show and whether that is available, from `ShellFeature`, plus a plain note that the
-// screen is not in the preview yet. Nothing here writes a log line.
+// live link is not "Linked", whose "Pair now" and "Pair again" open the pair step in a sheet (setup uses its own pair
+// step instead). A pairing just made plays the success haptic (`.sensoryFeedback`, which follows the system's haptics
+// setting). Tab content arrives in later steps (Calls and the keypad U9, Contacts, Messages and Settings U10, the
+// sample phone and the tour U11): until then each tab shows what it will show and whether that is available, from
+// `ShellFeature`, plus a plain note that the screen is not in the preview yet. Nothing here writes a log line.
 
 import SimCompanionProtocol
 import SimCompanionShell
@@ -52,7 +53,8 @@ private struct ShellScreens: View {
 }
 
 /// Setup (live shell, until it is over) or the tabs, with what both share: the pair sheet, the live call presenter,
-/// the sample phone giving way to a live call, the pairing and app-state observers and the status announcement.
+/// the sample phone giving way to a live call, the pairing and app-state observers, the status announcement and the
+/// pairing success haptic (here, because the pair step itself goes as soon as the pairing is made).
 private struct ShellContent: View {
     @Bindable var model: ShellModel
     let switchMode: (ShellMode) -> Void
@@ -78,6 +80,10 @@ private struct ShellContent: View {
         .onChange(of: model.pairingState, initial: true) { _, state in
             if let state { model.pairingChanged(state) }
         }
+        // D17-UI-PLAN.md section 5, "Motion and haptics": a success haptic when a scanned code is confirmed.
+        .sensoryFeedback(.success, trigger: model.pairingState, condition: { old, new in
+            SetupFlow.pairingMade(from: old, to: new)
+        })
         // The link status reduces by itself (`LiveLinkStatus`); Bluetooth access is read again here.
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { model.refreshStatus() }

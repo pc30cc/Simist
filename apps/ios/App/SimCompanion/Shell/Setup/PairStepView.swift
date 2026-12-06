@@ -1,6 +1,7 @@
 // "Setup 1 of 2: Pair" (D17-UI-PLAN.md section 8), also opened from the link banner's "Pair now" and "Pair again" in a
-// sheet. Two numbered steps: open the pairing code on the Android phone (its own labels, "New design (preview)" and
-// "Pair an iPhone", in the iPhone's language), then scan it. Then one of:
+// sheet once setup is over (in setup, "Pair again" goes back to this step: `SetupEvent.pairTapped`). Two numbered steps:
+// open the pairing code on the Android phone (its own labels, "New design (preview)", "Set up this phone" and "Pair an
+// iPhone", in the iPhone's language), then scan it. Then one of:
 // - "Scan the code" (`PairStepState.scan`);
 // - the seconds left and Cancel while the scanned code is confirmed (`PairingProgressView`);
 // - one localized reason and one action when it stopped: scan a new code (expired, not accepted), pair again (the
@@ -8,10 +9,12 @@
 // "Pairing help" has the tips. No log sharing and no code comparison (D16/D19).
 //
 // Pairing is the development path's own (`LinkSessionModel.pair(with:)`, `cancelPairing()`, `unpair()`), so the LK1
-// pairing transitions it logs are the same. What the step shows comes from `SetupFlow.pairStep` (U2): the pairing state,
-// the deadline, and whether `CompanionPairing.lastProblem` was set by a scan made in this step (`PairStepScans`), never
-// its English text and never a problem left from before. A step opened while this iPhone still holds a pairing (the
-// Android phone unpaired it: "Pair again" on the banner) starts at "already paired", whose action forgets it first.
+// pairing transitions it logs are the same. What the step shows comes from `PairStepScans.stepState` over
+// `SetupFlow.pairStep` (SimCompanionShell, host-tested): the pairing state, the deadline, and what this step has seen
+// (U8 review R1, R3): whether `CompanionPairing.lastProblem` was set by a scan made in this step (never its English text
+// and never a problem left from before); whether the step opened while this iPhone still held a pairing (the Android
+// phone unpaired it: "Pair again"), which starts at "already paired", whose action forgets it first; and whether the
+// step's own Forget made the pairing REVOKED, which is a new attempt ("Scan the code"), not a failure.
 // The scanned text is handed on, never shown or logged.
 
 import SimCompanionProtocol
@@ -22,17 +25,15 @@ struct PairStepView: View {
     let model: ShellModel
     /// Setup step 1 shows its chip ("Setup 1 of 2"); the sheet from the banner does not.
     let showsChip: Bool
-    @State private var scans = PairStepScans()
+    /// What this step has seen: its own scans, whether it opened while paired, its own Forget.
+    @State private var scans: PairStepScans
     @State private var scannerShown = false
     @State private var forgetAsked = false
-    /// Whether this step has seen this iPhone without a pairing. A step that opens while paired shows "already
-    /// paired"; a pairing that is made in it is the step's success.
-    @State private var sawUnpaired: Bool
 
     init(model: ShellModel, showsChip: Bool) {
         self.model = model
         self.showsChip = showsChip
-        _sawUnpaired = State(initialValue: model.pairingState != .paired)
+        _scans = State(initialValue: PairStepScans(opening: model.pairingState ?? .unpaired))
     }
 
     var body: some View {
@@ -58,7 +59,7 @@ struct PairStepView: View {
         .shellScreenBackground()
         .navigationTitle(Text(shell: .pairTitle))
         .onChange(of: model.pairingState) { _, state in
-            if state != .paired { sawUnpaired = true }
+            if let state { scans.pairingChanged(state) }
         }
         .sheet(isPresented: $scannerShown) {
             ShellScannerSheet { text in
@@ -70,8 +71,9 @@ struct PairStepView: View {
         .confirmationDialog(Text(shell: .forgetTitle), isPresented: $forgetAsked, titleVisibility: .visible) {
             Button(role: .destructive) {
                 _ = model.source.perform(.forgetPhone)
-                // A new attempt starts here: the problem of the scan made while paired is not its own.
-                scans = PairStepScans()
+                // A new attempt starts here ("Scan the code"): the REVOKED this makes is not a failure, and the problem
+                // of a scan made while paired is not the new attempt's.
+                scans.forgotten()
             } label: {
                 Text(shell: .forgetConfirm)
             }
@@ -87,12 +89,9 @@ struct PairStepView: View {
     /// What the step shows at [now].
     private func stepState(now: Date) -> PairStepState {
         guard let pairing = model.pairing else { return .scan }
-        let state = pairing.pairingState
-        let openedWhilePaired = state == .paired && !sawUnpaired
-        let hasProblem = scans.hasProblem(lastProblemSet: pairing.pairingProblemSet) || openedWhilePaired
-        return SetupFlow.pairStep(state, hasProblem: hasProblem,
-                                  deadline: pairing.pairingDeadline?.timeIntervalSince1970,
-                                  now: now.timeIntervalSince1970)
+        return scans.stepState(pairing.pairingState, lastProblemSet: pairing.pairingProblemSet,
+                               deadline: pairing.pairingDeadline?.timeIntervalSince1970,
+                               now: now.timeIntervalSince1970)
     }
 
     @ViewBuilder private func content(_ state: PairStepState) -> some View {
@@ -110,7 +109,8 @@ struct PairStepView: View {
                 }
             }
         case .paired:
-            // Done: setup moves to step 2 and the banner's sheet closes (`ShellModel.pairingChanged`).
+            // Done: setup moves to step 2 and the banner's sheet closes (`ShellModel.pairingChanged`); the success
+            // haptic plays in `ShellContent`, which stays while this step goes.
             PairingProgressView(secondsLeft: nil, cancel: nil)
         }
     }
