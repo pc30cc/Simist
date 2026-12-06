@@ -91,6 +91,9 @@
     <string name="shell_status_link_off_title">لنک بند ہے</string>
     <string name="shell_status_link_off_detail">جب تک لنک آن نہ ہو، آپ کا iPhone اس فون تک نہیں پہنچ سکتا۔</string>
     <string name="shell_status_turn_on_link">لنک آن کریں</string>
+    <string name="shell_status_link_failed_title">لنک شروع نہیں ہوا</string>
+    <string name="shell_status_link_failed_detail">یہ فون Bluetooth کے ذریعے لنک شروع نہیں کر سکا۔</string>
+    <string name="shell_status_try_again">دوبارہ کوشش کریں</string>
     <string name="shell_status_waiting_title">آپ کے iPhone کا انتظار ہے</string>
     <string name="shell_status_waiting_detail">لنک آن ہے۔ قریب موجود اپنے iPhone پر SIM Companion کھولیں۔</string>
     <string name="shell_status_linked_title">آپ کے iPhone سے لنک شدہ</string>

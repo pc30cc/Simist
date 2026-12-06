@@ -16,7 +16,8 @@ import com.example.simcompanion.protocol.PairingState
  * unauthenticated debug session, or a READY left over from a stopped session. The word "encrypted" is not used (RA-001,
  * owner question).
  *
- * One state each, checked in this order: what must be fixed first comes first. Each has one action at most.
+ * One state each, checked in this order: what must be fixed first comes first. Each has one action at most; how U6 wires
+ * each one is on [Action].
  */
 enum class GatewayStatus(
     @StringRes val title: Int,
@@ -33,6 +34,12 @@ enum class GatewayStatus(
     /** A pairing window is open: the code is on screen (or was a moment ago). */
     PAIRING(R.string.shell_status_pairing_title, R.string.shell_status_pairing_detail, Action.SHOW_CODE),
 
+    /**
+     * The iPhone read the code (`GatewayPairing.ui.verifying`): the code is gone while the session finishes its check, so
+     * there is no code to show. The same words as the Pair step's VERIFYING view ([GatewaySetupFlow.pairView]); no action.
+     */
+    PAIRING_VERIFYING(R.string.shell_status_pairing_title, R.string.shell_pair_verifying, null),
+
     /** The stored trust could not be read and was cleared (REPAIR_REQUIRED): the iPhone must be paired again. */
     PAIR_AGAIN(R.string.shell_status_pair_again_title, R.string.shell_status_pair_again_detail, Action.PAIR),
 
@@ -45,8 +52,14 @@ enum class GatewayStatus(
      */
     DEVELOPMENT_TEST(R.string.shell_status_dev_test_title, R.string.shell_status_dev_test_detail, Action.OPEN_DEVELOPMENT_SCREENS),
 
-    /** Paired, but no session runs (never started, stopped, or failed to start). */
+    /** Paired, and no link thread is held: never started, refused, or stopped (phase IDLE or STOPPED). */
     LINK_OFF(R.string.shell_status_link_off_title, R.string.shell_status_link_off_detail, Action.TURN_ON_LINK),
+
+    /**
+     * Paired, and the last start failed (phase FAILED: the GATT server or advertising could not start). The controller
+     * still holds that start's link thread, so a plain start does nothing ([Action.RESTART_LINK]).
+     */
+    LINK_FAILED(R.string.shell_status_link_failed_title, R.string.shell_status_link_failed_detail, Action.RESTART_LINK),
 
     /** The paired session runs and is not READY yet (advertising, the iPhone connecting or reconnecting). */
     WAITING(R.string.shell_status_waiting_title, R.string.shell_status_waiting_detail, null),
@@ -61,7 +74,19 @@ enum class GatewayStatus(
         SHOW_CODE(R.string.shell_status_show_code),
         PAIR(R.string.shell_pair_button),
         OPEN_DEVELOPMENT_SCREENS(R.string.shell_settings_open_dev),
+
+        /**
+         * `LinkTestService.start(context, Mode.SESSION)`. Offered only by [LINK_OFF], when the controller holds no link
+         * thread, so the service's `LinkTestController.start` really starts the paired session.
+         */
         TURN_ON_LINK(R.string.shell_status_turn_on_link),
+
+        /**
+         * `LinkTestController.restart(Mode.SESSION)`: stop, then start. Offered only by [LINK_FAILED]. A failed start keeps
+         * its link thread (and the foreground service that ran it), and `LinkTestController.start` returns early while a
+         * thread is held, so [TURN_ON_LINK]'s `LinkTestService.start` would change nothing (LinkFailedRestartTest).
+         */
+        RESTART_LINK(R.string.shell_status_try_again),
     }
 
     /** What the status is read from; every field is a plain value, so the decision can be tested on the JVM. */
@@ -72,11 +97,16 @@ enum class GatewayStatus(
         val bluetoothOn: Boolean,
         /** `GatewayPairing.ui.state` of `LinkTestController.pairing`; null when no pairing object exists yet. */
         val pairing: PairingState?,
+        /** `GatewayPairing.ui.verifying`: the iPhone read the code and the session is finishing its check. */
+        val verifying: Boolean,
         val link: LinkTestController.State,
     )
 
     companion object {
-        /** Phases in which the controller's link thread runs (a start was accepted and not stopped or failed). */
+        /**
+         * Phases in which the controller's link thread runs (a start was accepted and not stopped or failed). FAILED
+         * still holds the thread, but nothing runs on it: [LINK_FAILED].
+         */
         private val RUNNING = setOf(
             LinkTestController.Phase.STARTING, LinkTestController.Phase.ADVERTISING,
             LinkTestController.Phase.CONNECTED, LinkTestController.Phase.SUBSCRIBED,
@@ -91,10 +121,11 @@ enum class GatewayStatus(
             return when {
                 !i.bluetoothPermissions -> PERMISSIONS_NEEDED
                 !i.bluetoothOn -> BLUETOOTH_OFF
-                i.pairing == PairingState.PENDING_LOCAL_CONSENT -> PAIRING
+                i.pairing == PairingState.PENDING_LOCAL_CONSENT -> if (i.verifying) PAIRING_VERIFYING else PAIRING
                 i.pairing == PairingState.REPAIR_REQUIRED -> PAIR_AGAIN
                 i.pairing != PairingState.PAIRED -> NOT_PAIRED
                 running && !pairedSession -> DEVELOPMENT_TEST
+                link.phase == LinkTestController.Phase.FAILED -> LINK_FAILED
                 !running -> LINK_OFF
                 // linkState keeps its last value after a stop; only a running session's READY counts (checked above).
                 link.linkState == LinkState.READY.name -> LINKED

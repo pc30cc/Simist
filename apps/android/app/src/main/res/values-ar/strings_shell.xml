@@ -95,6 +95,9 @@
     <string name="shell_status_link_off_title">الربط متوقف</string>
     <string name="shell_status_link_off_detail">لا يمكن لجهاز iPhone الوصول إلى هذا الهاتف حتى يتم تشغيل الربط.</string>
     <string name="shell_status_turn_on_link">تشغيل الربط</string>
+    <string name="shell_status_link_failed_title">لم يبدأ الربط</string>
+    <string name="shell_status_link_failed_detail">تعذّر على هذا الهاتف بدء الربط عبر Bluetooth.</string>
+    <string name="shell_status_try_again">إعادة المحاولة</string>
     <string name="shell_status_waiting_title">في انتظار جهاز iPhone</string>
     <string name="shell_status_waiting_detail">الربط قيد التشغيل. افتح SIM Companion على جهاز iPhone القريب.</string>
     <string name="shell_status_linked_title">مرتبط بجهاز iPhone</string>

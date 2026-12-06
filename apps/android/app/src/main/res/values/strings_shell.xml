@@ -113,6 +113,9 @@
     <string name="shell_status_link_off_title">Link is off</string>
     <string name="shell_status_link_off_detail">Your iPhone can\'t reach this phone until the link is on.</string>
     <string name="shell_status_turn_on_link">Turn on link</string>
+    <string name="shell_status_link_failed_title">The link didn\'t start</string>
+    <string name="shell_status_link_failed_detail">This phone couldn\'t start the link over Bluetooth.</string>
+    <string name="shell_status_try_again">Try again</string>
     <string name="shell_status_waiting_title">Waiting for your iPhone</string>
     <string name="shell_status_waiting_detail">The link is on. Open SIM Companion on your iPhone nearby.</string>
     <string name="shell_status_linked_title">Linked to your iPhone</string>

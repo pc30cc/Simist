@@ -87,6 +87,9 @@
     <string name="shell_status_link_off_title">Bağlantı kapalı</string>
     <string name="shell_status_link_off_detail">Bağlantı açılana kadar iPhone\'unuz bu telefona ulaşamaz.</string>
     <string name="shell_status_turn_on_link">Bağlantıyı aç</string>
+    <string name="shell_status_link_failed_title">Bağlantı başlamadı</string>
+    <string name="shell_status_link_failed_detail">Bu telefon bağlantıyı Bluetooth üzerinden başlatamadı.</string>
+    <string name="shell_status_try_again">Tekrar dene</string>
     <string name="shell_status_waiting_title">iPhone\'unuz bekleniyor</string>
     <string name="shell_status_waiting_detail">Bağlantı açık. Yakındaki iPhone\'unuzda SIM Companion\'ı açın.</string>
     <string name="shell_status_linked_title">iPhone\'unuzla bağlantı etkin</string>

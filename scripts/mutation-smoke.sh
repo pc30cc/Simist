@@ -907,7 +907,12 @@ MUTATIONS=(
   "UA3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/ShellAvailability.kt|val callAudio: Availability = Availability.NOT_YET|val callAudio: Availability = Availability.AVAILABLE|shell_suite"
   # ... or a language loses a string (Urdu "Roaming").
   "UL6|apps/android/app/src/main/res/values-ur/strings_shell.xml|<string name=\"shell_sim_roaming\">رومنگ</string>||l10n_suite"
-  # U5 review: a Persian sentence that starts with "iPhone" loses its right-to-left mark and is laid out left to right
+  # U5 review: a failed start (FAILED, link thread still held) shows "Link is off" with "Turn on link", which then
+  # does nothing (U5-R3) ...
+  "UA7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|link.phase == LinkTestController.Phase.FAILED -> LINK_FAILED|false -> LINK_FAILED|shell_suite"
+  # ... the hero offers "Show the code" while the iPhone checks a code that is already gone (U5-R5) ...
+  "UA8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|-> if (i.verifying) PAIRING_VERIFYING else PAIRING|-> PAIRING|shell_suite"
+  # ... or a Persian sentence that starts with "iPhone" loses its right-to-left mark and is laid out left to right
   # (U5-R1).
   "UL7|apps/android/app/src/main/res/values-fa/strings_shell.xml|<string name=\"shell_access_messages_body\">&#x200F;|<string name=\"shell_access_messages_body\">|l10n_suite"
 )

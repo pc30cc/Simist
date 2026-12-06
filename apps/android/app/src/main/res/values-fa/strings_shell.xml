@@ -91,6 +91,9 @@
     <string name="shell_status_link_off_title">پیوند خاموش است</string>
     <string name="shell_status_link_off_detail">تا پیوند روشن نشود، iPhone شما به این گوشی دسترسی ندارد.</string>
     <string name="shell_status_turn_on_link">روشن کردن پیوند</string>
+    <string name="shell_status_link_failed_title">پیوند شروع نشد</string>
+    <string name="shell_status_link_failed_detail">این گوشی نتوانست پیوند را از راه Bluetooth برقرار کند.</string>
+    <string name="shell_status_try_again">تلاش دوباره</string>
     <string name="shell_status_waiting_title">در انتظار iPhone شما</string>
     <string name="shell_status_waiting_detail">پیوند روشن است. SIM Companion را روی iPhone خود در همین نزدیکی باز کنید.</string>
     <string name="shell_status_linked_title">پیوند با iPhone شما برقرار است</string>
