@@ -96,6 +96,8 @@ object ShellColors {
         "primary_container" to Color(0xFF3B2F8F),
         "on_primary_container" to Color(0xFFECE8FF),
         "secondary" to Color(0xFFAEB3D1),
+        "secondary_container" to Color(0xFF2E3358),
+        "on_secondary_container" to Color(0xFFF4F5FB),
         "background" to Color(0xFF0B1026),
         "on_background" to Color(0xFFF4F5FB),
         "surface" to Color(0xFF151338),
@@ -116,6 +118,8 @@ object ShellColors {
         primaryContainer = materialDark.getValue("primary_container"),
         onPrimaryContainer = materialDark.getValue("on_primary_container"),
         secondary = materialDark.getValue("secondary"),
+        secondaryContainer = materialDark.getValue("secondary_container"),
+        onSecondaryContainer = materialDark.getValue("on_secondary_container"),
         background = materialDark.getValue("background"),
         onBackground = materialDark.getValue("on_background"),
         surface = materialDark.getValue("surface"),
@@ -128,6 +132,19 @@ object ShellColors {
         error = materialDark.getValue("error"),
         onError = materialDark.getValue("on_error"),
     )
+
+    /**
+     * The tonal fill of SecondaryButton and SetupStepChip: the opaque Material 3 secondary_container, so the contrast of
+     * what sits on it does not depend on the gradient stop or the card behind it (a translucent white would fall below
+     * 4.5:1 for the danger label over the lower stops). ShellColorsTest checks each colour drawn on it.
+     */
+    val TonalFill: Color = materialDark.getValue("secondary_container")
+
+    /** A SecondaryButton's label. */
+    val TonalLabel: Color = materialDark.getValue("on_secondary_container")
+
+    /** A destructive SecondaryButton's label (Forget this iPhone): the danger colour, which is the scheme's error. */
+    val TonalDestructiveLabel: Color = materialDark.getValue("error")
 }
 
 /**

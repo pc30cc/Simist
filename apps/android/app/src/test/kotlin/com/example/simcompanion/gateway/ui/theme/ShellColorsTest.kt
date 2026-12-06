@@ -17,8 +17,10 @@ import kotlin.math.roundToInt
  * ShellTokens.swift mirrors too (D17 step U6), and meet its contrast floors (WCAG 2.x, as ShellTokensTests checks on
  * the iPhone side): every text colour at least 4.5:1 on every background it can sit on (the three gradient stops, the
  * flat fallback, the glow over the top, each card tint over each stop, the solid card), white glyphs on every icon tile
- * at least 3:1, button labels at least 4.5:1 (the disabled label as drawn, at 60 % over its fill), the banners, and the
- * Material 3 dark pairs. Robolectric only for org.json. Run from apps/android/app, so the repository root is ../../..
+ * at least 3:1, button labels at least 4.5:1 (the disabled label as drawn, at 60 % over its fill; the secondary button's
+ * label and its destructive label on the tonal fill, which is opaque, so no stop or card behind it changes that), the
+ * step chip's accent text on the same fill, the banners, and the Material 3 dark pairs. Robolectric only for org.json.
+ * Run from apps/android/app, so the repository root is ../../..
  */
 @RunWith(RobolectricTestRunner::class)
 class ShellColorsTest {
@@ -65,6 +67,8 @@ class ShellColorsTest {
         assertEquals(m["background"], s.background)
         assertEquals(m["surface"], s.surface)
         assertEquals(m["on_surface"], s.onSurface)
+        assertEquals(m["secondary_container"], s.secondaryContainer)
+        assertEquals(m["on_secondary_container"], s.onSecondaryContainer)
         assertEquals(m["error"], s.error)
         assertEquals(m["outline_variant"], s.outlineVariant)
         // The scheme's background and surfaces are the shared ones.
@@ -105,7 +109,19 @@ class ShellColorsTest {
         }
         val disabled = over(ShellColors.ButtonLabel, ShellColors.ButtonDisabled, ShellDimens.of("button.disabled_label_opacity"))
         assertTrue("disabled label ${hex(disabled)}", contrast(disabled, ShellColors.ButtonDisabled) >= label)
+        // SecondaryButton and SetupStepChip draw on the tonal fill: opaque, so the label contrast is the same over every
+        // background stop and card. Each colour drawn on it, at its threshold.
+        assertEquals("the tonal fill is opaque", 1f, ShellColors.TonalFill.alpha)
+        assertEquals(ShellColors.materialDark["secondary_container"], ShellColors.TonalFill)
+        assertEquals(ShellColors.materialDark["on_secondary_container"], ShellColors.TonalLabel)
+        assertEquals(ShellColors.StatusDanger, ShellColors.TonalDestructiveLabel)
+        for (l in listOf(ShellColors.TonalLabel, ShellColors.TonalDestructiveLabel)) {
+            val ratio = contrast(l, ShellColors.TonalFill)
+            assertTrue("${hex(l)} on ${hex(ShellColors.TonalFill)}: $ratio", ratio >= label)
+        }
+        assertEquals(4.81, contrast(ShellColors.TonalDestructiveLabel, ShellColors.TonalFill), 0.01)
         val text = c.getDouble("text_min")
+        assertTrue("step chip", contrast(ShellColors.TextAccent, ShellColors.TonalFill) >= text)
         assertTrue(contrast(ShellColors.BannerSampleText, ShellColors.BannerSampleBackground) >= text)
         assertTrue(contrast(ShellColors.BannerCallText, ShellColors.BannerCallBackground) >= text)
     }
@@ -118,6 +134,7 @@ class ShellColorsTest {
             "on_primary" to "primary", "on_primary_container" to "primary_container", "on_background" to "background",
             "on_surface" to "surface", "on_surface" to "surface_container", "on_surface" to "surface_container_high",
             "on_surface_variant" to "surface", "on_surface_variant" to "surface_container_high", "on_error" to "error",
+            "on_secondary_container" to "secondary_container", "error" to "secondary_container",
             "primary" to "background", "primary" to "surface_container_high", "error" to "surface_container_high",
         )) {
             assertTrue("$fg on $bg", contrast(m.getValue(fg), m.getValue(bg)) >= min)

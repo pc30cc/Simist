@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -64,8 +63,9 @@ fun PrimaryGradientButton(text: String, onClick: () -> Unit, modifier: Modifier 
 }
 
 /**
- * The secondary button: a tonal capsule (white at 12% over the card), at least 52 dp high. [destructive] gives the label
- * the danger colour (Forget this iPhone); the confirmation dialog still asks first.
+ * The secondary button: a tonal capsule on the opaque tonal fill ([ShellColors.TonalFill], tokens.json
+ * secondary_container), at least 52 dp high, so its label keeps at least 4.5:1 over every stop and card (ShellColorsTest).
+ * [destructive] gives the label the danger colour (Forget this iPhone); the confirmation dialog still asks first.
  */
 @Composable
 fun SecondaryButton(
@@ -80,8 +80,8 @@ fun SecondaryButton(
         enabled = enabled,
         shape = Capsule,
         colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = Color.White.copy(alpha = 0.12f),
-            contentColor = if (destructive) ShellColors.StatusDanger else ShellColors.TextPrimary,
+            containerColor = ShellColors.TonalFill,
+            contentColor = if (destructive) ShellColors.TonalDestructiveLabel else ShellColors.TonalLabel,
             disabledContainerColor = ShellColors.ButtonDisabled,
             disabledContentColor = ShellColors.ButtonLabel.copy(alpha = ShellDimens.of("button.disabled_label_opacity")),
         ),
