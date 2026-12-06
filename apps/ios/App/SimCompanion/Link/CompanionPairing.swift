@@ -225,6 +225,10 @@ final class CompanionPairing {
     private(set) var lastProblem: String?
     /// Closes the current link session (the session model stops the driver).
     @ObservationIgnored var closeSession: () -> Void = {}
+    /// Unpair while PAIRED (`.sendRevoke`; ADR-0007 decision 10 amendment, PROPOSED): Revoke in the running session before
+    /// `closeSession` stops it (the session model calls `LinkDriver.sendRevokeIfOpen`, which sends it only in READY or
+    /// DEGRADED of an authenticated session).
+    @ObservationIgnored var sendRevoke: () -> Void = {}
 
     @ObservationIgnored let keyring: CompanionNoiseKeyring
     @ObservationIgnored private let flow: PairingFlow
@@ -320,6 +324,14 @@ final class CompanionPairing {
     func cancel() { apply(.cancel) }
     func unpair() { apply(.unpair) }
 
+    /// The gateway unpaired and said so with an authenticated Revoke on this pairing's session (ADR-0007 decision 10
+    /// amendment, PROPOSED). The caller has checked `PeerRevokeGate` first. The flow accepts it only from PAIRED: the pin
+    /// is forgotten (the same `.forgetPeer` as Unpair: from memory and from the stored record; this iPhone's own key and
+    /// the Keychain item's protection are untouched) and the session is closed. Nothing else is deleted here. Returns
+    /// whether the flow accepted it.
+    @discardableResult
+    func peerRevoked() -> Bool { apply(.peerRevoked) != nil }
+
     /// The LK1 session of a PAIRING reached READY: the gateway's first transport record opened with the key the QR
     /// named, so the gateway proved its static key and the PSK. The pairing is committed now (`.persistPeer`).
     /// `check` is the handshake check (PAIRING.md section 6), already logged by the link: not used here.
@@ -359,6 +371,8 @@ final class CompanionPairing {
         }
         for a in t.actions {
             switch a {
+            case .sendRevoke:
+                sendRevoke() // before .forgetPeer and .closeSession: Revoke leaves before the Close
             case .eraseAttempt:
                 keyring.attempt.cancel()
             case .forgetPeer:

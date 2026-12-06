@@ -185,12 +185,28 @@ class LinkTestController private constructor(private val context: Context) {
     /**
      * CLOSE_SESSION ends the gateway's own session at once; asking the central to disconnect alone is not enough.
      * Unpair also removes the pairing's command data and moves the SMS observer's cursor (CommandHost.forgetPairing).
+     * Unpair while PAIRED first posts SEND_REVOKE ([sendRevokeOnStoredPairingSession]) to the same link handler, so the
+     * Revoke is sealed and queued before CLOSE_SESSION's Close(SHUTDOWN) (ADR-0007 decision 10 amendment, PROPOSED).
      */
     private fun newPairing() = GatewayPairing(context, log = { log("LK1 $it") },
-        forgetPairingData = { CommandHost.forgetPairing(context) }) {
+        forgetPairingData = { CommandHost.forgetPairing(context) },
+        sendRevoke = { handler?.post { sendRevokeOnStoredPairingSession() } }) {
         handler?.post {
             val s = session
             if (s != null) s.endSession() else transport?.disconnectCentral()
+        }
+    }
+
+    /**
+     * Link thread. Revoke only on a session that authenticates with the stored pairing's keyring (never debug fixture
+     * keys); the driver then sends it only in READY or DEGRADED of an authenticated session and logs either way.
+     */
+    private fun sendRevokeOnStoredPairingSession() {
+        val s = session ?: return
+        if (activeKeyring != null && activeKeyring === pairing?.keyring) {
+            s.sendRevoke()
+        } else {
+            log("LK1 Revoke not sent: the running session does not use the stored pairing")
         }
     }
 

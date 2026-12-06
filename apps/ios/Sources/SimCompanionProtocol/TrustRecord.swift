@@ -86,17 +86,29 @@ public enum PairingEvent: Equatable {
     case unpair
     /// The stored trust is there but cannot be read.
     case trustUnreadable
+    /// The paired peer unpaired and said so with Revoke, sealed in an authenticated session of this pairing in READY or
+    /// DEGRADED (ADR-0007 decision 10 amendment, PROPOSED; `LinkDriverListener.linkPeerRevoked`). Only the companion
+    /// applies it, and only after its own check that the session is its stored pairing's (`PeerRevokeGate`); no
+    /// unauthenticated signal (a drop, a timeout, a record before authentication) ever leads here. The pin is forgotten
+    /// and the session closed; nothing else is deleted.
+    case peerRevoked
 }
 
-/// What the app must do for a transition, in this order.
+/// What the app must do for a transition, in this order. `sendRevoke`: tell the peer with Revoke, sealed in the current
+/// session, before it closes; sent only in READY or DEGRADED of an authenticated session (`LinkDriver.sendRevokeIfOpen`),
+/// otherwise nothing is sent. It comes first, so that it goes out before `closeSession`'s Close (ADR-0007 decision 10
+/// amendment, PROPOSED).
 public enum PairingAction: String {
-    case eraseAttempt = "ERASE_ATTEMPT", forgetPeer = "FORGET_PEER", closeSession = "CLOSE_SESSION",
-         persistPeer = "PERSIST_PEER", clearTrust = "CLEAR_TRUST"
+    case sendRevoke = "SEND_REVOKE", eraseAttempt = "ERASE_ATTEMPT", forgetPeer = "FORGET_PEER",
+         closeSession = "CLOSE_SESSION", persistPeer = "PERSIST_PEER", clearTrust = "CLEAR_TRUST"
 }
 
 /// The pairing state machine (ADR-0007 decision 8, revision 2): trust is persisted only when a PAIRING session finished
 /// key confirmation (`.keyConfirmed`); nothing a person taps and no debug switch stores a peer. A paired phone must
-/// unpair before it pairs again; an event that does not apply is refused (nil) and changes nothing. Not thread-safe.
+/// unpair before it pairs again. Unpair while PAIRED tells the peer first (`.sendRevoke`); the peer's Revoke
+/// (`.peerRevoked`) forgets the pin and closes the session, only from PAIRED, and never clears the stored record
+/// (ADR-0007 decision 10 amendment, PROPOSED). An event that does not apply is refused (nil) and changes nothing. Not
+/// thread-safe. Mirrors PairingFlow.kt.
 public final class PairingFlow {
     public struct Transition: Equatable {
         public let from: PairingState
@@ -123,7 +135,11 @@ public final class PairingFlow {
         case (.attemptExpired, .pendingLocalConsent): return (.expiredPairingAttempt, [.eraseAttempt])
         case (.cancel, .pendingLocalConsent): return (.unpaired, [.eraseAttempt])
         case (.keyConfirmed, .pendingLocalConsent): return (.paired, [.eraseAttempt, .persistPeer])
-        case (.unpair, .paired), (.unpair, .repairRequired): return (.revoked, [.forgetPeer, .closeSession])
+        case (.unpair, .paired): return (.revoked, [.sendRevoke, .forgetPeer, .closeSession])
+        // Keys lost: no session of this pairing can be authenticated, so there is nobody to tell.
+        case (.unpair, .repairRequired): return (.revoked, [.forgetPeer, .closeSession])
+        // The peer's Revoke: no sendRevoke back, no clearTrust (this phone's own key and its record stay).
+        case (.peerRevoked, .paired): return (.revoked, [.forgetPeer, .closeSession]) // peer's Revoke
         case (.trustUnreadable, .unpaired), (.trustUnreadable, .paired): return (.repairRequired, [.clearTrust])
         default: return nil
         }

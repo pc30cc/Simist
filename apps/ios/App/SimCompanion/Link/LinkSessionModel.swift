@@ -14,8 +14,10 @@ private final class DriverEvents: LinkDriverListener {
     var envelope: ((SCv1_Envelope) -> Void)?
     var line: ((String) -> Void)?
     var pairingCode: ((String) -> Void)?
+    var peerRevoked: (() -> Void)?
 
     func linkPairingCode(_ code: String) { pairingCode?(code) }
+    func linkPeerRevoked() { peerRevoked?() }
     func linkStatus(_ state: LinkState, indication: LinkIndication?) { status?(state, indication) }
     func linkReady(_ agreed: NegotiationOutcome, peerCapabilities: [SCv1_CapabilityReport], authenticated: Bool) {
         ready?(agreed, peerCapabilities, authenticated)
@@ -58,6 +60,10 @@ final class LinkSessionModel {
     /// authenticated READY and when this model first saw one. Text only: it gates nothing, changes nothing and is never
     /// persisted or notified (`UnansweredHint`).
     private(set) var notAnsweredHint: UnansweredHint.Shown?
+    /// The pairing went to REVOKED because the gateway unpaired and said so with an authenticated Revoke on the stored
+    /// pairing's session (ADR-0007 decision 10 amendment, PROPOSED), not by this iPhone's own Unpair: the screen says so
+    /// under "Unpaired". In memory only; a new scan or this iPhone's own Unpair resets it.
+    private(set) var revokedByGateway = false
 
     static let pingInterval: Duration = .seconds(5)
 
@@ -124,6 +130,7 @@ final class LinkSessionModel {
         events.ready = { [weak self] a, caps, auth in MainActor.assumeIsolated { self?.ready(a, caps, auth) } }
         events.envelope = { [weak self] e in MainActor.assumeIsolated { self?.envelope(e) } }
         events.line = { [weak self] l in MainActor.assumeIsolated { self?.note("LK1 \(l)") } }
+        events.peerRevoked = { [weak self] in MainActor.assumeIsolated { self?.peerRevoked() } }
         events.pairingCode = { [weak self] code in
             MainActor.assumeIsolated {
                 guard let self, let p = self.pairing, self.activeKeyring === p.keyring else { return }
@@ -195,7 +202,21 @@ final class LinkSessionModel {
     private func makePairing() -> CompanionPairing? {
         let p = CompanionPairing { [weak self] l in self?.note("LK1 \(l)") }
         p?.closeSession = { [weak self] in self?.stop() }
+        p?.sendRevoke = { [weak self] in self?.sendRevokeOnStoredPairingSession() }
         return p
+    }
+
+    /// The pairing's `.sendRevoke` (this iPhone's Unpair while PAIRED; ADR-0007 decision 10 amendment, PROPOSED): Revoke
+    /// on the running session if it is the stored pairing's own (never debug fixture keys). The driver sends it only in
+    /// READY or DEGRADED of an authenticated session and logs either way; the pairing's `.closeSession` (`stop()`, with
+    /// its Close(USER_DISCONNECT)) follows. The gateway only logs it.
+    private func sendRevokeOnStoredPairingSession() {
+        guard let d = driver else { return }
+        guard activeKeyring != nil, activeKeyring === pairing?.keyring else {
+            note("LK1 Revoke not sent: the running session does not use the stored pairing")
+            return
+        }
+        d.sendRevokeIfOpen()
     }
 
     /// The pairing, made if needed; debug fixture keys are dropped so that the next session uses it.
@@ -209,6 +230,7 @@ final class LinkSessionModel {
     /// A pairing QR was scanned: hold its payload and run a session that authenticates with the pairing's keyring.
     func pair(with text: String) {
         guard let p = pairingForUse(), p.scanned(text) else { return }
+        revokedByGateway = false
         if running && activeKeyring !== p.keyring { stop() }
         if running {
             // The running session already authenticates with this pairing's keyring: a new pairing ends the rejection
@@ -223,7 +245,8 @@ final class LinkSessionModel {
 
     func cancelPairing() { pairing?.cancel() }
     func unpair() {
-        pairing?.unpair()
+        pairing?.unpair() // while PAIRED: Revoke first (sendRevokeOnStoredPairingSession), then the pin and the session go
+        revokedByGateway = false
         phone.clear() // the Android phone's messages and calls held on this iPhone go with the pairing
     }
 
@@ -446,6 +469,24 @@ final class LinkSessionModel {
         default:
             break
         }
+    }
+
+    /// The gateway's Revoke (the driver reports it only in READY or DEGRADED of an authenticated session; ADR-0007
+    /// decision 10 amendment, PROPOSED). Acted on only for the stored pairing's own session while PAIRED
+    /// (`PeerRevokeGate`): the pairing's `.peerRevoked` forgets the pin (memory and stored record; this iPhone's own key
+    /// and the Keychain item's protection are untouched) and stops the session, so nothing reconnects. The Android
+    /// phone's data held here is NOT deleted: a remote message never runs `phone.clear()` (only this iPhone's own Unpair
+    /// and a new pairing's commit do); whether to offer deleting it is the owner's decision (DECISIONS D20 question 3).
+    private func peerRevoked() {
+        guard let p = pairing,
+              PeerRevokeGate.accepts(authenticated: sessionAuthenticated, pairingState: p.state,
+                                     storedPairingSession: activeKeyring != nil && activeKeyring === p.keyring) else {
+            note("LK1 Revoke from the gateway not acted on: not the stored pairing's session while paired")
+            return
+        }
+        guard p.peerRevoked() else { return }
+        revokedByGateway = true
+        note("LK1 pairing removed by the gateway (authenticated Revoke): pin forgotten, session stopped, data kept")
     }
 
     private func ready(_ a: NegotiationOutcome, _ caps: [SCv1_CapabilityReport], _ authenticated: Bool) {

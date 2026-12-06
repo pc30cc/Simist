@@ -137,6 +137,10 @@ class GatewayLinkSession(
                 events.onLine("LK1 envelope ${envelope.bodyCase} seq=${envelope.sequence}")
             }
             override fun onDiagnostic(line: String) = events.onLine("LK1 $line")
+
+            // The iPhone unpaired while READY (ADR-0007 decision 10 amendment, PROPOSED): only logged here. The gateway
+            // changes no trust on a remote message; its next KK from that iPhone is refused as before.
+            override fun onPeerRevoked() = events.onLine("LK1 Revoke from the iPhone: logged only, this gateway keeps its pairing")
             override fun onPairingConfirmed(code: String) {
                 commands?.onPairingConfirmed()
                 events.onPairingConfirmed(code)
@@ -215,6 +219,14 @@ class GatewayLinkSession(
      * Pings for 45 s after an unpair and 40 s after a rejected code (TEST_RESULTS #106, EV-B02-PAIRQA-2).
      */
     fun endSession() = driver.closeSession()
+
+    /**
+     * The gateway's Unpair while PAIRED (SEND_REVOKE; ADR-0007 decision 10 amendment, PROPOSED): Revoke sealed in this
+     * session, only in READY or DEGRADED of an authenticated session (LinkDriver.sendRevokeIfOpen; logged either way).
+     * LinkTestController posts it just before [endSession], on this thread, so it leaves before Close(SHUTDOWN), and the
+     * transport's bounded drain lets both go out before the drop. Link thread only.
+     */
+    fun sendRevoke() = driver.sendRevokeIfOpen()
 
     /**
      * End the driver's idle pause now, because the gateway's own UI opened a pairing window (LinkDriver.resumeDiscoveryNow,

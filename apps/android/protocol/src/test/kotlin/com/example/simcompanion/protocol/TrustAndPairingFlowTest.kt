@@ -199,9 +199,60 @@ class TrustAndPairingFlowTest {
         val f = PairingFlow(PairingState.PAIRED)
         assertNull(f.on(PairingEvent.Begin))
         assertEquals(PairingState.PAIRED, f.state)
-        assertEquals(listOf(PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION), f.on(PairingEvent.Unpair)!!.actions)
+        assertEquals(
+            listOf(PairingAction.SEND_REVOKE, PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION),
+            f.on(PairingEvent.Unpair)!!.actions,
+        )
         assertEquals(PairingState.REVOKED, f.state)
         assertEquals(PairingState.PENDING_LOCAL_CONSENT, f.on(PairingEvent.Begin)!!.to)
+    }
+
+    // ADR-0007 decision 10 amendment (PROPOSED): Unpair while PAIRED tells the peer with an authenticated Revoke first.
+
+    @Test
+    fun pairedUnpairSendsRevokeFirst() {
+        val f = PairingFlow(PairingState.PAIRED)
+        assertEquals(
+            PairingFlow.Transition(PairingState.PAIRED, PairingState.REVOKED,
+                listOf(PairingAction.SEND_REVOKE, PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION)),
+            f.on(PairingEvent.Unpair),
+        )
+    }
+
+    @Test
+    fun repairRequiredUnpairSendsNoRevoke() {
+        // The keys are lost: no session of this pairing can be authenticated, so there is nobody to tell.
+        val f = PairingFlow(PairingState.REPAIR_REQUIRED)
+        assertEquals(
+            PairingFlow.Transition(PairingState.REPAIR_REQUIRED, PairingState.REVOKED,
+                listOf(PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION)),
+            f.on(PairingEvent.Unpair),
+        )
+    }
+
+    @Test
+    fun peerRevokedFromPairedForgetsThePeerAndClosesTheSession() {
+        val f = PairingFlow(PairingState.PAIRED)
+        val t = f.on(PairingEvent.PeerRevoked)
+        // The pin goes and the session closes; no Revoke back, and the stored record (this phone's own key) stays.
+        assertEquals(
+            PairingFlow.Transition(PairingState.PAIRED, PairingState.REVOKED,
+                listOf(PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION)),
+            t,
+        )
+        assertFalse(PairingAction.CLEAR_TRUST in t!!.actions)
+        assertFalse(PairingAction.SEND_REVOKE in t.actions)
+        // A new pairing needs a new QR, as after a local Unpair.
+        assertEquals(PairingState.PENDING_LOCAL_CONSENT, f.on(PairingEvent.Begin)!!.to)
+    }
+
+    @Test
+    fun peerRevokedIsRefusedOutsidePaired() {
+        for (s in PairingState.entries.filter { it != PairingState.PAIRED }) {
+            val f = PairingFlow(s)
+            assertNull(f.on(PairingEvent.PeerRevoked), "$s")
+            assertEquals(s, f.state, "$s")
+        }
     }
 
     @Test
@@ -216,20 +267,29 @@ class TrustAndPairingFlowTest {
     fun eventsThatDoNotApplyChangeNothing() {
         val refused = mapOf(
             PairingState.UNPAIRED to listOf(PairingEvent.KeyConfirmed, PairingEvent.Unpair, PairingEvent.Cancel,
-                PairingEvent.AttemptExpired),
-            PairingState.PENDING_LOCAL_CONSENT to listOf(PairingEvent.Begin, PairingEvent.Unpair, PairingEvent.TrustUnreadable),
+                PairingEvent.AttemptExpired, PairingEvent.PeerRevoked),
+            PairingState.PENDING_LOCAL_CONSENT to listOf(PairingEvent.Begin, PairingEvent.Unpair, PairingEvent.TrustUnreadable,
+                PairingEvent.PeerRevoked),
             PairingState.PAIRED to listOf(PairingEvent.Begin, PairingEvent.KeyConfirmed, PairingEvent.Cancel,
                 PairingEvent.AttemptExpired),
             PairingState.EXPIRED_PAIRING_ATTEMPT to listOf(PairingEvent.KeyConfirmed, PairingEvent.Unpair, PairingEvent.Cancel,
-                PairingEvent.AttemptExpired, PairingEvent.TrustUnreadable),
+                PairingEvent.AttemptExpired, PairingEvent.TrustUnreadable, PairingEvent.PeerRevoked),
             PairingState.REPAIR_REQUIRED to listOf(PairingEvent.KeyConfirmed, PairingEvent.Cancel, PairingEvent.AttemptExpired,
-                PairingEvent.TrustUnreadable),
-            PairingState.REVOKED to listOf(PairingEvent.KeyConfirmed, PairingEvent.Unpair, PairingEvent.TrustUnreadable),
+                PairingEvent.TrustUnreadable, PairingEvent.PeerRevoked),
+            PairingState.REVOKED to listOf(PairingEvent.KeyConfirmed, PairingEvent.Unpair, PairingEvent.TrustUnreadable,
+                PairingEvent.PeerRevoked, PairingEvent.Cancel, PairingEvent.AttemptExpired),
         )
         for ((s, events) in refused) for (e in events) {
             val f = PairingFlow(s)
             assertNull(f.on(e), "$s + $e")
             assertEquals(s, f.state, "$s + $e")
+        }
+        // Totality: every (state, event) pair is either refused above or a transition.
+        val all = listOf(PairingEvent.Begin, PairingEvent.AttemptExpired, PairingEvent.Cancel, PairingEvent.KeyConfirmed,
+            PairingEvent.Unpair, PairingEvent.TrustUnreadable, PairingEvent.PeerRevoked)
+        for (s in PairingState.entries) for (e in all) {
+            if (e in refused.getValue(s)) continue
+            assertTrue(PairingFlow(s).on(e) != null, "$s + $e is neither refused nor a transition")
         }
     }
 

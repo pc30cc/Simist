@@ -44,6 +44,13 @@ class GatewayPairing(
      * finds no paired companion (never paired, unpaired, or a record found unreadable: REPAIR_REQUIRED). Main thread.
      */
     private val forgetPairingData: () -> Unit,
+    /**
+     * Unpair while PAIRED ([PairingAction.SEND_REVOKE]; ADR-0007 decision 10 amendment, PROPOSED): send Revoke in the
+     * running session before [closeSession] ends it. The link sends it only in READY or DEGRADED of an authenticated
+     * session of this pairing (LinkDriver.sendRevokeIfOpen); it must be queued on the link thread ahead of
+     * [closeSession]'s close, so that Revoke goes out before Close(SHUTDOWN).
+     */
+    private val sendRevoke: () -> Unit,
     /** Close the current link session (the companion is disconnected; a forgotten peer is refused afterwards). */
     private val closeSession: () -> Unit,
 ) {
@@ -173,6 +180,7 @@ class GatewayPairing(
     private fun apply(e: PairingEvent): PairingFlow.Transition? {
         val t = flow.on(e) ?: return null.also { log("pairing: ${e.javaClass.simpleName} ignored in ${flow.state}") }
         for (a in t.actions) when (a) {
+            PairingAction.SEND_REVOKE -> sendRevoke() // queued before CLOSE_SESSION's close; the session keys do not need the pin
             PairingAction.ERASE_ATTEMPT -> keyring.window.cancel()
             PairingAction.FORGET_PEER -> {
                 keyring.unpair()

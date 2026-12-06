@@ -88,9 +88,43 @@ private func key(_ seed: Int) -> [UInt8] { (0..<32).map { UInt8(truncatingIfNeed
     @Test func aPairedPhoneMustUnpairBeforePairingAgain() {
         let f = PairingFlow(.paired)
         #expect(f.on(.begin) == nil)
-        #expect(f.on(.unpair)?.actions == [.forgetPeer, .closeSession])
+        #expect(f.on(.unpair)?.actions == [.sendRevoke, .forgetPeer, .closeSession])
         #expect(f.state == .revoked)
         #expect(f.on(.begin)?.to == .pendingLocalConsent)
+    }
+
+    // ADR-0007 decision 10 amendment (PROPOSED): Unpair while PAIRED tells the peer with an authenticated Revoke first.
+
+    @Test func pairedUnpairSendsRevokeFirst() {
+        let f = PairingFlow(.paired)
+        #expect(f.on(.unpair) == PairingFlow.Transition(from: .paired, to: .revoked,
+                                                        actions: [.sendRevoke, .forgetPeer, .closeSession]))
+    }
+
+    @Test func repairRequiredUnpairSendsNoRevoke() {
+        // The keys are lost: no session of this pairing can be authenticated, so there is nobody to tell.
+        let f = PairingFlow(.repairRequired)
+        #expect(f.on(.unpair) == PairingFlow.Transition(from: .repairRequired, to: .revoked,
+                                                        actions: [.forgetPeer, .closeSession]))
+    }
+
+    @Test func peerRevokedFromPairedForgetsThePeerAndClosesTheSession() {
+        let f = PairingFlow(.paired)
+        let t = f.on(.peerRevoked)
+        // The pin goes and the session closes; no Revoke back, and the stored record (this phone's own key) stays.
+        #expect(t == PairingFlow.Transition(from: .paired, to: .revoked, actions: [.forgetPeer, .closeSession]))
+        #expect(t?.actions.contains(.clearTrust) == false)
+        #expect(t?.actions.contains(.sendRevoke) == false)
+        // A new pairing needs a new QR, as after a local Unpair.
+        #expect(f.on(.begin)?.to == .pendingLocalConsent)
+    }
+
+    @Test func peerRevokedIsRefusedOutsidePaired() {
+        for s in PairingState.allCases where s != .paired {
+            let f = PairingFlow(s)
+            #expect(f.on(.peerRevoked) == nil, "\(s)")
+            #expect(f.state == s, "\(s)")
+        }
     }
 
     @Test func lostKeysRequireARepairThatStartsFromAClearedStore() {
@@ -102,18 +136,26 @@ private func key(_ seed: Int) -> [UInt8] { (0..<32).map { UInt8(truncatingIfNeed
 
     @Test func eventsThatDoNotApplyChangeNothing() {
         let refused: [(PairingState, [PairingEvent])] = [
-            (.unpaired, [.keyConfirmed, .unpair, .cancel, .attemptExpired]),
-            (.pendingLocalConsent, [.begin, .unpair, .trustUnreadable]),
+            (.unpaired, [.keyConfirmed, .unpair, .cancel, .attemptExpired, .peerRevoked]),
+            (.pendingLocalConsent, [.begin, .unpair, .trustUnreadable, .peerRevoked]),
             (.paired, [.begin, .keyConfirmed, .cancel, .attemptExpired]),
-            (.expiredPairingAttempt, [.keyConfirmed, .unpair, .cancel, .attemptExpired, .trustUnreadable]),
-            (.repairRequired, [.keyConfirmed, .cancel, .attemptExpired, .trustUnreadable]),
-            (.revoked, [.keyConfirmed, .unpair, .trustUnreadable]),
+            (.expiredPairingAttempt, [.keyConfirmed, .unpair, .cancel, .attemptExpired, .trustUnreadable, .peerRevoked]),
+            (.repairRequired, [.keyConfirmed, .cancel, .attemptExpired, .trustUnreadable, .peerRevoked]),
+            (.revoked, [.keyConfirmed, .unpair, .trustUnreadable, .peerRevoked, .cancel, .attemptExpired]),
         ]
         for (s, events) in refused {
             for e in events {
                 let f = PairingFlow(s)
                 #expect(f.on(e) == nil, "\(s) + \(e)")
                 #expect(f.state == s, "\(s) + \(e)")
+            }
+        }
+        // Totality: every (state, event) pair is either refused above or a transition.
+        let all: [PairingEvent] = [.begin, .attemptExpired, .cancel, .keyConfirmed, .unpair, .trustUnreadable, .peerRevoked]
+        for s in PairingState.allCases {
+            let refusedHere = refused.first { $0.0 == s }?.1 ?? []
+            for e in all where !refusedHere.contains(e) {
+                #expect(PairingFlow(s).on(e) != nil, "\(s) + \(e) is neither refused nor a transition")
             }
         }
     }
