@@ -15,11 +15,16 @@
 // follows the pairing state (`pairingChanged`). The pair step drives the development path's own pairing calls through
 // `ShellPairing` (the live source, DEBUG), so the LK1 pairing transitions it logs are the same. The sample phone has no
 // setup and no pairing.
+//
+// Actions (U9): calls, texts, refresh and paging go through the source (`ShellSource.call` routes an emergency number
+// to this iPhone's own Phone app first); what came of each is one note (`ActionNotice`), shown by `ShellNoticeHost`.
+// A call from the keypad waits for its sheet to go (`pendingCall`), so the call screen can appear.
 
 import Foundation
 import Observation
 import SimCompanionProtocol
 import SimCompanionShell
+import UIKit
 
 /// The pairing the shell's pair step drives: the development path's own calls (`LinkSessionModel.pair(with:)`,
 /// `cancelPairing()`), read through observable state. Implemented by the live source in debug builds only.
@@ -55,6 +60,19 @@ final class ShellModel {
     /// The pair step in a sheet, from the link banner's "Pair now" or "Pair again" once setup is over. Setup has its own
     /// pair step (`SetupEvent.pairTapped`), so the sheet never sits over it (U8 review R4).
     var pairSheetShown = false
+    /// A call typed on the keypad, placed once the keypad sheet has gone: the call screen is a full-screen cover on the
+    /// shell's root, which cannot appear while a sheet is up (U9).
+    var pendingCall: PendingCall?
+    /// The note after an action ("Copied", what the sample phone did not do, a refusal); nil when none (U9).
+    private(set) var notice: ActionNotice?
+    /// Bumped with every note, so the same note shown again gets its own time on screen.
+    private(set) var noticeSerial = 0
+    /// "Exit" on the sample banner of a sheet: the shell root switches to the live phone (U9).
+    var sampleExitAsked = false
+    @ObservationIgnored private var noticeTimer: Task<Void, Never>?
+
+    /// Seconds a note stays on screen.
+    static let noticeShownFor: Duration = .seconds(4)
 
     private let readStatus: @MainActor () -> CompanionStatus?
     private let refreshLink: @MainActor () -> Void
@@ -116,10 +134,74 @@ final class ShellModel {
         setup?.handle(event)
     }
 
+    // MARK: Actions (U9)
+
+    /// Shows [notice] (nil hides the one shown); VoiceOver hears it once, and it goes after `noticeShownFor`. The views
+    /// only draw it (`ShellNoticeHost`), so a tab and a sheet showing it never announce it twice.
+    func show(_ notice: ActionNotice?) {
+        self.notice = notice
+        noticeSerial &+= 1
+        noticeTimer?.cancel()
+        guard let notice else { return }
+        UIAccessibility.post(notification: .announcement, argument: notice.text.localized)
+        let serial = noticeSerial
+        noticeTimer = Task { [weak self] in
+            try? await Task.sleep(for: ShellModel.noticeShownFor)
+            guard let self, !Task.isCancelled, self.noticeSerial == serial else { return }
+            self.notice = nil
+        }
+    }
+
+    /// Shows what came of [outcome]. Returns the `tel:` URL of an emergency number, which the view opens in this
+    /// iPhone's own Phone app (iOS asks to confirm); the note stays whatever iOS does.
+    @discardableResult
+    func show(_ outcome: ShellActionOutcome) -> URL? {
+        show(ActionNotice.of(outcome, lastIssue: source.lastIssue))
+        if case .useOwnPhoneApp(let url, _) = outcome { return URL(string: url) }
+        return nil
+    }
+
+    /// Calls [number] through the Android phone, or, for an emergency number, returns the URL for this iPhone's own
+    /// Phone app (`ShellSource.call` routes it before any source sees it).
+    func call(_ number: String, sim: Data?) -> URL? {
+        show(source.call(number, sim: sim))
+    }
+
+    /// The keypad's call, once its sheet has gone.
+    func placePendingCall() -> URL? {
+        guard let pending = pendingCall else { return nil }
+        pendingCall = nil
+        return call(pending.number, sim: pending.sim)
+    }
+
+    /// Sends one text. True when it was handed to the Android phone (the draft goes); false keeps the draft (the sample
+    /// phone, which sends nothing, included).
+    func send(_ body: String, to address: String, sim: Data?) -> Bool {
+        let outcome = source.perform(.sendText(to: address, body: body, sim: sim))
+        show(outcome)
+        return outcome == .handedOver
+    }
+
+    /// Pull to refresh and "Load older messages" (nothing on the sample phone). Their progress shows in the lists; an
+    /// earlier refusal (`lastIssue`) is not shown again for them.
+    func perform(_ action: ShellAction) {
+        let outcome = source.perform(action)
+        if outcome != .handedOver && outcome != .ignored { show(outcome) }
+    }
+
+    /// The presenters' context, with the iPhone's region for number formatting.
+    var listContext: ListContext { source.listContext(region: ShellFormat.region) }
+
     /// The pairing state changed: setup follows it, and a pairing made in the pair sheet closes the sheet. While setup
     /// is shown the sheet stays closed: one pair step at a time, with one scan state (U8 review R4).
     func pairingChanged(_ state: PairingState) {
         setup?.pairingChanged(state)
         if state == .paired || setupStep != nil { pairSheetShown = false }
     }
+}
+
+/// A call typed on the keypad, waiting for the sheet to go.
+struct PendingCall: Equatable {
+    let number: String
+    let sim: Data?
 }

@@ -18,7 +18,8 @@
 // The link status itself is reduced once per process by `LiveLinkStatus`.
 //
 // Actions go to the same calls the development screens use, pairing included (`ShellPairing`, the shell's pair step).
-// Emergency numbers never get here (`ShellSource.call(_:sim:)` routes them to this iPhone's own Phone app first).
+// Emergency numbers never get here (`ShellSource.call(_:sim:)` routes them to this iPhone's own Phone app first), and a
+// service code is never dialled from the shell (U9).
 
 #if DEBUG
 import CoreBluetooth
@@ -79,9 +80,35 @@ final class LiveShellSource: ShellSource {
                    commandsConnected: commandsConnected, sessionRunning: session.running)
     }
 
+    /// `PhoneCenter.lastIssue`: set by the action just performed (cleared when it was handed over).
+    var lastIssue: CommandIssue? { phone.lastIssue }
+
+    /// From this iPhone's operation for the message (live progress), else from the Android phone's box.
+    func deliveryStatus(_ item: ThreadItem) -> DeliveryStatus {
+        let _ = phone.version
+        let _ = session.commandsVersion
+        return DeliveryStatus.of(item, operation: item.operationID.flatMap { phone.commands.operations[$0] })
+    }
+
+    /// "Load older messages" and its states, as the development screen offers them: only while the command session is
+    /// up and the Android phone shares messages.
+    var olderFooter: OlderFooter? {
+        let _ = phone.version
+        guard commandsConnected, phone.serves(.smsSync) else { return nil }
+        return ThreadListPresenter.footer(phone.store.olderMessages(client: phone.commands),
+                                          syncCapped: phone.reachedHistoryCap(.sms))
+    }
+
     func perform(_ action: ShellAction) -> ShellActionOutcome {
         switch action {
         case .call(let number, let sim):
+            // Only a number is dialled from the shell: `PhoneCenter.dial` would send a service code as USSD, and the
+            // shell sends none (the keypad shows the USSD reason instead).
+            switch NumberShape.of(number) {
+            case .dialable: break
+            case .serviceCode, .invalidServiceCode: return .unavailable(.issueServiceCodeRefused)
+            case .empty, .invalid: return .unavailable(.issueInvalidNumber)
+            }
             phone.dial(number, sim: sim)
             return .handedOver
         case .sendText(let to, let body, let sim):
