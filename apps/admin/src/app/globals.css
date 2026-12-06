@@ -230,7 +230,7 @@ a {
   max-width: 1280px;
   width: 100%;
 }
-.menu-btn {
+.btn.menu-btn {
   display: none;
 }
 
@@ -254,7 +254,7 @@ a {
   .sidebar[data-open='true'] {
     transform: none;
   }
-  .menu-btn {
+  .btn.menu-btn {
     display: inline-flex;
   }
   .content {
@@ -626,4 +626,22 @@ dialog::backdrop {
   * {
     transition: none !important;
   }
+}
+
+/* Controls inside toolbars keep their natural width. */
+.row > input,
+.row > select,
+.topbar select {
+  width: auto;
+  flex: 0 1 auto;
+}
+.row > input[type='search'] {
+  min-width: min(260px, 100%);
+}
+.topbar select {
+  min-height: 30px;
+  padding: 2px 8px;
+}
+.row > label.field {
+  flex: 0 1 160px;
 }

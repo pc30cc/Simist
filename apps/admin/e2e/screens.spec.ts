@@ -1,0 +1,33 @@
+import { test } from '@playwright/test'
+import { logins, signIn } from './helpers'
+
+// Screenshots for a human review; runs only with SCREENSHOT_DIR set.
+const dir = process.env.SCREENSHOT_DIR
+test.skip(!dir, 'SCREENSHOT_DIR not set')
+
+test('screens', async ({ browser }) => {
+  const L = logins()
+  for (const [name, opts] of [
+    ['light', { viewport: { width: 1280, height: 860 }, colorScheme: 'light' as const }],
+    ['dark', { viewport: { width: 1280, height: 860 }, colorScheme: 'dark' as const }],
+    ['phone', { viewport: { width: 390, height: 844 }, colorScheme: 'light' as const }],
+  ] as const) {
+    const ctx = await browser.newContext({ ...opts, locale: 'fa-IR' })
+    const page = await ctx.newPage()
+    await page.goto('/login')
+    await page.screenshot({ path: `${dir}/${name}-login.png` })
+    await signIn(page, L[name === 'phone' ? 'owner.alef@example.test' : name === 'dark' ? 'finance@example.test' : 'superadmin@example.test']!)
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: `${dir}/${name}-home.png`, fullPage: true })
+    if (name !== 'phone') {
+      await page.goto(name === 'dark' ? '/commissions' : '/resellers')
+      await page.waitForTimeout(700)
+      await page.screenshot({ path: `${dir}/${name}-list.png`, fullPage: true })
+    } else {
+      await page.goto('/portal/finance')
+      await page.waitForTimeout(700)
+      await page.screenshot({ path: `${dir}/${name}-finance.png`, fullPage: true })
+    }
+    await ctx.close()
+  }
+})

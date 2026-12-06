@@ -6,6 +6,9 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 [ -n "${ADMIN_E2E_DB_ADMIN_URL:-}" ] || { echo "ADMIN_E2E_DB_ADMIN_URL is required" >&2; exit 2; }
 command -v go >/dev/null && command -v node >/dev/null && command -v psql >/dev/null || { echo "BLOCKED: go, node and psql are needed" >&2; exit 3; }
+for port in 13000 18080 18081; do
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then echo "BLOCKED: port $port is already in use (an old server?)" >&2; exit 3; fi
+done
 work="$(mktemp -d)"
 db="panel_e2e_$(date +%s)"
 pids=()
@@ -25,9 +28,10 @@ export DATA_ENCRYPTION_KEY="$(openssl rand -base64 32)" SESSION_SECRET="$(openss
 "$work/api" serve >"$work/api.log" 2>&1 & pids+=($!)
 cd "$root/apps/admin"
 [ -d node_modules ] || npm ci
+rm -rf .next
 API_PROXY_URL=http://127.0.0.1:18080 npx next build >"$work/build.log" 2>&1 || { tail -50 "$work/build.log"; exit 1; }
-cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public
-API_INTERNAL_URL=http://127.0.0.1:18080 PORT=13000 HOSTNAME=127.0.0.1 node .next/standalone/server.js >"$work/web.log" 2>&1 & pids+=($!)
+rm -rf .next/standalone/.next/static .next/standalone/public && cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public
+(cd .next/standalone && API_INTERNAL_URL=http://127.0.0.1:18080 PORT=13000 HOSTNAME=127.0.0.1 exec node server.js) >"$work/web.log" 2>&1 & pids+=($!)
 for i in $(seq 1 60); do curl -fsS http://127.0.0.1:13000/login >/dev/null 2>&1 && break; sleep 1; done
 for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18080/health/ready >/dev/null 2>&1 && break; sleep 1; done
 E2E_LOGINS="$work/logins.json" E2E_BASE_URL=http://127.0.0.1:13000 npx playwright test --trace off "$@" || {

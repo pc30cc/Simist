@@ -52,7 +52,8 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 	if n > 0 {
 		return errors.New("the database already has users; seed-synthetic only fills an empty database")
 	}
-	clk := &clock{t: time.Now()}
+	// The seed's clock starts two hours back and advances 31 s per code, so every seeded fact lies in the past.
+	clk := &clock{t: time.Now().Add(-2 * time.Hour)}
 	quiet := slog.New(slog.NewTextHandler(os_discard{}, nil))
 	srv, err := server.New(cfg, pool, quiet, server.WithClock(clk.now))
 	if err != nil {
