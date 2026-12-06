@@ -24,6 +24,7 @@ import android.os.Looper
 import android.os.SystemClock
 import com.example.simcompanion.gateway.link.GattServerTransport.AdapterStep
 import com.example.simcompanion.gateway.link.GattServerTransport.Companion.DRAIN_BEFORE_DISCONNECT_MS
+import com.example.simcompanion.protocol.TransportOverflowException
 import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,6 +33,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -266,8 +268,8 @@ class GattServerTransportAdapterPowerTest {
         assertFalse(tr.advertisingAsked())
     }
 
-    private fun started(rec: Recorder, autoAdvertise: Boolean): GattServerTransport {
-        val tr = GattServerTransport(app, Handler(Looper.getMainLooper()), rec, autoAdvertise = autoAdvertise)
+    private fun started(rec: Recorder, autoAdvertise: Boolean, maxQueuedUnits: Int = GattServerTransport.MAX_QUEUED_UNITS): GattServerTransport {
+        val tr = GattServerTransport(app, Handler(Looper.getMainLooper()), rec, autoAdvertise = autoAdvertise, maxQueuedUnits = maxQueuedUnits)
         assertTrue(tr.start(LinkTestController.discoveryInfo()))
         serviceAdded(tr.server()!!)
         return tr
@@ -1013,8 +1015,12 @@ class GattServerTransportAdapterPowerTest {
     }
 
     /** A started transport in the LK1 driver's mode, discovery on, with [central] connected and subscribed. */
-    private fun subscribedCentral(rec: Recorder, central: BluetoothDevice): GattServerTransport {
-        val tr = started(rec, autoAdvertise = false)
+    private fun subscribedCentral(
+        rec: Recorder,
+        central: BluetoothDevice,
+        maxQueuedUnits: Int = GattServerTransport.MAX_QUEUED_UNITS,
+    ): GattServerTransport {
+        val tr = started(rec, autoAdvertise = false, maxQueuedUnits = maxQueuedUnits)
         tr.setAdvertising(true)
         connectAndSubscribe(tr.server()!!, central)
         return tr
@@ -1242,6 +1248,54 @@ class GattServerTransportAdapterPowerTest {
         )
         idleFor(1_000)
         assertEquals(dropCalls, ScriptedServer.calls)
+        tr.close()
+    }
+
+    /**
+     * A unit the transport could not queue (the queue full, or a unit larger than the payload limit): GatewayLinkSession's
+     * ConnectionUnits.send logs `LK1 send failed` and asks for the drop with the connection still attached, so the
+     * driver's later units would follow the gap. The drop is at once, as before the drain, whatever is still queued.
+     */
+    @Test
+    fun aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate() {
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central, maxQueuedUnits = 2)
+        val server = tr.server()!!
+        tr.send(byteArrayOf(1)) // in flight
+        tr.send(byteArrayOf(2))
+        tr.send(byteArrayOf(3)) // the queue is full
+        assertThrows(TransportOverflowException::class.java) { tr.send(byteArrayOf(4)) }
+        assertEquals(2, tr.queuedUnits)
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+        tr.disconnectCentral() // ConnectionUnits.send's drop after `LK1 send failed`
+        assertEquals("at once, with three units unsent", dropCalls, ScriptedServer.calls)
+        assertEquals(listOf("disconnecting the central", serviceChanged), rec.lines.drop(before))
+        idleFor(1_000)
+        assertEquals(dropCalls, ScriptedServer.calls)
+
+        // A unit larger than the payload limit, with a unit queued and one in flight: the same.
+        reconnect(server, central)
+        tr.send(byteArrayOf(5))
+        tr.send(byteArrayOf(6))
+        assertThrows(IllegalArgumentException::class.java) { tr.send(ByteArray(tr.maxUnitBytes + 1)) }
+        ScriptedServer.calls.clear()
+        val again = rec.lines.size
+        tr.disconnectCentral()
+        assertEquals(dropCalls, ScriptedServer.calls)
+        assertEquals(listOf("disconnecting the central", serviceChanged), rec.lines.drop(again))
+
+        // The next central's units drain again: the mark belongs to the central it was set for.
+        reconnect(server, central)
+        tr.send(byteArrayOf(7))
+        tr.send(byteArrayOf(8))
+        ScriptedServer.calls.clear()
+        val next = rec.lines.size
+        tr.disconnectCentral()
+        assertEquals(emptyList<String>(), ScriptedServer.calls)
+        assertEquals(listOf(drainLine(2)), rec.lines.drop(next))
+        assertFalse(rec.lines.any { it.startsWith("error") })
         tr.close()
     }
 

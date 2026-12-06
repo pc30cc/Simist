@@ -937,7 +937,7 @@ MUTATIONS=(
   # ... or after adapter off ...
   "KB28|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|stopDrain() // the link is gone with the adapter|// the link is gone with the adapter|link_suite"
   # ... or a drop asked at a notification failure waits, although the units left can no longer arrive in order.
-  "KB29|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        notificationFailedOnLink = true||link_suite"
+  "KB29|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unitLostOnLink = true // a notification failed or was refused||link_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

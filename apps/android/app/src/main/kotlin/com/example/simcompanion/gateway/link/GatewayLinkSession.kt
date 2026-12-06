@@ -242,7 +242,8 @@ class GatewayLinkSession(
             try {
                 server.send(unit)
             } catch (e: RuntimeException) {
-                // Queue full or oversized unit: the link cannot stay consistent, so it is dropped.
+                // Queue full or oversized unit: the link cannot stay consistent, so it is dropped, at once (the
+                // transport does not wait for queued units once one was lost: GattServerTransport.unitLostOnLink).
                 events.onLine("LK1 send failed: ${e.javaClass.simpleName}")
                 server.disconnectCentral()
             }

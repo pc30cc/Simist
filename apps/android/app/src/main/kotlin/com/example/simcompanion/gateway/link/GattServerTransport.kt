@@ -38,7 +38,7 @@ import java.util.UUID
  * Flow control: Android allows one outstanding notification per connection. Outgoing units wait
  * in a [BoundedUnitQueue] and are sent one at a time, the next after `onNotificationSent`. A full
  * queue throws from [send] (the link is then failed, never grown). A drop of the central waits for the units queued or
- * in flight at most [DRAIN_BEFORE_DISCONNECT_MS] ([disconnectCentral]).
+ * in flight at most [DRAIN_BEFORE_DISCONNECT_MS] ([disconnectCentral]), unless a unit for it was lost.
  *
  * Trust: none. Only one central is served at a time; the central is not identified or authorized
  * here (the ADR-0005 handshake does that, above this layer). Nothing about the central (address,
@@ -169,8 +169,12 @@ class GattServerTransport(
     private var draining = false
     private val drainBound = Runnable { endDrain("$DRAIN_BEFORE_DISCONNECT_MS ms passed, ${unsentUnits()} unit(s) not sent") }
 
-    /** A notification to the current central failed or was refused: its units can no longer arrive in order, so no drain. */
-    private var notificationFailedOnLink = false
+    /**
+     * A unit for the current central was lost: a notification to it failed or was refused, or [send] could not queue one
+     * (queue full, unit too large). The units after it can no longer arrive in order, so a drop asked from then on does
+     * not wait ([disconnectCentral]). Cleared when a central connects.
+     */
+    private var unitLostOnLink = false
 
     /**
      * The adapter is on ([adapterStep]); set by a successful [start] and at ON, also while [server] could not be opened
@@ -369,8 +373,15 @@ class GattServerTransport(
 
     override fun send(unit: ByteArray) {
         check(!closed) { "transport closed" }
-        require(unit.size <= maxUnitBytes) { "unit of ${unit.size} bytes exceeds the payload limit $maxUnitBytes" }
-        queue.offer(unit) // throws TransportOverflowException when full
+        try {
+            require(unit.size <= maxUnitBytes) { "unit of ${unit.size} bytes exceeds the payload limit $maxUnitBytes" }
+            queue.offer(unit) // throws TransportOverflowException when full
+        } catch (e: RuntimeException) {
+            // Its caller drops the link (GatewayLinkSession's "LK1 send failed", with the connection still attached, so
+            // later units would follow the gap): that drop does not wait.
+            unitLostOnLink = true // a unit not queued
+            throw e
+        }
         pump()
     }
 
@@ -407,16 +418,18 @@ class GattServerTransport(
      * whichever comes first, so that they leave before the service change ends the iPhone's link. A notification
      * failure (reported as before) ends the wait at once with the drop; the central's disconnect ends it with no drop
      * (nothing to drop, and advertising resumes at once if wanted); adapter off and [close] end it with no drop.
-     * Nothing queued, the normal case of every refusal before a session exists, a central not subscribed, or one whose
-     * notification already failed: the drop at once, as before. A request during a wait changes nothing (the wait ends
-     * with the drop). The central stays the connected one meanwhile: a second central is still cancelled and nothing is
-     * advertised. Host tests: GattServerTransportAdapterPowerTest (disconnectWaitsForQueuedNotificationsAtMost250Ms and
-     * the drain tests after it). Not run on the phones (device check D10).
+     * Nothing queued, the normal case of every refusal before a session exists, a central not subscribed, or one for which
+     * a unit was already lost ([unitLostOnLink]: a notification failed or was refused, or [send] could not queue a unit,
+     * after which GatewayLinkSession asks for the drop with the connection still attached): the drop at once, as before.
+     * A request during a wait changes nothing (the wait ends with the drop). The central stays the connected one
+     * meanwhile: a second central is still cancelled and nothing is advertised. Host tests:
+     * GattServerTransportAdapterPowerTest (disconnectWaitsForQueuedNotificationsAtMost250Ms and the drain tests after
+     * it). Not run on the phones (device check D10).
      */
     fun disconnectCentral() {
         if (central == null || draining) return
         val unsent = unsentUnits()
-        if (!subscribed || notificationFailedOnLink || unsent == 0) return dropCentral("disconnecting the central")
+        if (!subscribed || unitLostOnLink || unsent == 0) return dropCentral("disconnecting the central")
         draining = true
         listener.onNote("disconnecting the central once $unsent queued unit(s) are sent (at most $DRAIN_BEFORE_DISCONNECT_MS ms)")
         handler.postDelayed(drainBound, DRAIN_BEFORE_DISCONNECT_MS)
@@ -512,7 +525,7 @@ class GattServerTransport(
      * the central is dropped once. A drop asked from here on, the session's own after the error included, is at once.
      */
     private fun notificationFailed(reason: String) {
-        notificationFailedOnLink = true
+        unitLostOnLink = true // a notification failed or was refused
         listener.onTransportError(reason)
         endDrain("a notification failed")
     }
@@ -668,7 +681,7 @@ class GattServerTransport(
                             mtu = DEFAULT_ATT_MTU
                             subscribed = false
                             inFlight = false
-                            notificationFailedOnLink = false
+                            unitLostOnLink = false
                             queue.clear()
                             stopAdvertising()
                             // Hold the link for this central. The iPhone opened it, so no app of ours held it, and
