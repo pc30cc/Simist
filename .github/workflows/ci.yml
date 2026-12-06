@@ -3,15 +3,17 @@
 # cargo deny, binding check, Kotlin binding tests), the Android debug build with unit tests and lint, the iOS
 # xcframework + Swift package tests on macOS and the unsigned iOS simulator build, the SIM-CONTROL reports'
 # self-tests and the run scripts' case lists under zsh.
+# Admin panel paths (apps/admin, services, infrastructure) run only in admin.yml, and admin-only changes skip
+# these mobile jobs.
 # Not covered, by design: signing, release builds, store uploads, release keys, device tests. No secrets are used.
 name: ci
 
 on:
   push:
     branches: [main, 'claude/**']
-    paths-ignore: ['docs/**', 'evidence/**', '**/*.md']
+    paths-ignore: ['docs/**', 'evidence/**', '**/*.md', 'apps/admin/**', 'services/**', 'infrastructure/**', 'scripts/admin-e2e.sh', '.github/workflows/admin.yml']
   pull_request:
-    paths-ignore: ['docs/**', 'evidence/**', '**/*.md']
+    paths-ignore: ['docs/**', 'evidence/**', '**/*.md', 'apps/admin/**', 'services/**', 'infrastructure/**', 'scripts/admin-e2e.sh', '.github/workflows/admin.yml']
   workflow_dispatch:
 
 permissions:

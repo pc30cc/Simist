@@ -1,0 +1,38 @@
+# HTTPS edge. Certificates are obtained on demand, but only for a name the API approves: the panel's current
+# public domain (Settings) or the PUBLIC_DOMAIN default. Changing the domain therefore needs a DNS record and a
+# settings change, not an edit of this file. The API's internal listener (8081) is reachable only from this network.
+{
+	email {$ACME_EMAIL}
+	on_demand_tls {
+		ask http://api:8081/internal/tls-ask
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+	request_body {
+		max_size 2MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	@api path /v1/* /health/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+http:// {
+	redir https://{host}{uri} permanent
+}
