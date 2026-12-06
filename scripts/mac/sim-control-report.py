@@ -323,7 +323,7 @@ def report(d, stamp):
 
 # ---------------------------------------------------------------- self test (synthetic lines only)
 # Real formats, fictional values: `logcat -v time` lines with the tag padded to 8 characters (as on the phones) and
-# unpadded; idevicesyslog lines with and without the image name; op ids, call refs, the hash prefix and the stamp are
+# unpadded; idevicesyslog lines with and without the image name; op ids, call refs, the line tag and the stamp are
 # made up. The only number is the fictional +1 202 555 0123 (NANP 555-01xx is reserved for fiction).
 
 _STAMP = "20261201-090000"
@@ -416,7 +416,7 @@ def _fixture():
     def io(s, x):
         E.append(("I", s, x))
 
-    act(0, f"SIM-CONTROL-1 begins (capture {_STAMP}, consenting line sha256 0a1b2c3d, "
+    act(0, f"SIM-CONTROL-1 begins (capture {_STAMP}, consenting line tag (keyed) 0a1b-2c3d, "
            "cases C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1)")
     act(0.2, "gateway screen: isKeyguardShowing=false")
     act(0.3, "gateway holds the dialer role: yes")
@@ -779,6 +779,12 @@ def _self_test_privacy():
 
         b = begins[2]
         assert act_hits(b) == 0
+        # The line's tag (sim-control-run.sh line_hash: 8 hex digits in two groups of four) is never a run of 7 digits,
+        # also when all its digits are decimal; its withheld form in imported evidence, and the older unsalted "sha256"
+        # field's, holds no digit. The same 8 digits in one run would count: the reason for the two groups.
+        for tag in ["tag (keyed) 1234-5678", "tag (keyed) <withheld>", "sha256 <withheld>", "sha256 0a1b2c3d"]:
+            assert act_hits(b.replace("tag (keyed) 0a1b-2c3d", tag)) == 0, tag
+        assert act_hits(b.replace("tag (keyed) 0a1b-2c3d", "tag (keyed) 12345678")) == 1
         # A 7+ digit number on the stamp's line is still a hit: apart, joined to the stamp on either side (also by a
         # dash, or in another digit script), a second stamp-like run that is not the run's own; and, the stamp being
         # out, any run of 7+ digits on that line: also after "=" or a hex letter, and exactly 7 digits.
@@ -843,8 +849,9 @@ def _self_test():
           "person says no, with every check the failing one of some variant; S1 sent twice; X2 tapped twice and C1 "
           "dialled twice (PASS, attempts in the information); C3 CONDITIONAL only when HOLD/UNHOLD are refused with "
           "ACTION_NOT_SUPPORTED (the gateway's real form), FAIL when never sent or failed; S2 only kind=received; NOT_RUN; the privacy scan: the run's own "
-          "stamp in the begins line not counted, any other 7+ digit run on that line counted, the stamp elsewhere and "
-          "phone-like runs counted, the SC_TEST_LINE digits found in the unmodified line; synthetic lines only)")
+          "stamp in the begins line not counted, nor the line tag in two groups of four or withheld, any other 7+ digit "
+          "run on that line counted, the stamp elsewhere and phone-like runs counted, the SC_TEST_LINE digits found in "
+          "the unmodified line; synthetic lines only)")
 
 
 def main():
