@@ -698,8 +698,9 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   (Unpair while PAIRED, PAIRING.md section 8), and only when the running session is the stored pairing's own (never
   debug fixture keys: `Revoke not sent: the running session does not use the stored pairing`); the session close of
   `CLOSE_SESSION` follows on the same inbox, so the Revoke leaves first: the gateway's Close(SHUTDOWN) of
-  `closeSession()` (both queued on the link handler; the bounded drain above covers both on GATT), the iPhone's
-  Close(USER_DISCONNECT) of `stop()`. Delivery is best effort, like the Close: local revocation never depends on it.
+  `closeSession()` (both queued on the link handler; on GATT the bounded drain, section 6, "The bounded drain before
+  the drop", covers both), the iPhone's Close(USER_DISCONNECT) of `stop()`. Delivery is best effort, like the Close:
+  local revocation never depends on it.
   A received Revoke is handled by the driver, not passed on as an envelope: over an authenticated session it logs
   `peer revoked the pairing (authenticated Revoke)` and calls the listener's `onPeerRevoked` / `linkPeerRevoked`,
   which changes no link state, trust or timer by itself; over a session without authentication it logs
