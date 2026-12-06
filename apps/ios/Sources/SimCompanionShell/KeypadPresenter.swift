@@ -59,6 +59,9 @@ public enum KeypadPresenter {
     public static let maxLength = 32
     /// The characters the keys type.
     public static let keyCharacters: Set<Character> = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "#", "+"]
+    /// The key that types `plus` when touched and held.
+    public static let zeroKey = "0"
+    public static let plus = "+"
 
     /// The keys in their fixed order (never mirrored), each with the letters printed under it.
     public static let keys: [[KeypadKey]] = [

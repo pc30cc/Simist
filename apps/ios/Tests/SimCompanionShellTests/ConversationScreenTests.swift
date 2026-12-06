@@ -133,6 +133,10 @@ private func person(_ id: UInt64, _ name: String, _ numbers: [String], organizat
         for _ in 0..<40 { long = KeypadPresenter.append(long, "5") }
         #expect(long.count == KeypadPresenter.maxLength)
         #expect(KeypadPresenter.keys.flatMap { $0 }.map(\.digit) == ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"])
+        // Holding 0 types +, which the key under it shows; a + after the first character makes the number invalid.
+        #expect(KeypadPresenter.keys.flatMap { $0 }.first { $0.digit == KeypadPresenter.zeroKey }?.letters == KeypadPresenter.plus)
+        #expect(KeypadPresenter.append("", KeypadPresenter.plus) == "+")
+        #expect(KeypadPresenter.state(KeypadPresenter.append("1", KeypadPresenter.plus), context: context(linked)).route == .invalid)
     }
 
     @Test func pastedNumbersAreFoldedButNeverSilentlyChanged() {
@@ -255,6 +259,38 @@ private func person(_ id: UInt64, _ name: String, _ numbers: [String], organizat
 }
 
 // MARK: - Notes after an action
+
+// MARK: - A number's details
+
+@Suite struct NumberDetailTests {
+    @Test func aNumberAloneOffersCallAndMessageOnlyWhileTheyAreAvailable() {
+        let linked = ContactsPresenter.numberRow(n1, context: context(.live(linked: true, served: everything)))
+        #expect(linked.call == .available)
+        #expect(linked.message == .available)
+        #expect(linked.type == .word(.phoneTypeOther))
+        #expect(linked.display.first == PhoneFormat.lri && linked.display.last == PhoneFormat.pdi)
+
+        let notLinked = ContactsPresenter.numberRow(n1, context: context(.live(linked: false, served: everything)))
+        #expect(notLinked.call == .unavailable(.reasonNotLinked))
+        #expect(notLinked.message == .unavailable(.reasonNotLinked))
+
+        let notServed = ContactsPresenter.numberRow(n1, context: context(.live(linked: true, served: nothing)))
+        #expect(!notServed.call.isAvailable)
+        #expect(!notServed.message.isAvailable)
+    }
+
+    @Test func aSenderThatIsNotANumberCannotBeTextedFromItsDetails() {
+        let row = ContactsPresenter.numberRow("SAMPLEBANK", context: context(.sample))
+        #expect(row.message == .notApplicable)
+    }
+
+    @Test func aContactsNumbersUseTheSameRowsAsANumberAlone() {
+        let ctx = context(.live(linked: true, served: everything))
+        let detail = ContactsPresenter().detail(person(1, "Ada Sample", [n1, n2]), context: ctx)
+        #expect(detail.numbers == [ContactsPresenter.numberRow(n1, type: .word(.phoneTypeMobile), context: ctx),
+                                   ContactsPresenter.numberRow(n2, type: .word(.phoneTypeMobile), context: ctx)])
+    }
+}
 
 @Suite struct ActionNoticeTests {
     @Test func theSamplePhoneSaysNothingWasDone() {

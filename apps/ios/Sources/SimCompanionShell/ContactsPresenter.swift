@@ -140,13 +140,20 @@ public struct ContactsPresenter: Equatable, Sendable {
         let numbers: [ContactNumberRow] = c.phones.compactMap { p in
             let n = ConversationStore.dialPart(p.number)
             guard !n.isEmpty, seen.insert(PhoneFormat.dialString(n)).inserted else { return nil }
-            return ContactNumberRow(number: n, display: PhoneFormat.display(n, region: context.region), type: PhoneTypeLabel.of(p),
-                                    call: context.action(.placeCalls),
-                                    message: NumberShape.canReply(to: n) ? context.action(.sendTexts) : .notApplicable)
+            return Self.numberRow(n, type: PhoneTypeLabel.of(p), context: context)
         }
         let organization = !c.displayName.isEmpty && !c.organization.isEmpty ? c.organization : nil
         return ContactDetail(id: c.id, title: title, organization: organization, initials: Self.initials(title),
                              avatarTile: Self.avatarTile(title), numbers: numbers, isSample: context.sample)
+    }
+
+    /// One number with its actions: Call while placing calls is offered, Message while sending texts is and the number
+    /// can take a text. Also the details of a number that is no contact's (a recent call's), typed "Other".
+    public static func numberRow(_ number: String, type: PhoneTypeLabel = .word(.phoneTypeOther),
+                                 context: ListContext) -> ContactNumberRow {
+        ContactNumberRow(number: number, display: PhoneFormat.display(number, region: context.region), type: type,
+                         call: context.action(.placeCalls),
+                         message: NumberShape.canReply(to: number) ? context.action(.sendTexts) : .notApplicable)
     }
 
     /// The contact a number belongs to (same last ten digits, `PhoneFormat.matchKey`), for a row's info button.
