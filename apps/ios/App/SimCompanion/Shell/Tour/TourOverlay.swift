@@ -5,7 +5,8 @@
 // its buttons.
 //
 // - VoiceOver: the spotlight is not used. The steps are a paged sheet (`TourPagedSheet`), which takes the focus; each
-//   page is read as its title (a header) and text, swiping pages back and forth, with Skip and Next or Done.
+//   page is read as its title (a header) and text, swiping pages back and forth, with Skip and Next or Done. In the
+//   sample phone the sheet carries the sample banner (U11).
 // - Reduce Motion: the step cross-fades; otherwise the spotlight moves to the next anchor.
 // - Right to left: the card and its buttons follow the layout direction; the spotlight follows the anchor's frame.
 // The tour starts from Ready ("Take the tour"), from Settings ("Guided tour") and from Help ("Take the tour again");
@@ -225,6 +226,8 @@ private struct TourPagedSheet: View {
                     }
                 }
                 .modifier(ShellNavigationChrome())
+                // The sample phone's banner on this sheet too (U11): Exit skips the tour, then leaves the sample phone.
+                .sheetSampleBanner(model) { model.skipTour() }
             }
         }
         .preferredColorScheme(.dark)

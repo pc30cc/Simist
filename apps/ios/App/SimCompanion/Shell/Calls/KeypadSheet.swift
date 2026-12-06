@@ -105,14 +105,8 @@ struct ShellKeypadSheet: View {
                 }
             }
             .modifier(ShellNavigationChrome())
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if let banner = model.sampleBanner {
-                    SampleBannerView(banner: banner) {
-                        dismiss()
-                        model.sampleExitAsked = true
-                    }
-                }
-            }
+            // Exit leaves the sample phone, and with it this sheet.
+            .sheetSampleBanner(model) { dismiss() }
             .modifier(ShellNoticeHost(model: model))
         }
         .preferredColorScheme(.dark)

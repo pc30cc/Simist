@@ -25,6 +25,11 @@
 // to its first page), "Delete copies" and "Forget this phone" through the source with their own notes, and the guided
 // tour (`TourProgress`): each step selects its tab and closes the keypad; Done or Skip stores that the tour was seen
 // (`TourScript.seenDefaultsKey`). Where each step's anchor is on screen is in `tourFrames`.
+//
+// The sample phone (U11): its source is built in its own code (`DemoSourceAdapter`, Shell/Demo/), which names no live
+// path. Its in-app sample call preview (`sampleCall`, from Settings) shows the made-up caller under the sample
+// banner; it is refused while a live call is shown, and its buttons only say that no call was made. A live call that
+// starts while it is open leaves the sample phone (`LiveCallRule`), and the preview with it.
 
 import Foundation
 import Observation
@@ -79,6 +84,8 @@ final class ShellModel {
     var settingsPath: [SettingsPage] = []
     /// The guided tour; nil when it is not shown (U10).
     private(set) var tour: TourProgress?
+    /// The in-app sample call preview, shown over the sample phone's tabs; nil when it is not shown (U11).
+    var sampleCall: ShownSampleCall?
     /// Where the tour's anchors are on screen (`View.tourAnchor`).
     let tourFrames = TourFrames()
     @ObservationIgnored private var noticeTimer: Task<Void, Never>?
@@ -119,12 +126,12 @@ final class ShellModel {
         #else
         let phone: PhoneCenter? = nil
         #endif
-        let sample = DemoShellSource(nowMs: UInt64(max(0, Date().timeIntervalSince1970 * 1000)), text: { $0.localized })
+        let sample = DemoSourceAdapter.makeSource()
         return ShellModel(mode: .sample, source: sample, phone: phone, pairing: nil, readStatus: { nil }, refreshLink: {})
     }
 
     /// The sample banner, shown on every tab and sheet of the sample phone.
-    var sampleBanner: SampleBanner? { (source as? DemoShellSource)?.banner }
+    var sampleBanner: SampleBanner? { DemoSourceAdapter.banner(source) }
 
     /// The live link's status; nil for the sample phone. Read in a view body (observation of `LiveLinkStatus`).
     var status: CompanionStatus? { readStatus() }
@@ -244,6 +251,34 @@ final class ShellModel {
         } else {
             show(outcome)
         }
+    }
+
+    // MARK: Sample call preview (U11)
+
+    /// Whether the live phone shows a call (`PhoneCenter.screenCall` or `dialingNumber`), in either mode; false in a
+    /// release build, which has no live phone. Read in a view body (observation of `PhoneCenter`).
+    var liveCallShown: Bool {
+        guard let phone else { return false }
+        return LiveCallRule.liveCallShown(screenCall: phone.screenCall != nil, dialing: phone.dialingNumber != nil)
+    }
+
+    /// "Show a sample call" (Settings, sample phone only): the preview, or the reason it is refused (a live call).
+    func openSampleCall() {
+        switch DemoSourceAdapter.callPreview(source, liveCallShown: liveCallShown) {
+        case .show(let preview)?:
+            keypadShown = false
+            sampleCall = ShownSampleCall(preview: preview)
+        case .refused(let reason)?:
+            show(ShellActionOutcome.unavailable(reason))
+        case nil:
+            break
+        }
+    }
+
+    /// A button of the sample call preview: nothing happens, and the note says so.
+    func tapSampleCall(_ control: DemoCallControl) {
+        guard let shown = sampleCall else { return }
+        show(shown.preview.tap(control))
     }
 
     // MARK: Guided tour (U10)

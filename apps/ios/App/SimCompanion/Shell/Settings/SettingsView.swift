@@ -1,9 +1,9 @@
 // Settings of the iPhone shell (D17-UI-PLAN.md section 8, "Settings"; step U10). The first page of the Settings tab:
 // the Android phone card at the top (the two phones and the link, link pill, battery, carriers; opens "Your Android
-// phone"), then the rows in the order
-// `SettingsPage.rows` gives: SIM cards, Copied data, General, the sample phone (live shell only), Guided tour, Help,
-// About; then the three features that are "Not yet" with their reasons (`ShellFeature.settingsNotYet`), and in debug
-// builds the Developer section (`DeveloperSection`). Left-out features have no row.
+// phone"), then the rows in the order `SettingsPage.rows` gives: SIM cards, Copied data, General, the sample phone
+// (live shell only) or "Show a sample call" (sample phone only: the in-app sample call preview, U11), Guided tour,
+// Help, About; then the three features that are "Not yet" with their reasons (`ShellFeature.settingsNotYet`), and in
+// debug builds the Developer section (`DeveloperSection`). Left-out features have no row.
 //
 // The pages are pushed on the tab's own navigation path (`ShellModel.settingsPath`), so the tour can bring Settings
 // back to this page; each page is its own file in this folder (About is in HelpView.swift). The Android phone card,
@@ -78,6 +78,7 @@ struct SettingsView: View {
         }
         switch page {
         case .samplePhone: switchMode(.sample)
+        case .sampleCall: model.openSampleCall()
         case .tour: model.startTour()
         case .developer: leave()
         default: break
@@ -109,7 +110,7 @@ private struct SettingsDestination: View {
         case .help: HelpView(model: model, leave: leave)
         case .about: AboutView(model: model)
         case .licences: LicencesView()
-        case .samplePhone, .tour, .developer: EmptyView() // actions, never pushed
+        case .samplePhone, .sampleCall, .tour, .developer: EmptyView() // actions, never pushed
         }
     }
 }

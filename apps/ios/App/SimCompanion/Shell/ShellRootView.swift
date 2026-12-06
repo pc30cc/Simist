@@ -15,6 +15,12 @@
 // placed once its sheet has gone (`ShellModel.pendingCall`), so the call screen can appear; an emergency number opens
 // this iPhone's own Phone app. The note after an action (`ShellNoticeHost`) shows over each tab and sheet. Nothing
 // here writes a log line.
+//
+// The sample phone (U11): its source comes from its own code (`DemoSourceAdapter`, Shell/Demo/), which names no live
+// path. Its banner is above the tabs (`ShellBars`) and at the top of every sheet (`sheetSampleBanner`: keypad,
+// compose, the tour's paged sheet, the sample call preview); its actions only say what they did not do. Its in-app
+// sample call preview (`SampleCallPresenter`, from Settings) is a full-screen picture with made-up data, never CallKit,
+// a ringtone or the audio session, and is refused while a live call is shown.
 
 import SimCompanionProtocol
 import SimCompanionShell
@@ -83,6 +89,8 @@ private struct ShellContent: View {
             model.liveCallChanged(now)
         }
         .modifier(LiveCallLeavesSample(phone: model.phone, mode: model.mode, switchMode: switchMode))
+        // The in-app sample call preview, sample phone only (U11): a picture under the sample banner, never CallKit.
+        .modifier(SampleCallPresenter(model: model))
         .modifier(StatusAnnouncer(status: model.status))
         // Setup follows the pairing (the pair step moves on once PAIRED); a pairing made in the pair sheet closes it.
         .onChange(of: model.pairingState, initial: true) { _, state in
@@ -264,6 +272,8 @@ private struct PairSheet: View {
                     }
                 }
                 .modifier(ShellNavigationChrome())
+                // Every sheet of the shell carries the sample banner in the sample phone; this one only opens live.
+                .sheetSampleBanner(model) { dismiss() }
         }
         .preferredColorScheme(.dark)
         .tint(ShellTheme.accent)
