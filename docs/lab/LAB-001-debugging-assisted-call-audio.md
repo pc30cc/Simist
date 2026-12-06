@@ -2,7 +2,8 @@
 
 Status: **STARTED 2026-12-04** under the owner's development direction recorded as D04 (DECISIONS.md).
 - **H1: PASS** on the gateway test phone (`evidence/EV-LAB-001-H1-android-1.json`).
-- **H2–H4:** not run. They need a live consenting call, and the gateway phone has no SIM yet.
+- **H2–H4:** not run. They need a live consenting call (the gateway phone has one SIM since 2026-12-06,
+  TEST_RESULTS #203).
 - **H5/H6:** not run.
 
 This remains research under spec §19 item 4. A PASS here does not establish a production path.

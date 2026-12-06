@@ -2,7 +2,8 @@
 # Covered: protocol vectors + Kotlin + Swift (Linux) + differential tests, the Rust secure session (cargo test,
 # cargo deny, binding check, Kotlin binding tests), the Android debug build with unit tests and lint, the iOS
 # xcframework + Swift package tests on macOS and the unsigned iOS simulator build, the SIM-CONTROL reports'
-# self-tests and the run scripts' case lists under zsh, the LAB-001 report's self-test and its run scripts' syntax.
+# self-tests, the run scripts' case lists under zsh, their keyed line tag (a fictional number only) and the check that
+# evidence withholds the line tag, the LAB-001 report's self-test and its run scripts' syntax.
 # Not covered, by design: signing, release builds, store uploads, release keys, device tests. No secrets are used.
 name: ci
 
@@ -67,7 +68,7 @@ jobs:
           rm "$RUNNER_TEMP/swift.tgz"
           echo "$RUNNER_TEMP/swift/usr/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/swift/usr/bin/swift" --version
-      - name: SIM-CONTROL reports (--self-test, synthetic lines) and the run scripts' case lists under zsh
+      - name: SIM-CONTROL reports (--self-test, synthetic lines), the run scripts' case lists and keyed line tag (zsh)
         run: |
           sudo apt-get install -y -q --no-install-recommends zsh
           python3 -I scripts/mac/sim-control-report.py --self-test
