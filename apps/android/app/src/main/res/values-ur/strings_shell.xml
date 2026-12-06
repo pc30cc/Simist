@@ -112,6 +112,7 @@
     </plurals>
     <string name="shell_sim_none">کوئی SIM کارڈ نہیں</string>
     <string name="shell_sim_needs_access">&#x200F;SIM کارڈز دکھانے کے لیے فون تک رسائی کی اجازت دیں</string>
+    <string name="shell_sim_access_body">اس فون کو SIM کارڈز پڑھنے دیتا ہے تاکہ وہ یہاں اور آپ کے iPhone پر دکھائی دیں۔ اس سے آپ کا iPhone کالز شروع نہیں کر سکتا۔</string>
     <string name="shell_sim_slot">&#x200F;&#x2066;SIM %1$d&#x2069;</string>
     <string name="shell_sim_roaming">رومنگ</string>
     <string name="shell_sim_default_calls">کالز کے لیے ڈیفالٹ</string>
@@ -136,6 +137,7 @@
     <string name="shell_battery_unknown">نامعلوم</string>
     <string name="shell_battery_charging">چارج ہو رہی ہے</string>
     <string name="shell_battery_not_charging">چارج نہیں ہو رہی</string>
+    <string name="shell_status_join">&#x200F;&#x2068;%1$s&#x2069;، &#x2068;%2$s&#x2069;</string>
     <string name="shell_card_features">آپ کا iPhone کیا استعمال کر سکتا ہے</string>
     <string name="shell_feature_messages">پیغامات</string>
     <string name="shell_feature_send_texts">ٹیکسٹ بھیجیں</string>

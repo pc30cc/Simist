@@ -120,6 +120,7 @@
     </plurals>
     <string name="shell_sim_none">لا توجد شريحة SIM</string>
     <string name="shell_sim_needs_access">يلزم السماح بالوصول إلى الهاتف لعرض شرائح SIM</string>
+    <string name="shell_sim_access_body">يتيح لهذا الهاتف قراءة شرائح SIM لعرضها هنا وعلى جهاز iPhone. ولا يتيح لجهاز iPhone بدء المكالمات.</string>
     <string name="shell_sim_slot">&#x200F;&#x2066;SIM %1$d&#x2069;</string>
     <string name="shell_sim_roaming">تجوال</string>
     <string name="shell_sim_default_calls">الافتراضية للمكالمات</string>
@@ -144,6 +145,7 @@
     <string name="shell_battery_unknown">غير معروفة</string>
     <string name="shell_battery_charging">قيد الشحن</string>
     <string name="shell_battery_not_charging">لا يتم الشحن</string>
+    <string name="shell_status_join">&#x200F;&#x2068;%1$s&#x2069;، &#x2068;%2$s&#x2069;</string>
     <string name="shell_card_features">ما يمكن أن يستخدمه جهاز iPhone</string>
     <string name="shell_feature_messages">الرسائل</string>
     <string name="shell_feature_send_texts">إرسال الرسائل النصية</string>

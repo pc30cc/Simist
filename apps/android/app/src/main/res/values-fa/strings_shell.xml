@@ -112,6 +112,7 @@
     </plurals>
     <string name="shell_sim_none">سیم‌کارتی نیست</string>
     <string name="shell_sim_needs_access">برای نمایش سیم‌کارت‌ها، به دسترسی تلفن اجازه دهید</string>
+    <string name="shell_sim_access_body">به این گوشی اجازه می‌دهد سیم‌کارت‌ها را بخواند تا اینجا و در iPhone شما نشان داده شوند. با این اجازه، iPhone شما نمی‌تواند تماس بگیرد.</string>
     <string name="shell_sim_slot">سیم‌کارت %1$d</string>
     <string name="shell_sim_roaming">رومینگ</string>
     <string name="shell_sim_default_calls">پیش‌فرض برای تماس‌ها</string>
@@ -136,6 +137,7 @@
     <string name="shell_battery_unknown">نامعلوم</string>
     <string name="shell_battery_charging">در حال شارژ</string>
     <string name="shell_battery_not_charging">شارژ نمی‌شود</string>
+    <string name="shell_status_join">&#x200F;&#x2068;%1$s&#x2069;، &#x2068;%2$s&#x2069;</string>
     <string name="shell_card_features">آنچه iPhone شما می‌تواند استفاده کند</string>
     <string name="shell_feature_messages">پیام‌ها</string>
     <string name="shell_feature_send_texts">ارسال پیامک</string>

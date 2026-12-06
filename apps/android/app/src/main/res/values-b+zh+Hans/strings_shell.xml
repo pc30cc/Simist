@@ -106,6 +106,7 @@
     </plurals>
     <string name="shell_sim_none">无 SIM 卡</string>
     <string name="shell_sim_needs_access">请允许手机访问权限以显示 SIM 卡</string>
+    <string name="shell_sim_access_body">允许此手机读取 SIM 卡，以便在这里和你的 iPhone 上显示。这不会让你的 iPhone 拨打电话。</string>
     <string name="shell_sim_slot">SIM 卡 %1$d</string>
     <string name="shell_sim_roaming">漫游</string>
     <string name="shell_sim_default_calls">默认用于通话</string>
@@ -130,6 +131,7 @@
     <string name="shell_battery_unknown">未知</string>
     <string name="shell_battery_charging">正在充电</string>
     <string name="shell_battery_not_charging">未在充电</string>
+    <string name="shell_status_join">%1$s，%2$s</string>
     <string name="shell_card_features">你的 iPhone 可以使用的功能</string>
     <string name="shell_feature_messages">信息</string>
     <string name="shell_feature_send_texts">发送短信</string>

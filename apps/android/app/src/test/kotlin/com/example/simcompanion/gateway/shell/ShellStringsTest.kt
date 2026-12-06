@@ -193,7 +193,10 @@ class ShellStringsTest {
     @Test fun formatArgumentsMatchAndFormatInEveryLocale() {
         val en = parse("")
         val withArgs = en.strings.filterValues { placeholder.containsMatchIn(it) }
-        assertEquals(setOf("shell_setup_step", "shell_sim_slot", "shell_signal_bars", "shell_settings_version"), withArgs.keys)
+        assertEquals(
+            setOf("shell_setup_step", "shell_sim_slot", "shell_signal_bars", "shell_status_join", "shell_settings_version"),
+            withArgs.keys,
+        )
         for ((folder, tags) in locales) {
             val t = parse(folder)
             for ((name, source) in en.strings) {

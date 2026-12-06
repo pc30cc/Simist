@@ -106,6 +106,7 @@
     </plurals>
     <string name="shell_sim_none">Tidak ada kartu SIM</string>
     <string name="shell_sim_needs_access">Izinkan akses telepon untuk menampilkan kartu SIM</string>
+    <string name="shell_sim_access_body">Mengizinkan ponsel ini membaca kartu SIM agar tampil di sini dan di iPhone Anda. Ini tidak membuat iPhone Anda dapat memulai panggilan.</string>
     <string name="shell_sim_slot">SIM %1$d</string>
     <string name="shell_sim_roaming">Sedang roaming</string>
     <string name="shell_sim_default_calls">Default untuk panggilan</string>
@@ -130,6 +131,7 @@
     <string name="shell_battery_unknown">Tidak diketahui</string>
     <string name="shell_battery_charging">Mengisi daya</string>
     <string name="shell_battery_not_charging">Tidak mengisi daya</string>
+    <string name="shell_status_join">%1$s · %2$s</string>
     <string name="shell_card_features">Yang dapat dipakai iPhone Anda</string>
     <string name="shell_feature_messages">Pesan</string>
     <string name="shell_feature_send_texts">Kirim SMS</string>

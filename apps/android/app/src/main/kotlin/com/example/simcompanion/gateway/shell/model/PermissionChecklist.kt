@@ -53,6 +53,13 @@ object PermissionChecklist {
 
     enum class RowState { GRANTED, ASK, OPEN_SETTINGS }
 
+    /**
+     * Phone access for the SIM cards on Home: READ_PHONE_STATE alone, which DeviceStatus needs to list them (the
+     * router's status then names them to the iPhone too). Not a checklist row: it serves no catalogue feature by itself
+     * (placing calls needs CALL_PHONE, which only the Place calls row asks for).
+     */
+    val SIM_CARDS: List<String> = perms(TelephonyPermission.READ_PHONE_STATE)
+
     /** What Android reports about one permission, read by the activity. */
     data class Facts(
         val granted: (String) -> Boolean,
@@ -64,8 +71,11 @@ object PermissionChecklist {
 
     fun items(step: Step): List<Item> = Item.entries.filter { it.step == step }
 
-    fun state(item: Item, f: Facts): RowState {
-        val missing = item.permissions.filterNot(f.granted)
+    fun state(item: Item, f: Facts): RowState = state(item.permissions, f)
+
+    /** The state of one group of permissions asked together (a row, or [SIM_CARDS]). */
+    fun state(permissions: List<String>, f: Facts): RowState {
+        val missing = permissions.filterNot(f.granted)
         return when {
             missing.isEmpty() -> RowState.GRANTED
             missing.any { f.askedBefore(it) && !f.rationale(it) } -> RowState.OPEN_SETTINGS
@@ -82,8 +92,11 @@ object PermissionChecklist {
         .flatMap { item -> item.permissions.filterNot(f.granted) }
 
     /** One Allow for one row (the Access step and a feature's Fix): its missing permissions, or none. */
-    fun request(item: Item, f: Facts): List<String> =
-        if (state(item, f) == RowState.ASK) item.permissions.filterNot(f.granted) else emptyList()
+    fun request(item: Item, f: Facts): List<String> = request(item.permissions, f)
+
+    /** One Allow for one group of permissions (a row, or [SIM_CARDS]): its missing permissions, or none. */
+    fun request(permissions: List<String>, f: Facts): List<String> =
+        if (state(permissions, f) == RowState.ASK) permissions.filterNot(f.granted) else emptyList()
 
     /** Setup can go on from a step once its required rows are granted (the Access step has none). */
     fun requiredGranted(step: Step, granted: (String) -> Boolean): Boolean =

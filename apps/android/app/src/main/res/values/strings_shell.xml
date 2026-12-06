@@ -138,6 +138,7 @@
     </plurals>
     <string name="shell_sim_none">No SIM card</string>
     <string name="shell_sim_needs_access">Allow phone access to show SIM cards</string>
+    <string name="shell_sim_access_body">Lets this phone read its SIM cards, so they show here and on your iPhone. It does not let your iPhone start calls.</string>
     <string name="shell_sim_slot">SIM %1$d</string>
     <string name="shell_sim_roaming">Roaming</string>
     <string name="shell_sim_default_calls">Default for calls</string>
@@ -164,6 +165,7 @@
     <string name="shell_battery_unknown">Unknown</string>
     <string name="shell_battery_charging">Charging</string>
     <string name="shell_battery_not_charging">Not charging</string>
+    <string name="shell_status_join">%1$s · %2$s</string>
 
     <!-- Home: what your iPhone can use (ServedFeatures mirrors what this phone serves) -->
     <string name="shell_card_features">What your iPhone can use</string>

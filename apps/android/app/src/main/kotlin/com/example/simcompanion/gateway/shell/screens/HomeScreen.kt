@@ -169,7 +169,10 @@ private fun ForgetIphone(forget: () -> Unit) {
     }
 }
 
-/** SIM cards from DeviceStatus ([DeviceCardPresenter]); without phone access it asks for it instead of "No SIM card". */
+/**
+ * SIM cards from DeviceStatus ([DeviceCardPresenter]); without phone access it asks for it instead of "No SIM card":
+ * READ_PHONE_STATE only ([PermissionChecklist.SIM_CARDS]), so showing the SIM cards never also shares Place calls.
+ */
 @Composable
 private fun SimCard(facts: ShellFacts, actions: ShellActions) {
     val device = facts.device ?: return
@@ -177,9 +180,9 @@ private fun SimCard(facts: ShellFacts, actions: ShellActions) {
         CardTitle(R.drawable.ic_shell_sim, ShellColors.TileSim, stringResource(R.string.shell_card_sims))
         when (val sims = DeviceCardPresenter.sims(device)) {
             DeviceCardPresenter.Sims.NeedsPhoneAccess -> {
-                val item = PermissionChecklist.Item.PLACE_CALLS
-                val ask = PermissionChecklist.request(item, facts.permissions)
-                UnavailableRow(stringResource(R.string.shell_sim_needs_access), stringResource(item.body)) {
+                val ask = PermissionChecklist.request(PermissionChecklist.SIM_CARDS, facts.permissions)
+                val title = stringResource(R.string.shell_sim_needs_access)
+                UnavailableRow(title, stringResource(R.string.shell_sim_access_body)) {
                     if (ask.isNotEmpty()) {
                         SecondaryButton(stringResource(R.string.shell_allow), { actions.requestPermissions(ask) })
                     } else {
@@ -210,7 +213,7 @@ private fun SimRow(row: DeviceCardPresenter.SimRow) {
             add(stringResource(row.signal))
             row.service?.let { add(stringResource(it)) }
         }
-        BodyText(signal.joinToString(" · "))
+        BodyText(joined(signal))
         // A technology name ("5G", "LTE"), not a word: laid out left to right in every language.
         row.network?.let { network ->
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { BodyText(network) }
@@ -230,7 +233,7 @@ private fun BatteryCard(facts: ShellFacts) {
     val battery = DeviceCardPresenter.battery(device)
     ShellCard {
         CardTitle(R.drawable.ic_shell_battery, ShellColors.TileCalls, stringResource(R.string.shell_card_battery))
-        BodyText(listOfNotNull(stringResource(battery.level), battery.charging?.let { stringResource(it) }).joinToString(" · "))
+        BodyText(joined(listOfNotNull(stringResource(battery.level), battery.charging?.let { stringResource(it) })))
     }
 }
 
@@ -315,6 +318,15 @@ internal fun CallAudioCard() {
         BodyText(stringResource(R.string.shell_call_audio_why))
     }
 }
+
+/**
+ * Short status parts ("Signal 3 of 4", "Good", "In service") on one line, joined by the language's own separator
+ * (shell_status_join: " · " in English, a full-width comma in Chinese, the Arabic comma in ar, fa and ur, each part in
+ * an isolate there), never by a fixed Latin " · ".
+ */
+@Composable
+internal fun joined(parts: List<String>): String =
+    parts.reduce { line, part -> stringResource(R.string.shell_status_join, line, part) }
 
 @Composable
 private fun CardTitle(@DrawableRes icon: Int, tile: Color, title: String) {

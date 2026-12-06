@@ -108,6 +108,7 @@
     </plurals>
     <string name="shell_sim_none">SIM kart yok</string>
     <string name="shell_sim_needs_access">SIM kartları göstermek için telefon erişimine izin verin</string>
+    <string name="shell_sim_access_body">Bu telefonun SIM kartları okumasına izin verir; kartlar burada ve iPhone\'unuzda görünür. Bu izin iPhone\'unuzun arama başlatmasını sağlamaz.</string>
     <string name="shell_sim_slot">SIM %1$d</string>
     <string name="shell_sim_roaming">Dolaşımda</string>
     <string name="shell_sim_default_calls">Aramalar için varsayılan</string>
@@ -132,6 +133,7 @@
     <string name="shell_battery_unknown">Bilinmiyor</string>
     <string name="shell_battery_charging">Şarj oluyor</string>
     <string name="shell_battery_not_charging">Şarj olmuyor</string>
+    <string name="shell_status_join">%1$s · %2$s</string>
     <string name="shell_card_features">iPhone\'unuzun kullanabilecekleri</string>
     <string name="shell_feature_messages">Mesajlar</string>
     <string name="shell_feature_send_texts">Kısa mesaj gönderme</string>
