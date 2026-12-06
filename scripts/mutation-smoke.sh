@@ -904,6 +904,10 @@ MUTATIONS=(
   "US6|apps/ios/Sources/SimCompanionShell/DemoDataset.swift|(100...199).contains(line)|(100...999).contains(line)|swift_suite"
   "US7|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|public let isSample = true|public let isSample = false|swift_suite"
   "US8|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|if filter == .missed { shown = shown.filter { CallKind.of(\$0.type).isMissed } }||swift_suite"
+  # D17 Settings (D21, step U10; pure Swift, host-tested). "Delete copies from this iPhone" runs the unpair wipe, which
+  # forgets the command client's operations: it must stay refused while a call is live on the Android phone, not only
+  # while one is being dialled.
+  "US9|apps/ios/Sources/SimCompanionShell/CopiedData.swift|if liveCalls > 0 |if liveCalls > 1 |swift_suite"
   # D17 shell string tables, iOS (D21, step U4; scripts/check-l10n.py, pure Python). A language loses a key (Arabic
   # "Next"), a translation drops a positional argument (Turkish sample code), a draft loses its NEEDS NATIVE REVIEW
   # header (Urdu), the English source promises quality ("HD"), or Arabic loses its dual plural form.
