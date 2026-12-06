@@ -537,7 +537,14 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     with main: `ready_before_restore_step` per occurrence (summarised as `iphone_restart_pass`, reported, not an
     exit-code check), `connect_timeouts` a diagnostic, and the lines above (`BLE FOUND`, each `BLE CONNECTING` with
     its start delay and outcome, the refreshes, the first link up; from review round 4 also `scans` and
-    `gateway_advertising`) in `iphone_restart`.
+    `gateway_advertising`) in `iphone_restart`. Report version 2 (`report_version` in its JSON; EV-B04-BG-3 F13,
+    F14): the verdict still judges the first authenticated iPhone READY, whether the gateway also reached it or not
+    (`verdict_ready_two_sided` says which), so the criterion above is unchanged; `first_authenticated_ready` and the
+    restart timings use the first READY both phones reached (the iPhone's READY inside a gateway READY interval, 1 s
+    allowed for the two clocks), and a READY only the iPhone reached is reported apart (`first_one_sided_ready`). An
+    event whose probe Pong the gateway logged but whose `SYNTH recv` is not in the iPhone capture is `received: null`
+    with its basis, not false (the Pong shows only that the iPhone's link received the record); `capture_line_gaps`
+    (from the app's own transition and attempt lines, a lower bound) are a diagnostic and never part of the verdict.
   Tests (both languages, same names): `aPendingConnectHasNoDeadlineBeforeTheLinkIsUp`,
   `gattSetupAfterLinkUpStillTimesOut`, `theCentralNeverWaitsWithNothingPending`,
   `aDiscoveryDuringBackoffStartsTheNextAttempt`, `aGatewayWhoseConnectsFailIsStillPaced`,
