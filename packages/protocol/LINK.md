@@ -624,6 +624,29 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   `revoke()`, which also cancel a pending pause. The central's own pace after such failures is the rejection
   back-off under "Pending work" (the app, not the driver, restarts the central's discovery); this pause of the
   gateway is unchanged.
+  **Ending the pause from the gateway's own UI** (ADR-0005, amendment 2026-12-06, step 6). `resumeDiscoveryNow(why)`
+  ends a pending pause at once: it cancels the pause's timer, resets the failure count (the next failure pauses
+  500 ms again), logs `idle pause ended (<why>) after n failure(s) in a row` and starts discovery (DISCONNECTED →
+  DISCOVERING, advertising again). Only the gateway's own UI calls it: Pair, once its pairing window is open
+  (`MainActivity.beginPairing`, from the Pair button or the debug `sc_pairing_open` extra; `GatewayPairing.begin` runs
+  its callback only when the window opened, not when the flow refuses Begin; then `LinkTestController` and
+  `GatewayLinkSession`, why = `pairing window opened`). So a gateway that paused for up to 16 s after a run of failed
+  handshakes (for example an iPhone that still holds a pin the gateway lost by a reinstall or an unpair) advertises at
+  once for the person who is pairing. No peer event, timer or transport callback calls it: a link loss, a new
+  connection (closed in DISCONNECTED as before), a record, a failed connect, a peer found, the drop at the drain's
+  bound, the central leaving, the service registered again or a transport error during the pause leave the pause
+  running to its end, and its count goes on. Outside a pause it does nothing, the count included: not started,
+  DISCOVERING or later, after the pause ended at its own timer (the count is kept, so the next failure pauses twice
+  as long, as before), after `stop()`. A session that Pair starts or restarts has a new driver, so there is no pause to
+  end. The debug fixture's PB1 window (a launch extra, before the session starts) does not call it. Tests:
+  `theGatewayEndsItsIdlePauseWhenAPairingWindowOpens`, `resumeDiscoveryNowOutsideAPauseDoesNothing`,
+  `aPeerCannotEndTheIdlePause` (`LinkDriverTest` / `LinkDriverTests`);
+  `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`: `GatewayLinkSession`'s
+  transport callbacks during a pause). The step from `MainActivity` to the controller needs a Keystore-sealed pairing
+  and is not host-tested. Mutation smoke KP51/SP63 (a failed handshake ends its own pause), KP52/SP64 (the count not
+  reset), KP56/SP69 (a connection in DISCONNECTED ends the pause), KB32–KB34 (the session's central-disconnected,
+  subscribed and transport-error callbacks end it). Host-tested only; not run on the phones (device check D6, a
+  gateway reinstall).
 - **Stop.** `stop()` sends Close(USER_DISCONNECT) best effort and drops the connection right after.
 - **Close session.** `closeSession()` ends the current session without stopping the link: Close(SHUTDOWN) best
   effort, then the session keys are discarded and the connection dropped, as after a link loss (the peer treats the
