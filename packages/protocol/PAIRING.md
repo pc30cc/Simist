@@ -174,7 +174,22 @@ When it is written: the static key pair when the app sets up its pairing state a
 readable record; the peer key only when the PAIRING session reached READY (key confirmation on both
 sides, PENDING_LOCAL_CONSENT → PAIRED, actions `ERASE_ATTEMPT` then `PERSIST_PEER`; ADR-0007 revision 2).
 No person's tap and no debug switch stores a peer. Unpair forgets the peer (in memory and stored) and
-closes the session. On the gateway, Unpair also removes what the pairing left outside the record
+closes the session. **Revoke on Unpair** (ADR-0007 decision 10 amendment, PROPOSED; held for the owner on branch
+`ws-r/refusal-owner`, not merged until the owner accepts it and the data decision, DECISIONS D20; host-tested only, not
+run on the phones): Unpair while PAIRED first sends Revoke, sealed in the running session of the stored pairing, only
+in READY or DEGRADED of an authenticated session, then forgets the peer and closes the session, whose Close follows
+the Revoke (PAIRED + Unpair → REVOKED, actions `SEND_REVOKE`, `FORGET_PEER`, `CLOSE_SESSION`; LINK.md 5.1 "Revoke on
+Unpair"). Unpair in REPAIR_REQUIRED sends nothing: no session of that pairing can authenticate. Local revocation never
+waits for the Revoke or depends on its delivery. The receiving side's flow has the event `PeerRevoked`, accepted only
+in PAIRED: PAIRED → REVOKED, actions `FORGET_PEER`, `CLOSE_SESSION`, never `CLEAR_TRUST` (the phone keeps its own
+static key pair and its record without a peer) and no Revoke back; refused in every other state. Only the iPhone
+applies it, and only for an authenticated session of its stored pairing while PAIRED (`PeerRevokeGate`): it forgets
+its pin and stops its session, so it no longer reconnects, and keeps the Android phone's data it holds (a remote
+message never deletes it; a delete option waits for the owner, D20 question 3); the Keychain item's protection does
+not change. The gateway only logs an iPhone's Revoke and keeps its pairing. Tests (`TrustAndPairingFlowTest` /
+`TrustAndPairingFlowTests`): `pairedUnpairSendsRevokeFirst`, `repairRequiredUnpairSendsNoRevoke`,
+`peerRevokedFromPairedForgetsThePeerAndClosesTheSession`, `peerRevokedIsRefusedOutsidePaired`,
+`eventsThatDoNotApplyChangeNothing` (with a totality check); `PeerRevokeGateTests`. On the gateway, Unpair also removes what the pairing left outside the record
 (PRIVACY_DATA_MAP RG3, RG18; host-tested only, not checked on a device): the command layer's authorization
 epoch, with the SHA-256 of the former iPhone's key, and every epoch's SIM references and event sequence
 (SharedPreferences `commands`); and it moves the SMS observer's cursor to the newest SMS, so SMS received while

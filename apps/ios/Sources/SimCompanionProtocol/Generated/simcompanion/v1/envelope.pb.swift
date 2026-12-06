@@ -2163,7 +2163,9 @@ public nonisolated struct SCv1_Close: Sendable {
   public init() {}
 }
 
-/// Sent when the user unpairs. Local revocation never depends on the peer receiving this.
+/// Sent sealed when the user unpairs, only in READY or DEGRADED of an authenticated session, just before Close.
+/// A companion of the stored pairing forgets its pin and stops reconnecting. Never a reason to delete data.
+/// Local revocation never depends on the peer receiving this.
 public nonisolated struct SCv1_Revoke: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for

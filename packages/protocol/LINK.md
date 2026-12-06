@@ -683,6 +683,33 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   read from the old connection afterwards, whether or not the radio link ends: on the phones the gateway's request to
   drop the iPhone left the link up, and the gateway kept answering the iPhone's Pings after an unpair (TEST_RESULTS
   #106). Tests: `LinkDriverTest` / `LinkDriverTests`, `closeSession…`.
+- **Revoke on Unpair** (ADR-0007 decision 10 amendment, PROPOSED; held for the owner on branch `ws-r/refusal-owner`,
+  not merged until the owner accepts that amendment and the data decision, DECISIONS D20; host-tested only, not run on
+  the phones). `sendRevokeIfOpen()` sends the EV1 body Revoke (field 25, unchanged since 1.0; no EV1 rule) on the
+  control channel, sealed in the current session, only in READY or DEGRADED of an authenticated session; otherwise it
+  sends nothing and logs `Revoke not sent: no authenticated READY session`. The pairing calls it for `SEND_REVOKE`
+  (Unpair while PAIRED, PAIRING.md section 8), and only when the running session is the stored pairing's own (never
+  debug fixture keys: `Revoke not sent: the running session does not use the stored pairing`); the session close of
+  `CLOSE_SESSION` follows on the same inbox, so the Revoke leaves first: the gateway's Close(SHUTDOWN) of
+  `closeSession()` (both queued on the link handler; the bounded drain above covers both on GATT), the iPhone's
+  Close(USER_DISCONNECT) of `stop()`. Delivery is best effort, like the Close: local revocation never depends on it.
+  A received Revoke is handled by the driver, not passed on as an envelope: over an authenticated session it logs
+  `peer revoked the pairing (authenticated Revoke)` and calls the listener's `onPeerRevoked` / `linkPeerRevoked`,
+  which changes no link state, trust or timer by itself; over a session without authentication it logs
+  `Revoke ignored: no authenticated session` and does nothing; before READY it is a protocol failure like any other
+  body (`REVOKE before READY`). What the app does with it: the gateway only logs it (`LK1 Revoke from the iPhone:
+  logged only, this gateway keeps its pairing`). The iPhone acts on it only through `PeerRevokeGate` (authenticated,
+  pairing PAIRED, the running session uses the stored pairing's keyring): the pairing's `PeerRevoked` event forgets
+  the pin (memory and stored record; its own key and the Keychain item's protection unchanged) and stops the session,
+  so it no longer reconnects; the Android phone's data held on the iPhone is kept (never `phone.clear()` from a remote
+  message; a delete option waits for the owner, DECISIONS D20 question 3), and "Unpaired" carries a footnote saying
+  the Android phone removed the pairing. Otherwise it logs `LK1 Revoke from the gateway not acted on: not the stored
+  pairing's session while paired`. Tests: `revokeIsSentOnlyInReadyOfAnAuthenticatedSession`,
+  `revokeGoesOutBeforeTheCloseThatFollowsIt`, `aRevokeIsReportedOnlyForAnAuthenticatedSession`,
+  `aRevokeBeforeReadyIsAProtocolFailure`, `aReportedRevokeChangesNoLinkStateByItself` (`LinkDriverTest` /
+  `LinkDriverTests`); `PeerRevokeGateTests`; the flow tests in PAIRING.md section 8. The app wiring (gateway
+  `GatewayPairing` / `LinkTestController`, iPhone `CompanionPairing` / `LinkSessionModel`) is not host-tested; the
+  iPhone's is not built on Linux. Device check D9 (Unpair on each phone while READY) not run.
 - **Liveness** (`link.liveness`, PROPOSED; ADR-0009 decision 4, revised 2026-12-05). **Idle silence is never a
   failure.** Neither driver judges a link by the time since its last record, and nobody requires a Heartbeat or a
   periodic Ping: a companion app that iOS suspends in the background or on the lock screen sends nothing for minutes,

@@ -156,6 +156,15 @@ Definitions: *chars* = Unicode code points. *Control character* = U+0000–U+001
 
 Within one element, rules apply in the table's order (e.g. `id` before `state`).
 
+**Revoke use (not an EV1 rule; ADR-0007 decision 10 amendment, PROPOSED, held for the owner on branch
+`ws-r/refusal-owner`, host-tested only).** EV1 checks nothing in `revoke` and that does not change. The LK1 drivers
+send it only sealed in the current session, only in READY or DEGRADED of an authenticated session, by the side whose
+user unpairs while PAIRED, immediately before that side's existing Close. A received `revoke` is reported to the app
+only over an authenticated session (otherwise logged and dropped); before READY it is a protocol failure like any
+other non-negotiation body. The gateway only logs it. The companion acts on it only for its stored pairing's own
+session while PAIRED: it forgets its pin and stops reconnecting. It is never a reason to delete data. PAIRING.md
+section 8 and LINK.md 5.1 "Revoke on Unpair".
+
 Version negotiation (choosing the session's protocol from two `Hello` messages) is **not
 part of EV1**: EV1 only checks that `Hello` is well formed. Negotiation is NV1, specified in
 `NEGOTIATION.md` and run after EV1 accepts the peer's `Hello`.
