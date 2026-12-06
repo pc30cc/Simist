@@ -28,6 +28,8 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case recoveryPairAgainDetail = "recovery.pair_again.detail" // The saved pairing can't be used any more.
     case recoveryUnpairedOnAndroid = "recovery.unpaired_on_android" // Unpaired on your Android phone
     case recoveryUnpairedOnAndroidDetail = "recovery.unpaired_on_android.detail" // Your Android phone no longer has this pairing. Pair again to use it.
+    case recoveryLinkNotUsable = "recovery.link_not_usable" // Your Android phone can't take requests from here
+    case recoveryLinkNotUsableDetail = "recovery.link_not_usable.detail" // The phones found each other, but this iPhone can't send requests over this link. SIM Companion on your Android phone may be too old for this iPhone.
     case recoveryReconnecting = "recovery.reconnecting" // Reconnecting
     case recoveryLooking = "recovery.looking" // Looking for your Android phone
     case recoveryCannotReach = "recovery.cannot_reach" // Can't reach your Android phone

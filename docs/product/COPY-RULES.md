@@ -71,7 +71,11 @@ Rules:
 ## 4. Link status wording
 - iPhone: "Linked" only when `CommandClient.connected` is true (an authenticated session of the stored pairing). Detail
   line: "Using your saved pairing". Other states: "Looking for your Android phone", "Can't reach your Android phone",
-  "Reconnecting", "Not paired", "Pair again", "Bluetooth isn't allowed". Each has one action (section 7).
+  "Reconnecting", "Not paired", "Pair again", "Bluetooth isn't allowed". Each has one action (section 7). A READY link
+  without the command session reached the Android phone, so it is never "Looking" or "Can't reach": "Your Android
+  phone can't take requests from here", with "SIM Companion on your Android phone may be too old for this iPhone"
+  ("may": the cause is not observable on the iPhone) and no action. The 60 s looking window starts when the link
+  drops, not at the last time the app happened to check while linked.
 - Gateway: "Linked to your iPhone" only for READY plus auth PAIRED. Others: "Waiting for your iPhone", "Link is off",
   "Bluetooth is off", "Not paired", "Permissions needed".
 - No distance claims from signal strength ("getting far away" is not offered).

@@ -5,10 +5,15 @@
 // - No Bluetooth power state: whether Bluetooth is off on this iPhone is not observable without a change to the link
 //   code (`SharedCentral`), which is deferred (U14). "Can't reach your Android phone" lists it as a thing to check.
 // - No distance from signal strength ("getting far away" is not offered).
+// - A READY link without the command session (an agreed protocol minor too old for commands, or a session that is not
+//   the stored pairing's) reached the Android phone: it is never "Looking" or "Can't reach" with the reach checklist.
 //
 // "Looking for your Android phone" turns into "Can't reach your Android phone" when the iPhone has looked for 60 s or
-// more: since launch, since the last time it was linked, or since it started looking again after pairing or after
-// Bluetooth was allowed. The clock is injected (monotonic milliseconds), so the threshold is tested on Linux.
+// more. The looking window starts when looking starts: at launch, or at the first reduce that looks after a state that
+// did not look (the link dropped from "Linked" or from a READY link without commands, pairing ended, Bluetooth was
+// allowed, a revoke). The app reduces on every input change, so a drop after a long quiet linked period counts from the
+// drop, not from the last reduce while linked. The clock is injected (monotonic milliseconds), so the threshold is
+// tested on Linux.
 
 import SimCompanionProtocol
 
@@ -67,6 +72,12 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
     case unpairedOnAndroid
     /// `LinkBadge.linked`.
     case linked
+    /// The link is READY but the command session is not up (`CommandClient.connected` false): the Android phone was
+    /// reached, so neither "Looking" nor the reach checklist applies, and no timer runs. The cause is not observable
+    /// from here (`CommandClient` keeps the agreed minor private): most likely SIM Companion on the Android phone is too
+    /// old for commands (`CommandIssue.protocolTooOld`), so the detail says "may be". No action: nothing on this iPhone
+    /// fixes it.
+    case linkNotUsable
     /// The link went quiet (DEGRADED) or is being re-established (RECONNECTING), within the looking window.
     case reconnecting
     /// Paired, not linked, looking for less than 60 s.
@@ -82,6 +93,7 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         case .pairAgain: return .recoveryPairAgain
         case .unpairedOnAndroid: return .recoveryUnpairedOnAndroid
         case .linked: return .statusLinked
+        case .linkNotUsable: return .recoveryLinkNotUsable
         case .reconnecting: return .recoveryReconnecting
         case .looking: return .recoveryLooking
         case .cannotReach: return .recoveryCannotReach
@@ -97,6 +109,7 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         case .pairAgain: return .recoveryPairAgainDetail
         case .unpairedOnAndroid: return .recoveryUnpairedOnAndroidDetail
         case .linked: return .statusLinkedDetail
+        case .linkNotUsable: return .recoveryLinkNotUsableDetail
         case .reconnecting: return nil
         case .looking: return nil
         case .cannotReach: return .recoveryCannotReachDetail
@@ -113,7 +126,7 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         case .bluetoothNotAllowed: return .openSettings
         case .notPaired: return .pairNow
         case .pairAgain, .unpairedOnAndroid: return .pairAgain
-        case .pairing, .linked, .reconnecting, .looking, .cannotReach: return nil
+        case .pairing, .linked, .linkNotUsable, .reconnecting, .looking, .cannotReach: return nil
         }
     }
 
@@ -122,7 +135,7 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         case .linked: return .success
         case .pairing, .looking, .reconnecting: return .info
         case .notPaired: return .neutral
-        case .bluetoothNotAllowed, .pairAgain, .unpairedOnAndroid: return .warning
+        case .bluetoothNotAllowed, .pairAgain, .unpairedOnAndroid, .linkNotUsable: return .warning
         case .cannotReach: return .danger
         }
     }
@@ -135,6 +148,7 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         case .pairing: return "hourglass"
         case .unpairedOnAndroid: return "xmark.circle.fill"
         case .linked: return "link"
+        case .linkNotUsable: return "exclamationmark.circle"
         case .reconnecting: return "arrow.triangle.2.circlepath"
         case .looking: return "magnifyingglass"
         case .cannotReach: return "exclamationmark.triangle.fill"
@@ -144,10 +158,11 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
     /// The banner is shown whenever the status is not `linked` (the shell root, setup and Settings).
     public var showsBanner: Bool { self != .linked }
 
-    /// Statuses of a paired iPhone that is linked or looking for its Android phone (the looking window runs).
-    var isSearchingOrLinked: Bool {
+    /// Statuses of a paired iPhone that is looking for its Android phone: the looking window runs. Leaving any other
+    /// status for one of these starts a new window.
+    var isLooking: Bool {
         switch self {
-        case .linked, .reconnecting, .looking, .cannotReach: return true
+        case .reconnecting, .looking, .cannotReach: return true
         default: return false
         }
     }
@@ -158,7 +173,8 @@ public struct CompanionStatusReducer: Sendable {
     /// How long the iPhone looks before it says it can't reach the Android phone.
     public static let cannotReachAfterMs: Int64 = 60_000
 
-    /// When the current looking window started: launch, the last time linked, or the moment it started looking again.
+    /// When the current looking window started: launch, or the first reduce that looked after a status that did not
+    /// look (the moment the link dropped, pairing ended or Bluetooth was allowed).
     public private(set) var lookingSinceMs: Int64
     /// The status of the last `reduce`, nil before the first.
     public private(set) var status: CompanionStatus?
@@ -181,9 +197,14 @@ public struct CompanionStatusReducer: Sendable {
                     next = .linked
                 } else if inputs.link == .revoked {
                     next = .unpairedOnAndroid
+                } else if inputs.link == .ready {
+                    // READY without the command session: the Android phone was reached (not "Linked", not looking).
+                    next = .linkNotUsable
                 } else {
-                    // Starts looking again after a state that did not look (pairing, Bluetooth allowed, a revoke).
-                    if let previous = status, !previous.isSearchingOrLinked { lookingSinceMs = nowMs }
+                    // Starts looking after a status that did not look: the link dropped (from "Linked" or a READY link
+                    // without commands), pairing ended, Bluetooth was allowed, a revoke. Counted from this reduce, which
+                    // the app runs on the input change itself.
+                    if let previous = status, !previous.isLooking { lookingSinceMs = nowMs }
                     if nowMs - lookingSinceMs >= Self.cannotReachAfterMs {
                         next = .cannotReach
                     } else if inputs.link == .degraded || inputs.link == .reconnecting {
@@ -194,7 +215,6 @@ public struct CompanionStatusReducer: Sendable {
                 }
             }
         }
-        if next == .linked { lookingSinceMs = nowMs }
         status = next
         return next
     }

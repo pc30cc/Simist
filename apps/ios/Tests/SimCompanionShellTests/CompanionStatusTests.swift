@@ -1,5 +1,6 @@
 // Host tests of the link banner and recovery states, with an injected clock: looking under 60 s, "Can't reach" at
-// 60 s or more since launch or the last link; Bluetooth not allowed; pair again; no invented power or distance state.
+// 60 s or more since launch or since the link dropped; a READY link without the command session is neither looking
+// nor "Can't reach"; Bluetooth not allowed; pair again; no invented power or distance state.
 
 import SimCompanionProtocol
 import SimCompanionShell
@@ -50,7 +51,7 @@ private var linkedInputs: LinkInputs { inputs(.ready, .paired, connected: true) 
         var r = CompanionStatusReducer(launchedAtMs: 0)
         #expect(r.reduce(linkedInputs, nowMs: 1) == .linked)
         var r2 = CompanionStatusReducer(launchedAtMs: 0)
-        #expect(r2.reduce(inputs(.ready, .paired, connected: false), nowMs: 1) == .looking)
+        #expect(r2.reduce(inputs(.ready, .paired, connected: false), nowMs: 1) == .linkNotUsable)
         #expect(CompanionStatus.linked.detail == .statusLinkedDetail)
         #expect(!CompanionStatus.linked.showsBanner)
         for s in CompanionStatus.allCases where s != .linked { #expect(s.showsBanner) }
@@ -72,18 +73,64 @@ private var linkedInputs: LinkInputs { inputs(.ready, .paired, connected: true) 
         #expect(late.reduce(inputs(.discovering), nowMs: launch + 61_000) == .cannotReach)
     }
 
-    @Test func theWindowRestartsAtTheLastLink() {
+    @Test func theWindowStartsWhenTheLinkDrops() {
         var r = CompanionStatusReducer(launchedAtMs: 0)
         #expect(r.reduce(inputs(.discovering), nowMs: 59_000) == .looking)
         #expect(r.reduce(linkedInputs, nowMs: 100_000) == .linked)
-        #expect(r.reduce(linkedInputs, nowMs: 300_000) == .linked)
-        // The link dropped after 300 s: looking again, counted from the last time it was linked.
-        #expect(r.reduce(inputs(.reconnecting), nowMs: 301_000) == .reconnecting)
+        // Linked and quiet: no change is due, so the app does not reduce again until an input changes.
+        #expect(r.nextChangeMs() == nil)
+        // The link dropped 200 s later: looking again, counted from the drop, not from the last reduce while linked.
+        #expect(r.reduce(inputs(.reconnecting), nowMs: 300_000) == .reconnecting)
+        #expect(r.nextChangeMs() == 360_000)
         #expect(r.reduce(inputs(.discovering), nowMs: 359_999) == .looking)
         #expect(r.reduce(inputs(.discovering), nowMs: 360_000) == .cannotReach)
         // Back: linked again, and the next drop starts a new window.
         #expect(r.reduce(linkedInputs, nowMs: 400_000) == .linked)
         #expect(r.reduce(inputs(.discovering), nowMs: 410_000) == .looking)
+        #expect(r.nextChangeMs() == 470_000)
+    }
+
+    @Test func aDropAfterALongQuietLinkIsNotCannotReachAtOnce() {
+        // One linked reduce at launch, then nothing for ten minutes (linked: no change due), then the drop.
+        var r = CompanionStatusReducer(launchedAtMs: 0)
+        #expect(r.reduce(linkedInputs, nowMs: 0) == .linked)
+        #expect(r.nextChangeMs() == nil)
+        #expect(r.reduce(inputs(.reconnecting), nowMs: 600_000) == .reconnecting)
+        #expect(r.nextChangeMs() == 660_000)
+        #expect(r.reduce(inputs(.discovering), nowMs: 659_999) == .looking)
+        #expect(r.reduce(inputs(.discovering), nowMs: 660_000) == .cannotReach)
+        // The same for a drop straight to discovering.
+        var d = CompanionStatusReducer(launchedAtMs: 0)
+        #expect(d.reduce(linkedInputs, nowMs: 0) == .linked)
+        #expect(d.reduce(inputs(.discovering), nowMs: 600_000) == .looking)
+        #expect(d.nextChangeMs() == 660_000)
+    }
+
+    @Test func aReadyLinkWithoutCommandsIsNeitherLookingNorCannotReach() {
+        // READY and paired, `CommandClient.connected` false (e.g. an agreed minor too old for commands): the Android
+        // phone was reached, so no reach checklist and no timer, however long it lasts.
+        var r = CompanionStatusReducer(launchedAtMs: 0)
+        let notUsable = inputs(.ready, .paired, connected: false)
+        #expect(r.reduce(notUsable, nowMs: 1_000) == .linkNotUsable)
+        #expect(r.nextChangeMs() == nil)
+        #expect(r.reduce(notUsable, nowMs: 900_000) == .linkNotUsable)
+        let s = CompanionStatus.linkNotUsable
+        #expect(s.tips.isEmpty)
+        #expect(s.action == nil)
+        #expect(s.tone == .warning)
+        #expect(s.word == .recoveryLinkNotUsable)
+        #expect(s.detail == .recoveryLinkNotUsableDetail)
+        #expect(s.showsBanner)
+        // Also after a long look: once READY, it is not "Can't reach".
+        var late = CompanionStatusReducer(launchedAtMs: 0)
+        #expect(late.reduce(inputs(.discovering), nowMs: 120_000) == .cannotReach)
+        #expect(late.reduce(notUsable, nowMs: 130_000) == .linkNotUsable)
+        // When that link drops, looking counts from the drop.
+        #expect(late.reduce(inputs(.reconnecting), nowMs: 500_000) == .reconnecting)
+        #expect(late.nextChangeMs() == 560_000)
+        // DEGRADED or RECONNECTING without commands stay in the timed path (the link is not READY).
+        var q = CompanionStatusReducer(launchedAtMs: 0)
+        #expect(q.reduce(inputs(.degraded, .paired, connected: false), nowMs: 1_000) == .reconnecting)
     }
 
     @Test func reconnectingIsDegradedOrReconnectingWithinTheWindow() {
@@ -92,8 +139,10 @@ private var linkedInputs: LinkInputs { inputs(.ready, .paired, connected: true) 
             #expect(r.reduce(linkedInputs, nowMs: 10_000) == .linked)
             // DEGRADED keeps `CommandClient.connected`; it is still not "Linked".
             #expect(r.reduce(inputs(link, .paired, connected: true), nowMs: 12_000) == .reconnecting, "\(link)")
-            #expect(r.nextChangeMs() == 70_000)
-            #expect(r.reduce(inputs(link, .paired, connected: false), nowMs: 70_000) == .cannotReach, "\(link)")
+            // The window starts at the drop (12 s), not at the last linked reduce (10 s).
+            #expect(r.nextChangeMs() == 72_000)
+            #expect(r.reduce(inputs(link, .paired, connected: false), nowMs: 71_999) == .reconnecting, "\(link)")
+            #expect(r.reduce(inputs(link, .paired, connected: false), nowMs: 72_000) == .cannotReach, "\(link)")
         }
         for link in [LinkState.disconnected, .discovering, .connecting, .authenticating, .negotiating] {
             var r = CompanionStatusReducer(launchedAtMs: 0)
@@ -136,7 +185,7 @@ private var linkedInputs: LinkInputs { inputs(.ready, .paired, connected: true) 
             let name = s.rawValue.lowercased()
             #expect(!name.contains("off") && !name.contains("power") && !name.contains("far") && !name.contains("distance"))
         }
-        #expect(CompanionStatus.allCases.count == 9)
+        #expect(CompanionStatus.allCases.count == 10)
     }
 
     @Test func everyStateHasASymbolAWordAndAtMostOneAction() {
