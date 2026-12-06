@@ -951,30 +951,42 @@ phone.
   `notifyCharacteristicChanged`. The bound is local to the gateway, not a wire value. A notification that fails or is
   refused is reported as before and ends the wait with the drop at once; the central's disconnect ends it with no
   cancel and no service change (advertising resumes at once if wanted); Bluetooth going off and Stop end it with no
-  drop, and its timer is removed. With nothing queued, the normal case of every refusal before a session exists (a
-  refused KK sends nothing; message 2 of a refused XKpsk3 was sent before message 3 could fail), with a central not
-  subscribed, or after a notification to it failed, the drop is at once as before, so the refusal drop below is
-  unchanged. During the wait the LK1 session has already detached the connection, so writes from that central reach
-  nobody; it stays the connected central, so a second central is still cancelled and nothing is advertised; a further
-  request to drop it changes nothing. Notes: `disconnecting the central once N queued unit(s) are sent (at most 250
+  drop, and its timer is removed. With nothing queued the drop is at once as before. That is every refusal of a
+  message 1, since the gateway has sent nothing on that connection, so the refusal drop below is unchanged for it; and
+  normally a refused XKpsk3 message 3 too, since an honest initiator writes message 3 only after it has received all
+  of message 2. A central that writes message 3 without waiting for message 2 (any central in range can, while a
+  pairing window is open) can make that refusal wait, at most 250 ms, for the units of message 2 still queued or in
+  flight: the transport cannot tell them from authenticated units. That tells it nothing new (message 2 already showed
+  that a window is open), and the gateway's idle pause starts at the failure and runs meanwhile. The drop is also at
+  once with a central not subscribed, and once a unit for that central was lost: a notification failed or was
+  refused, or the transport could not queue a unit (queue full, unit too large). After such a send failure
+  `GatewayLinkSession` logs `LK1 send failed` and asks for the drop with the connection still attached, so later units
+  would follow the gap; that drop does not wait, as before the drain. Every other drop of an LK1 session is asked by
+  the driver's `closeConnection` after the session detached the connection, so during the wait writes from that
+  central reach nobody (the LT1 echo test has no session: its responder still answers during a wait). The central
+  stays the connected one, so a second central is still cancelled and nothing is advertised; a further request to
+  drop it changes nothing. Notes: `disconnecting the central once N queued unit(s) are sent (at most 250
   ms)`, then `disconnecting the central (queued units sent)`, `disconnecting the central (250 ms passed, N unit(s) not
   sent)`, `disconnecting the central (a notification failed)` or `the central disconnected during the drain`. Tests
   (`GattServerTransportAdapterPowerTest`, Robolectric): `disconnectWaitsForQueuedNotificationsAtMost250Ms`,
   `disconnectWithAnEmptyQueueIsImmediate`, `aDrainEndsAtTheCentralsDisconnect`, `aDrainEndsAtANotificationFailure`,
-  `aDropAskedAtANotificationFailureIsImmediate`, `closeDuringADrainCancelsIt`,
-  `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB29. Not run on the phones: how often the
+  `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
+  `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB30. Not run
+  on the phones: how often the
   bound is reached, and whether the iPhone now gets the authenticated Close before `didModifyServices` (the replay
   probe, P3, and renewals, P4), is device check D10 of the amendment.
 - **The refusal drop (contract; ADR-0005 amendment 2026-12-06, decision 1, PROPOSED; today's behaviour, locked by host
   tests).** A refusal before a session exists (section 5.2, "Failure") reaches the transport only as this drop:
   `LinkPort.closeConnection` → `GatewayLinkSession.closeConnection` → `GattServerTransport.disconnectCentral`, which asks
   for `cancelConnection` once and at once removes the LK1 service and registers it again, in the driver turn of the
-  failure (normally nothing is queued then, so the bounded drain above does not wait). No unauthenticated byte goes
+  failure (for a refused message 1 nothing is queued, so the bounded drain above does not wait; for a refused PAIRING
+  message 3 normally nothing is queued either, see above). No unauthenticated byte goes
   out for it. Every cause gives the same sequence on the air: nothing after
   the record that failed (for a refused message 1, no record at all), a disconnect request and a service change, then
   advertising again once the central has gone, the service is registered again and the gateway's pause (the same for
-  every cause) has ended. There is no reason code, no wait added for any cause, no new LF1 record type, channel, flag
-  or version, no Noise mode or prologue change and no discovery-info key: the discovery info stays
+  every cause) has ended. There is no reason code, no wait that depends on the cause (the bounded drain waits only
+  for units the gateway already sent towards that central, which a refused message 1 never has), no new LF1 record
+  type, channel, flag or version, no Noise mode or prologue change and no discovery-info key: the discovery info stays
   `{"lt":1,"lf":1,"pv":…,"role":"gateway","auth":"none"}`, with no field that tells anyone in range whether a pairing
   exists or a pairing window is open. The companion treats the drop only as a lost link (on iOS `didModifyServices` is
   the transport's link loss), never as authenticated and never as a rejection. Tests:

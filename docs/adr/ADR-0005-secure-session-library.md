@@ -305,13 +305,17 @@ not the same timing.
 5. The gateway's bounded drain before it drops a central. Done, host-tested only (`GattServerTransport`,
    `DRAIN_BEFORE_DISCONNECT_MS` = 250, not a wire value; LINK.md section 6 "The bounded drain before the drop"). The
    transport cannot tell an authenticated unit from a handshake unit, so it waits for whatever the gateway already
-   queued (item 5 above names Close and Revoke; a unit of a sent handshake message can be one too). It also ends at
-   once when a notification fails, and with no drop at the central's disconnect, at Bluetooth off and at Stop; a drop
-   asked after a notification failed does not wait. Tests in `GattServerTransportAdapterPowerTest`:
+   queued (item 5 above names Close and Revoke; a unit of a sent handshake message can be one too: a central that
+   writes PAIRING message 3 without waiting for message 2 can make that refusal wait for message 2's units, at most
+   250 ms, which tells it nothing message 2 did not). It also ends at once when a notification fails, and with no drop
+   at the central's disconnect, at Bluetooth off and at Stop; a drop asked after a unit was lost does not wait (a
+   notification failed or was refused, or the transport could not queue a unit: the drop `GatewayLinkSession` asks
+   for after `LK1 send failed`, with the connection still attached). Tests in `GattServerTransportAdapterPowerTest`:
    `disconnectWaitsForQueuedNotificationsAtMost250Ms`, `disconnectWithAnEmptyQueueIsImmediate`,
    `aDrainEndsAtTheCentralsDisconnect`, `aDrainEndsAtANotificationFailure`,
-   `aDropAskedAtANotificationFailureIsImmediate`, `closeDuringADrainCancelsIt`,
-   `adapterOffDuringADrainEndsItWithNoServiceChange`; mutations KB22–KB29 (KB21's target still occurs once).
+   `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
+   `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutations KB22–KB30 (KB21's
+   target still occurs once).
 6. The idle pause ended early only from the gateway's own UI.
 7. The authenticated Revoke on Unpair: merged only after the owner accepts decisions 2 and 3 above.
 8. Close-out: RISKS R23, THREAT_MODEL, TEST_PLAN, TRACEABILITY, test results.
