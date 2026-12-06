@@ -221,8 +221,9 @@ Platform TLS libraries ship with the OS.
    - Before it drops a central, the gateway waits at most 250 ms for already-queued authenticated units (Close,
      Revoke) to be sent, so that they leave before the service change. With nothing queued, the normal case for every
      refusal before READY, it drops at once.
-   - The idle pause (500 ms doubling to 16 s, no jitter, reset at READY) also ends when the gateway's own UI opens a
-     pairing window. No peer event, timer or transport callback can end it.
+   - The idle pause (500 ms doubling to 16 s, no jitter, reset at READY) still ends at its own timer, and it now also
+     ends early when the gateway's own UI opens a pairing window (`resumeDiscoveryNow`, called only from that UI). No
+     peer event, other timer or transport callback ends it early.
    - Discovery info stays as it is: no "paired" key, which would tell anyone in range whether a pairing exists.
    - A refused RECONNECT still never counts against the pairing window; failed PAIRINGs still do.
 
@@ -267,7 +268,7 @@ the replayer has no keys. This is pre-existing; a host test is to pin it, and it
 3. Unanswered-handshake counting in both drivers, no UI (constants first, then LINK.md, Kotlin and Swift).
 4. The iPhone's hint (a pure gate in `SimCompanionProtocol`, the app's footnote and strings).
 5. The gateway's bounded drain before it drops a central.
-6. The idle pause ended only from the gateway's own UI.
+6. The idle pause ended early only from the gateway's own UI.
 7. The authenticated Revoke on Unpair: merged only after the owner accepts decisions 2 and 3 above.
 8. Close-out: RISKS R23, THREAT_MODEL, TEST_PLAN, TRACEABILITY, test results.
 
