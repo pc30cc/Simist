@@ -962,6 +962,10 @@ MUTATIONS=(
   # The iPhone's not-answered hint (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005 amendment
   # 2026-12-06, decision 3; the wording waits for the owner): the footnote shows in any pairing state, not only while PAIRED.
   "SP62|apps/ios/Sources/SimCompanionProtocol/UnansweredHint.swift|due && pairingState == .paired && storedPairingSession|due && storedPairingSession|swift_suite"
+  # The footnote's "since" keeps its date once it is from an earlier day: never (a bare time that reads as today), or
+  # only after 24 hours instead of from the next calendar day.
+  "SP70|apps/ios/Sources/SimCompanionProtocol/UnansweredHint.swift|!calendar.isDate(since, inSameDayAs: now)|false|swift_suite"
+  "SP71|apps/ios/Sources/SimCompanionProtocol/UnansweredHint.swift|!calendar.isDate(since, inSameDayAs: now)|now.timeIntervalSince(since) >= 86_400|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
