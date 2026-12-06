@@ -125,7 +125,8 @@
     Isolated in `~/simist-work` (no admin rights, TR #93): Rust 1.97.0 (`rust/`), Android NDK r30 (`android-ndk/`).
     See `docs/environment.md`.
   - **Phones** connected to that Mac:
-    - Samsung SM-A185N, Android 17, **no SIM**;
+    - Samsung SM-A185N, Android 17, one SIM of carrier 1 since 2026-12-06 (the slot is not logged); our app is its
+      default phone app since then (the owner's choice for SIM-CONTROL-1);
     - iPhone19,7, iOS 27.2.1 (install through `sc-ios-install`; launch by hand, R19);
     - iPhone17,2, iOS 27.2.1 (install, launch and log capture from the Mac work, TR #79).
 
@@ -180,17 +181,19 @@ only). Found on the way and fixed (merged 6c3e2c2, TR #177, host only): the gate
 window after the page limit, so a first sync could end early. The run tooling for the re-runs (an event after each
 restore, B11/B12 gateway Bluetooth variants, timed restarts B9/B13, capture restarts after a reboot) is merged (f27d2d1,
 TR #179, host-checked only).
-Wording corrected 2026-12-05: in every state only the secure control link was observed; SMS, call control and cellular
-audio are not verified on a real SIM in any state, the foreground included. Reconnect (B04). SMS / calls / media (C01–C03) |
-| **Physical tests still blocked** | Every G2 test. SMS/calls need a SIM in the gateway phone. E-MEDIA-0 and LAB-001 H2–H4 need a live call with a consenting third line (D04 authorizes the lab) |
+Wording corrected 2026-12-05: in every state only the secure control link was observed. SMS and call control ran once
+on a real SIM on 2026-12-06, in the foreground only (SIM-CONTROL-1, TR #203–#206, `evidence/EV-SIM-CONTROL-1-1.json`,
+PARTIAL: nine cases DEVICE_VERIFIED for that phone, SIM and carrier 1; C2 FAIL); not in the background, locked or after
+a reboot. Cellular audio is not verified in any state. Reconnect (B04). SMS / calls / media (C01–C03) |
+| **Physical tests still blocked** | G2-MEDIA and G2-LIFECYCLE (see Gates). E-MEDIA-0 and LAB-001 H2–H4 need a live call with a consenting third line (D04 authorizes the lab); the gateway has a SIM since 2026-12-06. Not blocked, still to run: the rest of G2-CONTROL (a clean C2, the C0 re-check if needed, and the background, lock, reboot and offline variants) |
 
 ## Gates
 | Gate | State |
 |------|-------|
 | G0 | **PASS** (2026-12-03), see GATES.md |
 | G1 | **PASSED** (2026-12-04, `docs/GATES.md` G1; integration lead, **owner review pending**), within RA-001's limit. Every case of the G1 run has an automated PASS on ab6f0c7: the owner unpaired-and-paired the phones by scanning the QR with the iPhone's camera (TR #143 P0/P1, report `--p1-at-scan`: the run script began P1 too late for the quick scan, fixed in c3b0da4), restart from stored trust with the key read per handshake (P2), a replayed record refused and a new session 2.5–2.6 s later (P3), three renewals with Close received 3 of 3 (P4, TR #140; in #143 one log line was missing from the capture), default lifetime (P5). Backup, same-phone restore and new-phone transfer not run (reported separately). **Accepted exception, shown separately, not a pass:** `snow` does not wipe its own key state (RA-001, D19 item 3) |
-| G2-CONTROL | BLOCKED: no SIM in the gateway phone. C01/C02 are implemented and host-tested on the gateway and wired to the link's catalogue commands (WS-T, WS-C merged, TR #124, #142); the iPhone's calls and messages screens are in WS-I |
-| G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call. Four separate blockers (`docs/lab/CALL-AUDIO-1-capture-and-injection.md`): the technical path is unproven in both directions (H2 can be measured without a SIM, H3/H4 cannot); a live call needs a SIM in the gateway and a consenting far end (any line for H2–H4; a third phone only for the three-device procedure); no product path for a store app; owner decisions (D04, the lab re-pairing, a debug CallKit test call) |
+| G2-CONTROL | **Evidence toward the gate; gate not yet decided.** SIM-CONTROL-1 ran once on 2026-12-06 (TR #203–#206, `evidence/EV-SIM-CONTROL-1-1.json`, PARTIAL): one gateway, one SIM of carrier 1, the owner's own line on a separate handset, debug builds ad99a58, the iPhone app in front, commands from its development command screen. DEVICE_VERIFIED for that configuration only: device status (C0), SMS sent with sent and delivery reports (S1), the same command again answered as a replay with no second SMS (X1), a stale command refused (X2), an incoming SMS shown and notified on the iPhone (S2), an outgoing call placed and ended from the iPhone (C1), an incoming call answered, held, unheld, sent DTMF and ended (C3), rejected (C4), a missed call notified (C5). FAIL: C2 (an outgoing call ended by the far end; not clean) and a repeated C0 (most likely a capture loss, SC1-F9). E1 host only. Not covered: background, locked, suspended, terminated, reboot and offline variants; other phones, SIMs or carriers; the product UI; call audio (G2-MEDIA). Open findings: SC1-F5 (no repeat-tap guard: two taps sent two SMS), SC1-F6, SC1-F7 (CallKit refused the app on this iPhone), SC1-F8 (the run script's unsalted line-hash prefix; fix on claude/sim-line-hash), SC1-F9 to SC1-F11. C01/C02 are wired to the link's catalogue commands (WS-T, WS-C merged, TR #124, #142); the iPhone's calls and messages screens are in WS-I |
+| G2-MEDIA | BLOCKED: no supported production path (ADR-0006 rev 2). LAB-001 is started and H1 passed on our phone; H2–H4 need a live call. Four separate blockers (`docs/lab/CALL-AUDIO-1-capture-and-injection.md`): the technical path is unproven in both directions (H2 can be measured without a SIM, H3/H4 cannot); a live call needs a SIM in the gateway (in place since 2026-12-06) and a consenting far end (any line for H2–H4; a third phone only for the three-device procedure); no product path for a store app; owner decisions (D04, the lab re-pairing, a debug CallKit test call) |
 | G2-LIFECYCLE | BLOCKED: C04 not implemented. Observation of the control session only (TR #163, EV-B04-LIFE-1; no SMS or call in any state): READY held with the gateway's screen off and in forced Doze; lost on the iPhone in the background and when locked (IOS_SUSPENDED/LOCKED_DELIVERY NOT_IMPLEMENTED); no gateway start after boot, none before the first unlock. S5 (force quit, icon launch) re-checked on 1081d1e: PASS (TR #166). ADR-0009 background run on a8d9bec (TR #173, EV-B04-BG-1, synthetic events, PARTIAL): delivered on the locked iPhone after 60 s and 300 s of silence and after a gateway reboot; came back on its own after range loss, iPhone Bluetooth off/on and a debug process end; open: gateway Bluetooth off/on (B4), iPhone restart (no READY before the owner opened the app: the background connect stayed pending without completing, the CONNECTING timeout did not end it, EV-B04-BG-1 corrections; why it did not complete is not known, the follow-up is host-tested only), force quit (needs the user, as TN3115 says), no re-send of an event in flight. Still no SMS or call in any state; not a battery run |
 | G3–G7 | not started |
 
@@ -207,7 +210,11 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
    - Review the G1 result (GATES.md G1, TR #143). Done on 2026-12-04 23:03: your QR scan on ab6f0c7; the phones stay
      paired by it.
    - **A licence** for the now-public repository (D11): until then no LICENSE file is added.
-   - A SIM in the gateway phone, when you decide (G2-CONTROL: real SMS and call control; G2-MEDIA needs a third line).
+   - Done on 2026-12-06: a SIM in the gateway phone and the first SIM-CONTROL-1 run with your own line (TR #203–#205).
+     Optional: a clean C2 re-run (an outgoing call that the far end ends, nothing tapped on the iPhone); the C0
+     re-check if the stored-log read (SC1-F9) asks for it. Optional: give the default phone app back to the phone's own
+     app (Settings > Apps > Choose default apps > Phone app); the call cases need our app as the default again.
+     G2-MEDIA still needs a live call with a consenting line.
    - Optional: a real backup / restore / transfer run (your accounts; a second phone of each kind for a transfer).
    - Decided on 2026-12-04 (D19): QR-only pairing, CI, the `snow` exception (RA-001), the key lifetime, the admin panel
      scope.
@@ -285,10 +292,14 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      `docs/lab/ASK-1-…`: on TN3115 a relaunch after a restart does not need it, note 4; note 5 concerns force quit and
      the Control Center toggle; it would switch the whole app to ASK-only CoreBluetooth, and iOS cannot follow an
      unbonded rotating address; corrected 2026-12-05, an earlier line here said a restart needed it).
-   - C01/C02 real SIM tests with the owner (procedures prepared before the SIM arrives). New 2026-12-05: SIM-CONTROL-0,
-     a no-SIM pre-flight of the same command path on the phones (refusals at the SIM step only; scripts host-checked, TR
-     #168–#169; not run). Call audio: each leg with its proof and blockers in `docs/lab/CALL-AUDIO-1-…` (the technical
-     path is unproven in both directions; the SIM is one blocker of four).
+   - C01/C02 real SIM tests: SIM-CONTROL-1 ran once on 2026-12-06 (TR #203–#206, `evidence/EV-SIM-CONTROL-1-1.json`,
+     PARTIAL). Next: a clean C2 re-run; the C0 re-check if the iPhone's stored log (owner action 12, SC1-F9) does not
+     settle it; the owner's optional restore of the phone's own default phone app; fixes for SC1-F5 (a repeat-tap
+     guard), SC1-F7 (CallKit refused on this iPhone), SC1-F10 (seal before the size check) and SC1-F11 (the procedure's
+     rule for a deliberate second attempt), host-tested first; merging claude/sim-line-hash (SC1-F8). SIM-CONTROL-0,
+     the no-SIM pre-flight (TR #168–#169), was not run. Call audio: each leg with its proof and blockers in
+     `docs/lab/CALL-AUDIO-1-…` (the technical path is unproven in both directions; the SIM, one blocker of four, is in
+     place since 2026-12-06).
 ## Resume
 - Use Prompt P10 (spec §37).
 - Run `scripts/doctor.sh` first: tools installed in this session may be gone. They were:
