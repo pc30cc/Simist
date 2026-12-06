@@ -77,7 +77,8 @@ sim_report_suite() {
   ( cd "$WT" && python3 -I scripts/mac/sim-control-report.py --self-test && \
       python3 -I scripts/mac/sim-control-preflight-report.py --self-test ) >/dev/null 2>&1
 }
-# The SIM-CONTROL run scripts' case lists under zsh (scripts/check-sim-control-cases.sh): BLOCKED without zsh.
+# The SIM-CONTROL run scripts' case lists and the run script's keyed line tag under zsh (scripts/check-sim-control-cases.sh):
+# BLOCKED without zsh.
 ZSH_BIN=$(command -v zsh 2>/dev/null || true)
 sim_cases_suite() {
   [[ -n "$ZSH_BIN" ]] || return 3
@@ -814,6 +815,17 @@ MUTATIONS=(
   "PZ1|scripts/mac/sim-control-run.sh|if (( \$# )); then CASES=(\"\$@\"); else CASES=(C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1); fi|CASES=(\${@:-C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1})|sim_cases_suite"
   "PZ2|scripts/mac/sim-control-preflight.sh|if (( \$# )); then CASES=(\"\$@\"); else CASES=(N0 N1 N2 N3 N4); fi|CASES=(\${@:-N0 N1 N2 N3 N4})|sim_cases_suite"
   "PZ3|scripts/mac/sim-control-run.sh|C4 C5 E1); fi|C4 C5); fi|sim_cases_suite"
+  # The consenting line's tag (sim-control-run.sh up to 560c274 logged a plain 8-hex sha256 prefix of the number, which
+  # trying every number reverses): the plain hash planted again, the key file made readable by others (umask 022), a key
+  # file that others can read accepted, the key ignored, the key or the number written to stderr, the tag as one run of
+  # 8 hex digits (it can then read as 7+ digits in the report's privacy scan).
+  "PZ4|scripts/mac/sim-control-run.sh|d = hmac.new(key, number.encode(), \"sha256\").hexdigest()|d = __import__(\"hashlib\").sha256(number.encode()).hexdigest()|sim_cases_suite"
+  "PZ5|scripts/mac/sim-control-run.sh|  ( umask 077|  ( umask 022|sim_cases_suite"
+  "PZ6|scripts/mac/sim-control-run.sh|if stat.S_IMODE(os.stat(path).st_mode) & 0o077:|if False:|sim_cases_suite"
+  "PZ7|scripts/mac/sim-control-run.sh|d = hmac.new(key, number.encode(), \"sha256\")|d = hmac.new(b\"a fixed key\", number.encode(), \"sha256\")|sim_cases_suite"
+  "PZ8|scripts/mac/sim-control-run.sh|print(d[:4] + \"-\" + d[4:8])|print(d[:4] + \"-\" + d[4:8]); print(text, file=sys.stderr)|sim_cases_suite"
+  "PZ9|scripts/mac/sim-control-run.sh|print(d[:4] + \"-\" + d[4:8])|print(d[:4] + \"-\" + d[4:8]); print(number[-7:], file=sys.stderr)|sim_cases_suite"
+  "PZ10|scripts/mac/sim-control-run.sh|print(d[:4] + \"-\" + d[4:8])|print(d[:8])|sim_cases_suite"
   # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
   # tap again ...
   "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"

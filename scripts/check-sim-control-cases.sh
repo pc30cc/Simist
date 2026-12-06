@@ -9,11 +9,23 @@
 # Checks: the default is the full list, one word per case, equal to the cases the script's `case` statement handles;
 # explicit arguments are kept as given; no other CASES assignment and no `${@:-` default remain; both scripts parse
 # (`zsh -n`, which executes nothing). A control first shows that this zsh keeps `${@:-a b}` as one word (the defect).
-# Exit (CLAUDE.md): 0 ok, 1 fail, 3 BLOCKED (no zsh; ZSH_BIN=<path> overrides the zsh on PATH).
+#
+# Also the consenting line's tag (sim-control-run.sh `line_hash`): the run log names the line by an HMAC-SHA256 tag
+# under a key that stays on the Mac, never by a plain hash of the number (which trying every number reverses). Only
+# that function is taken out of the script and evaluated, in `zsh -f` under `env -i` with a temporary HOME and the
+# fictional number +1 202 555 0123 (NANP 555-01xx, reserved for fiction): never the Mac's key, never a real number.
+# Checks: the key file is made with mode 600 when missing (64 hex digits); the tag is the HMAC-SHA256 of the number's
+# digits and "+" under that key, 8 hex digits in two groups of four, and not the plain sha256 prefix; the same key
+# gives the same tag (also for the number written another way), another key another tag; a key file that others can
+# read, or a number without digits, gives no tag; nothing of the number or the key reaches stdout or stderr; the run
+# script makes the tag once, before its logcat, and logs it as "consenting line tag (keyed)"; no plain hash tool in the
+# two run scripts, and no line of scripts/mac that feeds SC_TEST_LINE to one.
+# Exit (CLAUDE.md): 0 ok, 1 fail, 3 BLOCKED (no zsh or no python3; ZSH_BIN=<path> overrides the zsh on PATH).
 source "$(dirname "$0")/lib.sh"
 set +e
 Z="${ZSH_BIN:-$(command -v zsh 2>/dev/null)}"
 [[ -n "$Z" && -f "$Z" && -x "$Z" ]] || blocked "no zsh (the SIM-CONTROL run scripts are zsh scripts)"
+command -v python3 >/dev/null 2>&1 || blocked "no python3 (sim-control-run.sh's line tag is made with python3)"
 status=0
 fail() { say "FAIL: $*"; status=$EXIT_FAIL; }
 # zsh -f: no startup files (a script run as `#!/bin/zsh` reads none but /etc/zshenv and ~/.zshenv either).
@@ -48,4 +60,104 @@ check() {
 }
 check scripts/mac/sim-control-run.sh "C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1"
 check scripts/mac/sim-control-preflight.sh "N0 N1 N2 N3 N4"
+
+FICTIONAL="+1 202 555 0123"
+tag_check() {
+  local f="$ROOT/scripts/mac/sim-control-run.sh" r="scripts/mac/sim-control-run.sh" code fn tmp before=$status
+  [[ -f "$f" ]] || { fail "$r missing"; return; }
+  code=$(grep -vE '^[[:space:]]*#' "$f")
+  # Static: one definition, made once before the logcat starts, logged under its label; no plain hash in the run scripts.
+  [[ $(grep -c '^line_hash() {$' "$f") == 1 ]] || { fail "$r: 'line_hash() {' is not defined once at the line start"; return; }
+  [[ $(grep -c 'line_hash' <<<"$code") == 2 ]] || fail "$r: line_hash is not defined once and called once"
+  [[ $(grep -cE '^TAG=\$\(line_hash\) \|\| \{ .*exit [0-9]; \}$' <<<"$code") == 1 ]] ||
+    fail "$r: no 'TAG=\$(line_hash) || { ... exit N; }' line"
+  [[ $(grep -cF 'consenting line tag (keyed) $TAG,' <<<"$code") == 1 ]] ||
+    fail "$r: the begins line does not log 'consenting line tag (keyed) \$TAG,' once"
+  awk '/^TAG=\$\(line_hash\)/ { t = NR } /logcat -v time/ { l = NR } END { exit !(t && l && t < l) }' <<<"$code" ||
+    fail "$r: the tag is not made before the logcat starts"
+  local g
+  for g in scripts/mac/sim-control-run.sh scripts/mac/sim-control-preflight.sh; do
+    grep -vE '^[[:space:]]*#' "$ROOT/$g" | grep -qE 'shasum|sha256sum|openssl|hashlib|md5' &&
+      fail "$g: a plain hash tool is used"
+  done
+  # Any Mac script or report (comments aside) with SC_TEST_LINE and a hash tool on one line.
+  g=$(cd "$ROOT" && grep -rnIE --include='*.sh' --include='*.py' 'SC_TEST_LINE' scripts/mac |
+      grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' |
+      grep -E 'shasum|sha256sum|openssl|hashlib|md5|sha1')
+  [[ -z "$g" ]] || fail "a script feeds SC_TEST_LINE to a plain hash: ${g%%:*}"
+  fn=$(sed -n '/^line_hash() {$/,/^}$/p' "$f")
+  # Behaviour: only the function, in zsh -f, with nothing of this environment but PATH (no real SC_TEST_LINE, no HOME).
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/sc-line-tag.XXXXXX") || { fail "mktemp"; return; }
+  local h1="$tmp/h1" h2="$tmp/h2" h3="$tmp/h3" n=0
+  mkdir -p "$h1/simist-work" "$h2/simist-work" "$h3/simist-work"
+  ztag() { # HOME NUMBER: run line_hash alone; its stdout and stderr go to out$n and err$n
+    n=$((n + 1))
+    env -i PATH="$PATH" HOME="$1" SC_TEST_LINE="$2" "$Z" -f -c "$fn"$'\nline_hash' >"$tmp/out$n" 2>"$tmp/err$n"
+  }
+  out() { cat "$tmp/out$n"; }
+  fmode() { python3 -I -c 'import os, stat, sys; print(format(stat.S_IMODE(os.stat(sys.argv[1]).st_mode), "o"))' "$1"; }
+  fsha() { python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"; }
+  ok_run() { # HOME NUMBER: a tag, alone on stdout, nothing on stderr
+    ztag "$1" "$2"; local rc=$?
+    [[ $rc == 0 ]] || { fail "line_hash ($3): exit $rc"; return 1; }
+    [[ -s "$tmp/err$n" ]] && fail "line_hash ($3): wrote to stderr"
+    grep -qxE '[0-9a-f]{4}-[0-9a-f]{4}' "$tmp/out$n" && [[ $(grep -c '' "$tmp/out$n") == 1 ]] ||
+      { fail "line_hash ($3): stdout is not one tag of two groups of four hex digits"; return 1; }
+  }
+  local key1="$h1/simist-work/.sc-line-key" t1 t2
+  if ok_run "$h1" "$FICTIONAL" "first run, no key"; then
+    t1=$(out)
+    [[ -f "$key1" ]] || fail "no key file made at ~/simist-work/.sc-line-key"
+    [[ $(fmode "$key1") == 600 ]] || fail "the key file was not made with mode 600"
+    grep -qxE '[0-9a-f]{64}' "$key1" && [[ $(grep -c '' "$key1") == 1 ]] ||
+      fail "the key file does not hold 32 bytes as 64 hex digits"
+    # The tag is the keyed one (HMAC-SHA256 of "+12025550123" under the file's key), not the plain sha256 prefix.
+    python3 -I - "$key1" "$t1" <<'PY' || fail "the tag is not the HMAC-SHA256 of the number under the key, or is a plain hash"
+import hashlib, hmac, sys
+key = bytes.fromhex(open(sys.argv[1]).read().strip())
+tag = sys.argv[2].replace("-", "")
+number = b"+12025550123"
+keyed = hmac.new(key, number, "sha256").hexdigest()[:8]
+plain = {hashlib.sha256(x).hexdigest()[:8] for x in (number, number[1:], b"+1 202 555 0123")}
+sys.exit(0 if tag == keyed and tag not in plain else 1)
+PY
+    local k1; k1=$(fsha "$key1")
+    ok_run "$h1" "$FICTIONAL" "second run, same key" && [[ $(out) == "$t1" ]] || fail "the same key and number gave another tag"
+    ok_run "$h1" "+1-202-555-0123" "same key, number written with dashes" && [[ $(out) == "$t1" ]] ||
+      fail "the same number written another way gave another tag"
+    [[ $(fsha "$key1") == "$k1" ]] || fail "the key file changed between runs"
+    ok_run "$h1" "+1 202 555 0199" "same key, another fictional number" && [[ $(out) != "$t1" ]] ||
+      fail "another number gave the same tag"
+    ok_run "$h2" "$FICTIONAL" "another key" && t2=$(out) && [[ "$t2" != "$t1" ]] || fail "another key gave the same tag"
+  fi
+  # No tag from a key file that others can read (it is left as it is), nor from a number without digits.
+  python3 -I -c 'import secrets, sys; open(sys.argv[1], "w").write(secrets.token_hex(32) + "\n")' \
+    "$h3/simist-work/.sc-line-key"
+  chmod 644 "$h3/simist-work/.sc-line-key"
+  ztag "$h3" "$FICTIONAL" && fail "a key file readable by others (mode 644) gave a tag"
+  [[ -s "$tmp/out$n" ]] && fail "a key file readable by others: something on stdout"
+  chmod 640 "$h3/simist-work/.sc-line-key"
+  ztag "$h3" "$FICTIONAL" && fail "a key file readable by its group (mode 640) gave a tag"
+  ztag "$h1" "" && fail "an empty number gave a tag"
+  ztag "$h1" "no digits" && fail "a number without digits gave a tag"
+  [[ -s "$tmp/out$n" ]] && fail "a number without digits: something on stdout"
+  # Nothing of the number or of any key on stdout or stderr of any run (the error messages included).
+  python3 -I - "$tmp" "$n" "$h1" "$h2" "$h3" <<'PY' || fail "the number or a key reached stdout or stderr"
+import pathlib, sys
+tmp, n = pathlib.Path(sys.argv[1]), int(sys.argv[2])
+secrets_ = ["12025550123", "5550123", "5550199", "202 555", "202-555"]
+for h in sys.argv[3:]:
+    k = pathlib.Path(h, "simist-work", ".sc-line-key")
+    if k.exists():
+        x = k.read_text().strip()
+        secrets_ += [x[i:i + 16] for i in range(0, len(x) - 15)]
+text = "".join((tmp / f"{s}{i}").read_text(errors="replace") for i in range(1, n + 1) for s in ("out", "err"))
+sys.exit(1 if any(s and s in text for s in secrets_) else 0)
+PY
+  rm -rf "$tmp"
+  [[ $status == "$before" ]] && say "ok: $r: line_hash keyed ($n runs of the function alone, fictional number: mode 600 key" \
+    "made when missing, HMAC-SHA256 tag, not the plain hash, same key same tag, another key another tag, a key others" \
+    "can read refused, nothing of the number or the key printed)"
+}
+tag_check
 exit $status
