@@ -2,6 +2,7 @@
 # Generate: `cd apps/ios && xcodegen generate` then open SimCompanion.xcodeproj.
 # Bundle id is a PLACEHOLDER (com.example.*) until owner decision D01. No signing team is
 # configured: the owner selects their own team in Xcode (spec §32 signing ownership).
+# Opt-in: project-contacts.yml includes this spec and adds the Contact Provider extension and the App Group (D22).
 name: SimCompanion
 options:
   bundleIdPrefix: com.example.simcompanion

@@ -138,6 +138,7 @@ struct ContactsList: View {
             SearchText.matches(search, names: [$0.displayName, $0.organization], numbers: $0.phones.map(\.number))
         }
         List {
+            ContactsProviderToggle(provider: phone.contactsProvider)
             if !phone.serves(.contactsSync) {
                 Text("calls.contacts.not_served").font(.footnote)
             } else if all.isEmpty {
@@ -158,6 +159,32 @@ struct ContactsList: View {
         .listStyle(.plain)
         .searchable(text: $search, prompt: Text("calls.search"))
         .refreshable { phone.refresh() }
+    }
+}
+
+/// Development toggle for switch 3 (D22, ADR-0010 B1; off by default): the Android contacts as a separate, read-only
+/// list in the Contacts app. Unavailable (and off) in the default build, before iOS 18 and without the App Group.
+struct ContactsProviderToggle: View {
+    let provider: ContactsProviderSwitch
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { provider.isOn }, set: { provider.set($0) })) {
+                Text("calls.contacts.provider.toggle")
+            }
+            .disabled(!provider.available || provider.busy)
+        } footer: {
+            Text(LocalizedStringKey(footer)).font(.footnote)
+        }
+    }
+
+    private var footer: String {
+        guard provider.available else { return "calls.contacts.provider.unavailable" }
+        switch provider.issue {
+        case .denied?: return "calls.contacts.provider.denied"
+        case .failed?: return "calls.contacts.provider.failed"
+        case nil: return "calls.contacts.provider.note"
+        }
     }
 }
 
