@@ -309,6 +309,9 @@ public enum ProvidedContactsPaging {
 /// the extension must not run before it), excluded from backups. Deleted when switch 3 goes off and at Unpair.
 public final class ProvidedContactsFile: @unchecked Sendable {
     public static let name = "sc-provided-contacts-v1.json"
+    /// The App Group of the app and its Contact Provider extension (placeholder id until D01; the owner registers it,
+    /// `apps/ios/project-contacts.yml`).
+    public static let appGroup = "group.com.example.simcompanion.companion"
     private let directory: URL?
 
     public init(directory: URL?) {

@@ -272,16 +272,37 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
 }
 
 @Suite struct ContactsRereadTests {
+    /// The command client's explicit fetch as the app glue drives it: send the range handed out, then report its id.
     private final class Gateway {
         var requests: [(id: Data, range: ClosedRange<UInt64>)] = []
         var sendable = true
         private var n: UInt8 = 0
+
         func fetch(_ r: ClosedRange<UInt64>) -> Data? {
             guard sendable else { return nil }
             n += 1
             let id = Data(repeating: n, count: 16)
             requests.append((id, r))
             return id
+        }
+
+        /// `ContactsProviderSwitch.startIfDue`: true when a first request went out.
+        func start(_ reread: inout ContactsReread) -> Bool {
+            guard let range = reread.start() else { return false }
+            let id = fetch(range)
+            _ = reread.sent(id)
+            return id != nil
+        }
+
+        /// `ContactsProviderSwitch.observe`: an answer, and the next request when it asks for one.
+        func deliver(_ e: SCv1_Envelope, to reread: inout ContactsReread) -> ContactsReread.Outcome? {
+            switch reread.observe(e) {
+            case .none: return nil
+            case .finished(let o): return o
+            case .fetch(let range):
+                let id = fetch(range)
+                return reread.sent(id)
+            }
         }
     }
 
@@ -317,23 +338,21 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
     @Test func readsEveryPageThenHandsOverTheWholeBook() {
         let g = Gateway()
         var r = ContactsReread()
-        let idle = r.startIfWanted(fetch: g.fetch)
-        #expect(!idle, "nothing wanted")
+        #expect(r.start() == nil, "nothing wanted")
         r.want()
-        let started = r.startIfWanted(fetch: g.fetch)
+        let started = g.start(&r)
         #expect(started && r.reading && !r.wanted)
         #expect(g.requests.last?.range == 1...UInt64(Int64.max))
         let all = book(5)
-        let step1 = r.observe(page(Array(all[0..<2]), more: true, to: g.requests[0].id), fetch: g.fetch)
-        #expect(step1 == nil)
+        let first = g.deliver(page(Array(all[0..<2]), more: true, to: g.requests[0].id), to: &r)
+        #expect(first == nil)
         #expect(g.requests.last?.range == 3...UInt64(Int64.max))
-        let step2 = r.observe(page(Array(all[0..<2]), more: true, to: g.requests[0].id), fetch: g.fetch)
-        #expect(step2 == nil,
-                "a late answer of an earlier request is not ours")
-        let step3 = r.observe(page(Array(all[2..<4]), more: true, to: g.requests[1].id), fetch: g.fetch)
-        #expect(step3 == nil)
-        let step4 = r.observe(page([all[4]], more: false, to: g.requests[2].id), fetch: g.fetch)
-        #expect(step4 == .complete(all))
+        let late = g.deliver(page(Array(all[0..<2]), more: true, to: g.requests[0].id), to: &r)
+        #expect(late == nil && g.requests.count == 2, "a late answer of an earlier request is not ours")
+        let second = g.deliver(page(Array(all[2..<4]), more: true, to: g.requests[1].id), to: &r)
+        #expect(second == nil)
+        let last = g.deliver(page([all[4]], more: false, to: g.requests[2].id), to: &r)
+        #expect(last == .complete(all))
         #expect(!r.reading && g.requests.count == 3)
     }
 
@@ -341,10 +360,10 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
         let g = Gateway()
         var r = ContactsReread()
         r.want()
-        r.startIfWanted(fetch: g.fetch)
-        _ = r.observe(page(book(2), more: true, to: g.requests[0].id), fetch: g.fetch)
-        let step5 = r.observe(refused(g.requests[1].id), fetch: g.fetch)
-        #expect(step5 == .failed(.refused))
+        _ = g.start(&r)
+        _ = g.deliver(page(book(2), more: true, to: g.requests[0].id), to: &r)
+        let outcome = g.deliver(refused(g.requests[1].id), to: &r)
+        #expect(outcome == .failed(.refused))
         #expect(!r.reading && !r.wanted)
         // The store is never touched for a failed read: the planner gets only complete reads (and keeps on empty ones).
         let list = stored(book(3))
@@ -354,35 +373,45 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
     @Test func aSessionEndDropsTheReadAndWantsItAgain() {
         let g = Gateway()
         var r = ContactsReread()
-        let step6 = r.sessionEnded()
-        #expect(step6 == nil)
+        #expect(r.sessionEnded() == nil)
         r.want()
-        r.startIfWanted(fetch: g.fetch)
-        _ = r.observe(page(book(2), more: true, to: g.requests[0].id), fetch: g.fetch)
-        let step7 = r.sessionEnded()
-        #expect(step7 == .failed(.interrupted))
+        _ = g.start(&r)
+        _ = g.deliver(page(book(2), more: true, to: g.requests[0].id), to: &r)
+        let ended = r.sessionEnded()
+        #expect(ended == .failed(.interrupted))
         #expect(r.wanted && !r.reading)
-        let step8 = r.observe(page(book(3), more: false, to: g.requests[1].id), fetch: g.fetch)
-        #expect(step8 == nil, "late answer ignored")
+        let late = g.deliver(page(book(3), more: false, to: g.requests[1].id), to: &r)
+        #expect(late == nil, "late answer ignored")
         g.sendable = false
-        let step9 = r.startIfWanted(fetch: g.fetch)
-        #expect(!step9 && r.wanted, "no session: stays wanted")
+        let unsent = g.start(&r)
+        #expect(!unsent && r.wanted && !r.reading, "no session: stays wanted")
         g.sendable = true
-        let step10 = r.startIfWanted(fetch: g.fetch)
-        #expect(step10)
+        let again = g.start(&r)
+        #expect(again)
         #expect(g.requests.last?.range == 1...UInt64(Int64.max), "a new read starts from the first id")
+    }
+
+    @Test func aSessionEndWhileSendingIsNotUndoneByTheLateId() {
+        // Sending can end the session (and call back into the glue) before `sent` is told the id.
+        var r = ContactsReread()
+        r.want()
+        let range = r.start()
+        #expect(range != nil && r.reading)
+        let ended = r.sessionEnded()
+        #expect(ended == .failed(.interrupted) && r.wanted)
+        let late = r.sent(Data(repeating: 9, count: 16))
+        #expect(late == nil && !r.reading, "the id of a request of the ended session is not taken")
     }
 
     @Test func aChangeDuringTheReadAsksForAnotherOne() {
         let g = Gateway()
         var r = ContactsReread()
-        let step11 = r.observe(contactsChanged(), fetch: g.fetch)
-        #expect(step11 == nil)
-        #expect(r.wanted)
-        r.startIfWanted(fetch: g.fetch)
-        _ = r.observe(contactsChanged(), fetch: g.fetch)
-        let step12 = r.observe(page(book(1), more: false, to: g.requests[0].id), fetch: g.fetch)
-        #expect(step12 == .complete(book(1)))
+        let event = g.deliver(contactsChanged(), to: &r)
+        #expect(event == nil && r.wanted)
+        _ = g.start(&r)
+        _ = g.deliver(contactsChanged(), to: &r)
+        let done = g.deliver(page(book(1), more: false, to: g.requests[0].id), to: &r)
+        #expect(done == .complete(book(1)))
         #expect(r.wanted, "the edit may have come after the pages already read")
     }
 
@@ -390,20 +419,19 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
         let g = Gateway()
         var r = ContactsReread()
         r.want()
-        r.startIfWanted(fetch: g.fetch)
-        let step13 = r.observe(page([], more: true, to: g.requests[0].id), fetch: g.fetch)
-        #expect(step13 == .failed(.malformed))
+        _ = g.start(&r)
+        let empty = g.deliver(page([], more: true, to: g.requests[0].id), to: &r)
+        #expect(empty == .failed(.malformed))
         r.want()
-        r.startIfWanted(fetch: g.fetch)
-        _ = r.observe(page([contact(9, "Test Person 9")], more: true, to: g.requests[1].id), fetch: g.fetch)
-        let step14 = r.observe(page([contact(3, "Test Person 3")], more: true, to: g.requests[2].id), fetch: g.fetch)
-        #expect(step14
-                == .failed(.malformed), "a row below the requested start would loop")
+        _ = g.start(&r)
+        _ = g.deliver(page([contact(9, "Test Person 9")], more: true, to: g.requests[1].id), to: &r)
+        let below = g.deliver(page([contact(3, "Test Person 3")], more: true, to: g.requests[2].id), to: &r)
+        #expect(below == .failed(.malformed), "a row below the requested start would loop")
         r.want()
-        r.startIfWanted(fetch: g.fetch)
+        _ = g.start(&r)
         g.sendable = false
-        let step15 = r.observe(page(book(1), more: true, to: g.requests[3].id), fetch: g.fetch)
-        #expect(step15 == .failed(.interrupted))
+        let cut = g.deliver(page(book(1), more: true, to: g.requests[3].id), to: &r)
+        #expect(cut == .failed(.interrupted))
         #expect(r.wanted)
         r.reset()
         #expect(!r.wanted && !r.reading)
@@ -413,13 +441,13 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
         let g = Gateway()
         var r = ContactsReread()
         r.want()
-        r.startIfWanted(fetch: g.fetch)
+        _ = g.start(&r)
         var outcome: ContactsReread.Outcome?
         var next: UInt64 = 1
         while outcome == nil, g.requests.count < 200 {
             let cs = (next..<(next + 50)).map { contact($0, "Test Person \($0)", stableID: Data()) }
             next += 50
-            outcome = r.observe(page(cs, more: true, to: g.requests.last!.id), fetch: g.fetch)
+            outcome = g.deliver(page(cs, more: true, to: g.requests.last!.id), to: &r)
         }
         guard case .complete(let read)? = outcome else { Issue.record("\(String(describing: outcome))"); return }
         #expect(read.count == ProvidedContactsPlanner.maxItems)

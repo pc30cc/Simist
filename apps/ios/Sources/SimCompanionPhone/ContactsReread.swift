@@ -7,6 +7,10 @@ import SimCompanionProtocol
 /// an `ErrorReport` (PERMISSION_REVOKED: Android's contacts permission revoked), the end of the session, or a malformed
 /// answer drop it, and the stored list stays as it is. `reconcile_request` is not used for contacts: it sees no edits,
 /// and an aggregate id that Android moved would read as a deletion.
+///
+/// Two steps per request, so that sending (which can end the session, and so call back into the caller) never runs
+/// inside a mutation of this value: `start()` / `observe(_:)` say which range to fetch, the caller sends it, then tells
+/// `sent(_:)` the request's message id.
 public struct ContactsReread: Sendable {
     /// A list older than this is read again when a session starts.
     public static let staleAfterMs: UInt64 = 7 * 24 * 60 * 60 * 1000
@@ -27,16 +31,26 @@ public struct ContactsReread: Sendable {
         case failed(Failure)
     }
 
+    public enum Action: Equatable, Sendable {
+        case none
+        /// Send `sync_request.fetch_ids` with this one range now, then call `sent(_:)`.
+        case fetch(ClosedRange<UInt64>)
+        case finished(Outcome)
+    }
+
     /// A re-read is due (switch turned on, `dataset_changed(CONTACTS)`, pull to refresh, a stale list at session start,
     /// a read cut by the end of a session).
     public private(set) var wanted = false
     private var request: Data?
+    /// A range was handed out and its message id is awaited (`sent`); `continuing`: it is not the read's first.
+    private var sending = false
+    private var continuing = false
     private var from: UInt64 = 1
     private var collected: [SCv1_Contact] = []
 
     public init() {}
 
-    public var reading: Bool { request != nil }
+    public var reading: Bool { request != nil || sending }
 
     public mutating func want() { wanted = true }
 
@@ -44,6 +58,7 @@ public struct ContactsReread: Sendable {
     public mutating func reset() {
         wanted = false
         request = nil
+        sending = false
         collected = []
     }
 
@@ -54,23 +69,34 @@ public struct ContactsReread: Sendable {
         return nowMs < list.readAtMs || nowMs - list.readAtMs >= staleAfterMs
     }
 
-    /// Sends the first request when a re-read is wanted and none is running. [fetch] sends `sync_request.fetch_ids` with
-    /// one range and returns its message id, nil when nothing was sent (no session; the gateway does not serve contacts):
-    /// the re-read then stays wanted.
-    @discardableResult
-    public mutating func startIfWanted(fetch: (ClosedRange<UInt64>) -> Data?) -> Bool {
-        guard wanted, request == nil, let id = fetch(1...Self.lastID) else { return false }
-        wanted = false
-        request = id
+    /// The first range to fetch when a re-read is wanted and none is running; nil otherwise.
+    public mutating func start() -> ClosedRange<UInt64>? {
+        guard wanted, !reading else { return nil }
+        sending = true
+        continuing = false
         from = 1
         collected = []
-        return true
+        return 1...Self.lastID
     }
 
-    /// A gateway envelope, before the command client. Returns the outcome when the read in flight ended.
-    public mutating func observe(_ e: SCv1_Envelope, fetch: (ClosedRange<UInt64>) -> Data?) -> Outcome? {
+    /// The message id of the request just sent for the range `start()` or `observe(_:)` handed out; nil when nothing was
+    /// sent (no session, the gateway does not serve contacts). A first request not sent leaves the re-read wanted; a
+    /// later one ends the read (`interrupted`, wanted again).
+    public mutating func sent(_ id: Data?) -> Outcome? {
+        guard sending else { return nil } // the session ended meanwhile
+        sending = false
+        guard let id, !id.isEmpty else {
+            return continuing ? fail(.interrupted, again: true) : nil
+        }
+        if !continuing { wanted = false }
+        request = id
+        return nil
+    }
+
+    /// A gateway envelope, before the command client.
+    public mutating func observe(_ e: SCv1_Envelope) -> Action {
         if case .datasetChanged(let d)? = e.body, d.dataset == .contacts { wanted = true }
-        guard let r = request, !e.correlationID.isEmpty, e.correlationID == r else { return nil }
+        guard let r = request, !e.correlationID.isEmpty, e.correlationID == r else { return .none }
         switch e.body {
         case .contactsPage(let p)?:
             collected += p.contacts
@@ -78,28 +104,32 @@ public struct ContactsReread: Sendable {
                 let read = collected
                 request = nil
                 collected = []
-                return .complete(read)
+                return .finished(.complete(read))
             }
-            guard let last = p.contacts.map(\.id).max(), last >= from, last < Self.lastID else { return fail(.malformed) }
+            guard let last = p.contacts.map(\.id).max(), last >= from, last < Self.lastID else {
+                return .finished(fail(.malformed))
+            }
             from = last + 1
-            guard let next = fetch(from...Self.lastID) else { return fail(.interrupted, again: true) }
-            request = next
-            return nil
+            request = nil
+            sending = true
+            continuing = true
+            return .fetch(from...Self.lastID)
         case .error?:
-            return fail(.refused)
+            return .finished(fail(.refused))
         default:
-            return nil
+            return .none
         }
     }
 
     /// The session ended: a read in flight is dropped and wanted again for the next session.
     public mutating func sessionEnded() -> Outcome? {
-        guard request != nil else { return nil }
+        guard reading else { return nil }
         return fail(.interrupted, again: true)
     }
 
     private mutating func fail(_ f: Failure, again: Bool = false) -> Outcome {
         request = nil
+        sending = false
         collected = []
         if again { wanted = true }
         return .failed(f)
