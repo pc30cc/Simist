@@ -70,6 +70,14 @@ gate_suite() {
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
 report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
+# The ADR-0009 run scripts' zsh behaviours (scripts/mac/zsh-self-test.zsh: MINUTES checks, the capture's filter guard and
+# the filter it keeps in memory, lk1-background-run.sh's capture check), on the host with stubs, about 15 s: BLOCKED
+# without zsh (the PZ entries).
+ZSH=$(command -v zsh || true)
+zsh_suite() {
+  [[ -n "$ZSH" ]] || return 3
+  ( cd "$WT" && "$ZSH" scripts/mac/zsh-self-test.zsh >/dev/null 2>&1 )
+}
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -862,6 +870,22 @@ MUTATIONS=(
   "PA6|scripts/mac/lt1-ios-filter.awk|END {|0 {|report_suite"
   # (T2-4) The heartbeat is not written at the relay's first line (a relay that gives one line leaves it stale).
   "PA7|scripts/mac/lt1-ios-filter.awk|NR % 100 == 1 {|NR % 100 == 2 {|report_suite"
+  # The run scripts' zsh behaviours (T2-5, SH1; zsh-self-test.zsh): MINUTES 0 is taken by capture-lt1.sh or by
+  # lk1-background-start.sh ...
+  "PZ1|scripts/mac/capture-lt1.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
+  "PZ2|scripts/mac/lk1-background-start.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
+  # ... a missing or an empty filter does not stop capture-lt1.sh BLOCKED before it stops an earlier capture ...
+  "PZ3|scripts/mac/capture-lt1.sh|[[ -f \$FILTER ]]|[[ -n \$FILTER ]]|zsh_suite"
+  "PZ4|scripts/mac/capture-lt1.sh|[[ -n \$PROG ]]|[[ -n x ]]|zsh_suite"
+  # ... (SH1) each relay restart reads the filter file again (a file removed during the capture: no line kept) ...
+  "PZ5|scripts/mac/capture-lt1.sh|-v cnt=\"\$COUNTS\" \"\$PROG\" &|-v cnt=\"\$COUNTS\" -f \"\$FILTER\" &|zsh_suite"
+  # ... lk1-background-run.sh's capture check says nothing when the report fails, finds the report by ${0:A:h} inside
+  # its function (the function's name: the run's directory, not the script's), logs a line the report does not read,
+  # or logs and notes an empty result.
+  "PZ6|scripts/mac/lk1-background-run.sh|{ print '   (capture check unavailable)'; return 0; }|{ return 0; }|zsh_suite"
+  "PZ7|scripts/mac/lk1-background-run.sh|\$HERE/lk1-background-report.py --capture-check|\${0:A:h}/lk1-background-report.py --capture-check|zsh_suite"
+  "PZ8|scripts/mac/lk1-background-run.sh|act \"\$1 capture: \$r\"|act \"\$1 capture check: \$r\"|zsh_suite"
+  "PZ9|scripts/mac/lk1-background-run.sh|  [[ -n \$r ]]|  [[ -n x ]]|zsh_suite"
   # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
   # tap again ...
   "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"
@@ -973,8 +997,9 @@ MUTATIONS=(
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite; do
   if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite || $s == gate_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+  if [[ $s == zsh_suite && -z "$ZSH" ]]; then say "   $s: BLOCKED (no zsh)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -997,6 +1022,12 @@ p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
   if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite || $suite == gate_suite) && -z "$SDK" ]]; then
     git -C "$WT" checkout -q -- "$file"
     say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
+    results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")
+    continue
+  fi
+  if [[ $suite == zsh_suite && -z "$ZSH" ]]; then
+    git -C "$WT" checkout -q -- "$file"
+    say "   $id ($suite): BLOCKED (no zsh)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")
     continue
   fi
