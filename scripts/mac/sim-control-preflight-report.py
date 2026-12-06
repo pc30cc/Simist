@@ -9,7 +9,9 @@ is refused before any platform send or dial (nothing submitted, no call observed
 answered as such, and the iPhone shows each answer. A refusal for a missing permission instead of SIM_UNAVAILABLE is
 CONDITIONAL (the SIM step was not reached). Also checks the run's own guard line (every SIM slot ABSENT) and runs the
 privacy scan with the fictional destination's digits. Exit 0 when no case FAILED, the guard held and the scan is
-clean; 1 otherwise. A pre-flight is never evidence for a real SMS or call (SIM-CONTROL-1 is).
+clean; 1 otherwise. A pre-flight is never evidence for a real SMS or call (SIM-CONTROL-1 is). The parsers and the
+privacy scan are sim-control-report.py's (padded and unpadded logcat tags; the run's own capture STAMP is not counted
+as a phone number).
 """
 import importlib.util
 import json
@@ -86,11 +88,8 @@ def case(name, g, i):
     return None, {}, ()
 
 
-def main():
-    if len(sys.argv) != 3:
-        print(__doc__, file=sys.stderr)
-        return 2
-    d, stamp = Path(sys.argv[1]), sys.argv[2]
+def report(d, stamp):
+    d = Path(d)
     act_path, gw_path, ios_path = d / f"sim-control-{stamp}.log", d / f"sim-cmd-android-{stamp}.log", d / f"lt1-ios-{stamp}.log"
     g_all = R.read(gw_path, R.AND, tagged=True)
     i_all = []
@@ -135,13 +134,21 @@ def main():
         report["cases"][name] = {"status": status, "checks": checks, **info,
                                  "gateway_lines": len(g), "iphone_lines": len(i)}
     os.environ["SC_TEST_LINE"] = FICTIONAL_DIGITS
-    hits, exact = R.privacy([act_path, gw_path, ios_path])
+    hits, exact = R.privacy([act_path, gw_path, ios_path], stamp)
     clean = not any(hits.values())
     report["privacy"] = {"phone_like_lines": hits, "fictional_destination_checked": exact, "clean": clean}
     failed = worst_fail or not clean
     report["result"] = "FAIL" if failed else "PASS (cases above; NOT_RUN is not evidence)"
-    print(json.dumps(report, indent=2))
-    return 1 if failed else 0
+    return report
+
+
+def main():
+    if len(sys.argv) != 3:
+        print(__doc__, file=sys.stderr)
+        return 2
+    r = report(sys.argv[1], sys.argv[2])
+    print(json.dumps(r, indent=2))
+    return 1 if r["result"] == "FAIL" else 0
 
 
 if __name__ == "__main__":

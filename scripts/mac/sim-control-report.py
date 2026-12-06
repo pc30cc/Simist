@@ -9,6 +9,13 @@ SC-CMD and SC-TEL) and lt1-ios-STAMP.log (iPhone, "LK1 CMD" lines). Each case ru
 status word (PASS, FAIL, CONDITIONAL, NOT_RUN, HOST_ONLY); then a privacy scan of all three logs and an overall
 result. Exit 0 when no case FAILED and the privacy scan is clean, 1 otherwise.
 
+Gateway lines are read as `logcat -v time` writes them: a tag shorter than 8 characters is padded with spaces before
+"(" ("I/SC-CMD  ( 7257): ..."); the unpadded form is read too. The SMS and call cases also report, as information only
+(never a check), the new operations per command kind in the case window (fresh_commands), the SMS submitted
+(sms_submitted) or observed (sms_events), and the distinct calls seen (call_refs), so that a second send or dial within
+one case shows in the JSON. The privacy scan does not count the run's own capture STAMP (YYYYMMDD-HHMMSS, named in the
+"begins" line) as a phone number; every other digit run on that line is still searched.
+
 With SC_TEST_LINE set (as for the run) the privacy scan also looks for the consenting line's digits. Nothing from the
 logs that could be personal is printed: the report quotes only parsed fields (kinds, states, counts, id prefixes).
 """
@@ -16,16 +23,21 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 ACT = re.compile(r"^(\d\d):(\d\d):(\d\d\.\d+) (.*)$")
-AND = re.compile(r"^\d\d-\d\d (\d\d):(\d\d):(\d\d\.\d+) \w/(SC-CMD|SC-TEL)\(\s*\d+\): (.*)$")
+# logcat -v time pads a tag shorter than 8 characters before "(" ("I/SC-CMD  ( 7257): "): optional whitespace there.
+AND = re.compile(r"^\d\d-\d\d (\d\d):(\d\d):(\d\d\.\d+) \w/(SC-CMD|SC-TEL)\s*\(\s*\d+\): (.*)$")
 IOS = re.compile(r"^\w{3}\s+\d+ (\d\d):(\d\d):(\d\d\.\d+) \S*\[\d+\] <\w+>: LK1 CMD (.*)$")
 START = re.compile(r"^(\w\d) start$")
 END = re.compile(r"^(\w\d) end$")
 PERSON = re.compile(r"^(\w\d) person (\w+)=(yes|no)$")
 SKIPPED = re.compile(r"^(\w\d) skipped by the person$")
 PHONE_LIKE = re.compile(r"(?<![0-9a-fA-F=])\+?\d{7,}(?![0-9a-fA-F])")
+STAMP_FORM = re.compile(r"\d{8}-\d{6}")  # capture-lt1.sh: date +%Y%m%d-%H%M%S
+SMS_CASES = ("S1", "X1", "X2", "S2")
+CALL_CASES = ("C1", "C2", "C3", "C4", "C5")
 
 
 def secs(h, m, s):
@@ -180,9 +192,32 @@ def case(name, g, i, persons):
     return None, {}, ()
 
 
-def privacy(paths):
+def attempts(name, g):
+    """Information only, never a check: what a case window holds beyond its expectations (a second tap, a second call).
+    fresh_commands: new operations per command kind (COMMAND fresh=true replayed=false); sms_submitted: SMS handed to
+    the platform (SMS_SUBMIT SUBMITTED replayed=false); sms_events: incoming SMS events; call_refs: distinct calls."""
+    out = {}
+    if name in SMS_CASES + CALL_CASES:
+        kinds = Counter(f.get("kind", "-") for f in gw(g, "COMMAND", fresh="true", replayed="false"))
+        out["fresh_commands"] = dict(sorted(kinds.items()))
+    if name in ("S1", "X1", "X2"):
+        out["sms_submitted"] = len(gw(g, "SMS_SUBMIT", state="SUBMITTED", replayed="false"))
+    if name == "S2":
+        out["sms_events"] = len(gw(g, "EVENT"))
+    if name in CALL_CASES:
+        out["call_refs"] = len({f.get("ref") for f in gw(g, "CALL")})
+    return out
+
+
+def privacy(paths, stamp):
+    """Counts, per file, the lines that look like a phone number (or hold SC_TEST_LINE's last 7 digits).
+
+    The run's own capture STAMP (when it has capture-lt1.sh's form YYYYMMDD-HHMMSS) is not a phone number: its exact
+    occurrences that are not joined to other digits are taken out of the text searched for a phone-like run. Everything
+    else on the line is still searched, and SC_TEST_LINE's digits are looked for in the whole, unmodified line."""
     digits = re.sub(r"[^0-9]", "", os.environ.get("SC_TEST_LINE", ""))
     tail = digits[-7:] if len(digits) >= 7 else None
+    own = re.compile(r"(?<![0-9])" + re.escape(stamp) + r"(?![0-9])") if stamp and STAMP_FORM.fullmatch(stamp) else None
     hits = {}
     for p in paths:
         if not p.exists():
@@ -192,17 +227,17 @@ def privacy(paths):
             relevant = "SC-CMD" in line or "SC-TEL" in line or "LK1 CMD" in line or p.name.startswith("sim-control-")
             if not relevant:
                 continue
-            if PHONE_LIKE.search(line.split(": ", 1)[-1] if "SC-" in line else line) or (tail and tail in line):
+            text = line.split(": ", 1)[-1] if "SC-" in line else line
+            if own:
+                text = own.sub(" ", text)
+            if PHONE_LIKE.search(text) or (tail and tail in line):
                 n += 1
         hits[p.name] = n
     return hits, tail is not None
 
 
-def main():
-    if len(sys.argv) != 3:
-        print(__doc__, file=sys.stderr)
-        return 2
-    d, stamp = Path(sys.argv[1]), sys.argv[2]
+def report(d, stamp):
+    d = Path(d)
     act_path, gw_path, ios_path = d / f"sim-control-{stamp}.log", d / f"sim-cmd-android-{stamp}.log", d / f"lt1-ios-{stamp}.log"
     g_all = read(gw_path, AND, tagged=True)
     i_all = []
@@ -245,14 +280,22 @@ def main():
         checks, info, conditional = case(name, g, i, persons.get(name, {}))
         status = verdict(checks, conditional)
         worst_fail |= status == "FAIL"
-        report["cases"][name] = {"status": status, "checks": checks, **info,
+        report["cases"][name] = {"status": status, "checks": checks, **info, **attempts(name, g),
                                  "gateway_lines": len(g), "iphone_lines": len(i)}
-    hits, exact = privacy([act_path, gw_path, ios_path])
+    hits, exact = privacy([act_path, gw_path, ios_path], stamp)
     clean = not any(hits.values())
     report["privacy"] = {"phone_like_lines": hits, "consenting_line_checked": exact, "clean": clean}
     report["result"] = "FAIL" if worst_fail or not clean else "PASS (cases above; NOT_RUN and HOST_ONLY are not evidence)"
-    print(json.dumps(report, indent=2))
-    return 1 if worst_fail or not clean else 0
+    return report
+
+
+def main():
+    if len(sys.argv) != 3:
+        print(__doc__, file=sys.stderr)
+        return 2
+    r = report(sys.argv[1], sys.argv[2])
+    print(json.dumps(r, indent=2))
+    return 1 if r["result"] == "FAIL" else 0
 
 
 if __name__ == "__main__":
