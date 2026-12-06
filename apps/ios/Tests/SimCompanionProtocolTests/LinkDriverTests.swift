@@ -1935,9 +1935,10 @@ struct LinkDriverNegotiationTests {
     /// leaves the gateway (ADR-0005 item 7, R23, pre-existing and not changed): it completes the KK responder (the
     /// authenticator part: NoiseLinkAuthenticatorTest.aReplayedReconnectMessage1CompletesTheResponderButNothingOpens,
     /// Kotlin :securesession), and if the replayer then sends nothing, the gateway, run as the app runs it, leaves
-    /// NEGOTIATING at exactly 5 000 ms for RECONNECTING, drops the connection once and does not announce its idle pause
-    /// (LINK.md 6). Not covered here: any further replayed or forged record fails to open, a definitive NEGOTIATE
-    /// failure (the sealed Close(PROTOCOL_ERROR), then the idle pause). Mirrors the Kotlin test.
+    /// NEGOTIATING at exactly the negotiate timeout (15 000 ms since EV-B04-BG-3 F12, 5 000 ms before) for RECONNECTING,
+    /// drops the connection once and does not announce its idle pause (LINK.md 6). Not covered here: any further
+    /// replayed or forged record fails to open, a definitive NEGOTIATE failure (the sealed Close(PROTOCOL_ERROR), then
+    /// the idle pause). Mirrors the Kotlin test.
     @Test func silentPeerTimesOutIntoReconnect() {
         let s = Scripted(restartDiscoveryWhenIdle: true)
         s.clock.advance(Int64(LinkPolicy.negotiateTimeoutMs) - 1)

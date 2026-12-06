@@ -45,7 +45,7 @@ public enum LinkPolicy {
     /// An attempt's scan window while it only looks (LINK.md 5.1 "Reconnect pacing"); not the GATT setup limit.
     public static let connectTimeoutMs = 10_000
     /// From link up (the central's `didConnect`, the peripheral's central connection): service discovery and
-    /// subscribing, bounded like the handshake; also the gateway's subscribe guard (LINK.md section 6).
+    /// subscribing, bounded like the handshake; also the gateway's subscribe guard (LINK.md 5.1 "Transport guards").
     public static let gattSetupTimeoutMs = 20_000
     public static let authenticateTimeoutMs = 15_000
     public static let negotiateTimeoutMs = 15_000

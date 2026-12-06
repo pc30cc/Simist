@@ -53,7 +53,7 @@ object LinkPolicy {
 
     /**
      * From link up (the central's `didConnect`, the peripheral's central connection): service discovery and subscribing,
-     * bounded like the handshake; also the gateway's subscribe guard (LINK.md section 6).
+     * bounded like the handshake; also the gateway's subscribe guard (LINK.md 5.1 "Transport guards").
      */
     const val GATT_SETUP_TIMEOUT_MS: Int = 20_000
     const val AUTHENTICATE_TIMEOUT_MS: Int = 15_000

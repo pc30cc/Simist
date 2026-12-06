@@ -1204,15 +1204,18 @@ phone.
   definitive NEGOTIATE failure (`protocol failure: record failed authentication`), so the gateway sends the sealed
   Close(PROTOCOL_ERROR), drops the central and starts its idle pause (`waiting for a new connection in …`), as for any
   record that fails to open in NEGOTIATING (section 5.2, "Failure"). Among a replayer's options after message 1,
-  staying silent therefore holds the slot longest (5 s). It is not the longest hold overall: a central that subscribes
-  and sends no message 1 at all holds the gateway in AUTHENTICATING up to the authenticate timeout (15 s), also
-  followed by the reconnect back-off rather than the idle pause (AUTHENTICATING + Timeout → RECONNECTING; read from
-  `LinkDriver.armStateTimer` and `LinkStateMachine`, no test checks the gateway's side of it), and it needs no recorded
-  traffic. A replayed message 1 therefore adds no slot holding beyond R23's "anyone in range can occupy the single GATT
-  link". Tests: `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens`
+  staying silent therefore holds the slot longest (15 s since EV-B04-BG-3 F12, 5 s before). Holds that need no
+  recorded traffic are as long or longer: a central that subscribes and sends no message 1 at all holds the gateway
+  in AUTHENTICATING up to the authenticate timeout (15 s, as long as the silent replay since F12, longer before it),
+  also followed by the reconnect back-off rather than the idle pause (AUTHENTICATING + Timeout → RECONNECTING; read
+  from `LinkDriver.armStateTimer` and `LinkStateMachine`, no test checks the gateway's side of it), and a central that
+  connects and never subscribes holds it up to `gatt_setup` (20 s since F12, 10 s before; 5.1 "Transport guards for
+  the same case"), the longest of the three. A replayed message 1 therefore adds no slot holding beyond R23's "anyone
+  in range can occupy the single GATT link". Tests: `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens`
   (`NoiseLinkAuthenticatorTest`, real library: a recorded record does not open in the replayed session) and
-  `silentPeerTimesOutIntoReconnect` (Kotlin, Swift, the silent case only: RECONNECTING at exactly 5 000 ms, one
-  `closeConnection`, no `waiting for a new connection` line). No driver test replays a record in NEGOTIATING. Not run on
+  `silentPeerTimesOutIntoReconnect` (Kotlin, Swift, the silent case only: RECONNECTING at exactly `negotiate`,
+  15 000 ms since F12 and 5 000 ms before, one `closeConnection`, no `waiting for a new connection` line). No driver
+  test replays a record in NEGOTIATING. Not run on
   the phones (device check D11 of the amendment).
 - Closing from the iPhone: `cancelPeripheralConnection` does not wait for queued writes without response, and at a
   session renewal the gateway never received the iPhone's Close(SHUTDOWN) (TEST_RESULTS #137, P4). The iPhone's
