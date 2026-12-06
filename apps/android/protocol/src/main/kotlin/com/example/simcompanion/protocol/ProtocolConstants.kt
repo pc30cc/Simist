@@ -76,6 +76,14 @@ object LinkPolicy {
     const val REJECTION_BACKOFF_MAX_MS: Int = 300_000
     const val REJECTION_EXCLUDE_AFTER_IN_A_ROW: Int = 12
 
+    /**
+     * The companion's not-answered hint (constants.json `link.unanswered_hint`; local UI policy, never on the air): due
+     * once at least [UNANSWERED_HINT_AFTER_IN_A_ROW] handshakes were left unanswered since the last authenticated READY
+     * and the first of them is at least [UNANSWERED_HINT_MIN_SPAN_MS] old ([LinkDriver.notRecognisedHintDue]).
+     */
+    const val UNANSWERED_HINT_AFTER_IN_A_ROW: Int = 6
+    const val UNANSWERED_HINT_MIN_SPAN_MS: Int = 120_000
+
     /** The timeout the driver arms on entering a timed state, in milliseconds. */
     fun timeoutMsFor(phase: LinkPhase): Int = when (phase) {
         LinkPhase.DISCOVERY -> DISCOVERY_TIMEOUT_MS

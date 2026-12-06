@@ -402,17 +402,58 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     failure is a Keychain fault, not the lock screen). Retrying at the 300 s cap for ever with no exclusion (at most 12
     an hour) bounds nothing if iOS does not honour the start delay; the window keeps that pace for a peer with one
     identifier also then, but not for the key read, which is retried that way (*What the window bounds* above).
-    **Not covered (open): a gateway with other keys or another pairing.** A gateway re-paired with another iPhone,
-    reinstalled (new keys), or another gateway running this app fails the companion's RECONNECT handshake first:
-    Noise KK's message 1 (`e, es, ss`) does not decrypt there, so that gateway drops the connection (or stays
-    silent). The companion sees a lost link in AUTHENTICATING or an authenticate timeout, both transient
-    (RECONNECTING), never a rejection: nothing is counted and nothing is passed over (tests
-    `aGatewayWithOtherKeysIsNoRejection`, Swift and Kotlin). That case stays paced only by the reconnect back-off and
-    its rounds and by the gateway's idle pause (at most 16 s): about 225 full connections and handshakes an hour in a
-    review model (round 5; with the app running or suspended, for as long as it lasts). So the "another key or
-    pairing" part of EV-B04-BG-2 F7 stays open; bounding it needs its own design (for example counting, in a row, a
-    lost link or an authenticate timeout that follows the companion's message 1), not a wider rejection count: a BLE
-    drop must stay transient.
+    **Unanswered handshakes and the not-answered hint** (ADR-0005 amendment 2026-12-06, decision 3, PROPOSED;
+    diagnostics only; host-tested only). A gateway re-paired with another iPhone, reinstalled (new keys), unpaired
+    while the iPhone was away (no pin), or another gateway running this app refuses the companion's RECONNECT message 1
+    (Noise KK's `e, es, ss` does not decrypt there, or there is no pin): it sends nothing and drops the central (5.2
+    "Failure", the refusal contract). The companion sees a lost link in AUTHENTICATING or, where the drop does not reach
+    it, its authenticate timeout, both transient (RECONNECTING), never a rejection: nothing is counted as a rejection and
+    nothing is passed over (tests `aGatewayWithOtherKeysIsNoRejection`, `aRefusedReconnectEndsAuthenticatingAtTheGatewaysDrop`,
+    `withoutTheGatewaysDropTheAuthenticateTimeoutStillBounds`). A gateway gone out of reach after message 1, a device
+    posing as the gateway that stays silent or drops, and a jammed link end the same way; nothing tells them apart. So
+    the central, and only the central, counts in memory each **unanswered handshake**: the link ended by one of exactly
+    two sources, the transport's loss (`onLinkLost` / `linkLost`: a disconnect, iOS's `didModifyServices`) or the
+    AUTHENTICATING timer (`authenticate_timeout_ms`), while in AUTHENTICATING, after this side's first handshake record
+    was handed to the transport (a send that throws marks nothing) and before any whole record from the peer on that
+    connection. Not counted: a failed connect and the GATT setup timeout (CONNECTING: no handshake record was sent; a
+    link that is lost before the connection opened reaches the driver as a failed connect), a first record whose send
+    threw, a handshake that sends nothing first, this side's own failure before it sent (`no keys for RECONNECT`, which
+    stays on the paced, blame-free rejection path above), a connection on which the peer sent a record (the LT1 echo
+    test, a stray or malformed responder: the rejection path above), an LF1 error from the peer (it sent bytes), this
+    side's own close (`closeSession`, `stop`), and anything in NEGOTIATING. The driver ignores the mode: an unanswered
+    PAIRING counts alike and changes nothing either (the iPhone is to show the hint only while PAIRED, when every
+    handshake is a RECONNECT).
+    The count runs since the last **authenticated** READY, and only that READY resets it, or a new driver (the iPhone
+    makes one at each Start of its session: after Stop, after an Unpair, and for a pairing scanned while the session
+    runs with another keyring; the driver's own `stop` keeps the count, and so does a pairing scanned while the session
+    already runs with that pairing's keyring, until its authenticated READY).
+    Not reset by `resetRejectionBackoff` (`app in front`, `new pairing`), `refreshPendingConnect`, DISCONNECTED,
+    `ReconnectExhausted`, a discovery timeout, a rejection, a peer passed over, or a development READY (never
+    authenticated). The hint is due (`notRecognisedHintDue`) once at least `link.unanswered_hint.after_in_a_row` (6) are
+    counted and the first of them ended at least `min_span_ms` (120 000 ms) ago on the driver's clock, computed when
+    read: no timer is armed for it (on the iPhone that clock is uptime, so in real time the hint can only come later,
+    never sooner). Neither the count nor the hint ever changes keys, the pin, a Keychain or Keystore item or its
+    protection, the pairing state, the mode (no fallback from RECONNECT to PAIRING: pairing is QR only), a timeout, the
+    pacing, a rejection count or a peer passed over; neither is persisted and nothing is sent. Against such a gateway
+    the pace stays what it was: the reconnect back-off and its rounds and the gateway's idle pause (at most 16 s), about
+    225 connections and handshakes an hour in a review model (round 5); no companion pace is added, because a pace
+    driven by an unauthenticated count would let anyone in range slow the recovery to a healthy gateway. So the
+    "another key or pairing" part of EV-B04-BG-2 F7 is now seen, not bounded. The driver exposes
+    `unansweredHandshakesSinceReady` and `notRecognisedHintDue` (read on the driver's context; always 0 and false on
+    the gateway); the iPhone's text under "Paired" that reads them is a later step of the amendment, not built. Tests
+    (Kotlin and Swift, same names; mutations KP41–KP50, SP52–SP61, and KP58/SP73 for the due line logged again after a
+    reset): the three above,
+    `theHintNeedsSixUnansweredHandshakesOverTwoMinutes`, `onlyAnAuthenticatedReadyClearsTheHint` (also a second run
+    after the reset, with its own due line),
+    `aRecordFromThePeerMeansAnswered`, `anLf1ErrorFromThePeerIsNotUnanswered`, `aLocalCloseIsNotUnanswered`,
+    `aLossBeforeTheFirstHandshakeRecordIsNotCounted`, `anUnansweredPairingIsCountedButChangesNothing`,
+    `theGatewayNeverCountsUnanswered`. Nothing of this has run on the phones (device checks D1, D2 and D5 of the
+    amendment). Logs (the app adds `LK1 `): one line per unanswered handshake, `handshake unanswered: the link ended
+    (lost link | authenticate timeout) N ms after this side's first handshake record, before any record from the peer:
+    K since the last authenticated READY (transient; nothing changed)`; once since the last reset, at the first
+    unanswered handshake at which the hint is due, `handshake unanswered K times over S s since the last authenticated
+    READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on`;
+    and at the authenticated READY that ends a count, `unanswered handshakes reset (authenticated READY) after K`.
     Logs (the app adds `LK1 `): one line per back-off, `handshake rejected N times in a row: next attempt in X ms`
     ("handshake" covers an NV1 rejection too), followed by ` (this side failed before the peer sent anything: no
     peer is held responsible)` for a local failure; from a peer's own 12th on `handshake rejected N times in a row, M
@@ -585,6 +626,53 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   `revoke()`, which also cancel a pending pause. The central's own pace after such failures is the rejection
   back-off under "Pending work" (the app, not the driver, restarts the central's discovery); this pause of the
   gateway is unchanged.
+  **Ending the pause from the gateway's own UI** (ADR-0005, amendment 2026-12-06, step 6). `resumeDiscoveryNow(why)`
+  ends a pending pause at once: it cancels the pause's timer, resets the failure count (the next failure pauses
+  500 ms again), logs `idle pause ended (<why>) after n failure(s) in a row` and starts discovery (DISCONNECTED →
+  DISCOVERING, advertising again). Only the gateway's own UI calls it: Pair, once its pairing window is open
+  (`MainActivity.beginPairing`, from the Pair button or the debug `sc_pairing_open` extra; `GatewayPairing.begin` runs
+  its callback only when the window opened, not when the flow refuses Begin; then `LinkTestController` and
+  `GatewayLinkSession`, why = `pairing window opened`). So a running session that paused for up to 16 s after a run of
+  failed handshakes advertises at once for the person who is pairing: for example an iPhone that still holds a pin the
+  gateway forgot by its own Unpair (CLOSE_SESSION keeps the session running, and Pair is accepted in REVOKED), or,
+  after a reinstall, a later Pair while the session that the first Pair started still runs (its window expired or was
+  cancelled). No peer event, timer or transport callback calls it: a link loss, a new
+  connection (closed in DISCONNECTED as before), a record, a failed connect, a peer found, the drop at the drain's
+  bound, the central leaving, the service registered again or a transport error during the pause leave the pause
+  running to its end, and its count goes on. Outside a pause it does nothing, the count included: not started,
+  DISCOVERING or later, after the pause ended at its own timer (the count is kept, so the next failure pauses twice
+  as long, as before), after `stop()`. A session that Pair starts or restarts has a new driver, so there is no pause to
+  end. That is the first Pair after a reinstall: with no stored trust there is no pairing and no session before it (a
+  session start without keys is refused, and `BootReceiver` starts nothing without a pairing), so Pair starts the
+  session (`LinkTestService.start`, which starts it later, on the service's start; the callback finds no session and
+  does nothing). The debug fixture's PB1 window (a launch extra, before the session starts) does not call it. Tests:
+  `theGatewayEndsItsIdlePauseWhenAPairingWindowOpens`, `resumeDiscoveryNowOutsideAPauseDoesNothing`,
+  `aPeerCannotEndTheIdlePause` (`LinkDriverTest` / `LinkDriverTests`);
+  `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`: `GatewayLinkSession`'s
+  transport callbacks during a pause, through the test's copy of the controller's listener) and, with the review
+  fixes, `onlyTheControllersResumeEndsTheRunningSessionsIdlePause` (the same through the real `LinkTestController` on
+  its link thread, a debug build's opt-in session without keys: its own listener, and its `resumeDiscoveryNow`). Also
+  with the review fixes, the Pair itself, over the app's `KeystoreSealer` and `TrustStore` with a test-only in-memory
+  stand-in for the Android Keystore provider (`FakeAndroidKeyStore`; nothing of the phone's Keystore is tested) and a
+  synthetic stored record: `GatewayPairingBeginTest` (`GatewayPairing.begin` runs its callback once, after the window
+  opened and its QR was published, and never when the flow ignores Begin: PAIRED, or a window already open) and
+  `MainActivityPairTest` (the real `MainActivity`'s Pair, through the `sc_pairing_open` extra, which calls the same
+  `beginPairing` as the Pair button, ends the running session's pause after a refused KK message 1 once the window is
+  open; on a paired gateway, whose Pair the flow ignores, the pause runs its full 500 ms). The Pair button's own
+  wiring to `beginPairing` is not host-tested. Mutation smoke KP51/SP63 (a failed handshake ends its own pause),
+  KP52/SP64 (the count not reset), KP56/SP69 (a connection in DISCONNECTED ends the pause), KB32–KB34 (the session's
+  central-disconnected, subscribed and transport-error callbacks end it), KB37–KB39 (the controller's listener ends it
+  on the same events), KB40 (the controller's `resumeDiscoveryNow` does not reach the session), KB41–KB43
+  (`GatewayPairing.begin` runs the callback also when the flow ignores Begin, or never; `MainActivity`'s Pair passes
+  none).
+  Host-tested only; not run on the phones. Device check D14 needs a
+  running session with a pause pending at the Pair tap: the gateway paired and its session running, the iPhone away
+  (out of range or its Bluetooth off, so that it keeps its pin), Unpair on the gateway; with the iPhone back, its
+  refused handshakes grow the pause; once `LK1 waiting for a new connection in 16000 ms (failure n in a row)` appears
+  (the pauses before it last 8 s or less), tap Pair within those 16 s, then expect `LK1 idle pause ended (pairing
+  window opened) after n failure(s) in a row` followed at once by `LK1 state DISCOVERING` (advertising). A later Pair
+  after an expired or cancelled window, with the session still running, sets it up as well. The first Pair after a
+  reinstall (device check D6) starts a new session and does not reach this code.
 - **Stop.** `stop()` sends Close(USER_DISCONNECT) best effort and drops the connection right after.
 - **Close session.** `closeSession()` ends the current session without stopping the link: Close(SHUTDOWN) best
   effort, then the session keys are discarded and the connection dropped, as after a link loss (the peer treats the
@@ -693,18 +781,59 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   separate design first. A Noise message carries at most 65 519 B of plaintext, below
   `max_logical_payload_bytes` (65 536): `seal` returns nothing for a larger envelope and the driver
   does not send it.
-- **Failure.** Any error (decryption, wrong key or PSK, bad length, unknown mode) is definitive;
-  the handshake state is dropped and never retried (`Failed(AUTHENTICATE)`). With XK the initiator
-  finishes before the responder has checked message 3, so a wrong PSK surfaces at the companion
-  not as a handshake failure but as the negotiate timeout (no Hello from the gateway; on the
-  phones 5.2 s, EV-B02-LK1N-2). The gateway waits for a new connection (section 5.1, idle restart);
-  the companion treats the timeout as transient and reconnects with a new handshake, a PAIRING
-  again because nothing confirmed the last one. A refused RECONNECT reaches the companion only as
-  its authenticate timeout (15 s): it does not fall back from RECONNECT to PAIRING when the gateway
-  has lost its pin (ADR-0005 item 3).
+- **Failure.** Any error (decryption, wrong key or PSK, bad length, unknown mode) is definitive; the handshake state is
+  dropped and never retried (`Failed(AUTHENTICATE)`). With XK the initiator finishes before the responder has checked
+  message 3, so a wrong PSK surfaces at the companion not as a handshake failure but as the end of its NEGOTIATING with
+  no Hello from the gateway: at the gateway's drop (the refusal contract below; section 6, the refusal drop), where iOS
+  reports the service change or a disconnect as a lost link, and otherwise at its negotiate timeout (5 s). On the phones
+  it was the negotiate timeout, 5.2 s (EV-B02-LK1N-2), measured before the gateway re-registered its service when it
+  drops a central (ab6f0c7); the lost link at the drop is host-tested only
+  (`aWrongPskIsSeenOnlyByTheGatewaySoTheCompanionNeverPinsAndPairsAgain`, Kotlin and Swift) and not yet measured on the
+  phones (device check D7 of the ADR-0005 amendment 2026-12-06). The gateway waits for a new connection (section 5.1,
+  idle restart); the companion treats the lost link or the timeout as transient (RECONNECTING) and reconnects with a new
+  handshake, a PAIRING again because nothing confirmed the last one.
+  **Refusals before a session exists (contract; ADR-0005 amendment 2026-12-06, decision 1, PROPOSED; it states today's
+  behaviour, locked by host tests, no behaviour change).** On every definitive failure in AUTHENTICATING the gateway
+  sends no record for it: no refusal, no reason, no Close (`sendCloseIfOpen` needs a session); a refused message 1 is
+  answered by nothing at all. In the driver turn of the failure it drops the central (`Failed(AUTHENTICATE)` → CLEANUP →
+  `LinkPort.closeConnection`; section 6, the refusal drop), before it logs `waiting for a new connection in … ms`. The
+  causes: `noise <exception>` (other keys, a bad message), `cannot run RECONNECT` (no pin), `cannot run PAIRING: no
+  pairing window`, a PAIRING refused because its window closed before message 3 (`noise PairingRefused`), `unknown
+  mode`, `unexpected first record`, `handshake record on <channel>` and `unexpected handshake payload`. Every one of
+  them gives the same records and the same BLE events: nothing new after the record that failed (for a refused message
+  1, nothing after the companion's message 1; units of an earlier handshake message still queued or in flight, those
+  of PAIRING message 2 when a central wrote message 3 before all of message 2 had left, may finish leaving during the
+  gateway's bounded drain, at most 250 ms: section 6, "The bounded drain before the drop"), then a disconnect request
+  and a service change. Their timing may differ by cause (section 6, the refusal drop: an open residual). The pause
+  that follows is the same for every cause (section 5.1, idle restart). Where a session exists (NEGOTIATING: an NV1
+  rejection, a record that fails to open, a body before READY) the sealed Close(PROTOCOL_ERROR) is sent first, as
+  before. A refused RECONNECT therefore ends the
+  companion's AUTHENTICATING at the gateway's drop, where iOS reports the service change (`didModifyServices`, the
+  transport's link loss) or a disconnect, and otherwise at its authenticate timeout (15 s); both are transient
+  (RECONNECTING), never a rejection and never authenticated. The companion counts either as an unanswered handshake
+  (section 5.1, "Unanswered handshakes and the not-answered hint"), never as a rejection, and changes nothing else.
+  The companion does not fall back from RECONNECT to PAIRING
+  when the gateway has lost its pin: pairing is QR only (ADR-0007 revision 2; ADR-0005 item 3). Tests:
+  `everyPreReadyRefusalLooksTheSameOnTheWire` (`LinkDriverTest` / `LinkDriverTests`, toy keyrings: through both drivers,
+  every cause above but one: no pin, other keys, no pairing window, an unknown mode, a handshake record on BULK and a
+  message 1 with a payload, each with no unit from the gateway; and at PAIRING message 3 a wrong PSK and a window closed
+  before message 3, each with message 2's unit only; then the same drop and pause),
+  `aRefusedReconnectEndsAuthenticatingAtTheGatewaysDrop`, `withoutTheGatewaysDropTheAuthenticateTimeoutStillBounds`
+  (`LinkDriverTest` / `LinkDriverTests`),
+  `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`, real library); mutation smoke KP40/SP51 (a notice on
+  every cause), KP57/SP72 (on a message 1 with a payload only). `unexpected first record` (an empty first record) is not
+  run through a driver: it cannot arrive, since LF1 refuses an empty record (`EMPTY_RECORD`) before the authenticator
+  sees it. Host-tested only: on the phones the iPhone's view of the drop was
+  measured in READY (TEST_RESULTS #140), not in AUTHENTICATING.
+  **Rules for any future wire refusal notice** (none exists; rejected for now, ADR-0005 amendment 2026-12-06): one
+  merged code only, never split by cause (a split such as "try later" against "refused" would tell anyone in range
+  whether the gateway holds a pin or has an open window, because `GatewayNoiseKeyring.newHandshake` checks the pin or
+  the window first); recognised by an exact length shorter than 16 B, the smallest Noise transport message, and so
+  shorter than any handshake message; and never fed into trust, pacing or a rejection count.
 - **Failed PAIRINGs count.** Every failure is reported to `NoiseKeyring.handshakeFailed(mode, initiator)` (mode
   null when it was never known); the gateway's keyring counts PAIRING failures against its pairing window, which
-  closes after `max_failures` (PAIRING.md section 3). A refused RECONNECT is not counted.
+  closes after `max_failures` (PAIRING.md section 3). A refused RECONNECT is not counted, whether the gateway
+  has no pin or another one, and leaves an open window open (`aRefusedReconnectDoesNotCountAgainstTheWindow`, K52).
 - **Confirmation code.** After a PAIRING the session carries `confirmationCode`, six digits from the handshake hash
   (PAIRING.md section 6), equal on both phones. The driver hands it to the app (`onPairingCode` / `linkPairingCode`)
   and logs `pairing confirmation code NNNNNN` only on entering READY, after key confirmation, never at the end of
@@ -716,7 +845,11 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   role (`Noise RECONNECT as responder`, `…: no keys for it`) and each confirmation (`Noise PAIRING
   confirmed as initiator: first record from the peer opened`), never key material. The gateway's
   `GatewayNoiseKeyring` reports each new pairing window state (`pairing window OPEN`, `CONSUMED`,
-  `TOO_MANY_FAILURES`, `EXPIRED` when a PAIRING finds it expired).
+  `TOO_MANY_FAILURES`, `EXPIRED` when a PAIRING finds it expired). The central's driver logs each unanswered
+  handshake (`handshake unanswered: the link ended (…) …`), once that the not-answered hint is due (`handshake
+  unanswered K times over S s …`) and the reset at an authenticated READY (`unanswered handshakes reset (authenticated
+  READY) after K`): section 5.1, "Unanswered handshakes and the not-answered hint". None of these lines names a key, a
+  peripheral identifier or an address.
 - **Ordering.** A handshake result reported from inside `onRecord` takes effect before the next
   queued record, so a peer's Hello queued right behind its last handshake message is not lost.
 - **Keyrings.** `GatewayNoiseKeyring` (responder) runs a PAIRING only while its `PairingWindow` is open, with the
@@ -859,14 +992,112 @@ phone.
 - The gateway cannot drop a central: after a refused handshake it asks to
   (`BluetoothGattServer.cancelConnection`, logged `disconnecting the central`), yet in every
   refusal on the phones the iPhone stayed connected until its own timeout, or until its process
-  was ended by a relaunch (EV-B02-LK1N-2, EV-B02-LK1N-3). The companion therefore learns of a refusal only by its timeout (15 s
-  authenticating, 5 s negotiating); telling it sooner would need a protocol signal (RISKS R23).
+  was ended by a relaunch (EV-B02-LK1N-2, EV-B02-LK1N-3). Until the service change below, the companion therefore
+  learned of a refusal only by its timeout (15 s authenticating, 5 s negotiating) (RISKS R23).
   The same held after the gateway ended a session for a replayed record: the iPhone noticed only by its silence
   timeout and grace, 35 s later (TEST_RESULTS #137, P3). Since then the gateway also removes its LK1 service and
   registers it again when it drops a central; a connected iPhone sees that as `didModifyServices` and ends the link at
   once, as after a gateway restart (TEST_RESULTS #86). Advertising resumes once the service is registered again and
   no central is connected. On the phones after a refused replayed record: the iPhone saw the change at once and was
   READY again 2.6 s after the refusal (TEST_RESULTS #140, P3). After a refused handshake: not yet measured.
+- **The bounded drain before the drop (ADR-0005 amendment 2026-12-06, item 5, PROPOSED; host-tested only).** When the
+  driver drops a connection while units the gateway already queued for the subscribed central are still queued or in
+  flight (the sealed Close(PROTOCOL_ERROR) after a failure in NEGOTIATING or a record that fails to open in READY, the
+  Close(SHUTDOWN) of a closed session, later the Revoke of an Unpair), `disconnectCentral` waits until
+  `onNotificationSent` leaves nothing queued or in flight, or `DRAIN_BEFORE_DISCONNECT_MS` (250 ms) passes, whichever
+  comes first, and then asks for the `cancelConnection` and the service change as above. So those units leave before
+  the service change ends the iPhone's link; before this, `removeService` could run right after the last
+  `notifyCharacteristicChanged`. The bound is local to the gateway, not a wire value. A notification that fails or is
+  refused is reported as before and ends the wait with the drop at once, and so does the central turning notifications
+  off (reported as before; nothing more can leave, as with a central not subscribed below); the central's disconnect
+  ends it with no cancel and no service change (advertising resumes at once if wanted); Bluetooth going off and Stop
+  end it with no drop, and its timer is removed. With nothing queued the drop is at once as before. That is every
+  refusal of a
+  message 1, since the gateway has sent nothing on that connection, so the refusal drop below is unchanged for it; and
+  normally a refused XKpsk3 message 3 too, since an honest initiator writes message 3 only after it has received all
+  of message 2. A central that writes message 3 without waiting for message 2 (any central in range can, while a
+  pairing window is open) can make that refusal wait, at most 250 ms, for the units of message 2 still queued or in
+  flight: the transport cannot tell them from authenticated units. That tells it nothing new (message 2 already showed
+  that a window is open), and the gateway's idle pause starts at the failure and runs meanwhile. The drop is also at
+  once with a central not subscribed, and once a unit for that central was lost: a notification failed or was
+  refused, or the transport could not queue a unit (queue full, unit too large). After such a send failure
+  `GatewayLinkSession` logs `LK1 send failed` and asks for the drop with the connection still attached, so later units
+  would follow the gap; that drop does not wait, as before the drain. Every other drop of an LK1 session is asked by
+  the driver's `closeConnection` after the session detached the connection, so during the wait writes from that
+  central reach nobody (the LT1 echo test has no session: its responder still answers during a wait). The central
+  stays the connected one, so a second central is still cancelled and nothing is advertised; a further request to
+  drop it changes nothing. Notes: `disconnecting the central once N queued unit(s) are sent (at most 250
+  ms)`, then `disconnecting the central (queued units sent)`, `disconnecting the central (250 ms passed, N unit(s) not
+  sent)`, `disconnecting the central (a notification failed)`, `disconnecting the central (the central turned
+  notifications off)` or `the central disconnected during the drain`. Tests
+  (`GattServerTransportAdapterPowerTest`, Robolectric): `disconnectWaitsForQueuedNotificationsAtMost250Ms`,
+  `aDropWaitsForTheOneUnitInFlight` (the case on the phones: at an ATT MTU of 517 a sealed Close is one unit, in flight
+  and none queued), `disconnectWithAnEmptyQueueIsImmediate`, `aDrainEndsAtTheCentralsDisconnect`,
+  `aDrainEndsAtANotificationFailure`, `aDrainEndsWhenTheCentralTurnsNotificationsOff`,
+  `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
+  `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB31, KB35.
+  Not run on the phones: how often the
+  bound is reached, and whether the iPhone now gets the authenticated Close before `didModifyServices` (the replay
+  probe, P3, and renewals, P4), is device check D10 of the amendment.
+- **The refusal drop (contract; ADR-0005 amendment 2026-12-06, decision 1, PROPOSED; today's behaviour, locked by host
+  tests).** A refusal before a session exists (section 5.2, "Failure") reaches the transport only as this drop:
+  `LinkPort.closeConnection` → `GatewayLinkSession.closeConnection` → `GattServerTransport.disconnectCentral`, which asks
+  for `cancelConnection` once and at once removes the LK1 service and registers it again, in the driver turn of the
+  failure (for a refused message 1 nothing is queued, so the bounded drain above does not wait; for a refused PAIRING
+  message 3 normally nothing is queued either, see above). No unauthenticated byte goes
+  out for it. Every cause gives the same sequence on the air: nothing new after the record that failed (for a refused
+  message 1, no record at all; units of an earlier handshake message still queued or in flight, those of PAIRING
+  message 2 when message 3 came before all of message 2 had left, may finish leaving during the bounded drain above,
+  at most 250 ms), a disconnect request and a service change, then
+  advertising again once the central has gone, the service is registered again and the gateway's pause (the same for
+  every cause) has ended. There is no reason code, no wait that depends on the cause (the bounded drain waits only
+  for units the gateway already sent towards that central, which a refused message 1 never has), no new LF1 record
+  type, channel, flag or version, no Noise mode or prologue change and no discovery-info key: the discovery info stays
+  `{"lt":1,"lf":1,"pv":…,"role":"gateway","auth":"none"}`, with no field that tells anyone in range whether a pairing
+  exists or a pairing window is open. The companion treats the drop only as a lost link (on iOS `didModifyServices` is
+  the transport's link loss), never as authenticated and never as a rejection. Tests:
+  `everyPreReadyRefusalLooksTheSameOnTheWire` (Kotlin, Swift; the causes it runs: section 5.2, "Failure"),
+  `aDroppedCentralSeesTheServiceChangeAtOnce` and `aRefusedHandshakeDropsTheCentralThroughTheSession`
+  (`GattServerTransportAdapterPowerTest`, Robolectric; the second runs the hop through `GatewayLinkSession`'s port, over
+  a keyring stub with no keys and the test's copy of `LinkTestController`'s listener, not the Keystore-sealed keyring),
+  `aRefusedReconnectSendsNothing` (`NoiseLinkAuthenticatorTest`, real library); mutation smoke KB21, KB36, KP39/SP50,
+  KP40/SP51, KP57/SP72, K52, K53. These show the same units, the same drop and the
+  same pause for every cause, on a fake clock: not the same timing. Not run on the phones in AUTHENTICATING: which BLE
+  event the iPhone sees and when is device check D1 of the amendment.
+  **Open residual: the drop's timing may differ by cause (RISKS R23; not measured).** With a pin (RECONNECT) or an open
+  pairing window (PAIRING) the gateway reads its sealed stored private key before the handshake can fail: a file read
+  and an Android Keystore AES-GCM decrypt (StrongBox when the phone has it, else the phone's default Keystore;
+  `GatewayNoiseKeyring.newHandshake` → `GatewayPairing.readLocalPrivate` → `TrustStore.localPrivateKey` →
+  `KeystoreSealer.open`), then the X25519 and AEAD work of reading message 1, which then fails. With no pin (`cannot run
+  RECONNECT`: `pinnedPeer` is null) or no window (`cannot run PAIRING: no pairing window`) it fails before any of this,
+  and the drop follows with no key read. A Keystore decrypt is a call into the Keystore system service (and into
+  StrongBox or the TEE where the key lives there), with no bound that fits it in a connection interval (7.5 ms and up);
+  how long it takes on these phones is not measured. A prober in range that times the drop after its message 1, over
+  repeated probes, may therefore learn whether the gateway is paired (mode byte 2) or has an open window (mode byte 1).
+  Whether the difference reaches the air is device check D13 of the amendment: time the drop after a refused message 1
+  with and without a pin, and with and without an open window. Equalising the timing (for example reading the stored key
+  on every refusal path) would be a behaviour change, for a later step with the owner.
+- **A replayed KK message 1 (pre-existing; ADR-0005 item 7, RISKS R23; not changed).** A recorded KK message 1, replayed
+  by anyone in range, completes the gateway's KK responder each time (message 2 and a session), but nothing opens in
+  that session, since the replayer has no keys, and no key confirmation happens. What follows depends on what the
+  replayer sends next. A replay of message 1 alone (the replayer then sends nothing and stays connected) holds the
+  gateway in NEGOTIATING, and its single connection slot, until the negotiate timeout (5 s); the gateway then goes to
+  RECONNECTING with its jittered reconnect back-off (6 attempts, 500 ms doubling to 16 s, ±25 %, then discovery again at
+  once), not to its idle pause (an earlier reading said the idle pause). Any further record, replayed (such as the
+  recorded companion's sealed Hello) or forged, fails to open in the new session (`LinkDriver.onSessionRecord`): a
+  definitive NEGOTIATE failure (`protocol failure: record failed authentication`), so the gateway sends the sealed
+  Close(PROTOCOL_ERROR), drops the central and starts its idle pause (`waiting for a new connection in …`), as for any
+  record that fails to open in NEGOTIATING (section 5.2, "Failure"). Among a replayer's options after message 1,
+  staying silent therefore holds the slot longest (5 s). It is not the longest hold overall: a central that subscribes
+  and sends no message 1 at all holds the gateway in AUTHENTICATING up to the authenticate timeout (15 s), also
+  followed by the reconnect back-off rather than the idle pause (AUTHENTICATING + Timeout → RECONNECTING; read from
+  `LinkDriver.armStateTimer` and `LinkStateMachine`, no test checks the gateway's side of it), and it needs no recorded
+  traffic. A replayed message 1 therefore adds no slot holding beyond R23's "anyone in range can occupy the single GATT
+  link". Tests: `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens`
+  (`NoiseLinkAuthenticatorTest`, real library: a recorded record does not open in the replayed session) and
+  `silentPeerTimesOutIntoReconnect` (Kotlin, Swift, the silent case only: RECONNECTING at exactly 5 000 ms, one
+  `closeConnection`, no `waiting for a new connection` line). No driver test replays a record in NEGOTIATING. Not run on
+  the phones (device check D11 of the amendment).
 - Closing from the iPhone: `cancelPeripheralConnection` does not wait for queued writes without response, and at a
   session renewal the gateway never received the iPhone's Close(SHUTDOWN) (TEST_RESULTS #137, P4). The iPhone's
   `close()` therefore writes the units still queued, then reads the discovery-info characteristic once as a barrier
@@ -923,7 +1154,8 @@ phone.
   every (state, event) pair is defined and rejections never change state, epoch, actions or
   indication.
 - Constants parity: `ConstantsTest.link` (Kotlin) and `ConstantsTests` (Swift) assert the state and
-  phase names and every timeout, reconnect and rejection back-off value equal `constants.json → link`.
+  phase names and every timeout, reconnect and rejection back-off value, and the not-answered hint's threshold
+  (`unanswered_hint`), equal `constants.json → link`.
 - Data plane: Kotlin `RecordLinkTest` (8 tests) and Swift `RecordLinkTests` (8 tests) over an
   in-memory loopback `UnitTransport`: a small record in one unit; a 5 000-byte record fragmented at a
   32-byte MTU (every unit ≤ MTU) and reassembled; 50 sequential records in order; all three channels;
@@ -933,7 +1165,9 @@ phone.
 - `BoundedUnitQueue` (5 tests per language): FIFO order and byte accounting; the unit and byte
   limits reject without changing the queue; order survives 2 000 interleaved rounds; `clear`.
 - `LinkDriver` pending work of the central (section 5.1 "Pending work"; host only, no device run yet): the nineteen
-  tests named there in both languages, the six rejection back-off tests, over the same world with a gateway that can leave a connect pending or fail
+  tests named there in both languages, the six rejection back-off tests, the eleven unanswered-handshake tests
+  (section 5.1, "Unanswered handshakes and the not-answered hint": ten new, plus `aGatewayWithOtherKeysIsNoRejection`,
+  which is also one of the six, so sixteen distinct tests for the two), over the same world with a gateway that can leave a connect pending or fail
   every connect, a link that comes up before service discovery, a port that connects by itself, a scan that reports
   a peer once, a delayed connect, and a gateway clock that runs while the iPhone's is frozen; Swift also the three
   `CentralLinkRules` tests.

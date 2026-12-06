@@ -255,6 +255,18 @@ public final class LinkDriver {
     /// each counted once, however often its window started again), 0 without. Read on the driver's context.
     public var peersExcludedAfterRejections: Int { excludedPeers.count }
 
+    /// Central: handshakes left unanswered since the last authenticated READY (LINK.md 5.1 "Unanswered handshakes"): the
+    /// link ended, by the transport's loss or the authenticate timeout, after this side's first handshake record was
+    /// handed to the transport and before any record from the peer. Diagnostics only: never a rejection, never a pace,
+    /// never persisted; always 0 on the gateway. Read on the driver's context.
+    public var unansweredHandshakesSinceReady: Int { unansweredSinceReady }
+
+    /// Central: at least `LinkPolicy.unansweredHintAfterInARow` unanswered handshakes since the last authenticated READY,
+    /// the first at least `LinkPolicy.unansweredHintMinSpanMs` ago on this driver's clock. Computed when read (no timer
+    /// is armed for it). For the iPhone's not-answered hint only: nothing in the driver depends on it. Read on the
+    /// driver's context.
+    public var notRecognisedHintDue: Bool { unansweredHintDue() }
+
     private let outboundDirection: SCv1_Direction
     private let roleNumber: Int
 
@@ -321,7 +333,8 @@ public final class LinkDriver {
     private var attemptStage: AttemptStage?
     private var attemptRunning: Bool { attemptStage != nil }
 
-    // restartDiscoveryWhenIdle after a failed AUTHENTICATE / NEGOTIATE: failures since the last READY, and the pause.
+    // restartDiscoveryWhenIdle after a failed AUTHENTICATE / NEGOTIATE: failures since the last READY (or since the
+    // gateway's own UI ended a pause, `resumeDiscoveryNow`), and the pause.
     private var idleFailures = 0
     private var idleTimer: LinkTimer?
 
@@ -341,6 +354,17 @@ public final class LinkDriver {
     /// The current connection's peer has sent a record. A session-setup failure before that is this side's own (its key
     /// read failed: `no keys for RECONNECT`): paced like any rejection, held against no peer (review round 7).
     private var peerSentRecord = false
+
+    // Unanswered handshakes (LINK.md 5.1 "Unanswered handshakes"; ADR-0005 amendment 2026-12-06, decision 3), central only.
+    /// When this side's first handshake record on the current connection was handed to the transport; nil before.
+    private var firstHandshakeRecordSentAtMs: Int64?
+    /// Handshakes left unanswered since the last authenticated READY (`noteUnanswered`); only that READY resets it.
+    private var unansweredSinceReady = 0
+    /// When the first of `unansweredSinceReady` ended (clock time).
+    private var firstUnansweredAtMs: Int64 = 0
+    /// The line saying the hint is due was logged since the last reset.
+    private var hintDueLogged = false
+
     /// The key of a port that cannot tell peers apart (`LinkPort.lastPeer` nil).
     private struct AnyPeer: Hashable {}
 
@@ -432,6 +456,23 @@ public final class LinkDriver {
     /// and an authenticated READY reset the back-off too. Nothing happens without one.
     public func resetRejectionBackoff(_ why: String) {
         post { self.clearRejections(why) }
+    }
+
+    /// Gateway: end the idle pause now (LINK.md 5.1 "Idle restart"), because the gateway's own UI has just opened a
+    /// pairing window (`why` is logged). Mirrors LinkDriver.kt, where only that UI calls it (MainActivity's Pair, through
+    /// LinkTestController and GatewayLinkSession): never a peer event, a timer or a transport callback, so no peer can
+    /// shorten the pause. While the driver is DISCONNECTED with the pause pending, the pause is cancelled, the failure
+    /// count starts again (the next failure pauses 500 ms) and discovery starts at once. Otherwise nothing happens, the
+    /// count included.
+    public func resumeDiscoveryNow(_ why: String) {
+        post {
+            guard self.machine.state == .disconnected, self.idleTimer != nil else { return }
+            let failures = self.idleFailures
+            self.cancelIdleRestart()
+            self.idleFailures = 0 // a failure after this pauses 500 ms again
+            self.diag("idle pause ended (\(why)) after \(failures) failure(s) in a row")
+            self.feed(.startDiscovery, nil)
+        }
     }
 
     /// Send an application envelope body once READY (or DEGRADED). `fill` sets the body; the
@@ -572,13 +613,16 @@ public final class LinkDriver {
         }
     }
 
-    /// The connection carried by `t` is gone. Callbacks for an older connection are ignored.
+    /// The connection carried by `t` is gone. Callbacks for an older connection are ignored. On the central, a loss in
+    /// AUTHENTICATING after this side's first handshake record and before any record from the peer is an unanswered
+    /// handshake (`noteUnanswered`); it stays a transient lost link.
     public func linkLost(_ t: UnitTransport) {
         post {
             guard t === self.transport else {
                 self.diag("loss of a superseded connection: ignored")
                 return
             }
+            self.noteUnanswered("lost link")
             self.dropConnection()
             self.feed(.linkLost, self.machine.epoch)
         }
@@ -655,6 +699,7 @@ public final class LinkDriver {
                     if armedIn == .degraded { self.sendProbe() }
                     self.armStateTimer(forMs: again)
                 } else {
+                    if armedIn == .authenticating { self.noteUnanswered("authenticate timeout") }
                     self.feed(.timeout, epoch)
                 }
             }
@@ -741,6 +786,40 @@ public final class LinkDriver {
         rejectionBackoffEndsMs = 0
         rejectionsOfPeer = [:]
         excludedPeers = []
+    }
+
+    /// Central: the link ended (`cause`: the transport's loss, or the authenticate timeout) while AUTHENTICATING, after
+    /// this side's first handshake record was handed to the transport and before any record from the peer (LINK.md 5.1
+    /// "Unanswered handshakes"). A refused RECONNECT ends that way (the gateway sends nothing before a session and drops
+    /// the central), and so do a gateway out of reach, a device posing as the gateway and a jammed link: nothing tells
+    /// them apart, so this is diagnostics only. It is counted and logged, never a rejection (`noteSetupRejected`), never a
+    /// peer passed over, never a pace or a timeout; the lost link or timeout stays transient. Called only from `linkLost`
+    /// and the AUTHENTICATING timer: an LF1 error from the peer (it sent bytes) and a local close never count.
+    private func noteUnanswered(_ cause: String) {
+        guard isCentral, machine.state == .authenticating, !peerSentRecord else { return }
+        guard let sentAt = firstHandshakeRecordSentAtMs else { return }
+        let now = clock.nowMs()
+        unansweredSinceReady += 1
+        if unansweredSinceReady == 1 { firstUnansweredAtMs = now }
+        diag("handshake unanswered: the link ended (\(cause)) \(now - sentAt) ms after this side's first handshake record, before any record from the peer: \(unansweredSinceReady) since the last authenticated READY (transient; nothing changed)")
+        guard !hintDueLogged, unansweredHintDue() else { return }
+        hintDueLogged = true
+        diag("handshake unanswered \(unansweredSinceReady) times over \((now - firstUnansweredAtMs) / 1000) s since the last authenticated READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on")
+    }
+
+    /// `notRecognisedHintDue`: on this driver's clock, now.
+    private func unansweredHintDue() -> Bool {
+        unansweredSinceReady >= LinkPolicy.unansweredHintAfterInARow
+            && clock.nowMs() - firstUnansweredAtMs >= Int64(LinkPolicy.unansweredHintMinSpanMs)
+    }
+
+    /// Only an authenticated READY resets the unanswered count (`enterReady`); a new driver starts at zero.
+    private func clearUnanswered(_ why: String) {
+        guard unansweredSinceReady > 0 else { return }
+        diag("unanswered handshakes reset (\(why)) after \(unansweredSinceReady)")
+        unansweredSinceReady = 0
+        firstUnansweredAtMs = 0
+        hintDueLogged = false
     }
 
     /// CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing.
@@ -866,6 +945,7 @@ public final class LinkDriver {
     private func adopt(_ t: UnitTransport) {
         transport = t
         peerSentRecord = false
+        firstHandshakeRecordSentAtMs = nil
         connectOpen = false
         let r = RecordLink(transport: t)
         r.onRecord = { [weak self, weak t] channel, bytes in
@@ -883,10 +963,15 @@ public final class LinkDriver {
         guard let r = records else { return }
         let epoch = machine.epoch
         resetSessionState()
+        firstHandshakeRecordSentAtMs = nil
         handshake = authenticator.start(
             localRole: localRole,
             send: { [weak self] channel, bytes in
-                do { try r.send(channel, bytes) } catch { self?.diag("handshake record not sent: \(error)") }
+                do {
+                    try r.send(channel, bytes)
+                    // Only once the record was handed to the transport: a send that throws marks nothing.
+                    if let self, self.firstHandshakeRecordSentAtMs == nil { self.firstHandshakeRecordSentAtMs = self.clock.nowMs() }
+                } catch { self?.diag("handshake record not sent: \(error)") }
             },
             done: { [weak self] result in
                 guard let self else { return }
@@ -946,6 +1031,7 @@ public final class LinkDriver {
         idleFailures = 0
         failedAfterFound = 0
         if session?.authenticated == true { clearRejections("authenticated READY") }
+        if session?.authenticated == true { clearUnanswered("authenticated READY") }
         guard let a = agreed else { return }
         readyAtMs = clock.nowMs()
         renewalDeferredLogged = false

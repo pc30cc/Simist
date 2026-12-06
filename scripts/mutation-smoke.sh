@@ -34,12 +34,14 @@ media_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
 }
-# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), also `:app` (Robolectric): BLOCKED without
-# the Android SDK like app_suite.
+# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, the gateway app's LK1
+# session over it (its idle pause), and the gateway's Pair ending that pause once its window opened (GatewayPairing.begin,
+# MainActivity), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
 link_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
-      --tests '*GattServerTransportAdapterPowerTest*' >/dev/null 2>&1 )
+      --tests '*GattServerTransportAdapterPowerTest*' --tests '*GatewayPairingBeginTest*' \
+      --tests '*MainActivityPairTest*' >/dev/null 2>&1 )
 }
 # The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`), also `:app`: BLOCKED
 # without the Android SDK like app_suite.
@@ -70,6 +72,22 @@ gate_suite() {
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
 report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
+# The gateway's Noise keyring and the authenticator over the real Rust library (`:securesession`, JNA): the pairing
+# window's failure count and its refusal at message 3, a refused RECONNECT sending nothing. Its tests build the host
+# library with cargo (or $CARGO); without cargo the entries are BLOCKED, like the SDK suites without the Android SDK.
+CARGO_BIN=$(command -v "${CARGO:-cargo}" 2>/dev/null || true)
+secure_suite() {
+  [[ -n "$CARGO_BIN" ]] || return 3
+  ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT CARGO="$CARGO_BIN" ./gradlew --no-daemon -q \
+      :securesession:test --tests '*PairingKeyringTest*' --tests '*NoiseLinkAuthenticatorTest*' >/dev/null 2>&1 )
+}
+# A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
+blocked_reason() {
+  case "$1" in
+    app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
+    secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
+  esac
+}
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -860,12 +878,120 @@ MUTATIONS=(
   # RG18 (both sides): the activation poll's rows are posted, so a request handled after the Ready is answered first and
   # the iPhone's opening is over before the backlog arrives.
   "PG34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (Thread.currentThread() === activating) {|if (false) {|app_suite"
+  # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
+  # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
+  "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"
+  # ... or the gateway app's session does not pass the driver's closeConnection on to the transport, so a refused
+  # central is neither cancelled nor sees the service change ...
+  "KB36|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|server.disconnectCentral() // the drop of a refused central too|// no drop of a refused central|link_suite"
+  # ... or the gateway's idle pause after a failed handshake is gone (it waits 500 ms after the first failure) ...
+  "KP39|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val delay = ReconnectBackoff.delayMs(minOf(idleFailures, 31), 0.5)|val delay = ReconnectBackoff.delayMs(1, 0.5) * 0|kotlin_suite"
+  "SP50|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|let delay = ReconnectBackoff.delayMs(attempt: min(idleFailures, 31), unitRandom: 0.5)|let delay = ReconnectBackoff.delayMs(attempt: 1, unitRandom: 0.5) * 0|swift_suite"
+  # ... or refused RECONNECTs (no pin, other keys) count against an open pairing window and close it ...
+  "K52|apps/android/securesession/src/main/kotlin/com/example/simcompanion/securesession/NoiseKeys.kt|if (mode != NoiseMode.PAIRING) return|if (mode == null) return|secure_suite"
+  # ... or a PAIRING whose window closed before its message 3 still pins its peer ...
+  "K53|apps/android/securesession/src/main/kotlin/com/example/simcompanion/securesession/NoiseKeys.kt|if (!consumed) throw PairingRefused(|if (false) throw PairingRefused(|secure_suite"
+  # ... or a refused handshake is answered by a record before any session exists (a planted refusal notice).
+  "KP40|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|            keyring.handshakeFailed(mode, initiator)|            keyring.handshakeFailed(mode, initiator); if (!initiator) send(LinkFraming.Channel.CONTROL, byteArrayOf(0))|kotlin_suite"
+  "SP51|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|keyring.handshakeFailed(mode: mode, initiator: initiator)|keyring.handshakeFailed(mode: mode, initiator: initiator); if !initiator { send(.control, [0]) }|swift_suite"
+  # ... or such a notice is planted on one cause only: a message 1 that decrypts to a payload.
+  "KP57|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|if (e.readMessage(message).isNotEmpty()) return@step fail(\"unexpected handshake payload\")|if (e.readMessage(message).isNotEmpty()) { if (!initiator) send(LinkFraming.Channel.CONTROL, byteArrayOf(0)); return@step fail(\"unexpected handshake payload\") }|kotlin_suite"
+  "SP72|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|guard try e.readMessage(message).isEmpty else { return fail(\"unexpected handshake payload\") }|guard try e.readMessage(message).isEmpty else { if !initiator { send(.control, [0]) }; return fail(\"unexpected handshake payload\") }|swift_suite"
+  # Unanswered handshakes (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005 amendment 2026-12-06,
+  # decision 3): the central counts a handshake whose link ended before any record from the peer. A peer that answered
+  # (the LT1 echo test, a handshake that then timed out or lost its link) is counted too ...
+  "KP41|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkState.AUTHENTICATING && !peerSentRecord))|LinkState.AUTHENTICATING))|kotlin_suite"
+  "SP52|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|machine.state == .authenticating, !peerSentRecord else { return }|machine.state == .authenticating else { return }|swift_suite"
+  # ... or a loss before this side's first handshake record was handed to the transport is counted ...
+  "KP42|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val sentAt = firstHandshakeRecordSentAtMs ?: return|val sentAt = firstHandshakeRecordSentAtMs ?: clock.nowMs()|kotlin_suite"
+  "SP53|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard let sentAt = firstHandshakeRecordSentAtMs else { return }|let sentAt = firstHandshakeRecordSentAtMs ?? clock.nowMs()|swift_suite"
+  # ... or an authenticated READY no longer resets the count ...
+  "KP43|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (session?.authenticated == true) clearUnanswered(\"authenticated READY\")||kotlin_suite"
+  "SP54|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if session?.authenticated == true { clearUnanswered(\"authenticated READY\") }||swift_suite"
+  # ... or every reset of the rejection back-off (the app in front, a new pairing) resets the count too ...
+  "KP44|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (rejectionsInARow == 0) return|clearUnanswered(why); if (rejectionsInARow == 0) return|kotlin_suite"
+  "SP55|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard rejectionsInARow > 0 else { return }|clearUnanswered(why); guard rejectionsInARow > 0 else { return }|swift_suite"
+  # ... or the hint is due without its two-minute span ...
+  "KP45|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|clock.nowMs() - firstUnansweredAtMs >= LinkPolicy.UNANSWERED_HINT_MIN_SPAN_MS|true|kotlin_suite"
+  "SP56|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|clock.nowMs() - firstUnansweredAtMs >= Int64(LinkPolicy.unansweredHintMinSpanMs)|true|swift_suite"
+  # ... or the "hint is due" line is not logged again for a later run after an authenticated READY reset the count ...
+  "KP58|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        hintDueLogged = false||kotlin_suite"
+  "SP73|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        hintDueLogged = false||swift_suite"
+  # ... or the authenticate timeout (a drop that never reached the companion) is not counted ...
+  "KP46|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (armedIn == LinkState.AUTHENTICATING) noteUnanswered(\"authenticate timeout\")||kotlin_suite"
+  "SP57|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if armedIn == .authenticating { self.noteUnanswered(\"authenticate timeout\") }||swift_suite"
+  # ... or an unanswered handshake is counted as a rejection (paced, its peer held responsible) ...
+  "KP47|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|unansweredSinceReady++|noteSetupRejected(); unansweredSinceReady++|kotlin_suite"
+  "SP58|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|unansweredSinceReady += 1|noteSetupRejected(); unansweredSinceReady += 1|swift_suite"
+  # ... or an LF1 error from the peer (it sent bytes) is counted ...
+  "KP48|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"LF1 error \$code: link dropped\")|diag(\"LF1 error \$code: link dropped\"); noteUnanswered(\"LF1 error\")|kotlin_suite"
+  "SP59|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|diag(\"LF1 error \\(code): link dropped\")|diag(\"LF1 error \\(code): link dropped\"); noteUnanswered(\"LF1 error\")|swift_suite"
+  # ... or a development READY (never authenticated) resets the count ...
+  "KP49|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (session?.authenticated == true) clearUnanswered(|if (session != null) clearUnanswered(|kotlin_suite"
+  "SP60|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if session?.authenticated == true { clearUnanswered(|if session != nil { clearUnanswered(|swift_suite"
+  # ... or the gateway (peripheral) counts its own unanswered handshakes.
+  "KP50|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!(isCentral && machine.state|if (!(machine.state|kotlin_suite"
+  "SP61|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard isCentral, machine.state == .authenticating|guard machine.state == .authenticating|swift_suite"
+  # The gateway's bounded drain before it drops a central (LINK.md section 6; ADR-0005 amendment 2026-12-06, item 5):
+  # units already queued (a sealed Close) are cut off by the drop's service change ...
+  "KB22|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unsent == 0) return dropCentral(|true) return dropCentral(|link_suite"
+  # ... or the drop waits for them without its 250 ms bound ...
+  "KB23|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        handler.postDelayed(drainBound, DRAIN_BEFORE_DISCONNECT_MS)||link_suite"
+  # ... or a notification failure does not end the wait ...
+  "KB24|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        endDrain(\"a notification failed\")||link_suite"
+  # ... or the last unit sent does not end it (the drop always waits the full bound) ...
+  "KB25|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|if (draining && unsentUnits() == 0) endDrain(\"queued units sent\")||link_suite"
+  # ... or its bound stays on the handler after close() ...
+  "KB26|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|        stopDrain() // its bound never runs on the closed server||link_suite"
+  # ... or after the central left (the bound then drops the next central) ...
+  "KB27|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|stopDrain() // nothing left to drop|// nothing left to drop|link_suite"
+  # ... or after adapter off ...
+  "KB28|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|stopDrain() // the link is gone with the adapter|// the link is gone with the adapter|link_suite"
+  # ... or a drop asked at a notification failure waits, although the units left can no longer arrive in order.
+  "KB29|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unitLostOnLink = true // a notification failed or was refused||link_suite"
+  # ... or a unit the transport could not queue (queue full, unit too large) is not marked, so the drop that
+  # GatewayLinkSession then asks for, with the connection still attached, waits while later units follow the gap.
+  "KB30|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unitLostOnLink = true // a unit not queued||link_suite"
+  # ... or the drop counts only queued units, not the one in flight: a one-unit sealed Close (an ATT MTU of 517 on the
+  # phones) is handed to the platform at once, so nothing is queued and the service change cuts it off again.
+  "KB31|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|unsent == 0) return dropCentral(|queue.size == 0) return dropCentral(|link_suite"
+  # ... or the central turning notifications off during the drain leaves the drop waiting for the bound, although
+  # nothing more can leave (a drop asked of a central not subscribed is at once).
+  "KB35|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|if (enable) pump() else endDrain(\"the central turned notifications off\")|if (enable) pump()|link_suite"
+  # The gateway's idle pause ends early only from its own UI (LINK.md 5.1 "Idle restart"; ADR-0005 amendment 2026-12-06,
+  # item 5): the failed handshake that starts a pause ends it at once (a peer event) ...
+  "KP51|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"waiting for a new connection in \$delay ms (failure \$idleFailures in a row)\")|diag(\"waiting for a new connection in \$delay ms (failure \$idleFailures in a row)\"); resumeDiscoveryNow(\"a failed handshake\")|kotlin_suite"
+  "SP63|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|diag(\"waiting for a new connection in \\(delay) ms (failure \\(idleFailures) in a row)\")|diag(\"waiting for a new connection in \\(delay) ms (failure \\(idleFailures) in a row)\"); resumeDiscoveryNow(\"a failed handshake\")|swift_suite"
+  # ... or the gateway's Pair ends the pause but keeps the failure count (the next failure pauses up to 16 s, not 500 ms) ...
+  "KP52|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|idleFailures = 0 // a failure after this pauses 500 ms again|// a failure after this pauses 500 ms again|kotlin_suite"
+  "SP64|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.idleFailures = 0 // a failure after this pauses 500 ms again|// a failure after this pauses 500 ms again|swift_suite"
+  # ... or a central connecting during the pause (the driver closes that connection) ends it ...
+  "KP56|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"connection in \${machine.state}: closed\")|diag(\"connection in \${machine.state}: closed\"); resumeDiscoveryNow(\"a connection\")|kotlin_suite"
+  "SP69|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.diag(\"connection in \\(self.machine.state.rawValue): closed\")|self.diag(\"connection in \\(self.machine.state.rawValue): closed\"); self.resumeDiscoveryNow(\"a connection\")|swift_suite"
+  # ... or a transport callback that reaches the gateway app's session ends it: the central leaving, a central
+  # subscribing, a transport error (the path of the transport's own timers too).
+  "KB32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|fun onCentralDisconnected() = lost()|fun onCentralDisconnected() { lost(); driver.resumeDiscoveryNow(\"central disconnected\") }|link_suite"
+  "KB33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        driver.onConnected(u)|        driver.onConnected(u); driver.resumeDiscoveryNow(\"subscribed\")|link_suite"
+  "KB34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|    fun onTransportError() {|    fun onTransportError() { driver.resumeDiscoveryNow(\"transport error\")|link_suite"
+  # The same through LinkTestController, which real transport events pass through: its listener ends the pause on the
+  # central leaving, a central subscribing or a transport error ...
+  "KB37|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|                it.onCentralDisconnected()|                it.onCentralDisconnected(); it.resumeDiscoveryNow(\"central disconnected\")|link_suite"
+  "KB38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|            session?.onSubscribed(enabled)|            session?.onSubscribed(enabled); session?.resumeDiscoveryNow(\"subscribed\")|link_suite"
+  "KB39|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|if (s != null) s.onTransportError() else transport?.disconnectCentral()|if (s != null) { s.onTransportError(); s.resumeDiscoveryNow(\"transport error\") } else transport?.disconnectCentral()|link_suite"
+  # ... or the controller's resumeDiscoveryNow, the gateway's Pair, no longer reaches the running session.
+  "KB40|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|handler?.post { session?.resumeDiscoveryNow(why) }|handler?.post { }|link_suite"
+  # ... or GatewayPairing.begin runs the Pair's callback also when the flow ignores Begin (no window opened: a paired
+  # gateway, a window already open), or never; or MainActivity's Pair passes it no callback.
+  "KB41|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|if (apply(PairingEvent.Begin) == null) return@onMain|if (apply(PairingEvent.Begin) == null) return@onMain onOpened()|link_suite"
+  "KB42|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|        onOpened()||link_suite"
+  "KB43|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|p.begin { controller.resumeDiscoveryNow(\"pairing window opened\") }|p.begin()|link_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite; do
-  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite || $s == gate_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite; do
+  why=$(blocked_reason "$s")
+  if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -885,9 +1011,10 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite || $suite == gate_suite) && -z "$SDK" ]]; then
+  why=$(blocked_reason "$suite")
+  if [[ -n "$why" ]]; then
     git -C "$WT" checkout -q -- "$file"
-    say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
+    say "   $id ($suite): BLOCKED ($why)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")
     continue
   fi

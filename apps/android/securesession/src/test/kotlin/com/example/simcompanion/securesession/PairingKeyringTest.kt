@@ -240,8 +240,19 @@ class PairingKeyringTest {
         repeat(PairingConstants.MAX_FAILURES + 1) {
             assertEquals(HandshakeResult.Failure("cannot run RECONNECT"), run(co, fresh).gateway)
         }
-        gateway.openWindow()
+        val second = gateway.openWindow()
         assertEquals(PairingWindow.State.OPEN, window.state)
+        // While that window is open (the owner pairs again after the gateway lost its pin), the old iPhone's refused
+        // RECONNECTs, to a gateway with no pin or with another pinned key, do not count either (LINK.md 5.2, refusals
+        // before a session; ADR-0005 amendment 2026-12-06): the window stays open and still pairs.
+        val otherPin = GatewayNoiseKeyring(key(gatewayKeys.privateKey), window, generateStaticKeypair().publicKey)
+        repeat(PairingConstants.MAX_FAILURES + 1) {
+            assertEquals(HandshakeResult.Failure("cannot run RECONNECT"), run(co, fresh).gateway)
+            assertTrue(run(co, otherPin).gateway is HandshakeResult.Failure)
+        }
+        assertEquals(PairingWindow.State.OPEN, window.state)
+        runAndConfirm(companion(second.encode()), gateway)
+        assertEquals(PairingWindow.State.CONSUMED, window.state)
     }
 
     @Test

@@ -136,6 +136,11 @@
       "base_ms": 2000,
       "max_ms": 300000,
       "exclude_after_in_a_row": 12
+    },
+    "unanswered_hint": {
+      "$comment": "Local UI policy of the companion, never a wire value (LINK.md section 5.1 'Unanswered handshakes', ADR-0005 amendment 2026-12-06 decision 3, PROPOSED). The central counts in memory the handshakes left unanswered since its last authenticated READY: the link ended, by the transport's loss or the authenticate timeout, after this side's first handshake record was sent and before any record from the peer. Nothing but an authenticated READY (or a new driver) resets the count, so 'in a row' means since that READY. Once at least after_in_a_row are counted and the first is at least min_span_ms old (the driver's clock, read when asked: no timer), the iPhone may show its not-answered hint while PAIRED. The count and the hint never change keys, the pin, the pairing state, a timeout, the pacing or a rejection count, and are never persisted.",
+      "after_in_a_row": 6,
+      "min_span_ms": 120000
     }
   },
   "pairing": {
