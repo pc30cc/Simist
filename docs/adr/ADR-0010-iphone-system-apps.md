@@ -1,6 +1,6 @@
 # ADR-0010 — Calls, contacts and SMS in the iPhone's own apps (Phone, Contacts, Messages)
 
-- **Status:** PROPOSED (2026-12-06, coordinator). Answers the owner's request D22 (2026-12-06): «تماس ها و کانتکت ها
+- **Status:** **ACCEPTED (design) by the owner, 2026-12-06**: «باشه بهتریو روش ها را پیاده سازی کن» (OK, implement the best methods), after a Persian summary of this ADR; read as the recommended answer to each of the four questions below (D22). Amendment 1 (media calls) is PROPOSED by the coordinator. Device tests T1–T16 still decide whether each switch is offered. Originally PROPOSED (2026-12-06, coordinator). Answers the owner's request D22 (2026-12-06): «تماس ها و کانتکت ها
   مستقیم در گوشی آیفون قرار نمیگیره ؟ فقط توی اپ نشون میده ؟ من میخام دقیقا داخل خود آیفون باشه نظرت چیه ؟» (are
   calls and contacts not placed directly in the iPhone, only shown in the app? I want them exactly inside the iPhone
   itself; what do you think?). The same evening the owner decided (D22, DECIDED 2026-12-06) to build three switches in
@@ -617,6 +617,22 @@ report or transaction (never a number, name or digit), so `missingVoIPBackground
 For the owner's information (no answer needed): if CallKit needs `voip`, switch 1 shows "Not available", because
 declaring `voip` without a VoIP service would break spec §15; `SRResearchDataGeneration` = NO is set as a D22 privacy
 default; gateway SMS cannot go into Messages; the default calling app is not possible with the current design.
+
+## Owner's answers (2026-12-06)
+The owner chose the recommended option of every question: (1) the three switches are offered once during setup, each
+with its explanation, and stay in Settings; skipped means off; (2) ring on the iPhone's call screen, then the call
+continues in the app's own call screen (Recommendation A1; spec §15 unchanged); (3) contacts as a separate list from a
+Contact Provider extension (B1, iOS 18+), B2 not built; (4) the drafted wording, shown to the owner with the first
+build that has the switches.
+
+## Amendment 1 (PROPOSED, coordinator, 2026-12-06): calls whose audio runs on the iPhone
+Recommendation A1 ends the CallKit call at the answer because no call audio reaches the iPhone. ADR-0008 runs the
+MEDIA channel only during a CallKit call, so A1 alone would also end the lab builds' media path (LAB-001, the iPhone
+call-audio work). Amendment: a call keeps its CallKit call after the answer **only** when the gateway has a media route
+for it (today only lab builds accept MEDIA, ADR-0008 decision 7 amendment); every other call follows A1. Such a call
+is not "a screen that suggests media while there is none" (spec §15) as long as the media actually runs; if the media
+does not start or stops, the call returns to A1's behaviour (the CallKit call ends with `answeredElsewhere` and
+continues in the app's screen). G2-MEDIA stays open; nothing here is evidence for it.
 
 ## Consequences
 - D22's switches are built against this ADR with their defaults off. None is offered to a user before its device
