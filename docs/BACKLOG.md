@@ -135,7 +135,7 @@ Branch `ws-r/refusal`. What these steps build stays host-tested only until the d
 | 4 | The iPhone's hint under "Paired" (pure gate in `SimCompanionProtocol`, footnote, en/fa strings for the owner's review) | not started |
 | 5 | The gateway's bounded drain (at most 250 ms) before it drops a central | not started |
 | 6 | The gateway's idle pause ended only from its own UI (a pairing window opened) | not started |
-| 7 | Authenticated Revoke on Unpair while READY | not started; merged only after the owner accepts D20 (2) and (3) |
+| 7 | Authenticated Revoke on Unpair while READY or DEGRADED | not started; merged only after the owner accepts D20 (2) and (3) |
 | 8 | Close-out: RISKS R23, THREAT_MODEL, TEST_PLAN, TRACEABILITY, test results | not started |
 
 ## Product design and features (D17, owner request 2026-12-04; after the core, not started)

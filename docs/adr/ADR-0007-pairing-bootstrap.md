@@ -105,18 +105,19 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
 10. **Unpair** deletes the pinned peer key, closes the session and refuses the peer's RECONNECT from then on. The
     companion's own static key is replaced at the next pairing.
     *PROPOSED amendment 2026-12-06 (awaiting the owner, D20; not accepted, not implemented; its implementation step
-    stays unmerged until the owner accepts):* Unpair on a phone that is PAIRED with a READY authenticated session
-    first sends Revoke (the existing EV1 body, field 25) sealed in that session, then the existing Close; Unpair from
-    REPAIR_REQUIRED, or with no READY authenticated session, sends nothing extra. A companion that receives Revoke in
-    READY or DEGRADED of an authenticated session of its stored pairing forgets its pin (the same `FORGET_PEER` as a
-    local Unpair: the pinned key goes from memory and from the stored record; its own static key and the Keychain
-    item's protection are unchanged) and closes the session, so it stops reconnecting. It keeps the gateway's data
-    held on the iPhone until the user deletes it or a new pairing commits, unless the owner chooses to clear it at
-    once as a local Unpair does. A Revoke anywhere else (before READY, on a session without authentication, on a
-    session that is not the stored pairing's) changes no trust. The gateway only logs a Revoke from the iPhone. An
-    unpair while the other phone is away still needs a person: the iPhone shows the hint of decision 8's amendment
-    and the user unpairs and scans a new QR. Residual: a stolen or compromised paired gateway can end the iPhone's
-    pairing (a denial of service only: no data deleted, nothing unlocked, no pairing started).
+    stays unmerged until the owner accepts):* Unpair on a phone that is PAIRED while its link is READY or DEGRADED in
+    an authenticated session first sends Revoke (the existing EV1 body, field 25) sealed in that session, then the
+    existing Close; Unpair from REPAIR_REQUIRED, or with no authenticated session in READY or DEGRADED, sends nothing
+    extra. A companion that receives Revoke in READY or DEGRADED of an authenticated session of its stored pairing
+    forgets its pin (the same `FORGET_PEER` as a local Unpair: the pinned key goes from memory and from the stored
+    record; its own static key and the Keychain item's protection are unchanged) and closes the session, so it stops
+    reconnecting. It keeps the gateway's data held on the iPhone until the user deletes it or a new pairing commits,
+    unless the owner chooses to clear it at once as a local Unpair does. A Revoke anywhere else (before READY, on a
+    session without authentication, on a session that is not the stored pairing's) changes no trust. The gateway only
+    logs a Revoke from the iPhone. An unpair while the other phone is away still needs a person: the iPhone shows the
+    hint of decision 8's amendment and the user unpairs and scans a new QR. Residual: a stolen or compromised paired
+    gateway can end the iPhone's pairing (a denial of service only: no data deleted, nothing unlocked, no pairing
+    started).
 
 ## Rationale
 - This is the smallest design that fits the chosen handshake: XK needs the responder key in the initiator's

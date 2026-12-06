@@ -203,15 +203,16 @@ Platform TLS libraries ship with the OS.
    whose cost is a QR re-pair and the iPhone's synced data. The conditional wording, the 6-in-120 s threshold and the
    existing Unpair confirmation limit it.
 4. **An authenticated Revoke for a planned unpair** (needs the owner: ADR-0007 decision 10 amendment). Unpair on a
-   phone that is PAIRED with a READY authenticated session first sends the existing EV1 body Revoke (field 25,
-   defined since 1.0) sealed in that session, then the existing Close. A companion acts on Revoke only in READY or
-   DEGRADED of an authenticated session of its stored pairing: it forgets its pin and stops reconnecting, and keeps
-   the gateway's data held on the iPhone unless the owner decides otherwise. A Revoke before READY stays a protocol
-   failure. The gateway only logs a Revoke from the iPhone and changes no trust (a follow-up). An unpair while the
-   iPhone is away still relies on decision 3. A recorded Revoke cannot be replayed: the Noise nonce refuses it within
-   its session, and it does not open under another session's keys. Residual: a stolen or compromised paired gateway
-   can end the iPhone's pairing, a link-level denial of service only (no data deleted, nothing unlocked, no pairing
-   started); it could already stop serving the iPhone by staying silent.
+   phone that is PAIRED while its link is READY or DEGRADED in an authenticated session first sends the existing EV1
+   body Revoke (field 25, defined since 1.0) sealed in that session, then the existing Close; in any other state it
+   sends nothing extra. A companion acts on Revoke only in READY or DEGRADED of an authenticated session of its stored
+   pairing: it forgets its pin and stops reconnecting, and keeps the gateway's data held on the iPhone unless the
+   owner decides otherwise. A Revoke before READY stays a protocol failure. The gateway only logs a Revoke from the
+   iPhone and changes no trust (a follow-up). An unpair while the iPhone is away still relies on decision 3. A
+   recorded Revoke cannot be replayed: the Noise nonce refuses it within its session, and it does not open under
+   another session's keys. Residual: a stolen or compromised paired gateway can end the iPhone's pairing, a link-level
+   denial of service only (no data deleted, nothing unlocked, no pairing started); it could already stop serving the
+   iPhone by staying silent.
 5. **Gateway changes with no wire change.**
    - Before it drops a central, the gateway waits at most 250 ms for already-queued authenticated units (Close,
      Revoke) to be sent, so that they leave before the service change. With nothing queued, the normal case for every
@@ -248,8 +249,8 @@ the replayer has no keys. This is pre-existing; a host test is to pin it, and it
 ### Owner decisions needed (DECISIONS D20)
 1. ADR-0007 decision 8 amendment: REPAIR_REQUIRED for local key loss only; a remote refusal gives a non-persistent
    hint while PAIRED.
-2. ADR-0007 decision 10 amendment: Unpair while READY sends the authenticated Revoke first; the receiving companion
-   forgets its pin and stops reconnecting.
+2. ADR-0007 decision 10 amendment: Unpair while READY or DEGRADED in an authenticated session sends the
+   authenticated Revoke first; the receiving companion forgets its pin and stops reconnecting.
 3. The iPhone's copy of the gateway's data after a remote Revoke: kept until the user deletes it or a new pairing
    commits (recommended), or cleared at once as a local Unpair does.
 4. The hint's wording in English and Persian, and the residual that anyone in range can raise it.
