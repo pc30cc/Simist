@@ -35,7 +35,9 @@ func (l *limiter) allow(key string, burst int, perMinute float64, now time.Time)
 		b = &bucket{tokens: float64(burst), last: now}
 		l.buckets[key] = b
 	}
-	b.tokens += now.Sub(b.last).Minutes() * perMinute
+	if el := now.Sub(b.last); el > 0 { // a clock that steps backwards never removes tokens
+		b.tokens += el.Minutes() * perMinute
+	}
 	if b.tokens > float64(burst) {
 		b.tokens = float64(burst)
 	}

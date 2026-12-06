@@ -17,6 +17,17 @@ components:
       type: apiKey
       in: cookie
       name: __Host-panel_session
+    customerBearer:
+      type: http
+      scheme: bearer
+      description: >-
+        App access token (15 minutes) from /v1/customer/login with client=app; renew with
+        /v1/customer/token/refresh (rotating refresh token, bound to the installation id; reuse revokes).
+    customerCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-customer_session
+      description: Web customer area; unsafe methods also need X-CSRF-Token from /v1/customer/session.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -50,7 +61,8 @@ components:
               enum: [unauthenticated, mfa_required, mfa_enrollment_required, forbidden, reauth_required,
                 csrf_failed, not_found, validation_failed, conflict, immutable, idempotency_key_required,
                 idempotency_key_reused, idempotency_in_progress, rate_limited, invalid_credentials, invalid_code,
-                invite_invalid, reseller_inactive, payload_too_large, timeout, not_ready, internal]
+                invite_invalid, reseller_inactive, payload_too_large, timeout, not_ready, internal, email_unverified,
+                token_invalid, refresh_invalid]
             message: {type: string}
             field: {type: string}
   responses:
@@ -1013,6 +1025,221 @@ paths:
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
+  /v1/customer/deletion:
+    post:
+      summary: "request account deletion after the grace period"
+      operationId: post_v1_customer_deletion
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/deletion/cancel:
+    post:
+      summary: "cancel a pending deletion"
+      operationId: post_v1_customer_deletion_cancel
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/email:
+    post:
+      summary: "change email: a link goes to the new address"
+      operationId: post_v1_customer_email
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/locale:
+    post:
+      summary: "set language"
+      operationId: post_v1_customer_locale
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/login:
+    post:
+      summary: "sign in: web gets a cookie, app gets access and refresh tokens"
+      operationId: post_v1_customer_login
+      security: []
+      x-access: public
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/logout:
+    post:
+      summary: "sign out this session"
+      operationId: post_v1_customer_logout
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/logout-all:
+    post:
+      summary: "sign out every session"
+      operationId: post_v1_customer_logout_all
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/me:
+    get:
+      summary: "own account, licence, sanitized pairs, purchases, sessions"
+      operationId: get_v1_customer_me
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/password:
+    post:
+      summary: "change password (current password needed)"
+      operationId: post_v1_customer_password
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/password/reset:
+    post:
+      summary: "start a password reset by email (generic answer)"
+      operationId: post_v1_customer_password_reset
+      security: []
+      x-access: public
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/password/reset/finish:
+    post:
+      summary: "set a new password with the emailed token"
+      operationId: post_v1_customer_password_reset_finish
+      security: []
+      x-access: public
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/session:
+    get:
+      summary: "current customer session (and the web CSRF token)"
+      operationId: get_v1_customer_session
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/sessions/{id}/revoke:
+    post:
+      summary: "sign out one of own sessions"
+      operationId: post_v1_customer_sessions_id_revoke
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/signup:
+    post:
+      summary: "sign up with email and password (same answer for existing emails)"
+      operationId: post_v1_customer_signup
+      security: []
+      x-access: public
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/token/refresh:
+    post:
+      summary: "rotate the app's refresh token (installation-bound, reuse revokes)"
+      operationId: post_v1_customer_token_refresh
+      security: []
+      x-access: public
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/verify:
+    post:
+      summary: "confirm an email address (sign-up or change) with the emailed token"
+      operationId: post_v1_customer_verify
+      security: []
+      x-access: public
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/verify/resend:
+    post:
+      summary: "send the verification email again (generic answer)"
+      operationId: post_v1_customer_verify_resend
+      security: []
+      x-access: public
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
   /v1/portal/commissions:
     get:
       summary: "own commission ledger"
@@ -1100,6 +1327,15 @@ paths:
     get:
       summary: "app name and public domain"
       operationId: get_v1_public_branding
+      security: []
+      x-access: public
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/public/legal:
+    get:
+      summary: "current terms and privacy versions"
+      operationId: get_v1_public_legal
       security: []
       x-access: public
       responses:

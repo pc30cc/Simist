@@ -18,6 +18,27 @@ func (s *Server) buildRoutes() []Route {
 		{Method: G, Path: "/v1/public/referrals/{code}", Access: Public, Summary: "transparent referral notice", Handle: s.handlePublicReferral},
 		{Method: G, Path: "/internal/tls-ask", Access: Internal, Summary: "reverse proxy: may a certificate be obtained for this host", Handle: s.handleTLSAsk},
 
+		{Method: G, Path: "/v1/public/legal", Access: Public, Summary: "current terms and privacy versions", Handle: s.handlePublicLegal},
+
+		// customer accounts (D24 item 9): web cookie or app bearer token
+		{Method: P, Path: "/v1/customer/signup", Access: Public, Summary: "sign up with email and password (same answer for existing emails)", Handle: s.handleCustomerSignup},
+		{Method: P, Path: "/v1/customer/verify", Access: Public, Summary: "confirm an email address (sign-up or change) with the emailed token", Handle: s.handleCustomerVerify},
+		{Method: P, Path: "/v1/customer/verify/resend", Access: Public, Summary: "send the verification email again (generic answer)", Handle: s.handleCustomerResend},
+		{Method: P, Path: "/v1/customer/login", Access: Public, Summary: "sign in: web gets a cookie, app gets access and refresh tokens", Handle: s.handleCustomerLogin},
+		{Method: P, Path: "/v1/customer/token/refresh", Access: Public, Summary: "rotate the app's refresh token (installation-bound, reuse revokes)", Handle: s.handleCustomerRefresh},
+		{Method: P, Path: "/v1/customer/password/reset", Access: Public, Summary: "start a password reset by email (generic answer)", Handle: s.handleCustomerResetStart},
+		{Method: P, Path: "/v1/customer/password/reset/finish", Access: Public, Summary: "set a new password with the emailed token", Handle: s.handleCustomerResetFinish},
+		{Method: G, Path: "/v1/customer/session", Access: Customer, Summary: "current customer session (and the web CSRF token)", Handle: s.handleCustomerSession},
+		{Method: G, Path: "/v1/customer/me", Access: Customer, Summary: "own account, licence, sanitized pairs, purchases, sessions", Handle: s.handleCustomerMe},
+		{Method: P, Path: "/v1/customer/logout", Access: Customer, Summary: "sign out this session", Handle: s.handleCustomerLogout},
+		{Method: P, Path: "/v1/customer/logout-all", Access: Customer, Summary: "sign out every session", Handle: s.handleCustomerLogoutAll},
+		{Method: P, Path: "/v1/customer/sessions/{id}/revoke", Access: Customer, Summary: "sign out one of own sessions", Handle: s.handleCustomerRevokeSession},
+		{Method: P, Path: "/v1/customer/password", Access: Customer, Summary: "change password (current password needed)", Handle: s.handleCustomerPassword},
+		{Method: P, Path: "/v1/customer/email", Access: Customer, Summary: "change email: a link goes to the new address", Handle: s.handleCustomerEmailChange},
+		{Method: P, Path: "/v1/customer/locale", Access: Customer, Summary: "set language", Handle: s.handleCustomerLocale},
+		{Method: P, Path: "/v1/customer/deletion", Access: Customer, Summary: "request account deletion after the grace period", Handle: s.handleCustomerDeletion},
+		{Method: P, Path: "/v1/customer/deletion/cancel", Access: Customer, Summary: "cancel a pending deletion", Handle: s.handleCustomerDeletionCancel},
+
 		// authentication
 		{Method: P, Path: "/v1/auth/login", Access: Public, Summary: "sign in with email and password", Handle: s.handleLogin},
 		{Method: P, Path: "/v1/auth/invite/info", Access: Public, Summary: "describe an invitation link", Handle: s.handleInviteInfo},

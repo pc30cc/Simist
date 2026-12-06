@@ -20,6 +20,7 @@ import (
 
 	"github.com/pc30cc/simist/services/api/internal/authz"
 	"github.com/pc30cc/simist/services/api/internal/config"
+	"github.com/pc30cc/simist/services/api/internal/mail"
 	"github.com/pc30cc/simist/services/api/internal/security"
 )
 
@@ -31,6 +32,7 @@ const (
 	Partial                // a session that still needs its MFA step or enrolment
 	Full                   // a fully authenticated session (MFA done where the role requires it)
 	Internal               // served only on the internal listener (reverse proxy checks), never public
+	Customer               // a signed-in customer: app bearer token, or the customer area's cookie (+ CSRF)
 )
 
 type Route struct {
@@ -53,12 +55,14 @@ type Server struct {
 	now     func() time.Time
 	routes  []Route
 	limiter *limiter
+	mailer  mail.Sender
 }
 
 type Option func(*Server)
 
 func WithClock(f func() time.Time) Option       { return func(s *Server) { s.now = f } }
 func WithArgon2(p security.Argon2Params) Option { return func(s *Server) { s.argon = p } }
+func WithMailer(m mail.Sender) Option           { return func(s *Server) { s.mailer = m } }
 
 func New(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, opts ...Option) (*Server, error) {
 	box, err := security.NewBox(cfg.DataKey)
@@ -66,7 +70,14 @@ func New(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, opts ...Option
 		return nil, err
 	}
 	s := &Server{cfg: cfg, pool: pool, log: log, box: box, argon: security.DefaultArgon2, now: time.Now,
-		limiter: newLimiter()}
+		limiter: newLimiter(), mailer: mail.Hold{}}
+	switch cfg.Mail.Mode {
+	case "smtp":
+		s.mailer = mail.SMTP{Host: cfg.Mail.Host, Port: cfg.Mail.Port, User: cfg.Mail.User, Password: cfg.Mail.Password,
+			From: cfg.Mail.From, TLSMode: cfg.Mail.TLS}
+	case "log":
+		s.mailer = mail.Log{L: log}
+	}
 	for _, o := range opts {
 		o(s)
 	}
@@ -130,6 +141,7 @@ type Ctx struct {
 	Q         querier
 	User      *Principal
 	Session   *sessionRow
+	Cust      *CustomerPrincipal
 	RequestID string
 	IP        string
 	status    int
@@ -203,7 +215,18 @@ func (s *Server) run(rt Route, c *Ctx) error {
 			return err
 		}
 	}
-	if rt.Access != Public {
+	if rt.Access == Customer {
+		viaCookie, err := s.authenticateCustomer(c)
+		if err != nil {
+			return err
+		}
+		if viaCookie && unsafeMethod(c.R.Method) {
+			tok := c.R.Header.Get("X-CSRF-Token")
+			if tok == "" || !security.EqualMAC(tok, s.customerCSRF(c.Cust.rawCookie)) {
+				return &APIError{Status: 403, Code: "csrf_failed", Message: "missing or invalid CSRF token"}
+			}
+		}
+	} else if rt.Access != Public {
 		if err := s.authenticate(c, rt); err != nil {
 			return err
 		}

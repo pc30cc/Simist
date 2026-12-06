@@ -31,6 +31,17 @@ func (s *Server) OpenAPI() string {
 	w("      type: apiKey")
 	w("      in: cookie")
 	w("      name: __Host-panel_session")
+	w("    customerBearer:")
+	w("      type: http")
+	w("      scheme: bearer")
+	w("      description: >-")
+	w("        App access token (15 minutes) from /v1/customer/login with client=app; renew with")
+	w("        /v1/customer/token/refresh (rotating refresh token, bound to the installation id; reuse revokes).")
+	w("    customerCookie:")
+	w("      type: apiKey")
+	w("      in: cookie")
+	w("      name: __Host-customer_session")
+	w("      description: Web customer area; unsafe methods also need X-CSRF-Token from /v1/customer/session.")
 	w("  parameters:")
 	w("    IdempotencyKey:")
 	w("      name: Idempotency-Key")
@@ -64,7 +75,8 @@ func (s *Server) OpenAPI() string {
 	w("              enum: [unauthenticated, mfa_required, mfa_enrollment_required, forbidden, reauth_required,")
 	w("                csrf_failed, not_found, validation_failed, conflict, immutable, idempotency_key_required,")
 	w("                idempotency_key_reused, idempotency_in_progress, rate_limited, invalid_credentials, invalid_code,")
-	w("                invite_invalid, reseller_inactive, payload_too_large, timeout, not_ready, internal]")
+	w("                invite_invalid, reseller_inactive, payload_too_large, timeout, not_ready, internal, email_unverified,")
+	w("                token_invalid, refresh_invalid]")
 	w("            message: {type: string}")
 	w("            field: {type: string}")
 	w("  responses:")
@@ -106,6 +118,9 @@ func (s *Server) OpenAPI() string {
 			case Full:
 				w("      security: [{session: []}]")
 				w("      x-access: full session")
+			case Customer:
+				w("      security: [{customerBearer: []}, {customerCookie: []}]")
+				w("      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)")
 			}
 			if r.Perm != "" {
 				w("      x-permission: %s", r.Perm)
@@ -122,7 +137,7 @@ func (s *Server) OpenAPI() string {
 					params = append(params, strings.Trim(seg, "{}"))
 				}
 			}
-			if len(params) > 0 || (unsafe && r.Access != Public) || r.Idempotent || (!unsafe && strings.Contains(r.Summary, "list")) {
+			if len(params) > 0 || (unsafe && r.Access != Public && r.Access != Customer) || r.Idempotent || (!unsafe && strings.Contains(r.Summary, "list")) {
 				w("      parameters:")
 				for _, pa := range params {
 					format := "uuid"
@@ -131,7 +146,7 @@ func (s *Server) OpenAPI() string {
 					}
 					w("        - {name: %s, in: path, required: true, schema: {type: string, format: %s}}", pa, format)
 				}
-				if unsafe && r.Access != Public {
+				if unsafe && r.Access != Public && r.Access != Customer {
 					w("        - $ref: '#/components/parameters/CSRF'")
 				}
 				if r.Idempotent {

@@ -29,6 +29,28 @@ type Config struct {
 	SessionAbsolute time.Duration
 	ReauthWindow    time.Duration
 	InternalAddr    string // listener for the reverse proxy's TLS ask; never published
+	Mail            MailConfig
+}
+
+// MailConfig selects the mail sender. MAIL_MODE: "smtp" (MAIL_SMTP_* variables), "log" (development only: prints
+// messages, links included, to the log) or "hold" (keep messages queued; the production default until the owner
+// configures a provider).
+type MailConfig struct {
+	Mode     string
+	Host     string
+	Port     string
+	User     string
+	Password string
+	From     string
+	TLS      string
+}
+
+// CustomerCookieName: the customer area's own host-only cookie, separate from the panel's.
+func (c Config) CustomerCookieName() string {
+	if c.CookieSecure {
+		return "__Host-customer_session"
+	}
+	return "customer_session"
 }
 
 func (c Config) IsProduction() bool { return c.Env == "production" }
@@ -74,6 +96,28 @@ func Load() (Config, error) {
 	}
 	if c.SessionKey, err = key("SESSION_SECRET"); err != nil {
 		return c, err
+	}
+	c.Mail = MailConfig{Mode: get("MAIL_MODE", map[bool]string{true: "hold", false: "log"}[c.Env == "production"]),
+		Host: os.Getenv("MAIL_SMTP_HOST"), Port: get("MAIL_SMTP_PORT", "587"), User: os.Getenv("MAIL_SMTP_USER"),
+		Password: os.Getenv("MAIL_SMTP_PASSWORD"), From: os.Getenv("MAIL_FROM"), TLS: get("MAIL_SMTP_TLS", "starttls")}
+	switch c.Mail.Mode {
+	case "hold":
+	case "log":
+		if c.IsProduction() {
+			return c, errors.New("MAIL_MODE=log prints sign-in links to the log and is refused in production")
+		}
+	case "smtp":
+		if c.Mail.Host == "" || c.Mail.From == "" {
+			return c, errors.New("MAIL_MODE=smtp needs MAIL_SMTP_HOST and MAIL_FROM")
+		}
+		if c.Mail.TLS != "starttls" && c.Mail.TLS != "tls" && c.Mail.TLS != "none" {
+			return c, errors.New("MAIL_SMTP_TLS must be starttls, tls or none")
+		}
+		if c.Mail.TLS == "none" && c.IsProduction() {
+			return c, errors.New("MAIL_SMTP_TLS=none is refused in production")
+		}
+	default:
+		return c, fmt.Errorf("MAIL_MODE must be smtp, log or hold, got %q", c.Mail.Mode)
 	}
 	if c.IsProduction() && !c.CookieSecure {
 		return c, errors.New("COOKIE_SECURE=false is not allowed in production")

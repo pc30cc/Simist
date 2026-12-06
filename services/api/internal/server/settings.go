@@ -31,6 +31,8 @@ type Settings struct {
 	DefaultCurrency       string            `json:"default_currency"`
 	RequireMFA            bool              `json:"require_mfa"`
 	DeletionGraceDays     int               `json:"deletion_grace_days"`
+	TermsVersion          string            `json:"terms_version"`
+	PrivacyVersion        string            `json:"privacy_version"`
 	Sources               map[string]string `json:"sources"` // key -> "default" | "settings"
 }
 
@@ -44,12 +46,14 @@ func (s *Server) defaults() Settings {
 		DefaultCurrency:       "IRR",
 		RequireMFA:            false,
 		DeletionGraceDays:     14,
+		TermsVersion:          "draft-1",
+		PrivacyVersion:        "draft-1",
 	}
 }
 
 var settingKeys = []string{"app_name", "public_domain", "support_email", "attribution_window_days",
 	"commission_hold_days", "commission_rate_bps", "commission_base", "default_currency", "require_mfa",
-	"deletion_grace_days"}
+	"deletion_grace_days", "terms_version", "privacy_version"}
 
 func (s *Server) settings(ctx context.Context, q querier) (Settings, error) {
 	st := s.defaults()
@@ -90,6 +94,10 @@ func (s *Server) settings(ctx context.Context, q querier) (Settings, error) {
 			target = &st.RequireMFA
 		case "deletion_grace_days":
 			target = &st.DeletionGraceDays
+		case "terms_version":
+			target = &st.TermsVersion
+		case "privacy_version":
+			target = &st.PrivacyVersion
 		default:
 			continue
 		}
@@ -112,6 +120,15 @@ func (s *Server) handlePublicBranding(c *Ctx) error {
 		return err
 	}
 	return c.JSON(200, b)
+}
+
+func (s *Server) handlePublicLegal(c *Ctx) error {
+	st, err := s.settings(c.Context(), c.Q)
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string]any{"terms_version": st.TermsVersion, "privacy_version": st.PrivacyVersion,
+		"deletion_grace_days": st.DeletionGraceDays, "attribution_window_days": st.AttributionWindowDays})
 }
 
 func (s *Server) handleGetSettings(c *Ctx) error {
@@ -137,6 +154,8 @@ type settingsPatch struct {
 	DefaultCurrency       *string         `json:"default_currency"`
 	RequireMFA            *bool           `json:"require_mfa"`
 	DeletionGraceDays     *int            `json:"deletion_grace_days"`
+	TermsVersion          *string         `json:"terms_version"`
+	PrivacyVersion        *string         `json:"privacy_version"`
 	Reason                string          `json:"reason"`
 }
 
@@ -218,6 +237,14 @@ func (s *Server) handlePatchSettings(c *Ctx) error {
 			return badRequest("deletion_grace_days", "0 to 90 days")
 		}
 		changes["deletion_grace_days"] = *in.DeletionGraceDays
+	}
+	for k, v := range map[string]*string{"terms_version": in.TermsVersion, "privacy_version": in.PrivacyVersion} {
+		if v != nil {
+			if !regexp.MustCompile(`^[0-9A-Za-z._-]{1,32}$`).MatchString(*v) {
+				return badRequest(k, "a version label of 1 to 32 letters, digits, dots, dashes or underscores")
+			}
+			changes[k] = *v
+		}
 	}
 	if len(changes) == 0 {
 		return badRequest("", "nothing to change")

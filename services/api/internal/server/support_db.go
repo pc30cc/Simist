@@ -39,11 +39,14 @@ func mapDBError(err error) *APIError {
 // Audit appends an audit entry in the request transaction.
 func (c *Ctx) Audit(action, targetType, targetID, reason string, before, after any) error {
 	role := "system"
+	actor := c.actorID()
 	if c.User != nil {
 		role = string(c.User.Role)
+	} else if c.Cust != nil {
+		role, actor = "customer", nil // customers are not staff; their id is the target
 	}
 	return audit.Write(c.Context(), c.Tx, audit.Entry{
-		ActorID: c.actorID(), ActorRole: role, Action: action, TargetType: targetType, TargetID: targetID,
+		ActorID: actor, ActorRole: role, Action: action, TargetType: targetType, TargetID: targetID,
 		Reason: reason, Before: before, After: after, RequestID: c.RequestID, IP: c.IP,
 	})
 }

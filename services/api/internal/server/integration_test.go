@@ -29,6 +29,7 @@ import (
 	"github.com/pc30cc/simist/services/api/internal/authz"
 	"github.com/pc30cc/simist/services/api/internal/config"
 	"github.com/pc30cc/simist/services/api/internal/db"
+	"github.com/pc30cc/simist/services/api/internal/mail"
 	"github.com/pc30cc/simist/services/api/internal/security"
 	"github.com/pc30cc/simist/services/api/internal/seed"
 	"github.com/pc30cc/simist/services/api/internal/server"
@@ -41,6 +42,7 @@ type env struct {
 	clk    *clock
 	logins map[string]seed.Login // by email
 	cfg    config.Config
+	mail   *mail.Memory
 }
 
 type clock struct {
@@ -98,7 +100,7 @@ func newEnv(admin string) (*env, error) {
 	}
 	u, _ := url.Parse(admin)
 	u.Path = "/" + name
-	cfg := config.Config{Env: "test", DatabaseURL: u.String(), DBMaxConns: 8, AppName: "2Tell",
+	cfg := config.Config{Mail: config.MailConfig{Mode: "hold"}, Env: "test", DatabaseURL: u.String(), DBMaxConns: 8, AppName: "2Tell",
 		PublicDomain: "2tell.webyar.app", CookieSecure: false, DataKey: key(), SessionKey: key(),
 		SessionIdle: 30 * time.Minute, SessionAbsolute: 12 * time.Hour, ReauthWindow: 10 * time.Minute}
 	pool, err := db.Open(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
@@ -126,11 +128,16 @@ func newEnv(admin string) (*env, error) {
 	}
 	// Start well after the seed's fast clock so no TOTP step is reused.
 	clk := &clock{t: time.Now().Add(2 * time.Hour)}
-	srv, err := server.New(cfg, pool, quiet, server.WithClock(clk.now))
+	mem := &mail.Memory{}
+	srvLog := quiet
+	if os.Getenv("TEST_LOG") == "1" {
+		srvLog = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
+	}
+	srv, err := server.New(cfg, pool, srvLog, server.WithClock(clk.now), server.WithMailer(mem))
 	if err != nil {
 		return nil, err
 	}
-	e := &env{pool: pool, srv: srv, h: srv.Handler(), clk: clk, logins: map[string]seed.Login{}, cfg: cfg}
+	e := &env{pool: pool, srv: srv, h: srv.Handler(), clk: clk, logins: map[string]seed.Login{}, cfg: cfg, mail: mem}
 	for _, l := range f.Logins {
 		e.logins[l.Email] = l
 	}

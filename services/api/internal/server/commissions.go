@@ -457,6 +457,11 @@ func (s *Server) Cleanup(ctx context.Context) error {
 		`DELETE FROM idempotency_keys WHERE created_at < $1 - interval '7 days'`,
 		`DELETE FROM staff_sessions WHERE expires_at < $1 - interval '30 days'`,
 		`DELETE FROM staff_invites WHERE expires_at < $1 - interval '30 days'`,
+		`DELETE FROM customer_email_tokens WHERE expires_at < $1 - interval '30 days'`,
+		`DELETE FROM customer_refresh_used u USING customer_sessions cs WHERE cs.id = u.session_id
+			AND cs.expires_at < $1 - interval '30 days'`,
+		`DELETE FROM customer_sessions cs WHERE cs.expires_at < $1 - interval '30 days'
+			AND NOT EXISTS (SELECT 1 FROM customer_refresh_used u WHERE u.session_id = cs.id)`,
 	} {
 		if _, err := s.pool.Exec(ctx, q, now); err != nil {
 			return err

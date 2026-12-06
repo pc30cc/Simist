@@ -139,16 +139,31 @@ func serve(ctx context.Context, cfg config.Config, s *server.Server, log *slog.L
 func jobs(ctx context.Context, s *server.Server, log *slog.Logger) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
+	m := time.NewTicker(10 * time.Second)
+	defer m.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-m.C:
+			mctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			if n, err := s.DeliverMail(mctx); err != nil {
+				log.Error("mail delivery", "err", err)
+			} else if n > 0 {
+				log.Info("mail sent", "count", n)
+			}
+			cancel()
 		case <-t.C:
 			jctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 			if n, err := s.PromoteEligible(jctx); err != nil {
 				log.Error("promote eligible", "err", err)
 			} else if n > 0 {
 				log.Info("commission entries eligible", "count", n)
+			}
+			if n, err := s.ProcessDeletions(jctx); err != nil {
+				log.Error("customer deletions", "err", err)
+			} else if n > 0 {
+				log.Info("customer accounts deleted after grace period", "count", n)
 			}
 			if err := s.Cleanup(jctx); err != nil {
 				log.Error("cleanup", "err", err)
