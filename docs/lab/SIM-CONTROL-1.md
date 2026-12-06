@@ -31,15 +31,18 @@ development screen ("Command test (development)" under the LK1 session tab, `Com
   before the run, to receive a few made-up SMS and short test calls from the test SIM, to call and text it, and to
   have the run logged **without** their number. They may stop at any time. Without that written consent the run does
   not start.
-- **The line's tag:** the run log names the consenting line only by a **tag keyed by a secret that never leaves the
-  Mac**: 8 hex digits, in two groups of four, of an HMAC-SHA256 of the number (`line_hash` in
+- **The line's tag:** the run log names the consenting line only by a **tag keyed by a secret kept on the Mac
+  only**: 8 hex digits, in two groups of four, of an HMAC-SHA256 of the number (`line_hash` in
   `sim-control-run.sh`). The key is `~/simist-work/.sc-line-key` (32 random bytes as hex). The run script makes it on
-  its first run with mode 600 and refuses a key file that others can read. The key is never printed, logged,
-  committed, pasted in a chat or put in an evidence bundle. Without the key nobody can test a guessed number against
-  the tag. A plain hash of a number gives no such protection, because trying every number of a country reverses it.
-  The run script up to main 560c274 logged such a plain hash (`consenting line sha256 …`, the runs of 2026-12-06).
-  The tag is never committed to the repo either (section 5). A new key gives new tags, so tags made under different
-  keys cannot be compared.
+  its first run: it writes the key in full to a new file of mode 600 and then links that file to the key's name, so
+  a run that stops on the way leaves no short key. It refuses a key file that others can read or that does not hold
+  32 bytes, and a number with fewer than 7 digits. The key is never printed, logged, committed, pasted in a chat or
+  put in an evidence bundle. Like everything in `~/simist-work`, it is in the Mac's own backups. Without the key
+  nobody can test a guessed number against the tag. A plain hash of a number gives no such protection, because
+  trying every number of a country reverses it. The run script before cb7f9ec (on main until the merge of
+  claude/sim-line-hash) logged such a plain hash (`consenting line sha256 …`, the runs of 2026-12-06). The tag is
+  never committed to the repo either (section 5). A new key gives new tags, so tags made under different keys cannot
+  be compared.
 - Content: made-up texts only (no personal content, no codes, no links). No emergency number is ever typed, dialled
   or texted on any phone in this run. No premium or short-code number.
 - Cost: each SMS and call is charged to the test SIM; the owner accepts that before the run.
@@ -54,9 +57,12 @@ development screen ("Command test (development)" under the LK1 session tab, `Com
 3. Pair the phones by QR (ADR-0007 rev 2) if they are not paired; start the LK1 session on both. The gateway's log
    shows `LK1 READY v1.1 … authenticated`; minor 1 is required (catalogue).
 4. Start `scripts/mac/capture-lt1.sh` (it writes the capture STAMP to `logs/lt1-current`).
-5. `export SC_TEST_LINE=…` with the participant's number **in the Mac's terminal only** (never in a file, a commit,
-   a log or a chat). Then run `scripts/mac/sim-control-run.sh` (or a subset: `… S1 X1 X2`). It first makes the line's
-   tag (section 2; on the first run also the key file) and stops with exit 3 if it cannot.
+5. In the Mac's terminal (zsh), type the participant's number at a hidden prompt:
+   `read -rs "SC_TEST_LINE?consenting line: "; print; export SC_TEST_LINE`. Never type it on a command line (such as
+   `export SC_TEST_LINE=…`): zsh saves command lines in `~/.zsh_history` and `~/.zsh_sessions`, files that the Mac's
+   backups also keep. Never put it in a file, a commit, a log or a chat. Then run `scripts/mac/sim-control-run.sh`
+   (or a subset: `… S1 X1 X2`) in the same terminal. It first makes the line's tag (section 2; on the first run also
+   the key file) and stops with exit 3 if it cannot.
 
 ## 4. Steps (the script prints each one and waits for Enter; "s" + Enter skips a case)
 | Case | Owner (test phones) | Participant (other handset) | PASS needs (report) |
@@ -99,9 +105,13 @@ file changes, and the original stays outside the repo. For each such file the sh
 redacted copy are recorded. The redacted copy's sha256 goes into the evidence record. The original's sha256 is kept
 only outside the repo, in the coordinator's notes next to the transfer's sha256. It is never committed, not even in
 part: next to the redacted copy it would let anyone test a guessed tag, or with the older field a guessed number,
-by filling it in and comparing the file's sha256. The report reads a redacted copy as it reads the original: its
-privacy scan finds no digit in `<withheld>`. On copies of the four 2026-12-06 captures with the field withheld, its
-JSON was byte-identical to its JSON on the originals (report at cb7f9ec, `SC_TEST_LINE` unset).
+by filling it in and comparing the file's sha256. Before every commit that adds or changes evidence, run
+`scripts/check-line-tag-withheld.sh`: it fails, naming only the file and line, when the index or the working tree
+(tracked and untracked files) holds `consenting line tag (keyed) ` or `consenting line sha256 ` followed by hex
+digits. It does not look into compressed or binary files, so never commit a tar archive. The report reads a redacted
+copy as it reads the original: its privacy scan finds no digit in `<withheld>`. On copies of the four 2026-12-06
+captures with the field withheld, its JSON was byte-identical to its JSON on the originals (report at cb7f9ec,
+`SC_TEST_LINE` unset).
 
 ## 6. Stop conditions
 Stop the run (Ctrl-C; the script then stops its logcat) and record why, when: a message or call reaches anyone other
