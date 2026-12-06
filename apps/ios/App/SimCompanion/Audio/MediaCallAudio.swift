@@ -18,7 +18,7 @@ final class MediaCallAudio {
     private let link = MediaChannelLink()
     private weak var channels: L2capCompanionChannels?
     private var engine: CallAudioEngine?
-    private var sender: MainQueueRecordSender?
+    private var sender: QueuedRecordSender?
     private var activeSession: AVAudioSession?
     var onLog: ((String) -> Void)?
 
@@ -75,12 +75,13 @@ final class MediaCallAudio {
 
     private func startEngine() {
         guard let channel = link.channel, let session = activeSession else { return log("MEDIA engine not started: no channel or session") }
-        let s = MainQueueRecordSender(channel: channel)
         let clock: @Sendable () -> Int64 = { Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
+        let s = QueuedRecordSender(channel: channel, clock: clock)
         guard let pipeline = CallMediaPipeline(clock: clock, sendRecord: { record in s.send(record) }) else {
             return log("MEDIA engine not started: Opus unavailable")
         }
         let e = CallAudioEngine()
+        e.statsSuffix = { [s] in s.queue.logLine }
         do {
             try e.start(audioSession: session, pipeline: pipeline)
         } catch {
@@ -97,7 +98,7 @@ final class MediaCallAudio {
         link.pipeline = nil
         sender?.close()
         engine?.stop()
-        if engine != nil { log("MEDIA engine stopped dropped_sends=\(sender?.drops ?? 0)") }
+        if engine != nil { log("MEDIA engine stopped \(sender?.queue.logLine ?? "")") }
         engine = nil
         sender = nil
     }
@@ -153,31 +154,36 @@ final class MediaChannelLink: ChannelHandler {
     }
 }
 
-/// The pipeline's uplink records (capture thread) to `L2capChannel.send` on the main queue, at most `maxInFlight`
-/// waiting (25 = 500 ms); more are dropped and counted. Nothing is sent after `close()`.
-final class MainQueueRecordSender: @unchecked Sendable {
-    static let maxInFlight = 25
-    private let lock = AudioLock()
-    private var inFlight = 0
-    private var dropped = 0
-    private var closed = false
+/// The pipeline's uplink records (capture side) through `MediaSendQueue` (FRAMING.md 7.7) to `L2capChannel.send` on
+/// the main queue, the channel's context: an offered record schedules a drain there (at most one waits, however long
+/// the main queue stalls), which drops records older than 60 ms and waits while the channel's send backlog is 4 frames
+/// or more, so a Bluetooth hold-up drops stale frames before sealing instead of filling the transport (whose overflow
+/// would close the channel). Nothing is sent after `close()`.
+final class QueuedRecordSender: @unchecked Sendable {
+    let queue = MediaSendQueue()
     private let channel: L2capChannel // used on the main queue only
+    private let clock: @Sendable () -> Int64
+    private let lock = AudioLock()
+    private var drainPosted = false
 
-    init(channel: L2capChannel) { self.channel = channel }
+    init(channel: L2capChannel, clock: @escaping @Sendable () -> Int64) {
+        self.channel = channel
+        self.clock = clock
+    }
 
     func send(_ record: [UInt8]) {
-        let ok: Bool = lock.with {
-            if closed || inFlight >= Self.maxInFlight { dropped += 1; return false }
-            inFlight += 1
+        guard queue.offer(record, nowMs: clock()) else { return }
+        let post: Bool = lock.with {
+            if drainPosted { return false }
+            drainPosted = true
             return true
         }
-        guard ok else { return }
+        guard post else { return }
         DispatchQueue.main.async { [self] in
-            let live: Bool = lock.with { inFlight -= 1; return !closed }
-            if live { _ = channel.send(record) }
+            lock.with { drainPosted = false }
+            queue.drain(nowMs: clock(), backlog: { channel.sendBacklog }, send: { channel.send($0) })
         }
     }
 
-    func close() { lock.with { closed = true } }
-    var drops: Int { lock.with { dropped } }
+    func close() { queue.close() }
 }

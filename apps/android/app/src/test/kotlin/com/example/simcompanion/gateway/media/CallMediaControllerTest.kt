@@ -63,10 +63,20 @@ class CallMediaControllerTest {
         var closed = false
         var releases = 0
         val sent = mutableListOf<ByteArray>()
+        /** A stalled link: sent frames stay in the transport's queue (8 frames, then the stream refuses and closes). */
+        var stalled = false
+        var backlog = 0
+
+        override val sendBacklog: Int get() = if (bound && !closed) backlog else 0
 
         override fun send(record: ByteArray): Boolean {
             if (!bound || closed) return false
+            if (stalled && backlog >= 8) {
+                peerEnds(L2capReleaseReason.L2CAP_RELEASE_REASON_OPEN_FAILED) // the real stream closes on overflow
+                return false
+            }
             sent += record
+            if (stalled) backlog++
             return true
         }
 
@@ -131,7 +141,7 @@ class CallMediaControllerTest {
         }
     }
 
-    private class Rig(port: CallAudioPort? = FakePort(), pumpAccepts: Boolean = true, maxInFlight: Int = 25) {
+    private class Rig(port: CallAudioPort? = FakePort(), pumpAccepts: Boolean = true) {
         val world = World()
         val opener = Opener()
         val pumps = mutableListOf<FakePump>()
@@ -142,7 +152,6 @@ class CallMediaControllerTest {
             clock = world,
             post = { task -> world.queue += task },
             newPump = { p, ch -> FakePump(p, ch, pumpAccepts).also { pumps += it } },
-            maxInFlight = maxInFlight,
             log = { log += it },
         )
         val pump: FakePump get() = pumps.last()
@@ -337,15 +346,59 @@ class CallMediaControllerTest {
 
     @Test
     fun downlinkFramesWaitingForTheLinkAreBounded() {
-        val r = Rig(maxInFlight = 3)
+        val r = Rig()
         r.controller.onSessionReady(r.opener)
         r.controller.onCall(call("c1", CallState.ACTIVE))
         val ch = r.opener.last
         ch.bind()
-        val sends = (1..5).map { r.pump.channel.send(byteArrayOf(it.toByte())) }
-        assertEquals(listOf(true, true, true, false, false), sends)
+        // The link thread does not run meanwhile: at most media.send.max_queued_frames (5) wait, the oldest dropped,
+        // and a single drain waits on the link context however many frames came.
+        val sends = (1..8).map { r.pump.channel.send(byteArrayOf(it.toByte())) }
+        assertEquals(List(8) { true }, sends)
+        assertEquals(1, r.world.queue.size)
         r.world.drain()
-        assertEquals(3, ch.sent.size)
-        assertTrue(r.pump.channel.send(byteArrayOf(6)))
+        assertEquals(listOf(4, 5, 6, 7, 8), ch.sent.map { it.single().toInt() })
+        assertTrue(r.pump.channel.send(byteArrayOf(9)))
+        r.world.drain()
+        assertEquals(6, ch.sent.size)
+        r.controller.onCall(call("c1", CallState.ENDED))
+        assertTrue(r.log.last(), r.log.last().contains("sendq sent=6 dropped_late=0 dropped_overflow=3"))
+    }
+
+    /**
+     * A 400 ms Bluetooth hold-up (2tell-old measured 250-280 ms at every call start): the channel is never closed, it
+     * gets at most media.send.max_backlog_frames (4) frames while stalled, and when the stall ends only frames at most
+     * media.send.max_age_ms (60) old are sent.
+     */
+    @Test
+    fun aStalledLinkDropsStaleFramesInsteadOfClosingTheChannel() {
+        val r = Rig()
+        r.controller.onSessionReady(r.opener)
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        val ch = r.opener.last
+        ch.bind()
+        ch.stalled = true
+        val madeAt = mutableMapOf<Int, Long>()
+        for (i in 0 until 20) { // 400 ms of downlink, one 20 ms frame at a time, the link thread keeping up
+            madeAt[i] = r.world.now
+            assertTrue(r.pump.channel.send(byteArrayOf(i.toByte())))
+            r.world.drain()
+            r.world.now += 20
+        }
+        assertFalse("a stall never closes the channel", ch.closed)
+        assertEquals(4, ch.sent.size)
+        assertEquals(listOf(0, 1, 2, 3), ch.sent.map { it.single().toInt() })
+        // The stall ends: the transport writes what it held, and the next drain sends only fresh frames.
+        ch.stalled = false
+        ch.backlog = 0
+        val sentBefore = ch.sent.size
+        madeAt[20] = r.world.now
+        assertTrue(r.pump.channel.send(byteArrayOf(20)))
+        r.world.drain()
+        val after = ch.sent.drop(sentBefore).map { it.single().toInt() }
+        assertEquals(listOf(17, 18, 19, 20), after)
+        assertTrue("only frames at most 60 ms old", after.all { r.world.now - madeAt.getValue(it) <= 60 })
+        assertFalse(ch.closed)
+        assertTrue(r.controller.pumping)
     }
 }

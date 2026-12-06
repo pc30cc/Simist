@@ -28,6 +28,8 @@ final class CallAudioEngine: @unchecked Sendable {
     private var configObserver: NSObjectProtocol?
     private(set) var state: State = .idle
     private var restarts = 0
+    /// More counts for the stats and stop lines (the uplink send queue's); set before `start`.
+    var statsSuffix: (@Sendable () -> String)?
 
     /// Starts audio I/O for the active CallKit call. Call from `provider(_:didActivate:)` only.
     func start(audioSession: AVAudioSession, pipeline: CallMediaPipeline) throws {
@@ -57,7 +59,7 @@ final class CallAudioEngine: @unchecked Sendable {
             statsTimer?.cancel(); statsTimer = nil
             if let o = configObserver { NotificationCenter.default.removeObserver(o); configObserver = nil }
             teardownIO()
-            if let p = pipeline { log.notice("MEDIA1 engine stopped restarts=\(self.restarts, privacy: .public) \(p.logLine, privacy: .public)") }
+            if let p = pipeline { log.notice("MEDIA1 engine stopped restarts=\(self.restarts, privacy: .public) \(p.logLine, privacy: .public) | \(self.statsSuffix?() ?? "", privacy: .public)") }
             pipeline = nil
         }
     }
@@ -143,8 +145,9 @@ final class CallAudioEngine: @unchecked Sendable {
         feeder = f
         let s = DispatchSource.makeTimerSource(queue: queue)
         s.schedule(deadline: .now() + 5, repeating: 5)
+        let suffix = statsSuffix
         s.setEventHandler { [weak self, pipeline] in
-            self?.log.notice("MEDIA1 stats \(pipeline.logLine, privacy: .public)")
+            self?.log.notice("MEDIA1 stats \(pipeline.logLine, privacy: .public) | \(suffix?() ?? "", privacy: .public)")
         }
         s.resume()
         statsTimer = s
