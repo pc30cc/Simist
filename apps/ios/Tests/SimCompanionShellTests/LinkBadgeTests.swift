@@ -50,4 +50,17 @@ import Testing
         for b in LinkBadge.allCases { #expect(!b.symbol.isEmpty) }
         #expect(Set(LinkBadge.allCases.map(\.word)).count == LinkBadge.allCases.count)
     }
+
+    @Test func theSamplePhoneHasItsOwnPillAndTheLinkNeverGivesIt() {
+        // The sample phone cannot see the real link or the saved pairing: "Sample phone", no detail, never "Linked".
+        #expect(LinkBadge.sample.word == .statusSample)
+        #expect(LinkBadge.sample.detail == nil && LinkBadge.sample.tone == .info)
+        for link in LinkState.allCases {
+            for pairing in PairingState.allCases {
+                for connected in [false, true] {
+                    #expect(LinkBadge.of(link: link, pairing: pairing, commandsConnected: connected) != .sample)
+                }
+            }
+        }
+    }
 }

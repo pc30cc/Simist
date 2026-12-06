@@ -115,6 +115,8 @@ Rules:
 - Banner on every tab and sheet: "Sample phone · made-up data" with "Exit". It cannot be dismissed while in demo.
   VoiceOver/TalkBack label: "Sample phone with made-up data. Exit sample phone".
 - Every action that would send, call, delete or forget shows "Sample phone: nothing was sent" (or the matching verb).
+- The link pill in the sample phone says "Sample phone", with no detail line. It is never "Linked" and never says
+  "Using your saved pairing": the sample phone cannot see the real link or the saved pairing (`LinkBadge.sample`).
 - Names, threads and contacts are fictional and localized per language; numbers only in +1 NPA 555-0100…0199; the only
   code-like text is the documented sample "123 456". No real brand, carrier or person names.
 - Screenshots of the sample phone are labelled as sample (the banner is in every frame) and are never presented as

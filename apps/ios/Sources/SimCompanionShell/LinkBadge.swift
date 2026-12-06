@@ -6,6 +6,9 @@
 // that went quiet (DEGRADED) or lost (RECONNECTING): `CompanionStatus` names those.
 //
 // The word "encrypted" is not used (RA-001; owner question): the detail line says "Using your saved pairing".
+//
+// The sample phone has its own pill, "Sample phone", with no detail line: it says nothing about the real link or the
+// saved pairing, which it cannot see (it has no command path), and it is never "Linked" (review U3-R3).
 
 import SimCompanionProtocol
 
@@ -18,6 +21,8 @@ public enum LinkBadge: String, Sendable, CaseIterable {
     case linked
     case notLinked
     case notPaired
+    /// The sample phone (`DemoShellSource`); never returned by `of`.
+    case sample
 
     /// `commandsConnected` is `CommandClient.connected`, read while observing `LinkSessionModel.commandsVersion`.
     public static func of(link: LinkState, pairing: PairingState, commandsConnected: Bool) -> LinkBadge {
@@ -30,6 +35,7 @@ public enum LinkBadge: String, Sendable, CaseIterable {
         case .linked: return .statusLinked
         case .notLinked: return .statusNotLinked
         case .notPaired: return .statusNotPaired
+        case .sample: return .statusSample
         }
     }
 
@@ -41,6 +47,7 @@ public enum LinkBadge: String, Sendable, CaseIterable {
         case .linked: return .success
         case .notLinked: return .warning
         case .notPaired: return .neutral
+        case .sample: return .info
         }
     }
 
@@ -50,6 +57,7 @@ public enum LinkBadge: String, Sendable, CaseIterable {
         case .linked: return "link"
         case .notLinked: return "exclamationmark.circle.fill"
         case .notPaired: return "qrcode.viewfinder"
+        case .sample: return "theatermasks"
         }
     }
 }

@@ -4,7 +4,8 @@
 // cross-fades. It is offered after Ready and in Help; the app stores that it was seen.
 //
 // The text claims nothing unverified (spec §21): calls go out on the Android phone's SIM and you talk on the Android
-// phone; sending texts is in testing; copies stay in this app's memory. Every text is a Shell table key.
+// phone; every step about calls, call history, contacts or texts says it is in testing (COPY-RULES.md sections 3 and
+// 5; review U3-R2); copies stay in this app's memory. Every text is a Shell table key.
 
 /// The shell's tabs, in order.
 public enum ShellTab: String, Sendable, CaseIterable {

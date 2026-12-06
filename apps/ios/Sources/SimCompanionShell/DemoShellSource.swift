@@ -103,8 +103,8 @@ public final class DemoShellSource: ShellSource {
 
     public var deviceStatus: SCv1_DeviceStatus? { dataset.deviceStatus }
 
-    /// The made-up Android phone is shown as linked, under the sample banner.
-    public var badge: LinkBadge { .linked }
+    /// "Sample phone", never "Linked": the sample phone cannot see the real link or the saved pairing (review U3-R3).
+    public var badge: LinkBadge { .sample }
 
     public var featureContext: FeatureContext {
         isSample ? .sample : .live(linked: false, served: nil)

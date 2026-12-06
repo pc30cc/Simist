@@ -1,6 +1,7 @@
 // Host tests of the guided tour's script: about ten unique steps over the tabs, the keypad button, the link banner, the
 // Android phone card, copied data and help; every text a Shell table key, every tour key used; Skip / Next / Done; the
-// "seen" flag is not a launch argument; and its English intent claims nothing the copy rules forbid.
+// "seen" flag is not a launch argument; and its English intent claims nothing the copy rules forbid and keeps
+// "in testing" on every step about calls, call history, contacts and texts.
 
 import SimCompanionShell
 import Testing
@@ -95,5 +96,12 @@ import Testing
         // The keypad step says where the call goes and where you talk.
         let keypad = try #require(intents[ShellKey.tourKeypadBody.rawValue])
         #expect(keypad.contains("Android phone's SIM") && keypad.contains("you talk on the Android phone"))
+        // Calls, call history, contacts and texts have not run on a phone with a SIM: their steps keep "in testing"
+        // (COPY-RULES.md sections 3 and 5), so the label cannot be dropped to make the tour look finished.
+        for k in [ShellKey.tourCallsBody, .tourKeypadBody, .tourContactsBody, .tourMessagesBody] {
+            let text = try #require(intents[k.rawValue]).lowercased()
+            #expect(text.contains("in testing"), "\(k.rawValue)")
+        }
+        #expect(try #require(intents[ShellKey.tourKeypadBody.rawValue]).contains("Placing calls is in testing."))
     }
 }

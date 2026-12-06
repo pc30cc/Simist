@@ -118,8 +118,47 @@ private func typeNames(_ value: Any, depth: Int) -> [String] {
         let marks = Mirror(reflecting: s).children.first { $0.label == "noticeMarks" }?.value
         #expect(marks is MemorySmsNoticeMarkStore)
         #expect(d.envelopes.filter { if case .deviceStatus? = $0.body { return true } else { return false } }.count == 1)
-        // Two stores never share state.
-        #expect(d.makeStore() !== s)
+    }
+
+    @Test func twoStoresNeverShareState() throws {
+        let d = DemoDataset(nowMs: now, text: try english())
+        let a = d.makeStore(), b = d.makeStore(), fresh = d.makeStore()
+        func marks(_ s: ConversationStore) -> AnyObject? {
+            Mirror(reflecting: s).children.first { $0.label == "noticeMarks" }?.value as AnyObject?
+        }
+        #expect(marks(a) != nil && marks(a) !== marks(b))
+        func same(_ x: ConversationStore, _ y: ConversationStore) -> Bool {
+            x.conversations == y.conversations && x.recents == y.recents && x.contactList == y.contactList
+                && x.outgoing == y.outgoing && x.missedCalls == y.missedCalls
+        }
+        // A new received message, a send and a missed call told to one store leave the other as the dataset built it.
+        var ev = SCv1_SmsEvent()
+        ev.kind = .received
+        ev.eventSeq = 1
+        ev.message.id = 9_001
+        ev.message.address = "+12025550150"
+        ev.message.body = "Synthetic test text"
+        ev.message.box = .inbox
+        ev.message.timestampMs = now - 1_000
+        var event = SCv1_Envelope()
+        event.smsEvent = ev
+        #expect(!a.observe(event, authenticated: true).isEmpty)
+        a.addOutgoing(OutgoingMessage(operationID: Data([7]), address: "+12025550151", body: "Synthetic send", createdMs: now))
+        var missed = SCv1_MissedCall()
+        missed.callRef = Data([9])
+        missed.number = "+12025550152"
+        missed.presentation = .allowed
+        var call = SCv1_Envelope()
+        call.missedCall = missed
+        #expect(!a.observe(call, authenticated: true).isEmpty)
+        #expect(!same(a, fresh))
+        #expect(same(b, fresh))
+        #expect(ThreadListPresenter.unreadCount(a) == 4 && ThreadListPresenter.unreadCount(b) == 3)
+        // Clearing one (it also forgets its notice mark) leaves the other whole.
+        a.clear()
+        #expect(a.conversations.isEmpty && a.recents.isEmpty && a.contactList.isEmpty && a.outgoing.isEmpty)
+        #expect(same(b, fresh))
+        #expect(b.name(for: "+1 202 555 0101") == "Maya")
     }
 
     @Test func everyNumberIsInTheFictionalRange() throws {
@@ -243,7 +282,8 @@ private func typeNames(_ value: Any, depth: Int) -> [String] {
         }
         #expect(recents.note == nil && threads.note == nil && recents.rows.allSatisfy { $0.number == nil || $0.callBack == .available })
         #expect(src.card == .reported(GatewayReport(src.dataset.deviceStatus)))
-        #expect(src.badge == .linked)
+        // Its own pill: never "Linked", and no "Using your saved pairing" line about a pairing it cannot see.
+        #expect(src.badge == .sample && src.badge.word == .statusSample && src.badge.detail == nil)
     }
 
     @Test func itHasNoCommandPath() throws {

@@ -18,6 +18,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case statusLinkedDetail = "status.linked.detail" // Using your saved pairing
     case statusNotLinked = "status.not_linked" // Not linked
     case statusNotPaired = "status.not_paired" // Not paired
+    case statusSample = "status.sample" // Sample phone
 
     // Recovery (CompanionStatus)
     case recoveryBluetoothNotAllowed = "recovery.bluetooth_not_allowed" // Bluetooth isn't allowed
@@ -243,13 +244,13 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case tourWelcomeTitle = "tour.welcome.title" // A quick look around
     case tourWelcomeBody = "tour.welcome.body" // This short tour shows where things are.
     case tourCallsTitle = "tour.calls.title" // Calls
-    case tourCallsBody = "tour.calls.body" // Your Android phone's call history.
+    case tourCallsBody = "tour.calls.body" // Your Android phone's call history. This is in testing.
     case tourKeypadTitle = "tour.keypad.title" // Keypad
-    case tourKeypadBody = "tour.keypad.body" // Dial a number here. The call goes out on your Android phone's SIM. For now you talk on the Android phone.
+    case tourKeypadBody = "tour.keypad.body" // Dial a number here. The call goes out on your Android phone's SIM. For now you talk on the Android phone. Placing calls is in testing.
     case tourContactsTitle = "tour.contacts.title" // Contacts
-    case tourContactsBody = "tour.contacts.body" // Contacts copied from your Android phone. You can't change them here.
+    case tourContactsBody = "tour.contacts.body" // Contacts copied from your Android phone. You can't change them here. This is in testing.
     case tourMessagesTitle = "tour.messages.title" // Messages
-    case tourMessagesBody = "tour.messages.body" // Texts copied from your Android phone. Sending texts is in testing.
+    case tourMessagesBody = "tour.messages.body" // Texts copied from your Android phone. Reading and sending texts are in testing.
     case tourLinkBannerTitle = "tour.link_banner.title" // Link status
     case tourLinkBannerBody = "tour.link_banner.body" // When the phones aren't linked, a bar at the top says why and what to do.
     case tourSettingsTitle = "tour.settings.title" // Settings
