@@ -328,7 +328,9 @@ not the same timing.
    `resumeDiscoveryNowOutsideAPauseDoesNothing`, `aPeerCannotEndTheIdlePause` (Kotlin and Swift);
    `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`); the step from
    `MainActivity` to the controller needs a Keystore-sealed pairing and is not host-tested (the launch-extra tests
-   pass unchanged). Mutations KP51/SP63, KP52/SP64, KP56/SP69, KB32–KB34. Not run on the phones (device check D6).
+   pass unchanged). Mutations KP51/SP63, KP52/SP64, KP56/SP69, KB32–KB34. Not run on the phones (device check D14:
+   Pair tapped while a running session's pause is pending, after the gateway's Unpair with the iPhone away; the first
+   Pair after a reinstall, D6, starts a new session with no pause, so it does not reach this code).
 7. The authenticated Revoke on Unpair: merged only after the owner accepts decisions 2 and 3 above.
 8. Close-out: RISKS R23, THREAT_MODEL, TEST_PLAN, TRACEABILITY, test results.
 
@@ -338,4 +340,6 @@ hour of normal use and at the edge of range (D4, D5); a gateway reinstall (D6); 
 service change (D7); a synthetic silent peripheral raising the hint with nothing else changed (D8); an unpair while
 READY delivering Revoke (D9); the drain's timing (D10); a replayed KK message 1 (D11); the report scripts reading the
 new log lines (D12); the drop's timing after a refused message 1 with and without a pin, and with and without an open
-pairing window (D13).
+pairing window (D13); the gateway's Pair ending a running session's pending idle pause (D14: the gateway's Unpair
+with the iPhone away, its refused handshakes until a 16 s pause, Pair within it; LINK.md 5.1 "Idle restart"). D6
+does not check step 6: on its first Pair no session runs yet, so Pair starts one, with no pause to end.
