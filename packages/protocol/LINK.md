@@ -713,8 +713,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   `peer revoked the pairing (authenticated Revoke)` and calls the listener's `onPeerRevoked` / `linkPeerRevoked`,
   which changes no link state, trust or timer by itself; over a session without authentication it logs
   `Revoke ignored: no authenticated session` and does nothing; before READY it is a protocol failure like any other
-  body (`REVOKE before READY`). What the app does with it: the gateway only logs it (`LK1 Revoke from the iPhone:
-  logged only, this gateway keeps its pairing`). The iPhone acts on it only through `PeerRevokeGate` (authenticated,
+  body, logged as `protocol failure: <body> before READY` with each driver's own spelling of the body:
+  `REVOKE before READY` on the gateway (Kotlin's body case), `revoke before READY` on the iPhone (Swift's case
+  name). What the app does with it: the gateway only logs it (`LK1 Revoke from the iPhone: logged only, this gateway
+  keeps its pairing`). The iPhone acts on it only through `PeerRevokeGate` (authenticated,
   pairing PAIRED, the running session uses the stored pairing's keyring): the pairing's `PeerRevoked` event forgets
   the pin (memory and stored record; its own key and the Keychain item's protection unchanged) and stops the session,
   so it no longer reconnects; the Android phone's data held on the iPhone is kept (never `phone.clear()` from a remote
