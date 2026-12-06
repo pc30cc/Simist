@@ -315,7 +315,9 @@ not the same timing.
 3. Unanswered-handshake counting in both drivers, no UI (constants first, then LINK.md, Kotlin and Swift). Done,
    host-tested only (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; mutations KP41–KP50, SP52–SP61,
    and KP58/SP73 from the review fixes: the due line logged again for a run after the reset).
-4. The iPhone's hint (a pure gate in `SimCompanionProtocol`, the app's footnote and strings).
+4. The iPhone's hint (a pure gate in `SimCompanionProtocol`, the app's footnote and strings). Held for the owner, not
+   merged: it waits for owner decision 4 of "Owner decisions needed" above (DECISIONS D20 question 4: the wording and
+   the residual that anyone in range can raise the hint).
 5. The gateway's bounded drain before it drops a central. Done, host-tested only (`GattServerTransport`,
    `DRAIN_BEFORE_DISCONNECT_MS` = 250, not a wire value; LINK.md section 6 "The bounded drain before the drop"). The
    transport cannot tell an authenticated unit from a handshake unit, so it waits for whatever the gateway already

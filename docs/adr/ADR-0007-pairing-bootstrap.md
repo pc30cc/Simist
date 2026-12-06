@@ -10,8 +10,9 @@ acceptance: it needs every open item of ADR-0005 and the tests in docs/STATE.md.
 confirmed on both phones) was accepted earlier the same day (D15) and was PROPOSED before that. This ADR fills
 ADR-0005 checklist item 3 in part.
 **Amendments to decisions 8 and 10: PROPOSED 2026-12-06 (coordinator), awaiting the owner (DECISIONS D20); not
-accepted, not implemented.** They sit beside the accepted text of each decision and in the section "Proposed
-amendment 2026-12-06" at the end. Until the owner accepts them, decisions 8 and 10 as written stand.
+accepted; the hint and the Revoke they describe are held for the owner, not merged.** They sit beside the accepted
+text of each decision and in the section "Proposed amendment 2026-12-06" at the end. Until the owner accepts them,
+decisions 8 and 10 as written stand.
 Reversibility: medium (QR format; a new format version and prefix can replace it, both apps update together)
 
 ## Context
@@ -104,8 +105,8 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
    - PSKs and scanned payloads are never stored. They live in memory for one window and are erased at its end.
 10. **Unpair** deletes the pinned peer key, closes the session and refuses the peer's RECONNECT from then on. The
     companion's own static key is replaced at the next pairing.
-    *PROPOSED amendment 2026-12-06 (awaiting the owner, D20; not accepted, not implemented; its implementation step
-    stays unmerged until the owner accepts):* Unpair on a phone that is PAIRED while its link is READY or DEGRADED in
+    *PROPOSED amendment 2026-12-06 (awaiting the owner, D20; not accepted; its implementation step is held for the
+    owner and stays unmerged until the owner accepts):* Unpair on a phone that is PAIRED while its link is READY or DEGRADED in
     an authenticated session first sends Revoke (the existing EV1 body, field 25) sealed in that session, then the
     existing Close; Unpair from REPAIR_REQUIRED, or with no authenticated session in READY or DEGRADED, sends nothing
     extra. A companion that receives Revoke in READY or DEGRADED of an authenticated session of its stored pairing
@@ -226,9 +227,10 @@ peer before key confirmation, KK reconnects with pinned keys only.
   pairing by camera). Not run: backup, same-phone restore and new-phone transfer (TEST_RESULTS "Not executed").
 
 ## Proposed amendment 2026-12-06: decisions 8 and 10 (PROPOSED, awaiting the owner)
-- **Status:** PROPOSED by the coordinator, 2026-12-06 (DECISIONS D20). Not accepted, not implemented, not run on the
-  phones. The accepted text of decisions 8 and 10 stands until the owner decides; each amendment is written beside
-  it, marked PROPOSED.
+- **Status:** PROPOSED by the coordinator, 2026-12-06 (DECISIONS D20). Not accepted, not run on the phones. The hint
+  (decision 8) and the Revoke (decision 10), implementation steps 4 and 7 of ADR-0005's amendment, are held for the
+  owner, not merged. The accepted text of decisions 8 and 10 stands until the owner decides; each amendment is written
+  beside it, marked PROPOSED.
 - **Why.** A gateway that lost its pin (reinstalled, unpaired while the iPhone was away, paired with another iPhone)
   refuses the companion's KK message 1 and sends nothing, because before a session nothing can be authenticated
   (ADR-0005, amendment 2026-12-06, the design this follows). Decision 8 as written moves the companion to
