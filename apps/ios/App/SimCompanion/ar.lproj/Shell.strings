@@ -1,0 +1,263 @@
+/* DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (ar)
+   Arabic (Modern Standard Arabic readable in Egypt; letters ي and ك) draft of en.lproj/Shell.strings. Shown in debug
+   builds only (D17 development preview, D21). Terms: docs/l10n/GLOSSARY.md; style: docs/l10n/STYLE.md; review
+   state: docs/l10n/REVIEW.md. Keep keys, placeholders and plural categories in step with the English source
+   (scripts/check-l10n.py --ios, ShellCatalogTests). A value whose first letter would be Latin (iPhone, Android,
+   SIM, Bluetooth) starts with a right-to-left mark, written \U200F (&#x200F; in XML), and "SIM n" is one
+   left-to-right isolate (U+2066 … U+2069). */
+
+/* App: the D01 placeholder name; one key, never translated or transliterated */
+"app.name" = "SIM Companion";
+
+/* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
+   "connected" or "encrypted" (COPY-RULES section 4) */
+"status.linked" = "مرتبط";
+"status.linked.detail" = "يستخدم الإقران المحفوظ";
+"status.not_linked" = "غير مرتبط";
+"status.not_paired" = "غير مقترن";
+"status.sample" = "هاتف تجريبي";
+
+/* Recovery (CompanionStatus): one state, one reason, one action */
+"recovery.bluetooth_not_allowed" = "لا يُسمح باستخدام Bluetooth";
+"recovery.bluetooth_not_allowed.detail" = "اسمح لتطبيق SIM Companion باستخدام Bluetooth من الإعدادات.";
+"recovery.not_paired.detail" = "للبدء، أقرِن جهاز iPhone هذا بهاتف Android.";
+"recovery.pairing" = "جارٍ الإقران مع هاتف Android";
+"recovery.pair_again" = "أعِد الإقران";
+"recovery.pair_again.detail" = "لم يعد من الممكن استخدام الإقران المحفوظ.";
+"recovery.unpaired_on_android" = "أُلغي الإقران على هاتف Android";
+"recovery.unpaired_on_android.detail" = "لم يعد هذا الإقران موجودًا على هاتف Android. أعِد الإقران لاستخدامه.";
+"recovery.link_not_usable" = "لا يستطيع هاتف Android تلقي الطلبات من هنا";
+"recovery.link_not_usable.detail" = "عثر الهاتفان على بعضهما، لكن جهاز iPhone هذا لا يستطيع إرسال الطلبات عبر هذا الربط. قد يكون إصدار SIM Companion على هاتف Android أقدم من أن يعمل مع جهاز iPhone هذا.";
+"recovery.reconnecting" = "جارٍ إعادة الربط";
+"recovery.looking" = "جارٍ البحث عن هاتف Android";
+"recovery.cannot_reach" = "تعذّر الوصول إلى هاتف Android";
+"recovery.cannot_reach.detail" = "تحقّق من الآتي:";
+"recovery.tip.nearby" = "هاتف Android قريب منك.";
+"recovery.tip.bluetooth" = "\U200FBluetooth قيد التشغيل على كلا الهاتفين.";
+"recovery.tip.running" = "تطبيق SIM Companion يعمل على هاتف Android.";
+
+/* Actions */
+"action.open_settings" = "فتح الإعدادات";
+"action.pair_now" = "الإقران الآن";
+"action.pair_again" = "إعادة الإقران";
+"action.scan_new_code" = "مسح رمز جديد";
+"action.forget_pairing" = "نسيان الإقران أولًا";
+"action.open_phone_app" = "فتح تطبيق الهاتف";
+
+/* Pills (ShellFeature, ReleaseFacts): always with a symbol, never colour alone */
+"pill.works" = "يعمل";
+"pill.in_testing" = "قيد الاختبار";
+"pill.not_yet" = "ليس بعد";
+"pill.not_shared" = "لا يشاركه هاتف Android";
+"pill.checking" = "جارٍ التحقق من هاتف Android";
+"pill.sample" = "تجريبي";
+
+/* Features (ShellFeature) */
+"feature.read_messages" = "قراءة الرسائل";
+"feature.send_texts" = "إرسال الرسائل النصية";
+"feature.call_history" = "سجل المكالمات";
+"feature.contacts" = "جهات الاتصال";
+"feature.place_calls" = "إجراء المكالمات";
+"feature.answer_end_calls" = "الرد على المكالمات وإنهاؤها";
+"feature.ussd_codes" = "رموز USSD";
+"feature.call_audio" = "صوت المكالمة على جهاز iPhone هذا";
+"feature.choose_what_to_copy" = "اختيار ما يُنسخ";
+"feature.private_previews" = "خصوصية معاينة الرسائل";
+
+/* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
+"reason.not_linked" = "لاستخدام هذه الميزة، اربط جهازك بهاتف Android.";
+"reason.not_shared.allow" = "اسمح بذلك في تطبيق SIM Companion على ذلك الهاتف.";
+"reason.not_shared.default_phone_app" = "يتطلب ذلك تعيين SIM Companion تطبيقًا افتراضيًا للهاتف على ذلك الهاتف.";
+"reason.call_audio" = "في الوقت الحالي، تتحدث عبر هاتف Android.";
+"reason.ussd_not_offered" = "لا يتيح هاتف Android رموز USSD بعد.";
+"reason.choose_what_to_copy" = "في الوقت الحالي، يبدأ النسخ تلقائيًا بمجرد ربط الهاتفين.";
+"reason.private_previews" = "في الوقت الحالي، تعرض إشعارات الرسائل نصّ الرسالة.";
+
+/* What works today (ReleaseFacts): changes only with the gates (docs/GATES.md) and its pinned tests */
+"whatworks.title" = "ما يعمل اليوم";
+"whatworks.link_while_open" = "الإقران والربط بين الهاتفين، طالما كان التطبيق مفتوحًا على الهاتفين";
+"whatworks.link_in_background" = "الربط والتطبيق في الخلفية، أو الشاشة مقفلة، أو بعد إعادة التشغيل";
+"whatworks.messages_history_contacts" = "الرسائل وسجل المكالمات وجهات الاتصال";
+"whatworks.calls" = "إجراء المكالمات والرد عليها وإنهاؤها";
+"whatworks.calls.note" = "تُجرى المكالمات عبر شريحة SIM في هاتف Android. في الوقت الحالي، تتحدث عبر هاتف Android.";
+"whatworks.call_audio" = "صوت المكالمة على جهاز iPhone هذا";
+"whatworks.call_audio.note" = "في الوقت الحالي، تتحدث عبر هاتف Android.";
+"whatworks.ussd_codes" = "رموز USSD";
+"whatworks.ussd_codes.note" = "لا يتيحها هاتف Android بعد.";
+
+/* Android phone card (GatewayCard): only what the Android phone reports */
+"battery.unknown" = "البطارية: غير معروفة";
+"battery.low" = "البطارية منخفضة";
+"battery.medium" = "البطارية متوسطة";
+"battery.high" = "البطارية مرتفعة";
+"battery.full" = "البطارية ممتلئة";
+"battery.charging" = "جارٍ الشحن";
+"battery.not_charging" = "لا يتم الشحن";
+"signal.unknown" = "الإشارة غير معروفة";
+"signal.none" = "لا توجد إشارة";
+"signal.weak" = "إشارة ضعيفة";
+"signal.fair" = "إشارة متوسطة";
+"signal.good" = "إشارة جيدة";
+"signal.strong" = "إشارة قوية";
+"sim.numbered" = "\U200F\U2066SIM %1$lld\U2069";
+"sim.roaming" = "تجوال";
+"sim.default_calls" = "الافتراضية للمكالمات";
+"sim.default_texts" = "الافتراضية للرسائل النصية";
+"sim.defaults_set_there" = "يُضبط على هاتف Android";
+"sim.none_reported" = "يُبلغ هاتف Android بعدم وجود شريحة SIM";
+"sim.service.in_service" = "الخدمة متاحة";
+"sim.service.no_service" = "لا توجد خدمة";
+"sim.service.emergency_only" = "مكالمات الطوارئ فقط";
+"sim.service.radio_off" = "راديو الجوال متوقف";
+"sim.service.unknown" = "الخدمة غير معروفة";
+"device.details_not_shared" = "لا يشاركه هذا الإصدار بعد";
+
+/* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
+"setup.chip" = "الإعداد %1$lld من %2$lld";
+
+/* Pair step failures (IssueKeys.pairingProblem) */
+"pairing.problem.expired" = "انتهت صلاحية الرمز. اعرض رمزًا جديدًا على هاتف Android، ثم امسحه.";
+"pairing.problem.not_accepted" = "لم يُقبل هذا الرمز. امسح رمزًا جديدًا من هاتف Android.";
+"pairing.problem.already_paired" = "جهاز iPhone هذا مقترن بالفعل. انسَ ذلك الإقران أولًا.";
+"pairing.problem.pair_again" = "لم يعد من الممكن استخدام الإقران المحفوظ. أعِد الإقران.";
+
+/* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
+"issue.not_connected" = "غير مرتبط بهاتف Android. لم يُرسَل أي شيء.";
+"issue.protocol_too_old" = "إصدار SIM Companion على هاتف Android قديم جدًا لهذا. لم يُرسَل أي شيء.";
+"issue.feature_not_served" = "لا يتيح هاتف Android هذا الآن. لم يُرسَل أي شيء.";
+"issue.invalid_number" = "هذا الرقم غير صالح. لم يُرسَل أي شيء.";
+"issue.service_code_refused" = "لا يمكن طلب الرموز التي تحتوي على * أو # كرقم هاتف. لم يُرسَل أي شيء.";
+"issue.invalid_digit" = "لا يمكن إرسال هذا الزر أثناء المكالمة.";
+"issue.call_not_found" = "انتهت المكالمة.";
+"issue.action_not_offered" = "هذا غير متاح لهذه المكالمة الآن.";
+"issue.emergency_number_refused" = "لا تُطلب أرقام الطوارئ أبدًا عبر هاتف Android من هنا. استخدم تطبيق الهاتف على جهاز iPhone هذا.";
+"issue.role_not_held" = "مرفوض: SIM Companion ليس تطبيق الهاتف أو الرسائل الافتراضي على هاتف Android.";
+"issue.permission_missing" = "مرفوض: ينقص إذنٌ على هاتف Android.";
+"issue.sim_unavailable" = "مرفوض: شريحة SIM المختارة غير متاحة.";
+"issue.consent_required" = "مرفوض: يتطلب هذا موافقتك على هاتف Android أولًا.";
+"issue.command_expired" = "مرفوض: وصل الطلب متأخرًا جدًا. لم يُنفَّذ أي شيء.";
+"issue.operation_conflict" = "مرفوض: يتعارض هذا مع طلب سابق. لم يُنفَّذ أي شيء.";
+"issue.peer_unpaired" = "مرفوض: ينتمي الطلب إلى إقران سابق. لم يُنفَّذ أي شيء.";
+"issue.no_service" = "لا توجد خدمة جوال على هاتف Android.";
+"issue.carrier_rejected" = "رفضته شبكة الجوال.";
+"issue.busy" = "هاتف Android مشغول بطلب آخر. حاول مرة أخرى لاحقًا.";
+"issue.invalid_target" = "رفض هاتف Android هذا الرقم أو الرمز.";
+"issue.unsupported" = "لا يدعم هاتف Android هذا الآن.";
+"issue.gateway_storage_unavailable" = "لم يتمكن هاتف Android من تسجيل الطلب بشكل موثوق. لم يُنفَّذ أي شيء.";
+"issue.outcome_unknown" = "النتيجة غير معروفة: ربما حدث ذلك وربما لا. لم يُكرَّر الطلب؛ وقد يؤدي الإرسال مرة أخرى إلى تنفيذه مرتين.";
+"issue.no_answer" = "لم يصل ردّ من هاتف Android في الوقت المناسب: النتيجة غير معروفة. لم يُكرَّر الطلب.";
+"issue.failed" = "لم ينجح ذلك.";
+
+/* Message delivery (IssueKeys.key(DeliveryStatus)): a missing report is never shown as a failure */
+"delivery.sending" = "جارٍ الإرسال";
+"delivery.accepted" = "قَبِله هاتف Android";
+"delivery.submitted" = "سُلِّم إلى الشبكة";
+"delivery.sent" = "أُرسلت";
+"delivery.delivered" = "سُلِّمت";
+"delivery.partial" = "سُلِّم %1$lld من أصل %2$lld";
+"delivery.failed" = "لم تُسلَّم";
+"delivery.not_sent" = "لم تُرسَل";
+"delivery.unknown" = "النتيجة غير معروفة";
+"delivery.queued" = "في انتظار الإرسال";
+"delivery.draft" = "مسودة";
+"delivery.other" = "رسالة";
+"delivery.received" = "مُستلَمة";
+
+/* Emergency numbers (EmergencyNumbers): never sent to the Android phone */
+"emergency.use_own_phone_app" = "في حالات الطوارئ، استخدم تطبيق الهاتف على جهاز iPhone هذا.";
+
+/* Tabs (ShellTab) */
+"tab.calls" = "المكالمات";
+"tab.contacts" = "جهات الاتصال";
+"tab.messages" = "الرسائل";
+"tab.settings" = "الإعدادات";
+
+/* List rows (RecentsPresenter, ContactsPresenter, ThreadListPresenter) */
+"number.withheld" = "رقم المتصل محجوب";
+"number.unknown" = "رقم غير معروف";
+"call_type.incoming" = "مكالمة واردة";
+"call_type.outgoing" = "مكالمة صادرة";
+"call_type.missed" = "مكالمة فائتة";
+"call_type.declined" = "مكالمة مرفوضة";
+"call_type.blocked" = "مكالمة محظورة";
+"call_type.other" = "مكالمة";
+"phone_type.mobile" = "الجوال";
+"phone_type.home" = "المنزل";
+"phone_type.work" = "العمل";
+"phone_type.main" = "الرئيسي";
+"phone_type.other" = "آخر";
+"recents.filter.all" = "الكل";
+"recents.filter.missed" = "الفائتة";
+"recents.empty" = "لا توجد مكالمات بعد";
+"recents.empty.missed" = "لا توجد مكالمات فائتة";
+"contacts.favourites" = "المفضلة";
+"contacts.empty" = "لا توجد جهات اتصال بعد";
+"threads.filter.all" = "الكل";
+"threads.filter.unread" = "غير المقروءة";
+"threads.empty" = "لا توجد رسائل بعد";
+"threads.empty.unread" = "لا توجد رسائل غير مقروءة";
+"threads.unread" = "غير مقروءة";
+"threads.older.load" = "تحميل الرسائل الأقدم";
+"threads.older.loading" = "جارٍ تحميل الرسائل الأقدم";
+"threads.older.unknown" = "لا يمكن طلب الرسائل الأقدم بعد";
+"threads.older.none" = "لا توجد رسائل أقدم";
+"threads.older.full" = "يحتفظ جهاز iPhone هذا بأقصى عدد ممكن من الرسائل";
+"search.no_results" = "لا توجد نتائج";
+"action.call" = "اتصال";
+"action.message" = "رسالة";
+"action.copy_number" = "نسخ الرقم";
+
+/* Sample phone (DemoShellSource, LiveCallRule): our own wording; the banner cannot be dismissed (COPY-RULES section 6) */
+"sample.banner" = "هاتف تجريبي · بيانات وهمية";
+"sample.banner.accessibility" = "هاتف تجريبي ببيانات وهمية. الخروج من الهاتف التجريبي";
+"sample.exit" = "خروج";
+"sample.no_call" = "هاتف تجريبي: لم تُجرَ أي مكالمة.";
+"sample.nothing_sent" = "هاتف تجريبي: لم يُرسَل أي شيء.";
+"sample.nothing_deleted" = "هاتف تجريبي: لم يُحذف أي شيء.";
+"sample.preview_during_call" = "لا يمكن عرض المكالمة التجريبية أثناء مكالمة.";
+
+/* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
+   comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
+"demo.contact.a" = "مريم";
+"demo.contact.b" = "عمر";
+"demo.contact.c" = "ليلى";
+"demo.contact.d" = "أحمد";
+"demo.contact.e" = "نور";
+"demo.contact.organization" = "مكتبة المدينة";
+"demo.sim.personal" = "شخصي";
+"demo.sim.work" = "العمل";
+"demo.carrier" = "شبكة تجريبية";
+"demo.message.a1" = "هل ما زلنا على موعد الغداء غدًا؟";
+"demo.message.a2" = "نعم، أراك عند الظهر.";
+"demo.message.b1" = "هل يمكنك الاتصال بي عندما تتفرغ؟";
+"demo.message.b2" = "لا داعي للعجلة.";
+"demo.message.c1" = "وصل الطرد. شكرًا لك!";
+"demo.message.d1" = "نُقل الاجتماع إلى القاعة الصغيرة.";
+"demo.message.d2" = "شكرًا، سأكون هناك.";
+"demo.message.code" = "رمزك التجريبي هو %1$@. هذه بيانات وهمية.";
+
+/* Guided tour (TourScript): claims nothing unverified; every step about calls, contacts or texts says "in testing" */
+"tour.welcome.title" = "جولة سريعة";
+"tour.welcome.body" = "تعرض هذه الجولة القصيرة مكان كل شيء.";
+"tour.calls.title" = "المكالمات";
+"tour.calls.body" = "سجل مكالمات هاتف Android. هذه الميزة قيد الاختبار.";
+"tour.keypad.title" = "لوحة الأرقام";
+"tour.keypad.body" = "اطلب رقمًا من هنا. تُجرى المكالمة عبر شريحة SIM في هاتف Android. في الوقت الحالي، تتحدث عبر هاتف Android. إجراء المكالمات قيد الاختبار.";
+"tour.contacts.title" = "جهات الاتصال";
+"tour.contacts.body" = "جهات اتصال منسوخة من هاتف Android. لا يمكنك تغييرها من هنا. هذه الميزة قيد الاختبار.";
+"tour.messages.title" = "الرسائل";
+"tour.messages.body" = "رسائل نصية منسوخة من هاتف Android. قراءة الرسائل النصية وإرسالها قيد الاختبار.";
+"tour.link_banner.title" = "حالة الربط";
+"tour.link_banner.body" = "عندما لا يكون الهاتفان مرتبطين، يوضح شريط في الأعلى السبب وما يجب فعله.";
+"tour.settings.title" = "الإعدادات";
+"tour.settings.body" = "هاتف Android وشرائح SIM والبيانات المنسوخة والمساعدة.";
+"tour.android_phone.title" = "هاتف Android";
+"tour.android_phone.body" = "حالة الربط والبطارية وشرائح SIM، كما يُبلغ عنها هاتف Android.";
+"tour.copied_data.title" = "البيانات المنسوخة";
+"tour.copied_data.body" = "ما يحتفظ به جهاز iPhone هذا. يبقى في ذاكرة هذا التطبيق ويُزال عند إغلاقه.";
+"tour.help.title" = "المساعدة";
+"tour.help.body" = "نصائح، وفحص للربط، وهذه الجولة مرة أخرى.";
+"tour.skip" = "تخطٍّ";
+"tour.next" = "التالي";
+"tour.done" = "تم";
+"tour.progress" = "%1$lld من %2$lld";

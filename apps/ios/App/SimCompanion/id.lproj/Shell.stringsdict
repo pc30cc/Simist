@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (id)
+  Bahasa Indonesia (Anda; ponsel) draft of en.lproj/Shell.stringsdict. Shown in debug builds only (D17 development
+  preview, D21). Terms: docs/l10n/GLOSSARY.md; style: docs/l10n/STYLE.md; review state: docs/l10n/REVIEW.md. Keep
+  keys, placeholders and plural categories in step with the English source (the iOS part of scripts/check-l10n.py,
+  ShellCatalogTests). -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>threads.unread_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key><string>%1$lld pesan belum dibaca</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

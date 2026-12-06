@@ -24,13 +24,13 @@ Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question; the 
 ## iOS (apps/ios/App/SimCompanion/<lang>.lproj: Shell.strings, Shell.stringsdict, InfoPlist.strings)
 | App | Language | lproj | Status | Reviewer | Date | Notes |
 |---|---|---|---|---|---|---|
-| iOS | en | en | NOT_WRITTEN | — | — | Source; written in U4; English copy review by a person pending |
-| iOS | ar | ar | NOT_WRITTEN | — | — | Draft written in U4 |
-| iOS | zh-Hans | zh-Hans | NOT_WRITTEN | — | — | Draft written in U4 |
-| iOS | id | id | NOT_WRITTEN | — | — | Draft written in U4 |
-| iOS | fa | fa | NOT_WRITTEN | — | — | Draft written in U4; owner can review |
-| iOS | tr | tr | NOT_WRITTEN | — | — | Draft written in U4 |
-| iOS | ur | ur | NOT_WRITTEN | — | — | Draft written in U4 |
+| iOS | en | en | SOURCE | — | — | Source; written in U4 (2026-12-06); English copy review by a person pending |
+| iOS | ar | ar | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4; Modern Standard Arabic readable in Egypt (owner question); six plural forms |
+| iOS | zh-Hans | zh-Hans | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4; "Linked" as 已关联 (glossary row) |
+| iOS | id | id | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4 |
+| iOS | fa | fa | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4, beside the existing development Localizable.strings (unchanged); owner can review |
+| iOS | tr | tr | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4; "Linked" as "Bağlantı etkin" (glossary row) |
+| iOS | ur | ur | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4; Urdu letters ی ک ہ ھ ے; "Linked" as لنک شدہ (glossary row) |
 
 ## Android (apps/android/app/src/main/res/<folder>/strings_shell.xml)
 | App | Language | Folder | Status | Reviewer | Date | Notes |

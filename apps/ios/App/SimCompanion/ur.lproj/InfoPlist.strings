@@ -1,0 +1,11 @@
+/* DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (ur)
+   Urdu (letters ی ک ہ ھ ے; Nastaliq needs room) draft of en.lproj/InfoPlist.strings. Shown in debug builds only (D17
+   development preview, D21). Terms: docs/l10n/GLOSSARY.md; style: docs/l10n/STYLE.md; review state:
+   docs/l10n/REVIEW.md. Keep keys, placeholders and plural categories in step with the English source
+   (scripts/check-l10n.py --ios, ShellCatalogTests). A value whose first letter would be Latin (iPhone, Android,
+   SIM, Bluetooth) starts with a right-to-left mark, written \U200F (&#x200F; in XML), and "SIM n" is one
+   left-to-right isolate (U+2066 … U+2069). Only Bluetooth and camera; the microphone text is not translated
+   (COPY-RULES section 5). */
+
+"NSBluetoothAlwaysUsageDescription" = "\U200FBluetooth اس iPhone کو قریب موجود آپ کے جوڑا بنائے گئے Android فون سے لنک کرتا ہے۔";
+"NSCameraUsageDescription" = "کیمرا آپ کے Android فون پر دکھایا گیا جوڑا بنانے کا کوڈ اسکین کرتا ہے۔";

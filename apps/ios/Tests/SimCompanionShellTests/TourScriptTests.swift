@@ -1,7 +1,7 @@
 // Host tests of the guided tour's script: about ten unique steps over the tabs, the keypad button, the link banner, the
 // Android phone card, copied data and help; every text a Shell table key, every tour key used; Skip / Next / Done; the
-// "seen" flag is not a launch argument; and its English intent claims nothing the copy rules forbid and keeps
-// "in testing" on every step about calls, call history, contacts and texts.
+// "seen" flag is not a launch argument; and its English text (en.lproj/Shell.strings) claims nothing the copy rules
+// forbid and keeps "in testing" on every step about calls, call history, contacts and texts.
 
 import SimCompanionShell
 import Testing
@@ -81,11 +81,11 @@ import Testing
     }
 
     @Test func theTourClaimsNothingUnverified() throws {
-        let intents = try shellKeyIntents()
+        let intents = try shellStrings("en")
         let forbidden = ["full calling", "hd", "crystal", "encrypted", "secure", "talk on your iphone", "talk on this iphone",
                          "works", "coming soon", "gateway", "lk1", "noise", "l2cap", "gatt"]
         for k in TourScript.keys {
-            let text = try #require(intents[k.rawValue], "\(k.rawValue) has no English intent").lowercased()
+            let text = try #require(intents[k.rawValue], "\(k.rawValue) has no English text").lowercased()
             #expect(!text.isEmpty)
             for f in forbidden {
                 let words = text.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "'" }).map(String.init)

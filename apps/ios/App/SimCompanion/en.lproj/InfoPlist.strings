@@ -1,0 +1,6 @@
+/* English usage texts of the permission prompts, equal to apps/ios/project.yml (checked by scripts/check-l10n.py
+   --ios). Only Bluetooth and camera: NSMicrophoneUsageDescription waits for the E01 copy review and
+   CFBundleDisplayName is never localized (docs/product/COPY-RULES.md sections 1, 2 and 5). */
+
+"NSBluetoothAlwaysUsageDescription" = "Bluetooth connects this iPhone to your paired Android phone nearby.";
+"NSCameraUsageDescription" = "The camera scans the pairing code shown on your Android phone.";

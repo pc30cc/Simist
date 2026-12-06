@@ -4,8 +4,8 @@
 // flagged as sample; it has no command path (no CommandClient or PhoneCenter anywhere in it), its actions do nothing
 // and say so, emergency numbers still go to this iPhone's own Phone app, and a live call leaves it.
 //
-// The English text comes from the intent comments of ShellKey.swift until the Shell tables exist (U4); every
-// `*.lproj/Shell.strings` found then is checked the same way, so a translated sample text with digits fails here.
+// The English text comes from en.lproj/Shell.strings (U4; read as Foundation reads it, ShellCatalogTests.swift); every
+// language's Shell.strings is checked the same way, so a translated sample text with digits fails here.
 
 import Foundation
 import SimCompanionPhone
@@ -13,62 +13,9 @@ import SimCompanionProtocol
 import SimCompanionShell
 import Testing
 
-/// The English intent after each `case … = "key" // text` line of ShellKey.swift: key → text.
-func shellKeyIntents() throws -> [String: String] {
-    let url = shellRepoRoot.appendingPathComponent("apps/ios/Sources/SimCompanionShell/ShellKey.swift")
-    var out: [String: String] = [:]
-    for line in try String(contentsOf: url, encoding: .utf8).split(separator: "\n") {
-        let t = line.trimmingCharacters(in: .whitespaces)
-        guard t.hasPrefix("case "), let eq = t.range(of: " = \""), let close = t[eq.upperBound...].firstIndex(of: "\""),
-              let slash = t.range(of: "// ", range: close..<t.endIndex) else { continue }
-        out[String(t[eq.upperBound..<close])] = String(t[slash.upperBound...])
-    }
-    return out
-}
-
-/// `"key" = "value";` lines of a .strings file (enough for the shell's tables: one entry per line, \" \\ \n escapes).
-func parseStrings(_ text: String) -> [String: String] {
-    var out: [String: String] = [:]
-    for line in text.split(separator: "\n") {
-        let t = line.trimmingCharacters(in: .whitespaces)
-        guard t.hasPrefix("\""), t.hasSuffix(";") else { continue }
-        var parts: [String] = []
-        var cur = "", inQuote = false, escaped = false
-        for ch in t {
-            if escaped {
-                cur.append(ch == "n" ? "\n" : ch)
-                escaped = false
-            } else if ch == "\\" && inQuote {
-                escaped = true
-            } else if ch == "\"" {
-                if inQuote { parts.append(cur); cur = "" }
-                inQuote.toggle()
-            } else if inQuote {
-                cur.append(ch)
-            }
-        }
-        if parts.count == 2 { out[parts[0]] = parts[1] }
-    }
-    return out
-}
-
-/// The Shell tables that exist now, by lproj name (none before U4).
-func shellTables() throws -> [String: [String: String]] {
-    let dir = shellRepoRoot.appendingPathComponent("apps/ios/App/SimCompanion")
-    var out: [String: [String: String]] = [:]
-    for name in try FileManager.default.contentsOfDirectory(atPath: dir.path) where name.hasSuffix(".lproj") {
-        let url = dir.appendingPathComponent(name).appendingPathComponent("Shell.strings")
-        if let text = try? String(contentsOf: url, encoding: .utf8) { out[name] = parseStrings(text) }
-    }
-    return out
-}
-
 private let now: UInt64 = 1_800_000_000_000
 
-private func english() throws -> (ShellKey) -> String {
-    let intents = try shellKeyIntents()
-    return { intents[$0.rawValue] ?? $0.rawValue }
-}
+private func english() throws -> (ShellKey) -> String { try shellText("en") }
 
 /// +1, an area code starting 2–9, 555, 0100…0199; written without separators. Independent of `isFictional`.
 private func inFictionalRange(_ number: String) -> Bool {
@@ -190,12 +137,8 @@ private func typeNames(_ value: Any, depth: Int) -> [String] {
     }
 
     @Test func theOnlyCodeLikeTextIsTheSampleCode() throws {
-        var lookups: [(String, (ShellKey) -> String)] = [("ShellKey intents", try english())]
-        for (lang, table) in try shellTables().sorted(by: { $0.key < $1.key }) {
-            let fallback = try english()
-            lookups.append((lang, { table[$0.rawValue] ?? fallback($0) }))
-        }
-        for (name, text) in lookups {
+        for name in shellLanguages {
+            let text = try shellText(name)
             let d = DemoDataset(nowMs: now, text: text)
             var codeBodies = 0
             for t in d.texts {

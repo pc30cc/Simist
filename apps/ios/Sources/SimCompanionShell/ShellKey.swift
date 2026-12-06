@@ -1,13 +1,14 @@
 // The key registry of the product shell's string table (`Shell.strings` / `Shell.stringsdict` in the seven lproj
-// folders, step U4; docs/l10n). Every text the shell shows has a case here, so a view never passes a literal and the
-// catalogue test can require every key in every language. The development table (`Localizable.strings`, en/fa) is not
-// used for shell text and is never edited.
+// folders of apps/ios/App/SimCompanion, step U4; docs/l10n). Every text the shell shows has a case here, so a view
+// never passes a literal and ShellCatalogTests / scripts/check-l10n.py --ios require every key in every language. The
+// development table (`Localizable.strings`, en/fa) is not used for shell text and is never edited.
 //
 // Rules (docs/product/COPY-RULES.md, docs/l10n/GLOSSARY.md, docs/l10n/STYLE.md):
 // - Keys are dotted lower-case identifiers. A value with arguments uses positional specifiers only (`%1$@`, `%1$lld`),
-//   listed in `placeholders`; one key per sentence, never assembled from parts.
-// - The comment after each case is the English intent, as a starting point for the English table (U4), which is the
-//   source of the wording once it exists. Our own words only; no full-calling, quality or "encrypted" copy.
+//   listed in `placeholders` and filled with String(format:) / String.localizedStringWithFormat; one key per
+//   sentence, never assembled from parts. A key whose text depends on a count lives in Shell.stringsdict (`isPlural`).
+// - en.lproj/Shell.strings is the source of the wording (U4). The comment after each case repeats the English for
+//   reading; when they differ, the table wins. Our own words only; no full-calling, quality or "encrypted" copy.
 
 public enum ShellKey: String, Sendable, CaseIterable {
     // App
@@ -34,9 +35,9 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case recoveryReconnecting = "recovery.reconnecting" // Reconnecting
     case recoveryLooking = "recovery.looking" // Looking for your Android phone
     case recoveryCannotReach = "recovery.cannot_reach" // Can't reach your Android phone
-    case recoveryCannotReachDetail = "recovery.cannot_reach.detail" // Check these on both phones:
-    case recoveryTipNearby = "recovery.tip.nearby" // The Android phone is nearby.
-    case recoveryTipBluetooth = "recovery.tip.bluetooth" // Bluetooth is on on both phones.
+    case recoveryCannotReachDetail = "recovery.cannot_reach.detail" // Check these:
+    case recoveryTipNearby = "recovery.tip.nearby" // Your Android phone is nearby.
+    case recoveryTipBluetooth = "recovery.tip.bluetooth" // Both phones have Bluetooth on.
     case recoveryTipRunning = "recovery.tip.running" // SIM Companion is running on the Android phone.
 
     // Actions
@@ -264,7 +265,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case tourSkip = "tour.skip" // Skip
     case tourNext = "tour.next" // Next
     case tourDone = "tour.done" // Done
-    case tourProgress = "tour.progress" // Step %1$lld of %2$lld
+    case tourProgress = "tour.progress" // %1$lld of %2$lld
 
     /// The format arguments every translation of this key must carry, in order; empty for plain text.
     public var placeholders: [String] {
@@ -275,6 +276,10 @@ public enum ShellKey: String, Sendable, CaseIterable {
         default: return []
         }
     }
+
+    /// True for a key whose text depends on a count: it lives in `Shell.stringsdict` (CLDR plural categories of each
+    /// language) and is never in `Shell.strings`.
+    public var isPlural: Bool { self == .threadsUnreadCount }
 
     /// The table the shell's keys live in (`Shell.strings`), never the development table.
     public static let table = "Shell"
