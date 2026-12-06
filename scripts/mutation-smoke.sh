@@ -713,7 +713,8 @@ MUTATIONS=(
   # EV-B04-BG-3 F12 (options A to E): KB47-KB57, KP59-KP72, SP74-SP99 and PB90-PB91 (PB77-PB78 on their branch,
   # renumbered at the merge with the run tooling branch, whose second review round took PB77-PB89), numbered above the
   # ids of the refusal work (up to KB46, KP58, SP73: on main and ws-r/refusal-owner) and of the run tooling branch
-  # (PB43-PB89). The duplicate-id check after this list stops a run in which two entries share an id.
+  # (PB43-PB89). KB58/KB59 (F12's central connection must not end the gateway's idle pause either) were added after the
+  # merge with the refusal work. The duplicate-id check after this list stops a run in which two entries share an id.
   # Option C: the GATT setup after link up is bounded by gatt_setup (20 s), no longer by connect
   # (10 s, now only an attempt's scan window); the bite: CONNECTING's timer from link up, or a reconnect attempt's
   # limit from its link up, back at 10 s ...
@@ -1243,13 +1244,16 @@ MUTATIONS=(
   "KP56|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"connection in \${machine.state}: closed\")|diag(\"connection in \${machine.state}: closed\"); resumeDiscoveryNow(\"a connection\")|kotlin_suite"
   "SP69|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.diag(\"connection in \\(self.machine.state.rawValue): closed\")|self.diag(\"connection in \\(self.machine.state.rawValue): closed\"); self.resumeDiscoveryNow(\"a connection\")|swift_suite"
   # ... or a transport callback that reaches the gateway app's session ends it: the central leaving, a central
-  # subscribing, a transport error (the path of the transport's own timers too). KB32 retargeted at the merge with the
-  # F12 branch, where onCentralDisconnected also reports a central that went before subscribing (CentralLinkUp).
+  # subscribing, a transport error (the path of the transport's own timers too), a central connecting (F12's link up,
+  # KB58; added after the merge with the F12 branch). KB32 retargeted at that merge, where onCentralDisconnected also
+  # reports a central that went before subscribing (CentralLinkUp).
+  "KB58|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        if (centralLinkUp.connected()) driver.onLinkUp()|        if (centralLinkUp.connected()) driver.onLinkUp(); driver.resumeDiscoveryNow(\"central connected\")|link_suite"
   "KB32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|val failedBeforeSubscribing = centralLinkUp.disconnected()|val failedBeforeSubscribing = centralLinkUp.disconnected(); driver.resumeDiscoveryNow(\"central disconnected\")|link_suite"
   "KB33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        driver.onConnected(u)|        driver.onConnected(u); driver.resumeDiscoveryNow(\"subscribed\")|link_suite"
   "KB34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|    fun onTransportError() {|    fun onTransportError() { driver.resumeDiscoveryNow(\"transport error\")|link_suite"
   # The same through LinkTestController, which real transport events pass through: its listener ends the pause on the
-  # central leaving, a central subscribing or a transport error ...
+  # central leaving, a central subscribing, a transport error or a central connecting (KB59) ...
+  "KB59|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|                s.onCentralConnected() // the driver's link up (EV-B04-BG-3 F12)|                s.onCentralConnected(); s.resumeDiscoveryNow(\"central connected\") // the driver's link up (EV-B04-BG-3 F12)|link_suite"
   "KB37|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|                it.onCentralDisconnected()|                it.onCentralDisconnected(); it.resumeDiscoveryNow(\"central disconnected\")|link_suite"
   "KB38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|            session?.onSubscribed(enabled)|            session?.onSubscribed(enabled); session?.resumeDiscoveryNow(\"subscribed\")|link_suite"
   "KB39|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|if (s != null) s.onTransportError() else transport?.disconnectCentral()|if (s != null) { s.onTransportError(); s.resumeDiscoveryNow(\"transport error\") } else transport?.disconnectCentral()|link_suite"

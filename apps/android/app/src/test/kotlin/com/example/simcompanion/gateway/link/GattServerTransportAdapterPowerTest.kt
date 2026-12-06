@@ -1536,10 +1536,12 @@ class GattServerTransportAdapterPowerTest {
 
     /**
      * The transport's events reach [session] as LinkTestController's listener passes them on (a copy of it;
-     * [onlyTheControllersResumeEndsTheRunningSessionsIdlePause] runs the controller's own); [rec] records them too.
+     * [onlyTheControllersResumeEndsTheRunningSessionsIdlePause] runs the controller's own); [rec] records them too. The
+     * central's connection is the driver's link up since EV-B04-BG-3 F12 (LinkTestController.onCentralConnected).
      */
     private class ToSession(private val rec: Recorder) : GattServerTransport.Listener by rec {
         lateinit var session: GatewayLinkSession
+        override fun onCentralConnected() { rec.onCentralConnected(); session.onCentralConnected() }
         override fun onSubscribed(enabled: Boolean) { rec.onSubscribed(enabled); session.onSubscribed(enabled) }
         override fun onCentralDisconnected() { rec.onCentralDisconnected(); session.onCentralDisconnected() }
         override fun onTransportError(reason: String) { rec.onTransportError(reason); session.onTransportError() }

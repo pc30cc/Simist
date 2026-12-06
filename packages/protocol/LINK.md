@@ -765,9 +765,9 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   `beginPairing` as the Pair button, ends the running session's pause after a refused KK message 1 once the window is
   open; on a paired gateway, whose Pair the flow ignores, the pause runs its full 500 ms). The Pair button's own
   wiring to `beginPairing` is not host-tested. Mutation smoke KP51/SP63 (a failed handshake ends its own pause),
-  KP52/SP64 (the count not reset), KP56/SP69 (a connection in DISCONNECTED ends the pause), KB32–KB34 (the session's
-  central-disconnected, subscribed and transport-error callbacks end it), KB37–KB39 (the controller's listener ends it
-  on the same events), KB40 (the controller's `resumeDiscoveryNow` does not reach the session), KB41–KB43
+  KP52/SP64 (the count not reset), KP56/SP69 (a connection in DISCONNECTED ends the pause), KB32–KB34 and KB58 (the
+  session's central-disconnected, subscribed and transport-error callbacks, and since EV-B04-BG-3 F12 its
+  central-connected callback, end it), KB37–KB39 and KB59 (the controller's listener ends it on the same events), KB40 (the controller's `resumeDiscoveryNow` does not reach the session), KB41–KB43
   (`GatewayPairing.begin` runs the callback also when the flow ignores Begin, or never; `MainActivity`'s Pair passes
   none).
   Host-tested only; not run on the phones. Device check D14 needs a

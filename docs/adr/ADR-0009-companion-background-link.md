@@ -472,5 +472,8 @@ which iOS refused (`invalidParameters`, code not logged).
   at the merge (both drivers, same names): `aLateAuthenticateTimeoutSaysHowLateAndIsStillAnUnansweredHandshake` and
   `aRefusedCentralThatStartsThePeripheralsAttemptIsDroppedAndTheGatewayPausesIdle`; the refusal test
   `aLossBeforeTheFirstHandshakeRecordIsNotCounted` waits out `gatt_setup` instead of `connect` after link up. Mutation
-  entries KP73/SP100 (the AUTHENTICATING limit's late line); KB32 retargeted to the new `onCentralDisconnected`. Host
-  tests only.
+  entries KP73/SP100 (the AUTHENTICATING limit's late line); KB32 retargeted to the new `onCentralDisconnected`. After
+  the merge's review, the refusal tests' copy of the controller's listener (`ToSession` in
+  `GattServerTransportAdapterPowerTest`) also passes the central's connection to the session, as the controller does,
+  so `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` covers F12's link up during the idle pause; mutation entries
+  KB58/KB59 (that callback ends the pause, in the session and in the controller's listener). Host tests only.
