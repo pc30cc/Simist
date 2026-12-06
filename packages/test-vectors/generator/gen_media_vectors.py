@@ -41,6 +41,9 @@ assert HEADER == 12 and M["byte_order"] == "big"
 assert FLAG_DISC & RESERVED == 0 and FLAG_DISC | RESERVED == 0xFF
 assert TICKS == M["timestamp_hz"] * FRAME_MS // 1000
 assert OPUS["frame_samples"] == OPUS["sample_rate_hz"] * FRAME_MS // 1000
+# FRAMING.md 7.7: the send queue's bounds (no vectors of their own; Kotlin and Swift test MediaSendQueue directly).
+SEND = M["send"]
+assert 1 <= SEND["max_backlog_frames"] <= SEND["max_queued_frames"] and SEND["max_age_ms"] >= FRAME_MS
 
 
 # ---------------------------------------------------------------- MF1

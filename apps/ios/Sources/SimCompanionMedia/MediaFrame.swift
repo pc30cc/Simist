@@ -25,6 +25,11 @@ public enum MediaConstants {
     public static let expectedPacketLossPercent = 10
     public static let dtx = false
     public static let maxDecodedSamples = 1920
+
+    // Sending (media.send, FRAMING.md 7.7).
+    public static let sendMaxQueuedFrames = 5
+    public static let sendMaxAgeMs: Int64 = 60
+    public static let sendMaxBacklogFrames = 4
 }
 
 /// `media.streams`.

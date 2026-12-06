@@ -477,6 +477,12 @@
       "drift_window_pulls": 50,
       "shrink_after_pulls": 500
     },
+    "send": {
+      "$comment": "FRAMING.md 7.7 (PROPOSED, not measured on our link): the sender's bounded, age-limited queue in front of the media channel, on both phones. A record is dropped before sealing, never after. It waits while the channel's send backlog (frames queued or being written) is at least max_backlog_frames and is dropped once older than max_age_ms when the channel's context reaches it; at most max_queued_frames wait, the oldest is dropped on overflow. A dropped record's DISCONTINUITY flag passes to the next record sent.",
+      "max_queued_frames": 5,
+      "max_age_ms": 60,
+      "max_backlog_frames": 4
+    },
     "push_results": [
       "ACCEPTED",
       "RESET",
