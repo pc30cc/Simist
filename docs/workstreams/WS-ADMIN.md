@@ -22,7 +22,7 @@ The coordinator moves the results below into the shared documents (`docs/STATE.m
 | API: auth (argon2id, TOTP + recovery codes, sessions, CSRF, re-auth, rate limits, lockout), roles and authorization, audit chain, idempotency, accounts, entitlements, purchases/refunds (manual records), device pairs (sanitized), catalogue (draft prices), support (allowlisted diagnostics), releases, resellers, commission ledger, payouts (manual), statements (CSV), settings (brand, domain, commission terms) | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host, PostgreSQL 16) |
 | Web panel (all modules above + reseller portal, fa/en, Jalali dates, Persian digits, light/dark, responsive, CSP nonce) | IMPLEMENTED, BUILD_VERIFIED, AUTOMATED_TEST_VERIFIED (unit + Playwright against the local stack) |
 | CI `admin.yml` (api, web, e2e) | AUTOMATED_TEST_VERIFIED on GitHub (d250878: all success) |
-| CI `images` job (Docker builds) | added in 295561d; result: see §4 |
+| CI `images` job (Docker builds) | BUILD_VERIFIED on GitHub (295561d) |
 | Compose stack, Caddy on-demand TLS, backups | IMPLEMENTED; `docker compose config` validated; **not run** (no Docker daemon in this container; no server) |
 | Deployment, DNS, first super_admin on a server | NOT DONE (owner actions; D24 item 4) |
 | Customer sign-in for the apps, store billing, signed offline entitlements, app entitlement checks | DEFERRED (separate ADRs, Phase F) |
@@ -59,7 +59,8 @@ the seed's fast clock put grants a few minutes in the future (the seed clock now
 | d250878 | web | success | 34 s |
 | d250878 | e2e | success | 1 min 53 s |
 | d250878 | mobile `ci.yml` jobs | ran once because that commit edited `ci.yml` (not an admin result) | — |
-| 295561d | images | see the final report (filled in below when read) | — |
+| 295561d | images (both Docker images built; API user `nonroot:nonroot`, web user `node`) | success | 1 min 9 s |
+| 295561d | api / web / e2e | success / success / success | 1 min 13 s / 35 s / 1 min 46 s |
 
 ## 5. Security review of the diff (own review, 2026-12-06)
 Checked: authorization on every route (table-driven test), reseller scoping (session only, unknown fields refused,
@@ -83,7 +84,7 @@ on-demand TLS abuse (ask endpoint, internal listener only).
   need their own ADRs and gates (spec §07 Phase F, §25, §26); purchases are manual records until then.
 - Email sending (invites are links handed over by a person): needs a sender and credentials (owner).
 - Restore drill, RPO/RTO, log retention caps, monitoring/alerts: need a server (spec §29).
-- Docker images run on a server: not done here (no daemon); the CI `images` job builds them.
+- Docker images run as a stack on a server: not done (no daemon here, no server); the CI `images` job builds them.
 
 ## 7. Owner actions
 1. Choose and pay for a server (suggested minimum: Ubuntu 24.04, 2 vCPU, 4 GB RAM, 40 GB SSD); measure reachability
