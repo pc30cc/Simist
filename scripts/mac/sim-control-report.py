@@ -2,6 +2,7 @@
 """Check a SIM-CONTROL-1 run (sim-control-run.sh; docs/lab/SIM-CONTROL-1.md; WS-C).
 
 Usage: sim-control-report.py LOG_DIR STAMP
+       sim-control-report.py --self-test
 
 Reads sim-control-STAMP.log (the run's actions and the persons' answers), sim-cmd-android-STAMP.log (gateway, tags
 SC-CMD and SC-TEL) and lt1-ios-STAMP.log (iPhone, "LK1 CMD" lines). Each case runs from its "Cn start" line to its
@@ -14,7 +15,8 @@ Gateway lines are read as `logcat -v time` writes them: a tag shorter than 8 cha
 (never a check), the new operations per command kind in the case window (fresh_commands), the SMS submitted
 (sms_submitted) or observed (sms_events), and the distinct calls seen (call_refs), so that a second send or dial within
 one case shows in the JSON. The privacy scan does not count the run's own capture STAMP (YYYYMMDD-HHMMSS, named in the
-"begins" line) as a phone number; every other digit run on that line is still searched.
+"begins" line) as a phone number; every other digit run on that line is still searched. --self-test checks the report
+on synthetic lines only.
 
 With SC_TEST_LINE set (as for the run) the privacy scan also looks for the consenting line's digits. Nothing from the
 logs that could be personal is printed: the report quotes only parsed fields (kinds, states, counts, id prefixes).
@@ -23,6 +25,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -289,7 +292,443 @@ def report(d, stamp):
     return report
 
 
+# ---------------------------------------------------------------- self test (synthetic lines only)
+# Real formats, fictional values: `logcat -v time` lines with the tag padded to 8 characters (as on the phones) and
+# unpadded; idevicesyslog lines with and without the image name; op ids, call refs, the hash prefix and the stamp are
+# made up. The only number is the fictional +1 202 555 0123 (NANP 555-01xx is reserved for fiction).
+
+_STAMP = "20261201-090000"
+_FICTIONAL = "+1 202 555 0123"
+_OP = {
+    "S1": "5e1d0a0bc0dec0dec0dec0dec0dec0de", "S1b": "5e1d0b0bc0dec0dec0dec0dec0dec0de",
+    "X2": "57a1e0aabeadbeadbeadbeadbeadbead",
+    "C1": "dea1ca11f00df00df00df00df00df00d", "C1e": "e0dca11af00df00df00df00df00df00d",
+    "C1b": "dea1ca1bf00df00df00df00df00df00d", "C1f": "e0dca1bff00df00df00df00df00df00d",
+    "C2": "dea1ca12beefbeefbeefbeefbeefbeef", "C2e": "e0dca12abeefbeefbeefbeefbeefbeef",
+    "C3a": "a05ec0a3cafecafecafecafecafecafe", "C3h": "b01dc0a3cafecafecafecafecafecafe",
+    "C3u": "ab01dc03cafecafecafecafecafecafe", "C3d": "d7cfc0a3cafecafecafecafecafecafe",
+    "C3e": "e0dc0ca3cafecafecafecafecafecafe", "C4": "4e1ec7c4facefacefacefacefaceface",
+}
+_IOS_STATUS = {"CONNECTING": "connecting", "DIALING": "dialing", "ACTIVE": "active", "HELD": "held",
+               "ENDING": "ending", "ENDED": "ended", "RINGING_IN": "ringingIn"}
+
+
+def _t(s):
+    """Seconds after 09:00:00 -> HH:MM:SS.mmm."""
+    s += 9 * 3600
+    return "%02d:%02d:%06.3f" % (s // 3600, s % 3600 // 60, s % 60)
+
+
+def _gw_line(s, tag, text, padded=True):
+    return f"12-01 {_t(s)} I/{tag:<8}( 4321): {text}" if padded else f"12-01 {_t(s)} I/{tag}( 4321): {text}"
+
+
+def _ios_line(s, text, image=True):
+    proc = "SimCompanion(SimCompanion.debug.dylib)[101]" if image else "SimCompanion[101]"
+    return f"Dec  1 {_t(s)}000 {proc} <Notice>: LK1 CMD {text}"
+
+
+def _write_run(d, entries, stamp=_STAMP, padded=True, image=True):
+    """entries: ("A", s, text) run log, ("G", s, tag, text) gateway, ("I", s, text) iPhone. Writes the three logs."""
+    d = Path(d)
+    act = [f"{_t(e[1])} {e[2]}" for e in sorted((e for e in entries if e[0] == "A"), key=lambda e: e[1])]
+    gwl = ["--------- beginning of main"] + [_gw_line(e[1], e[2], e[3], padded)
+                                            for e in sorted((e for e in entries if e[0] == "G"), key=lambda e: e[1])]
+    ios = [_ios_line(e[1], e[2], image) for e in sorted((e for e in entries if e[0] == "I"), key=lambda e: e[1])]
+    (d / f"sim-control-{stamp}.log").write_text("\n".join(act) + "\n")
+    (d / f"sim-cmd-android-{stamp}.log").write_text("\n".join(gwl) + "\n")
+    (d / f"lt1-ios-{stamp}.log").write_text("\n".join(ios) + "\n")
+    return d
+
+
+def _op(E, s, op, kind, opkind, ios_kind, state="SUBMITTED", done=True):
+    """One command from the iPhone as the gateway and the iPhone log it (COMMAND, UPDATE SUBMITTED, UPDATE COMPLETED)."""
+    E.append(("I", s - 0.1, f"op={op[:8]} kind={ios_kind} phase=sending rev=0 dup=false issue=-"))
+    E.append(("G", s, "SC-TEL", f"CALL_COMMAND op={op} kind={kind} state={state} refusal=- replayed=false"))
+    E.append(("G", s + 0.001, "SC-CMD", f"COMMAND op={op} kind={kind} state={state} refusal=- replayed=false fresh=true"))
+    if state == "SUBMITTED":
+        E.append(("G", s + 0.01, "SC-CMD", f"UPDATE op={op[:8]} kind=OPERATION_KIND_{opkind} state=OPERATION_STATE_SUBMITTED "
+                                           "rev=192 dup=false error=ERROR_CODE_UNSPECIFIED"))
+        E.append(("I", s + 0.02, f"op={op[:8]} kind={ios_kind} phase=submitted rev=192 dup=false issue=-"))
+    if done:
+        E.append(("G", s + 0.5, "SC-CMD", f"UPDATE op={op[:8]} kind=OPERATION_KIND_{opkind} state=OPERATION_STATE_COMPLETED "
+                                          "rev=320 dup=false error=ERROR_CODE_UNSPECIFIED"))
+        E.append(("I", s + 0.51, f"op={op[:8]} kind={ios_kind} phase=completed rev=320 dup=false issue=-"))
+
+
+def _call(E, s, ref, status, actions=1):
+    E.append(("G", s, "SC-CMD", f"CALL ref={ref} status=CALL_STATUS_{status} rev=1 actions={actions}"))
+    E.append(("I", s + 0.01, f"call ref={ref} status={_IOS_STATUS[status]} rev=1 actions={actions}"))
+
+
+def _dial(E, s, op, ref, end_op=None, active=True):
+    """An outgoing call: dial, CONNECTING, DIALING, ACTIVE; ended from the iPhone (end_op) or by the other side."""
+    _op(E, s, op, "CALL_PLACE", "CALL_DIAL", "callDial")
+    _call(E, s + 0.2, ref, "CONNECTING")
+    _call(E, s + 0.6, ref, "DIALING")
+    if active:
+        _call(E, s + 5, ref, "ACTIVE", 3)
+    if end_op:
+        _op(E, s + 15, end_op, "CALL_END", "CALL_END", "callEnd")
+        _call(E, s + 15.02, ref, "ENDING", 0)
+    _call(E, s + 16, ref, "ENDED", 0)
+
+
+def _fixture():
+    """A run of every case in which each case PASSes (the case table of SIM-CONTROL-1.md section 4)."""
+    E = []
+
+    def act(s, x):
+        E.append(("A", s, x))
+
+    def gw_(s, tag, x):
+        E.append(("G", s, tag, x))
+
+    def io(s, x):
+        E.append(("I", s, x))
+
+    act(0, f"SIM-CONTROL-1 begins (capture {_STAMP}, consenting line sha256 0a1b2c3d, "
+           "cases C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1)")
+    act(0.2, "gateway screen: isKeyguardShowing=false")
+    act(0.3, "gateway holds the dialer role: yes")
+    # C0
+    act(1, "C0 start")
+    gw_(5, "SC-CMD", "STATUS sims=1 features=8 roles=1")
+    io(5.1, "status sims=1 features=[1, 2, 3, 7, 8, 9] roles=1")
+    act(8, "C0 step done: iPhone: LK1 session tab > Command test (development) > Refresh status.")
+    act(13, "C0 end")
+    # S1: one SMS, SUBMITTED, SENT_REPORTED (no delivery report: not a failure)
+    op = _OP["S1"]
+    act(60, "S1 start")
+    io(69.9, f"op={op[:8]} kind=smsSend phase=sending rev=0 dup=false issue=-")
+    gw_(70, "SC-TEL", f"SMS_SUBMIT op={op} state=SUBMITTED refusal=- replayed=false")
+    gw_(70.001, "SC-CMD", f"COMMAND op={op} kind=SMS_SEND state=SUBMITTED refusal=- replayed=false fresh=true")
+    gw_(70.01, "SC-CMD", f"UPDATE op={op[:8]} kind=OPERATION_KIND_SMS_SEND state=OPERATION_STATE_SUBMITTED rev=192 "
+                         "dup=false error=ERROR_CODE_UNSPECIFIED")
+    io(70.02, f"op={op[:8]} kind=smsSend phase=submitted rev=192 dup=false issue=-")
+    gw_(71.3, "SC-TEL", "SMS_OBSERVED count=1")
+    gw_(72, "SC-TEL", f"SMS_RESULT op={op} state=SENT_REPORTED")
+    gw_(72.01, "SC-CMD", f"UPDATE op={op[:8]} kind=OPERATION_KIND_SMS_SEND state=OPERATION_STATE_SENT_REPORTED rev=321 "
+                         "dup=false error=ERROR_CODE_UNSPECIFIED")
+    io(72.02, f"op={op[:8]} kind=smsSend phase=sent_reported rev=321 dup=false issue=-")
+    act(75, "S1 step done: iPhone: type the consenting line's number and a short made-up text (no personal content), "
+            "tap 'Send SMS once'.")
+    act(75.1, "S1 waiting 60 s for the gateway's answers")
+    act(140, "S1 person received_one=yes")
+    act(140.1, "S1 end")
+    # X1: the same operation again
+    act(150, "X1 start")
+    io(160, f"debug resend op={op[:8]} sent=true")
+    gw_(160.1, "SC-TEL", f"SMS_SUBMIT op={op} state=SENT_REPORTED refusal=- replayed=true")
+    gw_(160.101, "SC-CMD", f"COMMAND op={op} kind=SMS_SEND state=SENT_REPORTED refusal=- replayed=true fresh=true")
+    gw_(160.11, "SC-CMD", f"UPDATE op={op[:8]} kind=OPERATION_KIND_SMS_SEND state=OPERATION_STATE_SENT_REPORTED rev=321 "
+                          "dup=true error=ERROR_CODE_UNSPECIFIED")
+    io(160.12, f"op={op[:8]} kind=smsSend phase=sent_reported rev=321 dup=true issue=-")
+    act(170, "X1 person still_one=yes")
+    act(170.1, "X1 end")
+    # X2: a stale command
+    op = _OP["X2"]
+    act(200, "X2 start")
+    io(209.9, f"op={op[:8]} kind=smsSend phase=sending rev=0 dup=false issue=-")
+    gw_(210, "SC-TEL", f"SMS_SUBMIT op={op} state=REFUSED refusal=STALE_COMMAND replayed=false")
+    gw_(210.001, "SC-CMD", f"COMMAND op={op} kind=SMS_SEND state=REFUSED refusal=STALE_COMMAND replayed=false fresh=false")
+    gw_(210.01, "SC-CMD", f"UPDATE op={op[:8]} kind=OPERATION_KIND_SMS_SEND state=OPERATION_STATE_REFUSED rev=128 "
+                          "dup=false error=ERROR_CODE_COMMAND_EXPIRED")
+    io(210.02, f"op={op[:8]} kind=smsSend phase=refused rev=128 dup=false issue=command_expired")
+    act(230, "X2 person none_received=yes")
+    act(230.1, "X2 end")
+    # S2: an incoming SMS
+    act(250, "S2 start")
+    gw_(260, "SC-TEL", "SMS_OBSERVED count=1")
+    gw_(260.001, "SC-CMD", "EVENT seq=2")
+    io(260.03, "sms_event seq=2 kind=received")
+    act(280, "S2 person iphone_shows=yes")
+    act(280.1, "S2 end")
+    # C1: dial, answered, END from the iPhone
+    act(300, "C1 start")
+    _dial(E, 310, _OP["C1"], "ca11e0c1", end_op=_OP["C1e"])
+    act(340, "C1 person ended_both=yes")
+    act(340.1, "C1 end")
+    # C2: dial, answered, ended by the participant (no END command)
+    act(400, "C2 start")
+    _dial(E, 410, _OP["C2"], "ca11e0c2")
+    act(440, "C2 person ended_both=yes")
+    act(440.1, "C2 end")
+    # C3: incoming, ANSWER, HOLD, UNHOLD, DTMF, END
+    act(500, "C3 start")
+    gw_(505, "SC-TEL", "CALL_SCREENED reject=false")
+    _call(E, 505.2, "ca11e0c3", "RINGING_IN", 3)
+    _op(E, 510, _OP["C3a"], "CALL_ANSWER", "CALL_ANSWER", "callAnswer")
+    _call(E, 510.4, "ca11e0c3", "ACTIVE", 3)
+    _op(E, 520, _OP["C3h"], "CALL_HOLD", "CALL_HOLD", "callHold")
+    _call(E, 520.4, "ca11e0c3", "HELD", 2)
+    _op(E, 530, _OP["C3u"], "CALL_UNHOLD", "CALL_UNHOLD", "callUnhold")
+    _call(E, 530.4, "ca11e0c3", "ACTIVE", 3)
+    _op(E, 540, _OP["C3d"], "CALL_DTMF", "CALL_DTMF", "callDtmf", state="COMPLETED")
+    _op(E, 550, _OP["C3e"], "CALL_END", "CALL_END", "callEnd")
+    _call(E, 550.02, "ca11e0c3", "ENDING", 0)
+    _call(E, 551, "ca11e0c3", "ENDED", 0)
+    act(560, "C3 step done: Participant: call the gateway's SIM. iPhone: tap ANSWER, then HOLD, UNHOLD, 'DTMF 1', END "
+             "(wait a few s between).")
+    act(570, "C3 person heard_tone=yes")
+    act(570.1, "C3 end")
+    # C4: incoming, REJECT
+    act(600, "C4 start")
+    _call(E, 605, "ca11e0c4", "RINGING_IN", 3)
+    _op(E, 607, _OP["C4"], "CALL_REJECT", "CALL_REJECT", "callReject")
+    _call(E, 607.3, "ca11e0c4", "ENDED", 0)
+    act(620, "C4 person rejected=yes")
+    act(620.1, "C4 end")
+    # C5: missed
+    act(700, "C5 start")
+    _call(E, 705, "ca11e0c5", "RINGING_IN", 3)
+    _call(E, 720, "ca11e0c5", "ENDED", 0)
+    gw_(720.005, "SC-CMD", "MISSED ref=ca11e0c5")
+    gw_(720.2, "SC-TEL", "MISSED_CALLS count=1")
+    io(720.02, "missed ref=ca11e0c5")
+    act(735, "C5 end")
+    act(740, "E1 start")
+    act(740.05, "E1 HOST_ONLY: never dialled on a phone (CommandRouterTest.anEmergencyNumberIsRefusedWithoutDialing)")
+    act(740.1, "E1 end")
+    act(741, "SIM-CONTROL-1 ends")
+    return E
+
+
+def _without(E, *subs):
+    """E without the entries whose text holds every given substring."""
+    return [e for e in E if not all(x in e[-1] for x in subs)]
+
+
+def _swap(E, old, new):
+    return [e[:-1] + (e[-1].replace(old, new),) for e in E]
+
+
+def _run(E, **kw):
+    with tempfile.TemporaryDirectory() as d:
+        return report(_write_run(d, E, **kw), kw.get("stamp", _STAMP))
+
+
+def _env(value):
+    """Set (or with None: remove) SC_TEST_LINE; returns the old value for _env(old)."""
+    old = os.environ.get("SC_TEST_LINE")
+    if value is None:
+        os.environ.pop("SC_TEST_LINE", None)
+    else:
+        os.environ["SC_TEST_LINE"] = value
+    return old
+
+
+def _expect(r, name, status, failing=()):
+    c = r["cases"][name]
+    assert c["status"] == status, (name, status, c)
+    got = sorted(k for k, v in c.get("checks", {}).items() if not v)
+    assert got == sorted(failing), (name, got, sorted(failing))
+
+
+def _self_test_parsing():
+    good = [_gw_line(1, "SC-CMD", "STATUS sims=1"), _gw_line(1, "SC-TEL", "SMS_OBSERVED count=1"),
+            _gw_line(1, "SC-CMD", "STATUS sims=1", padded=False), "12-01 09:00:01.000 W/SC-TEL (12345): CALL_SCREENED x=1"]
+    assert "I/SC-CMD  ( 4321): " in good[0] and "I/SC-CMD( 4321): " in good[2], good  # the two real forms
+    for line in good:
+        assert AND.match(line), line
+    # Nothing looser than the whitespace before "(": the priority letter, the exact tags and the pid digits stay.
+    for line in ["12-01 09:00:01.000 I/SC-CMDX ( 4321): STATUS sims=1", "12-01 09:00:01.000 I/SC-CM  ( 4321): STATUS sims=1",
+                 "12-01 09:00:01.000 I/SCLinkTest( 4321): STATUS sims=1", "12-01 09:00:01.000 SC-CMD  ( 4321): STATUS sims=1",
+                 "12-01 09:00:01.000 I/SC-CMD  (abcd): STATUS sims=1", "12-01 09:00:01.000 I/SC-CMD  ( 4321) STATUS sims=1",
+                 "12-01 09:00:01.000 I/SC-CMD  ( 4321: STATUS sims=1", "12-01 09:00:01.000 I/SC-CMD  (): STATUS sims=1",
+                 "12-01 09:00:01 I/SC-CMD  ( 4321): STATUS sims=1"]:
+        assert not AND.match(line), line
+    for line in [_ios_line(1, "status sims=1"), _ios_line(1, "status sims=1", image=False)]:
+        assert IOS.match(line), line
+
+
+def _self_test_cases():
+    old = _env(None)
+    try:
+        E = _fixture()
+        n_gw = sum(1 for e in E if e[0] == "G")
+        r = _run(E)
+        for name in ["C0", "S1", "X1", "X2", "S2", "C1", "C2", "C3", "C4", "C5"]:
+            _expect(r, name, "PASS")
+            assert r["cases"][name]["gateway_lines"] > 0 and r["cases"][name]["iphone_lines"] > 0, (name, r["cases"][name])
+        assert r["cases"]["E1"]["status"] == "HOST_ONLY", r["cases"]["E1"]
+        assert r["result"].startswith("PASS") and r["privacy"]["clean"], r
+        assert r["privacy"]["consenting_line_checked"] is False, r["privacy"]
+        assert r["cases"]["S1"]["delivery_report"].startswith("not reported"), r["cases"]["S1"]
+        # Information on attempts (never a check).
+        assert r["cases"]["S1"]["fresh_commands"] == {"SMS_SEND": 1} and r["cases"]["S1"]["sms_submitted"] == 1, r["cases"]["S1"]
+        assert r["cases"]["X1"]["fresh_commands"] == {} and r["cases"]["X1"]["sms_submitted"] == 0, r["cases"]["X1"]
+        assert r["cases"]["X2"]["fresh_commands"] == {} and r["cases"]["X2"]["sms_submitted"] == 0, r["cases"]["X2"]
+        assert r["cases"]["S2"]["sms_events"] == 1 and r["cases"]["S2"]["fresh_commands"] == {}, r["cases"]["S2"]
+        assert r["cases"]["C1"]["fresh_commands"] == {"CALL_END": 1, "CALL_PLACE": 1} and r["cases"]["C1"]["call_refs"] == 1
+        assert r["cases"]["C3"]["fresh_commands"] == {"CALL_ANSWER": 1, "CALL_DTMF": 1, "CALL_END": 1, "CALL_HOLD": 1,
+                                                       "CALL_UNHOLD": 1}, r["cases"]["C3"]
+        assert r["cases"]["C5"]["fresh_commands"] == {} and r["cases"]["C5"]["call_refs"] == 1, r["cases"]["C5"]
+        assert "fresh_commands" not in r["cases"]["C0"] and "call_refs" not in r["cases"]["S1"], r["cases"]
+        # The unpadded tag and the iPhone line without the image name read the same.
+        r2 = _run(E, padded=False, image=False)
+        assert {k: v for k, v in r2.items()} == r, (r2, r)
+        assert sum(c.get("gateway_lines", 0) for c in r["cases"].values()) == n_gw, (n_gw, r)
+
+        # Each case FAILs when a line it needs is missing (or a person says no); the other cases stay PASS.
+        fails = [
+            ("C0", _without(E, "STATUS sims=1"), ["gateway: device_status with >= 1 SIM"]),
+            ("C0", _without(E, "status sims=1 features=[1"), ["iPhone: status with >= 1 SIM"]),
+            ("S1", _without(E, "SMS_SUBMIT", "state=SUBMITTED"), ["gateway: submitted once (SC-TEL)"]),
+            ("S1", _without(E, "OPERATION_STATE_SENT_REPORTED", "dup=false"), ["gateway: SENT_REPORTED sent to the iPhone"]),
+            ("S1", _without(E, "phase=sent_reported", "dup=false"), ["iPhone: sent_reported or delivery_reported"]),
+            ("S1", _swap(E, "received_one=yes", "received_one=no"), ["participant: exactly one message"]),
+            ("X1", _without(E, "dup=true error="), ["gateway: duplicate update sent"]),
+            ("X1", _without(E, "replayed=true fresh=true"), ["gateway: answered as a replay"]),
+            ("X1", _without(E, "debug resend"), ["iPhone: the debug resend was sent"]),
+            ("X2", _without(E, "refusal=STALE_COMMAND replayed=false fresh=false"),
+             ["gateway: refused as stale", "gateway: REFUSED COMMAND_EXPIRED sent", "iPhone: refused, command_expired"]),
+            ("X2", _without(E, "issue=command_expired"), ["iPhone: refused, command_expired"]),
+            ("S2", _without(E, "EVENT seq=2"), ["gateway: sms event sent"]),
+            ("S2", _without(E, "sms_event seq=2"), ["iPhone: sms_event received"]),
+            ("C1", _without(E, "op=e0dca11a", "OPERATION_STATE_COMPLETED"), ["gateway: END from the iPhone completed"]),
+            ("C1", _without(E, "ref=ca11e0c1 status=CALL_STATUS_ACTIVE"), ["gateway: call ACTIVE observed"]),
+            ("C1", _swap(E, "C1 person ended_both=yes", "C1 person ended_both=no"), ["persons: connected and ended on both"]),
+            ("C2", _without(E, "ref=ca11e0c2 status=CALL_STATUS_ENDED"), ["gateway: call ENDED observed"]),
+            ("C2", _without(E, "op=dea1ca12", "OPERATION_STATE_COMPLETED"), ["gateway: dial completed (call observed)"]),
+            ("C3", _without(E, "op=d7cfc0a3", "OPERATION_STATE_COMPLETED"), ["gateway: DTMF completed"]),
+            ("C3", _without(E, "ref=ca11e0c3 status=CALL_STATUS_RINGING_IN"), ["gateway: RINGING_IN observed"]),
+            ("C4", _without(E, "op=4e1ec7c4", "OPERATION_STATE_COMPLETED"), ["gateway: REJECT completed"]),
+            ("C4", _swap(E, "rejected=yes", "rejected=no"), ["participant: rejected"]),
+            ("C5", _without(E, "missed ref=ca11e0c5"), ["iPhone: missed call received"]),
+            ("C5", _without(E, "MISSED ref="), ["gateway: missed call sent"]),
+        ]
+        # C2 with an END from the iPhone is not C2.
+        c2_end = E + [("G", 425, "SC-CMD", f"COMMAND op={_OP['C2e']} kind=CALL_END state=SUBMITTED refusal=- replayed=false "
+                                           "fresh=true"),
+                      ("G", 425.5, "SC-CMD", f"UPDATE op={_OP['C2e'][:8]} kind=OPERATION_KIND_CALL_END "
+                                             "state=OPERATION_STATE_COMPLETED rev=320 dup=false error=ERROR_CODE_UNSPECIFIED")]
+        fails.append(("C2", c2_end, ["no END command from the iPhone"]))
+        # S1 sent twice (two taps, two operations): one SMS command is required; the info shows two.
+        op2 = _OP["S1b"]
+        s1_twice = E + [("G", 80, "SC-TEL", f"SMS_SUBMIT op={op2} state=SUBMITTED refusal=- replayed=false"),
+                        ("G", 80.001, "SC-CMD", f"COMMAND op={op2} kind=SMS_SEND state=SUBMITTED refusal=- replayed=false "
+                                                "fresh=true")]
+        fails.append(("S1", s1_twice, ["gateway: one SMS command, fresh, not a replay", "gateway: submitted once (SC-TEL)"]))
+        for name, variant, failing in fails:
+            rv = _run(variant)
+            _expect(rv, name, "FAIL", failing)
+            assert rv["result"] == "FAIL", (name, failing, rv["result"])
+            for other in ["C0", "S1", "X1", "X2", "S2", "C1", "C2", "C3", "C4", "C5"]:
+                if other != name:
+                    _expect(rv, other, "PASS")
+        rv = _run(s1_twice)
+        assert rv["cases"]["S1"]["fresh_commands"] == {"SMS_SEND": 2} and rv["cases"]["S1"]["sms_submitted"] == 2, rv["cases"]["S1"]
+
+        # C1 dialled twice (the first call not answered, ended from the iPhone; a second dial): the checks are unchanged
+        # (PASS), the information shows both attempts.
+        c1_twice = [e for e in E if not (300 < e[1] < 340)]
+        _dial(c1_twice, 305, _OP["C1b"], "ca11e0b1", end_op=_OP["C1f"], active=False)
+        _dial(c1_twice, 322, _OP["C1"], "ca11e0c1", end_op=_OP["C1e"])
+        rv = _run(c1_twice)
+        _expect(rv, "C1", "PASS")
+        c1 = rv["cases"]["C1"]
+        assert c1["fresh_commands"] == {"CALL_END": 2, "CALL_PLACE": 2} and c1["call_refs"] == 2, c1
+
+        # C3: HOLD/UNHOLD refused (the call does not offer hold) is CONDITIONAL and not a failed run; with anything
+        # else missing it is a FAIL. The rule is the one in SIM-CONTROL-1.md section 4.
+        def refused(E2, op):
+            return _swap(E2, f"UPDATE op={op[:8]} kind=OPERATION_KIND_CALL_{'HOLD' if op == _OP['C3h'] else 'UNHOLD'} "
+                             "state=OPERATION_STATE_COMPLETED rev=320 dup=false error=ERROR_CODE_UNSPECIFIED",
+                         f"UPDATE op={op[:8]} kind=OPERATION_KIND_CALL_{'HOLD' if op == _OP['C3h'] else 'UNHOLD'} "
+                         "state=OPERATION_STATE_REFUSED rev=128 dup=false error=ERROR_CODE_ACTION_NOT_SUPPORTED")
+        both = refused(refused(E, _OP["C3h"]), _OP["C3u"])
+        rv = _run(both)
+        _expect(rv, "C3", "CONDITIONAL", ["gateway: HOLD completed", "gateway: UNHOLD completed"])
+        assert rv["cases"]["C3"]["hold"] == ["SUBMITTED", "REFUSED"], rv["cases"]["C3"]
+        assert rv["result"].startswith("PASS"), rv["result"]
+        _expect(_run(refused(E, _OP["C3h"])), "C3", "CONDITIONAL", ["gateway: HOLD completed"])
+        _expect(_run(_without(both, "op=d7cfc0a3", "OPERATION_STATE_COMPLETED")), "C3", "FAIL",
+                ["gateway: HOLD completed", "gateway: UNHOLD completed", "gateway: DTMF completed"])
+        _expect(_run(_without(refused(E, _OP["C3h"]), "op=e0dc0ca3", "OPERATION_STATE_COMPLETED")), "C3", "FAIL",
+                ["gateway: HOLD completed", "gateway: END completed"])
+
+        # A skipped case and a case without its start line are NOT_RUN (not evidence, not a failure).
+        rv = _run(E + [("A", 405, "C2 skipped by the person")])
+        assert rv["cases"]["C2"] == {"status": "NOT_RUN"} and rv["result"].startswith("PASS"), rv["cases"]["C2"]
+        rv = _run(_without(E, "C4 start"))
+        assert rv["cases"]["C4"] == {"status": "NOT_RUN"}, rv["cases"]["C4"]
+    finally:
+        _env(old)
+
+
+def _self_test_privacy():
+    old = _env(None)
+    try:
+        E = _fixture()
+        begins = [e for e in E if e[0] == "A" and "begins" in e[2]][0]
+        with tempfile.TemporaryDirectory() as d:
+            p = _write_run(d, E)
+            act = p / f"sim-control-{_STAMP}.log"
+            assert privacy([act], _STAMP)[0] == {act.name: 0}
+            assert privacy([act], None)[0] == {act.name: 1}  # without the stamp the begins line's date counts
+
+        def act_hits(line, stamp=_STAMP):
+            with tempfile.TemporaryDirectory() as d:
+                p = _write_run(d, [e for e in E if e is not begins] + [("A", 0, line)], stamp=_STAMP)
+                return privacy([p / f"sim-control-{_STAMP}.log"], stamp)[0][f"sim-control-{_STAMP}.log"]
+
+        b = begins[2]
+        assert act_hits(b) == 0
+        # A 7+ digit number on the stamp's line is still a hit: apart, joined to the stamp on either side, a second
+        # stamp-like run that is not the run's own, and the stamp given in a form that is not a capture stamp.
+        for line in [b + " 2025550123", b.replace(_STAMP, _STAMP + " +12025550123"), b.replace(_STAMP, _STAMP + "0123"),
+                     b.replace(_STAMP, "55501" + _STAMP), b.replace(_STAMP, _STAMP + ", " + "20261130-235959"),
+                     b.replace("consenting line", "line 2025550123 consenting line")]:
+            assert act_hits(line) == 1, line
+        assert act_hits("x 2025550123 y", stamp="2025550123") == 1  # not of the form YYYYMMDD-HHMMSS: nothing taken out
+        # Gateway and iPhone lines: a fictional number is a hit; ids, refs and the stamp elsewhere are not.
+        with tempfile.TemporaryDirectory() as d:
+            E2 = E + [("G", 72.5, "SC-TEL", "SMS_RESULT op=5e1d0a0b state=SENT_REPORTED to +12025550123"),
+                      ("I", 72.6, "op=5e1d0a0b note 2025550123")]
+            p = _write_run(d, E2)
+            r = report(p, _STAMP)
+            assert r["privacy"]["phone_like_lines"] == {f"sim-control-{_STAMP}.log": 0, f"sim-cmd-android-{_STAMP}.log": 1,
+                                                        f"lt1-ios-{_STAMP}.log": 1}, r["privacy"]
+            assert r["privacy"]["clean"] is False and r["result"] == "FAIL", r["privacy"]
+        # SC_TEST_LINE: its last 7 digits are looked for in the whole, unmodified line, including where the
+        # phone-like search does not look (after "=") and inside the run's own stamp.
+        _env(_FICTIONAL)
+        with tempfile.TemporaryDirectory() as d:
+            p = _write_run(d, E + [("G", 72.5, "SC-CMD", "SYNC dataset=SYNC_DATASET_SMS count=5550123")])
+            r = report(p, _STAMP)
+            assert r["privacy"]["consenting_line_checked"] is True, r["privacy"]
+            assert r["privacy"]["phone_like_lines"][f"sim-cmd-android-{_STAMP}.log"] == 1, r["privacy"]
+            assert r["result"] == "FAIL", r["result"]
+        tail_stamp = "15550123-090000"  # a capture stamp of the right form that holds the fictional line's last 7 digits
+        with tempfile.TemporaryDirectory() as d:
+            p = _write_run(d, _swap(E, _STAMP, tail_stamp), stamp=tail_stamp)
+            act = p / f"sim-control-{tail_stamp}.log"
+            assert privacy([act], tail_stamp) == ({act.name: 1}, True)
+            _env(None)
+            assert privacy([act], tail_stamp) == ({act.name: 0}, False)
+        _env(_FICTIONAL)
+        r = _run(E)
+        assert r["privacy"]["clean"] and r["privacy"]["consenting_line_checked"], r["privacy"]  # the fixture is clean
+    finally:
+        _env(old)
+
+
+def _self_test():
+    _self_test_parsing()
+    _self_test_cases()
+    _self_test_privacy()
+    print("self-test: OK (logcat lines with the tag padded and unpadded, nothing looser; idevicesyslog lines with and "
+          "without the image name; every case's PASS fixture; a FAIL for each case when a line it needs is missing or a "
+          "person says no; S1 sent twice; C1 dialled twice (PASS, attempts in the information); C3 CONDITIONAL only for "
+          "HOLD/UNHOLD; NOT_RUN; the privacy scan: the run's own stamp not counted, a fictional number on its line and "
+          "elsewhere counted, the SC_TEST_LINE digits found in the unmodified line; synthetic lines only)")
+
+
 def main():
+    if sys.argv[1:] == ["--self-test"]:
+        _self_test()
+        return 0
     if len(sys.argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2
