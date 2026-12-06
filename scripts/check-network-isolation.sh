@@ -267,9 +267,10 @@ load_allowlist || exit 1
 fail=0
 for apk in "${APKS[@]}"; do
   [ -f "$apk" ] || { echo "  ! no such APK: $apk"; exit 2; }
+  apk="$(cd "$(dirname "$apk")" && pwd)/$(basename "$apk")"   # absolute: the unzip below runs in $tmp
   label="$(basename "$apk")"
   tmp="$(mktemp -d)"
-  ( cd "$tmp" && unzip -oq "$(cd "$(dirname "$apk")" && pwd)/$(basename "$apk")" 'classes*.dex' ) || { echo "  ! could not unzip $apk"; rm -rf "$tmp"; exit 1; }
+  ( cd "$tmp" && unzip -oq "$apk" 'classes*.dex' ) || { echo "  ! could not unzip $apk"; rm -rf "$tmp"; exit 1; }
   : > "$tmp/all.txt"
   for dex in "$tmp"/classes*.dex; do
     [ -f "$dex" ] || continue
