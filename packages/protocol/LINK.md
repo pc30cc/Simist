@@ -969,7 +969,9 @@ phone.
   ms)`, then `disconnecting the central (queued units sent)`, `disconnecting the central (250 ms passed, N unit(s) not
   sent)`, `disconnecting the central (a notification failed)` or `the central disconnected during the drain`. Tests
   (`GattServerTransportAdapterPowerTest`, Robolectric): `disconnectWaitsForQueuedNotificationsAtMost250Ms`,
-  `disconnectWithAnEmptyQueueIsImmediate`, `aDrainEndsAtTheCentralsDisconnect`, `aDrainEndsAtANotificationFailure`,
+  `aDropWaitsForTheOneUnitInFlight` (the case on the phones: at an ATT MTU of 517 a sealed Close is one unit, in flight
+  and none queued), `disconnectWithAnEmptyQueueIsImmediate`, `aDrainEndsAtTheCentralsDisconnect`,
+  `aDrainEndsAtANotificationFailure`,
   `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
   `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutation smoke KB22-KB30. Not run
   on the phones: how often the

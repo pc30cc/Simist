@@ -1101,6 +1101,52 @@ class GattServerTransportAdapterPowerTest {
         tr.close()
     }
 
+    /**
+     * The case the drain exists for on the phones: with an ATT MTU of 517 a unit carries 512 bytes, so a sealed Close or
+     * Revoke is one unit, handed to the platform at once. Nothing is queued, but that unit is in flight: the drop waits
+     * for its onNotificationSent, and at most 250 ms.
+     */
+    @Test
+    fun aDropWaitsForTheOneUnitInFlight() {
+        val rec = Recorder()
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        val tr = subscribedCentral(rec, central)
+        val server = tr.server()!!
+        ScriptedServer.calls.clear()
+        tr.send(byteArrayOf(1)) // a one-unit record queued by the driver just before it dropped the connection
+        assertEquals("handed to the platform at once", listOf("notify"), ScriptedServer.calls)
+        assertEquals("nothing queued: the unit is in flight", 0, tr.queuedUnits)
+        ScriptedServer.calls.clear()
+        val before = rec.lines.size
+
+        tr.disconnectCentral()
+        assertEquals("nothing dropped while the unit is in flight", emptyList<String>(), ScriptedServer.calls)
+        assertEquals(listOf(drainLine(1)), rec.lines.drop(before))
+        assertFalse("the central stays the connected one", tr.advertisingAsked())
+        notificationSent(server, central) // the unit left: the drop now
+        assertEquals(dropCalls, ScriptedServer.calls)
+        assertEquals(listOf(drainLine(1), "disconnecting the central (queued units sent)", serviceChanged), rec.lines.drop(before))
+        assertTrue(boundRemoved())
+
+        // The bound: the platform never reports the unit sent, so the drop comes at 250 ms.
+        reconnect(server, central)
+        tr.send(byteArrayOf(2))
+        assertEquals(0, tr.queuedUnits)
+        ScriptedServer.calls.clear()
+        val again = rec.lines.size
+        tr.disconnectCentral()
+        idleFor(DRAIN_BEFORE_DISCONNECT_MS - 1)
+        assertEquals(emptyList<String>(), ScriptedServer.calls)
+        idleFor(1)
+        assertEquals(dropCalls, ScriptedServer.calls)
+        assertEquals(
+            listOf(drainLine(1), "disconnecting the central (250 ms passed, 1 unit(s) not sent)", serviceChanged),
+            rec.lines.drop(again),
+        )
+        assertFalse(rec.lines.any { it.startsWith("error") || it.startsWith("advertising failed") })
+        tr.close()
+    }
+
     /** Nothing queued (every refusal before a session exists), or nothing that can leave: the drop at once, as before. */
     @Test
     fun disconnectWithAnEmptyQueueIsImmediate() {

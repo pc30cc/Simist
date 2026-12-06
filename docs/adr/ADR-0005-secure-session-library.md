@@ -311,7 +311,8 @@ not the same timing.
    at the central's disconnect, at Bluetooth off and at Stop; a drop asked after a unit was lost does not wait (a
    notification failed or was refused, or the transport could not queue a unit: the drop `GatewayLinkSession` asks
    for after `LK1 send failed`, with the connection still attached). Tests in `GattServerTransportAdapterPowerTest`:
-   `disconnectWaitsForQueuedNotificationsAtMost250Ms`, `disconnectWithAnEmptyQueueIsImmediate`,
+   `disconnectWaitsForQueuedNotificationsAtMost250Ms`, `aDropWaitsForTheOneUnitInFlight`,
+   `disconnectWithAnEmptyQueueIsImmediate`,
    `aDrainEndsAtTheCentralsDisconnect`, `aDrainEndsAtANotificationFailure`,
    `aDropAskedAtANotificationFailureIsImmediate`, `aDropAskedAfterAUnitCouldNotBeQueuedIsImmediate`,
    `closeDuringADrainCancelsIt`, `adapterOffDuringADrainEndsItWithNoServiceChange`; mutations KB22–KB30 (KB21's
