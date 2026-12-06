@@ -403,7 +403,8 @@ class LinkDriver(
     private var attemptStage: AttemptStage? = null
     private val attemptRunning: Boolean get() = attemptStage != null
 
-    // restartDiscoveryWhenIdle after a failed AUTHENTICATE / NEGOTIATE: failures since the last READY, and the pause.
+    // restartDiscoveryWhenIdle after a failed AUTHENTICATE / NEGOTIATE: failures since the last READY (or since the
+    // gateway's own UI ended a pause, [resumeDiscoveryNow]), and the pause.
     private var idleFailures = 0
     private var idleTimer: LinkTimer? = null
 
@@ -505,6 +506,22 @@ class LinkDriver(
      * and an authenticated READY reset the back-off too. Nothing happens without one.
      */
     fun resetRejectionBackoff(why: String) = post { clearRejections(why) }
+
+    /**
+     * Gateway: end the idle pause now (LINK.md 5.1 "Idle restart"), because the gateway's own UI has just opened a pairing
+     * window ([why] is logged). Only that UI calls it (MainActivity's Pair, through LinkTestController and
+     * GatewayLinkSession): never a peer event, a timer or a transport callback, so no peer can shorten the pause. While
+     * the driver is DISCONNECTED with the pause pending, the pause is cancelled, the failure count starts again (the next
+     * failure pauses 500 ms) and discovery starts at once. Otherwise nothing happens, the count included.
+     */
+    fun resumeDiscoveryNow(why: String) = post {
+        if (machine.state != LinkState.DISCONNECTED || idleTimer == null) return@post
+        val failures = idleFailures
+        cancelIdleRestart()
+        idleFailures = 0 // a failure after this pauses 500 ms again
+        diag("idle pause ended ($why) after $failures failure(s) in a row")
+        feed(LinkEvent.StartDiscovery, null)
+    }
 
     /**
      * Send an application envelope body once READY (or DEGRADED). [fill] sets the body on the

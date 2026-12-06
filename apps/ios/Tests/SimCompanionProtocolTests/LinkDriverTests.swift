@@ -2010,6 +2010,135 @@ struct NoiseLinkDriverTests {
         #expect(w.gateway.state == .disconnected)
     }
 
+    // MARK: The idle pause ends early only from the gateway's own UI (ADR-0005 amendment 2026-12-06, item 5)
+
+    /// The companion (other keys) connects to the advertising gateway once and is refused there: the gateway's next
+    /// failure in a row. Its own reconnects are stopped right after, so every failure comes from a call of this.
+    private func connectAndBeRefused(_ w: World) {
+        #expect(w.advertising, "the gateway advertises")
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .disconnected, "refused")
+        w.companion.stop()
+        w.settle()
+    }
+
+    /// The gateway's pauses as "ms/n" (pause ms, failure number), for whole-list comparisons.
+    private func pauseList(_ w: World) -> [String] { gatewayPauses(w).map { "\($0.0)/\($0.1)" } }
+
+    /// A gateway refused three times in a row, now in its 2000 ms pause.
+    private func gatewayInItsThirdPause() -> World {
+        let (w, _, _) = noiseWorld(gw: 7, co: 8)
+        w.gateway.start()
+        w.settle()
+        connectAndBeRefused(w)
+        w.advance(500)
+        connectAndBeRefused(w)
+        w.advance(1_000)
+        connectAndBeRefused(w)
+        #expect(pauseList(w) == ["500/1", "1000/2", "2000/3"])
+        return w
+    }
+
+    /// The gateway's Pair opened a pairing window (MainActivity -> LinkTestController -> GatewayLinkSession on Android,
+    /// the only caller): the pause ends at once, the gateway advertises again, and the failure count starts again.
+    @Test func theGatewayEndsItsIdlePauseWhenAPairingWindowOpens() {
+        let w = gatewayInItsThirdPause()
+        let starts = w.advertiseStarts
+        w.advance(1_000) // halfway through the 2000 ms pause
+        #expect(w.advertiseStarts == starts)
+        #expect(w.gateway.state == .disconnected)
+        let lines = w.gwRec.diagnostics.count
+
+        w.gateway.resumeDiscoveryNow("pairing window opened")
+        w.settle()
+        #expect(w.gateway.state == .discovering, "advertising again at once")
+        #expect(w.advertiseStarts == starts + 1)
+        #expect(Array(w.gwRec.diagnostics.dropFirst(lines)) == [
+            "idle pause ended (pairing window opened) after 3 failure(s) in a row",
+            "DISCONNECTED -> DISCOVERING on startDiscovery",
+        ])
+        w.advance(1_000) // the end of the cancelled pause: nothing more happens
+        #expect(w.advertiseStarts == starts + 1)
+        #expect(w.gateway.state == .discovering)
+
+        // The count started again: the next refusal pauses 500 ms (failure 1 in a row), not 4000 ms.
+        connectAndBeRefused(w)
+        #expect(pauseList(w) == ["500/1", "1000/2", "2000/3", "500/1"])
+    }
+
+    /// Outside a pending pause nothing happens, the failure count included: a gateway not started, advertising, after a
+    /// pause ended at its own timer, stopped during a pause, or READY; the companion, which has no idle pause.
+    @Test func resumeDiscoveryNowOutsideAPauseDoesNothing() {
+        let (w, _, co) = noiseWorld(gw: 7, co: 8)
+        func nothingHappens(_ what: String, _ driver: LinkDriver, _ rec: Recorder) {
+            let state = driver.state
+            let lines = rec.diagnostics.count
+            let starts = w.advertiseStarts
+            let scanning = w.scanning
+            driver.resumeDiscoveryNow("pairing window opened")
+            w.settle()
+            #expect(driver.state == state, "\(what)")
+            #expect(Array(rec.diagnostics.dropFirst(lines)) == [], "\(what)")
+            #expect(w.advertiseStarts == starts, "\(what)")
+            #expect(w.scanning == scanning, "\(what)")
+        }
+        nothingHappens("a gateway not started", w.gateway, w.gwRec)
+        w.gateway.start()
+        w.settle()
+        nothingHappens("an advertising gateway", w.gateway, w.gwRec)
+        connectAndBeRefused(w)
+        w.advance(500)
+        #expect(w.gateway.state == .discovering)
+        nothingHappens("after the pause ended at its own timer", w.gateway, w.gwRec)
+        connectAndBeRefused(w)
+        #expect(pauseList(w) == ["500/1", "1000/2"], "the count was kept")
+        w.gateway.stop()
+        w.settle()
+        nothingHappens("a gateway stopped during its pause", w.gateway, w.gwRec)
+        w.advance(60_000)
+        #expect(w.gateway.state == .disconnected, "still stopped")
+        nothingHappens("the companion, stopped", w.companion, w.coRec)
+
+        co.secret = 7
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .ready)
+        #expect(w.companion.state == .ready)
+        nothingHappens("a READY gateway", w.gateway, w.gwRec)
+        nothingHappens("a READY companion", w.companion, w.coRec)
+    }
+
+    /// No peer event, timer or transport callback ends the pause early, and none resets the count: during the gateway's
+    /// 2000 ms pause the refused connection's late loss, a central connecting again (link up, then the connection, which
+    /// is closed, and a record on it that reaches nobody), a failed connect, a scan report, and the companion's own
+    /// reconnects and timers running meanwhile. The pause runs its full time, and the failure that follows it is the
+    /// fourth in a row (4000 ms).
+    @Test func aPeerCannotEndTheIdlePause() {
+        let w = gatewayInItsThirdPause()
+        let starts = w.advertiseStarts
+        if let refused = w.gwEnds.last { w.gateway.linkLost(refused) }
+        w.gateway.linkUp()
+        let (g, c) = PipeEnd.pair(w.net)
+        w.gateway.connected(g)
+        w.settle()
+        #expect(g.closed, "a connection during the pause is closed")
+        c.send([0x10, 0, 0, 0, 1, 0x55])
+        w.gateway.connectFailed()
+        w.gateway.peerFound()
+        w.companion.start() // its scan finds nothing while the gateway does not advertise; its timers run
+        w.settle()
+        w.advance(1_999)
+        #expect(w.advertiseStarts == starts, "the pause runs its full 2000 ms")
+        #expect(w.gateway.state == .disconnected)
+        w.advance(1)
+        #expect(w.advertiseStarts == starts + 1, "advertising again at the pause's end")
+        // The companion, still searching, connects at once and is refused: the fourth failure in a row.
+        #expect(pauseList(w) == ["500/1", "1000/2", "2000/3", "4000/4"])
+        #expect(!w.gwRec.diagnostics.contains { $0.hasPrefix("idle pause ended") }, "\(w.gwRec.diagnostics)")
+    }
+
     @Test func theReportingKeyringNamesEachHandshake() throws {
         var lines: [String] = []
         let w = World(gwAuth: NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(ToyNoiseKeyring(secret: 7)) { lines.append("gw \($0)") }),

@@ -1993,6 +1993,146 @@ class LinkDriverTest {
         assertEquals(LinkState.DISCONNECTED, w.gateway.state)
     }
 
+    // ---- The idle pause ends early only from the gateway's own UI (ADR-0005 amendment 2026-12-06, item 5) ----
+
+    /**
+     * The companion (other keys) connects to the advertising gateway once and is refused there: the gateway's next
+     * failure in a row. Its own reconnects are stopped right after, so every failure comes from a call of this.
+     */
+    private fun World.connectAndBeRefused() {
+        assertTrue(advertising, "the gateway advertises")
+        companion.start()
+        settle()
+        assertEquals(LinkState.DISCONNECTED, gateway.state, "refused")
+        companion.stop()
+        settle()
+    }
+
+    /** A gateway refused three times in a row, now in its 2000 ms pause. */
+    private fun gatewayInItsThirdPause(): World {
+        val (w, _, _) = noiseWorld(gwSecret = 7, coSecret = 8)
+        w.gateway.start()
+        w.settle()
+        w.connectAndBeRefused()
+        w.advance(500)
+        w.connectAndBeRefused()
+        w.advance(1_000)
+        w.connectAndBeRefused()
+        assertEquals(listOf(500L to 1, 1_000L to 2, 2_000L to 3), w.gatewayPauses())
+        return w
+    }
+
+    /**
+     * The gateway's Pair opened a pairing window (MainActivity -> LinkTestController -> GatewayLinkSession, the only
+     * caller): the pause ends at once, the gateway advertises again, and the failure count starts again.
+     */
+    @Test
+    fun theGatewayEndsItsIdlePauseWhenAPairingWindowOpens() {
+        val w = gatewayInItsThirdPause()
+        val starts = w.advertiseStarts
+        w.advance(1_000) // halfway through the 2000 ms pause
+        assertEquals(starts, w.advertiseStarts)
+        assertEquals(LinkState.DISCONNECTED, w.gateway.state)
+        val lines = w.gwRec.diagnostics.size
+
+        w.gateway.resumeDiscoveryNow("pairing window opened")
+        w.settle()
+        assertEquals(LinkState.DISCOVERING, w.gateway.state, "advertising again at once")
+        assertEquals(starts + 1, w.advertiseStarts)
+        assertEquals(
+            listOf("idle pause ended (pairing window opened) after 3 failure(s) in a row", "DISCONNECTED -> DISCOVERING on StartDiscovery"),
+            w.gwRec.diagnostics.drop(lines),
+        )
+        w.advance(1_000) // the end of the cancelled pause: nothing more happens
+        assertEquals(starts + 1, w.advertiseStarts)
+        assertEquals(LinkState.DISCOVERING, w.gateway.state)
+
+        // The count started again: the next refusal pauses 500 ms (failure 1 in a row), not 4000 ms.
+        w.connectAndBeRefused()
+        assertEquals(listOf(500L to 1, 1_000L to 2, 2_000L to 3, 500L to 1), w.gatewayPauses())
+    }
+
+    /**
+     * Outside a pending pause nothing happens, the failure count included: a gateway not started, advertising, after a
+     * pause ended at its own timer, stopped during a pause, or READY; the companion, which has no idle pause.
+     */
+    @Test
+    fun resumeDiscoveryNowOutsideAPauseDoesNothing() {
+        val (w, _, co) = noiseWorld(gwSecret = 7, coSecret = 8)
+        fun nothingHappens(what: String, driver: LinkDriver, rec: Recorder) {
+            val state = driver.state
+            val lines = rec.diagnostics.size
+            val starts = w.advertiseStarts
+            val scanning = w.scanning
+            driver.resumeDiscoveryNow("pairing window opened")
+            w.settle()
+            assertEquals(state, driver.state, what)
+            assertEquals(emptyList<String>(), rec.diagnostics.drop(lines), what)
+            assertEquals(starts, w.advertiseStarts, what)
+            assertEquals(scanning, w.scanning, what)
+        }
+        nothingHappens("a gateway not started", w.gateway, w.gwRec)
+        w.gateway.start()
+        w.settle()
+        nothingHappens("an advertising gateway", w.gateway, w.gwRec)
+        w.connectAndBeRefused()
+        w.advance(500)
+        assertEquals(LinkState.DISCOVERING, w.gateway.state)
+        nothingHappens("after the pause ended at its own timer", w.gateway, w.gwRec)
+        w.connectAndBeRefused()
+        assertEquals(listOf(500L to 1, 1_000L to 2), w.gatewayPauses(), "the count was kept")
+        w.gateway.stop()
+        w.settle()
+        nothingHappens("a gateway stopped during its pause", w.gateway, w.gwRec)
+        w.advance(60_000)
+        assertEquals(LinkState.DISCONNECTED, w.gateway.state, "still stopped")
+        nothingHappens("the companion, stopped", w.companion, w.coRec)
+
+        co.secret = 7
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.gateway.state)
+        assertEquals(LinkState.READY, w.companion.state)
+        nothingHappens("a READY gateway", w.gateway, w.gwRec)
+        nothingHappens("a READY companion", w.companion, w.coRec)
+    }
+
+    /**
+     * No peer event, timer or transport callback ends the pause early, and none resets the count: during the gateway's
+     * 2000 ms pause the refused connection's late loss, a central connecting again (link up, then the connection, which
+     * is closed, and a record on it that reaches nobody), a failed connect, a scan report, and the companion's own
+     * reconnects and timers running meanwhile. The pause runs its full time, and the failure that follows it is the
+     * fourth in a row (4000 ms).
+     */
+    @Test
+    fun aPeerCannotEndTheIdlePause() {
+        val w = gatewayInItsThirdPause()
+        val starts = w.advertiseStarts
+        w.gateway.onLinkLost(w.gwEnds.last())
+        w.gateway.onLinkUp()
+        val g = PipeEnd(w.net)
+        val c = PipeEnd(w.net)
+        g.peer = c
+        c.peer = g
+        w.gateway.onConnected(g)
+        w.settle()
+        assertTrue(g.closed, "a connection during the pause is closed")
+        c.send(byteArrayOf(0x10, 0, 0, 0, 1, 0x55))
+        w.gateway.onConnectFailed()
+        w.gateway.onPeerFound()
+        w.companion.start() // its scan finds nothing while the gateway does not advertise; its timers run
+        w.settle()
+        w.advance(1_999)
+        assertEquals(starts, w.advertiseStarts, "the pause runs its full 2000 ms")
+        assertEquals(LinkState.DISCONNECTED, w.gateway.state)
+        w.advance(1)
+        assertEquals(starts + 1, w.advertiseStarts, "advertising again at the pause's end")
+        // The companion, still searching, connects at once and is refused: the fourth failure in a row.
+        assertEquals(listOf(500L to 1, 1_000L to 2, 2_000L to 3, 4_000L to 4), w.gatewayPauses())
+        assertFalse(w.gwRec.diagnostics.any { it.startsWith("idle pause ended") }, w.gwRec.diagnostics.joinToString("\n"))
+    }
+
     @Test
     fun theReportingKeyringNamesEachHandshake() {
         val lines = mutableListOf<String>()
