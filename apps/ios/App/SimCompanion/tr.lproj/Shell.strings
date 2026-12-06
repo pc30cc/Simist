@@ -218,6 +218,15 @@
 "sample.nothing_deleted" = "Örnek telefon: Hiçbir şey silinmedi.";
 "sample.preview_during_call" = "Örnek arama, bir arama sırasında gösterilemez.";
 
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "Örnek bir arama göster";
+"sample.call.open.detail" = "Arama ekranının nasıl göründüğüne bakın. Hiçbir şey çalmaz ve arama yapılmaz.";
+"sample.call.title" = "Örnek arama";
+"sample.call.note" = "Uydurma verilerle bir önizleme. Hiçbir şey çalmaz, ses çıkmaz ve arama yapılmaz.";
+"sample.call.answer" = "Yanıtla";
+"sample.call.decline" = "Reddet";
+
 /* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
    comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
 "demo.contact.a" = "Elif";

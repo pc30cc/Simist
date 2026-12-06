@@ -217,6 +217,15 @@
 "sample.nothing_deleted" = "Ponsel contoh: tidak ada yang dihapus.";
 "sample.preview_during_call" = "Panggilan contoh tidak bisa ditampilkan selama ada panggilan.";
 
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "Tampilkan panggilan contoh";
+"sample.call.open.detail" = "Lihat tampilan layar panggilan. Tidak ada yang berdering dan tidak ada panggilan yang dilakukan.";
+"sample.call.title" = "Panggilan contoh";
+"sample.call.note" = "Pratinjau dengan data rekaan. Tidak ada yang berdering, tidak ada suara, dan tidak ada panggilan yang dilakukan.";
+"sample.call.answer" = "Jawab";
+"sample.call.decline" = "Tolak";
+
 /* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
    comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
 "demo.contact.a" = "Sari";

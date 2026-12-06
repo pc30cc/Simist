@@ -219,6 +219,15 @@
 "sample.nothing_deleted" = "نمونہ فون: کچھ حذف نہیں ہوا۔";
 "sample.preview_during_call" = "کال کے دوران نمونہ کال نہیں دکھائی جا سکتی۔";
 
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "نمونہ کال دکھائیں";
+"sample.call.open.detail" = "دیکھیں کہ کال اسکرین کیسی نظر آتی ہے۔ کچھ نہیں بجتا اور کوئی کال نہیں کی جاتی۔";
+"sample.call.title" = "نمونہ کال";
+"sample.call.note" = "فرضی ڈیٹا کے ساتھ ایک پیش نظارہ۔ کچھ نہیں بجتا، کوئی آواز نہیں چلتی اور کوئی کال نہیں کی جاتی۔";
+"sample.call.answer" = "جواب دیں";
+"sample.call.decline" = "مسترد کریں";
+
 /* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
    comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
 "demo.contact.a" = "عائشہ";

@@ -224,6 +224,14 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case sampleNothingDeleted = "sample.nothing_deleted" // Sample phone: nothing was deleted.
     case samplePreviewDuringCall = "sample.preview_during_call" // The sample call can't be shown during a call.
 
+    // Sample call preview (DemoCallPreview, U11): in the app only; never CallKit, no ringtone, no sound
+    case sampleCallOpen = "sample.call.open" // Show a sample call
+    case sampleCallOpenDetail = "sample.call.open.detail" // See how a call screen looks. Nothing rings and no call is made.
+    case sampleCallTitle = "sample.call.title" // Sample call
+    case sampleCallNote = "sample.call.note" // A preview with made-up data. Nothing rings, no sound plays and no call is made.
+    case sampleCallAnswer = "sample.call.answer" // Answer
+    case sampleCallDecline = "sample.call.decline" // Decline
+
     // Sample phone data (DemoDataset): fictional, localized per language; no digits (the only code-like text is the
     // sample code "123 456", passed as %1$@ in ASCII digits); no real person, brand or carrier names.
     case demoContactA = "demo.contact.a" // Maya

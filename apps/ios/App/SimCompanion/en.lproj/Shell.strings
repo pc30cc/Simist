@@ -219,6 +219,15 @@
 "sample.nothing_deleted" = "Sample phone: nothing was deleted.";
 "sample.preview_during_call" = "The sample call can't be shown during a call.";
 
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "Show a sample call";
+"sample.call.open.detail" = "See how a call screen looks. Nothing rings and no call is made.";
+"sample.call.title" = "Sample call";
+"sample.call.note" = "A preview with made-up data. Nothing rings, no sound plays and no call is made.";
+"sample.call.answer" = "Answer";
+"sample.call.decline" = "Decline";
+
 /* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
    comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
 "demo.contact.a" = "Maya";

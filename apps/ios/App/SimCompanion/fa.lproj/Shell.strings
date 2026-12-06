@@ -220,6 +220,15 @@
 "sample.nothing_deleted" = "گوشی نمونه: چیزی حذف نشد.";
 "sample.preview_during_call" = "تماس نمونه در طول یک تماس نمایش داده نمی‌شود.";
 
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "نمایش یک تماس نمونه";
+"sample.call.open.detail" = "ببینید صفحهٔ تماس چه شکلی است. چیزی زنگ نمی‌زند و تماسی برقرار نمی‌شود.";
+"sample.call.title" = "تماس نمونه";
+"sample.call.note" = "پیش‌نمایشی با داده‌های ساختگی. چیزی زنگ نمی‌زند، صدایی پخش نمی‌شود و تماسی برقرار نمی‌شود.";
+"sample.call.answer" = "پاسخ";
+"sample.call.decline" = "رد کردن";
+
 /* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
    comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
 "demo.contact.a" = "سارا";

@@ -218,6 +218,15 @@
 "sample.nothing_deleted" = "示例手机：未删除任何内容。";
 "sample.preview_during_call" = "通话期间无法显示示例通话。";
 
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "查看示例通话";
+"sample.call.open.detail" = "看看通话界面的样子。不会响铃，也不会产生任何通话。";
+"sample.call.title" = "示例通话";
+"sample.call.note" = "这是使用虚构数据的预览。不会响铃，不会播放声音，也不会产生任何通话。";
+"sample.call.answer" = "接听";
+"sample.call.decline" = "拒绝";
+
 /* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
    comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
 "demo.contact.a" = "林晓";

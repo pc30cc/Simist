@@ -220,6 +220,15 @@
 "sample.nothing_deleted" = "هاتف تجريبي: لم يُحذف أي شيء.";
 "sample.preview_during_call" = "لا يمكن عرض المكالمة التجريبية أثناء مكالمة.";
 
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "عرض مكالمة تجريبية";
+"sample.call.open.detail" = "شاهد شكل شاشة المكالمة. لا يرن شيء ولا تُجرى أي مكالمة.";
+"sample.call.title" = "مكالمة تجريبية";
+"sample.call.note" = "معاينة ببيانات وهمية. لا يرن شيء ولا يُشغَّل أي صوت ولا تُجرى أي مكالمة.";
+"sample.call.answer" = "رد";
+"sample.call.decline" = "رفض";
+
 /* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
    comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
 "demo.contact.a" = "مريم";
