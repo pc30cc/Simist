@@ -23,7 +23,7 @@
   was run for this ADR.** Nothing here is DEVICE_VERIFIED, and no lab result is presented as a product result.
 - **Labels.** **[DOC]** official documentation or policy page. **[AOSP]** AOSP source on the named release branch
   (not proof of OEM builds). **[SPEC]** a standard. **[VENDOR]** chip or stack vendor documentation. **[3P]** third
-  party, never evidence. **[INF]** our inference. **[R]** this repository. Source ids S43–S71 and X16–X23 are new in
+  party, never evidence. **[INF]** our inference. **[R]** this repository. Source ids S43–S71 and X16–X24 are new in
   `docs/SOURCES.md`; every one was fetched (or found unreachable) on 2026-12-06.
 
 ## Answer in short
@@ -31,12 +31,17 @@
   there is still **no store-reachable API** for P1 or P3. Every platform route needs `CAPTURE_AUDIO_OUTPUT` or
   `CALL_AUDIO_INTERCEPTION`, both `signature|privileged|role`, and the only roles that grant them are system-only
   [AOSP S43, S44, S46].
-- Two routes reach both P1 and P3 without that privilege:
-  - **R11, a Bluetooth hands-free accessory**: a small device that the Android phone treats like a car kit or headset
-    (standard HFP gateway behaviour in AOSP), which talks to the iPhone over Bluetooth LE.
+- Two routes could bring the far party's voice to the iPhone and the iPhone user's voice into the call without that
+  privilege (neither is proven on a device):
+  - **R11, a Bluetooth hands-free accessory**: a small device that the Android phone treats like a car kit or headset,
+    which talks to the iPhone over Bluetooth LE. It relies on HFP gateway behaviour implemented in AOSP and used by car
+    kits and headsets, not on an Android API contract (HFP is a CDD "SHOULD"). On the iPhone it meets the same open
+    question as ADR-0010: whether CallKit starts in the background without the `voip` mode.
   - **R12, network redirection to a VoIP service**: the carrier forwards or conferences the call to an internet
-    number that rings the iPhone through CallKit. This contradicts spec §03 and §08 (no cloud audio, no SIP
-    termination or virtual numbers, the backend never receives call audio or numbers). R11 does not.
+    number that rings the iPhone through CallKit; P1 and P3 are bypassed, not solved. This contradicts spec §03 (no
+    cloud relay of audio, no SIP termination or virtual numbers, and no conference calling for a bridge) and §08 (the
+    backend is not a calling server and never receives call audio or caller/callee numbers from local history). R11
+    does not.
 - **R9 (shell-uid helper over Wireless debugging)** is the fastest lab demo, but it fails D23's bar: not reliable
   across phones, a heavy and repeated setup, and a high, unresolved store risk. It stays lab-only (LAB-001).
 - **Recommendation:** ship first an honest SMS and call-control companion whose call voice stays on the Android phone,
@@ -86,8 +91,10 @@
    targeting API 37 [DOC S54]; each foreground-service type needs a Play declaration with a video [DOC S55].
 9. **Repository:** H1 PASS on our gateway phone (already in ADR-0006). Since 2026-12-06 the gateway phone has a SIM,
    and SIM-CONTROL-1 ran once: partial control evidence for one phone, one SIM and one carrier, no call audio
-   (`docs/lab/SIM-CONTROL-1.md`, TEST_RESULTS #203–#206) [R]. LAB-001 H2–H4 now need only a live consenting call and
-   the owner [R].
+   (`docs/lab/SIM-CONTROL-1.md`, TEST_RESULTS #203–#206) [R]. LAB-001 H2–H4 stay open: the technical path is unproven
+   in both directions, H3 and H4 need a live consenting call with the owner (the SIM is now in place), and the media
+   step needs a QR re-pairing of the lab build; `docs/lab/CALL-AUDIO-1-capture-and-injection.md` keeps the four
+   blockers apart [R].
 
 ## Routes for a commercial product
 ADR-0006 routes R1–R10 keep their numbers. New here: **R11** hardware hands-free accessory (ADR-0006 option 3),
@@ -96,10 +103,10 @@ SMS and call-control companion with no call audio (ADR-0006 option 1, built on R
 
 | Route | P1 | P3 | Google Play | Apple App Store | Reliability at scale | User setup | Unit / running cost | Time to market [INF] | Evidence still needed |
 |---|---|---|---|---|---|---|---|---|---|
-| R1–R8 + `LocalVoicemailService` (platform APIs in a store app) | no | no | **ineligible**: permissions not grantable to a store app; no declaration exception; accessibility capture of remote call audio is banned [AOSP S43, S46; DOC S52] | not the gate (capture and injection happen on Android) | n/a | n/a | 0 | not available with current APIs | each new Android release (18 stable and later) |
+| R1–R8 + `LocalVoicemailService` (platform APIs in a store app; R7 gives call control only, see S0) | no | no | **ineligible** for call audio: permissions not grantable to a store app; no declaration exception; accessibility capture of remote call audio is banned [AOSP S43, S46; DOC S52] | not the gate (capture and injection happen on Android) | n/a | n/a | 0 | not available with current APIs | each new Android release (18 stable and later) |
 | R9 shell-uid helper (Wireless debugging) | lab hypothesis | lab hypothesis | **UNKNOWN, high risk**: Elevated Privilege Abuse, "circumvent security protections", Spyware consent text [DOC S52]; no precedent found | probably eligible on public APIs; review needs both phones, a SIM and the debugging setup; UNKNOWN [DOC S64] | **not reliable at scale**: OEM audio HAL per device; helper dies when adbd stops; Wi-Fi, reboot, 7-day expiry, managed devices, Advanced Protection [AOSP S58, S59, S51] | high: Developer options, Wireless debugging, pairing code, often USB debugging and the timeout toggle; repeated after reboots and key expiry [AOSP S59; INF] | no hardware; high engineering and support cost, UNKNOWN | lab demo fastest; store launch UNKNOWN and can be blocked; any Mainline update can break it | LAB-001 H2–H6; a matrix of 6–8 OEM/SoC models; persistence matrix |
-| R11 HFP accessory bridge | yes, through HFP SCO (standard gateway path) | yes, through HFP SCO | audio path needs no restricted permission; `BLUETOOTH_CONNECT`, companion pairing, `connectedDevice` FGS declaration with an in-app setup video [AOSP S66; DOC S55, S68] | BLE-only accessory needs no MFi; AccessorySetupKit; hardware for the reviewer; background audio start needs CallKit (UNKNOWN, ADR-0010) [DOC S65, S69] | strong baseline (car kits, headsets) but HFP is a CDD SHOULD; one active HFP device; watch-type devices skipped; coexistence untested [AOSP S66, S67] | buy, power and place a device within Bluetooth range of both phones; pair it to both; no developer options [DOC S68, S69] | BOM about $7–15, retail $30–60 [INF; prices UNVERIFIED]; one-time SIG qualification $8k–12k (X16, UNVERIFIED), radio certification UNKNOWN; warranty, stock, support UNKNOWN | bench proof 2–4 weeks; product hardware 4–9 months | EVAL-ACC-0 (below) |
-| R12 network redirection + VoIP | not needed on the gateway (the call leaves the carrier network) | not needed on the gateway | forwarding set up only through a prefilled `ACTION_DIAL` and, on QPR2+, a system confirmation [DOC S60; AOSP S61]; Play acceptance of the roles or CALL_PHONE uses UNKNOWN | standard VoIP app: PushKit must report to CallKit; 1.1.6, 3.2.2(v), 5.1.1(i), 5.2.2 [DOC S63, S64] | OEM-independent; **carrier-dependent** (forwarding allowed, original number passed, roaming blocks, VoLTE reject behaviour UNKNOWN); deflect and transfer almost never enabled [AOSP S62] | account, a number per user, 2–3 forwarding codes each confirmed on the phone, voicemail moved | example ≈ $5.65 per user-month for 300 inbound minutes (X19, UNVERIFIED) plus backend, outgoing minutes, forwarded-leg charges UNKNOWN | months; **blocked by spec §03, §07, §08** until the owner changes scope | T-FWD, T-REJ, T-CONF, T-iOS, T-CLI per carrier; counsel per market |
+| R11 HFP accessory bridge | yes, through HFP SCO (standard gateway path) | yes, through HFP SCO | audio path needs no restricted permission; `BLUETOOTH_CONNECT`, companion pairing, `connectedDevice` FGS declaration with an in-app setup video [AOSP S66; DOC S55, S68] | BLE-only accessory needs no MFi per QA1657 (2012; current terms to confirm); AccessorySetupKit; hardware for the reviewer; background audio start needs CallKit, and whether that works without the `voip` mode is UNKNOWN (ADR-0010; declaring `voip` is not allowed under spec §15 and ADR-0009) [DOC S65, S69] | strong baseline (car kits, headsets) but HFP is a CDD SHOULD; one active HFP device; watch-type devices skipped; coexistence untested [AOSP S66, S67] | buy, power and place a device within Bluetooth range of both phones; pair it to both (Location Services on during Android pairing); no developer options [DOC S68, S69] | BOM about $7–15, retail $30–60 [INF; prices UNVERIFIED]; SIG product qualification $6k–12k per qualification depending on membership level, membership dues UNKNOWN (X16, UNVERIFIED); radio certification UNKNOWN; warranty, stock, support UNKNOWN | bench proof 2–4 weeks; product hardware 4–9 months | EVAL-ACC-0 (below) |
+| R12 network redirection + VoIP | not needed on the gateway (the call leaves the carrier network) | not needed on the gateway | an app without the call-screening or dialer role sets forwarding up only through a prefilled `ACTION_DIAL` and, on QPR2+, a system confirmation [DOC S60; AOSP S61]; Play acceptance of the role or CALL_PHONE uses UNKNOWN | standard VoIP app: PushKit must report to CallKit; 1.1.6, 3.2.2(v), 5.1.1(i), 5.2.2 [DOC S63, S64] | OEM-independent; **carrier-dependent** (forwarding allowed, original number passed, roaming blocks, VoLTE reject behaviour UNKNOWN); deflect and transfer almost never enabled [AOSP S62] | account, a number per user, 2–3 forwarding codes each confirmed on the phone, voicemail moved | US list-price example: a number, emergency calling and 300 inbound minutes ≈ $4.45 per user-month, about $5.65 in the research report's example with the leg to the app (X19, UNVERIFIED); backend, outgoing minutes, forwarded-leg charges UNKNOWN | months; **blocked by spec §03, §07, §08** until the owner changes scope | T-FWD, T-REJ, T-CONF, T-iOS, T-CLI per carrier; counsel per market |
 | R13 OEM, preload or partner build | yes if the device HAL exposes TELEPHONY_TX/RX | same | not through Play (privileged or OEM-signed app) | n/a | per OEM, model and region agreement [AOSP S45, S46] | none on covered devices | UNKNOWN (partner terms unreachable, X20) | UNKNOWN, long | an OEM inquiry by the owner; `isPstnCallAudioInterceptable()` on a partner build |
 | S0 SMS + call-control companion (R7), voice stays on Android | none | none | SMS and Call Log through a declaration exception (acceptance UNKNOWN) or the default-handler roles [DOC S53]; READ_CONTACTS declaration at API 37 [DOC S54] | privacy manifest missing today (blocks upload); CallKit without `voip` UNKNOWN [DOC S65; R] | partial device evidence on one phone, SIM and carrier [R] | pairing by QR, roles and permissions; no developer options | $25 once (Play), $99 a year (Apple), store commission on sales [DOC S56, S64] | shortest | G2-CONTROL, G2-LIFECYCLE, store pre-review |
 
@@ -139,7 +146,8 @@ Apple's eSIM transfer facts were not reachable: UNKNOWN.
   [AOSP S59]. Pairing keys expire after 7 days by default; the user can turn that off ("Disable adb authorization
   timeout") [AOSP S59]. [INF] The helper never survives a reboot without a new adb connection on trusted Wi-Fi.
 - **Controls that turn it off:** a device owner's `DISALLOW_DEBUGGING_FEATURES` [DOC S51]; Advanced Protection's
-  flagged debugging feature [AOSP S51]; OEM controls such as Samsung Auto Blocker (X20, UNVERIFIED); press reports of a
+  flagged debugging feature [AOSP S51]; OEM controls such as Samsung Auto Blocker, which reportedly blocks USB commands
+  (its effect on Wireless debugging UNKNOWN; X20, UNVERIFIED); press reports of a
   proposal to restrict on-device loopback adb (X23, [3P], no matching public code as of 2026-08-20 [AOSP S59]).
 - **Android 17 for any helper design:** background audio needs a visible activity or a foreground service, for all
   apps whatever their target; cross-profile loopback is blocked by default [DOC S57]. How this treats a uid-2000
@@ -153,8 +161,9 @@ Apple's eSIM transfer facts were not reachable: UNKNOWN.
 - **Security.** adbd listens on every trusted Wi-Fi network; it received two security fixes in 2026 (commits
   842d331f9e5f and f487f473c82d) [AOSP S59]; the bulletin rating is UNVERIFIED (X22). [INF] Our app's adb key equals
   shell access on the user's phone.
-- **Verdict [INF].** Does not meet D23 ("distributable and supportable at scale"). It stays a lab route under D04 and
-  LAB-001.
+- **Verdict [INF].** Does not meet D23 ("distributable and supportable at scale"). As a product it would also need
+  debugging left on all the time on customers' phones, which LAB-001 forbids outside test sessions. It stays a lab
+  route under D04 and LAB-001.
 
 ### R11: Bluetooth hands-free accessory bridge
 **Architecture [INF].** The Android gateway connects over classic HFP (SCO/eSCO) to the accessory, which acts as the
@@ -179,13 +188,20 @@ is on Bluetooth, so R9's acoustic isolation problem does not arise (still to be 
 - **SMS option [AOSP S66].** The Android MAP server can also send SMS for a MAP client, behind a system
   message-access consent. [INF] An accessory acting as MAP client could reduce our dependence on the Play SMS
   exception, but it would then hold SMS content; OEM enablement of MAP is UNKNOWN.
-- **Apple side [DOC S69].** "Bluetooth low energy accessories do not interface with the External Accessory framework
-  and are not required to be MFi compliant." (QA1657, 2012); MFi is needed for classic Bluetooth or External Accessory
-  data. Accessory Design Guidelines R32 Update 1 (2026-10-30): connection interval at least 15 ms and a multiple of
-  15 ms, supervision timeout 6–18 s, Resolvable Private Address support, pairing only after an Insufficient
-  Authentication error. AccessorySetupKit (iOS 18+) sets up the accessory, and from iOS 26 only AccessorySetupKit apps
-  are relaunched after a force quit (S05). Answering in the background needs a system-activated audio session: an app
-  cannot start a non-mixable session from the background [DOC S65], so CallKit is needed (ADR-0010 amendment 1; open).
+- **Apple side [DOC S69].** "Bluetooth low energy accessories do not interface with the External Accessory framework and
+  are not required to be MFi compliant." (QA1657, 2012); MFi is needed for classic Bluetooth or External Accessory data.
+  The current accessories page names MFi for "accessories leveraging the iPod Accessory Protocol over Bluetooth Classic
+  or accessories using HomeKit over Bluetooth Low Energy" and states no exemption for plain BLE; with mfi.apple.com
+  unreachable, the 2012 note must be confirmed against Apple's current terms before any hardware commitment [DOC S69;
+  INF]. Accessory Design Guidelines R32 Update 1 (2026-10-30): connection interval at least 15 ms and a multiple of 15
+  ms, supervision timeout 6–18 s, Resolvable Private Address support, pairing only after an Insufficient Authentication
+  error. AccessorySetupKit (iOS 18+) sets up the accessory, and from iOS 26 only AccessorySetupKit apps are relaunched
+  after a force quit (S05). Answering in the background needs a system-activated audio session: an app cannot start a
+  non-mixable session from the background [DOC S65], so CallKit is needed (ADR-0010 amendment 1; open) [INF].
+  `CXError.Code.missingVoIPBackgroundMode` exists [DOC S65]: if device tests show CallKit needs the `voip` mode, R11
+  meets the same wall as ADR-0010, because declaring `voip` without a VoIP service breaks spec §15 and ADR-0009 decision
+  1 and meets App Review 2.5.4 [DOC S64]. Whether review would accept `voip` for call audio carried over a local
+  Bluetooth link is UNKNOWN; only an owner change to the spec could open that question.
 - **Chips and stacks [VENDOR S70, S71].** ESP-IDF's Bluedroid supports LE L2CAP CoC (`BT_BLE_L2CAP_COC_ENABLED`,
   release/v5.5 and later), which fits ADR-0008; its hands-free example uses a PCM path (CVSD only) or an HCI path
   (mSBC in software); hands-free unit and gateway roles cannot run at the same time; Apache-2.0. BTstack is
@@ -198,7 +214,8 @@ is on Bluetooth, so R9's acoustic isolation problem does not arise (still to be 
   It needs signed updates, secure boot, a Noise session to the iPhone keyed at the factory or by a QR (a new ADR next
   to ADR-0005/0007), no audio storage, and new rows in the threat model and privacy map. A headless device pairing by
   "Just Works" has no man-in-the-middle protection unless an out-of-band step or a button is added.
-- **Legal [INF; X16, X18 UNVERIFIED].** Bluetooth SIG qualification before using the Bluetooth name; radio approval per
+- **Legal [INF; X16, X18 UNVERIFIED].** Bluetooth SIG qualification before using the Bluetooth name (product
+  qualification fee $6k–12k by membership level, dues UNKNOWN); radio approval per
   market; EU radio cybersecurity rules (Delegated Regulation 2022/30, EN 18031) reportedly apply since 1 August 2025;
   RoHS and WEEE; avoid a battery or plan its transport tests. Emergency calls: the accessory can dial, so an explicit
   policy is needed and test runs never dial emergency numbers.
@@ -213,11 +230,14 @@ is on Bluetooth, so R9's acoustic isolation problem does not arise (still to be 
   system dialer will now see a new OS-level confirmation dialog"; apps should "use the ACTION_DIAL intent to pre-fill
   the dialer". The Android Developers Blog (2026-12-03): "While QPR2 introduces no target-SDK behavior changes, it does
   ship a few runtime updates that apply to all apps (self-broadcast delivery, call-forwarding USSD requests, …)".
-  In AOSP the restriction covers activation and registration only, behind a feature flag, and the default dialer
-  also gets the dialog [AOSP S60, S61]. Since android14-release, `ACTION_CALL` with a forwarding code from a non-dialer app opens the
+  `TelephonyManager` keeps forwarding codes through `sendUssdRequest` for apps with carrier privileges, system apps,
+  the call-screening or device-policy role holder, or a fully managed device [DOC S60]. In AOSP the restriction
+  covers activation and registration only, behind a feature flag, and the default dialer also gets the dialog
+  [AOSP S60, S61]. Since android14-release, `ACTION_CALL` with a forwarding code from a non-dialer app opens the
   system dialer instead (OEM builds: device test needed) [AOSP S61]. `setCallForwarding` is `@SystemApi` and needs
   `MODIFY_PHONE_STATE` [AOSP S61].
-- **Per-call redirection [AOSP S62].** A circuit-switched reject is "user determined busy"; an IMS reject sends
+- **Per-call redirection [AOSP S62].** A circuit-switched reject goes out as "release held or UDUB" (user determined
+  user busy); an IMS reject sends
   `CODE_USER_DECLINE`, whose SIP response the OEM IMS stack chooses, so forward-on-busy after a reject is UNKNOWN on
   VoLTE. Deflect is enabled in 0 and IMS transfer in 1 of the 401 carrier configs bundled with AOSP (production carrier
   configs are not all in AOSP). Forwarding on no reply waits for a network timer, reportedly 5–30 s (X21, UNVERIFIED).
@@ -226,9 +246,10 @@ is on Bluetooth, so R9's acoustic isolation problem does not arise (still to be 
   5.1.1(i) (privacy policy), 5.2.2 (third-party service terms). The default dialer role is testable only with an EU
   developer account and a device in the EU.
 - **Spec conflict [R].** Spec §03 excludes "Cloud relay of SMS, contacts, call metadata, or audio" and "WAN remote
-  calling, SIP termination, virtual-number service, or carrier bypass"; §08 says the backend "is not a calling server"
-  and "must never receive" call audio or caller and callee numbers. R12 needs an owner scope change and a spec
-  amendment before any work, like D04.
+  calling, SIP termination, virtual-number service, or carrier bypass", and a conference bridge also meets the
+  exclusion of "Conference calling and multi-active-call audio mixing"; §08 says the backend "is not a calling server"
+  and "must never receive" call audio or "caller/callee phone numbers from local history". R12 needs an owner scope
+  change and a spec amendment before any work, like D04.
 - **Other costs [INF].** We may become a VoIP or number provider (emergency, lawful-intercept, caller-ID and consumer
   duties per market: UNKNOWN); asking users to forward their calls to a third-party number matches the pattern the
   QPR2 dialog was added against, so expect review questions and user distrust; the VoIP app must not carry emergency
@@ -246,15 +267,19 @@ consumer-scale product through this route is unlikely [INF]. Contacting an OEM i
   exception rows "Connected device companion apps" and "Cross-device synchronization or transfer of SMS or calls" are
   unchanged; the invalid uses include "Remote control of user phone or other devices" and "Call recorder"; the
   declaration needs a video and "may require up to several weeks to process". Acceptance for this app is UNKNOWN.
-- Other Play items: READ_CONTACTS declaration for apps targeting API 37, mandatory 2027-01-27 [DOC S54]; the
-  `connectedDevice` and `remoteMessaging` foreground-service declarations with videos [DOC S55]; Android 17 delays
+- Other Play items: READ_CONTACTS declaration for apps targeting API 37, mandatory 2027-01-27 [DOC S54]; a
+  declaration with a video for each foreground-service type: `connectedDevice` for the link, and probably also
+  `remoteMessaging` ("Relay text communication to another device") for the SMS relay [DOC S55; INF]; Android 17 delays
   WebOTP-format messages for all apps and standard OTP messages for apps targeting API 37 unless exempt (exemption
-  criteria UNKNOWN) [DOC S57]; account deletion and trader status if accounts are offered (D24) [DOC S56].
+  criteria UNKNOWN) [DOC S57]; the trader-status declaration in Play Console from November 2026 [DOC S53]; account
+  deletion in the app and on the web if accounts are offered (D24) [DOC S56].
 - Apple: a privacy manifest is required ("apps that don't describe their use of required reason API in their privacy
   manifest file aren't accepted"), and the app has none [DOC S65; R]; `CXError.Code.missingVoIPBackgroundMode` exists,
   so a CallKit ring without the `voip` mode is UNKNOWN until device tests (ADR-0010) [DOC S65].
-- Off Play: ECM, developer verification and Advanced Protection apply (above) [AOSP S49; DOC S50, S51]. **Google Play
-  is the more honest Android channel for S0** [INF].
+- Off Play: ECM, developer verification and Advanced Protection apply (above) [AOSP S49; DOC S50, S51], and Play
+  Protect's enhanced fraud protection reportedly blocks sideloaded installs of apps that ask for SMS and similar
+  permissions in many markets (X24, [3P], UNVERIFIED; scope UNKNOWN). **Google Play is the Android channel with the
+  fewest setup barriers for S0** [INF]; whether it serves the target markets and their payments is the owner's call.
 
 ## Cross-cutting: security, privacy and law
 - Relaying the subscriber's own call to their own device without recording is closer to a headset than to
@@ -273,12 +298,15 @@ consumer-scale product through this route is unlikely [INF]. Contacting an OEM i
 - This is a scope decision (D04, spec §03: "revised claims, pricing, tests, and store description"), not a silent
   rebrand. The gates for that scope still apply unchanged: G2-CONTROL, G2-LIFECYCLE, G3 and G4 before Phase F.
 - Before any store submission: the iPhone privacy manifest; Play declarations (SMS/Call Log, READ_CONTACTS at API 37,
-  foreground-service types) with their videos; Google Play as the primary Android channel; account deletion and trader
-  status if D24 accounts ship.
+  foreground-service types) with their videos; Google Play as the primary Android channel (owner decision 4); the Play
+  trader-status declaration; account deletion if D24 accounts ship.
 
-**Stage 2, in parallel: evaluate R11, the hands-free accessory (EVAL-ACC-0).** It is the only route found that reaches
-P1 and P3 through standard Bluetooth behaviour without an app privilege, keeps both apps on public APIs, keeps call
-audio off any server (spec §08 holds), and needs no developer options.
+**Stage 2, in parallel: evaluate R11, the hands-free accessory (EVAL-ACC-0).** It is the only route found where both
+capture (P1) and injection (P3) use standard Bluetooth HFP behaviour, implemented in AOSP and relied on by car kits and
+headsets, without an app privilege; it keeps both apps on public APIs, keeps call audio off any server (spec §08
+holds), and needs no developer options. It is not an Android API contract (HFP is a CDD "SHOULD"), and it shares the
+iPhone's open CallKit question with ADR-0010 (background start without the `voip` mode). Both are measured, not
+assumed.
 - Step A, bench proof (about 2–4 weeks [INF]): ESP32 development board, Bluedroid hands-free example with the HCI
   path and mSBC, LE L2CAP CoC to the iPhone, a lab build of both apps. No product hardware is bought or ordered.
 - Step B, phone matrix: at least 10 Android phones from at least 4 OEMs on Android 13–17.
@@ -301,8 +329,10 @@ product result and never G2-MEDIA evidence (spec §07: "unapproved privileges").
 6. Recovery: gateway reboot, Bluetooth toggled, accessory power loss, Android 16/17 bond-loss and re-pair dialogs, a
    car or earbuds taking over.
 7. iPhone: BLE while locked or in the background; AccessorySetupKit relaunch after a force quit; audio-session start
-   through CallKit in the background.
-8. Accessory power and heat; store dry runs (App Store review with hardware, Play video).
+   through CallKit in the background **without** the `voip` mode (ADR-0010 device tests; if `voip` is required, R11
+   stops at this item unless the owner changes spec §15).
+8. Accessory power and heat; store dry runs (App Store review with hardware, Play video); Apple's current MFi terms
+   for a BLE-only accessory confirmed (owner contact, since QA1657 dates from 2012).
 
 **Proposed go rule [INF].** Build product hardware only if, on the matrix, the passing phones cover the OEMs that
 matter in the target markets (owner's judgement), all eight items pass on them, and the owner accepts the cost. The
@@ -317,13 +347,15 @@ configuration. If EVAL-ACC-0 fails, the options are R13 (if any), R12
 2. **Money for EVAL-ACC-0:** development boards (small [INF]) and access to at least 10 Android test phones (buy,
    borrow or rent a device lab: cost UNKNOWN), plus engineering time.
 3. **Hardware business:** will the company make and sell a physical accessory (stock, warranty, returns, customs,
-   certification per market)? Which markets first? Later costs: Bluetooth SIG membership and qualification ($8k–12k,
-   X16, UNVERIFIED), radio certification per market (UNKNOWN), a BTstack licence by quote (or Bluedroid at no cost).
-4. **Distribution:** Google Play as the primary Android channel? Developer verification starts on 2026-09-30 in four
+   certification per market)? Which markets first? Later costs: Bluetooth SIG product qualification ($6k–12k per
+   qualification by membership level, membership dues UNKNOWN; X16, UNVERIFIED), radio certification per market
+   (UNKNOWN), a BTstack licence by quote (or Bluedroid at no cost).
+4. **Distribution:** Google Play as the primary Android channel? Developer verification started on 2026-09-30 in four
    countries and expands "globally for all apps on certified Android devices in 2027" [DOC S50], so Cafe Bazaar, Myket
    or a direct APK will most likely need a verified developer identity too [INF]; a sideloaded gateway also meets the
-   restricted-settings step (ECM) [AOSP S49]. The Apple Developer Program account and Play trader status are also the
-   owner's.
+   restricted-settings step (ECM) [AOSP S49] and possibly Play Protect's blocking of sideloaded SMS apps (X24,
+   UNVERIFIED). Whether Google Play serves the target markets and their payments is the owner's knowledge, not
+   checked here. The Apple Developer Program account and Play trader status are also the owner's.
 5. **OEM contact:** whether to approach an OEM partner program (R13). Third-party contact is an owner action.
 6. **Network route (R12):** keep it excluded (spec §03, §08), or open a spec amendment with its regulatory work.
    Recommendation: keep it excluded now.
@@ -345,7 +377,8 @@ From LAB-001 (forbidden in the lab and everywhere else):
 - Shipping any of this in another flavor.
 
 Not taken from 2tell-old (comparison §3):
-- Its handshake and key handling (custom crypto, a plaintext-key fallback, no failed-pairing limit).
+- Its handshake and key handling (custom crypto, a plaintext-key fallback, no failed-pairing limit, a token that
+  survives an iOS reinstall).
 - Turning debugging on by itself: Wireless debugging whenever Wi-Fi appears, USB debugging with one tap,
   `WRITE_SECURE_SETTINGS` and a battery exemption granted to itself over ADB, the `adb tcpip` mode.
 - The USSD fallback that drives the system dialog with `uiautomator dump` and `input tap`.
@@ -407,6 +440,6 @@ New register ids, all in `docs/SOURCES.md` (fetched 2026-12-06 unless marked). E
 - S69 Apple accessories — https://developer.apple.com/library/archive/qa/qa1657 ; https://developer.apple.com/bluetooth/ ; https://developer.apple.com/accessories/ ; https://developer.apple.com/accessories/Accessory-Design-Guidelines.pdf ; https://developer.apple.com/documentation/accessorysetupkit
 - S70 Espressif ESP-IDF (Bluedroid Kconfig, `hfp_hf` example) — https://github.com/espressif/esp-idf (master, release/v5.5–v6.1)
 - S71 BTstack and the Raspberry Pi Pico SDK licence — https://github.com/bluekitchen/btstack (README) ; https://github.com/raspberrypi/pico-sdk (`LICENSE.RP`)
-- X16–X23: search summaries and third-party reports, UNVERIFIED (Bluetooth SIG fees, LC3 licensing, EU radio
+- X16–X24: search summaries and third-party reports, UNVERIFIED (Bluetooth SIG fees, LC3 licensing, EU radio
   cybersecurity rules, SIP vendor list prices, OEM enterprise programs and Samsung Auto Blocker, 3GPP forwarding
-  timers, an adbd CVE rating, press reports on adb restrictions).
+  timers, an adbd CVE rating, press reports on adb restrictions, Play Protect's enhanced fraud protection).
