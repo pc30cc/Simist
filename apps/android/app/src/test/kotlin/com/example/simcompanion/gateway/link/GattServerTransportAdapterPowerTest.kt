@@ -1672,8 +1672,7 @@ class GattServerTransportAdapterPowerTest {
      * session through the controller's own listener, and none of them ends the pause early: the drop at the drain's
      * bound, the central leaving, the service registered again, a central connecting and subscribing again and writing
      * a record, a transport error. Only LinkTestController.resumeDiscoveryNow does (MainActivity calls it after its
-     * Pair opened a window; that step needs a Keystore-sealed pairing and is not run here). Host-tested only
-     * (Robolectric).
+     * Pair opened a window: MainActivityPairTest). Host-tested only (Robolectric).
      */
     @Test
     fun onlyTheControllersResumeEndsTheRunningSessionsIdlePause() {

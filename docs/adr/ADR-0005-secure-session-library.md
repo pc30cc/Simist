@@ -346,10 +346,13 @@ not the same timing.
    `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`, through the test's copy
    of the controller's listener) and, added with the review fixes,
    `onlyTheControllersResumeEndsTheRunningSessionsIdlePause` (the real `LinkTestController`: its listener and its
-   `resumeDiscoveryNow`). Not host-tested, as both need a
-   Keystore-sealed pairing: the step from `MainActivity` to the controller (the launch-extra tests pass unchanged), and
-   `GatewayPairing.begin` running its callback only when the window opened. Mutations KP51/SP63, KP52/SP64,
-   KP56/SP69, KB32–KB34, KB37–KB40. Not run on the phones (device check D14:
+   `resumeDiscoveryNow`); also added with the review fixes, the Pair itself over the app's `KeystoreSealer` with a
+   test-only in-memory stand-in for the Keystore provider (`FakeAndroidKeyStore`) and a synthetic stored record:
+   `GatewayPairingBeginTest` (`GatewayPairing.begin` runs its callback once the window opened, never when the flow
+   ignores Begin) and `MainActivityPairTest` (`MainActivity`'s Pair, through the `sc_pairing_open` extra, ends the
+   running session's pause once the window is open, and a Pair the flow ignores does not). The Pair button's own wiring
+   to `beginPairing` is not host-tested. Mutations KP51/SP63, KP52/SP64, KP56/SP69, KB32–KB34, KB37–KB43. Not run on
+   the phones (device check D14:
    Pair tapped while a running session's pause is pending, after the gateway's Unpair with the iPhone away; the first
    Pair after a reinstall, D6, starts a new session with no pause, so it does not reach this code).
 7. The authenticated Revoke on Unpair: merged only after the owner accepts owner decisions 2 and 3 of "Owner decisions

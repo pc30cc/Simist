@@ -651,12 +651,20 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` (`GattServerTransportAdapterPowerTest`: `GatewayLinkSession`'s
   transport callbacks during a pause, through the test's copy of the controller's listener) and, with the review
   fixes, `onlyTheControllersResumeEndsTheRunningSessionsIdlePause` (the same through the real `LinkTestController` on
-  its link thread, a debug build's opt-in session without keys: its own listener, and its `resumeDiscoveryNow`). Not
-  host-tested: the step from `MainActivity` to the controller, and `GatewayPairing.begin` running its callback only
-  when the window opened (both need a Keystore-sealed pairing). Mutation smoke KP51/SP63 (a failed handshake ends its
-  own pause), KP52/SP64 (the count not reset), KP56/SP69 (a connection in DISCONNECTED ends the pause), KB32–KB34 (the
-  session's central-disconnected, subscribed and transport-error callbacks end it), KB37–KB39 (the controller's
-  listener ends it on the same events), KB40 (the controller's `resumeDiscoveryNow` does not reach the session).
+  its link thread, a debug build's opt-in session without keys: its own listener, and its `resumeDiscoveryNow`). Also
+  with the review fixes, the Pair itself, over the app's `KeystoreSealer` and `TrustStore` with a test-only in-memory
+  stand-in for the Android Keystore provider (`FakeAndroidKeyStore`; nothing of the phone's Keystore is tested) and a
+  synthetic stored record: `GatewayPairingBeginTest` (`GatewayPairing.begin` runs its callback once, after the window
+  opened and its QR was published, and never when the flow ignores Begin: PAIRED, or a window already open) and
+  `MainActivityPairTest` (the real `MainActivity`'s Pair, through the `sc_pairing_open` extra, which calls the same
+  `beginPairing` as the Pair button, ends the running session's pause after a refused KK message 1 once the window is
+  open; on a paired gateway, whose Pair the flow ignores, the pause runs its full 500 ms). The Pair button's own
+  wiring to `beginPairing` is not host-tested. Mutation smoke KP51/SP63 (a failed handshake ends its own pause),
+  KP52/SP64 (the count not reset), KP56/SP69 (a connection in DISCONNECTED ends the pause), KB32–KB34 (the session's
+  central-disconnected, subscribed and transport-error callbacks end it), KB37–KB39 (the controller's listener ends it
+  on the same events), KB40 (the controller's `resumeDiscoveryNow` does not reach the session), KB41–KB43
+  (`GatewayPairing.begin` runs the callback also when the flow ignores Begin, or never; `MainActivity`'s Pair passes
+  none).
   Host-tested only; not run on the phones. Device check D14 needs a
   running session with a pause pending at the Pair tap: the gateway paired and its session running, the iPhone away
   (out of range or its Bluetooth off, so that it keeps its pin), Unpair on the gateway; with the iPhone back, its

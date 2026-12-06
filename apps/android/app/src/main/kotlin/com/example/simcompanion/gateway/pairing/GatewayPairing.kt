@@ -120,7 +120,8 @@ class GatewayPairing(
     /**
      * The user asked to pair: open a window and show its QR. [onOpened] runs once the window is open, on the main thread,
      * and not when the flow refuses Begin (no window opens then): the gateway's UI ends the link's idle pause there
-     * (MainActivity.beginPairing, LinkTestController.resumeDiscoveryNow).
+     * (MainActivity.beginPairing, LinkTestController.resumeDiscoveryNow). Host tests: GatewayPairingBeginTest,
+     * MainActivityPairTest; mutations KB41-KB43.
      */
     fun begin(onOpened: () -> Unit = {}) = onMain {
         if (apply(PairingEvent.Begin) == null) return@onMain

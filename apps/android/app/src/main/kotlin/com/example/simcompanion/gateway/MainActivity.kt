@@ -259,7 +259,8 @@ class MainActivity : ComponentActivity() {
      * Pair (ADR-0007): open a window on the gateway's stored key and make sure an LK1 session that authenticates with
      * it is running (a running echo test or fixture-key session is restarted). Once the window is open, a running
      * session's idle pause after failed handshakes ends at once (LinkTestController.resumeDiscoveryNow, LINK.md 5.1 "Idle
-     * restart"): this is the only caller, so only a person at the gateway, never a peer, ends that pause early.
+     * restart"): this is the only caller, so only a person at the gateway, never a peer, ends that pause early. Host
+     * test: MainActivityPairTest (through `sc_pairing_open`; mutation KB43).
      */
     private fun beginPairing(controller: LinkTestController) {
         if (!controller.hasPermissions()) {
