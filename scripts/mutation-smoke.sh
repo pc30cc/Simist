@@ -40,6 +40,12 @@ core_media_suite() {
   ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :core:test \
       --tests '*media*' >/dev/null 2>&1 )
 }
+# The media reference (audio r2 U6): media-v1.json freshness and the r1/r2 playout trace check (the detector
+# self-check and the r2 invariant); the existing vector_check omits gen_media_vectors.py.
+media_vector_suite() {
+  ( cd "$WT" && python3 -I packages/test-vectors/generator/gen_media_vectors.py --check >/dev/null 2>&1 \
+      && python3 -I packages/test-vectors/generator/gen_media_vectors.py --trace-check >/dev/null 2>&1 )
+}
 # The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, the gateway app's LK1
 # session over it (its idle pause), and the gateway's Pair ending that pause once its window opened (GatewayPairing.begin,
 # MainActivity), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
@@ -310,6 +316,9 @@ MUTATIONS=(
   "SM8|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|                j += step|                j += 1|swift_suite"
   # ... or the microphone silence check never fires.
   "SM9|apps/ios/Sources/SimCompanionMedia/CaptureSilenceCheck.swift|if !silentReported && captured >= Int64(rate) * Int64(Self.silentAfterSeconds) {|if false {|swift_suite"
+  # Audio r2 U6, the playout rules r2 prototyped in the reference: r2 drains a head without the QUIET hint outside a
+  # forced drop (speech cut by the quiet drain).
+  "PM1|packages/test-vectors/generator/gen_media_vectors.py|and self.quiet.get(self.next, False) and len(self.buf) > self.target + slack):|and len(self.buf) > self.target + slack):|media_vector_suite"
   # WS-B liveness (LINK.md 5.1, ADR-0009 decision 4): a missed probe deadline is not a failure ...
   "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
   "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"
@@ -1062,7 +1071,7 @@ MUTATIONS=(
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite core_media_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite core_media_suite media_vector_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
