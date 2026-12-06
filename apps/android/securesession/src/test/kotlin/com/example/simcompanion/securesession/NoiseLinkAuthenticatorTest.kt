@@ -253,8 +253,10 @@ class NoiseLinkAuthenticatorTest {
      * Recorded with ADR-0005 item 7 and R23, pre-existing and not changed (ADR-0005 amendment 2026-12-06; LINK.md 6): a
      * recorded real KK message 1, replayed by anyone in range, completes the gateway's KK responder each time (message 2
      * and a session), but nothing opens in such a session, since the replayer has no keys: a record of the recorded
-     * session does not open, and no key confirmation happens. The gateway's driver then leaves NEGOTIATING at its
-     * negotiate timeout for RECONNECTING (LinkDriverTest.silentPeerTimesOutIntoReconnect).
+     * session does not open, and no key confirmation happens. If the replayer then sends nothing, the gateway's driver
+     * leaves NEGOTIATING at its negotiate timeout for RECONNECTING (LinkDriverTest.silentPeerTimesOutIntoReconnect); a
+     * further replayed or forged record fails to open there, a definitive NEGOTIATE failure (the sealed
+     * Close(PROTOCOL_ERROR), then the idle pause; LINK.md 6).
      */
     @Test
     fun aReplayedReconnectMessage1CompletesTheResponderButNothingOpens() {

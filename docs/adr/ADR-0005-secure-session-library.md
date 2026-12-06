@@ -230,9 +230,12 @@ Platform TLS libraries ship with the OS.
    - A refused RECONNECT still never counts against the pairing window; failed PAIRINGs still do.
 
 **Recorded with it, not changed (item 7, R23).** A replayed, recorded KK message 1 completes the gateway's KK
-responder. The gateway then holds NEGOTIATING until the 5 s negotiate timeout and goes to RECONNECTING with its
-jittered reconnect back-off, not to its idle pause (an earlier reading said the idle pause). Nothing opens, because
-the replayer has no keys. This is pre-existing; a host test is to pin it, and it stays open on the phones.
+responder. Nothing opens, because the replayer has no keys. If the replayer then sends nothing, the gateway holds
+NEGOTIATING until the 5 s negotiate timeout and goes to RECONNECTING with its jittered reconnect back-off, not to its
+idle pause (an earlier reading said the idle pause). Any further record it replays or forges fails to open: a
+definitive NEGOTIATE failure, so the gateway sends the sealed Close(PROTOCOL_ERROR), drops the central and starts its
+idle pause. This is pre-existing; host tests pin the responder part and the silent case, and it stays open on the
+phones.
 
 **Also recorded, not changed (R23): the refusal drop's timing may differ by cause.** With a pin (RECONNECT) or an open
 pairing window (PAIRING) the gateway reads its sealed stored private key (a file read and an Android Keystore AES-GCM

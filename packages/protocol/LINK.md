@@ -921,15 +921,22 @@ phone.
   Whether the difference reaches the air is device check D13 of the amendment: time the drop after a refused message 1
   with and without a pin, and with and without an open window. Equalising the timing (for example reading the stored key
   on every refusal path) would be a behaviour change, for a later step with the owner.
-- **A replayed KK message 1 (pre-existing; ADR-0005 item 7, RISKS R23; not changed).** A recorded KK message 1,
-  replayed by anyone in range, completes the gateway's KK responder each time (message 2 and a session), but nothing
-  opens in that session, since the replayer has no keys, and no key confirmation happens. The gateway then holds
-  NEGOTIATING, and its single connection slot, until the negotiate timeout (5 s) and goes to RECONNECTING with its
-  jittered reconnect back-off (6 attempts, 500 ms doubling to 16 s, ±25 %, then discovery again at once), not to its
-  idle pause (an earlier reading said the idle pause). Tests: `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens`
-  (`NoiseLinkAuthenticatorTest`, real library) and `silentPeerTimesOutIntoReconnect` (Kotlin, Swift: RECONNECTING at
-  exactly 5 000 ms, one `closeConnection`, no `waiting for a new connection` line). Not run on the phones (device check
-  D11 of the amendment).
+- **A replayed KK message 1 (pre-existing; ADR-0005 item 7, RISKS R23; not changed).** A recorded KK message 1, replayed
+  by anyone in range, completes the gateway's KK responder each time (message 2 and a session), but nothing opens in
+  that session, since the replayer has no keys, and no key confirmation happens. What follows depends on what the
+  replayer sends next. A replay of message 1 alone (the replayer then sends nothing and stays connected) holds the
+  gateway in NEGOTIATING, and its single connection slot, until the negotiate timeout (5 s); the gateway then goes to
+  RECONNECTING with its jittered reconnect back-off (6 attempts, 500 ms doubling to 16 s, ±25 %, then discovery again at
+  once), not to its idle pause (an earlier reading said the idle pause). Any further record, replayed (such as the
+  recorded companion's sealed Hello) or forged, fails to open in the new session (`LinkDriver.onSessionRecord`): a
+  definitive NEGOTIATE failure (`protocol failure: record failed authentication`), so the gateway sends the sealed
+  Close(PROTOCOL_ERROR), drops the central and starts its idle pause (`waiting for a new connection in …`), as for any
+  record that fails to open in NEGOTIATING (section 5.2, "Failure"). Staying silent after message 1 is therefore the
+  replayer's way to hold the slot longest. Tests: `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens`
+  (`NoiseLinkAuthenticatorTest`, real library: a recorded record does not open in the replayed session) and
+  `silentPeerTimesOutIntoReconnect` (Kotlin, Swift, the silent case only: RECONNECTING at exactly 5 000 ms, one
+  `closeConnection`, no `waiting for a new connection` line). No driver test replays a record in NEGOTIATING. Not run on
+  the phones (device check D11 of the amendment).
 - Closing from the iPhone: `cancelPeripheralConnection` does not wait for queued writes without response, and at a
   session renewal the gateway never received the iPhone's Close(SHUTDOWN) (TEST_RESULTS #137, P4). The iPhone's
   `close()` therefore writes the units still queued, then reads the discovery-info characteristic once as a barrier

@@ -1792,11 +1792,13 @@ class LinkDriverTest {
 
     /**
      * A peer that sends nothing in NEGOTIATING: the gateway's negotiate timeout is transient (RECONNECTING, the jittered
-     * reconnect back-off), not a definitive failure. This is also where a replayed, recorded KK message 1 leaves the
-     * gateway (ADR-0005 item 7, R23, pre-existing and not changed): it completes the KK responder (the authenticator
-     * part: NoiseLinkAuthenticatorTest.aReplayedReconnectMessage1CompletesTheResponderButNothingOpens, :securesession),
-     * the replayer has no keys and sends nothing that opens, so the gateway, run as the app runs it, leaves NEGOTIATING
-     * at exactly 5 000 ms for RECONNECTING, drops the connection once and does not announce its idle pause (LINK.md 6).
+     * reconnect back-off), not a definitive failure. This is also where a replay of a recorded KK message 1 alone
+     * leaves the gateway (ADR-0005 item 7, R23, pre-existing and not changed): it completes the KK responder (the
+     * authenticator part: NoiseLinkAuthenticatorTest.aReplayedReconnectMessage1CompletesTheResponderButNothingOpens,
+     * :securesession), and if the replayer then sends nothing, the gateway, run as the app runs it, leaves
+     * NEGOTIATING at exactly 5 000 ms for RECONNECTING, drops the connection once and does not announce its idle pause
+     * (LINK.md 6). Not covered here: any further replayed or forged record fails to open, a definitive NEGOTIATE
+     * failure (the sealed Close(PROTOCOL_ERROR), then the idle pause).
      */
     @Test
     fun silentPeerTimesOutIntoReconnect() {
