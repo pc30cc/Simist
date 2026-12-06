@@ -169,11 +169,23 @@ Platform TLS libraries ship with the OS.
 2. **No automatic fallback from RECONNECT to PAIRING.** Pairing stays QR only (ADR-0007 revision 2, D19 item 1): a
    PAIRING needs the fresh PSK of a QR the gateway shows on its own screen while a window is open. The companion keeps
    no scanned payload beyond 120 s, never reuses one and never moves from KK to XKpsk3 by itself. On no
-   unauthenticated signal (a drop, a service change, a timeout, any record before authentication, discovery info,
+   unauthenticated signal (a drop, a service change, a timeout, a record before authentication, discovery info,
    scan reports, or the hint of decision 3) does it unpin, delete or rewrite a Keychain item or change its
-   protection, change the pairing state, start, offer or schedule a PAIRING, stop or slow its search, change a timeout
-   or its pacing, persist anything, post a notification or alert, or send anything extra. A person recovers: Unpair
-   on the iPhone (with its existing confirmation), then scan the gateway's new QR.
+   protection, change the pairing state, start, offer or schedule a PAIRING, persist anything, post a notification
+   or alert, or send anything extra. This design adds no pacing, no pass-over and no timeout driven by an
+   unauthenticated signal: the unanswered count and the hint of decision 3 never change a timeout or the pacing and
+   never stop or slow the stored pairing's search. The paces that exist today stay as they are, and unauthenticated
+   events do drive them:
+   - the reconnect back-off after a lost link or a timeout (transient, RECONNECTING);
+   - the rejection back-off (LINK.md 5.1, EV-B04-BG-2 F7): a handshake that fails on a record from the peer
+     (Failed(AUTHENTICATE)) delays the next connect by 2 s doubling to 300 s, and from that peer's 12th such failure
+     in a row the peer is passed over for 300 s while the scan goes on. A stray responder, or a device posing as the
+     gateway, that answers message 1 with a record failing the handshake is paced that way (a malformed LF1 unit
+     drops the link instead: transient); neither is counted as unanswered;
+   - on the gateway, the idle pause after failed handshakes (500 ms doubling to 16 s, reset at READY), which a
+     hostile central can stretch: an open R23 residual, unchanged here.
+
+   A person recovers: Unpair on the iPhone (with its existing confirmation), then scan the gateway's new QR.
 3. **A local hint after unanswered handshakes.** Both drivers, in the central role only, count in memory the
    handshakes left unanswered since the last authenticated READY: the link ended, by the transport's loss or by the
    authenticate timeout, after this side's first handshake record was sent and before any record from the peer.
