@@ -300,9 +300,11 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   (it is what the iPhone's own key-read failure gets, above). **Not covered (open):** a
   gateway with other keys or another pairing (re-paired with another iPhone, reinstalled, another gateway with this
   app) fails the companion's KK message 1 (`e, es, ss`) itself and drops the connection; the companion sees a lost
-  link or an authenticate timeout, both transient, so nothing is counted and nothing is passed over (tests
-  `aGatewayWithOtherKeysIsNoRejection`). It stays paced only by the reconnect back-off and the gateway's idle pause
-  (about 225 connections and handshakes an hour in a review model), so that part of EV-B04-BG-2 F7 ("a gateway
+  link or an authenticate timeout, both transient, so nothing is counted as a rejection and nothing is passed over
+  (tests `aGatewayWithOtherKeysIsNoRejection`; since B02/R23 step 3 each such handshake is counted as unanswered,
+  diagnostics only and host-tested only: LINK.md 5.1 "Unanswered handshakes and the not-answered hint"). It stays
+  paced only by the reconnect back-off and the gateway's idle pause (about 225 connections and handshakes an hour in
+  a review model), so that part of EV-B04-BG-2 F7 ("a gateway
   with another key or pairing") is open; bounding it needs its own design, not a wider rejection count (a BLE drop
   must stay transient). Details and logs: LINK.md 5.1 "Pending work", *Rejection back-off*.
 - **Decision 3 amended (restoration).** A peripheral restored while a connect is pending (`.connecting`) is kept as

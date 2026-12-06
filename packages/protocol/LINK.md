@@ -424,8 +424,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     PAIRING counts alike and changes nothing either (the iPhone is to show the hint only while PAIRED, when every
     handshake is a RECONNECT).
     The count runs since the last **authenticated** READY, and only that READY resets it, or a new driver (the iPhone
-    makes one at each Start of its session: after Stop, unpair or a new pairing; the driver's own `stop` keeps the
-    count). Not reset by `resetRejectionBackoff` (`app in front`, `new pairing`), `refreshPendingConnect`, DISCONNECTED,
+    makes one at each Start of its session: after Stop, after an Unpair, and for a pairing scanned while the session
+    runs with another keyring; the driver's own `stop` keeps the count, and so does a pairing scanned while the session
+    already runs with that pairing's keyring, until its authenticated READY).
+    Not reset by `resetRejectionBackoff` (`app in front`, `new pairing`), `refreshPendingConnect`, DISCONNECTED,
     `ReconnectExhausted`, a discovery timeout, a rejection, a peer passed over, or a development READY (never
     authenticated). The hint is due (`notRecognisedHintDue`) once at least `link.unanswered_hint.after_in_a_row` (6) are
     counted and the first of them ended at least `min_span_ms` (120 000 ms) ago on the driver's clock, computed when
