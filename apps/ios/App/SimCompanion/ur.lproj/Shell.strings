@@ -254,7 +254,7 @@
 "tour.android_phone.title" = "آپ کا Android فون";
 "tour.android_phone.body" = "لنک کی حالت، بیٹری اور SIM کارڈز، جیسا کہ آپ کا Android فون بتاتا ہے۔";
 "tour.copied_data.title" = "کاپی شدہ ڈیٹا";
-"tour.copied_data.body" = "جو کچھ یہ iPhone رکھتا ہے۔ یہ اس ایپ کی میموری میں رہتا ہے اور ایپ بند ہونے پر ختم ہو جاتا ہے۔";
+"tour.copied_data.body" = "جو کچھ یہ ایپ رکھتی ہے۔ یہ ایپ کی میموری میں رہتا ہے اور ایپ بند ہونے پر ختم ہو جاتا ہے۔ پیغامات کی اطلاعات ایپ بند ہونے کے بعد بھی اس iPhone پر رہتی ہیں۔";
 "tour.help.title" = "مدد";
 "tour.help.body" = "مشورے، لنک کی جانچ اور یہ ٹور دوبارہ۔";
 "tour.skip" = "چھوڑیں";

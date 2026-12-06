@@ -253,7 +253,7 @@
 "tour.android_phone.title" = "你的 Android 手机";
 "tour.android_phone.body" = "关联状态、电池和 SIM 卡，均以你的 Android 手机报告的为准。";
 "tour.copied_data.title" = "已复制的数据";
-"tour.copied_data.body" = "此 iPhone 上保存的内容。它只保存在此应用的内存中，应用关闭后即被清除。";
+"tour.copied_data.body" = "此应用保存的内容。它只保存在应用的内存中，应用关闭后即被清除。信息通知在应用关闭后仍会留在此 iPhone 上。";
 "tour.help.title" = "帮助";
 "tour.help.body" = "提示、关联检查，以及再次查看本引导。";
 "tour.skip" = "跳过";

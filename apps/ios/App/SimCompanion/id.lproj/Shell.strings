@@ -252,7 +252,7 @@
 "tour.android_phone.title" = "Ponsel Android Anda";
 "tour.android_phone.body" = "Status tautan, baterai, dan kartu SIM, seperti yang dilaporkan ponsel Android Anda.";
 "tour.copied_data.title" = "Data yang disalin";
-"tour.copied_data.body" = "Yang disimpan iPhone ini. Data tetap di memori aplikasi ini dan hilang saat aplikasi ditutup.";
+"tour.copied_data.body" = "Yang disimpan aplikasi ini. Data tetap di memori aplikasi dan dihapus saat aplikasi ditutup. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
 "tour.help.title" = "Bantuan";
 "tour.help.body" = "Tips, pemeriksaan tautan, dan tur ini lagi.";
 "tour.skip" = "Lewati";

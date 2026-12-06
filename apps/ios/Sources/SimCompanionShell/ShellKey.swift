@@ -259,7 +259,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case tourAndroidPhoneTitle = "tour.android_phone.title" // Your Android phone
     case tourAndroidPhoneBody = "tour.android_phone.body" // Link status, battery and SIM cards, as your Android phone reports them.
     case tourCopiedDataTitle = "tour.copied_data.title" // Copied data
-    case tourCopiedDataBody = "tour.copied_data.body" // What this iPhone holds. It stays in this app's memory and goes when the app closes.
+    case tourCopiedDataBody = "tour.copied_data.body" // What this app holds. It stays in the app's memory and is cleared when the app closes. Message notifications stay on this iPhone after the app closes.
     case tourHelpTitle = "tour.help.title" // Help
     case tourHelpBody = "tour.help.body" // Tips, a connection check and this tour again.
     case tourSkip = "tour.skip" // Skip

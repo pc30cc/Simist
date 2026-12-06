@@ -92,6 +92,10 @@ Rules:
   a SIM (G2-CONTROL is blocked; `docs/GATES.md`).
 - Copying is described as it is today: it starts by itself once linked, the copies stay only in this app's memory, and
   closing the app removes them. No switch is shown until the per-item choice exists (U14).
+- That memory wording covers this app's copies, never the whole iPhone: message notifications carry the text
+  (`LocalNotifier`) and stay in Notification Center after the app closes, so a text that says what goes when the app
+  closes also says that notifications stay (tour step "Copied data", review U4-R3). The development Phone screen's
+  switch that adds calls to the iPhone's Recents is off unless the person turns it on.
 - "Delete copies from this iPhone" says what goes (the copied messages, call history and contacts, and this app's
   notifications in Notification Center) and that they are copied again at the next link, or with pull to refresh once
   the Android phone's status is back. While a call is live or a message or call is still being sent, it is refused

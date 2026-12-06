@@ -253,7 +253,7 @@
 "tour.android_phone.title" = "Android telefonunuz";
 "tour.android_phone.body" = "Android telefonunuzun bildirdiği şekliyle bağlantı durumu, pil ve SIM kartlar.";
 "tour.copied_data.title" = "Kopyalanan veriler";
-"tour.copied_data.body" = "Bu iPhone'un tuttukları. Bu uygulamanın belleğinde kalır ve uygulama kapanınca silinir.";
+"tour.copied_data.body" = "Bu uygulamanın tuttukları. Uygulamanın belleğinde kalır ve uygulama kapanınca silinir. Mesaj bildirimleri, uygulama kapandıktan sonra da bu iPhone'da kalır.";
 "tour.help.title" = "Yardım";
 "tour.help.body" = "İpuçları, bağlantı kontrolü ve bu tur yeniden.";
 "tour.skip" = "Atla";

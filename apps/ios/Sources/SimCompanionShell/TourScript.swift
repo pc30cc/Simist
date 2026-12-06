@@ -5,7 +5,9 @@
 //
 // The text claims nothing unverified (spec §21): calls go out on the Android phone's SIM and you talk on the Android
 // phone; every step about calls, call history, contacts or texts says it is in testing (COPY-RULES.md sections 3 and
-// 5; review U3-R2); copies stay in this app's memory. Every text is a Shell table key.
+// 5; review U3-R2); copies stay in this app's memory, but message notifications stay on the iPhone after the app
+// closes (LocalNotifier shows the text), and the copied-data step says so (review U4-R3). Every text is a Shell table
+// key.
 
 /// The shell's tabs, in order.
 public enum ShellTab: String, Sendable, CaseIterable {

@@ -255,7 +255,7 @@
 "tour.android_phone.title" = "هاتف Android";
 "tour.android_phone.body" = "حالة الربط والبطارية وشرائح SIM، كما يُبلغ عنها هاتف Android.";
 "tour.copied_data.title" = "البيانات المنسوخة";
-"tour.copied_data.body" = "ما يحتفظ به جهاز iPhone هذا. يبقى في ذاكرة هذا التطبيق ويُزال عند إغلاقه.";
+"tour.copied_data.body" = "ما يحتفظ به هذا التطبيق. يبقى في ذاكرة التطبيق ويُزال عند إغلاقه. تبقى إشعارات الرسائل على جهاز iPhone هذا بعد إغلاق التطبيق.";
 "tour.help.title" = "المساعدة";
 "tour.help.body" = "نصائح، وفحص للربط، وهذه الجولة مرة أخرى.";
 "tour.skip" = "تخطٍّ";

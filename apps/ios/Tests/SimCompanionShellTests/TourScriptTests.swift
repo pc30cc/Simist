@@ -103,5 +103,10 @@ import Testing
             #expect(text.contains("in testing"), "\(k.rawValue)")
         }
         #expect(try #require(intents[ShellKey.tourKeypadBody.rawValue]).contains("Placing calls is in testing."))
+        // Copies live in this app's memory only, but message notifications carry the text (LocalNotifier) and outlive
+        // the app: the copied-data step says so and speaks for this app, not the whole iPhone (review U4-R3).
+        let copied = try #require(intents[ShellKey.tourCopiedDataBody.rawValue])
+        #expect(copied.contains("Message notifications stay on this iPhone after the app closes."))
+        #expect(!copied.contains("What this iPhone holds"))
     }
 }
