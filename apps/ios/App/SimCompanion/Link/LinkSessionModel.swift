@@ -53,6 +53,11 @@ final class LinkSessionModel {
     /// The driver's rejection back-off as the screen shows it (LINK.md 5.1 "Pending work"), nil without one: the phase
     /// alone reads CONNECTING through a delayed connect (review round 5) and says nothing of a peer passed over.
     private(set) var rejectionNote: String?
+    /// The not-answered hint under "Paired" (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005
+    /// amendment 2026-12-06, decision 3, PROPOSED), nil without one: the driver's unanswered handshakes since the last
+    /// authenticated READY and when this model first saw one. Text only: it gates nothing, changes nothing and is never
+    /// persisted or notified (`UnansweredHint`).
+    private(set) var notAnsweredHint: UnansweredHint.Shown?
 
     static let pingInterval: Duration = .seconds(5)
 
@@ -100,6 +105,7 @@ final class LinkSessionModel {
     @ObservationIgnored private var lostAt: UInt64?
     @ObservationIgnored private var rtts: [Double] = []
     @ObservationIgnored private var restartsWithoutReady = 0
+    @ObservationIgnored private var hintTracker = UnansweredHint.Tracker()
     /// Debug fixture keys, read once per process so a pairing pin survives stop/start.
     @ObservationIgnored private var noiseKeyring: NoiseKeyring?
     @ObservationIgnored private var noiseFixtureRead = false
@@ -396,6 +402,7 @@ final class LinkSessionModel {
         d?.stop()
         state = LinkState.disconnected.rawValue
         rejectionNote = nil // Stop ends the back-off and readmits any peer passed over; the next Start makes a new driver
+        refreshNotAnsweredHint() // no driver: its count goes with it
         UIApplication.shared.isIdleTimerDisabled = false
         note("LK1 stopped")
     }
@@ -405,6 +412,7 @@ final class LinkSessionModel {
     private func status(_ s: LinkState, _ indication: LinkIndication?) {
         state = s.rawValue
         refreshRejectionNote()
+        refreshNotAnsweredHint()
         // No channel outlives its control session (LINK.md 5.3).
         if s != .ready && s != .degraded { channels?.endSession() }
         note("LK1 state \(s.rawValue)")
@@ -578,6 +586,7 @@ final class LinkSessionModel {
             driver?.resetRejectionBackoff("app in front")
             driver?.refreshPendingConnect()
             refreshRejectionNote()
+            refreshNotAnsweredHint() // its span runs on the driver's uptime clock: due may have come in the background
         }
         // Diagnostic Pings only while in front (ADR-0009 decision 4); the link itself needs none.
         if inFront && state == LinkState.ready.rawValue && driver != nil {
@@ -608,6 +617,27 @@ final class LinkSessionModel {
             text += " them at once."
         }
         rejectionNote = text
+    }
+
+    /// After each driver status, when the app comes to the front and at Stop: what `notAnsweredHint` shows. It reads the
+    /// driver's count and `notRecognisedHintDue` and changes nothing else (no key, pin, Keychain item, pairing state,
+    /// timeout or pacing). Shown only while PAIRED on the stored pairing's own session (`UnansweredHint.shows`).
+    private func refreshNotAnsweredHint() {
+        let change: UnansweredHint.Change?
+        if let d = driver {
+            change = hintTracker.refresh(
+                count: d.unansweredHandshakesSinceReady, due: d.notRecognisedHintDue,
+                pairingState: pairing?.state ?? .unpaired,
+                storedPairingSession: activeKeyring != nil && activeKeyring === pairing?.keyring, now: Date())
+        } else {
+            change = hintTracker.reset()
+        }
+        if notAnsweredHint != hintTracker.shown { notAnsweredHint = hintTracker.shown }
+        switch change {
+        case .shown(let count)?: note("LK1 hint shown (\(count) unanswered handshakes)")
+        case .cleared?: note("LK1 hint cleared")
+        case nil: break
+        }
     }
 
     func note(_ line: String) {

@@ -53,6 +53,10 @@
 "pairing.unpair.confirm" = "لغو جفت‌سازی";
 "pairing.unpair.keep" = "جفت‌سازی بماند";
 "pairing.seconds_left %lld" = "%lld ثانیه مانده";
+/* The not-answered hint under "Paired" (LINK.md 5.1). PROPOSED text, a translation of the English proposal, awaiting
+   the owner's wording (DECISIONS D20 question 4); not final. "Reinstalled" is rendered as "the app on it was
+   reinstalled", which is what it means and how it reads in Persian. */
+"pairing.not_answered %lld %@" = "گوشی اندروید شما، یا دستگاهی که خود را به‌جای آن جا می‌زند، از ساعت %2$@ تاکنون %1$lld بار به درخواست اتصال امن این آیفون پاسخ نداده است. این وضعیت وقتی پیش می‌آید که جفت‌سازی روی گوشی اندروید لغو شده باشد، یا آن گوشی بازنشانی شده باشد، یا برنامه روی آن دوباره نصب شده باشد، یا با آیفون دیگری جفت شده باشد؛ همچنین وقتی که گوشی اندروید دور باشد یا دستگاه بلوتوث دیگری تداخل ایجاد کند. در این آیفون هیچ چیزی تغییر داده نشده است و آیفون همچنان برای اتصال تلاش می‌کند. فقط اگر جفت‌سازی را روی گوشی اندروید لغو کرده‌اید، یا آن را بازنشانی کرده‌اید، یا برنامه را روی آن دوباره نصب کرده‌اید: اینجا «لغو جفت‌سازی» را لمس کنید، سپس کد جفت‌سازی تازه‌ای را که گوشی اندروید نشان می‌دهد اسکن کنید.";
 
 /* WS-C command development screen */
 "commands.dev.open" = "آزمون فرمان‌ها (توسعه)";

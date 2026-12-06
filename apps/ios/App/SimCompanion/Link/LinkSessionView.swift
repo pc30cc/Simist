@@ -51,8 +51,8 @@ struct LinkSessionView: View {
                             .buttonStyle(.bordered)
                     }
                 }
-                PairingSection(pairing: model.pairing, scan: { scanning = true }, cancel: model.cancelPairing,
-                               unpair: model.unpair)
+                PairingSection(pairing: model.pairing, notAnswered: model.notAnsweredHint, scan: { scanning = true },
+                               cancel: model.cancelPairing, unpair: model.unpair)
                 #if DEBUG
                 Section {
                     // ADR-0009 decision 8: asked only here, by the person, never at launch.
@@ -113,9 +113,13 @@ struct LinkSessionView: View {
 }
 
 /// Pairing with the Android phone (ADR-0007 rev 2, development UI): scan its QR; the phones pair as soon as the secure
-/// session has checked both keys (no code to compare); unpair, after a confirmation (`UnpairButton`).
+/// session has checked both keys (no code to compare); unpair, after a confirmation (`UnpairButton`). While PAIRED, the
+/// not-answered hint (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005 amendment 2026-12-06,
+/// decision 3, PROPOSED, wording awaiting the owner) is a footnote above Unpair: text only, with no action of its own;
+/// the state still reads "Paired" and Unpair keeps its confirmation.
 private struct PairingSection: View {
     let pairing: CompanionPairing?
+    let notAnswered: UnansweredHint.Shown?
     let scan: () -> Void
     let cancel: () -> Void
     let unpair: () -> Void
@@ -130,6 +134,10 @@ private struct PairingSection: View {
                 Countdown(deadline: pairing?.deadline)
                 Button("pairing.cancel", action: cancel)
             case .paired:
+                if let hint = notAnswered {
+                    Text("pairing.not_answered \(hint.count) \(hint.since.formatted(date: .omitted, time: .shortened))")
+                        .font(.footnote)
+                }
                 UnpairButton(unpair: unpair)
             default:
                 Button("pairing.scan", action: scan)
