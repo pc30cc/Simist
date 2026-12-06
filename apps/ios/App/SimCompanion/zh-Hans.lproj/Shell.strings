@@ -34,6 +34,10 @@
 "recovery.tip.nearby" = "你的 Android 手机就在附近。";
 "recovery.tip.bluetooth" = "两部手机都已打开 Bluetooth。";
 "recovery.tip.running" = "SIM Companion 正在 Android 手机上运行。";
+"recovery.link_stopped" = "此 iPhone 上的关联已停止";
+"recovery.link_stopped.detail" = "目前没有在查找你的 Android 手机。";
+"recovery.pair_on_development_screens" = "目前请在开发界面中配对。";
+"recovery.start_on_development_screens" = "目前请在开发界面中启动关联。";
 
 /* Actions */
 "action.open_settings" = "打开设置";

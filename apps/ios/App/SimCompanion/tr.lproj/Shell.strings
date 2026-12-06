@@ -34,6 +34,10 @@
 "recovery.tip.nearby" = "Android telefonunuz yakında.";
 "recovery.tip.bluetooth" = "Her iki telefonda da Bluetooth açık.";
 "recovery.tip.running" = "SIM Companion, Android telefonda çalışıyor.";
+"recovery.link_stopped" = "Bu iPhone'da bağlantı durduruldu";
+"recovery.link_stopped.detail" = "Şu anda Android telefonunuz aranmıyor.";
+"recovery.pair_on_development_screens" = "Şimdilik eşleştirme geliştirme ekranlarından yapılıyor.";
+"recovery.start_on_development_screens" = "Şimdilik bağlantıyı geliştirme ekranlarından başlatın.";
 
 /* Actions */
 "action.open_settings" = "Ayarlar'ı aç";

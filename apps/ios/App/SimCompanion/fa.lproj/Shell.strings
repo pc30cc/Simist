@@ -36,6 +36,10 @@
 "recovery.tip.nearby" = "گوشی Android شما در همین نزدیکی است.";
 "recovery.tip.bluetooth" = "\U200FBluetooth هر دو گوشی روشن است.";
 "recovery.tip.running" = "برنامهٔ SIM Companion روی گوشی Android در حال اجراست.";
+"recovery.link_stopped" = "پیوند در این iPhone متوقف شده است";
+"recovery.link_stopped.detail" = "اکنون هیچ جست‌وجویی برای گوشی Android شما انجام نمی‌شود.";
+"recovery.pair_on_development_screens" = "فعلاً جفت‌سازی در صفحه‌های توسعه انجام می‌شود.";
+"recovery.start_on_development_screens" = "فعلاً پیوند را از صفحه‌های توسعه شروع کنید.";
 
 /* Actions */
 "action.open_settings" = "باز کردن تنظیمات";

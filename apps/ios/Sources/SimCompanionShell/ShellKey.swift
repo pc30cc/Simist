@@ -39,6 +39,10 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case recoveryTipNearby = "recovery.tip.nearby" // Your Android phone is nearby.
     case recoveryTipBluetooth = "recovery.tip.bluetooth" // Both phones have Bluetooth on.
     case recoveryTipRunning = "recovery.tip.running" // SIM Companion is running on the Android phone.
+    case recoveryLinkStopped = "recovery.link_stopped" // Link stopped on this iPhone
+    case recoveryLinkStoppedDetail = "recovery.link_stopped.detail" // Nothing is looking for your Android phone.
+    case recoveryPairOnDevelopmentScreens = "recovery.pair_on_development_screens" // For now, pairing is on the development screens.
+    case recoveryStartOnDevelopmentScreens = "recovery.start_on_development_screens" // For now, start the link on the development screens.
 
     // Actions
     case actionOpenSettings = "action.open_settings" // Open Settings

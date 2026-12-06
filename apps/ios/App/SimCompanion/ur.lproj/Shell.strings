@@ -35,6 +35,10 @@
 "recovery.tip.nearby" = "آپ کا Android فون قریب ہے۔";
 "recovery.tip.bluetooth" = "دونوں فونز پر Bluetooth آن ہے۔";
 "recovery.tip.running" = "\U200FAndroid فون پر SIM Companion چل رہا ہے۔";
+"recovery.link_stopped" = "اس iPhone پر لنک رکا ہوا ہے";
+"recovery.link_stopped.detail" = "ابھی آپ کا Android فون تلاش نہیں ہو رہا۔";
+"recovery.pair_on_development_screens" = "فی الحال جوڑا ڈیولپمنٹ اسکرینز پر بنتا ہے۔";
+"recovery.start_on_development_screens" = "فی الحال لنک ڈیولپمنٹ اسکرینز سے شروع کریں۔";
 
 /* Actions */
 "action.open_settings" = "ترتیبات کھولیں";

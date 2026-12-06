@@ -33,6 +33,10 @@
 "recovery.tip.nearby" = "Ponsel Android Anda ada di dekat Anda.";
 "recovery.tip.bluetooth" = "Bluetooth menyala di kedua ponsel.";
 "recovery.tip.running" = "SIM Companion berjalan di ponsel Android.";
+"recovery.link_stopped" = "Tautan dihentikan di iPhone ini";
+"recovery.link_stopped.detail" = "Saat ini ponsel Android Anda tidak sedang dicari.";
+"recovery.pair_on_development_screens" = "Untuk sementara, pemasangan dilakukan di layar pengembangan.";
+"recovery.start_on_development_screens" = "Untuk sementara, mulai tautan di layar pengembangan.";
 
 /* Actions */
 "action.open_settings" = "Buka Pengaturan";

@@ -35,6 +35,10 @@
 "recovery.tip.nearby" = "Your Android phone is nearby.";
 "recovery.tip.bluetooth" = "Both phones have Bluetooth on.";
 "recovery.tip.running" = "SIM Companion is running on the Android phone.";
+"recovery.link_stopped" = "Link stopped on this iPhone";
+"recovery.link_stopped.detail" = "Nothing is looking for your Android phone.";
+"recovery.pair_on_development_screens" = "For now, pairing is on the development screens.";
+"recovery.start_on_development_screens" = "For now, start the link on the development screens.";
 
 /* Actions */
 "action.open_settings" = "Open Settings";

@@ -1,19 +1,23 @@
 // The link banner and recovery view (D17-UI-PLAN.md section 8, "Link banner and recovery"; COPY-RULES.md sections 4
 // and 7). One state at a time, each with a symbol, a word and at most one action. It is computed from what the app
 // can really observe: this iPhone's Bluetooth authorization (`CBManager.authorization`, a class property), the stored
-// pairing's state, the LK1 link state and `CommandClient.connected`. Nothing is guessed:
+// pairing's state, whether the LK1 session runs on this iPhone, the LK1 link state and `CommandClient.connected`.
+// Nothing is guessed:
 // - No Bluetooth power state: whether Bluetooth is off on this iPhone is not observable without a change to the link
 //   code (`SharedCentral`), which is deferred (U14). "Can't reach your Android phone" lists it as a thing to check.
 // - No distance from signal strength ("getting far away" is not offered).
 // - A READY link without the command session (an agreed protocol minor too old for commands, or a session that is not
 //   the stored pairing's) reached the Android phone: it is never "Looking" or "Can't reach" with the reach checklist.
+// - A stopped session (Stop on the development screens, or a launch that did not start it) looks for nothing: it is
+//   "Link stopped on this iPhone", never "Looking" or "Can't reach", and no timer runs (U7 review R1).
 //
 // "Looking for your Android phone" turns into "Can't reach your Android phone" when the iPhone has looked for 60 s or
 // more. The looking window starts when looking starts: at launch, or at the first reduce that looks after a state that
 // did not look (the link dropped from "Linked" or from a READY link without commands, pairing ended, Bluetooth was
 // allowed, a revoke). The app reduces on every input change, so a drop after a long quiet linked period counts from the
 // drop, not from the last reduce while linked. The clock is injected (monotonic milliseconds), so the threshold is
-// tested on Linux.
+// tested on Linux. A reducer made after launch (the shell opens from the development screens) starts its first window
+// at `firstWindowStart`: the launch when the session has not been READY since it started, else the moment it is made.
 
 import SimCompanionProtocol
 
@@ -50,12 +54,17 @@ public struct LinkInputs: Equatable {
     public var pairing: PairingState
     /// `CommandClient.connected`.
     public var commandsConnected: Bool
+    /// Whether the LK1 session runs on this iPhone (`LinkSessionModel.running`): false after Stop on the development
+    /// screens, or when a launch did not start it. A stopped session looks for nothing.
+    public var sessionRunning: Bool
 
-    public init(bluetooth: BluetoothAccess, link: LinkState, pairing: PairingState, commandsConnected: Bool) {
+    public init(bluetooth: BluetoothAccess, link: LinkState, pairing: PairingState, commandsConnected: Bool,
+                sessionRunning: Bool) {
         self.bluetooth = bluetooth
         self.link = link
         self.pairing = pairing
         self.commandsConnected = commandsConnected
+        self.sessionRunning = sessionRunning
     }
 }
 
@@ -78,6 +87,10 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
     /// old for commands (`CommandIssue.protocolTooOld`), so the detail says "may be". No action: nothing on this iPhone
     /// fixes it.
     case linkNotUsable
+    /// Paired, but the LK1 session is stopped on this iPhone (`LinkSessionModel.running` false): nothing is looking for
+    /// the Android phone, so neither "Looking" nor the reach checklist applies, and no timer runs. The shell has no
+    /// Start of its own yet: the development screens start it (`developmentScreensNote`).
+    case linkStopped
     /// The link went quiet (DEGRADED) or is being re-established (RECONNECTING), within the looking window.
     case reconnecting
     /// Paired, not linked, looking for less than 60 s.
@@ -94,6 +107,7 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         case .unpairedOnAndroid: return .recoveryUnpairedOnAndroid
         case .linked: return .statusLinked
         case .linkNotUsable: return .recoveryLinkNotUsable
+        case .linkStopped: return .recoveryLinkStopped
         case .reconnecting: return .recoveryReconnecting
         case .looking: return .recoveryLooking
         case .cannotReach: return .recoveryCannotReach
@@ -110,6 +124,7 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         case .unpairedOnAndroid: return .recoveryUnpairedOnAndroidDetail
         case .linked: return .statusLinkedDetail
         case .linkNotUsable: return .recoveryLinkNotUsableDetail
+        case .linkStopped: return .recoveryLinkStoppedDetail
         case .reconnecting: return nil
         case .looking: return nil
         case .cannotReach: return .recoveryCannotReachDetail
@@ -126,7 +141,19 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         case .bluetoothNotAllowed: return .openSettings
         case .notPaired: return .pairNow
         case .pairAgain, .unpairedOnAndroid: return .pairAgain
-        case .pairing, .linked, .linkNotUsable, .reconnecting, .looking, .cannotReach: return nil
+        case .pairing, .linked, .linkNotUsable, .linkStopped, .reconnecting, .looking, .cannotReach: return nil
+        }
+    }
+
+    /// Until the shell has its own pair step (U8) and a way to start the link, the development screens do these. The
+    /// link bar then shows this note and one "Development screens" button (debug builds only, like every entry to the
+    /// shell), so a state that asks to pair or to start never leaves the user without a way on (U7 review R5). Nil for
+    /// the states the shell handles itself or that have nothing to do on this iPhone.
+    public var developmentScreensNote: ShellKey? {
+        switch self {
+        case .notPaired, .pairAgain, .unpairedOnAndroid: return .recoveryPairOnDevelopmentScreens
+        case .linkStopped: return .recoveryStartOnDevelopmentScreens
+        case .bluetoothNotAllowed, .pairing, .linked, .linkNotUsable, .reconnecting, .looking, .cannotReach: return nil
         }
     }
 
@@ -134,7 +161,7 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         switch self {
         case .linked: return .success
         case .pairing, .looking, .reconnecting: return .info
-        case .notPaired: return .neutral
+        case .notPaired, .linkStopped: return .neutral
         case .bluetoothNotAllowed, .pairAgain, .unpairedOnAndroid, .linkNotUsable: return .warning
         case .cannotReach: return .danger
         }
@@ -149,6 +176,7 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
         case .unpairedOnAndroid: return "xmark.circle.fill"
         case .linked: return "link"
         case .linkNotUsable: return "exclamationmark.circle"
+        case .linkStopped: return "pause.circle"
         case .reconnecting: return "arrow.triangle.2.circlepath"
         case .looking: return "magnifyingglass"
         case .cannotReach: return "exclamationmark.triangle.fill"
@@ -183,6 +211,18 @@ public struct CompanionStatusReducer: Sendable {
         lookingSinceMs = launchedAtMs
     }
 
+    /// Where the first looking window starts for a reducer made after launch (the product shell opens from the
+    /// development screens, maybe long after launch; U7 review R3). Without a READY since the session started
+    /// (`readySinceSessionStart` false), the iPhone has looked since launch as far as the app can tell, so the window
+    /// starts at the launch (`launchedAtMs`). After a READY the moment that link dropped was not seen, so the window
+    /// starts now: "Looking" for up to 60 s, never "Can't reach" for a drop that may be seconds old. Without a launch
+    /// time it starts now as well. A session started after launch (Start on the development screens, or after the first
+    /// unlock) that has not been READY yet also counts from the launch: the app cannot see when it started.
+    public static func firstWindowStart(launchedAtMs: Int64?, nowMs: Int64, readySinceSessionStart: Bool) -> Int64 {
+        guard let launchedAtMs, !readySinceSessionStart else { return nowMs }
+        return min(launchedAtMs, nowMs)
+    }
+
     public mutating func reduce(_ inputs: LinkInputs, nowMs: Int64) -> CompanionStatus {
         let next: CompanionStatus
         if inputs.bluetooth == .denied || inputs.bluetooth == .restricted {
@@ -197,6 +237,9 @@ public struct CompanionStatusReducer: Sendable {
                     next = .linked
                 } else if inputs.link == .revoked {
                     next = .unpairedOnAndroid
+                } else if !inputs.sessionRunning {
+                    // Stopped on this iPhone: nothing looks (no checklist, no timer). A new Start opens a new window.
+                    next = .linkStopped
                 } else if inputs.link == .ready {
                     // READY without the command session: the Android phone was reached (not "Linked", not looking).
                     next = .linkNotUsable

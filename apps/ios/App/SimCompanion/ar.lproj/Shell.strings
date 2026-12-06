@@ -36,6 +36,10 @@
 "recovery.tip.nearby" = "هاتف Android قريب منك.";
 "recovery.tip.bluetooth" = "\U200FBluetooth قيد التشغيل على كلا الهاتفين.";
 "recovery.tip.running" = "تطبيق SIM Companion يعمل على هاتف Android.";
+"recovery.link_stopped" = "الربط متوقف على جهاز iPhone هذا";
+"recovery.link_stopped.detail" = "لا يجري البحث عن هاتف Android الآن.";
+"recovery.pair_on_development_screens" = "حاليًا، يتم الإقران من شاشات التطوير.";
+"recovery.start_on_development_screens" = "حاليًا، ابدأ الربط من شاشات التطوير.";
 
 /* Actions */
 "action.open_settings" = "فتح الإعدادات";
