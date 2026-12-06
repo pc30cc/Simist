@@ -285,7 +285,8 @@
 
 /* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
    Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
-   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+   buttons (strings_shell.xml shell_shortcut_long, shell_welcome_start, shell_pair_button: an unpaired Android phone
+   opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "Welcome";
 "welcome.lead" = "Texts and calls go through your Android phone's SIM.";
 "welcome.fact.nearby" = "Your Android phone, with its SIM, stays nearby and runs SIM Companion.";
@@ -293,7 +294,7 @@
 "welcome.fact.no_server" = "Nothing goes through a server.";
 "action.set_up" = "Set up";
 "pair.title" = "Pair with your Android phone";
-"pair.step.open" = "On your Android phone, touch and hold the SIM Companion icon, choose New design (preview), then tap Pair an iPhone.";
+"pair.step.open" = "On your Android phone, touch and hold the SIM Companion icon and choose New design (preview). Tap Set up this phone, follow its steps, then tap Pair an iPhone.";
 "pair.step.scan" = "Scan the code your Android phone shows.";
 "action.scan" = "Scan the code";
 "pair.waiting.detail" = "Keep both phones close until this finishes.";

@@ -284,7 +284,8 @@
 
 /* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
    Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
-   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+   buttons (strings_shell.xml shell_shortcut_long, shell_welcome_start, shell_pair_button: an unpaired Android phone
+   opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "欢迎";
 "welcome.lead" = "信息和电话都通过你的 Android 手机的 SIM 卡进行。";
 "welcome.fact.nearby" = "你的 Android 手机（装有 SIM 卡）需要在附近，并运行 SIM Companion。";
@@ -292,7 +293,7 @@
 "welcome.fact.no_server" = "所有内容都不经过服务器。";
 "action.set_up" = "开始设置";
 "pair.title" = "与你的 Android 手机配对";
-"pair.step.open" = "在 Android 手机上，按住 SIM Companion 图标，选择“新设计（预览）”，然后轻点“配对 iPhone”。";
+"pair.step.open" = "在 Android 手机上，按住 SIM Companion 图标，选择“新设计（预览）”。轻点“设置此手机”并按步骤操作，然后轻点“配对 iPhone”。";
 "pair.step.scan" = "扫描你的 Android 手机显示的配对码。";
 "action.scan" = "扫描配对码";
 "pair.waiting.detail" = "在完成之前，请让两部手机保持靠近。";

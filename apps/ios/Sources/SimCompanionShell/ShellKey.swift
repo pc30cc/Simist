@@ -295,7 +295,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case welcomeFactNoServer = "welcome.fact.no_server" // Nothing goes through a server.
     case actionSetUp = "action.set_up" // Set up
     case pairTitle = "pair.title" // Pair with your Android phone
-    case pairStepOpen = "pair.step.open" // On your Android phone, touch and hold the SIM Companion icon, choose New design (preview), then tap Pair an iPhone.
+    case pairStepOpen = "pair.step.open" // On your Android phone, touch and hold the SIM Companion icon and choose New design (preview). Tap Set up this phone, follow its steps, then tap Pair an iPhone.
     case pairStepScan = "pair.step.scan" // Scan the code your Android phone shows.
     case actionScan = "action.scan" // Scan the code
     case pairWaitingDetail = "pair.waiting.detail" // Keep both phones close until this finishes.

@@ -283,7 +283,8 @@
 
 /* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
    Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
-   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+   buttons (strings_shell.xml shell_shortcut_long, shell_welcome_start, shell_pair_button: an unpaired Android phone
+   opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "Selamat datang";
 "welcome.lead" = "Pesan teks dan panggilan berjalan lewat SIM ponsel Android Anda.";
 "welcome.fact.nearby" = "Ponsel Android Anda, dengan SIM-nya, tetap berada di dekat Anda dan menjalankan SIM Companion.";
@@ -291,7 +292,7 @@
 "welcome.fact.no_server" = "Tidak ada yang melewati server.";
 "action.set_up" = "Siapkan";
 "pair.title" = "Pasangkan dengan ponsel Android Anda";
-"pair.step.open" = "Di ponsel Android Anda, sentuh lama ikon SIM Companion, pilih Desain baru (pratinjau), lalu ketuk Pasangkan iPhone.";
+"pair.step.open" = "Di ponsel Android Anda, sentuh lama ikon SIM Companion, lalu pilih Desain baru (pratinjau). Ketuk Siapkan ponsel ini, ikuti langkahnya, lalu ketuk Pasangkan iPhone.";
 "pair.step.scan" = "Pindai kode yang ditampilkan ponsel Android Anda.";
 "action.scan" = "Pindai kode";
 "pair.waiting.detail" = "Dekatkan kedua ponsel sampai proses ini selesai.";

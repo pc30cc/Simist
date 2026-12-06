@@ -285,7 +285,8 @@
 
 /* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
    Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
-   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+   buttons (strings_shell.xml shell_shortcut_long, shell_welcome_start, shell_pair_button: an unpaired Android phone
+   opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "خوش آمدید";
 "welcome.lead" = "ٹیکسٹ پیغامات اور کالز آپ کے Android فون کے SIM سے جاتی ہیں۔";
 "welcome.fact.nearby" = "آپ کا Android فون اپنے SIM کے ساتھ قریب رہتا ہے اور اس پر SIM Companion چلتا ہے۔";
@@ -293,7 +294,7 @@
 "welcome.fact.no_server" = "کچھ بھی کسی سرور سے نہیں گزرتا۔";
 "action.set_up" = "سیٹ اپ کریں";
 "pair.title" = "اپنے Android فون سے جوڑا بنائیں";
-"pair.step.open" = "اپنے Android فون پر SIM Companion کے آئیکن کو دبا کر رکھیں، «نیا ڈیزائن (پیش منظر)» منتخب کریں، پھر «iPhone کا جوڑا بنائیں» پر ٹیپ کریں۔";
+"pair.step.open" = "اپنے Android فون پر SIM Companion کے آئیکن کو دبا کر رکھیں اور «نیا ڈیزائن (پیش منظر)» منتخب کریں۔ «یہ فون سیٹ اپ کریں» پر ٹیپ کریں، اس کے مراحل پر عمل کریں، پھر «iPhone کا جوڑا بنائیں» پر ٹیپ کریں۔";
 "pair.step.scan" = "آپ کا Android فون جو کوڈ دکھائے اسے اسکین کریں۔";
 "action.scan" = "کوڈ اسکین کریں";
 "pair.waiting.detail" = "یہ مکمل ہونے تک دونوں فون قریب رکھیں۔";

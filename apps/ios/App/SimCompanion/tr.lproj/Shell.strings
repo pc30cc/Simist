@@ -284,7 +284,8 @@
 
 /* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
    Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
-   button (strings_shell.xml shell_shortcut_long, shell_pair_button) as that shell shows them in this language */
+   buttons (strings_shell.xml shell_shortcut_long, shell_welcome_start, shell_pair_button: an unpaired Android phone
+   opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "Hoş geldiniz";
 "welcome.lead" = "Mesajlar ve aramalar Android telefonunuzun SIM kartı üzerinden gider.";
 "welcome.fact.nearby" = "SIM kartıyla birlikte Android telefonunuz yakında kalır ve SIM Companion'ı çalıştırır.";
@@ -292,7 +293,7 @@
 "welcome.fact.no_server" = "Hiçbir şey bir sunucudan geçmez.";
 "action.set_up" = "Kur";
 "pair.title" = "Android telefonunuzla eşleştirin";
-"pair.step.open" = "Android telefonunuzda SIM Companion simgesine dokunup basılı tutun, Yeni tasarım (önizleme) seçeneğini seçin, ardından iPhone eşleştir'e dokunun.";
+"pair.step.open" = "Android telefonunuzda SIM Companion simgesine dokunup basılı tutun ve Yeni tasarım (önizleme) seçeneğini seçin. Bu telefonu kur düğmesine dokunun, adımları izleyin, ardından iPhone eşleştir düğmesine dokunun.";
 "pair.step.scan" = "Android telefonunuzun gösterdiği kodu tarayın.";
 "action.scan" = "Kodu tara";
 "pair.waiting.detail" = "Bu işlem bitene kadar iki telefonu yakın tutun.";
