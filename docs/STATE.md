@@ -230,8 +230,19 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      attempts: restored pending connects, refused start delays; slow only in B9#1), F13 (lines missing from the iPhone
      capture), F14 (the report's B9#1 first READY is one-sided), F15; fixes coded on branches
      `claude/ws-g-b9-restart` and `claude/ws-t-capture-f13` (host only, not merged).
-   - Next with you, at a time you choose: B13 on the installed ad99a58 build (no reinstall), then the B9 ×3 + B13 re-run
-     with the F12 fixes once merged and built, and a longer run on battery without a debugger.
+   - Done with you on 2026-12-06 18:29–19:02 (Mac clock): B13 on the installed ad99a58 build (no install, pairing
+     kept; TR #198–#199, EV-B04-BG-4, synthetic events only, PARTIAL): the iPhone restarted with the gateway unplugged
+     and carried away; after the first unlock the new background process reached an authenticated READY on both phones
+     without being opened, before the owner's typed "gateway back" (10.9 s, two clocks) and before the RESTORE step
+     (report: B13 true); the events after 60, 300 and 900 s of silence with the iPhone locked, and one after the
+     restore, were received over
+     the same authenticated session with the notification posted, and the owner saw all four; no unauthenticated
+     session, no event twice. The B9 criterion is per run: its conditions were met over two runs (B9 ×3 in
+     EV-B04-BG-3, B13 here), so no per-run B9 verdict is claimed. New finding F16 (the gateway's reconnect timers ran
+     9–21 s late 16 times while it was off USB power; bounded, by design); F13 continued (iPhone lines missing from the
+     capture across the restart).
+   - Next with you, at a time you choose: the B9 ×3 + B13 re-run in one run with the F12 fixes once merged and built,
+     then a longer run on battery without a debugger (design PROPOSED, not implemented).
 2. **Next tasks (BACKLOG "Plan"):**
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
