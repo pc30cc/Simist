@@ -97,3 +97,41 @@ on-demand TLS abuse (ask endpoint, internal listener only).
 5. Commission terms: rate, base (incl. store-fee treatment), attribution window, hold period, payout schedule.
 6. Backups: an `age` key kept off the server and a daily `backup.sh`.
 7. Approve or decline merging `claude/admin-panel` into `main`.
+
+## 8. Round 2 (2026-12-06): owner additions relayed by the coordinator
+Inputs (checked against `origin/main` `docs/DECISIONS.md`): D24 item 8 (two-step sign-in not required for now), D24
+item 9 (customer accounts, email verification, web and Android sign-in, pricing panel, "and so on"), and the owner's
+direction on Persian-first design and current stable technology.
+
+| Item | Status |
+|---|---|
+| `require_mfa` setting (off by default), voluntary TOTP from My account, disable while the policy is off | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host) |
+| Versions (checked 2026-12-06): Go 1.27.4, pgx 5.13.0, PostgreSQL 18.7 (Compose, CI), Node 26.14.0 LTS, Next.js 16.5.0, React 19.3.1, TypeScript 6.0.3 (7.0.2 not yet supported by typescript-eslint) | IMPLEMENTED; local tests ran on PostgreSQL 16.15 (the only local server), CI on 18.7 |
+| Dashboard charts (30-day new accounts, real sales; SVG, RTL axis, hidden data table) | IMPLEMENTED, BUILD_VERIFIED, seen in screenshots |
+| Customer accounts: sign-up with consents, verification + resend, reset, email change, sessions, deletion with grace, lockout; web cookie + CSRF; app access/refresh tokens bound to a random installation id, rotation, reuse revokes | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host) |
+| Mail: outbox + worker, SMTP adapter (env only), log sender (dev only), hold (prod default), Persian/English templates, Mailpit in `compose.dev.yaml` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (templates, MIME, SMTP against a local fake server); no real provider configured |
+| Customer web area `/my`, legal draft pages `/terms` `/privacy` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (Playwright) |
+| Pricing: draft/approved prices (super_admin approval), append-only history, trials, discount codes linked to resellers (attribution on a manual sale), public `/pricing` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host, Playwright) |
+| Mobile token API contract | in `services/api/openapi/openapi.yaml` (generated, freshness-tested): 85 paths, 98 operations; Android screens not built here (coordinator) |
+| Store billing, offline entitlements, Android/iOS sign-in screens | DEFERRED (ADR-0012 §14) |
+
+Commands and results (Linux container):
+| # | Command | Result |
+|---|---|---|
+| R1 | `go vet ./...`, `gofmt -l` | clean |
+| R2 | `TEST_DATABASE_URL=… REQUIRE_DB=1 go test -count=1 -race ./...` | all packages ok; `-v` count: **52 tests PASS, 0 fail** (new: MFA optional, 5 customer tests, 2 pricing tests, mail 5, limiter 1) |
+| R3 | Node 26.14.0: `npx tsc --noEmit`, `npx eslint .`, `npm test`, `npm audit` | clean; 9 unit tests pass; 0 vulnerabilities |
+| R4 | `scripts/admin-e2e.sh` (Node 26, Next 16.5) | **11 Playwright tests pass** (+ screenshot spec): the earlier 7 (invite flow now enrols TOTP voluntarily), customer sign-up → email link → verify → sign-in → account → sign-out, legal drafts, pricing approval → public page |
+| R5 | `docker compose config -q` (base, and base + `compose.dev.yaml`) | ok |
+| R6 | GitHub Actions `admin.yml` on 02acfd1 (Go 1.27.4, Node 26.14, PostgreSQL 18.7 service) | **all success**: api 1 min 25 s, web 25 s, images 59 s, e2e 2 min 48 s (check-runs API) |
+
+Findings fixed in round 2: the rate limiter removed tokens when the clock stepped backwards (now clamped, tested);
+discount codes created "now" were not yet valid for a sale in the same second (valid_from truncated to the minute);
+the mail HTML marked links as trusted (now sanitised by `html/template`, tested); a unit test of mine consumed a token
+twice (fixed in a follow-up commit; the earlier commit 4e716bd had the failing test).
+
+Accepted risk added: A17 — no two-step sign-in for staff by the owner's choice, until real users (ADR-0012 §12).
+
+Owner actions added: a mail provider and its SPF/DKIM/DMARC records; final terms and privacy texts (then bump the
+versions in Settings); approve prices; check store billing rules before any payment; switch on `require_mfa` before
+real customers or resellers use the panel.
