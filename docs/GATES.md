@@ -74,8 +74,9 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
 - allowed_next_tasks: G2 work (C01/C02 on a real SIM with the owner, WS-I calls and messages, WS-M LAB-001 helper,
   WS-A media path, L2CAP device wiring), C04 lifecycle; a re-run of the fixed `lk1-g1-run.sh` at a later owner session
   (not a condition)
-- forbidden_dependent_tasks: D17 visual design and the seven languages until the core works (owner: "after the core
-  and G1"); Phase F; any claim of secure-link readiness to outside users (RA-001 limit)
+- forbidden_dependent_tasks: the final or release D17 UI and store text until the core works (owner 2026-12-04: "after
+  the core and G1"); since D21 (owner, 2026-12-06) a development-quality D17 preview in debug builds is allowed next to the
+  unchanged development screens; Phase F; any claim of secure-link readiness to outside users (RA-001 limit)
 
 ## G2-CONTROL / G2-MEDIA / G2-LIFECYCLE: **BLOCKED**
 - implementation (corrected 2026-12-04, after the WS-T merge, TR #124, #125): C01 SMS and C02 call control are
