@@ -74,7 +74,9 @@ prop() { adbc shell getprop "$1" 2>/dev/null | tr -d '\r'; }
 log "build android_model=$(prop ro.product.model) android_release=$(prop ro.build.version.release) android_sdk=$(prop ro.build.version.sdk) android_patch=$(prop ro.build.version.security_patch) android_incremental=$(prop ro.build.version.incremental)"
 log "build android_fingerprint=$(prop ro.build.fingerprint)"
 
-run_helper() { adbc shell "CLASSPATH=$APK app_process / $HELPER_CLASS $*" 2>&1; }
+# The helper's JSON as the H run keeps it: the device a track was routed to as its type only (an older helper wrote
+# "TYPE:product name"; a headset's name is the owner's), number-like tokens scrubbed (lab-001-report.py --helper-json).
+run_helper() { adbc shell "CLASSPATH=$APK app_process / $HELPER_CLASS $*" 2>&1 | python3 -I "$REPORT" --helper-json; }
 helper_state() { # running | not_running | unknown (A not on adb)
   local s
   s="$(adbc shell "pgrep -f '$HELPER_RX' >/dev/null && echo running || echo not_running" 2>/dev/null | tr -d '\r')"

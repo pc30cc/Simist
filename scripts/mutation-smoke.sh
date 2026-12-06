@@ -1091,6 +1091,8 @@ MUTATIONS=(
   "PM10|scripts/mac/lab-001-report.py|reasons.append(f\"{side}: link left READY\")|pass|lab_report_suite"
   # ... or the label ignores the log facts.
   "PM11|scripts/mac/lab-001-report.py|if label_ok and criteria[\"log_facts_m6_m8_m9_both_calls\"]:|if label_ok:|lab_report_suite"
+  # Audio r2 U8 review: the H run keeps the routed device's product name from an older helper.
+  "PM12|scripts/mac/lab-001-report.py|text = rx.sub(to, text)|text = text|lab_report_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

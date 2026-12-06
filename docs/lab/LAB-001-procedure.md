@@ -79,7 +79,10 @@ stays BLOCKED (`docs/GATES.md`).
 
 ## What is kept (evidence); never audio
 Kept, sanitized, under `evidence/lab-001/<stamp>/`: the `probe`/`selftest` JSON (SDK, model, uid, audio mode,
-interceptable flag, device list, **detector scores and RMS only**), line C's H4 answer, the H5 table and `SC.lab`
+interceptable flag, device list, **detector scores and RMS only**; the device an injection track was routed to as
+its type only, never its product name, which for a Bluetooth headset is the owner's: the helper writes
+`routedType`, and the run rewrites an older helper's `routed` "type:name" through `lab-001-report.py
+--helper-json`, audio r2 U8 review), line C's H4 answer, the H5 table and `SC.lab`
 lines, device model / Android version / security patch / build fingerprint (scrubbed of number-like tokens; never the
 serial since audio r2 U8), the isolation-check result, and for the media step the three scrubbed logs of
 `G2-MEDIA-procedure.md`. **Never kept:** any PCM, any recording, any

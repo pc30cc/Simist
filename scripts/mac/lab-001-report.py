@@ -5,6 +5,7 @@ Usage: lab-001-report.py LOG_DIR STAMP
        lab-001-report.py --words N [--lists K] [--lang en|fa]
        lab-001-report.py --scrub
        lab-001-report.py --capture ios|android
+       lab-001-report.py --helper-json
        lab-001-report.py --self-test
 
 LOG_DIR STAMP (written by scripts/mac/lab-001-run.sh):
@@ -36,6 +37,29 @@ both calls the report says "needs log review" instead of the label:
   slack); neither grew by more than 2 frames (the drift slack) from the median of the first third of the lines to the
   median of the last third; frames lost, and the gateway's channel drops, at most 1 % of the frames counted.
 The log facts never fail a case and never make a feasibility record more; a person reviews the logs they flag.
+
+--helper-json copies the helper's probe/selftest output (stdin to stdout) for the H run's files: the device a track
+was routed to is kept as its type only (an older helper's "routed": "TYPE:product name" becomes "routedType": TYPE;
+a Bluetooth headset's name is the owner's), and number-like tokens are scrubbed.
+
+The run log's lines are "HH:MM:SS text" in the Mac's local time; the phones' lines carry their own clock. The case
+windows assume the three clocks agree to about a second (the run logs A's difference). Times are seconds of the day,
+so a case across midnight is still cut right.
+
+--words N prints N different random words from a built-in list (macOS has no shuf); --lists K prints K such lists,
+one per line, with no word in two of them. --lang fa takes a Persian list. Never logged by the run script.
+--scrub copies stdin to stdout line by line with every number-like token replaced by "<n>"; --capture ios|android
+does the same for the run's captures, keeping only the lines the run may keep (CAPTURE_KEEP): from the iPhone relay,
+SimCompanion lines at Notice or Error level starting "LK1 MEDIA", "LK1 CALLKIT", "LK1 CMD ", "LK1 state " or
+"MEDIA1 " (the relay's header, which names the device, and every other line are dropped); from the gateway's logcat,
+the tags SC.media, SC.lab, SC-CMD and SC-TEL, and SCLinkTest lines starting "LK1 media", "LK1 state", "LK1 READY" or
+"central connected/disconnected". Number-like: 7 or more digits (any script), with up to two of the separators
+" ().-/" between digits and an optional leading "+". Kept as they are: times (H:MM:SS[.ffffff]), dates
+(YYYY-MM-DD), run stamps (YYYYMMDDTHHMMSSZ) and full 40-hex commit ids. Everything this report prints passes the same
+scrubber; numbers it prints are counts, small values and times relative to a case's start.
+--self-test checks the report on synthetic lines only.
+
+Exit codes (CLAUDE.md): 0 ok, 1 fail (a media case FAILED or the privacy scan found a number-like token), 2 usage.
 """
 import contextlib
 import io
@@ -90,6 +114,17 @@ def scrub_stream(inp, out, keep=None):
         out.write((scrub(line) + "\n").encode("utf-8"))
         out.flush()
 
+
+# An older helper wrote "routed": "TYPE:productName" (AudioDeviceInfo; a headset's name is the owner's): type only.
+ROUTED_NAME = re.compile(r'"routed"\s*:\s*"(-?\d+)(?::(?:[^"\\]|\\.)*)?"')
+ROUTED_NONE = re.compile(r'"routed"\s*:\s*"(?:[^"\\]|\\.)*"')
+
+
+def clean_helper_json(text):
+    """The helper's probe/selftest output as the H run keeps it: routed device as its type only, numbers scrubbed."""
+    for rx, to in ((ROUTED_NAME, r'"routedType": \1'), (ROUTED_NONE, '"routedType": -1')):
+        text = rx.sub(to, text)
+    return scrub(text)
 
 
 # --- word lists ------------------------------------------------------------------------------------------------------
@@ -688,6 +723,9 @@ def main(argv):
     if len(args) == 2 and args[0] == "--capture" and args[1] in CAPTURE_KEEP:
         scrub_stream(sys.stdin.buffer, sys.stdout.buffer, CAPTURE_KEEP[args[1]])
         return 0
+    if args == ["--helper-json"]:
+        sys.stdout.write(clean_helper_json(sys.stdin.buffer.read().decode("utf-8", "replace").replace("\r", "")))
+        return 0
     if args[:1] == ["--words"]:
         try:
             n = int(args[1])
@@ -864,7 +902,21 @@ def self_test():
         check(buf.getvalue().decode("utf-8") == want, f"--capture {name} kept the wrong lines")
         check(number_like_count(buf.getvalue().decode("utf-8")) == 0, f"--capture {name} let a number through")
 
-    # 1c. The jitter limits of the log facts are the protocol's (when the repository's constants.json is there).
+    # 1c. --helper-json: the routed device's type only, never its product name (also escaped quotes); numbers scrubbed.
+    helper_out = json.dumps({"inject": [
+        {"method": "intercept", "ok": True, "routed": "18:Owner Synthpods Pro", "routedToCall": False},
+        {"method": "telephony_tx", "ok": True, "routed": "7:Owner\"s Synth \\ Headset", "routedToCall": True},
+        {"method": "x", "ok": True, "routed": "none", "routedToCall": False},
+        {"method": "y", "ok": False, "error": "IllegalStateException: line " + SYN_NUMBERS[3]}]}, indent=1)
+    cleaned = clean_helper_json("warning: a stub line\r\n" + helper_out)
+    got = json.loads(cleaned.split("\n", 1)[1])["inject"]
+    check([i.get("routedType") for i in got] == [18, 7, -1, None] and not any("routed" in i for i in got)
+          and "Synth" not in cleaned and "Owner" not in cleaned and number_like_count(cleaned) == 0,
+          "--helper-json kept a routed device's name or a number")
+    check(json.loads(clean_helper_json(json.dumps({"interceptable": True, "sdk": 35}))) ==
+          {"interceptable": True, "sdk": 35}, "--helper-json changed a probe")
+
+    # 1d. The jitter limits of the log facts are the protocol's (when the repository's constants.json is there).
     consts = pathlib.Path(__file__).resolve().parents[2] / "packages" / "protocol" / "constants.json"
     if consts.is_file():
         jit = json.loads(consts.read_text(encoding="utf-8"))["media"]["jitter"]
