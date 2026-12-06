@@ -132,10 +132,10 @@ class ContactIds(private val salt: () -> ByteArray) {
 
     private fun keyed(domain: ByteArray, epoch: String): MessageDigest = MessageDigest.getInstance("SHA-256").apply {
         update(domain)
-        update(0)
+        update(0) // ends the domain tag
         update(salt())
         update(epoch.toByteArray(Charsets.UTF_8))
-        update(0)
+        update(0) // ends the epoch
     }
 
     companion object {
