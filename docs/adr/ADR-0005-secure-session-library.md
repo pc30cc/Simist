@@ -189,19 +189,23 @@ Platform TLS libraries ship with the OS.
 3. **A local hint after unanswered handshakes.** Both drivers, in the central role only, count in memory the
    handshakes left unanswered since the last authenticated READY: the link ended, by the transport's loss or by the
    authenticate timeout, after this side's first handshake record was sent and before any record from the peer.
-   Nothing else counts: not an LF1 error from the peer, a local close, NEGOTIATING, a loss before the first record,
-   or this side's own missing keys. The count is never a rejection, never passes a peer over, never paces anything and
-   is never persisted. Only an authenticated READY clears it; a new driver (Stop/Start, a new pairing) starts at
-   zero. When at least `after_in_a_row` = 6 are counted and the first is at least `min_span_ms` = 120 000 ms old
-   (a new `link.unanswered_hint` in constants.json: local UI policy, never on the air), the iPhone shows one
-   conditional footnote under "Paired". It shows only while PAIRED and only for the stored pairing's own session. It
-   says that the Android phone, or a device posing as it, has not answered, that nothing was changed, and that only
-   if the Android phone was unpaired, reset or reinstalled should the user Unpair here and scan its new QR (wording
-   for the owner). The state label stays "Paired" and the hint gates nothing. REPAIR_REQUIRED stays for local key
-   loss only (ADR-0007 decision 8 amendment, PROPOSED). Anyone in range can raise the hint, by posing as the gateway
-   or by jamming after message 1. That is accepted as a residual for the owner: a nudge towards an unneeded Unpair,
-   whose cost is a QR re-pair and the iPhone's synced data. The conditional wording, the 6-in-120 s threshold and the
-   existing Unpair confirmation limit it.
+   Nothing else counts: not an LF1 error from the peer, a local close, NEGOTIATING, a loss before the first record, or
+   this side's own missing keys. The count is never a rejection, never passes a peer over, never paces anything and is
+   never persisted. Only an authenticated READY clears it. A new driver starts at zero: Stop/Start, an Unpair (its
+   CLOSE_SESSION stops the session), or a pairing scanned while the session runs with another keyring
+   (`LinkSessionModel.pair(with:)` stops it). A pairing scanned while the session already runs with that pairing's
+   keyring keeps the driver and its count (`resetRejectionBackoff("new pairing")` does not clear it); that pairing's
+   authenticated READY, which is also where it becomes PAIRED, clears the count before the hint could show. When at
+   least `after_in_a_row` = 6 are counted and the first is at least `min_span_ms` = 120 000 ms old (a new
+   `link.unanswered_hint` in constants.json: local UI policy, never on the air), the iPhone shows one conditional
+   footnote under "Paired". It shows only while PAIRED and only for the stored pairing's own session. It says that the
+   Android phone, or a device posing as it, has not answered, that nothing was changed, and that only if the Android
+   phone was unpaired, reset or reinstalled should the user Unpair here and scan its new QR (wording for the owner).
+   The state label stays "Paired" and the hint gates nothing. REPAIR_REQUIRED stays for local key loss only (ADR-0007
+   decision 8 amendment, PROPOSED). Anyone in range can raise the hint, by posing as the gateway or by jamming after
+   message 1. That is accepted as a residual for the owner: a nudge towards an unneeded Unpair, whose cost is a QR
+   re-pair and the iPhone's synced data. The conditional wording, the 6-in-120 s threshold and the existing Unpair
+   confirmation limit it.
 4. **An authenticated Revoke for a planned unpair** (needs the owner: ADR-0007 decision 10 amendment). Unpair on a
    phone that is PAIRED while its link is READY or DEGRADED in an authenticated session first sends the existing EV1
    body Revoke (field 25, defined since 1.0) sealed in that session, then the existing Close; in any other state it
