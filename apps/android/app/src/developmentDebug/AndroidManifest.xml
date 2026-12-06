@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Development debug builds only (ADR-0013, PROPOSED; owner decisions D21 and D24 item 9): customer sign-in.
+  - INTERNET: the first network permission of the gateway app, and only in this variant. Only the :account module
+    (package com.example.simcompanion.account) may reference network APIs; scripts/check-network-isolation.sh checks the
+    built dex. It carries account data only: never SMS, calls, contacts, the call log, pairing keys or anything about the
+    link. The network security config (src/main and src/developmentDebug res/xml) keeps cleartext off except to the
+    loopback/emulator hosts of a development server chosen on the account screen.
+  - AccountActivity: not exported and without an intent filter, so no other app can start it and it adds no launcher
+    entry; MainActivity stays the only LAUNCHER and opens on its development screens on every launch. MainActivity shows
+    an "Account (dev)" tab that starts it. It reads no launch extra. Sign-in gates nothing: SMS, calls and the link work the
+    same signed in or out.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <activity
+            android:name="com.example.simcompanion.gateway.account.AccountActivity"
+            android:exported="false"
+            android:label="@string/account_entry_label"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

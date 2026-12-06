@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Customer sign-in screens, development debug builds only (ADR-0013, PROPOSED). Draft wording: the final texts come
+     with the product UI (spec §07 Phase F). Synthetic data only in screenshots and tests (user@example.com). -->
+<resources>
+    <string name="account_entry_label">Account (dev)</string>
+    <string name="account_title">Account</string>
+    <string name="account_draft_note">Development build. Sign-in is a draft and unlocks nothing in this app yet. The link, SMS and call features never use it.</string>
+    <string name="account_busy">Working…</string>
+    <string name="account_not_configured">No account server is set for this build, so nothing is sent. A development server can be set below.</string>
+    <string name="account_dev_server_banner">Development server in use: %1$s</string>
+    <string name="account_build_server">Server: %1$s</string>
+    <string name="account_build_server_none">This build has no account server.</string>
+
+    <string name="account_email">Email</string>
+    <string name="account_password">Password</string>
+    <string name="account_new_password">New password (12 to 128 characters)</string>
+    <string name="account_link">Link from the email</string>
+
+    <string name="account_sign_in">Sign in</string>
+    <string name="account_forgot">Forgot password?</string>
+    <string name="account_create">Create account</string>
+    <string name="account_have_link">Confirm email with a link</string>
+    <string name="account_back">Back</string>
+
+    <string name="account_legal_loading">Loading the current Terms and Privacy Policy versions…</string>
+    <string name="account_legal_retry">Load again</string>
+    <string name="account_accept_legal">I accept the Terms (version %1$s) and the Privacy Policy (version %2$s).</string>
+    <string name="account_signup_sent">If this address can be used, a confirmation email is on its way. Open its link on this phone and paste the whole link below.</string>
+
+    <string name="account_verify_title">Confirm your email</string>
+    <string name="account_verify_body">Paste the whole link from the confirmation email. No email? Check spam, then send it again.</string>
+    <string name="account_verify">Confirm</string>
+    <string name="account_resend">Send the email again</string>
+    <string name="account_resend_wait">Send again in %1$d s</string>
+    <string name="account_resend_sent">If this address still needs confirming, another email is on its way.</string>
+    <string name="account_verified">Email confirmed. You can sign in now.</string>
+    <string name="account_email_changed">Your new email address is confirmed.</string>
+
+    <string name="account_forgot_title">Reset your password</string>
+    <string name="account_forgot_body">Enter your email. If it has an account, a reset link is sent (valid for 1 hour). Paste that link here with a new password, or open it in a browser.</string>
+    <string name="account_send_reset">Send reset link</string>
+    <string name="account_reset_sent">If this address has an account, a reset link is on its way.</string>
+    <string name="account_set_password">Set new password</string>
+    <string name="account_reset_done">Password changed. Every session was signed out; sign in again.</string>
+
+    <string name="account_signed_in_as">Signed in as %1$s</string>
+    <string name="account_verified_yes">Email confirmed</string>
+    <string name="account_verified_no">Email not confirmed</string>
+    <string name="account_entitled_yes">Licence: active</string>
+    <string name="account_entitled_no">Licence: none</string>
+    <string name="account_gates_nothing">Nothing in this app depends on the licence yet.</string>
+    <string name="account_refresh">Refresh</string>
+    <string name="account_sessions">Sessions</string>
+    <string name="account_session_this">This phone</string>
+    <string name="account_session_kind">Other session (%1$s)</string>
+    <string name="account_session_times">Signed in %1$s · last seen %2$s</string>
+    <string name="account_session_end">End this session</string>
+    <string name="account_session_ended_other">Session ended.</string>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_sign_out_everywhere">Sign out everywhere</string>
+    <string name="account_signed_out">Signed out.</string>
+    <string name="account_signed_out_unconfirmed">Signed out on this phone. The server could not be told; that session can no longer be used from this phone and ends at its expiry, or with Sign out everywhere.</string>
+    <string name="account_signed_out_everywhere">Signed out of every session.</string>
+
+    <string name="account_delete">Delete account</string>
+    <string name="account_delete_body">Enter your password to ask for deletion. The account is deleted after a waiting period; you can cancel until then.</string>
+    <string name="account_delete_confirm">Ask for deletion</string>
+    <string name="account_deletion_due">Deletion requested. The account is deleted on %1$s unless you cancel.</string>
+    <string name="account_cancel_deletion">Cancel deletion</string>
+    <string name="account_deletion_cancelled">Deletion cancelled.</string>
+
+    <string name="account_dev_open">Development server…</string>
+    <string name="account_dev_title">Development server</string>
+    <string name="account_dev_body">Debug builds only. HTTPS, or HTTP to this phone (127.0.0.1, localhost) or to the emulator\'s host (10.0.2.2). It can be changed only while signed out.</string>
+    <string name="account_dev_url">Server address</string>
+    <string name="account_dev_use">Use this server</string>
+    <string name="account_dev_save">Save</string>
+    <string name="account_dev_saved">Saved.</string>
+    <string name="account_dev_invalid">This address is not allowed.</string>
+    <string name="account_dev_signed_in">Sign out before changing the server.</string>
+
+    <string name="account_err_wrong_credentials">Wrong email or password, or the account is locked for a while after too many attempts.</string>
+    <string name="account_err_not_verified">This email is not confirmed yet. Confirm it with the link from the email, or send it again.</string>
+    <string name="account_err_rate_limited">Too many attempts. Try again in %1$d s.</string>
+    <string name="account_err_rate_limited_plain">Too many attempts. Try again later.</string>
+    <string name="account_err_cooling">Wait %1$d s before asking for another email.</string>
+    <string name="account_err_invalid">The server did not accept this (%1$s).</string>
+    <string name="account_err_invalid_plain">The server did not accept this.</string>
+    <string name="account_err_password_rule">The password must be 12 to 128 characters.</string>
+    <string name="account_err_email_rule">Enter a valid email address.</string>
+    <string name="account_err_link">This link is not valid, already used or expired.</string>
+    <string name="account_err_conflict">This cannot be done in the account\'s current state.</string>
+    <string name="account_err_session_ended">The server ended this session. Sign in again.</string>
+    <string name="account_err_not_signed_in">Not signed in.</string>
+    <string name="account_err_network">No connection to the account server. Check the network and try again.</string>
+    <string name="account_err_network_maybe_sent">The connection broke after the request was sent, so it may have reached the server. Check before trying again.</string>
+    <string name="account_err_timeout">The account server did not answer in time.</string>
+    <string name="account_err_tls">No secure connection to the account server could be made.</string>
+    <string name="account_err_server">The account server had a problem (%1$d). Try again later.</string>
+    <string name="account_err_refused">The server refused this request (%1$d).</string>
+    <string name="account_err_local">This phone could not complete it (key store or storage error).</string>
+</resources>

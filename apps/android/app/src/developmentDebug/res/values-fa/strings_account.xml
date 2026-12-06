@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT FOR NATIVE REVIEW: Persian texts of the development-only sign-in screens (ADR-0013, PROPOSED), written by an
+     agent, not yet read by a native speaker. Every string below is a draft until that review. -->
+<resources>
+    <string name="account_entry_label">حساب (توسعه)</string>
+    <string name="account_title">حساب کاربری</string>
+    <string name="account_draft_note">نسخه توسعه. ورود به حساب پیش‌نویس است و هنوز چیزی را در این برنامه باز نمی‌کند. لینک، پیامک و تماس هرگز از آن استفاده نمی‌کنند.</string>
+    <string name="account_busy">در حال انجام…</string>
+    <string name="account_not_configured">برای این نسخه سرور حسابی تعیین نشده است، پس چیزی فرستاده نمی‌شود. می‌توانید پایین‌تر یک سرور توسعه تعیین کنید.</string>
+    <string name="account_dev_server_banner">سرور توسعه در حال استفاده: %1$s</string>
+    <string name="account_build_server">سرور: %1$s</string>
+    <string name="account_build_server_none">این نسخه سرور حساب ندارد.</string>
+
+    <string name="account_email">ایمیل</string>
+    <string name="account_password">رمز عبور</string>
+    <string name="account_new_password">رمز عبور جدید (۱۲ تا ۱۲۸ نویسه)</string>
+    <string name="account_link">پیوند داخل ایمیل</string>
+
+    <string name="account_sign_in">ورود</string>
+    <string name="account_forgot">رمز عبور را فراموش کرده‌اید؟</string>
+    <string name="account_create">ساخت حساب</string>
+    <string name="account_have_link">تأیید ایمیل با پیوند</string>
+    <string name="account_back">بازگشت</string>
+
+    <string name="account_legal_loading">در حال دریافت نسخه فعلی شرایط استفاده و سیاست حریم خصوصی…</string>
+    <string name="account_legal_retry">دریافت دوباره</string>
+    <string name="account_accept_legal">شرایط استفاده (نسخه %1$s) و سیاست حریم خصوصی (نسخه %2$s) را می‌پذیرم.</string>
+    <string name="account_signup_sent">اگر این نشانی قابل استفاده باشد، ایمیل تأیید در راه است. پیوند آن را روی همین گوشی باز کنید و کل پیوند را پایین بچسبانید.</string>
+
+    <string name="account_verify_title">ایمیل خود را تأیید کنید</string>
+    <string name="account_verify_body">کل پیوند ایمیل تأیید را اینجا بچسبانید. ایمیلی نرسید؟ پوشه هرزنامه را ببینید و دوباره بفرستید.</string>
+    <string name="account_verify">تأیید</string>
+    <string name="account_resend">ارسال دوباره ایمیل</string>
+    <string name="account_resend_wait">ارسال دوباره تا %1$d ثانیه دیگر</string>
+    <string name="account_resend_sent">اگر این نشانی هنوز نیاز به تأیید داشته باشد، ایمیل دیگری در راه است.</string>
+    <string name="account_verified">ایمیل تأیید شد. اکنون می‌توانید وارد شوید.</string>
+    <string name="account_email_changed">نشانی ایمیل جدید شما تأیید شد.</string>
+
+    <string name="account_forgot_title">بازنشانی رمز عبور</string>
+    <string name="account_forgot_body">ایمیل خود را وارد کنید. اگر حسابی داشته باشد، پیوند بازنشانی (معتبر تا ۱ ساعت) فرستاده می‌شود. آن پیوند را با رمز جدید اینجا بچسبانید یا در مرورگر باز کنید.</string>
+    <string name="account_send_reset">ارسال پیوند بازنشانی</string>
+    <string name="account_reset_sent">اگر این نشانی حسابی داشته باشد، پیوند بازنشانی در راه است.</string>
+    <string name="account_set_password">ثبت رمز جدید</string>
+    <string name="account_reset_done">رمز عبور تغییر کرد. از همه نشست‌ها خارج شدید؛ دوباره وارد شوید.</string>
+
+    <string name="account_signed_in_as">واردشده با %1$s</string>
+    <string name="account_verified_yes">ایمیل تأییدشده</string>
+    <string name="account_verified_no">ایمیل تأییدنشده</string>
+    <string name="account_entitled_yes">مجوز استفاده: فعال</string>
+    <string name="account_entitled_no">مجوز استفاده: ندارد</string>
+    <string name="account_gates_nothing">هنوز هیچ بخشی از این برنامه به مجوز وابسته نیست.</string>
+    <string name="account_refresh">به‌روزرسانی</string>
+    <string name="account_sessions">نشست‌ها</string>
+    <string name="account_session_this">همین گوشی</string>
+    <string name="account_session_kind">نشست دیگر (%1$s)</string>
+    <string name="account_session_times">ورود %1$s · آخرین استفاده %2$s</string>
+    <string name="account_session_end">پایان این نشست</string>
+    <string name="account_session_ended_other">نشست پایان یافت.</string>
+    <string name="account_sign_out">خروج</string>
+    <string name="account_sign_out_everywhere">خروج از همه نشست‌ها</string>
+    <string name="account_signed_out">خارج شدید.</string>
+    <string name="account_signed_out_unconfirmed">روی این گوشی خارج شدید. سرور باخبر نشد؛ آن نشست دیگر از این گوشی قابل استفاده نیست و در زمان انقضا یا با «خروج از همه نشست‌ها» پایان می‌یابد.</string>
+    <string name="account_signed_out_everywhere">از همه نشست‌ها خارج شدید.</string>
+
+    <string name="account_delete">حذف حساب</string>
+    <string name="account_delete_body">برای درخواست حذف، رمز عبور را وارد کنید. حساب پس از یک دوره انتظار حذف می‌شود و تا آن زمان می‌توانید لغو کنید.</string>
+    <string name="account_delete_confirm">درخواست حذف</string>
+    <string name="account_deletion_due">حذف درخواست شد. حساب در %1$s حذف می‌شود، مگر اینکه لغو کنید.</string>
+    <string name="account_cancel_deletion">لغو حذف</string>
+    <string name="account_deletion_cancelled">حذف لغو شد.</string>
+
+    <string name="account_dev_open">سرور توسعه…</string>
+    <string name="account_dev_title">سرور توسعه</string>
+    <string name="account_dev_body">فقط نسخه‌های اشکال‌زدایی. HTTPS، یا HTTP به همین گوشی (127.0.0.1، localhost) یا میزبان شبیه‌ساز (10.0.2.2). فقط وقتی خارج شده‌اید قابل تغییر است.</string>
+    <string name="account_dev_url">نشانی سرور</string>
+    <string name="account_dev_use">استفاده از این سرور</string>
+    <string name="account_dev_save">ذخیره</string>
+    <string name="account_dev_saved">ذخیره شد.</string>
+    <string name="account_dev_invalid">این نشانی مجاز نیست.</string>
+    <string name="account_dev_signed_in">پیش از تغییر سرور، خارج شوید.</string>
+
+    <string name="account_err_wrong_credentials">ایمیل یا رمز عبور نادرست است، یا حساب پس از تلاش‌های زیاد مدتی قفل شده است.</string>
+    <string name="account_err_not_verified">این ایمیل هنوز تأیید نشده است. با پیوند ایمیل تأیید کنید یا دوباره بفرستید.</string>
+    <string name="account_err_rate_limited">تلاش‌ها زیاد بود. %1$d ثانیه دیگر دوباره امتحان کنید.</string>
+    <string name="account_err_rate_limited_plain">تلاش‌ها زیاد بود. بعداً دوباره امتحان کنید.</string>
+    <string name="account_err_cooling">پیش از درخواست ایمیل دیگر %1$d ثانیه صبر کنید.</string>
+    <string name="account_err_invalid">سرور این را نپذیرفت (%1$s).</string>
+    <string name="account_err_invalid_plain">سرور این را نپذیرفت.</string>
+    <string name="account_err_password_rule">رمز عبور باید ۱۲ تا ۱۲۸ نویسه باشد.</string>
+    <string name="account_err_email_rule">یک نشانی ایمیل درست وارد کنید.</string>
+    <string name="account_err_link">این پیوند معتبر نیست، قبلاً استفاده شده یا منقضی شده است.</string>
+    <string name="account_err_conflict">این کار در وضعیت فعلی حساب ممکن نیست.</string>
+    <string name="account_err_session_ended">سرور این نشست را پایان داد. دوباره وارد شوید.</string>
+    <string name="account_err_not_signed_in">وارد نشده‌اید.</string>
+    <string name="account_err_network">اتصالی به سرور حساب نیست. شبکه را بررسی و دوباره امتحان کنید.</string>
+    <string name="account_err_network_maybe_sent">اتصال پس از ارسال درخواست قطع شد، پس شاید به سرور رسیده باشد. پیش از تلاش دوباره بررسی کنید.</string>
+    <string name="account_err_timeout">سرور حساب به‌موقع پاسخ نداد.</string>
+    <string name="account_err_tls">اتصال امن به سرور حساب برقرار نشد.</string>
+    <string name="account_err_server">سرور حساب دچار مشکل شد (%1$d). بعداً دوباره امتحان کنید.</string>
+    <string name="account_err_refused">سرور این درخواست را رد کرد (%1$d).</string>
+    <string name="account_err_local">این گوشی نتوانست آن را انجام دهد (خطای Keystore یا حافظه).</string>
+</resources>

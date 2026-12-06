@@ -157,6 +157,9 @@ class MainActivity : ComponentActivity() {
         if (controller != null && launch) applyLaunch(controller, intent)
 
         tab = if (controller != null && launch && opensLinkTab(intent)) 1 else savedInstanceState?.getInt(STATE_TAB) ?: 0
+        // Development debug builds only: an entry beside the two tabs opens customer sign-in (ADR-0013, D21); it is never
+        // the selected tab, so the development screens stay the default on every launch.
+        val account = AccountEntry.find(this)
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -165,6 +168,9 @@ class MainActivity : ComponentActivity() {
                             PrimaryTabRow(selectedTabIndex = tab) {
                                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_diagnostics)) })
                                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_link_test)) })
+                                if (account != null) {
+                                    Tab(selected = false, onClick = { startActivity(account.intent) }, text = { Text(account.label) })
+                                }
                             }
                         }
                         Box(modifier = Modifier.weight(1f)) {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Every build (ADR-0013 "Transport"): no cleartext HTTP, and only the system's certificate authorities are trusted (no
+  user-added CAs). Today only the development debug build declares INTERNET (src/developmentDebug); its own copy of this
+  file adds cleartext to the loopback and emulator-host names of a local development server and nothing else. A build
+  that ever gets INTERNET without that copy gets this file.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
