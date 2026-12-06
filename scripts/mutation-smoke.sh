@@ -889,6 +889,38 @@ MUTATIONS=(
   # ... or a refused handshake is answered by a record before any session exists (a planted refusal notice).
   "KP40|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|            keyring.handshakeFailed(mode, initiator)|            keyring.handshakeFailed(mode, initiator); if (!initiator) send(LinkFraming.Channel.CONTROL, byteArrayOf(0))|kotlin_suite"
   "SP51|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|keyring.handshakeFailed(mode: mode, initiator: initiator)|keyring.handshakeFailed(mode: mode, initiator: initiator); if !initiator { send(.control, [0]) }|swift_suite"
+  # Unanswered handshakes (LINK.md 5.1 "Unanswered handshakes and the not-answered hint"; ADR-0005 amendment 2026-12-06,
+  # decision 3): the central counts a handshake whose link ended before any record from the peer. A peer that answered
+  # (the LT1 echo test, a handshake that then timed out or lost its link) is counted too ...
+  "KP41|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkState.AUTHENTICATING && !peerSentRecord))|LinkState.AUTHENTICATING))|kotlin_suite"
+  "SP52|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|machine.state == .authenticating, !peerSentRecord else { return }|machine.state == .authenticating else { return }|swift_suite"
+  # ... or a loss before this side's first handshake record was handed to the transport is counted ...
+  "KP42|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val sentAt = firstHandshakeRecordSentAtMs ?: return|val sentAt = firstHandshakeRecordSentAtMs ?: clock.nowMs()|kotlin_suite"
+  "SP53|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard let sentAt = firstHandshakeRecordSentAtMs else { return }|let sentAt = firstHandshakeRecordSentAtMs ?? clock.nowMs()|swift_suite"
+  # ... or an authenticated READY no longer resets the count ...
+  "KP43|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (session?.authenticated == true) clearUnanswered(\"authenticated READY\")||kotlin_suite"
+  "SP54|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if session?.authenticated == true { clearUnanswered(\"authenticated READY\") }||swift_suite"
+  # ... or every reset of the rejection back-off (the app in front, a new pairing) resets the count too ...
+  "KP44|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (rejectionsInARow == 0) return|clearUnanswered(why); if (rejectionsInARow == 0) return|kotlin_suite"
+  "SP55|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard rejectionsInARow > 0 else { return }|clearUnanswered(why); guard rejectionsInARow > 0 else { return }|swift_suite"
+  # ... or the hint is due without its two-minute span ...
+  "KP45|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|clock.nowMs() - firstUnansweredAtMs >= LinkPolicy.UNANSWERED_HINT_MIN_SPAN_MS|true|kotlin_suite"
+  "SP56|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|clock.nowMs() - firstUnansweredAtMs >= Int64(LinkPolicy.unansweredHintMinSpanMs)|true|swift_suite"
+  # ... or the authenticate timeout (a drop that never reached the companion) is not counted ...
+  "KP46|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (armedIn == LinkState.AUTHENTICATING) noteUnanswered(\"authenticate timeout\")||kotlin_suite"
+  "SP57|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if armedIn == .authenticating { self.noteUnanswered(\"authenticate timeout\") }||swift_suite"
+  # ... or an unanswered handshake is counted as a rejection (paced, its peer held responsible) ...
+  "KP47|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|unansweredSinceReady++|noteSetupRejected(); unansweredSinceReady++|kotlin_suite"
+  "SP58|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|unansweredSinceReady += 1|noteSetupRejected(); unansweredSinceReady += 1|swift_suite"
+  # ... or an LF1 error from the peer (it sent bytes) is counted ...
+  "KP48|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"LF1 error \$code: link dropped\")|diag(\"LF1 error \$code: link dropped\"); noteUnanswered(\"LF1 error\")|kotlin_suite"
+  "SP59|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|diag(\"LF1 error \\(code): link dropped\")|diag(\"LF1 error \\(code): link dropped\"); noteUnanswered(\"LF1 error\")|swift_suite"
+  # ... or a development READY (never authenticated) resets the count ...
+  "KP49|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (session?.authenticated == true) clearUnanswered(|if (session != null) clearUnanswered(|kotlin_suite"
+  "SP60|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if session?.authenticated == true { clearUnanswered(|if session != nil { clearUnanswered(|swift_suite"
+  # ... or the gateway (peripheral) counts its own unanswered handshakes.
+  "KP50|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!(isCentral && machine.state|if (!(machine.state|kotlin_suite"
+  "SP61|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard isCentral, machine.state == .authenticating|guard machine.state == .authenticating|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
