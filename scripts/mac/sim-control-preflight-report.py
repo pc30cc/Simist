@@ -11,8 +11,9 @@ answered as such, and the iPhone shows each answer. A refusal for a missing perm
 CONDITIONAL (the SIM step was not reached). Also checks the run's own guard line (every SIM slot ABSENT) and runs the
 privacy scan with the fictional destination's digits. Exit 0 when no case FAILED, the guard held and the scan is
 clean; 1 otherwise. A pre-flight is never evidence for a real SMS or call (SIM-CONTROL-1 is). The parsers and the
-privacy scan are sim-control-report.py's (padded and unpadded logcat tags; the run's own capture STAMP is not counted
-as a phone number). --self-test checks the report on synthetic lines only.
+privacy scan are sim-control-report.py's (padded and unpadded logcat tags; the run's own capture STAMP in the run log's
+"begins (capture STAMP," line is not counted as a phone number, every other run of 7+ digits on that line is).
+--self-test checks the report on synthetic lines only.
 """
 import importlib.util
 import json
@@ -260,6 +261,19 @@ def _self_test():
              ["gateway: one fresh call command", "gateway: refused before the platform",
               "gateway: refused at the SIM step (SIM_UNAVAILABLE)", "gateway: REFUSED update with the matching code",
               "iPhone: refused with the matching issue"]),
+            # One variant for each check that the variants above do not fail on its own or in a set.
+            ("N1", R._without(E, "kind=SMS_SEND state=REFUSED refusal=SIM_UNAVAILABLE replayed=false fresh=true"),
+             ["gateway: one fresh SMS command", "gateway: refused before the platform",
+              "gateway: refused at the SIM step (SIM_UNAVAILABLE)", "gateway: REFUSED update with the matching code",
+              "iPhone: refused with the matching issue"]),
+            ("N2", R._without(E, "replayed=true fresh=true"), ["gateway: answered as a replay"]),
+            ("N2", E + [("G", 111, "SC-TEL", f"SMS_SUBMIT op={_N_OP['N1']} state=SUBMITTING refusal=- replayed=true")],
+             ["gateway: nothing submitted (SC-TEL)"]),
+            ("N3", R._without(E, "refusal=STALE_COMMAND replayed=false fresh=false"),
+             ["gateway: refused as stale", "gateway: REFUSED COMMAND_EXPIRED sent", "iPhone: refused, command_expired"]),
+            ("N3", E + [("G", 161, "SC-TEL", f"SMS_SUBMIT op={_N_OP['N3']} state=SUBMITTED refusal=- replayed=false")],
+             ["gateway: nothing submitted (SC-TEL)"]),
+            ("N3", R._without(E, "issue=command_expired"), ["iPhone: refused, command_expired"]),
         ]
         for name, variant, failing in fails:
             rv = _run(variant)
@@ -270,9 +284,15 @@ def _self_test():
                     _expect(rv, other, "PASS")
         # PERMISSION_MISSING instead of SIM_UNAVAILABLE: CONDITIONAL (the SIM step was not reached), not a failed run.
         rv = _run(_fixture(refusal="PERMISSION_MISSING"))
-        for name in ["N1", "N4"]:
-            _expect(rv, name, "CONDITIONAL", ["gateway: refused at the SIM step (SIM_UNAVAILABLE)"])
+        conds = [(name, ["gateway: refused at the SIM step (SIM_UNAVAILABLE)"]) for name in ["N1", "N4"]]
+        for name, failing in conds:
+            _expect(rv, name, "CONDITIONAL", failing)
         assert rv["result"].startswith("PASS"), rv["result"]
+        # Every check of every case is the failing check of at least one variant (exact failing sets): a check loosened
+        # to always hold is caught, and a check added without a variant fails here.
+        covered = {(n, k) for n, _, failing in fails for k in failing} | {(n, k) for n, ks in conds for k in ks}
+        every = {(n, k) for n, c in r["cases"].items() for k in c.get("checks", {})}
+        assert covered == every, ("checks without a variant", sorted(every - covered), sorted(covered - every))
         # The guard: missing or not every slot ABSENT fails the run even when every case passes.
         for guard, ok in [(None, False), ("ABSENT,LOADED", False), ("ABSENT", True), ("unreadable", False)]:
             rv = _run(_fixture(guard=guard))
@@ -283,14 +303,17 @@ def _self_test():
         assert rv["privacy"]["phone_like_lines"][f"sim-cmd-android-{R._STAMP}.log"] == 1 and rv["result"] == "FAIL", rv["privacy"]
         rv = _run(R._swap(E, f"capture {R._STAMP},", f"capture {R._STAMP} 2025550199,"))
         assert rv["privacy"]["phone_like_lines"][f"sim-control-{R._STAMP}.log"] == 1 and rv["result"] == "FAIL", rv["privacy"]
+        rv = _run(R._swap(E, "no SIM,", "no SIM, x=5550199,"))  # the stamp out, every 7+ digit run on its line counts
+        assert rv["privacy"]["phone_like_lines"][f"sim-control-{R._STAMP}.log"] == 1 and rv["result"] == "FAIL", rv["privacy"]
     finally:
         if old is None:
             os.environ.pop("SC_TEST_LINE", None)
         else:
             os.environ["SC_TEST_LINE"] = old
     print("self-test: OK (N0-N4 PASS with logcat tags padded and unpadded; a FAIL for each case when a line it needs is "
-          "missing or a call or submit shows; PERMISSION_MISSING CONDITIONAL; the guard; the stamp not counted, the "
-          "fictional destination's digits and a number on the stamp's line counted; synthetic lines only)")
+          "missing or a call or submit shows, with every check the failing one of some variant; PERMISSION_MISSING "
+          "CONDITIONAL; the guard; the stamp in the begins line not counted, the fictional destination's digits and a "
+          "number on the stamp's line counted; synthetic lines only)")
 
 
 def main():

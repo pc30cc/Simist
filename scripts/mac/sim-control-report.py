@@ -12,13 +12,20 @@ result. Exit 0 when no case FAILED and the privacy scan is clean, 1 otherwise.
 
 Gateway lines are read as `logcat -v time` writes them: a tag shorter than 8 characters is padded with spaces before
 "(" ("I/SC-CMD  ( 7257): ..."); the unpadded form is read too. The SMS and call cases also report, as information only
-(never a check), the new operations per command kind in the case window (fresh_commands), the SMS submitted
-(sms_submitted) or observed (sms_events), and the distinct calls seen (call_refs), so that a second send or dial within
-one case shows in the JSON. The privacy scan does not count the run's own capture STAMP (YYYYMMDD-HHMMSS, named in the
-"begins" line) as a phone number; every other digit run on that line is still searched. --self-test checks the report
-on synthetic lines only.
+(never a check), per command kind in the case window the new operations that were not stale (fresh_commands: COMMAND
+replayed=false fresh=true) and those that were stale (stale_commands: COMMAND replayed=false fresh=false), the SMS
+submitted (sms_submitted) or observed (sms_events), and the distinct calls seen (call_refs), so that a second send, tap
+or dial within one case shows in the JSON. C3 also lists the error codes of the HOLD/UNHOLD updates (hold_errors,
+unhold_errors) and S2 the kinds of the iPhone's sms_event lines (iphone_sms_event_kinds), as information.
 
-With SC_TEST_LINE set (as for the run) the privacy scan also looks for the consenting line's digits. Nothing from the
+Privacy scan: in the gateway and iPhone lines and the run log, a run of 7 or more digits that neither directly follows
+"=" nor touches a hex letter (PHONE_LIKE) is counted. One exception: the run log's "begins (capture STAMP," line,
+written by the run script, names the run's own capture STAMP (YYYYMMDD-HHMMSS); there, and only there, that exact text
+is taken out, and the rest of that line is searched more strictly: every run of 7 or more digits counts, also after "="
+or a hex letter. --self-test checks the report on synthetic lines only.
+
+With SC_TEST_LINE set (as for the run) the privacy scan also looks for the consenting line's last 7 digits in every
+whole, unmodified line (also after "=", a hex letter or inside the stamp); set it for the report. Nothing from the
 logs that could be personal is printed: the report quotes only parsed fields (kinds, states, counts, id prefixes).
 """
 import json
@@ -38,7 +45,8 @@ END = re.compile(r"^(\w\d) end$")
 PERSON = re.compile(r"^(\w\d) person (\w+)=(yes|no)$")
 SKIPPED = re.compile(r"^(\w\d) skipped by the person$")
 PHONE_LIKE = re.compile(r"(?<![0-9a-fA-F=])\+?\d{7,}(?![0-9a-fA-F])")
-STAMP_FORM = re.compile(r"\d{8}-\d{6}")  # capture-lt1.sh: date +%Y%m%d-%H%M%S
+DIGIT_RUN = re.compile(r"\d{7,}")  # the begins line, once its stamp is out: every run of 7+ digits (any digit script)
+STAMP_FORM = re.compile(r"[0-9]{8}-[0-9]{6}")  # capture-lt1.sh: date +%Y%m%d-%H%M%S (ASCII digits only)
 SMS_CASES = ("S1", "X1", "X2", "S2")
 CALL_CASES = ("C1", "C2", "C3", "C4", "C5")
 
@@ -143,6 +151,11 @@ def call_ops(g, kind):
     return [u.get("state", "").removeprefix("OPERATION_STATE_") for u in gw(g, "UPDATE", kind="OPERATION_KIND_" + kind)]
 
 
+def call_errors(g, kind):
+    """Information only: the error codes of a kind's updates, in the order of call_ops."""
+    return [u.get("error", "").removeprefix("ERROR_CODE_") for u in gw(g, "UPDATE", kind="OPERATION_KIND_" + kind)]
+
+
 def statuses(g):
     return [f.get("status", "").removeprefix("CALL_STATUS_") for f in gw(g, "CALL")]
 
@@ -163,7 +176,8 @@ def case(name, g, i, persons):
     if name == "S2":
         return {"gateway: sms event sent": bool(gw(g, "EVENT")),
                 "iPhone: sms_event received": any(e == "sms_event" for _, _, e, _ in i),
-                "owner: shown on the iPhone": persons.get("iphone_shows") == "yes"}, {}, ()
+                "owner: shown on the iPhone": persons.get("iphone_shows") == "yes"}, \
+            {"iphone_sms_event_kinds": [f.get("kind") for _, _, e, f in i if e == "sms_event"]}, ()
     if name in ("C1", "C2"):
         checks = {"gateway: dial completed (call observed)": "COMPLETED" in call_ops(g, "CALL_DIAL"),
                   "gateway: call ACTIVE observed": "ACTIVE" in st,
@@ -182,7 +196,8 @@ def case(name, g, i, persons):
                 "gateway: UNHOLD completed": "COMPLETED" in unhold,
                 "gateway: DTMF completed": "COMPLETED" in call_ops(g, "CALL_DTMF"),
                 "gateway: END completed": "COMPLETED" in call_ops(g, "CALL_END")}, \
-            {"call_statuses": st, "hold": hold, "unhold": unhold, "tone_heard": persons.get("heard_tone")}, \
+            {"call_statuses": st, "hold": hold, "unhold": unhold, "hold_errors": call_errors(g, "CALL_HOLD"),
+             "unhold_errors": call_errors(g, "CALL_UNHOLD"), "tone_heard": persons.get("heard_tone")}, \
             ("gateway: HOLD completed", "gateway: UNHOLD completed")
     if name == "C4":
         return {"gateway: RINGING_IN observed": "RINGING_IN" in st,
@@ -197,12 +212,15 @@ def case(name, g, i, persons):
 
 def attempts(name, g):
     """Information only, never a check: what a case window holds beyond its expectations (a second tap, a second call).
-    fresh_commands: new operations per command kind (COMMAND fresh=true replayed=false); sms_submitted: SMS handed to
+    Per command kind, the new operations (COMMAND replayed=false) that were not stale (fresh_commands: fresh=true) and
+    that were stale (stale_commands: fresh=false; CommandRouter's fresh means "not stale"); sms_submitted: SMS handed to
     the platform (SMS_SUBMIT SUBMITTED replayed=false); sms_events: incoming SMS events; call_refs: distinct calls."""
     out = {}
     if name in SMS_CASES + CALL_CASES:
         kinds = Counter(f.get("kind", "-") for f in gw(g, "COMMAND", fresh="true", replayed="false"))
         out["fresh_commands"] = dict(sorted(kinds.items()))
+        kinds = Counter(f.get("kind", "-") for f in gw(g, "COMMAND", fresh="false", replayed="false"))
+        out["stale_commands"] = dict(sorted(kinds.items()))
     if name in ("S1", "X1", "X2"):
         out["sms_submitted"] = len(gw(g, "SMS_SUBMIT", state="SUBMITTED", replayed="false"))
     if name == "S2":
@@ -215,25 +233,32 @@ def attempts(name, g):
 def privacy(paths, stamp):
     """Counts, per file, the lines that look like a phone number (or hold SC_TEST_LINE's last 7 digits).
 
-    The run's own capture STAMP (when it has capture-lt1.sh's form YYYYMMDD-HHMMSS) is not a phone number: its exact
-    occurrences that are not joined to other digits are taken out of the text searched for a phone-like run. Everything
-    else on the line is still searched, and SC_TEST_LINE's digits are looked for in the whole, unmodified line."""
+    A line counts when PHONE_LIKE finds a run of 7+ digits in it. The run's own capture STAMP is not a phone number:
+    when STAMP has capture-lt1.sh's form YYYYMMDD-HHMMSS (ASCII digits), the run log's (sim-control-*) "begins (capture
+    STAMP," text, as the run scripts write it, is taken out of that line once, and the rest of that line counts on ANY
+    run of 7+ digits (DIGIT_RUN: stricter than PHONE_LIKE, also after "=" or a hex letter). The stamp anywhere else, or
+    joined to anything but "(capture " and ",", is counted as before. SC_TEST_LINE's last 7 digits are looked for in
+    the whole, unmodified line."""
     digits = re.sub(r"[^0-9]", "", os.environ.get("SC_TEST_LINE", ""))
     tail = digits[-7:] if len(digits) >= 7 else None
-    own = re.compile(r"(?<![0-9])" + re.escape(stamp) + r"(?![0-9])") if stamp and STAMP_FORM.fullmatch(stamp) else None
+    own = f" begins (capture {stamp}," if stamp and STAMP_FORM.fullmatch(stamp) else None
     hits = {}
     for p in paths:
         if not p.exists():
             continue
+        run_log = p.name.startswith("sim-control-")
         n = 0
         for line in p.read_text(errors="replace").splitlines():
-            relevant = "SC-CMD" in line or "SC-TEL" in line or "LK1 CMD" in line or p.name.startswith("sim-control-")
+            relevant = "SC-CMD" in line or "SC-TEL" in line or "LK1 CMD" in line or run_log
             if not relevant:
                 continue
             text = line.split(": ", 1)[-1] if "SC-" in line else line
-            if own:
-                text = own.sub(" ", text)
-            if PHONE_LIKE.search(text) or (tail and tail in line):
+            if own and run_log and own in text:
+                text = text.replace(own, " begins (capture ,", 1)
+                found = DIGIT_RUN.search(text)
+            else:
+                found = PHONE_LIKE.search(text)
+            if found or (tail and tail in line):
                 n += 1
         hits[p.name] = n
     return hits, tail is not None
@@ -559,7 +584,13 @@ def _self_test_cases():
         assert r["cases"]["S1"]["fresh_commands"] == {"SMS_SEND": 1} and r["cases"]["S1"]["sms_submitted"] == 1, r["cases"]["S1"]
         assert r["cases"]["X1"]["fresh_commands"] == {} and r["cases"]["X1"]["sms_submitted"] == 0, r["cases"]["X1"]
         assert r["cases"]["X2"]["fresh_commands"] == {} and r["cases"]["X2"]["sms_submitted"] == 0, r["cases"]["X2"]
+        # X2's own new operation is stale (fresh=false): it shows in stale_commands, and only there.
+        assert r["cases"]["X2"]["stale_commands"] == {"SMS_SEND": 1}, r["cases"]["X2"]
+        assert all(r["cases"][n]["stale_commands"] == {} for n in SMS_CASES + CALL_CASES if n != "X2"), r["cases"]
         assert r["cases"]["S2"]["sms_events"] == 1 and r["cases"]["S2"]["fresh_commands"] == {}, r["cases"]["S2"]
+        assert r["cases"]["S2"]["iphone_sms_event_kinds"] == ["received"], r["cases"]["S2"]
+        assert r["cases"]["C3"]["hold_errors"] == ["UNSPECIFIED", "UNSPECIFIED"], r["cases"]["C3"]
+        assert r["cases"]["C3"]["unhold_errors"] == ["UNSPECIFIED", "UNSPECIFIED"], r["cases"]["C3"]
         assert r["cases"]["C1"]["fresh_commands"] == {"CALL_END": 1, "CALL_PLACE": 1} and r["cases"]["C1"]["call_refs"] == 1
         assert r["cases"]["C3"]["fresh_commands"] == {"CALL_ANSWER": 1, "CALL_DTMF": 1, "CALL_END": 1, "CALL_HOLD": 1,
                                                        "CALL_UNHOLD": 1}, r["cases"]["C3"]
@@ -597,6 +628,23 @@ def _self_test_cases():
             ("C4", _swap(E, "rejected=yes", "rejected=no"), ["participant: rejected"]),
             ("C5", _without(E, "missed ref=ca11e0c5"), ["iPhone: missed call received"]),
             ("C5", _without(E, "MISSED ref="), ["gateway: missed call sent"]),
+            # One variant for each check that the variants above do not fail on its own or in a set.
+            ("X1", E + [("G", 161, "SC-TEL", f"SMS_SUBMIT op={_OP['S1b']} state=SUBMITTED refusal=- replayed=false")],
+             ["gateway: nothing submitted (SC-TEL)"]),
+            ("X1", _swap(E, "still_one=yes", "still_one=no"), ["participant: still one message"]),
+            ("X2", E + [("G", 211, "SC-TEL", f"SMS_SUBMIT op={_OP['X2']} state=SUBMITTED refusal=- replayed=false")],
+             ["gateway: nothing submitted (SC-TEL)"]),
+            ("X2", _without(E, "error=ERROR_CODE_COMMAND_EXPIRED"), ["gateway: REFUSED COMMAND_EXPIRED sent"]),
+            ("X2", _swap(E, "none_received=yes", "none_received=no"), ["participant: nothing received"]),
+            ("S2", _swap(E, "iphone_shows=yes", "iphone_shows=no"), ["owner: shown on the iPhone"]),
+            ("C1", _without(E, "op=dea1ca11", "OPERATION_STATE_COMPLETED"), ["gateway: dial completed (call observed)"]),
+            ("C1", _without(E, "ref=ca11e0c1 status=CALL_STATUS_ENDED"), ["gateway: call ENDED observed"]),
+            ("C2", _without(E, "ref=ca11e0c2 status=CALL_STATUS_ACTIVE"), ["gateway: call ACTIVE observed"]),
+            ("C2", _swap(E, "C2 person ended_both=yes", "C2 person ended_both=no"), ["persons: connected and ended on both"]),
+            ("C3", _without(E, "op=a05ec0a3", "OPERATION_STATE_COMPLETED"), ["gateway: ANSWER completed"]),
+            ("C3", _without(E, "op=e0dc0ca3", "OPERATION_STATE_COMPLETED"), ["gateway: END completed"]),
+            ("C4", _without(E, "ref=ca11e0c4 status=CALL_STATUS_RINGING_IN"), ["gateway: RINGING_IN observed"]),
+            ("C4", _without(E, "ref=ca11e0c4 status=CALL_STATUS_ENDED"), ["gateway: call ENDED observed"]),
         ]
         # C2 with an END from the iPhone is not C2.
         c2_end = E + [("G", 425, "SC-CMD", f"COMMAND op={_OP['C2e']} kind=CALL_END state=SUBMITTED refusal=- replayed=false "
@@ -619,6 +667,13 @@ def _self_test_cases():
                     _expect(rv, other, "PASS")
         rv = _run(s1_twice)
         assert rv["cases"]["S1"]["fresh_commands"] == {"SMS_SEND": 2} and rv["cases"]["S1"]["sms_submitted"] == 2, rv["cases"]["S1"]
+        # A second stale X2 tap (a second new operation, refused as stale): the checks are unchanged, stale_commands
+        # shows both.
+        x2_twice = E + [("G", 215, "SC-CMD", "COMMAND op=57a1e0bbbeadbeadbeadbeadbeadbead kind=SMS_SEND state=REFUSED "
+                                             "refusal=STALE_COMMAND replayed=false fresh=false")]
+        rv = _run(x2_twice)
+        _expect(rv, "X2", "PASS")
+        assert rv["cases"]["X2"]["stale_commands"] == {"SMS_SEND": 2} and rv["cases"]["X2"]["fresh_commands"] == {}, rv["cases"]["X2"]
 
         # C1 dialled twice (the first call not answered, ended from the iPhone; a second dial): the checks are unchanged
         # (PASS), the information shows both attempts.
@@ -630,8 +685,10 @@ def _self_test_cases():
         c1 = rv["cases"]["C1"]
         assert c1["fresh_commands"] == {"CALL_END": 2, "CALL_PLACE": 2} and c1["call_refs"] == 2, c1
 
-        # C3: HOLD/UNHOLD refused (the call does not offer hold) is CONDITIONAL and not a failed run; with anything
-        # else missing it is a FAIL. The rule is the one in SIM-CONTROL-1.md section 4.
+        # C3: the report gives CONDITIONAL (not a failed run) when the only failing checks are HOLD/UNHOLD completed,
+        # and FAIL when anything else is missing. It does not look at why HOLD/UNHOLD did not complete: the case table
+        # (SIM-CONTROL-1.md section 4) allows CONDITIONAL only for a refusal with ACTION_NOT_SUPPORTED, so hold_errors
+        # and unhold_errors (information) show the codes. Only the table's case is fixed here.
         def refused(E2, op):
             return _swap(E2, f"UPDATE op={op[:8]} kind=OPERATION_KIND_CALL_{'HOLD' if op == _OP['C3h'] else 'UNHOLD'} "
                              "state=OPERATION_STATE_COMPLETED rev=320 dup=false error=ERROR_CODE_UNSPECIFIED",
@@ -639,10 +696,13 @@ def _self_test_cases():
                          "state=OPERATION_STATE_REFUSED rev=128 dup=false error=ERROR_CODE_ACTION_NOT_SUPPORTED")
         both = refused(refused(E, _OP["C3h"]), _OP["C3u"])
         rv = _run(both)
-        _expect(rv, "C3", "CONDITIONAL", ["gateway: HOLD completed", "gateway: UNHOLD completed"])
+        conds = [("C3", ["gateway: HOLD completed", "gateway: UNHOLD completed"]), ("C3", ["gateway: HOLD completed"])]
+        _expect(rv, "C3", "CONDITIONAL", conds[0][1])
         assert rv["cases"]["C3"]["hold"] == ["SUBMITTED", "REFUSED"], rv["cases"]["C3"]
+        assert rv["cases"]["C3"]["hold_errors"] == ["UNSPECIFIED", "ACTION_NOT_SUPPORTED"], rv["cases"]["C3"]
+        assert rv["cases"]["C3"]["unhold_errors"] == ["UNSPECIFIED", "ACTION_NOT_SUPPORTED"], rv["cases"]["C3"]
         assert rv["result"].startswith("PASS"), rv["result"]
-        _expect(_run(refused(E, _OP["C3h"])), "C3", "CONDITIONAL", ["gateway: HOLD completed"])
+        _expect(_run(refused(E, _OP["C3h"])), "C3", "CONDITIONAL", conds[1][1])
         _expect(_run(_without(both, "op=d7cfc0a3", "OPERATION_STATE_COMPLETED")), "C3", "FAIL",
                 ["gateway: HOLD completed", "gateway: UNHOLD completed", "gateway: DTMF completed"])
         _expect(_run(_without(refused(E, _OP["C3h"]), "op=e0dc0ca3", "OPERATION_STATE_COMPLETED")), "C3", "FAIL",
@@ -653,6 +713,13 @@ def _self_test_cases():
         assert rv["cases"]["C2"] == {"status": "NOT_RUN"} and rv["result"].startswith("PASS"), rv["cases"]["C2"]
         rv = _run(_without(E, "C4 start"))
         assert rv["cases"]["C4"] == {"status": "NOT_RUN"}, rv["cases"]["C4"]
+
+        # Every check of every case is the failing check of at least one variant above (FAIL, or CONDITIONAL where the
+        # report allows it), with the exact failing set: a check loosened to always hold changes that set and is caught.
+        # A check added without a variant fails here.
+        covered = {(name, k) for name, _, failing in fails for k in failing} | {(n, k) for n, ks in conds for k in ks}
+        every = {(name, k) for name, c in r["cases"].items() for k in c.get("checks", {})}
+        assert covered == every, ("checks without a variant", sorted(every - covered), sorted(covered - every))
     finally:
         _env(old)
 
@@ -675,21 +742,37 @@ def _self_test_privacy():
 
         b = begins[2]
         assert act_hits(b) == 0
-        # A 7+ digit number on the stamp's line is still a hit: apart, joined to the stamp on either side, a second
-        # stamp-like run that is not the run's own, and the stamp given in a form that is not a capture stamp.
+        # A 7+ digit number on the stamp's line is still a hit: apart, joined to the stamp on either side (also by a
+        # dash, or in another digit script), a second stamp-like run that is not the run's own; and, the stamp being
+        # out, any run of 7+ digits on that line: also after "=" or a hex letter, and exactly 7 digits.
         for line in [b + " 2025550123", b.replace(_STAMP, _STAMP + " +12025550123"), b.replace(_STAMP, _STAMP + "0123"),
                      b.replace(_STAMP, "55501" + _STAMP), b.replace(_STAMP, _STAMP + ", " + "20261130-235959"),
-                     b.replace("consenting line", "line 2025550123 consenting line")]:
+                     b.replace("consenting line", "line 2025550123 consenting line"),
+                     b.replace(_STAMP, _STAMP + "-2025550123"), b.replace(_STAMP, "2025550123-" + _STAMP),
+                     b.replace(_STAMP + ",", _STAMP + "\u06f0\u06f1\u06f2\u06f3,"),
+                     b.replace(_STAMP + ",", _STAMP + ",\u0662\u0660\u0662\u0665\u0665\u0665\u0660\u0661\u0662\u0663"),
+                     b.replace("cases", "x=2025550123 cases"), b.replace("cases", "a2025550123 cases"),
+                     b.replace("cases", "x=5550123 cases"), b.replace("cases", "5550123 cases"), b + " tel-2025550123",
+                     b + f" begins (capture {_STAMP}, again"]:
             assert act_hits(line) == 1, line
-        assert act_hits("x 2025550123 y", stamp="2025550123") == 1  # not of the form YYYYMMDD-HHMMSS: nothing taken out
-        # Gateway and iPhone lines: a fictional number is a hit; ids, refs and the stamp elsewhere are not.
+        # Only the run's own stamp, only in capture form (ASCII digits), is taken out.
+        assert act_hits(b.replace(_STAMP, "2025550123"), stamp="2025550123") == 1
+        other = "".join(chr(0x6f0 + int(c)) if c.isdigit() else c for c in _STAMP)  # the same stamp in other digits
+        assert act_hits(b.replace(_STAMP, other), stamp=other) == 1
+        assert act_hits(b.replace(_STAMP, "20261130-235959")) == 1  # a capture stamp, not this run's
+        # Outside the begins line the scan is the phone-like one: exactly 7 digits and a dash-joined number count, and so
+        # does the run's stamp itself (another run-log line, a gateway line, an iPhone line, even in the begins form).
+        for line in ["C9 note 5550123", "C9 note tel-2025550123", f"C9 note {_STAMP}", f"C9 note (capture {_STAMP},"]:
+            assert act_hits(line) == 1, line
         with tempfile.TemporaryDirectory() as d:
             E2 = E + [("G", 72.5, "SC-TEL", "SMS_RESULT op=5e1d0a0b state=SENT_REPORTED to +12025550123"),
-                      ("I", 72.6, "op=5e1d0a0b note 2025550123")]
+                      ("I", 72.6, "op=5e1d0a0b note 2025550123"),
+                      ("G", 72.7, "SC-CMD", f"NOTE begins (capture {_STAMP}, x"), ("I", 72.8, f"note {_STAMP}"),
+                      ("G", 72.9, "SC-TEL", "NOTE 5550123"), ("I", 73, "note tel-2025550123")]
             p = _write_run(d, E2)
             r = report(p, _STAMP)
-            assert r["privacy"]["phone_like_lines"] == {f"sim-control-{_STAMP}.log": 0, f"sim-cmd-android-{_STAMP}.log": 1,
-                                                        f"lt1-ios-{_STAMP}.log": 1}, r["privacy"]
+            assert r["privacy"]["phone_like_lines"] == {f"sim-control-{_STAMP}.log": 0, f"sim-cmd-android-{_STAMP}.log": 3,
+                                                        f"lt1-ios-{_STAMP}.log": 3}, r["privacy"]
             assert r["privacy"]["clean"] is False and r["result"] == "FAIL", r["privacy"]
         # SC_TEST_LINE: its last 7 digits are looked for in the whole, unmodified line, including where the
         # phone-like search does not look (after "=") and inside the run's own stamp.
@@ -720,9 +803,11 @@ def _self_test():
     _self_test_privacy()
     print("self-test: OK (logcat lines with the tag padded and unpadded, nothing looser; idevicesyslog lines with and "
           "without the image name; every case's PASS fixture; a FAIL for each case when a line it needs is missing or a "
-          "person says no; S1 sent twice; C1 dialled twice (PASS, attempts in the information); C3 CONDITIONAL only for "
-          "HOLD/UNHOLD; NOT_RUN; the privacy scan: the run's own stamp not counted, a fictional number on its line and "
-          "elsewhere counted, the SC_TEST_LINE digits found in the unmodified line; synthetic lines only)")
+          "person says no, with every check the failing one of some variant; S1 sent twice; X2 tapped twice and C1 "
+          "dialled twice (PASS, attempts in the information); C3 CONDITIONAL when HOLD/UNHOLD are refused with "
+          "ACTION_NOT_SUPPORTED, their error codes shown; NOT_RUN; the privacy scan: the run's own stamp in the begins "
+          "line not counted, any other 7+ digit run on that line counted, the stamp elsewhere and phone-like runs counted, "
+          "the SC_TEST_LINE digits found in the unmodified line; synthetic lines only)")
 
 
 def main():

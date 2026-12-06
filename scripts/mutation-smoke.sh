@@ -786,17 +786,27 @@ MUTATIONS=(
   # SIM-CONTROL-1 report (first real run, 2026-12-06): the gateway pattern without the whitespace logcat puts between a
   # short tag and "(" (it read no gateway line of a real run) ...
   "PS1|scripts/mac/sim-control-report.py|SC-TEL)\s*\(\s*\d+\)|SC-TEL)\(\s*\d+\)|sim_report_suite"
-  # ... the privacy scan counts the run's own capture stamp again, takes it out also where it is joined to other
-  # digits, takes out any STAMP argument (not only one of the capture form), or looks for SC_TEST_LINE's digits in the
-  # stamp-free text instead of the unmodified line ...
-  "PS2|scripts/mac/sim-control-report.py|text = own.sub(\" \", text)|text = text|sim_report_suite"
-  "PS3|scripts/mac/sim-control-report.py|r\"(?<![0-9])\" + re.escape(stamp) + r\"(?![0-9])\"|re.escape(stamp)|sim_report_suite"
+  # ... the privacy scan counts the run's own capture stamp again, takes it out wherever it is in the run log (also
+  # joined to other digits), in any file, or for any STAMP argument (not only one of the capture form, ASCII digits),
+  # searches the rest of the begins line only phone-like (a number after "=" or a hex letter passes), looks for
+  # SC_TEST_LINE's digits in the stamp-free text instead of the unmodified line, or counts only 8+ digit runs ...
+  "PS2|scripts/mac/sim-control-report.py|text = text.replace(own, \" begins (capture ,\", 1)|text = text|sim_report_suite"
+  "PS3|scripts/mac/sim-control-report.py|own = f\" begins (capture {stamp},\"|own = stamp|sim_report_suite"
   "PS4|scripts/mac/sim-control-report.py|if stamp and STAMP_FORM.fullmatch(stamp) else None|if stamp else None|sim_report_suite"
   "PS5|scripts/mac/sim-control-report.py|(tail and tail in line)|(tail and tail in text)|sim_report_suite"
-  # ... the pre-flight passes no stamp, the attempts information stops counting, or C3's CONDITIONAL rule widens.
+  "PS9|scripts/mac/sim-control-report.py|found = DIGIT_RUN.search(text)|found = PHONE_LIKE.search(text)|sim_report_suite"
+  "PS10|scripts/mac/sim-control-report.py|if own and run_log and own in text:|if own and own in text:|sim_report_suite"
+  "PS11|scripts/mac/sim-control-report.py|STAMP_FORM = re.compile(r\"[0-9]{8}-[0-9]{6}\")|STAMP_FORM = re.compile(r\"\d{8}-\d{6}\")|sim_report_suite"
+  "PS12|scripts/mac/sim-control-report.py|PHONE_LIKE = re.compile(r\"(?<![0-9a-fA-F=])\+?\d{7,}|PHONE_LIKE = re.compile(r\"(?<![0-9a-fA-F=])\+?\d{8,}|sim_report_suite"
+  # ... the pre-flight passes no stamp, the attempts information stops counting, C3's CONDITIONAL rule widens, or a
+  # check is loosened to always hold (every check is the failing one of some self-test variant) ...
   "PS6|scripts/mac/sim-control-preflight-report.py|R.privacy([act_path, gw_path, ios_path], stamp)|R.privacy([act_path, gw_path, ios_path], None)|sim_report_suite"
   "PS7|scripts/mac/sim-control-report.py|out[\"call_refs\"] = len({f.get(\"ref\") for f in gw(g, \"CALL\")})|out[\"call_refs\"] = 1|sim_report_suite"
+  "PS13|scripts/mac/sim-control-report.py|out[\"stale_commands\"] = dict(sorted(kinds.items()))|out[\"stale_commands\"] = {}|sim_report_suite"
   "PS8|scripts/mac/sim-control-report.py|(\"gateway: HOLD completed\", \"gateway: UNHOLD completed\")|(\"gateway: HOLD completed\", \"gateway: UNHOLD completed\", \"gateway: DTMF completed\")|sim_report_suite"
+  "PS14|scripts/mac/sim-control-report.py|\"gateway: nothing submitted (SC-TEL)\": not gw(g, \"SMS_SUBMIT\", replayed=\"false\"),|\"gateway: nothing submitted (SC-TEL)\": True,|sim_report_suite"
+  "PS15|scripts/mac/sim-control-report.py|\"gateway: ANSWER completed\": \"COMPLETED\" in call_ops(g, \"CALL_ANSWER\"),|\"gateway: ANSWER completed\": True,|sim_report_suite"
+  "PS16|scripts/mac/sim-control-preflight-report.py|\"iPhone: refused, command_expired\": any(|\"iPhone: refused, command_expired\": True or any(|sim_report_suite"
   # SIM-CONTROL run scripts under zsh (capture 20261206-192916): the default case list as one word again, or a case
   # dropped from it.
   "PZ1|scripts/mac/sim-control-run.sh|if (( \$# )); then CASES=(\"\$@\"); else CASES=(C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1); fi|CASES=(\${@:-C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1})|sim_cases_suite"
