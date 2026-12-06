@@ -24,6 +24,9 @@ import android.os.Looper
 import android.os.SystemClock
 import com.example.simcompanion.gateway.link.GattServerTransport.AdapterStep
 import com.example.simcompanion.gateway.link.GattServerTransport.Companion.DRAIN_BEFORE_DISCONNECT_MS
+import com.example.simcompanion.protocol.LinkFraming
+import com.example.simcompanion.protocol.LinkIndication
+import com.example.simcompanion.protocol.LinkState
 import com.example.simcompanion.protocol.TransportOverflowException
 import java.time.Duration
 import org.junit.After
@@ -1457,6 +1460,105 @@ class GattServerTransportAdapterPowerTest {
         idle()
         assertTrue(tr.advertisingAsked())
         assertEquals(2, rec.lines.size)
+        tr.close()
+    }
+
+    // ---- The session's idle pause ends early only from the gateway's own UI (ADR-0005 amendment 2026-12-06, item 5) ----
+
+    /** A GatewayLinkSession's log lines (`LK1 …`). */
+    private class SessionLines : GatewayLinkSession.Events {
+        val lines = mutableListOf<String>()
+        override fun onStatus(state: LinkState, indication: LinkIndication?) {}
+        override fun onReady(major: UInt, minor: UInt, sendLimit: UInt, authenticated: Boolean) {}
+        override fun onLine(line: String) { lines += line }
+    }
+
+    /** The transport's events reach [session] as LinkTestController's listener passes them on; [rec] records them too. */
+    private class ToSession(private val rec: Recorder) : GattServerTransport.Listener by rec {
+        lateinit var session: GatewayLinkSession
+        override fun onSubscribed(enabled: Boolean) { rec.onSubscribed(enabled); session.onSubscribed(enabled) }
+        override fun onCentralDisconnected() { rec.onCentralDisconnected(); session.onCentralDisconnected() }
+        override fun onTransportError(reason: String) { rec.onTransportError(reason); session.onTransportError() }
+    }
+
+    private fun GattServerTransport.advertisingWanted(): Boolean = peek("advertisingWanted") as Boolean
+
+    /** [central] writes [record] as one LF1 record, unit by unit, on the companion-to-gateway characteristic. */
+    private fun write(server: BluetoothGattServer, central: BluetoothDevice, record: ByteArray) {
+        val ch = server.getService(GattServerTransport.SERVICE).getCharacteristic(GattServerTransport.COMPANION_TO_GATEWAY)
+        for (unit in LinkFraming.encode(LinkFraming.Channel.CONTROL, 0, record, GattServerTransport.DEFAULT_ATT_MTU - 3)) {
+            shadowOf(server).gattServerCallback.onCharacteristicWriteRequest(central, 1, ch, false, false, 0, unit)
+        }
+        idle()
+    }
+
+    /**
+     * The gateway app's LK1 session over this transport, wired as LinkTestController wires it (a development session
+     * without keys, enough for the pause): after a central's failed negotiation the session pauses 500 ms, and nothing
+     * the transport reports during the pause ends it early: the drop at the drain's bound, the central leaving, the
+     * service registered again, a central connecting and subscribing again (the driver closes that connection) and
+     * writing a record that reaches nobody, a transport error. Only GatewayLinkSession.resumeDiscoveryNow ends a pause
+     * early, which only the gateway's Pair calls (MainActivity, LinkTestController): after the next failure, at once.
+     * Host-tested only (Robolectric).
+     */
+    @Test
+    fun onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly() {
+        val rec = Recorder()
+        val events = SessionLines()
+        val toSession = ToSession(rec)
+        val main = Handler(Looper.getMainLooper())
+        val tr = GattServerTransport(app, main, toSession, autoAdvertise = false)
+        val session = GatewayLinkSession(main, tr, "0.1.0 (1)", capabilities = { emptyList() }, events = events)
+        toSession.session = session
+        assertTrue(tr.start(LinkTestController.discoveryInfo()))
+        val server = tr.server()!!
+        serviceAdded(server)
+        session.start()
+        idle()
+        assertTrue("the session advertises", tr.advertisingWanted())
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+
+        // The central connects, subscribes and sends a record that is no EV1 envelope: a definitive NEGOTIATE failure.
+        fun failedNegotiation() {
+            connectAndSubscribe(server, central)
+            assertFalse(tr.advertisingWanted())
+            write(server, central, byteArrayOf(0x7F, 0x7F, 0x7F))
+        }
+
+        failedNegotiation()
+        assertTrue(events.lines.joinToString("\n"), events.lines.contains("LK1 waiting for a new connection in 500 ms (failure 1 in a row)"))
+        assertFalse(tr.advertisingWanted())
+        idleFor(DRAIN_BEFORE_DISCONNECT_MS) // the drain's bound: the drop
+        shadowOf(server).notifyDisconnection(central)
+        idle()
+        serviceAdded(server)
+        connectAndSubscribe(server, central) // the driver closes this connection: no session during the pause
+        assertTrue(events.lines.joinToString("\n"), events.lines.contains("LK1 connection in DISCONNECTED: closed"))
+        write(server, central, byteArrayOf(0x7F))
+        toSession.onTransportError("notification failed with status 257")
+        shadowOf(server).notifyDisconnection(central)
+        idle()
+        serviceAdded(server)
+        idleFor(500 - DRAIN_BEFORE_DISCONNECT_MS - 1)
+        assertFalse("the pause runs its full 500 ms: ${events.lines}", tr.advertisingWanted())
+        idleFor(1)
+        assertTrue("advertising again at the pause's end", tr.advertisingWanted())
+
+        failedNegotiation()
+        assertTrue(events.lines.joinToString("\n"), events.lines.contains("LK1 waiting for a new connection in 1000 ms (failure 2 in a row)"))
+        idleFor(DRAIN_BEFORE_DISCONNECT_MS)
+        shadowOf(server).notifyDisconnection(central)
+        idle()
+        serviceAdded(server)
+        assertFalse(tr.advertisingWanted())
+        session.resumeDiscoveryNow("pairing window opened") // LinkTestController's, after the gateway's Pair opened a window
+        idle()
+        assertTrue("advertising again at once", tr.advertisingWanted())
+        assertTrue(tr.advertisingAsked())
+        assertEquals(
+            listOf("LK1 idle pause ended (pairing window opened) after 2 failure(s) in a row"),
+            events.lines.filter { it.startsWith("LK1 idle pause ended") },
+        )
         tr.close()
     }
 }

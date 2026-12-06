@@ -216,6 +216,13 @@ class GatewayLinkSession(
      */
     fun endSession() = driver.closeSession()
 
+    /**
+     * End the driver's idle pause now, because the gateway's own UI opened a pairing window (LinkDriver.resumeDiscoveryNow,
+     * LINK.md 5.1 "Idle restart"): called only from LinkTestController.resumeDiscoveryNow, after MainActivity's Pair. No
+     * callback of the transport, the driver or the pairing calls it, so no peer can shorten the pause. Link thread only.
+     */
+    fun resumeDiscoveryNow(why: String) = driver.resumeDiscoveryNow(why)
+
     fun onTransportError() {
         val u = current ?: return
         lost()

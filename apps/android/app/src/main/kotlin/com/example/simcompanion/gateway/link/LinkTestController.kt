@@ -200,6 +200,17 @@ class LinkTestController private constructor(private val context: Context) {
         return pairing ?: newPairing().also { _pairing.value = it }
     }
 
+    /**
+     * The gateway's Pair opened a pairing window (MainActivity.beginPairing, once GatewayPairing.begin opened it): end the
+     * running LK1 session's idle pause now, so that the gateway advertises at once for the iPhone that will scan the QR
+     * (GatewayLinkSession.resumeDiscoveryNow, LINK.md 5.1 "Idle restart"). Only the gateway's own UI calls this: no
+     * callback of the transport, the session or the pairing does, so no peer can shorten the pause. Nothing happens
+     * without a running session or outside a pause; a session that Pair starts or restarts has a new driver, with none.
+     */
+    fun resumeDiscoveryNow(why: String) {
+        handler?.post { session?.resumeDiscoveryNow(why) }
+    }
+
     /** A test (echo or session) is running. */
     val isRunning: Boolean get() = thread != null
 

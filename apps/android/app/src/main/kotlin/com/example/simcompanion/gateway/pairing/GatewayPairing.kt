@@ -117,14 +117,19 @@ class GatewayPairing(
         }
     }
 
-    /** The user asked to pair: open a window and show its QR. */
-    fun begin() = onMain {
+    /**
+     * The user asked to pair: open a window and show its QR. [onOpened] runs once the window is open, on the main thread,
+     * and not when the flow refuses Begin (no window opens then): the gateway's UI ends the link's idle pause there
+     * (MainActivity.beginPairing, LinkTestController.resumeDiscoveryNow).
+     */
+    fun begin(onOpened: () -> Unit = {}) = onMain {
         if (apply(PairingEvent.Begin) == null) return@onMain
         graced = false
         val b = keyring.openWindow()
         val deadline = SystemClock.elapsedRealtime() + PairingConstants.WINDOW_MS
         publish(qrText = b.encode(), deadline = deadline, verifying = false)
         main.postDelayed(windowTimeout, PairingConstants.WINDOW_MS + 50)
+        onOpened()
     }
 
     fun cancel() = onMain { apply(PairingEvent.Cancel) }
