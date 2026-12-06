@@ -40,8 +40,9 @@ core_media_suite() {
   ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :core:test \
       --tests '*media*' >/dev/null 2>&1 )
 }
-# The media reference (audio r2 U6): media-v1.json freshness and the r1/r2 playout trace check (the detector
-# self-check and the r2 invariant); the existing vector_check omits gen_media_vectors.py.
+# The media reference (audio r2 U6): media-v1.json and the pinned r1/r2 trace output fresh, and the r1/r2 playout
+# trace check (the detector self-check, the r2 invariant, the output equal to the pinned table, verdict and failed
+# bounds); the existing vector_check omits gen_media_vectors.py.
 media_vector_suite() {
   ( cd "$WT" && python3 -I packages/test-vectors/generator/gen_media_vectors.py --check >/dev/null 2>&1 \
       && python3 -I packages/test-vectors/generator/gen_media_vectors.py --trace-check >/dev/null 2>&1 )
@@ -334,6 +335,10 @@ MUTATIONS=(
   "SM20|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|if let since = runningSinceMs, nowMs - since >= Self.stableMs { retriesUsed = 0 }|if runningSinceMs != nil { retriesUsed = 0 }|swift_suite"
   # ... the DISCONTINUITY carry flags the caller's own array (the gateway pump's record) instead of a copy ...
   "KM12|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|r = r.copyOf() // the caller's array stays as it was offered|// the caller's array is flagged in place|media_suite"
+  # ... or the r2 reference drifts without the gate check noticing: the quiet drain without the depth condition, or
+  # the concealment bound loosened to r1 + 2000 (both left the exit status alone before the pinned output).
+  "PM3|packages/test-vectors/generator/gen_media_vectors.py|False) and len(self.buf) > self.target + slack):|False)):|media_vector_suite"
+  "PM4|packages/test-vectors/generator/gen_media_vectors.py|if b[\"concealed_ms_min\"] > a[\"concealed_ms_min\"] + 20:|if b[\"concealed_ms_min\"] > a[\"concealed_ms_min\"] + 2000:|media_vector_suite"
   # WS-B liveness (LINK.md 5.1, ADR-0009 decision 4): a missed probe deadline is not a failure ...
   "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
   "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"
