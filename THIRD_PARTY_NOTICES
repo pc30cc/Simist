@@ -12,8 +12,11 @@ Shipped in app (when built):
 - ZXing core 3.5.4 (Android gateway pairing QR, ADR-0007 PROPOSED) — Apache-2.0 [pom, zxing-parent 3.5.4, read
   2026-12-04]; jar sha256 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13
 - kotlinx-serialization-json 1.13.0 and kotlinx-serialization-core 1.13.0 (`-jvm` artifacts; the gateway's `:account`
-  module, customer sign-in, ADR-0013 PROPOSED) — Apache-2.0 [pom, read 2026-12-06]. Shipped only in development debug
-  builds of the gateway; already pinned in the version catalogue for tests (below). jar sha256: json-jvm
+  module, customer sign-in, ADR-0013 PROPOSED) — Apache-2.0 [pom, read 2026-12-06]. The json library is shipped only in
+  development debug builds of the gateway (already pinned in the version catalogue for tests, below). The core library
+  was already in every gateway build, as kotlinx-serialization-core 1.7.3 through androidx.savedstate 1.5.0 (Compose)
+  (`./gradlew :app:dependencyInsight --configuration developmentReleaseRuntimeClasspath --dependency
+  kotlinx-serialization`, 2026-12-06); development debug builds now resolve it to 1.13.0. jar sha256: json-jvm
   389b0dd9b4b952db889c160a2478b1cbe54680804f5315756108389dbe9df251, core-jvm
   db2eb98f585a408970ce726af9dfbaccbdfe5df498ccd9dba9918d208974302d
 
