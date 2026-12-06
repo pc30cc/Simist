@@ -13,10 +13,13 @@ protocol CallAudioHook: AnyObject {
     func prepareCallAudio()
     func callAudioDidActivate(_ session: AVAudioSession)
     func callAudioDidDeactivate(_ session: AVAudioSession)
+    /// CXSetMutedCallAction: true only when the media engine carries the call and its uplink follows `muted`.
+    func setUplinkMuted(_ muted: Bool) -> Bool
 }
 
 extension CallAudioHook {
     func prepareCallAudio() {}
+    func setUplinkMuted(_ muted: Bool) -> Bool { false }
 }
 
 /// CallKit for the gateway's calls (WS-I). Design adapted from Tether 1.3.3's CallController (MIT, d1f97d3 = 2tell-old
@@ -255,9 +258,10 @@ extension CallController: @preconcurrency CXProviderDelegate {
         if onAction?(.dtmf(action.digits), action.callUUID) == true { action.fulfill() } else { action.fail() }
     }
 
-    /// Mute needs the call audio (media workstream); protocol 1.1 has no mute. Refused, so the UI never claims it.
+    /// Mute is local: honoured only while the media engine carries the call (its uplink is then silence; protocol 1.1
+    /// has no mute). Otherwise refused, so the UI never claims it.
     func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
-        action.fail()
+        if audio?.setUplinkMuted(action.isMuted) == true { action.fulfill() } else { action.fail() }
     }
 
     func provider(_ provider: CXProvider, perform action: CXSetGroupCallAction) {

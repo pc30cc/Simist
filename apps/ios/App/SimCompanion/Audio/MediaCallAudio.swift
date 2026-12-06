@@ -18,14 +18,24 @@ import SimCompanionProtocol
 /// reset, while a call is up and CallKit's activation stands, the category is set again and a new `CallAudioEngine` is
 /// built around the same pipeline; if it cannot start, the session is activated once for this reset and the start
 /// tried once more.
+///
+/// Audio r2 U4: local mute (CallKit's CXSetMutedCallAction) is honoured only while the engine carries the call: the
+/// uplink is then encoded from zeros (MF1 unchanged), kept across engine restarts and cleared at the call's end. At
+/// activation the microphone permission is logged; `micWarning` (for the UI later) follows it and the engine's silence
+/// check. Each engine run ends with a counts-only summary line.
 @MainActor
 final class MediaCallAudio {
+    enum MicWarning: String, Sendable { case permissionDenied, captureSilent }
+
     private var coordinator = MediaCallCoordinator()
     private let link = MediaChannelLink()
     private weak var channels: L2capCompanionChannels?
     private var engine: CallAudioEngine?
     private var sender: QueuedRecordSender?
     private var activeSession: AVAudioSession?
+    private var uplinkMuted = false
+    /// The microphone looks unusable for this call (for the UI later; nil when fine or unknown).
+    private(set) var micWarning: MicWarning?
     var onLog: ((String) -> Void)?
 
     init() {
@@ -51,7 +61,21 @@ final class MediaCallAudio {
         channels?.keepInBackground(.media, coordinator.keepMediaInBackground)
         log("MEDIA call up=\(up)")
         apply(a)
-        if !up { link.release() } // no call: no media channel (the gateway releases it too)
+        if !up {
+            link.release() // no call: no media channel (the gateway releases it too)
+            uplinkMuted = false
+            micWarning = nil
+        }
+    }
+
+    /// CXSetMutedCallAction: true when the engine carries the call and its uplink now follows `muted`; false (the
+    /// action fails, as before) otherwise.
+    func setUplinkMuted(_ muted: Bool) -> Bool {
+        guard coordinator.callUp, engine != nil, let pipeline = link.pipeline else { return false }
+        uplinkMuted = muted
+        pipeline.setUplinkMuted(muted)
+        log("MEDIA uplink muted=\(muted)")
+        return true
     }
 
     /// Before fulfilling CXStartCallAction / CXAnswerCallAction.
@@ -61,6 +85,14 @@ final class MediaCallAudio {
 
     func callAudioDidActivate(_ session: AVAudioSession) {
         activeSession = session
+        let permission: String
+        switch AVAudioApplication.shared.recordPermission {
+        case .granted: permission = "granted"; if micWarning == .permissionDenied { micWarning = nil }
+        case .denied: permission = "denied"; micWarning = .permissionDenied
+        case .undetermined: permission = "undetermined"
+        @unknown default: permission = "unknown"
+        }
+        log("MEDIA microphone permission=\(permission)")
         apply(coordinator.audioSessionActivated())
     }
 
@@ -108,11 +140,12 @@ final class MediaCallAudio {
             s.close()
             return startFailed("engine")
         }
+        pipeline.setUplinkMuted(uplinkMuted)
         engine = e
         sender = s
         link.pipeline = pipeline
         coordinator.engineStarted()
-        log("MEDIA engine started")
+        log("MEDIA engine started muted=\(uplinkMuted)")
     }
 
     /// A new `CallAudioEngine` for the pipeline, started; nil (logged) if it did not start.
@@ -125,12 +158,29 @@ final class MediaCallAudio {
                 self.engineGaveUp(e)
             }
         }
+        e.onMicEvent = { [weak self, weak e] event in
+            MainActor.assumeIsolated {
+                guard let self, let e, e === self.engine else { return }
+                self.microphoneEvent(event)
+            }
+        }
         do {
             try e.start(audioSession: session, pipeline: pipeline)
             return e
         } catch {
             log("MEDIA engine did not start: \(type(of: error))")
             return nil
+        }
+    }
+
+    private func microphoneEvent(_ event: CaptureSilenceCheck.Event) {
+        switch event {
+        case .silent:
+            if micWarning == nil { micWarning = .captureSilent }
+            log("MEDIA microphone captured only silence for \(CaptureSilenceCheck.silentAfterSeconds) s")
+        case .sound:
+            if micWarning == .captureSilent { micWarning = nil }
+            log("MEDIA microphone sound")
         }
     }
 
@@ -188,8 +238,9 @@ final class MediaCallAudio {
     private func stopEngine() {
         link.pipeline = nil
         sender?.close()
-        engine?.stop()
+        let summary = engine?.stop()
         if engine != nil { log("MEDIA engine stopped \(sender?.queue.logLine ?? "")") }
+        if let summary { log("MEDIA engine summary \(summary)") }
         engine = nil
         sender = nil
     }
