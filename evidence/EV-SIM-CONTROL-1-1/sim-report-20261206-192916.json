@@ -1,0 +1,49 @@
+{
+  "stamp": "20261206-192916",
+  "cases": {
+    "C0": {
+      "status": "NOT_RUN"
+    },
+    "S1": {
+      "status": "NOT_RUN"
+    },
+    "X1": {
+      "status": "NOT_RUN"
+    },
+    "X2": {
+      "status": "NOT_RUN"
+    },
+    "S2": {
+      "status": "NOT_RUN"
+    },
+    "C1": {
+      "status": "NOT_RUN"
+    },
+    "C2": {
+      "status": "NOT_RUN"
+    },
+    "C3": {
+      "status": "NOT_RUN"
+    },
+    "C4": {
+      "status": "NOT_RUN"
+    },
+    "C5": {
+      "status": "NOT_RUN"
+    },
+    "E1": {
+      "status": "HOST_ONLY",
+      "note": "never dialled on a phone; host tests only"
+    }
+  },
+  "privacy": {
+    "phone_like_lines": {
+      "sim-control-20261206-192916.log": 1,
+      "sim-cmd-android-20261206-192916.log": 0,
+      "lt1-ios-20261206-192916.log": 0
+    },
+    "consenting_line_checked": false,
+    "clean": false
+  },
+  "result": "FAIL"
+}

@@ -77,7 +77,8 @@ sim_report_suite() {
   ( cd "$WT" && python3 -I scripts/mac/sim-control-report.py --self-test && \
       python3 -I scripts/mac/sim-control-preflight-report.py --self-test ) >/dev/null 2>&1
 }
-# The SIM-CONTROL run scripts' case lists under zsh (scripts/check-sim-control-cases.sh): BLOCKED without zsh.
+# The SIM-CONTROL run scripts' case lists and the run script's keyed line tag under zsh, and the evidence check
+# scripts/check-line-tag-withheld.sh (all in scripts/check-sim-control-cases.sh): BLOCKED without zsh.
 ZSH_BIN=$(command -v zsh 2>/dev/null || true)
 sim_cases_suite() {
   [[ -n "$ZSH_BIN" ]] || return 3
@@ -814,6 +815,32 @@ MUTATIONS=(
   "PZ1|scripts/mac/sim-control-run.sh|if (( \$# )); then CASES=(\"\$@\"); else CASES=(C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1); fi|CASES=(\${@:-C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1})|sim_cases_suite"
   "PZ2|scripts/mac/sim-control-preflight.sh|if (( \$# )); then CASES=(\"\$@\"); else CASES=(N0 N1 N2 N3 N4); fi|CASES=(\${@:-N0 N1 N2 N3 N4})|sim_cases_suite"
   "PZ3|scripts/mac/sim-control-run.sh|C4 C5 E1); fi|C4 C5); fi|sim_cases_suite"
+  # The consenting line's tag (sim-control-run.sh before cb7f9ec logged a plain 8-hex sha256 prefix of the number, which
+  # trying every number reverses): the plain hash planted again, the key file made readable by others (mode 644), a key
+  # file that others can read accepted, the key ignored, the key or the number written to stderr, the tag as one run of
+  # 8 hex digits (it can then read as 7+ digits in the report's privacy scan).
+  "PZ4|scripts/mac/sim-control-run.sh|d = hmac.new(key, number.encode(), \"sha256\").hexdigest()|d = __import__(\"hashlib\").sha256(number.encode()).hexdigest()|sim_cases_suite"
+  "PZ5|scripts/mac/sim-control-run.sh|os.O_EXCL, 0o600)|os.O_EXCL, 0o644)|sim_cases_suite"
+  "PZ6|scripts/mac/sim-control-run.sh|if stat.S_IMODE(os.stat(path).st_mode) & 0o077:|if False:|sim_cases_suite"
+  "PZ7|scripts/mac/sim-control-run.sh|d = hmac.new(key, number.encode(), \"sha256\")|d = hmac.new(b\"a fixed key\", number.encode(), \"sha256\")|sim_cases_suite"
+  "PZ8|scripts/mac/sim-control-run.sh|print(d[:4] + \"-\" + d[4:8])|print(d[:4] + \"-\" + d[4:8]); print(text, file=sys.stderr)|sim_cases_suite"
+  "PZ9|scripts/mac/sim-control-run.sh|print(d[:4] + \"-\" + d[4:8])|print(d[:4] + \"-\" + d[4:8]); print(number[-7:], file=sys.stderr)|sim_cases_suite"
+  "PZ10|scripts/mac/sim-control-run.sh|print(d[:4] + \"-\" + d[4:8])|print(d[:8])|sim_cases_suite"
+  # ... a "number" without 7 digits ("+") tagged, the number in the begins line or printed to the terminal, the tag's
+  # Python not isolated (-I dropped), exit 0 without a tag, the new key's temporary file left behind, the short-key
+  # message without the key file's name ...
+  "PZ11|scripts/mac/sim-control-run.sh|if len(re.sub(r\"[^0-9]\", \"\", number)) < 7:|if not number:|sim_cases_suite"
+  "PZ12|scripts/mac/sim-control-run.sh|consenting line tag (keyed) \$TAG, cases \${CASES[*]})|consenting line tag (keyed) \$TAG, cases \${SC_TEST_LINE} \${CASES[*]})|sim_cases_suite"
+  "PZ13|scripts/mac/sim-control-run.sh|print -r -- \"SIM-CONTROL-1: the owner works|print -r -- \"\$SC_TEST_LINE\"; print -r -- \"SIM-CONTROL-1: the owner works|sim_cases_suite"
+  "PZ14|scripts/mac/sim-control-run.sh|.sc-line-key python3 -I -c|.sc-line-key python3 -c|sim_cases_suite"
+  "PZ15|scripts/mac/sim-control-run.sh|nothing was started\"; exit 3; }|nothing was started\"; exit 0; }|sim_cases_suite"
+  "PZ16|scripts/mac/sim-control-run.sh|            os.unlink(new)|            pass|sim_cases_suite"
+  "PZ17|scripts/mac/sim-control-run.sh|the line key file \" + where + \" does not hold 32 bytes|the line key file does not hold 32 bytes|sim_cases_suite"
+  # ... and the evidence check (scripts/check-line-tag-withheld.sh) not looking at the index, not looking for the older
+  # sha256 field, or printing the value it found.
+  "PZ18|scripts/check-line-tag-withheld.sh|where \"index:\" --cached|true|sim_cases_suite"
+  "PZ19|scripts/check-line-tag-withheld.sh|PAT='consenting line (sha256|PAT='consenting line (sha512|sim_cases_suite"
+  "PZ20|scripts/check-line-tag-withheld.sh|    m=\${m%%:consenting line *}|    m=\$m|sim_cases_suite"
   # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
   # tap again ...
   "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"
