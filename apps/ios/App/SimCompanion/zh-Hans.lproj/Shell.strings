@@ -350,3 +350,8 @@
 "compose.placeholder" = "短信";
 "compose.send" = "发送";
 "compose.note" = "发送短信仍在测试中。短信通过你的 Android 手机的 SIM 卡发出。";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "电话通过你的 Android 手机的 SIM 卡拨出，此功能正在测试中。目前你需要在 Android 手机上通话。";
+"spoken.code" = "一次性验证码";

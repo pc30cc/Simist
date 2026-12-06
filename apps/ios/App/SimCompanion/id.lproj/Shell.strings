@@ -349,3 +349,8 @@
 "compose.placeholder" = "Pesan teks";
 "compose.send" = "Kirim";
 "compose.note" = "Pengiriman SMS masih dalam pengujian. Pesan dikirim lewat SIM ponsel Android Anda.";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "Panggilan keluar lewat SIM ponsel Android Anda dan masih dalam pengujian. Untuk saat ini Anda berbicara lewat ponsel Android.";
+"spoken.code" = "kode sekali pakai";

@@ -36,6 +36,14 @@ public struct ThreadRow: Equatable, Sendable, Identifiable {
     /// False for a sender that is not a phone number.
     public let canReply: Bool
     public let isSample: Bool
+    /// The one-time code `OTPExtractor` finds in the newest message's text, for `spokenPreview` only (never shown).
+    let previewCodes: [String]
+
+    /// The preview as a screen reader reads it: a one-time code is [codeWord], never its digits (`SpokenText`; U9 review
+    /// R2); nil when the preview holds no code and is read as shown.
+    public func spokenPreview(codeWord: String) -> String? {
+        SpokenText.redacting(preview, codes: previewCodes, codeWord: codeWord)
+    }
 }
 
 /// The last row of the conversation list: what "Load older messages" can do now.
@@ -123,10 +131,12 @@ public struct ThreadListPresenter: Equatable, Sendable {
     func row(_ c: Conversation, newest last: ThreadItem?, context: ListContext) -> ThreadRow {
         var sim: SimName?
         if case .listed(let m)? = last { sim = context.simBadge(m.simRef) }
+        let plain = MessageText.plain(last?.body ?? c.preview)
         return ThreadRow(id: c.id, address: c.address, title: context.title(number: c.address),
-                         preview: MessageText.preview(MessageText.plain(last?.body ?? c.preview)),
+                         preview: MessageText.preview(plain),
                          lastTimestampMs: c.lastTimestampMs, unread: c.unread, sim: sim,
-                         canReply: NumberShape.canReply(to: c.address), isSample: context.sample)
+                         canReply: NumberShape.canReply(to: c.address), isSample: context.sample,
+                         previewCodes: OTPExtractor.find(plain).map { [$0.code] } ?? [])
     }
 }
 

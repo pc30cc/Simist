@@ -352,3 +352,8 @@
 "compose.placeholder" = "رسالة نصية";
 "compose.send" = "إرسال";
 "compose.note" = "إرسال الرسائل النصية قيد الاختبار. تُرسل الرسالة عبر شريحة SIM في هاتف Android.";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "تُجرى المكالمات عبر شريحة SIM في هاتف Android، وهي قيد الاختبار. في الوقت الحالي، تتحدث عبر هاتف Android.";
+"spoken.code" = "رمز لمرة واحدة";

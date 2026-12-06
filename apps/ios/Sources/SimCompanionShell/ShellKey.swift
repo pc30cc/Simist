@@ -359,6 +359,9 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case composeParts = "compose.parts" // %1$lld parts (plural: Shell.stringsdict)
     case composeCharactersLeft = "compose.characters_left" // %1$lld characters left (plural: Shell.stringsdict)
     case composeNote = "compose.note" // Sending texts is in testing. The text goes out on your Android phone's SIM.
+    // U9 review: Recents' footnote keeps "in testing" (R4); what a screen reader says for a one-time code (R2)
+    case recentsNote = "recents.note" // Calls go out on your Android phone's SIM and are in testing. For now you talk on the Android phone.
+    case spokenCode = "spoken.code" // one-time code
 
     /// The format arguments every translation of this key must carry, in order; empty for plain text.
     public var placeholders: [String] {

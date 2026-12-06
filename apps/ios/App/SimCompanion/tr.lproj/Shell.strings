@@ -350,3 +350,8 @@
 "compose.placeholder" = "Kısa mesaj";
 "compose.send" = "Gönder";
 "compose.note" = "Kısa mesaj gönderme test aşamasında. Mesaj Android telefonunuzun SIM kartından gönderilir.";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "Aramalar Android telefonunuzun SIM kartından yapılır ve test aşamasındadır. Şimdilik Android telefondan konuşursunuz.";
+"spoken.code" = "tek kullanımlık kod";

@@ -352,3 +352,8 @@
 "compose.placeholder" = "پیامک";
 "compose.send" = "ارسال";
 "compose.note" = "ارسال پیامک در حال آزمایش است. پیامک از سیم‌کارت گوشی Android شما ارسال می‌شود.";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "تماس‌ها از سیم‌کارت گوشی Android شما برقرار می‌شوند و در حال آزمایش هستند. فعلاً با گوشی Android صحبت می‌کنید.";
+"spoken.code" = "کد یک‌بار مصرف";

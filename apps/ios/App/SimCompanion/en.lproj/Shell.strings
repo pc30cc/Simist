@@ -353,3 +353,8 @@
 "compose.placeholder" = "Text message";
 "compose.send" = "Send";
 "compose.note" = "Sending texts is in testing. The text goes out on your Android phone's SIM.";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "Calls go out on your Android phone's SIM and are in testing. For now you talk on the Android phone.";
+"spoken.code" = "one-time code";

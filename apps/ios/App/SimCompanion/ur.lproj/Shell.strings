@@ -351,3 +351,8 @@
 "compose.placeholder" = "ٹیکسٹ پیغام";
 "compose.send" = "بھیجیں";
 "compose.note" = "ٹیکسٹ پیغامات بھیجنا آزمائش میں ہے۔ پیغام آپ کے Android فون کے SIM سے جاتا ہے۔";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "کالز آپ کے Android فون کے SIM سے جاتی ہیں اور آزمائش میں ہیں۔ فی الحال آپ Android فون پر بات کرتے ہیں۔";
+"spoken.code" = "ایک بار کا کوڈ";

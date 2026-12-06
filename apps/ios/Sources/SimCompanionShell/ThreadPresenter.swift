@@ -91,6 +91,22 @@ public struct ThreadPresenter: Equatable, Sendable {
         return .available
     }
 
+    /// The direction of a text being typed, from its first letter (Unicode bidi rule P2; the right-to-left blocks of
+    /// `MessageText.isRightToLeft`): right to left for a letter of a right-to-left script, left to right for any other
+    /// letter, nil while it has none (empty, digits, spaces, symbols). The field then keeps the layout's direction, so an
+    /// empty field's placeholder and caret sit where the app's language puts them (U9 review R8).
+    public static func typingRightToLeft(_ text: String) -> Bool? {
+        for u in text.unicodeScalars {
+            switch u.value {
+            case 0x0590...0x08FF, 0xFB1D...0xFDFF, 0xFE70...0xFEFF:
+                if u.properties.isAlphabetic { return true }
+            default:
+                if u.properties.isAlphabetic { return false }
+            }
+        }
+        return nil
+    }
+
     /// The parts a text takes and the characters left in the last one; nil for an empty text.
     public static func parts(_ body: String) -> MessageText.Segments? {
         let s = MessageText.segments(body)

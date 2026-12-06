@@ -170,6 +170,12 @@ public enum ShellFeature: String, Sendable, CaseIterable {
     public static let readyList: [ShellFeature] = [
         .readMessages, .sendTexts, .callHistory, .contacts, .placeCalls, .answerAndEndCalls, .ussdCodes, .callAudioOnIPhone,
     ]
+    /// The features each list of the shell is about, in order (Recents with its Call action, Contacts, the
+    /// conversations with their compose and send). While a list shows their data they are "In testing", and the pill
+    /// stays above the list (`ListContext.inTesting`; COPY-RULES.md sections 3 and 5; U9 review R4).
+    public static let recentsList: [ShellFeature] = [.callHistory, .placeCalls]
+    public static let contactsList: [ShellFeature] = [.contacts]
+    public static let messagesList: [ShellFeature] = [.readMessages, .sendTexts]
     /// The three "Not yet" rows Settings shows (D17-UI-PLAN.md section 8).
     public static let settingsNotYet: [ShellFeature] = [.callAudioOnIPhone, .chooseWhatToCopy, .privateMessagePreviews]
 }

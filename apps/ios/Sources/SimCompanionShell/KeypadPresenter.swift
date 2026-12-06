@@ -71,6 +71,15 @@ public enum KeypadPresenter {
         [KeypadKey("*", ""), KeypadKey("0", "+"), KeypadKey("#", "")],
     ]
 
+    /// A key's diameter in points: [scaled] (the key token scaled with the text size), capped so that a row of three
+    /// keys and its two [gap]s fit [width] (the sheet's content width; 0 while not measured yet), and never under the
+    /// 44-pt touch minimum. At the accessibility text sizes the scaled keys alone are wider than the screen (U9 review
+    /// R7).
+    public static func keySize(scaled: Double, width: Double, gap: Double) -> Double {
+        guard width > 0 else { return scaled }
+        return max(ShellTokens.Size.touchMinIOS, min(scaled, (width - 2 * gap) / 3))
+    }
+
     /// [typed] after a key (a digit, `*`, `#`, or `+` from holding 0); anything else, or past `maxLength`, is ignored.
     public static func append(_ typed: String, _ key: String) -> String {
         guard key.count == 1, let c = key.first, keyCharacters.contains(c), typed.count < maxLength else { return typed }
