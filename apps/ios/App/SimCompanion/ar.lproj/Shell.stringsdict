@@ -100,5 +100,41 @@
 			<key>other</key><string>تم نسخ %1$lld جهة اتصال حتى الآن</string>
 		</dict>
 	</dict>
+	<key>compose.parts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key><string>%1$lld جزء</string>
+			<key>one</key><string>%1$lld جزء</string>
+			<key>two</key><string>%1$lld جزآن</string>
+			<key>few</key><string>%1$lld أجزاء</string>
+			<key>many</key><string>%1$lld جزءًا</string>
+			<key>other</key><string>%1$lld جزء</string>
+		</dict>
+	</dict>
+	<key>compose.characters_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key><string>يتبقى %1$lld حرف</string>
+			<key>one</key><string>يتبقى %1$lld حرف</string>
+			<key>two</key><string>يتبقى %1$lld حرفان</string>
+			<key>few</key><string>تتبقى %1$lld أحرف</string>
+			<key>many</key><string>يتبقى %1$lld حرفًا</string>
+			<key>other</key><string>يتبقى %1$lld حرف</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

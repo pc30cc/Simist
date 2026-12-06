@@ -335,13 +335,39 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case linkTitle = "link.title" // Link status
     case linkDetails = "link.details" // Details
 
+    // Calls, keypad, contacts and messages (U9): Recents, the keypad sheet, Contacts and contact detail, the conversation
+    // list, a conversation and the compose sheet
+    case searchPrompt = "search.prompt" // Search
+    case timeYesterday = "time.yesterday" // Yesterday
+    case actionDetails = "action.details" // Details
+    case keypadDelete = "keypad.delete" // Delete
+    case keypadZeroHint = "keypad.zero_hint" // Touch and hold to type +
+    case simChooser = "sim.chooser" // SIM
+    case simChooserDefault = "sim.chooser.default" // Default SIM
+    case noticeCopied = "notice.copied" // Copied
+    case messageCopy = "message.copy" // Copy
+    case messageForward = "message.forward" // Forward
+    case messageCopyCode = "message.copy_code" // Copy code
+    case messageCopyLink = "message.copy_link" // Copy link
+    case messageCallNumber = "message.call_number" // Call %1$@
+    case threadShowEarlier = "thread.show_earlier" // Show earlier messages
+    case threadCannotReply = "thread.cannot_reply" // You can't reply to this sender.
+    case composeTitle = "compose.title" // New message
+    case composeTo = "compose.to" // To
+    case composePlaceholder = "compose.placeholder" // Text message
+    case composeSend = "compose.send" // Send
+    case composeParts = "compose.parts" // %1$lld parts (plural: Shell.stringsdict)
+    case composeCharactersLeft = "compose.characters_left" // %1$lld characters left (plural: Shell.stringsdict)
+    case composeNote = "compose.note" // Sending texts is in testing. The text goes out on your Android phone's SIM.
+
     /// The format arguments every translation of this key must carry, in order; empty for plain text.
     public var placeholders: [String] {
         switch self {
-        case .simNumbered, .threadsUnreadCount, .pairSecondsLeft, .shareCountMessages, .shareCountCalls, .shareCountContacts:
+        case .simNumbered, .threadsUnreadCount, .pairSecondsLeft, .shareCountMessages, .shareCountCalls, .shareCountContacts,
+             .composeParts, .composeCharactersLeft:
             return ["%1$lld"]
         case .setupChip, .deliveryPartial, .tourProgress: return ["%1$lld", "%2$lld"]
-        case .demoMessageCode: return ["%1$@"]
+        case .demoMessageCode, .messageCallNumber: return ["%1$@"]
         default: return []
         }
     }
@@ -350,7 +376,9 @@ public enum ShellKey: String, Sendable, CaseIterable {
     /// language) and is never in `Shell.strings`.
     public var isPlural: Bool {
         switch self {
-        case .threadsUnreadCount, .pairSecondsLeft, .shareCountMessages, .shareCountCalls, .shareCountContacts: return true
+        case .threadsUnreadCount, .pairSecondsLeft, .shareCountMessages, .shareCountCalls, .shareCountContacts,
+             .composeParts, .composeCharactersLeft:
+            return true
         default: return false
         }
     }

@@ -330,3 +330,25 @@
 /* Link banner and recovery view (U8): the banner's details sheet */
 "link.title" = "وضعیت پیوند";
 "link.details" = "جزئیات";
+
+/* Calls, keypad, contacts and messages (U9) */
+"search.prompt" = "جستجو";
+"time.yesterday" = "دیروز";
+"action.details" = "جزئیات";
+"keypad.delete" = "حذف";
+"keypad.zero_hint" = "برای نوشتن + لمس کنید و نگه دارید";
+"sim.chooser" = "سیم‌کارت";
+"sim.chooser.default" = "سیم‌کارت پیش‌فرض";
+"notice.copied" = "کپی شد";
+"message.copy" = "کپی";
+"message.forward" = "بازارسال";
+"message.copy_code" = "کپی کد";
+"message.copy_link" = "کپی پیوند";
+"message.call_number" = "تماس با %1$@";
+"thread.show_earlier" = "نمایش پیام‌های قبلی";
+"thread.cannot_reply" = "نمی‌توانید به این فرستنده پاسخ دهید.";
+"compose.title" = "پیام جدید";
+"compose.to" = "به";
+"compose.placeholder" = "پیامک";
+"compose.send" = "ارسال";
+"compose.note" = "ارسال پیامک در حال آزمایش است. پیامک از سیم‌کارت گوشی Android شما ارسال می‌شود.";

@@ -72,5 +72,31 @@
 			<key>other</key><string>%1$lld kontak disalin sejauh ini</string>
 		</dict>
 	</dict>
+	<key>compose.parts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key><string>%1$lld bagian</string>
+		</dict>
+	</dict>
+	<key>compose.characters_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key><string>%1$lld karakter tersisa</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

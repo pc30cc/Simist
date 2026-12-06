@@ -327,3 +327,25 @@
 /* Link banner and recovery view (U8): the banner's details sheet */
 "link.title" = "Status tautan";
 "link.details" = "Detail";
+
+/* Calls, keypad, contacts and messages (U9) */
+"search.prompt" = "Cari";
+"time.yesterday" = "Kemarin";
+"action.details" = "Detail";
+"keypad.delete" = "Hapus";
+"keypad.zero_hint" = "Sentuh dan tahan untuk mengetik +";
+"sim.chooser" = "SIM";
+"sim.chooser.default" = "SIM default";
+"notice.copied" = "Disalin";
+"message.copy" = "Salin";
+"message.forward" = "Teruskan";
+"message.copy_code" = "Salin kode";
+"message.copy_link" = "Salin tautan";
+"message.call_number" = "Panggil %1$@";
+"thread.show_earlier" = "Tampilkan pesan sebelumnya";
+"thread.cannot_reply" = "Anda tidak dapat membalas pengirim ini.";
+"compose.title" = "Pesan baru";
+"compose.to" = "Kepada";
+"compose.placeholder" = "Pesan teks";
+"compose.send" = "Kirim";
+"compose.note" = "Pengiriman SMS masih dalam pengujian. Pesan dikirim lewat SIM ponsel Android Anda.";

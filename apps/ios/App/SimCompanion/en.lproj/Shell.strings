@@ -329,3 +329,27 @@
 /* Link banner and recovery view (U8): the banner's details sheet */
 "link.title" = "Link status";
 "link.details" = "Details";
+
+/* Calls, keypad, contacts and messages (U9): Recents, the keypad sheet, Contacts and contact detail, the
+   conversation list, a conversation and the compose sheet. Calls go out on the Android phone's SIM and you talk
+   on the Android phone; sending texts is in testing. "Copy code" names no digits. */
+"search.prompt" = "Search";
+"time.yesterday" = "Yesterday";
+"action.details" = "Details";
+"keypad.delete" = "Delete";
+"keypad.zero_hint" = "Touch and hold to type +";
+"sim.chooser" = "SIM";
+"sim.chooser.default" = "Default SIM";
+"notice.copied" = "Copied";
+"message.copy" = "Copy";
+"message.forward" = "Forward";
+"message.copy_code" = "Copy code";
+"message.copy_link" = "Copy link";
+"message.call_number" = "Call %1$@";
+"thread.show_earlier" = "Show earlier messages";
+"thread.cannot_reply" = "You can't reply to this sender.";
+"compose.title" = "New message";
+"compose.to" = "To";
+"compose.placeholder" = "Text message";
+"compose.send" = "Send";
+"compose.note" = "Sending texts is in testing. The text goes out on your Android phone's SIM.";

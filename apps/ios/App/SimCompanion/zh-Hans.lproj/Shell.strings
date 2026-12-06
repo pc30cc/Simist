@@ -328,3 +328,25 @@
 /* Link banner and recovery view (U8): the banner's details sheet */
 "link.title" = "关联状态";
 "link.details" = "详情";
+
+/* Calls, keypad, contacts and messages (U9) */
+"search.prompt" = "搜索";
+"time.yesterday" = "昨天";
+"action.details" = "详细信息";
+"keypad.delete" = "删除";
+"keypad.zero_hint" = "按住可输入 +";
+"sim.chooser" = "SIM 卡";
+"sim.chooser.default" = "默认 SIM 卡";
+"notice.copied" = "已拷贝";
+"message.copy" = "拷贝";
+"message.forward" = "转发";
+"message.copy_code" = "拷贝验证码";
+"message.copy_link" = "拷贝链接";
+"message.call_number" = "呼叫 %1$@";
+"thread.show_earlier" = "显示更早的信息";
+"thread.cannot_reply" = "你无法回复此发件人。";
+"compose.title" = "新信息";
+"compose.to" = "收件人";
+"compose.placeholder" = "短信";
+"compose.send" = "发送";
+"compose.note" = "发送短信仍在测试中。短信通过你的 Android 手机的 SIM 卡发出。";

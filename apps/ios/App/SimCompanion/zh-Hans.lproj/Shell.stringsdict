@@ -73,5 +73,31 @@
 			<key>other</key><string>目前已复制 %1$lld 个联系人</string>
 		</dict>
 	</dict>
+	<key>compose.parts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key><string>共 %1$lld 段</string>
+		</dict>
+	</dict>
+	<key>compose.characters_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key><string>还可输入 %1$lld 个字符</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

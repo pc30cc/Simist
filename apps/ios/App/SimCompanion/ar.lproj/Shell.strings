@@ -330,3 +330,25 @@
 /* Link banner and recovery view (U8): the banner's details sheet */
 "link.title" = "حالة الربط";
 "link.details" = "التفاصيل";
+
+/* Calls, keypad, contacts and messages (U9) */
+"search.prompt" = "بحث";
+"time.yesterday" = "أمس";
+"action.details" = "التفاصيل";
+"keypad.delete" = "حذف";
+"keypad.zero_hint" = "المس مع الاستمرار لكتابة +";
+"sim.chooser" = "شريحة SIM";
+"sim.chooser.default" = "شريحة SIM الافتراضية";
+"notice.copied" = "تم النسخ";
+"message.copy" = "نسخ";
+"message.forward" = "إعادة توجيه";
+"message.copy_code" = "نسخ الرمز";
+"message.copy_link" = "نسخ الرابط";
+"message.call_number" = "اتصال بـ %1$@";
+"thread.show_earlier" = "عرض الرسائل السابقة";
+"thread.cannot_reply" = "لا يمكنك الرد على هذا المرسل.";
+"compose.title" = "رسالة جديدة";
+"compose.to" = "إلى";
+"compose.placeholder" = "رسالة نصية";
+"compose.send" = "إرسال";
+"compose.note" = "إرسال الرسائل النصية قيد الاختبار. تُرسل الرسالة عبر شريحة SIM في هاتف Android.";

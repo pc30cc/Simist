@@ -328,3 +328,25 @@
 /* Link banner and recovery view (U8): the banner's details sheet */
 "link.title" = "Bağlantı durumu";
 "link.details" = "Ayrıntılar";
+
+/* Calls, keypad, contacts and messages (U9) */
+"search.prompt" = "Ara";
+"time.yesterday" = "Dün";
+"action.details" = "Ayrıntılar";
+"keypad.delete" = "Sil";
+"keypad.zero_hint" = "+ yazmak için dokunup basılı tutun";
+"sim.chooser" = "SIM";
+"sim.chooser.default" = "Varsayılan SIM";
+"notice.copied" = "Kopyalandı";
+"message.copy" = "Kopyala";
+"message.forward" = "İlet";
+"message.copy_code" = "Kodu kopyala";
+"message.copy_link" = "Bağlantıyı kopyala";
+"message.call_number" = "%1$@ numarasını ara";
+"thread.show_earlier" = "Önceki mesajları göster";
+"thread.cannot_reply" = "Bu gönderene yanıt veremezsiniz.";
+"compose.title" = "Yeni mesaj";
+"compose.to" = "Alıcı";
+"compose.placeholder" = "Kısa mesaj";
+"compose.send" = "Gönder";
+"compose.note" = "Kısa mesaj gönderme test aşamasında. Mesaj Android telefonunuzun SIM kartından gönderilir.";

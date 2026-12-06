@@ -329,3 +329,25 @@
 /* Link banner and recovery view (U8): the banner's details sheet */
 "link.title" = "لنک کی حالت";
 "link.details" = "تفصیلات";
+
+/* Calls, keypad, contacts and messages (U9) */
+"search.prompt" = "تلاش کریں";
+"time.yesterday" = "گزشتہ کل";
+"action.details" = "تفصیلات";
+"keypad.delete" = "مٹائیں";
+"keypad.zero_hint" = "+ لکھنے کے لیے چھو کر دبائے رکھیں";
+"sim.chooser" = "\U200FSIM";
+"sim.chooser.default" = "طے شدہ SIM";
+"notice.copied" = "کاپی ہو گیا";
+"message.copy" = "کاپی کریں";
+"message.forward" = "آگے بھیجیں";
+"message.copy_code" = "کوڈ کاپی کریں";
+"message.copy_link" = "لنک کاپی کریں";
+"message.call_number" = "\U200F%1$@ پر کال کریں";
+"thread.show_earlier" = "پہلے کے پیغامات دکھائیں";
+"thread.cannot_reply" = "آپ اس بھیجنے والے کو جواب نہیں دے سکتے۔";
+"compose.title" = "نیا پیغام";
+"compose.to" = "وصول کنندہ";
+"compose.placeholder" = "ٹیکسٹ پیغام";
+"compose.send" = "بھیجیں";
+"compose.note" = "ٹیکسٹ پیغامات بھیجنا آزمائش میں ہے۔ پیغام آپ کے Android فون کے SIM سے جاتا ہے۔";

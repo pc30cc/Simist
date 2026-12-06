@@ -80,5 +80,33 @@
 			<key>other</key><string>تا اینجا %1$lld مخاطب کپی شده است</string>
 		</dict>
 	</dict>
+	<key>compose.parts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld بخش</string>
+			<key>other</key><string>%1$lld بخش</string>
+		</dict>
+	</dict>
+	<key>compose.characters_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld نویسه باقی مانده</string>
+			<key>other</key><string>%1$lld نویسه باقی مانده</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
