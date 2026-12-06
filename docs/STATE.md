@@ -166,13 +166,13 @@ and on (B4; fix merged d1a09af, TR #176) was built on the Mac (TR #182) and re-r
 event after each restore was delivered and seen; the report failed (exit 1) only because the gateway's debug echo Start
 was tapped in B12 and the iPhone rejected 45 handshakes. From that run: F8, a paired gateway refuses the echo start
 (merged c8770c7, TR #187, host only); F7 (the central's rejection back-off; from a peer's own 12th rejection in a row that
-peer is passed over for 300 s at a time while the scan goes on, review rounds 6 and 7), F9 and F11 on branch ws-g/ios-connect-pending, host only; F10
+peer is passed over for 300 s at a time while the scan goes on, review rounds 6 and 7), F9 and F11 merged b33fc1e (TR #189), host only; F10
 (the run tooling's session start after an install) open. Open: force quit and an iPhone restart need the user to open
 the app (after the restart the
 app found the gateway in the background, but its connect stayed pending without completing, at least about 20 s and
 most likely about 38 s until the owner opened the app (an inference: the capture has no line for the back-off's scan);
-corrected in review: the 10 s connect timeout did not end it, EV-B04-BG-1 corrections; change on branch
-ws-g/ios-connect-pending, host-tested only, App code not compiled here: it helps B9 only if (i) a pending connect completes when it has no deadline, (ii) the gateway's advertising address changes, or (iii) the app runs when the 30 s refresh is due (LINK.md 5.1), each UNKNOWN until the B9/B13 re-run); a synthetic test event in flight when the link drops is
+corrected in review: the 10 s connect timeout did not end it, EV-B04-BG-1 corrections; change merged
+b33fc1e (TR #189), host-tested only, App code compiled only by CI: it helps B9 only if (i) a pending connect completes when it has no deadline, (ii) the gateway's advertising address changes, or (iii) the app runs when the 30 s refresh is due (LINK.md 5.1), each UNKNOWN until the B9/B13 re-run); a synthetic test event in flight when the link drops is
 lost (test events are never re-sent; real SMS events would come back with the cursor sync the iPhone runs at each new
 session, host code only; a notification for a message recovered that way is merged, 06ab9e8, TR #185, host-tested
 only). Found on the way and fixed (merged 6c3e2c2, TR #177, host only): the gateway applied the 90-day sync
@@ -247,11 +247,14 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      back on its own in B4, B11 and B12, EV-B04-BG-2, PARTIAL); a notification for a message recovered by the cursor
      sync after a link drop (merged 06ab9e8, TR #185, host only); the gateway refuses the unauthenticated echo start
      while paired (EV-B04-BG-2 F8, merged c8770c7, TR #187, host only); the iPhone's connect with no deadline before the
-     link is up and never waiting with nothing pending (branch ws-g/ios-connect-pending, host-tested only; helps B9 only
-     under (i)–(iii) of LINK.md 5.1, UNKNOWN until the B9/B13 re-run; on the same branch EV-B04-BG-2 F7, the central's
+     link is up and never waiting with nothing pending (merged b33fc1e, TR #189, host-tested only; helps B9 only
+     under (i)–(iii) of LINK.md 5.1, UNKNOWN until the B9/B13 re-run; with it EV-B04-BG-2 F7, the central's
      rejection back-off, which from a peer's own 12th rejection in a row passes that peer over for 300 s at a time
      while the scan goes on (review rounds 6 and 7), F9 and F11; F10 open); the gateway's sync window inside the provider query (merged
-     6c3e2c2, TR #177); the run tooling (merged f27d2d1, TR #179); the B3 service-invalidation cause (HCI snoop). Open: AccessorySetupKit needs proof with this gateway before any proposal (research record
+     6c3e2c2, TR #177); the privacy fixes from `docs/PRIVACY_DATA_MAP.md` on both apps (merged 4ccd51f, TR #191,
+     host-tested only: gateway RG18 boundary, RG3, RG6, RG8, RG10; iPhone RG18 notices, RC1–RC5, RC11; residuals listed
+     there; RG1, the gateway journal's fingerprint key stored as raw bytes, not Keystore-wrapped, stays open for an owner
+     decision, since the owner asked that Keystore/Keychain protection not be changed); the run tooling (merged f27d2d1, TR #179); the B3 service-invalidation cause (HCI snoop). Open: AccessorySetupKit needs proof with this gateway before any proposal (research record
      `docs/lab/ASK-1-…`: on TN3115 a relaunch after a restart does not need it, note 4; note 5 concerns force quit and
      the Control Center toggle; it would switch the whole app to ASK-only CoreBluetooth, and iOS cannot follow an
      unbonded rotating address; corrected 2026-12-05, an earlier line here said a restart needed it).
