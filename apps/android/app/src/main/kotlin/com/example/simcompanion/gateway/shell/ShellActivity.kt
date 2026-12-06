@@ -50,11 +50,19 @@ import kotlinx.coroutines.flow.StateFlow
  * developmentDebug manifest: not exported, no launcher entry (MainActivity stays the only one), its own task, reached
  * from MainActivity's static shortcut. Every other variant finishes it at once.
  *
- * It takes no command from its intent: no extra is read, there is no onNewIntent, and nothing starts until a button is
- * tapped (the launch extras of MainActivity stay MainActivity's; ShellActivityExtrasTest). What it reads from Android
- * is refreshed when the screen comes back, after a permission answer, when Bluetooth turns on or off, and by Refresh;
- * it never polls. The only thing it stores is which permissions it has asked for (so that a permanent denial offers app
- * settings), written only when it asks.
+ * It takes no command from its intent: no extra is read, there is no onNewIntent, and no link, service, pairing window
+ * or synthetic event starts until a button is tapped (the launch extras of MainActivity stay MainActivity's;
+ * ShellActivityExtrasTest). What it reads is refreshed when the screen comes back, after a permission answer, when
+ * Bluetooth turns on or off, and by Refresh; it never polls.
+ *
+ * The SIM cards, battery, roles and the USSD flag come from the process-wide telephony graph ([telephonyGraph], the
+ * data source D17-UI-PLAN.md names). Reading it builds the graph if nothing has yet, as the development dial pad, the
+ * command router or a pairing's start-up clean-up (CommandHost.forgetPairing) would: the graph then keeps its own files
+ * (no_backup/telephony: the operation journal and its fingerprint key), its two call notification channels and, once
+ * READ_PHONE_STATE is granted, its SIM listeners, for the life of the process. The only thing the shell itself stores is
+ * which permissions it has asked for (so that a permanent denial offers app settings), written only when it asks.
+ * ShellActivityExtrasTest pins both: a launch adds nothing outside the graph's files and channels, and nothing at all
+ * once the graph exists.
  */
 class ShellActivity : ComponentActivity() {
     private var env by mutableStateOf(Env())

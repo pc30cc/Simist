@@ -1,6 +1,7 @@
 package com.example.simcompanion.gateway.shell
 
 import android.app.Application
+import android.app.NotificationManager
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
@@ -8,6 +9,8 @@ import com.example.simcompanion.gateway.BuildConfig
 import com.example.simcompanion.gateway.MainActivity
 import com.example.simcompanion.gateway.link.LinkTestController
 import com.example.simcompanion.gateway.link.NoiseFixture
+import com.example.simcompanion.gateway.telephony.calls.CallNotifications
+import com.example.simcompanion.gateway.telephony.telephonyGraph
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,9 +31,13 @@ import java.io.File
  * MainActivity launch extra and the noise-fixture extras, at a fresh start, into the running activity and at a
  * recreation, with the Bluetooth permissions granted or not, it starts no service, opens no pairing window, presses
  * no Cancel or Unpair, sets no debug opt-in, probe plan or fixture key, sends no synthetic event (the controller's log
- * and last error stay as they were) and stores nothing; the intent keeps its extras (nothing reads and removes them).
- * The launch commands stay MainActivity's (MainActivityLaunchCommandsTest). Development debug builds only: other
- * variants do not declare the shell. Synthetic fixture values, made for this test.
+ * and last error stay as they were), posts no notification and stores no preference; the intent keeps its extras
+ * (nothing reads and removes them). The launch commands stay MainActivity's (MainActivityLaunchCommandsTest).
+ *
+ * Reading the SIM cards builds the process-wide telephony graph (ShellActivity's KDoc): the only files a launch adds are
+ * the graph's under no_backup/telephony, the only channels its two call channels; once the graph exists, a launch adds
+ * no file and no channel at all. Development debug builds only: other variants do not declare the shell. Synthetic
+ * fixture values, made for this test.
  */
 @RunWith(RobolectricTestRunner::class)
 class ShellActivityExtrasTest {
@@ -78,7 +85,43 @@ class ShellActivityExtrasTest {
     private fun prefsFiles(): Map<String, String> =
         File(app.applicationInfo.dataDir, "shared_prefs").listFiles().orEmpty().associate { it.name to it.readText() }
 
-    private fun assertNothingHappened(what: String, logBefore: List<String>, prefsBefore: Map<String, String>) {
+    /** Every file under no_backup, by relative path, with its bytes (hex). */
+    private fun noBackupFiles(): Map<String, String> = app.noBackupFilesDir.let { root ->
+        root.walkTopDown().filter { it.isFile }
+            .associate { it.relativeTo(root).invariantSeparatorsPath to it.readBytes().joinToString("") { b -> "%02x".format(b) } }
+    }
+
+    private val notifications: NotificationManager get() = app.getSystemService(NotificationManager::class.java)
+
+    private fun channels(): Set<String> = notifications.notificationChannels.map { it.id }.toSet()
+
+    /** What the process's telephony graph keeps once built (TelephonyGraph: its directory; CallNotifications). */
+    private val graphChannels = setOf(CallNotifications.CH_CALLS, CallNotifications.CH_MISSED)
+
+    private data class Stored(val prefs: Map<String, String>, val noBackup: Map<String, String>, val channels: Set<String>)
+
+    private fun stored() = Stored(prefsFiles(), noBackupFiles(), channels())
+
+    /**
+     * No preference changed; no file outside the telephony graph's directory and no channel other than the graph's was
+     * added or changed (exactly nothing when [graphBuilt] already held before).
+     */
+    private fun assertStoredNothing(what: String, before: Stored, graphBuilt: Boolean) {
+        val now = stored()
+        assertEquals("$what: something was stored", before.prefs, now.prefs)
+        assertFalse("$what: the shell has no shell prefs", app.getSharedPreferences("shell", 0).all.isNotEmpty())
+        if (graphBuilt) {
+            assertEquals("$what: a file under no_backup", before.noBackup, now.noBackup)
+            assertEquals("$what: a notification channel", before.channels, now.channels)
+        } else {
+            assertEquals("$what: a file outside the telephony graph's", before.noBackup.filterKeys { !it.startsWith("telephony/") },
+                now.noBackup.filterKeys { !it.startsWith("telephony/") })
+            assertTrue("$what: channels ${now.channels}", (now.channels - before.channels).all { it in graphChannels })
+        }
+        assertTrue("$what: a notification was posted", shadowOf(notifications).allNotifications.isEmpty())
+    }
+
+    private fun assertNothingHappened(what: String, logBefore: List<String>, before: Stored, graphBuilt: Boolean) {
         assertNull("$what: a service was started", shadowOf(app).nextStartedService)
         val state = controller.state.value
         assertEquals("$what: the controller's log", logBefore, state.log)
@@ -91,15 +134,15 @@ class ShellActivityExtrasTest {
         assertEquals("$what: fixture keys", LinkTestController.Auth.NONE, controller.authFor(LinkTestController.Mode.SESSION))
         assertEquals("$what: Cancel pressed", 0, cancels)
         assertEquals("$what: Unpair pressed", 0, unpairs)
-        assertEquals("$what: something was stored", prefsBefore, prefsFiles())
-        assertFalse("$what: the shell has no shell prefs", app.getSharedPreferences("shell", 0).all.isNotEmpty())
+        assertStoredNothing(what, before, graphBuilt)
     }
 
-    private fun check(permissions: Boolean) {
+    private fun check(permissions: Boolean, graphBuilt: Boolean = false) {
         if (permissions) shadowOf(app).grantPermissions(*LinkTestController.REQUIRED_PERMISSIONS)
         else shadowOf(app).denyPermissions(*LinkTestController.REQUIRED_PERMISSIONS)
+        if (graphBuilt) app.telephonyGraph() // as the dial pad, the router or a pairing's start-up clean-up would
         val log = controller.state.value.log
-        val prefs = prefsFiles()
+        val prefs = stored()
         val intent = everything()
         val keys = intent.extras!!.keySet().toSet()
         assertTrue("every MainActivity extra is sent: $keys", keys.containsAll(mainExtras + fixtureExtras))
@@ -107,16 +150,16 @@ class ShellActivityExtrasTest {
 
         val ac = Robolectric.buildActivity(ShellActivity::class.java, intent).setup()
         assertFalse("the shell runs in this variant", ac.get().isFinishing)
-        assertNothingHappened("fresh launch (permissions $permissions)", log, prefs)
+        assertNothingHappened("fresh launch (permissions $permissions)", log, prefs, graphBuilt)
         assertEquals("the intent keeps its extras", keys, ac.get().intent.extras!!.keySet().toSet())
 
         ac.newIntent(everything()) // am start --activity-single-top into the running shell
-        assertNothingHappened("launch into the running shell (permissions $permissions)", log, prefs)
+        assertNothingHappened("launch into the running shell (permissions $permissions)", log, prefs, graphBuilt)
 
         val saved = Bundle()
         ac.pause().saveInstanceState(saved).stop().destroy()
         Robolectric.buildActivity(ShellActivity::class.java, everything()).setup(saved)
-        assertNothingHappened("recreation (permissions $permissions)", log, prefs)
+        assertNothingHappened("recreation (permissions $permissions)", log, prefs, graphBuilt)
 
         // The window is not secure while no pairing code is shown (QrCard sets it only with a code on screen).
         val again = Robolectric.buildActivity(ShellActivity::class.java, everything()).setup().get()
@@ -128,4 +171,16 @@ class ShellActivityExtrasTest {
 
     @Test
     fun withBluetoothPermissionsNothingHappens() = check(permissions = true)
+
+    @Test
+    fun withTheTelephonyGraphBuiltALaunchStoresNothingAtAll() = check(permissions = true, graphBuilt = true)
+
+    @Test
+    fun aLaunchBuildsTheTelephonyGraphAsTheKDocSays() {
+        // The relaxed comparison above is not vacuous: a fresh launch does build the graph (its key file and channels).
+        assertTrue(noBackupFiles().keys.none { it.startsWith("telephony/") })
+        Robolectric.buildActivity(ShellActivity::class.java, Intent(app, ShellActivity::class.java)).setup()
+        assertTrue("${noBackupFiles().keys}", noBackupFiles().keys.any { it.startsWith("telephony/") })
+        assertEquals(graphChannels, channels())
+    }
 }
