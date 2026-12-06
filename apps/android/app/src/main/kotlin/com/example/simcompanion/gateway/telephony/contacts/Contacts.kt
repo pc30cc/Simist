@@ -27,8 +27,9 @@ data class ContactPhone(val number: String, val kind: PhoneKind, val label: Stri
 /**
  * One contact (aggregate) with its phone numbers. Names and numbers are user content: never logged.
  * - [stableId]: the opaque id of [ContactIds] (32 hex characters, 16 bytes on the wire), the same across syncs and
- *   re-aggregation as long as Android's lookup key stays the same; empty when the contact has no lookup key.
- * - [revision]: changes whenever the contact changes ([ContactsReader.revisionOf]); 0 = not known.
+ *   re-aggregation within one pairing as long as Android's lookup key stays the same; empty when the contact has no
+ *   lookup key. Two aggregates can share a lookup key: the router sends it for the lowest [contactId] only.
+ * - [revision]: changes whenever the contact changes ([ContactIds.revision]); 0 = not known.
  */
 data class ContactRecord(
     val contactId: Long,
@@ -94,25 +95,53 @@ class ContactIdSalt(private val file: File, private val random: SecureRandom = S
 }
 
 /**
- * The opaque contact id on the wire (`Contact.stable_id`, MESSAGES.md §5.3 "Contact identity"): the first 16 bytes of
- * SHA-256(`"sc-contact-id-v1"`, 0x00, salt, UTF-8 lookup key). Android documents `LOOKUP_KEY` as the way to find a
- * contact again after its row id changed by a sync or an aggregation; the raw key carries account and source ids, so
- * it never leaves the gateway. Not reversible without the salt, and the salt never leaves the gateway.
+ * The opaque contact values on the wire, keyed with the gateway's salt and the pairing's authorization epoch
+ * (MESSAGES.md §5.3 "Contacts: identity, revision and changes", §8):
+ * - `Contact.stable_id` = the first 16 bytes of SHA-256(`"sc-contact-id-v2"`, 0x00, salt, UTF-8 epoch, 0x00, UTF-8
+ *   lookup key). Android documents `LOOKUP_KEY` as the way to find a contact again after its row id changed by a sync
+ *   or an aggregation; the raw key carries account and source ids, so it never leaves the gateway. That is the gain:
+ *   `Contact.id` (the aggregate's row id) is sent as well and is the same across pairings.
+ * - `Contact.revision` = 63 bits of SHA-256(`"sc-contact-rev-v1"`, 0x00, salt, UTF-8 epoch, 0x00, each raw contact's
+ *   `_ID:VERSION;` by row id), never 0 for a contact with a raw contact.
+ * The epoch is in the hash so a salt that a read racing Unpair wrote again after [ContactIdSalt.forget] still gives a
+ * later pairing other values (the next Unpair, or a start with no pairing, deletes that salt).
  */
 class ContactIds(private val salt: () -> ByteArray) {
-    fun of(lookupKey: String?): String {
+    fun of(lookupKey: String?, epoch: String): String {
         if (lookupKey.isNullOrEmpty()) return ""
-        val md = MessageDigest.getInstance("SHA-256")
-        md.update(DOMAIN)
-        md.update(0)
-        md.update(salt())
+        val md = keyed(ID_DOMAIN, epoch)
         md.update(lookupKey.toByteArray(Charsets.UTF_8))
         return md.digest().copyOf(BYTES).joinToString("") { "%02x".format(it) }
     }
 
+    /**
+     * A contact's revision (`Contact.revision`) from its raw contacts' row ids and versions (Android: VERSION is
+     * "updated whenever this row or its related data changes"), so it changes with an edit and with a join or split;
+     * 63 bits, never 0 (0 = not known). Chosen over CONTACT_LAST_UPDATED_TIMESTAMP so that no edit time leaves the
+     * gateway and a clock set back cannot repeat an earlier value. Opaque: compare, never order.
+     */
+    fun revision(raws: List<Pair<Long, Long>>, epoch: String): Long {
+        if (raws.isEmpty()) return 0
+        val md = keyed(REVISION_DOMAIN, epoch)
+        for ((raw, version) in raws.sortedBy { it.first }) md.update("$raw:$version;".toByteArray())
+        val d = md.digest()
+        var v = 0L
+        for (i in 0 until 8) v = (v shl 8) or (d[i].toLong() and 0xff)
+        return (v and Long.MAX_VALUE).takeIf { it != 0L } ?: 1L
+    }
+
+    private fun keyed(domain: ByteArray, epoch: String): MessageDigest = MessageDigest.getInstance("SHA-256").apply {
+        update(domain)
+        update(0)
+        update(salt())
+        update(epoch.toByteArray(Charsets.UTF_8))
+        update(0)
+    }
+
     companion object {
         const val BYTES = 16
-        private val DOMAIN = "sc-contact-id-v1".toByteArray(Charsets.US_ASCII)
+        private val ID_DOMAIN = "sc-contact-id-v2".toByteArray(Charsets.US_ASCII)
+        private val REVISION_DOMAIN = "sc-contact-rev-v1".toByteArray(Charsets.US_ASCII)
     }
 }
 
@@ -121,7 +150,13 @@ class ContactIds(private val salt: () -> ByteArray) {
  * scope ... Never write into either native address book without separate user intent"): the original's add, edit,
  * star and test-contact deletion are not taken. Photos and e-mail addresses are not read (least data).
  */
-class ContactsReader(private val resolver: ContentResolver, private val log: TelephonyLog, private val ids: ContactIds) {
+class ContactsReader(
+    private val resolver: ContentResolver,
+    private val log: TelephonyLog,
+    private val ids: ContactIds,
+    /** Registers the provider observer; throws when refused (no READ_CONTACTS). Replaced in tests only. */
+    private val register: (ContentObserver) -> Unit = { resolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, it) },
+) {
     private var observer: ContentObserver? = null
 
     /** Every raw contact that is not deleted: (aggregate id, raw id, version), by raw id; null when unreadable. */
@@ -147,10 +182,10 @@ class ContactsReader(private val resolver: ContentResolver, private val log: Tel
     }
 
     /**
-     * Every contact with at least one phone number, by display name; null when the provider refuses the read (so a
-     * refused read is never taken for an empty address book).
+     * Every contact with at least one phone number, by display name, its ids and revisions keyed for the pairing's
+     * [epoch]; null when the provider refuses the read (so a refused read is never taken for an empty address book).
      */
-    fun all(): List<ContactRecord>? {
+    fun all(epoch: String): List<ContactRecord>? {
         class Builder(val id: Long, val name: String, val starred: Boolean, val lookup: String?) {
             val phones = ArrayList<ContactPhone>()
         }
@@ -179,7 +214,7 @@ class ContactsReader(private val resolver: ContentResolver, private val log: Tel
         }
         val revisions = rawContacts()?.groupBy({ it.first }, { it.second to it.third }) ?: return null
         return byId.values.map {
-            ContactRecord(it.id, it.name, it.phones, it.starred, ids.of(it.lookup), revisionOf(revisions[it.id].orEmpty()))
+            ContactRecord(it.id, it.name, it.phones, it.starred, ids.of(it.lookup, epoch), ids.revision(revisions[it.id].orEmpty(), epoch))
         }
     }
 
@@ -198,35 +233,24 @@ class ContactsReader(private val resolver: ContentResolver, private val log: Tel
      * authority. The provider reports much that is not a contact edit; the command router debounces these calls and
      * compares [version] before it tells the iPhone (`dataset_changed`, MESSAGES.md §5.3).
      */
-    fun observe(onChange: () -> Unit, handler: Handler = Handler(Looper.getMainLooper())) {
-        if (observer != null) return
+    @Synchronized
+    fun observe(onChange: () -> Unit, handler: Handler = Handler(Looper.getMainLooper())): Boolean {
+        if (observer != null) return true
         val o = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) = onChange()
         }
+        // Kept only once registered: a refused registration (no READ_CONTACTS yet) is tried again by the next call.
+        if (runCatching { register(o) }.isFailure) return false
         observer = o
-        runCatching { resolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, o) }
+        return true
     }
 
+    /** Whether the observer is registered. */
+    val observing: Boolean @Synchronized get() = observer != null
+
+    @Synchronized
     fun stop() {
         observer?.let { runCatching { resolver.unregisterContentObserver(it) } }
         observer = null
-    }
-
-    companion object {
-        /**
-         * A contact's revision (`Contact.revision`): from its raw contacts' row ids and versions (Android: VERSION is
-         * "updated whenever this row or its related data changes"), so it changes with an edit and with a join or split;
-         * 63 bits, never 0 (0 = not known). Chosen over CONTACT_LAST_UPDATED_TIMESTAMP so that no edit time leaves the
-         * gateway and a clock set back cannot repeat an earlier value. Opaque: compare, never order.
-         */
-        fun revisionOf(raws: List<Pair<Long, Long>>): Long {
-            if (raws.isEmpty()) return 0
-            val md = MessageDigest.getInstance("SHA-256")
-            for ((raw, version) in raws.sortedBy { it.first }) md.update("$raw:$version;".toByteArray())
-            val d = md.digest()
-            var v = 0L
-            for (i in 0 until 8) v = (v shl 8) or (d[i].toLong() and 0xff)
-            return (v and Long.MAX_VALUE).takeIf { it != 0L } ?: 1L
-        }
     }
 }

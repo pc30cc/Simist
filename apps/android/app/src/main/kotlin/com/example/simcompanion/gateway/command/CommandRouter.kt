@@ -99,8 +99,11 @@ interface GatewayData {
     /** The highest call-log id, whatever its date; 0 when the call log is empty, null when unreadable. */
     fun callLogMaxId(): Long?
     fun callLogIds(): List<Long>?
-    /** Contacts with at least one phone number; null when the provider refuses the read (never an empty book). */
-    fun contacts(): List<ContactRecord>?
+    /**
+     * Contacts with at least one phone number, their ids and revisions keyed for the pairing's [epoch]; null when the
+     * provider refuses the read (never an empty book).
+     */
+    fun contacts(epoch: String): List<ContactRecord>?
     /** A version of the whole address book (ContactsReader.version); empty when it cannot be read. */
     fun contactsVersion(): String
     fun ussdConsent(): Boolean
@@ -841,7 +844,7 @@ class CommandRouter(
             }
             SyncDataset.SYNC_DATASET_CONTACTS -> {
                 // A refused read is answered as refused, never as an empty page (the iPhone must not delete on it).
-                val all = data.contacts()?.sortedBy { it.contactId }
+                val all = data.contacts(epoch)?.sortedBy { it.contactId }
                     ?: return sendError(e, ErrorCode.ERROR_CODE_PERMISSION_REVOKED, ErrorCategory.ERROR_CATEGORY_PERMISSION)
                 val rows = if (fetch.isNotEmpty()) all.filter { c -> fetch.any { c.contactId in it.first..it.second } }
                 else all.filter { it.contactId > last }
@@ -881,7 +884,7 @@ class CommandRouter(
         val existing = when (d) {
             SyncDataset.SYNC_DATASET_SMS -> data.smsIds()
             SyncDataset.SYNC_DATASET_CALL_LOG -> data.callLogIds()
-            SyncDataset.SYNC_DATASET_CONTACTS -> data.contacts()?.map { it.contactId }
+            SyncDataset.SYNC_DATASET_CONTACTS -> data.contacts(epoch)?.map { it.contactId }
             else -> null
         } ?: return sendError(e, ErrorCode.ERROR_CODE_PERMISSION_REVOKED, ErrorCategory.ERROR_CATEGORY_PERMISSION)
         val there = existing.filter { it in w }.toSortedSet()

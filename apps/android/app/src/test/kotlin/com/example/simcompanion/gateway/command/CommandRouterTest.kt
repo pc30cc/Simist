@@ -1259,7 +1259,12 @@ class CommandRouterTest {
         override fun callLogIds() = callLog.map { it.providerId }
         /** False: the provider refuses the read (permission revoked): null, never an empty address book. */
         var contactsReadable = true
-        override fun contacts() = if (contactsReadable) contacts.toList() else null
+        /** Full address-book reads, and the pairing epoch each was keyed for. */
+        val contactsReads = ArrayList<String>()
+        override fun contacts(epoch: String): List<ContactRecord>? {
+            contactsReads += epoch
+            return if (contactsReadable) contacts.toList() else null
+        }
         /** The address book's version (`ContactsReader.version`); empty = unreadable. */
         var contactsVersion = "book-1"
         override fun contactsVersion() = contactsVersion

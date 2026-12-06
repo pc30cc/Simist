@@ -100,21 +100,37 @@ class AndroidGatewayData(private val g: TelephonyGraph) : GatewayData {
         g.callLog.since(0, limit, minDateMs, upToId = maxId)
     override fun callLogMaxId(): Long? = g.callLog.maxId()
     override fun callLogIds(): List<Long>? = g.callLog.allIds()
-    override fun contacts(): List<ContactRecord>? = g.contacts.all()
+    override fun contacts(epoch: String): List<ContactRecord>? = g.contacts.all(epoch).also { observeLater() }
     override fun contactsVersion(): String = g.contacts.version()
     override fun ussdConsent(): Boolean = g.ussdConsent
     override fun smsEventsFromNow() = g.smsObserver.rebase()
 
+    @Volatile private var sink: GatewayData.Sink? = null
+
     override fun subscribe(sink: GatewayData.Sink) {
+        this.sink = sink
         g.smsObserver.onNew = sink::onSms
         runCatching { g.smsObserver.start() }
         runCatching { g.smsObserver.poll() } // what arrived while no session was up (the cursor did not move)
-        runCatching { g.callLog.observe({ sink.onCallLogChanged() }) }
-        runCatching { g.contacts.observe({ sink.onContactsChanged() }) }
-        g.deviceStatus.onChange = sink::onDeviceStatusChanged
+        observeLater()
+        g.deviceStatus.onChange = {
+            observeLater() // a permission granted since the subscription (the status lists the grants)
+            sink.onDeviceStatusChanged()
+        }
+    }
+
+    /**
+     * Registers the call-log and contacts observers that are not registered yet: a registration refused without the
+     * permission is tried again when the device status changes and at each contacts read.
+     */
+    private fun observeLater() {
+        val s = sink ?: return
+        runCatching { g.callLog.observe({ s.onCallLogChanged() }) } // a no-op once registered
+        runCatching { g.contacts.observe({ s.onContactsChanged() }) }
     }
 
     override fun unsubscribe() {
+        sink = null
         g.smsObserver.onNew = null
         runCatching { g.smsObserver.stop() }
         runCatching { g.callLog.stop() }
