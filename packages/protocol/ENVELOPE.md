@@ -156,8 +156,8 @@ Definitions: *chars* = Unicode code points. *Control character* = U+0000–U+001
 
 Within one element, rules apply in the table's order (e.g. `id` before `state`).
 
-**Revoke use (not an EV1 rule; ADR-0007 decision 10 amendment, PROPOSED, held for the owner on branch
-`ws-r/refusal-owner`, host-tested only).** EV1 checks nothing in `revoke` and that does not change. The LK1 drivers
+**Revoke use (not an EV1 rule; ADR-0007 decision 10 amendment, PROPOSED, awaiting the owner, DECISIONS D20;
+host-tested only).** EV1 checks nothing in `revoke` and that does not change. The LK1 drivers
 send it only sealed in the current session, only in READY or DEGRADED of an authenticated session, by the side whose
 user unpairs while PAIRED, immediately before that side's existing Close. A received `revoke` is reported to the app
 only over an authenticated session (otherwise logged and dropped); before READY it is a protocol failure like any

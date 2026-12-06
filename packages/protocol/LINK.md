@@ -454,8 +454,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     unanswered handshake at which the hint is due, `handshake unanswered K times over S s since the last authenticated
     READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on`;
     and at the authenticated READY that ends a count, `unanswered handshakes reset (authenticated READY) after K`.
-    *The iPhone's footnote* (step 4 of the amendment, on branch `ws-r/refusal-owner`, held: not merged until the owner
-    accepts its wording and the residual that anyone in range can raise it, DECISIONS D20 question 4). Under "Paired",
+    *The iPhone's footnote* (step 4 of the amendment, PROPOSED: its wording and the residual that anyone in range can
+    raise it await the owner, DECISIONS D20 question 4). Under "Paired",
     above the unchanged Unpair button and its confirmation, the app shows one footnote only when
     `UnansweredHint.shows(due:pairingState:storedPairingSession:)` (`SimCompanionProtocol`) is true: the hint is due,
     the pairing is PAIRED (a scan is refused while PAIRED, so every handshake is then a RECONNECT), and the running
@@ -690,11 +690,11 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   read from the old connection afterwards, whether or not the radio link ends: on the phones the gateway's request to
   drop the iPhone left the link up, and the gateway kept answering the iPhone's Pings after an unpair (TEST_RESULTS
   #106). Tests: `LinkDriverTest` / `LinkDriverTests`, `closeSession…`.
-- **Revoke on Unpair** (ADR-0007 decision 10 amendment, PROPOSED; held for the owner on branch `ws-r/refusal-owner`,
-  not merged until the owner accepts that amendment and the data decision, DECISIONS D20; host-tested only, not run on
-  the phones). `sendRevokeIfOpen()` sends the EV1 body Revoke (field 25, unchanged since 1.0; no EV1 rule) on the
-  control channel, sealed in the current session, only in READY or DEGRADED of an authenticated session; otherwise it
-  sends nothing and logs `Revoke not sent: no authenticated READY session`. The pairing calls it for `SEND_REVOKE`
+- **Revoke on Unpair** (ADR-0007 decision 10 amendment, PROPOSED: the amendment and the data decision await the
+  owner, DECISIONS D20 questions 2 and 3; host-tested only, not run on the phones). `sendRevokeIfOpen()` sends the
+  EV1 body Revoke (field 25, unchanged since 1.0; no EV1 rule) on the control channel, sealed in the current session,
+  only in READY or DEGRADED of an authenticated session; otherwise it sends nothing and logs
+  `Revoke not sent: no authenticated READY session`. The pairing calls it for `SEND_REVOKE`
   (Unpair while PAIRED, PAIRING.md section 8), and only when the running session is the stored pairing's own (never
   debug fixture keys: `Revoke not sent: the running session does not use the stored pairing`); the session close of
   `CLOSE_SESSION` follows on the same inbox, so the Revoke leaves first: the gateway's Close(SHUTDOWN) of
@@ -1041,7 +1041,8 @@ phone.
 - **The bounded drain before the drop (ADR-0005 amendment 2026-12-06, item 5, PROPOSED; host-tested only).** When the
   driver drops a connection while units the gateway already queued for the subscribed central are still queued or in
   flight (the sealed Close(PROTOCOL_ERROR) after a failure in NEGOTIATING or a record that fails to open in READY, the
-  Close(SHUTDOWN) of a closed session, the Revoke of an Unpair before it: 5.1 "Revoke on Unpair", held for the owner), `disconnectCentral` waits until
+  Close(SHUTDOWN) of a closed session, the Revoke of an Unpair before it: 5.1 "Revoke on Unpair", PROPOSED),
+  `disconnectCentral` waits until
   `onNotificationSent` leaves nothing queued or in flight, or `DRAIN_BEFORE_DISCONNECT_MS` (250 ms) passes, whichever
   comes first, and then asks for the `cancelConnection` and the service change as above. So those units leave before
   the service change ends the iPhone's link; before this, `removeService` could run right after the last

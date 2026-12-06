@@ -1,5 +1,5 @@
-// The iPhone's check before it acts on the gateway's Revoke (ADR-0007 decision 10 amendment, PROPOSED, not merged until
-// the owner accepts it; LINK.md 5.1 "Revoke on Unpair"). The driver reports a Revoke only in READY or DEGRADED
+// The iPhone's check before it acts on the gateway's Revoke (ADR-0007 decision 10 amendment, PROPOSED, awaiting the
+// owner: DECISIONS D20; LINK.md 5.1 "Revoke on Unpair"). The driver reports a Revoke only in READY or DEGRADED
 // of an authenticated session (`LinkDriverListener.linkPeerRevoked`); a Revoke before READY is a protocol failure. The
 // app applies `PairingEvent.peerRevoked` (FORGET_PEER and CLOSE_SESSION: the pin goes, the session stops; nothing is
 // deleted, the Keychain item's protection is untouched) only when this gate accepts. It is pure, so it is host tested

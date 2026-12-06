@@ -382,6 +382,13 @@ not the same timing.
    host-tested (the iPhone's is not built on Linux); device check D9 not run.
 8. Close-out: RISKS R23, THREAT_MODEL, TEST_PLAN, TRACEABILITY, test results.
 
+Merge note for steps 4 and 7 (held on `ws-r/refusal-owner`): their branch and hold status is written only here (steps
+4 and 7), in BACKLOG rows 4 and 7, in DECISIONS D20, in ADR-0007 (decision 10's amendment note and the amendment's
+Status) and in PRIVACY_DATA_MAP "After the gateway's Revoke". The merge of a step rewrites those as merged, in the
+merge itself. The contracts (LINK.md, PAIRING.md, ENVELOPE.md) and the code comments carry no branch status: they
+describe the behaviour, marked PROPOSED and awaiting the owner, and change only with the owner's decision, like every
+PROPOSED text.
+
 Device checks, none run yet (with the owner): the gateway's drop seen by the iPhone in AUTHENTICATING and its latency
 (D1); time to the hint in front and in the background (D2); recovery by Unpair and a new QR (D3); no false hint over an
 hour of normal use and at the edge of range (D4, D5); a gateway reinstall (D6); a wrong-PSK PAIRING ending on the

@@ -985,9 +985,8 @@ MUTATIONS=(
   # only after 24 hours instead of from the next calendar day.
   "SP70|apps/ios/Sources/SimCompanionProtocol/UnansweredHint.swift|!calendar.isDate(since, inSameDayAs: now)|false|swift_suite"
   "SP71|apps/ios/Sources/SimCompanionProtocol/UnansweredHint.swift|!calendar.isDate(since, inSameDayAs: now)|now.timeIntervalSince(since) >= 86_400|swift_suite"
-  # The authenticated Revoke on Unpair (ADR-0007 decision 10 amendment, PROPOSED; held on ws-r/refusal-owner until the
-  # owner accepts it; LINK.md 5.1 "Revoke on Unpair", PAIRING.md section 8): Unpair while PAIRED no longer tells the
-  # peer first ...
+  # The authenticated Revoke on Unpair (ADR-0007 decision 10 amendment, PROPOSED, awaiting the owner: DECISIONS D20;
+  # LINK.md 5.1 "Revoke on Unpair", PAIRING.md section 8): Unpair while PAIRED no longer tells the peer first ...
   "K54|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingFlow.kt|listOf(PairingAction.SEND_REVOKE, PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION)|listOf(PairingAction.FORGET_PEER, PairingAction.CLOSE_SESSION)|kotlin_suite"
   "S59|apps/ios/Sources/SimCompanionProtocol/TrustRecord.swift|[.sendRevoke, .forgetPeer, .closeSession]|[.forgetPeer, .closeSession]|swift_suite"
   # ... the peer's Revoke also deletes this phone's own trust record ...

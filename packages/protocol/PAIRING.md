@@ -174,11 +174,11 @@ When it is written: the static key pair when the app sets up its pairing state a
 readable record; the peer key only when the PAIRING session reached READY (key confirmation on both
 sides, PENDING_LOCAL_CONSENT → PAIRED, actions `ERASE_ATTEMPT` then `PERSIST_PEER`; ADR-0007 revision 2).
 No person's tap and no debug switch stores a peer. Unpair forgets the peer (in memory and stored) and
-closes the session. **Revoke on Unpair** (ADR-0007 decision 10 amendment, PROPOSED; held for the owner on branch
-`ws-r/refusal-owner`, not merged until the owner accepts it and the data decision, DECISIONS D20; host-tested only, not
-run on the phones): Unpair while PAIRED first sends Revoke, sealed in the running session of the stored pairing, only
-in READY or DEGRADED of an authenticated session, then forgets the peer and closes the session, whose Close follows
-the Revoke (PAIRED + Unpair → REVOKED, actions `SEND_REVOKE`, `FORGET_PEER`, `CLOSE_SESSION`; LINK.md 5.1 "Revoke on
+closes the session. **Revoke on Unpair** (ADR-0007 decision 10 amendment, PROPOSED: it and the data
+decision await the owner, DECISIONS D20 questions 2 and 3; host-tested only, not run on the phones): Unpair while
+PAIRED first sends Revoke, sealed in the running session of the stored pairing, only in READY or DEGRADED of an
+authenticated session, then forgets the peer and closes the session, whose Close follows the Revoke (PAIRED +
+Unpair → REVOKED, actions `SEND_REVOKE`, `FORGET_PEER`, `CLOSE_SESSION`; LINK.md 5.1 "Revoke on
 Unpair"). Unpair in REPAIR_REQUIRED sends nothing: no session of that pairing can authenticate. Local revocation never
 waits for the Revoke or depends on its delivery. The receiving side's flow has the event `PeerRevoked`, accepted only
 in PAIRED: PAIRED → REVOKED, actions `FORGET_PEER`, `CLOSE_SESSION`, never `CLEAR_TRUST` (the phone keeps its own
