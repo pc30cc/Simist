@@ -41,9 +41,12 @@ no such line and every section stays cut by start and end. For each state occurr
     trigger's 15 s): an acknowledged event whose receipt the capture lacked at question time; a note, never an answer;
   - capture_line_gaps (a diagnostic, never part of a verdict): where the iPhone capture lacks lines the app logged,
     inferred per iPhone process from the app's own lines (pids compared in memory, never printed): a link state
-    transition whose from-state is not the last captured to-state ("after_state" and "next"), or an "LK1 reconnect
-    attempt" line while the last captured state is not RECONNECTING (the chain then goes on from RECONNECTING); the
-    chain starts again at "LK1 start:" and "LK1 process start". A lower bound: lost lines that leave the chain whole
+    transition whose from-state is not the last captured to-state ("after_state" and "next"), an "LK1 reconnect
+    attempt" line while the last captured state is not RECONNECTING (the chain then goes on from RECONNECTING), or an
+    attempt number more than one above the last captured one (after_state "RECONNECTING (attempt M)": a whole attempt
+    lost; the driver numbers its attempts from 1 again after READY and DISCONNECTED, so M is 0 after a transition into
+    or out of these states; a lower number is no gap; a chain start forgets the number like the state);
+    the chain starts again at "LK1 start:" and "LK1 process start". A lower bound: lost lines that leave the chain whole
     (a loop back to the same state, any other line) are not seen (capture_line_gaps_basis);
   - ended_by_the_owner: the step at which the owner ended the state with "s" ("first unlock", "gateway back", "gateway
     unlock"; the run logs "Bn <step> skipped by the owner: state ended"), else null; the step is then not logged as done.
@@ -130,8 +133,8 @@ version 1 (two_sided null). The pass signal is unchanged: it still judges the fi
 one-sided or not, and verdict_ready_two_sided says which kind that was (null without that READY or the gateway's
 lines). first_event_acked is the gateway's first "SYNTH acked" after the restart (gateway clock), so an event whose
 receipt the capture lost still shows when the first event reached the iPhone's link; capture_line_gaps_before_ready
-lists the capture_line_gaps between the first unlock and first_authenticated_ready (first_link_up, scans and connects
-may miss lines there).
+lists the capture_line_gaps from the restart's own lines on (the lock-screen step, where first_link_up, scans and
+connects start too) to first_authenticated_ready (those fields may miss lines there).
 What the iPhone's central did after the restart (the iPhone's own lines from the lock-screen step on, iPhone clock,
 each relative to the owner's steps like the READY): scans, every "LK1 BLE SCANNING" with its first report, the
 transport's "FOUND (…)" or, for a refreshed connect that starts at the scan's first report with no FOUND line,
@@ -265,20 +268,29 @@ RECEIVED_NULL_BASIS = ("the gateway's probe Pong came ({ack}): the iPhone's link
                        "recv' line is in the iPhone capture (lost in the capture or not logged); see "
                        "owner_saw_notification")
 # The iPhone driver logs every accepted transition (LinkDriver "A -> B on e") before its actions, and its reconnect
-# attempt lines only in RECONNECTING; "LK1 start:" (Start) and "LK1 process start" begin a new chain.
-ATTEMPT = re.compile(r"^LK1 (reconnect attempt \d+)")
+# attempt lines only in RECONNECTING; "LK1 start:" (Start) and "LK1 process start" begin a new chain. Its attempt number
+# goes up by one per back-off ("reconnect attempt N/6 in M ms"; every other attempt line repeats the current N) and
+# starts again from 1 after READY and DISCONNECTED (enterReady, cleanup; both since the first driver), so a captured
+# number more than one above the last captured one (0 after a transition into or out of these states) means a whole
+# attempt's lines were lost (EV-B04-BG-3 B9#3: attempt 4, then 6). A chain start forgets the number like the state.
+ATTEMPT = re.compile(r"^LK1 (reconnect attempt (\d+))")
 CHAIN_START = re.compile(r"^LK1 (?:start:|process start)")
+ATTEMPT_RESET_STATES = ("READY", "DISCONNECTED")
 CAPTURE_LINE_GAPS_BASIS = (
     "lines the iPhone app logged that the capture lacks, inferred per iPhone process from the app's own lines: a link "
-    "state transition whose from-state is not the last captured to-state, or a reconnect attempt line while the last "
-    "captured state is not RECONNECTING (the app logs every accepted transition, and attempt lines only in "
-    "RECONNECTING); 'at' is the line after the loss (iPhone clock). A lower bound: lost lines that leave the chain "
-    "whole are not seen. A diagnostic, never part of a verdict")
+    "state transition whose from-state is not the last captured to-state, a reconnect attempt line while the last "
+    "captured state is not RECONNECTING, or an attempt number more than one above the last captured one, 0 after a "
+    "transition into or out of READY or DISCONNECTED (a whole attempt lost; after_state 'RECONNECTING (attempt M)') "
+    "(the app logs every accepted transition, attempt lines only in RECONNECTING, and numbers its attempts from 1 "
+    "after READY and DISCONNECTED); 'at' is the line after the loss (iPhone clock). A lower bound: lost lines that "
+    "leave the chain whole, such as an attempt's outcome before the next attempt's line, are not seen. A diagnostic, "
+    "never part of a verdict")
 GAPS_BEFORE_READY_BASIS = (
-    "the capture_line_gaps from the first unlock (older logs: the restart's first line) to first_authenticated_ready "
-    "(none: to the RESTORE step or the end): first_link_up, scans and connects may miss lines there. Only the link "
-    "state chain is checked, so a single lost line of another kind, such as 'LK1 app front', is not seen. A "
-    "diagnostic: ready_before_restore_step does not use it")
+    "the capture_line_gaps from the restart's own lines on (the lock-screen step; older logs: the first process start, "
+    "else the state's start), where first_link_up, scans and connects start too, to first_authenticated_ready (none: "
+    "to the RESTORE step or the end): those fields may miss lines there. Only the link state chain is checked, so a "
+    "single lost line of another kind, such as 'LK1 app front', is not seen. A diagnostic: ready_before_restore_step "
+    "does not use it")
 ONE_SIDED_BASIS = ("an iPhone authenticated READY inside none of the gateway's READY intervals (its 'central connected' "
                    "before its authenticated READY to the end of that link, widened by TWO_SIDED_TOLERANCE_S): the "
                    "gateway did not reach READY on that link (EV-B04-BG-3 F14)")
@@ -409,20 +421,29 @@ def read_with_pids(path):
 
 def capture_line_gaps(lines):
     """[(time, gap)] for the whole iPhone capture (CAPTURE_LINE_GAPS_BASIS), from read_with_pids(); each gap is
-    {"at", "after_state", "next"}: the line after the loss, the last captured state, and that line's transition or
-    attempt."""
-    last, gaps = {}, []
+    {"at", "after_state", "next"}: the line after the loss, the last captured state (with the last attempt number for
+    a lost attempt), and that line's transition or attempt. One gap at most per line."""
+    last, num, gaps = {}, {}, []
     for t, pid, x in lines:
         if CHAIN_START.match(x):
             last.pop(pid, None)
+            num.pop(pid, None)
         elif m := TRANSITION.match(x):
             if pid in last and last[pid] != m.group(1):
                 gaps.append((t, {"at": hms(t), "after_state": last[pid],
                                  "next": f"{m.group(1)} -> {m.group(2)} on {m.group(3)}"}))
             last[pid] = m.group(2)
-        elif (m := ATTEMPT.match(x)) and pid in last and last[pid] != "RECONNECTING":
-            gaps.append((t, {"at": hms(t), "after_state": last[pid], "next": m.group(1)}))
-            last[pid] = "RECONNECTING"
+            if m.group(1) in ATTEMPT_RESET_STATES or m.group(2) in ATTEMPT_RESET_STATES:
+                num[pid] = 0
+        elif m := ATTEMPT.match(x):
+            n = int(m.group(2))
+            if pid in last and last[pid] != "RECONNECTING":
+                gaps.append((t, {"at": hms(t), "after_state": last[pid], "next": m.group(1)}))
+                last[pid] = "RECONNECTING"
+            elif pid in num and n > num[pid] + 1:
+                gaps.append((t, {"at": hms(t), "after_state": f"RECONNECTING (attempt {num[pid]})",
+                                 "next": m.group(1)}))
+            num[pid] = n
     return gaps
 
 
@@ -816,9 +837,10 @@ def iphone_restart(sid, t0, t1, w0, act, io, gw, gaps, line_gaps=()):
          "link_up_before_it": link_up_before(t, mine_io)}
         for t, x in io if after <= t < t1 and (m := TRANSITION.match(x))
         and m.group(1) == "CONNECTING" and m.group(3).lower() == "timeout"]
-    lo = unlock if unlock is not None else after
+    # From the restart's own lines on, like first_link_up, scans and connects (the app can log before the owner's
+    # logged first unlock: in EV-B04-BG-3 B9 the process started 6.2 s before it).
     hi = both[0] if both else min(t1, shown if shown is not None else t1)
-    out["capture_line_gaps_before_ready"] = {"gaps": [g for t, g in line_gaps if lo <= t <= hi],
+    out["capture_line_gaps_before_ready"] = {"gaps": [g for t, g in line_gaps if after <= t <= hi],
                                              "basis": GAPS_BEFORE_READY_BASIS}
     # Before the owner was asked to open the app (Mac clock against the iPhone's; both on network time, far less apart
     # than a person takes to open an app): true means the READY or the event did not come from the owner's opening.
@@ -2550,6 +2572,11 @@ def _self_test_capture_check():
     assert check(head, ack[:1], [ready]) is None  # no Pong yet: nothing to say
     early = ("13:01:46.000", recv[1])  # a receipt 30 s before the trigger is not this event's
     assert check(head, ack, [ready, early]) is not None
+    # The Pong is the one of this event's seq: an earlier event's late Pong after this send is not its time.
+    seq2 = [("13:02:17.206", "SYNTH queued seq=2 t=2 session_ms=41653"),
+            ("13:02:17.500", "SYNTH acked seq=1 after_ms=9000"), ("13:02:21.103", "SYNTH acked seq=2 after_ms=3896")]
+    line = check(head, seq2, [ready])
+    assert line is not None and "at 13:02:21.103" in line and "acked after 3896 ms" in line, line
     assert check(head + "13:02:40.000 B9 end\n", ack, [ready]) is None  # no state open
     assert check(head.replace("13:02:16.908 B9 trigger after 60 s silence rc=0\n", ""), ack, [ready]) is None
     # The last trigger decides: the restore trigger's acknowledged event without a receipt after a received one ...
@@ -2568,6 +2595,7 @@ def _self_test_capture_check():
     # The run's note between the trigger and the question: the answer still pairs, the report lists the note.
     act = head + f"""\
 13:02:31.950 B9 capture: {check(head, ack, [ready])}
+13:02:31.960 B13 capture: another state's note (not this occurrence's)
 13:02:32.000 B9 owner: {ASK} -> y
 13:02:32.500 B9 restore step shown
 13:02:40.000 B9 restore done
@@ -2636,6 +2664,176 @@ def _self_test_ios_filter():
         assert Path(hb).read_text().strip().isdigit(), Path(hb).read_text()
 
 
+def _self_test_two_sided_rules():
+    """F14's gateway READY interval, one rule per B9 occurrence (each decided by that rule alone; review of version 2):
+    the interval ends at 'disconnecting the central' (older gateway builds log no 'central disconnected' after it),
+    'adapter off', a transition out of READY or DEGRADED, or the next 'central connected', whichever comes first, and an
+    iPhone READY 1.5 s after that end is one-sided; READY -> DEGRADED does not end it; it starts at the gateway's
+    'central connected' before its READY, so an iPhone READY 2 s before the gateway's READY on that link is two-sided;
+    a one-sided READY after the two-sided one is not first_one_sided_ready; an occurrence without any gateway line keeps
+    version 1's READY (two_sided null) although other occurrences have gateway lines."""
+    R = "LK1 READY v1.1 send_limit=66560 B authenticated session={}"
+    cc, cd = "central connected (connection {})", "central disconnected"
+    one_sided = ([(3.5, R.format(1)), (21.2, R.format(2))], (3.5, 21.2, False))
+    cases = [  # (name, gateway lines, iPhone lines, (first one-sided, first two-sided, verdict_ready_two_sided))
+        ("disconnecting the central", [(0, cc.format(1)), (1, R.format(1)), (2, "disconnecting the central"),
+                                       (20, cc.format(2)), (21, R.format(2)), (30, cd)], *one_sided),
+        ("adapter off", [(0, cc.format(1)), (1, R.format(1)),
+                         (2, "adapter off: link lost, GATT server closed (central=yes)"),
+                         (10, "adapter on: GATT server opened again"), (20, cc.format(2)), (21, R.format(2)), (30, cd)],
+         *one_sided),
+        ("a transition out of READY", [(0, cc.format(1)), (1, R.format(1)),
+                                       (2, "LK1 READY -> RECONNECTING on LinkLost"),
+                                       (20, cc.format(2)), (21, R.format(2)), (30, cd)], *one_sided),
+        ("the next central connected", [(0, cc.format(1)), (1, R.format(1)), (5, cc.format(2)),
+                                        (10, "disconnecting the central"), (20, cc.format(3)), (21, R.format(2)),
+                                        (30, cd)],
+         [(6.5, R.format(1)), (21.2, R.format(2))], (6.5, 21.2, False)),
+        ("READY -> DEGRADED", [(0, cc.format(1)), (1, R.format(1)), (2, "LK1 READY -> DEGRADED on QualityDropped"),
+                               (8, "LK1 DEGRADED -> RECONNECTING on Timeout"), (8.1, cd)],
+         [(3.5, R.format(1))], (None, 3.5, True)),
+        ("from the central's connection", [(0, cc.format(1)), (3, R.format(1)), (30, cd)],
+         [(1, R.format(1))], (None, 1.0, True)),
+        ("one-sided after two-sided", [(0, cc.format(1)), (1, R.format(1)), (10, cd), (12, cc.format(2)),
+                                       (14, "disconnecting the central")],
+         [(1.2, R.format(1)), (15.5, R.format(2))], (None, 1.2, True)),
+        ("no gateway line", [], [(1, R.format(1))], (None, 1.0, None)),
+    ]
+    P = "Dec  5 {} SimCompanion(SimCompanion.debug.dylib)[{}] <Notice>: {}"
+    act, io, gw = [], [], []
+    for k, (_, g_rows, i_rows, _) in enumerate(cases):
+        b = 15 * 3600 + k * 600
+        act += [(b, "B9 setup iPhone restart"), (b + 60, "B9 start iPhone restart"),
+                (b + 60.01, "B9 iPhone lock screen after boot (owner)"), (b + 180, "B9 iPhone first unlock (owner)"),
+                (b + 400, "B9 restore step shown"), (b + 410, "B9 restore done"), (b + 500, "B9 end")]
+        io.append(P.format(hms(b + 90), 500 + k, "LK1 process start: app=background protected_data=yes"))
+        io += [P.format(hms(b + 190 + o), 500 + k, x) for o, x in i_rows]
+        gw += [(b + 190 + o, x) for o, x in g_rows]
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, "\n".join(io) + "\n", _lines(G, [(hms(t), x) for t, x in gw]),
+                   _lines("{} {}", [(hms(t), x) for t, x in act]))
+    rows = r["states"]
+    assert [x["key"] for x in rows] == ["B9"] + [f"B9#{i}" for i in range(2, len(cases) + 1)], [x["key"] for x in rows]
+    for k, (name, _, _, (one, both, verdict)) in enumerate(cases):
+        ir, t = rows[k]["iphone_restart"], 15 * 3600 + k * 600 + 190
+        got = ((ir["first_one_sided_ready"] or {}).get("at"), (ir["first_authenticated_ready"] or {}).get("at"),
+               ir["verdict_ready_two_sided"])
+        want = (None if one is None else hms(t + one), hms(t + both), verdict)
+        assert got == want, (name, got, want)
+        assert ir["first_authenticated_ready"]["two_sided"] is (None if verdict is None else True), (name, ir)
+        assert ir["ready_before_restore_step"] is True, (name, ir)
+
+
+def _self_test_capture_line_gap_rules():
+    """capture_line_gaps and capture_line_gaps_before_ready, one rule per line (review of version 2). B9: a gap of the
+    old process at the SETUP step (in the occurrence's gaps, not before the READY); the same pid again after the restart
+    with 'LK1 process start' (a new chain, no gap); a line the capture holds twice (no gap); B9#3's lost attempt (4,
+    then 6); a gap after the process start but before the owner's logged first unlock, before the READY of both
+    phones (counted: first_link_up, scans and connects start at the lock-screen step too); after the READY the attempt
+    number starts again (a first captured attempt 2 is a gap) and a later gap is not before the READY. B9#2: a chain
+    start forgets the attempt number with the state; a transition out of DISCONNECTED (the one into it lost) sets it to
+    0 again, and so does one into it (the one out of it lost); no READY, a gap after the RESTORE step is not before
+    it."""
+    act = """\
+16:00:00.000 B9 setup iPhone restart
+16:01:00.000 B9 start iPhone restart
+16:01:00.010 B9 iPhone lock screen after boot (owner)
+16:02:20.000 B9 iPhone first unlock (owner)
+16:05:00.000 B9 restore step shown
+16:05:10.000 B9 restore done
+16:06:00.000 B9 end
+16:10:00.000 B9 setup iPhone restart
+16:11:00.000 B9 start iPhone restart
+16:11:00.010 B9 iPhone lock screen after boot (owner)
+16:13:00.000 B9 iPhone first unlock (owner)
+16:15:00.000 B9 restore step shown
+16:15:10.000 B9 restore done
+16:16:00.000 B9 end
+"""
+    back = "connecting, the connect starts when the back-off ends, in {} ms"
+    io_rows = [
+        ("15:59:00.000", "LK1 NEGOTIATING -> READY on negotiated"),
+        ("16:00:10.000", "LK1 READY -> RECONNECTING on linkLost"),
+        ("16:00:20.000", "LK1 AUTHENTICATING -> NEGOTIATING on authenticated"),
+        ("16:00:20.100", "LK1 NEGOTIATING -> READY on negotiated"),
+        ("16:02:00.000", "LK1 process start: app=background protected_data=yes"),
+        ("16:02:00.500", "LK1 DISCONNECTED -> DISCOVERING on startDiscovery"),
+        ("16:02:00.500", "LK1 DISCONNECTED -> DISCOVERING on startDiscovery"),
+        ("16:02:05.000", "LK1 DISCOVERING -> CONNECTING on peerFound"),
+        ("16:02:05.001", "LK1 CONNECTING -> RECONNECTING on failed(SimCompanionProtocol.LinkPhase.connect)"),
+        ("16:02:05.002", "LK1 reconnect attempt 1/6 in 494 ms"),
+        ("16:02:05.300", "LK1 reconnect attempt 1: peer found during the back-off after 1 failed connection(s): "
+                         + back.format(491)),
+        ("16:02:05.400", "LK1 reconnect attempt 1: connect failed"),
+        ("16:02:05.401", "LK1 reconnect attempt 2/6 in 902 ms"),
+        ("16:02:05.402", "LK1 reconnect attempt 2: connect failed"),
+        ("16:02:05.403", "LK1 reconnect attempt 3/6 in 1749 ms"),
+        ("16:02:05.404", "LK1 reconnect attempt 3: connect failed"),
+        ("16:02:05.405", "LK1 reconnect attempt 4/6 in 3032 ms"),
+        ("16:02:05.500", "LK1 reconnect attempt 4: peer found during the back-off after 4 failed connection(s): "
+                         + back.format(3032)),
+        ("16:02:10.000", "LK1 reconnect attempt 6: peer found during the back-off after 6 failed connection(s): "
+                         + back.format(8657)),
+        ("16:02:10.001", "LK1 reconnect attempt 6: connect failed"),
+        ("16:02:10.002", "LK1 RECONNECTING -> DISCONNECTED on reconnectExhausted"),
+        ("16:02:10.003", "LK1 DISCONNECTED -> DISCOVERING on startDiscovery"),
+        ("16:02:12.000", "LK1 AUTHENTICATING -> NEGOTIATING on authenticated"),
+        ("16:02:12.100", "LK1 NEGOTIATING -> READY on negotiated"),
+        ("16:02:12.101", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
+        ("16:04:00.000", "LK1 READY -> RECONNECTING on linkLost"),
+        ("16:04:00.001", "LK1 reconnect attempt 2/6 in 800 ms"),
+        ("16:04:02.000", "LK1 AUTHENTICATING -> NEGOTIATING on authenticated"),
+        ("16:04:02.100", "LK1 NEGOTIATING -> READY on negotiated"),
+        # B9#2: the same pid again; the first captured transition leaves the attempt number unknown (no gap at 2) ...
+        ("16:12:00.000", "LK1 process start: app=background protected_data=yes"),
+        ("16:12:02.000", "LK1 CONNECTING -> RECONNECTING on timeout"),
+        ("16:12:03.000", "LK1 reconnect attempt 2/6 in 900 ms"),
+        ("16:12:05.000", "LK1 reconnect attempt 2: connect failed"),
+        ("16:12:05.001", "LK1 reconnect attempt 3/6 in 1700 ms"),
+        # ... the exhaustion lost: out of DISCONNECTED the number is 0, so a first captured attempt 2 is a gap ...
+        ("16:12:20.000", "LK1 DISCONNECTED -> DISCOVERING on startDiscovery"),
+        ("16:12:21.000", "LK1 DISCOVERING -> CONNECTING on peerFound"),
+        ("16:12:21.001", "LK1 CONNECTING -> RECONNECTING on failed(SimCompanionProtocol.LinkPhase.connect)"),
+        ("16:12:21.300", "LK1 reconnect attempt 2/6 in 1000 ms"),
+        # ... and into DISCONNECTED too, also when the line out of it is lost ...
+        ("16:12:40.000", "LK1 RECONNECTING -> DISCONNECTED on reconnectExhausted"),
+        ("16:12:45.000", "LK1 DISCOVERING -> CONNECTING on peerFound"),
+        ("16:12:45.001", "LK1 CONNECTING -> RECONNECTING on failed(SimCompanionProtocol.LinkPhase.connect)"),
+        ("16:12:45.300", "LK1 reconnect attempt 2/6 in 1000 ms"),
+        # ... and a gap after the RESTORE step (no READY) is not before it.
+        ("16:15:05.000", "LK1 AUTHENTICATING -> NEGOTIATING on authenticated"),
+    ]
+    gw_rows = [("16:02:11.000", "central connected (connection 1)"),
+               ("16:02:12.000", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
+               ("16:04:00.000", "central disconnected")]
+    P = "Dec  5 {} SimCompanion(SimCompanion.debug.dylib)[401] <Notice>: {}"
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, _lines(P, io_rows), _lines(G, gw_rows), act)
+    b9, b9b = r["states"]
+    neg = "AUTHENTICATING -> NEGOTIATING on authenticated"
+    setup_gap = {"at": "16:00:20.000", "after_state": "RECONNECTING", "next": neg}
+    lost_attempt = {"at": "16:02:10.000", "after_state": "RECONNECTING (attempt 4)", "next": "reconnect attempt 6"}
+    before_unlock = {"at": "16:02:12.000", "after_state": "DISCOVERING", "next": neg}
+    after_ready = [{"at": "16:04:00.001", "after_state": "RECONNECTING (attempt 0)", "next": "reconnect attempt 2"},
+                   {"at": "16:04:02.000", "after_state": "RECONNECTING", "next": neg}]
+    assert b9["capture_line_gaps"] == [setup_gap, lost_attempt, before_unlock, *after_ready], b9["capture_line_gaps"]
+    ir = b9["iphone_restart"]
+    assert ir["first_authenticated_ready"]["at"] == "16:02:12.101", ir["first_authenticated_ready"]
+    assert ir["first_authenticated_ready"]["after_first_unlock_s"] == -7.9, ir["first_authenticated_ready"]
+    assert ir["capture_line_gaps_before_ready"]["gaps"] == [lost_attempt, before_unlock], ir
+    assert "the lock-screen step" in ir["capture_line_gaps_before_ready"]["basis"], ir
+    before_step = [{"at": "16:12:20.000", "after_state": "RECONNECTING",
+                    "next": "DISCONNECTED -> DISCOVERING on startDiscovery"},
+                   {"at": "16:12:21.300", "after_state": "RECONNECTING (attempt 0)", "next": "reconnect attempt 2"},
+                   {"at": "16:12:45.000", "after_state": "DISCONNECTED", "next": "DISCOVERING -> CONNECTING on peerFound"},
+                   {"at": "16:12:45.300", "after_state": "RECONNECTING (attempt 0)", "next": "reconnect attempt 2"}]
+    after_step = {"at": "16:15:05.000", "after_state": "RECONNECTING", "next": neg}
+    assert b9b["capture_line_gaps"] == [*before_step, after_step], b9b["capture_line_gaps"]
+    assert b9b["iphone_restart"]["first_authenticated_ready"] is None, b9b["iphone_restart"]
+    assert b9b["iphone_restart"]["capture_line_gaps_before_ready"]["gaps"] == before_step, b9b["iphone_restart"]
+    assert "whole attempt lost" in r["capture_line_gaps_basis"], r["capture_line_gaps_basis"]
+
+
 def _self_test():
     _self_test_old_format()
     _self_test_20261205_like()
@@ -2647,13 +2845,21 @@ def _self_test():
     _self_test_front_in_an_older_log()
     _self_test_echo_start_before_lk1()
     _self_test_capture_and_two_sided()
+    _self_test_two_sided_rules()
+    _self_test_capture_line_gap_rules()
     _self_test_capture_check()
     _self_test_ios_filter()
     print("self-test: OK (report version 2: an acknowledged event without a captured receipt is received null with "
           "its basis, events_capture_lost, first_event_acked, capture_line_gaps from the app's transition and attempt "
           "lines per process (also before the READY, never in the verdict), the first READY both phones reached and a "
-          "one-sided READY apart with the verdict on the first iPhone READY, the clock tolerance; --capture-check and "
-          "the run's capture note; the iPhone relay's awk filter with per-minute counts; "
+          "one-sided READY apart with the verdict on the first iPhone READY, the clock tolerance; each rule of the "
+          "gateway's READY interval alone (disconnecting the central, adapter off, a transition out of READY or "
+          "DEGRADED, the next central connected; DEGRADED kept; from the central's connection), a one-sided READY after "
+          "the two-sided one, an occurrence without gateway lines; the gaps' windows (the SETUP step, the lock-screen "
+          "step before the logged first unlock, the READY, the RESTORE step), a pid reused after a process start, a "
+          "line captured twice, a lost attempt by its number (0 again into or out of READY and DISCONNECTED, unknown "
+          "after a chain start); --capture-check and the run's capture note (the Pong of the event's own seq, another "
+          "state's note); the iPhone relay's awk filter with per-minute counts; "
           "B0 baseline, B1-B3, B10 boot ordering (a skipped boot start is not one), sent/queued and acked/not acknowledged lines (both "
           "missed-Pong forms), duplicate key, unauthenticated cases; a 20261205-125741-like log set in the older format; "
           "setup lines, the trigger after the restore (delivered, missing, skipped, off), B4/B11/B12 adapter lines, a "
