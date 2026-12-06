@@ -43,6 +43,10 @@ final class CallController: NSObject {
     var onAnswered: ((UUID) -> Void)?
     /// CallKit refused to report the incoming call [uuid].
     var onReportRefused: ((UUID, CallKitRefusal) -> Void)?
+    /// CallKit refused the transaction of a tap on the app's call screen (NF-1): the tap goes to the gateway directly.
+    var onActionRefused: ((CallUserAction, UUID) -> Void)?
+    /// CallKit refused a transaction with `missingVoIPBackgroundMode` (NF-1): no CallKit for the calls that follow.
+    var onCallKitUnavailable: (() -> Void)?
     /// CallKit's start action for [uuid] with the number: returns false when it must fail.
     var startCall: ((UUID, String) -> Bool)?
     /// CallKit refused the start transaction of a dial from the app: [uuid] and the number, to dial without CallKit.
@@ -90,8 +94,30 @@ final class CallController: NSObject {
         config.maximumCallsPerCallGroup = 1
         config.supportedHandleTypes = [.phoneNumber]
         config.includesCallsInRecents = recents
+        config.iconTemplateImageData = iconTemplate // NF-1 (d): the app's mark on the system call screen
         return config
     }
+
+    /// The system call screen's icon for this app (NF-1 (d), `iconTemplateImageData`): a SIM card outline drawn here,
+    /// 40 by 40 points; CallKit uses only its alpha. A placeholder until the brand (owner decision D01).
+    private static let iconTemplate: Data? = {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { _ in
+            let card = UIBezierPath()
+            card.move(to: CGPoint(x: 10, y: 4))
+            card.addLine(to: CGPoint(x: 24, y: 4))
+            card.addLine(to: CGPoint(x: 31, y: 11))
+            card.addLine(to: CGPoint(x: 31, y: 36))
+            card.addLine(to: CGPoint(x: 10, y: 36))
+            card.close()
+            card.lineWidth = 2.5
+            card.lineJoinStyle = .round
+            UIColor.black.setStroke()
+            card.stroke()
+            UIColor.black.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 14.5, y: 17, width: 12, height: 12), cornerRadius: 2).fill()
+        }
+        return image.pngData()
+    }()
 
     /// Switch 2 changed: CallKit reads the configuration again when it is replaced.
     func applyRecentsSetting(_ on: Bool) {
@@ -200,12 +226,16 @@ final class CallController: NSObject {
         return "domain=\(e.domain) code=\(e.code)"
     }
 
-    /// Why CallKit refused a report: the person's block list, their Focus, or anything else.
+    /// Why CallKit refused a report or a transaction: the person's block list, their Focus, a missing VoIP background
+    /// mode (NF-1 (e): this app never declares `voip`, ADR-0010), or anything else.
     nonisolated static func refusal(_ error: Error) -> CallKitRefusal {
         let e = error as NSError
         if e.domain == CXErrorDomainIncomingCall {
             if e.code == CXErrorCodeIncomingCallError.Code.filteredByBlockList.rawValue { return .blockList }
             if e.code == CXErrorCodeIncomingCallError.Code.filteredByDoNotDisturb.rawValue { return .doNotDisturb }
+        }
+        if e.domain == CXErrorDomain, e.code == CXError.Code.missingVoIPBackgroundMode.rawValue {
+            return .missingVoIPBackgroundMode
         }
         return .other
     }
@@ -221,13 +251,16 @@ final class CallController: NSObject {
         request(action, kind: "start") { [weak self] in self?.onStartRefused?(uuid, number) }
     }
 
-    /// An action on a call CallKit shows, taken on the app's call screen: through CallKit, so both stay in step.
+    /// An action on a call CallKit shows, taken on the app's call screen: through CallKit, so both stay in step. If
+    /// CallKit refuses the transaction, the tap goes to the gateway directly (`onActionRefused`, NF-1 (b)).
     func requestAction(_ action: CallUserAction, uuid: UUID) {
+        let refused: @MainActor @Sendable () -> Void = { [weak self] in self?.onActionRefused?(action, uuid) }
         switch action {
-        case .answer: request(CXAnswerCallAction(call: uuid), kind: "answer")
-        case .end: request(CXEndCallAction(call: uuid), kind: "end")
-        case .setHeld(let held): request(CXSetHeldCallAction(call: uuid, onHold: held), kind: "held")
-        case .dtmf(let digits): request(CXPlayDTMFCallAction(call: uuid, digits: digits, type: .singleTone), kind: "dtmf")
+        case .answer: request(CXAnswerCallAction(call: uuid), kind: "answer", refused: refused)
+        case .end: request(CXEndCallAction(call: uuid), kind: "end", refused: refused)
+        case .setHeld(let held): request(CXSetHeldCallAction(call: uuid, onHold: held), kind: "held", refused: refused)
+        case .dtmf(let digits):
+            request(CXPlayDTMFCallAction(call: uuid, digits: digits, type: .singleTone), kind: "dtmf", refused: refused)
         }
     }
 
@@ -238,9 +271,11 @@ final class CallController: NSObject {
             guard let error else { return }
             let lost = Self.lostProvider(error)
             let why = Self.describe(error)
+            let unavailable = Self.refusal(error) == .missingVoIPBackgroundMode
             Task { @MainActor in
                 guard let self else { return }
                 self.onLog?("CALLKIT transaction refused action=\(kind) \(why) lost_provider=\(lost)")
+                if unavailable { self.onCallKitUnavailable?() }
                 refused?()
                 if lost && !retried { self.rebuild("CallKit no longer knew this app's provider") }
             }

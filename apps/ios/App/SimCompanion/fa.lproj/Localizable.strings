@@ -170,6 +170,7 @@
 "calls.search" = "جست‌وجوی نام یا شماره";
 "calls.setting.recents" = "نمایش تماس‌ها در برنامهٔ Phone";
 "calls.setting.system_screen" = "زنگ روی صفحهٔ تماس آیفون";
+"calls.setting.system_screen.unavailable" = "صفحهٔ تماس آیفون: در دسترس نیست";
 "calls.intent.title %@" = "با %@ تماس گرفته شود؟";
 "calls.intent.call_with %@" = "تماس با سیم‌کارت %@";
 "calls.intent.message" = "تماس روی گوشی اندروید شما برقرار می‌شود و صدای آن همان‌جا می‌ماند.";

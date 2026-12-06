@@ -170,6 +170,7 @@
 "calls.search" = "Search name or number";
 "calls.setting.recents" = "Show calls in the Phone app";
 "calls.setting.system_screen" = "Ring on the iPhone's call screen";
+"calls.setting.system_screen.unavailable" = "iPhone call screen: Not available";
 "calls.intent.title %@" = "Call %@?";
 "calls.intent.call_with %@" = "Call with %@";
 "calls.intent.message" = "The call is placed on your Android phone, and its audio stays there.";

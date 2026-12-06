@@ -42,13 +42,18 @@ struct PhoneView: View {
                     Button { phone.showUssd = true } label: { Label("calls.ussd.open", systemImage: "number") }
                         .disabled(!phone.serves(.ussd))
                     // D22 switches (development toggles; the product's Settings and setup are the UI branch's).
-                    Toggle(isOn: Binding(get: { phone.systemCallScreen }, set: { phone.systemCallScreen = $0 })) {
-                        Label("calls.setting.system_screen", systemImage: "phone.arrow.down.left")
+                    // NF-1 (e): "Not available" once CallKit refused this app for a missing VoIP mode (never added).
+                    Toggle(isOn: Binding(get: { phone.systemCallScreen && phone.systemCallScreenAvailable },
+                                         set: { phone.systemCallScreen = $0 })) {
+                        Label(LocalizedStringKey(phone.systemCallScreenAvailable
+                                                 ? "calls.setting.system_screen" : "calls.setting.system_screen.unavailable"),
+                              systemImage: "phone.arrow.down.left")
                     }
+                    .disabled(!phone.systemCallScreenAvailable)
                     Toggle(isOn: Binding(get: { phone.callsInPhoneRecents }, set: { phone.callsInPhoneRecents = $0 })) {
                         Label("calls.setting.recents", systemImage: "clock.arrow.circlepath")
                     }
-                    .disabled(!phone.systemCallScreen) // switch 2 needs switch 1
+                    .disabled(!phone.systemCallScreen || !phone.systemCallScreenAvailable) // switch 2 needs switch 1
                     Button { phone.refresh() } label: { Label("calls.refresh", systemImage: "arrow.clockwise") }
                 } label: {
                     Image(systemName: "ellipsis.circle").accessibilityLabel(Text("calls.more"))

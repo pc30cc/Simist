@@ -86,6 +86,13 @@ final class PhoneCenter {
     /// Calls started from the Phone app's Recents or a contact card are handled (switches 1 and 2 on).
     var callsFromPhoneApp: Bool { integrations.callsFromPhoneApp }
 
+    /// NF-1 (e): false once CallKit refused this app with `missingVoIPBackgroundMode`; switch 1 then shows "Not
+    /// available" and calls ring as notifications (no `voip` mode is ever added, ADR-0010). Learnt again after a relaunch.
+    var systemCallScreenAvailable: Bool {
+        _ = version
+        return !planner.callKitUnavailable
+    }
+
     /// ADR-0010 Amendment 1: a call's audio can run on this iPhone. Only a debug build launched with `-sc_lab_media YES`
     /// (a lab gateway with a MEDIA port, LAB-001) says so; every other build is ring only. Read from the launch
     /// arguments, never stored.
@@ -119,6 +126,11 @@ final class PhoneCenter {
         callKit.onAction = { [weak self] action, uuid in self?.perform(action, uuid) ?? false }
         callKit.onAnswered = { [weak self] uuid in self?.answered(uuid) }
         callKit.onReportRefused = { [weak self] uuid, refusal in self?.reportRefused(uuid, refusal) }
+        callKit.onActionRefused = { [weak self] action, uuid in self?.screenActionRefused(action, uuid) }
+        callKit.onCallKitUnavailable = { [weak self] in
+            self?.planner.markCallKitUnavailable()
+            self?.commandsChanged()
+        }
         callKit.startCall = { [weak self] uuid, number in self?.placeCall(uuid, number) ?? false }
         callKit.onStartRefused = { [weak self] _, number in self?.dialWithoutCallKit(number) }
         callKit.mediaRoute = { Self.labMediaRoute }
@@ -288,9 +300,11 @@ final class PhoneCenter {
         commandsChanged()
     }
 
-    /// CallKit refused to report a ringing call: it falls back to the notification (not for the person's block list).
+    /// CallKit refused to report a ringing call (NF-1 (c)): it falls back to the notification, for that call only (not
+    /// for the person's block list); `missingVoIPBackgroundMode` makes switch 1 "Not available".
     private func reportRefused(_ uuid: UUID, _ refusal: CallKitRefusal) {
         apply(planner.reportRefused(uuid, refusal))
+        if refusal == .missingVoIPBackgroundMode { onLog?("PHONE system call screen not available; calls ring as notifications") }
         commandsChanged()
     }
 
@@ -461,24 +475,29 @@ final class PhoneCenter {
 
     func cancelPhoneAppCall() { phoneAppCall = nil }
 
-    /// An action on the call screen: through CallKit when CallKit shows the call, else straight to the gateway.
+    /// An action on the call screen: through CallKit while CallKit holds the call, else straight to the gateway. A tap
+    /// CallKit refuses goes to the gateway directly (NF-1 (b), `screenActionRefused`): one command per tap, and a refusal
+    /// is shown, never swallowed.
     func act(_ action: CallUserAction, callRef: Data) {
-        if let uuid = planner.uuid(for: callRef) {
-            callKit.requestAction(action, uuid: uuid)
-            return
+        switch planner.screenAction(action, callRef: callRef) {
+        case .callKit(let uuid): callKit.requestAction(action, uuid: uuid)
+        case .direct: sendDirect(action, callRef)
         }
-        let result: Result<Data, CommandIssue>
-        switch action {
-        case .answer: result = commands.answer(callRef: callRef)
-        case .end:
-            let ringing = commands.calls[callRef]?.status == .ringingIn
-            result = ringing ? commands.reject(callRef: callRef) : commands.end(callRef: callRef)
-        case .setHeld(let held): result = held ? commands.hold(callRef: callRef) : commands.unhold(callRef: callRef)
-        case .dtmf(let digits):
-            guard let d = digits.first, digits.count == 1 else { lastIssue = .invalidDigit; return }
-            result = commands.dtmf(callRef: callRef, digit: d)
-        }
-        if case .failure(let i) = result { lastIssue = i } else { lastIssue = nil }
+    }
+
+    /// The tap's one gateway command; the client's refusal is shown.
+    private func sendDirect(_ action: CallUserAction, _ callRef: Data) {
+        guard let req = CallKitPlanner.directRequest(action, callRef: callRef, status: commands.calls[callRef]?.status)
+        else { lastIssue = .invalidDigit; return }
+        if case .failure(let i) = send(req) { lastIssue = i } else { lastIssue = nil }
+    }
+
+    /// CallKit refused a tap's transaction: its command goes directly, unless CallKit performed it already.
+    private func screenActionRefused(_ action: CallUserAction, _ uuid: UUID) {
+        guard let ref = planner.screenActionRefused(action, uuid: uuid) else { return }
+        onLog?("PHONE call action sent directly after a CallKit refusal")
+        sendDirect(action, ref)
+        commandsChanged()
     }
 
     /// Ends the call being dialled before the Android phone reported it (the end is sent once it appears).
@@ -495,6 +514,7 @@ final class PhoneCenter {
     }
 
     private func perform(_ action: CallUserAction, _ uuid: UUID) -> Bool {
+        let screenTap = planner.isScreenTap(action, uuid: uuid)
         switch planner.userAction(action, uuid: uuid) {
         case .send(let requests):
             for r in requests {
@@ -509,6 +529,8 @@ final class PhoneCenter {
         case .fulfill, .fulfillAndDefer:
             return true
         case .fail:
+            // A tap on the app's call screen that cannot be done is shown there (NF-1 (b)).
+            if screenTap { lastIssue = commands.connected ? .actionNotOffered : .notConnected }
             return false
         }
     }
