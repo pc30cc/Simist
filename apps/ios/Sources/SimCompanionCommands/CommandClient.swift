@@ -140,6 +140,9 @@ public final class CommandClient {
     public private(set) var deviceStatus: SCv1_DeviceStatus?
     /// Live calls by `call_ref` (the gateway's observed state).
     public private(set) var calls: [Data: SCv1_CallState] = [:]
+    /// `calls` holds this session's `call_snapshot` (the gateway sends one after READY, MESSAGES.md): false from READY
+    /// and from a lost session until it arrives, so an empty `calls` then means "not known yet", not "no call".
+    public private(set) var callsKnown = false
     public private(set) var missedCalls: [SCv1_MissedCall] = []
     /// The newest received messages (in memory only, never logged).
     public private(set) var recentMessages: [SCv1_SmsMessage] = []
@@ -194,6 +197,7 @@ public final class CommandClient {
         lastStatusRevision = 0
         lastEventSeq = nil
         syncRequests.removeAll()
+        callsKnown = false
         // A restart or reconnect may have hidden events: sync from the stored cursors (MESSAGES.md §5.3).
         if connected { needsSync = [.sms, .callLog, .contacts] }
         changed()
@@ -204,6 +208,7 @@ public final class CommandClient {
         ready = false
         // The gateway sends a fresh call_snapshot after the next READY; calls of a lost session are not shown as live.
         calls.removeAll()
+        callsKnown = false
         send = nil
         syncRequests.removeAll()
         changed()
@@ -593,6 +598,7 @@ public final class CommandClient {
                 if let old = calls[c.callRef], old.revision > c.revision { next[c.callRef] = old } else { next[c.callRef] = c }
             }
             calls = next
+            callsKnown = true
         case .callState(let c)?: apply(c)
         case .missedCall(let m)?:
             onLog?("CMD missed ref=\(Self.prefix(m.callRef))")

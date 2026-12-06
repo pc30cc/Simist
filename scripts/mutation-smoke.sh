@@ -256,7 +256,7 @@ MUTATIONS=(
   "S42|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|guard authenticated else { return [] }||swift_suite"
   "S43|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if ev.kind == .received, isNew, ev.message.box == .inbox, !ev.message.read {|if ev.kind == .received, ev.message.box == .inbox, !ev.message.read {|swift_suite"
   "S44|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard !c.emergency, c.status|guard c.status|swift_suite"
-  "S45|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if c.direction == .incoming && c.status == .ringingIn {|if c.status != .ringingOut {|swift_suite"
+  "S45|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard !c.emergency, c.status == .ringingIn, c.direction == .incoming,|guard !c.emergency, c.status != .ringingOut,|swift_suite"
   "S46|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|digits.allSatisfy({ \"0123456789*#\".contains(\$0) })|true|swift_suite"
   "S47|apps/ios/Sources/SimCompanionPhone/DeliveryStatus.swift|case .outcomeUnknown: return .unknown(.outcomeUnknown)|case .outcomeUnknown: return .sent|swift_suite"
   "S48|apps/ios/Sources/SimCompanionPhone/MessageText.swift|guard !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,|guard true,|swift_suite"
@@ -1113,6 +1113,83 @@ MUTATIONS=(
   "KB41|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|if (apply(PairingEvent.Begin) == null) return@onMain|if (apply(PairingEvent.Begin) == null) return@onMain onOpened()|link_suite"
   "KB42|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|        onOpened()||link_suite"
   "KB43|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|p.begin { controller.resumeDiscoveryNow(\"pairing window opened\") }|p.begin()|link_suite"
+  # D22 calls (ADR-0010 Recommendation A, Amendment 1). The switches: switch 2 counts without switch 1, can be stored
+  # while switch 1 is off, or survives switch 1 going off; a missing value reads as on; the old Recents value stays ...
+  "SD1|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|get { systemCallScreen && flag(Self.phoneRecentsKey) }|get { flag(Self.phoneRecentsKey) }|swift_suite"
+  "SD2|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift| systemCallScreen else { return }| true else { return }|swift_suite"
+  "SD3|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|if !newValue { store.set(false, forKey: Self.phoneRecentsKey) }||swift_suite"
+  "SD4|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|store.object(forKey: key) as? Bool ?? false|store.object(forKey: key) as? Bool ?? true|swift_suite"
+  "SD5|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|store.removeObject(forKey: Self.legacyPhoneRecentsKey)||swift_suite"
+  # ... the call plan: CallKit with switch 1 off; an answer on the Android phone keeps ringing here; a call answered
+  # here stays in CallKit without a media route, without the honest-limit notice, after its audio never started or
+  # stopped; dials through CallKit without a media route ...
+  "SD6|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|            if ringsInCallKit {|            if true {|swift_suite"
+  "SD7|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if !e.started && !e.answered && Self.answeredStatuses.contains(c.status) {|if false {|swift_suite"
+  "SD8|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if policy.mediaRoute {|if true {|swift_suite"
+  "SD9|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|post(e.started ? .connectedOnAndroid : .answeredOnAndroid, ref, handle: \"\")]|]|swift_suite"
+  "SD10|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|nowMs >= since + Self.mediaStartWaitMs|nowMs >= since + Self.mediaStartWaitMs + 3_600_000|swift_suite"
+  "SD11|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|            if running {|            if true {|swift_suite"
+  "SD12|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|var dialsThroughCallKit: Bool { systemCallScreen && mediaRoute }|var dialsThroughCallKit: Bool { systemCallScreen }|swift_suite"
+  # ... a ringing call gets a new UUID after a short drop (ended at the loss, or by the empty list before the session's
+  # call_snapshot, or by the client never marking its list known); the grace never waits; a decline while the link
+  # is down is sent; an ended call rings again ...
+  "SD13|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if ringing { continue }||swift_suite"
+  "SD14|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|let known = snapshotDueUntilMs == nil|let known = true|swift_suite"
+  "SD15|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|callsKnown = true|callsKnown = false|swift_suite"
+  "SD16|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard nowMs >= lost + Self.ringReconnectGraceMs else { return [] }||swift_suite"
+  "SD17|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if lostAtMs != nil, e.ref != nil {|if false, e.ref != nil {|swift_suite"
+  "SD18|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if done.contains(ref) { continue }||swift_suite"
+  # ... Hold and the keypad offered whatever supported_actions says; the incoming notice stays after the answer or is
+  # posted again on every update ...
+  "SD19|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|holding = actions.contains(.hold)|holding = true|swift_suite"
+  "SD20|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|dtmf = actions.contains(.dtmf)|dtmf = true|swift_suite"
+  "SD21|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if kinds.contains(.incoming), c?.status != .ringingIn {|if kinds.contains(.incoming), c == nil {|swift_suite"
+  "SD22|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|!released.contains(ref), notices[ref] == nil else { continue }|!released.contains(ref) else { continue }|swift_suite"
+  # ... a call from the Phone app: an emergency number dialled through the Android phone, a dial with the switches off.
+  "SD23|apps/ios/Sources/SimCompanionPhone/StartCallIntent.swift|if isEmergency(number) { return .emergency(url: \"tel:\" + number) }||swift_suite"
+  "SD24|apps/ios/Sources/SimCompanionPhone/StartCallIntent.swift|return enabled ? .dial(number) : .ignored(.switchesOff)|return .dial(number)|swift_suite"
+  # NF-1 (SC1-F7, NATIVE-FEEL.md): a refused report rings nowhere (Focus, missing VoIP mode) or despite the person's
+  # block list; missingVoIPBackgroundMode leaves CallKit in use for the calls that follow, for the ring or for dials ...
+  "SF1|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var notifies: Bool { self != .blockList }|public var notifies: Bool { self == .other }|swift_suite"
+  "SF2|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var notifies: Bool { self != .blockList }|public var notifies: Bool { true }|swift_suite"
+  "SF3|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if refusal == .missingVoIPBackgroundMode { callKitUnavailable = true }||swift_suite"
+  "SF4|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var ringsInCallKit: Bool { policy.systemCallScreen && !callKitUnavailable }|public var ringsInCallKit: Bool { policy.systemCallScreen }|swift_suite"
+  "SF5|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var dialsThroughCallKit: Bool { policy.dialsThroughCallKit && !callKitUnavailable }|public var dialsThroughCallKit: Bool { policy.dialsThroughCallKit }|swift_suite"
+  # ... a tap on the app's call screen never goes through CallKit, is sent directly after CallKit performed it or twice
+  # after one refusal, declines a ringing call with an end, or sends several keys at once.
+  "SF6|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if let uuid = byRef[callRef], entries[uuid]?.callKit == true {|if let uuid = byRef[callRef], false {|swift_suite"
+  "SF7|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if let i = screenTaps.firstIndex(where: { \$0.uuid == uuid && \$0.action == action }) { screenTaps.remove(at: i) }||swift_suite"
+  "SF8|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|return screenTaps.remove(at: i)|return screenTaps[i]|swift_suite"
+  "SF9|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|case .end: return status == .ringingIn ? .reject(callRef) : .end(callRef)|case .end: return .end(callRef)|swift_suite"
+  "SF10|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard digits.count == 1, let d = digits.first,|guard let d = digits.first,|swift_suite"
+  # Review of D22 (the reviewer's surviving mutants M1, M4, M6): a refused report posts the ring notice for a call that
+  # no longer rings, a lost session keeps the calls it knew (a refused report then rings a call that ended), a dial
+  # cancelled before it connected ends as remote ended ...
+  "SR1|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard c.status == .ringingIn else { return [] }|guard true else { return [] }|swift_suite"
+  "SR2|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|calls.removeAll()||swift_suite"
+  "SR3|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|case .canceled? where entry.started && !entry.reportedConnected: return .failed||swift_suite"
+  # ... finding 1: the pre-RC1 value removed before the first unlock, the switches read only once ...
+  "SR4|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|if protectedDataAvailable && !legacyRemoved {|if !legacyRemoved {|swift_suite"
+  "SR5|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|guard now != applied else { return nil }|guard applied == nil else { return nil }|swift_suite"
+  # ... finding 2: the reconnect grace kept while the app is in the background (suspended, no tick) ...
+  "SR6|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if canWait {|if true {|swift_suite"
+  # ... findings 4 to 7: a declined call answered on the Android phone kept as a CallKit call, a tap CallKit performs
+  # after the plan let the call go lost, a refused tap's command computed from a later status, a failed answer kept
+  # by the plan without its notice ...
+  "SR7|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if action == .end, ref != nil { release(uuid) }||swift_suite"
+  "SR8|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard var e = entries[uuid] else { return .fail }|guard var e = entries[uuid] else { screenTaps.removeAll { \$0.uuid == uuid }; return .fail }|swift_suite"
+  "SR9|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|addTap(ScreenTap(uuid: uuid, action: action, owed: req))|addTap(ScreenTap(uuid: uuid, action: action, owed: Self.directRequest(action, callRef: callRef, status: .active)))|swift_suite"
+  "SR10|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|return [.reportEnded(uuid, .failed)] + ringAsNotice(ref)|return []|swift_suite"
+  "SR11|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|noticeOwed.append(ref)||swift_suite"
+  # ... finding 8 and the nits: call notices of an earlier process kept, a notice flashed for a call answered directly,
+  # a cancelled CallKit dial not recorded as a tap, the honest-limit notices posted with the app in front, a refusal
+  # code read in another domain, a CallKit action taken for a tap of the call screen.
+  "SR12|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|} && !isLive(id)|} && true|swift_suite"
+  "SR13|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard refusal.notifies, !e.answered, !answerSent.contains(ref) else { return [] }|guard refusal.notifies, !e.answered else { return [] }|swift_suite"
+  "SR14|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|addTap(ScreenTap(uuid: uuid, action: .end, owed: nil))||swift_suite"
+  "SR15|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var postsWhileAppInFront: Bool { self == .incoming }|public var postsWhileAppInFront: Bool { true }|swift_suite"
+  "SR16|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if domain == incomingCallDomain, code == blockList { return .blockList }|if code == blockList { return .blockList }|swift_suite"
+  "SR17|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|let tapped = isScreenTap(action, uuid: uuid)|let tapped = false|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
