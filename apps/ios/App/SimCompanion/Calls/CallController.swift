@@ -227,18 +227,19 @@ final class CallController: NSObject {
     }
 
     /// Why CallKit refused a report or a transaction: the person's block list, their Focus, a missing VoIP background
-    /// mode (NF-1 (e): this app never declares `voip`, ADR-0010), or anything else.
+    /// mode (NF-1 (e): this app never declares `voip`, ADR-0010), or anything else. The mapping is host-tested
+    /// (`CallKitErrorCodes`, review of D22); only CallKit's constants are read here.
     nonisolated static func refusal(_ error: Error) -> CallKitRefusal {
         let e = error as NSError
-        if e.domain == CXErrorDomainIncomingCall {
-            if e.code == CXErrorCodeIncomingCallError.Code.filteredByBlockList.rawValue { return .blockList }
-            if e.code == CXErrorCodeIncomingCallError.Code.filteredByDoNotDisturb.rawValue { return .doNotDisturb }
-        }
-        if e.domain == CXErrorDomain, e.code == CXError.Code.missingVoIPBackgroundMode.rawValue {
-            return .missingVoIPBackgroundMode
-        }
-        return .other
+        return errorCodes.refusal(domain: e.domain, code: e.code)
     }
+
+    nonisolated static let errorCodes = CallKitErrorCodes(
+        incomingCallDomain: CXErrorDomainIncomingCall,
+        blockList: CXErrorCodeIncomingCallError.Code.filteredByBlockList.rawValue,
+        doNotDisturb: CXErrorCodeIncomingCallError.Code.filteredByDoNotDisturb.rawValue,
+        generalDomain: CXErrorDomain,
+        missingVoIPBackgroundMode: CXError.Code.missingVoIPBackgroundMode.rawValue)
 
     // MARK: Requests from the app's own screens
 

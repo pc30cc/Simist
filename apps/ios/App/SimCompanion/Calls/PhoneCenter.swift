@@ -27,8 +27,11 @@ final class PhoneCenter {
     /// The SMS notice mark (gateway ids only) is kept in a file so that a relaunch's sync can still notify a message
     /// whose event was lost (MESSAGES.md §5.3, companion behaviour); everything else in the store is memory only.
     @ObservationIgnored let store = ConversationStore(noticeMarks: SmsNoticeMarkFile.applicationSupport())
-    /// The D22 call switches (UserDefaults; PRIVACY_DATA_MAP C3).
+    /// The D22 call switches (UserDefaults; PRIVACY_DATA_MAP C3), read again until they can be read (`followSwitches`).
     @ObservationIgnored private let integrations: IntegrationSettings
+    @ObservationIgnored private var switches = SwitchFollower()
+    /// The session's call snapshot is in (`CommandClient.callsKnown`): stale call notices are removed when it arrives.
+    @ObservationIgnored private var wasCallsKnown = false
     @ObservationIgnored private var planner: CallKitPlanner
     @ObservationIgnored private var pacer = SyncPacer()
     @ObservationIgnored private let callKit: CallController
@@ -105,10 +108,20 @@ final class PhoneCenter {
     }
 
     private func switchesChanged() {
-        planner.policy = integrations.callKitPolicy(mediaRoute: Self.labMediaRoute)
-        callKit.applyRecentsSetting(integrations.phoneRecents)
+        followSwitches()
         version += 1
-        onLog?("PHONE switches system_call_screen=\(integrations.systemCallScreen) recents=\(integrations.phoneRecents)")
+    }
+
+    /// Reads the switches again and applies a change (review of D22, finding 1): at launch, at every change of the
+    /// command client, when protected data becomes available (a Bluetooth relaunch before the first unlock reads
+    /// nothing from UserDefaults) and when the person changes one. The pre-RC1 value is removed only once protected data
+    /// is available, never by a write before the first unlock.
+    private func followSwitches() {
+        guard let s = switches.refresh(integrations, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable,
+                                       mediaRoute: Self.labMediaRoute) else { return }
+        planner.policy = s.policy
+        callKit.applyRecentsSetting(s.recents)
+        onLog?("PHONE switches system_call_screen=\(s.policy.systemCallScreen) recents=\(s.recents)")
     }
 
     /// The cursor sync's 90-day window (`SyncWindow`, WS-I §8.11): SMS keep it until a page brings a row; the call log
@@ -117,16 +130,15 @@ final class PhoneCenter {
 
     init(commands: CommandClient) {
         self.commands = commands
-        // Before anything reads a switch: the value of builds before D22 goes and never counts as consent (C3).
-        let settings = IntegrationSettings(store: UserDefaults.standard)
-        settings.removeLegacyValues()
-        integrations = settings
-        planner = CallKitPlanner(policy: settings.callKitPolicy(mediaRoute: Self.labMediaRoute))
-        callKit = CallController(recents: settings.phoneRecents)
+        // The switches start at the privacy default (off) and are read by `followSwitches` below and again later: the
+        // value of builds before D22 goes there, once protected data is available, and never counts as consent (C3).
+        integrations = IntegrationSettings(store: UserDefaults.standard)
+        planner = CallKitPlanner(policy: .off)
+        callKit = CallController(recents: false)
         callKit.onAction = { [weak self] action, uuid in self?.perform(action, uuid) ?? false }
         callKit.onAnswered = { [weak self] uuid in self?.answered(uuid) }
         callKit.onReportRefused = { [weak self] uuid, refusal in self?.reportRefused(uuid, refusal) }
-        callKit.onActionRefused = { [weak self] action, uuid in self?.screenActionRefused(action, uuid) }
+        callKit.onActionRefused = { [weak self] action, uuid in self?.screenTapRefused(action, uuid) }
         callKit.onCallKitUnavailable = { [weak self] in
             self?.planner.markCallKitUnavailable()
             self?.commandsChanged()
@@ -152,6 +164,16 @@ final class PhoneCenter {
             let ref = n.userInfo?[CallNoticeTap.callRefKey] as? String
             MainActor.assumeIsolated { self?.openCall(hex: ref) }
         }
+        // Review of D22: the switches can be read once protected data is available (findings 1), and a session lost
+        // while the app goes to the background ends its ring and notices at once (finding 2: iOS suspends the app,
+        // the call tick stops).
+        for name in [UIApplication.protectedDataDidBecomeAvailableNotification, UIApplication.didEnterBackgroundNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.commandsChanged() }
+            }
+        }
+        followSwitches()
+        removeStaleCallNotices() // notices of an earlier process (finding 8)
     }
 
     var language: CommandLanguage { Locale.current.language.languageCode?.identifier == "fa" ? .fa : .en }
@@ -234,17 +256,21 @@ final class PhoneCenter {
         repeat {
             again = false
             version += 1
+            followSwitches()
             let connected = commands.connected
             if connected != wasConnected {
                 wasConnected = connected
                 pacer.reset()
                 onLog?("PHONE session connected=\(connected)")
             }
+            // A session lost in the background ends at once: iOS suspends the app, no tick runs through the grace.
             let steps = connected
                 ? planner.update(calls: commands.calls, dialPhase: { [commands] in commands.operations[$0]?.phase },
                                  nowMs: nowMs(), callsKnown: commands.callsKnown)
-                : planner.sessionLost(nowMs: nowMs())
+                : planner.sessionLost(nowMs: nowMs(), canWait: UIApplication.shared.applicationState != .background)
             apply(steps)
+            if commands.callsKnown && !wasCallsKnown { removeStaleCallNotices() } // the session's snapshot is in
+            wasCallsKnown = commands.callsKnown
             followMedia()
             followScreen()
             collectUssd()
@@ -283,8 +309,14 @@ final class PhoneCenter {
     /// entitlement, an owner action). The honest-limit notices only while the app is not in front: in front the call
     /// screen already says that the call's audio stays on the Android phone (ADR-0010 "The honest limit" (3)).
     private func postCallNotice(_ kind: CallNoticeKind, _ ref: Data) {
-        if kind != .incoming, UIApplication.shared.applicationState == .active { return }
+        if !kind.postsWhileAppInFront, UIApplication.shared.applicationState == .active { return }
         notifier.postCall(kind, ref: ref, title: callTitle(ref))
+    }
+
+    /// Call notices this plan does not hold go from Notification Center: those of an earlier process (a notice
+    /// outlives it) and of calls that are over (review of D22, finding 8). Read when the list arrives.
+    private func removeStaleCallNotices() {
+        notifier.removeStaleCalls { [weak self] in self?.planner.postedNoticeIdentifiers ?? [] }
     }
 
     /// A call's title: the contact's name or the formatted number, with the SIM's name when there are several.
@@ -467,72 +499,90 @@ final class PhoneCenter {
         onLog?("PHONE call from the Phone app: confirmation shown")
     }
 
-    func confirmPhoneAppCall(sim: Data) {
-        guard let n = phoneAppCall else { return }
+    /// [number] comes with the confirmation dialog: SwiftUI clears its `isPresented` binding, and so `phoneAppCall`,
+    /// before a button's action runs (review of D22, finding 3).
+    func confirmPhoneAppCall(_ number: String, sim: Data) {
         phoneAppCall = nil
-        dial(n, sim: sim)
+        dial(number, sim: sim)
     }
 
     func cancelPhoneAppCall() { phoneAppCall = nil }
 
     /// An action on the call screen: through CallKit while CallKit holds the call, else straight to the gateway. A tap
-    /// CallKit refuses goes to the gateway directly (NF-1 (b), `screenActionRefused`): one command per tap, and a refusal
-    /// is shown, never swallowed.
+    /// CallKit refuses goes to the gateway directly (NF-1 (b), `screenTapRefused`): one command per tap, computed from
+    /// the call's status at the tap, and a refusal is shown, never swallowed. The plan decides (`CallKitPlanner`,
+    /// host-tested); this only executes.
     func act(_ action: CallUserAction, callRef: Data) {
-        switch planner.screenAction(action, callRef: callRef) {
-        case .callKit(let uuid): callKit.requestAction(action, uuid: uuid)
-        case .direct: sendDirect(action, callRef)
+        let status = commands.calls[callRef]?.status
+        let out = withHeldChanges {
+            planner.screenTap(action, callRef: callRef, status: status, send: { self.issue(sending: $0) })
         }
-    }
-
-    /// The tap's one gateway command; the client's refusal is shown.
-    private func sendDirect(_ action: CallUserAction, _ callRef: Data) {
-        guard let req = CallKitPlanner.directRequest(action, callRef: callRef, status: commands.calls[callRef]?.status)
-        else { lastIssue = .invalidDigit; return }
-        if case .failure(let i) = send(req) { lastIssue = i } else { lastIssue = nil }
+        tapped(out, action)
     }
 
     /// CallKit refused a tap's transaction: its command goes directly, unless CallKit performed it already.
-    private func screenActionRefused(_ action: CallUserAction, _ uuid: UUID) {
-        guard let ref = planner.screenActionRefused(action, uuid: uuid) else { return }
-        onLog?("PHONE call action sent directly after a CallKit refusal")
-        sendDirect(action, ref)
-        commandsChanged()
+    private func screenTapRefused(_ action: CallUserAction, _ uuid: UUID) {
+        let out = withHeldChanges { planner.screenTapRefused(action, uuid: uuid, send: { self.issue(sending: $0) }) }
+        if out != .nothing { onLog?("PHONE call action sent directly after a CallKit refusal") }
+        tapped(out, action)
     }
 
-    /// Ends the call being dialled before the Android phone reported it (the end is sent once it appears).
-    func cancelDialling() {
-        if let uuid = planner.unboundDial {
-            if planner.isCallKit(uuid) {
-                callKit.requestAction(.end, uuid: uuid)
-            } else {
-                _ = planner.userAction(.end, uuid: uuid) // no CallKit: the end follows as a step once bound
-            }
+    private func tapped(_ out: TapOutcome, _ action: CallUserAction) {
+        switch out {
+        case .throughCallKit(let uuid): callKit.requestAction(action, uuid: uuid)
+        case .done(let issue): lastIssue = issue
+        case .nothing: break
+        case .steps(let steps):
+            apply(steps)
+            commandsChanged()
         }
+    }
+
+    /// Ends the call being dialled before the Android phone reported it: through CallKit for a CallKit dial (a tap
+    /// like the others), else the end is sent once it appears.
+    func cancelDialling() {
+        tapped(planner.cancelDial(), .end)
         dialingNumber = nil
         if screenCall == nil { showCallScreen = false }
     }
 
+    /// CallKit's action (its own screen, a headset, or a tap sent through it): the plan decides and sends; the steps
+    /// that follow (a failed answer's notice) are applied once CallKit has the action's result.
     private func perform(_ action: CallUserAction, _ uuid: UUID) -> Bool {
-        let screenTap = planner.isScreenTap(action, uuid: uuid)
-        switch planner.userAction(action, uuid: uuid) {
-        case .send(let requests):
-            for r in requests {
-                if case .failure(let issue) = send(r) {
-                    lastIssue = issue
-                    planner.actionFailed(action, uuid: uuid)
-                    return false
-                }
-            }
-            if action == .answer, let ref = planner.callRef(for: uuid) { screenCall = ref; showCallScreen = true }
-            return true
-        case .fulfill, .fulfillAndDefer:
-            return true
-        case .fail:
-            // A tap on the app's call screen that cannot be done is shown there (NF-1 (b)).
-            if screenTap { lastIssue = commands.connected ? .actionNotOffered : .notConnected }
-            return false
+        let connected = commands.connected
+        let out = withHeldChanges {
+            planner.perform(action, uuid: uuid, connected: connected, send: { self.issue(sending: $0) })
         }
+        if let issue = out.issue { lastIssue = issue }
+        if let ref = out.showCall {
+            screenCall = ref
+            showCallScreen = true
+        }
+        if !out.steps.isEmpty {
+            let steps = out.steps
+            Task { @MainActor [weak self] in
+                self?.apply(steps)
+                self?.commandsChanged()
+            }
+        }
+        return out.fulfill
+    }
+
+    /// Runs [body], which may hand commands to the client while the plan is being changed: the client reports each
+    /// change at once, so its changes are applied after [body] (as `placeDial` does).
+    private func withHeldChanges<T>(_ body: () -> T) -> T {
+        let held = holdingChanges
+        holdingChanges = true
+        let result = body()
+        holdingChanges = held
+        if !held { commandsChanged() }
+        return result
+    }
+
+    /// One command to the client: nil when it was handed to the link, else why not.
+    private func issue(sending r: CallCommandRequest) -> CommandIssue? {
+        if case .failure(let issue) = send(r) { return issue }
+        return nil
     }
 
     private func send(_ r: CallCommandRequest) -> Result<Data, CommandIssue> {

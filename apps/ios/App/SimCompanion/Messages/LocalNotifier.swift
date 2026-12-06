@@ -63,6 +63,22 @@ final class LocalNotifier {
         }
     }
 
+    /// Call notices that [live] (the plan's notices, read when Notification Center's list arrives) does not hold go:
+    /// those of an earlier process, since a notice outlives it, and of calls that are over (review of D22, finding 8).
+    /// Only `call-` identifiers are looked at: SMS and missed-call notices stay.
+    func removeStaleCalls(live: @escaping @MainActor @Sendable () -> Set<String>) {
+        center.getDeliveredNotifications { [weak self] delivered in
+            let ids = delivered.map { $0.request.identifier }
+            Task { @MainActor in
+                let held = live()
+                let stale = CallNoticeKind.staleIdentifiers(ids, isLive: { held.contains($0) })
+                guard !stale.isEmpty else { return }
+                self?.center.removeDeliveredNotifications(withIdentifiers: stale)
+                self?.onLog?("NOTIFY stale call notices removed=\(stale.count)")
+            }
+        }
+    }
+
     /// The call stopped ringing or ended: its notice goes from Notification Center.
     func removeCall(_ kind: CallNoticeKind, ref: Data) {
         let id = kind.identifier(ref)
