@@ -190,6 +190,15 @@ class CommandRouter(
     private var contactsSettle: Cancellable? = null
     private var contactsBurstMs: Long? = null
 
+    /**
+     * One contacts read kept for the pages of a fetch series (the iPhone's re-read asks for 50 at a time): the read, the
+     * pairing epoch and address-book version it was made for, and when (monotonic ms). Used only while the version is
+     * the same and for at most [CONTACTS_READ_KEEP_MS]; dropped after a last page, at the session's end and with the
+     * epoch (Unpair). Names and numbers: memory only, never logged.
+     */
+    private class ContactsRead(val epoch: String, val version: String, val atMs: Long, val all: List<ContactRecord>)
+    private var contactsRead: ContactsRead? = null
+
     init {
         registry.addObserver(CallObserver { s -> post { onCall(s) } })
         missed.addListener(object : MissedCallTracker.Listener {
@@ -303,6 +312,7 @@ class CommandRouter(
         contactsSettle?.cancel()
         contactsSettle = null
         contactsBurstMs = null
+        contactsRead = null
         if (subscribed) {
             subscribed = false
             data.unsubscribe()
@@ -760,6 +770,30 @@ class CommandRouter(
         if (seen != null) sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)
     }
 
+    /**
+     * The address book for a sync page: the kept read while the book's version is the same (pages of one fetch series),
+     * else a new read, sorted by row id. A stable id two aggregates share (one lookup key) is sent for the lowest row id
+     * only, so a page never repeats one (MESSAGES.md §4 rejects that page). Null when the provider refuses the read.
+     */
+    private fun contactsFor(epoch: String): List<ContactRecord>? {
+        val version = data.contactsVersion()
+        val now = monotonicMs()
+        contactsRead?.let { r ->
+            if (version.isNotEmpty() && r.epoch == epoch && r.version == version && now - r.atMs < CONTACTS_READ_KEEP_MS) {
+                return r.all
+            }
+        }
+        contactsRead = null
+        val all = data.contacts(epoch)?.sortedBy { it.contactId } ?: return null
+        val seen = HashSet<String>()
+        val unique = all.map { c ->
+            val id = c.stableId.lowercase()
+            if (id.isEmpty() || seen.add(id)) c else c.copy(stableId = "")
+        }
+        if (version.isNotEmpty()) contactsRead = ContactsRead(epoch, version, now, unique)
+        return unique
+    }
+
     // ---- sync ----
 
     private fun permissionFor(d: SyncDataset): TelephonyPermission? = when (d) {
@@ -844,11 +878,12 @@ class CommandRouter(
             }
             SyncDataset.SYNC_DATASET_CONTACTS -> {
                 // A refused read is answered as refused, never as an empty page (the iPhone must not delete on it).
-                val all = data.contacts(epoch)?.sortedBy { it.contactId }
+                val all = contactsFor(epoch)
                     ?: return sendError(e, ErrorCode.ERROR_CODE_PERMISSION_REVOKED, ErrorCategory.ERROR_CATEGORY_PERMISSION)
                 val rows = if (fetch.isNotEmpty()) all.filter { c -> fetch.any { c.contactId in it.first..it.second } }
                 else all.filter { it.contactId > last }
                 val (page, more) = fill(rows, size) { WireMapping.contact(it) }
+                if (!more) contactsRead = null // the series ended: its read is not kept
                 val next = if (fetch.isNotEmpty()) last else page.lastOrNull()?.first?.contactId ?: last
                 sendOrLog {
                     it.setCorrelationId(e.messageId).setContactsPage(ContactsPage.newBuilder().addAllContacts(page.map { p -> p.second })
@@ -925,6 +960,8 @@ class CommandRouter(
         const val CONTACTS_QUIET_MS = 3_000L
         /** ... and at the latest this long after the first change of a burst. */
         const val CONTACTS_MAX_DELAY_MS = 30_000L
+        /** How long one contacts read serves the pages of a fetch series at most (the version is checked as well). */
+        const val CONTACTS_READ_KEEP_MS = 60_000L
 
         /** A subscription id no SIM has: the executors refuse it as SIM_UNAVAILABLE (journaled). */
         const val UNKNOWN_SUBSCRIPTION = Int.MIN_VALUE

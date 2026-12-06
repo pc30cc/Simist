@@ -637,6 +637,76 @@ class CommandRouterTest {
         assertEquals(listOf(ErrorCode.ERROR_CODE_PERMISSION_REVOKED, ErrorCode.ERROR_CODE_PERMISSION_REVOKED), errors().map { it.code })
     }
 
+    /** Two aggregates sharing one lookup key (review M1): a repeated stable id would make the iPhone reject the page. */
+    @Test fun aStableIdTwoAggregatesShareIsSentForTheLowestRowIdOnly() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        val phone = listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null))
+        data.contacts += ContactRecord(7, "Synthetic Contact B", phone, false, stableId = "5c".repeat(16), revision = 2)
+        data.contacts += ContactRecord(4, "Synthetic Contact A", phone, false, stableId = "5c".repeat(16), revision = 1)
+        data.contacts += ContactRecord(9, "Synthetic Contact C", phone, false, stableId = "5C".repeat(16), revision = 3)
+        data.contacts += ContactRecord(5, "Synthetic Contact D", phone, false, stableId = "5d".repeat(16), revision = 4)
+        ready()
+        // One page: the companion's validator (in attach) rejects a page that repeats a stable id.
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS).setPageSize(10)) })
+        val page = out.last().contactsPage.contactsList.associateBy { it.id }
+        assertEquals(ByteString.copyFrom(ByteArray(16) { 0x5c }), page.getValue(4).stableId)
+        assertTrue("a later row repeating it is sent without one", page.getValue(7).stableId.isEmpty)
+        assertTrue("compared as bytes, not as text", page.getValue(9).stableId.isEmpty)
+        assertEquals(ByteString.copyFrom(ByteArray(16) { 0x5d }), page.getValue(5).stableId)
+        assertEquals("the contact itself is still sent", 2L, page.getValue(7).revision)
+        // Across pages of one read too: only the lowest row id ever carries it.
+        val ids = HashMap<Long, ByteString>()
+        var cursor = ByteString.EMPTY
+        do {
+            val p = syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 1, 0, cursor).contactsPage
+            p.contactsList.forEach { ids[it.id] = it.stableId }
+            cursor = p.nextCursor
+        } while (p.hasMore)
+        assertEquals(listOf(4L, 5L), ids.filterValues { !it.isEmpty }.keys.sorted())
+    }
+
+    /** One fetch series (pages of 50) reads the address book once per version (review m7). */
+    @Test fun aFetchSeriesReadsTheAddressBookOncePerVersion() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        val phone = listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null))
+        for (i in 1L..5L) data.contacts += ContactRecord(i, "Synthetic Contact $i", phone, false, stableId = "%032x".format(i), revision = i)
+        ready()
+        val epoch = epochs.id()!!
+        val p1 = syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, ByteString.EMPTY).contactsPage
+        val p2 = syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, p1.nextCursor).contactsPage
+        assertEquals("the second page comes from the kept read", listOf(epoch), data.contactsReads)
+        data.contactsVersion = "book-2" // an edit between pages: a new read
+        val p3 = syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, p2.nextCursor).contactsPage
+        assertFalse(p3.hasMore)
+        assertEquals(2, data.contactsReads.size)
+        // The series ended: the next one reads again.
+        syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, ByteString.EMPTY)
+        assertEquals(3, data.contactsReads.size)
+        // Bounded in time ...
+        clock.advance(CommandRouter.CONTACTS_READ_KEEP_MS)
+        syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, ByteString.EMPTY)
+        assertEquals(4, data.contactsReads.size)
+        // ... dropped at the session's end ...
+        router.onLinkState(LinkState.RECONNECTING)
+        ready()
+        syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, ByteString.EMPTY)
+        assertEquals(5, data.contactsReads.size)
+        // ... and never served to another pairing (Unpair, then a new pairing).
+        unpair()
+        auth = PairingAuthorization.Authorized("peer-key-hash-2")
+        router.onLinkState(LinkState.RECONNECTING)
+        ready()
+        val next = epochs.id()!!
+        assertTrue(next != epoch)
+        syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, ByteString.EMPTY)
+        assertEquals("keyed for the new pairing's epoch", next, data.contactsReads.last())
+        // A permission revoked mid-series: the version is unreadable too, so the kept read is not served.
+        data.contactsReadable = false
+        data.contactsVersion = ""
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS).setPageSize(2)) })
+        assertEquals(ErrorCode.ERROR_CODE_PERMISSION_REVOKED, errors().last().code)
+    }
+
     private fun contactsChanges() = out.filter { it.hasDatasetChanged() && it.datasetChanged.dataset == SyncDataset.SYNC_DATASET_CONTACTS }
 
     @Test fun contactsChangesAreDebouncedAndSentOnlyWhenTheBookMoved() {
