@@ -26,9 +26,10 @@
 # Needs: capture-lt1.sh capturing (its STAMP in logs/lt1-current), both apps built at the WS-C commit or later, the
 # phones paired and the LK1 session READY (authenticated), the gateway holding the default phone app role and the SMS /
 # phone permissions, a test SIM in the gateway, and the participant's written consent (SIM-CONTROL-1.md section 2).
-# The consenting line's number is read from SC_TEST_LINE only to log a hash prefix (which line was used); it is never
-# printed or written. Gateway lines of the tags SC-CMD and SC-TEL go to sim-cmd-android-$STAMP.log, actions and the
-# persons' answers to sim-control-$STAMP.log. Check with: sim-control-report.py LOG_DIR STAMP
+# The consenting line's number is read from SC_TEST_LINE only to log a keyed tag of it (which line was used; see
+# line_hash: its key stays on this Mac); the number is never printed or written. Gateway lines of the tags SC-CMD and
+# SC-TEL go to sim-cmd-android-$STAMP.log, actions and the persons' answers to sim-control-$STAMP.log. Check with:
+# sim-control-report.py LOG_DIR STAMP
 OUT=~/simist-work/logs
 ADB=~/Library/Android/sdk/platform-tools/adb
 PKG=com.example.simcompanion.gateway.dev
@@ -43,7 +44,35 @@ if (( $# )); then CASES=("$@"); else CASES=(C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1); f
 
 ts() { python3 -c 'import datetime; print(datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3])'; }
 act() { print -r -- "$(ts) $1" >> $LOG; }
-line_hash() { print -rn -- "${SC_TEST_LINE//[^0-9+]/}" | shasum -a 256 | cut -c1-8; }
+# The consenting line's tag (keyed): HMAC-SHA256 of the number's digits and "+" under a key that never leaves this Mac,
+# 8 hex digits written as two groups of four (so the tag never reads as a run of 7 digits in the report's privacy scan).
+# A plain hash of a phone number is no protection: trying every number of a country reverses it (spec §23).
+# Without the key nobody can test a guessed number against the tag. The key: ~/simist-work/.sc-line-key, 32 random
+# bytes as hex, made on first use with the umask at 077 (mode 600); a key file that others can read is refused. Neither
+# the key nor the number is ever printed. scripts/check-sim-control-cases.sh runs this function alone, with a
+# temporary HOME and a fictional number (never in CI with a real number).
+line_hash() {
+  ( umask 077
+    SC_LINE_KEY=$HOME/simist-work/.sc-line-key python3 -I -c '
+import hmac, os, re, secrets, stat, sys
+path = os.environ["SC_LINE_KEY"]
+if not os.path.exists(path):
+    with open(path, "x") as f:
+        f.write(secrets.token_hex(32) + "\n")
+if stat.S_IMODE(os.stat(path).st_mode) & 0o077:
+    sys.exit("the line key file can be read by others: chmod 600 it (or remove it: a new key gives new tags)")
+with open(path) as f:
+    text = f.read().strip()
+try:
+    key = bytes.fromhex(text)
+except ValueError:
+    key = b""
+number = re.sub(r"[^0-9+]", "", os.environ.get("SC_TEST_LINE", ""))
+if len(key) != 32 or not number:
+    sys.exit("no tag: the line key file does not hold 32 bytes as hex, or SC_TEST_LINE has no digits")
+d = hmac.new(key, number.encode(), "sha256").hexdigest()
+print(d[:4] + "-" + d[4:8])' )
+}
 screen() {
   local k
   k=$($ADB shell 'dumpsys window | grep -m1 -oE "isKeyguardShowing=[a-z]+"' 2>/dev/null | tr -d '\r')
@@ -79,13 +108,16 @@ ask() {
 }
 pause() { act "$1 waiting $2 s for the gateway's answers"; sleep $2; }
 
+# The line's tag first: without it nothing starts (no logcat, no log line).
+TAG=$(line_hash) || { print -u2 "no consenting line tag (see the message above): nothing was started"; exit 3; }
+
 # The gateway's command and telephony lines, from now on only (never the old buffer: it may hold other runs).
 since=$(date '+%m-%d %H:%M:%S.000')
 $ADB logcat -v time -T "$since" -s SC-CMD:I SC-TEL:I >> $CMDLOG 2>&1 &
 LOGCAT=$!
 trap 'kill $LOGCAT 2>/dev/null' EXIT INT TERM
 
-act "SIM-CONTROL-1 begins (capture $STAMP, consenting line sha256 $(line_hash), cases ${CASES[*]})"
+act "SIM-CONTROL-1 begins (capture $STAMP, consenting line tag (keyed) $TAG, cases ${CASES[*]})"
 screen
 holds_dialer
 print -r -- "SIM-CONTROL-1: the owner works the two test phones, the participant the other handset."
