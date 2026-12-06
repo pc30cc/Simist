@@ -7,7 +7,8 @@ has run and its report passes, C01/C02 over the link stay **AUTOMATED_TEST_VERIF
 Scripts: `scripts/mac/sim-control-run.sh` (guided steps, time stamps, the gateway's `SC-CMD`/`SC-TEL` lines) and
 `scripts/mac/sim-control-report.py LOG_DIR STAMP` (per-case verdict, privacy scan). Host checks of the tooling (CI):
 `sim-control-report.py --self-test` and `sim-control-preflight-report.py --self-test` (synthetic lines in the real
-logcat and idevicesyslog formats: every case's PASS and FAIL, C3's CONDITIONAL, the privacy scan) and
+logcat and idevicesyslog formats: every case's PASS, a FAIL for every check, C3's CONDITIONAL for HOLD/UNHOLD refused
+with `ACTION_NOT_SUPPORTED`, the privacy scan) and
 `scripts/check-sim-control-cases.sh` (the run scripts' default case lists under zsh). Code under test: the gateway's
 `gateway/command/CommandRouter.kt` over the WS-T executors, and the iPhone's `SimCompanionCommands` through its
 development screen ("Command test (development)" under the LK1 session tab, `CommandDevView.swift`).
@@ -65,16 +66,23 @@ The order matters: X1 repeats the newest operation, so it follows S1 directly; X
 than the horizon (30 s + 2 s tolerance) so that a command stamped at the session start is stale.
 
 ## 5. Checking
-`scripts/mac/sim-control-report.py ~/simist-work/logs STAMP` (with `SC_TEST_LINE` still set, the privacy scan also
-looks for the line's digits). Exit 0 only when no case FAILED and no log line looks like a phone number (the run's own
-capture STAMP in the "begins" line is not counted; any other digit run on that line is). Record the command, the
-STAMP, the report's JSON (it contains no number or text) and the SIM slot used (slot only: the operator's name is
-withheld from the public repo, it hints at the owner's country) in `docs/TEST_RESULTS.md` and an
-`evidence/EV-SIM-CONTROL-1-*.json` record (coordinator). The report reads the gateway's lines as `logcat -v time`
-writes them, with the short tags padded (`I/SC-CMD  ( 4321): …`); the report before this fix (ad99a58's, used after
-the first real run on 2026-12-06) read none of them, so its verdicts on real logs are not evidence. Status words:
-each PASS case is DEVICE_VERIFIED for that phone, SIM and carrier only; CONDITIONAL cases stay CONDITIONAL; NOT_RUN and
-HOST_ONLY cases are not device evidence.
+`scripts/mac/sim-control-report.py ~/simist-work/logs STAMP` (with `SC_TEST_LINE` still set, the privacy scan also looks
+for the line's digits). Exit 0 only when no case FAILED and no log line looks like a phone number: a run of 7 or more
+digits, except one directly after "=" or next to a hex letter (only `SC_TEST_LINE`'s digits are looked for there, so
+keep it set). The run's own capture STAMP is not counted only where the run script writes it, in the run log's
+`begins (capture STAMP,` line; every other run of 7 or more digits on that line counts, even after "=" or a hex letter,
+and the STAMP anywhere else counts. Record the command, the STAMP, the report's JSON (it contains no number or text),
+the SIM slot used and the carrier as a neutral label such as "carrier 1" in `docs/TEST_RESULTS.md` and an
+`evidence/EV-SIM-CONTROL-1-*.json` record (coordinator). The operator's name is never written in the repo (it hints at
+the owner's country); the label is the carrier meant by "recorded with the carrier" (C3) and by "that phone, SIM and
+carrier" below. Two report checks are wider than the case table, so check by hand before recording: C3 is marked
+CONDITIONAL whenever only HOLD/UNHOLD did not complete, so record CONDITIONAL only when its `hold_errors`/
+`unhold_errors` show `ACTION_NOT_SUPPORTED` for the refusal (otherwise FAIL); S2's iPhone check takes any `sms_event`,
+so record PASS only when `iphone_sms_event_kinds` holds `received` (otherwise FAIL). The report reads the gateway's
+lines as `logcat -v time` writes them, with the short tags padded (`I/SC-CMD  ( 4321): …`); the report before this fix
+(ad99a58's, used after the first real run on 2026-12-06) read none of them, so its verdicts on real logs are not
+evidence. Status words: each PASS case is DEVICE_VERIFIED for that phone, SIM and carrier only; CONDITIONAL cases stay
+CONDITIONAL; NOT_RUN and HOST_ONLY cases are not device evidence.
 
 ## 6. Stop conditions
 Stop the run (Ctrl-C; the script then stops its logcat) and record why, when: a message or call reaches anyone other
