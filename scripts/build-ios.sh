@@ -64,6 +64,28 @@ fi
   || { say "FAIL: NSMicrophoneUsageDescription missing from the app's Info.plist"; exit $EXIT_FAIL; }
 say "OK: Info.plist UIBackgroundModes = audio, bluetooth-central; NSMicrophoneUsageDescription present"
 
+# D17 (step U7): the development display name, never localized (COPY-RULES section 1), and the seven language folders
+# the app ships in every configuration, each with the shell's tables and the localized Bluetooth and camera prompts
+# (InfoPlist.strings; Xcode may compile .strings to binary property lists, so they are read with plutil).
+display=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$plist" 2>/dev/null || true)
+[[ "$display" == "SIM Companion (dev)" ]] \
+  || { say "FAIL: CFBundleDisplayName is '${display}', expected 'SIM Companion (dev)'"; exit $EXIT_FAIL; }
+app="$(dirname "$plist")"
+for lang in en ar zh-Hans id fa tr ur; do
+  for file in Shell.strings Shell.stringsdict InfoPlist.strings; do
+    [[ -f "$app/$lang.lproj/$file" ]] || { say "FAIL: $lang.lproj/$file missing from SimCompanion.app"; exit $EXIT_FAIL; }
+  done
+  usage=$(plutil -p "$app/$lang.lproj/InfoPlist.strings" 2>/dev/null || true)
+  for key in NSBluetoothAlwaysUsageDescription NSCameraUsageDescription; do
+    grep -q "\"$key\" => \"[^\"]" <<<"$usage" \
+      || { say "FAIL: $lang.lproj/InfoPlist.strings has no $key text"; exit $EXIT_FAIL; }
+  done
+  if grep -Eq '"(CFBundleDisplayName|NSMicrophoneUsageDescription)"' <<<"$usage"; then
+    say "FAIL: $lang.lproj/InfoPlist.strings localizes CFBundleDisplayName or NSMicrophoneUsageDescription"; exit $EXIT_FAIL
+  fi
+done
+say "OK: CFBundleDisplayName = SIM Companion (dev); en ar zh-Hans id fa tr ur lproj each with Shell.strings, Shell.stringsdict and localized Bluetooth and camera texts"
+
 # The app must resolve the same swift-protobuf revision as the Linux-tested package.
 want=$(sed -n 's/.*"revision" : "\([0-9a-f]*\)".*/\1/p' Package.resolved | head -1)
 got=$(find SimCompanion.xcodeproj -name Package.resolved -exec sed -n 's/.*"revision" : "\([0-9a-f]*\)".*/\1/p' {} \; | head -1)
