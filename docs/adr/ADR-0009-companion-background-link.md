@@ -435,7 +435,7 @@ which iOS refused (`invalidParameters`, code not logged).
   subscribe time (`notifications enabled (N ms after the central connected)`; its `central connected` line is
   unchanged). The run report (`lk1-background-report.py`) does not read these lines yet, except the restored connect's
   end: a connect's outcome is `restored ended` when that line follows it (review of this change: the scan's
-  `BLE CONNECTING` after it had made it `replaced`; mutation entries PB60/PB61).
+  `BLE CONNECTING` after it had made it `replaced`; mutation entries PB77/PB78).
 - **Design and tests (host only).** Kotlin `LinkDriverTest` and Swift `LinkDriverTests`:
   `aPeripheralReportsLinkUpAtTheCentralsConnection`, `aCentralThatConnectsDuringThePeripheralsBackOffIsUsed`,
   `thePeripheralsAttemptCountsFromTheCentralsConnection`,
@@ -445,6 +445,6 @@ which iOS refused (`invalidParameters`, code not logged).
   `:app` `CentralLinkUpTest`, `GatewayLinkSessionTest` (Robolectric: the session's mapping of the central's events to
   the driver) and `GattServerTransportAdapterPowerTest.aCentralThatDoesNotSubscribeIsDroppedAfterTheGattSetupLimit`;
   Swift `TransportDiagnosticsTests`; the constants parity tests; the run report's self-test. Mutation entries KP1,
-  KP13, KP39–KP52, KB21–KB25, KB47–KB51, SP15, SP50–SP72, SP74–SP76, PB60–PB61 (each shown to fail its suite in a
-  throwaway copy; the full smoke was not run). Not covered by a test: LinkTestController's forwarding of the
-  transport's events to the session.
+  KP13, KP59–KP72, KB47–KB56, SP15, SP74–SP99, PB77–PB78 (each shown to fail its suite in a throwaway copy; the full
+  smoke was not run; numbered above the refusal work's ids, up to KB46, KP58 and SP73, and the run tooling branch's,
+  PB43–PB76). Not covered by a test: LinkTestController's forwarding of the transport's events to the session.
