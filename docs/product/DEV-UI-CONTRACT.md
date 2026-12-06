@@ -26,7 +26,7 @@ every plain, script or background launch.
 | iOS | `apps/ios/App/SimCompanion/Link/CommandDevView.swift` | "Refresh status", "Send SMS once", "Place call", X1, X2, the verbatim "End the process (debug: stands for TN3115 'App crashed')", the lowercase `String(describing:)` call buttons, "DTMF 1" |
 | iOS | `apps/ios/App/SimCompanion/Link/PairingScannerView.swift` | the development scanner; its `QRCameraView` stays private (the shell wraps the internal `QRCameraController` in a new representable) |
 | iOS | `apps/ios/App/SimCompanion/DiagnosticsView.swift`, `apps/ios/App/SimCompanion/Link/SyntheticEventNotifier.swift` | DIAG-001; "Test event %u", "Debug link test (not a message or a call)" |
-| iOS | `apps/ios/App/SimCompanion/Calls/PhoneView.swift`, `Messages/MessagesView.swift`, `Calls/UssdSheet.swift`, `Calls/InCallView.swift` | development phone and messages screens; `CallScreenPresenter` is reused as is |
+| iOS | `apps/ios/App/SimCompanion/Calls/PhoneView.swift`, `Messages/MessagesView.swift`, `Calls/UssdSheet.swift`, `Calls/InCallView.swift` | development phone and messages screens; `CallScreenPresenter` (white on `Color.green`, about 2.0–2.2:1) stays on `LinkSessionView`, the development surface only; the shell presents the unchanged `InCallView` with its own `ShellCallPresenter` (D17-UI-PLAN section 5) |
 | iOS | `apps/ios/App/SimCompanion/en.lproj/Localizable.strings`, `fa.lproj/Localizable.strings` | 177 keys each, line-aligned; every label the scripts quote |
 | Android | `apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt` | KE11–KE19; tab 0 Diagnostics default, tab 1 "BLE link test"; once-per-launch extras; saved state keys `tab`, `secure_qr` |
 | Android | `…/gateway/LaunchExtras.kt` | PG14–PG16 (debug-only extras) |
@@ -43,7 +43,11 @@ every plain, script or background launch.
 `DiagnosticsLog.swift` on iOS; `LinkTestController.kt` on Android. The anchors are the log and refusal texts of
 section 7.
 
-**The one existing file the preview edits:** `apps/ios/App/SimCompanion/SimCompanionApp.swift`. Its DEBUG content
+**The one existing app source or view file the preview edits** (under `apps/ios/App/` and `apps/ios/Sources/`; on
+Android no existing source file is edited): `apps/ios/App/SimCompanion/SimCompanionApp.swift`. The existing build,
+tooling and records files that later steps extend (Package.swift, project.yml, ci.yml, mutation-smoke.sh,
+build-ios.sh, build.gradle.kts, THIRD_PARTY_NOTICES, docs/CI.md and the records) are listed with their steps in
+`D17-UI-PLAN.md` section 2; those edits only add. The DEBUG content of `SimCompanionApp.swift`
 becomes a switch on an in-memory `@State` surface. The development branch is today's `TabView` block verbatim (tags
 0/1/2, labels `tab.linktest`, `tab.linksession`, `tab.diagnostics`, the `LinkSessionView.labToolsEnabled` condition,
 the default `LinkSessionView.launchedForLt1Soak ? 0 : 1`) plus one appended tag 3. The single
@@ -60,10 +64,28 @@ A legitimate later change to a protected file needs `--update-hash FILE --reason
 a tripwire to re-check the run texts below, not a ban.
 
 ## 3. Names, ids and paths the scripts hard-code
-- Gateway: `PKG=com.example.simcompanion.gateway.dev`, `ACT=$PKG/com.example.simcompanion.gateway.MainActivity` in every
-  `scripts/mac/lk1-*.sh` (e.g. lk1-background-run.sh, lk1-qronly-run.sh, lk1-background-start.sh,
-  lt1-gateway-matrix.sh, lk1-gateway-bg-run.sh). Every launch uses `am start --activity-single-top`, so `MainActivity`
-  stays exported, portrait and the launcher entry.
+- Gateway package `com.example.simcompanion.gateway.dev` (`PKG=` in the scripts that use it) and the component
+  `com.example.simcompanion.gateway.dev/com.example.simcompanion.gateway.MainActivity`, written three ways:
+  - `ACT=$PKG/com.example.simcompanion.gateway.MainActivity`: lk1-auth-gate-run.sh, lk1-background-run.sh,
+    lk1-g1-run.sh, lk1-ios-reinstall-run.sh, lk1-keystore-run.sh, lk1-l2cap-run.sh, lk1-lifecycle-act.sh,
+    lk1-pairing-human-run.sh, lk1-pairing-qa-run.sh, lk1-qronly-run.sh, lt1-gateway-matrix.sh;
+  - `$PKG/com.example.simcompanion.gateway.MainActivity` inline, without `ACT=`: lk1-gateway-bg-run.sh,
+    lk1-noise-run.sh, lk1-pair-run.sh, lk1-reconnect-run.sh;
+  - the literal component name: lk1-background-start.sh.
+  lk1-stall-run.sh uses only `PKG` (no launch).
+- Two launch forms reach `MainActivity`:
+  - **single-top with extras**, `am start --activity-single-top -n <MainActivity> [extras]`: lk1-auth-gate-run.sh,
+    lk1-background-run.sh, lk1-background-start.sh, lk1-g1-run.sh, lk1-ios-reinstall-run.sh, lk1-keystore-run.sh,
+    lk1-l2cap-run.sh, lk1-lifecycle-act.sh, lk1-noise-run.sh, lk1-pair-run.sh, lk1-pairing-human-run.sh,
+    lk1-pairing-qa-run.sh, lk1-qronly-run.sh, lk1-reconnect-run.sh;
+  - **plain**, `am start -n <MainActivity>` with no flag and no extra, to bring the app back after `KEYCODE_HOME`:
+    lt1-gateway-matrix.sh (`foreground`) and lk1-gateway-bg-run.sh (section 4).
+  Both forms must land on `MainActivity` in its own task, also while `ShellActivity` is open, so `MainActivity` stays
+  exported, portrait and the only launcher entry, and `ShellActivity` keeps its own task affinity. U1's contract check
+  lists the launch form of each script, so a new or changed form fails until it is reviewed; U6's `ShellLauncherTest`
+  resolves both forms (an explicit plain intent and a single-top intent with extras) to `MainActivity` and checks that
+  `ShellActivity` is not exported and has a task affinity of its own; U15 observes the plain form on the phone with the
+  shell open.
 - "Gateway on top": lt1-gateway-matrix.sh greps `topResumedActivity` for `simcompanion`. Foreground service:
   lk1-lifecycle-act.sh reads `isForeground` from `dumpsys activity services $PKG`.
 - APK path `apps/android/app/build/outputs/apk/development/debug/app-development-debug.apk` (lk1-background-start.sh;
@@ -73,7 +95,10 @@ a tripwire to re-check the run texts below, not a ban.
 - iPhone product name `SimCompanion`: capture-lt1.sh keeps only `SimCompanion(SimCompanion…)` lines starting with
   `LT1 `, `LK1 ` or `DIAG1 `; `SimCompanion.debug.dylib` and `SimCompanion.app` are read by lk1-background-start.sh and
   lk1-ios-reinstall-run.sh; build-ios.sh builds scheme `SimCompanion`.
-- Display names "SIM Companion (dev)" on both phones (DIAG-001.md "open SIM Companion (dev)"). Never localized.
+- Display names "SIM Companion (dev)" on both phones (DIAG-001.md "open SIM Companion (dev)"). The iPhone's
+  `CFBundleDisplayName` is not localized, and the preview adds no `InfoPlist.strings` key for it. The gateway's
+  `app_name` is already localized in Persian, "SIM Companion (توسعه)" (`values-fa/strings.xml`), so under a Persian
+  system or app language the launcher label differs from DIAG-001.md (section 10). The preview changes neither.
 - Log tags: gateway `SCLinkTest:I` (all report regexes use `SCLinkTest(`), SIM control `SC-CMD:I SC-TEL:I`; iPhone
   lines are `Logger.notice` with the `LK1 `, `LT1 ` or `DIAG1 ` prefix. Logs live under `~/simist-work/logs`.
 
@@ -154,6 +179,7 @@ a tripwire to re-check the run texts below, not a ban.
 - **Per-app language on Android** chosen in system settings also applies to the development screens: Persian is
   translated; other languages show English and ar/ur mirror the layout. The "row with the two Start buttons, Pairing
   card below it" order still holds. The owner is asked to keep the system language or Persian for device runs (U13).
+  Persian also changes the gateway's launcher label to "SIM Companion (توسعه)" (section 10).
 - **iOS development screens in the new languages** show English: `scripts/l10n.py sync-dev` (U4) generates
   `Localizable.strings` for ar, zh-Hans, id, tr and ur byte-for-byte from en, so no raw keys appear. The en and fa
   files are not touched.
@@ -183,7 +209,10 @@ a tripwire to re-check the run texts below, not a ban.
 - `LK1 process start: app=…` (CompanionLinkService.swift:40), parsed as PROCESS.
 - `LT1 SOAK begins` / `LT1 SOAK RESULT` (LinkTestModel), used by lt1-gateway-matrix.sh and lt1-soak-report.py.
 - SIM control: iPhone `LK1 CMD …` lines from the CommandClient, fired by CommandDevView taps (sim-control-report.py).
-- **The shell adds no line of its own** (no `LK1`, `LT1` or `DIAG1` text), and the sample phone writes nothing.
+- **The shell adds no line of its own** (no `LK1`, `LT1` or `DIAG1` text), and the sample phone's data and actions
+  write nothing. The live link keeps running under the sample phone, so the lines above (the `app-active` DIAG1 line,
+  "LK1 app front", the session's own lines and those of real calls and messages) go on being written in demo as on
+  every surface (D17-UI-PLAN section 4, rule 6).
 
 ## 9. Docs and evidence that name the development UI (tooling map G)
 - kb-fa: 02-done.md («Test event», Stop/Start in B4, the B7 debug button), 03-not-done.md (the echo-test mis-tap in
@@ -207,6 +236,10 @@ a tripwire to re-check the run texts below, not a ban.
   current apps no longer have (ADR-0007 rev 2, D19 (1)).
 - The scripts quote only English labels. Both apps also ship Persian with identical key sets (iOS fa.lproj is
   line-aligned with en.lproj; Android values-fa has the same names), e.g. "شروع جلسه LK1", "جفت‌سازی بماند".
+- The gateway's `app_name` is localized in Persian ("SIM Companion (توسعه)", `values-fa/strings.xml:3`), so with Persian
+  as the system or per-app language (section 7 recommends Persian or the system language for device runs) the launcher
+  label is not the "SIM Companion (dev)" that `tests/procedures/DIAG-001.md` names. The iPhone's display name is not
+  localized.
 
 ## 11. Existing tests that must stay green and unedited (tooling map I)
 - Android Robolectric: `ui/LinkTestButtonsTest`, `ui/UnpairConfirmationTest`, `MainActivityLaunchSettingsTest`,
@@ -215,8 +248,8 @@ a tripwire to re-check the run texts below, not a ban.
   `:app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug`. There is no `lint.xml` yet (U5 adds one scoped to
   MissingTranslation on the development `values/strings.xml`).
 - iOS: no XCTest or XCUITest target for `App/`; SwiftPM tests cover `Sources/` only.
-- New tests added by the preview pin the launcher intent, `ShellActivity`'s ignored extras, non-export and task
-  affinity (U6), and the surface choice (U2).
+- New tests added by the preview pin the launcher intent, both launch forms of section 3, `ShellActivity`'s ignored
+  extras, non-export and task affinity (U6), and the surface choice (U2).
 
 ## 12. Mutation-smoke entries on UI files (tooling map J)
 Each target text must occur exactly once in its file, or the run fails (scripts/mutation-smoke.sh).

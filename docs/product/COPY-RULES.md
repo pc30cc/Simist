@@ -16,8 +16,11 @@ reviews each translation (`docs/l10n/REVIEW.md`).
   D17). The reference app's name is never written into the repository, not in copy, comments, tests or deny-lists.
 - The phrases that `docs/BACKLOG.md` quotes from the reference screens (section 9 below) are never used word for word,
   in English or in a direct translation. Our replacements are in the glossary.
-- The app name comes from one key (`app.name`, placeholder "SIM Companion", D01). The development display names
-  "SIM Companion (dev)" stay as they are and are never localized.
+- The app name comes from one key (`app.name`, placeholder "SIM Companion", D01). The development display names stay
+  as they are and the shell adds no translation of them: on iOS `CFBundleDisplayName` "SIM Companion (dev)"
+  (project.yml) is not localized, and no `InfoPlist.strings` carries it; on Android `app_name` is "SIM Companion (dev)"
+  and, already today, "SIM Companion (توسعه)" in Persian (`values-fa/strings.xml`), so the launcher label differs
+  under a Persian system or app language (`DEV-UI-CONTRACT.md` section 10).
 - No impersonation of Apple's Phone or Messages apps (spec §21), and no Apple or Google artwork. iOS uses SF Symbols
   through the system API; Android uses Material Symbols as vector drawables or our own glyphs.
 
@@ -35,13 +38,25 @@ reviews each translation (`docs/l10n/REVIEW.md`).
 | Internal names: LK1, LT1, Noise, GATT, L2CAP, gateway, companion, catalogue, PSK | spec §21 "UI labels explain outcomes, not internal API or helper class names" | "Android phone", "this phone", "the link" |
 | Real phone numbers, real names, real messages, real one-time codes | CLAUDE.md: synthetic data only | Numbers in +1 NPA 555-0100…0199; the sample code "123 456" |
 
+Known exceptions, recorded and not changed by the preview (the files are protected, `DEV-UI-CONTRACT.md` section 2):
+- **The gateway's ongoing notification says "encrypted".** Its development text "Authenticated, encrypted Bluetooth
+  link for the paired iPhone. Tap to open." (`link_notification_text_paired` in `values/strings.xml`, and its Persian
+  twin) shows whenever the gateway is paired, also while the gateway shell is open. It is pinned by mutations PG19,
+  PG20, PG27, PG28 and `LinkNotificationTextTest`. Its product wording waits for the RA-001 owner question
+  (`D17-UI-PLAN.md` section 4, rule 3, and section 14, question 3).
+- **The iPhone's microphone prompt suggests voice through the iPhone.** project.yml's
+  `NSMicrophoneUsageDescription` ("The microphone carries your voice in calls made through your Android phone.") stays
+  the development text in English. It is not copied into any `InfoPlist.strings` and not translated until the E01 copy
+  review (section 5), so every language falls back to it. The prompt can appear on the first call in either surface,
+  because both use the same media path.
+
 ## 3. Status words (pills and badges)
 Each pill has a symbol, a word and a colour; never colour alone (spec §21).
 
 | Pill | English | Use for |
 |---|---|---|
-| success | Works | Only pairing and the link between the phones, today |
-| info | In testing | Built and host-tested, not proven on a phone: messages, call history, contacts, placing, answering and ending calls, sending texts |
+| success | Works | Only pairing and the link between the phones while the app is open on both phones, today (G1) |
+| info | In testing | Built and host-tested, not proven on a phone: the link in the background, with the screen locked or after a restart (G2-LIFECYCLE); messages, call history, contacts, placing, answering and ending calls, sending texts |
 | warning | Not yet | Planned but not available: call audio on this iPhone, USSD codes, choosing what to copy, private message previews |
 | neutral | Not shared by your Android phone | The gateway does not serve the catalogue feature (missing permission or role) |
 | danger | (state word, e.g. "Can't reach your Android phone") | A link problem with one recovery action |
@@ -61,7 +76,10 @@ Rules:
   "Bluetooth is off", "Not paired", "Permissions needed".
 - No distance claims from signal strength ("getting far away" is not offered).
 - The word "Connected" is not used as the status word (it is the start of a phrase BACKLOG quotes from the reference
-  screens); "Linked" is ours.
+  screens); "Linked" is ours. This holds in every language: a draft does not render "Linked" with the language's usual
+  word for "connected" (for example 已连接, متصل, Bağlı, منسلک, Terhubung). Where a language uses one root for both
+  "link" and "connection" (Turkish "bağlantı"), the draft uses a phrase that is not the plain status word for
+  "connected", and the native reviewer decides (`docs/l10n/GLOSSARY.md`, `docs/l10n/REVIEW.md`).
 
 ## 5. Calls, messages and copied data
 - Every call screen and keypad note says that the call goes out on the Android phone's SIM and that, for now, you talk
@@ -70,15 +88,24 @@ Rules:
   a SIM (G2-CONTROL is blocked; `docs/GATES.md`).
 - Copying is described as it is today: it starts by itself once linked, the copies stay only in this app's memory, and
   closing the app removes them. No switch is shown until the per-item choice exists (U14).
+- "Delete copies from this iPhone" says what goes (the copied messages, call history and contacts, and this app's
+  notifications in Notification Center) and that they are copied again at the next link, or with pull to refresh once
+  the Android phone's status is back. While a call is live or a message or call is still being sent, it is refused
+  with that reason (`D17-UI-PLAN.md` section 8, Settings: Copied data). Until the Android phone's status is back, the
+  screens say "Checking with your Android phone", never "Not shared by your Android phone" or "reports no SIM card".
 - Message notifications today show the text. The General page says so ("Message preview privacy: not yet"); it is not
   hidden.
 - Delivery status is shown as a symbol plus text from `DeliveryStatus`; a missing delivery report is never shown as a
   failure (spec §17).
 - One-time codes: "Copy code" only on an explicit tap; the accessibility label has no digits; screen readers never read
   the code (spec §22).
-- The existing iOS usage strings in `apps/ios/project.yml` (Bluetooth, camera, microphone) stay as they are; the en
-  `InfoPlist.strings` (U4) must equal them. The microphone string describes the permission's later use in calls; it is
-  flagged for the E01 copy review, not changed here (project.yml is a protected development file).
+- The existing iOS usage strings in `apps/ios/project.yml` (Bluetooth, camera, microphone) stay as they are. The
+  `InfoPlist.strings` files (U4) carry only `NSBluetoothAlwaysUsageDescription` and `NSCameraUsageDescription`; the en
+  values must equal project.yml. `NSMicrophoneUsageDescription` is left out of every `InfoPlist.strings`, English
+  included, until the E01 copy review: its text implies voice through the iPhone while G2-MEDIA is open (section 2), so
+  it is neither copied nor translated, and every language falls back to the project.yml text (a known exception,
+  section 2). `CFBundleDisplayName` is not in any `InfoPlist.strings` either. `scripts/check-l10n.py --ios` fails if an
+  `InfoPlist.strings` has either key. project.yml is a protected development file and is not changed here.
 
 ## 6. Sample phone (demo mode)
 - Banner on every tab and sheet: "Sample phone · made-up data" with "Exit". It cannot be dismissed while in demo.
@@ -88,6 +115,9 @@ Rules:
   code-like text is the documented sample "123 456". No real brand, carrier or person names.
 - Screenshots of the sample phone are labelled as sample (the banner is in every frame) and are never presented as
   shipped behaviour (spec §21).
+- The banner covers only sample data. The live link keeps running under the sample phone, so real message
+  notifications and real incoming calls still arrive; a live call leaves the sample phone, and a real call screen or
+  return-to-call banner is never shown under the sample banner (`D17-UI-PLAN.md` section 4, rule 6).
 
 ## 7. Unavailable features and recovery
 - One reason and one action. Examples: "Not shared by your Android phone. Allow it in SIM Companion on that phone." /
@@ -117,6 +147,8 @@ used word for word, in English or translated directly, and they go on the `check
 
 ## 10. Checks
 - `scripts/check-l10n.py` (U4, U5): a deny-list over the English source (full calling, HD, unlimited, other product
-  names except iPhone and Android, the section 9 phrases), placeholder parity, plural categories, draft headers.
-- `scripts/check-shell-ui.sh` (U7): no literal `Text("…")` in shell views (every text comes from the table).
+  names except iPhone and Android, the section 9 phrases), placeholder parity, plural categories, draft headers, and
+  no `NSMicrophoneUsageDescription` or `CFBundleDisplayName` in any `InfoPlist.strings` (section 5).
+- `scripts/check-shell-ui.sh` (U6 Compose, U7 SwiftUI): no literal `Text("…")` in shell views (every text comes from
+  the table) and the RTL token patterns of `D17-UI-PLAN.md` section 5.
 - A person's review of the English copy and a native review per language before anything leaves the debug preview.

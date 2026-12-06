@@ -32,18 +32,38 @@ D21 reads this narrowly:
 | **Honesty** | A feature that does not work yet shows an honest state or is left out. Translations are drafts marked for native review until a person reviews them. | DECISIONS D21 (4) |
 
 ## 2. Shape of the work
-- **Additive only.** In debug builds the development UI stays the default and stays byte-identical. Exactly two
-  changes reach existing content:
+- **Additive only.** In debug builds the development UI stays the default and stays byte-identical. In app source and
+  view code, exactly two changes reach existing content:
   - iOS: `apps/ios/App/SimCompanion/SimCompanionApp.swift` gets an in-memory root switch and one appended tab, tag 3
-    "Preview". It is the only existing iOS file edited.
+    "Preview". It is the only existing file under `apps/ios/App/` and `apps/ios/Sources/` that is edited.
   - Android: the merged manifest of the `developmentDebug` variant gains a non-exported `ShellActivity`, a static app
     shortcut and `android:localeConfig`, all declared in a new `src/developmentDebug/AndroidManifest.xml`.
     `src/main/AndroidManifest.xml` is not edited.
+- **Existing build, tooling and records files that later steps edit.** These edits only add something (a target, a
+  dependency, a resource, a CI step, a check after the build, new mutation entries). None changes what an existing line
+  does, and the anchors in `DEV-UI-CONTRACT.md` section 2 stay as they are:
+
+  | File | Step | What is added |
+  |---|---|---|
+  | `apps/ios/Package.swift` | U2 | library product and target `SimCompanionShell`, test target `SimCompanionShellTests` |
+  | `apps/ios/project.yml` | U7, U10 | the `SimCompanionShell` dependency (U7); THIRD_PARTY_NOTICES as a resource (U10) |
+  | `.github/workflows/ci.yml` | U1, U7 | `scripts/test-ui.sh` in the host job (U1); the Release compile step and a longer iOS job timeout (U7) |
+  | `scripts/mutation-smoke.sh` | U1–U7 | new suite functions and entries; the 446 existing entries stay unchanged |
+  | `scripts/build-ios.sh` | U7, U10 | checks after the build: display name, the lproj folders (U7), THIRD_PARTY_NOTICES in the app (U10) |
+  | `apps/android/app/build.gradle.kts` | U6 | copy THIRD_PARTY_NOTICES into generated assets |
+  | `THIRD_PARTY_NOTICES` | U6 | the Material Symbols Apache-2.0 entry, only if those glyphs are imported |
+  | `docs/CI.md` | U12 | the optional screenshot workflow |
+  | `docs/TEST_RESULTS.md`, `docs/STATE.md`, `docs/BACKLOG.md`, `docs/PRIVACY_DATA_MAP.md`, `docs/kb-fa/` | U13 | records, written by the integration lead |
+
+  Everything else the steps add is a new file. The U14 items edit protected or anchored files and are not started
+  without the owner's decision and their own review.
 - **iOS.** A new SwiftPM target `SimCompanionShell` holds the logic as pure value types tested on Linux: which surface
   opens, link status, recovery status with an injected clock, feature availability, the "What works today" table, the
   Android phone card, the setup flow, issue keys, emergency routing, list presenters, demo data, the tour and the key
   registry. The SwiftUI views are thin and live in `App/SimCompanion/Shell/`. They use the system `TabView`. The root
-  is replaced, never overlaid, so exactly one `CallScreenPresenter` is mounted.
+  is replaced, never overlaid, so exactly one call presenter is mounted: the development `CallScreenPresenter` (attached
+  in `LinkSessionView`) on the development surface, the shell's own `ShellCallPresenter` on the product surface (section
+  5, return-to-call banner).
 - **Android.** `ShellActivity` is not exported, has its own task affinity, is portrait, reads no `sc_*` extra and has
   no LAUNCHER category. It opens from a static shortcut on the existing launcher icon, so `MainActivity` stays the only
   launcher entry and `getLaunchIntentForPackage` still resolves to it. A new `QrCard` draws the already-internal
@@ -82,15 +102,30 @@ is never G1 or G2 evidence. Simulator screenshots (U12) are a design-review set,
    only when the active keyring is the stored pairing's). It does not come from READY plus PAIRED and not from the
    private `sessionAuthenticated`. On the gateway, "Linked" needs READY plus auth PAIRED.
 3. The word "encrypted" is not used in status copy until the owner answers (RA-001). The default is "Linked" with
-   "Using your saved pairing".
+   "Using your saved pairing". One known exception is recorded and not changed here: the gateway's ongoing
+   foreground-service notification keeps its development text "Authenticated, encrypted Bluetooth link for the paired
+   iPhone. Tap to open." (`link_notification_text_paired` in `values/strings.xml`, and its Persian twin). It shows
+   whenever the gateway is paired, also while the shell is open. The file is protected (`DEV-UI-CONTRACT.md` section 2)
+   and the text is pinned by mutations PG19, PG20, PG27, PG28 and `LinkNotificationTextTest`. Its product wording waits
+   for the RA-001 owner question (section 14, question 3) and is listed as later in section 10.
 4. Call audio on the iPhone is always "Not yet" while G2-MEDIA is open, pinned by tests on both platforms
    (`ShellFeature`, `ReleaseFacts`, `ShellAvailability`).
 5. Everything that has not run on a phone is labelled "In testing" (spec §21: "If an intended feature is unverified,
    say so explicitly"). When a G2 state changes, the "What works today" table and its pinned tests change in the same
    commit.
-6. The sample phone has no command path: no `CommandClient`, `PhoneCenter`, CallKit, notification or log line is used
-   in demo mode, and a sample banner is on every tab and sheet (spec §21: "Use mock content only in design/test modes
-   with visible labeling").
+6. Demo data and demo actions never reach `CommandClient`, `PhoneCenter`, CallKit, notifications or logs. The sample
+   phone has no command path, its data stays in its own memory-only store, and a sample banner is on every tab and
+   sheet (spec §21: "Use mock content only in design/test modes with visible labeling").
+   The live link keeps running underneath while the sample phone is shown: `CompanionLinkService` starts at process
+   start whatever surface is shown; the one `.onChange(of: scenePhase)` hook keeps writing `DIAG1 … trigger=app-active`
+   and `LK1 app front …` (`DEV-UI-CONTRACT.md` section 8); real message notifications and real incoming calls (CallKit)
+   still arrive. They are live, not sample data.
+   On a live call the sample phone gives way: the shell's `ShellCallPresenter` is mounted on the product root in both
+   modes and is bound to the live `PhoneCenter` only. When a live call is shown (`PhoneCenter.screenCall != nil` or
+   `dialingNumber != nil`) while the sample phone is open, the shell leaves the sample phone first, so the real call
+   screen and its return banner never sit under the sample banner. The sample call preview is refused while a live call
+   exists. This rule is a pure function in `SimCompanionShell` with a Linux test (U3, next to `DemoShellSource`) and is
+   wired in U11.
 7. Gaps are stated, not hidden: copying starts by itself once linked (spec §17/§18 want a choice), notification
    previews show the message text (spec §15 wants private previews by default). Both stay as they are on the
    development screens and become owner-gated follow-ups (U14).
@@ -122,8 +157,14 @@ fallback #1A1F3D, the flat background #0E1230 and the optional top glow.
 | Primary button, disabled | flat #3A3F66, label white at 60%, no glow | 4.8:1 |
 | Status success / warning / danger / info | #3DDC97 / #FFC24B / #FF7A7A / #6CB2FF, always with a symbol and a word | 7.2 / 7.9 / 5.0 / 5.7:1 on cards |
 | Sample banner | #FFC24B background, #1F1400 text | 11.3:1 |
-| Return-to-call banner (shell) | #15803D, white text | 5.0:1 |
+| Return-to-call banner (the shell's own `ShellCallPresenter`) | #15803D, white text | 5.0:1 |
 | QR | pure #FFFFFF plate, #000000 modules; never tinted, never on glass or the gradient, never mirrored | — |
+
+The development `CallScreenPresenter` draws its return banner as white on `Color.green` (`InCallView.swift`): about
+2.2:1 on #34C759 and 2.0:1 on the dark-mode #30D158, below the 4.5:1 text threshold. That file is protected, so the
+banner is not restyled, and the product root never mounts that presenter. The shell writes its own
+`ShellCallPresenter` (U7): a full-screen cover with the unchanged `InCallView(phone:)` and a #15803D banner with the
+shell's own text. Exactly one presenter is mounted per surface (section 2).
 
 Icon tiles (white glyph, at least 3:1): calls #1F9D60 (3.5), messages #3D7BF5 (3.9), contacts #D9741A (3.3), SIM
 #12908F (3.9), privacy #8B5CF6 (4.2), help #D93D76 (4.3), alerts #D93B40 (4.5), settings #5B6478 (5.9).
@@ -173,9 +214,25 @@ least 280 dp, `FilterQuality.None`).
 **Motion and haptics.** Short cross-fades and springs; Reduce Motion turns them into fades. iOS `.sensoryFeedback` on
 pairing success and keypad taps, following the system setting.
 
-**RTL (ar, fa, ur).** Leading/trailing and start/end only; `scripts/check-shell-ui.sh` (U7) fails on `.left`, `.right`
-or `Alignment.left` in shell code. The system mirrors navigation, swipe actions, chevrons, progress, the step chip and
-the order of the LinkGraphic. The keypad button sits at the trailing corner. Never mirrored: the QR, the keypad grid,
+**RTL (ar, fa, ur).** Leading/trailing and start/end only. `scripts/check-shell-ui.sh` fails on the tokens below in
+shell code, outside comments. Its `--self-test` has a failing and a passing fixture line for every pattern:
+- Android, Compose (`gateway/shell/**`, `gateway/ui/components/**`, `gateway/ui/theme/Shell*.kt`; the script starts in
+  U6 with this scope): `\bTextAlign\.(Left|Right)\b`, `\bAbsoluteAlignment\.`, `\bArrangement\.Absolute\.`,
+  `\babsolutePadding\(`, `\babsoluteOffset\(`. Allowed: `TextAlign.Start` / `End`, `Alignment.CenterStart` and the
+  other start/end alignments, `Arrangement.Start` / `End`, `padding(start = …)`, and
+  `LocalLayoutDirection provides LayoutDirection.Ltr` around the QR, numbers and codes.
+- iOS, SwiftUI and UIKit (`App/SimCompanion/Shell/**`; U7 adds this scope): in code outside string literals, the
+  member tokens `\.(left|right)\b` (UIKit `NSTextAlignment`, `UIRectEdge`, content alignment and content mode; SwiftUI
+  has no left or right alignment or edge) and the argument labels `\b(left|right)\s*:` (`UIEdgeInsets`); in SF Symbol
+  names (`systemImage:` and `Image(systemName:)` literals) `"(chevron|arrow)\.(left|right)\b`, where
+  `chevron.forward` and `arrow.backward` mirror by themselves. Allowed: `.leading`, `.trailing`,
+  `.environment(\.layoutDirection, .leftToRight)` for numbers, codes and the keypad (the word boundary keeps
+  `.leftToRight` and `.rightToLeft` out of the member pattern), the per-text `.rightToLeft : .leftToRight` choice for
+  message bubbles (as `MessagesView.swift` does), and the semantic call-direction symbols `phone.arrow.down.left` and
+  `phone.arrow.up.right`, which never flip.
+
+The system mirrors navigation, swipe actions, chevrons, progress, the step chip and the order of the LinkGraphic. The
+keypad button sits at the trailing corner. Never mirrored: the QR, the keypad grid,
 phone numbers, USSD codes, one-time codes and the "To" field (an LTR environment in fields; LRI…PDI isolates, U+2066 /
 U+2069, inside sentences, as `PhoneFormat` already does). Call-direction symbols are semantic and never flipped.
 Message bubbles keep per-text direction (`MessageText.isRightToLeft`). Counts, times and dates use locale formatting;
@@ -201,7 +258,7 @@ look.
 
 | Feature (iPhone shell) | Shown with real data when | Otherwise | Label while served |
 |---|---|---|---|
-| Pairing and link | always | recovery state with one action (section 8) | Works |
+| Pairing and link | always | recovery state with one action (section 8) | Works while the app is open on both phones; in the background, locked or after a restart: In testing (section 7) |
 | Read messages | `SMS_SYNC` served | "Not shared by your Android phone" + how to allow it there; "Not linked" when not linked | In testing |
 | Send texts | `SMS_SEND` served | reason; compose button hidden | In testing |
 | Call history | `CALL_LOG_SYNC` served | reason (EmptyState) | In testing |
@@ -212,20 +269,33 @@ look.
 | Call audio on this iPhone | never while G2-MEDIA is open | "Not yet: you talk on the Android phone" | Not yet |
 | Delete, mark read, edit messages | never (`SMS_MODIFY` is never served) | left out | — |
 
+**No status yet is not "not shared".** Before the first `device_status` of the stored pairing arrives, and right after
+"Delete copies from this iPhone" (section 8, Settings: Copied data), `CommandClient.deviceStatus` is nil. The shell
+reads nil as a neutral "Checking with your Android phone" state, never as "Not shared by your Android phone" or "Your
+Android phone reports no SIM card"; only a received status without the feature (or with no SIM) reads that way.
+`PhoneCenter.serves(_:)` and `PhoneCenter.sims` treat nil like an empty status, so `LiveShellSource` reads
+`commands.deviceStatus` itself, and `ShellFeature` takes the served features as an optional set so that nil is its own
+state (Linux test, U2).
+
 On the gateway, "What your iPhone can use" lists the same families from
 `ServedFeatures.from(granted, holdsDialer, ussdConsent)`, a pure mirror of `CommandRouter.features()` with a parity test (U5). Each shows one of: shared, needs
 permission (with Fix), needs the default phone app, or not offered yet (USSD).
 
 ## 7. "What works today" (Welcome and Ready)
-Pinned by `ReleaseFacts` tests (U2). Changes only together with the gates.
+Pinned by `ReleaseFacts` tests (U2), which check both link rows word for word. Changes only together with the gates.
 
 | Item | Pill |
 |---|---|
-| Pairing and the link between the phones | Works |
+| Pairing and the link between the phones, while the app is open on both phones | Works |
+| The link with an app in the background, the screen locked or after a restart | In testing |
 | Messages, call history, contacts | In testing |
 | Placing, answering and ending calls | In testing |
 | Call audio on this iPhone | Not yet (you talk on the Android phone) |
 | USSD codes | Not yet |
+
+G1 passed for pairing and the link with the apps open. Its residual limitations leave background, lock screen and
+reboot behaviour to G2-LIFECYCLE, which is BLOCKED (`docs/GATES.md`, `docs/STATE.md`), and the B9/B13 re-runs that D21
+(3) puts first are still pending. So the link outside the open app is "In testing", not "Works".
 
 ## 8. Screen inventory: iPhone (debug builds)
 | Screen | Contents (short) | Data source | State |
@@ -233,15 +303,15 @@ Pinned by `ReleaseFacts` tests (U2). Changes only together with the gates.
 | Development surface | Today's `TabView` unchanged (tag 0 LT1 only with lt1soak or lab tools, tag 1 "LK1 session", tag 2 Diagnostics; default tag 1, or 0 for lt1soak) plus tag 3 "Preview", never selected by default | `CompanionLinkService.shared.session`; `AppSurface` | real data |
 | Preview (tag 3) | A note that this is a development preview; "Open the new design"; "Open the sample phone" | `AppSurface`, in-memory `@State` | real data |
 | Welcome | LinkGraphic; texts and calls go through your Android phone's SIM; the Android phone must be nearby and running SIM Companion; Bluetooth, local; nothing goes through a server; "What works today"; "Set up", "Try the sample phone" | `ReleaseFacts`, `SetupFlow`; a stored pairing skips setup | real data |
-| Setup 1 of 2: Pair | Two numbered steps (open SIM Companion on the Android phone and tap Pair an iPhone; scan its code); Scan; seconds left and Cancel while pending; one localized reason and one action per failure (expired, not accepted, already paired, pair again); "Pairing help" tips; no log sharing; no code comparison (D16/D19) | `LinkSessionModel.pairing` (state, deadline, `lastProblem != nil`), `pair(with:)`, `cancelPairing()`; `IssueKeys`, `SetupFlow` | real data |
+| Setup 1 of 2: Pair | Two numbered steps: first one catalogue sentence, "On your Android phone, touch and hold the SIM Companion icon, choose New design (preview), then tap Pair an iPhone." (a plain launch of the gateway opens its Diagnostics tab, which has no such button; the shortcut and button names are the gateway shell's own labels, and the iPhone shows them in its own language); then scan its code; Scan; seconds left and Cancel while pending; one localized reason and one action per failure (expired, not accepted, already paired, pair again); "Pairing help" tips; no log sharing; no code comparison (D16/D19) | `LinkSessionModel.pairing` (state, deadline, `lastProblem != nil`), `pair(with:)`, `cancelPairing()`; `IssueKeys`, `SetupFlow` | real data |
 | Scan sheet | Camera with viewfinder and hint; camera denied → Open Settings; Cancel; only `SCPB:` text goes to `pair(with:)`, never shown or logged | new representable over the internal `QRCameraController` (`PairingScannerView.swift` unchanged) | real data |
 | Setup 2 of 2: What your Android phone shares | One row each for messages, call history, contacts: shared (with a count received so far) or "Not shared by your Android phone"; the note that copying starts by itself once linked, copies stay only in this app's memory and closing the app removes them; no switches | `CommandClient.deviceStatus.features`; `ConversationStore` counts | honest unavailable |
 | Ready | "You are set" card; "Linked" only when `CommandClient.connected`, detail "Using your saved pairing"; SIM list; battery bucket and charging; per-feature list; name, model and OS "Not shared by this version yet"; "Take the tour", "Start"; notification permission asked here once | `LinkBadge`, `GatewayCard`, `ReleaseFacts` | real data |
-| Shell root | System `TabView`: Calls, Contacts, Messages, Settings; keypad button in Calls and Contacts; link banner when not linked; sample banner in demo; the existing `CallScreenPresenter` in live mode | `ShellModel` over `LiveShellSource` (DEBUG) or `DemoShellSource` | real data |
+| Shell root | System `TabView`: Calls, Contacts, Messages, Settings; keypad button in Calls and Contacts; link banner when not linked; sample banner in demo; the shell's own `ShellCallPresenter` (the unchanged `InCallView` in a full-screen cover, return banner #15803D), mounted in both modes and bound to the live `PhoneCenter`; a live call leaves the sample phone (section 4, rule 6) | `ShellModel` over `LiveShellSource` (DEBUG) or `DemoShellSource`; `ShellCallPresenter` over the live `PhoneCenter` | real data |
 | Link banner and recovery | Bluetooth not allowed → Open Settings; not paired → Pair now; looking for your Android phone (under 60 s); cannot reach it (60 s or more, with a checklist); reconnecting; unpaired on the Android phone or pairing must be renewed → Pair again; linked. No distance guess from signal strength. | `CompanionStatus` (injected clock) over link state, pairing state, `CommandClient.connected`, `CBManager.authorization` | real data |
 | Calls: Recents | Missed calls in danger colour with symbol and word; SIM badge with more than one SIM; search; All/Missed; call back only when `CALL_DIAL` is served; footnote: calls go out on your Android phone's SIM, in testing, for now you talk on the Android phone | `PhoneCenter.store.recents`; `RecentsPresenter` | real data |
 | Keypad sheet | Forced LTR number, ASCII digits, Persian/Arabic-Indic digits folded; SIM chooser; call button only when linked and `CALL_DIAL` is served; "In testing" pill; permanent call note; emergency numbers never sent to the gateway (iPhone's own Phone app via `tel:`) | `PhoneCenter.dial`, `PhoneFormat`, `EmergencyNumbers` | real data |
-| Call screen | The existing `InCallView`, unchanged (already says audio is on the Android phone, hides speaker/mute/route) | `PhoneCenter`, `CommandClient.calls` | real data |
+| Call screen | The existing `InCallView`, unchanged (already says audio is on the Android phone, hides speaker/mute/route), presented by the shell's own `ShellCallPresenter`; the development `CallScreenPresenter` is not mounted on the product root | `PhoneCenter`, `CommandClient.calls` | real data |
 | Contacts and detail | A–Z sections, search, Avatar, favourites first; Message only with `SMS_SEND`, Call only with `CALL_DIAL`, Copy always; no add/edit, no "my card", no photos | `PhoneCenter.store.contactList`; `ContactsPresenter` | real data |
 | Messages: conversations | Unread dot and count, preview, time, SIM label; All/Unread, search; compose only with `SMS_SEND`; load-older states; no delete, mark read or edit | `PhoneCenter.store`; `ThreadListPresenter` | real data |
 | Messages: thread and compose | Bubbles with per-text direction; delivery status as symbol plus text; "Copy code" only on an explicit tap; composer with SIM chooser and segment count, a failure keeps the draft; "You can't reply to this sender" when the sender cannot take replies | `PhoneCenter.store.thread`, `sendMessage`, `MessageText`, `OTPExtractor`, `DeliveryStatus`, `NumberShape` | real data |
@@ -249,12 +319,12 @@ Pinned by `ReleaseFacts` tests (U2). Changes only together with the gates.
 | Settings | Android phone card; rows: SIM cards, Copied data, General, Sample phone, Guided tour, Help, About, Developer (DEBUG); only three "Not yet" rows: call audio on this iPhone, choosing what to copy, message preview privacy | `GatewayCard`, `LinkBadge`, `ShellFeature` | real data |
 | Settings: Android phone | Status and explanation; battery bucket; per SIM carrier, signal, roaming, service; call audio not available yet; name/model/OS not shared by this version yet; Pair with another phone; Forget this phone (destructive confirmation, existing `unpair()`) | `CommandClient.deviceStatus`, `LinkSessionModel.unpair()` | real data |
 | Settings: SIM cards | One card per SIM: label or carrier (fallback "SIM n"), signal 0–4 or unknown, roaming, service; defaults shown read-only "set on the Android phone"; "Your Android phone reports no SIM card" | `CommandClient.deviceStatus.sims` | real data |
-| Settings: Copied data | Counts held now; kept only in this app's memory, copied again at the next link; "Delete copies from this iPhone" (confirmed) → `PhoneCenter.clear()`; "Choosing what to copy" unavailable until U14 | `PhoneCenter.store`, `PhoneCenter.clear()` | real data |
+| Settings: Copied data | Counts held now; kept only in this app's memory. "Delete copies from this iPhone": a destructive confirmation says what goes (the copied messages, call history and contacts, and this app's notifications in Notification Center) and that they are copied again at the next link or with pull to refresh. On confirm it runs `PhoneCenter.clear()` and, when linked, `PhoneCenter.refresh()`, which asks the status again at once. `clear()` is the unpair wipe: it also forgets the command client's operations, sync cursors and last `deviceStatus`. So the delete is refused, with the reason shown, while a call is live or being placed (`CommandClient.calls` not empty, or `PhoneCenter.dialingNumber != nil`) or an operation is in flight (phase sending, accepted, submitted or sentReported, the phases `CommandClient.inUse` counts). Until the new status arrives the shell shows "Checking with your Android phone" (section 6). Because the cursors were forgotten, the next sync starts from the beginning, as after a new pairing: at the next link (`sessionReady` asks for all three datasets) or with pull to refresh once the status is back (`PhoneCenter.syncIfDue` asks only for served datasets, so a refresh before the status arrives copies nothing). The decision (refused with which reason, or allowed with which steps) is a pure `SimCompanionShell` type with a Linux test (U10); `PhoneCenter.swift` is not edited. "Choosing what to copy" unavailable until U14 | `PhoneCenter.store`, `clear()`, `refresh()`, `dialingNumber`; `CommandClient.calls`, `operations`, `deviceStatus`, `connected` | real data |
 | Settings: General | Language (own name; opens the app's page in iOS Settings, no in-app override); notifications state; message preview privacy stated as not private yet | `Bundle.main.preferredLocalizations`, notification settings | real data |
 | Help | Tips per recovery state and per command issue; a connection check; replay the tour; open-source licences (THIRD_PARTY_NOTICES incl. the Tether 1.3.3 MIT notice, D18); version and build; no log export | `LinkSessionModel`, `CompanionStatus`, `TourScript`, `Bundle.main` | real data |
 | Developer (DEBUG) | "Development screens" goes back to the development `TabView` on tag 1; build info | `AppSurface` switch | real data |
-| Sample phone | The whole shell on synthetic localized data; numbers only in +1 NPA 555-0100…0199; one synthetic code "123 456"; banner on every tab and sheet; actions say "Sample phone: nothing was sent" | `DemoShellSource` + `DemoDataset` (separate `ConversationStore` with `MemorySmsNoticeMarkStore`) | demo only |
-| Sample call preview | In-app call screen preview with a made-up caller and the banner; never CallKit, no ringtone, no audio session | `DemoDataset` | demo only |
+| Sample phone | The whole shell on synthetic localized data; numbers only in +1 NPA 555-0100…0199; one synthetic code "123 456"; banner on every tab and sheet; actions say "Sample phone: nothing was sent"; the live link keeps running underneath, real notifications and calls still arrive, and a live call leaves the sample phone (section 4, rule 6) | `DemoShellSource` + `DemoDataset` (separate `ConversationStore` with `MemorySmsNoticeMarkStore`) | demo only |
+| Sample call preview | In-app call screen preview with a made-up caller and the banner; never CallKit, no ringtone, no audio session; refused while a live call exists | `DemoDataset` | demo only |
 | Guided tour | About ten steps (tabs, keypad button, link banner, Android phone card, copied data, help); Skip / Next / Done; a paged sheet under VoiceOver | `TourScript` | real data |
 | Release build root | `DiagnosticsView` alone, as today; shell views compile into Release but every entry and `LiveShellSource` are `#if DEBUG` | — | real data |
 
@@ -284,7 +354,8 @@ Pinned by `ReleaseFacts` tests (U2). Changes only together with the gates.
   sharing a sanitized log.
 - On the gateway, later: the USSD consent screen; a product restyle of DialerActivity and InCallActivity (development
   UIs needed for ROLE_DIALER, unchanged until G2-CONTROL); product wording for the ongoing notification (pinned by
-  mutation smoke and `LinkNotificationTextTest`); device-specific battery guidance; a gateway sample mode; our own app
+  mutation smoke and `LinkNotificationTextTest`; until then it keeps the development text with "encrypted", the
+  exception in section 4, rule 3); device-specific battery guidance; a gateway sample mode; our own app
   icon (D01).
 
 ## 11. BACKLOG D17 items mapped to steps
@@ -321,7 +392,7 @@ without a decision and its own review.
 | Hotspot | — | Left out (platform limit on recent Android) |
 | Photos and files | — | Left out |
 | Copied data: turn copying on/off | shown as unavailable U10 | U14 (SyncConsent) |
-| Copied data: delete the copies | U10 (`PhoneCenter.clear()`) | — |
+| Copied data: delete the copies | U10 (`PhoneCenter.clear()`, then `refresh()` when linked; refused during a call or while an operation is in flight; section 8) | A narrower delete that keeps operations and the last status needs a `PhoneCenter` change (with SyncConsent, U14) |
 | General: language | iOS U10 (opens iOS Settings); gateway U6 (system app-language page) | No in-app override |
 | General: app lock, show caller names, sound effects, text tone, delivery reports | — | Left out for now (needs product decisions or core work; own tones wait for D01) |
 | Alerts: phone getting far away | — | Left out (no reliable signal-based distance) |
@@ -335,15 +406,15 @@ without a decision and its own review.
 |---|---|---|---|
 | U0 | This document, COPY-RULES, DEV-UI-CONTRACT, GLOSSARY, STYLE, REVIEW (D21 itself is on `main`, 8b6b677) | yes (docs) | DOCUMENTED |
 | U1 | Guard rails: `tests/dev-ui-contract.json`, `scripts/check-dev-ui-contract.py`, `scripts/test-ui.sh` in the CI host job, `QrBitmapDecodeTest`, mutation suites `contract_suite` and `ui_suite` | yes | AUTOMATED_TEST_VERIFIED (host) |
-| U2 | `SimCompanionShell` part 1: surface choice, link badge, recovery status, feature availability, what works today, Android phone card, setup flow, issue keys, emergency routing, key registry, tokens | yes | AUTOMATED_TEST_VERIFIED (host) |
-| U3 | `SimCompanionShell` part 2: list presenters, demo dataset and source, tour script | yes | AUTOMATED_TEST_VERIFIED (host) |
+| U2 | `SimCompanionShell` part 1: surface choice, link badge, recovery status, feature availability (nil status as its own state), what works today, Android phone card, setup flow, issue keys, emergency routing, key registry, tokens | yes | AUTOMATED_TEST_VERIFIED (host) |
+| U3 | `SimCompanionShell` part 2: list presenters, demo dataset and source, the rule that a live call leaves the sample phone, tour script | yes | AUTOMATED_TEST_VERIFIED (host) |
 | U4 | iOS string tables in seven languages, generated English development tables for the new lproj folders, `scripts/l10n.py`, `scripts/check-l10n.py --ios`, catalogue tests | yes | IMPLEMENTED; drafts |
 | U5 | Android shell models and `strings_shell.xml` × 7, lint scope, `ServedFeatures` parity test | yes | AUTOMATED_TEST_VERIFIED (host) |
-| U6 | Android `ShellActivity` and its screens, theme, components, QrCard, PairingLauncher, shortcut, localeConfig, licences | yes | AUTOMATED_TEST_VERIFIED (host) |
-| U7 | iOS root switch, Preview tab, design system, shell root, LiveShellSource, Release compile and Info.plist checks in CI | no (macOS CI) | BUILD_VERIFIED (CI) |
+| U6 | Android `ShellActivity` and its screens, theme, components, QrCard, PairingLauncher, shortcut, localeConfig, licences; `scripts/check-shell-ui.sh` with the Compose RTL patterns | yes | AUTOMATED_TEST_VERIFIED (host) |
+| U7 | iOS root switch, Preview tab, design system, shell root, `ShellCallPresenter`, LiveShellSource, the SwiftUI scope of `scripts/check-shell-ui.sh`, Release compile and Info.plist checks in CI | no (macOS CI) | BUILD_VERIFIED (CI) |
 | U8 | iOS setup flow and link recovery | no | BUILD_VERIFIED (CI) |
 | U9 | iOS Calls, Keypad, Contacts, Messages | no | BUILD_VERIFIED (CI) |
-| U10 | iOS Settings, Help, Developer, guided tour UI | no | BUILD_VERIFIED (CI) |
+| U10 | iOS Settings (with the copied-data delete decision as a Linux-tested `SimCompanionShell` type), Help, Developer, guided tour UI | no | BUILD_VERIFIED (CI) |
 | U11 | iOS sample phone wiring, banner everywhere, sample call preview | no | BUILD_VERIFIED (CI) |
 | U12 | Optional CI screenshot set (manual dispatch; owner's CI answer first) | no | review material only |
 | U13 | Records and the Persian owner note | yes | — |
