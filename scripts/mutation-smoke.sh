@@ -70,6 +70,22 @@ gate_suite() {
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
 report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
+# The gateway's Noise keyring and the authenticator over the real Rust library (`:securesession`, JNA): the pairing
+# window's failure count and its refusal at message 3, a refused RECONNECT sending nothing. Its tests build the host
+# library with cargo (or $CARGO); without cargo the entries are BLOCKED, like the SDK suites without the Android SDK.
+CARGO_BIN=$(command -v "${CARGO:-cargo}" 2>/dev/null || true)
+secure_suite() {
+  [[ -n "$CARGO_BIN" ]] || return 3
+  ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT CARGO="$CARGO_BIN" ./gradlew --no-daemon -q \
+      :securesession:test --tests '*PairingKeyringTest*' --tests '*NoiseLinkAuthenticatorTest*' >/dev/null 2>&1 )
+}
+# A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
+blocked_reason() {
+  case "$1" in
+    app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
+    secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
+  esac
+}
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -860,12 +876,26 @@ MUTATIONS=(
   # RG18 (both sides): the activation poll's rows are posted, so a request handled after the Ready is answered first and
   # the iPhone's opening is over before the backlog arrives.
   "PG34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (Thread.currentThread() === activating) {|if (false) {|app_suite"
+  # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
+  # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
+  "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"
+  # ... or the gateway's idle pause after a failed handshake is gone (it waits 500 ms after the first failure) ...
+  "KP39|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|val delay = ReconnectBackoff.delayMs(minOf(idleFailures, 31), 0.5)|val delay = ReconnectBackoff.delayMs(1, 0.5) * 0|kotlin_suite"
+  "SP50|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|let delay = ReconnectBackoff.delayMs(attempt: min(idleFailures, 31), unitRandom: 0.5)|let delay = ReconnectBackoff.delayMs(attempt: 1, unitRandom: 0.5) * 0|swift_suite"
+  # ... or refused RECONNECTs (no pin, other keys) count against an open pairing window and close it ...
+  "K52|apps/android/securesession/src/main/kotlin/com/example/simcompanion/securesession/NoiseKeys.kt|if (mode != NoiseMode.PAIRING) return|if (mode == null) return|secure_suite"
+  # ... or a PAIRING whose window closed before its message 3 still pins its peer ...
+  "K53|apps/android/securesession/src/main/kotlin/com/example/simcompanion/securesession/NoiseKeys.kt|if (!consumed) throw PairingRefused(|if (false) throw PairingRefused(|secure_suite"
+  # ... or a refused handshake is answered by a record before any session exists (a planted refusal notice).
+  "KP40|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|            keyring.handshakeFailed(mode, initiator)|            keyring.handshakeFailed(mode, initiator); if (!initiator) send(LinkFraming.Channel.CONTROL, byteArrayOf(0))|kotlin_suite"
+  "SP51|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|keyring.handshakeFailed(mode: mode, initiator: initiator)|keyring.handshakeFailed(mode: mode, initiator: initiator); if !initiator { send(.control, [0]) }|swift_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite; do
-  if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite || $s == gate_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
+for s in kotlin_suite swift_suite vector_check report_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite; do
+  why=$(blocked_reason "$s")
+  if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
 $baseline_ok || { say "baseline failed; mutation results would be meaningless"; exit "$EXIT_FAIL"; }
@@ -885,9 +915,10 @@ for m in "${MUTATIONS[@]}"; do
 import os, sys, pathlib
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
 p.write_text(s.replace(os.environ["FROM"], os.environ["TO"], 1))' "$WT/$file"
-  if [[ ($suite == app_suite || $suite == media_suite || $suite == link_suite || $suite == reader_suite || $suite == privacy_suite || $suite == gate_suite) && -z "$SDK" ]]; then
+  why=$(blocked_reason "$suite")
+  if [[ -n "$why" ]]; then
     git -C "$WT" checkout -q -- "$file"
-    say "   $id ($suite): BLOCKED (no Android SDK)"; blocked_any=true
+    say "   $id ($suite): BLOCKED ($why)"; blocked_any=true
     results+=("{\"id\":\"$id\",\"file\":\"$file\",\"suite\":\"$suite\",\"applied\":false,\"caught\":null,\"reverted\":true,\"blocked\":true}")
     continue
   fi
