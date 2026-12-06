@@ -1093,6 +1093,8 @@ MUTATIONS=(
   "PM11|scripts/mac/lab-001-report.py|if label_ok and criteria[\"log_facts_m6_m8_m9_both_calls\"]:|if label_ok:|lab_report_suite"
   # Audio r2 U8 review: the H run keeps the routed device's product name from an older helper.
   "PM12|scripts/mac/lab-001-report.py|text = rx.sub(to, text)|text = text|lab_report_suite"
+  # Audio r2 U2 review: a closed lab bridge stays the call audio port.
+  "LM2|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|LabBridgeHolder.clear(this)|LabBridgeHolder.clear(null)|lab_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

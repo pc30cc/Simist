@@ -4,7 +4,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The helper bridge the lab screen has connected, for the call media glue (WS-G: `FlavorCallAudioPorts` in the lab
- * flavor). Process-wide, set by [LabActivity] on Connect and cleared when that bridge closes. Lab flavor only.
+ * flavor). Process-wide, set by [LabActivity] on Connect; cleared when that bridge closes ([HelperBridge.close], also
+ * when its helper goes away), and by [LabActivity] before a new Connect and in onDestroy. Lab flavor only.
  *
  * Observers ([observe]) hear every change of the held bridge, so that a bridge connected while a call is already ACTIVE
  * gets its MEDIA offer at once (audio r2 U2; CallMediaController.portsChanged).

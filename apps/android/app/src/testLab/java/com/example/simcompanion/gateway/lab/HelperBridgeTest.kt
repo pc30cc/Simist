@@ -7,6 +7,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +22,7 @@ import java.security.SecureRandom
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The lab bridge against a fake helper on a loopback socket of this host (audio r2 U2): the helper's side of the
@@ -112,6 +114,28 @@ class HelperBridgeTest {
         b.close()
         Thread.sleep(50)
         assertEquals("once", 1, failures.size)
+    }
+
+    @Test
+    fun theHolderForgetsABridgeWhoseHelperWentAwayButKeepsANewerOne() {
+        val (b, _) = connected()
+        LabBridgeHolder.set(b)
+        val changes = AtomicInteger()
+        val watch = LabBridgeHolder.observe { changes.incrementAndGet() }
+        try {
+            helperSocket!!.close() // the helper process ended: the bridge closes itself
+            waitFor("holder cleared") { LabBridgeHolder.bridge == null }
+            assertEquals("observers hear the change once (the media glue stops offering MEDIA)", 1, changes.get())
+            // A bridge closing after a newer one was set leaves the newer one in the holder.
+            val newer = HelperBridge(server.localPort, token)
+            LabBridgeHolder.set(newer)
+            b.close()
+            assertSame(newer, LabBridgeHolder.bridge)
+            assertEquals(2, changes.get())
+        } finally {
+            watch.close()
+            LabBridgeHolder.clear(LabBridgeHolder.bridge)
+        }
     }
 
     @Test

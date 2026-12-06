@@ -152,5 +152,7 @@ class HelperBridge(
         }
         // Outside the lock: the consumer's callback stops its pump, which may send STOP through this bridge.
         if (wasBridging) fail(REASON_CONNECTION_ENDED)
+        // A closed bridge is no call audio port any more: the media glue stops offering it (a newer bridge stays).
+        LabBridgeHolder.clear(this)
     }
 }
