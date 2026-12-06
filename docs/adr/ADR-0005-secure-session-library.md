@@ -178,7 +178,9 @@ Platform TLS libraries ship with the OS.
    trust.
 2. **No automatic fallback from RECONNECT to PAIRING.** Pairing stays QR only (ADR-0007 revision 2, D19 item 1): a
    PAIRING needs the fresh PSK of a QR the gateway shows on its own screen while a window is open. The companion keeps
-   no scanned payload beyond 120 s, never reuses one and never moves from KK to XKpsk3 by itself. On no
+   no scanned payload beyond 120 s, never reuses one after it expired or was consumed (it holds a payload at most
+   120 s, for every PAIRING attempt within that time, and erases its PSK at key confirmation: PAIRING.md section 4) and
+   never moves from KK to XKpsk3 by itself. On no
    unauthenticated signal (a drop, a service change, a timeout, a record before authentication, discovery info,
    scan reports, or the hint of decision 3) does it unpin, delete or rewrite a Keychain item or change its
    protection, change the pairing state, start, offer or schedule a PAIRING, persist anything, post a notification
@@ -228,10 +230,13 @@ Platform TLS libraries ship with the OS.
    denial of service only (no data deleted, nothing unlocked, no pairing started); it could already stop serving the
    iPhone by staying silent.
 5. **Gateway changes with no wire change.**
-   - Before it drops a central, the gateway waits at most 250 ms for already-queued authenticated units (Close,
-     Revoke) to be sent, so that they leave before the service change. With nothing queued, the normal case for every
-     refusal before a session exists, it drops at once. After a failure in NEGOTIATING its Close(PROTOCOL_ERROR) may
-     still be queued, and the drop waits for it (at most 250 ms).
+   - Before it drops a central, the gateway waits at most 250 ms for the units it already handed to the transport for
+     that central, queued or in flight, to be sent, so that they leave before the service change: normally sealed
+     records such as Close or Revoke. The transport cannot tell those from handshake units, so a handshake message
+     still queued or in flight is drained too (PAIRING message 2 when a central wrote message 3 before all of message 2
+     had left; step 5 below). With nothing queued or in flight, the case of every refused message 1 and normally of a
+     refused message 3, it drops at once. After a failure in NEGOTIATING its Close(PROTOCOL_ERROR) may still be queued
+     or in flight, and the drop waits for it (at most 250 ms).
    - The idle pause (500 ms doubling to 16 s, no jitter, reset at READY) still ends at its own timer, and it now also
      ends early when the gateway's own UI opens a pairing window (`resumeDiscoveryNow`, called only from that UI). No
      peer event, other timer or transport callback ends it early.
@@ -281,9 +286,13 @@ not the same timing.
    authenticated Revoke first; the receiving companion forgets its pin and stops reconnecting.
 3. The iPhone's copy of the gateway's data after a remote Revoke: kept until the user deletes it or a new pairing
    commits (recommended), or cleared at once as a local Unpair does.
-4. The hint's wording in English and Persian, and the residual that anyone in range can raise it.
+4. The wording in English and Persian of the hint and of the removed-by-gateway text shown after a remote Revoke (step
+   7), and the residual that anyone in range can raise the hint.
 5. About 225 connection attempts an hour against a gateway that lost its pin, bounded by the gateway's idle pause and
    with the battery cost unmeasured, until the battery run, instead of companion pacing or a wire notice now.
+6. The refusal drop's timing residual ("Also recorded" above): a prober in range may tell from the drop's timing after
+   its message 1 whether the gateway is paired or has an open window (not measured, device check D13); whether to
+   equalise it later, a behaviour change, or accept it.
 
 ### Implementation sequence (branch `ws-r/refusal`)
 1. This record (docs only).
@@ -331,7 +340,9 @@ not the same timing.
    pass unchanged). Mutations KP51/SP63, KP52/SP64, KP56/SP69, KB32–KB34. Not run on the phones (device check D14:
    Pair tapped while a running session's pause is pending, after the gateway's Unpair with the iPhone away; the first
    Pair after a reinstall, D6, starts a new session with no pause, so it does not reach this code).
-7. The authenticated Revoke on Unpair: merged only after the owner accepts decisions 2 and 3 above.
+7. The authenticated Revoke on Unpair: merged only after the owner accepts owner decisions 2 and 3 of "Owner decisions
+   needed" above (DECISIONS D20 (2) and (3): the ADR-0007 decision 10 amendment, and the iPhone's copy of the
+   gateway's data after a remote Revoke), not decisions 2 and 3 of "Decisions (PROPOSED)".
 8. Close-out: RISKS R23, THREAT_MODEL, TEST_PLAN, TRACEABILITY, test results.
 
 Device checks, none run yet (with the owner): the gateway's drop seen by the iPhone in AUTHENTICATING and its latency
