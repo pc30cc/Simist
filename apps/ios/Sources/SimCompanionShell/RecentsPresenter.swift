@@ -115,7 +115,8 @@ public struct RecentsPresenter: Equatable, Sendable {
         } else {
             whenEmpty = EmptyState(title: .recentsEmptyMissed, detail: nil, symbol: "phone.down")
         }
-        return .of(Array(rows), feature: .callHistory, availability: context.availability(.callHistory), whenEmpty: whenEmpty)
+        return .of(Array(rows), held: !entries.isEmpty, feature: .callHistory, availability: context.availability(.callHistory),
+                   whenEmpty: whenEmpty)
     }
 
     func matches(_ e: SCv1_CallLogEntry, context: ListContext) -> Bool {

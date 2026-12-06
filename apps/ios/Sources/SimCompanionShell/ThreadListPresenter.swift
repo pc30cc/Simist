@@ -73,8 +73,12 @@ public struct ThreadListPresenter: Equatable, Sendable {
         let all = store.conversations
         var shown = all
         if filter == .unread { shown = shown.filter { $0.unread > 0 } }
-        if !query.isEmpty { shown = shown.filter { matches($0, store: store, context: context) } }
-        let rows = shown.map { row($0, store: store, context: context) }
+        let index = ThreadIndex(store, keepTexts: !query.isEmpty)
+        if !query.isEmpty {
+            let folded = SearchText.fold(query.trimmingCharacters(in: .whitespaces))
+            shown = shown.filter { matches($0, folded: folded, index: index, context: context) }
+        }
+        let rows = shown.map { row($0, newest: index.newest[$0.id], context: context) }
         let whenEmpty: EmptyState
         if all.isEmpty {
             whenEmpty = EmptyState(title: .threadsEmpty, detail: nil, symbol: "message")
@@ -83,7 +87,8 @@ public struct ThreadListPresenter: Equatable, Sendable {
         } else {
             whenEmpty = EmptyState(title: .threadsEmptyUnread, detail: nil, symbol: "message")
         }
-        return .of(rows, feature: .readMessages, availability: context.availability(.readMessages), whenEmpty: whenEmpty)
+        return .of(rows, held: !all.isEmpty, feature: .readMessages, availability: context.availability(.readMessages),
+                   whenEmpty: whenEmpty)
     }
 
     /// The Messages tab's badge: every unread received message held.
@@ -108,19 +113,50 @@ public struct ThreadListPresenter: Equatable, Sendable {
         }
     }
 
-    func matches(_ c: Conversation, store: ConversationStore, context: ListContext) -> Bool {
+    /// [folded]: the query folded once (`SearchText.fold`); the texts were folded once by [index].
+    func matches(_ c: Conversation, folded: String, index: ThreadIndex, context: ListContext) -> Bool {
         if SearchText.matches(query, names: [context.name(c.address) ?? ""], numbers: [c.address]) { return true }
-        let q = SearchText.fold(query.trimmingCharacters(in: .whitespaces))
-        return store.thread(c.id).contains { SearchText.fold($0.body).contains(q) }
+        return index.texts[c.id]?.contains { $0.contains(folded) } ?? false
     }
 
-    func row(_ c: Conversation, store: ConversationStore, context: ListContext) -> ThreadRow {
-        let last = store.thread(c.id).last
+    /// [newest]: the conversation's newest item (`ThreadIndex.newest`).
+    func row(_ c: Conversation, newest last: ThreadItem?, context: ListContext) -> ThreadRow {
         var sim: SimName?
         if case .listed(let m)? = last { sim = context.simBadge(m.simRef) }
         return ThreadRow(id: c.id, address: c.address, title: context.title(number: c.address),
                          preview: MessageText.preview(MessageText.plain(last?.body ?? c.preview)),
                          lastTimestampMs: c.lastTimestampMs, unread: c.unread, sim: sim,
                          canReply: NumberShape.canReply(to: c.address), isSample: context.sample)
+    }
+}
+
+/// One pass over the messages and sends the store holds, grouped by conversation as `ConversationStore.conversations`
+/// groups them (`PhoneFormat.matchKey` of the address): each conversation's newest item and, while searching, its texts
+/// folded once (`SearchText.fold`). `ConversationStore.thread(_:)` scans every message on each call, so a call per row
+/// made the list and its search O(conversations × messages): seconds for a few thousand messages (review U3-R1).
+struct ThreadIndex {
+    /// Conversation id → its newest item (`ConversationStore.thread(_:).last`).
+    private(set) var newest: [String: ThreadItem] = [:]
+    /// Conversation id → every text in it, folded; empty unless [keepTexts].
+    private(set) var texts: [String: [String]] = [:]
+
+    /// [key]: the grouping key, `PhoneFormat.matchKey` (a test counts its calls).
+    init(_ store: ConversationStore, keepTexts: Bool, key: (String) -> String = PhoneFormat.matchKey) {
+        for m in store.messages.values { add(.listed(m), key: key(m.address), keepText: keepTexts) }
+        for o in store.outgoing { add(.outgoing(o), key: key(o.address), keepText: keepTexts) }
+    }
+
+    private mutating func add(_ item: ThreadItem, key: String, keepText: Bool) {
+        if let current = newest[key] {
+            if Self.isOlder(current, than: item) { newest[key] = item }
+        } else {
+            newest[key] = item
+        }
+        if keepText { texts[key, default: []].append(SearchText.fold(item.body)) }
+    }
+
+    /// The thread's order (`ConversationStore.itemOrder`): by time, then by id.
+    static func isOlder(_ a: ThreadItem, than b: ThreadItem) -> Bool {
+        a.timestampMs != b.timestampMs ? a.timestampMs < b.timestampMs : a.id < b.id
     }
 }

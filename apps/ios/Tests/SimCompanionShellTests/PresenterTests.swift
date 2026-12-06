@@ -1,13 +1,14 @@
 // Host tests of the shell's list presenters (Recents, Contacts, Messages) on synthetic ConversationStore fixtures:
 // the Missed filter, search folding (case, accents, Arabic / Persian letter variants, Persian and Arabic-Indic digits),
-// unread counts, A–Z sections, and which actions and empty states each feature state gives. Only deterministic
-// collation cases: names are compared by code point, never by locale collation, which Linux and Apple Foundation
-// do differently. Synthetic data only; numbers in +1 NPA 555-0100…0199.
+// unread counts, A–Z sections, Arabic-script sections in their alphabet, which actions and empty states each feature
+// state gives, and a list of a few thousand messages built in one pass. Only deterministic collation cases: names are
+// compared by code point or by the explicit Arabic-script table, never by locale collation, which Linux and Apple
+// Foundation do differently. Synthetic data only; numbers in +1 NPA 555-0100…0199.
 
 import Foundation
 import SimCompanionPhone
 import SimCompanionProtocol
-import SimCompanionShell
+@testable import SimCompanionShell
 import Testing
 
 private let n1 = "+12025550101", n2 = "+12025550102", n3 = "+12025550103", n4 = "+12025550104", n5 = "+12025550105"
@@ -186,6 +187,28 @@ private func context(_ s: ConversationStore, features: FeatureContext = .live(li
         #expect(outcome(onlyIncoming, .live(linked: true, served: everything)).note == nil)
     }
 
+    @Test func aFilterOrSearchOverHeldCopiesSaysWhyItIsEmptyAndKeepsTheReasonAsANote() {
+        // Copies held from earlier while not linked: an empty filter or search says "No missed calls" / "No results",
+        // never "Not linked" as if the link made it fail; the reason stays as the note (review U3-R5).
+        let s = store(calls: [entry(1, n1, .incoming, at: 1)])
+        let notLinked = context(s, features: .live(linked: false, served: everything))
+        let reason = EmptyState(title: .statusNotLinked, detail: .reasonNotLinked, symbol: "exclamationmark.circle")
+        let missed = RecentsPresenter(filter: .missed).list(s, context: notLinked)
+        #expect(missed.rows.isEmpty && missed.empty?.title == .recentsEmptyMissed && missed.note == reason)
+        let search = RecentsPresenter(query: "zzz").list(s, context: notLinked)
+        #expect(search.rows.isEmpty && search.empty?.title == .searchNoResults && search.note == reason)
+        // All shows the held call, under the same note.
+        let all = RecentsPresenter().list(s, context: notLinked)
+        #expect(all.rows.map(\.id) == [1] && all.empty == nil && all.note == reason)
+        // The Android phone stopped sharing: the same, with that reason.
+        let notShared = RecentsPresenter(filter: .missed).list(s, context: context(s, features: .live(linked: true, served: [])))
+        #expect(notShared.empty?.title == .recentsEmptyMissed && notShared.note?.title == .pillNotShared)
+        // Nothing held: the reason itself is the empty state, without a note.
+        let empty = store()
+        let none = RecentsPresenter(filter: .missed).list(empty, context: context(empty, features: .live(linked: false, served: everything)))
+        #expect(none.empty == reason && none.note == nil)
+    }
+
     @Test func theSimBadgeShowsOnlyWithMoreThanOneSim() {
         let one = [sim("sample-ref-01", label: "Personal")]
         let two = one + [sim("sample-ref-02", label: "Work")]
@@ -234,6 +257,67 @@ private func context(_ s: ConversationStore, features: FeatureContext = .live(li
         #expect(titles("library") == ["Town library"])
         let none = ContactsPresenter(query: "qqq").sections(s, context: context(s))
         #expect(none.sections.isEmpty && none.empty?.title == .searchNoResults)
+    }
+
+    /// The letter sections of [names] (one contact each, given in reverse) in [order].
+    private func letters(_ names: [String], _ order: ArabicScriptOrder) -> [String] {
+        let contacts = names.reversed().enumerated().map { person(UInt64($0 + 1), $1, ["+12025550\(100 + $0 % 100)"]) }
+        let s = store()
+        return ContactsPresenter(letters: order).sections(contacts, context: context(s)).sections.compactMap {
+            if case .letter(let l) = $0.title { return l } else { return nil }
+        }
+    }
+
+    private func split(_ s: String) -> [String] { s.split(separator: " ").map(String.init) }
+
+    @Test func arabicScriptSectionsFollowTheAlphabetNotCodePoints() {
+        // Code points put پ چ ژ ک گ after و and ه before و (review U3-R4); the table gives the Persian alphabet.
+        let persian = split("ا ب پ ت ث ج چ ح خ د ذ ر ز ژ س ش ص ض ط ظ ع غ ف ق ک گ ل م ن و ه ی")
+        #expect(letters(persian, .persianUrdu) == persian)
+        // Urdu's own letters at their Urdu places.
+        let urdu = split("ا ب پ ت ٹ ث ج چ ح خ د ڈ ذ ر ڑ ز ژ س ش ص ض ط ظ ع غ ف ق ک گ ل م ن ں و ہ ھ ء ی ے")
+        #expect(letters(urdu, .persianUrdu) == urdu)
+        // Arabic: ك and ي are folded into ک and ی and keep their Arabic places; ه comes before و.
+        let arabic = split("ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي")
+        let folded = arabic.map { $0 == "ك" ? "ک" : $0 == "ي" ? "ی" : $0 }
+        #expect(letters(arabic, .arabic) == folded)
+        #expect(letters(arabic, .persianUrdu) == split("ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ک ل م ن و ه ی"))
+        // Latin first, then the Arabic-script letters, then another script by code point, "#" last.
+        let mixed = ContactsPresenter().sections([person(1, "گلاره", [n1]), person(2, "Omar", [n2]), person(3, "王", [n3]),
+                                                  person(4, "پریا", [n4]), person(5, "123", [n5])], context: context(store()))
+        #expect(mixed.sections.map(\.title) == [.letter("O"), .letter("پ"), .letter("گ"), .letter("王"), .other])
+    }
+
+    @Test func namesInsideASectionFollowTheAlphabetToo() {
+        func titles(_ names: [String], _ order: ArabicScriptOrder) -> [String] {
+            let contacts = names.enumerated().map { person(UInt64($0 + 1), $1, ["+12025550\(100 + $0 % 100)"]) }
+            return ContactsPresenter(letters: order).sections(contacts, context: context(store())).sections.flatMap { $0.rows.map(\.title) }
+        }
+        let names = ["بیژن", "بهار", "بوتا", "بابک", "بگم", "بکتاش"]
+        #expect(titles(names, .persianUrdu) == ["بابک", "بکتاش", "بگم", "بوتا", "بهار", "بیژن"])
+        #expect(titles(names, .arabic) == ["بابک", "بکتاش", "بگم", "بهار", "بوتا", "بیژن"])
+        // An Arabic spelling sorts with its Persian twin (folded), then by id.
+        #expect(titles(["كريم", "کامران", "کریم"], .persianUrdu) == ["کامران", "كريم", "کریم"])
+    }
+
+    @Test func theAppLanguagePicksTheArabicScriptOrder() {
+        for code in ["ar", "ar-EG", "ar_EG", "AR"] { #expect(ArabicScriptOrder(language: code) == .arabic, "\(code)") }
+        for code in ["fa", "ur", "en", "zh-Hans", "id", "tr", "arn", "", nil] as [String?] {
+            #expect(ArabicScriptOrder(language: code) == .persianUrdu, "\(String(describing: code))")
+        }
+        #expect(ContactsPresenter().letters == .persianUrdu)
+        for order in ArabicScriptOrder.allCases {
+            #expect(Set(order.alphabet).count == order.alphabet.count && order.alphabet.count == 40)
+        }
+    }
+
+    @Test func aSearchOverHeldContactsWhileNotLinkedSaysNoResults() {
+        let s = store(contacts: people)
+        let ctx = context(s, features: .live(linked: false, served: nil))
+        let none = ContactsPresenter(query: "qqq").sections(s, context: ctx)
+        #expect(none.sections.isEmpty && none.empty?.title == .searchNoResults && none.note?.title == .statusNotLinked)
+        let all = ContactsPresenter().sections(s, context: ctx)
+        #expect(!all.sections.isEmpty && all.empty == nil && all.note?.title == .statusNotLinked)
     }
 
     @Test func sectionKeysAreDeterministic() {
@@ -361,6 +445,65 @@ private func context(_ s: ConversationStore, features: FeatureContext = .live(li
                 .statusNotLinked)
         #expect(ThreadListPresenter().list(s, context: context(s, features: .live(linked: true, served: []))).empty?.title ==
                 .pillNotShared)
+    }
+
+    @Test func theUnreadFilterOrASearchOverHeldTextsWhileNotLinkedSaysWhyItIsEmpty() {
+        let s = store(messages: [sms(1, n1, "Hi", at: 1, read: true)])
+        let ctx = context(s, features: .live(linked: false, served: everything))
+        let unread = ThreadListPresenter(filter: .unread).list(s, context: ctx)
+        #expect(unread.rows.isEmpty && unread.empty?.title == .threadsEmptyUnread && unread.note?.title == .statusNotLinked)
+        let search = ThreadListPresenter(query: "zzz").list(s, context: ctx)
+        #expect(search.rows.isEmpty && search.empty?.title == .searchNoResults && search.note?.title == .statusNotLinked)
+        let all = ThreadListPresenter().list(s, context: ctx)
+        #expect(all.rows.count == 1 && all.empty == nil && all.note?.title == .statusNotLinked)
+    }
+
+    @Test func theIndexReadsEveryMessageOnceAndAgreesWithTheThreads() {
+        let s = store(contacts: [person(1, "Maya", [n1])], messages: messages)
+        s.addOutgoing(OutgoingMessage(operationID: Data([1]), address: n3, body: "Sent from here", createdMs: 700))
+        s.addOutgoing(OutgoingMessage(operationID: Data([2]), address: n1, body: "On my way", createdMs: 600))
+        var keys = 0
+        let index = ThreadIndex(s, keepTexts: true, key: { keys += 1; return PhoneFormat.matchKey($0) })
+        // One grouping key per message or send, whatever the number of conversations (review U3-R1).
+        #expect(keys == s.messages.count + s.outgoing.count && keys == 7)
+        #expect(Set(index.newest.keys) == Set(s.conversations.map(\.id)))
+        for c in s.conversations {
+            let thread = s.thread(c.id)
+            #expect(index.newest[c.id] == thread.last, "\(c.address)")
+            #expect(index.texts[c.id]?.sorted() == thread.map { SearchText.fold($0.body) }.sorted(), "\(c.address)")
+        }
+        #expect(ThreadIndex(s, keepTexts: false).texts.isEmpty)
+        // A row shows its conversation's newest item, a send from this iPhone too.
+        let rows = ThreadListPresenter().list(s, context: context(s)).rows
+        #expect(rows.map(\.address) == [n3, n1, n2, "INFO"])
+        #expect(rows[0].preview == "Sent from here" && rows[1].preview == "On my way" && rows[1].sim == nil)
+        #expect(ThreadListPresenter(query: "my way").list(s, context: context(s)).rows.map(\.address) == [n1])
+    }
+
+    @Test func aFewThousandMessagesListAndSearchQuickly() {
+        // 3000 synthetic texts in 300 conversations. One `thread(_:)` scan per row took about 10 s for the list and as
+        // long for a search in a debug build (review U3-R1); one pass takes well under a second.
+        var addresses: [String] = []
+        for i in 0..<300 {
+            let area = 202 + i / 100, line = 100 + i % 100
+            addresses.append("+1\(area)5550\(line)")
+        }
+        var texts: [SCv1_SmsMessage] = []
+        for i in 0..<3000 {
+            let t = UInt64(1_000 + i)
+            texts.append(sms(UInt64(i + 1), addresses[i % 300], "Synthetic text \(i) about lunch", at: t, read: i % 7 != 0))
+        }
+        let s = store(messages: texts)
+        let ctx = context(s)
+        let clock = ContinuousClock()
+        var listed = 0, found = -1, lunch = 0
+        let list = clock.measure { listed = ThreadListPresenter().list(s, context: ctx).rows.count }
+        let search = clock.measure { found = ThreadListPresenter(query: "zzz").list(s, context: ctx).rows.count }
+        let match = clock.measure { lunch = ThreadListPresenter(query: "LUNCH").list(s, context: ctx).rows.count }
+        #expect(listed == 300 && found == 0 && lunch == 300)
+        for (name, d) in [("list", list), ("search", search), ("match", match)] {
+            #expect(d < .seconds(3), "\(name) took \(d)")
+        }
     }
 
     @Test func theFooterKeepsTheOlderMessagesStates() {

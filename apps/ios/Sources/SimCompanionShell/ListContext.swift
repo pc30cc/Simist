@@ -64,11 +64,13 @@ public struct EmptyState: Equatable, Sendable {
     }
 }
 
-/// A presenter's result: the rows, the empty state when there are none, and a note when rows are shown but the feature
-/// is not available now (copies held from earlier, while the link is down or the Android phone stopped sharing).
+/// A presenter's result: the rows, the empty state when there are none, and a note when copies held from earlier are
+/// listed or filtered but the feature is not available now (the link is down or the Android phone stopped sharing).
+/// The view shows the note above the rows, or above the empty state.
 public struct ListOutcome<Row: Equatable>: Equatable {
     public let rows: [Row]
     public let empty: EmptyState?
+    /// The feature's reason while copies are held; nil when it shows data or nothing is held.
     public let note: EmptyState?
 
     public init(rows: [Row], empty: EmptyState?, note: EmptyState?) {
@@ -77,12 +79,16 @@ public struct ListOutcome<Row: Equatable>: Equatable {
         self.note = note
     }
 
-    /// [rows] for [feature]: the feature's reason as the empty state (no rows) or as the note (rows held from earlier);
-    /// [whenEmpty] when the feature shows data and nothing matches.
-    static func of(_ rows: [Row], feature: ShellFeature, availability: FeatureAvailability, whenEmpty: EmptyState) -> ListOutcome {
+    /// [rows] for [feature], after the filter and the search; [held]: whether this iPhone holds any copy before them.
+    /// - Nothing held: the feature's reason is the empty state, else [whenEmpty] ("No messages").
+    /// - Copies held: the reason is the note, and an empty list says why it is empty ([whenEmpty]: "No results",
+    ///   "No missed calls", "No unread messages"), so a filter or a search never looks as if the link made it fail
+    ///   (review U3-R5).
+    static func of(_ rows: [Row], held: Bool, feature: ShellFeature, availability: FeatureAvailability,
+                   whenEmpty: EmptyState) -> ListOutcome {
         let reason = EmptyState.reason(feature, availability)
-        if rows.isEmpty { return ListOutcome(rows: [], empty: reason ?? whenEmpty, note: nil) }
-        return ListOutcome(rows: rows, empty: nil, note: reason)
+        if !held { return ListOutcome(rows: rows, empty: rows.isEmpty ? reason ?? whenEmpty : nil, note: nil) }
+        return ListOutcome(rows: rows, empty: rows.isEmpty ? whenEmpty : nil, note: reason)
     }
 }
 

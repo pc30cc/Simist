@@ -5,6 +5,9 @@
 //   order); a letter of another script is its own section after them (Arabic and Persian letter variants folded:
 //   ي/ی, ك/ک, أ/إ/آ/ا, ة/ه); a name that starts with no letter goes into "#", last. Inside a section, names are
 //   ordered by their folded form, then by id. No locale collation is used: Linux and Apple Foundation differ there.
+// - Arabic-script letters follow an explicit alphabet table (`ArabicScriptOrder`), not their code points, which put
+//   پ چ ژ ک گ after و (review U3-R4): Persian order with Urdu's own letters at their Urdu places, or the Arabic order
+//   (ه before و) when the app's language is Arabic. Other scripts' letters follow by code point.
 // - Favourites (starred) are a section of their own at the top and also stay in their letter's section. While
 //   searching there is no favourites section, so a result shows once.
 // - Avatars use initials (never upper-cased: Turkish dotted and dotless i) on a tile colour chosen by a fixed hash of
@@ -92,9 +95,12 @@ public struct ContactDetail: Equatable, Sendable {
 
 public struct ContactsPresenter: Equatable, Sendable {
     public var query: String
+    /// The order of Arabic-script sections and names: by the app's language (`ArabicScriptOrder(language:)`).
+    public var letters: ArabicScriptOrder
 
-    public init(query: String = "") {
+    public init(query: String = "", letters: ArabicScriptOrder = .persianUrdu) {
         self.query = query
+        self.letters = letters
     }
 
     /// The number of avatar tile colours (the eight icon-tile colours of the design tokens).
@@ -108,22 +114,24 @@ public struct ContactsPresenter: Equatable, Sendable {
         let shown = query.isEmpty ? contacts : contacts.filter {
             SearchText.matches(query, names: [$0.displayName, $0.organization], numbers: $0.phones.map(\.number))
         }
-        let rows = shown.map { row($0, context: context) }
+        // Sorted once (each title folded once); every section keeps that order.
+        let rows = sorted(shown.map { row($0, context: context) })
         var out: [ContactSection] = []
         if query.isEmpty {
-            let starred = rows.filter(\.starred).sorted(by: Self.order)
+            let starred = rows.filter(\.starred)
             if !starred.isEmpty { out.append(ContactSection(title: .favourites, rows: starred)) }
         }
         var groups: [String: [ContactRow]] = [:]
         for r in rows { groups[Self.sectionKey(r.title), default: []].append(r) }
-        for key in groups.keys.sorted(by: Self.sectionOrder) {
+        for key in groups.keys.sorted(by: { Self.sectionOrder($0, $1, letters: letters) }) {
             let title: SectionTitle = key == "#" ? .other : .letter(key)
-            out.append(ContactSection(title: title, rows: groups[key]!.sorted(by: Self.order)))
+            out.append(ContactSection(title: title, rows: groups[key]!))
         }
         let whenEmpty = contacts.isEmpty
             ? EmptyState(title: .contactsEmpty, detail: nil, symbol: "person.2")
             : EmptyState(title: .searchNoResults, detail: nil, symbol: "magnifyingglass")
-        return .of(out, feature: .contacts, availability: context.availability(.contacts), whenEmpty: whenEmpty)
+        return .of(out, held: !contacts.isEmpty, feature: .contacts, availability: context.availability(.contacts),
+                   whenEmpty: whenEmpty)
     }
 
     public func detail(_ c: SCv1_Contact, context: ListContext) -> ContactDetail {
@@ -169,23 +177,24 @@ public struct ContactsPresenter: Equatable, Sendable {
         return String(folded.prefix(1))
     }
 
-    /// A–Z first, then other letters by code point, "#" last.
-    static func sectionOrder(_ a: String, _ b: String) -> Bool {
+    /// A–Z first, then other letters (Arabic-script letters in [letters]' alphabet, the rest by code point), "#" last.
+    static func sectionOrder(_ a: String, _ b: String, letters: ArabicScriptOrder) -> Bool {
         if a == "#" || b == "#" { return b == "#" && a != "#" }
         let la = isLatinCapital(a), lb = isLatinCapital(b)
         if la != lb { return la }
-        return Array(a.unicodeScalars.map(\.value)).lexicographicallyPrecedes(b.unicodeScalars.map(\.value))
+        return letters.weights(a).lexicographicallyPrecedes(letters.weights(b))
     }
 
     static func isLatinCapital(_ s: String) -> Bool {
         s.unicodeScalars.count == 1 && ("A"..."Z").contains(s.unicodeScalars.first!)
     }
 
-    /// By folded title (code points, the same everywhere), then by id.
-    static func order(_ a: ContactRow, _ b: ContactRow) -> Bool {
-        let fa = Array(SearchText.fold(a.title).unicodeScalars.map(\.value))
-        let fb = Array(SearchText.fold(b.title).unicodeScalars.map(\.value))
-        return fa != fb ? fa.lexicographicallyPrecedes(fb) : a.id < b.id
+    /// By folded title (Arabic-script letters in [letters]' alphabet, the rest by code point: the same everywhere),
+    /// then by id.
+    func sorted(_ rows: [ContactRow]) -> [ContactRow] {
+        rows.map { (key: letters.weights(SearchText.fold($0.title)), row: $0) }
+            .sorted { $0.key != $1.key ? $0.key.lexicographicallyPrecedes($1.key) : $0.row.id < $1.row.id }
+            .map(\.row)
     }
 
     // MARK: Avatars
@@ -205,5 +214,48 @@ public struct ContactsPresenter: Equatable, Sendable {
             h = h &* 16_777_619
         }
         return Int(h % UInt32(avatarTiles))
+    }
+}
+
+/// The alphabet order of Arabic-script letters in contact sections and inside them (review U3-R4). Unicode code points
+/// put the Persian and Urdu letters (پ چ ژ ک گ, ٹ ڈ ڑ ں ے) after the Arabic ones, so an explicit table is used. Titles
+/// are folded first (`SearchText.fold`: ك → ک, ي and ى → ی, ة → ه, أ إ آ → ا), so Arabic and Persian spellings meet.
+/// Persian and Arabic differ in one place, ه and و; the app's language picks the order. A letter not in the table
+/// (another Arabic-script language's) follows the table's letters by code point.
+public enum ArabicScriptOrder: String, Sendable, CaseIterable {
+    /// Persian, with Urdu's own letters at their Urdu places: … ن ں و ه ہ ھ ء ی ے. Every language but Arabic.
+    case persianUrdu
+    /// Arabic: … ن ه و ی (Persian and Urdu letters next to the letter they are built on).
+    case arabic
+
+    /// [language]: the app's language as a BCP 47 tag or ISO 639 code (`Bundle.main.preferredLocalizations.first`).
+    public init(language: String?) {
+        let code = language?.split(whereSeparator: { $0 == "-" || $0 == "_" }).first?.lowercased()
+        self = code == "ar" ? .arabic : .persianUrdu
+    }
+
+    /// The letters in order (the titles' folded forms).
+    public var alphabet: [Unicode.Scalar] {
+        switch self {
+        case .persianUrdu: return Self.letters("ا ب پ ت ٹ ث ج چ ح خ د ڈ ذ ر ڑ ز ژ س ش ص ض ط ظ ع غ ف ق ک گ ل م ن ں و ه ہ ھ ء ی ے")
+        case .arabic: return Self.letters("ا ب پ ت ٹ ث ج چ ح خ د ڈ ذ ر ڑ ز ژ س ش ص ض ط ظ ع غ ف ق ک گ ل م ن ں ه ہ ھ و ء ی ے")
+        }
+    }
+
+    private static func letters(_ s: String) -> [Unicode.Scalar] {
+        s.split(separator: " ").map { $0.unicodeScalars.first! }
+    }
+
+    private static let ranks: [ArabicScriptOrder: [Unicode.Scalar: UInt32]] = Dictionary(uniqueKeysWithValues:
+        allCases.map { order in
+            (order, Dictionary(uniqueKeysWithValues: order.alphabet.enumerated().map { ($1, UInt32($0)) }))
+        })
+
+    /// One weight per scalar of [s]: a table letter sorts by its place in the alphabet, between U+061F and U+0621
+    /// (after every other script below Arabic, before every other Arabic-script letter); any other scalar by its code
+    /// point.
+    func weights(_ s: String) -> [UInt32] {
+        let rank = Self.ranks[self]!
+        return s.unicodeScalars.map { u in rank[u].map { (0x0620 << 8) | $0 } ?? u.value << 8 }
     }
 }
