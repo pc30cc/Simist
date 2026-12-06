@@ -144,7 +144,7 @@
     <string name="shell_feature_testing_note">Fitur yang dibagikan masih dalam pengujian.</string>
     <string name="shell_card_call_audio">Audio panggilan</string>
     <string name="shell_call_audio_body">Audio panggilan melalui iPhone belum tersedia. Panggilan dari iPhone memakai speaker telinga atau pengeras suara ponsel ini sendiri.</string>
-    <string name="shell_call_audio_why">Memindahkan audio panggilan antarponsel masih dalam pengujian.</string>
+    <string name="shell_call_audio_why">Belum ada cara yang didukung untuk menyalurkan audio panggilan di antara kedua ponsel.</string>
     <string name="shell_settings_title">Pengaturan</string>
     <string name="shell_settings_language">Bahasa</string>
     <string name="shell_settings_language_system">Sama dengan ponsel</string>

@@ -182,7 +182,7 @@
     <!-- Home: call audio (G2-MEDIA open; no toggle, no claim) -->
     <string name="shell_card_call_audio">Call audio</string>
     <string name="shell_call_audio_body">Call audio through the iPhone is not available yet. Calls from the iPhone use this phone\'s own earpiece or speaker.</string>
-    <string name="shell_call_audio_why">Moving call audio between the phones is still being tested.</string>
+    <string name="shell_call_audio_why">There is no supported way yet to carry call audio between the phones.</string>
 
     <!-- Settings -->
     <string name="shell_settings_title">Settings</string>

@@ -150,7 +150,7 @@
     <string name="shell_feature_testing_note">قابلیت‌های به اشتراک گذاشته‌شده هنوز در حال آزمایش‌اند.</string>
     <string name="shell_card_call_audio">صدای تماس</string>
     <string name="shell_call_audio_body">صدای تماس از راه iPhone هنوز در دسترس نیست. تماس‌هایی که iPhone شروع می‌کند از بلندگوی مکالمه یا بلندگوی خود این گوشی استفاده می‌کنند.</string>
-    <string name="shell_call_audio_why">جابه‌جایی صدای تماس بین دو گوشی هنوز در حال آزمایش است.</string>
+    <string name="shell_call_audio_why">هنوز راه پشتیبانی‌شده‌ای برای انتقال صدای تماس بین دو گوشی وجود ندارد.</string>
     <string name="shell_settings_title">تنظیمات</string>
     <string name="shell_settings_language">زبان</string>
     <string name="shell_settings_language_system">مانند زبان گوشی</string>

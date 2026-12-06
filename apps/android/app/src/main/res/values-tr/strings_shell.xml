@@ -146,7 +146,7 @@
     <string name="shell_feature_testing_note">Paylaşılan özellikler hâlâ test aşamasında.</string>
     <string name="shell_card_call_audio">Arama sesi</string>
     <string name="shell_call_audio_body">iPhone üzerinden arama sesi henüz kullanılamıyor. iPhone\'dan başlatılan aramalarda bu telefonun kendi ahizesi veya hoparlörü kullanılır.</string>
-    <string name="shell_call_audio_why">Arama sesini telefonlar arasında taşımak hâlâ test ediliyor.</string>
+    <string name="shell_call_audio_why">Arama sesini iki telefon arasında taşımanın desteklenen bir yolu henüz yok.</string>
     <string name="shell_settings_title">Ayarlar</string>
     <string name="shell_settings_language">Dil</string>
     <string name="shell_settings_language_system">Telefonla aynı</string>

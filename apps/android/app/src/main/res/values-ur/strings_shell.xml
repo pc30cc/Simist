@@ -150,7 +150,7 @@
     <string name="shell_feature_testing_note">شیئر کی گئی خصوصیات ابھی آزمائش میں ہیں۔</string>
     <string name="shell_card_call_audio">کال کی آواز</string>
     <string name="shell_call_audio_body">&#x200F;iPhone کے ذریعے کال کی آواز ابھی دستیاب نہیں ہے۔ iPhone سے شروع کی گئی کالز اسی فون کا اپنا ایئرپیس یا اسپیکر استعمال کرتی ہیں۔</string>
-    <string name="shell_call_audio_why">فونز کے درمیان کال کی آواز منتقل کرنا ابھی آزمایا جا رہا ہے۔</string>
+    <string name="shell_call_audio_why">دونوں فونز کے درمیان کال کی آواز منتقل کرنے کا ابھی کوئی تائید شدہ طریقہ نہیں ہے۔</string>
     <string name="shell_settings_title">ترتیبات</string>
     <string name="shell_settings_language">زبان</string>
     <string name="shell_settings_language_system">فون کی زبان جیسی</string>

@@ -29,7 +29,8 @@ they stay byte-identical (scripts/check-dev-ui-contract.py). Check classes, each
   denylist      the English source avoids what COPY-RULES rules out: full calling, HD, unlimited, encrypted/secure,
                 "connected" (the status says Linked), the phrases BACKLOG quotes from the reference app's screens,
                 "Step n of m", internal terms (LK1, LT1, GATT, L2CAP, PSK, Noise, gateway, catalogue), other product
-                names, and "companion" outside the app name
+                names, "companion" outside the app name, and test wording for call audio (it is "Not yet", not "In
+                testing": G2-MEDIA is open)
   direction     the paragraph direction Android picks from the text (the first strong character; Compose's default
                 text direction in an RTL layout and TextView's FIRSTSTRONG_RTL; STYLE.md sections 1 and 3): with
                 placeholders filled in, every ar, fa and ur value starts right to left (its first strong character is
@@ -403,6 +404,11 @@ def check_tables(root, tables, ledger, fail):
             m = pattern.search(value)
             if m:
                 fail("denylist", rel(root, en.path), f"{label}: {m.group(0)!r}: {why}")
+        if label.startswith("shell_call_audio"):
+            m = re.search(r"\btest\w*", value, re.I)
+            if m:
+                fail("denylist", rel(root, en.path), f"{label}: {m.group(0)!r}: call audio is 'Not yet' (G2-MEDIA open, "
+                                                     "COPY-RULES section 3), not in testing")
     for lang, t in tables.items():
         name = rel(root, t.path)
         if not t.ok:
@@ -562,6 +568,9 @@ def _breakers(res, review):
          lambda: _edit(p("en"), r"(<string name=\"shell_status_linked_title\">)[^<]*", r"\1Connected to your iPhone")),
         ("denylist", "'encrypted' in English",
          lambda: _edit(p("en"), r"(<string name=\"shell_status_linked_detail\">)[^<]*", r"\1Encrypted link")),
+        ("denylist", "call audio said to be in testing",
+         lambda: _edit(p("en"), r"(<string name=\"shell_call_audio_why\">)[^<]*",
+                       r"\1Moving call audio between the phones is still being tested.")),
         ("direction", "the right-to-left mark removed from a fa value that starts with iPhone",
          lambda: _edit(p("fa"), r"(<string name=\"shell_access_messages_body\">)&#x200F;", r"\1")),
         ("direction", "the version name not isolated in ur",

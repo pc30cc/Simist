@@ -144,7 +144,7 @@
     <string name="shell_feature_testing_note">已共享的功能仍在测试中。</string>
     <string name="shell_card_call_audio">通话音频</string>
     <string name="shell_call_audio_body">尚不支持通过 iPhone 传输通话音频。从 iPhone 发起的通话使用此手机自身的听筒或扬声器。</string>
-    <string name="shell_call_audio_why">在两部手机之间传输通话音频仍在测试中。</string>
+    <string name="shell_call_audio_why">目前还没有受支持的方式在两部手机之间传输通话音频。</string>
     <string name="shell_settings_title">设置</string>
     <string name="shell_settings_language">语言</string>
     <string name="shell_settings_language_system">与手机相同</string>

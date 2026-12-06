@@ -158,7 +158,7 @@
     <string name="shell_feature_testing_note">الميزات المشارَكة لا تزال قيد الاختبار.</string>
     <string name="shell_card_call_audio">صوت المكالمة</string>
     <string name="shell_call_audio_body">نقل صوت المكالمة عبر جهاز iPhone غير متاح بعد. المكالمات التي يبدؤها جهاز iPhone تستخدم سماعة هذا الهاتف أو مكبّر الصوت فيه.</string>
-    <string name="shell_call_audio_why">لا يزال نقل صوت المكالمة بين الهاتفين قيد الاختبار.</string>
+    <string name="shell_call_audio_why">لا توجد بعد طريقة مدعومة لنقل صوت المكالمة بين الهاتفين.</string>
     <string name="shell_settings_title">الإعدادات</string>
     <string name="shell_settings_language">اللغة</string>
     <string name="shell_settings_language_system">مثل لغة الهاتف</string>
