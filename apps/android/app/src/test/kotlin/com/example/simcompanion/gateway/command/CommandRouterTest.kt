@@ -607,6 +607,105 @@ class CommandRouterTest {
         assertEquals(Synthetic.NUMBER_B, e.number)
     }
 
+    @Test fun contactsCarryTheirStableIdAndRevision() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        val phone = listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null))
+        data.contacts += ContactRecord(4, "Synthetic Contact A", phone, false, stableId = "5c".repeat(16), revision = 77)
+        data.contacts += ContactRecord(5, "Synthetic Contact B", phone, false, stableId = "", revision = 0)
+        data.contacts += ContactRecord(6, "Synthetic Contact C", phone, false, stableId = "5c0d", revision = -3) // malformed
+        ready()
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS).setPageSize(10)) })
+        val page = out.last().contactsPage.contactsList.associateBy { it.id }
+        assertEquals(ByteString.copyFrom(ByteArray(16) { 0x5c }), page.getValue(4).stableId)
+        assertEquals(77L, page.getValue(4).revision)
+        assertTrue("no lookup key: no stable id", page.getValue(5).stableId.isEmpty)
+        assertTrue("never a malformed id on the wire", page.getValue(6).stableId.isEmpty)
+        assertEquals(0L, page.getValue(6).revision)
+    }
+
+    @Test fun aRefusedContactsReadIsAnsweredAsRefusedNeverAsEmpty() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        data.contacts += ContactRecord(4, "Synthetic Contact", listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null)), false)
+        data.contactsReadable = false // granted, but the provider refuses (revoked meanwhile)
+        ready()
+        out.clear()
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS).setPageSize(10)) })
+        router.onEnvelope(cmd { it.setReconcileRequest(ReconcileRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS)
+            .setWindow(IdRange.newBuilder().setFirst(1).setLast(100)).addHeld(IdRange.newBuilder().setFirst(4).setLast(4))) })
+        assertTrue("no empty page", out.none { it.hasContactsPage() })
+        assertTrue("no reconcile result that removes everything", out.none { it.hasReconcileResult() })
+        assertEquals(listOf(ErrorCode.ERROR_CODE_PERMISSION_REVOKED, ErrorCode.ERROR_CODE_PERMISSION_REVOKED), errors().map { it.code })
+    }
+
+    private fun contactsChanges() = out.filter { it.hasDatasetChanged() && it.datasetChanged.dataset == SyncDataset.SYNC_DATASET_CONTACTS }
+
+    @Test fun contactsChangesAreDebouncedAndSentOnlyWhenTheBookMoved() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        ready()
+        assertEquals("the pairing's first session only records the version", 0, contactsChanges().size)
+        // Provider noise that changes no version (usage counters, sync state): nothing.
+        data.sink!!.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals(0, contactsChanges().size)
+        // An edit reported as a burst: one event once the provider has been quiet for CONTACTS_QUIET_MS.
+        data.contactsVersion = "book-2"
+        data.sink!!.onContactsChanged()
+        scheduler.advance(1_000)
+        data.sink!!.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS - 1)
+        assertEquals("still settling", 0, contactsChanges().size)
+        scheduler.advance(1)
+        assertEquals(1, contactsChanges().size)
+        val first = contactsChanges().single().datasetChanged.eventSeq
+        // A long account sync: changes every 2 s for 40 s still give a check at most CONTACTS_MAX_DELAY_MS after its start.
+        data.contactsVersion = "book-3"
+        for (i in 0 until 20) {
+            data.sink!!.onContactsChanged()
+            scheduler.advance(2_000)
+        }
+        assertEquals(2, contactsChanges().size)
+        assertEquals(first + 1, contactsChanges().last().datasetChanged.eventSeq)
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals("the same version is not reported twice", 2, contactsChanges().size)
+        // An unreadable book (permission off) reports and records nothing.
+        data.contactsVersion = ""
+        data.sink!!.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals(2, contactsChanges().size)
+        assertTrue(cmdLog.all.contains("DATASET_CHANGED"))
+        assertFalse("counts and enums only", cmdLog.all.contains("Synthetic") || cmdLog.all.contains("book-"))
+    }
+
+    @Test fun contactsEditedWhileNoSessionRanAreReportedAtTheNextActivation() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        ready()
+        router.onLinkState(LinkState.RECONNECTING)
+        data.contactsVersion = "book-2" // edited while the iPhone was away (no observer runs without a session)
+        scheduler.advance(60_000)
+        assertEquals(0, contactsChanges().size)
+        ready()
+        assertEquals(1, contactsChanges().size)
+        // Kept per pairing on disk, so a restarted process compares with what the pairing saw.
+        assertEquals(setOf("book-2"), store.strings[EventSequence.contactsKeyFor(epochs.id()!!)])
+        assertTrue(epochKeys().any { it.startsWith(EventSequence.CONTACTS_KEY_PREFIX) })
+        unpair()
+        router.onLinkState(LinkState.RECONNECTING)
+        assertEquals("removed with the pairing", emptyList<String>(), epochKeys())
+    }
+
+    @Test fun aChangeReportedAfterTheSessionEndedIsDropped() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        ready()
+        val sink = data.sink!!
+        data.contactsVersion = "book-2"
+        sink.onContactsChanged()
+        router.onLinkState(LinkState.RECONNECTING)
+        scheduler.advance(CommandRouter.CONTACTS_MAX_DELAY_MS)
+        sink.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_MAX_DELAY_MS)
+        assertEquals(0, contactsChanges().size)
+    }
+
     // ---- sync window (min_timestamp_ms): applied in the provider query, before the page limit ----
 
     @Test fun aWindowedFirstSyncStartsAtTheFirstRowInsideTheWindow() {
@@ -1011,13 +1110,14 @@ class CommandRouterTest {
         val epoch = epochs.id()!!
         assertTrue(store.strings.containsKey(SimRefs.keyFor(epoch)))
         assertTrue(store.longs.containsKey(EventSequence.keyFor(epoch)))
+        assertTrue("the contacts version the pairing saw", store.strings.containsKey(EventSequence.contactsKeyFor(epoch)))
         // Unpair (GatewayPairing FORGET_PEER: the pin goes, then CommandHost.forgetPairing revokes).
         auth = PairingAuthorization.None
         epochs.revoke()
         assertEquals(null, epochs.id())
         assertFalse(store.strings.containsKey(AuthorizationEpochs.KEY))
         assertTrue("no pairing-linked key is left", (store.strings.keys + store.longs.keys).none { it.startsWith("cmd_") })
-        assertTrue(cmdLog.all.contains("EPOCH_REVOKED removed=2"))
+        assertTrue(cmdLog.all.contains("EPOCH_REVOKED removed=3"))
         // A command of the closing session runs nothing and writes nothing back.
         out.clear()
         router.onEnvelope(cmd { it.setStatusRequest(StatusRequest.getDefaultInstance()) })
@@ -1157,7 +1257,12 @@ class CommandRouterTest {
                 .also { afterNewestRead?.invoke() }
         override fun callLogMaxId() = callLog.maxOfOrNull { it.providerId } ?: 0L
         override fun callLogIds() = callLog.map { it.providerId }
-        override fun contacts() = contacts
+        /** False: the provider refuses the read (permission revoked): null, never an empty address book. */
+        var contactsReadable = true
+        override fun contacts() = if (contactsReadable) contacts.toList() else null
+        /** The address book's version (`ContactsReader.version`); empty = unreadable. */
+        var contactsVersion = "book-1"
+        override fun contactsVersion() = contactsVersion
         override fun ussdConsent() = consent
         var boundaries = 0
         /** The order of pairing boundaries and subscriptions. */

@@ -9,6 +9,7 @@ import com.example.simcompanion.gateway.telephony.calls.CallSnapshot
 import com.example.simcompanion.gateway.telephony.calls.MissedCall
 import com.example.simcompanion.gateway.telephony.calls.MissedCallTracker
 import com.example.simcompanion.gateway.telephony.common.AccessStatus
+import com.example.simcompanion.gateway.telephony.common.Cancellable
 import com.example.simcompanion.gateway.telephony.common.LogField
 import com.example.simcompanion.gateway.telephony.common.Refusal
 import com.example.simcompanion.gateway.telephony.common.TelephonyPermission
@@ -98,8 +99,10 @@ interface GatewayData {
     /** The highest call-log id, whatever its date; 0 when the call log is empty, null when unreadable. */
     fun callLogMaxId(): Long?
     fun callLogIds(): List<Long>?
-    /** Contacts with at least one phone number. */
-    fun contacts(): List<ContactRecord>
+    /** Contacts with at least one phone number; null when the provider refuses the read (never an empty book). */
+    fun contacts(): List<ContactRecord>?
+    /** A version of the whole address book (ContactsReader.version); empty when it cannot be read. */
+    fun contactsVersion(): String
     fun ussdConsent(): Boolean
 
     /**
@@ -119,6 +122,8 @@ interface GatewayData {
     interface Sink {
         fun onSms(message: SmsMessage)
         fun onCallLogChanged()
+        /** The contacts provider reported a change (not debounced, not checked: the router does both). */
+        fun onContactsChanged()
         fun onDeviceStatusChanged()
     }
 }
@@ -177,6 +182,10 @@ class CommandRouter(
 
     private val watched = LinkedHashMap<OperationKey, Watch>()
     private var tickArmed = false
+
+    /** The pending debounce of contacts changes, and when its burst began (monotonic ms). */
+    private var contactsSettle: Cancellable? = null
+    private var contactsBurstMs: Long? = null
 
     init {
         registry.addObserver(CallObserver { s -> post { onCall(s) } })
@@ -280,6 +289,7 @@ class CommandRouter(
         }
         sendDeviceStatus(null)
         sendCallSnapshot(null)
+        checkContactsVersion() // contacts edited while no session ran (the observer needs one): told once, now
         flushWatched()
     }
 
@@ -287,6 +297,9 @@ class CommandRouter(
         if (active) log.event(CommandEvent.SESSION_INACTIVE)
         active = false
         ready = false
+        contactsSettle?.cancel()
+        contactsSettle = null
+        contactsBurstMs = null
         if (subscribed) {
             subscribed = false
             data.unsubscribe()
@@ -315,6 +328,7 @@ class CommandRouter(
             }
         }
         override fun onCallLogChanged() = post { sendDatasetChanged(SyncDataset.SYNC_DATASET_CALL_LOG) }
+        override fun onContactsChanged() = post { if (s == subscription) contactsChanged() }
         override fun onDeviceStatusChanged() = post { if (active) sendDeviceStatus(null) }
     }
 
@@ -700,7 +714,47 @@ class CommandRouter(
         if (!active) return
         val epoch = authorizedEpoch() ?: return
         val seq = events.next(epoch)
+        log.event(CommandEvent.DATASET_CHANGED, LogField.enum("dataset", dataset), LogField.num("seq", seq))
         sendOrLog { it.setDatasetChanged(DatasetChanged.newBuilder().setDataset(dataset).setEventSeq(seq)) }
+    }
+
+    /**
+     * A contacts provider change (D22, ADR-0010 B): debounced, since one edit or an account sync reports many changes.
+     * The check runs once no change came for [CONTACTS_QUIET_MS], and at the latest [CONTACTS_MAX_DELAY_MS] after the
+     * first change of a burst (a long sync still gets one check per window).
+     */
+    private fun contactsChanged() {
+        if (!active) return
+        val now = monotonicMs()
+        val first = contactsBurstMs ?: now.also { contactsBurstMs = it }
+        contactsSettle?.cancel()
+        val delay = minOf(CONTACTS_QUIET_MS, (first + CONTACTS_MAX_DELAY_MS - now).coerceAtLeast(0))
+        val s = subscription
+        contactsSettle = scheduler.schedule(delay) {
+            post {
+                if (s != subscription) return@post
+                contactsSettle = null
+                contactsBurstMs = null
+                checkContactsVersion()
+            }
+        }
+    }
+
+    /**
+     * `dataset_changed(CONTACTS)` when the address book's version differs from the one this pairing last saw (stored
+     * per epoch, removed with it). The provider reports much that is no contact edit (usage statistics, sync state):
+     * those keep the version and send nothing. The first session of a pairing only records the version (its sync reads
+     * the contacts anyway); an unreadable book (permission off) sends nothing and records nothing.
+     */
+    private fun checkContactsVersion() {
+        if (!active) return
+        val epoch = authorizedEpoch() ?: return
+        val version = data.contactsVersion()
+        if (version.isEmpty()) return
+        val seen = events.contactsVersion(epoch)
+        if (seen == version) return
+        events.setContactsVersion(epoch, version)
+        if (seen != null) sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)
     }
 
     // ---- sync ----
@@ -786,7 +840,9 @@ class CommandRouter(
                 }.also { log.event(CommandEvent.SYNC, LogField.enum("dataset", d), LogField.num("count", page.size.toLong())) }
             }
             SyncDataset.SYNC_DATASET_CONTACTS -> {
-                val all = data.contacts().sortedBy { it.contactId }
+                // A refused read is answered as refused, never as an empty page (the iPhone must not delete on it).
+                val all = data.contacts()?.sortedBy { it.contactId }
+                    ?: return sendError(e, ErrorCode.ERROR_CODE_PERMISSION_REVOKED, ErrorCategory.ERROR_CATEGORY_PERMISSION)
                 val rows = if (fetch.isNotEmpty()) all.filter { c -> fetch.any { c.contactId in it.first..it.second } }
                 else all.filter { it.contactId > last }
                 val (page, more) = fill(rows, size) { WireMapping.contact(it) }
@@ -825,7 +881,7 @@ class CommandRouter(
         val existing = when (d) {
             SyncDataset.SYNC_DATASET_SMS -> data.smsIds()
             SyncDataset.SYNC_DATASET_CALL_LOG -> data.callLogIds()
-            SyncDataset.SYNC_DATASET_CONTACTS -> data.contacts().map { it.contactId }
+            SyncDataset.SYNC_DATASET_CONTACTS -> data.contacts()?.map { it.contactId }
             else -> null
         } ?: return sendError(e, ErrorCode.ERROR_CODE_PERMISSION_REVOKED, ErrorCategory.ERROR_CATEGORY_PERMISSION)
         val there = existing.filter { it in w }.toSortedSet()
@@ -862,6 +918,10 @@ class CommandRouter(
         const val MAX_WATCHED = 256
         const val MAX_ACTIVATION_TRIES = 20
         const val ACTIVATION_RETRY_MS = 250L
+        /** Contacts changes: checked once none came for this long ... */
+        const val CONTACTS_QUIET_MS = 3_000L
+        /** ... and at the latest this long after the first change of a burst. */
+        const val CONTACTS_MAX_DELAY_MS = 30_000L
 
         /** A subscription id no SIM has: the executors refuse it as SIM_UNAVAILABLE (journaled). */
         const val UNKNOWN_SUBSCRIPTION = Int.MIN_VALUE
