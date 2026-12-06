@@ -1,0 +1,10 @@
+Dec  6 11:42:31 capture: started for 200 min
+Dec  6 11:47:27 capture: iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers
+Dec  6 11:52:01 capture: iPhone relay back after 274 s (lines of that gap are not recoverable)
+Dec  6 12:22:46 capture: iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers
+Dec  6 12:26:09 capture: iPhone relay back after 203 s (lines of that gap are not recoverable)
+Dec  6 12:55:36 capture: iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers
+Dec  6 13:01:11 capture: iPhone relay back after 334 s (lines of that gap are not recoverable)
+Dec  6 13:04:11 capture: iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers
+Dec  6 13:04:14 capture: iPhone relay back after 3 s (lines of that gap are not recoverable)
+Dec  6 15:02:32 capture: capture window ended

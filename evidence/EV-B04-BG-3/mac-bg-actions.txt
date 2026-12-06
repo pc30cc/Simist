@@ -1,0 +1,58 @@
+11:44:58.178 background run start silences=[60 300 900] states=[B9 B9 B9 B13] restore_trigger=on
+11:44:58.214 B9 setup iPhone restart
+11:48:31.995 B9 start iPhone restart
+11:48:32.048 B9 iPhone lock screen after boot (owner)
+11:48:32.089 B9 waiting 120 s before the first unlock
+11:52:15.392 B9 iPhone first unlock (owner)
+11:52:15.453 B9 waiting 60 s of silence
+11:53:15.713 B9 trigger after 60 s silence rc=0
+11:54:21.242 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> n
+11:54:21.304 B9 waiting 300 s of silence
+11:59:21.505 B9 trigger after 300 s silence rc=0
+12:00:06.003 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+12:00:06.063 B9 waiting 900 s of silence
+12:15:06.330 B9 trigger after 900 s silence rc=0
+12:18:57.284 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+12:18:57.334 B9 restore step shown
+12:21:19.595 B9 restore done
+12:21:19.854 B9 trigger after restore rc=0
+12:21:45.865 B9 owner (after restore): Did a 'Test event' notification show on the iPhone within 15 s? -> y
+12:21:45.923 B9 end
+12:21:45.969 B9 setup iPhone restart
+12:23:36.321 B9 start iPhone restart
+12:23:36.372 B9 iPhone lock screen after boot (owner)
+12:23:36.409 B9 waiting 120 s before the first unlock
+12:26:15.212 B9 iPhone first unlock (owner)
+12:26:15.273 B9 waiting 60 s of silence
+12:27:15.486 B9 trigger after 60 s silence rc=0
+12:27:43.646 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+12:27:43.709 B9 waiting 300 s of silence
+12:32:43.955 B9 trigger after 300 s silence rc=0
+12:33:09.103 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+12:33:09.166 B9 waiting 900 s of silence
+12:48:09.421 B9 trigger after 900 s silence rc=0
+12:50:55.226 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+12:50:55.288 B9 restore step shown
+12:51:28.271 B9 restore done
+12:51:28.530 B9 trigger after restore rc=0
+12:51:59.065 B9 owner (after restore): Did a 'Test event' notification show on the iPhone within 15 s? -> y
+12:51:59.126 B9 end
+12:51:59.170 B9 setup iPhone restart
+12:56:23.965 B9 start iPhone restart
+12:56:24.027 B9 iPhone lock screen after boot (owner)
+12:56:24.070 B9 waiting 120 s before the first unlock
+13:01:16.633 B9 iPhone first unlock (owner)
+13:01:16.693 B9 waiting 60 s of silence
+13:02:16.908 B9 trigger after 60 s silence rc=0
+13:03:08.462 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+13:03:08.520 B9 waiting 300 s of silence
+13:08:08.751 B9 trigger after 300 s silence rc=0
+13:13:35.362 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+13:13:35.422 B9 waiting 900 s of silence
+13:28:35.694 B9 trigger after 900 s silence rc=0
+13:29:13.723 B9 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> ?
+13:29:13.785 B9 restore step shown
+13:29:23.034 B9 restore skipped by the owner
+13:29:23.096 B9 end
+13:29:23.139 B13 setup iPhone restart with the gateway out of range; gateway back after the first unlock
+13:29:31.940 B13 owner stopped the run

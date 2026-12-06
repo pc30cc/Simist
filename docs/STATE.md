@@ -220,8 +220,18 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
    - Done with you on 2026-12-05 19:59–20:42: the B4 re-run (B4, B11, B12 on 63e54b9, both apps updated, pairing kept;
      TR #183–#184, synthetic events, PARTIAL: the gateway came back on its own in all three; report exit 1 only because
      of the echo Start tapped in B12, F8, refused by a paired gateway since c8770c7).
-   - Next with you, at a time you choose: the B9 re-run (B9 three times, B13; pass: READY before you open the app)
-     after the iPhone connect change is merged and built, and a longer run on battery without a debugger.
+   - Done with you on 2026-12-06 11:42–13:29: the B9 re-run on ad99a58 (both apps updated in place by
+     `lk1-background-start.sh`, its first use on the phones; pairing kept; TR #196–#197, EV-B04-BG-3, synthetic events
+     only, PARTIAL): in all three iPhone restarts the new background process reached an authenticated READY on both
+     phones before the RESTORE step without being opened (report criterion true ×3); 9 events received over READY
+     authenticated with the notification posted, one refused before READY (B9#1 60 s), one acked and seen whose iPhone
+     lines are not in the capture (B9#3 60 s). **B9 is not judged for the run: B13 was not run** (the owner left; the
+     coordinator stopped the run at its setup). New findings F12 (first connects after a restart fail and spend the
+     attempts: restored pending connects, refused start delays; slow only in B9#1), F13 (lines missing from the iPhone
+     capture), F14 (the report's B9#1 first READY is one-sided), F15; fixes coded on branches
+     `claude/ws-g-b9-restart` and `claude/ws-t-capture-f13` (host only, not merged).
+   - Next with you, at a time you choose: B13 on the installed ad99a58 build (no reinstall), then the B9 ×3 + B13 re-run
+     with the F12 fixes once merged and built, and a longer run on battery without a debugger.
 2. **Next tasks (BACKLOG "Plan"):**
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
