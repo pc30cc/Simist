@@ -73,6 +73,11 @@ jobs:
           scripts/test-secure-session.sh
           scripts/generate-secure-bindings.sh --check
           (cd apps/android && ./gradlew --max-workers=2 :securesession:test)
+      # D17 UI guard rails (D21): the development screens the run scripts quote stay as they are. Python only, seconds;
+      # runs even when an earlier step failed.
+      - name: Development-UI contract and its self-test (scripts/test-ui.sh)
+        if: ${{ !cancelled() }}
+        run: scripts/test-ui.sh
       - name: Keep test reports (7 days)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
