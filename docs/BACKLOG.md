@@ -183,6 +183,11 @@ is promised (several touch platform limits), and calling features stay under G2/
   the Android phone's signal and battery in the Dynamic Island and on the lock screen (Live Activity).
 - **Use for calls and texts.** Guide the user to choose the app as the default calling and messaging app in the
   iPhone's settings, where iOS offers it. Feasibility per iOS version and region: to be checked.
+- **Inside the iPhone's own apps (D22; ADR-0010 PROPOSED).** Three switches in Settings, off until the user turns
+  them on or answers at setup: the iPhone's system call screen (CallKit; the voice stays on the Android phone while
+  G2-MEDIA is open), calls in the Phone app's Recents, the Android contacts in the Contacts app (a Contact Provider
+  extension, iOS 18+). SMS cannot go into Messages (no API). The default calling app needs `voip` and real VoIP
+  calls: deferred. Each switch waits for its device tests (ADR-0010) and the owner's answers (kb-fa 04, row 14).
 - **Help and troubleshooting.** The tour, a full guide, connection tests; the app version.
 
 ## Blocked tasks and the exact unblocking input
