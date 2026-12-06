@@ -242,7 +242,8 @@ audio are not verified on a real SIM in any state, the foreground included. Reco
      9–21 s late 16 times while it was off USB power; bounded, by design); F13 continued (iPhone lines missing from the
      capture across the restart).
    - Next with you, at a time you choose: the B9 ×3 + B13 re-run in one run with the F12 fixes once merged and built,
-     then a longer run on battery without a debugger (design PROPOSED, not implemented).
+     then a longer run on battery without a debugger (BAT-1, design PROPOSED in `docs/lab/BAT-1-design.md`, not
+     implemented; one owner question, kb-fa/04 row 13: may the debug gateway wake itself with an exact alarm at each event).
 2. **Next tasks (BACKLOG "Plan"):**
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
