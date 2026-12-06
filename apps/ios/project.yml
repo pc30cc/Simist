@@ -43,6 +43,10 @@ targets:
         product: SimCompanionPhone
       - package: SimCompanionKit
         product: SimCompanionMedia
+      # The D17 product shell's logic (debug-only preview, owner decision D21; App/SimCompanion/Shell). Linked into every
+      # configuration like the shell views; only a DEBUG build has an entry to the shell.
+      - package: SimCompanionKit
+        product: SimCompanionShell
       - package: SimCompanionSecure
         product: SimCompanionSecure
     settings:

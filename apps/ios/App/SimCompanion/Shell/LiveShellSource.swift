@@ -1,0 +1,113 @@
+// The live Android phone behind the product shell (D17-UI-PLAN.md sections 2, 4 and 6): the app's one link session
+// (`CompanionLinkService.shared.session`) and its `PhoneCenter`. Debug builds only, like the LK1 session itself and
+// every entry to the shell: a release build has no link session and no way to open the shell (the shell views still
+// compile into Release; scripts/check-ios-release-compile.sh). scripts/check-shell-ui.sh (class debug_only) fails on
+// `CompanionLinkService` or `LiveShellSource` outside an `#if DEBUG` region of the shell.
+//
+// What it reads, and how SwiftUI sees it change:
+// - "Linked" is `CommandClient.connected` (authenticated session of the stored pairing), never READY plus PAIRED alone
+//   (`LinkBadge`). `CommandClient` is not observable: every read of `commands` goes through `session.commandsVersion`
+//   first, which the session bumps whenever the command client changes, as the development screens do.
+// - The status is `commands.deviceStatus` itself, nil before the first one and after "Delete copies": nil is
+//   "Checking with your Android phone", never "Not shared" (`PhoneCenter.serves` would read nil as empty).
+// - Messages, calls and contacts are `PhoneCenter.store`, read after `phone.version`.
+// - Bluetooth access is `CBManager.authorization`, which is not observable: the shell reads it again when the app
+//   becomes active.
+//
+// Actions go to the same calls the development screens use. Emergency numbers never get here
+// (`ShellSource.call(_:sim:)` routes them to this iPhone's own Phone app first).
+
+#if DEBUG
+import CoreBluetooth
+import Foundation
+import SimCompanionCommands
+import SimCompanionPhone
+import SimCompanionProtocol
+import SimCompanionShell
+
+@MainActor
+final class LiveShellSource: ShellSource {
+    let session: LinkSessionModel
+
+    init(session: LinkSessionModel) {
+        self.session = session
+    }
+
+    let isSample = false
+
+    var phone: PhoneCenter { session.phone }
+
+    var store: ConversationStore {
+        let _ = session.phone.version
+        return session.phone.store
+    }
+
+    var deviceStatus: SCv1_DeviceStatus? {
+        let _ = session.commandsVersion
+        return session.commands.deviceStatus
+    }
+
+    var commandsConnected: Bool {
+        let _ = session.commandsVersion
+        return session.commands.connected
+    }
+
+    var linkState: LinkState { LinkState(rawValue: session.state) ?? .disconnected }
+
+    /// The stored pairing's state. Before the first unlock after a restart the stored pairing cannot be read; that is
+    /// never taken for a missing pairing (`LinkSessionModel.trustUnreadable`): the iPhone is still paired and looks.
+    var pairingState: PairingState {
+        if let pairing = session.pairing { return pairing.state }
+        return session.trustUnreadable ? .paired : .unpaired
+    }
+
+    var badge: LinkBadge {
+        LinkBadge.of(link: linkState, pairing: pairingState, commandsConnected: commandsConnected)
+    }
+
+    var featureContext: FeatureContext {
+        .live(linked: badge == .linked, served: deviceStatus.map { Set($0.features) })
+    }
+
+    /// The inputs of the link status (`CompanionStatusReducer`).
+    var linkInputs: LinkInputs {
+        LinkInputs(bluetooth: Self.bluetoothAccess(), link: linkState, pairing: pairingState,
+                   commandsConnected: commandsConnected)
+    }
+
+    func perform(_ action: ShellAction) -> ShellActionOutcome {
+        switch action {
+        case .call(let number, let sim):
+            phone.dial(number, sim: sim)
+            return .handedOver
+        case .sendText(let to, let body, let sim):
+            return phone.sendMessage(to: to, body: body, sim: sim) ? .handedOver : .unavailable(nil)
+        case .deleteCopies:
+            // The refusal rules (a live call, an operation in flight) come with the Copied data screen (U10).
+            let linked = badge == .linked
+            phone.clear()
+            if linked { phone.refresh() }
+            return .handedOver
+        case .forgetPhone:
+            session.unpair()
+            return .handedOver
+        case .refresh:
+            phone.refresh()
+            return .handedOver
+        case .loadOlderMessages:
+            phone.loadMore(.sms)
+            return .handedOver
+        }
+    }
+
+    static func bluetoothAccess() -> BluetoothAccess {
+        switch CBManager.authorization {
+        case .allowedAlways: return .allowed
+        case .denied: return .denied
+        case .restricted: return .restricted
+        case .notDetermined: return .notDetermined
+        @unknown default: return .notDetermined
+        }
+    }
+}
+#endif
