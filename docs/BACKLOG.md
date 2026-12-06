@@ -125,7 +125,7 @@ Comparison and verdicts: `docs/product/2tell-old-comparison.md`; rules and file 
 
 ## B02/R23: refusals and a gateway that lost its pin (design PROPOSED 2026-12-06, D20)
 Design: ADR-0005, section "Amendment 2026-12-06"; ADR-0007 decisions 8 and 10, PROPOSED amendments awaiting the owner.
-Branch `ws-r/refusal`. What these steps build stays host-tested only until the device checks D1–D12 run with the owner.
+Branch `ws-r/refusal`. What these steps build stays host-tested only until the device checks D1–D13 run with the owner.
 
 | Step | Work | State |
 |------|------|-------|

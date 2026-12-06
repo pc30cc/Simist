@@ -2993,8 +2993,10 @@ struct RejectionBackoffTests {
     /// pin, other keys, no pairing window, an unknown mode, a handshake record on another channel), it hands its
     /// transport nothing (counted where the gateway hands units to it, so a unit lost in the drop would still count),
     /// asks for the central's drop once in the same driver turn, before it announces its pause, and pauses alike; the
-    /// companion sees only a lost link in AUTHENTICATING. No reason and no cause-specific delay reaches the air. Mirrors
-    /// the Kotlin test.
+    /// companion sees only a lost link in AUTHENTICATING. No reason reaches the air. This runs toy keyrings on a fake
+    /// clock, so it shows the same units, the same drop and the same pause for every cause, not the same timing: with
+    /// a pin or an open window the app's gateway reads its sealed stored key before it fails (LINK.md 6, an open
+    /// residual, device check D13). Mirrors the Kotlin test.
     @Test func everyPreReadyRefusalLooksTheSameOnTheWire() {
         struct Case {
             let name: String

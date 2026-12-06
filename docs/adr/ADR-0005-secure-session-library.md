@@ -149,8 +149,9 @@ Platform TLS libraries ship with the OS.
    definitive failure before a session exists (AUTHENTICATING) the gateway sends no record in answer (no refusal, no
    reason, no Close: `sendCloseIfOpen` needs a session) and drops the central in the same driver turn. Every refusal
    of the companion's message 1 (no pin, other keys, no pairing window, an unknown mode, an unexpected first record
-   or channel) looks the same on the air: no record after message 1, then a disconnect request and a service change.
-   The companion treats that drop only as a lost link (on iOS `didModifyServices` becomes `linkLost`), never as
+   or channel) gives the same records and BLE events: no record after message 1, then a disconnect request and a
+   service change. Their timing may differ by cause, an open residual (below, "Also recorded"). The companion
+   treats that drop only as a lost link (on iOS `didModifyServices` becomes `linkLost`), never as
    authenticated and never as a rejection. Where an authenticated session exists (NEGOTIATING: an NV1 rejection, or
    a protocol failure such as a Revoke or another body before READY), the sealed Close(PROTOCOL_ERROR) stays as
    today, and the companion handles it as today: Failed(NEGOTIATE), a rejection counted by the rejection back-off
@@ -233,6 +234,15 @@ responder. The gateway then holds NEGOTIATING until the 5 s negotiate timeout an
 jittered reconnect back-off, not to its idle pause (an earlier reading said the idle pause). Nothing opens, because
 the replayer has no keys. This is pre-existing; a host test is to pin it, and it stays open on the phones.
 
+**Also recorded, not changed (R23): the refusal drop's timing may differ by cause.** With a pin (RECONNECT) or an open
+pairing window (PAIRING) the gateway reads its sealed stored private key (a file read and an Android Keystore AES-GCM
+decrypt, StrongBox when the phone has it: `GatewayNoiseKeyring.newHandshake` → `TrustStore.localPrivateKey` →
+`KeystoreSealer.open`) before the handshake fails; with no pin or no window it fails before that. A prober in range
+that times the drop after its message 1 may therefore learn whether the gateway is paired or has an open window. Not
+measured (device check D13). Equalising it, for example by reading the stored key on every refusal path, would be a
+behaviour change, for a later step with the owner. Decision 1 claims the same records and BLE events for every cause,
+not the same timing.
+
 ### Rejected
 - A pre-authentication refusal record (any new unauthenticated wire record): forgeable, replayable, a positive answer
   for a prober, no faster than the service change where iOS delivers it, and counted as a rejection by older
@@ -279,4 +289,5 @@ Device checks, none run yet (with the owner): the gateway's drop seen by the iPh
 hour of normal use and at the edge of range (D4, D5); a gateway reinstall (D6); a wrong-PSK PAIRING ending on the
 service change (D7); a synthetic silent peripheral raising the hint with nothing else changed (D8); an unpair while
 READY delivering Revoke (D9); the drain's timing (D10); a replayed KK message 1 (D11); the report scripts reading the
-new log lines (D12).
+new log lines (D12); the drop's timing after a refused message 1 with and without a pin, and with and without an open
+pairing window (D13).
