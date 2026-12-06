@@ -20,10 +20,13 @@ func TestLimiterBurstRefillAndBackwardClock(t *testing.T) {
 		t.Fatal("refill missing")
 	}
 	// A clock stepping back must not drain the bucket below what it was.
-	if !l.allow("j", 2, 6, t0) || l.allow("j", 2, 6, t0.Add(-time.Hour)) && false {
-		t.Fatal("unexpected")
+	if !l.allow("j", 2, 6, t0) {
+		t.Fatal("first request refused")
 	}
 	if !l.allow("j", 2, 6, t0.Add(-time.Hour)) {
 		t.Fatal("backward clock removed tokens")
+	}
+	if l.allow("j", 2, 6, t0.Add(-time.Hour)) {
+		t.Fatal("over burst accepted after a backward step")
 	}
 }
