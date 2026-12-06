@@ -369,4 +369,6 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   back-off (g): KP21–KP32 / SP29–SP41 (review round 6: KP22/SP30, KP25/SP33, KP26/SP34, KP31/SP39 retargeted to
   passing a peer over, KP32/SP40/SP41 added; review round 7: KP22/SP30, KP25/SP33, KP31/SP39, KP32/SP40 retargeted
   to the per-peer count, KP33–KP38 / SP43–SP49 added for it and the window), SP42 (restored peripherals forgotten
-  also on `unknown`) and the report's PB38–PB42, host tests only, nothing of it ran on a phone.
+  also on `unknown`), the report's PB38–PB42 and report version 2's PB43–PB76 (PB13 retargeted from `ready` to
+  `both`, PB48 retargeted and PB56–PB76 added in its review) with the iPhone capture filter's PA1–PA6, host tests only,
+  nothing of it ran on a phone.

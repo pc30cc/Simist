@@ -544,7 +544,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     allowed for the two clocks), and a READY only the iPhone reached is reported apart (`first_one_sided_ready`). An
     event whose probe Pong the gateway logged but whose `SYNTH recv` is not in the iPhone capture is `received: null`
     with its basis, not false (the Pong shows only that the iPhone's link received the record); `capture_line_gaps`
-    (from the app's own transition and attempt lines, a lower bound) are a diagnostic and never part of the verdict.
+    (from the app's own transition and attempt lines, also an attempt number skipped; a lower bound) are a diagnostic
+    and never part of the verdict.
   Tests (both languages, same names): `aPendingConnectHasNoDeadlineBeforeTheLinkIsUp`,
   `gattSetupAfterLinkUpStillTimesOut`, `theCentralNeverWaitsWithNothingPending`,
   `aDiscoveryDuringBackoffStartsTheNextAttempt`, `aGatewayWhoseConnectsFailIsStillPaced`,
@@ -578,7 +579,11 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   KP26/SP34 and KP31/SP39 retargeted and KP32/SP40/SP41 added in review round 6 for passing a peer over; KP22/SP30,
   KP25/SP33, KP31/SP39 and KP32/SP40 retargeted in review round 7 to the per-peer count); SP42 (a restored peripheral
   is forgotten also on `unknown`, review round 6); review round 7's per-peer count and window KP33–KP38 /
-  SP43–SP49; the report's PB38–PB42.
+  SP43–SP49; the report's PB38–PB42; report version 2's PB43–PB76 (PB56–PB76 and PB48's retarget from its review: each
+  rule of the gateway's READY interval alone, the windows of `capture_line_gaps_before_ready` and `capture_line_gaps`,
+  a pid reused after a process start, a line captured twice, a skipped attempt number, `capture_checks` of another
+  state, `--capture-check`'s seq) with PB13 retargeted from `ready` to `both`, and the iPhone capture filter's PA1–PA6
+  (`lt1-ios-filter.awk`, run by the report's self-test); all host-only, nothing of it ran on a phone.
 - **Idle restart (gateway).** With `restartDiscoveryWhenIdle` the driver starts discovery again
   after a discovery timeout, after `ReconnectExhausted`, and after a peer's user disconnect, so the
   gateway keeps waiting for its companion. After a definitive authentication / negotiation failure
