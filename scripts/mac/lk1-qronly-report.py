@@ -44,6 +44,10 @@ NO_WINDOW = "cannot run PAIRING: no pairing window"
 NO_PIN = "cannot run RECONNECT"
 STORED = "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
 FORGOTTEN = "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]"
+# Builds with the authenticated Revoke (ADR-0007 decision 10 amendment, PROPOSED): a phone's own Unpair from PAIRED
+# also lists SEND_REVOKE, and the iPhone's move on the gateway's Revoke is FORGOTTEN followed by PEER_REVOKED.
+UNPAIRED_REVOKE = "PAIRED->REVOKED [SEND_REVOKE, FORGET_PEER, CLOSE_SESSION]"
+PEER_REVOKED = re.compile(r"^LK1 pairing removed by the gateway \(authenticated Revoke\)")
 CANCELLED = "PENDING_LOCAL_CONSENT->UNPAIRED [ERASE_ATTEMPT]"
 EXPIRED = "PENDING_LOCAL_CONSENT->EXPIRED_PAIRING_ATTEMPT [ERASE_ATTEMPT]"
 
@@ -71,7 +75,7 @@ def read(path, rx):
 def summary(lines):
     s = {"ready": 0, "states": [], "moves": [], "window": [], "codes": [], "modes": [], "failures": [],
          "install_check": [], "unauthenticated": 0, "autoconfirm": 0, "pongs": 0, "closed_by_peer": 0, "starts": 0,
-         "not_started": [], "t_consumed": None, "t_stored": None}
+         "not_started": [], "t_consumed": None, "t_stored": None, "revoked_by_gateway": 0}
     for t, x, _ in lines:
         if READY.match(x):
             s["ready"] += 1
@@ -98,6 +102,8 @@ def summary(lines):
             s["pongs"] += 1
         elif CLOSED.match(x):
             s["closed_by_peer"] += 1
+        elif PEER_REVOKED.match(x):
+            s["revoked_by_gateway"] += 1
         elif START.match(x):
             s["starts"] += 1
         elif m := NOT_STARTED.match(x):
@@ -140,6 +146,11 @@ def restarted(gw, io):
     }
 
 
+def unpaired_here(s):
+    """The phone's own Unpair from PAIRED, with or without SEND_REVOKE; a move on the gateway's Revoke is not one."""
+    return s["moves"].count(UNPAIRED_REVOKE) + s["moves"].count(FORGOTTEN) - s["revoked_by_gateway"] > 0
+
+
 def no_session(gw, io):
     return {"no READY": gw["ready"] == 0 and io["ready"] == 0, "no handshake-check code": not gw["codes"] and not io["codes"]}
 
@@ -156,7 +167,7 @@ def expect(name, gw, io, after):
         return restarted(gw, io)
     if name == "R2":
         return no_session(gw, io) | {
-            "iPhone forgot its pairing: PAIRED -> REVOKED": FORGOTTEN in io["moves"],
+            "iPhone forgot its pairing: PAIRED -> REVOKED": unpaired_here(io),
             "the consumed QR refused: no pairing window": NO_WINDOW in gw["failures"],
             "the gateway stays PAIRED (nothing stored or forgotten)": not gw["moves"],
             "the gateway's window stays CONSUMED (no window change)": not gw["window"],
@@ -167,7 +178,7 @@ def expect(name, gw, io, after):
             "the restarted gateway starts PAIRED from its stored trust": "PAIRED" in gw["states"],
             "the relaunched iPhone starts no session (logged 'not started')": bool(o["not_started"]) and o["starts"] == 0,
             "no handshake after the relaunch": not o["modes"] and not g["modes"],
-            "gateway Unpair: PAIRED -> REVOKED, peer forgotten": FORGOTTEN in gw["moves"],
+            "gateway Unpair: PAIRED -> REVOKED, peer forgotten": unpaired_here(gw),
         }
     if name == "R4":
         return no_session(gw, io) | {
@@ -185,9 +196,9 @@ def expect(name, gw, io, after):
     if name == "R8":
         g, o, _ = after
         return {
-            "gateway PAIRED -> REVOKED, peer forgotten, session closed": FORGOTTEN in gw["moves"],
+            "gateway PAIRED -> REVOKED, peer forgotten, session closed": unpaired_here(gw),
             "the iPhone's RECONNECT refused": any(f.startswith(NO_PIN) for f in gw["failures"]),
-            "iPhone unpaired: PAIRED -> REVOKED": FORGOTTEN in io["moves"],
+            "iPhone unpaired: PAIRED -> REVOKED": unpaired_here(io),
             "the relaunched iPhone starts no session (logged 'not started')": bool(o["not_started"]) and o["starts"] == 0,
             "no handshake after the relaunch": not o["modes"] and not g["modes"] and UNKNOWN_MODE not in g["failures"],
             "no READY after the relaunch": g["ready"] == 0 and o["ready"] == 0,

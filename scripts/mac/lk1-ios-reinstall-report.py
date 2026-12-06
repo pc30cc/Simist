@@ -32,6 +32,8 @@ RC = re.compile(r"^(J\d) (adb install -r|devicectl install \(update\)|devicectl 
 WAITED = re.compile(r"^(J\d) both captures show a move to PAIRED$")
 STORED = "PENDING_LOCAL_CONSENT->PAIRED [ERASE_ATTEMPT, PERSIST_PEER]"
 FORGOTTEN = "PAIRED->REVOKED [FORGET_PEER, CLOSE_SESSION]"
+# Builds with the authenticated Revoke (ADR-0007 decision 10 amendment, PROPOSED) list SEND_REVOKE first.
+UNPAIRED_REVOKE = "PAIRED->REVOKED [SEND_REVOKE, FORGET_PEER, CLOSE_SESSION]"
 KEEP = "the stored trust belongs to this install"
 NOTHING = "this install, no stored trust"
 NEW_ID = "new install id written (excluded from backups)"
@@ -103,7 +105,7 @@ def reconnected(gw, io):
 
 def paired_by_person(gw, io, waited):
     return {
-        "the gateway's old pairing removed by its debug switch": FORGOTTEN in gw["moves"],
+        "the gateway's old pairing removed by its debug switch": FORGOTTEN in gw["moves"] or UNPAIRED_REVOKE in gw["moves"],
         "the script saw both phones move to PAIRED": waited,
         "PAIRING ran (iPhone initiator)": "PAIRING initiator" in io["modes"],
         "both stored at key confirmation, no button": STORED in gw["moves"] and STORED in io["moves"],
