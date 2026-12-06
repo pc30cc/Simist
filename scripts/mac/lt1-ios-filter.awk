@@ -1,5 +1,7 @@
 # The iPhone relay's filter for capture-lt1.sh (keep this file next to it: capture-lt1.sh stops BLOCKED without it).
 #   idevicesyslog --no-colors -x | awk -v out=IOS_LOG -v hb=HEARTBEAT -v cnt=COUNTS -f lt1-ios-filter.awk
+# (capture-lt1.sh reads this file once at its start and passes its text instead of -f, so a change to it takes effect
+# with the next capture, not with a relay restart.)
 # Relay line format (libimobiledevice 1.4.0, os_trace_relay): "Mon DD HH:MM:SS.ffffff process(image)[pid] <Level>: text",
 # so $3 is the time, $4 the process, $5 the level and $6 the message's first word. The image is left out when its name
 # equals the process name: the main binary logs as "SimCompanion[pid]", the debug build's code as

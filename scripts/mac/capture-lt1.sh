@@ -3,7 +3,7 @@
 # (default 90; a whole number of at least 1, else exit 2 before anything is stopped or started). Android: logcat tag
 # SCLinkTest only. iPhone: the SimCompanion app's own lines at Notice level whose
 # message starts with LT1, LK1 or DIAG1 only (lt1-ios-filter.awk, which must sit next to this script: exit 3 BLOCKED
-# without it); everything else (other processes, framework logs, and the relay's own lines, which name the device) is
+# without it; read once at the start, so every relay restart runs the same filter); everything else (other processes, framework logs, and the relay's own lines, which name the device) is
 # dropped before anything is written. Per-minute line counts (numbers only, no text) go to lt1-ios-$STAMP.counts.
 #
 # The first logcat prints the phone's whole log buffer (older runs too; the reports cut cases by time). A restarted
@@ -73,6 +73,12 @@ zmodload zsh/datetime   # EPOCHSECONDS: the watchdogs' clock without a `date` pe
 # lt1-ios-filter.awk (its own file, so the report's self-test runs it on fixture lines).
 FILTER=${0:A:h}/lt1-ios-filter.awk
 [[ -f $FILTER ]] || { print "BLOCKED: lt1-ios-filter.awk missing next to capture-lt1.sh (copy both)"; exit 3; }
+# Read once here and handed to each relay's awk as program text (review SH1): the watchdog restarts the relay many
+# times in a run, and a filter file changed or removed meanwhile (a checkout or a copy during the run) must not change
+# the filter of a later relay or stop it (awk -f on a missing file ends at once, and the watchdog would restart it every
+# 2 s with no line kept).
+PROG=$(<$FILTER)
+[[ -n $PROG ]] || { print "BLOCKED: lt1-ios-filter.awk next to capture-lt1.sh is empty"; exit 3; }
 
 # Stop an earlier capture: its watchdog loops first, then its streams.
 [[ -f $PIDS ]] && kill $(cat $PIDS) 2>/dev/null
@@ -187,7 +193,7 @@ WD_ANDROID=$!
   while (( SECONDS < END )); do
     S=$EPOCHSECONDS
     print -r -- $(( S - 1 )) > $HB   # older than any line of this relay: a heartbeat >= S means it delivered
-    idevicesyslog --no-colors -x 2>/dev/null | awk -v out="$IOS_LOG" -v hb="$HB" -v cnt="$COUNTS" -f "$FILTER" &
+    idevicesyslog --no-colors -x 2>/dev/null | awk -v out="$IOS_LOG" -v hb="$HB" -v cnt="$COUNTS" "$PROG" &
     RELAY=$!   # awk, the pipeline's last process: it ends when the relay ends (-x: also when the iPhone goes away)
     why=""
     while (( SECONDS < END )); do
