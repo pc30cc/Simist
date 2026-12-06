@@ -31,9 +31,13 @@
 #   - demo: PhoneCenter, CommandClient, CallController, LocalNotifier, CompanionLinkService, LinkSessionModel or
 #     CallScreenPresenter named in the sample phone's code (Shell/Demo/** and Sources/SimCompanionShell/Demo*.swift):
 #     the sample phone has no command path; step U11 adds the live call screen (InCallView, ShellCallPresenter), CallKit
-#     (CallKit, CXProvider, CXCallController), sound and the audio session (AVFoundation, AVAudioSession, AVAudioPlayer,
-#     AudioToolbox, AudioServicesPlaySystemSound) and notifications (UserNotifications, UNUserNotificationCenter): the
-#     sample call preview is a picture in the app only, which rings nothing and plays nothing;
+#     (CallKit and every CX… type), sound and the audio session (every AV… name: AVFoundation, AVFAudio, AVKit,
+#     AVAudioSession, AVAudioPlayer, AVAudioEngine, AVPlayer, …; MediaPlayer and every MP… type; AudioToolbox,
+#     AudioServices…, SystemSoundID, playInputClick), notifications (UserNotifications and every UN… type) and log
+#     writers (DiagnosticsLog, NSLog, os_log, os_signpost, Logger, OSLog, onLog, standardError, `import os`, print(,
+#     debugPrint(, dump(, fputs(): the sample call preview is a picture in the app only, which rings nothing, plays
+#     nothing and writes no log line. A name check only: it sees what a file names, not what the types it calls do;
+#     the self-test requires every alternative of the pattern to be the only one a failing fixture hits;
 #   - case: `.uppercased()` and the other case changes, `.textCase(.uppercase)`, `.lineLimit(1)` (no upper-casing,
 #     Turkish İ/ı; texts wrap and never truncate);
 #   - colour: named colours (`Color.white`, `.white` as an argument, …), `Color(red:…)` and the other component
@@ -363,24 +367,80 @@ GLASS = re.compile(r"\.glassEffect\w*\(|\bGlassEffectContainer\b|\.glass(?:Promi
                    r"\.backgroundExtensionEffect\(")
 AVAILABLE_26 = re.compile(r"(\bif\s+|\belse\s+if\s+|,\s*)#available\(\s*iOS\s+(\d+)|@available\(\s*iOS\s+(\d+)")
 DEBUG_ONLY = re.compile(r"\b(?:CompanionLinkService|LiveShellSource|LiveLinkStatus)\b")
-DEMO_NAMES = re.compile(r"\b(?:PhoneCenter|CommandClient|CallController|LocalNotifier|CompanionLinkService|"
-                        r"LinkSessionModel|CallScreenPresenter|InCallView|ShellCallPresenter|CallKit|CXProvider|"
-                        r"CXCallController|AVFoundation|AVAudioSession|AVAudioPlayer|AudioToolbox|"
-                        r"AudioServicesPlaySystemSound|UserNotifications|UNUserNotificationCenter)\b")
+# The sample phone's code may name none of these (class demo; see the header). One regular expression per alternative,
+# each with its own boundaries; a family (CX…, AV…, MP…, UN…, AudioServices…) is one alternative.
+DEMO_ALTERNATIVES = [
+    # The live phone and its command path.
+    r"\bPhoneCenter\b", r"\bCommandClient\b", r"\bCallController\b", r"\bLocalNotifier\b", r"\bCompanionLinkService\b",
+    r"\bLinkSessionModel\b",
+    # The live call screens.
+    r"\bCallScreenPresenter\b", r"\bInCallView\b", r"\bShellCallPresenter\b",
+    # CallKit.
+    r"\bCallKit\b", r"\bCX[A-Z][A-Za-z]*\b",
+    # Sound and the audio session: AVFoundation, AVFAudio, AVKit and their types; MediaPlayer; AudioToolbox.
+    r"\bAV[A-Z][A-Za-z]*\b", r"\bMediaPlayer\b", r"\bMP[A-Z][a-z][A-Za-z]*\b", r"\bAudioToolbox\b",
+    r"\bAudioServices[A-Za-z]*\b", r"\bSystemSoundID\b", r"\bplayInputClick\b",
+    # Notifications (UN… types; UNRECOGNIZED, a protobuf enum case, is not one).
+    r"\bUserNotifications\b", r"\bUN[A-Z][a-z][A-Za-z]*\b",
+    # Log writers: the app's diagnostics log, unified logging, the command client's log callback, standard output.
+    r"\bDiagnosticsLog\b", r"\bNSLog\b", r"\bos_log\b", r"\bos_signpost\b", r"\bLogger\b", r"\bOSLog\b", r"\bonLog\b",
+    r"\bstandardError\b", r"\bimport\s+os\b", r"\bprint\s*\(", r"\bdebugPrint\s*\(", r"\bdump\s*\(", r"\bfputs\s*\(",
+]
+DEMO_NAMES = re.compile("|".join(DEMO_ALTERNATIVES))
 
-# The sample phone's code naming a live path, the live call screen, CallKit, sound or notifications: (file, line); each
-# must give one demo finding, and the same file without the line none.
+# The sample phone's code naming a live path, the live call screen, CallKit, sound, notifications or a log writer:
+# (file, line); each must give one demo finding, and the same file without the line none. Every alternative above
+# must be the only one that some line here hits, so dropping any of them from the pattern fails the self-test.
 DEMO_FAILING = [
     (f"{IOS_SHELL}/Demo/Fixture.swift", "let p: PhoneCenter? = nil"),
+    ("apps/ios/Sources/SimCompanionShell/DemoFixture.swift", "let k = CommandClient.self"),
     (f"{IOS_SHELL}/Demo/Deep/Calls.swift", "let c = CallController()"),
     ("apps/ios/Sources/SimCompanionShell/DemoFixture.swift", "let n = LocalNotifier()"),
-    ("apps/ios/Sources/SimCompanionShell/DemoFixture.swift", "let k = CommandClient.self"),
+    ("apps/ios/Sources/SimCompanionShell/DemoFixture.swift", "let s = CompanionLinkService.shared"),
+    (f"{IOS_SHELL}/Demo/Fixture.swift", "@State private var link = LinkSessionModel()"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "content.modifier(CallScreenPresenter(phone: phone))"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "InCallView(phone: phone)"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "content.modifier(ShellCallPresenter(phone: phone))"),
     (f"{IOS_SHELL}/Demo/SampleCall.swift", "import CallKit"),
     (f"{IOS_SHELL}/Demo/SampleCall.swift", "let provider = CXProvider(configuration: configuration)"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "let controller = CXCallController()"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "import AVFoundation"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "import AVFAudio"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "import AVKit"),
     (f"{IOS_SHELL}/Demo/SampleCall.swift", "try AVAudioSession.sharedInstance().setActive(true)"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "let player = try AVAudioPlayer(data: ring)"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "let engine = AVAudioEngine()"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "let player = AVPlayer(url: url)"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "import MediaPlayer"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "let volume = MPVolumeView()"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "import AudioToolbox"),
     (f"{IOS_SHELL}/Demo/SampleCall.swift", "AudioServicesPlaySystemSound(1005)"),
-    (f"{IOS_SHELL}/Demo/SampleCall.swift", "InCallView(phone: phone)"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "let tone: SystemSoundID = 1005"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "UIDevice.current.playInputClick()"),
+    ("apps/ios/Sources/SimCompanionShell/DemoCallFixture.swift", "import UserNotifications"),
     ("apps/ios/Sources/SimCompanionShell/DemoCallFixture.swift", "UNUserNotificationCenter.current().add(request)"),
+    (f"{IOS_SHELL}/Demo/Log.swift", 'DiagnosticsLog.write(facts, trigger: "demo")'),
+    (f"{IOS_SHELL}/Demo/Log.swift", 'NSLog("sample")'),
+    (f"{IOS_SHELL}/Demo/Log.swift", 'os_log("sample")'),
+    (f"{IOS_SHELL}/Demo/Log.swift", 'os_signpost(.event, log: log, name: "sample")'),
+    (f"{IOS_SHELL}/Demo/Log.swift", 'private let log = Logger(subsystem: "s", category: "c")'),
+    (f"{IOS_SHELL}/Demo/Log.swift", 'let log = OSLog(subsystem: "s", category: "c")'),
+    ("apps/ios/Sources/SimCompanionShell/DemoLog.swift", 'let client = Client(onLog: { _ in })'),
+    ("apps/ios/Sources/SimCompanionShell/DemoLog.swift", "FileHandle.standardError.write(data)"),
+    ("apps/ios/Sources/SimCompanionShell/DemoLog.swift", "import os"),
+    ("apps/ios/Sources/SimCompanionShell/DemoLog.swift", 'print("LK1 CMD sample")'),
+    ("apps/ios/Sources/SimCompanionShell/DemoLog.swift", "debugPrint(call)"),
+    ("apps/ios/Sources/SimCompanionShell/DemoLog.swift", "dump(call)"),
+    ("apps/ios/Sources/SimCompanionShell/DemoLog.swift", 'fputs("sample", stderr)'),
+]
+# Lines the sample phone may contain: near names that are none of the above.
+DEMO_PASSING = [
+    "case UNRECOGNIZED(Int)",
+    "let level = MPEGLevel.high",
+    "let printer = Printer(); printer.printed = true",
+    "let shown = model.callLog.isEmpty",
+    "let reprint = blueprint(x)",
+    "import SwiftUI",
 ]
 
 # Failing fixtures: (class, code); each must give that class and no other.
@@ -662,7 +722,7 @@ def swift_findings(root):
                 m = DEMO_NAMES.search(bare_line)
                 if m:
                     out.append(("demo", f"{rel}:{number}: {m.group(0)} in the sample phone's code (no command path, "
-                                        f"call screen, CallKit, sound or notification): {line.strip()}"))
+                                        f"call screen, CallKit, sound, notification or log writer): {line.strip()}"))
         if path not in shell:
             continue
         for offset in swift_literal_texts(code, bare):
@@ -741,6 +801,20 @@ def swift_self_test():
             if swift_findings(base)[1]:
                 print(f"SELF-TEST FAIL (swift): {rel}: a clean sample-phone file was reported"); ok = False
             p.unlink()
+        demo_file = base / IOS_SHELL / "Demo" / "Near.swift"
+        demo_file.parent.mkdir(parents=True, exist_ok=True)
+        for line in DEMO_PASSING:
+            demo_file.write_text(f"import Foundation\n{line}\n", encoding="utf-8")
+            got = swift_findings(base)[1]
+            if got:
+                print(f"SELF-TEST FAIL (swift): {line!r} in the sample phone gave {got}, expected nothing"); ok = False
+        demo_file.unlink()
+        # Every alternative is needed: some failing line is hit by it and by no other one.
+        bare_failing = [swift_strip_strings(swift_strip_comments(line)) for _, line in DEMO_FAILING]
+        for i, alternative in enumerate(DEMO_ALTERNATIVES):
+            others = re.compile("|".join(a for j, a in enumerate(DEMO_ALTERNATIVES) if j != i))
+            if not any(re.search(alternative, b) and not others.search(b) for b in bare_failing):
+                print(f"SELF-TEST FAIL (swift): no failing line hits only {alternative!r}"); ok = False
         # The scope: the shell and its subfolders only; outside them nothing but Demo*.swift (demo class only).
         target.write_text("import SwiftUI\n", encoding="utf-8")
         for rel, read in [(f"{IOS_SHELL}/Design/Deep/Pill.swift", True), ("apps/ios/App/SimCompanion/Calls/Other.swift", False),
@@ -754,9 +828,9 @@ def swift_self_test():
                 print(f"SELF-TEST FAIL (swift): {rel} {'not ' if read else ''}checked"); ok = False
             p.unlink()
     failing = len(SWIFT_FAILING) + len(SWIFT_LITERAL_FAILING) + 1 + len(DEMO_FAILING)
-    passing = len(SWIFT_PASSING) + len(SWIFT_LITERAL_PASSING) + 1 + 1 + len(DEMO_FAILING)
-    print(f"self-test (swift): {len(SWIFT_PATTERNS) + 4} patterns, {failing} failing and {passing} passing fixtures, "
-          f"scope: {'pass' if ok else 'FAIL'}")
+    passing = len(SWIFT_PASSING) + len(SWIFT_LITERAL_PASSING) + 1 + 1 + len(DEMO_FAILING) + len(DEMO_PASSING)
+    print(f"self-test (swift): {len(SWIFT_PATTERNS) + 4} patterns ({len(DEMO_ALTERNATIVES)} demo alternatives, each "
+          f"needed), {failing} failing and {passing} passing fixtures, scope: {'pass' if ok else 'FAIL'}")
     return ok
 
 

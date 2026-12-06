@@ -2,9 +2,10 @@
 // `DemoShellSource` with its made-up data in the app's language (the Shell table's `demo.*` keys) and times relative to
 // when it opens, and the in-app sample call preview it can show. Everything the sample phone needs from the app goes
 // through here, inside the sample phone's own code: scripts/check-shell-ui.sh (class demo) fails on any live path,
-// call screen, CallKit, sound or notification named in Shell/Demo/**, so nothing here can reach the Android phone,
-// `PhoneCenter`, CallKit, notifications or a log line. Whether a live call is shown (which refuses the preview and
-// leaves the sample phone, `LiveCallRule`) is read by `ShellModel` from the live phone and passed in as a Bool.
+// call screen, CallKit, sound, notification or log writer named in Shell/Demo/** (a name check: it sees what this code
+// names, not what the types it calls do), so nothing here names the Android phone's command path, `PhoneCenter`,
+// CallKit, a sound, a notification or a log line. Whether a live call is shown (which refuses the preview and leaves
+// the sample phone, `LiveCallRule`) is read by `ShellModel` from the live phone and passed in as a Bool.
 
 import Foundation
 import SimCompanionShell
