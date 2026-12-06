@@ -219,12 +219,15 @@ struct XorShift: RandomNumberGenerator {
         let link = c["link"] as! [String: Any]
         #expect((link["states"] as! [String]) == LinkState.allCases.map(\.rawValue))
         #expect((link["phases"] as! [String]) == LinkPhase.allCases.map(\.rawValue))
-        let t = link["timeouts_ms"] as! [String: Int]
-        #expect(t["discovery"] == LinkPolicy.discoveryTimeoutMs)
-        #expect(t["connect"] == LinkPolicy.connectTimeoutMs)
-        #expect(t["authenticate"] == LinkPolicy.authenticateTimeoutMs)
-        #expect(t["negotiate"] == LinkPolicy.negotiateTimeoutMs)
-        #expect(t["degraded_grace"] == LinkPolicy.degradedGraceMs)
+        let t = link["timeouts_ms"] as! [String: Any]
+        #expect(Set(t.keys) == ["$comment", "discovery", "connect", "gatt_setup", "authenticate", "negotiate", "degraded_grace"],
+                "every limit in timeouts_ms is asserted below")
+        #expect(t["discovery"] as? Int == LinkPolicy.discoveryTimeoutMs)
+        #expect(t["connect"] as? Int == LinkPolicy.connectTimeoutMs)
+        #expect(t["gatt_setup"] as? Int == LinkPolicy.gattSetupTimeoutMs)
+        #expect(t["authenticate"] as? Int == LinkPolicy.authenticateTimeoutMs)
+        #expect(t["negotiate"] as? Int == LinkPolicy.negotiateTimeoutMs)
+        #expect(t["degraded_grace"] as? Int == LinkPolicy.degradedGraceMs)
         #expect(link["heartbeat"] == nil, "ADR-0009: no heartbeat block, idle silence is never judged")
         let h = link["liveness"] as! [String: Any]
         #expect(Set(h.keys) == ["$comment", "probe_reply_ms", "check_interval_ms"])

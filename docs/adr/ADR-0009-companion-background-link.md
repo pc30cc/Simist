@@ -201,7 +201,8 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   pending connect for long (e).
 - **Decision 5 amended (reconnect while not in front).** (a) No deadline before the link is up: a new port input
   `linkUp` (the central's `didConnect`) arms the `connect` limit (10 s, the same constant), which then bounds service
-  discovery and subscribing and is not extended when late (an exchange with the peer). Handshake, negotiation, probe
+  discovery and subscribing and is not extended when late (an exchange with the peer). (Amended 2026-12-06, below:
+  that limit is now `gatt_setup`, 20 s, and `negotiate` is 15 s.) Handshake, negotiation, probe
   and command timeouts are unchanged. (b) The companion's transport keeps its service scan next to a pending connect
   until the link is up; a scan result for another peripheral replaces the pending connect. (c) The central never
   waits with nothing pending: each back-off starts with the scan running (after dropping a connect or link that no
@@ -366,3 +367,22 @@ A short run first; then a longer run on battery with no debugger attached. A sta
   passing a peer over, KP32/SP40/SP41 added; review round 7: KP22/SP30, KP25/SP33, KP31/SP39, KP32/SP40 retargeted
   to the per-peer count, KP33–KP38 / SP43–SP49 added for it and the window), SP42 (restored peripherals forgotten
   also on `unknown`) and the report's PB38–PB42, host tests only, nothing of it ran on a phone.
+
+## Amendment 2026-12-06: the first background attempt after an iPhone restart (EV-B04-BG-3 F12)
+
+PROPOSED, host tests only; nothing of it has run on a phone. Evidence: EV-B04-BG-3 B9 #1 (run 20261206-114230, the
+first of three iPhone restarts): READY on both phones 130.5 s after the app's process started, against 12.6 s in #3.
+For about 100 s the iPhone ran seconds slow (cause UNKNOWN), and the gateway cut or refused six connections in a row:
+one by its 10 s subscribe guard, two by NEGOTIATE (5 s), two by its reconnect attempt's 10 s window (a central's
+connection was not link up for the gateway, so the window had run since the attempt began) and one because it came
+during the gateway's back-off. Each cut counted as a failed connection on the iPhone and brought back paced connects,
+which iOS refused (`invalidParameters`, code not logged).
+
+- **Decision 5(a) amended (bounded exchange limits).** `link.timeouts_ms.negotiate` is 15 s (was 5 s, now equal to
+  `authenticate`), and the GATT setup after link up has its own limit `gatt_setup` (20 s), on both platforms; `connect`
+  (10 s) now only bounds a reconnect attempt's scan window. The gateway's subscribe guard (from the central's
+  connection) is the same `gatt_setup`, so the gateway never drops a central the iPhone still gives time to
+  subscribe. All limits stay bounded and late ones are not extended (owner rule: authentication and exchanges keep
+  bounded timeouts). Costs: a replayed KK message 1 (the gateway answers it, then waits for a Hello that never comes)
+  holds the gateway's responder for 15 s instead of 5 s; a stray central that connects and never subscribes holds the
+  gateway, which serves one central at a time, for up to 20 s instead of 10 s. LINK.md 5.1 "Exchange limits".

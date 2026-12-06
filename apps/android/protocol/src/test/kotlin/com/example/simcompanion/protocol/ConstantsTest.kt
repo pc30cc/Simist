@@ -99,8 +99,14 @@ class ConstantsTest {
             LinkPhase.entries.map { it.name },
         )
         val t = link["timeouts_ms"]!!.jsonObject
+        assertEquals(
+            setOf("\$comment", "discovery", "connect", "gatt_setup", "authenticate", "negotiate", "degraded_grace"),
+            t.keys,
+            "every limit in timeouts_ms is asserted below",
+        )
         assertEquals(t["discovery"]!!.jsonPrimitive.int, LinkPolicy.DISCOVERY_TIMEOUT_MS)
         assertEquals(t["connect"]!!.jsonPrimitive.int, LinkPolicy.CONNECT_TIMEOUT_MS)
+        assertEquals(t["gatt_setup"]!!.jsonPrimitive.int, LinkPolicy.GATT_SETUP_TIMEOUT_MS)
         assertEquals(t["authenticate"]!!.jsonPrimitive.int, LinkPolicy.AUTHENTICATE_TIMEOUT_MS)
         assertEquals(t["negotiate"]!!.jsonPrimitive.int, LinkPolicy.NEGOTIATE_TIMEOUT_MS)
         assertEquals(t["degraded_grace"]!!.jsonPrimitive.int, LinkPolicy.DEGRADED_GRACE_MS)

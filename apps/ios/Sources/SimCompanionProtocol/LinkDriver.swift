@@ -480,8 +480,8 @@ public final class LinkDriver {
     }
 
     /// The connection to the peer is established (central: CoreBluetooth `didConnect`), before service discovery and
-    /// subscribing. Until then a connect is a wait for the peer with no deadline; from then on the connect limit
-    /// (`LinkPolicy.connectTimeoutMs`) bounds service discovery and subscribing (LINK.md 5.1 "Pending work"). The
+    /// subscribing. Until then a connect is a wait for the peer with no deadline; from then on the GATT setup limit
+    /// (`LinkPolicy.gattSetupTimeoutMs`) bounds service discovery and subscribing (LINK.md 5.1 "Pending work"). The
     /// peripheral learns of the central only with the connection and reports both together: there link up stands for
     /// `peerFound` while DISCOVERING and changes nothing else, so its states, timers and logs are as before.
     public func linkUp() {
@@ -626,7 +626,7 @@ public final class LinkDriver {
             // No deadline before the link is up: a pending connect is a wait for the peer, not a failure (B9); the
             // central re-issues one that stays pending. The peripheral reports link up with the connection: as before.
             if isCentral && !linkIsUp { return armRefresh() }
-            ms = LinkPolicy.connectTimeoutMs
+            ms = LinkPolicy.gattSetupTimeoutMs
         case .authenticating: ms = LinkPolicy.authenticateTimeoutMs
         case .negotiating: ms = LinkPolicy.negotiateTimeoutMs
         case .degraded: ms = LinkPolicy.degradedGraceMs
@@ -743,12 +743,12 @@ public final class LinkDriver {
         excludedPeers = []
     }
 
-    /// CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing.
+    /// CONNECTING: the link is up; the GATT setup limit (`gatt_setup`) now bounds service discovery and subscribing.
     private func noteLinkUp() {
         guard !linkIsUp else { return diag("link up again in CONNECTING: ignored") }
         linkIsUp = true
         cancelRefresh()
-        diag("link up: service discovery and subscribing within \(LinkPolicy.connectTimeoutMs) ms")
+        diag("link up: service discovery and subscribing within \(LinkPolicy.gattSetupTimeoutMs) ms")
         stateTimer?.cancel()
         armStateTimer() // from link up: the GATT setup limit
     }
@@ -1147,16 +1147,16 @@ public final class LinkDriver {
         if isCentral { armRefresh(startDelayMs: startDelayMs) }
     }
 
-    /// The attempt's link is up: service discovery and subscribing get the connect limit, bounded like the handshake
-    /// (a late limit is not extended: it bounds an exchange with the peer, not a wait for it).
+    /// The attempt's link is up: service discovery and subscribing get the GATT setup limit (`gatt_setup`), bounded like
+    /// the handshake (a late limit is not extended: it bounds an exchange with the peer, not a wait for it).
     private func attemptLinkUp() {
         guard attemptStage != .linkUp else { return diag("link up again in RECONNECTING: ignored") }
         attemptTimer?.cancel()
         cancelRefresh()
         attemptStage = .linkUp
         connectOpen = true
-        diag("link up: service discovery and subscribing within \(LinkPolicy.connectTimeoutMs) ms")
-        attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.connectTimeoutMs)) { [weak self] in
+        diag("link up: service discovery and subscribing within \(LinkPolicy.gattSetupTimeoutMs) ms")
+        attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.gattSetupTimeoutMs)) { [weak self] in
             self?.post {
                 guard let self, self.machine.state == .reconnecting, self.attemptStage == .linkUp else { return }
                 self.endAttempt("service discovery and subscribing timed out")

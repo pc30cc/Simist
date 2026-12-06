@@ -550,7 +550,7 @@ MUTATIONS=(
   # limit after link up (CONNECTING, then in an attempt); the back-off with nothing pending; a discovery during the
   # back-off ignored; a stop that leaves the pending connect; a restored pending connect dropped; a pending connect
   # that a newer advertisement of another peripheral does not replace.
-  "KP1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()|LinkPolicy.CONNECT_TIMEOUT_MS else LinkPolicy.CONNECT_TIMEOUT_MS|kotlin_suite"
+  "KP1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.GATT_SETUP_TIMEOUT_MS else return armRefresh()|LinkPolicy.GATT_SETUP_TIMEOUT_MS else LinkPolicy.GATT_SETUP_TIMEOUT_MS|kotlin_suite"
   "SP1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral && !linkIsUp { return armRefresh() }||swift_suite"
   "KP2|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|kotlin_suite"
   "SP2|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|swift_suite"
@@ -669,6 +669,18 @@ MUTATIONS=(
   "SP46|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|excludedPeers.insert(peer)|excludedPeers = [peer]|swift_suite"
   "KP36|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|excludedPeers += peer|run { excludedPeers.clear(); excludedPeers += peer }|kotlin_suite"
   "SP47|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = nowMs + max(0, forMs) }|public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = .max }|swift_suite"
+  # EV-B04-BG-3 F12, option C: the GATT setup after link up is bounded by gatt_setup (20 s), no longer by connect
+  # (10 s, now only an attempt's scan window); the bite: CONNECTING's timer from link up, or a reconnect attempt's
+  # limit from its link up, back at 10 s ...
+  "KP39|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (linkIsUp || !isCentral) LinkPolicy.GATT_SETUP_TIMEOUT_MS|if (linkIsUp || !isCentral) LinkPolicy.CONNECT_TIMEOUT_MS|kotlin_suite"
+  "SP50|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            ms = LinkPolicy.gattSetupTimeoutMs|            ms = LinkPolicy.connectTimeoutMs|swift_suite"
+  "KP40|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|attemptTimer = clock.schedule(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()) {|attemptTimer = clock.schedule(LinkPolicy.CONNECT_TIMEOUT_MS.toLong()) {|kotlin_suite"
+  "SP51|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.gattSetupTimeoutMs)) { [weak self] in|attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.connectTimeoutMs)) { [weak self] in|swift_suite"
+  # ... the mirrors drift from constants.json (negotiate back at 5 s) ...
+  "KP41|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/ProtocolConstants.kt|const val NEGOTIATE_TIMEOUT_MS: Int = 15_000|const val NEGOTIATE_TIMEOUT_MS: Int = 5_000|kotlin_suite"
+  "SP52|apps/ios/Sources/SimCompanionProtocol/ProtocolConstants.swift|public static let negotiateTimeoutMs = 15_000|public static let negotiateTimeoutMs = 5_000|swift_suite"
+  # ... or the gateway's subscribe guard is a literal 10 s again, shorter than the iPhone's GATT setup limit.
+  "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|const val SUBSCRIBE_TIMEOUT_MS = LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()|const val SUBSCRIBE_TIMEOUT_MS = 10_000L|link_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"

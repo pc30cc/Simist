@@ -24,6 +24,7 @@ import android.os.Handler
 import android.os.ParcelUuid
 import com.example.simcompanion.protocol.BleIdentifiers
 import com.example.simcompanion.protocol.BoundedUnitQueue
+import com.example.simcompanion.protocol.LinkPolicy
 import com.example.simcompanion.protocol.UnitTransport
 import java.util.UUID
 
@@ -102,9 +103,11 @@ class GattServerTransport(
          * A central that connects but does not enable notifications within this time is dropped. On
          * 2026-12-04 the gateway app was force-stopped while the LE link stayed up; the restarted app
          * was told of the old central, which never subscribed again (TEST_RESULTS #82). A healthy
-         * central subscribes about 1.5 s after connecting (TEST_RESULTS #79).
+         * central subscribes about 1.5 s after connecting (TEST_RESULTS #79). The protocol's GATT setup limit
+         * (constants.json `link.timeouts_ms.gatt_setup`, LINK.md 5.1 "Transport guards"): 10 s until EV-B04-BG-3 F12, where a slow
+         * iPhone subscribed 9.7 s after connecting and another was cut 0.2 s after its own link up.
          */
-        const val SUBSCRIBE_TIMEOUT_MS = 10_000L
+        const val SUBSCRIBE_TIMEOUT_MS = LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()
 
         /**
          * Waits before the 2nd, 3rd and 4th try to open the GATT server after the adapter came on, when a try is refused

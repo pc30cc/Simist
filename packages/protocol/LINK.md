@@ -31,7 +31,7 @@ as events. This keeps the lifecycle fully host-testable and identical on both pl
 |---|---|---|
 | DISCONNECTED | idle; no link, no attempt in progress | no |
 | DISCOVERING | scanning/advertising for the paired peer | yes — DISCOVERY |
-| CONNECTING | a peer was found; opening the transport | after link up — CONNECT (no deadline while the connect is pending; 5.1 "Pending work") |
+| CONNECTING | a peer was found; opening the transport | after link up — `gatt_setup` (20 s; no deadline while the connect is pending; 5.1 "Pending work") |
 | AUTHENTICATING | transport open; running the ADR-0005 handshake | yes — AUTHENTICATE |
 | NEGOTIATING | handshake done; running NV1 version negotiation | yes — NEGOTIATE |
 | READY | authenticated, negotiated; records may flow | no (app traffic) |
@@ -57,7 +57,8 @@ session is authenticated afresh after any reconnect or process restart (spec §1
 Each row: trigger → next state, [driver actions], user indication. "—" = no action / no indication.
 Any (state, event) pair not listed is rejected `ILLEGAL_TRANSITION` with no change (the machine is
 total: every pair is defined, and rejections are inert). Timeouts use the duration for the current
-state's phase; `degraded_grace` for DEGRADED.
+state's phase; `degraded_grace` for DEGRADED; `gatt_setup` for CONNECTING, armed at link up (EV-B04-BG-3 F12; until
+then CONNECTING used `connect`, which now only bounds a reconnect attempt's scan window).
 
 ### Global (valid from any state unless noted)
 | Trigger | Next | Actions | Indication | Notes |
@@ -210,11 +211,22 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   whose envelope exceeds 65 536 bytes, or whose sealed record exceeds the peer's negotiated receive
   limit (1 024 bytes before NV1 agrees), is refused locally and nothing is sent.
 - **Reconnect pacing.** Attempt n waits `min(16 000, 500 * 2^(n-1))` ms scaled by a uniform factor in
-  [0.75, 1.25]; each attempt starts discovery and, while it only scans, lasts at most `connect` (10 s).
+  [0.75, 1.25]; each attempt starts discovery and, while it only scans, lasts at most `connect` (10 s); from
+  link up `gatt_setup` (20 s) bounds its service discovery and subscribing.
   An attempt that opens a connection feeds `ReconnectSucceeded` (fresh epoch, fresh handshake); after 6 failed
   attempts the driver feeds `ReconnectExhausted`. The counter resets on READY. The central's rules for the
   back-off and for an attempt that found the peer are under "Pending work" below; the peripheral's pacing is
   unchanged.
+- **Exchange limits** (EV-B04-BG-3 F12; PROPOSED, host-tested only; ADR-0009 decision 5(a) amendment 2026-12-06).
+  `negotiate` is 15 s (5 s before) and the GATT setup after link up has its own limit, `gatt_setup` (20 s; before it
+  used `connect`, 10 s, which now only bounds an attempt's scan window). In B9 #1 of EV-B04-BG-3, right after an iPhone
+  restart, the iPhone ran seconds slow for about 100 s (cause UNKNOWN): the gateway cut one connection by its 10 s
+  subscribe guard and two by NEGOTIATE (as the KK responder it enters NEGOTIATING when it sends message 2, so its
+  window also covers the iPhone reading message 2 and sending Hello). Both limits stay bounded: an exchange that does
+  not finish still fails within them (owner rule). Costs: a replayed KK message 1 (the gateway answers it, then waits
+  for a Hello that never comes) holds the gateway's responder for 15 s instead of 5 s; a stray central that connects
+  and never subscribes holds the gateway, which serves one central at a time, for up to 20 s instead of 10 s
+  ("Transport guards" below). No device run has used these limits yet.
 - **Pending work** (the central; PROPOSED, host-tested only; ADR-0009 amendment 2026-12-05; EV-B04-BG-1 B9,
   TEST_RESULTS #173 F5). A suspended iPhone app runs only when a Bluetooth event wakes it, and its timers may fire
   late or not at all (iOS's clock does not advance in sleep). After an iPhone restart its background scan found the
@@ -234,8 +246,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   peripheral and wakes the app, or (iii) the app runs when the 30 s refresh is due (or the owner opens it). Why the
   B9 connect did not complete is not known (risk below). Rules:
   - *No deadline before link up.* `linkUp()` is a port input: the central reports it at `didConnect`, before service
-    discovery. A pending connect has no deadline (waiting for the peer is not a failure). From link up the `connect`
-    limit (10 s, the same constant) bounds service discovery and subscribing, like the handshake: an exchange with
+    discovery. A pending connect has no deadline (waiting for the peer is not a failure). From link up the `gatt_setup`
+    limit (20 s; 10 s, the `connect` constant, until EV-B04-BG-3 F12) bounds service discovery and subscribing, like the handshake: an exchange with
     the peer, so a late limit is **not** extended (the late-timer rule of "Liveness" does not apply to it). The
     handshake, negotiation and probe timeouts are unchanged. While DISCOVERING `linkUp` implies `PeerFound`. The
     peripheral (gateway) reports it right before `connected`; there it stands for `PeerFound` while DISCOVERING and
@@ -653,8 +665,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   `anIdleSessionIsRenewedAfterItsMaximumAgeWithANewHandshake`, `renewalWaitsWhileTheLinkIsInUse`,
   `withoutARenewalPolicyASessionIsNeverRenewed`.
 - **Transport guards for the same case.** The gateway's GATT server disconnects a central that does
-  not enable notifications within 10 s of connecting (a restarted gateway app inherits the old LE
-  link). The iPhone's central fails the connection when notifications are switched off while ready
+  not enable notifications within `gatt_setup` (20 s; a literal 10 s until EV-B04-BG-3 F12) of connecting (a restarted
+  gateway app inherits the old LE link). The guard and the iPhone's GATT setup limit are the same constant, so the
+  gateway never drops a central the iPhone still gives time to subscribe. Cost: a stray central (one that connects
+  and never subscribes) holds the gateway, which serves one central at a time, for up to 20 s instead of 10 s. The iPhone's central fails the connection when notifications are switched off while ready
   or when the gateway service is invalidated (`didModifyServices`).
 
 ### 5.2 Noise authenticator (B02 spike; ADR-0005 candidate A, PROPOSED)
@@ -697,7 +711,7 @@ reached through its UniFFI bindings; the authenticator only moves handshake mess
   the handshake state is dropped and never retried (`Failed(AUTHENTICATE)`). With XK the initiator
   finishes before the responder has checked message 3, so a wrong PSK surfaces at the companion
   not as a handshake failure but as the negotiate timeout (no Hello from the gateway; on the
-  phones 5.2 s, EV-B02-LK1N-2). The gateway waits for a new connection (section 5.1, idle restart);
+  phones 5.2 s, EV-B02-LK1N-2, when `negotiate` was 5 s; 15 s since EV-B04-BG-3 F12). The gateway waits for a new connection (section 5.1, idle restart);
   the companion treats the timeout as transient and reconnects with a new handshake, a PAIRING
   again because nothing confirmed the last one. A refused RECONNECT reaches the companion only as
   its authenticate timeout (15 s): it does not fall back from RECONNECT to PAIRING when the gateway
@@ -860,7 +874,7 @@ phone.
   (`BluetoothGattServer.cancelConnection`, logged `disconnecting the central`), yet in every
   refusal on the phones the iPhone stayed connected until its own timeout, or until its process
   was ended by a relaunch (EV-B02-LK1N-2, EV-B02-LK1N-3). The companion therefore learns of a refusal only by its timeout (15 s
-  authenticating, 5 s negotiating); telling it sooner would need a protocol signal (RISKS R23).
+  authenticating, 15 s negotiating; 5 s until EV-B04-BG-3 F12); telling it sooner would need a protocol signal (RISKS R23).
   The same held after the gateway ended a session for a replayed record: the iPhone noticed only by its silence
   timeout and grace, 35 s later (TEST_RESULTS #137, P3). Since then the gateway also removes its LK1 service and
   registers it again when it drops a central; a connected iPhone sees that as `didModifyServices` and ends the link at

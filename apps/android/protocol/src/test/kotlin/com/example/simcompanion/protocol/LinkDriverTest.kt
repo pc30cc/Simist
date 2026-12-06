@@ -1023,7 +1023,7 @@ class LinkDriverTest {
         w.settle()
         w.linkUpNow() // the link is up; service discovery never finishes
         w.settle()
-        w.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        w.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
         assertEquals(LinkState.CONNECTING, w.companion.state)
         w.reachable = false // the back-off's scan finds nothing at first
         w.advance(1)
@@ -1048,7 +1048,7 @@ class LinkDriverTest {
         // In an attempt the limit is bounded too, and a late limit is not extended: it bounds an exchange in flight.
         w.linkUpNow()
         w.settle()
-        w.clock.jump(LinkPolicy.CONNECT_TIMEOUT_MS + 10_000L)
+        w.clock.jump(LinkPolicy.GATT_SETUP_TIMEOUT_MS + 10_000L)
         w.reachable = false
         w.advance(0)
         assertTrue(w.coRec.diagnostics.any { it.endsWith(": service discovery and subscribing timed out") })
@@ -1089,7 +1089,7 @@ class LinkDriverTest {
         run(5 * 60_000L, "connect pending")
         // Link up, then service discovery stalls: the connect limit ends it; the paced back-off's attempt connects.
         w.linkUpNow()
-        run(LinkPolicy.CONNECT_TIMEOUT_MS + 1_000L, "gatt stall")
+        run(LinkPolicy.GATT_SETUP_TIMEOUT_MS + 1_000L, "gatt stall")
         assertEquals(LinkState.RECONNECTING, w.companion.state)
         // A connect that fails (the gateway went out of range at that moment).
         w.reachable = false
@@ -1359,7 +1359,7 @@ class LinkDriverTest {
         w.linkUpNow()
         w.settle()
         w.companion.refreshPendingConnect()
-        w.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        w.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
         assertEquals(2, w.coCloses)
         w.answerConnect()
         w.settle()
@@ -1517,8 +1517,8 @@ class LinkDriverTest {
         w.portConnectsByItself()
         w.linkUpNow()
         assertTrue("reconnect attempt 1: link up during the back-off, the attempt starts now" in w.coRec.diagnostics)
-        assertEquals("link up: service discovery and subscribing within ${LinkPolicy.CONNECT_TIMEOUT_MS} ms", w.coRec.diagnostics.last())
-        w.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        assertEquals("link up: service discovery and subscribing within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms", w.coRec.diagnostics.last())
+        w.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
         assertFalse(w.coRec.diagnostics.any { it.endsWith("timed out") }, "the back-off timer began nothing")
         w.advance(1)
         assertTrue("reconnect attempt 1: service discovery and subscribing timed out" in w.coRec.diagnostics)
@@ -1527,7 +1527,7 @@ class LinkDriverTest {
         w.advance(2_000) // attempt 2's back-off is at most 1 250 ms
         w.portConnectsByItself()
         w.linkUpNow()
-        w.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        w.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
         assertFalse(w.coRec.diagnostics.any { it.startsWith("reconnect attempt 2: ") })
         w.advance(1)
         assertTrue("reconnect attempt 2: service discovery and subscribing timed out" in w.coRec.diagnostics)
@@ -1592,7 +1592,7 @@ class LinkDriverTest {
         v.portConnectsByItself()
         v.linkUpNow()
         assertEquals(LinkState.CONNECTING, v.companion.state)
-        v.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        v.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
         assertEquals(LinkState.CONNECTING, v.companion.state)
         v.advance(1)
         assertTrue("CONNECTING -> RECONNECTING on Timeout" in v.coRec.diagnostics)

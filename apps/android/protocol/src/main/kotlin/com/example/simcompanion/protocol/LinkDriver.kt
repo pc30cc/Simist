@@ -530,8 +530,8 @@ class LinkDriver(
 
     /**
      * The connection to the peer is established (central: CoreBluetooth `didConnect`), before service discovery and
-     * subscribing. Until then a connect is a wait for the peer with no deadline; from then on the connect limit
-     * ([LinkPolicy.CONNECT_TIMEOUT_MS]) bounds service discovery and subscribing (LINK.md 5.1 "Pending work"). The
+     * subscribing. Until then a connect is a wait for the peer with no deadline; from then on the GATT setup limit
+     * ([LinkPolicy.GATT_SETUP_TIMEOUT_MS]) bounds service discovery and subscribing (LINK.md 5.1 "Pending work"). The
      * peripheral learns of the central only with the connection and reports both together: there link up stands for
      * PeerFound while DISCOVERING and changes nothing else, so its states, timers and logs are as before.
      */
@@ -675,7 +675,7 @@ class LinkDriver(
             LinkState.DISCOVERING -> LinkPolicy.DISCOVERY_TIMEOUT_MS
             // No deadline before the link is up: a pending connect is a wait for the peer, not a failure (B9); the
             // central re-issues one that stays pending. The peripheral reports link up with the connection: as before.
-            LinkState.CONNECTING -> if (linkIsUp || !isCentral) LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()
+            LinkState.CONNECTING -> if (linkIsUp || !isCentral) LinkPolicy.GATT_SETUP_TIMEOUT_MS else return armRefresh()
             LinkState.AUTHENTICATING -> LinkPolicy.AUTHENTICATE_TIMEOUT_MS
             LinkState.NEGOTIATING -> LinkPolicy.NEGOTIATE_TIMEOUT_MS
             LinkState.DEGRADED -> LinkPolicy.DEGRADED_GRACE_MS
@@ -796,12 +796,12 @@ class LinkDriver(
         excludedPeers.clear()
     }
 
-    /** CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing. */
+    /** CONNECTING: the link is up; the GATT setup limit (`gatt_setup`) now bounds service discovery and subscribing. */
     private fun noteLinkUp() {
         if (linkIsUp) return diag("link up again in CONNECTING: ignored")
         linkIsUp = true
         cancelRefresh()
-        diag("link up: service discovery and subscribing within ${LinkPolicy.CONNECT_TIMEOUT_MS} ms")
+        diag("link up: service discovery and subscribing within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms")
         stateTimer?.cancel()
         armStateTimer() // from link up: the GATT setup limit
     }
@@ -1193,8 +1193,8 @@ class LinkDriver(
     }
 
     /**
-     * The attempt's link is up: service discovery and subscribing get the connect limit, bounded like the handshake (a
-     * late limit is not extended: it bounds an exchange with the peer, not a wait for it).
+     * The attempt's link is up: service discovery and subscribing get the GATT setup limit (`gatt_setup`), bounded like
+     * the handshake (a late limit is not extended: it bounds an exchange with the peer, not a wait for it).
      */
     private fun attemptLinkUp() {
         if (attemptStage == AttemptStage.LINK_UP) return diag("link up again in RECONNECTING: ignored")
@@ -1202,8 +1202,8 @@ class LinkDriver(
         cancelRefresh()
         attemptStage = AttemptStage.LINK_UP
         connectOpen = true
-        diag("link up: service discovery and subscribing within ${LinkPolicy.CONNECT_TIMEOUT_MS} ms")
-        attemptTimer = clock.schedule(LinkPolicy.CONNECT_TIMEOUT_MS.toLong()) {
+        diag("link up: service discovery and subscribing within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms")
+        attemptTimer = clock.schedule(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()) {
             post {
                 if (machine.state != LinkState.RECONNECTING || attemptStage != AttemptStage.LINK_UP) return@post
                 endAttempt("service discovery and subscribing timed out")

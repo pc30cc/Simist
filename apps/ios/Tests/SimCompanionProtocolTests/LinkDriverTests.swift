@@ -915,7 +915,7 @@ struct LinkDriverTests {
         w.settle()
         w.linkUpNow() // the link is up; service discovery never finishes
         w.settle()
-        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        w.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
         #expect(w.companion.state == .connecting)
         w.reachable = false // the back-off's scan finds nothing at first
         w.advance(1)
@@ -937,7 +937,7 @@ struct LinkDriverTests {
         // In an attempt the limit is bounded too, and a late limit is not extended: it bounds an exchange in flight.
         w.linkUpNow()
         w.settle()
-        w.clock.jump(Int64(LinkPolicy.connectTimeoutMs) + 10_000)
+        w.clock.jump(Int64(LinkPolicy.gattSetupTimeoutMs) + 10_000)
         w.reachable = false
         w.advance(0)
         #expect(w.coRec.diagnostics.contains { $0.hasSuffix(": service discovery and subscribing timed out") })
@@ -977,7 +977,7 @@ struct LinkDriverTests {
         run(5 * 60_000, "connect pending")
         // Link up, then service discovery stalls: the connect limit ends it; the paced back-off's attempt connects.
         w.linkUpNow()
-        run(Int64(LinkPolicy.connectTimeoutMs) + 1_000, "gatt stall")
+        run(Int64(LinkPolicy.gattSetupTimeoutMs) + 1_000, "gatt stall")
         #expect(w.companion.state == .reconnecting)
         // A connect that fails (the gateway went out of range at that moment).
         w.reachable = false
@@ -1241,7 +1241,7 @@ struct LinkDriverTests {
         w.linkUpNow()
         w.settle()
         w.companion.refreshPendingConnect()
-        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        w.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
         #expect(w.coCloses == 2)
         w.answerConnect()
         w.settle()
@@ -1394,8 +1394,8 @@ struct LinkDriverTests {
         w.portConnectsByItself()
         w.linkUpNow()
         #expect(w.coRec.diagnostics.contains("reconnect attempt 1: link up during the back-off, the attempt starts now"))
-        #expect(w.coRec.diagnostics.last == "link up: service discovery and subscribing within \(LinkPolicy.connectTimeoutMs) ms")
-        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        #expect(w.coRec.diagnostics.last == "link up: service discovery and subscribing within \(LinkPolicy.gattSetupTimeoutMs) ms")
+        w.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
         #expect(!w.coRec.diagnostics.contains { $0.hasSuffix("timed out") }, "the back-off timer began nothing")
         w.advance(1)
         #expect(w.coRec.diagnostics.contains("reconnect attempt 1: service discovery and subscribing timed out"))
@@ -1404,7 +1404,7 @@ struct LinkDriverTests {
         w.advance(2_000) // attempt 2's back-off is at most 1 250 ms
         w.portConnectsByItself()
         w.linkUpNow()
-        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        w.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
         #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("reconnect attempt 2: ") })
         w.advance(1)
         #expect(w.coRec.diagnostics.contains("reconnect attempt 2: service discovery and subscribing timed out"))
@@ -1464,7 +1464,7 @@ struct LinkDriverTests {
         v.portConnectsByItself()
         v.linkUpNow()
         #expect(v.companion.state == .connecting)
-        v.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        v.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
         #expect(v.companion.state == .connecting)
         v.advance(1)
         #expect(v.coRec.diagnostics.contains("CONNECTING -> RECONNECTING on timeout"))
