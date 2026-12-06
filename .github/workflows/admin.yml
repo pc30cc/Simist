@@ -59,6 +59,11 @@ jobs:
       - name: Build
         working-directory: services/api
         run: CGO_ENABLED=0 go build -o /dev/null ./cmd/api
+      - name: OpenAPI 3.1 document is valid (openapi-spec-validator 0.7.2)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oav"
+          "$RUNNER_TEMP/oav/bin/pip" install -q openapi-spec-validator==0.7.2
+          "$RUNNER_TEMP/oav/bin/python" -I -c "from openapi_spec_validator import validate; from openapi_spec_validator.readers import read_from_filename; validate(read_from_filename('services/api/openapi/openapi.yaml')[0]); print('valid')"
 
   web:
     name: Web (lint, typecheck, unit tests, production build) and Compose config

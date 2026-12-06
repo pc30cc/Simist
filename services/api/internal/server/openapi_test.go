@@ -4,6 +4,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/pc30cc/simist/services/api/internal/config"
@@ -41,6 +42,27 @@ func TestEveryFullRouteHasPermission(t *testing.T) {
 		}
 		if r.Idempotent && r.Method == "GET" {
 			t.Fatalf("%s: GET cannot be idempotent-keyed", k)
+		}
+	}
+}
+
+func TestEveryCustomerRouteHasSchemas(t *testing.T) {
+	cfg := config.Config{DataKey: make([]byte, 32), SessionKey: make([]byte, 32)}
+	s, _ := New(cfg, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	for _, r := range s.Routes() {
+		if r.Access == Customer || strings.HasPrefix(r.Path, "/v1/customer/") {
+			if _, ok := customerOps[r.Method+" "+r.Path]; !ok {
+				t.Fatalf("%s %s has no schema entry in openapi_customer.go", r.Method, r.Path)
+			}
+		}
+	}
+	for k := range customerOps {
+		found := false
+		for _, r := range s.Routes() {
+			found = found || r.Method+" "+r.Path == k
+		}
+		if !found {
+			t.Fatalf("schema entry %q has no route", k)
 		}
 	}
 }

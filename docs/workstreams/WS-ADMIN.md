@@ -123,6 +123,7 @@ Commands and results (Linux container):
 | R3 | Node 26.14.0: `npx tsc --noEmit`, `npx eslint .`, `npm test`, `npm audit` | clean; 9 unit tests pass; 0 vulnerabilities |
 | R4 | `scripts/admin-e2e.sh` (Node 26, Next 16.5) | **11 Playwright tests pass** (+ screenshot spec): the earlier 7 (invite flow now enrols TOTP voluntarily), customer sign-up → email link → verify → sign-in → account → sign-out, legal drafts, pricing approval → public page |
 | R5 | `docker compose config -q` (base, and base + `compose.dev.yaml`) | ok |
+| R5b | `openapi-spec-validator` 0.7.2 on `openapi/openapi.yaml` (field-level schemas for every `/v1/customer/*` route, test `TestEveryCustomerRouteHasSchemas`) | valid OpenAPI 3.1; 23 component schemas |
 | R6 | GitHub Actions `admin.yml` on 02acfd1 (Go 1.27.4, Node 26.14, PostgreSQL 18.7 service) | **all success**: api 1 min 25 s, web 25 s, images 59 s, e2e 2 min 48 s (check-runs API) |
 
 Findings fixed in round 2: the rate limiter removed tokens when the clock stepped backwards (now clamped, tested);

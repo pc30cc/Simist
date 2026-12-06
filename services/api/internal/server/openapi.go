@@ -79,6 +79,7 @@ func (s *Server) OpenAPI() string {
 	w("                token_invalid, refresh_invalid]")
 	w("            message: {type: string}")
 	w("            field: {type: string}")
+	b.WriteString(customerSchemaYAML)
 	w("  responses:")
 	w("    Error:")
 	w("      description: Typed error")
@@ -156,6 +157,23 @@ func (s *Server) OpenAPI() string {
 					w("        - $ref: '#/components/parameters/Limit'")
 					w("        - $ref: '#/components/parameters/Offset'")
 				}
+			}
+			if op, ok := customerOps[r.Method+" "+r.Path]; ok {
+				if op.req != "" {
+					w("      requestBody:")
+					w("        required: true")
+					w("        content:")
+					w("          application/json:")
+					w("            schema: {$ref: '#/components/schemas/%s'}", op.req)
+				}
+				w("      responses:")
+				if op.resp == "" {
+					w("        '%s': {description: Done}", op.status)
+				} else {
+					w("        '%s': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/%s'}}}}", op.status, op.resp)
+				}
+				w("        default: {$ref: '#/components/responses/Error'}")
+				continue
 			}
 			if unsafe {
 				w("      requestBody:")

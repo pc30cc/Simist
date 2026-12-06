@@ -1,0 +1,246 @@
+package server
+
+// Field-level OpenAPI schemas for the customer API (the contract the mobile apps build against). Every
+// /v1/customer/* route must have an entry here (openapi_test.go checks it).
+
+type opSchema struct {
+	req    string // component schema name of the JSON body ("" = no body)
+	status string // success status
+	resp   string // component schema name of the JSON result ("" = no body)
+}
+
+var customerOps = map[string]opSchema{
+	"POST /v1/customer/signup":                {"CustomerSignup", "202", "Accepted"},
+	"POST /v1/customer/verify":                {"Token", "200", "VerifyResult"},
+	"POST /v1/customer/verify/resend":         {"EmailOnly", "202", "Accepted"},
+	"POST /v1/customer/login":                 {"CustomerLogin", "200", "CustomerLoginResult"},
+	"POST /v1/customer/token/refresh":         {"RefreshRequest", "200", "RefreshResult"},
+	"POST /v1/customer/password/reset":        {"EmailOnly", "202", "Accepted"},
+	"POST /v1/customer/password/reset/finish": {"ResetFinish", "200", "Result"},
+	"GET /v1/customer/session":                {"", "200", "CustomerSessionInfo"},
+	"GET /v1/customer/me":                     {"", "200", "CustomerMe"},
+	"POST /v1/customer/logout":                {"", "204", ""},
+	"POST /v1/customer/logout-all":            {"", "204", ""},
+	"POST /v1/customer/sessions/{id}/revoke":  {"", "204", ""},
+	"POST /v1/customer/password":              {"PasswordChange", "204", ""},
+	"POST /v1/customer/email":                 {"EmailChange", "202", "Accepted"},
+	"POST /v1/customer/locale":                {"Locale", "204", ""},
+	"POST /v1/customer/deletion":              {"PasswordOnly", "200", "DeletionScheduled"},
+	"POST /v1/customer/deletion/cancel":       {"", "204", ""},
+	"GET /v1/public/legal":                    {"", "200", "Legal"},
+	"GET /v1/public/pricing":                  {"", "200", "PublicPricing"},
+}
+
+const customerSchemaYAML = `    Accepted:
+      type: object
+      description: The same answer whether or not the email has an account.
+      required: [result]
+      properties: {result: {type: string, enum: [accepted]}}
+    Result:
+      type: object
+      required: [result]
+      properties: {result: {type: string}}
+    VerifyResult:
+      type: object
+      required: [result]
+      properties: {result: {type: string, enum: [verified, email_changed]}}
+    EmailOnly:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties: {email: {type: string, format: email, maxLength: 254}}
+    Token:
+      type: object
+      additionalProperties: false
+      required: [token]
+      description: The single-use token from the emailed link (the part after "#t=").
+      properties: {token: {type: string, minLength: 20}}
+    CustomerSignup:
+      type: object
+      additionalProperties: false
+      required: [email, password, accept_terms_version, accept_privacy_version]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+        password: {type: string, minLength: 12, maxLength: 128, description: "12-128 characters (counted as Unicode code points)"}
+        locale: {type: string, enum: [fa, en], default: fa}
+        accept_terms_version: {type: string, description: "must equal terms_version of GET /v1/public/legal"}
+        accept_privacy_version: {type: string, description: "must equal privacy_version of GET /v1/public/legal"}
+        referral_code: {type: string, maxLength: 16, description: "optional reseller referral code"}
+        client: {type: string, enum: [web, app]}
+    CustomerLogin:
+      type: object
+      additionalProperties: false
+      required: [email, password, client]
+      properties:
+        email: {type: string, format: email}
+        password: {type: string}
+        client: {type: string, enum: [web, app]}
+        installation_id:
+          type: string
+          format: uuid
+          description: >-
+            Required for client=app: a random UUID version 4 that the app creates once per installation and keeps.
+            Never derived from hardware, IMEI, advertising ids or the phone pairing.
+    Tokens:
+      type: object
+      required: [access_token, access_expires_in, refresh_token, refresh_expires_at, token_type]
+      properties:
+        access_token: {type: string, description: "opaque; send as Authorization: Bearer"}
+        access_expires_in: {type: integer, description: "seconds (900)"}
+        refresh_token: {type: string, description: "opaque; single use: every refresh returns a new one"}
+        refresh_expires_at: {type: string, format: date-time}
+        token_type: {type: string, enum: [Bearer]}
+    CustomerLoginResult:
+      type: object
+      description: "client=app: tokens + account; client=web: csrf_token + account (and a cookie)."
+      properties:
+        tokens: {$ref: '#/components/schemas/Tokens'}
+        csrf_token: {type: string}
+        account: {$ref: '#/components/schemas/CustomerAccount'}
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refresh_token, installation_id]
+      properties:
+        refresh_token: {type: string}
+        installation_id: {type: string, format: uuid}
+    RefreshResult:
+      type: object
+      required: [tokens]
+      properties: {tokens: {$ref: '#/components/schemas/Tokens'}}
+    ResetFinish:
+      type: object
+      additionalProperties: false
+      required: [token, password]
+      properties:
+        token: {type: string}
+        password: {type: string, minLength: 12, maxLength: 128}
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_password]
+      properties:
+        current_password: {type: string}
+        new_password: {type: string, minLength: 12, maxLength: 128}
+    EmailChange:
+      type: object
+      additionalProperties: false
+      required: [new_email, password]
+      properties:
+        new_email: {type: string, format: email}
+        password: {type: string}
+    PasswordOnly:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties: {password: {type: string}}
+    Locale:
+      type: object
+      additionalProperties: false
+      required: [locale]
+      properties: {locale: {type: string, enum: [fa, en]}}
+    CustomerAccount:
+      type: object
+      required: [id, email, locale, status, email_verified, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string}
+        locale: {type: string, enum: [fa, en]}
+        status: {type: string, enum: [ACTIVE, DELETION_REQUESTED, DELETED]}
+        email_verified: {type: boolean}
+        deletion_due_at: {type: [string, "null"], format: date-time}
+        created_at: {type: string, format: date-time}
+    CustomerSessionInfo:
+      type: object
+      required: [account, kind]
+      properties:
+        account: {$ref: '#/components/schemas/CustomerAccount'}
+        kind: {type: string, enum: [web, app]}
+        csrf_token: {type: string, description: "web only"}
+    CustomerMe:
+      type: object
+      required: [account, entitled, entitlements, device_pairs, purchases, sessions, payment_provider_connected]
+      properties:
+        account: {$ref: '#/components/schemas/CustomerAccount'}
+        entitled: {type: boolean, description: "an active licence exists now"}
+        entitlements:
+          type: array
+          items:
+            type: object
+            properties:
+              product_sku: {type: [string, "null"]}
+              name_fa: {type: [string, "null"]}
+              name_en: {type: [string, "null"]}
+              source: {type: string, enum: [purchase, manual_adjustment]}
+              starts_at: {type: string, format: date-time}
+              ends_at: {type: [string, "null"], format: date-time, description: "null = no end"}
+        device_pairs:
+          type: array
+          description: Sanitized compatibility facts only; no identifiers.
+          items:
+            type: object
+            properties:
+              gateway_os: {type: string}
+              gateway_app_version: {type: string}
+              companion_os: {type: string}
+              companion_app_version: {type: string}
+              compatibility: {type: string, enum: [COMPATIBLE, LIMITED, UNSUPPORTED, UNKNOWN]}
+              assigned_at: {type: string, format: date-time}
+        purchases:
+          type: array
+          items:
+            type: object
+            properties:
+              product_sku: {type: string}
+              amount_minor: {type: integer}
+              currency: {type: string}
+              occurred_at: {type: string, format: date-time}
+              refunded: {type: boolean}
+        sessions:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              kind: {type: string, enum: [web, app]}
+              current: {type: boolean}
+              created_at: {type: string, format: date-time}
+              last_seen_at: {type: string, format: date-time}
+              user_agent: {type: string}
+        payment_provider_connected: {type: boolean}
+    DeletionScheduled:
+      type: object
+      required: [deletion_due_at]
+      properties: {deletion_due_at: {type: string, format: date-time}}
+    Legal:
+      type: object
+      properties:
+        terms_version: {type: string}
+        privacy_version: {type: string}
+        deletion_grace_days: {type: integer}
+        attribution_window_days: {type: integer}
+    PublicPricing:
+      type: object
+      properties:
+        payment_provider_connected: {type: boolean}
+        plans:
+          type: array
+          items:
+            type: object
+            properties:
+              sku: {type: string}
+              name_fa: {type: string}
+              name_en: {type: string}
+              kind: {type: string, enum: [subscription, term_pass, lifetime]}
+              duration_days: {type: [integer, "null"]}
+              trial_days: {type: [integer, "null"]}
+              prices:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    region: {type: string}
+                    currency: {type: string}
+                    amount_minor: {type: integer}
+                    status: {type: string, enum: [DRAFT, APPROVED]}
+`
