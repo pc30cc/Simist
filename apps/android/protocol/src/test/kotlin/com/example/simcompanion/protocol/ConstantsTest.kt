@@ -120,6 +120,12 @@ class ConstantsTest {
         assertEquals(b["base_ms"]!!.jsonPrimitive.int, LinkPolicy.REJECTION_BACKOFF_BASE_MS)
         assertEquals(b["max_ms"]!!.jsonPrimitive.int, LinkPolicy.REJECTION_BACKOFF_MAX_MS)
         assertEquals(b["exclude_after_in_a_row"]!!.jsonPrimitive.int, LinkPolicy.REJECTION_EXCLUDE_AFTER_IN_A_ROW)
+        val u = link["unanswered_hint"]!!.jsonObject
+        assertEquals(setOf("\$comment", "after_in_a_row", "min_span_ms"), u.keys)
+        assertEquals(u["after_in_a_row"]!!.jsonPrimitive.int, LinkPolicy.UNANSWERED_HINT_AFTER_IN_A_ROW)
+        assertEquals(u["min_span_ms"]!!.jsonPrimitive.int, LinkPolicy.UNANSWERED_HINT_MIN_SPAN_MS)
+        assertEquals(6, LinkPolicy.UNANSWERED_HINT_AFTER_IN_A_ROW)
+        assertEquals(120_000, LinkPolicy.UNANSWERED_HINT_MIN_SPAN_MS)
     }
 
     @Test
