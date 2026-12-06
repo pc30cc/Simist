@@ -4,8 +4,8 @@
 source "$(dirname "$0")/lib.sh"
 status=0
 say "== Vector freshness"; "$ROOT/scripts/generate-vectors.sh" --check || status=$EXIT_FAIL
-say "== Kotlin (:protocol, :core)"
-( cd "$ROOT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test :core:test ) || status=$EXIT_FAIL
+say "== Kotlin (:protocol, :core, :account)"
+( cd "$ROOT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test :core:test :account:test ) || status=$EXIT_FAIL
 say "== Swift package (SimCompanionKit)"
 if SW=$(find_swift); then
   "$ROOT/scripts/generate-swift-proto.sh" --check || status=$EXIT_FAIL
