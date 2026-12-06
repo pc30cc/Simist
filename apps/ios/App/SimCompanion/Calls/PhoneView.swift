@@ -41,9 +41,19 @@ struct PhoneView: View {
                 Menu {
                     Button { phone.showUssd = true } label: { Label("calls.ussd.open", systemImage: "number") }
                         .disabled(!phone.serves(.ussd))
+                    // D22 switches (development toggles; the product's Settings and setup are the UI branch's).
+                    // NF-1 (e): "Not available" once CallKit refused this app for a missing VoIP mode (never added).
+                    Toggle(isOn: Binding(get: { phone.systemCallScreen && phone.systemCallScreenAvailable },
+                                         set: { phone.systemCallScreen = $0 })) {
+                        Label(LocalizedStringKey(phone.systemCallScreenAvailable
+                                                 ? "calls.setting.system_screen" : "calls.setting.system_screen.unavailable"),
+                              systemImage: "phone.arrow.down.left")
+                    }
+                    .disabled(!phone.systemCallScreenAvailable)
                     Toggle(isOn: Binding(get: { phone.callsInPhoneRecents }, set: { phone.callsInPhoneRecents = $0 })) {
                         Label("calls.setting.recents", systemImage: "clock.arrow.circlepath")
                     }
+                    .disabled(!phone.systemCallScreen || !phone.systemCallScreenAvailable) // switch 2 needs switch 1
                     Button { phone.refresh() } label: { Label("calls.refresh", systemImage: "arrow.clockwise") }
                 } label: {
                     Image(systemName: "ellipsis.circle").accessibilityLabel(Text("calls.more"))
@@ -164,7 +174,8 @@ struct ContactsList: View {
 }
 
 /// Development toggle for switch 3 (D22, ADR-0010 B1; off by default): the Android contacts as a separate, read-only
-/// list in the Contacts app. Unavailable (and off) in the default build, before iOS 18 and without the App Group.
+/// list in the Contacts app. Shown only where the switch is available: not in the default build, before iOS 18 or
+/// without the App Group.
 struct ContactsProviderToggle: View {
     let provider: ContactsProviderSwitch
 

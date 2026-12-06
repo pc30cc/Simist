@@ -260,6 +260,23 @@ struct CommandClientTests {
         #expect(w.client.calls[callRef] == nil, "a snapshot does not revive an ended call")
     }
 
+    /// D22: after READY an empty `calls` is "not known yet" until the session's call_snapshot arrives (the CallKit plan
+    /// keeps a ringing call through a short reconnect and must not take that empty list for "the call ended").
+    @Test func callsAreKnownOnlyOnceTheSessionsSnapshotArrived() {
+        let w = World()
+        #expect(!w.client.callsKnown)
+        w.ringing(rev: 1)
+        #expect(!w.client.callsKnown, "a call_state is not the whole list")
+        w.client.receive(w.envelope { $0.callSnapshot = SCv1_CallSnapshot() })
+        #expect(w.client.callsKnown)
+        w.client.sessionEnded()
+        #expect(!w.client.callsKnown)
+        w.client.sessionReady(minor: 1, authenticated: true, send: { [unowned w] f in w.link.send(f) })
+        #expect(!w.client.callsKnown)
+        w.client.receive(w.envelope { $0.callSnapshot = SCv1_CallSnapshot() })
+        #expect(w.client.callsKnown)
+    }
+
     @Test func eventGapsAskForSyncAndDuplicatesAreDropped() {
         let w = World()
         w.client.receive(w.envelope { e in

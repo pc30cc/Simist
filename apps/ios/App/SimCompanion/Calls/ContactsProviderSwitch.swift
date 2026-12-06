@@ -14,9 +14,10 @@ import UIKit
 /// host-tested); this class only wires them to the command client, `UserDefaults`, the file in the App Group container
 /// and `ContactProviderManager`.
 ///
-/// The person's choice and an unfinished off are stored (`IntegrationSettings.contactsProvider`, PRIVACY_DATA_MAP C23)
-/// and followed at launch, when the app becomes active and when protected data becomes available; `isEnabled` only
-/// tells that the person disabled the provider in Settings. Provider calls run one at a time, in order.
+/// The person's choice and an unfinished off are stored with switches 1 and 2 (`IntegrationSettings.contactsProvider`,
+/// `.contactsProviderDisablePending`, PRIVACY_DATA_MAP C23) and followed at launch, when the app becomes active and when
+/// protected data becomes available (before it, `UserDefaults` reads nothing: nothing is decided, as `SwitchFollower`);
+/// `isEnabled` only tells that the person disabled the provider in Settings. Provider calls run one at a time, in order.
 ///
 /// The provider exists only in a build generated from `project-contacts.yml` (it defines `SC_CONTACT_PROVIDER` and adds
 /// the extension and the App Group, which need the owner's developer account). In the default build, on iOS 17 and
@@ -41,7 +42,8 @@ final class ContactsProviderSwitch {
 
     @ObservationIgnored var onLog: ((String) -> Void)?
     @ObservationIgnored private let client: CommandClient
-    @ObservationIgnored private let settings = IntegrationSettings(store: UserDefaults.standard)
+    /// The App's integration settings (switches 1 to 3, UserDefaults), shared with `PhoneCenter`.
+    @ObservationIgnored private let settings: IntegrationSettings
     @ObservationIgnored private var reread = ContactsReread()
     @ObservationIgnored private let file: ProvidedContactsFile
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -52,8 +54,9 @@ final class ContactsProviderSwitch {
     /// Checks the re-read's request time-out.
     @ObservationIgnored private var timeout: Task<Void, Never>?
 
-    init(client: CommandClient) {
+    init(client: CommandClient, settings: IntegrationSettings) {
         self.client = client
+        self.settings = settings
         let dir = Provider.supported
             ? FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ProvidedContactsFile.appGroup) : nil
         file = ProvidedContactsFile(directory: dir)

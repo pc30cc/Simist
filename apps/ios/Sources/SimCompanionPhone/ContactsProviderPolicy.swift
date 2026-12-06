@@ -1,30 +1,12 @@
 // Switch 3 of D22 (ADR-0010 B1): the Android phone's contacts as a separate, read-only list in the iPhone's Contacts
-// app. The person's choice and an unfinished off are kept in `UserDefaults` (keys below, Bools only), and the App
-// follows them, never `ContactProviderManager.isEnabled` alone (review M2 of claude/d22-contacts): an off, or an Unpair
-// whose `disable()` never finished, must not come back on at the next launch, and a manager that fails must not show
-// the switch off while the provider stays on. The App glue is `ContactsProviderSwitch`; the decisions are here, host-
-// tested.
+// app. The person's choice and an unfinished off are kept in `IntegrationSettings` (`contactsProvider`,
+// `contactsProviderDisablePending`; Bools in `UserDefaults`), and the App follows them, never
+// `ContactProviderManager.isEnabled` alone (review M2 of claude/d22-contacts): an off, or an Unpair whose `disable()`
+// never finished, must not come back on at the next launch, and a manager that fails must not show the switch off while
+// the provider stays on. Like `SwitchFollower`, nothing is decided before protected data is available, and the App asks
+// again once it is. The App glue is `ContactsProviderSwitch`; the decisions are here, host-tested.
 
 import Foundation
-
-extension IntegrationSettings {
-    /// Switch 3: the person's choice. Off until they turn it on; anything but a stored Bool reads as off.
-    public static let contactsProviderKey = "sc_d22_contacts_provider_v1"
-    /// An off (the switch, Settings, Unpair) whose `ContactProviderManager.disable()` has not finished yet.
-    public static let contactsProviderDisablePendingKey = "sc_d22_contacts_provider_disable_pending_v1"
-
-    private func contactsFlag(_ key: String) -> Bool { store.object(forKey: key) as? Bool ?? false }
-
-    public var contactsProvider: Bool {
-        get { contactsFlag(Self.contactsProviderKey) }
-        nonmutating set { store.set(newValue, forKey: Self.contactsProviderKey) }
-    }
-
-    public var contactsProviderDisablePending: Bool {
-        get { contactsFlag(Self.contactsProviderDisablePendingKey) }
-        nonmutating set { store.set(newValue, forKey: Self.contactsProviderDisablePendingKey) }
-    }
-}
 
 /// What the App does with switch 3 at launch, when it becomes active and when protected data becomes available, and how
 /// the stored values move with the provider calls. The App makes one provider call at a time (`enable`, `disable`,
