@@ -47,7 +47,8 @@ final class LocalNotifier {
             content.threadIdentifier = "messages"
             content.sound = .default
         case .messageSummary(let count, _):
-            // More messages recovered by one sync than get a notice each: a count only.
+            // The session's one summary (ConversationStore): recovered messages beyond the session's notices, and
+            // doubtful events beyond the cap dated before the floor; a count only, posted again under its identifier.
             content.body = String(localized: "messages.notification.more \(count)")
             content.threadIdentifier = "messages"
             content.sound = .default
