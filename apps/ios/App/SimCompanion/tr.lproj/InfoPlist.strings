@@ -1,9 +1,10 @@
 /* DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (tr)
-   Turkish (siz forms; no case transforms) draft of en.lproj/InfoPlist.strings. Shown in debug builds only (D17
-   development preview, D21). Terms: docs/l10n/GLOSSARY.md; style: docs/l10n/STYLE.md; review state:
-   docs/l10n/REVIEW.md. Keep keys, placeholders and plural categories in step with the English source
-   (scripts/check-l10n.py --ios, ShellCatalogTests). Only Bluetooth and camera; the microphone text is not
-   translated (COPY-RULES section 5). */
+   Turkish (siz forms; no case transforms) draft of en.lproj/InfoPlist.strings. Bundled in every build configuration,
+   Release included: iOS takes the system Bluetooth and camera permission prompts from it whichever screens are showing,
+   the development screens too (D17, D21; docs/product/DEV-UI-CONTRACT.md sections 6 and 7). Terms:
+   docs/l10n/GLOSSARY.md; style: docs/l10n/STYLE.md; review state: docs/l10n/REVIEW.md. Keep keys, placeholders and
+   plural categories in step with the English source (scripts/check-l10n.py --ios, ShellCatalogTests). Only Bluetooth
+   and camera; the microphone text is not translated (COPY-RULES section 5). */
 
 "NSBluetoothAlwaysUsageDescription" = "Bluetooth, bu iPhone'u yakındaki eşleştirilmiş Android telefonunuza bağlar.";
 "NSCameraUsageDescription" = "Kamera, Android telefonunuzda gösterilen eşleştirme kodunu tarar.";

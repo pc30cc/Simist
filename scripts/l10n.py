@@ -6,7 +6,9 @@ and read Localizable.strings. Only en.lproj and fa.lproj have one, and both stay
 ar, zh-Hans, id, tr and ur lproj folders; without a development table there, an iPhone set to one of those languages
 would fall back key by key in ways that depend on the bundle's development region. So each of the five gets an
 English copy of en.lproj/Localizable.strings under a header that says so. They are not translations: nobody reviews
-them (docs/l10n/REVIEW.md) and they must not be edited by hand.
+them (docs/l10n/REVIEW.md) and they must not be edited by hand. The folders still change the app's language: with ar
+or ur the development screens now run right to left, and zh-Hans, id or tr can change number and date formats there
+(docs/product/DEV-UI-CONTRACT.md section 7).
 
 Commands:
   scripts/l10n.py sync-dev [--root DIR]           write the five copies from en.lproj/Localizable.strings

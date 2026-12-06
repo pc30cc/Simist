@@ -10,8 +10,10 @@ precede the declaration (`docs/l10n/STYLE.md` section 1).
 Status values:
 - `NOT_WRITTEN`: the file does not exist yet.
 - `SOURCE`: the English source. Its copy review by a person is a separate column.
-- `DRAFT_NEEDS_NATIVE_REVIEW`: written by the implementing session (machine-drafted), shown in debug builds only,
-  marked in its header.
+- `DRAFT_NEEDS_NATIVE_REVIEW`: written by the implementing session (machine-drafted), marked in its header. The
+  shell's tables are shown only by the shell, which only a debug build can open. The iOS `InfoPlist.strings` drafts
+  are bundled in every build configuration and give the system Bluetooth and camera prompts their text in Debug and
+  Release, on the development screens too (`docs/product/DEV-UI-CONTRACT.md` section 7), so review them first.
 - `IN_REVIEW`: a named native reviewer is working on it.
 - `REVIEWED`: a named native reviewer accepted it on the given date; the draft header is removed in the same commit.
 

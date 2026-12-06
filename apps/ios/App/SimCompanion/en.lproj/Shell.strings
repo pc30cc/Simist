@@ -1,9 +1,10 @@
-/* English source of the product shell's string table (D17 development preview, owner decision D21; debug builds only).
-   Every key is a case of ShellKey (apps/ios/Sources/SimCompanionShell/ShellKey.swift); this table, not the comments
-   there, is the source of the wording. One entry per sentence; positional arguments only (%1$@, %1$lld), filled
-   with String(format:) or String.localizedStringWithFormat; counts are in Shell.stringsdict. Our own wording
-   (docs/product/COPY-RULES.md); terms in docs/l10n/GLOSSARY.md; style in docs/l10n/STYLE.md. English copy review by
-   a person pending (docs/l10n/REVIEW.md). Checked by scripts/check-l10n.py --ios and ShellCatalogTests. */
+/* English source of the product shell's string table (D17 development preview, owner decision D21; bundled in every
+   build configuration, read only by the shell, which only a DEBUG build can open). Every key is a case of ShellKey
+   (apps/ios/Sources/SimCompanionShell/ShellKey.swift); this table, not the comments there, is the source of the
+   wording. One entry per sentence; positional arguments only (%1$@, %1$lld), filled with String(format:) or
+   String.localizedStringWithFormat; counts are in Shell.stringsdict. Our own wording (docs/product/COPY-RULES.md);
+   terms in docs/l10n/GLOSSARY.md; style in docs/l10n/STYLE.md. English copy review by a person pending
+   (docs/l10n/REVIEW.md). Checked by scripts/check-l10n.py --ios and ShellCatalogTests. */
 
 /* App: the D01 placeholder name; one key, never translated or transliterated */
 "app.name" = "SIM Companion";

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- English source of the product shell's plural entries (Shell table, D17 development preview, D21; debug builds only):
-  keys whose text depends on a count, with the CLDR categories one and other. Checked by the iOS part of
-  scripts/check-l10n.py and ShellCatalogTests. -->
+<!-- English source of the product shell's plural entries (Shell table, D17 development preview, D21; bundled in every
+  build configuration, read only by the shell, which only a DEBUG build can open): keys whose text depends on a count,
+  with the CLDR categories one and other. Checked by the iOS part of scripts/check-l10n.py and ShellCatalogTests. -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>

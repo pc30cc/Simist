@@ -169,7 +169,7 @@ a tripwire to re-check the run texts below, not a ban.
 | ANSWER, HOLD, UNHOLD, 'DTMF 1', END, REJECT | call row buttons `String(describing: SCv1_CallAction)` (lowercase answer, reject, end, hold, unhold) plus "DTMF 1" (CommandDevView.swift:126, 129) | sim-control-run.sh C1, C3; SIM-CONTROL-1.md C1–C3 (upper case, section 10) |
 | "the iPhone's command screen counted a new message (sms_event)" | CommandDevView | sim-control-run.sh |
 | 'Test event' notification | title "Test event %u", body "Debug link test (not a message or a call)" (SyntheticEventNotifier.swift:36-37) | lk1-background-run.sh; lk1-background-report.py NOTIFIED and summary regexes; kb-fa/02-done.md |
-| Camera and Bluetooth permission prompts on a new install | project.yml usage strings | lk1-ios-reinstall-run.sh |
+| Camera and Bluetooth permission prompts on a new install | project.yml usage strings; since U4 also `<lang>.lproj/InfoPlist.strings` in every build configuration (section 7) | lk1-ios-reinstall-run.sh (says only that the person allows them; quotes no prompt text) |
 | LT1 tab Start, "Soak (40 runs)", Stop | LinkTestView.swift; strings:17-19 | lt1-soak-report.py (LT1 lines) |
 
 ## 7. Screen behaviour the runs depend on (tooling map E)
@@ -197,6 +197,25 @@ a tripwire to re-check the run texts below, not a ban.
   `Localizable.strings` for ar, zh-Hans, id, tr and ur as a one-line header ("development screens, English by design,
   generated; do not translate") followed by en's bytes, so no raw keys appear; `scripts/l10n.py sync-dev --check`
   (scripts/test-ui.sh) and `ShellCatalogTests` fail when a copy drifts. The en and fa files are not touched.
+  The text stays English, but the app's language does not: before U4 the bundle had only en.lproj and fa.lproj, so an
+  iPhone set to Arabic, Urdu, Chinese, Indonesian or Turkish ran the app in English, left to right. Now iOS picks the
+  matching lproj, so with ar or ur the development screens (LinkSessionView, CommandDevView, the phone and messages
+  screens) run right to left with the layout mirrored, as Persian already did, and with zh-Hans, id or tr numbers and
+  dates on those screens can follow that language's formats. The labels the scripts quote stay the same English text.
+  As on Android, the owner is asked to keep the iPhone's language (system or per-app) at English or Persian for device
+  runs (U13).
+- **iOS permission prompts are localized in every build** (U4): iOS reads `<lang>.lproj/InfoPlist.strings` for the
+  system Bluetooth and camera prompts whichever SwiftUI root is showing, and project.yml adds the whole
+  `App/SimCompanion` folder to the target with no per-configuration exclusion, so the seven `InfoPlist.strings` (and
+  the shell's `Shell.strings` / `Shell.stringsdict`, read only by the shell, which only a DEBUG build can open) are
+  bundled in Debug and Release alike. English is unchanged (`en.lproj/InfoPlist.strings` equals project.yml; checked by
+  `scripts/check-l10n.py --ios`). An iPhone set to Persian, Arabic, Chinese, Indonesian, Turkish or Urdu now shows the
+  machine-drafted texts (NEEDS NATIVE REVIEW, `docs/l10n/REVIEW.md`) in these two prompts on the development surface
+  too, and a Release build declares seven localizations. The microphone prompt and `CFBundleDisplayName` stay English.
+  lk1-ios-reinstall-run.sh only asks the person to allow both prompts, and no run text, kb-fa note or procedure quotes
+  their wording. Keeping the drafts out of Release (`EXCLUDED_SOURCE_FILE_NAMES[config=Release]` for the shell tables
+  and the draft `InfoPlist.strings`) would edit project.yml, whose lines `tests/dev-ui-contract.json` pins (UC6 among
+  them); it is left for U7, which touches project.yml for the shell dependency, and needs the owner's agreement.
 
 ## 8. Log lines emitted by UI actions or the UI lifecycle (tooling map F)
 - **Gateway buttons and launch starts** (LinkTestController.kt): start lines at 279-282

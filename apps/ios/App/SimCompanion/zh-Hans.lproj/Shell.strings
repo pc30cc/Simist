@@ -1,8 +1,9 @@
 /* DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (zh-Hans)
    Simplified Chinese (full-width punctuation; a space between Han characters and Latin words or numbers) draft of
-   en.lproj/Shell.strings. Shown in debug builds only (D17 development preview, D21). Terms: docs/l10n/GLOSSARY.md;
-   style: docs/l10n/STYLE.md; review state: docs/l10n/REVIEW.md. Keep keys, placeholders and plural categories in
-   step with the English source (scripts/check-l10n.py --ios, ShellCatalogTests). */
+   en.lproj/Shell.strings. Bundled in every build configuration, Release included; only the product shell reads it, and
+   only a DEBUG build can open that shell (D17 development preview, D21). Terms: docs/l10n/GLOSSARY.md; style:
+   docs/l10n/STYLE.md; review state: docs/l10n/REVIEW.md. Keep keys, placeholders and plural categories in step with the
+   English source (scripts/check-l10n.py --ios, ShellCatalogTests). */
 
 /* App: the D01 placeholder name; one key, never translated or transliterated */
 "app.name" = "SIM Companion";
