@@ -1,84 +1,798 @@
 #!/usr/bin/env python3
-"""Summarise a LAB-001 H2–H5 run (ADR-0006 R9, D04).
-
-Reads the JSON snapshots that lab-001-run.sh wrote into LOG_DIR and prints a PASS/FAIL/UNKNOWN table per hypothesis.
-It never reads or writes audio; it only reads the helper's event/score JSON. A PASS here does not establish a
-production path (LAB-001). Run only, not by this workstream.
+"""LAB-001 report (ADR-0006 R9, D04): the H2-H5 table, and the media runs of audio r2 U8.
 
 Usage: lab-001-report.py LOG_DIR STAMP
-Exit codes (CLAUDE.md): 0 ok, 2 usage.
+       lab-001-report.py --words N [--lists K] [--lang en|fa]
+       lab-001-report.py --scrub
+       lab-001-report.py --capture ios|android
+       lab-001-report.py --self-test
+
+LOG_DIR STAMP (written by scripts/mac/lab-001-run.sh):
+- An H2-H5 run (h2-idle.json, h2-call.json, h3h4-selftest.json, h4-far-end.txt, h5-<case>.txt) gives a table per
+  hypothesis: PASS, FAIL, UNKNOWN or INFO. H4 is judged by line C's answer only (A's routing is shown as a note).
+- A media run (`media` or `g2media` mode: media-run-STAMP.log, media-ios-STAMP.log, media-android-STAMP.log) gives
+  JSON. Per case (M0-M10; in g2media M3-M9 once per call, as M3.out ... M9.in): the owner's verdict, the checks of
+  docs/lab/G2-MEDIA-procedure.md on the recorded fields (words heard as counts out of 5, yes/no answers), and the
+  phones' lines inside the case's window as counters (line kinds with their count and first time, and per numeric
+  key=value field its first, last and largest value). Then the setup record, the G2-MEDIA criteria, a privacy scan of
+  the three files and a result.
+
+The verdicts are the people's. A case without a verdict FAILS; a PASS that its own recorded counts or answers
+contradict (fewer than 4 of 5 words heard, a muted list heard, a control that did not act) FAILS; a case that was
+never run is NOT_RUN. Counters only support the verdicts, never replace them. Even when every criterion holds the
+report says "G2-MEDIA candidate for the lab configuration only": product G2-MEDIA stays BLOCKED (docs/GATES.md), and
+the gate's record is the owner's, in TEST_RESULTS.
+
+The run log's lines are "HH:MM:SS text" in the Mac's local time; the phones' lines carry their own clock. The case
+windows assume the three clocks agree to about a second (the run logs A's difference). Times are seconds of the day,
+so a case across midnight is still cut right.
+
+--words N prints N different random words from a built-in list (macOS has no shuf); --lists K prints K such lists,
+one per line, with no word in two of them. --lang fa takes a Persian list. Never logged by the run script.
+--scrub copies stdin to stdout line by line with every number-like token replaced by "<n>"; --capture ios|android
+does the same for the run's captures, keeping only the lines the run may keep (CAPTURE_KEEP): from the iPhone relay,
+SimCompanion lines at Notice or Error level starting "LK1 MEDIA", "LK1 CALLKIT", "LK1 CMD ", "LK1 state " or
+"MEDIA1 " (the relay's header, which names the device, and every other line are dropped); from the gateway's logcat,
+the tags SC.media, SC.lab, SC-CMD and SC-TEL, and SCLinkTest lines starting "LK1 media", "LK1 state", "LK1 READY" or
+"central connected/disconnected". Number-like: 7 or more digits (any script), with up to two of the separators
+" ().-/" between digits and an optional leading "+". Kept as they are: times (H:MM:SS[.ffffff]), dates
+(YYYY-MM-DD), run stamps (YYYYMMDDTHHMMSSZ) and full 40-hex commit ids. Everything this report prints passes the same
+scrubber; numbers it prints are counts, small values and times relative to a case's start.
+--self-test checks the report on synthetic lines only.
+
+Exit codes (CLAUDE.md): 0 ok, 1 fail (a media case FAILED or the privacy scan found a number-like token), 2 usage.
 """
+import contextlib
+import io
 import json
 import pathlib
+import random
+import re
 import sys
+import tempfile
 
 THRESHOLD = 0.55  # must match ToneDetector.PRESENT_THRESHOLD
+HEARD_MIN = 4     # words of 5 heard per direction for a PASS (G2-MEDIA-procedure.md)
+
+# --- scrubbing -------------------------------------------------------------------------------------------------------
+PROTECT = re.compile(r"\b\d{8}T\d{6}Z\b|\b[0-9a-f]{40}\b|\b\d{4}-\d\d-\d\d\b|\b\d{1,2}:\d\d:\d\d(?:\.\d{1,6})?\b")
+NUMBER_LIKE = re.compile(r"\+?\d(?:[ ().\-/]{0,2}\d){6,}")
+
+
+def _split_protected(text):
+    """Yields (is_protected, piece) in order."""
+    pos = 0
+    for m in PROTECT.finditer(text):
+        yield False, text[pos:m.start()]
+        yield True, m.group()
+        pos = m.end()
+    yield False, text[pos:]
+
+
+def scrub(text):
+    return "".join(p if prot else NUMBER_LIKE.sub("<n>", p) for prot, p in _split_protected(text))
+
+
+def number_like_count(text):
+    return sum(len(NUMBER_LIKE.findall(p)) for prot, p in _split_protected(text) if not prot)
+
+
+CAPTURE_KEEP = {
+    "ios": re.compile(r" SimCompanion\(SimCompanion[.)]\S*\[\d+\] <(?:Notice|Error)>: "
+                      r"(?:LK1 (?:MEDIA|CALLKIT|CMD) |LK1 state |MEDIA1 )"),
+    "android": re.compile(r"^\d\d-\d\d [\d:.]+ [VDIWEF]/(?:(?:SC\.media|SC\.lab|SC-CMD|SC-TEL) *\("
+                          r"|SCLinkTest *\(\s*\d+\): (?:LK1 (?:media|state|READY)|central (?:connected|disconnected)))"),
+}
+
+
+def scrub_stream(inp, out, keep=None):
+    """Line by line, flushed (a capture runs for the whole call): carriage returns dropped, number-like tokens
+    scrubbed; with keep, only the lines it matches."""
+    for raw in iter(inp.readline, b""):
+        line = raw.decode("utf-8", "replace").rstrip("\r\n")
+        if keep is not None and not keep.search(line):
+            continue
+        out.write((scrub(line) + "\n").encode("utf-8"))
+        out.flush()
+
+
+# --- word lists ------------------------------------------------------------------------------------------------------
+WORDS = {
+    "en": (
+        "apple anchor arrow badge baker bamboo basket beach bell berry blanket bottle bridge bucket butter cabin "
+        "camel candle canoe carpet carrot castle cherry circle cloud cobra coffee copper cotton crayon desert dolphin "
+        "donkey dragon drum eagle engine falcon feather fence forest fountain garden garlic giraffe glove guitar "
+        "hammer harbor helmet honey island jacket jungle kettle kitten ladder lemon lizard magnet mango marble meadow "
+        "melon mirror monkey needle orange oven paddle panda parrot pebble pencil pepper pillow planet pocket potato "
+        "pumpkin puzzle rabbit raven ribbon river rocket saddle salmon sandal silver spider spoon squirrel statue "
+        "sugar sunset table tiger tomato tractor tulip tunnel turtle valley velvet violin wagon walnut window winter "
+        "wizard yogurt zebra"
+    ).split(),
+    "fa": (
+        "سیب کتاب درخت ماشین خانه نان گل ماه ستاره دریا کوه باران برف پنجره صندلی میز قلم کفش چای پرنده ماهی اسب "
+        "گربه خرگوش زنبور پروانه انار هندوانه پرتقال لیمو انگور گردو پسته بادام قاشق چنگال بشقاب لیوان کلید چراغ "
+        "آینه دوچرخه قطار هواپیما کشتی جنگل بیابان رودخانه باغ مدرسه بازار تابستان زمستان پاییز بهار آفتاب ابر سنگ "
+        "طلا نقره مداد کاغذ دفتر چمدان کلاه دستکش چتر بالش پتو فرش دیوار پله کوچه خیابان پل تونل شتر فیل زرافه طوطی "
+        "گوجه هویج پیاز سیر عسل شکلات بستنی کیک توپ عروسک قایق جاده دهکده آسمان جزیره صدف"
+    ).split(),
+}
+
+
+def words(n, lists=1, lang="en", rng=None):
+    pool = WORDS[lang]
+    if n < 1 or lists < 1 or n * lists > len(pool):
+        raise ValueError("N and K must be at least 1, with N*K at most %d" % len(pool))
+    picked = (rng or random.SystemRandom()).sample(pool, n * lists)
+    return [picked[i * n:(i + 1) * n] for i in range(lists)]
+
+
+# --- H2-H5 table ----------------------------------------------------------------------------------------------------
+H5_CASES = ("screen_lock", "wifi_off", "process_kill", "reboot")  # the run's order
 
 
 def load(p):
     try:
         return json.loads(pathlib.Path(p).read_text())
-    except Exception as e:  # noqa: BLE001 — a missing/garbled snapshot is reported as UNKNOWN, not a crash
-        return {"_error": str(e)}
+    except Exception as e:  # noqa: BLE001 - a missing/garbled snapshot is reported as UNKNOWN, not a crash
+        return {"_error": type(e).__name__}
 
 
-def verdict(ok, *, unknown_if_absent=True):
+def read_fields(p):
+    """key=value lines of a small text file the run script wrote (h4-far-end.txt, h5-<case>.txt)."""
+    try:
+        text = pathlib.Path(p).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    out = {}
+    for line in text.splitlines():
+        k, sep, v = line.partition("=")
+        if sep and re.fullmatch(r"[a-z_]+", k):
+            out[k] = v.strip()
+    return out
+
+
+def verdict(ok):
     if ok is None:
         return "UNKNOWN"
     return "PASS" if ok else "FAIL"
 
 
-def main(argv):
-    if len(argv) != 3:
-        print(__doc__)
-        return 2
-    d = pathlib.Path(argv[1])
-    stamp = argv[2]
+def h_rows(d):
     rows = []
-
     idle = load(d / "h2-idle.json")
     call = load(d / "h2-call.json")
-    # H2: interceptable true during the call (and typically false/None while idle).
+    # H2: interceptable true during the call. The idle value is recorded as measured: on AOSP main the API has no
+    # call-state condition (LAB-001-procedure.md, note of 2026-12-05), so it is information, not a check.
     icall = call.get("interceptable") if isinstance(call, dict) else None
-    rows.append(("H2", verdict(icall is True),
-                 f"interceptable idle={idle.get('interceptable')} call={icall} sdk={call.get('sdk')}"))
+    rows.append(("H2", verdict(None if icall is None else icall is True),
+                 f"interceptable idle={idle.get('interceptable')} (as measured) call={icall} sdk={call.get('sdk')}"))
 
     st = load(d / "h3h4-selftest.json")
     caps = st.get("capture", []) if isinstance(st, dict) else []
     injs = st.get("inject", []) if isinstance(st, dict) else []
-    # H3: some capture method returns the phrase (present flag / score over threshold), not silence.
+    # H3: some capture method returns the phrase (score over threshold), not silence.
     best = None
     for c in caps:
         s = c.get("score")
-        if s is not None and (best is None or s > best[1]):
+        if isinstance(s, (int, float)) and (best is None or s > best[1]):
             best = (c.get("method"), s)
     h3 = None if not caps else (best is not None and best[1] >= THRESHOLD)
     rows.append(("H3", verdict(h3),
                  (f"best capture {best[0]} score={best[1]:.2f}" if best else "no capture scores") +
                  " (far-end phrase, in-memory; samples discarded)"))
 
-    # H4: an inject method routed to the call's uplink. The authoritative judgement is line C's own detector
-    # (recorded by the person); here we report whether injection opened and routed to the call.
-    routed = [i for i in injs if i.get("routedToCall")]
-    h4 = None if not injs else (len(routed) > 0)
+    # H4: judged on line C only (VOICE_UPLINK on A can be blind to injected audio). A's routing is a note.
+    routed = [i for i in injs if isinstance(i, dict) and i.get("routedToCall")]
+    far = read_fields(d / "h4-far-end.txt") or {}
+    present = far.get("present")
+    h4 = {"yes": True, "no": False}.get(present)
     rows.append(("H4", verdict(h4),
-                 "injected & routed to call: " + (", ".join(i.get("method", "?") for i in routed) if routed else "none")
-                 + " — confirm on line C's detector"))
+                 "line C detector: " + ({"yes": "phrase found", "no": "phrase not found"}.get(present, "not recorded"))
+                 + (f" score={far['score']}" if re.fullmatch(r"\d?\.\d{1,3}|[01]", far.get("score", "")) else "")
+                 + "; A injected and routed to call: "
+                 + (", ".join(str(i.get("method", "?")) for i in routed) if routed else "none")))
 
-    # H5: for each disturbance, whether the helper still responded afterwards (persistence table).
+    # H5: for each disturbance, whether the serving helper process was still there afterwards.
     h5 = []
-    for case in ("screen_lock", "process_kill", "wifi_off", "reboot"):
-        o = load(d / f"h5-{case}.json")
-        alive = isinstance(o, dict) and "sdk" in o
-        h5.append(f"{case}={'alive' if alive else 'stopped'}")
-    rows.append(("H5", "INFO", "; ".join(h5) if h5 else "not run"))
+    for case in H5_CASES:
+        f = read_fields(d / f"h5-{case}.txt")
+        state = (f or {}).get("helper")
+        lines = (f or {}).get("sc_lab_lines", "?")
+        h5.append(f"{case}=" + ({"running": "running", "not_running": "not running",
+                                  "unknown": "unknown (A not on adb)"}.get(state, "not recorded"))
+                  + (f" (SC.lab lines {lines})" if f else ""))
+    rows.append(("H5", "INFO", "; ".join(h5)))
+    return rows
 
-    print(f"LAB-001 run {stamp}  ({d})")
-    print("-" * 72)
-    for hid, v, note in rows:
-        print(f"  {hid:4} {v:8} {note}")
-    print("-" * 72)
-    print("Note: results apply only to this device/build. A PASS does not establish a supported production path.")
+
+def h_table(d):
+    out = ["LAB-001 H2-H5 run", "-" * 72]
+    for hid, v, note in h_rows(d):
+        out.append(f"  {hid:4} {v:8} {note}")
+    out += ["-" * 72,
+            "Note: results apply only to this device/build. A PASS does not establish a supported production path."]
+    return scrub("\n".join(out))
+
+
+# --- media runs -------------------------------------------------------------------------------------------------------
+RUN = re.compile(r"^(\d\d):(\d\d):(\d\d) (.*)$")
+CASE_LINE = re.compile(r"^(M\d{1,2}(?:\.(?:out|in))?) (start|end|([A-Za-z_][A-Za-z0-9_]*(?:@[a-z0-9]+)?)=(.*))$")
+SETUP = re.compile(r"^setup ([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
+MODE = re.compile(r"^run mode=(media|g2media)$")
+IOS = re.compile(r"^\w{3}\s+\d+ (\d\d):(\d\d):(\d\d(?:\.\d+)?) \S+\[\d+\] <(\w+)>: (.*)$")
+AND = re.compile(r"^\d\d-\d\d (\d\d):(\d\d):(\d\d\.\d+) ([VDIWEF])/([\w.\-]+)\s*\(\s*\d+\): (.*)$")
+KV = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(-?\d+(?:\.\d+)?)[,;)]*$")
+ROUTE = re.compile(r"\b(in|out)=\[([A-Za-z,]*)\]")
+HEARD = re.compile(r"^([0-5])/5$")
+VERDICTS = ("PASS", "FAIL", "NOT_RUN")
+
+STEPS = {5: ("speaker", "headset", "receiver"), 9: ("r1", "r2", "r3", "r4", "r5")}
+YES_FOR_PASS = {"helper_connected": "yes", "mic_permission": "yes", "echo": "no", "pumping": "no",
+                "call_stayed_up": "yes", "audio_returned": "yes", "dtmf_ok": "yes", "hold_ok": "yes", "hangup_ok": "yes"}
+BOTH = ("heard_at_B", "heard_at_C")
+
+
+def required(base):
+    """The fields a case must record (G2-MEDIA-procedure.md, the case table)."""
+    if base == 0:
+        return ("helper_connected", "mic_permission")
+    if base in (1, 2):
+        return ("consent",) + BOTH
+    if base == 3:
+        return BOTH + ("echo", "pumping")
+    if base == 4:
+        return ("heard_at_C_muted", "heard_at_C")
+    if base in (5, 9):
+        extra = ("dtmf_ok", "hold_ok", "hangup_ok", "minutes") if base == 9 else ()
+        return tuple(f"{f}@{s}" for s in STEPS[base] for f in BOTH) + extra
+    if base in (6, 7):
+        return BOTH
+    if base == 8:
+        return ("call_stayed_up", "audio_returned", "recovery_s") + BOTH
+    return ()
+
+
+def expected_cases(mode):
+    if mode == "g2media":
+        return ["M0", "M1", "M2"] + [f"M{b}.{c}" for c in ("out", "in") for b in range(3, 10)]
+    return [f"M{b}" for b in range(0, 10)]
+
+
+def base_of(case):
+    return int(case[1:].split(".")[0])
+
+
+def judge(case, rec):
+    """(status, reasons) for one case from its recorded fields; the people's verdict, checked against its record."""
+    f = rec["fields"]
+    v = f.get("verdict")
+    if v is None:
+        return "FAIL", ["no verdict recorded"]
+    if v not in VERDICTS:
+        return "FAIL", ["verdict is not PASS, FAIL or NOT_RUN"]
+    if v == "NOT_RUN":
+        return "NOT_RUN", []
+    reasons = []
+    if rec["start"] is None or rec["end"] is None:
+        reasons.append("case start or end line missing")
+    base = base_of(case)
+    for k in required(base):
+        if k not in f:
+            reasons.append(f"{k} not recorded")
+    for k, val in f.items():
+        name, _, step = k.partition("@")
+        if name.startswith("heard_at_"):
+            m = HEARD.match(val)
+            if val == "NOT_RUN":
+                if not (base == 5 and step == "headset"):  # only the headset step may be left out (and is untested)
+                    reasons.append(f"{k} not run")
+            elif not m:
+                reasons.append(f"{k} is not a count out of 5")
+            elif name.endswith("_muted"):
+                if int(m.group(1)) != 0:
+                    reasons.append(f"{k}: words of the muted list were heard")
+            elif int(m.group(1)) < HEARD_MIN:
+                reasons.append(f"{k}: fewer than {HEARD_MIN} of 5 words heard")
+        elif name in YES_FOR_PASS and val != YES_FOR_PASS[name]:
+            reasons.append(f"{k}={val if val in ('yes', 'no') else '?'}")
+        elif name == "consent" and not re.fullmatch(r"\d\d:\d\d", val):
+            reasons.append("consent time not recorded as HH:MM")
+        elif name in ("recovery_s", "minutes") and not re.fullmatch(r"\d{1,4}", val):
+            reasons.append(f"{k} is not a whole number")
+    if base == 9 and re.fullmatch(r"\d{1,4}", f.get("minutes", "")) and int(f["minutes"]) < 10:
+        reasons.append("call shorter than 10 minutes")
+    if v == "FAIL":
+        return "FAIL", ["the verdict is FAIL"] + reasons
+    if reasons:
+        return "FAIL", reasons
+    return "PASS", []
+
+
+def secs(h, m, s):
+    return int(h) * 3600 + int(m) * 60 + float(s)
+
+
+TAG_WORD = re.compile(r"[A-Z]{2,8}\d")  # LK1, MEDIA1: the only words of a line kind that may hold a digit
+
+
+def kind(msg):
+    """The line's leading words up to its first field, number or bracket (at most 6): "MEDIA1 stats rx"."""
+    words_ = []
+    for tok in msg.replace("|", " | ").split():
+        if tok == "|" or "=" in tok or tok[0] in "([<":
+            break
+        if any(c.isdigit() for c in tok) and not TAG_WORD.fullmatch(tok.rstrip(":")):
+            break
+        words_.append(tok.rstrip(":,;"))
+        if len(words_) == 6:
+            break
+    return " ".join(w for w in words_ if w) or "?"
+
+
+def numbers(msg):
+    """{key: value} for numeric key=value tokens; a key takes the bare lowercase word before its segment's first
+    key=value ("tx", "rx", "jitter:") as prefix."""
+    out = {}
+    for seg in msg.split(" | "):
+        prefix, seen_kv = "", False
+        for tok in seg.split():
+            m = KV.match(tok)
+            if m:
+                key = f"{prefix}.{m.group(1)}" if prefix else m.group(1)
+                out[key] = float(m.group(2)) if "." in m.group(2) else int(m.group(2))
+            elif not seen_kv and re.fullmatch(r"[a-z]{2,10}:?", tok):
+                prefix = tok.rstrip(":")
+            seen_kv = seen_kv or "=" in tok
+    return out
+
+
+def small(v):
+    """A value safe to print: a large one would read as number-like."""
+    if isinstance(v, float):
+        v = round(v, 1)
+    return v if abs(v) < 100000 else "<n>"
+
+
+def parse_phone_lines(path, rx, source):
+    out = []
+    try:
+        text = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return out, None
+    for line in text.splitlines():
+        m = rx.match(line)
+        if not m:
+            continue
+        g = m.groups()
+        t = secs(g[0], g[1], g[2])
+        if source == "iphone":
+            level, msg = g[3], g[4]
+        else:
+            level, msg = g[3], f"{g[4]}: {g[5]}"
+        out.append((t, level, msg))
+    return out, text
+
+
+def window_counters(lines, start, end):
+    """Counters of the phone lines from the case's start to its end (plus 1 s); times are seconds of the day, so a
+    case across midnight still gets its lines (modulo one day)."""
+    dur = (end - start) % 86400
+    kinds, first, raw, routes, errors = {}, {}, {}, [], 0
+    for t, level, msg in lines:
+        rel = (t - start) % 86400
+        if rel > dur + 1:
+            continue
+        k = kind(msg)
+        kinds[k] = kinds.get(k, 0) + 1
+        first.setdefault(k, small(rel))
+        if level in ("Error", "Fault", "E", "F"):
+            errors += 1
+        for r in ROUTE.findall(msg):
+            s = f"{r[0]}=[{r[1]}]"
+            if s not in routes:
+                routes.append(s)
+        for key, val in numbers(msg).items():
+            st = raw.setdefault(k, {}).setdefault(key, [0, val, val, val])  # n, first, last, max
+            st[0] += 1
+            st[2] = val
+            st[3] = max(st[3], val)
+    stats = {k: {key: {"n": v[0], "first": small(v[1]), "last": small(v[2]), "max": small(v[3])}
+                 for key, v in per.items()} for k, per in raw.items()}
+    return {"lines": sum(kinds.values()), "errors": errors, "kinds": kinds, "first_s": first, "routes": routes,
+            "stats": stats}
+
+
+def parse_run_log(text):
+    mode, setup, cases, order, built = None, {}, {}, [], False
+    for line in text.splitlines():
+        m = RUN.match(line)
+        if not m:
+            continue
+        t = secs(m.group(1), m.group(2), m.group(3))
+        body = m.group(4)
+        mm = MODE.match(body)
+        if mm:
+            mode = mm.group(1)
+            continue
+        ms = SETUP.match(body)
+        if ms:
+            setup[ms.group(1)] = ms.group(2).strip()
+            continue
+        if body.startswith("build "):
+            built = True
+            continue
+        mc = CASE_LINE.match(body)
+        if not mc:
+            continue
+        case = mc.group(1)
+        rec = cases.get(case)
+        if rec is None:
+            rec = cases[case] = {"start": None, "end": None, "fields": {}}
+            order.append(case)
+        if mc.group(2) == "start":
+            rec["start"] = t
+        elif mc.group(2) == "end":
+            rec["end"] = t
+        else:
+            rec["fields"][mc.group(3)] = mc.group(4).strip()
+    return mode, setup, cases, order, built
+
+
+def printable_fields(f):
+    """Recorded fields safe to print: counts, yes/no, verdicts, whole numbers and HH:MM; free text only as 'recorded'."""
+    out = {}
+    for k, v in f.items():
+        if k == "note":
+            out[k] = "recorded" if v else ""
+        elif HEARD.match(v) or v in ("yes", "no", "NOT_RUN") or v in VERDICTS:
+            out[k] = v
+        elif re.fullmatch(r"\d{1,4}(?:\.\d)?", v) or re.fullmatch(r"\d\d:\d\d", v):
+            out[k] = v
+        else:
+            out[k] = "recorded"
+    return out
+
+
+def media_report(d, stamp):
+    run_text = (d / f"media-run-{stamp}.log").read_text(encoding="utf-8", errors="replace")
+    mode, setup, cases, order, built = parse_run_log(run_text)
+    ios, ios_text = parse_phone_lines(d / f"media-ios-{stamp}.log", IOS, "iphone")
+    gw, gw_text = parse_phone_lines(d / f"media-android-{stamp}.log", AND, "gateway")
+    mode = mode or "media"
+
+    out_cases = {}
+    for case in order + [c for c in expected_cases(mode) if c not in cases]:
+        rec = cases.get(case)
+        if rec is None:
+            out_cases[case] = {"status": "NOT_RUN", "reasons": ["not in the run log"]}
+            continue
+        status, reasons = judge(case, rec)
+        entry = {"status": status, "reasons": reasons, "recorded": printable_fields(rec["fields"])}
+        if rec["start"] is not None and rec["end"] is not None:
+            entry["seconds"] = small(int((rec["end"] - rec["start"]) % 86400))
+            entry["iphone"] = window_counters(ios, rec["start"], rec["end"])
+            entry["gateway"] = window_counters(gw, rec["start"], rec["end"])
+        out_cases[case] = entry
+
+    statuses = {c: e["status"] for c, e in out_cases.items()}
+    privacy = {name: (number_like_count(t) if t is not None else "missing")
+               for name, t in (("run_log", run_text), ("iphone", ios_text), ("gateway", gw_text))}
+    privacy_ok = all(v == 0 for v in privacy.values() if v != "missing")
+
+    def yes(k):
+        return setup.get(k) == "yes"
+
+    g2_cases = [c for c in expected_cases("g2media") if c != "M0"]
+    criteria = {
+        "line_c_independent": setup.get("line_c") in ("independent", "owner_third_line"),
+        "consent_recorded_each_call": all(re.fullmatch(r"\d\d:\d\d", cases.get(c, {"fields": {}})["fields"]
+                                                       .get("consent", "")) for c in ("M1", "M2")),
+        "three_separated_locations": yes("locations_separated"),
+        "acoustic_pickup_excluded_method_recorded": bool(setup.get("isolation")),
+        "public_data_paths_off": yes("data_off_A") and yes("data_off_B"),
+        "every_case_passed_in_both_calls": all(statuses.get(c) == "PASS" for c in g2_cases),
+        "mute_honoured_both_calls": all(statuses.get(c) == "PASS" for c in ("M4.out", "M4.in")),
+    }
+    # Headsets count as tested only when every M5 of the run PASSED with words counted on the headset step both ways.
+    headset_tested = all(
+        out_cases[c]["status"] == "PASS"
+        and all(HEARD.match(out_cases[c].get("recorded", {}).get(f"{f}@headset", "")) for f in BOTH)
+        for c in expected_cases(mode) if base_of(c) == 5)
+    if any(s == "FAIL" for s in statuses.values()) or not privacy_ok:
+        result = "FAIL"
+    elif any(statuses.get(c) != "PASS" for c in expected_cases(mode)):
+        result = "INCOMPLETE"
+    else:
+        result = "PASS"
+    evidence = ("G2-MEDIA candidate for the lab configuration only (the gate record is the owner's, in TEST_RESULTS)"
+                if mode == "g2media" and result == "PASS" and all(criteria.values())
+                else "LAB-001 feasibility record only (not G2-MEDIA evidence)")
+    report = {
+        "mode": mode,
+        "result": result,
+        "cases": out_cases,
+        "setup": {k: (v if v in ("yes", "no", "independent", "owner_third_line", "none", "en", "fa") else "recorded")
+                  for k, v in setup.items()},
+        "builds_recorded": built,
+        "g2_media_criteria": criteria,
+        "headsets": "tested in M5" if headset_tested else "untested",
+        "evidence_class": evidence,
+        "product_g2_media": "BLOCKED: no supported production route (ADR-0006 rev 2, D04, D23/ADR-0011)",
+        "privacy_number_like": privacy,
+        "privacy": "PASS" if privacy_ok else "FAIL",
+    }
+    return report
+
+
+def render(report):
+    return scrub(json.dumps(report, indent=1, ensure_ascii=False, sort_keys=False))
+
+
+def main(argv):
+    args = argv[1:]
+    if args == ["--self-test"]:
+        return self_test()
+    if args == ["--scrub"]:
+        scrub_stream(sys.stdin.buffer, sys.stdout.buffer)
+        return 0
+    if len(args) == 2 and args[0] == "--capture" and args[1] in CAPTURE_KEEP:
+        scrub_stream(sys.stdin.buffer, sys.stdout.buffer, CAPTURE_KEEP[args[1]])
+        return 0
+    if args[:1] == ["--words"]:
+        try:
+            n = int(args[1])
+            opts = dict(zip(args[2::2], args[3::2]))
+            if len(args) % 2 or set(opts) - {"--lists", "--lang"} or opts.get("--lang", "en") not in WORDS:
+                raise ValueError("options")
+            lists = words(n, int(opts.get("--lists", "1")), opts.get("--lang", "en"))
+        except (IndexError, ValueError) as e:
+            print(f"usage: --words N [--lists K] [--lang en|fa] ({e})", file=sys.stderr)
+            return 2
+        for wl in lists:
+            print(" ".join(wl))
+        return 0
+    if len(args) != 2 or args[0].startswith("-"):
+        print(__doc__)
+        return 2
+    d, stamp = pathlib.Path(args[0]), args[1]
+    if (d / f"media-run-{stamp}.log").is_file():
+        report = media_report(d, stamp)
+        print(render(report))
+        return 1 if report["result"] == "FAIL" or report["privacy"] != "PASS" else 0
+    print(h_table(d))
+    return 0
+
+
+# --- self-test (synthetic lines only) ---------------------------------------------------------------------------------
+SYN_NUMBERS = ("+15550100123", "555-0100-123", "(555) 010 0123", "5550100123", "۵۵۵۰۱۰۰۱۲۳", "tel=5550100123",
+               "id5550100123x")
+
+
+def _syn_case(case, t0, fields, ios_msgs=(), gw_msgs=(), dur=20):
+    """Run-log, iPhone and gateway lines for one synthetic case starting at second t0 of the day."""
+    def hms(t):
+        return "%02d:%02d:%02d" % (t // 3600 % 24, t // 60 % 60, t % 60)
+    run = [f"{hms(t0)} {case} start"] + [f"{hms(t0 + 1)} {case} {k}={v}" for k, v in fields.items()]
+    run.append(f"{hms(t0 + dur)} {case} end")
+    ios = [f"Dec  6 {hms(t0 + 2 + i)}.123456 SimCompanion(SimCompanion.debug.dylib)[812] <Notice>: {m}"
+           for i, m in enumerate(ios_msgs)]
+    gw = [f"12-06 {hms(t0 + 2 + i)}.123 I/SC.media( 4321): {m}" for i, m in enumerate(gw_msgs)]
+    return run, ios, gw
+
+
+def _good_fields(case):
+    base = base_of(case)
+    f = {}
+    for k in required(base):
+        name = k.partition("@")[0]
+        if name == "heard_at_C_muted":
+            f[k] = "0/5"
+        elif name.startswith("heard_at_"):
+            f[k] = "5/5"
+        elif name in YES_FOR_PASS:
+            f[k] = YES_FOR_PASS[name]
+        elif name == "consent":
+            f[k] = "21:05"
+        elif name == "minutes":
+            f[k] = "11"
+        elif name == "recovery_s":
+            f[k] = "4"
+    f["verdict"] = "PASS"
+    return f
+
+
+def _write_run(d, stamp, mode, cases, setup=None, extra_run=(), extra_ios=(), extra_gw=()):
+    run = [f"20:59:58 run mode={mode}", "20:59:58 media run begins (capture 20261206T205958Z)",
+           "20:59:58 build commit=" + "0123456789abcdef" * 2 + "01234567",
+           "20:59:58 build android_patch=2026-11-01"]
+    for k, v in (setup or {}).items():
+        run.append(f"20:59:59 setup {k}={v}")
+    ios, gw = list(extra_ios), list(extra_gw)
+    t = 21 * 3600
+    for case, fields, im, gm in cases:
+        r, i, g = _syn_case(case, t, fields, im, gm)
+        run += r
+        ios += i
+        gw += g
+        t += 30
+    run += list(extra_run)
+    (d / f"media-run-{stamp}.log").write_text("\n".join(run) + "\n", encoding="utf-8")
+    (d / f"media-ios-{stamp}.log").write_text("\n".join(ios) + "\n", encoding="utf-8")
+    (d / f"media-android-{stamp}.log").write_text("\n".join(gw) + "\n", encoding="utf-8")
+
+
+def self_test():
+    failures = []
+
+    def check(cond, what):
+        if not cond:
+            failures.append(what)
+
+    # 1. Scrubber: every synthetic number form goes; protected forms stay.
+    for n in SYN_NUMBERS:
+        s = scrub(f"LK1 MEDIA x {n} y")
+        check(number_like_count(s) == 0 and not re.search(r"0100|۰۱۰۰", s), f"scrub left a number in {n!r}")
+    keep = "Dec  6 21:00:01.123456 12-06 21:00:01.123 2026-11-01 20261206T205958Z " + "0123456789abcdef" * 2 + "01234567"
+    check(scrub(keep) == keep, "scrub changed a protected time, date, stamp or commit")
+    check(scrub("21:00:01.1235550100123") != "21:00:01.1235550100123", "a number glued to a time was kept")
+    check(scrub("recv=1500 played=1490 depth=3 target=4 jitter_ms=12.5") ==
+          "recv=1500 played=1490 depth=3 target=4 jitter_ms=12.5", "scrub changed ordinary counters")
+    buf = io.BytesIO()
+    scrub_stream(io.BytesIO(("a 5550100123 b\nc ۵۵۵۰۱۰۰۱۲۳\n").encode("utf-8")), buf)
+    check(buf.getvalue().decode("utf-8") == "a <n> b\nc <n>\n", "--scrub stream output")
+
+    # 1b. Capture filters: only the run's own lines are kept, scrubbed; the relay header and other lines are dropped.
+    ios_in = ["[connected:00008000-STUBUDID] Owners iPhone",
+              "Dec  6 21:00:01.123456 SimCompanion(SimCompanion.debug.dylib)[812] <Notice>: MEDIA1 stats rx recv=5",
+              "Dec  6 21:00:01.123456 SimCompanion(SimCompanion)[812] <Error>: MEDIA1 engine start failed: x",
+              "Dec  6 21:00:01.123456 SimCompanion(SimCompanion)[812] <Notice>: LK1 MEDIA bound +15550100123",
+              "Dec  6 21:00:01.123456 SimCompanion(SimCompanion)[812] <Notice>: LK1 CALLKIT ended reason=2",
+              "Dec  6 21:00:01.123456 SimCompanion(SimCompanion)[812] <Notice>: LK1 state ACTIVE",
+              "Dec  6 21:00:01.123456 SimCompanion(SimCompanion)[812] <Notice>: LK1 CMD sent kind=DTMF",
+              "Dec  6 21:00:01.123456 SimCompanion(SimCompanion)[812] <Notice>: LK1 SMS body text",
+              "Dec  6 21:00:01.123456 SimCompanion(SimCompanion)[812] <Debug>: MEDIA1 stats rx recv=5",
+              "Dec  6 21:00:01.123456 OtherApp(Foundation)[99] <Notice>: MEDIA1 stats rx recv=5",
+              "Dec  6 21:00:01.123456 SimCompanion(CoreFoundation)[812] <Notice>: LK1 MEDIA lookup"]
+    and_in = ["12-06 21:00:01.123 I/SC.media( 4321): media pump: started\r",
+              "12-06 21:00:01.123 W/SC.lab  ( 4321): read loop ended: IOException 5550100123\r",
+              "12-06 21:00:01.123 I/SC-CMD  ( 4321): COMMAND kind=DTMF\r",
+              "12-06 21:00:01.123 I/SC-TEL  ( 4321): CALL state=ACTIVE\r",
+              "12-06 21:00:01.123 I/SCLinkTest( 4321): LK1 media: MEDIA offer 1 of 2 made\r",
+              "12-06 21:00:01.123 I/SCLinkTest( 4321): LK1 state ACTIVE\r",
+              "12-06 21:00:01.123 I/SCLinkTest( 4321): LK1 READY v1.0 send_limit=244\r",
+              "12-06 21:00:01.123 I/SCLinkTest( 4321): central connected (session 2)\r",
+              "12-06 21:00:01.123 I/SCLinkTest( 4321): LK1 sms body +15550100123\r",
+              "12-06 21:00:01.123 I/OtherTag( 4321): SC.media( lookalike\r",
+              "--------- beginning of main\r"]
+    for name, lines_in, kept in (("ios", ios_in, (1, 2, 3, 4, 5, 6)), ("android", and_in, (0, 1, 2, 3, 4, 5, 6, 7))):
+        buf = io.BytesIO()
+        scrub_stream(io.BytesIO(("\n".join(lines_in) + "\n").encode("utf-8")), buf, CAPTURE_KEEP[name])
+        want = "".join(scrub(lines_in[i].rstrip("\r")) + "\n" for i in kept)
+        check(buf.getvalue().decode("utf-8") == want, f"--capture {name} kept the wrong lines")
+        check(number_like_count(buf.getvalue().decode("utf-8")) == 0, f"--capture {name} let a number through")
+
+    # 2. Word lists: only built-in words, distinct, disjoint lists, bounds.
+    for lang in WORDS:
+        pool = set(WORDS[lang])
+        check(len(pool) == len(WORDS[lang]) and len(pool) >= 80, f"{lang} list has duplicates or is short")
+        check(not any(any(c.isdigit() for c in w) or "\u200c" in w for w in pool), f"{lang} list has a digit or ZWNJ")
+        for _ in range(200):
+            ls = words(5, 2, lang)
+            flat = [w for wl in ls for w in wl]
+            check(all(w in pool for w in flat), f"{lang}: a word not from the list")
+            check(len(set(flat)) == 10 and all(len(wl) == 5 for wl in ls), f"{lang}: repeated word or wrong length")
+    for bad in ((0, 1), (5, 0), (len(WORDS["en"]) + 1, 1)):
+        try:
+            words(bad[0], bad[1])
+            check(False, f"words{bad} accepted")
+        except ValueError:
+            pass
+    with contextlib.redirect_stderr(io.StringIO()):
+        check(main(["x", "--words", "5", "--lists", "3", "--lang", "xx"]) == 2, "--lang xx accepted")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        d = pathlib.Path(tmp)
+        full_setup = {"line_c": "independent", "locations_separated": "yes", "isolation": "A face down, covered",
+                      "data_off_A": "yes", "data_off_B": "yes", "h2_h4_pass": "yes", "words_lang": "en"}
+        ios_m = ["LK1 MEDIA channel bound", "MEDIA1 engine started in=[MicrophoneBuiltIn] out=[Receiver] rate=48000",
+                 "MEDIA1 stats rx stream=downlink recv=250 played=248 depth=3 target=4 jitter_ms=12.5 | tx stream=uplink sent=250",
+                 "MEDIA1 stats rx stream=downlink recv=500 played=497 depth=5 target=4 jitter_ms=14.0 | tx stream=uplink sent=500",
+                 "LK1 CALLKIT audio session activated", "LK1 state ACTIVE"]
+        gw_m = ["media pump: started", "media pump: tx stream=downlink sent=250 channel_drops=0 | rx stream=uplink recv=249"]
+
+        # 3. Every case of a g2media run is parsed, with its window counters; all good gives PASS and the candidate.
+        g2 = [(c, _good_fields(c), ios_m, gw_m) for c in expected_cases("g2media")]
+        g2[expected_cases("g2media").index("M5.in")][1].update(
+            {"heard_at_B@headset": "NOT_RUN", "heard_at_C@headset": "NOT_RUN"})
+        _write_run(d, "S1", "g2media", g2, full_setup)
+        r = media_report(d, "S1")
+        check(set(r["cases"]) == set(expected_cases("g2media")), "g2media: not every case parsed")
+        check(all(e["status"] == "PASS" for e in r["cases"].values()), "g2media: a good case did not PASS")
+        check(r["result"] == "PASS" and all(r["g2_media_criteria"].values()), "g2media: result or criteria")
+        check(r["evidence_class"].startswith("G2-MEDIA candidate for the lab configuration only"), "g2media: class")
+        check(r["setup"] == {"line_c": "independent", "locations_separated": "yes", "isolation": "recorded",
+                             "data_off_A": "yes", "data_off_B": "yes", "h2_h4_pass": "yes", "words_lang": "en"},
+              "g2media: setup record")
+        check(r["headsets"] == "untested", "a NOT_RUN headset step is not reported untested")
+        m1 = r["cases"]["M1"]
+        check(m1["iphone"]["lines"] == 6 and m1["iphone"]["kinds"].get("MEDIA1 stats rx") == 2
+              and m1["gateway"]["kinds"] == {"SC.media media pump started": 1, "SC.media media pump tx": 1},
+              "window counters: line kinds")
+        check(m1["iphone"]["first_s"]["LK1 MEDIA channel bound"] == 2.1, "window counters: first time")
+        st = m1["iphone"]["stats"]["MEDIA1 stats rx"]
+        check(st["rx.depth"] == {"n": 2, "first": 3, "last": 5, "max": 5} and st["tx.sent"]["max"] == 500,
+              "window counters: numeric fields")
+        check(m1["iphone"]["routes"] == ["in=[MicrophoneBuiltIn]", "out=[Receiver]"], "window counters: routes")
+        check(r["product_g2_media"].startswith("BLOCKED"), "product G2-MEDIA not BLOCKED")
+
+        # 4. An M-run: every case M0-M10 parsed; it is never more than a feasibility record.
+        mr = [(c, _good_fields(c), ios_m, gw_m) for c in expected_cases("media") + ["M10"]]
+        _write_run(d, "S2", "media", mr, full_setup)
+        r = media_report(d, "S2")
+        check(set(r["cases"]) == set(expected_cases("media") + ["M10"]), "media: not every case parsed")
+        check(all(e["status"] == "PASS" for e in r["cases"].values()), "media: a good case did not PASS")
+        check(r["result"] == "PASS" and r["evidence_class"].startswith("LAB-001 feasibility"), "media: class")
+        check(r["headsets"] == "tested in M5", "a counted headset step is not reported tested")
+
+        # 5. A missing verdict fails the case and the run; so do counts or answers that contradict a PASS.
+        bad = [(c, dict(_good_fields(c)), (), ()) for c in expected_cases("media")]
+        del bad[1][1]["verdict"]                       # M1: no verdict
+        bad[3][1]["heard_at_C"] = "3/5"               # M3: too few words
+        bad[4][1]["heard_at_C_muted"] = "1/5"         # M4: a muted word heard
+        bad[5][1]["heard_at_B@speaker"] = "NOT_RUN"   # M5: only the headset step may be left out
+        bad[9][1]["minutes"] = "9"                    # M9: too short
+        bad[8][1]["call_stayed_up"] = "no"            # M8: the call dropped
+        _write_run(d, "S3", "media", bad, full_setup)
+        r = media_report(d, "S3")
+        c = r["cases"]
+        check(c["M1"]["status"] == "FAIL" and c["M1"]["reasons"] == ["no verdict recorded"], "missing verdict passed")
+        for k in ("M3", "M4", "M5", "M8", "M9"):
+            check(c[k]["status"] == "FAIL", f"{k}: a contradicted PASS was accepted")
+        check(r["result"] == "FAIL", "run with a FAIL case is not FAIL")
+        with contextlib.redirect_stdout(io.StringIO()):
+            check(main(["x", str(d), "S3"]) == 1, "exit code of a FAIL run is not 1")
+
+        # 6. Missing cases are NOT_RUN and make the run INCOMPLETE, never PASS; missing setup is not G2-MEDIA.
+        _write_run(d, "S4", "g2media", [(c, _good_fields(c), (), ()) for c in ("M0", "M1", "M2")], {"line_c": "none"})
+        r = media_report(d, "S4")
+        check(r["result"] == "INCOMPLETE" and r["cases"]["M9.in"]["status"] == "NOT_RUN", "missing cases")
+        check(not r["g2_media_criteria"]["line_c_independent"] and not r["g2_media_criteria"]["public_data_paths_off"]
+              and r["evidence_class"].startswith("LAB-001 feasibility"), "missing setup gave G2-MEDIA")
+
+        # 7. No number-like token gets through: numbers in the run log's free text, in the phones' lines and as keys.
+        noisy_run = [f"21:30:00 M7 note=called {n} back" for n in SYN_NUMBERS] + \
+                    [f"20:59:59 setup isolation=room {SYN_NUMBERS[0]}"]
+        noisy_ios = [f"Dec  6 21:00:0{i}.123456 SimCompanion(SimCompanion)[812] <Notice>: LK1 MEDIA peer {n} k{n}=5"
+                     for i, n in enumerate(SYN_NUMBERS)]
+        noisy_gw = [f"12-06 21:00:0{i}.123 I/SC.lab( 4321): bridge failed: {n} big=123456789 f=0.123456789"
+                    for i, n in enumerate(SYN_NUMBERS)]
+        _write_run(d, "S5", "media", [(c, _good_fields(c), (), ()) for c in expected_cases("media")], full_setup,
+                   noisy_run, noisy_ios, noisy_gw)
+        r = media_report(d, "S5")
+        text = render(r)
+        check(number_like_count(text) == 0 and "0100" not in text and "۰۱۰۰" not in text and "123456789" not in text,
+              "a number-like token got into the report")
+        check(json.loads(text)["result"] == "FAIL" and r["privacy"] == "FAIL", "privacy scan did not see the numbers")
+
+        # 8. The H2-H5 table reads its files, judges H4 on line C only and prints no number.
+        (d / "h2-call.json").write_text(json.dumps({"interceptable": True, "sdk": 35}))
+        (d / "h2-idle.json").write_text(json.dumps({"interceptable": True, "sdk": 35}))
+        (d / "h3h4-selftest.json").write_text(json.dumps({"capture": [{"method": "voice_downlink", "score": 0.8}],
+                                                          "inject": [{"method": "uplink_track", "routedToCall": True}]}))
+        (d / "h4-far-end.txt").write_text("present=no\nscore=0.12\nnote=" + SYN_NUMBERS[0] + "\n")
+        (d / "h5-screen_lock.txt").write_text("helper=running\nsc_lab_lines=2\n")
+        rows = {h: (v, n) for h, v, n in h_rows(d)}
+        check(rows["H2"][0] == "PASS" and rows["H3"][0] == "PASS", "H2/H3 table")
+        check(h_rows(d / "absent")[0][1] == "UNKNOWN", "H2 without a snapshot is not UNKNOWN")
+        check(rows["H4"][0] == "FAIL", "H4 not judged on line C's answer")
+        check("screen_lock=running" in rows["H5"][1] and "reboot=not recorded" in rows["H5"][1], "H5 table")
+        check(number_like_count(h_table(d)) == 0, "a number-like token in the H table")
+
+    if failures:
+        for f in failures:
+            print("SELF-TEST FAIL:", f)
+        return 1
+    print("lab-001-report self-test: OK")
     return 0
 
 

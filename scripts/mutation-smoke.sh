@@ -100,6 +100,9 @@ lab_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :labhelper:test :app:testLabDebugUnitTest \
       --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' >/dev/null 2>&1 )
 }
+# The LAB-001 report (audio r2 U8, pure Python): its --self-test over synthetic lines (the media cases and their
+# verdict checks, the scrubber, the capture filters, the word lists, the H2-H5 table).
+lab_report_suite() { ( cd "$WT" && python3 -I scripts/mac/lab-001-report.py --self-test >/dev/null 2>&1 ); }
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
   case "$1" in
@@ -1043,11 +1046,13 @@ MUTATIONS=(
   "KM5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|        evaluate() // a port that appeared after ACTIVE|        // a port that appeared after ACTIVE|media_suite"
   # ... or a port that fails after its start does not release the MEDIA channel.
   "KM6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|drop(release = true, why = \"call audio port failed\")|drop(release = false, why = \"call audio port failed\")|media_suite"
+  # Audio r2 U8: the LAB-001 report accepts a media case without the people's verdict.
+  "PM3|scripts/mac/lab-001-report.py|return \"FAIL\", [\"no verdict recorded\"]|return \"PASS\", []|lab_report_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite lab_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite lab_suite lab_report_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
