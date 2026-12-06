@@ -31,6 +31,20 @@
    content, handshake hash, session key, link identifier, phone number, IMEI or serial (a test checks the
    `device_pairs` columns). "Device pair" is an account-level seat record with sanitized compatibility facts only
    (OS major/minor and app version strings constrained by `CHECK` patterns, and a compatibility enum).
+   **Exactly what a pair record holds** (`device_pairs`, migration 0001): `id` (a server-generated UUID with no
+   meaning outside this database), `account_id`, `gateway_os` (e.g. "Android 15", pattern-checked),
+   `gateway_app_version` and `companion_app_version` ("major.minor.patch", pattern-checked), `companion_os`
+   (e.g. "iOS 18.2"), `compatibility` (COMPATIBLE | LIMITED | UNSUPPORTED | UNKNOWN), `assigned_at`, and, after a
+   seat release, `released_at`, `released_by` (a staff user) and `release_reason`. Nothing else. **The server never
+   receives or stores** pairing keys or any key material, key fingerprints or hashes, PSKs, QR contents, handshake
+   hashes, session keys, Bluetooth addresses, names or UUIDs, link or peer identifiers, IMEI, serials, advertising
+   ids, or phone numbers (ADMIN_SCOPE §2). A test (`TestReleasePairIsSeatOnly`) fails if a `device_pairs` column
+   name suggests any of these.
+   **Who creates it:** today nobody in production. No app sends pairing data and **no API endpoint creates a pair**;
+   the only writer is the synthetic development seed (`api seed-synthetic`, refused in production). The admin side
+   can only list pairs and record a seat release; the customer side (`/v1/customer/me`) reads the same sanitized
+   facts without the id. Whether and how an app reports compatibility facts later (opt-in, the exact allowlisted
+   fields, and never anything from the pairing) is a separate decision with its own ADR before any endpoint exists.
 2. **The server can never open, end or authenticate a local session.** There is no endpoint, message or job that
    reaches a phone. "Release seat" records that a licence seat is free; unpairing remains a local action on the
    phones (ADMIN_SCOPE §2). The panel says so where the button is.

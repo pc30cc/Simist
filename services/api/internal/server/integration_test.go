@@ -995,7 +995,8 @@ func TestReleasePairIsSeatOnly(t *testing.T) {
 	// The table has no column that could hold key, pairing or link material.
 	cols := e.one(t, `SELECT string_agg(column_name, ',' ORDER BY column_name) FROM information_schema.columns
 		WHERE table_name = 'device_pairs'`)
-	for _, bad := range []string{"key", "psk", "qr", "fingerprint", "token", "phone", "imei", "serial"} {
+	for _, bad := range []string{"key", "psk", "qr", "fingerprint", "hash", "token", "phone", "msisdn", "imei", "serial",
+		"bluetooth", "ble", "mac", "addr", "uuid", "peer", "link", "advert", "number"} {
 		if strings.Contains(cols, bad) {
 			t.Fatalf("device_pairs has a %q column: %s", bad, cols)
 		}
