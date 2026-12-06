@@ -168,10 +168,46 @@ public enum ShellKey: String, Sendable, CaseIterable {
     // Emergency numbers (EmergencyNumbers)
     case emergencyUseOwnPhoneApp = "emergency.use_own_phone_app" // For emergencies use this iPhone's own Phone app.
 
+    // List rows (RecentsPresenter, ContactsPresenter, ThreadListPresenter)
+    case numberWithheld = "number.withheld" // No caller ID
+    case numberUnknown = "number.unknown" // Unknown number
+    case callTypeIncoming = "call_type.incoming" // Incoming call
+    case callTypeOutgoing = "call_type.outgoing" // Outgoing call
+    case callTypeMissed = "call_type.missed" // Missed call
+    case callTypeDeclined = "call_type.declined" // Declined call
+    case callTypeBlocked = "call_type.blocked" // Blocked call
+    case callTypeOther = "call_type.other" // Call
+    case phoneTypeMobile = "phone_type.mobile" // Mobile
+    case phoneTypeHome = "phone_type.home" // Home
+    case phoneTypeWork = "phone_type.work" // Work
+    case phoneTypeMain = "phone_type.main" // Main
+    case phoneTypeOther = "phone_type.other" // Other
+    case recentsFilterAll = "recents.filter.all" // All
+    case recentsFilterMissed = "recents.filter.missed" // Missed
+    case recentsEmpty = "recents.empty" // No calls yet
+    case recentsEmptyMissed = "recents.empty.missed" // No missed calls
+    case contactsFavourites = "contacts.favourites" // Favourites
+    case contactsEmpty = "contacts.empty" // No contacts yet
+    case threadsFilterAll = "threads.filter.all" // All
+    case threadsFilterUnread = "threads.filter.unread" // Unread
+    case threadsEmpty = "threads.empty" // No messages yet
+    case threadsEmptyUnread = "threads.empty.unread" // No unread messages
+    case threadsUnread = "threads.unread" // Unread
+    case threadsUnreadCount = "threads.unread_count" // %1$lld unread (plural: Shell.stringsdict)
+    case threadsOlderLoad = "threads.older.load" // Load older messages
+    case threadsOlderLoading = "threads.older.loading" // Loading older messages
+    case threadsOlderUnknown = "threads.older.unknown" // Older messages can't be asked for yet
+    case threadsOlderNone = "threads.older.none" // No older messages
+    case threadsOlderFull = "threads.older.full" // This iPhone holds as many messages as it can
+    case searchNoResults = "search.no_results" // No results
+    case actionCall = "action.call" // Call
+    case actionMessage = "action.message" // Message
+    case actionCopyNumber = "action.copy_number" // Copy number
+
     /// The format arguments every translation of this key must carry, in order; empty for plain text.
     public var placeholders: [String] {
         switch self {
-        case .simNumbered: return ["%1$lld"]
+        case .simNumbered, .threadsUnreadCount: return ["%1$lld"]
         case .setupChip, .deliveryPartial: return ["%1$lld", "%2$lld"]
         default: return []
         }
