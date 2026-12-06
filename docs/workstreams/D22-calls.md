@@ -15,6 +15,10 @@
     LocalNotifier, PhoneView, InCallView, CallIntentRoute, the hook in SimCompanionApp, the strings and project.yml.
   - **Here, on Linux:** each changed App file was only checked for syntax with `swiftc -parse`.
   - **Nothing is DEVICE_VERIFIED.**
+  - **Review of 619477c:** its findings are fixed after that commit; §8 lists the fixes, the new tests and mutation
+    entries, and their commands and results. §1 to §7 describe the branch at 619477c, except where §8 says otherwise.
+    At f871176 the pure parts are AUTOMATED_TEST_VERIFIED on the host (Linux) and the App glue is BUILD_VERIFIED by
+    CI run 47712805202 (simulator build); still never run, nothing DEVICE_VERIFIED.
   - **Before switch 1 is offered to anyone:** ADR-0010 requires that device tests T1 to T6 and T13 to T16 pass.
 
 ## 1. What was built
@@ -246,8 +250,10 @@ and the Info.plist background-mode check passed.
    here only) and nothing is sent.
 5. **`CommandClient.callsKnown`** (SimCompanionCommands) was added. It was needed to keep a ringing call through a
    reconnect without reading the empty list before the snapshot as "ended".
-6. **The legacy key is removed when `PhoneCenter` is created.** In debug builds that happens at process start, through
-   the link service. A Release build has no PhoneCenter today, and so nothing that reads the key.
+6. **The legacy key is removed once `PhoneCenter` runs with protected data available** (since the review, §8; at
+   619477c it was removed when `PhoneCenter` was created, possibly before the first unlock). In debug builds
+   `PhoneCenter` starts at process start, through the link service. A Release build has no PhoneCenter today, and so
+   nothing that reads the key.
 7. **The parser lives in SimCompanionPhone**, not SimCompanionShell: the shell is not on main.
 8. **The confirmation sheet lives in `CallScreenPresenter`.** The shell's `ShellCallPresenter` needs the same
    modifier when the UI branch lands.
@@ -297,4 +303,135 @@ PRIVACY_DATA_MAP C13, C14, C16 and C18, which this branch also changed. The reso
 | b72798f | D22 App glue and PRIVACY_DATA_MAP |
 | 177d0e0 | NF-1 App glue |
 | 91378e2 | merge of main |
+| 619477c | this record |
+| 8d3b231 … f871176 | the review fixes (§8) |
+
+## 8. Review of 619477c: findings and fixes
+
+An independent review of 619477c found no blocker, 3 MAJOR and 5 MINOR findings, 4 nits and a test gap. Each is fixed
+on this branch as below. Nothing went to main and nothing ran on a device.
+
+| Finding | Fix | Pinned by |
+|---|---|---|
+| **MAJOR 1.** The switches were read once at process start, which can be before the first unlock (EV-B04-BG-3 B9): both then read as off for the whole process, and `removeLegacyValues()` wrote UserDefaults before the unlock. | `SwitchFollower` (SimCompanionPhone) reads the switches again and reports a change: at start, at every `commandsChanged`, on `protectedDataDidBecomeAvailable`, and when the person changes one. `PhoneCenter` applies a change to the planner's policy and to Recents. The legacy value is removed only once `isProtectedDataAvailable` is true. The planner and CallKit start at the privacy default (off). | `theSwitchesAreReadAgainAndTheLegacyValueWaitsForProtectedData`; SR4, SR5 |
+| **MAJOR 2.** The reconnect grace ended a ringing CallKit call or the incoming notice only from a later `sessionLost`, driven by the 1 s tick, which stops when iOS suspends the app. | `sessionLost(nowMs:canWait:)`: the grace runs only while the app is not in the background. A loss in the background ends every CallKit call and removes every call notice at once, and so does the app going to the background during the grace (`didEnterBackgroundNotification` runs `commandsChanged`). **No `beginBackgroundTask`:** iOS may end that task early or refuse it, so the stale ring could still stay; ending at once is always correct and simpler. The cost: a short drop while the app is in the background ends the CallKit ring, and the call is shown again from the snapshot after the reconnect (as main did for every call). | `aLossInTheBackgroundEndsTheRingAndTheNoticeAtOnce`; SR6 |
+| **MAJOR 3.** The Recents call-back very likely never dialled: the dialog's binding cleared `phoneAppCall` before the button's action. | `confirmationDialog(…, presenting: phone.phoneAppCall)`; the number goes into the action, `confirmPhoneAppCall(_ number:sim:)`. | Not host-testable (SwiftUI). Built by CI only; never run. |
+| **MINOR 4.** A call declined on the iPhone but answered on Android stayed a CallKit call (`hasCalls`, `needsClock`, taps routed to CallKit). | `perform` releases the call once a user end with a call_ref is fulfilled. | `aFulfilledDeclineLetsTheCallGoEvenIfTheAndroidPhoneAnswersIt`; SR7 |
+| **MINOR 5.** A tap was lost when CallKit performed it after the planner let the call go. | `userAction` keeps the tap when the entry is missing; `perform` then sends its command directly. | `aTapCallKitPerformsAfterThePlanLetTheCallGoIsSentDirectly`; SR8 |
+| **MINOR 6.** A refused tap's command used the status at refusal time (a Decline refused after an answer on Android sent `end`). | `screenTap` computes the command at tap time and stores it with the tap. | `aRefusedDeclineStillRejectsWhenTheAndroidPhoneAnsweredMeanwhile`; SR9 |
+| **MINOR 7.** A failed CallKit answer kept a planner entry iOS may have dropped. | The entry is released, the call is reported ended (`failed`), and the incoming notice is posted while it rings, or once the call is known again (`noticeOwed`, at most 16). The App applies these steps after CallKit has the action's result. | `aFailedAnswerLetsTheCallGoAndRingsAsTheNotice`, `aRefusedReportWhileTheLinkIsDownRingsAsTheNoticeOnceTheCallIsKnown`; SR10, SR11 |
+| **MINOR 8.** Call notices outlived the process. | At start and when the session's call snapshot arrives, `LocalNotifier.removeStaleCalls` removes the delivered `call-` notices the plan does not hold (`CallNoticeKind.staleIdentifiers`, `postedNoticeIdentifiers`). SMS and missed-call notices stay. | `staleCallNoticesAreTheOnesThePlanDoesNotHold`; SR12 |
+| **Nit.** `cancelDialling` on a CallKit dial was not recorded as a tap. | `cancelDial()` records it; a refused end of a dial is sent directly once bound, else the dial ends as failed. | `cancellingACallKitDialIsATapLikeTheOthers`; SR14 |
+| **Nit.** The ringing check in the refused report was not pinned (the review cited PhoneCenter.swift:482; the check was at CallKitPlanner.swift:482). | Pinned. | `aRefusedReportPostsTheNoticeOnlyWhileTheCallRings`; SR1 (M1) |
+| **Nit.** A refused report could flash a notice for a call just answered directly. | No notice for a call whose answer was sent (`answerSent`, at most 16). | `aRefusedReportPostsNoNoticeForACallAnsweredMeanwhile`; SR13 |
+| **Nit.** `isEmergency` accepts ASCII digits only. | Documented: it receives `PhoneFormat.dialString` output, where Persian and Arabic-Indic digits are already ASCII; the gateway refuses emergency numbers as well. | `anEmergencyNumberInPersianOrArabicIndicDigitsReachesTheRuleAsASCII` |
+| **Tests.** The App glue was untested, and `withTheRealClientEachTapSendsExactlyOneCommand` re-implemented the chain. | The decisions moved into `CallKitPlanner`: `screenTap`, `screenTapRefused`, `cancelDial` (`TapOutcome`), `perform` (`ActionOutcome`, including the issue shown for a tap), `CallKitErrorCodes` (for `CallController.refusal`), `CallNoticeKind.postsWhileAppInFront` (for `postCallNotice`). The App only executes. The test now drives the real chain with the real `CommandClient`. | `withTheRealClientEachTapSendsExactlyOneCommand`, `aTapThatCannotBeDoneIsShown`, `refusalsAreReadFromTheirOwnDomainOnly`, `onlyTheRingIsPostedWhileTheAppIsInFront`; SR15, SR16, SR17 |
+| **Surviving mutants M4, M6.** | Pinned. | `aRefusedReportWhileTheLinkIsDownRingsAsTheNoticeOnceTheCallIsKnown` (SR2, M4); `aDialCancelledBeforeItConnectedEndsAsFailed` (SR3, M6) |
+
+**Names that changed since §3 (b).** `screenAction` became `screenTap`, `screenActionRefused` became
+`screenTapRefused`, and `PhoneCenter.sendDirect` is gone: the planner sends through the closure it is given. The rule
+in §3 (b) is unchanged, except that the command is now fixed at the tap (MINOR 6).
+
+**App side, not host-testable.** `PhoneCenter` holds the client's change reports while a planner call sends
+(`withHeldChanges`, as `placeDial` does): `CommandClient.onChange` runs `commandsChanged` synchronously, which would
+otherwise enter the planner during its own mutation. The App files were checked here with `swiftc -parse` only; the
+branch CI compiled them (below).
+
+**Limits.**
+- MAJOR 1 relies on UserDefaults returning the stored values once protected data is available in the same process.
+  This is not checked on a device.
+- MAJOR 2: whether a Bluetooth loss in the background reaches `commandsChanged` before iOS suspends the app is
+  device behaviour (EV-B04-BG-3). If it does not, the CallKit ring ends when the app next runs.
+- MAJOR 3, the observers, `withHeldChanges` and `removeStaleCalls` are App code: built, never run.
+
+**Commits** (oldest first, after 619477c):
+
+| Commit | What |
+|---|---|
+| 8d3b231 | MAJOR 1, pure part: `SwitchFollower` |
+| 488205a | MAJOR 2 and MINOR 4–8, pure parts, the nits, and the tap chain moved into the planner |
+| 2ca642c | The App glue for all of these, MAJOR 3, and PRIVACY_DATA_MAP C3 and C14 |
+| ff38a4e | The `isEmergency` nit |
+| f871176 | Mutation entries SR1–SR17; SF6 and SF8 retargeted to the new tap code |
 | (next) | this record |
+
+The App target builds only from 2ca642c on, because 488205a changes the planner API that the App uses.
+
+### Commands and real results for the review fixes
+
+All commands were run in this container, except the CI (command 6). Results are copied from their output.
+
+**1. Pre-check of the new and retargeted mutation entries, on the working tree before the commits** (a scratch copy of
+`apps/ios`; each mutant built, then `swift test --filter 'CallKitPlannerTests|IntegrationSettingsTests'`). It took
+`real 5m17.146s`. All 19 entries (SF6, SF8, SR1–SR17) built and were caught. For each, at least one named test
+failed. For example:
+```
+SR6 caught 2 aLossInTheBackgroundEndsTheRingAndTheNoticeAtOnce() failed after 0.018 se…
+SR8 caught 2 aTapCallKitPerformsAfterThePlanLetTheCallGoIsSentDirectly() failed after …
+SR17 caught 2 aTapThatCannotBeDoneIsShown() failed after 0.019 seconds with 2 issues.…
+```
+
+**2. `swift test --filter 'CallKitPlannerTests|IntegrationSettingsTests|StartCallIntentTests'`, same tree.** It exited
+with 0:
+```
+✔ Test run with 80 tests in 3 suites passed after 0.014 seconds.
+```
+That is 62 planner tests (48 before), 10 settings tests (9 before) and 8 intent tests (7 before).
+
+**3. `cd apps/ios && swift test`, same tree, Swift 6.4.3.** It exited with 0 and took `real 0m23.729s`:
+```
+✔ Test run with 269 tests in 25 suites passed after 12.869 seconds.
+✔ Test run with 216 tests in 18 suites passed after 2.000 seconds.
+✔ Test run with 23 tests in 5 suites passed after 3.162 seconds.
+✔ Test run with 11 tests in 1 suite passed after 0.008 seconds.
+✔ Test run with 27 tests in 1 suite passed after 0.118 seconds.
+```
+
+**4. `swiftc -parse` on the changed App files** (`PhoneCenter.swift`, `CallController.swift`, `InCallView.swift`,
+`CallIntentRoute.swift`, `LocalNotifier.swift`): `parse ok` for each. This is a syntax check only.
+
+**5. `scripts/test-protocol.sh`, on f871176.** It exited with 0 and took `real 2m34.844s`.
+- Vector freshness: OK (framing 39, envelope 114 cases and 120 steps, negotiation 25, pairing, catalogue 231, SF1
+  mappers, Swift generated code).
+- Kotlin `:protocol` and `:core` passed.
+- Swift: the same five `Test run … passed` lines as command 3 (269, 216, 23, 11, 27).
+- Differential, as printed:
+  ```
+  differential: 4041 checks, 0 failures; byte-identical encodings across producers (informational): 334/334
+  ```
+
+**6. The branch CI on push: run 47712805202 on f871176.** Read with `gh run view 47712805202 --json
+headSha,conclusion,jobs` and `gh run view --job 146282175106 --log`.
+- The conclusion was `success`, with all three jobs `success` (iOS; host tests; Android).
+- In the iOS job:
+  - Swift package tests on macOS: `✔ Test run with 546 tests in 50 suites passed after 12.035 seconds.`
+  - `iOS simulator build (Debug, unsigned)` on `Xcode 26.6 Build version 17F113` (the script warns that it differs
+    from the pinned 27.2) printed:
+    ```
+    ** BUILD SUCCEEDED **
+    OK: Info.plist UIBackgroundModes = audio, bluetooth-central; NSMicrophoneUsageDescription present
+    ```
+  - The three warnings were the same as at 91378e2, none in a changed file: two in `COpus` C sources and one from
+    `appintentsmetadataprocessor`.
+- So the App glue of the review is **BUILD_VERIFIED** (CI simulator build), never run.
+
+**7. Mutation entries from a clean clone of f871176.** `git clone` of the branch into a scratch directory, `git
+checkout f871176`. A copy of the clone's `scripts/mutation-smoke.sh` was made whose `MUTATIONS` array holds only S44–S46,
+SD1–SD24, SF1–SF10 and SR1–SR17 (54 entries), and whose baseline runs only `swift_suite` (the one suite these entries
+use); everything else is the script's own code. Command: `bash mutation-subset-rv.sh --json mutation-subset-rv.json`,
+run in the clone. It exited with 0 and took `real 32m8.418s`. It printed:
+```
+== Baseline (unmutated worktree at f87117631144)
+   swift_suite: pass
+   S44 (swift_suite): caught=true reverted=true
+   …
+   SR17 (swift_suite): caught=true reverted=true
+main working tree unchanged: true
+```
+- 54 `caught=true reverted=true` lines.
+- The JSON (`simcompanion-mutation-smoke` v1, commit f8711763114477e5559c5dc86031db588418aa8a) shows 54 of 54 entries
+  applied, caught and reverted, and none survived.
+- That includes SR1–SR3, the reviewer's surviving mutants M1, M4 and M6.
+
+**Not run here:** the full `scripts/mutation-smoke.sh` (only the subset of command 7), Xcode locally, and every device
+test.
