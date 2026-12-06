@@ -357,3 +357,58 @@
    as this word, never its digits (R2) */
 "recents.note" = "تماس‌ها از سیم‌کارت گوشی Android شما برقرار می‌شوند و در حال آزمایش هستند. فعلاً با گوشی Android صحبت می‌کنید.";
 "spoken.code" = "کد یک‌بار مصرف";
+
+/* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
+   licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
+   during a call or while a request is still on its way. The Settings app is named as the system app, never by brand.
+   Licence texts themselves stay in English as published. */
+"settings.copied_data" = "داده‌های کپی‌شده";
+"settings.general" = "عمومی";
+"settings.general.detail" = "زبان و اعلان‌ها";
+"settings.tour" = "گشت راهنما";
+"settings.help" = "راهنما";
+"settings.help.detail" = "نکته‌ها، بررسی پیوند و گشت راهنما";
+"settings.about" = "درباره";
+"settings.not_yet" = "هنوز در دسترس نیست";
+"android.pair_other" = "جفت کردن با گوشی دیگر";
+"android.pair_other.detail" = "این iPhone ابتدا جفت‌سازی فعلی را فراموش می‌کند.";
+"android.forget" = "فراموش کردن این گوشی";
+"sims.lead" = "همان‌طور که گوشی Android شما گزارش می‌دهد. سیم‌کارت‌ها و پیش‌فرض‌هایشان روی همان گوشی تنظیم می‌شوند.";
+"copied.lead" = "آنچه این iPhone اکنون نگه داشته، کپی‌شده از گوشی Android شما.";
+"copied.note" = "کپی‌ها فقط در حافظهٔ این برنامه می‌مانند. بستن برنامه آن‌ها را پاک می‌کند و در پیوند بعدی دوباره از گوشی Android شما کپی می‌شوند. اعلان‌های پیام پس از بسته شدن برنامه روی این iPhone می‌مانند.";
+"copied.delete" = "حذف کپی‌ها از این iPhone";
+"copied.delete.title" = "کپی‌های روی این iPhone حذف شوند؟";
+"copied.delete.message" = "این کار پیام‌ها، سابقهٔ تماس‌ها و مخاطبانی را که در این iPhone کپی شده‌اند، و اعلان‌های این برنامه را حذف می‌کند. در پیوند بعدی، یا با کشیدن برای تازه‌سازی پس از بازگشت وضعیت گوشی Android شما، دوباره کپی می‌شوند.";
+"copied.delete.confirm" = "حذف";
+"copied.refused.call" = "در حین تماس ممکن نیست. پس از پایان تماس دوباره امتحان کنید.";
+"copied.refused.in_flight" = "تا وقتی پیام یا تماسی در حال ارسال است ممکن نیست. کمی بعد دوباره امتحان کنید.";
+"copied.deleted" = "کپی‌ها از این iPhone حذف شدند.";
+"general.language" = "زبان";
+"general.language.note" = "زبان این برنامه را در برنامهٔ تنظیمات انتخاب کنید.";
+"general.notifications" = "اعلان‌ها";
+"general.notifications.allowed" = "مجاز";
+"general.notifications.quiet" = "بی‌صدا تحویل می‌شود";
+"general.notifications.off" = "خاموش";
+"general.notifications.not_asked" = "هنوز پرسیده نشده";
+"general.notifications.note" = "اعلان‌های پیام از این برنامه می‌آیند. آن‌ها را در برنامهٔ تنظیمات تغییر دهید.";
+"help.check.title" = "بررسی پیوند";
+"help.check.round_trip" = "آخرین رفت‌وبرگشت";
+"help.check.next" = "گام بعدی";
+"help.next.none" = "کاری لازم نیست. پیوند دو گوشی برقرار است.";
+"help.next.wait_status" = "کمی صبر کنید تا گوشی Android شما گزارش دهد چه چیزهایی را به اشتراک می‌گذارد.";
+"help.next.wait_looking" = "دو گوشی را نزدیک هم نگه دارید. این iPhone همچنان در جست‌وجوی گوشی Android شماست.";
+"help.next.checklist" = "فهرست بررسی بالا را مرور کنید.";
+"help.next.update" = "بررسی کنید که SIM Companion روی گوشی Android شما به‌روز باشد.";
+"help.next.sample" = "این گوشی نمونه است و پیوندی ندارد: برای بررسی گوشی Android خود از آن خارج شوید.";
+"help.tips.title" = "اگر چیزی کار نکرد";
+"help.last_problem" = "آخرین درخواست";
+"help.tip.not_shared" = "اگر بخشی می‌گوید گوشی Android شما آن را به اشتراک نمی‌گذارد، در SIM Companion روی همان گوشی اجازه‌اش را بدهید.";
+"help.tip.pairing" = "اگر جفت‌سازی متوقف شد، کد تازه‌ای روی گوشی Android خود نشان دهید و دوباره اسکن کنید.";
+"help.tour_again" = "دیدن دوبارهٔ گشت راهنما";
+"action.take_tour" = "شروع گشت راهنما";
+"about.version" = "نسخه";
+"about.build" = "ساخت";
+"about.licences" = "مجوزهای متن‌باز";
+"licences.note" = "مجوزهای بخش‌های متن‌باز این برنامه، به زبان انگلیسی همان‌طور که منتشر شده‌اند.";
+"licences.missing" = "فهرست مجوزها در این ساخت نیست.";
+"developer.build" = "ساخت اشکال‌زدایی";

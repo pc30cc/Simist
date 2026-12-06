@@ -356,3 +356,58 @@
    as this word, never its digits (R2) */
 "recents.note" = "کالز آپ کے Android فون کے SIM سے جاتی ہیں اور آزمائش میں ہیں۔ فی الحال آپ Android فون پر بات کرتے ہیں۔";
 "spoken.code" = "ایک بار کا کوڈ";
+
+/* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
+   licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
+   during a call or while a request is still on its way. The Settings app is named as the system app, never by brand.
+   Licence texts themselves stay in English as published. */
+"settings.copied_data" = "کاپی شدہ ڈیٹا";
+"settings.general" = "عمومی";
+"settings.general.detail" = "زبان اور اطلاعات";
+"settings.tour" = "رہنما ٹور";
+"settings.help" = "مدد";
+"settings.help.detail" = "تجاویز، لنک کی جانچ اور ٹور";
+"settings.about" = "تعارف";
+"settings.not_yet" = "ابھی دستیاب نہیں";
+"android.pair_other" = "کسی اور فون سے جوڑا بنائیں";
+"android.pair_other.detail" = "یہ iPhone پہلے موجودہ جوڑا بھول جاتا ہے۔";
+"android.forget" = "یہ فون بھول جائیں";
+"sims.lead" = "جیسا آپ کا Android فون بتاتا ہے۔ SIM کارڈز اور ان کی ڈیفالٹ ترتیبات اسی فون پر طے ہوتی ہیں۔";
+"copied.lead" = "جو کچھ اس وقت اس iPhone پر ہے، آپ کے Android فون سے کاپی کیا گیا۔";
+"copied.note" = "کاپیاں صرف اس ایپ کی میموری میں رہتی ہیں۔ ایپ بند کرنے سے یہ ہٹ جاتی ہیں، اور اگلے لنک پر آپ کے Android فون سے دوبارہ کاپی ہوتی ہیں۔ ایپ بند ہونے کے بعد پیغامات کی اطلاعات اس iPhone پر رہتی ہیں۔";
+"copied.delete" = "اس iPhone سے کاپیاں حذف کریں";
+"copied.delete.title" = "کیا اس iPhone پر موجود کاپیاں حذف کریں؟";
+"copied.delete.message" = "اس سے اس iPhone پر کاپی کیے گئے پیغامات، کال ہسٹری اور رابطے، اور اس ایپ کی اطلاعات حذف ہو جاتی ہیں۔ یہ اگلے لنک پر دوبارہ کاپی ہوتے ہیں، یا آپ کے Android فون کی حالت واپس آنے پر ریفریش کے لیے نیچے کھینچیں۔";
+"copied.delete.confirm" = "حذف کریں";
+"copied.refused.call" = "کال کے دوران نہیں۔ کال ختم ہونے کے بعد دوبارہ کوشش کریں۔";
+"copied.refused.in_flight" = "جب تک کوئی پیغام یا کال بھیجی جا رہی ہو، نہیں۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔";
+"copied.deleted" = "اس iPhone سے کاپیاں حذف ہو گئیں۔";
+"general.language" = "زبان";
+"general.language.note" = "اس ایپ کی زبان ترتیبات ایپ میں منتخب کریں۔";
+"general.notifications" = "اطلاعات";
+"general.notifications.allowed" = "اجازت ہے";
+"general.notifications.quiet" = "خاموشی سے موصول";
+"general.notifications.off" = "بند";
+"general.notifications.not_asked" = "ابھی پوچھا نہیں گیا";
+"general.notifications.note" = "پیغامات کی اطلاعات اسی ایپ سے آتی ہیں۔ انہیں ترتیبات ایپ میں تبدیل کریں۔";
+"help.check.title" = "لنک کی جانچ";
+"help.check.round_trip" = "آخری آمد و رفت";
+"help.check.next" = "اگلا قدم";
+"help.next.none" = "کچھ کرنے کی ضرورت نہیں۔ دونوں فون لنک شدہ ہیں۔";
+"help.next.wait_status" = "تھوڑا انتظار کریں جب تک آپ کا Android فون بتائے کہ وہ کیا شیئر کرتا ہے۔";
+"help.next.wait_looking" = "دونوں فون قریب رکھیں۔ یہ iPhone آپ کا Android فون تلاش کرتا رہتا ہے۔";
+"help.next.checklist" = "اوپر دی گئی چیک لسٹ دیکھیں۔";
+"help.next.update" = "یقینی بنائیں کہ آپ کے Android فون پر SIM Companion تازہ ترین ہے۔";
+"help.next.sample" = "یہ نمونہ فون ہے اور اس کا کوئی لنک نہیں: اپنا Android فون جانچنے کے لیے اس سے باہر نکلیں۔";
+"help.tips.title" = "اگر کچھ کام نہ کرے";
+"help.last_problem" = "آخری درخواست";
+"help.tip.not_shared" = "اگر کوئی حصہ بتائے کہ آپ کا Android فون اسے شیئر نہیں کرتا، تو اسی فون پر SIM Companion میں اس کی اجازت دیں۔";
+"help.tip.pairing" = "اگر جوڑا بنانا رک جائے تو اپنے Android فون پر نیا کوڈ دکھائیں اور دوبارہ اسکین کریں۔";
+"help.tour_again" = "ٹور دوبارہ دیکھیں";
+"action.take_tour" = "ٹور دیکھیں";
+"about.version" = "ورژن";
+"about.build" = "بلڈ";
+"about.licences" = "اوپن سورس لائسنس";
+"licences.note" = "اس ایپ کے اوپن سورس حصوں کے لائسنس، انگریزی میں جیسے شائع ہوئے۔";
+"licences.missing" = "لائسنس کی فہرست اس بلڈ میں نہیں ہے۔";
+"developer.build" = "ڈیبگ بلڈ";

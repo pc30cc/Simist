@@ -355,3 +355,58 @@
    as this word, never its digits (R2) */
 "recents.note" = "电话通过你的 Android 手机的 SIM 卡拨出，此功能正在测试中。目前你需要在 Android 手机上通话。";
 "spoken.code" = "一次性验证码";
+
+/* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
+   licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
+   during a call or while a request is still on its way. The Settings app is named as the system app, never by brand.
+   Licence texts themselves stay in English as published. */
+"settings.copied_data" = "已复制的数据";
+"settings.general" = "通用";
+"settings.general.detail" = "语言和通知";
+"settings.tour" = "引导浏览";
+"settings.help" = "帮助";
+"settings.help.detail" = "提示、关联检查和引导浏览";
+"settings.about" = "关于";
+"settings.not_yet" = "暂不可用";
+"android.pair_other" = "与另一部手机配对";
+"android.pair_other.detail" = "此 iPhone 会先忘记当前的配对。";
+"android.forget" = "忘记此手机";
+"sims.lead" = "按你的 Android 手机所报告的内容显示。SIM 卡及其默认设置在那部手机上设定。";
+"copied.lead" = "此 iPhone 目前保存的内容，复制自你的 Android 手机。";
+"copied.note" = "副本只保存在此应用的内存中。关闭应用会将其移除，下次关联时会再次从你的 Android 手机复制。应用关闭后，信息通知仍会留在此 iPhone 上。";
+"copied.delete" = "从此 iPhone 删除副本";
+"copied.delete.title" = "要删除此 iPhone 上的副本吗？";
+"copied.delete.message" = "这会删除复制到此 iPhone 的信息、通话记录和联系人，以及此应用的通知。下次关联时会再次复制，或在你的 Android 手机的状态恢复后下拉刷新。";
+"copied.delete.confirm" = "删除";
+"copied.refused.call" = "通话期间无法执行。请在通话结束后重试。";
+"copied.refused.in_flight" = "信息或通话仍在发送中，暂时无法执行。请稍后重试。";
+"copied.deleted" = "已从此 iPhone 删除副本。";
+"general.language" = "语言";
+"general.language.note" = "在“设置”应用中选择此应用的语言。";
+"general.notifications" = "通知";
+"general.notifications.allowed" = "已允许";
+"general.notifications.quiet" = "静默送达";
+"general.notifications.off" = "已关闭";
+"general.notifications.not_asked" = "尚未询问";
+"general.notifications.note" = "信息通知来自此应用。请在“设置”应用中更改。";
+"help.check.title" = "关联检查";
+"help.check.round_trip" = "上次往返时间";
+"help.check.next" = "下一步";
+"help.next.none" = "无需操作。两部手机已关联。";
+"help.next.wait_status" = "请稍候，你的 Android 手机正在报告它共享的内容。";
+"help.next.wait_looking" = "让两部手机保持靠近。此 iPhone 会继续查找你的 Android 手机。";
+"help.next.checklist" = "请按上方的检查清单逐项检查。";
+"help.next.update" = "请确认你的 Android 手机上的 SIM Companion 是最新版本。";
+"help.next.sample" = "这是示例手机，没有关联：退出后即可检查你的 Android 手机。";
+"help.tips.title" = "如果某项功能无法使用";
+"help.last_problem" = "最近一次请求";
+"help.tip.not_shared" = "如果某部分显示你的 Android 手机未共享，请在那部手机上的 SIM Companion 中允许它。";
+"help.tip.pairing" = "如果配对中断，请在你的 Android 手机上显示新的配对码，然后重新扫描。";
+"help.tour_again" = "再次查看引导浏览";
+"action.take_tour" = "开始引导浏览";
+"about.version" = "版本";
+"about.build" = "构建版本";
+"about.licences" = "开源许可";
+"licences.note" = "此应用中开源部分的许可，按发布时的英文原文显示。";
+"licences.missing" = "此构建版本中没有许可列表。";
+"developer.build" = "调试构建版本";

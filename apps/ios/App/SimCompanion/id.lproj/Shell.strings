@@ -354,3 +354,58 @@
    as this word, never its digits (R2) */
 "recents.note" = "Panggilan keluar lewat SIM ponsel Android Anda dan masih dalam pengujian. Untuk saat ini Anda berbicara lewat ponsel Android.";
 "spoken.code" = "kode sekali pakai";
+
+/* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
+   licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
+   during a call or while a request is still on its way. The Settings app is named as the system app, never by brand.
+   Licence texts themselves stay in English as published. */
+"settings.copied_data" = "Data yang disalin";
+"settings.general" = "Umum";
+"settings.general.detail" = "Bahasa dan notifikasi";
+"settings.tour" = "Tur panduan";
+"settings.help" = "Bantuan";
+"settings.help.detail" = "Tips, pemeriksaan tautan, dan tur";
+"settings.about" = "Tentang";
+"settings.not_yet" = "Belum tersedia";
+"android.pair_other" = "Pasangkan dengan ponsel lain";
+"android.pair_other.detail" = "iPhone ini melupakan pemasangan saat ini terlebih dahulu.";
+"android.forget" = "Lupakan ponsel ini";
+"sims.lead" = "Sesuai laporan ponsel Android Anda. Kartu SIM dan pengaturan bawaannya diatur di ponsel tersebut.";
+"copied.lead" = "Yang disimpan iPhone ini sekarang, disalin dari ponsel Android Anda.";
+"copied.note" = "Salinan hanya tersimpan di memori aplikasi ini. Menutup aplikasi akan menghapusnya, dan semuanya disalin lagi dari ponsel Android Anda saat tautan berikutnya. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
+"copied.delete" = "Hapus salinan dari iPhone ini";
+"copied.delete.title" = "Hapus salinan di iPhone ini?";
+"copied.delete.message" = "Ini menghapus pesan, riwayat panggilan, dan kontak yang disalin ke iPhone ini, serta notifikasi aplikasi ini. Semuanya disalin lagi saat tautan berikutnya, atau dengan tarik untuk menyegarkan setelah status ponsel Android Anda kembali.";
+"copied.delete.confirm" = "Hapus";
+"copied.refused.call" = "Tidak bisa selama panggilan. Coba lagi setelah panggilan berakhir.";
+"copied.refused.in_flight" = "Tidak bisa selagi pesan atau panggilan masih dikirim. Coba lagi sebentar lagi.";
+"copied.deleted" = "Salinan dihapus dari iPhone ini.";
+"general.language" = "Bahasa";
+"general.language.note" = "Pilih bahasa aplikasi ini di aplikasi Pengaturan.";
+"general.notifications" = "Notifikasi";
+"general.notifications.allowed" = "Diizinkan";
+"general.notifications.quiet" = "Dikirim tanpa suara";
+"general.notifications.off" = "Mati";
+"general.notifications.not_asked" = "Belum ditanyakan";
+"general.notifications.note" = "Notifikasi pesan berasal dari aplikasi ini. Ubah di aplikasi Pengaturan.";
+"help.check.title" = "Pemeriksaan tautan";
+"help.check.round_trip" = "Waktu bolak-balik terakhir";
+"help.check.next" = "Langkah berikutnya";
+"help.next.none" = "Tidak ada yang perlu dilakukan. Kedua ponsel tertaut.";
+"help.next.wait_status" = "Tunggu sebentar selagi ponsel Android Anda melaporkan apa yang dibagikannya.";
+"help.next.wait_looking" = "Dekatkan kedua ponsel. iPhone ini terus mencari ponsel Android Anda.";
+"help.next.checklist" = "Periksa daftar di atas satu per satu.";
+"help.next.update" = "Pastikan SIM Companion di ponsel Android Anda sudah versi terbaru.";
+"help.next.sample" = "Ini ponsel contoh dan tidak punya tautan: keluar untuk memeriksa ponsel Android Anda.";
+"help.tips.title" = "Jika ada yang tidak berfungsi";
+"help.last_problem" = "Permintaan terakhir";
+"help.tip.not_shared" = "Jika suatu bagian tertulis tidak dibagikan oleh ponsel Android Anda, izinkan di SIM Companion pada ponsel tersebut.";
+"help.tip.pairing" = "Jika pemasangan terhenti, tampilkan kode baru di ponsel Android Anda lalu pindai lagi.";
+"help.tour_again" = "Ikuti tur lagi";
+"action.take_tour" = "Ikuti tur";
+"about.version" = "Versi";
+"about.build" = "Nomor build";
+"about.licences" = "Lisensi sumber terbuka";
+"licences.note" = "Lisensi bagian sumber terbuka aplikasi ini, dalam bahasa Inggris sesuai terbitannya.";
+"licences.missing" = "Daftar lisensi tidak ada di build ini.";
+"developer.build" = "Build debug";

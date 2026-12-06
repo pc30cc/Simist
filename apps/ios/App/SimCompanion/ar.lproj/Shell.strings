@@ -357,3 +357,58 @@
    as this word, never its digits (R2) */
 "recents.note" = "تُجرى المكالمات عبر شريحة SIM في هاتف Android، وهي قيد الاختبار. في الوقت الحالي، تتحدث عبر هاتف Android.";
 "spoken.code" = "رمز لمرة واحدة";
+
+/* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
+   licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
+   during a call or while a request is still on its way. The Settings app is named as the system app, never by brand.
+   Licence texts themselves stay in English as published. */
+"settings.copied_data" = "البيانات المنسوخة";
+"settings.general" = "عام";
+"settings.general.detail" = "اللغة والإشعارات";
+"settings.tour" = "جولة إرشادية";
+"settings.help" = "المساعدة";
+"settings.help.detail" = "نصائح وفحص للربط والجولة";
+"settings.about" = "حول التطبيق";
+"settings.not_yet" = "غير متاح بعد";
+"android.pair_other" = "الإقران بهاتف آخر";
+"android.pair_other.detail" = "ينسى جهاز iPhone هذا الإقران الحالي أولًا.";
+"android.forget" = "نسيان هذا الهاتف";
+"sims.lead" = "كما يعرضها هاتف Android. تُضبط شرائح SIM وإعداداتها الافتراضية على ذلك الهاتف.";
+"copied.lead" = "ما يحتفظ به جهاز iPhone هذا الآن، منسوخًا من هاتف Android.";
+"copied.note" = "تبقى النسخ في ذاكرة هذا التطبيق فقط. يؤدي إغلاق التطبيق إلى إزالتها، ثم تُنسخ مجددًا من هاتف Android عند الربط التالي. تبقى إشعارات الرسائل على جهاز iPhone هذا بعد إغلاق التطبيق.";
+"copied.delete" = "حذف النسخ من جهاز iPhone هذا";
+"copied.delete.title" = "هل تريد حذف النسخ الموجودة على جهاز iPhone هذا؟";
+"copied.delete.message" = "يحذف هذا الرسائل وسجل المكالمات وجهات الاتصال المنسوخة إلى جهاز iPhone هذا، وإشعارات هذا التطبيق. تُنسخ مجددًا عند الربط التالي، أو بالسحب للتحديث بعد عودة حالة هاتف Android.";
+"copied.delete.confirm" = "حذف";
+"copied.refused.call" = "ليس أثناء مكالمة. حاول مرة أخرى بعد انتهاء المكالمة.";
+"copied.refused.in_flight" = "ليس أثناء إرسال رسالة أو مكالمة. حاول مرة أخرى بعد قليل.";
+"copied.deleted" = "حُذفت النسخ من جهاز iPhone هذا.";
+"general.language" = "اللغة";
+"general.language.note" = "اختر لغة هذا التطبيق من تطبيق الإعدادات.";
+"general.notifications" = "الإشعارات";
+"general.notifications.allowed" = "مسموح بها";
+"general.notifications.quiet" = "تصل بهدوء";
+"general.notifications.off" = "متوقفة";
+"general.notifications.not_asked" = "لم يُطلب الإذن بعد";
+"general.notifications.note" = "تأتي إشعارات الرسائل من هذا التطبيق. غيّرها من تطبيق الإعدادات.";
+"help.check.title" = "فحص الربط";
+"help.check.round_trip" = "زمن آخر ذهاب وإياب";
+"help.check.next" = "الخطوة التالية";
+"help.next.none" = "لا شيء مطلوب. الهاتفان مرتبطان.";
+"help.next.wait_status" = "انتظر قليلًا حتى يعرض هاتف Android ما يشاركه.";
+"help.next.wait_looking" = "أبقِ الهاتفين قريبين. يواصل جهاز iPhone هذا البحث عن هاتف Android.";
+"help.next.checklist" = "راجع قائمة التحقق أعلاه.";
+"help.next.update" = "تأكد من أن SIM Companion على هاتف Android محدَّث.";
+"help.next.sample" = "هذا هو الهاتف التجريبي، ولا يوجد ربط فيه: اخرج منه لفحص هاتف Android.";
+"help.tips.title" = "إذا لم يعمل شيء ما";
+"help.last_problem" = "الطلب الأخير";
+"help.tip.not_shared" = "إذا ظهر أن جزءًا ما لا يشاركه هاتف Android، فاسمح به في SIM Companion على ذلك الهاتف.";
+"help.tip.pairing" = "إذا توقف الإقران، فاعرض رمزًا جديدًا على هاتف Android وامسحه ضوئيًا مرة أخرى.";
+"help.tour_again" = "ابدأ الجولة مرة أخرى";
+"action.take_tour" = "ابدأ الجولة";
+"about.version" = "الإصدار";
+"about.build" = "رقم البنية";
+"about.licences" = "تراخيص المصادر المفتوحة";
+"licences.note" = "تراخيص الأجزاء مفتوحة المصدر في هذا التطبيق، باللغة الإنجليزية كما نُشرت.";
+"licences.missing" = "قائمة التراخيص غير موجودة في هذه البنية.";
+"developer.build" = "بنية تصحيح الأخطاء";

@@ -358,3 +358,58 @@
    as this word, never its digits (R2) */
 "recents.note" = "Calls go out on your Android phone's SIM and are in testing. For now you talk on the Android phone.";
 "spoken.code" = "one-time code";
+
+/* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
+   licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
+   during a call or while a request is still on its way. The Settings app is named as the system app, never by brand.
+   Licence texts themselves stay in English as published. */
+"settings.copied_data" = "Copied data";
+"settings.general" = "General";
+"settings.general.detail" = "Language and notifications";
+"settings.tour" = "Guided tour";
+"settings.help" = "Help";
+"settings.help.detail" = "Tips, a connection check and the tour";
+"settings.about" = "About";
+"settings.not_yet" = "Not available yet";
+"android.pair_other" = "Pair with another phone";
+"android.pair_other.detail" = "This iPhone forgets the current pairing first.";
+"android.forget" = "Forget this phone";
+"sims.lead" = "As your Android phone reports them. SIM cards and their defaults are set on that phone.";
+"copied.lead" = "What this iPhone holds now, copied from your Android phone.";
+"copied.note" = "Copies stay only in this app's memory. Closing the app removes them, and they are copied again from your Android phone at the next link. Message notifications stay on this iPhone after the app closes.";
+"copied.delete" = "Delete copies from this iPhone";
+"copied.delete.title" = "Delete the copies on this iPhone?";
+"copied.delete.message" = "This deletes the messages, call history and contacts copied to this iPhone, and this app's notifications. They are copied again at the next link, or with pull to refresh once your Android phone's status is back.";
+"copied.delete.confirm" = "Delete";
+"copied.refused.call" = "Not during a call. Try again once the call has ended.";
+"copied.refused.in_flight" = "Not while a message or call is still being sent. Try again in a moment.";
+"copied.deleted" = "Copies deleted from this iPhone.";
+"general.language" = "Language";
+"general.language.note" = "Choose the language of this app in the Settings app.";
+"general.notifications" = "Notifications";
+"general.notifications.allowed" = "Allowed";
+"general.notifications.quiet" = "Delivered quietly";
+"general.notifications.off" = "Off";
+"general.notifications.not_asked" = "Not asked yet";
+"general.notifications.note" = "Message notifications come from this app. Change them in the Settings app.";
+"help.check.title" = "Connection check";
+"help.check.round_trip" = "Last round trip";
+"help.check.next" = "Next step";
+"help.next.none" = "Nothing to do. The phones are linked.";
+"help.next.wait_status" = "Wait a moment while your Android phone reports what it shares.";
+"help.next.wait_looking" = "Keep both phones close. This iPhone keeps looking for your Android phone.";
+"help.next.checklist" = "Go through the checklist above.";
+"help.next.update" = "Check that SIM Companion on your Android phone is up to date.";
+"help.next.sample" = "This is the sample phone. It has no link: exit it to check your Android phone.";
+"help.tips.title" = "If something doesn't work";
+"help.last_problem" = "The last request";
+"help.tip.not_shared" = "If a part says it isn't shared by your Android phone, allow it in SIM Companion on that phone.";
+"help.tip.pairing" = "If pairing stops, show a new code on your Android phone and scan it again.";
+"help.tour_again" = "Take the tour again";
+"action.take_tour" = "Take the tour";
+"about.version" = "Version";
+"about.build" = "Build";
+"about.licences" = "Open-source licences";
+"licences.note" = "The licences of the open-source parts of this app, in English as published.";
+"licences.missing" = "The licence list isn't in this build.";
+"developer.build" = "Debug build";

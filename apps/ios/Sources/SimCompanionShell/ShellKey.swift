@@ -363,6 +363,60 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case recentsNote = "recents.note" // Calls go out on your Android phone's SIM and are in testing. For now you talk on the Android phone.
     case spokenCode = "spoken.code" // one-time code
 
+    // Settings (U10): the Settings page and its rows (SettingsPage), Your Android phone, SIM cards, Copied data
+    // (DeleteCopies), General (NotificationAccess, ShellLanguage), Help with the connection check (ConnectionCheck),
+    // About and the licences, the Developer section, and "Take the tour" (TourScript)
+    case settingsCopiedData = "settings.copied_data" // Copied data
+    case settingsGeneral = "settings.general" // General
+    case settingsGeneralDetail = "settings.general.detail" // Language and notifications
+    case settingsTour = "settings.tour" // Guided tour
+    case settingsHelp = "settings.help" // Help
+    case settingsHelpDetail = "settings.help.detail" // Tips, a connection check and the tour
+    case settingsAbout = "settings.about" // About
+    case settingsNotYet = "settings.not_yet" // Not available yet
+    case androidPairOther = "android.pair_other" // Pair with another phone
+    case androidPairOtherDetail = "android.pair_other.detail" // This iPhone forgets the current pairing first.
+    case androidForget = "android.forget" // Forget this phone
+    case simsLead = "sims.lead" // As your Android phone reports them. SIM cards and their defaults are set on that phone.
+    case copiedLead = "copied.lead" // What this iPhone holds now, copied from your Android phone.
+    case copiedNote = "copied.note" // Copies stay only in this app's memory. Closing the app removes them, and they are copied again from your Android phone at the next link. Message notifications stay on this iPhone after the app closes.
+    case copiedDelete = "copied.delete" // Delete copies from this iPhone
+    case copiedDeleteTitle = "copied.delete.title" // Delete the copies on this iPhone?
+    case copiedDeleteMessage = "copied.delete.message" // This deletes the messages, call history and contacts copied to this iPhone, and this app's notifications. They are copied again at the next link, or with pull to refresh once your Android phone's status is back.
+    case copiedDeleteConfirm = "copied.delete.confirm" // Delete
+    case copiedRefusedCall = "copied.refused.call" // Not during a call. Try again once the call has ended.
+    case copiedRefusedInFlight = "copied.refused.in_flight" // Not while a message or call is still being sent. Try again in a moment.
+    case copiedDeleted = "copied.deleted" // Copies deleted from this iPhone.
+    case generalLanguage = "general.language" // Language
+    case generalLanguageNote = "general.language.note" // Choose the language of this app in the Settings app.
+    case generalNotifications = "general.notifications" // Notifications
+    case generalNotificationsAllowed = "general.notifications.allowed" // Allowed
+    case generalNotificationsQuiet = "general.notifications.quiet" // Delivered quietly
+    case generalNotificationsOff = "general.notifications.off" // Off
+    case generalNotificationsNotAsked = "general.notifications.not_asked" // Not asked yet
+    case generalNotificationsNote = "general.notifications.note" // Message notifications come from this app. Change them in the Settings app.
+    case helpCheckTitle = "help.check.title" // Connection check
+    case helpCheckRoundTrip = "help.check.round_trip" // Last round trip
+    case helpCheckNext = "help.check.next" // Next step
+    case helpNextNone = "help.next.none" // Nothing to do. The phones are linked.
+    case helpNextWaitStatus = "help.next.wait_status" // Wait a moment while your Android phone reports what it shares.
+    case helpNextWaitLooking = "help.next.wait_looking" // Keep both phones close. This iPhone keeps looking for your Android phone.
+    case helpNextChecklist = "help.next.checklist" // Go through the checklist above.
+    case helpNextUpdate = "help.next.update" // Check that SIM Companion on your Android phone is up to date.
+    case helpNextSample = "help.next.sample" // This is the sample phone. It has no link: exit it to check your Android phone.
+    case helpTipsTitle = "help.tips.title" // If something doesn't work
+    case helpLastProblem = "help.last_problem" // The last request
+    case helpTipNotShared = "help.tip.not_shared" // If a part says it isn't shared by your Android phone, allow it in SIM Companion on that phone.
+    case helpTipPairing = "help.tip.pairing" // If pairing stops, show a new code on your Android phone and scan it again.
+    case helpTourAgain = "help.tour_again" // Take the tour again
+    case actionTakeTour = "action.take_tour" // Take the tour
+    case aboutVersion = "about.version" // Version
+    case aboutBuild = "about.build" // Build
+    case aboutLicences = "about.licences" // Open-source licences
+    case licencesNote = "licences.note" // The licences of the open-source parts of this app, in English as published.
+    case licencesMissing = "licences.missing" // The licence list isn't in this build.
+    case developerBuild = "developer.build" // Debug build
+
     /// The format arguments every translation of this key must carry, in order; empty for plain text.
     public var placeholders: [String] {
         switch self {
