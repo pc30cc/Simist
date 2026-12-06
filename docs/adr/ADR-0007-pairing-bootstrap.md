@@ -10,9 +10,11 @@ acceptance: it needs every open item of ADR-0005 and the tests in docs/STATE.md.
 confirmed on both phones) was accepted earlier the same day (D15) and was PROPOSED before that. This ADR fills
 ADR-0005 checklist item 3 in part.
 **Amendments to decisions 8 and 10: PROPOSED 2026-12-06 (coordinator), awaiting the owner (DECISIONS D20); not
-accepted; the hint and the Revoke they describe are held for the owner, not merged.** They sit beside the accepted
-text of each decision and in the section "Proposed amendment 2026-12-06" at the end. Until the owner accepts them,
-decisions 8 and 10 as written stand.
+accepted. The hint of decision 8's amendment and the Revoke of decision 10's amendment (steps 4 and 7 of ADR-0005's
+amendment) are implemented only on the held branch `ws-r/refusal-owner`: host-tested only (the iPhone app's wiring
+not built on the Mac yet), not run on the phones, not merged.** They sit beside the accepted text of each decision and
+in the section "Proposed amendment 2026-12-06" at the end. Until the owner accepts them, decisions 8 and 10 as
+written stand.
 Reversibility: medium (QR format; a new format version and prefix can replace it, both apps update together)
 
 ## Context
@@ -229,12 +231,15 @@ peer before key confirmation, KK reconnects with pinned keys only.
   pairing by camera). Not run: backup, same-phone restore and new-phone transfer (TEST_RESULTS "Not executed").
 
 ## Proposed amendment 2026-12-06: decisions 8 and 10 (PROPOSED, awaiting the owner)
-- **Status:** PROPOSED by the coordinator, 2026-12-06 (DECISIONS D20). Not accepted, not run on the phones. Decision
-  10's amendment is implemented only on the held branch `ws-r/refusal-owner` (implementation step 7 of the design:
+- **Status:** PROPOSED by the coordinator, 2026-12-06 (DECISIONS D20). Not accepted, not run on the phones. Both
+  amendments' new behaviour is implemented only on the held branch `ws-r/refusal-owner`, not merged until the owner
+  decides: decision 8's hint (implementation step 4 of the design: `UnansweredHint` and the iPhone's footnote under
+  "Paired", wording awaiting the owner; device checks D1–D5 and D8 not run) and decision 10's Revoke (step 7:
   PairingFlow `SEND_REVOKE` / `PeerRevoked`, `LinkDriver.sendRevokeIfOpen` and the authenticated-only Revoke report,
-  `PeerRevokeGate`, both apps' wiring; host-tested only, the iPhone app wiring not built on Linux, device check D9 not
-  run), with the recommended data choice (kept, no delete button); not merged until the owner decides. The accepted text of decisions 8 and 10 stands until the owner decides; each amendment is written beside
-  it, marked PROPOSED.
+  `PeerRevokeGate`, both apps' wiring; device check D9 not run), with the recommended data choice (kept, no delete
+  button). The flows, the drivers, `UnansweredHint` and `PeerRevokeGate` are host-tested only; the apps' wiring is not
+  host-tested, and the iPhone's is not built on the Mac yet. The accepted text of decisions 8 and 10 stands until the
+  owner decides; each amendment is written beside it, marked PROPOSED.
 - **Why.** A gateway that lost its pin (reinstalled, unpaired while the iPhone was away, paired with another iPhone)
   refuses the companion's KK message 1 and sends nothing, because before a session nothing can be authenticated
   (ADR-0005, amendment 2026-12-06, the design this follows). Decision 8 as written moves the companion to
