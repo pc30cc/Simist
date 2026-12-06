@@ -76,9 +76,10 @@ the SIM slot used and the carrier as a neutral label such as "carrier 1" in `doc
 `evidence/EV-SIM-CONTROL-1-*.json` record (coordinator). The operator's name is never written in the repo (it hints at
 the owner's country); the label is the carrier meant by "recorded with the carrier" (C3) and by "that phone, SIM and
 carrier" below. Two report checks are wider than the case table, so check by hand before recording: C3 is marked
-CONDITIONAL whenever only HOLD/UNHOLD did not complete, so record CONDITIONAL only when its `hold_errors`/
-`unhold_errors` show `ACTION_NOT_SUPPORTED` for the refusal (otherwise FAIL); S2's iPhone check takes any `sms_event`,
-so record PASS only when `iphone_sms_event_kinds` holds `received` (otherwise FAIL). The report reads the gateway's
+CONDITIONAL whenever only HOLD/UNHOLD did not complete, so record CONDITIONAL only when its `hold_refusals`/
+`unhold_refusals` show `ACTION_NOT_SUPPORTED` (the gateway's refusal; its update then carries
+`ERROR_CODE_UNSUPPORTED_CAPABILITY`), otherwise FAIL; S2's iPhone check takes any `sms_event`, so record PASS only
+when `iphone_sms_event_kinds` holds `received`, otherwise FAIL. The report reads the gateway's
 lines as `logcat -v time` writes them, with the short tags padded (`I/SC-CMD  ( 4321): …`); the report before this fix
 (ad99a58's, used after the first real run on 2026-12-06) read none of them, so its verdicts on real logs are not
 evidence. Status words: each PASS case is DEVICE_VERIFIED for that phone, SIM and carrier only; CONDITIONAL cases stay
