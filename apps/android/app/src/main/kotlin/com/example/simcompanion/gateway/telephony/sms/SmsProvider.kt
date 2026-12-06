@@ -148,9 +148,13 @@ class SmsProviderReader(private val resolver: ContentResolver, private val log: 
  * then: it reports only those dated at or after the floor (the provider dates a received SMS when it arrives) and not
  * after its own time plus [FUTURE_DATE_TOLERANCE_MS] (an SMS that arrived before this poll is not dated later; history
  * dated ahead, by a wall clock that ran fast or a network timestamp, is), and the cursor becomes that newest row. So
- * the history is never replayed, also not a row of it inserted after one dated ahead, and an SMS that arrives after
- * the boundary is still reported once the provider can be read. With no floor stored (a first start) the floor is the
- * time of the first poll.
+ * history dated before the floor, or after that poll's time plus the tolerance, is not replayed, also not a row of it
+ * inserted after one dated ahead, and an SMS that arrives after the boundary is still reported once the provider can
+ * be read. Two exceptions (PRIVACY_DATA_MAP RG18 residuals (a) and (b)): history dated between the floor and that
+ * poll's time plus the tolerance is reported; and when 200 ([CAP]) or more rows up to that newest one are dated at or
+ * after the floor, the poll decides only the rows up to the 200th of them by id and the cursor becomes that row, so
+ * the rows after it come by id at the next poll, whatever their date. With no floor stored (a first start) the floor
+ * is the time of the first poll.
  */
 class SmsObserver(
     private val reader: SmsProviderReader,
@@ -221,8 +225,8 @@ class SmsObserver(
         val window = reader.after(0, CAP, minDateMs = floor).filter { it.providerId <= newest }
         val news = window.filter { it.dateMillis <= until }
         for (m in news) sink(m)
-        // Every row up to the newest is decided now (reported, or history by its date); more than CAP rows dated after the
-        // floor: the rest come by id from the last one read.
+        // Every row up to the newest is decided now (reported, or history by its date); CAP rows or more dated at or after
+        // the floor: the rows after the last one read come by id, whatever their date (RG18 residual (b)).
         cursor = if (window.size >= CAP && window.last().providerId < newest) window.last().providerId else newest
         if (news.isNotEmpty()) log.event(TelEvent.SMS_OBSERVED, LogField.num("count", news.size.toLong()))
         return news.size

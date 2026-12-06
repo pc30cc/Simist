@@ -1036,7 +1036,9 @@ gateway code run against the iPhone code, nothing on a phone; PRIVACY_DATA_MAP R
   up to the newest one then; only rows dated at or after the boundary and at most 2 min after that read become events.
   History dated ahead of the boundary (a clock that ran fast, a network timestamp) was sent as live events before, and
   a row dated further ahead later, when the clock passed its date. Left: history dated between the boundary and that
-  first read still comes as events.
+  first read still comes as events; and when 200 or more rows up to the newest one are dated at or after the boundary,
+  that read decides only the rows up to the 200th of them, and the rows after it come by id, whatever their date
+  (PRIVACY_DATA_MAP RG18 residual (b)).
 - 8a7e053 (gateway): the boundary's write is committed, so it is on disk before the new pairing's epoch (both were
   applied, and Android can skip an applied write for a newer one queued behind the epoch's).
 - 89da8ca (gateway): the activation's rows are sent before anything else of the session (the correction in §8.16's

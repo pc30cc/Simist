@@ -277,12 +277,15 @@ minor (a 1.0 sender never sets the fields).
   every SMS on the phone at that moment history: no event is ever sent for it (the pairing's sync lists it). The
   gateway keeps the time of that moment; when its SMS store could not be read then, or was answered as empty
   (permission missing, provider error, a read the system answers with no rows), it sends events only for SMS dated at
-  or after that time once a read works, so the history is never sent as events and an SMS that arrives after the
-  boundary still gets its event (one dated before it, by a clock set back, gets none; the sync lists it). Since a2076da
-  the first read that works then decides every row up to the newest one at that read: only those dated at or after the
-  boundary's time and at most 2 minutes after the read's own time become events (history dated ahead by a clock that
-  ran fast, or by a network timestamp, does not; history dated between the boundary and that read still does), and
-  later rows are taken by id. Since 8a7e053 the boundary is on disk before the new pairing's epoch is stored.
+  or after that time once a read works, so history dated before it is not sent as events and an SMS that arrives after
+  the boundary still gets its event (one dated before it, by a clock set back, gets none; the sync lists it). Since
+  a2076da the first read that works then decides every row up to the newest one at that read: only those dated at or
+  after the boundary's time and at most 2 minutes after the read's own time become events (history dated ahead by a
+  clock that ran fast, or by a network timestamp, does not; history dated between the boundary and that read still
+  does), and later rows are taken by id. One exception: when 200 or more rows up to that newest one are dated at or
+  after the boundary's time, that read decides only the rows up to the 200th of them, and the rows after it are taken
+  by id, whatever their date (PRIVACY_DATA_MAP RG18 residual (b)). Since 8a7e053 the boundary is on disk before the new
+  pairing's epoch is stored.
 - **Companion behaviour: a message whose event was lost** (iPhone; no wire change; host-tested only). A lost
   `sms_event` is not re-sent; the message comes back with a later page, and the iPhone notifies it then, once: a page
   message that is new to the iPhone (not held, not notified from its event: same id and timestamp), in the inbox,
