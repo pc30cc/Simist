@@ -217,6 +217,9 @@ class SessionRenewalPolicy(
     }
 }
 
+/** A bounded timer that fires at least this late says so, once (`LinkDriver.noteLate`; a log line only, not policy). */
+private const val LATE_NOTE_MS = 1_000L
+
 /**
  * Runs the LK1 lifecycle ([LinkStateMachine]) over a real transport (LINK.md sections 5 and 9):
  * arms the per-state timers, performs the machine's actions through a [LinkPort], runs the
@@ -713,10 +716,23 @@ class LinkDriver(
                     if (armedIn == LinkState.DEGRADED) sendProbe()
                     armStateTimerFor(again)
                 } else {
+                    if (armedIn == LinkState.CONNECTING || armedIn == LinkState.AUTHENTICATING || armedIn == LinkState.NEGOTIATING) {
+                        noteLate("$armedIn limit", late) // a bounded exchange: CONNECTING's timer is armed only at link up
+                    }
                     feed(LinkEvent.Timeout, epoch)
                 }
             }
         }
+    }
+
+    /**
+     * How late a bounded exchange timer (CONNECTING after link up, AUTHENTICATING, NEGOTIATING, an attempt's GATT setup
+     * limit) or the back-off timer fired: one line per firing, from [LATE_NOTE_MS] on (EV-B04-BG-3 F12, LINK.md 5.1
+     * "Logs"). Only a note: what the timer does is unchanged; the waits' pause rule ("timer ran N ms late: this side was
+     * paused") is another line, also unchanged.
+     */
+    private fun noteLate(what: String, late: Long) {
+        if (late >= LATE_NOTE_MS) diag("$what fired $late ms late")
     }
 
     /** Idle-restart policy, applied after the transition settled. */
@@ -1145,11 +1161,13 @@ class LinkDriver(
         // process could not be woken, and its back-off timer could not fire.
         if (isCentral) lookAgain()
         backoffEndsMs = clock.nowMs() + delay
-        attemptTimer = clock.schedule(delay) { post { beginAttempt() } }
+        val dueMs = backoffEndsMs
+        attemptTimer = clock.schedule(delay) { post { beginAttempt(lateMs = clock.nowMs() - dueMs) } }
     }
 
-    private fun beginAttempt() {
+    private fun beginAttempt(lateMs: Long) {
         if (machine.state != LinkState.RECONNECTING || attemptRunning) return
+        noteLate("reconnect attempt $attempt: back-off timer", lateMs)
         attemptStage = AttemptStage.LOOKING
         // The central's scan already runs since the back-off began; the peripheral advertises now.
         if (!(isCentral && looking)) startLooking()
@@ -1218,9 +1236,11 @@ class LinkDriver(
             if (isCentral) "link up: service discovery and subscribing within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms"
             else "central connected: it must subscribe within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms",
         )
+        val dueMs = clock.nowMs() + LinkPolicy.GATT_SETUP_TIMEOUT_MS
         attemptTimer = clock.schedule(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()) {
             post {
                 if (machine.state != LinkState.RECONNECTING || attemptStage != AttemptStage.LINK_UP) return@post
+                noteLate("reconnect attempt $attempt: GATT setup limit", clock.nowMs() - dueMs)
                 if (isCentral) endAttempt("service discovery and subscribing timed out") else endAttempt("the central did not subscribe in time")
             }
         }

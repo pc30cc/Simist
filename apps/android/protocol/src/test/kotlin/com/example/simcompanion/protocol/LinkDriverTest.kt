@@ -1083,6 +1083,7 @@ class LinkDriverTest {
         w.reachable = false
         w.advance(0)
         assertTrue(w.coRec.diagnostics.any { it.endsWith(": service discovery and subscribing timed out") })
+        assertTrue("reconnect attempt 1: GATT setup limit fired 10000 ms late" in w.coRec.diagnostics, "said once (option E)")
         assertEquals(LinkState.RECONNECTING, w.companion.state)
         assertTrue(!w.connectPending && !w.linkUpPending && w.coCloses == 2)
         assertTrue(w.scanning)
@@ -1898,6 +1899,41 @@ class LinkDriverTest {
         s.clock.advance(1)
         assertEquals(LinkState.RECONNECTING, s.driver.state)
         assertTrue(s.g.closed, "the timed-out connection is dropped")
+    }
+
+    @Test
+    fun boundedTimersThatFireLateSayHowLateOncePerFiring() {
+        // EV-B04-BG-3 F12 option E: a bounded exchange timer (here NEGOTIATING and an attempt's GATT setup limit) and the
+        // back-off timer say how late they fired, once per firing, from 1 s late on. What they do is unchanged (a late
+        // limit still ends its exchange), and the pause rule's words are not used.
+        val s = Scripted()
+        s.clock.jump(LinkPolicy.NEGOTIATE_TIMEOUT_MS + 3_000L)
+        s.clock.advance(0)
+        assertEquals(LinkState.RECONNECTING, s.driver.state, "a late limit still ends the exchange")
+        assertEquals(1, s.rec.diagnostics.count { it == "NEGOTIATING limit fired 3000 ms late" }, s.rec.diagnostics.toString())
+        s.clock.jump(10_000L) // attempt 1's back-off is at most 625 ms
+        s.clock.advance(0)
+        val backoff = s.rec.diagnostics.filter { it.startsWith("reconnect attempt 1: back-off timer fired ") }
+        assertEquals(1, backoff.size, s.rec.diagnostics.toString())
+        val backoffLate = backoff[0].removePrefix("reconnect attempt 1: back-off timer fired ").removeSuffix(" ms late").toLong()
+        assertTrue(backoffLate in 9_375L..10_000L, backoff[0])
+        s.driver.onLinkUp() // a central connected: the attempt's GATT setup limit runs
+        s.clock.jump(LinkPolicy.GATT_SETUP_TIMEOUT_MS + 2_000L)
+        s.clock.advance(0)
+        assertEquals(1, s.rec.diagnostics.count { it == "reconnect attempt 1: GATT setup limit fired 2000 ms late" })
+        assertTrue("reconnect attempt 1: the central did not subscribe in time" in s.rec.diagnostics)
+        assertEquals(3, s.rec.diagnostics.count { " fired " in it && it.endsWith(" ms late") }, s.rec.diagnostics.toString())
+        assertFalse(s.rec.diagnostics.any { "this side was paused" in it })
+        // On time, or less than 1 s late: no line.
+        val t = Scripted()
+        t.clock.jump(LinkPolicy.NEGOTIATE_TIMEOUT_MS + 999L)
+        t.clock.advance(0)
+        assertEquals(LinkState.RECONNECTING, t.driver.state)
+        t.clock.advance(1_000L)
+        t.driver.onLinkUp()
+        t.clock.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong())
+        assertTrue("reconnect attempt 1: the central did not subscribe in time" in t.rec.diagnostics)
+        assertFalse(t.rec.diagnostics.any { " fired " in it }, t.rec.diagnostics.toString())
     }
 
     @Test

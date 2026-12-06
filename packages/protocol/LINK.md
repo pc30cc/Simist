@@ -532,8 +532,14 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     the radio, a new scan finds the gateway`; since EV-B04-BG-3 F12 `BLE restored peripheral's pending connect ended
     before link up (connect failed: … (domain code) | disconnected: …): not a failed connection; the next restored
     peripheral | a new scan` (never `BLE FAILED` or `BLE DISCONNECTED`; a `BLE SCANNING` and a `BLE CONNECTING` may
-    follow it), and connect errors with their domain and code (`BLE FAILED (connect failed: text (domain code))`). `BLE CONNECTING`, `on timeout`, `READY … authenticated session=N after
-    N ms` and `timer ran N ms late` keep their formats.
+    follow it), and connect errors with their domain and code (`BLE FAILED (connect failed: text (domain code))`).
+    Since EV-B04-BG-3 F12 (option E, both drivers) the bounded exchange timers and the back-off timer say how late
+    they fired, once per firing and only from 1 s late on: `S limit fired N ms late` (S: CONNECTING after link up,
+    AUTHENTICATING, NEGOTIATING), `reconnect attempt n: GATT setup limit fired N ms late` and `reconnect attempt n:
+    back-off timer fired N ms late`. A note only: the timer does what it did, a late limit is not extended, and the
+    line never says `this side was paused` (that is the waits' rule above, unchanged); the renewal, idle and refresh
+    timers and the attempt's scan window add no such line. `BLE CONNECTING`, `on timeout`, `READY … authenticated
+    session=N after N ms` and `timer ran N ms late` keep their formats.
   - *Risk (open).* Why the B9 connect did not complete is unconfirmed; the refresh bounds how long one pending
     connect is relied on, it does not explain it. As said above, these rules change B9's outcome only through (i),
     (ii) or (iii). UNKNOWN until run on the phones: whether a pending or re-issued connect completes for a suspended

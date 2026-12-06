@@ -706,6 +706,16 @@ MUTATIONS=(
   # longer counts (SP58).
   "SP57|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|return anotherRestored ? .adoptNextRestored : .rescan|return .fail|swift_suite"
   "SP58|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|guard restored, !linkWasUp else { return .fail }|guard !linkWasUp else { return .fail }|swift_suite"
+  # EV-B04-BG-3 F12, option E: a bounded exchange timer (CONNECTING after link up, AUTHENTICATING, NEGOTIATING, an
+  # attempt's GATT setup limit) and the back-off timer say how late they fired, once per firing, from 1 s late on.
+  "KP46|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"\$armedIn limit\", late)|noteLate(\"\$armedIn limit\", 0L)|kotlin_suite"
+  "KP47|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"reconnect attempt \$attempt: back-off timer\", lateMs)|noteLate(\"reconnect attempt \$attempt: back-off timer\", 0L)|kotlin_suite"
+  "KP48|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"reconnect attempt \$attempt: GATT setup limit\", clock.nowMs() - dueMs)|noteLate(\"reconnect attempt \$attempt: GATT setup limit\", 0L)|kotlin_suite"
+  "KP49|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (late >= LATE_NOTE_MS) diag|if (late > 0L) diag|kotlin_suite"
+  "SP59|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.noteLate(\"\(armedIn.rawValue) limit\", late)|self.noteLate(\"\(armedIn.rawValue) limit\", 0)|swift_suite"
+  "SP60|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|noteLate(\"reconnect attempt \(attempt): back-off timer\", lateMs)|noteLate(\"reconnect attempt \(attempt): back-off timer\", 0)|swift_suite"
+  "SP61|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.noteLate(\"reconnect attempt \(self.attempt): GATT setup limit\", self.clock.nowMs() - dueMs)|self.noteLate(\"reconnect attempt \(self.attempt): GATT setup limit\", 0)|swift_suite"
+  "SP62|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if late >= Self.lateNoteMs {|if late > 0 {|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"

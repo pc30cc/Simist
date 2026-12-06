@@ -660,10 +660,24 @@ public final class LinkDriver {
                     if armedIn == .degraded { self.sendProbe() }
                     self.armStateTimer(forMs: again)
                 } else {
+                    if armedIn == .connecting || armedIn == .authenticating || armedIn == .negotiating {
+                        self.noteLate("\(armedIn.rawValue) limit", late) // a bounded exchange: CONNECTING's timer is armed only at link up
+                    }
                     self.feed(.timeout, epoch)
                 }
             }
         }
+    }
+
+    /// A bounded timer that fires at least this late says so, once (`noteLate`; a log line only, not policy).
+    private static let lateNoteMs: Int64 = 1_000
+
+    /// How late a bounded exchange timer (CONNECTING after link up, AUTHENTICATING, NEGOTIATING, an attempt's GATT setup
+    /// limit) or the back-off timer fired: one line per firing, from `lateNoteMs` on (EV-B04-BG-3 F12, LINK.md 5.1
+    /// "Logs"). Only a note: what the timer does is unchanged; the waits' pause rule ("timer ran N ms late: this side was
+    /// paused") is another line, also unchanged.
+    private func noteLate(_ what: String, _ late: Int64) {
+        if late >= Self.lateNoteMs { diag("\(what) fired \(late) ms late") }
     }
 
     /// Idle-restart policy, applied after the transition settled. A failed AUTHENTICATE / NEGOTIATE is definitive for
@@ -1099,13 +1113,18 @@ public final class LinkDriver {
         // process could not be woken, and its back-off timer could not fire.
         if isCentral { lookAgain() }
         backoffEndsMs = clock.nowMs() + delay
+        let dueMs = backoffEndsMs
         attemptTimer = clock.schedule(afterMs: delay) { [weak self] in
-            self?.post { self?.beginAttempt() }
+            self?.post { [weak self] in
+                guard let self else { return }
+                self.beginAttempt(lateMs: self.clock.nowMs() - dueMs)
+            }
         }
     }
 
-    private func beginAttempt() {
+    private func beginAttempt(lateMs: Int64) {
         guard machine.state == .reconnecting, !attemptRunning else { return }
+        noteLate("reconnect attempt \(attempt): back-off timer", lateMs)
         attemptStage = .looking
         // The central's scan already runs since the back-off began; the peripheral advertises now.
         if !(isCentral && looking) { startLooking() }
@@ -1166,9 +1185,11 @@ public final class LinkDriver {
         diag(isCentral
             ? "link up: service discovery and subscribing within \(LinkPolicy.gattSetupTimeoutMs) ms"
             : "central connected: it must subscribe within \(LinkPolicy.gattSetupTimeoutMs) ms")
+        let dueMs = clock.nowMs() + Int64(LinkPolicy.gattSetupTimeoutMs)
         attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.gattSetupTimeoutMs)) { [weak self] in
             self?.post {
                 guard let self, self.machine.state == .reconnecting, self.attemptStage == .linkUp else { return }
+                self.noteLate("reconnect attempt \(self.attempt): GATT setup limit", self.clock.nowMs() - dueMs)
                 if self.isCentral {
                     self.endAttempt("service discovery and subscribing timed out")
                 } else {

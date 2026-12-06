@@ -1013,6 +1013,7 @@ struct LinkDriverTests {
         w.reachable = false
         w.advance(0)
         #expect(w.coRec.diagnostics.contains { $0.hasSuffix(": service discovery and subscribing timed out") })
+        #expect(w.coRec.diagnostics.contains("reconnect attempt 1: GATT setup limit fired 10000 ms late"), "said once (option E)")
         #expect(w.companion.state == .reconnecting)
         #expect(!w.connectPending && !w.linkUpPending && w.coCloses == 2)
         #expect(w.scanning)
@@ -1925,6 +1926,41 @@ struct LinkDriverNegotiationTests {
         s.clock.advance(1)
         #expect(s.driver.state == .reconnecting)
         #expect(s.g.closed)
+    }
+
+    @Test func boundedTimersThatFireLateSayHowLateOncePerFiring() {
+        // EV-B04-BG-3 F12 option E: a bounded exchange timer (here NEGOTIATING and an attempt's GATT setup limit) and the
+        // back-off timer say how late they fired, once per firing, from 1 s late on. What they do is unchanged (a late
+        // limit still ends its exchange), and the pause rule's words are not used.
+        let s = Scripted()
+        s.clock.jump(Int64(LinkPolicy.negotiateTimeoutMs) + 3_000)
+        s.clock.advance(0)
+        #expect(s.driver.state == .reconnecting, "a late limit still ends the exchange")
+        #expect(s.rec.diagnostics.filter { $0 == "NEGOTIATING limit fired 3000 ms late" }.count == 1, "\(s.rec.diagnostics)")
+        s.clock.jump(10_000) // attempt 1's back-off is at most 625 ms
+        s.clock.advance(0)
+        let prefix = "reconnect attempt 1: back-off timer fired "
+        let backoff = s.rec.diagnostics.filter { $0.hasPrefix(prefix) }
+        #expect(backoff.count == 1, "\(s.rec.diagnostics)")
+        let backoffLate = backoff.first.flatMap { Int64($0.dropFirst(prefix.count).dropLast(" ms late".count)) } ?? -1
+        #expect((9_375...10_000).contains(backoffLate), "\(backoff)")
+        s.driver.linkUp() // a central connected: the attempt's GATT setup limit runs
+        s.clock.jump(Int64(LinkPolicy.gattSetupTimeoutMs) + 2_000)
+        s.clock.advance(0)
+        #expect(s.rec.diagnostics.filter { $0 == "reconnect attempt 1: GATT setup limit fired 2000 ms late" }.count == 1)
+        #expect(s.rec.diagnostics.contains("reconnect attempt 1: the central did not subscribe in time"))
+        #expect(s.rec.diagnostics.filter { $0.contains(" fired ") && $0.hasSuffix(" ms late") }.count == 3, "\(s.rec.diagnostics)")
+        #expect(!s.rec.diagnostics.contains { $0.contains("this side was paused") })
+        // On time, or less than 1 s late: no line.
+        let t = Scripted()
+        t.clock.jump(Int64(LinkPolicy.negotiateTimeoutMs) + 999)
+        t.clock.advance(0)
+        #expect(t.driver.state == .reconnecting)
+        t.clock.advance(1_000)
+        t.driver.linkUp()
+        t.clock.advance(Int64(LinkPolicy.gattSetupTimeoutMs))
+        #expect(t.rec.diagnostics.contains("reconnect attempt 1: the central did not subscribe in time"))
+        #expect(!t.rec.diagnostics.contains { $0.contains(" fired ") }, "\(t.rec.diagnostics)")
     }
 
     @Test func ev1MessageRejectionAfterReadyIsIgnored() {
