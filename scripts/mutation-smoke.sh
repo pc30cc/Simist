@@ -1087,8 +1087,10 @@ MUTATIONS=(
   "NA10|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|val r2 = call(second)|val r2 = call(second).let { if (it is Outcome.Failed && it.error == AccountError.Unauthenticated) call(second) else it }|account_suite"
   # ... the stored refresh token shows in a value's text (logs, crash reports) ...
   "NA11|apps/android/account/src/main/kotlin/com/example/simcompanion/account/SessionStore.kt|StoredSession(refresh=redacted, expiresAt=|StoredSession(refresh=\$refreshToken, expiresAt=|account_suite"
-  # ... a 429 on a GET is repeated instead of honouring Retry-After.
+  # ... a 429 on a GET is repeated instead of honouring Retry-After ...
   "NA12|apps/android/account/src/main/kotlin/com/example/simcompanion/account/RetryPolicy.kt|setOf(502, 503, 504)|setOf(429, 502, 503, 504)|account_suite"
+  # ... or a body that arrives a byte at a time is read to its end past the hard deadline.
+  "NA13|apps/android/account/src/main/kotlin/com/example/simcompanion/account/UrlConnectionTransport.kt|if (System.nanoTime() - deadline >= 0) throw TransportException(TransportException.Kind.TIMEOUT, sent = true)|Unit|account_suite"
   # The network isolation check (scripts/check-network-isolation.sh --self-test): a first-party class outside :account
   # may reference network APIs (N1), an :account class may reach Android or other first-party code (N2), a release
   # APK may declare INTERNET (N4).
