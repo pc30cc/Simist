@@ -3,6 +3,7 @@ import Observation
 import SimCompanionCommands
 import SimCompanionPhone
 import SimCompanionProtocol
+import UIKit
 
 /// One line of the USSD conversation (Tether's UssdSheet design): the code this iPhone sent, or the network's answer
 /// (or why there is none). Memory only, never logged.
@@ -17,7 +18,8 @@ struct UssdLine: Identifiable, Equatable {
 /// The iPhone's calls and messages (WS-I): glue between the command client (WS-C), the conversation store, the
 /// CallKit plan, local notifications and sync pacing. The decisions live in SimCompanionPhone (host-tested); this
 /// class only wires them. `LinkSessionModel` hands it every gateway envelope before the client and tells it when the
-/// client's model changed.
+/// client's model changed. Calls follow D22 (ADR-0010 Recommendation A): switch 1 off, a call rings as a notification;
+/// on, it rings on the system call screen for the ring only and continues on the app's own call screen.
 @MainActor
 @Observable
 final class PhoneCenter {
@@ -25,9 +27,11 @@ final class PhoneCenter {
     /// The SMS notice mark (gateway ids only) is kept in a file so that a relaunch's sync can still notify a message
     /// whose event was lost (MESSAGES.md §5.3, companion behaviour); everything else in the store is memory only.
     @ObservationIgnored let store = ConversationStore(noticeMarks: SmsNoticeMarkFile.applicationSupport())
-    @ObservationIgnored private var planner = CallKitPlanner()
+    /// The D22 call switches (UserDefaults; PRIVACY_DATA_MAP C3).
+    @ObservationIgnored private let integrations: IntegrationSettings
+    @ObservationIgnored private var planner: CallKitPlanner
     @ObservationIgnored private var pacer = SyncPacer()
-    @ObservationIgnored private let callKit = CallController()
+    @ObservationIgnored private let callKit: CallController
     /// The call's audio over the MEDIA channel (WS-G); held here, CallKit's `audio` hook is weak.
     @ObservationIgnored let media = MediaCallAudio()
     @ObservationIgnored private let notifier = LocalNotifier()
@@ -36,7 +40,8 @@ final class PhoneCenter {
     @ObservationIgnored private var wasConnected = false
     @ObservationIgnored private var applying = false
     @ObservationIgnored private var again = false
-    @ObservationIgnored private var ownDials: Set<UUID> = []
+    /// Inside `commands.dial`: the client reports its change before the plan knows the dial; it is applied right after.
+    @ObservationIgnored private var holdingChanges = false
     @ObservationIgnored private var callTick: Task<Void, Never>?
 
     /// Changes whenever the store or the client changed, so SwiftUI redraws.
@@ -54,12 +59,49 @@ final class PhoneCenter {
     /// USSD operations whose answer is not shown yet (one is dropped once its line is shown or the client let it go).
     @ObservationIgnored private var ussdOps: [Data] = []
     var showUssd = false
-    /// "Show calls in the Phone app" (CallKit Recents), off unless the person turns it on (RC1).
-    var callsInPhoneRecents: Bool = CallController.callsInPhoneRecents {
-        didSet {
-            CallController.callsInPhoneRecents = callsInPhoneRecents
-            callKit.applyRecentsSetting()
+    /// A call started from the Phone app (`INStartCallIntent`) waiting for the person to confirm the SIM: its number
+    /// (memory only, never logged).
+    private(set) var phoneAppCall: String?
+
+    /// D22 switch 1: incoming calls ring on the iPhone's call screen (CallKit) for the ring only. Off unless the person
+    /// turns it on (here, or when setup offers it once). A change applies to calls that ring after it.
+    var systemCallScreen: Bool {
+        get { _ = version; return integrations.systemCallScreen }
+        set {
+            integrations.systemCallScreen = newValue
+            switchesChanged()
         }
+    }
+
+    /// D22 switch 2: "Show calls in the Phone app" (CallKit Recents), off unless the person turns it on, and in effect only
+    /// while switch 1 is on (PRIVACY_DATA_MAP C3, C16).
+    var callsInPhoneRecents: Bool {
+        get { _ = version; return integrations.phoneRecents }
+        set {
+            integrations.phoneRecents = newValue
+            switchesChanged()
+        }
+    }
+
+    /// Calls started from the Phone app's Recents or a contact card are handled (switches 1 and 2 on).
+    var callsFromPhoneApp: Bool { integrations.callsFromPhoneApp }
+
+    /// ADR-0010 Amendment 1: a call's audio can run on this iPhone. Only a debug build launched with `-sc_lab_media YES`
+    /// (a lab gateway with a MEDIA port, LAB-001) says so; every other build is ring only. Read from the launch
+    /// arguments, never stored.
+    static var labMediaRoute: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "sc_lab_media")
+        #else
+        return false
+        #endif
+    }
+
+    private func switchesChanged() {
+        planner.policy = integrations.callKitPolicy(mediaRoute: Self.labMediaRoute)
+        callKit.applyRecentsSetting(integrations.phoneRecents)
+        version += 1
+        onLog?("PHONE switches system_call_screen=\(integrations.systemCallScreen) recents=\(integrations.phoneRecents)")
     }
 
     /// The cursor sync's 90-day window (`SyncWindow`, WS-I §8.11): SMS keep it until a page brings a row; the call log
@@ -68,8 +110,18 @@ final class PhoneCenter {
 
     init(commands: CommandClient) {
         self.commands = commands
+        // Before anything reads a switch: the value of builds before D22 goes and never counts as consent (C3).
+        let settings = IntegrationSettings(store: UserDefaults.standard)
+        settings.removeLegacyValues()
+        integrations = settings
+        planner = CallKitPlanner(policy: settings.callKitPolicy(mediaRoute: Self.labMediaRoute))
+        callKit = CallController(recents: settings.phoneRecents)
         callKit.onAction = { [weak self] action, uuid in self?.perform(action, uuid) ?? false }
+        callKit.onAnswered = { [weak self] uuid in self?.answered(uuid) }
+        callKit.onReportRefused = { [weak self] uuid, refusal in self?.reportRefused(uuid, refusal) }
         callKit.startCall = { [weak self] uuid, number in self?.placeCall(uuid, number) ?? false }
+        callKit.onStartRefused = { [weak self] _, number in self?.dialWithoutCallKit(number) }
+        callKit.mediaRoute = { Self.labMediaRoute }
         callKit.onReset = { [weak self] in
             self?.planner.callKitReset()
             self?.commandsChanged()
@@ -78,8 +130,16 @@ final class PhoneCenter {
         callKit.hasCalls = { [weak self] in self?.planner.hasCalls ?? false }
         callKit.onLog = { [weak self] l in self?.onLog?(l) }
         callKit.audio = media
-        media.onLog = { [weak self] l in self?.onLog?(l) }
+        media.onLog = { [weak self] l in
+            self?.onLog?(l)
+            self?.mediaLine(l)
+        }
         notifier.onLog = { [weak self] l in self?.onLog?(l) }
+        // A tap on a call notification opens the app's call screen.
+        NotificationCenter.default.addObserver(forName: CallNoticeTap.name, object: nil, queue: .main) { [weak self] n in
+            let ref = n.userInfo?[CallNoticeTap.callRefKey] as? String
+            MainActor.assumeIsolated { self?.openCall(hex: ref) }
+        }
     }
 
     var language: CommandLanguage { Locale.current.language.languageCode?.identifier == "fa" ? .fa : .en }
@@ -155,6 +215,7 @@ final class PhoneCenter {
 
     /// The command client's model changed (also on session READY and loss).
     func commandsChanged() {
+        if holdingChanges { return } // inside commands.dial: applied once the plan knows the dial
         if applying { again = true; return } // a command sent below changes the client again: handled in this loop
         applying = true
         defer { applying = false }
@@ -168,8 +229,9 @@ final class PhoneCenter {
                 onLog?("PHONE session connected=\(connected)")
             }
             let steps = connected
-                ? planner.update(calls: commands.calls, dialPhase: { [commands] in commands.operations[$0]?.phase }, nowMs: nowMs())
-                : planner.sessionLost()
+                ? planner.update(calls: commands.calls, dialPhase: { [commands] in commands.operations[$0]?.phase },
+                                 nowMs: nowMs(), callsKnown: commands.callsKnown)
+                : planner.sessionLost(nowMs: nowMs())
             apply(steps)
             followMedia()
             followScreen()
@@ -186,16 +248,81 @@ final class PhoneCenter {
             guard let self else { return handle }
             let sim = calls.values.first { $0.number == handle }?.simRef ?? Data()
             return self.callerName(handle, simRef: sim)
-        }, send: { [weak self] req in _ = self?.send(req) }, ownDial: { [weak self] uuid in self?.ownDials.contains(uuid) == true })
-        for case .reportEnded(let uuid, _) in steps { ownDials.remove(uuid) }
+        }, send: { [weak self] req in _ = self?.send(req) })
+        for step in steps {
+            switch step {
+            case .dialBound(_, let ref):
+                // The call dialled here became a call on the Android phone: the call screen shows it.
+                screenCall = ref
+                dialingNumber = nil
+            case .dialFailed:
+                onLog?("PHONE dial failed")
+            case .postNotice(let kind, let ref, _):
+                postCallNotice(kind, ref)
+            case .removeNotice(let kind, let ref):
+                notifier.removeCall(kind, ref: ref)
+            default:
+                break
+            }
+        }
+    }
+
+    /// Switch 1 off or a refused report: the ring as a notification (normal interruption level; Time Sensitive needs its
+    /// entitlement, an owner action). The honest-limit notices only while the app is not in front: in front the call
+    /// screen already says that the call's audio stays on the Android phone (ADR-0010 "The honest limit" (3)).
+    private func postCallNotice(_ kind: CallNoticeKind, _ ref: Data) {
+        if kind != .incoming, UIApplication.shared.applicationState == .active { return }
+        notifier.postCall(kind, ref: ref, title: callTitle(ref))
+    }
+
+    /// A call's title: the contact's name or the formatted number, with the SIM's name when there are several.
+    private func callTitle(_ ref: Data) -> String {
+        guard let c = commands.calls[ref] else { return String(localized: "calls.unknown_number") }
+        return [displayName(c.number, presentation: c.presentation), simName(c.simRef)].compactMap { $0 }
+            .joined(separator: " · ")
+    }
+
+    /// CallKit's answer was fulfilled: ring only, its CallKit call ends by a report and the call goes on the app's screen.
+    private func answered(_ uuid: UUID) {
+        apply(planner.answerPerformed(uuid, nowMs: nowMs()))
+        commandsChanged()
+    }
+
+    /// CallKit refused to report a ringing call: it falls back to the notification (not for the person's block list).
+    private func reportRefused(_ uuid: UUID, _ refusal: CallKitRefusal) {
+        apply(planner.reportRefused(uuid, refusal))
+        commandsChanged()
+    }
+
+    /// Amendment 1: the call audio's engine lines (`MediaCallAudio`, whose code stays as it is) tell whether a call's
+    /// audio runs on this iPhone; a call kept for it falls back to ring only when it never starts or stops.
+    private func mediaLine(_ line: String) {
+        let running: Bool
+        if line == "MEDIA engine started" {
+            running = true
+        } else if line.hasPrefix("MEDIA engine stopped") || line.hasPrefix("MEDIA engine not started") {
+            running = false
+        } else {
+            return
+        }
+        let steps = planner.mediaChanged(running: running)
+        apply(steps)
+        if !steps.isEmpty { commandsChanged() }
+    }
+
+    /// A tap on a call notification: the app's call screen, with that call if it is still up.
+    private func openCall(hex: String?) {
+        if let hex, let ref = commands.calls.keys.first(where: { CallNoticeTap.hex($0) == hex }) { screenCall = ref }
+        if screenCall != nil || dialingNumber != nil { showCallScreen = true }
     }
 
     /// The media follows CallKit: a MEDIA channel only while a call is up.
     private func followMedia() { media.setCallUp(planner.hasCalls) }
 
-    /// While a call is up, the plan is checked every second (the dial watchdog); nothing is sent by this tick.
+    /// While the plan needs the clock (a dial's watchdog, the media wait, the reconnect grace), it is checked every
+    /// second; nothing is sent by this tick.
     private func armCallTick() {
-        guard planner.hasCalls else {
+        guard planner.needsClock else {
             callTick?.cancel()
             callTick = nil
             return
@@ -210,16 +337,11 @@ final class PhoneCenter {
         }
     }
 
-    /// The call screen follows the calls: the dialled one once bound, else the first live one; closed when none is left.
+    /// The call screen follows the calls: the dialled one once bound (`dialBound`), else the first live one; closed when
+    /// none is left.
     private func followScreen() {
         if let ref = screenCall, commands.calls[ref] != nil { return }
-        let own = planner.activeUUIDs.filter { ownDials.contains($0) }
-        if let ref = own.compactMap({ planner.callRef(for: $0) }).first(where: { commands.calls[$0] != nil }) {
-            screenCall = ref
-            dialingNumber = nil
-            return
-        }
-        if dialingNumber != nil && own.contains(where: { planner.callRef(for: $0) == nil }) { return } // still dialling
+        if dialingNumber != nil && planner.hasUnboundDial { return } // still dialling
         dialingNumber = nil
         screenCall = commands.calls.values.sorted { $0.callRef.lexicographicallyPrecedes($1.callRef) }.first?.callRef
         if screenCall == nil { showCallScreen = false }
@@ -254,20 +376,25 @@ final class PhoneCenter {
     /// The SIM for the call placed by the next `CXStartCallAction` (chosen on the keypad).
     @ObservationIgnored private var nextCallSim: Data?
 
-    /// Dial from the app (keypad, recents, contacts, a number in a message): a service code goes to the USSD sheet
-    /// (Tether, owner 2026-12-01); a number is placed through CallKit (`placeCall`) and the call screen opens.
+    /// Dial from the app (keypad, recents, contacts, a number in a message, a call from the Phone app): a service code
+    /// goes to the USSD sheet (Tether, owner 2026-12-01); a number opens the call screen and is dialled through CallKit's
+    /// start action only with a media route (`placeCall`, ADR-0010 Amendment 1), else straight with `call_dial`.
     func dial(_ typed: String, sim: Data? = nil) {
         switch NumberShape.of(typed) {
         case .dialable(let n):
             guard commands.connected else { lastIssue = .notConnected; return }
             guard serves(.callDial) else { lastIssue = .featureNotServed; return }
             guard let simRef = sim ?? SimChoice.preferred(sims, for: .calls)?.simRef else { lastIssue = .simUnavailable; return }
-            nextCallSim = simRef
             lastIssue = nil
             dialingNumber = n
             screenCall = nil
             showCallScreen = true
-            callKit.startOutgoing(number: n, name: name(for: n))
+            if planner.dialsThroughCallKit {
+                nextCallSim = simRef
+                callKit.startOutgoing(number: n)
+            } else {
+                _ = placeDial(UUID(), n, simRef: simRef, callKit: false)
+            }
         case .serviceCode(let code):
             showUssd = true
             sendUssd(code, sim: sim)
@@ -276,23 +403,39 @@ final class PhoneCenter {
         }
     }
 
+    /// CallKit's start action (a dial from the app with a media route).
     private func placeCall(_ uuid: UUID, _ number: String) -> Bool {
-        if planner.isMirroredStart(uuid) {
-            apply(planner.startPerformed(uuid)) // a call already up on the Android phone: nothing is dialled
-            return true
-        }
         guard let simRef = nextCallSim ?? SimChoice.preferred(sims, for: .calls)?.simRef else {
             lastIssue = .simUnavailable
             dialingNumber = nil
             return false
         }
         nextCallSim = nil
-        switch commands.dial(simRef: simRef, number: number) {
+        return placeDial(uuid, number, simRef: simRef, callKit: true)
+    }
+
+    /// CallKit refused the start transaction: the same number is dialled without CallKit.
+    private func dialWithoutCallKit(_ number: String) {
+        guard let simRef = nextCallSim ?? SimChoice.preferred(sims, for: .calls)?.simRef else {
+            lastIssue = .simUnavailable
+            dialingNumber = nil
+            if screenCall == nil { showCallScreen = false }
+            return
+        }
+        nextCallSim = nil
+        _ = placeDial(UUID(), number, simRef: simRef, callKit: false)
+    }
+
+    /// `call_dial` for [uuid]: the plan learns the dial before it sees the client's change.
+    private func placeDial(_ uuid: UUID, _ number: String, simRef: Data, callKit viaCallKit: Bool) -> Bool {
+        holdingChanges = true
+        let result = commands.dial(simRef: simRef, number: number)
+        holdingChanges = false
+        defer { commandsChanged() }
+        switch result {
         case .success(let op):
-            planner.outgoingStarted(uuid, operation: op, nowMs: nowMs())
-            ownDials.insert(uuid)
-            armCallTick()
-            onLog?("PHONE dial started")
+            planner.outgoingStarted(uuid, operation: op, nowMs: nowMs(), callKit: viaCallKit)
+            onLog?("PHONE dial started callkit=\(viaCallKit)")
             return true
         case .failure(let issue):
             lastIssue = issue
@@ -301,6 +444,22 @@ final class PhoneCenter {
             return false
         }
     }
+
+    // MARK: Calls from the Phone app (INStartCallIntent, D22 switch 2)
+
+    /// A number from the Phone app's Recents or a contact card: the app asks which Android SIM to use before dialling.
+    func callFromPhoneApp(_ number: String) {
+        phoneAppCall = number
+        onLog?("PHONE call from the Phone app: confirmation shown")
+    }
+
+    func confirmPhoneAppCall(sim: Data) {
+        guard let n = phoneAppCall else { return }
+        phoneAppCall = nil
+        dial(n, sim: sim)
+    }
+
+    func cancelPhoneAppCall() { phoneAppCall = nil }
 
     /// An action on the call screen: through CallKit when CallKit shows the call, else straight to the gateway.
     func act(_ action: CallUserAction, callRef: Data) {
@@ -324,8 +483,12 @@ final class PhoneCenter {
 
     /// Ends the call being dialled before the Android phone reported it (the end is sent once it appears).
     func cancelDialling() {
-        if let uuid = planner.activeUUIDs.first(where: { ownDials.contains($0) && planner.callRef(for: $0) == nil }) {
-            callKit.requestAction(.end, uuid: uuid)
+        if let uuid = planner.unboundDial {
+            if planner.isCallKit(uuid) {
+                callKit.requestAction(.end, uuid: uuid)
+            } else {
+                _ = planner.userAction(.end, uuid: uuid) // no CallKit: the end follows as a step once bound
+            }
         }
         dialingNumber = nil
         if screenCall == nil { showCallScreen = false }

@@ -19,13 +19,17 @@ extension CallAudioHook {
     func prepareCallAudio() {}
 }
 
-/// CallKit for the gateway's calls (WS-I). Design adapted from Tether 1.3.3's CallController (MIT, d1f97d3 = 2tell-old
-/// b5998b5): its provider configuration (two call groups for hold / swap, DTMF, the "Show calls in the Phone app" switch,
-/// here off by default), mirrored actions for what happens on the Android phone, its end reasons, and setting CallKit up
-/// again when iOS restarted its call daemon. `CallKitPlanner` (SimCompanionPhone, host-tested) decides; this class talks to
-/// CXProvider / CXCallController only. Incoming calls are reported only while the app runs and only for calls the
-/// authenticated link reports: no PushKit, no VoIP push, no made-up calls, no silent audio (spec §15, §20).
-/// The provider's delegate queue is the main queue, so every callback runs on the main actor.
+/// CallKit for the gateway's calls (WS-I; D22, ADR-0010 Recommendation A). Design adapted from Tether 1.3.3's
+/// CallController (MIT, d1f97d3 = 2tell-old b5998b5): its provider configuration (two call groups for hold / swap, DTMF,
+/// the "Show calls in the Phone app" switch, here off by default), its end reasons, and setting CallKit up again when iOS
+/// restarted its call daemon. Not taken: mirroring calls started or answered on the Android phone. `CallKitPlanner`
+/// (SimCompanionPhone, host-tested) decides; this class talks to CXProvider / CXCallController only. It is used only while
+/// switch 1 is on: an incoming call is reported for the ring and its CallKit call ends at the answer by a report
+/// (`answeredElsewhere`); a call keeps CallKit after the answer only with a media route (Amendment 1). Incoming calls are
+/// reported only while the app runs and only for calls the authenticated link reports: no PushKit, no VoIP push, no
+/// made-up calls, no silent audio (spec §15, §20). The provider's delegate queue is the main queue, so every callback
+/// runs on the main actor. Log lines carry kinds, states and the `NSError` domain and code of a refusal: never a number,
+/// a name or a digit.
 @MainActor
 final class CallController: NSObject {
     private(set) var provider: CXProvider
@@ -35,8 +39,16 @@ final class CallController: NSObject {
 
     /// Decides what a CallKit action does (the `PhoneCenter`).
     var onAction: ((CallUserAction, UUID) -> Bool)?
+    /// CallKit's answer action for [uuid] was fulfilled (after the action, on the next main-actor turn).
+    var onAnswered: ((UUID) -> Void)?
+    /// CallKit refused to report the incoming call [uuid].
+    var onReportRefused: ((UUID, CallKitRefusal) -> Void)?
     /// CallKit's start action for [uuid] with the number: returns false when it must fail.
     var startCall: ((UUID, String) -> Bool)?
+    /// CallKit refused the start transaction of a dial from the app: [uuid] and the number, to dial without CallKit.
+    var onStartRefused: ((UUID, String) -> Void)?
+    /// A call's audio can run on this iPhone (ADR-0010 Amendment 1): only then is the call audio prepared at the answer.
+    var mediaRoute: () -> Bool = { false }
     /// CallKit forgot every call (reset, or set up again): the planner reports them again.
     var onReset: (() -> Void)?
     /// A mirrored action CallKit refused.
@@ -47,18 +59,17 @@ final class CallController: NSObject {
     var onLog: ((String) -> Void)?
     private var rebuildPending = false
 
-    static let phoneRecentsKey = "callsInPhoneRecents"
-    /// Off unless the person turns the switch on (PRIVACY_DATA_MAP RC1, WS-I §2.7): with it on, iOS writes the Android
-    /// phone's numbers, contact names and SIM labels into the Phone app's call history, which is in device backups, may
-    /// sync through iCloud and outlives Unpair and the app. Only the switch stores a value (an earlier "on" or "off" is
-    /// kept); with none stored it is off. Tether turns it on by default since 2026-12-01; not taken.
-    static var callsInPhoneRecents: Bool {
-        get { UserDefaults.standard.object(forKey: phoneRecentsKey) as? Bool ?? false }
-        set { UserDefaults.standard.set(newValue, forKey: phoneRecentsKey) }
-    }
+    /// D22 switch 2, "Show calls in the Phone app" (`IntegrationSettings.phoneRecents`; PRIVACY_DATA_MAP C3, C16), off
+    /// unless the person turns it on, and only while switch 1 is on. With it on, iOS writes the numbers, contact names and
+    /// SIM labels of the calls that rang here into the Phone app's call history, which may sync to the person's other
+    /// Apple devices through iCloud, may show in Spotlight and outlives Unpair and the app; whether it is in device
+    /// backups is UNKNOWN. Calls started or answered on the Android phone are never put there (no mirroring). Tether turns
+    /// it on by default since 2026-12-01; not taken.
+    private var recents: Bool
 
-    override init() {
-        provider = CXProvider(configuration: Self.configuration())
+    init(recents: Bool) {
+        self.recents = recents
+        provider = CXProvider(configuration: Self.configuration(recents: recents))
         super.init()
         provider.setDelegate(self, queue: nil)
         // An audio-system reset may take CallKit's daemon with it; coming to the front, check that it still knows us.
@@ -72,20 +83,21 @@ final class CallController: NSObject {
         }
     }
 
-    private static func configuration() -> CXProviderConfiguration {
+    private static func configuration(recents: Bool) -> CXProviderConfiguration {
         let config = CXProviderConfiguration()
         config.supportsVideo = false
         config.maximumCallGroups = 2
         config.maximumCallsPerCallGroup = 1
         config.supportedHandleTypes = [.phoneNumber]
-        config.includesCallsInRecents = callsInPhoneRecents
+        config.includesCallsInRecents = recents
         return config
     }
 
-    /// The "Show calls in the Phone app" switch: CallKit reads the configuration again when it is replaced.
-    func applyRecentsSetting() {
+    /// Switch 2 changed: CallKit reads the configuration again when it is replaced.
+    func applyRecentsSetting(_ on: Bool) {
+        recents = on
         let config = provider.configuration
-        config.includesCallsInRecents = Self.callsInPhoneRecents
+        config.includesCallsInRecents = on
         provider.configuration = config
     }
 
@@ -106,7 +118,7 @@ final class CallController: NSObject {
         rebuildPending = false
         provider.setDelegate(nil, queue: nil)
         provider.invalidate()
-        provider = CXProvider(configuration: Self.configuration())
+        provider = CXProvider(configuration: Self.configuration(recents: recents))
         provider.setDelegate(self, queue: nil)
         calls = CXCallController()
         onReset?()
@@ -126,82 +138,110 @@ final class CallController: NSObject {
     // MARK: Steps from the planner
 
     /// [callerName]: what CallKit shows for a number (a contact's name or the formatted number, with the SIM's name
-    /// when the Android phone has two).
-    func apply(_ steps: [CallKitStep], callerName: (String) -> String, send: (CallCommandRequest) -> Void,
-               ownDial: (UUID) -> Bool) {
+    /// when the Android phone has two). Steps for the notices and the app's own dials are `PhoneCenter`'s.
+    func apply(_ steps: [CallKitStep], callerName: (String) -> String, send: (CallCommandRequest) -> Void) {
         for step in steps {
             switch step {
-            case .reportIncoming(let uuid, let handle):
-                let update = Self.update(handle, callerName(handle))
+            case .reportIncoming(let uuid, let handle, let caps):
+                let update = Self.update(caps)
+                if !handle.isEmpty { update.remoteHandle = CXHandle(type: .phoneNumber, value: handle) }
+                update.localizedCallerName = callerName(handle)
                 provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
-                    let ok = error == nil
-                    Task { @MainActor in self?.onLog?("CALLKIT incoming reported ok=\(ok)") }
+                    guard let error else {
+                        Task { @MainActor in self?.onLog?("CALLKIT incoming reported ok=true") }
+                        return
+                    }
+                    let why = Self.describe(error)
+                    let refusal = Self.refusal(error)
+                    Task { @MainActor in
+                        self?.onLog?("CALLKIT incoming refused \(why) kind=\(refusal.rawValue)")
+                        self?.onReportRefused?(uuid, refusal)
+                    }
                 }
-            case .mirrorStart(let uuid, let handle):
-                let action = CXStartCallAction(call: uuid, handle: CXHandle(type: .phoneNumber, value: handle))
-                request(action, mirrored: true)
-                provider.reportCall(with: uuid, updated: Self.update(handle, callerName(handle)))
-            case .mirrorAnswer(let uuid):
-                request(CXAnswerCallAction(call: uuid), mirrored: true)
+            case .reportUpdate(let uuid, let caps):
+                provider.reportCall(with: uuid, updated: Self.update(caps))
             case .requestHeld(let uuid, let held):
-                request(CXSetHeldCallAction(call: uuid, onHold: held), mirrored: true)
+                request(CXSetHeldCallAction(call: uuid, onHold: held), kind: "held_mirror") { [weak self] in
+                    self?.onMirrorFailed?(uuid)
+                }
             case .reportOutgoingConnecting(let uuid):
                 provider.reportOutgoingCall(with: uuid, startedConnectingAt: Date())
             case .reportOutgoingConnected(let uuid):
                 provider.reportOutgoingCall(with: uuid, connectedAt: Date())
                 // A call dialled here was answered: one tap of the system's success haptic (Tether's answer cue).
-                if ownDial(uuid) { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
             case .reportEnded(let uuid, let reason):
                 provider.reportCall(with: uuid, endedAt: Date(), reason: Self.reason(reason))
                 onLog?("CALLKIT ended reason=\(reason.rawValue)")
                 if rebuildPending && !hasCalls() { rebuild("after the call") }
             case .send(let req):
                 send(req)
+            case .dialBound, .dialFailed, .postNotice, .removeNotice:
+                break // the app's own call screen and notices (`PhoneCenter`)
             }
         }
     }
 
-    private static func update(_ handle: String, _ name: String) -> CXCallUpdate {
+    /// What CallKit may offer: Hold and the keypad only when the gateway offers them; never video or grouping. Only the
+    /// properties set here change a reported call.
+    private static func update(_ caps: CallKitCapabilities) -> CXCallUpdate {
         let update = CXCallUpdate()
-        if !handle.isEmpty { update.remoteHandle = CXHandle(type: .phoneNumber, value: handle) }
-        update.localizedCallerName = name
         update.hasVideo = false
-        update.supportsDTMF = true
-        update.supportsHolding = true
+        update.supportsDTMF = caps.dtmf
+        update.supportsHolding = caps.holding
         update.supportsGrouping = false
         update.supportsUngrouping = false
         return update
     }
 
+    /// A refusal for the log: the error's domain and code only (never its text or user info, which may name a handle).
+    nonisolated static func describe(_ error: Error) -> String {
+        let e = error as NSError
+        return "domain=\(e.domain) code=\(e.code)"
+    }
+
+    /// Why CallKit refused a report: the person's block list, their Focus, or anything else.
+    nonisolated static func refusal(_ error: Error) -> CallKitRefusal {
+        let e = error as NSError
+        if e.domain == CXErrorDomainIncomingCall {
+            if e.code == CXErrorCodeIncomingCallError.Code.filteredByBlockList.rawValue { return .blockList }
+            if e.code == CXErrorCodeIncomingCallError.Code.filteredByDoNotDisturb.rawValue { return .doNotDisturb }
+        }
+        return .other
+    }
+
     // MARK: Requests from the app's own screens
 
-    /// The user dialled in the app: CallKit's start action places the call (`startCall`).
-    func startOutgoing(number: String, name: String?) {
-        let action = CXStartCallAction(call: UUID(), handle: CXHandle(type: .phoneNumber, value: number))
+    /// The user dialled in the app with a media route: CallKit's start action places the call (`startCall`). If CallKit
+    /// refuses the transaction, the call is dialled without CallKit (`onStartRefused`).
+    func startOutgoing(number: String) {
+        let uuid = UUID()
+        let action = CXStartCallAction(call: uuid, handle: CXHandle(type: .phoneNumber, value: number))
         action.isVideo = false
-        action.contactIdentifier = name
-        request(action, mirrored: false)
+        request(action, kind: "start") { [weak self] in self?.onStartRefused?(uuid, number) }
     }
 
     /// An action on a call CallKit shows, taken on the app's call screen: through CallKit, so both stay in step.
     func requestAction(_ action: CallUserAction, uuid: UUID) {
         switch action {
-        case .answer: request(CXAnswerCallAction(call: uuid), mirrored: false)
-        case .end: request(CXEndCallAction(call: uuid), mirrored: false)
-        case .setHeld(let held): request(CXSetHeldCallAction(call: uuid, onHold: held), mirrored: false)
-        case .dtmf(let digits): request(CXPlayDTMFCallAction(call: uuid, digits: digits, type: .singleTone), mirrored: false)
+        case .answer: request(CXAnswerCallAction(call: uuid), kind: "answer")
+        case .end: request(CXEndCallAction(call: uuid), kind: "end")
+        case .setHeld(let held): request(CXSetHeldCallAction(call: uuid, onHold: held), kind: "held")
+        case .dtmf(let digits): request(CXPlayDTMFCallAction(call: uuid, digits: digits, type: .singleTone), kind: "dtmf")
         }
     }
 
-    private func request(_ action: CXCallAction, mirrored: Bool, retried: Bool = false) {
-        let uuid = action.callUUID
+    /// [kind]: the action's kind for the log. [refused] runs on the main actor when CallKit refuses the transaction.
+    private func request(_ action: CXCallAction, kind: String, retried: Bool = false,
+                         refused: (@MainActor @Sendable () -> Void)? = nil) {
         calls.request(CXTransaction(action: action)) { [weak self] error in
             guard let error else { return }
             let lost = Self.lostProvider(error)
+            let why = Self.describe(error)
             Task { @MainActor in
                 guard let self else { return }
-                self.onLog?("CALLKIT transaction refused lost_provider=\(lost)")
-                if mirrored { self.onMirrorFailed?(uuid) }
+                self.onLog?("CALLKIT transaction refused action=\(kind) \(why) lost_provider=\(lost)")
+                refused?()
                 if lost && !retried { self.rebuild("CallKit no longer knew this app's provider") }
             }
         }
@@ -227,17 +267,21 @@ extension CallController: @preconcurrency CXProviderDelegate {
 
     func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
         if startCall?(action.callUUID, action.handle.value) == true {
-            audio?.prepareCallAudio()
+            audio?.prepareCallAudio() // CallKit dials exist only with a media route (Amendment 1)
             action.fulfill()
         } else {
             action.fail()
         }
     }
 
+    /// The answer is sent to the gateway. Ring only: the call audio is not prepared, and once the action is fulfilled
+    /// the planner ends the CallKit call by a report (`onAnswered`), never by an end action.
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-        if onAction?(.answer, action.callUUID) == true {
-            audio?.prepareCallAudio()
+        let uuid = action.callUUID
+        if onAction?(.answer, uuid) == true {
+            if mediaRoute() { audio?.prepareCallAudio() }
             action.fulfill()
+            Task { @MainActor [weak self] in self?.onAnswered?(uuid) }
         } else {
             action.fail()
         }

@@ -41,9 +41,14 @@ struct PhoneView: View {
                 Menu {
                     Button { phone.showUssd = true } label: { Label("calls.ussd.open", systemImage: "number") }
                         .disabled(!phone.serves(.ussd))
+                    // D22 switches (development toggles; the product's Settings and setup are the UI branch's).
+                    Toggle(isOn: Binding(get: { phone.systemCallScreen }, set: { phone.systemCallScreen = $0 })) {
+                        Label("calls.setting.system_screen", systemImage: "phone.arrow.down.left")
+                    }
                     Toggle(isOn: Binding(get: { phone.callsInPhoneRecents }, set: { phone.callsInPhoneRecents = $0 })) {
                         Label("calls.setting.recents", systemImage: "clock.arrow.circlepath")
                     }
+                    .disabled(!phone.systemCallScreen) // switch 2 needs switch 1
                     Button { phone.refresh() } label: { Label("calls.refresh", systemImage: "arrow.clockwise") }
                 } label: {
                     Image(systemName: "ellipsis.circle").accessibilityLabel(Text("calls.more"))

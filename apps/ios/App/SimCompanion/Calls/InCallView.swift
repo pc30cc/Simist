@@ -231,5 +231,19 @@ struct CallScreenPresenter: ViewModifier {
             .fullScreenCover(isPresented: Binding(get: { phone.showCallScreen && live }, set: { phone.showCallScreen = $0 })) {
                 InCallView(phone: phone)
             }
+            // D22: a call started from the Phone app's Recents or a contact card names the Android SIM before dialling.
+            .confirmationDialog(Text("calls.intent.title \(phone.phoneAppCall.map { phone.displayName($0) } ?? "")"),
+                                isPresented: Binding(get: { phone.phoneAppCall != nil },
+                                                     set: { if !$0 { phone.cancelPhoneAppCall() } }),
+                                titleVisibility: .visible) {
+                ForEach(Array(phone.sims.enumerated()), id: \.offset) { i, sim in
+                    Button(String(localized: "calls.intent.call_with \(CallLabels.simName(sim, index: i))")) {
+                        phone.confirmPhoneAppCall(sim: sim.simRef)
+                    }
+                }
+                Button("calls.intent.cancel", role: .cancel) { phone.cancelPhoneAppCall() }
+            } message: {
+                Text(LocalizedStringKey(phone.commands.connected ? "calls.intent.message" : "calls.not_connected"))
+            }
     }
 }

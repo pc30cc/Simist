@@ -103,6 +103,9 @@
 "calls.log.blocked" = "Blocked";
 "calls.log.other" = "Call";
 "calls.notification.missed" = "Missed call";
+"calls.notification.incoming" = "Incoming call on your Android phone";
+"calls.notification.answered_on_android" = "Answered on your Android phone: pick it up to talk";
+"calls.notification.connected_on_android" = "Connected on your Android phone: pick it up to talk";
 "calls.ussd.open" = "USSD code";
 "calls.ussd.title" = "USSD code";
 "calls.ussd.notice" = "The code is sent once per tap through the Android phone. A code may buy a package or change a setting: it is never sent again by itself. Menus that ask for a reply are not supported.";
@@ -166,6 +169,11 @@
 "calls.return_to_call" = "Touch to return to the call";
 "calls.search" = "Search name or number";
 "calls.setting.recents" = "Show calls in the Phone app";
+"calls.setting.system_screen" = "Ring on the iPhone's call screen";
+"calls.intent.title %@" = "Call %@?";
+"calls.intent.call_with %@" = "Call with %@";
+"calls.intent.message" = "The call is placed on your Android phone, and its audio stays there.";
+"calls.intent.cancel" = "Cancel";
 "calls.status.calling" = "calling…";
 "messages.copy" = "Copy";
 "messages.copy_code %@" = "Copy code %@";
