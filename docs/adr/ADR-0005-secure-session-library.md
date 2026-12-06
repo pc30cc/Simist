@@ -146,11 +146,15 @@ Platform TLS libraries ship with the OS.
 1. **No refusal signal on the wire.** No new unauthenticated record of any kind: no LF1 record type, channel, flag or
    version nibble; no Noise mode byte, prologue or pattern change; no discovery-info key; no new envelope field or
    `ErrorCode` value. The protocol stays 1.1, and the LF1, EV1 and NV1 vectors stay byte-identical. On every
-   definitive failure before READY the gateway sends nothing and drops the central in the same driver turn. Every
-   cause (no pin, other keys, no pairing window, an unknown mode, an unexpected first record or channel) looks the
-   same on the air: no record after the companion's message 1, then a disconnect request and a service change. The
-   companion treats that only as a lost link (on iOS `didModifyServices` becomes `linkLost`), never as
-   authenticated and never as a rejection. Reasons:
+   definitive failure before a session exists (AUTHENTICATING) the gateway sends no record in answer (no refusal, no
+   reason, no Close: `sendCloseIfOpen` needs a session) and drops the central in the same driver turn. Every refusal
+   of the companion's message 1 (no pin, other keys, no pairing window, an unknown mode, an unexpected first record
+   or channel) looks the same on the air: no record after message 1, then a disconnect request and a service change.
+   The companion treats that drop only as a lost link (on iOS `didModifyServices` becomes `linkLost`), never as
+   authenticated and never as a rejection. Where an authenticated session exists (NEGOTIATING: an NV1 rejection, or
+   a protocol failure such as a Revoke or another body before READY), the sealed Close(PROTOCOL_ERROR) stays as
+   today, and the companion handles it as today: Failed(NEGOTIATE), a rejection counted by the rejection back-off
+   (LINK.md 5.1). Reasons for sending nothing before a session:
    - an unauthenticated notice can be forged and replayed by anyone in range;
    - it turns an ambiguous drop into a positive "refused" for a prober, and split codes (for example "try later"
      against "refused") would leak whether the gateway holds a pin or has an open window, because its keyring checks
