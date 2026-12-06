@@ -126,6 +126,9 @@ func (s *Server) handleRecordPurchase(c *Ctx) error {
 		}
 		return err
 	}
+	if !active {
+		return badRequest("product_id", "this product is inactive")
+	}
 	var pid string
 	err = c.Tx.QueryRow(ctx, `INSERT INTO purchases (account_id, product_id, provider, environment, external_ref,
 		amount_minor, currency, occurred_at, recorded_by, reason) VALUES ($1,$2,'manual',$3,$4,$5,$6,$7,$8,$9) RETURNING id`,

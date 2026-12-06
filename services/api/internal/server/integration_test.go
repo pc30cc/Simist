@@ -764,6 +764,17 @@ func TestLedgerSaleRefundPayout(t *testing.T) {
 		"occurred_at": e.clk.now().UTC().Format(time.RFC3339), "reason": "duplicate"}, ikey()); r.Code != 409 {
 		t.Fatalf("duplicate external ref: %d", r.Code)
 	}
+	// An inactive product cannot be sold.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO products (sku, name_fa, name_en, kind, duration_days, active)
+		VALUES ('retired.pass', 'قدیمی', 'Retired', 'term_pass', 30, false)`); err != nil {
+		t.Fatal(err)
+	}
+	if r := fin.req("POST", "/v1/admin/accounts/"+acct.ID+"/purchases", map[string]any{
+		"product_id": e.one(t, `SELECT id::text FROM products WHERE sku = 'retired.pass'`), "environment": "production",
+		"external_ref": "LEDGER-RETIRED", "amount_minor": 1, "currency": "IRR",
+		"occurred_at": e.clk.now().UTC().Format(time.RFC3339), "reason": "inactive product"}, ikey()); r.Code != 422 {
+		t.Fatalf("inactive product sold: %d %s", r.Code, r.Body)
+	}
 	amt := e.one(t, `SELECT amount_minor::text FROM commission_entries WHERE purchase_id = $1`, p1)
 	if amt != "200000" {
 		t.Fatalf("20%% of 1 000 000 = %s", amt)

@@ -8,6 +8,7 @@ const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
+  images: { unoptimized: true },
   async rewrites() {
     return apiProxy ? [{ source: '/v1/:path*', destination: `${apiProxy}/v1/:path*` }] : []
   },

@@ -120,3 +120,33 @@ screen:
   New, not adapted (no Tether code): PeerUid.kt, SynthPhrase.kt, the ToneDetector scoring, LabCallAudioPort.kt,
   LabActivity.kt. Not taken: Net.kt and everything in docs/product/2tell-old-comparison.md section 3 (self-ADB, adb
   tcpip, Wireless-debugging pairing, WRITE_SECURE_SETTINGS, ShareProxy, the APK self-updater, USSD screen automation).
+
+------------------------------------------------------------------------------------------------------------------
+Admin panel and its API (WS-ADMIN, ADR-0012; apps/admin, services/api, infrastructure)
+------------------------------------------------------------------------------------------------------------------
+Bundled asset:
+  - Vazirmatn variable font 33.0.3 (apps/admin/public/fonts/Vazirmatn-wght.woff2), Copyright 2015 The Vazirmatn
+    Project Authors (https://github.com/rastikerdar/vazirmatn), SIL Open Font License 1.1. The complete licence
+    text ships next to the font: apps/admin/public/fonts/Vazirmatn-OFL.txt. Self-hosted, unmodified.
+
+Go modules compiled into the API (versions in services/api/go.sum):
+  - github.com/jackc/pgx/v5 5.12.0, github.com/jackc/puddle/v2, github.com/jackc/pgpassfile,
+    github.com/jackc/pgservicefile — MIT
+  - golang.org/x/crypto 0.60.0 (argon2), golang.org/x/text, golang.org/x/sync, golang.org/x/sys — BSD-3-Clause
+  - github.com/pquerna/otp 1.5.0 — Apache-2.0
+  - github.com/boombuler/barcode (dependency of pquerna/otp; its QR code path is not used by the API) — MIT
+  Test-only: github.com/stretchr/testify and its dependencies (MIT, BSD, ISC) are not compiled into the binary.
+
+npm packages in the web build (versions in apps/admin/package-lock.json):
+  - next 16.4.6, react 19.2.9, react-dom 19.2.9, qrcode 1.5.4 and their dependencies, server-only — MIT;
+    @swc/helpers, baseline-browser-mapping, detect-libc — Apache-2.0; caniuse-lite — CC-BY-4.0; cliui,
+    get-caller-file — ISC.
+  - sharp (optional dependency of next, Apache-2.0) with libvips binaries (LGPL-3.0-or-later) may be installed by npm
+    on some platforms; the panel does not use Next.js image optimisation (images.unoptimized), and libvips is a
+    separate, unmodified dynamically loaded library.
+  Development and test only (not shipped): typescript (Apache-2.0), eslint and eslint-config-next (MIT),
+  @playwright/test (Apache-2.0), @types/* (MIT).
+
+Container base images (pulled at build time, not stored in this repository): golang (BSD-3-Clause),
+gcr.io/distroless/static-debian12 (Apache-2.0 and the Debian package licences), node (MIT and Alpine package
+licences), postgres (PostgreSQL Licence), caddy (Apache-2.0).
