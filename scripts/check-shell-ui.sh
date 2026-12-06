@@ -30,7 +30,10 @@
 #     link session exists only in debug builds; the shell views compile into Release);
 #   - demo: PhoneCenter, CommandClient, CallController, LocalNotifier, CompanionLinkService, LinkSessionModel or
 #     CallScreenPresenter named in the sample phone's code (Shell/Demo/** and Sources/SimCompanionShell/Demo*.swift):
-#     the sample phone has no command path;
+#     the sample phone has no command path; step U11 adds the live call screen (InCallView, ShellCallPresenter), CallKit
+#     (CallKit, CXProvider, CXCallController), sound and the audio session (AVFoundation, AVAudioSession, AVAudioPlayer,
+#     AudioToolbox, AudioServicesPlaySystemSound) and notifications (UserNotifications, UNUserNotificationCenter): the
+#     sample call preview is a picture in the app only, which rings nothing and plays nothing;
 #   - case: `.uppercased()` and the other case changes, `.textCase(.uppercase)`, `.lineLimit(1)` (no upper-casing,
 #     Turkish İ/ı; texts wrap and never truncate);
 #   - colour: named colours (`Color.white`, `.white` as an argument, …), `Color(red:…)` and the other component
@@ -361,7 +364,24 @@ GLASS = re.compile(r"\.glassEffect\w*\(|\bGlassEffectContainer\b|\.glass(?:Promi
 AVAILABLE_26 = re.compile(r"(\bif\s+|\belse\s+if\s+|,\s*)#available\(\s*iOS\s+(\d+)|@available\(\s*iOS\s+(\d+)")
 DEBUG_ONLY = re.compile(r"\b(?:CompanionLinkService|LiveShellSource|LiveLinkStatus)\b")
 DEMO_NAMES = re.compile(r"\b(?:PhoneCenter|CommandClient|CallController|LocalNotifier|CompanionLinkService|"
-                        r"LinkSessionModel|CallScreenPresenter)\b")
+                        r"LinkSessionModel|CallScreenPresenter|InCallView|ShellCallPresenter|CallKit|CXProvider|"
+                        r"CXCallController|AVFoundation|AVAudioSession|AVAudioPlayer|AudioToolbox|"
+                        r"AudioServicesPlaySystemSound|UserNotifications|UNUserNotificationCenter)\b")
+
+# The sample phone's code naming a live path, the live call screen, CallKit, sound or notifications: (file, line); each
+# must give one demo finding, and the same file without the line none.
+DEMO_FAILING = [
+    (f"{IOS_SHELL}/Demo/Fixture.swift", "let p: PhoneCenter? = nil"),
+    (f"{IOS_SHELL}/Demo/Deep/Calls.swift", "let c = CallController()"),
+    ("apps/ios/Sources/SimCompanionShell/DemoFixture.swift", "let n = LocalNotifier()"),
+    ("apps/ios/Sources/SimCompanionShell/DemoFixture.swift", "let k = CommandClient.self"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "import CallKit"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "let provider = CXProvider(configuration: configuration)"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "try AVAudioSession.sharedInstance().setActive(true)"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "AudioServicesPlaySystemSound(1005)"),
+    (f"{IOS_SHELL}/Demo/SampleCall.swift", "InCallView(phone: phone)"),
+    ("apps/ios/Sources/SimCompanionShell/DemoCallFixture.swift", "UNUserNotificationCenter.current().add(request)"),
+]
 
 # Failing fixtures: (class, code); each must give that class and no other.
 SWIFT_FAILING = [
@@ -641,8 +661,8 @@ def swift_findings(root):
             for number, (line, bare_line) in enumerate(zip(lines, bare_lines), 1):
                 m = DEMO_NAMES.search(bare_line)
                 if m:
-                    out.append(("demo", f"{rel}:{number}: {m.group(0)} in the sample phone's code (no command path): "
-                                        f"{line.strip()}"))
+                    out.append(("demo", f"{rel}:{number}: {m.group(0)} in the sample phone's code (no command path, "
+                                        f"call screen, CallKit, sound or notification): {line.strip()}"))
         if path not in shell:
             continue
         for offset in swift_literal_texts(code, bare):
@@ -709,10 +729,7 @@ def swift_self_test():
         target.write_text("import SwiftUI\nlet p: PhoneCenter? = nil\n", encoding="utf-8")
         if swift_findings(base)[1]:
             print("SELF-TEST FAIL (swift): PhoneCenter outside the sample phone's code was reported"); ok = False
-        for rel, line in [(f"{IOS_SHELL}/Demo/Fixture.swift", "let p: PhoneCenter? = nil"),
-                          (f"{IOS_SHELL}/Demo/Deep/Calls.swift", "let c = CallController()"),
-                          ("apps/ios/Sources/SimCompanionShell/DemoFixture.swift", "let n = LocalNotifier()"),
-                          ("apps/ios/Sources/SimCompanionShell/DemoFixture.swift", "let k = CommandClient.self")]:
+        for rel, line in DEMO_FAILING:
             p = base / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(f"import Foundation\n// PhoneCenter in a comment is fine\n{line}\n", encoding="utf-8")
@@ -736,8 +753,8 @@ def swift_self_test():
             if hit != read:
                 print(f"SELF-TEST FAIL (swift): {rel} {'not ' if read else ''}checked"); ok = False
             p.unlink()
-    failing = len(SWIFT_FAILING) + len(SWIFT_LITERAL_FAILING) + 1 + 4
-    passing = len(SWIFT_PASSING) + len(SWIFT_LITERAL_PASSING) + 1 + 1 + 4
+    failing = len(SWIFT_FAILING) + len(SWIFT_LITERAL_FAILING) + 1 + len(DEMO_FAILING)
+    passing = len(SWIFT_PASSING) + len(SWIFT_LITERAL_PASSING) + 1 + 1 + len(DEMO_FAILING)
     print(f"self-test (swift): {len(SWIFT_PATTERNS) + 4} patterns, {failing} failing and {passing} passing fixtures, "
           f"scope: {'pass' if ok else 'FAIL'}")
     return ok
