@@ -417,7 +417,7 @@ def check_mutation_targets(root, contract):
         return [("mutation_target", f"{ms['file']}: file missing")]
     fails = []
     entries = parse_mutations(text, ms["file"])
-    functions = set(re.findall(r"^([a-z_]+)\(\)\s*\{", text, flags=re.MULTILINE))
+    functions = set(re.findall(r"^([a-z][a-z0-9_]*)\(\)\s*\{", text, flags=re.MULTILINE))
     ids = Counter(e["id"] for e in entries)
     for i, n in ids.items():
         if n > 1:

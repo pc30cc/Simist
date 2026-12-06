@@ -74,6 +74,9 @@ report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py -
 # labels with their en/fa values, the verbatim debug literals, structure and log anchors, ids, the QR constants, the
 # launch keys and script launch forms, every mutation target exactly once, and the protected files' sha256.
 contract_suite() { python3 -I "$WT/scripts/check-dev-ui-contract.py" --root "$WT" >/dev/null 2>&1; }
+# The shell's string tables (pure Python, scripts/check-l10n.py): keys, placeholders, plural categories, escaping, draft
+# headers against docs/l10n/REVIEW.md, letter variants, English left in a translation, the English deny-list.
+l10n_suite() { python3 -I "$WT/scripts/check-l10n.py" --root "$WT" >/dev/null 2>&1; }
 # The gateway's pairing QR as PairingCard.qrBitmap draws it, decoded back by zxing (Robolectric, QrBitmapDecodeTest):
 # the same text, ECC M, a 4-module quiet zone. Also `:app`: BLOCKED without the Android SDK like app_suite.
 ui_suite() {
@@ -901,11 +904,19 @@ MUTATIONS=(
   "US6|apps/ios/Sources/SimCompanionShell/DemoDataset.swift|(100...199).contains(line)|(100...999).contains(line)|swift_suite"
   "US7|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|public let isSample = true|public let isSample = false|swift_suite"
   "US8|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|if filter == .missed { shown = shown.filter { CallKind.of(\$0.type).isMissed } }||swift_suite"
+  # D17 shell string tables, iOS (D21, step U4; scripts/check-l10n.py, pure Python). A language loses a key (Arabic
+  # "Next"), a translation drops a positional argument (Turkish sample code), a draft loses its NEEDS NATIVE REVIEW
+  # header (Urdu), the English source promises quality ("HD"), or Arabic loses its dual plural form.
+  "UL1|apps/ios/App/SimCompanion/ar.lproj/Shell.strings|\"tour.next\" = \"التالي\";||l10n_suite"
+  "UL2|apps/ios/App/SimCompanion/tr.lproj/Shell.strings|Örnek kodunuz %1\$@.|Örnek kodunuz %@.|l10n_suite"
+  "UL3|apps/ios/App/SimCompanion/ur.lproj/Shell.strings|DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (ur)|Draft (ur)|l10n_suite"
+  "UL4|apps/ios/App/SimCompanion/en.lproj/Shell.strings|\"pill.works\" = \"Works\";|\"pill.works\" = \"Works in HD\";|l10n_suite"
+  "UL5|apps/ios/App/SimCompanion/ar.lproj/Shell.stringsdict|<key>two</key><string>%1\$lld رسالتان غير مقروءتين</string>||l10n_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite contract_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite; do
   if [[ ($s == app_suite || $s == media_suite || $s == link_suite || $s == reader_suite || $s == privacy_suite || $s == gate_suite || $s == ui_suite) && -z "$SDK" ]]; then say "   $s: BLOCKED (no Android SDK)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
 done
