@@ -21,6 +21,10 @@ targets:
     platform: iOS
     sources:
       - path: App/SimCompanion
+      # The open-source licences Settings shows (U10: Help and About, LicencesView): the repository's notices, copied
+      # into the app bundle as they are, in every configuration; scripts/build-ios.sh checks the built app carries them.
+      - path: ../../THIRD_PARTY_NOTICES
+        buildPhase: resources
     # Written by `xcodegen generate` (not committed) and merged with the generated Info.plist keys below.
     info:
       path: Config/SimCompanion-Info.plist
@@ -43,6 +47,10 @@ targets:
         product: SimCompanionPhone
       - package: SimCompanionKit
         product: SimCompanionMedia
+      # The D17 product shell's logic (debug-only preview, owner decision D21; App/SimCompanion/Shell). Linked into every
+      # configuration like the shell views; only a DEBUG build has an entry to the shell.
+      - package: SimCompanionKit
+        product: SimCompanionShell
       - package: SimCompanionSecure
         product: SimCompanionSecure
     settings:

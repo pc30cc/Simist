@@ -1,0 +1,422 @@
+/* DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (id)
+   Bahasa Indonesia (Anda; ponsel) draft of en.lproj/Shell.strings. Bundled in every build configuration, Release
+   included; only the product shell reads it, and only a DEBUG build can open that shell (D17 development preview, D21).
+   Terms: docs/l10n/GLOSSARY.md; style: docs/l10n/STYLE.md; review state: docs/l10n/REVIEW.md. Keep keys, placeholders
+   and plural categories in step with the English source (scripts/check-l10n.py --ios, ShellCatalogTests). */
+
+/* App: the D01 placeholder name; one key, never translated or transliterated */
+"app.name" = "SIM Companion";
+
+/* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
+   "connected" or "encrypted" (COPY-RULES section 4) */
+"status.linked" = "Tertaut";
+"status.linked.detail" = "Memakai pemasangan yang tersimpan";
+"status.not_linked" = "Tidak tertaut";
+"status.not_paired" = "Belum dipasangkan";
+"status.sample" = "Ponsel contoh";
+
+/* Recovery (CompanionStatus): one state, one reason, one action */
+"recovery.bluetooth_not_allowed" = "Bluetooth tidak diizinkan";
+"recovery.bluetooth_not_allowed.detail" = "Izinkan Bluetooth untuk SIM Companion di Pengaturan.";
+"recovery.not_paired.detail" = "Pasangkan iPhone ini dengan ponsel Android Anda untuk memulai.";
+"recovery.pairing" = "Memasangkan dengan ponsel Android Anda";
+"recovery.pair_again" = "Pasangkan lagi";
+"recovery.pair_again.detail" = "Pemasangan yang tersimpan tidak bisa dipakai lagi.";
+"recovery.unpaired_on_android" = "Pemasangan dihapus di ponsel Android Anda";
+"recovery.unpaired_on_android.detail" = "Ponsel Android Anda tidak lagi menyimpan pemasangan ini. Pasangkan lagi untuk memakainya.";
+"recovery.link_not_usable" = "Ponsel Android Anda tidak bisa menerima permintaan dari sini";
+"recovery.link_not_usable.detail" = "Kedua ponsel sudah saling menemukan, tetapi iPhone ini tidak bisa mengirim permintaan melalui tautan ini. SIM Companion di ponsel Android Anda mungkin terlalu lama untuk iPhone ini.";
+"recovery.reconnecting" = "Menautkan ulang";
+"recovery.looking" = "Mencari ponsel Android Anda";
+"recovery.cannot_reach" = "Ponsel Android Anda tidak terjangkau";
+"recovery.cannot_reach.detail" = "Periksa hal berikut:";
+"recovery.tip.nearby" = "Ponsel Android Anda ada di dekat Anda.";
+"recovery.tip.bluetooth" = "Bluetooth menyala di kedua ponsel.";
+"recovery.tip.running" = "SIM Companion berjalan di ponsel Android.";
+"recovery.link_stopped" = "Tautan dihentikan di iPhone ini";
+"recovery.link_stopped.detail" = "Saat ini ponsel Android Anda tidak sedang dicari.";
+"recovery.start_on_development_screens" = "Untuk sementara, mulai tautan di layar pengembangan.";
+
+/* Actions */
+"action.open_settings" = "Buka Pengaturan";
+"action.pair_now" = "Pasangkan sekarang";
+"action.pair_again" = "Pasangkan lagi";
+"action.scan_new_code" = "Pindai kode baru";
+"action.forget_pairing" = "Lupakan pemasangan dulu";
+"action.open_phone_app" = "Buka aplikasi Telepon";
+
+/* Pills (ShellFeature, ReleaseFacts): always with a symbol, never colour alone */
+"pill.works" = "Berfungsi";
+"pill.in_testing" = "Dalam pengujian";
+"pill.not_yet" = "Belum tersedia";
+"pill.not_shared" = "Tidak dibagikan oleh ponsel Android Anda";
+"pill.checking" = "Memeriksa dengan ponsel Android Anda";
+"pill.sample" = "Contoh";
+
+/* Features (ShellFeature) */
+"feature.read_messages" = "Membaca pesan";
+"feature.send_texts" = "Mengirim SMS";
+"feature.call_history" = "Riwayat panggilan";
+"feature.contacts" = "Kontak";
+"feature.place_calls" = "Melakukan panggilan";
+"feature.answer_end_calls" = "Menjawab dan mengakhiri panggilan";
+"feature.ussd_codes" = "Kode USSD";
+"feature.call_audio" = "Audio panggilan di iPhone ini";
+"feature.choose_what_to_copy" = "Memilih yang disalin";
+"feature.private_previews" = "Privasi pratinjau pesan";
+
+/* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
+"reason.not_linked" = "Tautkan dengan ponsel Android Anda untuk memakai ini.";
+"reason.not_shared.allow" = "Izinkan di SIM Companion pada ponsel itu.";
+"reason.not_shared.default_phone_app" = "Ini memerlukan SIM Companion sebagai aplikasi telepon default di ponsel itu.";
+"reason.call_audio" = "Untuk saat ini Anda berbicara lewat ponsel Android.";
+"reason.ussd_not_offered" = "Ponsel Android Anda belum menyediakan kode USSD.";
+"reason.choose_what_to_copy" = "Untuk saat ini penyalinan dimulai sendiri setelah kedua ponsel tertaut.";
+"reason.private_previews" = "Untuk saat ini notifikasi pesan menampilkan isinya.";
+
+/* What works today (ReleaseFacts): changes only with the gates (docs/GATES.md) and its pinned tests */
+"whatworks.title" = "Yang berfungsi saat ini";
+"whatworks.link_while_open" = "Pemasangan dan tautan antar-ponsel, selama aplikasi terbuka di kedua ponsel";
+"whatworks.link_in_background" = "Tautan saat aplikasi di latar belakang, layar terkunci, atau setelah dimulai ulang";
+"whatworks.messages_history_contacts" = "Pesan, riwayat panggilan, kontak";
+"whatworks.calls" = "Melakukan, menjawab, dan mengakhiri panggilan";
+"whatworks.calls.note" = "Panggilan keluar lewat SIM ponsel Android Anda. Untuk saat ini Anda berbicara lewat ponsel Android.";
+"whatworks.call_audio" = "Audio panggilan di iPhone ini";
+"whatworks.call_audio.note" = "Untuk saat ini Anda berbicara lewat ponsel Android.";
+"whatworks.ussd_codes" = "Kode USSD";
+"whatworks.ussd_codes.note" = "Ponsel Android Anda belum menyediakannya.";
+
+/* Android phone card (GatewayCard): only what the Android phone reports */
+"battery.unknown" = "Baterai: tidak diketahui";
+"battery.low" = "Baterai lemah";
+"battery.medium" = "Baterai sedang";
+"battery.high" = "Baterai tinggi";
+"battery.full" = "Baterai penuh";
+"battery.charging" = "Sedang mengisi daya";
+"battery.not_charging" = "Tidak mengisi daya";
+"signal.unknown" = "Sinyal tidak diketahui";
+"signal.none" = "Tidak ada sinyal";
+"signal.weak" = "Sinyal lemah";
+"signal.fair" = "Sinyal sedang";
+"signal.good" = "Sinyal baik";
+"signal.strong" = "Sinyal kuat";
+"sim.numbered" = "SIM %1$lld";
+"sim.roaming" = "Sedang roaming";
+"sim.default_calls" = "Default untuk panggilan";
+"sim.default_texts" = "Default untuk SMS";
+"sim.defaults_set_there" = "Diatur di ponsel Android";
+"sim.none_reported" = "Ponsel Android Anda melaporkan tidak ada kartu SIM";
+"sim.service.in_service" = "Ada layanan";
+"sim.service.no_service" = "Tidak ada layanan";
+"sim.service.emergency_only" = "Hanya panggilan darurat";
+"sim.service.radio_off" = "Radio seluler mati";
+"sim.service.unknown" = "Layanan tidak diketahui";
+"device.details_not_shared" = "Belum dibagikan oleh versi ini";
+
+/* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
+"setup.chip" = "Penyiapan %1$lld dari %2$lld";
+
+/* Pair step failures (IssueKeys.pairingProblem) */
+"pairing.problem.expired" = "Kode sudah kedaluwarsa. Tampilkan kode baru di ponsel Android Anda, lalu pindai.";
+"pairing.problem.not_accepted" = "Kode ini tidak diterima. Pindai kode baru dari ponsel Android Anda.";
+"pairing.problem.already_paired" = "iPhone ini sudah dipasangkan. Lupakan pemasangan itu dulu.";
+"pairing.problem.pair_again" = "Pemasangan yang tersimpan tidak bisa dipakai lagi. Pasangkan lagi.";
+
+/* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
+"issue.not_connected" = "Tidak tertaut ke ponsel Android Anda. Tidak ada yang dikirim.";
+"issue.protocol_too_old" = "SIM Companion di ponsel Android Anda terlalu lama untuk ini. Tidak ada yang dikirim.";
+"issue.feature_not_served" = "Ponsel Android Anda tidak menyediakan ini saat ini. Tidak ada yang dikirim.";
+"issue.invalid_number" = "Nomor ini tidak valid. Tidak ada yang dikirim.";
+"issue.service_code_refused" = "Kode dengan * atau # tidak bisa dipanggil sebagai nomor. Tidak ada yang dikirim.";
+"issue.invalid_digit" = "Tombol ini tidak bisa dikirim selama panggilan.";
+"issue.call_not_found" = "Panggilan sudah berakhir.";
+"issue.action_not_offered" = "Ini tidak tersedia untuk panggilan ini sekarang.";
+"issue.emergency_number_refused" = "Nomor darurat tidak pernah dipanggil lewat ponsel Android Anda dari sini. Gunakan aplikasi Telepon bawaan iPhone ini.";
+"issue.role_not_held" = "Ditolak: SIM Companion bukan aplikasi telepon atau pesan default di ponsel Android Anda.";
+"issue.permission_missing" = "Ditolak: ada izin yang belum diberikan di ponsel Android Anda.";
+"issue.sim_unavailable" = "Ditolak: SIM yang dipilih tidak tersedia.";
+"issue.consent_required" = "Ditolak: ini perlu persetujuan Anda di ponsel Android terlebih dahulu.";
+"issue.command_expired" = "Ditolak: permintaan tiba terlambat. Tidak ada yang dilakukan.";
+"issue.operation_conflict" = "Ditolak: ini bentrok dengan permintaan sebelumnya. Tidak ada yang dilakukan.";
+"issue.peer_unpaired" = "Ditolak: permintaan ini milik pemasangan sebelumnya. Tidak ada yang dilakukan.";
+"issue.no_service" = "Ponsel Android Anda tidak mendapat layanan seluler.";
+"issue.carrier_rejected" = "Jaringan seluler menolaknya.";
+"issue.busy" = "Ponsel Android Anda sedang memproses permintaan lain. Coba lagi nanti.";
+"issue.invalid_target" = "Ponsel Android Anda menolak nomor atau kode ini.";
+"issue.unsupported" = "Ponsel Android Anda tidak mendukung ini saat ini.";
+"issue.gateway_storage_unavailable" = "Ponsel Android Anda tidak bisa mencatat permintaan dengan andal. Tidak ada yang dilakukan.";
+"issue.outcome_unknown" = "Hasil tidak diketahui: mungkin sudah terjadi, mungkin belum. Tidak diulang; mengirim lagi bisa membuatnya terjadi dua kali.";
+"issue.no_answer" = "Tidak ada jawaban dari ponsel Android Anda tepat waktu: hasilnya tidak diketahui. Tidak diulang.";
+"issue.failed" = "Tidak berhasil.";
+
+/* Message delivery (IssueKeys.key(DeliveryStatus)): a missing report is never shown as a failure */
+"delivery.sending" = "Mengirim";
+"delivery.accepted" = "Diterima oleh ponsel Android Anda";
+"delivery.submitted" = "Diserahkan ke jaringan";
+"delivery.sent" = "Terkirim";
+"delivery.delivered" = "Sampai";
+"delivery.partial" = "%1$lld dari %2$lld bagian terkirim";
+"delivery.failed" = "Tidak terkirim";
+"delivery.not_sent" = "Tidak dikirim";
+"delivery.unknown" = "Hasil tidak diketahui";
+"delivery.queued" = "Menunggu dikirim";
+"delivery.draft" = "Draf";
+"delivery.other" = "Pesan";
+"delivery.received" = "Diterima";
+
+/* Emergency numbers (EmergencyNumbers): never sent to the Android phone */
+"emergency.use_own_phone_app" = "Untuk keadaan darurat, gunakan aplikasi Telepon bawaan iPhone ini.";
+
+/* Tabs (ShellTab) */
+"tab.calls" = "Panggilan";
+"tab.contacts" = "Kontak";
+"tab.messages" = "Pesan";
+"tab.settings" = "Pengaturan";
+
+/* List rows (RecentsPresenter, ContactsPresenter, ThreadListPresenter) */
+"number.withheld" = "Tanpa ID penelepon";
+"number.unknown" = "Nomor tidak dikenal";
+"call_type.incoming" = "Panggilan masuk";
+"call_type.outgoing" = "Panggilan keluar";
+"call_type.missed" = "Panggilan tak terjawab";
+"call_type.declined" = "Panggilan ditolak";
+"call_type.blocked" = "Panggilan diblokir";
+"call_type.other" = "Panggilan";
+"phone_type.mobile" = "Seluler";
+"phone_type.home" = "Rumah";
+"phone_type.work" = "Kantor";
+"phone_type.main" = "Utama";
+"phone_type.other" = "Lainnya";
+"recents.filter.all" = "Semua";
+"recents.filter.missed" = "Tak terjawab";
+"recents.empty" = "Belum ada panggilan";
+"recents.empty.missed" = "Tidak ada panggilan tak terjawab";
+"contacts.favourites" = "Favorit";
+"contacts.empty" = "Belum ada kontak";
+"threads.filter.all" = "Semua";
+"threads.filter.unread" = "Belum dibaca";
+"threads.empty" = "Belum ada pesan";
+"threads.empty.unread" = "Tidak ada pesan yang belum dibaca";
+"threads.unread" = "Belum dibaca";
+"threads.older.load" = "Muat pesan lama";
+"threads.older.loading" = "Memuat pesan lama";
+"threads.older.unknown" = "Pesan lama belum bisa diminta";
+"threads.older.none" = "Tidak ada pesan yang lebih lama";
+"threads.older.full" = "iPhone ini sudah menyimpan pesan sebanyak yang bisa ditampungnya";
+"search.no_results" = "Tidak ada hasil";
+"action.call" = "Panggil";
+"action.message" = "Pesan";
+"action.copy_number" = "Salin nomor";
+
+/* Sample phone (DemoShellSource, LiveCallRule): our own wording; the banner cannot be dismissed (COPY-RULES section 6) */
+"sample.banner" = "Ponsel contoh · data rekaan";
+"sample.banner.accessibility" = "Ponsel contoh dengan data rekaan. Keluar dari ponsel contoh";
+"sample.exit" = "Keluar";
+"sample.no_call" = "Ponsel contoh: tidak ada panggilan yang dilakukan.";
+"sample.nothing_sent" = "Ponsel contoh: tidak ada yang dikirim.";
+"sample.nothing_deleted" = "Ponsel contoh: tidak ada yang dihapus.";
+"sample.preview_during_call" = "Panggilan contoh tidak bisa ditampilkan selama ada panggilan.";
+
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "Tampilkan panggilan contoh";
+"sample.call.open.detail" = "Lihat tampilan layar panggilan. Tidak ada yang berdering dan tidak ada panggilan yang dilakukan.";
+"sample.call.title" = "Panggilan contoh";
+"sample.call.note" = "Pratinjau dengan data rekaan. Tidak ada yang berdering, tidak ada suara, dan tidak ada panggilan yang dilakukan.";
+"sample.call.answer" = "Jawab";
+"sample.call.decline" = "Tolak";
+
+/* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
+   comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
+"demo.contact.a" = "Sari";
+"demo.contact.b" = "Budi";
+"demo.contact.c" = "Dewi";
+"demo.contact.d" = "Rudi";
+"demo.contact.e" = "Ani";
+"demo.contact.organization" = "Perpustakaan kota";
+"demo.sim.personal" = "Pribadi";
+"demo.sim.work" = "Kantor";
+"demo.carrier" = "Jaringan contoh";
+"demo.message.a1" = "Jadi makan siang besok?";
+"demo.message.a2" = "Ya, sampai jumpa siang nanti.";
+"demo.message.b1" = "Bisa telepon saya kalau sudah senggang?";
+"demo.message.b2" = "Tidak usah buru-buru.";
+"demo.message.c1" = "Paketnya sudah sampai. Terima kasih!";
+"demo.message.d1" = "Rapatnya pindah ke ruang kecil.";
+"demo.message.d2" = "Terima kasih, saya akan datang.";
+"demo.message.code" = "Kode contoh Anda %1$@. Ini data rekaan.";
+
+/* Guided tour (TourScript): claims nothing unverified; every step about calls, contacts or texts says "in testing" */
+"tour.welcome.title" = "Melihat-lihat sebentar";
+"tour.welcome.body" = "Tur singkat ini menunjukkan letak semuanya.";
+"tour.calls.title" = "Panggilan";
+"tour.calls.body" = "Riwayat panggilan ponsel Android Anda. Ini masih dalam pengujian.";
+"tour.keypad.title" = "Papan tombol";
+"tour.keypad.body" = "Panggil nomor di sini. Panggilan keluar lewat SIM ponsel Android Anda. Untuk saat ini Anda berbicara lewat ponsel Android. Fitur melakukan panggilan masih dalam pengujian.";
+"tour.contacts.title" = "Kontak";
+"tour.contacts.body" = "Kontak yang disalin dari ponsel Android Anda. Anda tidak bisa mengubahnya di sini. Ini masih dalam pengujian.";
+"tour.messages.title" = "Pesan";
+"tour.messages.body" = "SMS yang disalin dari ponsel Android Anda. Membaca dan mengirim SMS masih dalam pengujian.";
+"tour.link_banner.title" = "Status tautan";
+"tour.link_banner.body" = "Saat kedua ponsel tidak tertaut, bilah di atas menjelaskan alasannya dan yang perlu dilakukan.";
+"tour.settings.title" = "Pengaturan";
+"tour.settings.body" = "Ponsel Android Anda, kartu SIM, data yang disalin, dan bantuan.";
+"tour.android_phone.title" = "Ponsel Android Anda";
+"tour.android_phone.body" = "Status tautan, baterai, dan kartu SIM, seperti yang dilaporkan ponsel Android Anda.";
+"tour.copied_data.title" = "Data yang disalin";
+"tour.copied_data.body" = "Yang disimpan aplikasi ini. Data tetap di memori aplikasi dan dihapus saat aplikasi ditutup. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
+"tour.help.title" = "Bantuan";
+"tour.help.body" = "Tips, pemeriksaan tautan, dan tur ini lagi.";
+"tour.skip" = "Lewati";
+"tour.next" = "Berikutnya";
+"tour.done" = "Selesai";
+"tour.progress" = "%1$lld dari %2$lld";
+
+/* Preview tab of the development screens (tag 3), the shell root, the keypad button, the shell's own return-to-call
+   banner and the Developer section (U7). "Development screens" names the development TabView, never shown in
+   Release */
+"preview.tab" = "Pratinjau";
+"preview.title" = "Desain baru";
+"preview.note" = "Pratinjau pengembangan. Bukan desain akhir.";
+"preview.back" = "Untuk kembali ke sini, buka Pengaturan di desain baru lalu ketuk Layar pengembangan. Menutup aplikasi juga membawa Anda kembali ke sini.";
+"preview.open_shell" = "Buka desain baru";
+"preview.open_sample" = "Buka ponsel contoh";
+"preview.not_built" = "Bagian desain baru ini belum ada di pratinjau.";
+"keypad.open" = "Papan tombol";
+"call.return" = "Kembali ke panggilan Anda";
+"action.try_sample" = "Coba ponsel contoh";
+"action.close" = "Tutup";
+"developer.title" = "Pengembang";
+"developer.development_screens" = "Layar pengembangan";
+"developer.development_screens.detail" = "Keluar dari desain baru dan kembali ke layar yang dipakai untuk pengujian.";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   buttons (strings_shell.xml shell_shortcut_long, shell_welcome_start, shell_pair_button: an unpaired Android phone
+   opens that shell on Welcome) as that shell shows them in this language */
+"welcome.title" = "Selamat datang";
+"welcome.lead" = "Pesan teks dan panggilan berjalan lewat SIM ponsel Android Anda.";
+"welcome.fact.nearby" = "Ponsel Android Anda, dengan SIM-nya, tetap berada di dekat Anda dan menjalankan SIM Companion.";
+"welcome.fact.bluetooth" = "Kedua ponsel bertaut langsung lewat Bluetooth.";
+"welcome.fact.no_server" = "Tidak ada yang melewati server.";
+"action.set_up" = "Siapkan";
+"pair.title" = "Pasangkan dengan ponsel Android Anda";
+"pair.step.open" = "Di ponsel Android Anda, sentuh lama ikon SIM Companion, lalu pilih Desain baru (pratinjau). Ketuk Siapkan ponsel ini, ikuti langkahnya, lalu ketuk Pasangkan iPhone.";
+"pair.step.scan" = "Pindai kode yang ditampilkan ponsel Android Anda.";
+"action.scan" = "Pindai kode";
+"pair.waiting.detail" = "Dekatkan kedua ponsel sampai proses ini selesai.";
+"pair.help.title" = "Bantuan pemasangan";
+"pair.help.code_time" = "Setiap kode hanya berlaku sekali, selama dua menit. Jika habis, tampilkan kode baru di ponsel Android Anda.";
+"pair.help.frame" = "Pegang iPhone ini agar seluruh kode berada di dalam bingkai.";
+"pair.help.one_iphone" = "Ponsel Android Anda dipasangkan dengan satu iPhone. Jika sudah dipasangkan dengan iPhone lain, batalkan pemasangan di ponsel Android itu dulu.";
+"pair.help.nearby" = "Dekatkan kedua ponsel dan nyalakan Bluetooth.";
+"action.cancel" = "Batal";
+"action.back" = "Kembali";
+"scan.title" = "Pindai kode";
+"scan.hint" = "Arahkan kamera ke kode di ponsel Android Anda.";
+"scan.camera" = "Kamera untuk memindai kode pemasangan";
+"scan.read" = "Kode terbaca";
+"scan.denied.title" = "Kamera tidak diizinkan";
+"scan.denied.detail" = "Untuk memindai kode, izinkan kamera untuk SIM Companion di Pengaturan.";
+"forget.title" = "Lupakan ponsel Android Anda?";
+"forget.message" = "iPhone ini melupakan pemasangan dan menghapus yang telah disalinnya: pesan, riwayat panggilan, kontak, dan notifikasi aplikasi ini. Untuk bertaut lagi, pasangkan lagi.";
+"forget.confirm" = "Lupakan";
+"forget.keep" = "Pertahankan";
+"share.title" = "Yang dibagikan ponsel Android Anda";
+"share.lead" = "iPhone ini hanya menyalin yang dibagikan ponsel Android Anda kepadanya.";
+"share.note" = "Di versi uji ini, penyalinan dimulai sendiri setelah kedua ponsel bertaut. Salinan hanya ada di memori aplikasi ini, dan menutup aplikasi akan menghapusnya. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
+"action.continue" = "Lanjutkan";
+"ready.title" = "Semua siap";
+"ready.android_phone" = "Ponsel Android Anda";
+"ready.sims" = "Kartu SIM";
+"ready.features" = "Yang dapat Anda gunakan";
+"device.details" = "Nama, model, dan versi sistem";
+"action.start" = "Mulai";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "Status tautan";
+"link.details" = "Detail";
+
+/* Calls, keypad, contacts and messages (U9) */
+"search.prompt" = "Cari";
+"time.yesterday" = "Kemarin";
+"action.details" = "Detail";
+"keypad.delete" = "Hapus";
+"keypad.zero_hint" = "Sentuh dan tahan untuk mengetik +";
+"sim.chooser" = "SIM";
+"sim.chooser.default" = "SIM default";
+"notice.copied" = "Disalin";
+"message.copy" = "Salin";
+"message.forward" = "Teruskan";
+"message.copy_code" = "Salin kode";
+"message.copy_link" = "Salin tautan";
+"message.call_number" = "Panggil %1$@";
+"thread.show_earlier" = "Tampilkan pesan sebelumnya";
+"thread.cannot_reply" = "Anda tidak dapat membalas pengirim ini.";
+"compose.title" = "Pesan baru";
+"compose.to" = "Kepada";
+"compose.placeholder" = "Pesan teks";
+"compose.send" = "Kirim";
+"compose.note" = "Pengiriman SMS masih dalam pengujian. Pesan dikirim lewat SIM ponsel Android Anda.";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "Panggilan keluar lewat SIM ponsel Android Anda dan masih dalam pengujian. Untuk saat ini Anda berbicara lewat ponsel Android.";
+"spoken.code" = "kode sekali pakai";
+
+/* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
+   licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
+   during a call or while a request is still on its way. The Settings app is named as the system app, never by brand.
+   Licence texts themselves stay in English as published. */
+"settings.copied_data" = "Data yang disalin";
+"settings.general" = "Umum";
+"settings.general.detail" = "Bahasa dan notifikasi";
+"settings.tour" = "Tur panduan";
+"settings.help" = "Bantuan";
+"settings.help.detail" = "Tips, pemeriksaan tautan, dan tur";
+"settings.about" = "Tentang";
+"settings.not_yet" = "Belum tersedia";
+"android.pair_other" = "Pasangkan dengan ponsel lain";
+"android.pair_other.detail" = "iPhone ini melupakan pemasangan saat ini terlebih dahulu.";
+"android.forget" = "Lupakan ponsel ini";
+"sims.lead" = "Sesuai laporan ponsel Android Anda. Kartu SIM dan pengaturan bawaannya diatur di ponsel tersebut.";
+"copied.lead" = "Yang disimpan iPhone ini sekarang, disalin dari ponsel Android Anda.";
+"copied.note" = "Salinan hanya tersimpan di memori aplikasi ini. Menutup aplikasi akan menghapusnya, dan semuanya disalin lagi dari ponsel Android Anda saat tautan berikutnya. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
+"copied.delete" = "Hapus salinan dari iPhone ini";
+"copied.delete.title" = "Hapus salinan di iPhone ini?";
+"copied.delete.message" = "Ini menghapus pesan, riwayat panggilan, dan kontak yang disalin ke iPhone ini, serta notifikasi aplikasi ini. Semuanya disalin lagi saat tautan berikutnya, atau dengan tarik untuk menyegarkan setelah status ponsel Android Anda kembali.";
+"copied.delete.confirm" = "Hapus";
+"copied.refused.call" = "Tidak bisa selama panggilan. Coba lagi setelah panggilan berakhir.";
+"copied.refused.in_flight" = "Tidak bisa selagi pesan atau panggilan masih menunggu hasilnya. Coba lagi dalam beberapa menit.";
+"copied.deleted" = "Salinan dihapus dari iPhone ini.";
+"general.language" = "Bahasa";
+"general.language.note" = "Pilih bahasa aplikasi ini di aplikasi Pengaturan.";
+"general.notifications" = "Notifikasi";
+"general.notifications.allowed" = "Diizinkan";
+"general.notifications.quiet" = "Dikirim tanpa suara";
+"general.notifications.off" = "Mati";
+"general.notifications.not_asked" = "Belum ditanyakan";
+"general.notifications.note" = "Notifikasi pesan berasal dari aplikasi ini. Ubah di aplikasi Pengaturan.";
+"help.check.title" = "Pemeriksaan tautan";
+"help.check.round_trip" = "Waktu bolak-balik terakhir";
+"help.check.next" = "Langkah berikutnya";
+"help.next.none" = "Tidak ada yang perlu dilakukan. Kedua ponsel tertaut.";
+"help.next.allow_all" = "Ponsel Android Anda belum membagikan apa pun. Buka SIM Companion di ponsel itu dan izinkan bagian yang tercantum di atas.";
+"help.next.allow_some" = "Beberapa bagian belum dibagikan. Setiap bagian di atas menjelaskan apa yang perlu diubah di ponsel Android Anda.";
+"help.next.wait_status" = "Tunggu sebentar selagi ponsel Android Anda melaporkan apa yang dibagikannya.";
+"help.next.wait_looking" = "Dekatkan kedua ponsel. iPhone ini terus mencari ponsel Android Anda.";
+"help.next.checklist" = "Periksa daftar di atas satu per satu.";
+"help.next.update" = "Pastikan SIM Companion di ponsel Android Anda sudah versi terbaru.";
+"help.next.sample" = "Ini ponsel contoh dan tidak punya tautan: keluar untuk memeriksa ponsel Android Anda.";
+"help.tips.title" = "Jika ada yang tidak berfungsi";
+"help.last_problem" = "Permintaan terakhir";
+"help.tip.not_shared" = "Jika suatu bagian tertulis tidak dibagikan oleh ponsel Android Anda, izinkan di SIM Companion pada ponsel tersebut.";
+"help.tip.pairing" = "Jika pemasangan terhenti, tampilkan kode baru di ponsel Android Anda lalu pindai lagi.";
+"help.tour_again" = "Ikuti tur lagi";
+"action.take_tour" = "Ikuti tur";
+"about.version" = "Versi";
+"about.build" = "Nomor build";
+"about.licences" = "Lisensi sumber terbuka";
+"licences.note" = "Daftar milik proyek ini tentang bagian sumber terbuka dan lisensinya, dalam bahasa Inggris, sebagaimana disimpan bersama kode sumbernya. Daftar ini juga memuat alat yang hanya dipakai untuk membangun atau menguji aplikasi dan tidak ada di dalamnya.";
+"licences.missing" = "Daftar lisensi tidak ada di build ini.";
+"developer.build" = "Build debug";

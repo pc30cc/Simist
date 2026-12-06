@@ -74,6 +74,9 @@ report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py -
 # labels with their en/fa values, the verbatim debug literals, structure and log anchors, ids, the QR constants, the
 # launch keys and script launch forms, every mutation target exactly once, and the protected files' sha256.
 contract_suite() { python3 -I "$WT/scripts/check-dev-ui-contract.py" --root "$WT" >/dev/null 2>&1; }
+# The shell's string tables (pure Python, scripts/check-l10n.py): keys, placeholders, plural categories, escaping, draft
+# headers against docs/l10n/REVIEW.md, letter variants, English left in a translation, the English deny-list.
+l10n_suite() { python3 -I "$WT/scripts/check-l10n.py" --root "$WT" >/dev/null 2>&1; }
 # The gateway's pairing QR as PairingCard.qrBitmap draws it, decoded back by zxing (Robolectric, QrBitmapDecodeTest):
 # the same text, ECC M, a 4-module quiet zone; and the shell's QR card (ShellQrCardTest, step U6): FLAG_SECURE and
 # keep-screen-on only while a code is shown, no payload in accessibility text, never mirrored, at least 280 dp. Also
@@ -93,9 +96,6 @@ shell_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests 'com.example.simcompanion.gateway.shell.*' >/dev/null 2>&1 )
 }
-# The shell's string tables (pure Python, scripts/check-l10n.py): keys, placeholders, plural categories, escaping, draft
-# headers against docs/l10n/REVIEW.md, letter variants, English left in a translation, the English deny-list.
-l10n_suite() { python3 -I "$WT/scripts/check-l10n.py" --root "$WT" >/dev/null 2>&1; }
 
 # id | file | exact text | replacement | suite
 MUTATIONS=(
@@ -935,6 +935,38 @@ MUTATIONS=(
   "UA10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/HomeScreen.kt|PermissionChecklist.request(PermissionChecklist.SIM_CARDS, facts.permissions)|PermissionChecklist.request(PermissionChecklist.Item.PLACE_CALLS, facts.permissions)|shell_suite"
   # ... or Back from Settings always goes to Home, so an unpaired phone leaves the setup (ShellNavigationTest).
   "UA11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellApp.kt|is ShellRoute.Settings -> go(r.from)|is ShellRoute.Settings -> go(GatewaySetupFlow.Step.HOME)|shell_suite"
+  # D17 UI shell logic (D21, step U2; pure Swift, host-tested). The shell must not open on a launch that carries a
+  # development argument (scripts and run texts keep the development screens), say "Linked" without an authenticated
+  # command session, offer call audio on this iPhone, wait ten minutes before "Can't reach", or send an emergency number
+  # to the gateway instead of this iPhone's own Phone app.
+  "US1|apps/ios/Sources/SimCompanionShell/AppSurface.swift|\"sc_link_mode\", \"sc_lab_tools\",|\"sc_lab_tools\",|swift_suite"
+  "US2|apps/ios/Sources/SimCompanionShell/LinkBadge.swift|commandsConnected && link == .ready|link == .ready|swift_suite"
+  "US3|apps/ios/Sources/SimCompanionShell/ShellFeature.swift|if self == .callAudioOnIPhone { return .notYet }|if self == .callAudioOnIPhone { return .inTesting }|swift_suite"
+  "US4|apps/ios/Sources/SimCompanionShell/CompanionStatus.swift|cannotReachAfterMs: Int64 = 60_000|cannotReachAfterMs: Int64 = 600_000|swift_suite"
+  "US5|apps/ios/Sources/SimCompanionShell/EmergencyNumbers.swift|isEmergency(typed) ? .system : .gateway|isEmergency(typed) ? .gateway : .gateway|swift_suite"
+  # D17 UI shell lists and sample phone (D21, step U3; pure Swift, host-tested). The made-up phone must keep every
+  # number in the fictional 555-0100..0199 range, keep everything it shows flagged as sample (no real command path),
+  # and the Calls list's Missed filter must keep only missed and declined calls.
+  "US6|apps/ios/Sources/SimCompanionShell/DemoDataset.swift|(100...199).contains(line)|(100...999).contains(line)|swift_suite"
+  "US7|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|public let isSample = true|public let isSample = false|swift_suite"
+  "US8|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|if filter == .missed { shown = shown.filter { CallKind.of(\$0.type).isMissed } }||swift_suite"
+  # D17 Settings (D21, step U10; pure Swift, host-tested). "Delete copies from this iPhone" runs the unpair wipe, which
+  # forgets the command client's operations: it must stay refused while a call is live on the Android phone, not only
+  # while one is being dialled.
+  "US9|apps/ios/Sources/SimCompanionShell/CopiedData.swift|if liveCalls > 0 |if liveCalls > 1 |swift_suite"
+  # D17 shell string tables, iOS (D21, step U4; scripts/check-l10n.py, pure Python). A language loses a key (Arabic
+  # "Next"), a translation drops a positional argument (Turkish sample code), a draft loses its NEEDS NATIVE REVIEW
+  # header (Urdu), the English source promises quality ("HD"), or Arabic loses its dual plural form.
+  "UL1|apps/ios/App/SimCompanion/ar.lproj/Shell.strings|\"tour.next\" = \"التالي\";||l10n_suite"
+  "UL2|apps/ios/App/SimCompanion/tr.lproj/Shell.strings|Örnek kodunuz %1\$@.|Örnek kodunuz %@.|l10n_suite"
+  "UL3|apps/ios/App/SimCompanion/ur.lproj/Shell.strings|DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (ur)|Draft (ur)|l10n_suite"
+  "UL4|apps/ios/App/SimCompanion/en.lproj/Shell.strings|\"pill.works\" = \"Works\";|\"pill.works\" = \"Works in HD\";|l10n_suite"
+  "UL5|apps/ios/App/SimCompanion/ar.lproj/Shell.stringsdict|<key>two</key><string>%1\$lld رسالتان غير مقروءتين</string>||l10n_suite"
+  # D17 iPhone root switch (D21, step U7). With the product shell as a second root, the one scenePhase hook must still
+  # run on the first activation of either surface (DIAG1 trigger=app-active and "LK1 app front" when the app opens in
+  # front; APP_ACTIVE, B9): it loses `initial: true`. Caught by the contract's anchor on the hook. The surface choice
+  # itself is US1 (AppSurface, host-tested).
+  "UC7|apps/ios/App/SimCompanion/SimCompanionApp.swift|.onChange(of: scenePhase, initial: true)|.onChange(of: scenePhase)|contract_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

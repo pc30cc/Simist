@@ -71,7 +71,11 @@ Rules:
 ## 4. Link status wording
 - iPhone: "Linked" only when `CommandClient.connected` is true (an authenticated session of the stored pairing). Detail
   line: "Using your saved pairing". Other states: "Looking for your Android phone", "Can't reach your Android phone",
-  "Reconnecting", "Not paired", "Pair again", "Bluetooth isn't allowed". Each has one action (section 7).
+  "Reconnecting", "Not paired", "Pair again", "Bluetooth isn't allowed". Each has one action (section 7). A READY link
+  without the command session reached the Android phone, so it is never "Looking" or "Can't reach": "Your Android
+  phone can't take requests from here", with "SIM Companion on your Android phone may be too old for this iPhone"
+  ("may": the cause is not observable on the iPhone) and no action. The 60 s looking window starts when the link
+  drops, not at the last time the app happened to check while linked.
 - Gateway: "Linked to your iPhone" only for READY plus auth PAIRED. Others: "Waiting for your iPhone", "Link is off",
   "The link didn't start" (a failed start; its action restarts the link), "Pairing" (with the code, or "Your iPhone read
   the code" while it is checked, then no action), "Bluetooth is off", "Not paired", "Permissions needed".
@@ -89,6 +93,10 @@ Rules:
   a SIM (G2-CONTROL is blocked; `docs/GATES.md`).
 - Copying is described as it is today: it starts by itself once linked, the copies stay only in this app's memory, and
   closing the app removes them. No switch is shown until the per-item choice exists (U14).
+- That memory wording covers this app's copies, never the whole iPhone: message notifications carry the text
+  (`LocalNotifier`) and stay in Notification Center after the app closes, so a text that says what goes when the app
+  closes also says that notifications stay (tour step "Copied data", review U4-R3). The development Phone screen's
+  switch that adds calls to the iPhone's Recents is off unless the person turns it on.
 - "Delete copies from this iPhone" says what goes (the copied messages, call history and contacts, and this app's
   notifications in Notification Center) and that they are copied again at the next link, or with pull to refresh once
   the Android phone's status is back. While a call is live or a message or call is still being sent, it is refused
@@ -112,6 +120,8 @@ Rules:
 - Banner on every tab and sheet: "Sample phone · made-up data" with "Exit". It cannot be dismissed while in demo.
   VoiceOver/TalkBack label: "Sample phone with made-up data. Exit sample phone".
 - Every action that would send, call, delete or forget shows "Sample phone: nothing was sent" (or the matching verb).
+- The link pill in the sample phone says "Sample phone", with no detail line. It is never "Linked" and never says
+  "Using your saved pairing": the sample phone cannot see the real link or the saved pairing (`LinkBadge.sample`).
 - Names, threads and contacts are fictional and localized per language; numbers only in +1 NPA 555-0100…0199; the only
   code-like text is the documented sample "123 456". No real brand, carrier or person names.
 - Screenshots of the sample phone are labelled as sample (the banner is in every frame) and are never presented as

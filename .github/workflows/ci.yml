@@ -1,8 +1,10 @@
 # Build and test on GitHub-hosted standard runners (owner decision D19, item 2; docs/CI.md).
 # Covered: protocol vectors + Kotlin + Swift (Linux) + differential tests, the Rust secure session (cargo test,
 # cargo deny, binding check, Kotlin binding tests), the Android debug build with unit tests and lint, the iOS
-# xcframework + Swift package tests on macOS and the unsigned iOS simulator build.
-# Not covered, by design: signing, release builds, store uploads, release keys, device tests. No secrets are used.
+# xcframework + Swift package tests on macOS, the unsigned iOS simulator build (Debug) and an unsigned Release compile
+# for the simulator (D17 step U7: the shell compiles where it has no entry; no archive, no export).
+# Not covered, by design: signing, archives and release artefacts, store uploads, release keys, device tests. No
+# secrets are used.
 name: ci
 
 on:
@@ -73,9 +75,9 @@ jobs:
           scripts/test-secure-session.sh
           scripts/generate-secure-bindings.sh --check
           (cd apps/android && ./gradlew --max-workers=2 :securesession:test)
-      # D17 UI guard rails (D21): the development screens the run scripts quote stay as they are. Python only, seconds;
-      # runs even when an earlier step failed.
-      - name: Development-UI contract and its self-test (scripts/test-ui.sh)
+      # D17 UI guard rails (D21): the development screens the run scripts quote stay as they are; the shell's string
+      # tables and its UI lint (U7). Python only, seconds; runs even when an earlier step failed.
+      - name: Development-UI contract, shell string tables and shell UI lint, with self-tests (scripts/test-ui.sh)
         if: ${{ !cancelled() }}
         run: scripts/test-ui.sh
       - name: Keep test reports (7 days)
@@ -137,7 +139,7 @@ jobs:
   ios-simulator:
     name: iOS xcframework, Swift tests on macOS, simulator build
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -161,6 +163,8 @@ jobs:
         run: cd apps/ios && swift test
       - name: iOS simulator build (Debug, unsigned)
         run: scripts/build-ios.sh simulator debug
+      - name: iOS Release compile (simulator, unsigned, no archive)
+        run: scripts/check-ios-release-compile.sh
       - name: Keep the build record (7 days)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

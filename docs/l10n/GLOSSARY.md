@@ -35,6 +35,7 @@ their own wording and are not translated further.
 | Looking for your Android phone | Looking for your Android phone | جارٍ البحث عن هاتف Android | 正在查找你的 Android 手机 | Mencari ponsel Android Anda | در جست‌وجوی گوشی Android شما | Android telefonunuz aranıyor | آپ کا Android فون تلاش ہو رہا ہے |
 | Can't reach your Android phone | Can't reach your Android phone | تعذّر الوصول إلى هاتف Android | 无法连接你的 Android 手机 | Ponsel Android Anda tidak terjangkau | گوشی Android شما در دسترس نیست | Android telefonunuza ulaşılamıyor | آپ کے Android فون تک رسائی نہیں ہو رہی |
 | Reconnecting | Reconnecting | جارٍ إعادة الربط | 正在重新关联 | Menautkan ulang | در حال برقراری دوبارهٔ پیوند | Bağlantı yeniden kuruluyor | دوبارہ لنک ہو رہا ہے |
+| Link stopped on this iPhone (Stop on the development screens) | Link stopped on this iPhone | الربط متوقف على جهاز iPhone هذا | 此 iPhone 上的关联已停止 | Tautan dihentikan di iPhone ini | پیوند در این iPhone متوقف شده است | Bu iPhone'da bağlantı durduruldu | اس iPhone پر لنک رکا ہوا ہے |
 | Checking with your Android phone (no status received yet) | Checking with your Android phone | جارٍ التحقق من هاتف Android | 正在向你的 Android 手机确认 | Memeriksa dengan ponsel Android Anda | در حال بررسی با گوشی Android شما | Android telefonunuz kontrol ediliyor | آپ کے Android فون سے تصدیق ہو رہی ہے |
 | Works (pill) | Works | يعمل | 可用 | Berfungsi | کار می‌کند | Çalışıyor | کام کرتا ہے |
 | In testing (pill) | In testing | قيد الاختبار | 测试中 | Dalam pengujian | در حال آزمایش | Test aşamasında | آزمائش میں |
