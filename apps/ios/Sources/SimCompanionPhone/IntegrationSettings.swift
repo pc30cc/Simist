@@ -8,8 +8,8 @@
 //   so it is in effect only while switch 1 is on; turning switch 1 off turns it off too.
 // - Both are off until the person turns them on, in Settings or when setup offers them once. A skipped setup counts as
 //   answered with both off (D22: "privacy defaults stay off until the user turns a switch on or answers at setup").
-// - The value stored before RC1 under `callsInPhoneRecents` (for example by a test toggle) is removed at launch and is
-//   never read: it never counts as consent (PRIVACY_DATA_MAP C3).
+// - The value stored before RC1 under `callsInPhoneRecents` (for example by a test toggle) is removed at launch, once
+//   protected data is available (`SwitchFollower`), and is never read: it never counts as consent (PRIVACY_DATA_MAP C3).
 // Only Bools are stored, under the keys below; nothing about a call, a number or a name.
 
 import Foundation
@@ -108,5 +108,42 @@ public struct IntegrationSettings {
     /// App knows, today lab builds only).
     public func callKitPolicy(mediaRoute: Bool) -> CallKitPolicy {
         CallKitPolicy(systemCallScreen: systemCallScreen, mediaRoute: mediaRoute)
+    }
+}
+
+/// What the App applies from the switches, and when (review of D22). A Bluetooth relaunch can run the app before the
+/// first unlock after a restart (EV-B04-BG-3 B9), when `UserDefaults` reads nothing: the switches then read off, and a
+/// value read once at launch would stay off for the whole process while Settings later shows it on. So the App asks
+/// again when protected data becomes available and at every change of the command client; only a change is applied.
+/// The pre-RC1 value is removed only once protected data is available, never by a write before the first unlock.
+public struct SwitchFollower: Sendable {
+    /// The plan's policy and the Recents setting last applied.
+    public struct Applied: Equatable, Sendable {
+        public var policy: CallKitPolicy
+        public var recents: Bool
+
+        public init(policy: CallKitPolicy, recents: Bool) {
+            self.policy = policy
+            self.recents = recents
+        }
+    }
+
+    public private(set) var applied: Applied?
+    public private(set) var legacyRemoved = false
+
+    public init() {}
+
+    /// Reads [settings] now. [protectedDataAvailable]: `UIApplication.isProtectedDataAvailable`. Returns what to apply
+    /// when it differs from what was applied (the first call always returns it); nil when nothing changed.
+    public mutating func refresh(_ settings: IntegrationSettings, protectedDataAvailable: Bool,
+                                 mediaRoute: Bool) -> Applied? {
+        if protectedDataAvailable && !legacyRemoved {
+            settings.removeLegacyValues()
+            legacyRemoved = true
+        }
+        let now = Applied(policy: settings.callKitPolicy(mediaRoute: mediaRoute), recents: settings.phoneRecents)
+        guard now != applied else { return nil }
+        applied = now
+        return now
     }
 }

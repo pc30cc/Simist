@@ -126,4 +126,31 @@ import Testing
         #expect(again.phoneRecents)
         #expect(again.setupAnswered)
     }
+
+    // Review of D22, finding 1: before the first unlock UserDefaults reads nothing. The switches are read again at
+    // every refresh and a change is applied; the legacy value is removed only once protected data is available.
+    @Test func theSwitchesAreReadAgainAndTheLegacyValueWaitsForProtectedData() {
+        // Before the first unlock: the store reads nothing (an empty store here), only the legacy value is "there".
+        let store = MemoryKeyValueStore([IntegrationSettings.legacyPhoneRecentsKey: true])
+        let s = IntegrationSettings(store: store)
+        var f = SwitchFollower()
+        let off = SwitchFollower.Applied(policy: .off, recents: false)
+        #expect(f.refresh(s, protectedDataAvailable: false, mediaRoute: false) == off, "the first refresh applies")
+        #expect(store.object(forKey: IntegrationSettings.legacyPhoneRecentsKey) != nil, "no write before the unlock")
+        #expect(!f.legacyRemoved)
+        #expect(f.refresh(s, protectedDataAvailable: false, mediaRoute: false) == nil, "unchanged: nothing to apply")
+        // After the unlock the person's choice can be read: the next refresh applies it.
+        store.set(true, forKey: IntegrationSettings.systemCallScreenKey)
+        store.set(true, forKey: IntegrationSettings.phoneRecentsKey)
+        let on = SwitchFollower.Applied(policy: CallKitPolicy(systemCallScreen: true), recents: true)
+        #expect(f.refresh(s, protectedDataAvailable: true, mediaRoute: false) == on)
+        #expect(store.object(forKey: IntegrationSettings.legacyPhoneRecentsKey) == nil, "removed once readable")
+        #expect(f.legacyRemoved)
+        #expect(f.applied == on)
+        #expect(f.refresh(s, protectedDataAvailable: true, mediaRoute: false) == nil)
+        // A change in Settings, and the media route, are applied at the next refresh.
+        s.systemCallScreen = false
+        #expect(f.refresh(s, protectedDataAvailable: true, mediaRoute: true)
+                == SwitchFollower.Applied(policy: CallKitPolicy(systemCallScreen: false, mediaRoute: true), recents: false))
+    }
 }
