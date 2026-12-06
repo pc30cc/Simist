@@ -2,6 +2,7 @@
 """Check a QR-only pairing QA device run (lk1-qronly-run.sh; ADR-0007 revision 2; spec QA-001, QA-002).
 
 Usage: lk1-qronly-report.py LOG_DIR STAMP
+       lk1-qronly-report.py --self-test
 
 Reads lt1-ios-STAMP.log (iPhone, "LK1 " lines), lt1-android-STAMP.log (gateway, SCLinkTest tag) and
 lk1-qronly-STAMP.log (the run's actions). Each case runs from its "Rn start" line to the next case's; R3 and R8 are
@@ -12,10 +13,13 @@ builds with the authenticated Revoke the gateway's Revoke and the iPhone's move 
 expectation (lk1-qronly-run.sh header) held; R8 is judged on the Revoke path when either phone logged the Revoke, else
 as before it. Then the QR reads, the leak count and an overall result. Exit 0 when every case passed, 1 otherwise. The
 phones' and the Mac's clocks are not synchronised (about ±0.1 s); the actions checked are seconds apart.
+--self-test checks the R2 and R8 verdicts (the Unpair moves with and without SEND_REVOKE, the R8 Revoke path and the
+older path) over synthetic log lines only.
 """
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 IOS = re.compile(r"^\w{3}\s+\d+ (\d\d):(\d\d):(\d\d\.\d+) \S*\[(\d+)\] <\w+>: (.*)$")
@@ -258,11 +262,9 @@ AFTER = {"R3": "R3-relaunch iPhone launched", "R8": "R8 gateway intent"}
 AFTER2 = {"R8": "R8 iPhone launched"}
 
 
-def main():
-    if len(sys.argv) != 3:
-        print(__doc__, file=sys.stderr)
-        return 2
-    d, stamp = Path(sys.argv[1]), sys.argv[2]
+def report(d, stamp):
+    """The run's verdict for the logs in directory [d] with [stamp] (the JSON that main() prints)."""
+    d = Path(d)
     ios = read(d / f"lt1-ios-{stamp}.log", IOS)
     gw = read(d / f"lt1-android-{stamp}.log", AND)
     acts = read(d / f"lk1-qronly-{stamp}.log", ACT)
@@ -325,9 +327,130 @@ def main():
     missing = [n for n in wanted if n not in cases]
     qr_ok = qr_reads == ["R1", "R4", "R5", "R6"]
     ok = not missing and all(c["result"] == "PASS" for c in cases.values()) and leak == 0 and qr_ok
-    print(json.dumps({"stamp": stamp, "cases": cases, "missing_cases": missing, "qr_reads": qr_reads,
-                      "qr_misses": qr_misses, "leak_check": leak, "result": "PASS" if ok else "FAIL"}, indent=2))
-    return 0 if ok else 1
+    return {"stamp": stamp, "cases": cases, "missing_cases": missing, "qr_reads": qr_reads, "qr_misses": qr_misses,
+            "leak_check": leak, "result": "PASS" if ok else "FAIL"}
+
+
+# ---------------------------------------------------------------- self test (synthetic log lines only)
+
+I = "Dec  6 {} SimCompanion(SimCompanion)[{}] <Notice>: {}"
+G = "12-06 {} I/SCLinkTest( 900): {}"
+OLD, NEW = 101, 102  # the iPhone app's process before and after its relaunch
+TRUST = "trust in the Keychain (this device only, after first unlock, bound to this install)"
+SCAN = "scan the Android phone's pairing code (no session without authentication)"
+
+
+def _case(name, ios_rows, gw_rows, act_rows):
+    """The verdict of case [name] for synthetic rows: (time, pid, text) on the iPhone, (time, text) on the gateway and
+    in the action log."""
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d)
+        (p / "lt1-ios-T.log").write_text("".join(I.format(t, pid, x) + "\n" for t, pid, x in ios_rows))
+        (p / "lt1-android-T.log").write_text("".join(G.format(t, x) + "\n" for t, x in gw_rows))
+        (p / "lk1-qronly-T.log").write_text("".join(f"{t} {x}\n" for t, x in act_rows))
+        return report(d, "T")["cases"][name]
+
+
+def _failed(c):
+    return sorted(k for k, v in c["checks"].items() if not v)
+
+
+R8_ACTS = [("10:00:00.000", "R8 start"),
+           ("10:00:00.200", "R8 gateway intent (--ez sc_pairing_unpair true) rc=0"),
+           ("10:00:20.000", "R8 iPhone launched rc=0")]
+# A step-7 build: the gateway's Unpair sends Revoke, then its session close (Close(SHUTDOWN)).
+R8_GW_REVOKE = [("10:00:00.300", "LK1 pairing PAIRED -> REVOKED (SEND_REVOKE, FORGET_PEER, CLOSE_SESSION)"),
+                ("10:00:00.310", "LK1 Revoke sent (authenticated session)"),
+                ("10:00:00.320", "LK1 session closed by this side")]
+# The iPhone acts on the Revoke and stops; relaunched with its own unpair, it starts UNPAIRED and the unpair is ignored.
+R8_IOS_REVOKE = [("10:00:00.350", OLD, "LK1 peer revoked the pairing (authenticated Revoke)"),
+                 ("10:00:00.360", OLD, "LK1 pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)"),
+                 ("10:00:00.370", OLD, "LK1 pairing removed by the gateway (authenticated Revoke): pin forgotten, "
+                                       "session stopped, data kept"),
+                 ("10:00:19.500", NEW, f"LK1 pairing state UNPAIRED; {TRUST}"),
+                 ("10:00:19.600", NEW, "LK1 pairing: unpair ignored in UNPAIRED"),
+                 ("10:00:19.700", NEW, f"LK1 not started: pairing UNPAIRED; {SCAN}")]
+# A build without the Revoke: Close(SHUTDOWN), the iPhone's RECONNECT refused, its own unpair at the relaunch.
+R8_GW_OLDER = [("10:00:00.300", "LK1 pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)"),
+               ("10:00:00.320", "LK1 session closed by this side"),
+               ("10:00:05.100", "LK1 handshake failed: cannot run RECONNECT")]
+R8_IOS_RECONNECTS = [("10:00:00.350", OLD, "LK1 peer closed: shutdown"),
+                     ("10:00:05.000", OLD, "LK1 Noise RECONNECT as initiator"),
+                     ("10:00:19.500", NEW, f"LK1 pairing state PAIRED; {TRUST}")]
+
+
+def _self_test_r8():
+    c = _case("R8", R8_IOS_REVOKE, R8_GW_REVOKE, R8_ACTS)
+    assert c["result"] == "PASS", _failed(c)
+    assert "the gateway sent Revoke before its Close(SHUTDOWN)" in c["checks"], c["checks"]
+    assert c["gateway"]["sent"] == ["Revoke", "Close"], c["gateway"]["sent"]
+
+    # The gateway's Close(SHUTDOWN) left before its Revoke: that check alone fails.
+    swapped = [R8_GW_REVOKE[0], ("10:00:00.310", R8_GW_REVOKE[2][1]), ("10:00:00.320", R8_GW_REVOKE[1][1])]
+    c = _case("R8", R8_IOS_REVOKE, swapped, R8_ACTS)
+    assert c["result"] == "FAIL" and _failed(c) == ["the gateway sent Revoke before its Close(SHUTDOWN)"], _failed(c)
+
+    # The older path: no Revoke on either phone.
+    own_unpair = [("10:00:19.600", NEW, "LK1 pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)"),
+                  ("10:00:19.700", NEW, f"LK1 not started: pairing REVOKED; {SCAN}")]
+    c = _case("R8", R8_IOS_RECONNECTS + own_unpair, R8_GW_OLDER, R8_ACTS)
+    assert c["result"] == "PASS", _failed(c)
+    assert "the iPhone told: Close(SHUTDOWN)" in c["checks"], c["checks"]
+    assert "the gateway sent Revoke before its Close(SHUTDOWN)" not in c["checks"], c["checks"]
+
+    # A step-7 gateway sent the Revoke, but the iPhone only read the Close, reconnected and unpaired at the relaunch:
+    # judged on the Revoke path (and failed), not passed as an older build.
+    gw = R8_GW_REVOKE + [R8_GW_OLDER[2]]
+    own_unpair_revoke = [
+        ("10:00:19.600", NEW, "LK1 pairing PAIRED -> REVOKED (SEND_REVOKE, FORGET_PEER, CLOSE_SESSION)"),
+        ("10:00:19.700", NEW, f"LK1 not started: pairing REVOKED; {SCAN}"),
+    ]
+    c = _case("R8", R8_IOS_RECONNECTS + own_unpair_revoke, gw, R8_ACTS)
+    assert c["result"] == "FAIL", c["checks"]
+    assert "the iPhone forgot its pairing on the Revoke: PAIRED -> REVOKED, session stopped" in _failed(c), _failed(c)
+    assert "the iPhone's RECONNECT refused" not in c["checks"], c["checks"]
+
+
+R2_ACTS = [("10:00:00.000", "R2 start"), ("10:00:00.100", "R2 iPhone launched rc=0")]
+R2_IOS_SCAN = [("10:00:00.400", OLD, "LK1 Noise PAIRING as initiator")]
+R2_GW = [("10:00:00.500", "LK1 handshake failed: cannot run PAIRING: no pairing window")]
+
+
+def _self_test_r2():
+    # The iPhone's own Unpair, on a step-7 build (SEND_REVOKE listed; no session, so nothing is sent) and before it.
+    for actions in ("SEND_REVOKE, FORGET_PEER, CLOSE_SESSION", "FORGET_PEER, CLOSE_SESSION"):
+        ios = [("10:00:00.200", OLD, f"LK1 pairing state PAIRED; {TRUST}"),
+               ("10:00:00.300", OLD, f"LK1 pairing PAIRED -> REVOKED ({actions})")] + R2_IOS_SCAN
+        c = _case("R2", ios, R2_GW, R2_ACTS)
+        assert c["result"] == "PASS", (actions, _failed(c))
+    # The same move made on a gateway's Revoke is not the iPhone's own Unpair.
+    ios = [("10:00:00.200", OLD, f"LK1 pairing state PAIRED; {TRUST}"),
+           ("10:00:00.300", OLD, "LK1 peer revoked the pairing (authenticated Revoke)"),
+           ("10:00:00.310", OLD, "LK1 pairing PAIRED -> REVOKED (FORGET_PEER, CLOSE_SESSION)"),
+           ("10:00:00.320", OLD, "LK1 pairing removed by the gateway (authenticated Revoke): pin forgotten, session "
+                                 "stopped, data kept")] + R2_IOS_SCAN
+    c = _case("R2", ios, R2_GW, R2_ACTS)
+    assert c["result"] == "FAIL" and _failed(c) == ["iPhone forgot its pairing: PAIRED -> REVOKED"], _failed(c)
+
+
+def _self_test():
+    _self_test_r8()
+    _self_test_r2()
+    print("self-test: OK (R8 on the Revoke path, its Close(SHUTDOWN) before the Revoke, the older path, a Revoke sent "
+          "but not acted on; R2 with the iPhone's own Unpair with and without SEND_REVOKE, and a move on the gateway's "
+          "Revoke that is not one; synthetic lines only)")
+
+
+def main():
+    if sys.argv[1:] == ["--self-test"]:
+        _self_test()
+        return 0
+    if len(sys.argv) != 3:
+        print(__doc__, file=sys.stderr)
+        return 2
+    r = report(Path(sys.argv[1]), sys.argv[2])
+    print(json.dumps(r, indent=2))
+    return 0 if r["result"] == "PASS" else 1
 
 
 if __name__ == "__main__":

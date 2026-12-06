@@ -390,8 +390,11 @@ not the same timing.
    `PeerRevokeGateTests`; the gateway app's half through the real `GatewayPairing` and `LinkTestController` over the
    test-only Keystore stand-in (`LinkTestControllerRevokeTest`: Unpair while PAIRED hands the Revoke to the stored
    pairing's session ahead of the close, never to a session on debug fixture keys; no session there reaches READY).
-   Mutations K54/S59, K55/S60, K56/S61, KP53–KP55/SP65–SP67, SP68, KB44–KB46. Not host-tested: the gateway's Unpair
-   button up to `GatewayPairing.unpair`, and the iPhone's wiring (not built on Linux); device check D9 not run.
+   Mutations K54/S59, K55/S60, K56/S61, KP53–KP55/SP65–SP67, SP68, KB44–KB46. The run reports' reading of the new
+   lines has self-tests over synthetic lines: `lk1-qronly-report.py --self-test` (R8 on the Revoke path and the older
+   path, R2's own Unpair with and without `SEND_REVOKE`; mutations PQ1–PQ4) and `lk1-ios-reinstall-report.py
+   --self-test` (J1/J5; PJ1). Not host-tested: the gateway's Unpair button up to `GatewayPairing.unpair`, and the
+   iPhone's wiring (not built on Linux); device checks D9 and D12 not run.
 8. Close-out: RISKS R23, THREAT_MODEL, TEST_PLAN, TRACEABILITY, test results.
 
 Merge note for steps 4 and 7 (held on `ws-r/refusal-owner`): their branch and hold status is written only here (the

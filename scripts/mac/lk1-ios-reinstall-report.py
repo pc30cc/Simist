@@ -2,12 +2,14 @@
 """Check an iPhone reinstall run 2 (lk1-ios-reinstall-run.sh, cases J0-J6; ADR-0007 revision 2; DECISIONS D15).
 
 Usage: lk1-ios-reinstall-report.py LOG_DIR STAMP
+       lk1-ios-reinstall-report.py --self-test
 
 Reads lt1-ios-STAMP.log (iPhone, "LK1 " lines), lt1-android-STAMP.log (gateway, SCLinkTest tag) and
 lk1-iosreinstall-STAMP.log (the run's actions). Each case runs from its "Jn start" line to the next case's. Prints
 JSON: per case, the iPhone's install-check lines, pairing states and moves, READY lines, Noise modes, 'not started'
 lines, the gateway's moves, and whether the case's expectation (lk1-ios-reinstall-run.sh header) held; then an overall
-result. Exit 0 when every case passed, 1 otherwise.
+result. Exit 0 when every case passed, 1 otherwise. --self-test checks J1/J5's pairing by a person (the gateway's old
+pairing removed with or without SEND_REVOKE) over synthetic lines only.
 """
 import json
 import re
@@ -114,7 +116,29 @@ def paired_by_person(gw, io, waited):
     }
 
 
+def _self_test():
+    """J1/J5 (paired_by_person) over synthetic lines: the gateway's Unpair by its debug switch counts on builds without
+    the authenticated Revoke (FORGET_PEER, CLOSE_SESSION) and with it (SEND_REVOKE listed first); no Unpair fails."""
+    io = summary([(1.0, "LK1 Noise PAIRING as initiator", "101"),
+                  (2.0, "LK1 pairing PENDING_LOCAL_CONSENT -> PAIRED (ERASE_ATTEMPT, PERSIST_PEER)", "101"),
+                  (2.1, "LK1 READY v1.1 limit 4096 authenticated session=7", "101"),
+                  (2.2, "LK1 pairing confirmation code 123456", "101")])
+    paired = [(2.0, "LK1 pairing PENDING_LOCAL_CONSENT -> PAIRED (ERASE_ATTEMPT, PERSIST_PEER)", "900"),
+              (2.1, "LK1 READY v1.1 limit 4096 authenticated session=7", "900"),
+              (2.2, "LK1 pairing confirmation code 123456", "900")]
+    for unpair in ("FORGET_PEER, CLOSE_SESSION", "SEND_REVOKE, FORGET_PEER, CLOSE_SESSION"):
+        gw = summary([(0.5, f"LK1 pairing PAIRED -> REVOKED ({unpair})", "900")] + paired)
+        c = paired_by_person(gw, io, True)
+        assert all(c.values()), (unpair, c)
+    c = paired_by_person(summary(paired), io, True)
+    assert [k for k, v in c.items() if not v] == ["the gateway's old pairing removed by its debug switch"], c
+    print("self-test: OK (J1/J5: the gateway's Unpair with and without SEND_REVOKE, and none; synthetic lines only)")
+
+
 def main():
+    if sys.argv[1:] == ["--self-test"]:
+        _self_test()
+        return 0
     if len(sys.argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2

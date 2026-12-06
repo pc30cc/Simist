@@ -71,8 +71,14 @@ gate_suite() {
       --tests '*MainActivityLaunchSettingsTest*' >/dev/null 2>&1 )
 }
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
-# The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
-report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
+# The device-run reports with a --self-test over synthetic lines (pure Python): ADR-0009's (lk1-background-report.py),
+# the QR-only pairing run's R2/R8 verdicts (lk1-qronly-report.py) and the iPhone reinstall run's J1/J5
+# (lk1-ios-reinstall-report.py).
+report_suite() {
+  ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 \
+      && python3 -I scripts/mac/lk1-qronly-report.py --self-test >/dev/null 2>&1 \
+      && python3 -I scripts/mac/lk1-ios-reinstall-report.py --self-test >/dev/null 2>&1 )
+}
 # The gateway's Noise keyring and the authenticator over the real Rust library (`:securesession`, JNA): the pairing
 # window's failure count and its refusal at message 3, a refused RECONNECT sending nothing. Its tests build the host
 # library with cargo (or $CARGO); without cargo the entries are BLOCKED, like the SDK suites without the Android SDK.
@@ -772,6 +778,16 @@ MUTATIONS=(
   # (review round 5).
   "PB41|scripts/mac/lk1-background-report.py|        if lock is None:|        if True:|report_suite"
   "PB42|scripts/mac/lk1-background-report.py|return \" in an earlier process after the restart\" if t < relaunch else \"\"|return \"\"|report_suite"
+  # The QR-only run's report on builds with the authenticated Revoke (ADR-0007 decision 10 amendment, PROPOSED): R8
+  # passes a Close(SHUTDOWN) sent before the Revoke ...
+  "PQ1|scripts/mac/lk1-qronly-report.py|return \"Revoke\" in sent and \"Close\" in sent[sent.index(\"Revoke\") + 1:]|return \"Revoke\" in sent and \"Close\" in sent[:sent.index(\"Revoke\")]|report_suite"
+  # ... a move on the gateway's Revoke counts as the phone's own Unpair, or an Unpair with SEND_REVOKE does not ...
+  "PQ2|scripts/mac/lk1-qronly-report.py|s[\"moves\"].count(FORGOTTEN) - s[\"revoked_by_gateway\"] > 0|s[\"moves\"].count(FORGOTTEN) > 0|report_suite"
+  "PQ3|scripts/mac/lk1-qronly-report.py|return s[\"moves\"].count(UNPAIRED_REVOKE) + s[\"moves\"].count(FORGOTTEN)|return s[\"moves\"].count(FORGOTTEN)|report_suite"
+  # ... or a Revoke the gateway sent but the iPhone did not act on is judged as an older build.
+  "PQ4|scripts/mac/lk1-qronly-report.py|return gw[\"revoke_sent\"] >= 1 or io[\"revoked_by_gateway\"] >= 1|return io[\"revoked_by_gateway\"] >= 1|report_suite"
+  # The reinstall run's J1/J5 no longer accept the gateway's Unpair with SEND_REVOKE.
+  "PJ1|scripts/mac/lk1-ios-reinstall-report.py|FORGOTTEN in gw[\"moves\"] or UNPAIRED_REVOKE in gw[\"moves\"]|FORGOTTEN in gw[\"moves\"]|report_suite"
   # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
   # tap again ...
   "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"
