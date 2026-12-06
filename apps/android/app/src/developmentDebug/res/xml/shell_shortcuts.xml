@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The static shortcut to the gateway shell (development debug builds only; merged onto MainActivity by
+  src/developmentDebug/AndroidManifest.xml). Static shortcuts name their target literally: the development flavor's
+  application id (".dev" suffix) and ShellActivity's class. No extras: the shell takes no command from its intent.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:shortcutId="gateway_shell"
+        android:shortcutLongLabel="@string/shell_shortcut_long"
+        android:shortcutShortLabel="@string/shell_shortcut_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.simcompanion.gateway.shell.ShellActivity"
+            android:targetPackage="com.example.simcompanion.gateway.dev" />
+    </shortcut>
+</shortcuts>

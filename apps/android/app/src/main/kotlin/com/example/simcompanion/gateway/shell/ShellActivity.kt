@@ -1,0 +1,216 @@
+package com.example.simcompanion.gateway.shell
+
+import android.Manifest
+import android.app.LocaleManager
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
+import com.example.simcompanion.gateway.BuildConfig
+import com.example.simcompanion.gateway.PlatformFactsCollector
+import com.example.simcompanion.gateway.link.LinkTestController
+import com.example.simcompanion.gateway.link.LinkTestService
+import com.example.simcompanion.gateway.link.PairingLauncher
+import com.example.simcompanion.gateway.pairing.GatewayPairing
+import com.example.simcompanion.gateway.shell.model.PermissionChecklist
+import com.example.simcompanion.gateway.telephony.common.TelephonyPermission
+import com.example.simcompanion.gateway.telephony.common.TelephonyRole
+import com.example.simcompanion.gateway.telephony.device.DeviceStatus
+import com.example.simcompanion.gateway.telephony.telephonyGraph
+import com.example.simcompanion.gateway.telephony.ui.DialerActivity
+import com.example.simcompanion.gateway.ui.DiagnosticsScreen
+import com.example.simcompanion.gateway.ui.theme.ShellTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * The gateway shell (D17 development preview, D21; docs/design/D17-UI-PLAN.md): setup, Home status board and Settings
+ * over the same process-wide link controller and pairing as the development screens. Declared only in the
+ * developmentDebug manifest: not exported, no launcher entry (MainActivity stays the only one), its own task, reached
+ * from MainActivity's static shortcut. Every other variant finishes it at once.
+ *
+ * It takes no command from its intent: no extra is read, there is no onNewIntent, and nothing starts until a button is
+ * tapped (the launch extras of MainActivity stay MainActivity's; ShellActivityExtrasTest). What it reads from Android
+ * is refreshed when the screen comes back, after a permission answer, when Bluetooth turns on or off, and by Refresh;
+ * it never polls. The only thing it stores is which permissions it has asked for (so that a permanent denial offers app
+ * settings), written only when it asks.
+ */
+class ShellActivity : ComponentActivity() {
+    private var env by mutableStateOf(Env())
+
+    /** What the shell reads from Android, as one value, so that each refresh recomposes once. */
+    private data class Env(
+        val bluetoothOn: Boolean = false,
+        val permissions: PermissionChecklist.Facts = PermissionChecklist.Facts({ false }, { false }, { false }),
+        val holdsDialer: Boolean = false,
+        val ussdConsent: Boolean = false,
+        val device: DeviceStatus? = null,
+        val batteryUnrestricted: Boolean? = null,
+        val language: String? = null,
+    )
+
+    private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        refresh()
+    }
+    private val enableBluetooth = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        refresh()
+    }
+    private val bluetoothChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = refresh()
+    }
+    private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (!BuildConfig.DEBUG || !BuildConfig.LINK_TEST_ENABLED) {
+            finish()
+            return
+        }
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        val controller = LinkTestController.get(applicationContext)
+        val collector = PlatformFactsCollector(this)
+        val actions = actions(controller)
+        refresh()
+        setContent {
+            val link by controller.state.collectAsState()
+            val pairing by controller.pairingState.collectAsState()
+            val pairingUi: StateFlow<GatewayPairing.Ui?> = remember(pairing) { pairing?.ui ?: MutableStateFlow(null) }
+            val ui by pairingUi.collectAsState()
+            val e = env
+            val facts = ShellFacts(
+                link = link,
+                pairing = ui,
+                bluetoothOn = e.bluetoothOn,
+                permissions = e.permissions,
+                holdsDialer = e.holdsDialer,
+                ussdConsent = e.ussdConsent,
+                device = e.device,
+                batteryUnrestricted = e.batteryUnrestricted,
+                language = e.language,
+                versionName = BuildConfig.VERSION_NAME,
+                versionCode = BuildConfig.VERSION_CODE,
+            )
+            ShellTheme {
+                ShellApp(facts, actions) {
+                    DiagnosticsScreen(
+                        loadFacts = { collector.collect() },
+                        evaluate = { AndroidCapabilityEvaluator.evaluate(it) },
+                        plannedPermissions = collector.plannedPermissions,
+                        buildLabel = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (isFinishing) return
+        ContextCompat.registerReceiver(
+            this, bluetoothChanged, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { unregisterReceiver(bluetoothChanged) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!isFinishing) refresh()
+    }
+
+    /** The buttons: the link controller, the pairing (PairingLauncher, as MainActivity's Pair) and system pages. */
+    private fun actions(controller: LinkTestController) = ShellActions(
+        requestPermissions = { permissions ->
+            if (permissions.isNotEmpty()) {
+                val asked = prefs.getStringSet(KEY_ASKED, emptySet()).orEmpty() + permissions
+                prefs.edit { putStringSet(KEY_ASKED, asked) }
+                requestPermissions.launch(permissions.toTypedArray())
+            }
+        },
+        openAppSettings = {
+            open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        },
+        turnOnBluetooth = { turnOnBluetooth() },
+        pair = { PairingLauncher.begin(this, controller) },
+        cancelPairing = { controller.pairing?.cancel() },
+        forgetIphone = { controller.pairing?.unpair() },
+        turnOnLink = { LinkTestService.start(this, LinkTestController.Mode.SESSION) },
+        restartLink = { controller.restart(LinkTestController.Mode.SESSION) },
+        openDevelopmentScreens = { packageManager.getLaunchIntentForPackage(packageName)?.let(::open) },
+        openDialPad = { open(Intent(this, DialerActivity::class.java)) },
+        openBatterySettings = { open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
+        openLanguageSettings = {
+            open(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", packageName, null)))
+        },
+        refresh = { refresh() },
+        leave = { finish() },
+    )
+
+    /** The system's Turn on Bluetooth question; it needs BLUETOOTH_CONNECT, which the Nearby step asks for first. */
+    private fun turnOnBluetooth() {
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
+        runCatching { enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
+    }
+
+    /** A system page or another screen of this app; a phone without that page leaves the shell as it is. */
+    private fun open(intent: Intent) {
+        runCatching { startActivity(intent) }
+    }
+
+    /** Reads again what the shell shows from Android (not the link or the pairing, which it collects as they change). */
+    private fun refresh() {
+        val all = (PermissionChecklist.Item.entries.flatMap { it.permissions } + TelephonyPermission.entries.map { it.androidName })
+            .toSet()
+        val granted = all.filter { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }.toSet()
+        val rationale = all.filter { shouldShowRequestPermissionRationale(it) }.toSet()
+        val asked = prefs.getStringSet(KEY_ASKED, emptySet()).orEmpty().toSet()
+        val graph = runCatching { telephonyGraph() }.getOrNull()
+        env = Env(
+            bluetoothOn = runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }
+                .getOrDefault(false),
+            permissions = PermissionChecklist.Facts(granted::contains, asked::contains, rationale::contains),
+            holdsDialer = runCatching { graph?.access?.holds(TelephonyRole.DIALER) == true }.getOrDefault(false),
+            ussdConsent = graph?.ussdConsent == true,
+            device = runCatching { graph?.deviceStatus?.snapshot() }.getOrNull(),
+            batteryUnrestricted = runCatching {
+                getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName)
+            }.getOrNull(),
+            language = runCatching {
+                getSystemService(LocaleManager::class.java)?.applicationLocales?.takeUnless { it.isEmpty }?.get(0)
+                    ?.let { it.getDisplayName(it).replaceFirstChar { c -> c.titlecase(it) } }
+            }.getOrNull(),
+        )
+    }
+
+    private companion object {
+        /** SharedPreferences of the shell: only [KEY_ASKED]. */
+        const val PREFS = "shell"
+
+        /** The runtime permissions the shell has asked for (names only), so that a permanent denial is told apart. */
+        const val KEY_ASKED = "asked_permissions"
+    }
+}
