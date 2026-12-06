@@ -341,7 +341,24 @@ not the same timing.
    pass unchanged). Mutations KP51/SP63, KP52/SP64, KP56/SP69, KB32–KB34. Not run on the phones (device check D14:
    Pair tapped while a running session's pause is pending, after the gateway's Unpair with the iPhone away; the first
    Pair after a reinstall, D6, starts a new session with no pause, so it does not reach this code).
-7. The authenticated Revoke on Unpair: merged only after the owner accepts decisions 2 and 3 above.
+7. The authenticated Revoke on Unpair: merged only after the owner accepts decisions 2 and 3 above. Implemented on
+   the held branch `ws-r/refusal-owner` only, not merged (ADR-0007 decision 10 amendment, PROPOSED; host-tested only).
+   PairingFlow (Kotlin, Swift): PAIRED + Unpair → REVOKED [`SEND_REVOKE`, `FORGET_PEER`, `CLOSE_SESSION`],
+   REPAIR_REQUIRED + Unpair sends no Revoke, `PeerRevoked` only from PAIRED → REVOKED [`FORGET_PEER`,
+   `CLOSE_SESSION`], never `CLEAR_TRUST`. `LinkDriver.sendRevokeIfOpen()` sends Revoke sealed only in READY or
+   DEGRADED of an authenticated session, before the Close the caller queues next; a received Revoke reaches the app
+   (`onPeerRevoked` / `linkPeerRevoked`) only over an authenticated session and changes no link state by itself;
+   before READY it stays a protocol failure. Both apps send it only on the stored pairing's own session; the gateway
+   only logs an iPhone's Revoke; the iPhone acts on the gateway's only through `PeerRevokeGate` (authenticated,
+   PAIRED, the stored pairing's session): pin forgotten, session stopped, data kept (never `phone.clear()` from a
+   remote message), a footnote under "Unpaired" (wording PROPOSED). No delete-data button: decision 3 is the
+   owner's. Tests: `pairedUnpairSendsRevokeFirst`, `repairRequiredUnpairSendsNoRevoke`,
+   `peerRevokedFromPairedForgetsThePeerAndClosesTheSession`, `peerRevokedIsRefusedOutsidePaired`,
+   `eventsThatDoNotApplyChangeNothing` (totality); `revokeIsSentOnlyInReadyOfAnAuthenticatedSession`,
+   `revokeGoesOutBeforeTheCloseThatFollowsIt`, `aRevokeIsReportedOnlyForAnAuthenticatedSession`,
+   `aRevokeBeforeReadyIsAProtocolFailure`, `aReportedRevokeChangesNoLinkStateByItself` (Kotlin and Swift);
+   `PeerRevokeGateTests`. Mutations K54/S59, K55/S60, K56/S61, KP53–KP55/SP65–SP67, SP68. The app wiring is not
+   host-tested (the iPhone's is not built on Linux); device check D9 not run.
 8. Close-out: RISKS R23, THREAT_MODEL, TEST_PLAN, TRACEABILITY, test results.
 
 Device checks, none run yet (with the owner): the gateway's drop seen by the iPhone in AUTHENTICATING and its latency

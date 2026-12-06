@@ -123,6 +123,19 @@ snapshot (C21). Since the privacy fixes of round 1 (not checked on a device): Un
 notifications (RC2), Recents is used only when the person turns it on (RC1), and the copy buttons write local copies
 that expire after 120 s (RC5). Recents entries made while the switch is on, and the snapshot, still outlive Unpair.
 
+**After the gateway's Revoke** (ADR-0007 decision 10 amendment, PROPOSED; held for the owner on branch
+`ws-r/refusal-owner`, not merged until the owner accepts it and the data decision, DECISIONS D20 question 3;
+host-tested only, the app wiring not built on Linux, not run on the phones). When the Android phone unpairs while the
+link is READY, it sends an authenticated Revoke, and the iPhone, for its stored pairing's own session while PAIRED,
+forgets the pinned gateway key (C1 keeps the iPhone's own key pair and its Keychain protection) and stops its session.
+It deletes nothing else: a remote message never runs the Unpair cleanup (`PhoneCenter.clear()`). So the Android
+phone's data on the iPhone stays as after a link loss: in memory C8–C12 until the process ends; stored, the SMS
+notice mark C7 and the app's notifications C14; OS copies (C16 Recents if the switch was on, C20, C21) as before. All
+of it goes at this iPhone's own Unpair or when a new pairing commits (the existing cleanup). The screen says under
+"Unpaired" that the Android phone removed the pairing and that its messages and calls stay until a new pairing (wording
+PROPOSED). Whether to offer a button that deletes them at once is the owner's open decision (D20 question 3); no such
+button exists.
+
 **Project configuration** (`apps/ios/project.yml`):
 - `UIBackgroundModes` is exactly `[audio, bluetooth-central]`, enforced by `scripts/build-ios.sh`.
 - Usage strings: Bluetooth, camera (scanner only) and microphone (first call audio). No contacts, photos, location or

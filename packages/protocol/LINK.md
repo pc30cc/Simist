@@ -1026,7 +1026,7 @@ phone.
 - **The bounded drain before the drop (ADR-0005 amendment 2026-12-06, item 5, PROPOSED; host-tested only).** When the
   driver drops a connection while units the gateway already queued for the subscribed central are still queued or in
   flight (the sealed Close(PROTOCOL_ERROR) after a failure in NEGOTIATING or a record that fails to open in READY, the
-  Close(SHUTDOWN) of a closed session, later the Revoke of an Unpair), `disconnectCentral` waits until
+  Close(SHUTDOWN) of a closed session, the Revoke of an Unpair before it: 5.1 "Revoke on Unpair", held for the owner), `disconnectCentral` waits until
   `onNotificationSent` leaves nothing queued or in flight, or `DRAIN_BEFORE_DISCONNECT_MS` (250 ms) passes, whichever
   comes first, and then asks for the `cancelConnection` and the service change as above. So those units leave before
   the service change ends the iPhone's link; before this, `removeService` could run right after the last

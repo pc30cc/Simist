@@ -104,8 +104,10 @@ key before message 1. The phones' runs EV-B02-LK1N-1 to -3 used synthetic fixtur
    - PSKs and scanned payloads are never stored. They live in memory for one window and are erased at its end.
 10. **Unpair** deletes the pinned peer key, closes the session and refuses the peer's RECONNECT from then on. The
     companion's own static key is replaced at the next pairing.
-    *PROPOSED amendment 2026-12-06 (awaiting the owner, D20; not accepted, not implemented; its implementation step
-    stays unmerged until the owner accepts):* Unpair on a phone that is PAIRED while its link is READY or DEGRADED in
+    *PROPOSED amendment 2026-12-06 (awaiting the owner, D20; not accepted. Implemented, with the recommended data
+    choice (kept), only on the held branch `ws-r/refusal-owner`, which stays unmerged until the owner accepts this
+    amendment and the data decision; host-tested only, the iPhone app wiring not built on Linux, not run on the
+    phones; no delete button yet):* Unpair on a phone that is PAIRED while its link is READY or DEGRADED in
     an authenticated session first sends Revoke (the existing EV1 body, field 25) sealed in that session, then the
     existing Close; Unpair from REPAIR_REQUIRED, or with no authenticated session in READY or DEGRADED, sends nothing
     extra. A companion that receives Revoke in READY or DEGRADED of an authenticated session of its stored pairing
@@ -226,8 +228,11 @@ peer before key confirmation, KK reconnects with pinned keys only.
   pairing by camera). Not run: backup, same-phone restore and new-phone transfer (TEST_RESULTS "Not executed").
 
 ## Proposed amendment 2026-12-06: decisions 8 and 10 (PROPOSED, awaiting the owner)
-- **Status:** PROPOSED by the coordinator, 2026-12-06 (DECISIONS D20). Not accepted, not implemented, not run on the
-  phones. The accepted text of decisions 8 and 10 stands until the owner decides; each amendment is written beside
+- **Status:** PROPOSED by the coordinator, 2026-12-06 (DECISIONS D20). Not accepted, not run on the phones. Decision
+  10's amendment is implemented only on the held branch `ws-r/refusal-owner` (implementation step 7 of the design:
+  PairingFlow `SEND_REVOKE` / `PeerRevoked`, `LinkDriver.sendRevokeIfOpen` and the authenticated-only Revoke report,
+  `PeerRevokeGate`, both apps' wiring; host-tested only, the iPhone app wiring not built on Linux, device check D9 not
+  run), with the recommended data choice (kept, no delete button); not merged until the owner decides. The accepted text of decisions 8 and 10 stands until the owner decides; each amendment is written beside
   it, marked PROPOSED.
 - **Why.** A gateway that lost its pin (reinstalled, unpaired while the iPhone was away, paired with another iPhone)
   refuses the companion's KK message 1 and sends nothing, because before a session nothing can be authenticated
