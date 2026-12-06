@@ -237,6 +237,7 @@ The e8056ce push ran CI run 47710566957: success, 9 min 35 s.
 | R-6 | `grep -rn productName apps/android/labhelper/src apps/android/app/src` | no match |
 | R-7 | H-run dry run against the stub tools. The stub helper's selftest names a routed device ("18:Owner Synthpods Pro") and an error holds a synthetic number. | exit 0. `h3h4-selftest.json` holds `"routedType": 18` and `<n>`. No file holds the name, the number or the stub serial. All three JSON files parse; the H table reads them. |
 | R-8 | `g2media` dry run against the stub tools | exit 0; report exit 1 (M9.out/M9.in FAIL: `sleep` is stubbed, so 0 minutes). `phone_logs` both present; M6.out/M6.in log facts hold. M8 shows "gateway: no link loss logged"; M9 shows "9 media counter lines, fewer than 12" (the stubs simulate neither). Class: feasibility record. |
+| R-9 | CI on the branch: the push of 4ef92b8 (the review fixes and this record up to R-8) | GitHub Actions run **47715270617**, **success** (2026-12-06 23:17–23:26 UTC). All three jobs passed, including the steps "LAB-001 report (--self-test …) and the lab run scripts' syntax", "LAB-001 lab module tests and build" and "LAB-001 isolation check". The commit that adds this row changes only docs, so CI's `paths-ignore` gives it no run of its own. |
 
 ### Notes
 - **Compatibility with `claude/audio-r2-ios` (a23a3c9):** the patterns match line prefixes, so they also fit the iOS
@@ -253,4 +254,4 @@ The e8056ce push ran CI run 47710566957: success, 9 min 35 s.
   - M8 also requires the channel to be bound again after the new offer, with no port failure.
   - M6 also requires both phones' media counters throughout the case, as evidence that MEDIA kept flowing while B
     was locked.
-- For the coordinator's TEST_RESULTS: R-1 … R-8 above, all host results. None is device or G2 evidence.
+- For the coordinator's TEST_RESULTS: R-1 … R-9 above, all host or CI results. None is device or G2 evidence.
