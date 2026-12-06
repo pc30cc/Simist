@@ -1059,8 +1059,13 @@ phone.
   recorded companion's sealed Hello) or forged, fails to open in the new session (`LinkDriver.onSessionRecord`): a
   definitive NEGOTIATE failure (`protocol failure: record failed authentication`), so the gateway sends the sealed
   Close(PROTOCOL_ERROR), drops the central and starts its idle pause (`waiting for a new connection in …`), as for any
-  record that fails to open in NEGOTIATING (section 5.2, "Failure"). Staying silent after message 1 is therefore the
-  replayer's way to hold the slot longest. Tests: `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens`
+  record that fails to open in NEGOTIATING (section 5.2, "Failure"). Among a replayer's options after message 1,
+  staying silent therefore holds the slot longest (5 s). It is not the longest hold overall: a central that subscribes
+  and sends no message 1 at all holds the gateway in AUTHENTICATING up to the authenticate timeout (15 s), also
+  followed by the reconnect back-off rather than the idle pause (AUTHENTICATING + Timeout → RECONNECTING; read from
+  `LinkDriver.armStateTimer` and `LinkStateMachine`, no test checks the gateway's side of it), and it needs no recorded
+  traffic. A replayed message 1 therefore adds no slot holding beyond R23's "anyone in range can occupy the single GATT
+  link". Tests: `aReplayedReconnectMessage1CompletesTheResponderButNothingOpens`
   (`NoiseLinkAuthenticatorTest`, real library: a recorded record does not open in the replayed session) and
   `silentPeerTimesOutIntoReconnect` (Kotlin, Swift, the silent case only: RECONNECTING at exactly 5 000 ms, one
   `closeConnection`, no `waiting for a new connection` line). No driver test replays a record in NEGOTIATING. Not run on
@@ -1133,7 +1138,8 @@ phone.
   limits reject without changing the queue; order survives 2 000 interleaved rounds; `clear`.
 - `LinkDriver` pending work of the central (section 5.1 "Pending work"; host only, no device run yet): the nineteen
   tests named there in both languages, the six rejection back-off tests, the eleven unanswered-handshake tests
-  (section 5.1, "Unanswered handshakes and the not-answered hint"), over the same world with a gateway that can leave a connect pending or fail
+  (section 5.1, "Unanswered handshakes and the not-answered hint": ten new, plus `aGatewayWithOtherKeysIsNoRejection`,
+  which is also one of the six, so sixteen distinct tests for the two), over the same world with a gateway that can leave a connect pending or fail
   every connect, a link that comes up before service discovery, a port that connects by itself, a scan that reports
   a peer once, a delayed connect, and a gateway clock that runs while the iPhone's is frozen; Swift also the three
   `CentralLinkRules` tests.
