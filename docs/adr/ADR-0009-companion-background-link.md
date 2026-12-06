@@ -425,8 +425,9 @@ which iOS refused (`invalidParameters`, code not logged).
   restart summary once per process at its first authenticated READY, yes or no only (`CentralLinkRules.restartSummary`;
   `SharedCentral` compares the restored identifiers with the READY's peripheral in memory). The gateway logs its
   subscribe time (`notifications enabled (N ms after the central connected)`; its `central connected` line is
-  unchanged). For TOOLING (not in this change): the run report does not read these lines yet, and its
-  `CONNECT_OUTCOMES` counts a `BLE CONNECTING` that follows the restored connect's line as `replaced`.
+  unchanged). The run report (`lk1-background-report.py`) does not read these lines yet, except the restored connect's
+  end: a connect's outcome is `restored ended` when that line follows it (review of this change: the scan's
+  `BLE CONNECTING` after it had made it `replaced`; mutation entries PB60/PB61).
 - **Design and tests (host only).** Kotlin `LinkDriverTest` and Swift `LinkDriverTests`:
   `aPeripheralReportsLinkUpAtTheCentralsConnection`, `aCentralThatConnectsDuringThePeripheralsBackOffIsUsed`,
   `thePeripheralsAttemptCountsFromTheCentralsConnection`, `aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt`,

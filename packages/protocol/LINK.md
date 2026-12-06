@@ -532,7 +532,8 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
     the radio, a new scan finds the gateway`; since EV-B04-BG-3 F12 `BLE restored peripheral's pending connect ended
     before link up (connect failed: … (domain code) | disconnected: …): not a failed connection; the next restored
     peripheral | a new scan` (never `BLE FAILED` or `BLE DISCONNECTED`; a `BLE SCANNING` and a `BLE CONNECTING` may
-    follow it), and connect errors with their domain and code (`BLE FAILED (connect failed: text (domain code))`).
+    follow it; the run report gives the restored connect the outcome `restored ended`, not `failed` or `replaced`), and
+    connect errors with their domain and code (`BLE FAILED (connect failed: text (domain code))`).
     Since EV-B04-BG-3 F12 (option E, both drivers) the bounded exchange timers and the back-off timer say how late
     they fired, once per firing and only from 1 s late on: `S limit fired N ms late` (S: CONNECTING after link up,
     AUTHENTICATING, NEGOTIATING), `reconnect attempt n: GATT setup limit fired N ms late` and `reconnect attempt n:

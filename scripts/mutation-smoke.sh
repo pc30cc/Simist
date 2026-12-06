@@ -818,6 +818,11 @@ MUTATIONS=(
   # (review round 5).
   "PB41|scripts/mac/lk1-background-report.py|        if lock is None:|        if True:|report_suite"
   "PB42|scripts/mac/lk1-background-report.py|return \" in an earlier process after the restart\" if t < relaunch else \"\"|return \"\"|report_suite"
+  # A restored peripheral's pending connect that ended before link up (EV-B04-BG-3 F12 option A; the iPhone logs it in
+  # place of BLE FAILED or DISCONNECTED) is taken for "replaced" by the scan's connect after it again, or one of its two
+  # endings is not read (PB60/PB61; numbered apart from the tooling branch's PB43-PB55).
+  "PB60|scripts/mac/lk1-background-report.py|        elif RESTORED_ENDED.match(x):|        elif False:|report_suite"
+  "PB61|scripts/mac/lk1-background-report.py|(the next restored peripheral|(the next restored device|report_suite"
   # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
   # tap again ...
   "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"

@@ -117,8 +117,11 @@ LINK.md 5.1 "Pending work" only);
 connects, every connect issued, "LK1 BLE CONNECTING (…)", with its detail as logged, its start_delay_ms ("starts in N
 ms": the driver's pacing after a failed connection, timed by the iPhone's Bluetooth stack), and its outcome: what came
 first after it among a link-up line ("link up"), "LK1 BLE FAILED" ("failed"), "LK1 BLE DISCONNECTED" ("disconnected"),
-a refresh ("refreshed") or the next connect ("replaced"), with outcome_after_s, both null when nothing of these came
-before the occurrence's end; refreshes, every "LK1 pending connect refreshed (why): …" (the driver re-issued a connect
+the end of a restored peripheral's pending connect before link up ("restored ended": "LK1 BLE restored peripheral's
+pending connect ended before link up (…): not a failed connection; the next restored peripheral | a new scan", logged
+in place of BLE FAILED or DISCONNECTED since EV-B04-BG-3 F12 option A, LINK.md 5.1 "Restoration"; neither failed nor
+replaced: the driver was not told and paces nothing), a refresh ("refreshed") or the next connect ("replaced"), with
+outcome_after_s, both null when nothing of these came before the occurrence's end; refreshes, every "LK1 pending connect refreshed (why): …" (the driver re-issued a connect
 still pending one discovery window after it was issued, or the app asked when it came to the front; the list's length
 is the refresh count); gateway_advertising, the gateway's "advertising service" lines from the lock-screen step on (the
 gateway's clock): it restarts advertising at every 30 s DISCOVERING timeout and between reconnect attempts, so these
@@ -251,6 +254,11 @@ START_DELAY = re.compile(r"(?:^|, )starts in (\d+) ms(?:,|$)")
 REFRESHED = re.compile(r"^LK1 pending connect refreshed \((.*?)\): ")
 LINK_UP = re.compile(r"^LK1 (?:(link up): service discovery|BLE (DISCOVERING_GATT|SUBSCRIBING)(?: \(.*\))?$)")
 CONNECT_FAILED = re.compile(r"^LK1 BLE (FAILED|DISCONNECTED)\b")
+# A restored peripheral's pending connect that ended before link up (EV-B04-BG-3 F12 option A, LINK.md 5.1
+# "Restoration"): logged in place of BLE FAILED or DISCONNECTED, and no failed connection for the driver; a BLE SCANNING
+# and a BLE CONNECTING may follow it, which do not make it "replaced".
+RESTORED_ENDED = re.compile(r"^LK1 BLE restored peripheral's pending connect ended before link up \((.*)\): "
+                            r"not a failed connection; (the next restored peripheral|a new scan)$")
 # What ended a connect, in the order the lines came (the first of them after the connect counts).
 CONNECT_OUTCOMES = ((LINK_UP, "link up"), (REFRESHED, "refreshed"), (CONNECT_ISSUED, "replaced"))
 IPHONE_RESTART_PASS = ("an authenticated READY on the iPhone before the run showed the RESTORE step, where the owner is "
@@ -803,6 +811,8 @@ def connect_outcome(t, detail, lines, rel):
             continue
         if m := CONNECT_FAILED.match(x):
             what = m.group(1).lower()
+        elif RESTORED_ENDED.match(x):
+            what = "restored ended"
         else:
             what = next((name for rx, name in CONNECT_OUTCOMES if rx.match(x)), None)
         if what:
@@ -1774,6 +1784,75 @@ def _self_test_pending_work():
     # _self_test_step_skipped.
 
 
+def _self_test_restored_connect_ended():
+    """A restored peripheral's pending connect that ended before link up (EV-B04-BG-3 F12 option A): its own outcome,
+    "restored ended", for both endings, never "failed" or "replaced" by the scan's connect that follows it; an older
+    build's BLE FAILED line for such a connect stays "failed"."""
+    act = f"""\
+12:00:00.000 B9 setup iPhone restart
+12:01:00.000 B9 start iPhone restart
+12:01:00.010 B9 iPhone lock screen after boot (owner)
+12:03:00.000 B9 iPhone first unlock (owner)
+12:04:00.000 B9 trigger after 60 s silence rc=0
+12:04:15.000 B9 owner: {ASK} -> y
+12:04:15.500 B9 restore step shown
+12:04:30.000 B9 restore done
+12:04:31.000 B9 end
+12:05:00.000 B9 setup iPhone restart
+12:06:00.000 B9 start iPhone restart
+12:06:00.010 B9 iPhone lock screen after boot (owner)
+12:08:00.000 B9 iPhone first unlock (owner)
+12:09:00.000 B9 trigger after 60 s silence rc=0
+12:09:15.000 B9 owner: {ASK} -> y
+12:09:15.500 B9 restore step shown
+12:09:40.000 B9 restore done
+12:09:41.000 B9 end
+"""
+    E = ("LK1 BLE restored peripheral's pending connect ended before link up ({}): not a failed connection; {}")
+    ios = _lines(I, [
+        # B9 #1 (a build with option A): two restored connects end at once, the first with the next restored
+        # peripheral, the second (a disconnect) with a new scan, whose connect comes up; READY in the background.
+        ("12:03:01.000", "LK1 process start: app=background protected_data=yes"),
+        ("12:03:01.100", "LK1 BLE SCANNING"),
+        ("12:03:01.200", "LK1 BLE CONNECTING (restored peripheral, pending connect)"),
+        ("12:03:01.201", E.format("connect failed: Device is invalid. (CBErrorDomain 0)", "the next restored peripheral")),
+        ("12:03:01.202", "LK1 BLE CONNECTING (restored peripheral, pending connect)"),
+        ("12:03:01.700", E.format("disconnected: unknown", "a new scan")),
+        ("12:03:01.701", "LK1 BLE SCANNING"),
+        ("12:03:05.000", "LK1 BLE CONNECTING (RSSI -61 dBm)"),
+        ("12:03:05.300", "LK1 link up: service discovery and subscribing within 20000 ms"),
+        ("12:03:06.000", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
+        # B9 #2 (an older build): the restored connect's end is BLE FAILED, a failed connection.
+        ("12:08:01.000", "LK1 process start: app=background protected_data=yes"),
+        ("12:08:01.200", "LK1 BLE CONNECTING (restored peripheral, pending connect)"),
+        ("12:08:01.202", "LK1 BLE FAILED (connect failed: Device is invalid.)"),
+        ("12:08:06.000", "LK1 BLE CONNECTING (RSSI -66 dBm, starts in 7016 ms)"),
+        ("12:08:13.500", "LK1 BLE DISCOVERING_GATT"),
+        ("12:08:14.000", "LK1 READY v1.1 send_limit=66560 B authenticated session=1"),
+    ])
+    with tempfile.TemporaryDirectory() as d:
+        r = _write(d, ios, "", act)
+    s = {x["key"]: x for x in r["states"]}
+    b9 = s["B9"]["iphone_restart"]
+    assert [(c["at"], c["detail"], c["outcome"], c["outcome_after_s"]) for c in b9["connects"]] == [
+        ("12:03:01.200", "restored peripheral, pending connect", "restored ended", 0.0),
+        ("12:03:01.202", "restored peripheral, pending connect", "restored ended", 0.5),
+        ("12:03:05.000", "RSSI -61 dBm", "link up", 0.3)], b9
+    assert [(x["at"], x["first_report"]) for x in b9["scans"]] == [
+        ("12:03:01.100", "CONNECTING (restored peripheral, pending connect)"),
+        ("12:03:01.701", "CONNECTING (RSSI -61 dBm)")], b9["scans"]
+    assert b9["ready_before_restore_step"] is True, b9
+    b9b = s["B9#2"]["iphone_restart"]
+    assert [(c["detail"], c["start_delay_ms"], c["outcome"], c["outcome_after_s"]) for c in b9b["connects"]] == [
+        ("restored peripheral, pending connect", None, "failed", 0.0),
+        ("RSSI -66 dBm, starts in 7016 ms", 7016, "link up", 7.5)], b9b
+    # Neither ending is taken for the next connect's line, and no other text after the semicolon matches.
+    assert RESTORED_ENDED.match(E.format("connect failed: x (CBErrorDomain 14)", "the next restored peripheral"))
+    assert RESTORED_ENDED.match(E.format("disconnected: unknown", "a new scan"))
+    assert not RESTORED_ENDED.match(E.format("disconnected: unknown", "a new scan, later"))
+    assert not CONNECT_FAILED.match(E.format("disconnected: unknown", "a new scan"))
+
+
 def _self_test_restart_verdict():
     """B9's pass signal when it cannot be judged: the owner opened the app before the RESTORE step (null, not a pass);
     the iPhone's READY line lost to a capture gap while the gateway's authenticated READY, or an authenticated event on
@@ -2120,6 +2199,7 @@ def _self_test():
     _self_test_new_format()
     _self_test_step_skipped()
     _self_test_pending_work()
+    _self_test_restored_connect_ended()
     _self_test_restart_verdict()
     _self_test_restart_round4()
     _self_test_front_in_an_older_log()
@@ -2129,7 +2209,8 @@ def _self_test():
           "setup lines, the trigger after the restore (delivered, missing, skipped, off), B4/B11/B12 adapter lines, a "
           "stopped gateway that reconnects before Start (failed check), timed B9 twice and B13, capture notes; a "
           "state ended by the owner at its first unlock or gateway back; B9/B13 pass signal (READY before the RESTORE "
-          "step) with the iPhone's FOUND, paced connects, refreshes and link up, null when the app was opened first "
+          "step) with the iPhone's FOUND, paced connects, refreshes and link up, a restored connect that ended before "
+          "link up (its own outcome, either ending), null when the app was opened first "
           "or only the gateway's READY or an event shows the session; round 4: DIAG1 or the refresh alone as the app "
           "on screen, a background line, relay gaps after the first unlock and the restart gap's tail, the owner's "
           "READY at SETUP, a later READY after the step, gateway SYNTH lines, an unauthenticated receipt, a pass read "
