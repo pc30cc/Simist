@@ -1,0 +1,153 @@
+// Where the product shell's data and actions come from (D17-UI-PLAN.md sections 2 and 4): the live Android phone
+// (`LiveShellSource`, App target, DEBUG only, over `CompanionLinkService.shared.session` and its `PhoneCenter`; U7) or
+// the sample phone (`DemoShellSource`, here).
+//
+// The sample phone has no command path (section 4, rule 6; COPY-RULES.md section 6):
+// - Its initializer takes only a time and a text lookup: no `CommandClient`, no `PhoneCenter`, no CallKit, no
+//   notifier, no link. Its data is `DemoDataset` in a separate memory-only `ConversationStore`.
+// - Every action that would call, send, delete or forget does nothing and says so ("Sample phone: nothing was sent").
+//   The store is never changed by an action.
+// - Everything it shows is flagged as sample (`isSample`): rows, the feature context and the banner.
+// - An emergency number goes to this iPhone's own Phone app in both modes, before any source sees it.
+//
+// The live link keeps running underneath the sample phone, so a real call can come in. A live call leaves the sample
+// phone (`LiveCallRule`): the real call screen and its return banner never sit under the sample banner, and the
+// in-app sample call preview is refused while a live call exists.
+
+import Foundation
+import SimCompanionPhone
+import SimCompanionProtocol
+
+/// Something the user asks the shell to do.
+public enum ShellAction: Equatable, Sendable {
+    /// Place a call through the Android phone ([sim]: nil for its default).
+    case call(number: String, sim: Data?)
+    /// Send a text through the Android phone.
+    case sendText(to: String, body: String, sim: Data?)
+    /// "Delete copies from this iPhone" (Settings: Copied data).
+    case deleteCopies
+    /// "Forget this phone" (Settings: Android phone).
+    case forgetPhone
+    /// Pull to refresh.
+    case refresh
+    /// "Load older messages".
+    case loadOlderMessages
+}
+
+/// What came of an action.
+public enum ShellActionOutcome: Equatable, Sendable {
+    /// Handed to the live Android phone's path; its progress and outcome show there (`PhoneCenter`).
+    case handedOver
+    /// The sample phone did nothing; the toast says so.
+    case sampleNothingDone(ShellKey)
+    /// An emergency number: open this iPhone's own Phone app with this `tel:` URL (iOS asks to confirm); the message
+    /// stays even if iOS refuses.
+    case useOwnPhoneApp(url: String, message: ShellKey)
+    /// Not offered now, with the reason.
+    case unavailable(ShellKey?)
+    /// Nothing to do (the sample phone has nothing to refresh or page).
+    case ignored
+}
+
+/// The data and actions behind the shell's screens. `@MainActor`: the live source reads `PhoneCenter` and
+/// `LinkSessionModel`, which are main-actor state.
+@MainActor
+public protocol ShellSource: AnyObject {
+    /// The sample phone (made-up data, no command path).
+    var isSample: Bool { get }
+    /// Messages, call history and contacts this iPhone holds.
+    var store: ConversationStore { get }
+    /// The Android phone's last status; nil before the first one.
+    var deviceStatus: SCv1_DeviceStatus? { get }
+    /// The link pill.
+    var badge: LinkBadge { get }
+    /// What every feature shows.
+    var featureContext: FeatureContext { get }
+    /// Performs an action. Callers go through `call(_:sim:)` for calls, so an emergency number never gets here.
+    func perform(_ action: ShellAction) -> ShellActionOutcome
+}
+
+extension ShellSource {
+    /// The Android phone card.
+    public var card: GatewayCard { GatewayCard.of(deviceStatus) }
+
+    /// The presenters' context. [region]: ISO 3166 code for number formatting (the iPhone's region).
+    public func listContext(region: String?) -> ListContext {
+        let store = self.store
+        return ListContext(sample: isSample, features: featureContext, sims: deviceStatus?.sims ?? [], region: region,
+                           name: { store.name(for: $0) })
+    }
+
+    /// Places a call, unless [number] is an emergency number: that goes to this iPhone's own Phone app, never to the
+    /// Android phone, in the sample phone too (`EmergencyNumbers`, COPY-RULES.md section 8).
+    public func call(_ number: String, sim: Data?) -> ShellActionOutcome {
+        if EmergencyNumbers.route(number) == .system {
+            return .useOwnPhoneApp(url: EmergencyNumbers.systemDialURL(number), message: .emergencyUseOwnPhoneApp)
+        }
+        return perform(.call(number: number, sim: sim))
+    }
+}
+
+/// The sample phone.
+@MainActor
+public final class DemoShellSource: ShellSource {
+    public let isSample = true
+    public let dataset: DemoDataset
+    public let store: ConversationStore
+
+    /// [nowMs]: the wall clock when the sample phone opens (ms since 1970); [text]: the Shell table lookup.
+    public init(nowMs: UInt64, text: (ShellKey) -> String) {
+        dataset = DemoDataset(nowMs: nowMs, text: text)
+        store = dataset.makeStore()
+    }
+
+    public var deviceStatus: SCv1_DeviceStatus? { dataset.deviceStatus }
+
+    /// The made-up Android phone is shown as linked, under the sample banner.
+    public var badge: LinkBadge { .linked }
+
+    public var featureContext: FeatureContext {
+        isSample ? .sample : .live(linked: false, served: nil)
+    }
+
+    /// The sample banner ("Sample phone · made-up data", with Exit); it cannot be dismissed while in the sample phone.
+    public var banner: SampleBanner? { isSample ? SampleBanner() : nil }
+
+    public func perform(_ action: ShellAction) -> ShellActionOutcome {
+        guard isSample else { return .unavailable(nil) } // no command path, whatever the flag says
+        switch action {
+        case .call: return .sampleNothingDone(.sampleNoCall)
+        case .sendText: return .sampleNothingDone(.sampleNothingSent)
+        case .deleteCopies, .forgetPhone: return .sampleNothingDone(.sampleNothingDeleted)
+        case .refresh, .loadOlderMessages: return .ignored
+        }
+    }
+}
+
+/// The banner on every tab and sheet of the sample phone (COPY-RULES.md section 6).
+public struct SampleBanner: Equatable, Sendable {
+    public let text: ShellKey = .sampleBanner
+    public let accessibilityLabel: ShellKey = .sampleBannerAccessibility
+    public let exit: ShellKey = .sampleExit
+    /// Never dismissible while the sample phone is open.
+    public let dismissible = false
+
+    public init() {}
+}
+
+/// A live call and the sample phone (D17-UI-PLAN.md section 4, rule 6).
+public enum LiveCallRule {
+    /// Whether a live call is on screen: `PhoneCenter.screenCall != nil` or `dialingNumber != nil`.
+    public static func liveCallShown(screenCall: Bool, dialing: Bool) -> Bool { screenCall || dialing }
+
+    /// The shell's mode once [liveCallShown] is known: a live call leaves the sample phone for the live shell, so the
+    /// real call screen and its return banner are never under the sample banner.
+    public static func mode(_ current: ShellMode, liveCallShown: Bool) -> ShellMode {
+        liveCallShown ? .live : current
+    }
+
+    /// Whether the in-app sample call preview may open; refused (with this reason) while a live call exists.
+    public static func samplePreview(liveCallShown: Bool) -> ActionState {
+        liveCallShown ? .unavailable(.samplePreviewDuringCall) : .available
+    }
+}

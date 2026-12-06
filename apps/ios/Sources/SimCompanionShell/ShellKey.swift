@@ -168,6 +168,12 @@ public enum ShellKey: String, Sendable, CaseIterable {
     // Emergency numbers (EmergencyNumbers)
     case emergencyUseOwnPhoneApp = "emergency.use_own_phone_app" // For emergencies use this iPhone's own Phone app.
 
+    // Tabs (ShellTab)
+    case tabCalls = "tab.calls" // Calls
+    case tabContacts = "tab.contacts" // Contacts
+    case tabMessages = "tab.messages" // Messages
+    case tabSettings = "tab.settings" // Settings
+
     // List rows (RecentsPresenter, ContactsPresenter, ThreadListPresenter)
     case numberWithheld = "number.withheld" // No caller ID
     case numberUnknown = "number.unknown" // Unknown number
@@ -204,11 +210,67 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case actionMessage = "action.message" // Message
     case actionCopyNumber = "action.copy_number" // Copy number
 
+    // Sample phone (DemoShellSource, LiveCallRule)
+    case sampleBanner = "sample.banner" // Sample phone · made-up data
+    case sampleBannerAccessibility = "sample.banner.accessibility" // Sample phone with made-up data. Exit sample phone
+    case sampleExit = "sample.exit" // Exit
+    case sampleNoCall = "sample.no_call" // Sample phone: no call was made.
+    case sampleNothingSent = "sample.nothing_sent" // Sample phone: nothing was sent.
+    case sampleNothingDeleted = "sample.nothing_deleted" // Sample phone: nothing was deleted.
+    case samplePreviewDuringCall = "sample.preview_during_call" // The sample call can't be shown during a call.
+
+    // Sample phone data (DemoDataset): fictional, localized per language; no digits (the only code-like text is the
+    // sample code "123 456", passed as %1$@ in ASCII digits); no real person, brand or carrier names.
+    case demoContactA = "demo.contact.a" // Maya
+    case demoContactB = "demo.contact.b" // Omar
+    case demoContactC = "demo.contact.c" // Lina
+    case demoContactD = "demo.contact.d" // Daniel
+    case demoContactE = "demo.contact.e" // Grace
+    case demoContactOrganization = "demo.contact.organization" // Town library
+    case demoSimPersonal = "demo.sim.personal" // Personal
+    case demoSimWork = "demo.sim.work" // Work
+    case demoCarrier = "demo.carrier" // Sample network
+    case demoMessageA1 = "demo.message.a1" // Are we still on for lunch tomorrow?
+    case demoMessageA2 = "demo.message.a2" // Yes, see you at noon.
+    case demoMessageB1 = "demo.message.b1" // Can you call me when you're free?
+    case demoMessageB2 = "demo.message.b2" // No rush.
+    case demoMessageC1 = "demo.message.c1" // The parcel arrived. Thank you!
+    case demoMessageD1 = "demo.message.d1" // The meeting moved to the small room.
+    case demoMessageD2 = "demo.message.d2" // Thanks, I'll be there.
+    case demoMessageCode = "demo.message.code" // Your sample code is %1$@. This is made-up data.
+
+    // Guided tour (TourScript)
+    case tourWelcomeTitle = "tour.welcome.title" // A quick look around
+    case tourWelcomeBody = "tour.welcome.body" // This short tour shows where things are.
+    case tourCallsTitle = "tour.calls.title" // Calls
+    case tourCallsBody = "tour.calls.body" // Your Android phone's call history.
+    case tourKeypadTitle = "tour.keypad.title" // Keypad
+    case tourKeypadBody = "tour.keypad.body" // Dial a number here. The call goes out on your Android phone's SIM. For now you talk on the Android phone.
+    case tourContactsTitle = "tour.contacts.title" // Contacts
+    case tourContactsBody = "tour.contacts.body" // Contacts copied from your Android phone. You can't change them here.
+    case tourMessagesTitle = "tour.messages.title" // Messages
+    case tourMessagesBody = "tour.messages.body" // Texts copied from your Android phone. Sending texts is in testing.
+    case tourLinkBannerTitle = "tour.link_banner.title" // Link status
+    case tourLinkBannerBody = "tour.link_banner.body" // When the phones aren't linked, a bar at the top says why and what to do.
+    case tourSettingsTitle = "tour.settings.title" // Settings
+    case tourSettingsBody = "tour.settings.body" // Your Android phone, SIM cards, copied data and help.
+    case tourAndroidPhoneTitle = "tour.android_phone.title" // Your Android phone
+    case tourAndroidPhoneBody = "tour.android_phone.body" // Link status, battery and SIM cards, as your Android phone reports them.
+    case tourCopiedDataTitle = "tour.copied_data.title" // Copied data
+    case tourCopiedDataBody = "tour.copied_data.body" // What this iPhone holds. It stays in this app's memory and goes when the app closes.
+    case tourHelpTitle = "tour.help.title" // Help
+    case tourHelpBody = "tour.help.body" // Tips, a connection check and this tour again.
+    case tourSkip = "tour.skip" // Skip
+    case tourNext = "tour.next" // Next
+    case tourDone = "tour.done" // Done
+    case tourProgress = "tour.progress" // Step %1$lld of %2$lld
+
     /// The format arguments every translation of this key must carry, in order; empty for plain text.
     public var placeholders: [String] {
         switch self {
         case .simNumbered, .threadsUnreadCount: return ["%1$lld"]
-        case .setupChip, .deliveryPartial: return ["%1$lld", "%2$lld"]
+        case .setupChip, .deliveryPartial, .tourProgress: return ["%1$lld", "%2$lld"]
+        case .demoMessageCode: return ["%1$@"]
         default: return []
         }
     }
