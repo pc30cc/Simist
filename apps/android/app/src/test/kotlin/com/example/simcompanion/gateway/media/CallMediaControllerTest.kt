@@ -1,5 +1,8 @@
 package com.example.simcompanion.gateway.media
 
+import com.example.simcompanion.core.media.MediaConstants
+import com.example.simcompanion.core.media.MediaFrame
+import com.example.simcompanion.core.media.MediaStream
 import com.example.simcompanion.gateway.telephony.calls.CallDirection
 import com.example.simcompanion.gateway.telephony.calls.CallSnapshot
 import com.example.simcompanion.gateway.telephony.calls.CallState
@@ -363,6 +366,40 @@ class CallMediaControllerTest {
         assertEquals(6, ch.sent.size)
         r.controller.onCall(call("c1", CallState.ENDED))
         assertTrue(r.log.last(), r.log.last().contains("sendq sent=6 dropped_late=0 dropped_overflow=3"))
+    }
+
+    /**
+     * Review round 1: the DISCONTINUITY carry through the controller, on real MF1 downlink records (12-byte header and
+     * a 4-byte payload). A new stream's flagged first record is dropped by the overflow while the link thread is
+     * busy: the first record the channel gets carries the flag, every other byte is as the pump made it, and the
+     * pump's own array is not changed.
+     */
+    @Test
+    fun aDroppedDiscontinuityReachesTheChannelOnTheNextRecord() {
+        val r = Rig()
+        r.controller.onSessionReady(r.opener)
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        val ch = r.opener.last
+        ch.bind()
+        val records = (0 until 7).map { seq ->
+            MediaFrame.encode(
+                MediaStream.DOWNLINK, seq, seq * 960L, byteArrayOf(seq.toByte(), 0x5A, 0xA5.toByte(), 0x3C),
+                flags = if (seq == 0) MediaConstants.FLAG_DISCONTINUITY else 0,
+            )
+        }
+        val copies = records.map { it.copyOf() }
+        for (rec in records) assertTrue(r.pump.channel.send(rec))
+        r.world.drain()
+        val frames = ch.sent.map { MediaFrame.decode(it, MediaStream.DOWNLINK) }
+        assertEquals(listOf(2, 3, 4, 5, 6), frames.map { it.sequence })
+        assertEquals(listOf(true, false, false, false, false), frames.map { it.discontinuity })
+        val expected = copies[2].copyOf().also { it[2] = (it[2].toInt() or MediaConstants.FLAG_DISCONTINUITY).toByte() }
+        assertTrue(ch.sent[0].size > MediaConstants.HEADER_BYTES)
+        assertArrayEquals("only the flags byte changed", expected, ch.sent[0])
+        for (i in 1 until 5) assertArrayEquals(copies[i + 2], ch.sent[i])
+        for (i in records.indices) assertArrayEquals("the pump's record $i is unchanged", copies[i], records[i])
+        r.controller.onCall(call("c1", CallState.ENDED))
+        assertTrue(r.log.last(), r.log.last().contains("dropped_overflow=2") && r.log.last().contains("carried_disc=1"))
     }
 
     /**
