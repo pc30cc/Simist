@@ -86,6 +86,13 @@ for lang in en ar zh-Hans id fa tr ur; do
 done
 say "OK: CFBundleDisplayName = SIM Companion (dev); en ar zh-Hans id fa tr ur lproj each with Shell.strings, Shell.stringsdict and localized Bluetooth and camera texts"
 
+# D17 (step U10): the open-source licences the shell's Help and About show (LicencesView reads THIRD_PARTY_NOTICES from
+# the bundle; project.yml copies it as a resource): present in the built app and equal to the repository's file.
+[[ -f "$app/THIRD_PARTY_NOTICES" ]] || { say "FAIL: THIRD_PARTY_NOTICES missing from SimCompanion.app"; exit $EXIT_FAIL; }
+cmp -s "$app/THIRD_PARTY_NOTICES" "$ROOT/THIRD_PARTY_NOTICES" \
+  || { say "FAIL: SimCompanion.app/THIRD_PARTY_NOTICES differs from the repository's THIRD_PARTY_NOTICES"; exit $EXIT_FAIL; }
+say "OK: THIRD_PARTY_NOTICES in SimCompanion.app, equal to the repository's"
+
 # The app must resolve the same swift-protobuf revision as the Linux-tested package.
 want=$(sed -n 's/.*"revision" : "\([0-9a-f]*\)".*/\1/p' Package.resolved | head -1)
 got=$(find SimCompanion.xcodeproj -name Package.resolved -exec sed -n 's/.*"revision" : "\([0-9a-f]*\)".*/\1/p' {} \; | head -1)
