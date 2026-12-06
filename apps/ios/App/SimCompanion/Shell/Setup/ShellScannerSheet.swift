@@ -90,15 +90,22 @@ struct ShellScannerSheet: View {
     }
 }
 
-/// The square the code goes in. Decorative: the hint says what to do.
+/// The square the code goes in. Decorative: the hint says what to do. Its size has nothing to do with text size (no
+/// Dynamic Type scaling): at most `maxSide`, and never wider or taller than the camera area less the screen margins,
+/// so it stays on screen on every iPhone and at every text size (U8 review R6).
 private struct Viewfinder: View {
-    @ScaledMetric(relativeTo: .largeTitle) private var side = 240.0
+    static let maxSide: CGFloat = 260
 
     var body: some View {
-        RoundedRectangle(cornerRadius: ShellMetrics.cardRadius, style: .continuous)
-            .strokeBorder(ShellTheme.accent, lineWidth: 3)
-            .frame(width: CGFloat(side), height: CGFloat(side))
-            .accessibilityHidden(true)
+        GeometryReader { geometry in
+            let room = min(geometry.size.width, geometry.size.height) - 2 * ShellMetrics.screenMargin
+            let side = max(0, min(Self.maxSide, room))
+            RoundedRectangle(cornerRadius: ShellMetrics.cardRadius, style: .continuous)
+                .strokeBorder(ShellTheme.accent, lineWidth: 3)
+                .frame(width: side, height: side)
+                .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .accessibilityHidden(true)
     }
 }
 
