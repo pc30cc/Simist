@@ -75,6 +75,12 @@ public protocol ShellSource: AnyObject {
     /// The last row of the conversation list ("Load older messages" and its states); nil without one (the sample
     /// phone, or no live list to page: not linked, or messages not shared).
     var olderFooter: OlderFooter? { get }
+    /// The last measured round trip to the Android phone in milliseconds (Help's connection check); nil without one
+    /// (never for the sample phone, which has no link).
+    var roundTripMs: Double? { get }
+    /// Whether "Delete copies from this iPhone" may run now (`DeleteCopies`); the sample phone deletes nothing and says
+    /// so when asked.
+    var deleteCopies: DeleteCopiesDecision { get }
 }
 
 extension ShellSource {
@@ -83,6 +89,10 @@ extension ShellSource {
     public func deliveryStatus(_ item: ThreadItem) -> DeliveryStatus { DeliveryStatus.of(item, operation: nil) }
 
     public var olderFooter: OlderFooter? { nil }
+
+    public var roundTripMs: Double? { nil }
+
+    public var deleteCopies: DeleteCopiesDecision { .allowed(refreshAfter: false) }
 
     /// The Android phone card.
     public var card: GatewayCard { GatewayCard.of(deviceStatus) }
