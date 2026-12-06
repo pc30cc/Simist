@@ -9,12 +9,20 @@ import SimCompanionProtocol
 /// and an aggregate id that Android moved would read as a deletion.
 ///
 /// Two steps per request, so that sending (which can end the session, and so call back into the caller) never runs
-/// inside a mutation of this value: `start()` / `observe(_:)` say which range to fetch, the caller sends it, then tells
-/// `sent(_:)` the request's message id.
+/// inside a mutation of this value: `start(session:nowMs:)` / `observe(_:session:)` say which range to fetch, the caller
+/// sends it, then tells `sent(_:nowMs:)` the request's message id.
+///
+/// The first request of a read waits for the session's authorization: the gateway answers commands only once it has
+/// activated the session, and ends its activation with a `device_status` (a status from an earlier session does not
+/// count; sessions are told apart by `CommandClient.sessionNumber`). Each request is given `requestTimeoutMs` for its
+/// answer (as `SyncPacer`); `tick(nowMs:)` then ends the read as interrupted and wants it again. A gap in `event_seq`
+/// (`sms_event`, `dataset_changed`) may hide a lost `dataset_changed(CONTACTS)`, so it wants a re-read too.
 public struct ContactsReread: Sendable {
     /// A list older than this is read again when a session starts.
     public static let staleAfterMs: UInt64 = 7 * 24 * 60 * 60 * 1000
     public static let pageSize: UInt32 = 50
+    /// How long one request may wait for its answer (monotonic ms), as `SyncPacer.timeoutMs`.
+    public static let requestTimeoutMs: UInt64 = 15_000
     static let lastID = UInt64(Int64.max) // the gateway reads ids as signed 64-bit row ids
 
     public enum Failure: String, Equatable, Sendable {
@@ -47,14 +55,26 @@ public struct ContactsReread: Sendable {
     private var continuing = false
     private var from: UInt64 = 1
     private var collected: [SCv1_Contact] = []
+    /// When the request in flight was sent (monotonic ms).
+    private var sentAtMs: UInt64 = 0
+    /// The session whose `device_status` came (its authorization is complete), and whether that gateway serves contacts.
+    private var authorizedSession: UInt64?
+    private var serves = false
+    /// The last `event_seq` of the session `eventSession`.
+    private var lastEventSeq: UInt64?
+    private var eventSession: UInt64?
 
     public init() {}
 
     public var reading: Bool { request != nil || sending }
 
+    /// When the request in flight times out (monotonic ms); nil when none is in flight.
+    public var deadlineMs: UInt64? { request == nil ? nil : sentAtMs + Self.requestTimeoutMs }
+
     public mutating func want() { wanted = true }
 
-    /// Switch off or Unpair: nothing wanted, nothing in flight (a late answer is ignored).
+    /// Switch off or Unpair: nothing wanted, nothing in flight (a late answer is ignored). The session's authorization
+    /// stays known (the switch may be turned on again in the same session); `sessionEnded()` forgets it.
     public mutating func reset() {
         wanted = false
         request = nil
@@ -70,9 +90,10 @@ public struct ContactsReread: Sendable {
         return nowMs - list.readAtMs >= staleAfterMs
     }
 
-    /// The first range to fetch when a re-read is wanted and none is running; nil otherwise.
-    public mutating func start() -> ClosedRange<UInt64>? {
-        guard wanted, !reading else { return nil }
+    /// The first range to fetch when a re-read is wanted, none is running, and [session] (`CommandClient.sessionNumber`)
+    /// is authorized and serves contacts; nil otherwise.
+    public mutating func start(session: UInt64) -> ClosedRange<UInt64>? {
+        guard wanted, !reading, authorizedSession == session, serves else { return nil }
         sending = true
         continuing = false
         from = 1
@@ -83,7 +104,7 @@ public struct ContactsReread: Sendable {
     /// The message id of the request just sent for the range `start()` or `observe(_:)` handed out; nil when nothing was
     /// sent (no session, the gateway does not serve contacts). A first request not sent leaves the re-read wanted; a
     /// later one ends the read (`interrupted`, wanted again).
-    public mutating func sent(_ id: Data?) -> Outcome? {
+    public mutating func sent(_ id: Data?, nowMs: UInt64) -> Outcome? {
         guard sending else { return nil } // the session ended meanwhile
         sending = false
         guard let id, !id.isEmpty else {
@@ -91,12 +112,31 @@ public struct ContactsReread: Sendable {
         }
         if !continuing { wanted = false }
         request = id
+        sentAtMs = nowMs
         return nil
     }
 
-    /// A gateway envelope, before the command client.
-    public mutating func observe(_ e: SCv1_Envelope) -> Action {
-        if case .datasetChanged(let d)? = e.body, d.dataset == .contacts { wanted = true }
+    /// The request in flight got no answer within `requestTimeoutMs`: the read ends as interrupted and is wanted again
+    /// (a late answer is then ignored). Nil while nothing timed out.
+    public mutating func tick(nowMs: UInt64) -> Outcome? {
+        guard let deadline = deadlineMs, nowMs >= deadline else { return nil }
+        return fail(.interrupted, again: true)
+    }
+
+    /// A gateway envelope of session [session] (`CommandClient.sessionNumber`), before the command client.
+    public mutating func observe(_ e: SCv1_Envelope, session: UInt64) -> Action {
+        switch e.body {
+        case .deviceStatus(let s)?:
+            authorizedSession = session
+            serves = s.features.contains(.contactsSync)
+        case .datasetChanged(let d)?:
+            guard sequence(d.eventSeq, session: session) else { return .none }
+            if d.dataset == .contacts { wanted = true }
+        case .smsEvent(let ev)?:
+            guard sequence(ev.eventSeq, session: session) else { return .none }
+        default:
+            break
+        }
         guard let r = request, !e.correlationID.isEmpty, e.correlationID == r else { return .none }
         switch e.body {
         case .contactsPage(let p)?:
@@ -122,10 +162,28 @@ public struct ContactsReread: Sendable {
         }
     }
 
-    /// The session ended: a read in flight is dropped and wanted again for the next session.
+    /// The session ended: a read in flight is dropped and wanted again for the next session, whose authorization is
+    /// awaited again.
     public mutating func sessionEnded() -> Outcome? {
+        authorizedSession = nil
+        serves = false
         guard reading else { return nil }
         return fail(.interrupted, again: true)
+    }
+
+    /// Event sequence of one session, as the command client's: false for a duplicate; a gap wants a re-read, since a
+    /// lost event may have been a `dataset_changed(CONTACTS)` (events have no acknowledgement).
+    private mutating func sequence(_ seq: UInt64, session: UInt64) -> Bool {
+        if eventSession != session {
+            eventSession = session
+            lastEventSeq = nil
+        }
+        if let last = lastEventSeq {
+            if seq <= last { return false }
+            if seq != last + 1 { wanted = true }
+        }
+        lastEventSeq = seq
+        return true
     }
 
     private mutating func fail(_ f: Failure, again: Bool = false) -> Outcome {

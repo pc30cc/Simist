@@ -406,7 +406,9 @@ minor (a 1.0 sender never sets the fields).
   Android phone whose contacts permission was revoked, or an old gateway, must not empty it). Items are keyed by
   `stable_id` (else by `id`), under a random scope token minted with the list, so ids never cross pairings. The iPhone
   does not use `reconcile_request` for contacts: it cannot see edits, and an aggregate id that moved would read as a
-  deletion.
+  deletion. It starts the first page only after the session's authorization is complete (this session's
+  `device_status` came), waits at most 15 s for each page (then the read ends as interrupted and is wanted again), and
+  also re-reads after a gap in `event_seq` (a `dataset_changed` may have been lost).
 
 ### 5.4 SMS (spec §17)
 - `sms_send`: an explicitly selected SIM (`sim_ref`), a destination, the body, and whether a delivery report

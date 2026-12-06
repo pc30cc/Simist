@@ -10,14 +10,19 @@ import UIKit
 
 /// Switch 3 of D22 (ADR-0010 B1): the Android phone's contacts as a separate, read-only list in the iPhone's Contacts
 /// app, served by the Contact Provider extension (`App/SimCompanionContacts`, iOS 18+). Off unless the person turns it
-/// on. The decisions are in SimCompanionPhone (`ContactsReread`, `ProvidedContactsPlanner`, host-tested); this class only
-/// wires them to the command client, the file in the App Group container and `ContactProviderManager`.
+/// on. The decisions are in SimCompanionPhone (`ContactsProviderPolicy`, `ContactsReread`, `ProvidedContactsPlanner`,
+/// host-tested); this class only wires them to the command client, `UserDefaults`, the file in the App Group container
+/// and `ContactProviderManager`.
+///
+/// The person's choice and an unfinished off are stored (`IntegrationSettings.contactsProvider`, PRIVACY_DATA_MAP C23)
+/// and followed at launch, when the app becomes active and when protected data becomes available; `isEnabled` only
+/// tells that the person disabled the provider in Settings. Provider calls run one at a time, in order.
 ///
 /// The provider exists only in a build generated from `project-contacts.yml` (it defines `SC_CONTACT_PROVIDER` and adds
 /// the extension and the App Group, which need the owner's developer account). In the default build, on iOS 17 and
-/// without the App Group container, the switch is unavailable and stays off; nothing is stored.
+/// without the App Group container, the switch is unavailable (not shown) and stays off; nothing is stored.
 ///
-/// Logs carry counts and states only, never a name or a number.
+/// Logs carry counts, states and error kinds only, never a name or a number.
 @MainActor
 @Observable
 final class ContactsProviderSwitch {
@@ -26,7 +31,7 @@ final class ContactsProviderSwitch {
         case failed
     }
 
-    /// Switch 3 as shown: on only while the provider is enabled.
+    /// Switch 3 as shown: the person's stored choice, while the provider is not known to be disabled.
     private(set) var isOn = false
     /// A change of the switch is under way (the system may ask the person).
     private(set) var busy = false
@@ -36,9 +41,16 @@ final class ContactsProviderSwitch {
 
     @ObservationIgnored var onLog: ((String) -> Void)?
     @ObservationIgnored private let client: CommandClient
+    @ObservationIgnored private let settings = IntegrationSettings(store: UserDefaults.standard)
     @ObservationIgnored private var reread = ContactsReread()
     @ObservationIgnored private let file: ProvidedContactsFile
-    @ObservationIgnored private var activeObserver: NSObjectProtocol?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    /// The provider calls, one after the other; how many are queued or running; a reconcile put off meanwhile.
+    @ObservationIgnored private var calls: Task<Void, Never>?
+    @ObservationIgnored private var callsInFlight = 0
+    @ObservationIgnored private var reconcileLater = false
+    /// Checks the re-read's request time-out.
+    @ObservationIgnored private var timeout: Task<Void, Never>?
 
     init(client: CommandClient) {
         self.client = client
@@ -47,14 +59,14 @@ final class ContactsProviderSwitch {
         file = ProvidedContactsFile(directory: dir)
         available = dir != nil
         guard available else { return }
-        isOn = Provider.isEnabled()
-        if !isOn { file.delete() } // a switch-off that did not finish (the app ended meanwhile)
         #if SC_CONTACT_PROVIDER
-        activeObserver = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
-                                                                object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.followSystemSetting() }
+        for name in [UIApplication.didBecomeActiveNotification, UIApplication.protectedDataDidBecomeAvailableNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.reconcile() }
+            })
         }
         #endif
+        reconcile()
     }
 
     // MARK: The person's switch
@@ -62,65 +74,124 @@ final class ContactsProviderSwitch {
     func set(_ on: Bool) {
         guard available, !busy, on != isOn else { return }
         issue = nil
-        busy = true
         if on {
-            Task {
+            busy = true
+            enqueue { [weak self] in
+                let result: Result<Void, Provider.Failure>
                 do {
                     try await Provider.enable()
-                    isOn = true
-                    onLog?("CONTACTS provider on")
-                    reread.want()
-                    startIfDue()
-                } catch Provider.Failure.denied {
-                    issue = .denied
-                    onLog?("CONTACTS provider on refused")
+                    result = .success(())
+                } catch let f as Provider.Failure {
+                    result = .failure(f)
                 } catch {
-                    issue = .failed
-                    onLog?("CONTACTS provider on failed")
+                    result = .failure(.unavailable)
                 }
-                busy = false
+                self?.enabled(result)
             }
         } else {
             turnOff(reason: "switch")
-            busy = false
         }
     }
 
-    /// The person disabled the provider in Settings: the switch follows `isEnabled` (ADR-0010 B1 "Fit for D22").
-    private func followSystemSetting() {
-        guard available, isOn, !busy, !Provider.isEnabled() else { return }
-        turnOff(reason: "settings")
+    private func enabled(_ result: Result<Void, Provider.Failure>) {
+        busy = false
+        switch result {
+        case .success:
+            ContactsProviderPolicy.turnedOn(settings)
+            isOn = true
+            onLog?("CONTACTS provider on")
+            reread.want()
+            startIfDue()
+        case .failure(.denied):
+            issue = .denied
+            onLog?("CONTACTS provider on refused")
+        case .failure:
+            issue = .failed
+            onLog?("CONTACTS provider on failed")
+        }
     }
 
-    /// Off: no re-read, the file goes now, and `disable()` deletes every provided contact (ADR-0010 B1).
+    /// Follows the stored choice (`ContactsProviderPolicy.reconcile`): at launch, when the app becomes active (the
+    /// person may have disabled the provider in Settings) and when protected data becomes available.
+    private func reconcile() {
+        guard available else { return }
+        guard let plan = ContactsProviderPolicy.reconcile(settings, isEnabled: Provider.isEnabled(),
+                                                          protectedDataAvailable: Self.protectedDataAvailable(),
+                                                          callInFlight: callsInFlight > 0) else {
+            if callsInFlight > 0 { reconcileLater = true }
+            return
+        }
+        isOn = plan.isOn
+        if !plan.mayRead { stopReading() }
+        if plan.deleteFile { file.delete() }
+        if plan.offBySystem { onLog?("CONTACTS provider off reason=settings") }
+        if plan.disable { disable() }
+        if plan.mayRead { startIfDue() }
+    }
+
+    /// Off: no re-read, the file goes now, and `disable()` deletes every provided contact (ADR-0010 B1). The off is
+    /// stored before `disable()` runs, so an app ended meanwhile calls it again at its next launch.
     private func turnOff(reason: String) {
+        ContactsProviderPolicy.turningOff(settings)
         isOn = false
-        reread.reset()
+        stopReading()
         file.delete()
         onLog?("CONTACTS provider off reason=\(reason)")
-        Task { await Provider.disable() }
+        disable()
+    }
+
+    private func disable() {
+        enqueue { [weak self] in
+            let ok = await Provider.disable()
+            guard let self else { return }
+            ContactsProviderPolicy.disableFinished(self.settings, ok: ok)
+            if !ok { self.onLog?("CONTACTS provider disable failed") }
+        }
+    }
+
+    /// Runs [call] after every provider call queued before it.
+    private func enqueue(_ call: @escaping @MainActor @Sendable () async -> Void) {
+        let previous = calls
+        callsInFlight += 1
+        calls = Task { @MainActor [weak self] in
+            await previous?.value
+            await call()
+            guard let self else { return }
+            self.callsInFlight -= 1
+            if self.callsInFlight == 0, self.reconcileLater {
+                self.reconcileLater = false
+                self.reconcile()
+            }
+        }
+    }
+
+    private func stopReading() {
+        reread.reset()
+        timeout?.cancel()
+        timeout = nil
     }
 
     // MARK: From PhoneCenter
 
-    /// Unpair, or a new pairing committed: the list belongs to the earlier pairing (PRIVACY_DATA_MAP C23).
+    /// Unpair, or a new pairing committed: the list belongs to the earlier pairing (PRIVACY_DATA_MAP C23). The provider
+    /// is disabled whatever the switch showed (an earlier off may not have finished).
     func forgetPairing() {
-        reread.reset()
+        stopReading()
         guard available else { return }
-        file.delete()
-        if isOn { turnOff(reason: "unpair") }
+        turnOff(reason: "unpair")
     }
 
-    /// A gateway envelope, before the command client.
+    /// A gateway envelope, before the command client. Seen also while off: the session's `device_status` (its
+    /// authorization) and event sequence stay known if the switch is turned on later in the session.
     func observe(_ e: SCv1_Envelope) {
+        let action = reread.observe(e, session: client.sessionNumber)
         guard isOn else { return }
-        switch reread.observe(e) {
+        switch action {
         case .none:
             return
         case .fetch(let range):
             let id = fetch(range) // sent outside any mutation of `reread`: sending can end the session (and call back here)
-            guard let outcome = reread.sent(id) else { return }
-            finished(outcome)
+            if let outcome = reread.sent(id, nowMs: Self.monotonicMs()) { finished(outcome) } else { armTimeout() }
         case .finished(let outcome):
             finished(outcome)
         }
@@ -138,11 +209,11 @@ final class ContactsProviderSwitch {
 
     /// The session became authenticated or ended.
     func sessionChanged(connected: Bool) {
-        guard isOn else { return }
         if !connected {
-            if case .failed? = reread.sessionEnded() { onLog?("CONTACTS provider read interrupted kept") }
+            if case .failed? = reread.sessionEnded(), isOn { onLog?("CONTACTS provider read interrupted kept") }
             return
         }
+        guard isOn else { return }
         if ContactsReread.dueAtSessionStart(file.load(), nowMs: Self.wallMs()) { reread.want() }
         startIfDue()
     }
@@ -154,12 +225,32 @@ final class ContactsProviderSwitch {
         startIfDue()
     }
 
-    /// Sends the re-read's first request when one is wanted and the gateway serves contacts.
+    /// Sends the re-read's first request when one is wanted and this session's authorization is complete (its
+    /// `device_status` came, listing contacts).
     func startIfDue() {
-        guard isOn, client.connected, client.deviceStatus?.features.contains(.contactsSync) == true,
-              let range = reread.start() else { return }
+        guard isOn, client.connected, let range = reread.start(session: client.sessionNumber) else { return }
         let id = fetch(range)
-        _ = reread.sent(id) // a first request not sent stays wanted
+        _ = reread.sent(id, nowMs: Self.monotonicMs()) // a first request not sent stays wanted
+        armTimeout()
+    }
+
+    /// Checks the request in flight at its deadline: no answer within `ContactsReread.requestTimeoutMs` ends the read as
+    /// interrupted (wanted again).
+    private func armTimeout() {
+        timeout?.cancel()
+        guard let deadline = reread.deadlineMs else { return }
+        let now = Self.monotonicMs()
+        let wait = deadline > now ? deadline - now : 0
+        timeout = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: (wait + 1) * 1_000_000)
+            guard !Task.isCancelled, let self else { return }
+            if let outcome = self.reread.tick(nowMs: ContactsProviderSwitch.monotonicMs()) {
+                self.finished(outcome)
+                self.startIfDue()
+            } else {
+                self.armTimeout() // a later request is in flight: its own deadline
+            }
+        }
     }
 
     /// One explicit fetch of the re-read (`sync_request.fetch_ids`, one range); nil when nothing was sent.
@@ -186,11 +277,20 @@ final class ContactsProviderSwitch {
                 return
             }
             onLog?("CONTACTS provider read=\(read.count) items=\(list.items.count) updated=\(updated) deleted=\(deleted)")
-            if changed { Task { await Provider.signal() } }
+            if changed { enqueue { await Provider.signal() } }
         }
     }
 
     private static func wallMs() -> UInt64 { UInt64(Date().timeIntervalSince1970 * 1000) }
+    private static func monotonicMs() -> UInt64 { DispatchTime.now().uptimeNanoseconds / 1_000_000 }
+
+    private static func protectedDataAvailable() -> Bool {
+        #if SC_CONTACT_PROVIDER
+        return UIApplication.shared.isProtectedDataAvailable
+        #else
+        return true
+        #endif
+    }
 }
 
 /// `ContactProviderManager` behind one seam (only in the app, never in the extension: Apple's documentation). Each call
@@ -205,9 +305,10 @@ private enum Provider {
         return false
     }
 
-    static func isEnabled() -> Bool {
+    /// Nil when the manager cannot be made (then nothing is known).
+    static func isEnabled() -> Bool? {
         #if SC_CONTACT_PROVIDER
-        if #available(iOS 18.0, *) { return (try? ContactProviderManager())?.isEnabled ?? false }
+        if #available(iOS 18.0, *) { return (try? ContactProviderManager())?.isEnabled }
         #endif
         return false
     }
@@ -227,11 +328,19 @@ private enum Provider {
         throw Failure.unavailable
     }
 
-    /// Deletes every contact provided for the domain (`disable()`).
-    nonisolated static func disable() async {
+    /// Deletes every contact provided for the domain (`disable()`); false when it failed (it is called again later).
+    nonisolated static func disable() async -> Bool {
         #if SC_CONTACT_PROVIDER
-        if #available(iOS 18.0, *) { try? await ContactProviderManager().disable() }
+        if #available(iOS 18.0, *) {
+            do {
+                try await ContactProviderManager().disable()
+                return true
+            } catch {
+                return false
+            }
+        }
         #endif
+        return true
     }
 
     /// Asks the extension to enumerate the list again (`signalEnumerator(for: .rootContainer)`).

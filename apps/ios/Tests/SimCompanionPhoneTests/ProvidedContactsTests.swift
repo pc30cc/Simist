@@ -289,6 +289,9 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
     private final class Gateway {
         var requests: [(id: Data, range: ClosedRange<UInt64>)] = []
         var sendable = true
+        /// `CommandClient.sessionNumber` and the monotonic clock.
+        var session: UInt64 = 1
+        var nowMs: UInt64 = 1_000
         private var n: UInt8 = 0
 
         func fetch(_ r: ClosedRange<UInt64>) -> Data? {
@@ -299,22 +302,31 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
             return id
         }
 
+        /// The session's activation ended: its `device_status` (with the contacts feature unless [contacts] is false).
+        func ready(_ reread: inout ContactsReread, contacts: Bool = true) {
+            var e = SCv1_Envelope()
+            var st = SCv1_DeviceStatus()
+            st.features = contacts ? [.smsSync, .contactsSync] : [.smsSync]
+            e.deviceStatus = st
+            _ = reread.observe(e, session: session)
+        }
+
         /// `ContactsProviderSwitch.startIfDue`: true when a first request went out.
         func start(_ reread: inout ContactsReread) -> Bool {
-            guard let range = reread.start() else { return false }
+            guard let range = reread.start(session: session) else { return false }
             let id = fetch(range)
-            _ = reread.sent(id)
+            _ = reread.sent(id, nowMs: nowMs)
             return id != nil
         }
 
         /// `ContactsProviderSwitch.observe`: an answer, and the next request when it asks for one.
         func deliver(_ e: SCv1_Envelope, to reread: inout ContactsReread) -> ContactsReread.Outcome? {
-            switch reread.observe(e) {
+            switch reread.observe(e, session: session) {
             case .none: return nil
             case .finished(let o): return o
             case .fetch(let range):
                 let id = fetch(range)
-                return reread.sent(id)
+                return reread.sent(id, nowMs: nowMs)
             }
         }
     }
@@ -339,19 +351,29 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
         return e
     }
 
-    private func contactsChanged() -> SCv1_Envelope {
+    private func contactsChanged(seq: UInt64 = 1, dataset: SCv1_SyncDataset = .contacts) -> SCv1_Envelope {
         var e = SCv1_Envelope()
         var d = SCv1_DatasetChanged()
-        d.dataset = .contacts
-        d.eventSeq = 1
+        d.dataset = dataset
+        d.eventSeq = seq
         e.datasetChanged = d
+        return e
+    }
+
+    private func smsEvent(seq: UInt64) -> SCv1_Envelope {
+        var e = SCv1_Envelope()
+        var ev = SCv1_SmsEvent()
+        ev.kind = .received
+        ev.eventSeq = seq
+        e.smsEvent = ev
         return e
     }
 
     @Test func readsEveryPageThenHandsOverTheWholeBook() {
         let g = Gateway()
         var r = ContactsReread()
-        #expect(r.start() == nil, "nothing wanted")
+        g.ready(&r)
+        #expect(r.start(session: 1) == nil, "nothing wanted")
         r.want()
         let started = g.start(&r)
         #expect(started && r.reading && !r.wanted)
@@ -372,6 +394,7 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
     @Test func aRefusedReadKeepsTheListAndIsNotRetriedAtOnce() {
         let g = Gateway()
         var r = ContactsReread()
+        g.ready(&r)
         r.want()
         _ = g.start(&r)
         _ = g.deliver(page(book(2), more: true, to: g.requests[0].id), to: &r)
@@ -386,7 +409,9 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
     @Test func aSessionEndDropsTheReadAndWantsItAgain() {
         let g = Gateway()
         var r = ContactsReread()
+        g.ready(&r)
         #expect(r.sessionEnded() == nil)
+        g.ready(&r)
         r.want()
         _ = g.start(&r)
         _ = g.deliver(page(book(2), more: true, to: g.requests[0].id), to: &r)
@@ -395,6 +420,9 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
         #expect(r.wanted && !r.reading)
         let late = g.deliver(page(book(3), more: false, to: g.requests[1].id), to: &r)
         #expect(late == nil, "late answer ignored")
+        g.session = 2
+        #expect(!g.start(&r), "the next session's authorization is awaited")
+        g.ready(&r)
         g.sendable = false
         let unsent = g.start(&r)
         #expect(!unsent && r.wanted && !r.reading, "no session: stays wanted")
@@ -406,23 +434,26 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
 
     @Test func aSessionEndWhileSendingIsNotUndoneByTheLateId() {
         // Sending can end the session (and call back into the glue) before `sent` is told the id.
+        let g = Gateway()
         var r = ContactsReread()
+        g.ready(&r)
         r.want()
-        let range = r.start()
+        let range = r.start(session: 1)
         #expect(range != nil && r.reading)
         let ended = r.sessionEnded()
         #expect(ended == .failed(.interrupted) && r.wanted)
-        let late = r.sent(Data(repeating: 9, count: 16))
+        let late = r.sent(Data(repeating: 9, count: 16), nowMs: 2_000)
         #expect(late == nil && !r.reading, "the id of a request of the ended session is not taken")
     }
 
     @Test func aChangeDuringTheReadAsksForAnotherOne() {
         let g = Gateway()
         var r = ContactsReread()
-        let event = g.deliver(contactsChanged(), to: &r)
+        g.ready(&r)
+        let event = g.deliver(contactsChanged(seq: 1), to: &r)
         #expect(event == nil && r.wanted)
         _ = g.start(&r)
-        _ = g.deliver(contactsChanged(), to: &r)
+        _ = g.deliver(contactsChanged(seq: 2), to: &r)
         let done = g.deliver(page(book(1), more: false, to: g.requests[0].id), to: &r)
         #expect(done == .complete(book(1)))
         #expect(r.wanted, "the edit may have come after the pages already read")
@@ -431,6 +462,7 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
     @Test func malformedOrUnsendablePagesEndTheRead() {
         let g = Gateway()
         var r = ContactsReread()
+        g.ready(&r)
         r.want()
         _ = g.start(&r)
         let empty = g.deliver(page([], more: true, to: g.requests[0].id), to: &r)
@@ -453,6 +485,7 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
     @Test func aBookOverTheBoundEndsAtTheBound() {
         let g = Gateway()
         var r = ContactsReread()
+        g.ready(&r)
         r.want()
         _ = g.start(&r)
         var outcome: ContactsReread.Outcome?
@@ -466,6 +499,73 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
         #expect(read.count == ProvidedContactsPlanner.maxItems)
     }
 
+    /// Review m6: no first fetch before the session's authorization is complete (its own `device_status`).
+    @Test func theFirstFetchWaitsForThisSessionsAuthorization() {
+        let g = Gateway()
+        var r = ContactsReread()
+        r.want()
+        #expect(!g.start(&r), "no device_status yet: the gateway may not answer commands")
+        g.ready(&r, contacts: false)
+        #expect(!g.start(&r), "a gateway that does not serve contacts")
+        g.ready(&r)
+        g.session = 2 // a new session: the earlier status does not count
+        #expect(!g.start(&r))
+        g.ready(&r)
+        #expect(g.start(&r))
+        // Switch off and on again in the same session: the authorization stays known.
+        r.reset()
+        r.want()
+        #expect(g.start(&r))
+        // A session's end forgets it.
+        _ = r.sessionEnded()
+        #expect(!g.start(&r))
+    }
+
+    /// Review m6: each request gets `requestTimeoutMs` (15 s, as the sync pacer); no answer ends the read as interrupted.
+    @Test func aRequestWithoutAnAnswerTimesOutAndIsWantedAgain() {
+        #expect(ContactsReread.requestTimeoutMs == 15_000)
+        let g = Gateway()
+        var r = ContactsReread()
+        g.ready(&r)
+        r.want()
+        #expect(r.deadlineMs == nil)
+        _ = g.start(&r)
+        #expect(r.deadlineMs == g.nowMs + 15_000)
+        #expect(r.tick(nowMs: g.nowMs + 14_999) == nil && r.reading)
+        // A page moves the deadline to the next request's.
+        g.nowMs += 10_000
+        _ = g.deliver(page(book(2), more: true, to: g.requests[0].id), to: &r)
+        #expect(r.deadlineMs == g.nowMs + 15_000)
+        #expect(r.tick(nowMs: g.nowMs + 14_999) == nil)
+        let timedOut = r.tick(nowMs: g.nowMs + 15_000)
+        #expect(timedOut == .failed(.interrupted))
+        #expect(!r.reading && r.wanted && r.deadlineMs == nil)
+        let late = g.deliver(page(book(3), more: false, to: g.requests[1].id), to: &r)
+        #expect(late == nil, "the late answer is ignored")
+        #expect(g.start(&r), "read again from the first id")
+        #expect(g.requests.last?.range == 1...UInt64(Int64.max))
+    }
+
+    /// Review m1: a gap in `event_seq` may hide a lost `dataset_changed(CONTACTS)`: the list is read again.
+    @Test func aGapInTheEventSequenceAsksForARead() {
+        let g = Gateway()
+        var r = ContactsReread()
+        g.ready(&r)
+        _ = g.deliver(smsEvent(seq: 4), to: &r)
+        _ = g.deliver(contactsChanged(seq: 5, dataset: .sms), to: &r)
+        #expect(!r.wanted, "in sequence, no contacts change")
+        _ = g.deliver(smsEvent(seq: 5), to: &r)
+        #expect(!r.wanted, "a duplicate is no gap")
+        _ = g.deliver(smsEvent(seq: 7), to: &r)
+        #expect(r.wanted, "6 is missing")
+        r.reset()
+        g.session = 2 // a new session starts its own sequence
+        _ = g.deliver(smsEvent(seq: 20), to: &r)
+        #expect(!r.wanted)
+        _ = g.deliver(contactsChanged(seq: 22, dataset: .callLog), to: &r)
+        #expect(r.wanted)
+    }
+
     @Test func aStaleOrMissingListIsReadAtSessionStart() {
         let day: UInt64 = 86_400_000
         let list = stored(book(1), nowMs: 10 * day)
@@ -473,5 +573,88 @@ private func applied(_ read: [SCv1_Contact], to list: ProvidedContactList, nowMs
         #expect(!ContactsReread.dueAtSessionStart(list, nowMs: 16 * day))
         #expect(ContactsReread.dueAtSessionStart(list, nowMs: 17 * day))
         #expect(ContactsReread.dueAtSessionStart(list, nowMs: 9 * day), "the clock went back")
+    }
+}
+
+/// Review M2: switch 3 follows the person's stored choice, never `isEnabled` alone.
+@Suite struct ContactsProviderPolicyTests {
+    private func settings(_ values: [String: Any] = [:]) -> IntegrationSettings {
+        IntegrationSettings(store: MemoryKeyValueStore(values))
+    }
+
+    private let on = ContactsProviderPolicy.Plan(isOn: true, disable: false, deleteFile: false, mayRead: true)
+
+    @Test func offByDefaultAndANonBoolReadsAsOff() {
+        #expect(IntegrationSettings.contactsProviderKey == "sc_d22_contacts_provider_v1")
+        #expect(!settings().contactsProvider)
+        #expect(!settings([IntegrationSettings.contactsProviderKey: "true"]).contactsProvider)
+        #expect(!settings([IntegrationSettings.contactsProviderKey: 1]).contactsProvider)
+        #expect(settings([IntegrationSettings.contactsProviderKey: true]).contactsProvider)
+        let plan = ContactsProviderPolicy.reconcile(settings(), isEnabled: false, protectedDataAvailable: true,
+                                                    callInFlight: false)
+        #expect(plan == .init(isOn: false, disable: false, deleteFile: true, mayRead: false))
+    }
+
+    @Test func anOffThatDidNotFinishIsNotTurnedBackOn() {
+        // The provider is still enabled: an off or an Unpair whose disable() never finished.
+        let s = settings()
+        ContactsProviderPolicy.turnedOn(s)
+        ContactsProviderPolicy.turningOff(s) // the app ended before disable() returned
+        #expect(!s.contactsProvider && s.contactsProviderDisablePending)
+        let plan = ContactsProviderPolicy.reconcile(s, isEnabled: true, protectedDataAvailable: true, callInFlight: false)
+        #expect(plan == .init(isOn: false, disable: true, deleteFile: true, mayRead: false), "disable() again, never a read")
+        // Chosen off with no pending off, but the provider enabled (an earlier build, a restore): disabled again too.
+        let other = settings()
+        let again = ContactsProviderPolicy.reconcile(other, isEnabled: true, protectedDataAvailable: true, callInFlight: false)
+        #expect(again?.disable == true && again?.mayRead == false && again?.isOn == false)
+        #expect(other.contactsProviderDisablePending, "kept until disable() succeeds")
+    }
+
+    @Test func aFailedDisableStaysPendingUntilOneSucceeds() {
+        let s = settings()
+        ContactsProviderPolicy.turningOff(s)
+        ContactsProviderPolicy.disableFinished(s, ok: false)
+        #expect(s.contactsProviderDisablePending)
+        let plan = ContactsProviderPolicy.reconcile(s, isEnabled: false, protectedDataAvailable: true, callInFlight: false)
+        #expect(plan?.disable == true, "called again even when isEnabled reads false")
+        ContactsProviderPolicy.disableFinished(s, ok: true)
+        #expect(!s.contactsProviderDisablePending)
+        let done = ContactsProviderPolicy.reconcile(s, isEnabled: false, protectedDataAvailable: true, callInFlight: false)
+        #expect(done == .init(isOn: false, disable: false, deleteFile: true, mayRead: false))
+    }
+
+    @Test func theChoiceKeepsTheSwitchOnWhenTheManagerFails() {
+        let s = settings()
+        ContactsProviderPolicy.turnedOn(s)
+        #expect(ContactsProviderPolicy.reconcile(s, isEnabled: true, protectedDataAvailable: true, callInFlight: false) == on)
+        #expect(ContactsProviderPolicy.reconcile(s, isEnabled: nil, protectedDataAvailable: true, callInFlight: false) == on,
+                "a manager that fails does not show the switch off while the provider stays on")
+    }
+
+    @Test func disabledInSettingsTurnsTheChoiceOff() {
+        let s = settings()
+        ContactsProviderPolicy.turnedOn(s)
+        let plan = ContactsProviderPolicy.reconcile(s, isEnabled: false, protectedDataAvailable: true, callInFlight: false)
+        #expect(plan == .init(isOn: false, disable: true, deleteFile: true, mayRead: false, offBySystem: true))
+        #expect(!s.contactsProvider && s.contactsProviderDisablePending)
+        // Turning it on again supersedes the pending off.
+        ContactsProviderPolicy.turnedOn(s)
+        #expect(s.contactsProvider && !s.contactsProviderDisablePending)
+    }
+
+    @Test func nothingIsDecidedBeforeTheFirstUnlockOrDuringAProviderCall() {
+        let s = settings()
+        ContactsProviderPolicy.turnedOn(s)
+        // Before the first unlock UserDefaults reads nothing: a store that reads empty must not disable the provider.
+        let locked = settings()
+        #expect(ContactsProviderPolicy.reconcile(locked, isEnabled: true, protectedDataAvailable: false,
+                                                 callInFlight: false) == nil)
+        #expect(!locked.contactsProviderDisablePending, "nothing recorded")
+        // enable() shows a prompt and the app becomes active before it returns: the choice is not stored yet.
+        let enabling = settings()
+        #expect(ContactsProviderPolicy.reconcile(enabling, isEnabled: true, protectedDataAvailable: true,
+                                                 callInFlight: true) == nil)
+        #expect(!enabling.contactsProviderDisablePending)
+        #expect(ContactsProviderPolicy.reconcile(s, isEnabled: true, protectedDataAvailable: true, callInFlight: false) == on)
     }
 }
