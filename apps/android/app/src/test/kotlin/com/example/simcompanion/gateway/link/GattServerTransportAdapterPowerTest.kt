@@ -1200,8 +1200,11 @@ class GattServerTransportAdapterPowerTest {
     }
 
     /**
-     * A notification fails with no drain running and the drop is asked while the error is reported (the session's
-     * onTransportError, LinkTestController): the units left cannot arrive in order, so the drop is at once, as before.
+     * A notification fails with no drain running: the units left cannot arrive in order, so a drop asked from then on is
+     * at once, as before. Asked after the failure was reported: an LK1 session whose driver is busy in its own turn when
+     * the platform refuses a notification (inside a driver send), so the driver posts the link loss and its
+     * closeConnection reaches disconnectCentral only later. Asked while the error is reported: the LT1 echo test's
+     * listener, and an LK1 session whose driver is idle (a failure reported by onNotificationSent).
      */
     @Test
     fun aDropAskedAtANotificationFailureIsImmediate() {
@@ -1209,16 +1212,33 @@ class GattServerTransportAdapterPowerTest {
         val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
         val tr = subscribedCentral(rec, central)
         val server = tr.server()!!
-        rec.onError = { tr.disconnectCentral() }
-        tr.send(byteArrayOf(1))
-        tr.send(byteArrayOf(2))
+        ScriptedServer.notifyResults.addLast(BluetoothStatusCodes.ERROR_UNKNOWN)
         ScriptedServer.calls.clear()
         val before = rec.lines.size
+        tr.send(byteArrayOf(1)) // the driver's send: the platform refuses the notification; the unit stays queued
+        assertEquals("the refusal alone drops nothing", listOf("notify"), ScriptedServer.calls)
+        assertEquals(1, tr.queuedUnits)
+        tr.disconnectCentral() // the session's closeConnection, from the driver's posted link loss
+        assertEquals("at once, not after the bound", listOf("notify") + dropCalls, ScriptedServer.calls)
+        assertEquals(
+            listOf("error: notifyCharacteristicChanged returned ${BluetoothStatusCodes.ERROR_UNKNOWN}", "disconnecting the central", serviceChanged),
+            rec.lines.drop(before),
+        )
+        idleFor(1_000)
+        assertEquals(listOf("notify") + dropCalls, ScriptedServer.calls)
+
+        // The drop asked while the failure is reported.
+        rec.onError = { tr.disconnectCentral() }
+        reconnect(server, central)
+        tr.send(byteArrayOf(2))
+        tr.send(byteArrayOf(3))
+        ScriptedServer.calls.clear()
+        val again = rec.lines.size
         notificationSent(server, central, BluetoothGatt.GATT_FAILURE)
         assertEquals(dropCalls, ScriptedServer.calls)
         assertEquals(
             listOf("error: notification failed with status ${BluetoothGatt.GATT_FAILURE}", "disconnecting the central", serviceChanged),
-            rec.lines.drop(before),
+            rec.lines.drop(again),
         )
         idleFor(1_000)
         assertEquals(dropCalls, ScriptedServer.calls)
