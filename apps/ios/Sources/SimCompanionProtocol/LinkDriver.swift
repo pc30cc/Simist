@@ -629,7 +629,9 @@ public final class LinkDriver {
         case .discovering: ms = LinkPolicy.discoveryTimeoutMs
         case .connecting:
             // No deadline before the link is up: a pending connect is a wait for the peer, not a failure (B9); the
-            // central re-issues one that stays pending. The peripheral reports link up with the connection: as before.
+            // central re-issues one that stays pending. The peripheral enters CONNECTING only with the subscription
+            // (connected while DISCOVERING), so its limit is armed on entry; its link up, at the central's connection,
+            // acts only in RECONNECTING (peripheralLinkUp).
             if isCentral && !linkIsUp { return armRefresh() }
             ms = LinkPolicy.gattSetupTimeoutMs
         case .authenticating: ms = LinkPolicy.authenticateTimeoutMs

@@ -684,7 +684,9 @@ class LinkDriver(
         val ms = when (machine.state) {
             LinkState.DISCOVERING -> LinkPolicy.DISCOVERY_TIMEOUT_MS
             // No deadline before the link is up: a pending connect is a wait for the peer, not a failure (B9); the
-            // central re-issues one that stays pending. The peripheral reports link up with the connection: as before.
+            // central re-issues one that stays pending. The peripheral enters CONNECTING only with the subscription
+            // (connected while DISCOVERING), so its limit is armed on entry; its link up, at the central's connection,
+            // acts only in RECONNECTING (peripheralLinkUp).
             LinkState.CONNECTING -> if (linkIsUp || !isCentral) LinkPolicy.GATT_SETUP_TIMEOUT_MS else return armRefresh()
             LinkState.AUTHENTICATING -> LinkPolicy.AUTHENTICATE_TIMEOUT_MS
             LinkState.NEGOTIATING -> LinkPolicy.NEGOTIATE_TIMEOUT_MS
