@@ -67,6 +67,14 @@ write comes before the `#if DEBUG` that holds only `sceneBecameActive()` (so rel
 forbid `.fullScreenCover`, `.sheet`, `.popover`, `.inspector`, `.overlay`, `.background`, `ZStack` and
 `CallScreenPresenter` in this file, so the product root can only replace the `TabView`, never sit over or under it,
 and exactly one `CallScreenPresenter` is mounted.
+U7 (IMPLEMENTED) adds the switch and anchors
+it: `@State private var surface = AppSurface.initial` once and nothing that persists it (`@AppStorage`,
+`@SceneStorage`, `.set(`); one `ShellRootView(` and one `PreviewEntryView` with `.tag(3)`; the leave closure sets
+`tab = AppSurface.sessionTab`; and an order group: `switch surface {`, `case .development:`, the TabView through
+`.tag(2)`, `PreviewEntryView`, `.tag(3)`, `case .shell(let mode):`, `ShellRootView(`, `tab = AppSurface.sessionTab`,
+`surface = .development`, then `#else DiagnosticsView() #endif`. The shell mounts its own `ShellCallPresenter`
+(D17-UI-PLAN.md section 5) on its root; `scripts/check-shell-ui.sh` keeps the live link session (`CompanionLinkService`,
+`LiveShellSource`) inside `#if DEBUG` in the shell's files.
 
 **`apps/ios/project.yml`:** unchanged apart from the `SimCompanionShell` dependency (U7) and THIRD_PARTY_NOTICES as a
 resource (U10). Bundle id `com.example.simcompanion.companion.dev`, `CFBundleDisplayName` "SIM Companion (dev)",
@@ -216,6 +224,10 @@ a tripwire to re-check the run texts below, not a ban.
   their wording. Keeping the drafts out of Release (`EXCLUDED_SOURCE_FILE_NAMES[config=Release]` for the shell tables
   and the draft `InfoPlist.strings`) would edit project.yml, whose lines `tests/dev-ui-contract.json` pins (UC6 among
   them); it is left for U7, which touches project.yml for the shell dependency, and needs the owner's agreement.
+  U7 added only the dependency: the exclusion is still not made and still waits for the owner. U7's
+  `scripts/build-ios.sh` checks that the Debug app carries the seven lproj folders, each with `Shell.strings`,
+  `Shell.stringsdict` and `InfoPlist.strings` with both prompt texts, and the English display name;
+  `scripts/check-ios-release-compile.sh` compiles the Release configuration (simulator, unsigned, no archive) in CI.
 
 ## 8. Log lines emitted by UI actions or the UI lifecycle (tooling map F)
 - **Gateway buttons and launch starts** (LinkTestController.kt): start lines at 279-282
@@ -313,6 +325,12 @@ Added by U1:
 | UC5 | LinkTestScreen.kt (`PAIRING_ITEM = 3`) | contract_suite |
 | UC6 | apps/ios/project.yml (display name) | contract_suite |
 | UQ1, UQ2 | PairingCard.kt (quiet zone 4, ECC M), through `QrBitmapDecodeTest` | ui_suite |
+
+Added by U7:
+
+| Ids | File | Suite |
+|---|---|---|
+| UC7 | SimCompanionApp.swift (`.onChange(of: scenePhase, initial: true)` loses `initial: true`) | contract_suite |
 
 ## 13. How the contract is checked
 - U1 (IMPLEMENTED): `scripts/check-dev-ui-contract.py` (`python3 -I`, exit 0/1/2, `--root`, `--self-test`,

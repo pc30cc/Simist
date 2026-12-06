@@ -912,6 +912,11 @@ MUTATIONS=(
   "UL3|apps/ios/App/SimCompanion/ur.lproj/Shell.strings|DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (ur)|Draft (ur)|l10n_suite"
   "UL4|apps/ios/App/SimCompanion/en.lproj/Shell.strings|\"pill.works\" = \"Works\";|\"pill.works\" = \"Works in HD\";|l10n_suite"
   "UL5|apps/ios/App/SimCompanion/ar.lproj/Shell.stringsdict|<key>two</key><string>%1\$lld رسالتان غير مقروءتين</string>||l10n_suite"
+  # D17 iPhone root switch (D21, step U7). With the product shell as a second root, the one scenePhase hook must still
+  # run on the first activation of either surface (DIAG1 trigger=app-active and "LK1 app front" when the app opens in
+  # front; APP_ACTIVE, B9): it loses `initial: true`. Caught by the contract's anchor on the hook. The surface choice
+  # itself is US1 (AppSurface, host-tested).
+  "UC7|apps/ios/App/SimCompanion/SimCompanionApp.swift|.onChange(of: scenePhase, initial: true)|.onChange(of: scenePhase)|contract_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

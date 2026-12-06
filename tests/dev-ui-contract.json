@@ -630,6 +630,42 @@
       "why": "the root attaches no call-screen presenter of its own: LinkSessionView (development) or the shell root carries it, one at a time"
     },
     {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "@State private var surface = AppSurface.initial",
+      "count": 1,
+      "why": "U7: the root comes from AppSurface.initial (Linux-tested, US1: development on every plain or script launch) and is kept in memory (@State)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "@AppStorage|@SceneStorage|\\.set\\(",
+      "count": 0,
+      "why": "U7: the surface is never persisted, so every relaunch, background relaunch or script launch starts on the development screens"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "ShellRootView(",
+      "count": 1,
+      "why": "U7: one product root, in the switch's shell branch (it carries the shell's own ShellCallPresenter)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "PreviewEntryView",
+      "count": 1,
+      "why": "U7: the Preview tab (tag 3) inside the development TabView, never selected by default"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".tag(3)",
+      "count": 1,
+      "why": "U7: tag 3 is the Preview tab"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "tab = AppSurface.sessionTab",
+      "count": 1,
+      "why": "U7: leaving the shell shows the LK1 session tab (tag 1), as on a plain launch"
+    },
+    {
       "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
       "text": "SESSION_WITHOUT_KEYS(\"LK1 not started\", \"no pairing: tap \\\"Pair an iPhone\\\" (no session without authentication)\")",
       "why": "EV-B02-AUTHGATE-1, EV-B02-KEYSTORE-1, lk1-background-start.sh, auth-gate and keystore reports"
@@ -1077,6 +1113,27 @@
         "trigger: \"app-active\"",
         "CompanionLinkService.shared.sceneBecameActive()",
         "@ViewBuilder private var content: some View {"
+      ]
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "why": "U7: the content is a switch on the in-memory surface: the development TabView with Preview last (tag 3), or the shell root, whose leave closure goes back to tag 1; the release root after #else",
+      "texts": [
+        "@ViewBuilder private var content: some View {",
+        "#if DEBUG",
+        "switch surface {",
+        "case .development:",
+        "TabView(selection: $tab) {",
+        ".tag(2)",
+        "PreviewEntryView",
+        ".tag(3)",
+        "case .shell(let mode):",
+        "ShellRootView(",
+        "tab = AppSurface.sessionTab",
+        "surface = .development",
+        "#else",
+        "DiagnosticsView()",
+        "#endif"
       ]
     },
     {
