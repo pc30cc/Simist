@@ -16,6 +16,9 @@ emulate -L zsh
 set -u
 (( $# == 3 )) || { echo "usage: lk1-background-start.sh COMMIT TAG MINUTES" >&2; exit 2; }
 S=$1; TAG=$2; MIN=$3
+# MINUTES reaches capture-lt1.sh's watchdog arithmetic: a whole number of at least 1, checked before anything is
+# touched (capture-lt1.sh checks it too).
+[[ $MIN == <1-> ]] || { echo "usage: lk1-background-start.sh COMMIT TAG MINUTES (a whole number of at least 1)" >&2; exit 2; }
 W=~/simist-work
 OUT=$W/logs
 KB=$W/src-$S/scripts/mac

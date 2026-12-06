@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Capture LT1/LK1 link-test and DIAG1 diagnostics lines from both phones for at most $1 minutes
-# (default 90). Android: logcat tag SCLinkTest only. iPhone: the SimCompanion app's own lines at Notice level whose
+# (default 90; a whole number of at least 1, else exit 2 before anything is stopped or started). Android: logcat tag
+# SCLinkTest only. iPhone: the SimCompanion app's own lines at Notice level whose
 # message starts with LT1, LK1 or DIAG1 only (lt1-ios-filter.awk, which must sit next to this script: exit 3 BLOCKED
 # without it); everything else (other processes, framework logs, and the relay's own lines, which name the device) is
 # dropped before anything is written. Per-minute line counts (numbers only, no text) go to lt1-ios-$STAMP.counts.
@@ -51,6 +52,9 @@
 # (all relay lines, the app process's lines of any image or level, the lines kept; counts only): a diagnostic for
 # such minutes, not a recovery of the lines.
 MIN=${1:-90}
+# MIN goes into $(( )) in both watchdogs: anything else than a whole number would kill them or end them at once while
+# this script still reported a capture running (lt1-current written, exit 0), so lk1-background-start.sh went on.
+[[ $MIN == <1-> ]] || { print "usage: capture-lt1.sh [MINUTES]  (a whole number of at least 1; default 90)"; exit 2; }
 OUT=~/simist-work/logs
 ADB=~/Library/Android/sdk/platform-tools/adb
 STAMP=$(date +%Y%m%d-%H%M%S)
