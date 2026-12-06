@@ -1,8 +1,12 @@
 # SIM-CONTROL-1 — SMS and call control over the authenticated link, with a real SIM (procedure)
 
-Status: **DOCUMENTED, NOT RUN** (WS-C, 2026-12-04). Nothing here has run on a phone: the gateway has no SIM yet and no
-consenting test line exists. The coordinator runs it with the owner and a consenting participant (D15). Until it
-has run and its report passes, C01/C02 over the link stay **AUTOMATED_TEST_VERIFIED on the host only**.
+Status: **RUN ONCE** on 2026-12-06 (`evidence/EV-SIM-CONTROL-1-1.json`, TEST_RESULTS #203–#206; written by WS-C on
+2026-12-04). Outcome, with one SIM of carrier 1 in the gateway and the owner's own line: DEVICE_VERIFIED for that
+phone, SIM and carrier only, app in front: C0, S1, X1, X2, S2, C3, C4 and C5. C1 passed in the report but is not
+counted: it was dialled twice and the run was not stopped (section 6). FAIL in the report: S1 and X1 (193457), C2
+and C3 (194102), C0 (202314, most likely a capture loss); S1, C3 and C0 passed in another capture, C2 did not. C1
+and C2 need a clean re-run; E1 stays host only. The coordinator runs it with the owner and a consenting
+participant (D15). Whatever has not passed on the phones stays **AUTOMATED_TEST_VERIFIED on the host only**.
 
 Scripts: `scripts/mac/sim-control-run.sh` (guided steps, time stamps, the gateway's `SC-CMD`/`SC-TEL` lines) and
 `scripts/mac/sim-control-report.py LOG_DIR STAMP` (per-case verdict, privacy scan). Host checks of the tooling (CI):
@@ -119,6 +123,9 @@ than the participant; anything is sent or dialled twice; an emergency number app
 to stop; a log line shows a number or a text. Never "fix" such a run by editing logs.
 
 ## 7. SIM-CONTROL-0: pre-flight without a SIM (added 2026-12-05; DOCUMENTED, NOT RUN)
+2026-12-06: no longer needed. SIM-CONTROL-1 has run the same command path with a real SIM, and with the SIM in the
+gateway this pre-flight's guard stops it (exit 4) unless the SIM is taken out.
+
 Before the SIM arrives, the command path over the authenticated link can be checked on the two test phones at no cost
 and without a participant. With no active SIM both gateway executors refuse at their SIM selection, before any
 platform send or dial API (`SmsSender.submit`: stale → permission → arguments → `SimSelection` → `divide`/`send`;

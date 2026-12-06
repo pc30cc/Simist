@@ -103,6 +103,18 @@ Device records so far:
   iPhone rejected 45 handshakes (nothing accepted). Findings F7–F11 (rejection back-off, echo-start hazard, stale
   run-script text, session start after an install, report start line). PARTIAL; not G2-LIFECYCLE evidence: synthetic,
   no SMS or call, not a battery run; B9 and B13 not run).
+- `EV-SIM-CONTROL-1-1.json` and `EV-SIM-CONTROL-1-1/` (SIM-CONTROL-1's first run, 2026-12-06, TR #203–#206: a real
+  SIM of carrier 1 in the gateway, the owner's own line on a separate handset as the consenting line, both apps
+  ad99a58, the iPhone app in front, commands from its development command screen; four captures: 192916 ran no case
+  (zsh case-list defect), 193457 stopped after two taps sent two SMS, 194102 all cases, 202314 C0 and C3 again).
+  DEVICE_VERIFIED for this phone, its one SIM and carrier 1 only: C0, S1, X1, X2, S2, C3 (202314), C4, C5. Not
+  counted: C1 (PASS in the report; dialled twice and the run not stopped, SC1-F11). FAIL in the report: S1 and X1
+  (193457: two taps sent two SMS, the run stopped), C2 (194102, still failing), C3 (194102), C0 (202314, most likely
+  a capture loss, SC1-F9). E1 HOST_ONLY. The run logs' begins line
+  holds `<withheld>` in place of the 8-hex hash prefix (SC1-F8); `sim-report-fixed-STAMP.json` is the fixed report's
+  output, `sim-report-STAMP.json` the ad99a58 report's (parity only, not results); `SHA256SUMS` covers the folder.
+  PARTIAL; evidence toward G2-CONTROL, gate not yet decided; no call audio through the iPhone (not G2-MEDIA); no
+  background, lock or reboot).
 
 None of these is G1/G2 evidence on its own. `EV-B02-PAIRHUMAN-1` (revision 1) and `EV-B02-IOSREINSTALL-2` (revision 2) are the
 person-run pairings that G1 needs, but G1 stays BLOCKED until its other conditions are met (docs/STATE.md).
