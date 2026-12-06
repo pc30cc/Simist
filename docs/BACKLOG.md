@@ -130,7 +130,7 @@ Branch `ws-r/refusal`. What these steps build stays host-tested only until the d
 | Step | Work | State |
 |------|------|-------|
 | 1 | Record the design as PROPOSED (ADR-0005 item 3, ADR-0007 decisions 8 and 10, DECISIONS D20, this section) | docs written; owner answer pending |
-| 2 | Lock today's refusal contract before READY with tests, no behaviour change (LINK.md 5.2 and 6) | not started |
+| 2 | Lock today's refusal contract before READY with tests, no behaviour change (LINK.md 5.2 and 6): no record before a session exists, the sealed Close(PROTOCOL_ERROR) where one exists (NEGOTIATING) | not started |
 | 3 | Unanswered-handshake counting in both drivers, no UI (`link.unanswered_hint` in constants.json first) | not started |
 | 4 | The iPhone's hint under "Paired" (pure gate in `SimCompanionProtocol`, footnote, en/fa strings for the owner's review) | not started |
 | 5 | The gateway's bounded drain (at most 250 ms) before it drops a central | not started |

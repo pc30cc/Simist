@@ -220,7 +220,8 @@ Platform TLS libraries ship with the OS.
 5. **Gateway changes with no wire change.**
    - Before it drops a central, the gateway waits at most 250 ms for already-queued authenticated units (Close,
      Revoke) to be sent, so that they leave before the service change. With nothing queued, the normal case for every
-     refusal before READY, it drops at once.
+     refusal before a session exists, it drops at once. After a failure in NEGOTIATING its Close(PROTOCOL_ERROR) may
+     still be queued, and the drop waits for it (at most 250 ms).
    - The idle pause (500 ms doubling to 16 s, no jitter, reset at READY) still ends at its own timer, and it now also
      ends early when the gateway's own UI opens a pairing window (`resumeDiscoveryNow`, called only from that UI). No
      peer event, other timer or transport callback ends it early.
@@ -264,7 +265,8 @@ the replayer has no keys. This is pre-existing; a host test is to pin it, and it
 
 ### Implementation sequence (branch `ws-r/refusal`)
 1. This record (docs only).
-2. Lock today's refusal contract before READY with tests, no behaviour change (LINK.md 5.2 and 6).
+2. Lock today's refusal contract before READY with tests, no behaviour change (LINK.md 5.2 and 6): no record before a
+   session exists, the sealed Close(PROTOCOL_ERROR) where one exists (NEGOTIATING).
 3. Unanswered-handshake counting in both drivers, no UI (constants first, then LINK.md, Kotlin and Swift).
 4. The iPhone's hint (a pure gate in `SimCompanionProtocol`, the app's footnote and strings).
 5. The gateway's bounded drain before it drops a central.
