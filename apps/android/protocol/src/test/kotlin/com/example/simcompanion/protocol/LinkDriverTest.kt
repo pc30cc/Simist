@@ -158,6 +158,8 @@ class LinkDriverTest {
         var advertiseStarts = 0
         var connects = 0
         var gwErased = 0
+        /** The companion's eraseTrust calls (LinkPort.eraseTrust: stored pairing material deleted). */
+        var coErased = 0
         /** The gateway does not answer connects yet: openConnection leaves a pending connect ([answerConnect] ends it). */
         var connectsWait = false
         /** The companion asked to connect and the connect neither completed, failed nor was cancelled. */
@@ -257,7 +259,7 @@ class LinkDriverTest {
                 passedOverUntil.clear()
                 if (scanning && !reportedThisScan) reportedIds.clear()
             }
-            override fun eraseTrust() {}
+            override fun eraseTrust() { coErased++ }
         }
 
         /** The peers that advertise now, in the order a scan reports them: the stray first, then the gateway. */
@@ -2683,10 +2685,12 @@ class LinkDriverTest {
     }
 
     /**
-     * Not covered (LINK.md 5.1 "Pending work", review round 5): a gateway that holds other keys (re-paired, reinstalled,
-     * paired with another iPhone) fails the companion's first handshake message itself and ends the connection, so the
+     * A gateway that holds other keys (re-paired, reinstalled, paired with another iPhone; LINK.md 5.1 "Unanswered
+     * handshakes", review round 5) fails the companion's first handshake message itself and ends the connection, so the
      * companion sees a lost link in AUTHENTICATING, never a rejection: the reconnect back-off and the gateway's idle
-     * pause pace it, the rejection count stays at zero and there is no hold.
+     * pause pace it, the rejection count stays at zero and there is no hold. Each such handshake is counted as
+     * unanswered, and after ten minutes the hint is due, with nothing else changed: every handshake is still a
+     * RECONNECT, the pin stays and no trust is erased (ADR-0005 amendment 2026-12-06, decisions 2 and 3).
      */
     @Test
     fun aGatewayWithOtherKeysIsNoRejection() {
@@ -2704,6 +2708,14 @@ class LinkDriverTest {
         assertEquals(emptyList<String>(), rejectionLines(w))
         assertEquals(0, w.companion.rejectedHandshakesInARow)
         assertEquals(0, w.companion.peersExcludedAfterRejections)
+        assertTrue(w.companion.unansweredHandshakesSinceReady >= LinkPolicy.UNANSWERED_HINT_AFTER_IN_A_ROW, "${w.companion.unansweredHandshakesSinceReady}")
+        assertEquals(gw.failures.size, w.companion.unansweredHandshakesSinceReady, "one per refused message 1")
+        assertTrue(w.companion.notRecognisedHintDue)
+        assertEquals(1, w.coRec.diagnostics.count { hintDueLine.matches(it) }, "${unansweredLines(w.coRec).takeLast(2)}")
+        assertTrue(co.modes.size >= LinkPolicy.UNANSWERED_HINT_AFTER_IN_A_ROW && co.modes.all { it == NoiseMode.RECONNECT }, "${co.modes}")
+        assertTrue(co.pinned, "the pin stays")
+        assertEquals(0, w.coErased, "no trust erased")
+        assertEquals(0, w.gateway.unansweredHandshakesSinceReady)
     }
 
     /** A gateway keyring that holds no pin (its app reinstalled, or unpaired while the iPhone was away): no RECONNECT. */
@@ -3010,5 +3022,467 @@ class LinkDriverTest {
         assertEquals(excludeLine(25, 13), rejectionLines(w).last())
         assertEquals(setOf("stray-b"), w.excluded)
         assertEquals(2, w.companion.peersExcludedAfterRejections)
+    }
+
+    // ---- Unanswered handshakes (LINK.md 5.1 "Unanswered handshakes"; ADR-0005 amendment 2026-12-06, decision 3). Mirrors LinkDriverTests.swift ----
+
+    /** The line logged once the not-answered hint is due (once since the last reset). */
+    private val hintDueLine = Regex("handshake unanswered \\d+ times over \\d+ s since the last authenticated READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on")
+
+    private fun unansweredLines(r: Recorder) = r.diagnostics.filter { it.startsWith("handshake unanswered") }
+
+    /** The line of the [n]-th unanswered handshake, the link ended by [cause] [afterMs] after this side's first record. */
+    private fun unansweredLine(cause: String, afterMs: Long, n: Int) =
+        "handshake unanswered: the link ended ($cause) $afterMs ms after this side's first handshake record, before any record from the peer: $n since the last authenticated READY (transient; nothing changed)"
+
+    /** A handshake that sends one record on CONTROL when it starts, then waits: it never completes by itself. */
+    private class OneRecordThenWait : LinkAuthenticator {
+        var received = 0
+        override fun start(
+            localRole: PeerRole,
+            send: (LinkFraming.Channel, ByteArray) -> Unit,
+            done: (HandshakeResult) -> Unit,
+        ): Handshake {
+            send(LinkFraming.Channel.CONTROL, byteArrayOf(1, 2, 3))
+            return object : Handshake {
+                override fun onRecord(channel: LinkFraming.Channel, record: ByteArray) { received++ }
+                override fun cancel() {}
+            }
+        }
+    }
+
+    /** A handshake that waits for the peer to speak first and sends nothing: it never completes by itself. */
+    private object WaitsForThePeer : LinkAuthenticator {
+        override fun start(
+            localRole: PeerRole,
+            send: (LinkFraming.Channel, ByteArray) -> Unit,
+            done: (HandshakeResult) -> Unit,
+        ): Handshake = object : Handshake {
+            override fun onRecord(channel: LinkFraming.Channel, record: ByteArray) {}
+            override fun cancel() {}
+        }
+    }
+
+    /** An authenticator that can be replaced between handshakes: [inner] at each start. */
+    private class Swappable(var inner: LinkAuthenticator) : LinkAuthenticator {
+        override fun start(
+            localRole: PeerRole,
+            send: (LinkFraming.Channel, ByteArray) -> Unit,
+            done: (HandshakeResult) -> Unit,
+        ): Handshake = inner.start(localRole, send, done)
+    }
+
+    /**
+     * The companion (Noise, a stored pairing) against a gateway that never answers, whose connects wait until the test
+     * answers them ([unansweredAt]); discovery restarts at once on DISCONNECTED, as for the stored pairing's session.
+     */
+    private fun silentWorld(): World {
+        val w = World(coAuth = NoiseLinkAuthenticator(ToyNoiseKeyring(7).apply { pinned = true }))
+        w.silentGateway = true
+        w.advertising = true
+        w.connectsWait = true
+        restartOnDisconnect(w)
+        w.companion.start()
+        w.settle()
+        return w
+    }
+
+    /** At [atMs] (clock time) the silent gateway answers the pending connect; the radio drops it in AUTHENTICATING. */
+    private fun unansweredAt(w: World, atMs: Long) {
+        w.advance(atMs - w.clock.now)
+        assertTrue(w.connectPending, "no pending connect at ${w.clock.now} ms in ${w.companion.state}")
+        w.answerConnect()
+        w.settle()
+        assertEquals(LinkState.AUTHENTICATING, w.companion.state)
+        w.radioLoss()
+        w.settle()
+    }
+
+    /**
+     * The refusal before a session as the companion sees it (LINK.md 5.2 "Failure"): a gateway with other keys fails
+     * message 1 and drops the central in the same turn, so the companion's AUTHENTICATING ends at that drop, by a lost
+     * link, not by its authenticate timeout. Counted as unanswered, never as a rejection.
+     */
+    @Test
+    fun aRefusedReconnectEndsAuthenticatingAtTheGatewaysDrop() {
+        val co = ToyNoiseKeyring(7).apply { pinned = true }
+        val gw = ToyNoiseKeyring(9)
+        val w = World(gwAuth = NoiseLinkAuthenticator(gw), coAuth = NoiseLinkAuthenticator(co))
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(listOf("RECONNECT responder"), gw.failures)
+        assertEquals(1, w.gwCloseAt.size)
+        val c = w.coRec.diagnostics
+        assertTrue(c.contains("AUTHENTICATING -> RECONNECTING on LinkLost"), c.takeLast(5).joinToString("\n"))
+        assertFalse(c.any { it.endsWith(" on Timeout") }, c.joinToString("\n"))
+        assertEquals(listOf(unansweredLine("lost link", 0, 1)), unansweredLines(w.coRec))
+        assertTrue(c.indexOf(unansweredLine("lost link", 0, 1)) < c.indexOf("AUTHENTICATING -> RECONNECTING on LinkLost"))
+        assertEquals(1, w.companion.unansweredHandshakesSinceReady)
+        assertFalse(w.companion.notRecognisedHintDue)
+        assertEquals(emptyList<String>(), co.failures)
+        assertEquals(emptyList<String>(), rejectionLines(w))
+        assertEquals(0, w.companion.rejectedHandshakesInARow)
+        assertEquals(LinkState.RECONNECTING, w.companion.state)
+    }
+
+    /** A gateway whose drop does not reach the companion (TEST_RESULTS #106): the authenticate timeout still ends it. */
+    @Test
+    fun withoutTheGatewaysDropTheAuthenticateTimeoutStillBounds() {
+        val co = ToyNoiseKeyring(7).apply { pinned = true }
+        val w = World(gwAuth = NoiseLinkAuthenticator(ToyNoiseKeyring(9)), coAuth = NoiseLinkAuthenticator(co))
+        w.gatewayDisconnectIgnored = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(1, w.gwCloseAt.size)
+        assertEquals(LinkState.AUTHENTICATING, w.companion.state)
+        w.advance(LinkPolicy.AUTHENTICATE_TIMEOUT_MS.toLong() - 1)
+        assertEquals(LinkState.AUTHENTICATING, w.companion.state)
+        assertEquals(0, w.companion.unansweredHandshakesSinceReady)
+        w.advance(1)
+        assertTrue(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on Timeout"), w.coRec.diagnostics.takeLast(5).joinToString("\n"))
+        assertEquals(listOf(unansweredLine("authenticate timeout", 15_000, 1)), unansweredLines(w.coRec))
+        assertEquals(1, w.companion.unansweredHandshakesSinceReady)
+        assertEquals(emptyList<String>(), rejectionLines(w))
+        assertEquals(emptyList<String>(), co.failures)
+    }
+
+    /**
+     * The threshold (constants.json link.unanswered_hint): at least six unanswered handshakes since the last
+     * authenticated READY, the first at least two minutes ago, on the driver's clock when read. The line saying so is
+     * logged once, at the first unanswered handshake at which it holds: no timer is armed for it.
+     */
+    @Test
+    fun theHintNeedsSixUnansweredHandshakesOverTwoMinutes() {
+        // Five over ten minutes: not due.
+        val five = silentWorld()
+        for (t in listOf(0L, 150_000L, 300_000L, 450_000L, 600_000L)) unansweredAt(five, t)
+        assertEquals(5, five.companion.unansweredHandshakesSinceReady)
+        assertFalse(five.companion.notRecognisedHintDue)
+        five.advance(3_600_000)
+        assertFalse(five.companion.notRecognisedHintDue, "time alone does not make it due")
+        assertEquals(0, five.coRec.diagnostics.count { hintDueLine.matches(it) })
+
+        // Six within 119 999 ms: due 1 ms later, when read; the line waits for the next unanswered handshake.
+        val quick = silentWorld()
+        for (t in listOf(0L, 20_000L, 40_000L, 60_000L, 80_000L, 119_999L)) unansweredAt(quick, t)
+        assertEquals(6, quick.companion.unansweredHandshakesSinceReady)
+        assertFalse(quick.companion.notRecognisedHintDue)
+        quick.advance(1)
+        assertTrue(quick.companion.notRecognisedHintDue)
+        assertEquals(0, quick.coRec.diagnostics.count { hintDueLine.matches(it) })
+        unansweredAt(quick, 150_000L)
+        assertEquals(
+            listOf("handshake unanswered 7 times over 150 s since the last authenticated READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on"),
+            quick.coRec.diagnostics.filter { hintDueLine.matches(it) },
+        )
+        unansweredAt(quick, 200_000L)
+        assertEquals(1, quick.coRec.diagnostics.count { hintDueLine.matches(it) }, "logged once")
+        assertEquals(unansweredLine("lost link", 0, 8), unansweredLines(quick.coRec).last())
+
+        // The sixth exactly two minutes after the first: due at once, and said once.
+        val six = silentWorld()
+        for (t in listOf(0L, 24_000L, 48_000L, 72_000L, 96_000L, 120_000L)) unansweredAt(six, t)
+        assertEquals(6, six.companion.unansweredHandshakesSinceReady)
+        assertTrue(six.companion.notRecognisedHintDue)
+        assertEquals(
+            listOf("handshake unanswered 6 times over 120 s since the last authenticated READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on"),
+            six.coRec.diagnostics.filter { hintDueLine.matches(it) },
+        )
+        assertEquals((1..6).map { unansweredLine("lost link", 0, it) }, unansweredLines(six.coRec).filter { it.startsWith("handshake unanswered:") })
+        assertEquals(emptyList<String>(), rejectionLines(six))
+        assertEquals(0, six.companion.rejectedHandshakesInARow)
+    }
+
+    /**
+     * Nothing but an authenticated READY resets the count (or a new driver): not a reset of the rejection back-off,
+     * not a refreshed connect, a discovery timeout, exhausted reconnect attempts, a rejection, a stop or a development
+     * READY (never authenticated).
+     */
+    @Test
+    fun onlyAnAuthenticatedReadyClearsTheHint() {
+        val co = ToyNoiseKeyring(7).apply { pinned = true }
+        val gwKeys = ToyNoiseKeyring(9)
+        val gwAuth = Swappable(NoiseLinkAuthenticator(gwKeys))
+        val coAuth = Swappable(NoiseLinkAuthenticator(co))
+        val w = World(gwAuth = gwAuth, coAuth = coAuth)
+        restartOnDisconnect(w)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        repeat(600) { w.advance(1_000) }
+        val n = w.companion.unansweredHandshakesSinceReady
+        assertTrue(n >= LinkPolicy.UNANSWERED_HINT_AFTER_IN_A_ROW && w.companion.notRecognisedHintDue, "$n")
+        fun unchanged(what: String) {
+            assertEquals(n, w.companion.unansweredHandshakesSinceReady, what)
+            assertTrue(w.companion.notRecognisedHintDue, what)
+            assertFalse(w.coRec.diagnostics.any { it.startsWith("unanswered handshakes reset") }, what)
+        }
+
+        w.reachable = false // out of range: nothing more is counted
+        w.companion.resetRejectionBackoff("app in front")
+        w.companion.refreshPendingConnect()
+        w.settle()
+        unchanged("resetRejectionBackoff, refreshPendingConnect")
+        val mark = w.coRec.diagnostics.size
+        repeat(600) { w.advance(1_000) }
+        val later = w.coRec.diagnostics.drop(mark)
+        assertTrue(later.contains("DISCOVERING -> DISCONNECTED on Timeout"), later.takeLast(10).joinToString("\n"))
+        unchanged("discovery timeouts")
+
+        w.reachable = true
+        w.connectsFail = true // every connect fails: the reconnect attempts run out
+        val mark2 = w.coRec.diagnostics.size
+        repeat(600) { w.advance(1_000) }
+        val failing = w.coRec.diagnostics.drop(mark2)
+        assertTrue(failing.any { it.endsWith(" on ReconnectExhausted") }, failing.takeLast(10).joinToString("\n"))
+        unchanged("failed connects, exhausted reconnect attempts")
+        w.connectsFail = false
+
+        w.reachable = false
+        w.strayAdvertising = true // a stray echo responder: rejections, then a reset of the back-off
+        repeat(120) { if (w.companion.rejectedHandshakesInARow == 0) w.advance(1_000) }
+        assertTrue(w.companion.rejectedHandshakesInARow > 0)
+        w.strayAdvertising = false
+        w.companion.resetRejectionBackoff("new pairing")
+        w.settle()
+        assertTrue(w.coRec.diagnostics.any { it.startsWith("rejection back-off reset (new pairing) after ") })
+        unchanged("a rejection and its reset")
+        w.companion.stop()
+        w.settle()
+        w.companion.start()
+        w.settle()
+        unchanged("stop")
+
+        // A development READY (never authenticated).
+        gwAuth.inner = DevelopmentNoAuthentication
+        coAuth.inner = DevelopmentNoAuthentication
+        w.reachable = true
+        repeat(600) { if (w.companion.state != LinkState.READY) w.advance(1_000) }
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(false, w.coRec.authenticated)
+        unchanged("development READY")
+
+        // An authenticated READY.
+        gwAuth.inner = NoiseLinkAuthenticator(ToyNoiseKeyring(7))
+        coAuth.inner = NoiseLinkAuthenticator(co)
+        val ready = w.coRec.readyCount
+        w.radioLoss()
+        repeat(600) { if (w.coRec.readyCount == ready) w.advance(1_000) }
+        assertEquals(LinkState.READY, w.companion.state)
+        assertEquals(true, w.coRec.authenticated)
+        assertEquals(0, w.companion.unansweredHandshakesSinceReady)
+        assertFalse(w.companion.notRecognisedHintDue)
+        assertEquals(listOf("unanswered handshakes reset (authenticated READY) after $n"), w.coRec.diagnostics.filter { it.startsWith("unanswered handshakes reset") })
+    }
+
+    /**
+     * Any whole record from the peer means answered: a peer that answers message 1 and is then rejected (the LT1 echo
+     * test: a rejection, never unanswered), and a handshake that got an answer and then timed out or lost its link.
+     */
+    @Test
+    fun aRecordFromThePeerMeansAnswered() {
+        val echo = echoWorld()
+        echo.companion.start()
+        echo.settle()
+        repeat(300) { echo.advance(1_000) }
+        assertTrue(echo.companion.rejectedHandshakesInARow >= 2)
+        assertEquals(0, echo.companion.unansweredHandshakesSinceReady)
+        assertEquals(emptyList<String>(), unansweredLines(echo.coRec))
+
+        for (lost in listOf(false, true)) {
+            val auth = OneRecordThenWait()
+            val w = World(coAuth = auth)
+            w.echoGateway = true
+            w.advertising = true
+            w.companion.start()
+            w.settle()
+            assertEquals(LinkState.AUTHENTICATING, w.companion.state)
+            assertEquals(1, auth.received, "the peer answered")
+            if (lost) w.radioLoss() else w.advance(LinkPolicy.AUTHENTICATE_TIMEOUT_MS.toLong())
+            w.settle()
+            val event = if (lost) "LinkLost" else "Timeout"
+            assertTrue(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on $event"), w.coRec.diagnostics.takeLast(5).joinToString("\n"))
+            assertEquals(0, w.companion.unansweredHandshakesSinceReady, event)
+            assertEquals(emptyList<String>(), unansweredLines(w.coRec))
+        }
+
+        // The same handshake against a gateway that never answers: unanswered.
+        for (lost in listOf(false, true)) {
+            val w = World(coAuth = OneRecordThenWait())
+            w.silentGateway = true
+            w.advertising = true
+            w.companion.start()
+            w.settle()
+            if (lost) w.radioLoss() else w.advance(LinkPolicy.AUTHENTICATE_TIMEOUT_MS.toLong())
+            w.settle()
+            assertEquals(1, w.companion.unansweredHandshakesSinceReady)
+        }
+    }
+
+    /** Bytes from the peer that are no LF1 record end the link (LF1 error): the peer sent something, so not unanswered. */
+    @Test
+    fun anLf1ErrorFromThePeerIsNotUnanswered() {
+        val w = silentWorld()
+        w.answerConnect()
+        w.settle()
+        assertEquals(LinkState.AUTHENTICATING, w.companion.state)
+        w.gwEnd!!.send(byteArrayOf(0x10)) // a truncated header
+        w.settle()
+        assertTrue(w.coRec.diagnostics.any { it.startsWith("LF1 error ") && it.endsWith(": link dropped") }, w.coRec.diagnostics.takeLast(5).joinToString("\n"))
+        assertTrue(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on LinkLost"))
+        assertEquals(0, w.companion.unansweredHandshakesSinceReady)
+        assertEquals(emptyList<String>(), unansweredLines(w.coRec))
+    }
+
+    /** This side ending the session (closeSession) in AUTHENTICATING is not an unanswered handshake. */
+    @Test
+    fun aLocalCloseIsNotUnanswered() {
+        val w = silentWorld()
+        w.answerConnect()
+        w.settle()
+        assertEquals(LinkState.AUTHENTICATING, w.companion.state)
+        w.companion.closeSession()
+        w.settle()
+        assertTrue(w.coRec.diagnostics.contains("session closed by this side"))
+        assertTrue(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on LinkLost"))
+        assertEquals(0, w.companion.unansweredHandshakesSinceReady)
+        assertEquals(emptyList<String>(), unansweredLines(w.coRec))
+    }
+
+    /**
+     * Before this side's first handshake record was handed to the transport nothing is counted: a failed connect, a
+     * GATT setup that timed out, a handshake that sends nothing first, a first record whose send throws, and a
+     * failure of this side (no keys).
+     */
+    @Test
+    fun aLossBeforeTheFirstHandshakeRecordIsNotCounted() {
+        fun pinned() = ToyNoiseKeyring(7).apply { pinned = true }
+        // A failed connect.
+        val failed = World(coAuth = NoiseLinkAuthenticator(pinned()))
+        failed.silentGateway = true
+        failed.advertising = true
+        failed.connectsFail = true
+        restartOnDisconnect(failed)
+        failed.companion.start()
+        repeat(120) { failed.advance(1_000) }
+        assertTrue(failed.connects >= 2)
+        assertEquals(0, failed.companion.unansweredHandshakesSinceReady)
+
+        // Link up, then service discovery and subscribing time out.
+        val gatt = silentWorld()
+        gatt.linkUpNow()
+        gatt.advance(LinkPolicy.CONNECT_TIMEOUT_MS.toLong())
+        assertTrue(gatt.coRec.diagnostics.any { it.startsWith("CONNECTING -> ") && it.endsWith(" on Timeout") }, gatt.coRec.diagnostics.takeLast(5).joinToString("\n"))
+        assertEquals(0, gatt.companion.unansweredHandshakesSinceReady)
+
+        // A handshake that waits for the peer: the authenticate timeout, then a lost link, in AUTHENTICATING.
+        for (lost in listOf(false, true)) {
+            val w = World(coAuth = WaitsForThePeer)
+            w.silentGateway = true
+            w.advertising = true
+            w.companion.start()
+            w.settle()
+            assertEquals(LinkState.AUTHENTICATING, w.companion.state)
+            if (lost) w.radioLoss() else w.advance(LinkPolicy.AUTHENTICATE_TIMEOUT_MS.toLong())
+            w.settle()
+            assertEquals(LinkState.RECONNECTING, w.companion.state)
+            assertEquals(0, w.companion.unansweredHandshakesSinceReady, "lost: $lost")
+        }
+
+        // A first record whose send throws (an empty record), the exception kept from the handshake: it waits, times out.
+        val swallowed = World(
+            coAuth = FirstRecordRewritten(NoiseLinkAuthenticator(pinned())) { c, _ -> c to ByteArray(0) }.let { inner ->
+                object : LinkAuthenticator {
+                    override fun start(localRole: PeerRole, send: (LinkFraming.Channel, ByteArray) -> Unit, done: (HandshakeResult) -> Unit) =
+                        inner.start(localRole, { c, r -> runCatching { send(c, r) } }, done)
+                }
+            },
+        )
+        swallowed.silentGateway = true
+        swallowed.advertising = true
+        swallowed.companion.start()
+        swallowed.settle()
+        assertEquals(LinkState.AUTHENTICATING, swallowed.companion.state)
+        assertEquals(0, swallowed.coEnd!!.sentUnits.size, "nothing reached the transport")
+        swallowed.advance(LinkPolicy.AUTHENTICATE_TIMEOUT_MS.toLong())
+        assertTrue(swallowed.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on Timeout"))
+        assertEquals(0, swallowed.companion.unansweredHandshakesSinceReady)
+
+        // The same send failure reaching the handshake: a failure of this side, before the peer sent anything.
+        val thrown = World(coAuth = FirstRecordRewritten(NoiseLinkAuthenticator(pinned())) { c, _ -> c to ByteArray(0) })
+        thrown.silentGateway = true
+        thrown.advertising = true
+        thrown.companion.start()
+        thrown.settle()
+        assertEquals(listOf(localFailureLine(1, 2_000)), rejectionLines(thrown))
+        assertEquals(0, thrown.companion.unansweredHandshakesSinceReady)
+
+        // No keys: this side fails before it sends anything.
+        val keys = FlakyKeyring(pinned()).apply { failNext = 1 }
+        val noKeys = World(coAuth = NoiseLinkAuthenticator(keys))
+        noKeys.silentGateway = true
+        noKeys.advertising = true
+        noKeys.companion.start()
+        noKeys.settle()
+        assertEquals(1, keys.faults)
+        assertEquals(listOf(localFailureLine(1, 2_000)), rejectionLines(noKeys))
+        assertEquals(0, noKeys.companion.unansweredHandshakesSinceReady)
+        assertEquals(emptyList<String>(), unansweredLines(noKeys.coRec))
+    }
+
+    /**
+     * A pairing (PAIRING, no pin) whose message 1 the gateway refuses (another attempt's payload) is counted alike, and
+     * changes nothing: every handshake stays a PAIRING, nothing is pinned, nothing erased, no rejection.
+     */
+    @Test
+    fun anUnansweredPairingIsCountedButChangesNothing() {
+        val (w, gw, co) = noiseWorld()
+        gw.binding = PairingBootstrap.binding(1, 0, byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
+        co.binding = PairingBootstrap.binding(1, 0, byteArrayOf(1, 2, 3, 4, 5, 6, 7, 9))
+        restartOnDisconnect(w)
+        w.gateway.start()
+        w.companion.start()
+        repeat(600) { w.advance(1_000) }
+        assertTrue(gw.failures.isNotEmpty() && gw.failures.all { it == "PAIRING responder" }, "${gw.failures}")
+        assertEquals(gw.failures.size, w.companion.unansweredHandshakesSinceReady)
+        assertTrue(w.companion.unansweredHandshakesSinceReady >= 1)
+        assertTrue(co.modes.isNotEmpty() && co.modes.all { it == NoiseMode.PAIRING }, "${co.modes}")
+        assertFalse(co.pinned || gw.pinned)
+        assertEquals(0, w.coErased)
+        assertEquals(emptyList<String>(), rejectionLines(w))
+        assertEquals(0, w.companion.rejectedHandshakesInARow)
+        assertEquals(0, w.coRec.readyCount + w.gwRec.readyCount)
+    }
+
+    /** The gateway (peripheral) never counts: not as the refusing side, and not when its own record goes unanswered. */
+    @Test
+    fun theGatewayNeverCountsUnanswered() {
+        val w = World(gwAuth = NoiseLinkAuthenticator(ToyNoiseKeyring(9)), coAuth = NoiseLinkAuthenticator(ToyNoiseKeyring(7).apply { pinned = true }))
+        restartOnDisconnect(w)
+        w.gateway.start()
+        w.companion.start()
+        repeat(300) { w.advance(1_000) }
+        assertTrue(w.companion.unansweredHandshakesSinceReady >= 2)
+        assertEquals(0, w.gateway.unansweredHandshakesSinceReady)
+        assertFalse(w.gateway.notRecognisedHintDue)
+        assertEquals(emptyList<String>(), unansweredLines(w.gwRec))
+
+        for (lost in listOf(false, true)) {
+            val v = World(gwAuth = OneRecordThenWait(), coAuth = WaitsForThePeer)
+            v.gateway.start()
+            v.companion.start()
+            v.settle()
+            assertEquals(LinkState.AUTHENTICATING, v.gateway.state)
+            assertEquals(1, v.gwEnds.single().sentUnits.size, "the gateway sent its record")
+            if (lost) v.radioLoss() else v.advance(LinkPolicy.AUTHENTICATE_TIMEOUT_MS.toLong())
+            v.settle()
+            val event = if (lost) "LinkLost" else "Timeout"
+            assertTrue(v.gwRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on $event"), v.gwRec.diagnostics.takeLast(5).joinToString("\n"))
+            assertEquals(0, v.gateway.unansweredHandshakesSinceReady, event)
+            assertEquals(emptyList<String>(), unansweredLines(v.gwRec))
+            assertEquals(0, v.companion.unansweredHandshakesSinceReady, "the companion sent nothing")
+        }
     }
 }

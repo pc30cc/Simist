@@ -301,6 +301,22 @@ class LinkDriver(
      */
     val peersExcludedAfterRejections: Int get() = excludedPeers.size
 
+    /**
+     * Central: handshakes left unanswered since the last authenticated READY (LINK.md 5.1 "Unanswered handshakes"): the
+     * link ended, by the transport's loss or the authenticate timeout, after this side's first handshake record was
+     * handed to the transport and before any record from the peer. Diagnostics only: never a rejection, never a pace,
+     * never persisted; always 0 on the gateway. Read on the driver's context.
+     */
+    val unansweredHandshakesSinceReady: Int get() = unansweredSinceReady
+
+    /**
+     * Central: at least [LinkPolicy.UNANSWERED_HINT_AFTER_IN_A_ROW] unanswered handshakes since the last authenticated
+     * READY, the first at least [LinkPolicy.UNANSWERED_HINT_MIN_SPAN_MS] ago on this driver's clock. Computed when read
+     * (no timer is armed for it). For the iPhone's not-answered hint only: nothing in the driver depends on it. Read on
+     * the driver's context.
+     */
+    val notRecognisedHintDue: Boolean get() = unansweredHintDue()
+
     private val outboundDirection = when (localRole) {
         PeerRole.PEER_ROLE_ANDROID_GATEWAY -> Direction.DIRECTION_GATEWAY_TO_COMPANION
         PeerRole.PEER_ROLE_IOS_COMPANION -> Direction.DIRECTION_COMPANION_TO_GATEWAY
@@ -417,6 +433,19 @@ class LinkDriver(
      * read failed: `no keys for RECONNECT`): paced like any rejection, held against no peer (review round 7).
      */
     private var peerSentRecord = false
+
+    // Unanswered handshakes (LINK.md 5.1 "Unanswered handshakes"; ADR-0005 amendment 2026-12-06, decision 3), central only.
+    /** When this side's first handshake record on the current connection was handed to the transport; null before. */
+    private var firstHandshakeRecordSentAtMs: Long? = null
+
+    /** Handshakes left unanswered since the last authenticated READY ([noteUnanswered]); only that READY resets it. */
+    private var unansweredSinceReady = 0
+
+    /** When the first of [unansweredSinceReady] ended (clock time). */
+    private var firstUnansweredAtMs = 0L
+
+    /** The line saying the hint is due was logged since the last reset. */
+    private var hintDueLogged = false
 
     // ---- Inputs from the app ----
 
@@ -623,12 +652,17 @@ class LinkDriver(
         }
     }
 
-    /** The connection carried by [t] is gone. Callbacks for an older connection are ignored. */
+    /**
+     * The connection carried by [t] is gone. Callbacks for an older connection are ignored. On the central, a loss in
+     * AUTHENTICATING after this side's first handshake record and before any record from the peer is an unanswered
+     * handshake ([noteUnanswered]); it stays a transient lost link.
+     */
     fun onLinkLost(t: UnitTransport) = post {
         if (t !== transport) {
             diag("loss of a superseded connection: ignored")
             return@post
         }
+        noteUnanswered("lost link")
         dropConnection()
         feed(LinkEvent.LinkLost, machine.epoch)
     }
@@ -706,6 +740,7 @@ class LinkDriver(
                     if (armedIn == LinkState.DEGRADED) sendProbe()
                     armStateTimerFor(again)
                 } else {
+                    if (armedIn == LinkState.AUTHENTICATING) noteUnanswered("authenticate timeout")
                     feed(LinkEvent.Timeout, epoch)
                 }
             }
@@ -794,6 +829,41 @@ class LinkDriver(
         rejectionBackoffEndsMs = 0L
         rejectionsOfPeer.clear()
         excludedPeers.clear()
+    }
+
+    /**
+     * Central: the link ended ([cause]: the transport's loss, or the authenticate timeout) while AUTHENTICATING, after
+     * this side's first handshake record was handed to the transport and before any record from the peer (LINK.md 5.1
+     * "Unanswered handshakes"). A refused RECONNECT ends that way (the gateway sends nothing before a session and drops
+     * the central), and so do a gateway out of reach, a device posing as the gateway and a jammed link: nothing tells
+     * them apart, so this is diagnostics only. It is counted and logged, never a rejection ([noteSetupRejected]), never a
+     * peer passed over, never a pace or a timeout; the lost link or timeout stays transient. Called only from
+     * [onLinkLost] and the AUTHENTICATING timer: an LF1 error from the peer (it sent bytes) and a local close never count.
+     */
+    private fun noteUnanswered(cause: String) {
+        if (!(isCentral && machine.state == LinkState.AUTHENTICATING && !peerSentRecord)) return
+        val sentAt = firstHandshakeRecordSentAtMs ?: return
+        val now = clock.nowMs()
+        unansweredSinceReady++
+        if (unansweredSinceReady == 1) firstUnansweredAtMs = now
+        diag("handshake unanswered: the link ended ($cause) ${now - sentAt} ms after this side's first handshake record, before any record from the peer: $unansweredSinceReady since the last authenticated READY (transient; nothing changed)")
+        if (hintDueLogged || !unansweredHintDue()) return
+        hintDueLogged = true
+        diag("handshake unanswered $unansweredSinceReady times over ${(now - firstUnansweredAtMs) / 1000} s since the last authenticated READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on")
+    }
+
+    /** [notRecognisedHintDue]: on this driver's clock, now. */
+    private fun unansweredHintDue(): Boolean =
+        unansweredSinceReady >= LinkPolicy.UNANSWERED_HINT_AFTER_IN_A_ROW &&
+            clock.nowMs() - firstUnansweredAtMs >= LinkPolicy.UNANSWERED_HINT_MIN_SPAN_MS
+
+    /** Only an authenticated READY resets the unanswered count ([enterReady]); a new driver starts at zero. */
+    private fun clearUnanswered(why: String) {
+        if (unansweredSinceReady == 0) return
+        diag("unanswered handshakes reset ($why) after $unansweredSinceReady")
+        unansweredSinceReady = 0
+        firstUnansweredAtMs = 0L
+        hintDueLogged = false
     }
 
     /** CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing. */
@@ -925,6 +995,7 @@ class LinkDriver(
     private fun adopt(t: UnitTransport) {
         transport = t
         peerSentRecord = false
+        firstHandshakeRecordSentAtMs = null
         connectOpen = false
         val r = RecordLink(t)
         r.onRecord = { channel, bytes -> post { onRecord(t, channel, bytes) } }
@@ -936,9 +1007,14 @@ class LinkDriver(
         val r = records ?: return
         val epoch = machine.epoch
         resetSessionState()
+        firstHandshakeRecordSentAtMs = null
         handshake = authenticator.start(
             localRole,
-            send = { channel, bytes -> r.send(channel, bytes) },
+            send = { channel, bytes ->
+                r.send(channel, bytes)
+                // Only once the record was handed to the transport: a send that throws marks nothing.
+                if (firstHandshakeRecordSentAtMs == null) firstHandshakeRecordSentAtMs = clock.nowMs()
+            },
             done = { result -> if (inHandshakeRecord) syncResult = result else post { onHandshakeDone(epoch, result) } },
         )
     }
@@ -987,6 +1063,7 @@ class LinkDriver(
         idleFailures = 0
         failedAfterFound = 0
         if (session?.authenticated == true) clearRejections("authenticated READY")
+        if (session?.authenticated == true) clearUnanswered("authenticated READY")
         val a = agreed ?: return
         readyAtMs = clock.nowMs()
         renewalDeferredLogged = false
