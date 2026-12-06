@@ -93,10 +93,20 @@ secure_suite() {
   ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT CARGO="$CARGO_BIN" ./gradlew --no-daemon -q \
       :securesession:test --tests '*PairingKeyringTest*' --tests '*NoiseLinkAuthenticatorTest*' >/dev/null 2>&1 )
 }
+# Customer sign-in (ADR-0013, WS-ACCOUNT): the pure-JVM `:account` client against its fake HTTP server on 127.0.0.1
+# (no Android SDK needed), the network isolation check's rules on synthetic dexdump text (no SDK needed), and the
+# development debug glue (Robolectric, `:app`: BLOCKED without the Android SDK like app_suite).
+account_suite() { ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :account:test >/dev/null 2>&1 ); }
+netiso_suite() { ( cd "$WT" && scripts/check-network-isolation.sh --self-test >/dev/null 2>&1 ); }
+account_glue_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*AccountGlueTest*' >/dev/null 2>&1 )
+}
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
   case "$1" in
-    app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
+    app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite|account_glue_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
     sim_cases_suite) [[ -n "$ZSH_BIN" ]] || echo "no zsh" ;;
   esac
@@ -1055,11 +1065,47 @@ MUTATIONS=(
   "KB41|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|if (apply(PairingEvent.Begin) == null) return@onMain|if (apply(PairingEvent.Begin) == null) return@onMain onOpened()|link_suite"
   "KB42|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|        onOpened()||link_suite"
   "KB43|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|p.begin { controller.resumeDiscoveryNow(\"pairing window opened\") }|p.begin()|link_suite"
+  # Customer sign-in (ADR-0013, WS-ACCOUNT). The `:account` client: a caller holding a refused token refreshes again
+  # although another caller already did (no single flight; concurrent 401s make two refreshes) ...
+  "NA1|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|if (cur != null && cur.token != stale && clock|if (cur != null && stale == null && clock|account_suite"
+  # ... a refused refresh (refresh_invalid, a replay) reports the end but keeps the tokens on the phone ...
+  "NA2|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|log.log(AccountLogLine(AccountEvent.REFRESH_REJECTED, AccountOp.REFRESH))|log.log(AccountLogLine(AccountEvent.REFRESH_REJECTED, AccountOp.REFRESH)); return Outcome.Failed(AccountError.SessionEnded)|account_suite"
+  # ... a POST that may have reached the server is sent again (a second sign-in or refresh) ...
+  "NA3|apps/android/account/src/main/kotlin/com/example/simcompanion/account/RetryPolicy.kt|        else -> request.idempotent|        else -> true|account_suite"
+  # ... the attempt bound or the time budget is dropped ...
+  "NA4|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountApi.kt|attempt < retry.maxAttempts && clock|clock|account_suite"
+  "NA5|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountApi.kt| && clock.elapsedMillis() - started < retry.budgetMillis||account_suite"
+  # ... no wait between verification emails ...
+  "NA6|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountClient.kt|    private val cooldownMillis: Long = 60_000,|    private val cooldownMillis: Long = 0,|account_suite"
+  # ... redirects are followed (a request, with its password, reaches the redirect's target) ...
+  "NA7|apps/android/account/src/main/kotlin/com/example/simcompanion/account/UrlConnectionTransport.kt|conn.instanceFollowRedirects = false|conn.instanceFollowRedirects = true|account_suite"
+  # ... plain HTTP is accepted for any host ...
+  "NA8|apps/android/account/src/main/kotlin/com/example/simcompanion/account/ServiceEndpoint.kt|\"http\" -> if (!cleartextOk) return null|\"http\" -> Unit|account_suite"
+  # ... sign-out keeps the tokens ...
+  "NA9|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|        end(SignedOutReason.USER)||account_suite"
+  # ... a second 401 gets another retry ...
+  "NA10|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|val r2 = call(second)|val r2 = call(second).let { if (it is Outcome.Failed && it.error == AccountError.Unauthenticated) call(second) else it }|account_suite"
+  # ... the stored refresh token shows in a value's text (logs, crash reports) ...
+  "NA11|apps/android/account/src/main/kotlin/com/example/simcompanion/account/SessionStore.kt|StoredSession(refresh=redacted, expiresAt=|StoredSession(refresh=\$refreshToken, expiresAt=|account_suite"
+  # ... a 429 on a GET is repeated instead of honouring Retry-After.
+  "NA12|apps/android/account/src/main/kotlin/com/example/simcompanion/account/RetryPolicy.kt|setOf(502, 503, 504)|setOf(429, 502, 503, 504)|account_suite"
+  # The network isolation check (scripts/check-network-isolation.sh --self-test): a first-party class outside :account
+  # may reference network APIs (N1), an :account class may reach Android or other first-party code (N2), a release
+  # APK may declare INTERNET (N4).
+  "NI1|scripts/check-network-isolation.sh|if [[ \"\$cls\" != \"\$ACCOUNT_PKG\"* ]]; then|if false; then|netiso_suite"
+  "NI2|scripts/check-network-isolation.sh|if (index(ref, acc) != 1) emit(\"ACCDEP\", cls, ref)|if (0) emit(\"ACCDEP\", cls, ref)|netiso_suite"
+  "NI3|scripts/check-network-isolation.sh|if [ \"\$internet\" = 1 ]; then echo \"  FAIL N4|if false; then echo \"  FAIL N4|netiso_suite"
+  # The development debug glue: the account entry shows in a build that is not debuggable, the account screen is
+  # exported, the development server is used in a build that is not debuggable, or any address is saved as one.
+  "NG1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/AccountEntry.kt|        if (!debug) return null||account_glue_suite"
+  "NG2|apps/android/app/src/developmentDebug/AndroidManifest.xml|android:exported=\"false\"|android:exported=\"true\"|account_glue_suite"
+  "NG3|apps/android/app/src/developmentDebug/kotlin/com/example/simcompanion/gateway/account/AccountGraph.kt|if (debug && setting.enabled)|if (setting.enabled)|account_glue_suite"
+  "NG4|apps/android/app/src/developmentDebug/kotlin/com/example/simcompanion/gateway/account/AccountController.kt|if (enabled && ServiceEndpoint.developmentOverride(url) == null) {|if (false) {|account_glue_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite account_suite netiso_suite account_glue_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
