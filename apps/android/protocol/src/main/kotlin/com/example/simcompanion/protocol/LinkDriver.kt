@@ -217,6 +217,9 @@ class SessionRenewalPolicy(
     }
 }
 
+/** A bounded timer that fires at least this late says so, once (`LinkDriver.noteLate`; a log line only, not policy). */
+private const val LATE_NOTE_MS = 1_000L
+
 /**
  * Runs the LK1 lifecycle ([LinkStateMachine]) over a real transport (LINK.md sections 5 and 9):
  * arms the per-state timers, performs the machine's actions through a [LinkPort], runs the
@@ -576,15 +579,13 @@ class LinkDriver(
 
     /**
      * The connection to the peer is established (central: CoreBluetooth `didConnect`), before service discovery and
-     * subscribing. Until then a connect is a wait for the peer with no deadline; from then on the connect limit
-     * ([LinkPolicy.CONNECT_TIMEOUT_MS]) bounds service discovery and subscribing (LINK.md 5.1 "Pending work"). The
-     * peripheral learns of the central only with the connection and reports both together: there link up stands for
-     * PeerFound while DISCOVERING and changes nothing else, so its states, timers and logs are as before.
+     * subscribing. Until then a connect is a wait for the peer with no deadline; from then on the GATT setup limit
+     * ([LinkPolicy.GATT_SETUP_TIMEOUT_MS]) bounds service discovery and subscribing (LINK.md 5.1 "Pending work"). The
+     * peripheral reports it at the central's connection, before the central subscribes ([peripheralLinkUp]).
      */
     fun onLinkUp() = post {
-        if (!isCentral) { // the peripheral: as before, without the central's pending work
-            if (machine.state == LinkState.DISCOVERING) feed(LinkEvent.PeerFound, machine.epoch)
-            return@post
+        if (!isCentral) { // the peripheral: the central's connection, without the central's pending work
+            return@post peripheralLinkUp()
         }
         when (machine.state) {
             LinkState.DISCOVERING -> {
@@ -653,8 +654,17 @@ class LinkDriver(
         }
     }
 
-    /** Central only: the connection attempt failed before it opened. */
+    /**
+     * The connection attempt failed before it opened. Central: the connect failed, or its link went before service
+     * discovery and subscribing finished. Peripheral: a central that connected (link up) went before it subscribed.
+     */
     fun onConnectFailed() = post {
+        if (!isCentral) { // the peripheral: only an attempt's link up can fail; elsewhere nothing changes (as before)
+            if (machine.state == LinkState.RECONNECTING && attemptStage == AttemptStage.LINK_UP) {
+                endAttempt("the central disconnected before subscribing")
+            }
+            return@post
+        }
         connectOpen = false // whatever the port held for this connect is gone
         if (isCentral) looking = false // and the central's port may end its scan with it
         when {
@@ -725,8 +735,10 @@ class LinkDriver(
         val ms = when (machine.state) {
             LinkState.DISCOVERING -> LinkPolicy.DISCOVERY_TIMEOUT_MS
             // No deadline before the link is up: a pending connect is a wait for the peer, not a failure (B9); the
-            // central re-issues one that stays pending. The peripheral reports link up with the connection: as before.
-            LinkState.CONNECTING -> if (linkIsUp || !isCentral) LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()
+            // central re-issues one that stays pending. The peripheral enters CONNECTING only with the subscription
+            // (connected while DISCOVERING), so its limit is armed on entry; its link up, at the central's connection,
+            // acts only in RECONNECTING (peripheralLinkUp).
+            LinkState.CONNECTING -> if (linkIsUp || !isCentral) LinkPolicy.GATT_SETUP_TIMEOUT_MS else return armRefresh()
             LinkState.AUTHENTICATING -> LinkPolicy.AUTHENTICATE_TIMEOUT_MS
             LinkState.NEGOTIATING -> LinkPolicy.NEGOTIATE_TIMEOUT_MS
             LinkState.DEGRADED -> LinkPolicy.DEGRADED_GRACE_MS
@@ -757,11 +769,24 @@ class LinkDriver(
                     if (armedIn == LinkState.DEGRADED) sendProbe()
                     armStateTimerFor(again)
                 } else {
+                    if (armedIn == LinkState.CONNECTING || armedIn == LinkState.AUTHENTICATING || armedIn == LinkState.NEGOTIATING) {
+                        noteLate("$armedIn limit", late) // a bounded exchange: CONNECTING's timer is armed only at link up
+                    }
                     if (armedIn == LinkState.AUTHENTICATING) noteUnanswered("authenticate timeout")
                     feed(LinkEvent.Timeout, epoch)
                 }
             }
         }
+    }
+
+    /**
+     * How late a bounded exchange timer (CONNECTING after link up, AUTHENTICATING, NEGOTIATING, an attempt's GATT setup
+     * limit) or the back-off timer fired: one line per firing, from [LATE_NOTE_MS] on (EV-B04-BG-3 F12, LINK.md 5.1
+     * "Logs"). Only a note: what the timer does is unchanged; the waits' pause rule ("timer ran N ms late: this side was
+     * paused") is another line, also unchanged.
+     */
+    private fun noteLate(what: String, late: Long) {
+        if (late >= LATE_NOTE_MS) diag("$what fired $late ms late")
     }
 
     /** Idle-restart policy, applied after the transition settled. */
@@ -883,12 +908,12 @@ class LinkDriver(
         hintDueLogged = false
     }
 
-    /** CONNECTING: the link is up; the connect limit now bounds service discovery and subscribing. */
+    /** CONNECTING: the link is up; the GATT setup limit (`gatt_setup`) now bounds service discovery and subscribing. */
     private fun noteLinkUp() {
         if (linkIsUp) return diag("link up again in CONNECTING: ignored")
         linkIsUp = true
         cancelRefresh()
-        diag("link up: service discovery and subscribing within ${LinkPolicy.CONNECT_TIMEOUT_MS} ms")
+        diag("link up: service discovery and subscribing within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms")
         stateTimer?.cancel()
         armStateTimer() // from link up: the GATT setup limit
     }
@@ -1232,11 +1257,13 @@ class LinkDriver(
         // process could not be woken, and its back-off timer could not fire.
         if (isCentral) lookAgain()
         backoffEndsMs = clock.nowMs() + delay
-        attemptTimer = clock.schedule(delay) { post { beginAttempt() } }
+        val dueMs = backoffEndsMs
+        attemptTimer = clock.schedule(delay) { post { beginAttempt(lateMs = clock.nowMs() - dueMs) } }
     }
 
-    private fun beginAttempt() {
+    private fun beginAttempt(lateMs: Long) {
         if (machine.state != LinkState.RECONNECTING || attemptRunning) return
+        noteLate("reconnect attempt $attempt: back-off timer", lateMs)
         attemptStage = AttemptStage.LOOKING
         // The central's scan already runs since the back-off began; the peripheral advertises now.
         if (!(isCentral && looking)) startLooking()
@@ -1265,7 +1292,10 @@ class LinkDriver(
         attemptFoundPeer(rest)
     }
 
-    /** Central: a discovery (or a link up) during the back-off starts the next attempt now, not when the timer fires. */
+    /**
+     * A discovery or a link up during the back-off (central), or a central's connection (peripheral, EV-B04-BG-3 F12),
+     * starts the next attempt now, not when the timer fires.
+     */
     private fun startAttemptNow(what: String) {
         attemptTimer?.cancel()
         attemptTimer = null
@@ -1287,22 +1317,43 @@ class LinkDriver(
     }
 
     /**
-     * The attempt's link is up: service discovery and subscribing get the connect limit, bounded like the handshake (a
-     * late limit is not extended: it bounds an exchange with the peer, not a wait for it).
+     * The attempt's link is up: service discovery and subscribing get the GATT setup limit (`gatt_setup`), bounded like
+     * the handshake (a late limit is not extended: it bounds an exchange with the peer, not a wait for it).
      */
     private fun attemptLinkUp() {
-        if (attemptStage == AttemptStage.LINK_UP) return diag("link up again in RECONNECTING: ignored")
+        if (attemptStage == AttemptStage.LINK_UP) {
+            return diag(if (isCentral) "link up again in RECONNECTING: ignored" else "central connected again in RECONNECTING: ignored")
+        }
         attemptTimer?.cancel()
         cancelRefresh()
         attemptStage = AttemptStage.LINK_UP
         connectOpen = true
-        diag("link up: service discovery and subscribing within ${LinkPolicy.CONNECT_TIMEOUT_MS} ms")
-        attemptTimer = clock.schedule(LinkPolicy.CONNECT_TIMEOUT_MS.toLong()) {
+        diag(
+            if (isCentral) "link up: service discovery and subscribing within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms"
+            else "central connected: it must subscribe within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms",
+        )
+        val dueMs = clock.nowMs() + LinkPolicy.GATT_SETUP_TIMEOUT_MS
+        attemptTimer = clock.schedule(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()) {
             post {
                 if (machine.state != LinkState.RECONNECTING || attemptStage != AttemptStage.LINK_UP) return@post
-                endAttempt("service discovery and subscribing timed out")
+                noteLate("reconnect attempt $attempt: GATT setup limit", clock.nowMs() - dueMs)
+                if (isCentral) endAttempt("service discovery and subscribing timed out") else endAttempt("the central did not subscribe in time")
             }
         }
+    }
+
+    /**
+     * The peripheral (gateway): a central connected, before it subscribes (EV-B04-BG-3 F12, LINK.md 5.1 "Gateway link
+     * up"). While DISCOVERING, and in any state but RECONNECTING, nothing changes: PeerFound comes with [onConnected] at
+     * the subscription, as before. In RECONNECTING it is the attempt's link up: the attempt's limit counts from the
+     * central's connection (`gatt_setup`), not from the attempt's start, and a central that connects during the back-off
+     * starts the attempt at once instead of being closed at its subscription (B9 #1 of EV-B04-BG-3: the gateway cut two
+     * connections by its attempt window, 3.5 s and 2.0 s after the iPhone connected, and closed one in its back-off).
+     */
+    private fun peripheralLinkUp() {
+        if (machine.state != LinkState.RECONNECTING) return
+        if (!attemptRunning) startAttemptNow("central connected")
+        attemptLinkUp() // the attempt's limit counts from the central's connection
     }
 
     /**

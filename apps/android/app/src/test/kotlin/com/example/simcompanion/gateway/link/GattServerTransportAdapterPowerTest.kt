@@ -27,6 +27,7 @@ import com.example.simcompanion.gateway.link.GattServerTransport.AdapterStep
 import com.example.simcompanion.gateway.link.GattServerTransport.Companion.DRAIN_BEFORE_DISCONNECT_MS
 import com.example.simcompanion.protocol.LinkFraming
 import com.example.simcompanion.protocol.LinkIndication
+import com.example.simcompanion.protocol.LinkPolicy
 import com.example.simcompanion.protocol.LinkState
 import com.example.simcompanion.protocol.NoiseHandshakeEngine
 import com.example.simcompanion.protocol.NoiseKeyring
@@ -301,6 +302,24 @@ class GattServerTransportAdapterPowerTest {
                 assertEquals(AdapterStep.IGNORE, GattServerTransport.adapterStep(state, bluetoothOn, closed = true))
             }
         }
+    }
+
+    @Test
+    fun aCentralThatDoesNotSubscribeIsDroppedAfterTheGattSetupLimit() {
+        // EV-B04-BG-3 F12: the guard was a literal 10 s from STATE_CONNECTED; it is now LK1's gatt_setup limit (20 s),
+        // the same window the iPhone's driver gives service discovery and subscribing after its link is up.
+        assertEquals(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong(), GattServerTransport.SUBSCRIBE_TIMEOUT_MS)
+        val rec = Recorder()
+        val tr = started(rec, autoAdvertise = false)
+        val central = adapter.getRemoteDevice(ByteArray(6)) // a placeholder device, no real address
+        shadowOf(tr.server()!!).notifyConnection(central)
+        idle()
+        assertEquals(listOf("central connected"), rec.lines)
+        idleFor(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
+        assertEquals("not before the limit", listOf("central connected"), rec.lines)
+        idleFor(1)
+        assertEquals("central did not subscribe within 20000 ms: disconnecting it", rec.lines.last())
+        tr.close()
     }
 
     @Test

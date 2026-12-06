@@ -183,8 +183,14 @@ class LinkDriverTest {
         var coOpens = 0
         /** The gateway advertises, but every connect to it fails (a GATT server in a bad state, a disconnect at once). */
         var connectsFail = false
-        /** The gateway reports link up right before each connection, as GatewayLinkSession does. */
+        /**
+         * The gateway reports link up at the central's connection, before the central subscribes, as GatewayLinkSession
+         * does since EV-B04-BG-3 F12 (here: at the companion's link up, else right before the connection), and a central
+         * that goes before subscribing after that as a failed connect.
+         */
         var gatewayReportsLinkUp = false
+        /** The gateway was told of the pending connect's link up (it has not subscribed yet). */
+        private var gwLinkUpTold = false
         /**
          * Instead of the gateway's driver, the LT1 echo test answers each connect: every unit comes back as it was sent
          * (EV-B04-BG-2 B12), so a companion's Noise handshake reads its own message 1 and rejects it.
@@ -226,17 +232,26 @@ class LinkDriverTest {
         val gwRec = Recorder()
         val coRec = Recorder()
 
-        val gwPort = object : LinkPort {
+        val gwPort: LinkPort = object : LinkPort {
             override fun startDiscovery() { advertising = true; advertiseStarts++ }
             override fun stopDiscovery() { advertising = false }
             override fun openConnection() {}
             override fun closeConnection() {
                 gwCloseAt += gwRec.diagnostics.size
-                if (!gatewayDisconnectIgnored) breakLink(fromGateway = true)
+                if (gatewayDisconnectIgnored) return
+                if (gwLinkUpTold) { // the gateway drops a central that has not subscribed: the companion's link goes
+                    gwLinkUpTold = false
+                    connectPending = false
+                    linkUpPending = false
+                    connectToken++
+                    scanning = false // the iPhone's transport ends its scan with a failed connect
+                    net.pending.addLast { companion.onConnectFailed() }
+                }
+                breakLink(fromGateway = true)
             }
             override fun eraseTrust() { gwErased++ }
         }
-        val coPort = object : LinkPort {
+        val coPort: LinkPort = object : LinkPort {
             // A new scan (the iPhone's transport stops a running scan first): it reports the gateway again.
             override fun startDiscovery() { scanning = true; reportedThisScan = false; connectAsked = false; reportedIds.clear() }
             override fun stopDiscovery() { scanning = false }
@@ -244,6 +259,10 @@ class LinkDriverTest {
             override fun openConnection(startDelayMs: Long) = issueConnect(startDelayMs)
             override fun closeConnection() {
                 coCloses++
+                if (gwLinkUpTold) { // the central goes before it subscribed: a failed connect for the gateway
+                    gwLinkUpTold = false
+                    net.pending.addLast { gateway.onConnectFailed() }
+                }
                 connectToken++
                 connectPending = false // a pending connect is cancelled, a link that is up is dropped
                 connectAsked = false
@@ -273,11 +292,11 @@ class LinkDriverTest {
             CapabilityReport.newBuilder().setId(CapabilityId.CAPABILITY_ID_LOCAL_TRANSPORT)
                 .setState(CapabilityState.CAPABILITY_STATE_PREREQUISITES_PRESENT).build(),
         )
-        val gateway = LinkDriver(
+        val gateway: LinkDriver = LinkDriver(
             PeerRole.PEER_ROLE_ANDROID_GATEWAY, gwPort, gwClock, gwAuth, "0.1.0 (1)",
             capabilities = { gwCaps }, random = Random(seed), restartDiscoveryWhenIdle = true, listener = gwRec,
         )
-        val companion = LinkDriver(
+        val companion: LinkDriver = LinkDriver(
             PeerRole.PEER_ROLE_IOS_COMPANION, coPort, clock, coAuth, "0.1.0 (1)",
             random = Random(seed + 1), sessionRenewal = coRenewal, listener = coRec,
         )
@@ -320,6 +339,10 @@ class LinkDriverTest {
             val stray = target.second
             if (!(if (stray) strayAdvertising else reachable && advertising) || connectsFail) {
                 scanning = false // the iPhone's transport ends its scan with a failed connect
+                if (gwLinkUpTold) {
+                    gwLinkUpTold = false
+                    gateway.onConnectFailed()
+                }
                 companion.onConnectFailed()
                 return
             }
@@ -337,8 +360,10 @@ class LinkDriverTest {
                 companion.onConnected(c)
                 return
             }
-            // The peripheral learns of the central when it subscribes, just before the central is told.
-            if (gatewayReportsLinkUp) gateway.onLinkUp()
+            // The gateway is told of the central's connection (if not at its link up), then of its subscription, just
+            // before the central is told.
+            if (gatewayReportsLinkUp && !gwLinkUpTold) gateway.onLinkUp()
+            gwLinkUpTold = false
             gwEnds += g
             gateway.onConnected(g)
             companion.onConnected(c)
@@ -352,6 +377,10 @@ class LinkDriverTest {
             check(connectPending) { "no pending connect" }
             linkUpPending = true
             companion.onLinkUp()
+            if (gatewayReportsLinkUp && !target.second && !echoGateway && !silentGateway && !gwLinkUpTold) {
+                gwLinkUpTold = true // the gateway sees the central's connection now (GattServerTransport STATE_CONNECTED)
+                gateway.onLinkUp()
+            }
         }
 
         /** The gateway answers the pending connect: link up (unless [linkUpFirst] is false), then the connection. */
@@ -1033,7 +1062,7 @@ class LinkDriverTest {
         w.settle()
         w.linkUpNow() // the link is up; service discovery never finishes
         w.settle()
-        w.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        w.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
         assertEquals(LinkState.CONNECTING, w.companion.state)
         w.reachable = false // the back-off's scan finds nothing at first
         w.advance(1)
@@ -1058,10 +1087,11 @@ class LinkDriverTest {
         // In an attempt the limit is bounded too, and a late limit is not extended: it bounds an exchange in flight.
         w.linkUpNow()
         w.settle()
-        w.clock.jump(LinkPolicy.CONNECT_TIMEOUT_MS + 10_000L)
+        w.clock.jump(LinkPolicy.GATT_SETUP_TIMEOUT_MS + 10_000L)
         w.reachable = false
         w.advance(0)
         assertTrue(w.coRec.diagnostics.any { it.endsWith(": service discovery and subscribing timed out") })
+        assertTrue("reconnect attempt 1: GATT setup limit fired 10000 ms late" in w.coRec.diagnostics, "said once (option E)")
         assertEquals(LinkState.RECONNECTING, w.companion.state)
         assertTrue(!w.connectPending && !w.linkUpPending && w.coCloses == 2)
         assertTrue(w.scanning)
@@ -1099,7 +1129,7 @@ class LinkDriverTest {
         run(5 * 60_000L, "connect pending")
         // Link up, then service discovery stalls: the connect limit ends it; the paced back-off's attempt connects.
         w.linkUpNow()
-        run(LinkPolicy.CONNECT_TIMEOUT_MS + 1_000L, "gatt stall")
+        run(LinkPolicy.GATT_SETUP_TIMEOUT_MS + 1_000L, "gatt stall")
         assertEquals(LinkState.RECONNECTING, w.companion.state)
         // A connect that fails (the gateway went out of range at that moment).
         w.reachable = false
@@ -1369,7 +1399,7 @@ class LinkDriverTest {
         w.linkUpNow()
         w.settle()
         w.companion.refreshPendingConnect()
-        w.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        w.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
         assertEquals(2, w.coCloses)
         w.answerConnect()
         w.settle()
@@ -1527,8 +1557,8 @@ class LinkDriverTest {
         w.portConnectsByItself()
         w.linkUpNow()
         assertTrue("reconnect attempt 1: link up during the back-off, the attempt starts now" in w.coRec.diagnostics)
-        assertEquals("link up: service discovery and subscribing within ${LinkPolicy.CONNECT_TIMEOUT_MS} ms", w.coRec.diagnostics.last())
-        w.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        assertEquals("link up: service discovery and subscribing within ${LinkPolicy.GATT_SETUP_TIMEOUT_MS} ms", w.coRec.diagnostics.last())
+        w.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
         assertFalse(w.coRec.diagnostics.any { it.endsWith("timed out") }, "the back-off timer began nothing")
         w.advance(1)
         assertTrue("reconnect attempt 1: service discovery and subscribing timed out" in w.coRec.diagnostics)
@@ -1537,7 +1567,7 @@ class LinkDriverTest {
         w.advance(2_000) // attempt 2's back-off is at most 1 250 ms
         w.portConnectsByItself()
         w.linkUpNow()
-        w.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        w.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
         assertFalse(w.coRec.diagnostics.any { it.startsWith("reconnect attempt 2: ") })
         w.advance(1)
         assertTrue("reconnect attempt 2: service discovery and subscribing timed out" in w.coRec.diagnostics)
@@ -1602,7 +1632,7 @@ class LinkDriverTest {
         v.portConnectsByItself()
         v.linkUpNow()
         assertEquals(LinkState.CONNECTING, v.companion.state)
-        v.advance(LinkPolicy.CONNECT_TIMEOUT_MS - 1L)
+        v.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
         assertEquals(LinkState.CONNECTING, v.companion.state)
         v.advance(1)
         assertTrue("CONNECTING -> RECONNECTING on Timeout" in v.coRec.diagnostics)
@@ -1631,12 +1661,18 @@ class LinkDriverTest {
     }
 
     @Test
-    fun aPeripheralReportsLinkUpTogetherWithPeerFound() {
-        // The gateway reports link up right before the connection (GatewayLinkSession): its states, timers and logs are
-        // as before, with nothing of the central's wording.
+    fun aPeripheralReportsLinkUpAtTheCentralsConnection() {
+        // The gateway reports link up at the central's connection, before it subscribes (GatewayLinkSession, EV-B04-BG-3
+        // F12). While DISCOVERING it changes nothing: PeerFound comes with the subscription, as before, with nothing of
+        // the central's wording.
         val w = World()
         w.gatewayReportsLinkUp = true
         w.gateway.start()
+        val before = w.gwRec.diagnostics.size
+        w.gateway.onLinkUp() // a central connected and went before subscribing, while DISCOVERING
+        w.gateway.onConnectFailed()
+        assertEquals(listOf(LinkState.DISCOVERING), w.gwRec.states)
+        assertEquals(before, w.gwRec.diagnostics.size, "nothing logged while DISCOVERING")
         w.companion.start()
         w.settle()
         assertEquals(
@@ -1647,16 +1683,91 @@ class LinkDriverTest {
         w.radioLoss()
         w.advance(1_000)
         assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
-        // During the gateway's back-off a link up changes nothing and logs nothing (no connection is accepted there).
+        // During the gateway's back-off a central's connection starts the attempt at once; the attempt then waits at
+        // most gatt_setup for the subscription.
         w.radioLoss()
         assertEquals(LinkState.RECONNECTING, w.gateway.state)
-        val lines = w.gwRec.diagnostics.size
         w.gateway.onLinkUp()
-        assertEquals(LinkState.RECONNECTING, w.gateway.state)
-        assertEquals(lines, w.gwRec.diagnostics.size)
+        assertTrue("reconnect attempt 1: central connected during the back-off, the attempt starts now" in w.gwRec.diagnostics)
+        assertTrue("central connected: it must subscribe within 20000 ms" in w.gwRec.diagnostics)
+        w.gateway.onLinkUp()
+        assertEquals("central connected again in RECONNECTING: ignored", w.gwRec.diagnostics.last())
+        w.reachable = false // this central never subscribes, and the companion cannot reach the gateway meanwhile
+        w.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS - 1L)
+        assertFalse(w.gwRec.diagnostics.any { it.endsWith("the central did not subscribe in time") })
+        w.advance(1)
+        assertTrue("reconnect attempt 1: the central did not subscribe in time" in w.gwRec.diagnostics)
+        // A subscription that comes after its attempt ended is closed (B(4): only an attempt takes a connection). The
+        // gateway session gives it without a new link up: the driver closed that connection itself (CentralLinkUp).
+        val late = PipeEnd(w.net)
+        w.gateway.onConnected(late)
+        assertEquals("connection in RECONNECTING: closed", w.gwRec.diagnostics.last())
+        w.reachable = true
         w.advance(30_000)
         assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
         assertFalse(w.gwRec.diagnostics.any { "link up" in it }, "no central wording on the peripheral")
+    }
+
+    @Test
+    fun aCentralThatConnectsDuringThePeripheralsBackOffIsUsed() {
+        // EV-B04-BG-3 B9 #1 connection 8: the iPhone's connection reached the gateway during its back-off and was closed
+        // at the subscription ("connection in RECONNECTING: closed"). Now its link up starts the attempt at once.
+        val w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(LinkState.READY, w.gateway.state)
+        w.radioLoss()
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+        w.advertising = true // a connect that reaches the gateway in its back-off (no time passes)
+        w.settle()
+        assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
+        assertTrue("reconnect attempt 1: central connected during the back-off, the attempt starts now" in w.gwRec.diagnostics)
+        assertTrue("RECONNECTING -> AUTHENTICATING on ReconnectSucceeded" in w.gwRec.diagnostics)
+        assertFalse(w.gwRec.diagnostics.any { it.startsWith("connection in RECONNECTING") })
+    }
+
+    @Test
+    fun thePeripheralsAttemptCountsFromTheCentralsConnection() {
+        // EV-B04-BG-3 B9 #1 connections 5 and 6: the gateway's attempt window ran from the attempt's start, so a slow
+        // central had 3.5 s and 2.0 s left after it connected. Now the central's connection bounds it by gatt_setup.
+        val w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.connectsWait = true
+        w.radioLoss()
+        w.advance(2_000) // the gateway's back-off (at most 625 ms) is over: it advertises; the companion's connect waits
+        assertTrue(w.connectPending)
+        w.advance(7_000) // 9 s: just inside the gateway's 10 s scan window
+        w.linkUpNow()
+        assertTrue("central connected: it must subscribe within 20000 ms" in w.gwRec.diagnostics)
+        w.advance(15_000) // slow service discovery and subscribing, inside gatt_setup
+        w.answerConnect()
+        w.settle()
+        assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
+        assertFalse(w.gwRec.diagnostics.any { it.endsWith("attempt timed out") || it.endsWith("did not subscribe in time") })
+    }
+
+    @Test
+    fun aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt() {
+        val w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.connectsWait = true
+        w.radioLoss()
+        w.advance(2_000)
+        w.linkUpNow()
+        val attempt = w.gwRec.diagnostics.last { it.startsWith("reconnect attempt ") && it.endsWith(" ms") }
+        w.companion.stop() // the companion drops its connect after the link came up: the central goes
+        w.settle()
+        assertTrue(w.gwRec.diagnostics.any { it.endsWith(": the central disconnected before subscribing") })
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+        assertTrue(w.gwRec.diagnostics.last { it.startsWith("reconnect attempt ") } != attempt, "the gateway backs off for its next attempt")
     }
 
     // ---- NV1 and EV1 failures against a scripted peer ----
@@ -1816,6 +1927,41 @@ class LinkDriverTest {
         assertTrue(s.rec.diagnostics.last().startsWith("reconnect attempt 1/${LinkPolicy.RECONNECT_MAX_ATTEMPTS} in "), s.rec.diagnostics.last())
         s.clock.advance(10 * 60_000L) // the reconnect back-off, its exhaustion and the discovery that follows
         assertFalse(s.rec.diagnostics.any { it.startsWith("waiting for a new connection in ") }, "no idle pause: ${s.rec.diagnostics}")
+    }
+
+    @Test
+    fun boundedTimersThatFireLateSayHowLateOncePerFiring() {
+        // EV-B04-BG-3 F12 option E: a bounded exchange timer (here NEGOTIATING and an attempt's GATT setup limit) and the
+        // back-off timer say how late they fired, once per firing, from 1 s late on. What they do is unchanged (a late
+        // limit still ends its exchange), and the pause rule's words are not used.
+        val s = Scripted()
+        s.clock.jump(LinkPolicy.NEGOTIATE_TIMEOUT_MS + 3_000L)
+        s.clock.advance(0)
+        assertEquals(LinkState.RECONNECTING, s.driver.state, "a late limit still ends the exchange")
+        assertEquals(1, s.rec.diagnostics.count { it == "NEGOTIATING limit fired 3000 ms late" }, s.rec.diagnostics.toString())
+        s.clock.jump(10_000L) // attempt 1's back-off is at most 625 ms
+        s.clock.advance(0)
+        val backoff = s.rec.diagnostics.filter { it.startsWith("reconnect attempt 1: back-off timer fired ") }
+        assertEquals(1, backoff.size, s.rec.diagnostics.toString())
+        val backoffLate = backoff[0].removePrefix("reconnect attempt 1: back-off timer fired ").removeSuffix(" ms late").toLong()
+        assertTrue(backoffLate in 9_375L..10_000L, backoff[0])
+        s.driver.onLinkUp() // a central connected: the attempt's GATT setup limit runs
+        s.clock.jump(LinkPolicy.GATT_SETUP_TIMEOUT_MS + 2_000L)
+        s.clock.advance(0)
+        assertEquals(1, s.rec.diagnostics.count { it == "reconnect attempt 1: GATT setup limit fired 2000 ms late" })
+        assertTrue("reconnect attempt 1: the central did not subscribe in time" in s.rec.diagnostics)
+        assertEquals(3, s.rec.diagnostics.count { " fired " in it && it.endsWith(" ms late") }, s.rec.diagnostics.toString())
+        assertFalse(s.rec.diagnostics.any { "this side was paused" in it })
+        // On time, or less than 1 s late: no line.
+        val t = Scripted()
+        t.clock.jump(LinkPolicy.NEGOTIATE_TIMEOUT_MS + 999L)
+        t.clock.advance(0)
+        assertEquals(LinkState.RECONNECTING, t.driver.state)
+        t.clock.advance(1_000L)
+        t.driver.onLinkUp()
+        t.clock.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong())
+        assertTrue("reconnect attempt 1: the central did not subscribe in time" in t.rec.diagnostics)
+        assertFalse(t.rec.diagnostics.any { " fired " in it }, t.rec.diagnostics.toString())
     }
 
     @Test
@@ -2164,6 +2310,62 @@ class LinkDriverTest {
         }) { lines += it }
         assertNull(none.newHandshake(NoiseMode.RECONNECT, false, ByteArray(0)))
         assertEquals("Noise RECONNECT as responder: no keys for it", lines.last())
+    }
+
+    @Test
+    fun theReportingKeyringTimesEachHandshakesStepsOnALineOfItsOwn() {
+        // EV-B04-BG-3 F12 option E: with a clock, each handshake's steps get one line of their own when the handshake
+        // finishes or ends (never appended to the `$`-anchored "Noise X as Y" line): how long the keyring took to give
+        // the engine (keys read per handshake), and when each message was sent or read, from the handshake's start.
+        val clock = FakeClock()
+        val lines = mutableListOf<String>()
+        val toy = ToyNoiseKeyring(7)
+        val slow = object : NoiseKeyring by toy {
+            override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? {
+                clock.jump(40) // reading the keys takes 40 ms
+                return toy.newHandshake(mode, initiator, prologue)
+            }
+        }
+        val co = ReportingNoiseKeyring(slow, clock) { lines += "co $it" }
+        val gw = ReportingNoiseKeyring(ToyNoiseKeyring(7), clock) { lines += "gw $it" }
+        val toGw = ArrayDeque<ByteArray>()
+        val toCo = ArrayDeque<ByteArray>()
+        val results = mutableListOf<String>()
+        val coRun = NoiseLinkAuthenticator(co).start(PeerRole.PEER_ROLE_IOS_COMPANION, { _, b -> toGw += b }) { results += "co $it" }
+        val gwRun = NoiseLinkAuthenticator(gw).start(PeerRole.PEER_ROLE_ANDROID_GATEWAY, { _, b -> toCo += b }) { results += "gw $it" }
+        clock.jump(100)
+        gwRun.onRecord(LinkFraming.Channel.CONTROL, toGw.removeFirst())
+        clock.jump(200)
+        coRun.onRecord(LinkFraming.Channel.CONTROL, toCo.removeFirst())
+        clock.jump(300)
+        gwRun.onRecord(LinkFraming.Channel.CONTROL, toGw.removeFirst())
+        assertEquals(2, results.size, results.toString())
+        assertEquals(
+            listOf(
+                "co Noise PAIRING as initiator",
+                "gw Noise PAIRING as responder",
+                "co Noise PAIRING handshake steps as initiator: keys 40 ms, message 1 sent at 40 ms, message 2 read at 340 ms, " +
+                    "message 3 sent at 340 ms, finished at 340 ms",
+                "gw Noise PAIRING handshake steps as responder: keys 0 ms, message 1 read at 0 ms, message 2 sent at 0 ms, " +
+                    "message 3 read at 500 ms, finished at 500 ms",
+            ),
+            lines,
+        )
+        // A handshake that ends before it finished (the link was lost): one line when it is dropped.
+        lines.clear()
+        val lost = NoiseLinkAuthenticator(co).start(PeerRole.PEER_ROLE_IOS_COMPANION, { _, _ -> }) { }
+        clock.jump(5_000)
+        lost.cancel()
+        lost.cancel()
+        assertEquals(
+            listOf(
+                "co Noise PAIRING as initiator",
+                "co Noise PAIRING handshake steps as initiator: keys 40 ms, message 1 sent at 40 ms, ended at 5040 ms before it finished",
+            ),
+            lines,
+        )
+        val mode = Regex("^Noise (PAIRING|RECONNECT) as (initiator|responder)$")
+        assertEquals(1, lines.count { mode.matches(it.drop(3)) }, "only the mode line matches its pattern")
     }
 
     @Test
@@ -3331,6 +3533,88 @@ class LinkDriverTest {
     }
 
     /**
+     * Where the refusal work and EV-B04-BG-3 F12 meet on the central (the merge of both): the AUTHENTICATING timer's
+     * firing. A refused RECONNECT whose drop does not reach the companion, with the companion's process suspended past
+     * the limit: the limit still ends the handshake (bounded, not extended), it says how late it fired (F12 option E),
+     * and the handshake is still an unanswered one, with the time since this side's first record (refusal step 3); the
+     * late line comes first. Never a rejection, never the waits' pause rule.
+     */
+    @Test
+    fun aLateAuthenticateTimeoutSaysHowLateAndIsStillAnUnansweredHandshake() {
+        val co = ToyNoiseKeyring(7).apply { pinned = true }
+        val w = World(gwAuth = NoiseLinkAuthenticator(ToyNoiseKeyring(9)), coAuth = NoiseLinkAuthenticator(co))
+        w.gatewayDisconnectIgnored = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertEquals(1, w.gwCloseAt.size)
+        assertEquals(LinkState.AUTHENTICATING, w.companion.state)
+        w.clock.jump(LinkPolicy.AUTHENTICATE_TIMEOUT_MS + 3_000L) // the companion's process was suspended meanwhile
+        w.advance(0)
+        val c = w.coRec.diagnostics
+        val late = "AUTHENTICATING limit fired 3000 ms late"
+        val unanswered = unansweredLine("authenticate timeout", 18_000, 1)
+        assertTrue(c.contains("AUTHENTICATING -> RECONNECTING on Timeout"), c.takeLast(5).joinToString("\n"))
+        assertEquals(1, c.count { it == late }, c.joinToString("\n"))
+        assertEquals(listOf(unanswered), unansweredLines(w.coRec))
+        assertTrue(c.indexOf(late) < c.indexOf(unanswered))
+        assertTrue(c.indexOf(unanswered) < c.indexOf("AUTHENTICATING -> RECONNECTING on Timeout"))
+        assertEquals(1, w.companion.unansweredHandshakesSinceReady)
+        assertFalse(c.any { "this side was paused" in it }, c.joinToString("\n"))
+        assertEquals(emptyList<String>(), rejectionLines(w))
+        assertEquals(0, w.companion.rejectedHandshakesInARow)
+        assertEquals(emptyList<String>(), co.failures)
+    }
+
+    /**
+     * Where the refusal work and EV-B04-BG-3 F12 meet on the gateway (the merge of both): a central that connects
+     * during the gateway's back-off starts its attempt at once (F12 option B), and a gateway that lost the companion's
+     * keys meanwhile refuses that central's RECONNECT. The refusal is unchanged by the attempt: the drop in the failure's
+     * driver turn, before the idle pause is logged, one drop only; then the idle pause (not the reconnect back-off, and
+     * the subscribed central's going is no failed connect for the attempt). The companion sees a lost link in
+     * AUTHENTICATING: an unanswered handshake, never a rejection. With the keys back, both reach READY again.
+     */
+    @Test
+    fun aRefusedCentralThatStartsThePeripheralsAttemptIsDroppedAndTheGatewayPausesIdle() {
+        val gw = ToyNoiseKeyring(7)
+        val co = ToyNoiseKeyring(7).apply { pinned = true }
+        val w = World(gwAuth = NoiseLinkAuthenticator(gw), coAuth = NoiseLinkAuthenticator(co))
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
+        gw.secret = 9 // the gateway no longer holds the companion's keys
+        w.radioLoss()
+        assertEquals(LinkState.RECONNECTING, w.gateway.state)
+        val gwFrom = w.gwRec.diagnostics.size
+        w.advertising = true // a connect that reaches the gateway in its back-off (no time passes)
+        w.settle()
+        val g = w.gwRec.diagnostics.drop(gwFrom)
+        assertTrue("reconnect attempt 1: central connected during the back-off, the attempt starts now" in g, g.joinToString("\n"))
+        assertTrue("RECONNECTING -> AUTHENTICATING on ReconnectSucceeded" in g, g.joinToString("\n"))
+        assertEquals(listOf("RECONNECT responder"), gw.failures)
+        val drops = w.gwCloseAt.filter { it >= gwFrom } // the link loss's cleanup closed the old connection before
+        assertEquals(1, drops.size, "one drop: ${w.gwCloseAt}")
+        val pause = w.gwRec.diagnostics.indexOfFirst { it.startsWith("waiting for a new connection in ") }
+        assertTrue(pause >= gwFrom, w.gwRec.diagnostics.joinToString("\n"))
+        assertTrue(drops[0] <= pause, "the drop comes before the pause is logged")
+        assertEquals("waiting for a new connection in 500 ms (failure 1 in a row)", w.gwRec.diagnostics[pause])
+        assertEquals(LinkState.DISCONNECTED, w.gateway.state)
+        assertFalse(g.any { it.endsWith("the central disconnected before subscribing") }, g.joinToString("\n"))
+        assertFalse(g.any { it.startsWith("reconnect attempt 2/") }, "no reconnect back-off after the refusal")
+        val c = w.coRec.diagnostics
+        assertTrue(c.contains("AUTHENTICATING -> RECONNECTING on LinkLost"), c.takeLast(5).joinToString("\n"))
+        assertEquals(1, w.companion.unansweredHandshakesSinceReady)
+        assertEquals(emptyList<String>(), rejectionLines(w))
+        assertEquals(0, w.companion.rejectedHandshakesInARow)
+        gw.secret = 7 // the keys are back: the next handshake after the pause succeeds
+        w.advance(30_000)
+        assertTrue(w.gateway.state == LinkState.READY && w.companion.state == LinkState.READY)
+        assertEquals(0, w.companion.unansweredHandshakesSinceReady, "an authenticated READY resets the count")
+    }
+
+    /**
      * The threshold (constants.json link.unanswered_hint): at least six unanswered handshakes since the last
      * authenticated READY, the first at least two minutes ago, on the driver's clock when read. The line saying so is
      * logged once, at the first unanswered handshake at which it holds: no timer is armed for it.
@@ -3571,7 +3855,7 @@ class LinkDriverTest {
         // Link up, then service discovery and subscribing time out.
         val gatt = silentWorld()
         gatt.linkUpNow()
-        gatt.advance(LinkPolicy.CONNECT_TIMEOUT_MS.toLong())
+        gatt.advance(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()) // the GATT setup limit from link up (EV-B04-BG-3 F12)
         assertTrue(gatt.coRec.diagnostics.any { it.startsWith("CONNECTING -> ") && it.endsWith(" on Timeout") }, gatt.coRec.diagnostics.takeLast(5).joinToString("\n"))
         assertEquals(0, gatt.companion.unansweredHandshakesSinceReady)
 

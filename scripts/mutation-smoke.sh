@@ -34,14 +34,17 @@ media_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
 }
-# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, the gateway app's LK1
-# session over it (its idle pause), and the gateway's Pair ending that pause once its window opened (GatewayPairing.begin,
-# MainActivity), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
+# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, its subscribe guard, the
+# gateway app's LK1 session over it (its idle pause), the gateway's Pair ending that pause once its window opened
+# (GatewayPairing.begin, MainActivity), and the session's link-up bookkeeping per central connection, its mapping to the
+# driver and the link test controller's forwarding to it (EV-B04-BG-3 F12), also `:app` (Robolectric for all but
+# CentralLinkUpTest): BLOCKED without the Android SDK like app_suite.
 link_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*GattServerTransportAdapterPowerTest*' --tests '*GatewayPairingBeginTest*' \
-      --tests '*MainActivityPairTest*' >/dev/null 2>&1 )
+      --tests '*MainActivityPairTest*' --tests '*CentralLinkUpTest*' --tests '*GatewayLinkSessionTest*' \
+      --tests '*LinkTestControllerLinkUpTest*' >/dev/null 2>&1 )
 }
 # The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`), also `:app`: BLOCKED
 # without the Android SDK like app_suite.
@@ -577,7 +580,7 @@ MUTATIONS=(
   # limit after link up (CONNECTING, then in an attempt); the back-off with nothing pending; a discovery during the
   # back-off ignored; a stop that leaves the pending connect; a restored pending connect dropped; a pending connect
   # that a newer advertisement of another peripheral does not replace.
-  "KP1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()|LinkPolicy.CONNECT_TIMEOUT_MS else LinkPolicy.CONNECT_TIMEOUT_MS|kotlin_suite"
+  "KP1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.GATT_SETUP_TIMEOUT_MS else return armRefresh()|LinkPolicy.GATT_SETUP_TIMEOUT_MS else LinkPolicy.GATT_SETUP_TIMEOUT_MS|kotlin_suite"
   "SP1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral && !linkIsUp { return armRefresh() }||swift_suite"
   "KP2|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|kotlin_suite"
   "SP2|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|swift_suite"
@@ -609,8 +612,8 @@ MUTATIONS=(
   "SP13|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard let self, self.connectIsPending else { return }|guard let self, self.connectIsPending, false else { return }|swift_suite"
   "KP12|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|fun refreshPendingConnect() = post { if (connectIsPending) refresh(\"asked by the app\") }|fun refreshPendingConnect() = post { }|kotlin_suite"
   "SP14|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|post { if self.connectIsPending { self.refresh(\"asked by the app\") } }|post { }|swift_suite"
-  "KP13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!isCentral) { // the peripheral: as before, without the central's pending work|if (false) {|kotlin_suite"
-  "SP15|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard self.isCentral else { // the peripheral: as before, without the central's pending work|guard true else {|swift_suite"
+  "KP13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!isCentral) { // the peripheral: the central's connection, without the central's pending work|if (false) {|kotlin_suite"
+  "SP15|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard self.isCentral else { // the peripheral: the central's connection, without the central's pending work|guard true else {|swift_suite"
   "SP16|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .found, .connectPending, .linkUp: return .endPendingWork|case .found, .connectPending, .linkUp: return .waitForBluetooth|swift_suite"
   "SP17|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .looking: return connectAsked ? .connect : .holdForConnect|case .looking: return .connect|swift_suite"
   "SP18|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public static func connectsOnOpen(at stage: Stage?) -> Bool { stage == .found }|public static func connectsOnOpen(at stage: Stage?) -> Bool { false }|swift_suite"
@@ -696,6 +699,96 @@ MUTATIONS=(
   "SP46|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|excludedPeers.insert(peer)|excludedPeers = [peer]|swift_suite"
   "KP36|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|excludedPeers += peer|run { excludedPeers.clear(); excludedPeers += peer }|kotlin_suite"
   "SP47|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = nowMs + max(0, forMs) }|public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = .max }|swift_suite"
+  # EV-B04-BG-3 F12 (options A to E): KB47-KB57, KP59-KP72, SP74-SP99 and PB90-PB91 (PB77-PB78 on their branch,
+  # renumbered at the merge with the run tooling branch, whose second review round took PB77-PB89), numbered above the
+  # ids of the refusal work (up to KB46, KP58, SP73: on main and ws-r/refusal-owner) and of the run tooling branch
+  # (PB43-PB89). The duplicate-id check after this list stops a run in which two entries share an id.
+  # Option C: the GATT setup after link up is bounded by gatt_setup (20 s), no longer by connect
+  # (10 s, now only an attempt's scan window); the bite: CONNECTING's timer from link up, or a reconnect attempt's
+  # limit from its link up, back at 10 s ...
+  "KP59|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|!isCentral) LinkPolicy.GATT_SETUP_TIMEOUT_MS else return armRefresh()|!isCentral) LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()|kotlin_suite"
+  "SP77|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            ms = LinkPolicy.gattSetupTimeoutMs|            ms = LinkPolicy.connectTimeoutMs|swift_suite"
+  "KP60|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|attemptTimer = clock.schedule(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()) {|attemptTimer = clock.schedule(LinkPolicy.CONNECT_TIMEOUT_MS.toLong()) {|kotlin_suite"
+  "SP78|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.gattSetupTimeoutMs)) { [weak self] in|attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.connectTimeoutMs)) { [weak self] in|swift_suite"
+  # ... the mirrors drift from constants.json (negotiate back at 5 s) ...
+  "KP61|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/ProtocolConstants.kt|const val NEGOTIATE_TIMEOUT_MS: Int = 15_000|const val NEGOTIATE_TIMEOUT_MS: Int = 5_000|kotlin_suite"
+  "SP79|apps/ios/Sources/SimCompanionProtocol/ProtocolConstants.swift|public static let negotiateTimeoutMs = 15_000|public static let negotiateTimeoutMs = 5_000|swift_suite"
+  # ... or the gateway's subscribe guard is a literal 10 s again, shorter than the iPhone's GATT setup limit.
+  "KB52|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|const val SUBSCRIBE_TIMEOUT_MS = LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()|const val SUBSCRIBE_TIMEOUT_MS = 10_000L|link_suite"
+  # EV-B04-BG-3 F12, option B: the gateway reports link up at the central's connection (before it subscribes); the bite:
+  # a central's connection during the back-off is closed at its subscription again ...
+  "KP62|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!attemptRunning) startAttemptNow(\"central connected\")|if (!attemptRunning) return|kotlin_suite"
+  "SP80|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if !attemptRunning { startAttemptNow(\"central connected\") }|if !attemptRunning { return }|swift_suite"
+  # ... the gateway's attempt is bounded from its start again, not from the central's connection ...
+  "KP63|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        attemptLinkUp() // the attempt's limit counts from the central's connection|        Unit // the attempt's limit counts from the central's connection|kotlin_suite"
+  "SP81|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        attemptLinkUp() // the attempt's limit counts from the central's connection|        _ = attemptRunning // the attempt's limit counts from the central's connection|swift_suite"
+  # ... a central gone before subscribing leaves the gateway's attempt waiting out its limit ...
+  "KP64|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|endAttempt(\"the central disconnected before subscribing\")|Unit|kotlin_suite"
+  "SP82|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.endAttempt(\"the central disconnected before subscribing\")||swift_suite"
+  # ... a central that never subscribes holds the gateway's attempt without a limit ...
+  "KP65|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|else endAttempt(\"the central did not subscribe in time\")|else Unit|kotlin_suite"
+  "SP83|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.endAttempt(\"the central did not subscribe in time\")||swift_suite"
+  # ... and the gateway session's bookkeeping (CentralLinkUp): a subscribed central's loss reported as a failed connect,
+  # link up told twice for one connection (at its subscription, KB54; at a repeated connection report, KB47), a
+  # connection the driver closed told anew at its subscription (KB55, the behaviour before the review of this change) or
+  # its disconnect taken for a failed connect (KB48), or the subscribe time lost ...
+  "KB53|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|val failedBeforeSubscribing = linkUpReported && !subscribed|val failedBeforeSubscribing = linkUpReported|link_suite"
+  "KB54|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|if (linkUpReported) return false // told at the central's connection|if (false) return false // told at the central's connection|link_suite"
+  "KB55|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|        if (linkUpReported) closedByDriver = true|        linkUpReported = false; subscribed = false|link_suite"
+  "KB56|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|else -> \"notifications enabled (\${maxOf(0L, msAfterConnected)} ms after the central connected)\"|else -> \"notifications enabled\"|link_suite"
+  "KB47|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|if (linkUpReported) return false // this connection was told already|if (false) return false // this connection was told already|link_suite"
+  "KB48|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|        if (linkUpReported) closedByDriver = true|        Unit|link_suite"
+  # ... or the session's mapping of the central's events (GatewayLinkSession, the review's T2): no link up at the central's
+  # connection, link up told again at its subscription, or a central gone before subscribing taken for a lost link
+  # (nothing told) instead of a failed connect. (Dropping the session's centralLinkUp.closed() call changes nothing the
+  # driver can see: the closed connection's disconnect comes before any new connection, so no attempt is in its link up
+  # then; KB48/KB55 cover the rule.)
+  "KB49|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        if (centralLinkUp.connected()) driver.onLinkUp()|        Unit|link_suite"
+  "KB50|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        if (centralLinkUp.subscribed()) driver.onLinkUp()|        centralLinkUp.subscribed(); driver.onLinkUp()|link_suite"
+  "KB51|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|if (current != null) lost() else if (failedBeforeSubscribing) driver.onConnectFailed()|lost()|link_suite"
+  # ... and LinkTestController's forwarding of the central's connection to the session (the review's T2-2,
+  # LinkTestControllerLinkUpTest through the controller's real transport): without it link up is told only at the
+  # subscription again.
+  "KB57|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|                s.onCentralConnected() // the driver's link up (EV-B04-BG-3 F12)|                Unit // the driver's link up (EV-B04-BG-3 F12)|link_suite"
+  # EV-B04-BG-3 F12, option A: a restored peripheral's pending connect that ends before link up is no failed connection
+  # (the driver stays in CONNECTING and paces nothing). Bites: it counts again (SP84); a connect the driver asked for no
+  # longer counts (SP85).
+  "SP84|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|return anotherRestored ? .adoptNextRestored : .rescan|return .fail|swift_suite"
+  "SP85|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|guard restored, !linkWasUp else { return .fail }|guard !linkWasUp else { return .fail }|swift_suite"
+  # EV-B04-BG-3 F12, option E: a bounded exchange timer (CONNECTING after link up, AUTHENTICATING, NEGOTIATING, an
+  # attempt's GATT setup limit) and the back-off timer say how late they fired, once per firing, from 1 s late on.
+  "KP66|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"\$armedIn limit\", late)|noteLate(\"\$armedIn limit\", 0L)|kotlin_suite"
+  "KP67|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"reconnect attempt \$attempt: back-off timer\", lateMs)|noteLate(\"reconnect attempt \$attempt: back-off timer\", 0L)|kotlin_suite"
+  "KP68|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"reconnect attempt \$attempt: GATT setup limit\", clock.nowMs() - dueMs)|noteLate(\"reconnect attempt \$attempt: GATT setup limit\", 0L)|kotlin_suite"
+  "KP69|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (late >= LATE_NOTE_MS) diag|if (late > 0L) diag|kotlin_suite"
+  "SP86|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.noteLate(\"\(armedIn.rawValue) limit\", late)|self.noteLate(\"\(armedIn.rawValue) limit\", 0)|swift_suite"
+  "SP87|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|noteLate(\"reconnect attempt \(attempt): back-off timer\", lateMs)|noteLate(\"reconnect attempt \(attempt): back-off timer\", 0)|swift_suite"
+  "SP88|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.noteLate(\"reconnect attempt \(self.attempt): GATT setup limit\", self.clock.nowMs() - dueMs)|self.noteLate(\"reconnect attempt \(self.attempt): GATT setup limit\", 0)|swift_suite"
+  "SP89|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if late >= Self.lateNoteMs {|if late > 0 {|swift_suite"
+  # Option E: with a clock, the reporting keyring times each handshake's steps on a line of its own, once.
+  "KP70|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|inner.writeMessage(payload).also { steps.message(\"sent\") }|inner.writeMessage(payload)|kotlin_suite"
+  "KP71|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|steps.end(\"ended\")|Unit|kotlin_suite"
+  "KP72|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|steps.add(\"keys \${clock.nowMs() - startMs} ms\")|Unit|kotlin_suite"
+  "SP90|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|steps.message(\"sent\")||swift_suite"
+  "SP91|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|steps.end(\"ended\")||swift_suite"
+  "SP92|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|steps.add(\"keys \(clock.nowMs() - startMs) ms\")||swift_suite"
+  # Option E: one 'BLE send waiting' line per wait (at its end from 500 ms on, or at link end), and the restart summary
+  # (yes or no only).
+  "SP93|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|return waited >= Self.reportFromMs ? |return true ? |swift_suite"
+  "SP94|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|if waitStartMs == nil { waitStartMs = nowMs }|waitStartMs = nowMs|swift_suite"
+  "SP95|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|mostQueued = max(mostQueued, queued)||swift_suite"
+  "SP96|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|readyOnRestored.map(yesNo) ?? \"unknown\"|readyOnRestored.map(yesNo) ?? \"no\"|swift_suite"
+  # Option D step 2 (DEBUG builds only): the start-delay probe's plan (a control, whole and fractional values near 1, 2.5,
+  # 5, 10 and 16 s), each connect bounded by its delay and a margin, and its two modes.
+  "SP97|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|[1, 1.25, 2, 2.5, 5, 5.47, 10, 10.25, 16, 16.5]|[1, 2, 5, 10, 16]|swift_suite"
+  "SP98|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|Int64(((seconds ?? 0) * 1_000).rounded()) + StartDelayProbe.marginMs|StartDelayProbe.marginMs|swift_suite"
+  "SP99|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|case \"background\": return .background|case \"background\": return .front|swift_suite"
+  # The probe waits for a cancel's didDisconnect before the next step (review of option D step 2: a late disconnect was
+  # taken for the next step's outcome): a didDisconnect cancelled again (SP74), a step without an outcome or a failed one
+  # not awaited (SP75), or the wait unbounded or gone (SP76).
+  "SP74|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|if case .disconnected = outcome { return .next }||swift_suite"
+  "SP75|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|        return .cancelThenAwaitDisconnect|        return .next|swift_suite"
+  "SP76|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|public static let settleMs: Int64 = 5_000|public static let settleMs: Int64 = 0|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"
@@ -905,6 +998,11 @@ MUTATIONS=(
   "PZ7|scripts/mac/lk1-background-run.sh|\$HERE/lk1-background-report.py --capture-check|\${0:A:h}/lk1-background-report.py --capture-check|zsh_suite"
   "PZ8|scripts/mac/lk1-background-run.sh|act \"\$1 capture: \$r\"|act \"\$1 capture check: \$r\"|zsh_suite"
   "PZ9|scripts/mac/lk1-background-run.sh|  [[ -n \$r ]]|  [[ -n x ]]|zsh_suite"
+  # A restored peripheral's pending connect that ended before link up (EV-B04-BG-3 F12 option A; the iPhone logs it in
+  # place of BLE FAILED or DISCONNECTED) is taken for "replaced" by the scan's connect after it again, or one of its two
+  # endings is not read (PB90/PB91, PB77/PB78 on their branch; numbered apart from the run tooling branch's PB43-PB89).
+  "PB90|scripts/mac/lk1-background-report.py|        elif RESTORED_ENDED.match(x):|        elif False:|report_suite"
+  "PB91|scripts/mac/lk1-background-report.py|(the next restored peripheral|(the next restored device|report_suite"
   # Gateway link test start gate (EV-B04-BG-2 F8): a paired gateway starts the LT1 echo test (never authenticated) on a
   # tap again ...
   "KE1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|Mode.ECHO -> if (paired && !optIn) Refusal.ECHO_WHILE_PAIRED else null|Mode.ECHO -> null|gate_suite"
@@ -1103,8 +1201,9 @@ MUTATIONS=(
   "KP56|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"connection in \${machine.state}: closed\")|diag(\"connection in \${machine.state}: closed\"); resumeDiscoveryNow(\"a connection\")|kotlin_suite"
   "SP69|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.diag(\"connection in \\(self.machine.state.rawValue): closed\")|self.diag(\"connection in \\(self.machine.state.rawValue): closed\"); self.resumeDiscoveryNow(\"a connection\")|swift_suite"
   # ... or a transport callback that reaches the gateway app's session ends it: the central leaving, a central
-  # subscribing, a transport error (the path of the transport's own timers too).
-  "KB32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|fun onCentralDisconnected() = lost()|fun onCentralDisconnected() { lost(); driver.resumeDiscoveryNow(\"central disconnected\") }|link_suite"
+  # subscribing, a transport error (the path of the transport's own timers too). KB32 retargeted at the merge with the
+  # F12 branch, where onCentralDisconnected also reports a central that went before subscribing (CentralLinkUp).
+  "KB32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|val failedBeforeSubscribing = centralLinkUp.disconnected()|val failedBeforeSubscribing = centralLinkUp.disconnected(); driver.resumeDiscoveryNow(\"central disconnected\")|link_suite"
   "KB33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        driver.onConnected(u)|        driver.onConnected(u); driver.resumeDiscoveryNow(\"subscribed\")|link_suite"
   "KB34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|    fun onTransportError() {|    fun onTransportError() { driver.resumeDiscoveryNow(\"transport error\")|link_suite"
   # The same through LinkTestController, which real transport events pass through: its listener ends the pause on the
@@ -1119,7 +1218,17 @@ MUTATIONS=(
   "KB41|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|if (apply(PairingEvent.Begin) == null) return@onMain|if (apply(PairingEvent.Begin) == null) return@onMain onOpened()|link_suite"
   "KB42|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|        onOpened()||link_suite"
   "KB43|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|p.begin { controller.resumeDiscoveryNow(\"pairing window opened\") }|p.begin()|link_suite"
+  # The merge of the refusal work and EV-B04-BG-3 F12 (claude/merge-f12-f13): the AUTHENTICATING timer's firing, where
+  # both act, no longer says how late it fired (aLateAuthenticateTimeoutSaysHowLateAndIsStillAnUnansweredHandshake; F12's
+  # own test covers only NEGOTIATING and an attempt's GATT setup limit).
+  "KP73|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"\$armedIn limit\", late) // a bounded exchange|if (armedIn != LinkState.AUTHENTICATING) noteLate(\"\$armedIn limit\", late) // a bounded exchange|kotlin_suite"
+  "SP100|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.noteLate(\"\(armedIn.rawValue) limit\", late) // a bounded exchange|if armedIn != .authenticating { self.noteLate(\"\(armedIn.rawValue) limit\", late) } // a bounded exchange|swift_suite"
 )
+
+# An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
+# branches that numbered theirs alike, stop the run before the baseline.
+dup_ids=$(printf '%s\n' "${MUTATIONS[@]}" | cut -d'|' -f1 | sort | uniq -d)
+if [[ -n "$dup_ids" ]]; then say "duplicate mutation ids (one entry each): $(tr '\n' ' ' <<<"$dup_ids")"; exit "$EXIT_FAIL"; fi
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true

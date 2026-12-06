@@ -65,21 +65,34 @@ public extension NoiseKeyring {
 
 /// A `NoiseKeyring` that reports each handshake it is asked for: the mode, this side's role and whether it can run
 /// it. Never reports key material. For diagnostics and device evidence. Mirrors the Kotlin class.
+///
+/// With a `clock` (EV-B04-BG-3 F12 option E) it also times each handshake's steps and reports them on a line of their
+/// own, once, when the handshake finishes or ends before it finished: `Noise M handshake steps as R: keys N ms, message
+/// k sent|read at N ms, …, finished at N ms` (or `ended at N ms before it finished`). `keys` is how long the keyring
+/// took to give the engine (the apps read their keys per handshake); each time counts from the handshake's start. The
+/// line is never appended to `Noise M as R`, whose end anchors the run report's pattern.
 public final class ReportingNoiseKeyring: NoiseKeyring {
     private let inner: NoiseKeyring
+    private let clock: LinkClock?
     private let report: (String) -> Void
 
-    public init(_ inner: NoiseKeyring, report: @escaping (String) -> Void) {
+    public init(_ inner: NoiseKeyring, clock: LinkClock? = nil, report: @escaping (String) -> Void) {
         self.inner = inner
+        self.clock = clock
         self.report = report
     }
 
     public func initiatorMode() -> NoiseMode { inner.initiatorMode() }
 
     public func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+        let startMs = clock?.nowMs()
         let e = try inner.newHandshake(mode: mode, initiator: initiator, prologue: prologue)
         report("Noise \(mode.name) as \(Self.role(initiator))\(e == nil ? ": no keys for it" : "")")
-        return e
+        guard let e, let clock, let startMs else { return e }
+        let steps = HandshakeSteps(head: "Noise \(mode.name) handshake steps as \(Self.role(initiator))",
+                                   startMs: startMs, clock: clock, report: report)
+        steps.add("keys \(clock.nowMs() - startMs) ms")
+        return TimedEngine(e, steps)
     }
 
     public func pairingBinding() -> [UInt8]? { inner.pairingBinding() }
@@ -94,6 +107,74 @@ public final class ReportingNoiseKeyring: NoiseKeyring {
     }
 
     private static func role(_ initiator: Bool) -> String { initiator ? "initiator" : "responder" }
+
+    /// One handshake's steps, reported once (`end`).
+    private final class HandshakeSteps {
+        private let head: String
+        private let startMs: Int64
+        private let clock: LinkClock
+        private let report: (String) -> Void
+        private var parts: [String] = []
+        private var messages = 0
+        private var reported = false
+
+        init(head: String, startMs: Int64, clock: LinkClock, report: @escaping (String) -> Void) {
+            self.head = head
+            self.startMs = startMs
+            self.clock = clock
+            self.report = report
+        }
+
+        func add(_ part: String) { parts.append(part) }
+
+        func message(_ what: String) {
+            messages += 1
+            add("message \(messages) \(what) at \(clock.nowMs() - startMs) ms")
+        }
+
+        func end(_ how: String) {
+            if reported { return }
+            reported = true
+            report("\(head): \((parts + ["\(how) at \(clock.nowMs() - startMs) ms\(how == "ended" ? " before it finished" : "")"]).joined(separator: ", "))")
+        }
+    }
+
+    /// The keyring's engine, timed: each message once it was written or read, the end once.
+    private final class TimedEngine: NoiseHandshakeEngine {
+        private let inner: NoiseHandshakeEngine
+        private let steps: HandshakeSteps
+
+        init(_ inner: NoiseHandshakeEngine, _ steps: HandshakeSteps) {
+            self.inner = inner
+            self.steps = steps
+        }
+
+        func writeMessage(_ payload: [UInt8]) throws -> [UInt8] {
+            let m = try inner.writeMessage(payload)
+            steps.message("sent")
+            return m
+        }
+
+        func readMessage(_ message: [UInt8]) throws -> [UInt8] {
+            let p = try inner.readMessage(message)
+            steps.message("read")
+            return p
+        }
+
+        func isFinished() -> Bool { inner.isFinished() }
+        func handshakeHash() throws -> [UInt8] { try inner.handshakeHash() }
+
+        func intoTransport() throws -> NoiseTransport {
+            let t = try inner.intoTransport()
+            steps.end("finished")
+            return t
+        }
+
+        func close() {
+            steps.end("ended")
+            inner.close()
+        }
+    }
 }
 
 /// `LinkAuthenticator` over a `NoiseKeyring`. The companion (central) is the initiator.

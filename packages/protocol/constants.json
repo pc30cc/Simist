@@ -110,10 +110,12 @@
       "NEGOTIATE"
     ],
     "timeouts_ms": {
+      "$comment": "Per-state limits (LINK.md sections 2 and 5.1). connect bounds an attempt's scan window; gatt_setup bounds service discovery and subscribing from link up (the central's didConnect, the peripheral's central connection), on both platforms, and is the gateway's subscribe guard (LINK.md 5.1, 'Transport guards'). negotiate was 5000 and gatt_setup was the connect value (10000) until EV-B04-BG-3 F12: a slow iPhone that was making progress was cut by both. Every limit stays bounded.",
       "discovery": 30000,
       "connect": 10000,
+      "gatt_setup": 20000,
       "authenticate": 15000,
-      "negotiate": 5000,
+      "negotiate": 15000,
       "degraded_grace": 20000
     },
     "liveness": {

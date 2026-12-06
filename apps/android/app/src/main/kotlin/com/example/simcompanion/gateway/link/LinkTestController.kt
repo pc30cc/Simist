@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.BuildConfig
@@ -132,6 +133,9 @@ class LinkTestController private constructor(private val context: Context) {
     private var handler: Handler? = null
     private var transport: GattServerTransport? = null
     private var echo: LinkEchoResponder? = null
+
+    /** When the current central connected (elapsedRealtime), for the subscribe time in the notifications line. */
+    private var centralConnectedAtMs: Long? = null
     private var session: GatewayLinkSession? = null
 
     /** Debug fixture keys for the B02 spike (NoiseFixture); kept for the process, so a pairing pin survives stop/start. */
@@ -306,7 +310,8 @@ class LinkTestController private constructor(private val context: Context) {
                     h, tr, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     capabilities = { LocalCapabilityReports.build(AndroidCapabilityEvaluator.evaluate(PlatformFactsCollector(context).collect())) },
                     events = sessionEvents,
-                    authenticator = keyring?.let { k -> NoiseLinkAuthenticator(ReportingNoiseKeyring(k) { log("LK1 $it") }) }
+                    // With a clock: each handshake's steps on a line of their own (EV-B04-BG-3 F12 option E).
+                    authenticator = keyring?.let { k -> NoiseLinkAuthenticator(ReportingNoiseKeyring(k, HandlerLinkClock(h)) { log("LK1 $it") }) }
                         ?: DevelopmentNoAuthentication,
                     // Commands only for the stored pairing's sessions: never debug fixture keys, never unauthenticated.
                     commands = if (keyring != null && fixture == null && keyring === pairing?.keyring) {
@@ -393,9 +398,12 @@ class LinkTestController private constructor(private val context: Context) {
 
         override fun onCentralConnected() {
             val tr = transport ?: return
-            if (session != null) {
+            centralConnectedAtMs = SystemClock.elapsedRealtime()
+            val s = session
+            if (s != null) {
                 log("central connected (connection ${state.value.connections + 1})")
                 set { it.copy(phase = Phase.CONNECTED, connections = it.connections + 1, mtu = GattServerTransport.DEFAULT_ATT_MTU, maxUnitBytes = tr.maxUnitBytes) }
+                s.onCentralConnected() // the driver's link up (EV-B04-BG-3 F12)
                 return
             }
             // A new session: new RecordLink, so LF1 record sequence numbers restart at 0.
@@ -411,7 +419,7 @@ class LinkTestController private constructor(private val context: Context) {
         }
 
         override fun onSubscribed(enabled: Boolean) {
-            log(if (enabled) "notifications enabled" else "notifications disabled")
+            log(CentralLinkUp.notificationsLine(enabled, centralConnectedAtMs?.let { SystemClock.elapsedRealtime() - it }))
             set { it.copy(phase = if (enabled) Phase.SUBSCRIBED else Phase.CONNECTED) }
             session?.onSubscribed(enabled)
         }
@@ -423,6 +431,7 @@ class LinkTestController private constructor(private val context: Context) {
         }
 
         override fun onCentralDisconnected() {
+            centralConnectedAtMs = null
             session?.let {
                 log("central disconnected")
                 it.onCentralDisconnected()

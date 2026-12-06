@@ -245,7 +245,8 @@ Platform TLS libraries ship with the OS.
 
 **Recorded with it, not changed (item 7, R23).** A replayed, recorded KK message 1 completes the gateway's KK
 responder. Nothing opens, because the replayer has no keys. If the replayer then sends nothing, the gateway holds
-NEGOTIATING until the 5 s negotiate timeout and goes to RECONNECTING with its jittered reconnect back-off, not to its
+NEGOTIATING until the negotiate timeout (5 s when this was written, 15 s since EV-B04-BG-3 F12: ADR-0009 amendment
+2026-12-06) and goes to RECONNECTING with its jittered reconnect back-off, not to its
 idle pause (an earlier reading said the idle pause). Any further record it replays or forges fails to open: a
 definitive NEGOTIATE failure, so the gateway sends the sealed Close(PROTOCOL_ERROR), drops the central and starts its
 idle pause. This is pre-existing; host tests pin the responder part and the silent case, and it stays open on the
