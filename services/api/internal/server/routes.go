@@ -18,6 +18,7 @@ func (s *Server) buildRoutes() []Route {
 		{Method: G, Path: "/v1/public/referrals/{code}", Access: Public, Summary: "transparent referral notice", Handle: s.handlePublicReferral},
 		{Method: G, Path: "/internal/tls-ask", Access: Internal, Summary: "reverse proxy: may a certificate be obtained for this host", Handle: s.handleTLSAsk},
 
+		{Method: G, Path: "/v1/public/pricing", Access: Public, Summary: "plans and prices (draft or approved) for the public pricing page", Handle: s.handlePublicPricing},
 		{Method: G, Path: "/v1/public/legal", Access: Public, Summary: "current terms and privacy versions", Handle: s.handlePublicLegal},
 
 		// customer accounts (D24 item 9): web cookie or app bearer token
@@ -84,7 +85,13 @@ func (s *Server) buildRoutes() []Route {
 		{Method: G, Path: "/v1/admin/products", Access: Full, Perm: authz.CatalogRead, Summary: "products and draft prices", Handle: s.handleListProducts},
 		{Method: P, Path: "/v1/admin/products", Access: Full, Perm: authz.CatalogWrite, Summary: "create a product", Handle: s.handleCreateProduct},
 		{Method: PA, Path: "/v1/admin/products/{id}", Access: Full, Perm: authz.CatalogWrite, Summary: "rename or (de)activate", Handle: s.handlePatchProduct},
-		{Method: D, Path: "/v1/admin/products/{id}/prices", Access: Full, Perm: authz.CatalogWrite, Summary: "set a draft price", Handle: s.handlePutPrice},
+		{Method: D, Path: "/v1/admin/products/{id}/prices", Access: Full, Perm: authz.CatalogWrite, Summary: "set a draft price (back to DRAFT if it changes)", Handle: s.handlePutPrice},
+		{Method: P, Path: "/v1/admin/products/{id}/prices/approve", Access: Full, Perm: authz.PricingApprove, Reauth: true, Summary: "approve a draft price (owner decision; charges nothing)", Handle: s.handleApprovePrice},
+		{Method: G, Path: "/v1/admin/products/{id}/price-history", Access: Full, Perm: authz.CatalogRead, Summary: "append-only price history", Handle: s.handlePriceHistory},
+		{Method: D, Path: "/v1/admin/products/{id}/trial", Access: Full, Perm: authz.CatalogWrite, Summary: "set the trial rule", Handle: s.handlePutTrial},
+		{Method: G, Path: "/v1/admin/discount-codes", Access: Full, Perm: authz.CatalogRead, Summary: "list discount codes", Handle: s.handleListDiscounts},
+		{Method: P, Path: "/v1/admin/discount-codes", Access: Full, Perm: authz.CatalogWrite, Reauth: true, Summary: "create a discount code (optionally a reseller's)", Handle: s.handleCreateDiscount},
+		{Method: PA, Path: "/v1/admin/discount-codes/{id}", Access: Full, Perm: authz.CatalogWrite, Reauth: true, Summary: "deactivate or end a discount code", Handle: s.handlePatchDiscount},
 
 		// support
 		{Method: G, Path: "/v1/admin/support/cases", Access: Full, Perm: authz.SupportRead, Summary: "list cases", Handle: s.handleListCases},

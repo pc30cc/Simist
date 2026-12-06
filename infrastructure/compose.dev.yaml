@@ -1,0 +1,17 @@
+# Local development override: a Mailpit inbox (http://127.0.0.1:8025) receives every message; nothing leaves the
+# machine. Use:  docker compose -f compose.yaml -f compose.dev.yaml up --build
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks: [backend]
+  api:
+    environment:
+      APP_ENV: development
+      MAIL_MODE: smtp
+      MAIL_SMTP_HOST: mailpit
+      MAIL_SMTP_PORT: "1025"
+      MAIL_SMTP_TLS: none
+      MAIL_FROM: "2Tell Dev <no-reply@example.test>"

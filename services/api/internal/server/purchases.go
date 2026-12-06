@@ -78,6 +78,8 @@ type recordPurchaseReq struct {
 	Currency    string    `json:"currency"`
 	OccurredAt  time.Time `json:"occurred_at"`
 	Reason      string    `json:"reason"`
+	// DiscountCode is optional; a code linked to a reseller attributes a not yet attributed account to it.
+	DiscountCode string `json:"discount_code"`
 }
 
 func (s *Server) handleRecordPurchase(c *Ctx) error {
@@ -129,11 +131,18 @@ func (s *Server) handleRecordPurchase(c *Ctx) error {
 	if !active {
 		return badRequest("product_id", "this product is inactive")
 	}
+	var discountID *string
+	if strings.TrimSpace(in.DiscountCode) != "" {
+		if discountID, err = s.redeemDiscount(c, in.DiscountCode, in.ProductID, accountID, in.OccurredAt); err != nil {
+			return err
+		}
+	}
 	var pid string
 	err = c.Tx.QueryRow(ctx, `INSERT INTO purchases (account_id, product_id, provider, environment, external_ref,
-		amount_minor, currency, occurred_at, recorded_by, reason) VALUES ($1,$2,'manual',$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+		amount_minor, currency, occurred_at, recorded_by, reason, discount_code_id)
+		VALUES ($1,$2,'manual',$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
 		accountID, in.ProductID, in.Environment, in.ExternalRef, in.AmountMinor, in.Currency, in.OccurredAt, c.User.ID,
-		in.Reason).Scan(&pid)
+		in.Reason, discountID).Scan(&pid)
 	if err != nil {
 		if ae := mapDBError(err); ae != nil && ae.Code == "conflict" {
 			return conflict("this external reference is already recorded")
@@ -156,7 +165,8 @@ func (s *Server) handleRecordPurchase(c *Ctx) error {
 		return err
 	}
 	after := map[string]any{"purchase_id": pid, "amount_minor": in.AmountMinor, "currency": in.Currency,
-		"environment": in.Environment, "external_ref": in.ExternalRef, "commission_entry_id": entry}
+		"environment": in.Environment, "external_ref": in.ExternalRef, "commission_entry_id": entry,
+		"discount_code_id": discountID}
 	if err := c.Audit("purchase.record", "customer_account", accountID, in.Reason, nil, after); err != nil {
 		return err
 	}

@@ -47,6 +47,7 @@ const (
 	PurchasesRecord     Permission = "purchases.record"
 	CatalogRead         Permission = "catalog.read"
 	CatalogWrite        Permission = "catalog.write"
+	PricingApprove      Permission = "pricing.approve" // marks a draft price as approved by the owner
 	SupportRead         Permission = "support.read"
 	SupportWrite        Permission = "support.write"
 	ReleasesRead        Permission = "releases.read"
@@ -73,7 +74,7 @@ var table = map[Role][]Permission{
 		CommissionsManage, AuditRead, SettingsRead},
 	ReleaseManager: {DashboardView, CatalogRead, ReleasesRead, ReleasesWrite, SettingsRead},
 	SuperAdmin: {DashboardView, AccountsRead, AccountsWrite, EntitlementsAdjust, EntitlementsAdjustU, PairsRead,
-		PairsRelease, PurchasesRecord, CatalogRead, CatalogWrite, SupportRead, SupportWrite, ReleasesRead,
+		PairsRelease, PurchasesRecord, CatalogRead, CatalogWrite, PricingApprove, SupportRead, SupportWrite, ReleasesRead,
 		ReleasesWrite, ResellersRead, ResellersWrite, CommissionsManage, AuditRead, SettingsRead, SettingsWrite,
 		StaffManage},
 	ResellerOwner: {PortalView, PortalRegister, PortalFinance},

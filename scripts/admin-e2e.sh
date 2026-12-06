@@ -34,5 +34,5 @@ rm -rf .next/standalone/.next/static .next/standalone/public && cp -r .next/stat
 (cd .next/standalone && API_INTERNAL_URL=http://127.0.0.1:18080 PORT=13000 HOSTNAME=127.0.0.1 exec node server.js) >"$work/web.log" 2>&1 & pids+=($!)
 for i in $(seq 1 60); do curl -fsS http://127.0.0.1:13000/login >/dev/null 2>&1 && break; sleep 1; done
 for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18080/health/ready >/dev/null 2>&1 && break; sleep 1; done
-E2E_LOGINS="$work/logins.json" E2E_BASE_URL=http://127.0.0.1:13000 npx playwright test --trace off "$@" || {
+E2E_API_LOG="$work/api.log" E2E_LOGINS="$work/logins.json" E2E_BASE_URL=http://127.0.0.1:13000 npx playwright test --trace off "$@" || {
   echo "--- api log (tail)"; tail -20 "$work/api.log"; echo "--- web log (tail)"; tail -20 "$work/web.log"; exit 1; }

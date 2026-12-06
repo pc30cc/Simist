@@ -27,7 +27,7 @@ func TestAdminRolesHaveNoPortalPermissions(t *testing.T) {
 
 func TestOnlySuperAdminManagesStaffAndSettings(t *testing.T) {
 	for _, r := range AllRoles {
-		for _, p := range []Permission{StaffManage, SettingsWrite, ResellersWrite, EntitlementsAdjustU} {
+		for _, p := range []Permission{StaffManage, SettingsWrite, ResellersWrite, EntitlementsAdjustU, PricingApprove} {
 			if Allowed(r, p) != (r == SuperAdmin) {
 				t.Fatalf("%s/%s", r, p)
 			}

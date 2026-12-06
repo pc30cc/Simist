@@ -295,6 +295,53 @@ paths:
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
+  /v1/admin/discount-codes:
+    get:
+      summary: "list discount codes"
+      operationId: get_v1_admin_discount_codes
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "create a discount code (optionally a reseller's)"
+      operationId: post_v1_admin_discount_codes
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/discount-codes/{id}:
+    patch:
+      summary: "deactivate or end a discount code"
+      operationId: patch_v1_admin_discount_codes_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
   /v1/admin/grants/{grant_id}/revoke:
     post:
       summary: "revoke a manual grant"
@@ -427,10 +474,57 @@ paths:
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
+  /v1/admin/products/{id}/price-history:
+    get:
+      summary: "append-only price history"
+      operationId: get_v1_admin_products_id_price_history
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
   /v1/admin/products/{id}/prices:
     put:
-      summary: "set a draft price"
+      summary: "set a draft price (back to DRAFT if it changes)"
       operationId: put_v1_admin_products_id_prices
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/products/{id}/prices/approve:
+    post:
+      summary: "approve a draft price (owner decision; charges nothing)"
+      operationId: post_v1_admin_products_id_prices_approve
+      security: [{session: []}]
+      x-access: full session
+      x-permission: pricing.approve
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/products/{id}/trial:
+    put:
+      summary: "set the trial rule"
+      operationId: put_v1_admin_products_id_trial
       security: [{session: []}]
       x-access: full session
       x-permission: catalog.write
@@ -1336,6 +1430,15 @@ paths:
     get:
       summary: "current terms and privacy versions"
       operationId: get_v1_public_legal
+      security: []
+      x-access: public
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/public/pricing:
+    get:
+      summary: "plans and prices (draft or approved) for the public pricing page"
+      operationId: get_v1_public_pricing
       security: []
       x-access: public
       responses:

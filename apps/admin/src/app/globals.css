@@ -682,3 +682,59 @@ dialog::backdrop {
   font-size: 11px;
   font-family: var(--font);
 }
+
+/* Customer area and public pages */
+.cust {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.cust-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+}
+.cust-brand {
+  padding: 0;
+  text-decoration: none;
+  color: var(--text);
+}
+.cust-main {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 24px 16px;
+  flex: 1;
+}
+.cust-main.wide {
+  width: min(1100px, 100%);
+}
+.cust-foot {
+  text-align: center;
+  padding: 16px;
+  border-block-start: 1px solid var(--border);
+}
+.plan-ok {
+  border-inline-start: 4px solid var(--ok);
+}
+.plan-none {
+  border-inline-start: 4px solid var(--border);
+}
+.price-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+.price-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.price-amount {
+  font-size: 1.6rem;
+  font-weight: 800;
+}

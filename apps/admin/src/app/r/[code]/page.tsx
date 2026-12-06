@@ -41,6 +41,11 @@ export default async function ReferralPage({ params }: { params: Promise<{ code:
               })}
             </p>
             <p className="muted small">{translate(d, 'referral.privacy')}</p>
+            <p>
+              <a className="btn btn-primary" href={`/my/signup?ref=${encodeURIComponent(r.code)}`}>
+                {translate(d, 'my.signup')}
+              </a>
+            </p>
           </>
         ) : (
           <p>{translate(d, 'referral.notFound')}</p>

@@ -18,6 +18,8 @@ type productView struct {
 	Active       bool        `json:"active"`
 	UpdatedAt    time.Time   `json:"updated_at"`
 	Prices       []priceView `json:"prices"`
+	TrialDays    *int        `json:"trial_days"`
+	TrialActive  *bool       `json:"trial_active"`
 }
 
 type priceView struct {
@@ -30,10 +32,12 @@ type priceView struct {
 }
 
 func (s *Server) listProducts(c *Ctx, q querier, where string, args ...any) ([]productView, error) {
-	ps, err := collect(c.Context(), q, `SELECT id, sku, name_fa, name_en, kind, duration_days, active, updated_at
-		FROM products WHERE `+where+` ORDER BY active DESC, sku`, args, func(r pgx.Rows) (productView, error) {
+	ps, err := collect(c.Context(), q, `SELECT p.id, p.sku, p.name_fa, p.name_en, p.kind, p.duration_days, p.active,
+		p.updated_at, t.days, t.active FROM products p LEFT JOIN trial_rules t ON t.product_id = p.id
+		WHERE `+strings.ReplaceAll(where, "id = ", "p.id = ")+` ORDER BY p.active DESC, p.sku`, args, func(r pgx.Rows) (productView, error) {
 		var p productView
-		err := r.Scan(&p.ID, &p.SKU, &p.NameFA, &p.NameEN, &p.Kind, &p.DurationDays, &p.Active, &p.UpdatedAt)
+		err := r.Scan(&p.ID, &p.SKU, &p.NameFA, &p.NameEN, &p.Kind, &p.DurationDays, &p.Active, &p.UpdatedAt,
+			&p.TrialDays, &p.TrialActive)
 		return p, err
 	})
 	if err != nil {
@@ -183,9 +187,13 @@ func (s *Server) handlePutPrice(c *Ctx) error {
 	var before *int64
 	c.Tx.QueryRow(ctx, `SELECT amount_minor FROM product_prices WHERE product_id = $1 AND region = $2 AND currency = $3`,
 		id, in.Region, in.Currency).Scan(&before) //nolint:errcheck
+	// Any change returns the price to DRAFT: an approval covers one amount only.
 	if _, err := c.Tx.Exec(ctx, `INSERT INTO product_prices (product_id, region, currency, amount_minor) VALUES ($1,$2,$3,$4)
-		ON CONFLICT (product_id, region, currency) DO UPDATE SET amount_minor = EXCLUDED.amount_minor, updated_at = now()`,
-		id, in.Region, in.Currency, in.AmountMinor); err != nil {
+		ON CONFLICT (product_id, region, currency) DO UPDATE SET amount_minor = EXCLUDED.amount_minor, status = 'DRAFT',
+		approved_by = NULL, approved_at = NULL, updated_at = now()`, id, in.Region, in.Currency, in.AmountMinor); err != nil {
+		return err
+	}
+	if err := priceHistory(c, id, in.Region, in.Currency, in.AmountMinor, "DRAFT", in.Reason); err != nil {
 		return err
 	}
 	if err := c.Audit("catalog.draft_price", "product", id, in.Reason,

@@ -38,6 +38,15 @@ services:
       TRUST_PROXY: "true"
       LISTEN_ADDR: ":8080"
       INTERNAL_LISTEN_ADDR: ":8081"
+      # Mail (owner action: a provider account and SPF/DKIM/DMARC records; see docs/kb-fa/09-admin-panel.md).
+      # Until set, messages wait in the outbox (MAIL_MODE=hold).
+      MAIL_MODE: ${MAIL_MODE:-hold}
+      MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-}
+      MAIL_SMTP_PORT: ${MAIL_SMTP_PORT:-587}
+      MAIL_SMTP_USER: ${MAIL_SMTP_USER:-}
+      MAIL_SMTP_PASSWORD: ${MAIL_SMTP_PASSWORD:-}
+      MAIL_SMTP_TLS: ${MAIL_SMTP_TLS:-starttls}
+      MAIL_FROM: ${MAIL_FROM:-}
     networks: [backend, edge]
     read_only: true
     security_opt: ["no-new-privileges:true"]
