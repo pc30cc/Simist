@@ -358,6 +358,7 @@ def violation(name: str, b: dict, e: dict) -> str | None:  # noqa: C901 (one tab
         if len(cs) > CAT["max_page_items"]:
             return "contacts_page.contacts"
         seen = set()
+        seen_stable = set()
         for c in cs:
             p = "contacts_page.contacts"
             i = u64(c["id"])
@@ -379,6 +380,12 @@ def violation(name: str, b: dict, e: dict) -> str | None:  # noqa: C901 (one tab
                 if not plain_text(ph["label"], 0, CAT["max_label_chars"]) or (
                         ph["label"] and ph["type"] != PHONE_TYPE_CUSTOM):
                     return f"{q}.label"
+            # Empty (a gateway built before the field) or exactly contact_stable_id_bytes; unique when set.
+            sid = c["stable_id"].lower()
+            if nbytes(sid) not in (0, CAT["contact_stable_id_bytes"]) or (sid and sid in seen_stable):
+                return f"{p}.stable_id"
+            if sid:
+                seen_stable.add(sid)
         if not cursor_ok(b["next_cursor"], required=True):
             return "contacts_page.next_cursor"
     elif name == "call_log_page":

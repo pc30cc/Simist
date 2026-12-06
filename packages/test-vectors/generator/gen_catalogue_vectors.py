@@ -58,7 +58,7 @@ def contact(i=1, **kw):
     c = {"id": str(i), "display_name": "Synthetic Contact %d" % i, "organization": "Example Org",
          "phones": [{"number": "+1 (555) 010-0142", "type": 1, "label": ""},
                     {"number": PHONE_2, "type": 6, "label": "Satellite"}],
-         "starred": True, "revision": "4"}
+         "starred": True, "revision": "4", "stable_id": ("5c%02x" % i) * 8}
     c.update(kw)
     return c
 
@@ -102,7 +102,7 @@ BASES = {
     "reconcile_result": (G, {"dataset": 1, "window": rng(1, 1000), "removed": [rng(5, 6)], "missing": [rng(11, 11)]},
                          {"correlation_id": ev.mid(501)}),
     "dataset_changed": (G, {"dataset": 3, "event_seq": "12"}, {}),
-    "contacts_page": (G, {"contacts": [contact(1), contact(2, phones=[], organization="")],
+    "contacts_page": (G, {"contacts": [contact(1), contact(2, phones=[], organization="", stable_id="")],
                           "next_cursor": CURSOR, "has_more": False}, {"correlation_id": ev.mid(502)}),
     "call_log_page": (G, {"entries": [log_entry(1), log_entry(2, number="", presentation=2, type=1,
                                                            duration_s=61)],
@@ -317,6 +317,12 @@ INVALID = [
      "contacts_page.contacts.phones.label"),
     ("contacts_page", "label-long", "33-char label", {"contacts.0.phones.1.label": "L" * 33},
      "contacts_page.contacts.phones.label"),
+    ("contacts_page", "stable-id-short", "15-byte stable_id", {"contacts.0.stable_id": "5c" * 15},
+     "contacts_page.contacts.stable_id"),
+    ("contacts_page", "stable-id-long", "17-byte stable_id", {"contacts.0.stable_id": "5c" * 17},
+     "contacts_page.contacts.stable_id"),
+    ("contacts_page", "stable-id-duplicate", "Two contacts with one stable_id",
+     {"contacts.1.stable_id": "5c01" * 8}, "contacts_page.contacts.stable_id"),
     ("contacts_page", "cursor-empty", "next_cursor required", {"next_cursor": ""}, "contacts_page.next_cursor"),
     ("call_log_page", "uncorrelated", "Correlation id required", {}, "call_log_page.correlation_id",
      {"correlation_id": b""}),
@@ -397,6 +403,8 @@ ACCEPT_VARIANTS = [
     ("dataset_changed", "unknown-dataset", "Unknown dataset 9 accepted (handler ignores)", {"dataset": 9}, {}),
     ("contacts_page", "unicode", "Persian name, no phones, custom label",
      {"contacts.0.display_name": "مخاطب آزمایشی", "contacts.0.phones.1.label": "ماهواره"}, {}),
+    ("contacts_page", "no-stable-ids", "Two contacts without stable_id (a gateway built before it): no duplicate",
+     {"contacts.0.stable_id": "", "contacts.0.revision": "0"}, {}),
     ("call_log_page", "unknown-type", "Unknown type 12 accepted", {"entries.0.type": 12}, {}),
     ("ussd_request", "hash-code", "Code starting with #", {"code": "#31#"}, {}),
     ("ussd_response", "empty-text", "Empty response text", {"text": ""}, {}),
@@ -544,7 +552,7 @@ def main() -> int:
     expected |= {"sms_event.message.box", "call_snapshot.calls.call_ref", "call_snapshot.calls.status"}
     expected |= {f"{p}.{f}" for p in ("missed_call", "call_log_page.entries") for f in ("number", "presentation")}
     expected |= {f"call_log_page.entries.{f}" for f in ("id", "type", "started_ms", "sim_ref")}
-    expected |= {f"contacts_page.contacts.{f}" for f in ("id", "display_name", "organization", "phones")}
+    expected |= {f"contacts_page.contacts.{f}" for f in ("id", "display_name", "organization", "phones", "stable_id")}
     expected |= {f"contacts_page.contacts.phones.{f}" for f in ("number", "type", "label")}
     expected |= {f"{b}.operation_id" for b in ev.cat.OPERATION_BODIES}
     expected |= {f"{b}.correlation_id" for b in ev.cat.CORRELATED_BODIES}

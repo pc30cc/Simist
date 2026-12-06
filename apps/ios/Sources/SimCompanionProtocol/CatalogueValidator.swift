@@ -18,6 +18,7 @@ public enum CatalogueLimits {
     public static let maxNameChars = 128
     public static let maxLabelChars = 32
     public static let maxContactPhones = 16
+    public static let contactStableIdBytes = 16
     public static let maxCarrierNameChars = 64
     public static let maxSignalLevel = 4
     public static let maxSlotIndex = 3
@@ -40,6 +41,7 @@ public enum CatalogueLimits {
         "max_address_chars": maxAddressChars, "max_number_chars": maxNumberChars,
         "max_destination_digits": maxDestinationDigits, "max_name_chars": maxNameChars,
         "max_label_chars": maxLabelChars, "max_contact_phones": maxContactPhones,
+        "contact_stable_id_bytes": contactStableIdBytes,
         "max_carrier_name_chars": maxCarrierNameChars, "max_signal_level": maxSignalLevel,
         "max_slot_index": maxSlotIndex, "max_roles": maxRoles, "max_features": maxFeatures, "max_calls": maxCalls,
         "max_call_actions": maxCallActions, "max_dtmf_digits": maxDtmfDigits, "max_ussd_code_chars": maxUssdCodeChars,
@@ -331,6 +333,7 @@ public enum CatalogueValidator {
         if b.contacts.count > CatalogueLimits.maxPageItems { return "contacts_page.contacts" }
         let p = "contacts_page.contacts"
         var seen = Set<UInt64>()
+        var seenStable = Set<Data>()
         for c in b.contacts {
             if c.id == 0 || !seen.insert(c.id).inserted { return "\(p).id" }
             if !plainText(c.displayName, 0, CatalogueLimits.maxNameChars) { return "\(p).display_name" }
@@ -343,6 +346,11 @@ public enum CatalogueValidator {
                 if !plainText(ph.label, 0, CatalogueLimits.maxLabelChars) || (!ph.label.isEmpty && ph.type.rawValue != phoneTypeCustom) {
                     return "\(p).phones.label"
                 }
+            }
+            // Empty (a gateway built before the field) or exactly contactStableIdBytes; unique when set.
+            let sid = c.stableID
+            if !(sid.isEmpty || sid.count == CatalogueLimits.contactStableIdBytes) || (!sid.isEmpty && !seenStable.insert(sid).inserted) {
+                return "\(p).stable_id"
             }
         }
         return cursor(b.nextCursor, required: true) ? nil : "contacts_page.next_cursor"
