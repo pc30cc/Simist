@@ -4,6 +4,7 @@
 //	api migrate         apply pending migrations and exit
 //	api create-admin    create a super_admin and print a one-time set-password link
 //	api verify-audit    recompute the audit hash chain
+//	api openapi         print the OpenAPI contract
 //	api seed-synthetic  fill an empty non-production database with synthetic data (example.test only)
 package main
 
@@ -35,6 +36,12 @@ func main() {
 	cmd := "serve"
 	if len(os.Args) > 1 {
 		cmd = os.Args[1]
+	}
+	if cmd == "openapi" { // print the contract generated from the route table (needs no database)
+		s, err := server.New(config.Config{DataKey: make([]byte, 32), SessionKey: make([]byte, 32)}, nil, log)
+		exitOn(err)
+		fmt.Print(s.OpenAPI())
+		return
 	}
 	if cmd == "healthcheck" { // for the container HEALTHCHECK (the image has no shell or curl)
 		os.Exit(healthcheck())
