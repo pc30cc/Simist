@@ -21,7 +21,7 @@ import org.robolectric.Shadows.shadowOf
  * "Gateway link up"), not only the pure [CentralLinkUp] of CentralLinkUpTest: link up told once per connection, at the
  * central's connection; a central that goes before subscribing is a failed connect for the driver; a connection the driver
  * closed itself is reported no more. The session is called as LinkTestController's transport listener calls it (that
- * forwarding itself is not covered here); its transport is a real [GattServerTransport] under Robolectric, never started,
+ * forwarding: LinkTestControllerLinkUpTest); its transport is a real [GattServerTransport] under Robolectric, never started,
  * so no central is connected there and the driver's sends stay queued. The driver's own lines are the observation.
  */
 @RunWith(RobolectricTestRunner::class)

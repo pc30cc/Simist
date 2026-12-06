@@ -35,13 +35,14 @@ media_suite() {
       --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
 }
 # The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its subscribe guard, and the session's
-# link-up bookkeeping per central connection and its mapping to the driver (EV-B04-BG-3 F12), also `:app` (Robolectric
-# for the first and the last): BLOCKED without the Android SDK like app_suite.
+# link-up bookkeeping per central connection, its mapping to the driver and the link test controller's forwarding to it
+# (EV-B04-BG-3 F12), also `:app` (Robolectric for all but CentralLinkUpTest): BLOCKED without the Android SDK like
+# app_suite.
 link_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*GattServerTransportAdapterPowerTest*' --tests '*CentralLinkUpTest*' --tests '*GatewayLinkSessionTest*' \
-      >/dev/null 2>&1 )
+      --tests '*LinkTestControllerLinkUpTest*' >/dev/null 2>&1 )
 }
 # The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`), also `:app`: BLOCKED
 # without the Android SDK like app_suite.
@@ -671,7 +672,7 @@ MUTATIONS=(
   "SP46|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|excludedPeers.insert(peer)|excludedPeers = [peer]|swift_suite"
   "KP36|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|excludedPeers += peer|run { excludedPeers.clear(); excludedPeers += peer }|kotlin_suite"
   "SP47|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = nowMs + max(0, forMs) }|public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = .max }|swift_suite"
-  # EV-B04-BG-3 F12 (options A to E): KB47-KB56, KP59-KP72, SP74-SP99 and PB77-PB78, numbered above the ids of the
+  # EV-B04-BG-3 F12 (options A to E): KB47-KB57, KP59-KP72, SP74-SP99 and PB77-PB78, numbered above the ids of the
   # refusal work (up to KB46, KP58, SP73: on main and ws-r/refusal-owner) and of the run tooling branch (PB43-PB76). The
   # duplicate-id check after this list stops a run in which two entries share an id.
   # Option C: the GATT setup after link up is bounded by gatt_setup (20 s), no longer by connect
@@ -713,10 +714,14 @@ MUTATIONS=(
   # connection, link up told again at its subscription, or a central gone before subscribing taken for a lost link
   # (nothing told) instead of a failed connect. (Dropping the session's centralLinkUp.closed() call changes nothing the
   # driver can see: the closed connection's disconnect comes before any new connection, so no attempt is in its link up
-  # then; KB48/KB55 cover the rule. LinkTestController's forwarding to the session is not covered by a test.)
+  # then; KB48/KB55 cover the rule.)
   "KB49|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        if (centralLinkUp.connected()) driver.onLinkUp()|        Unit|link_suite"
   "KB50|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        if (centralLinkUp.subscribed()) driver.onLinkUp()|        centralLinkUp.subscribed(); driver.onLinkUp()|link_suite"
   "KB51|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|if (current != null) lost() else if (failedBeforeSubscribing) driver.onConnectFailed()|lost()|link_suite"
+  # ... and LinkTestController's forwarding of the central's connection to the session (the review's T2-2,
+  # LinkTestControllerLinkUpTest through the controller's real transport): without it link up is told only at the
+  # subscription again.
+  "KB57|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|                s.onCentralConnected() // the driver's link up (EV-B04-BG-3 F12)|                Unit // the driver's link up (EV-B04-BG-3 F12)|link_suite"
   # EV-B04-BG-3 F12, option A: a restored peripheral's pending connect that ends before link up is no failed connection
   # (the driver stays in CONNECTING and paces nothing). Bites: it counts again (SP84); a connect the driver asked for no
   # longer counts (SP85).

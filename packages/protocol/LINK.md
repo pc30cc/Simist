@@ -238,10 +238,11 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   connection the driver had just dropped. Evidence: B9 #1 of EV-B04-BG-3, where the gateway cut two connections by its
   attempt window, 3.5 s and 2.0 s after the iPhone connected, and closed one in its back-off. Bookkeeping per
   connection: `CentralLinkUp`, and its use by `GatewayLinkSession` (gateway app, JVM-tested: `CentralLinkUpTest`,
-  `GatewayLinkSessionTest`). The gateway also logs the subscribe time: `notifications enabled (N ms after the central
-  connected)`. Tests (both languages, same names): `aPeripheralReportsLinkUpAtTheCentralsConnection`,
-  `aCentralThatConnectsDuringThePeripheralsBackOffIsUsed`, `thePeripheralsAttemptCountsFromTheCentralsConnection`,
-  `aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt`.
+  `GatewayLinkSessionTest`, and `LinkTestControllerLinkUpTest` for the link test controller's forwarding of the GATT
+  server's central events to the session). The gateway also logs the subscribe time: `notifications enabled (N ms
+  after the central connected)`. Tests (both languages, same names):
+  `aPeripheralReportsLinkUpAtTheCentralsConnection`, `aCentralThatConnectsDuringThePeripheralsBackOffIsUsed`,
+  `thePeripheralsAttemptCountsFromTheCentralsConnection`, `aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt`.
 - **Exchange limits** (EV-B04-BG-3 F12; PROPOSED, host-tested only; ADR-0009 decision 5(a) amendment 2026-12-06).
   `negotiate` is 15 s (5 s before) and the GATT setup after link up has its own limit, `gatt_setup` (20 s; before it
   used `connect`, 10 s, which now only bounds an attempt's scan window). In B9 #1 of EV-B04-BG-3, right after an iPhone

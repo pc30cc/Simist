@@ -443,8 +443,9 @@ which iOS refused (`invalidParameters`, code not logged).
   `aRestoredPendingConnectThatEndsBeforeLinkUpIsNotAFailedConnection` (Swift), `gattSetupAfterLinkUpStillTimesOut`,
   `boundedTimersThatFireLateSayHowLateOncePerFiring`, `theReportingKeyringTimesEachHandshakesStepsOnALineOfItsOwn`;
   `:app` `CentralLinkUpTest`, `GatewayLinkSessionTest` (Robolectric: the session's mapping of the central's events to
-  the driver) and `GattServerTransportAdapterPowerTest.aCentralThatDoesNotSubscribeIsDroppedAfterTheGattSetupLimit`;
+  the driver), `LinkTestControllerLinkUpTest` (Robolectric: the link test controller's forwarding of its GATT server's
+  central events to the session) and `GattServerTransportAdapterPowerTest.aCentralThatDoesNotSubscribeIsDroppedAfterTheGattSetupLimit`;
   Swift `TransportDiagnosticsTests`; the constants parity tests; the run report's self-test. Mutation entries KP1,
-  KP13, KP59–KP72, KB47–KB56, SP15, SP74–SP99, PB77–PB78 (each shown to fail its suite in a throwaway copy; the full
+  KP13, KP59–KP72, KB47–KB57, SP15, SP74–SP99, PB77–PB78 (each shown to fail its suite in a throwaway copy; the full
   smoke was not run; numbered above the refusal work's ids, up to KB46, KP58 and SP73, and the run tooling branch's,
-  PB43–PB76). Not covered by a test: LinkTestController's forwarding of the transport's events to the session.
+  PB43–PB76).
