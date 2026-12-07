@@ -2,7 +2,9 @@
 // with the way to change them. Both live in this app's page of the Settings app: the shell never overrides the
 // language in the app (the app ships seven localizations, each named here in its own language: `ShellLanguage`), and
 // notification permission is iOS's (asked once on Ready). The notification state is read again whenever the app
-// becomes active (`UNUserNotificationCenter`), so coming back from the Settings app shows the new one.
+// becomes active (`UNUserNotificationCenter`), so coming back from the Settings app shows the new one. Message
+// notifications show their text today, and the Notifications card says so with the "Not yet" row for private message
+// previews and its reason (COPY-RULES.md section 5; review H4), as Settings' "Not available yet" card does.
 
 import SimCompanionShell
 import SwiftUI
@@ -10,6 +12,7 @@ import UIKit
 import UserNotifications
 
 struct GeneralView: View {
+    let context: FeatureContext
     @State private var access: NotificationAccess?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -46,6 +49,9 @@ struct GeneralView: View {
                     Text(shell: .generalNotificationsNote)
                         .font(.subheadline)
                         .foregroundStyle(ShellTheme.textSecondary)
+                    if let previews = UnavailableRow(feature: .privateMessagePreviews, context: context) {
+                        previews
+                    }
                 }
                 SecondaryButton(title: .actionOpenSettings) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
