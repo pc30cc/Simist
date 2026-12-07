@@ -1178,6 +1178,9 @@ MUTATIONS=(
   "UA14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/PermissionChecklist.kt|else -> once += name|else -> forGood += name|shell_suite"
   # The shell reaches the lab flavor's manifest (review A4; ShellLauncherTest.otherFlavorsHaveNoShell, run in labDebug).
   "UA15|apps/android/app/src/lab/AndroidManifest.xml|<!-- A separate launcher entry for the lab screen; MainActivity (src/main) stays the normal entry point. -->|<activity android:name=\"com.example.simcompanion.gateway.shell.ShellActivity\" android:exported=\"false\" />|lab_suite"
+  # A development string loses its Persian copy, which lint no longer reports since app/lint.xml ignores
+  # MissingTranslation for values/strings.xml (review R1-DEV-3; DevelopmentStringsPersianTest).
+  "UA16|apps/android/app/src/main/res/values-fa/strings.xml|    <string name=\"tab_link_test\">آزمون لینک بلوتوث</string>||shell_suite"
   # D17 UI shell logic (D21, step U2; pure Swift, host-tested). The shell must not open on a launch that carries a
   # development argument (scripts and run texts keep the development screens), say "Linked" without an authenticated
   # command session, offer call audio on this iPhone, wait ten minutes before "Can't reach", or send an emergency number
