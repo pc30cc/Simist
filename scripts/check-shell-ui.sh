@@ -11,7 +11,12 @@
 #     Unspecified are allowed) or `.copy(alpha = <number>)` outside ui/theme/ShellColors.kt, the mirror of
 #     packages/design/tokens.json (ShellColorsTest checks the contrast of the tokens only);
 #   - left/right instead of start/end: `TextAlign.Left|Right`, `AbsoluteAlignment.`, `Arrangement.Absolute.`,
-#     `absolutePadding(`, `absoluteOffset(`.
+#     `absolutePadding(`, `absoluteOffset(`;
+#   - case: a case change in code (`.uppercase()`, `.lowercase()`, `.titlecase()`, their `Char` forms, `.capitalize()`,
+#     `.toUpperCase()`, `.toLowerCase()`, `.replaceFirstChar {`): shell texts keep their table's case (docs/l10n/STYLE.md
+#     section 1, Turkish İ/ı; review L10N-R2-2);
+#   - stored: `getSharedPreferences`, `getDefaultSharedPreferences`, `PreferenceManager`, `preferencesDataStore`,
+#     `openFileOutput`: the shell adds no stored data, its state is memory only (review SEC-R2-2).
 # Allowed: TextAlign.Start/End, Alignment.CenterStart and the other start/end alignments, Arrangement.Start/End,
 # padding(start = …), and `LocalLayoutDirection provides LayoutDirection.Ltr` around the QR, numbers and codes.
 # Step U7: the iPhone's SwiftUI shell (apps/ios/App/SimCompanion/Shell/**). Outside comments it fails on:
@@ -41,7 +46,12 @@
 #   - case: `.uppercased()` and the other case changes, `.textCase(.uppercase)`, `.lineLimit(1)` (no upper-casing,
 #     Turkish İ/ı; texts wrap and never truncate);
 #   - colour: named colours (`Color.white`, `.white` as an argument, …), `Color(red:…)` and the other component
-#     initialisers, `UIColor`, outside Shell/Design/ShellTheme.swift, the only place that turns tokens into colours.
+#     initialisers, `UIColor`, outside Shell/Design/ShellTheme.swift, the only place that turns tokens into colours;
+#   - banner: a view that covers the whole shell above its bars (the guided tour's `TourSpotlight`, whose scrim would
+#     dim the sample banner and swallow its Exit) used without `.sheetSampleBanner(` chained right after its call
+#     (review HC2-4; COPY-RULES.md section 6: the sample banner is in every frame of the sample phone);
+#   - stored: `UserDefaults`, `@AppStorage`, `@SceneStorage`, `NSUbiquitousKeyValueStore`: the shell adds no stored
+#     data, its state is memory only (review SEC-R2-2; the app's root reads launch arguments outside this scope).
 # `--self-test` writes a failing and a passing fixture for every pattern of both scopes (multi-line calls and the
 # shell's components included) into a temporary tree and requires the check to fail on each failing one and on no
 # passing one, then checks the real tree. The real tree needs at least one file in one of the two scopes: each
@@ -92,6 +102,12 @@ PATTERNS = [
     ("rtl", re.compile(r"\bArrangement\.Absolute\."), "Arrangement.Absolute: use Arrangement.Start/End"),
     ("rtl", re.compile(r"\babsolutePadding\("), "absolutePadding: use padding(start = …, end = …)"),
     ("rtl", re.compile(r"\babsoluteOffset\("), "absoluteOffset: use offset"),
+    ("case", re.compile(r"\.(?:(?:uppercase|lowercase|titlecase)(?:Char)?|capitalize|decapitalize|toUpperCase|toLowerCase"
+                        r"|replaceFirstChar)\s*[({]"),
+     "a case change in code: write the case in the string (docs/l10n/STYLE.md section 1; Turkish İ/ı)"),
+    ("stored", re.compile(r"\b(?:getSharedPreferences|getDefaultSharedPreferences|PreferenceManager|preferencesDataStore"
+                          r"|openFileOutput)\b"),
+     "stored data: the shell keeps its state in memory only (review SEC-R2-2)"),
 ]
 
 # One failing and one passing fixture per pattern (same order as PATTERNS), plus comment and allowed-construct lines.
@@ -104,6 +120,8 @@ FAILING = [
     "Row(horizontalArrangement = Arrangement.Absolute.Right) {}",
     "Modifier.absolutePadding(left = 4.dp)",
     "Modifier.absoluteOffset(x = 4.dp)",
+    "val name = locale.getDisplayName(locale).replaceFirstChar { c -> c.titlecase(locale) }",
+    "val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)",
 ]
 PASSING = [
     "Box(Modifier.background(ShellColors.TonalFill))",
@@ -114,6 +132,8 @@ PASSING = [
     "Row(horizontalArrangement = Arrangement.End) {}",
     "Modifier.padding(start = 4.dp)",
     "Modifier.offset(x = 4.dp)",
+    "val name = locale.getDisplayName(locale)",
+    "ShellRefusals.value = after",
 ]
 # Literal texts: each must give exactly one literal_text finding (every call shape the shell uses).
 LITERAL_FAILING = [
@@ -332,6 +352,10 @@ SWIFT_SCOPE = [f"{IOS_SHELL}/**/*.swift"]
 # The sample phone's code: no command path (D17-UI-PLAN.md section 4, rule 6).
 DEMO_SCOPE = [f"{IOS_SHELL}/Demo/**/*.swift", "apps/ios/Sources/SimCompanionShell/Demo*.swift"]
 THEME_FILE = f"{IOS_SHELL}/Design/ShellTheme.swift"
+# Views drawn over the whole shell, bars included: each use must chain `.sheetSampleBanner(` right after its call.
+COVERING_VIEWS = ["TourSpotlight"]
+COVERING_CALL = re.compile(r"(?<![\w.])(?:" + "|".join(COVERING_VIEWS) + r")\s*\(")
+SAMPLE_BANNER_NEXT = re.compile(r"\s*\.sheetSampleBanner\(")
 
 # Calls whose string arguments are shown or read out: SwiftUI views and modifiers, and the shell's own components.
 SWIFT_TEXT_CALLS = ["Text", "Label", "Button", "Toggle", "Section", "NavigationLink", "Picker", "LabeledContent", "Menu",
@@ -360,6 +384,8 @@ SWIFT_PATTERNS = [
     ("colour", re.compile(r"\bColor\(\s*(?:red\s*:|white\s*:|hue\s*:|uiColor\s*:|\.sRGB\b|\.displayP3\b|#colorLiteral)"),
      "a colour from components: use a ShellTheme token"),
     ("colour", re.compile(r"\bUIColor\b"), "UIColor: use a ShellTheme token"),
+    ("stored", re.compile(r"\bUserDefaults\b|@(?:AppStorage|SceneStorage)\b|\bNSUbiquitousKeyValueStore\b"),
+     "stored data: the shell keeps its state in memory only (review SEC-R2-2)"),
 ]
 # On comment-free code with strings kept: SF Symbols that point left or right instead of following the layout.
 SF_DIRECTION = re.compile(r"\"(?:chevron|arrow)\.(?:left|right)\b")
@@ -445,6 +471,7 @@ DEMO_PASSING = [
 
 # Failing fixtures: (class, code); each must give that class and no other.
 SWIFT_FAILING = [
+    ("banner", "TourSpotlight(model: model)"),
     ("rtl", "label.textAlignment = .left"),
     ("rtl", "let insets = UIEdgeInsets(top: 0, left: 8, bottom: 0, right: 8)"),
     ("rtl", 'Image(systemName: "chevron.left")'),
@@ -456,6 +483,8 @@ SWIFT_FAILING = [
     ("colour", ".foregroundStyle(.white)"),
     ("colour", ".background(Color(red: 0.1, green: 0.2, blue: 0.3))"),
     ("colour", "let tint = UIColor.systemGreen"),
+    ("stored", "UserDefaults.standard.set(true, forKey: key)"),
+    ("stored", "@AppStorage(key) private var seen = false"),
     ("glass", "content.glassEffect(.regular, in: .capsule)"),
     ("glass", "GlassEffectContainer { content }"),
     ("glass", "button.buttonStyle(.glass)"),
@@ -469,6 +498,9 @@ SWIFT_FAILING = [
     ("debug_only", "#if !DEBUG\n    let s = LiveShellSource.self\n    #endif"),
 ]
 SWIFT_PASSING = [
+    "TourSpotlight(model: model)\n        .sheetSampleBanner(model) { model.skipTour() } // over the scrim",
+    "static var tourSeen = false",
+    "private struct TourSpotlight: View {}",
     ".padding(.leading, 8)",
     ".environment(\\.layoutDirection, .leftToRight)",
     "let direction: LayoutDirection = isRTL ? .rightToLeft : .leftToRight",
@@ -746,6 +778,12 @@ def swift_findings(root):
                                    f"{line.strip()}"))
             if not debug[number - 1] and DEBUG_ONLY.search(bare_line):
                 out.append(("debug_only", f"{rel}:{number}: the live link session outside #if DEBUG: {line.strip()}"))
+        for m in COVERING_CALL.finditer(bare):
+            end = swift_parens_end(bare, m.end() - 1)
+            if not SAMPLE_BANNER_NEXT.match(bare, end):
+                number, line = at(m.start())
+                out.append(("banner", f"{rel}:{number}: drawn over the whole shell without .sheetSampleBanner( right "
+                                      f"after it (the sample banner in every frame): {line}"))
     return files, out
 
 
@@ -829,7 +867,7 @@ def swift_self_test():
             p.unlink()
     failing = len(SWIFT_FAILING) + len(SWIFT_LITERAL_FAILING) + 1 + len(DEMO_FAILING)
     passing = len(SWIFT_PASSING) + len(SWIFT_LITERAL_PASSING) + 1 + 1 + len(DEMO_FAILING) + len(DEMO_PASSING)
-    print(f"self-test (swift): {len(SWIFT_PATTERNS) + 4} patterns ({len(DEMO_ALTERNATIVES)} demo alternatives, each "
+    print(f"self-test (swift): {len(SWIFT_PATTERNS) + 5} patterns ({len(DEMO_ALTERNATIVES)} demo alternatives, each "
           f"needed), {failing} failing and {passing} passing fixtures, scope: {'pass' if ok else 'FAIL'}")
     return ok
 

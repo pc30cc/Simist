@@ -92,6 +92,9 @@ contract_suite() { python3 -I "$WT/scripts/check-dev-ui-contract.py" --root "$WT
 # The shell's string tables (pure Python, scripts/check-l10n.py): keys, placeholders, plural categories, escaping, draft
 # headers against docs/l10n/REVIEW.md, letter variants, English left in a translation, the English deny-list.
 l10n_suite() { python3 -I "$WT/scripts/check-l10n.py" --root "$WT" >/dev/null 2>&1; }
+# The shell-UI lint (D17, scripts/check-shell-ui.sh; pure Python inside bash): literal texts, colour tokens, mirrored
+# codes, case changes, the sample banner over covering views.
+shell_ui_suite() { bash "$WT/scripts/check-shell-ui.sh" --root "$WT" >/dev/null 2>&1; }
 # The gateway's pairing QR as PairingCard.qrBitmap draws it, decoded back by zxing (Robolectric, QrBitmapDecodeTest):
 # the same text, ECC M, a 4-module quiet zone; and the shell's QR card (ShellQrCardTest, step U6): FLAG_SECURE and
 # keep-screen-on only while a code is shown, no payload in accessibility text, never mirrored, at least 280 dp. Also
@@ -1221,6 +1224,30 @@ MUTATIONS=(
   # Persian keheh instead of Arabic ك, or a Turkish app puts İrem and Irmak (and Şule and Sena) in one section.
   "US10|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|case \"\\u{06A9}\": return \"\\u{0643}\"||swift_suite"
   "US11|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|if latin == .turkish, let letter = LatinSections.turkishCapitals[first] { return letter }||swift_suite"
+  # D17 review round 2. R2-DEV-1: a script or lab launch (a development argument such as -sc_link_mode lt1soak) is
+  # offered the Preview tab, whose shell would drop the LT1 test (AppSurface.offersPreview, host-tested), or the root
+  # stops asking it before showing the tab (the contract's anchor). R2-IOS-3: a call from the Phone app's Recents that
+  # the development screens refuse still switches the shell away (the contract's order group).
+  "US12|apps/ios/Sources/SimCompanionShell/AppSurface.swift|!developmentKeys.contains(where: { argument(\$0) != nil })|true|swift_suite"
+  "UC9|apps/ios/App/SimCompanion/SimCompanionApp.swift|if Self.previewOffered {|if true {|contract_suite"
+  "UC10|apps/ios/App/SimCompanion/SimCompanionApp.swift|if CompanionLinkService.shared.session.phone.phoneAppCall != nil {|if true {|contract_suite"
+  # R2-IOS-1: a placed call that ends without an answer reports an earlier call's refusal as its own.
+  "US13|apps/ios/Sources/SimCompanionShell/PlacedCallWatch.swift|guard let dial = now.dial, dial.id != earlierDial else { return nil }|guard let dial = now.dial else { return nil }|swift_suite"
+  # SEC-R2-1 / HC2-1 / HC2-3: with a D22 switch on, Copied data still says "only in this app's memory", the delete and
+  # forget confirmations stop saying that calls stay in the Phone app's Recents, or the tour's copied-data step keeps
+  # its memory-only text.
+  "US14|apps/ios/Sources/SimCompanionShell/CopiedData.swift|[any ? .copiedNoteOutside : .copiedNote] + noteLines|[.copiedNote] + noteLines|swift_suite"
+  "US15|apps/ios/Sources/SimCompanionShell/CopiedData.swift|(callsInPhoneApp ? [.outsideCallsStay] : [])|(false ? [.outsideCallsStay] : [])|swift_suite"
+  "US16|apps/ios/Sources/SimCompanionShell/TourScript.swift|step.body == .tourCopiedDataBody ? outside.tourCopiedDataBody : step.body|step.body|swift_suite"
+  # R2-AND-1: the gateway shell's "Development screens" starts a second MainActivity over a running one instead of
+  # bringing it to the front (ShellLauncherTest).
+  "UA17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|?.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)||shell_suite"
+  # HC2-4: the guided tour's spotlight covers the sample phone's banner (scripts/check-shell-ui.sh, class banner).
+  "UI1|apps/ios/App/SimCompanion/Shell/Tour/TourOverlay.swift|.sheetSampleBanner(model) { model.skipTour() } // over the scrim too (HC2-4)||shell_ui_suite"
+  # SEC-R2-2: the shells store state again (the tour's "seen" in UserDefaults, the permission refusals in
+  # SharedPreferences) instead of keeping it in memory (scripts/check-shell-ui.sh, class stored).
+  "UI2|apps/ios/App/SimCompanion/Shell/ShellModel.swift|Self.tourSeen = true|Self.tourSeen = true; UserDefaults.standard.set(true, forKey: TourScript.progress.rawValue)|shell_ui_suite"
+  "UI3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|ShellRefusals.value = after|ShellRefusals.value = after; getSharedPreferences(packageName, MODE_PRIVATE)|shell_ui_suite"
   # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
   # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
   "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"
@@ -1437,7 +1464,7 @@ MUTATIONS=(
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite shell_ui_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi
