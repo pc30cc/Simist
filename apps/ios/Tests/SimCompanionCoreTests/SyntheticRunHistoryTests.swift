@@ -323,6 +323,34 @@ private func object(_ line: String) throws -> [String: Any] {
         #expect(history.records == 1)
     }
 
+    /// The records the history writes itself (gap, caps) have the keys, in order, of the shared fixture records.tsv.
+    @Test func theRecordsItWritesHaveTheSharedFixturesKeys() throws {
+        func form(_ json: String) throws -> [String] {
+            let re = try NSRegularExpression(pattern: "\"([a-z_]+)\":")
+            let ns = json as NSString
+            return re.matches(in: json, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range(at: 1)) }
+                .filter { !["v", "i", "m", "u", "w"].contains($0) }
+        }
+        var rows: Set<[String]> = []
+        for raw in try fixture("records.tsv").split(separator: "\n") where !raw.hasPrefix("#") {
+            let c = raw.split(separator: "\t").map(String.init)
+            if c[0] == "ios" && c[1] == "written" { rows.insert(try form(c[2])) }
+        }
+        let store = MemorySyntheticRunStore()
+        store.available = false
+        let history = SyntheticRunHistory(store: store, clock: FakeClock(), caps: SyntheticRunHistory.Caps(softRecords: 2, hardRecords: 6))
+        for _ in 0..<66 { history.tap("LK1 state READY") { testContext } }
+        store.available = true
+        history.storeMayBeWritable()
+        for _ in 0..<5 { history.tap(recvLine(1)) { testContext } }
+        let kinds = ["gap", "cap"]
+        for line in store.lines where kinds.contains(where: { line.contains("\"k\":\"\($0)\"") }) {
+            #expect(rows.contains(try form(line)), "\(line)")
+        }
+        #expect(store.lines.contains { $0.contains(#""k":"gap""#) })
+        #expect(store.lines.contains { $0.contains(#""level":"soft""#) } && store.lines.contains { $0.contains(#""level":"hard""#) })
+    }
+
     // MARK: Intake and notification id
 
     @Test func aReceiptIsNotedBeforeItsNotificationIsAsked() {

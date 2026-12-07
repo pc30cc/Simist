@@ -85,6 +85,26 @@ class GatewayRunRecorderTest {
         assertEquals(Plug.OTHER, Plug.ofPlugged(3))
     }
 
+    /** The records the recorder and the history write themselves have the keys, in order, of the shared fixture. */
+    @Test
+    fun theRecordsItWritesHaveTheSharedFixturesKeys() {
+        val r = Rig()
+        r.recorder.onLogLine("SYNTH queued seq=3 t=10000 session_ms=1912003")
+        r.runBackground()
+        r.recorder.newHistory()
+        val capped = MemoryHistoryStore()
+        val small = RunHistory(capped, r.clock, Caps(softRecords = 1, hardRecords = 4))
+        repeat(2) { small.append(Rec("link", "ev" to "state", "state" to "READY")) }
+        repeat(3) { small.append(Rec("ack", "seq" to 1L, "res" to "ended")) }
+        val written = (r.store.previous + r.store.lines + capped.lines).map { Fixture.form(it) }
+        val fixture = Fixture.records("gw").filter { it.status == "written" }.map { Fixture.form(it.json) }.toSet()
+        for (kind in listOf("proc", "pw", "begin", "cap")) {
+            val mine = written.filter { it.first == kind }
+            assertTrue(mine.isNotEmpty(), "the test wrote a $kind record")
+            for (f in mine) assertTrue(f in fixture, "$f is a row of records.tsv")
+        }
+    }
+
     @Test
     fun aNewHistoryBeginsWithTheLinkFactsAndANewProcessRecord() {
         val r = Rig()
