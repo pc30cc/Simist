@@ -290,7 +290,7 @@ func (s *Server) handleCustomerSignup(c *Ctx) error {
 		}
 	}
 	// Hash first in every case, so new and existing emails take the same time.
-	hash, err := security.HashPassword(in.Password, s.argon)
+	hash, err := s.hashPassword(c, in.Password)
 	if err != nil {
 		return err
 	}
@@ -495,7 +495,7 @@ func (s *Server) handleCustomerResetFinish(c *Ctx) error {
 	if err != nil {
 		return err
 	}
-	h, err := security.HashPassword(in.Password, s.argon)
+	h, err := s.hashPassword(c, in.Password)
 	if err != nil {
 		return err
 	}
@@ -572,14 +572,17 @@ func (s *Server) handleCustomerLogin(c *Ctx) error {
 		FROM customer_accounts WHERE lower(email) = $1`, email).Scan(&id, &status, &locale, &hash, &verified, &locked)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (hash == nil || status == "DELETED")) ||
 		(err == nil && locked != nil && now.Before(*locked)) {
-		security.VerifyPassword(in.Password, dummyHash, s.argon) //nolint:errcheck
+		s.verifyPassword(c, in.Password, dummyHash)
 		return customerInvalid
 	}
 	if err != nil {
 		return err
 	}
-	ok, _, err := security.VerifyPassword(in.Password, *hash, s.argon)
-	if err != nil || !ok {
+	ok, _, err := s.verifyPassword(c, in.Password, *hash)
+	if err != nil {
+		return err
+	}
+	if !ok {
 		c.onFail = append(c.onFail, func() { s.customerFailure(ctx, id) })
 		return customerInvalid
 	}
@@ -897,11 +900,20 @@ func (s *Server) checkCustomerPassword(c *Ctx, pw string) error {
 		return errRateLimited
 	}
 	var hash string
-	if err := c.Tx.QueryRow(c.Context(), `SELECT coalesce(password_hash, '') FROM customer_accounts WHERE id = $1`, c.Cust.ID).Scan(&hash); err != nil {
+	var locked *time.Time
+	if err := c.Tx.QueryRow(c.Context(), `SELECT coalesce(password_hash, ''), locked_until FROM customer_accounts
+		WHERE id = $1`, c.Cust.ID).Scan(&hash, &locked); err != nil {
 		return err
 	}
-	ok, _, err := security.VerifyPassword(pw, hash, s.argon)
-	if err != nil || !ok {
+	// A locked account takes no more guesses here either, even from a signed-in session.
+	if locked != nil && s.now().Before(*locked) {
+		return &APIError{Status: 401, Code: "invalid_credentials", Message: "the current password is wrong"}
+	}
+	ok, _, err := s.verifyPassword(c, pw, hash)
+	if err != nil {
+		return err
+	}
+	if !ok {
 		ctx, id := c.Context(), c.Cust.ID
 		c.onFail = append(c.onFail, func() { s.customerFailure(ctx, id) })
 		return &APIError{Status: 401, Code: "invalid_credentials", Message: "the current password is wrong"}
@@ -923,7 +935,7 @@ func (s *Server) handleCustomerPassword(c *Ctx) error {
 	if err := security.CheckPasswordPolicy(in.NewPassword); err != nil {
 		return badRequest("new_password", err.Error())
 	}
-	h, err := security.HashPassword(in.NewPassword, s.argon)
+	h, err := s.hashPassword(c, in.NewPassword)
 	if err != nil {
 		return err
 	}

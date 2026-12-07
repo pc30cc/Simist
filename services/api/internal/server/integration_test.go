@@ -437,7 +437,7 @@ func TestMFAOptionalByDefault(t *testing.T) {
 	}
 	c.req("POST", "/v1/auth/mfa/setup", nil, nil).decode(t, &setup)
 	c.login.TOTPSecret = setup.Secret
-	r := c.req("POST", "/v1/auth/mfa/activate", map[string]string{"code": c.code()}, nil)
+	r := c.req("POST", "/v1/auth/mfa/activate", map[string]string{"code": c.code(), "current_password": c.login.Password}, nil)
 	if r.Code != 200 {
 		t.Fatalf("activate: %d %s", r.Code, r.Body)
 	}

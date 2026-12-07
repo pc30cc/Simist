@@ -222,23 +222,26 @@ func (s *Server) handleLogin(c *Ctx) error {
 	err := c.Tx.QueryRow(ctx, `SELECT id, status, role, password_hash, totp_enabled, failed_logins, locked_until
 		FROM staff_users WHERE lower(email) = $1 FOR UPDATE`, email).Scan(&id, &status, &role, &hash, &totp, &failed, &locked)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (hash == nil || status != "ACTIVE")) {
-		security.VerifyPassword(in.Password, dummyHash, s.argon) //nolint:errcheck
+		s.verifyPassword(c, in.Password, dummyHash)
 		return invalidCredentials
 	}
 	if err != nil {
 		return err
 	}
 	if locked != nil && now.Before(*locked) {
-		security.VerifyPassword(in.Password, dummyHash, s.argon) //nolint:errcheck
+		s.verifyPassword(c, in.Password, dummyHash)
 		return invalidCredentials
 	}
-	ok, rehash, err := security.VerifyPassword(in.Password, *hash, s.argon)
-	if err != nil || !ok {
+	ok, rehash, err := s.verifyPassword(c, in.Password, *hash)
+	if err != nil {
+		return err
+	}
+	if !ok {
 		s.recordFailure(ctx, id, string(role), c)
 		return invalidCredentials
 	}
 	if rehash {
-		if nh, err := security.HashPassword(in.Password, s.argon); err == nil {
+		if nh, err := s.hashPassword(c, in.Password); err == nil {
 			if _, err := c.Tx.Exec(ctx, `UPDATE staff_users SET password_hash = $2 WHERE id = $1`, id, nh); err != nil {
 				return err
 			}
@@ -295,6 +298,40 @@ func (s *Server) recordFailure(ctx context.Context, userID, role string, c *Ctx)
 	c.onFail = append(c.onFail, func() { s.doRecordFailure(ctx, userID, c) })
 }
 
+var errBusy = &APIError{Status: 503, Code: "busy", Message: "the server is busy; try again in a moment"}
+
+// verifyPassword checks a password under the request's context. A malformed stored hash counts as no match (as
+// before); a full Argon2 queue gives 503 busy, never a counted failure.
+func (s *Server) verifyPassword(c *Ctx, pw, hash string) (ok, rehash bool, err error) {
+	ok, rehash, err = security.VerifyPasswordCtx(c.Context(), pw, hash, s.argon)
+	if errors.Is(err, security.ErrBusy) {
+		return false, false, errBusy
+	}
+	if err != nil {
+		return false, false, nil
+	}
+	return ok, rehash, nil
+}
+
+func (s *Server) hashPassword(c *Ctx, pw string) (string, error) {
+	h, err := security.HashPasswordCtx(c.Context(), pw, s.argon)
+	if errors.Is(err, security.ErrBusy) {
+		return "", errBusy
+	}
+	return h, err
+}
+
+// userLocked reports whether the staff account is inside its lockout. Re-auth and password change refuse a locked
+// account before checking anything, like sign-in (review N1).
+func (s *Server) userLocked(c *Ctx) (bool, error) {
+	var locked *time.Time
+	if err := c.Tx.QueryRow(c.Context(), `SELECT locked_until FROM staff_users WHERE id = $1`, c.User.ID).
+		Scan(&locked); err != nil {
+		return false, err
+	}
+	return locked != nil && s.now().Before(*locked), nil
+}
+
 func (s *Server) doRecordFailure(ctx context.Context, userID string, c *Ctx) {
 	now := s.now()
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -314,6 +351,12 @@ func (s *Server) doRecordFailure(ctx context.Context, userID string, c *Ctx) {
 		// A half-signed-in session must not keep taking code guesses while the account is locked.
 		if _, err := tx.Exec(ctx, `UPDATE staff_sessions SET revoked_at = $2 WHERE user_id = $1 AND state <> 'ACTIVE'
 			AND revoked_at IS NULL`, userID, now); err != nil {
+			return err
+		}
+		// Signed-in sessions stay signed in but lose any re-auth window: a stolen cookie that caused the lockout
+		// cannot keep using sensitive actions, and re-auth itself is refused until the lock ends (review N1).
+		if _, err := tx.Exec(ctx, `UPDATE staff_sessions SET reauth_at = NULL WHERE user_id = $1 AND revoked_at IS NULL`,
+			userID); err != nil {
 			return err
 		}
 		sub := &Ctx{R: c.R, Tx: tx, RequestID: c.RequestID, IP: c.IP}
@@ -476,16 +519,34 @@ func (s *Server) handleMFAActivate(c *Ctx) error {
 		return errRateLimited
 	}
 	var in struct {
-		Code string `json:"code"`
+		Code            string `json:"code"`
+		CurrentPassword string `json:"current_password"`
 	}
 	if err := c.Decode(&in); err != nil {
 		return err
 	}
 	ctx := c.Context()
 	var sealed []byte
-	if err := c.Tx.QueryRow(ctx, `SELECT totp_secret_enc FROM staff_users WHERE id = $1 FOR UPDATE`, c.User.ID).
-		Scan(&sealed); err != nil {
+	var pwHash *string
+	var locked *time.Time
+	if err := c.Tx.QueryRow(ctx, `SELECT totp_secret_enc, password_hash, locked_until FROM staff_users WHERE id = $1
+		FOR UPDATE`, c.User.ID).Scan(&sealed, &pwHash, &locked); err != nil {
 		return err
+	}
+	// Turning on two-step from a signed-in session also needs the current password: a cookie stolen inside the
+	// re-auth window must not be able to enrol the thief's authenticator and lock the owner out (review N2).
+	if c.Session.state == "ACTIVE" {
+		if locked != nil && s.now().Before(*locked) || len(in.CurrentPassword) > 1024 {
+			return invalidCredentials
+		}
+		ok, _, err := s.verifyPassword(c, in.CurrentPassword, deref(pwHash))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			s.recordFailure(ctx, c.User.ID, string(c.User.Role), c)
+			return invalidCredentials
+		}
 	}
 	if sealed == nil {
 		return conflict("start the setup first")
@@ -575,13 +636,21 @@ func (s *Server) handleReauth(c *Ctx) error {
 	if err := c.Decode(&in); err != nil {
 		return err
 	}
+	if locked, err := s.userLocked(c); err != nil {
+		return err
+	} else if locked {
+		return invalidCredentials
+	}
 	ctx := c.Context()
 	var hash string
 	if err := c.Tx.QueryRow(ctx, `SELECT password_hash FROM staff_users WHERE id = $1`, c.User.ID).Scan(&hash); err != nil {
 		return err
 	}
-	ok, _, err := security.VerifyPassword(in.Password, hash, s.argon)
-	if err != nil || !ok {
+	ok, _, err := s.verifyPassword(c, in.Password, hash)
+	if err != nil {
+		return err
+	}
+	if !ok {
 		s.recordFailure(ctx, c.User.ID, string(c.User.Role), c)
 		return invalidCredentials
 	}
@@ -626,6 +695,14 @@ func (s *Server) handleRevokeOtherSessions(c *Ctx) error {
 }
 
 func (s *Server) handleChangePassword(c *Ctx) error {
+	if !s.limiter.allow("pw:"+c.User.ID, 5, 5, s.now()) {
+		return errRateLimited
+	}
+	if locked, err := s.userLocked(c); err != nil {
+		return err
+	} else if locked {
+		return invalidCredentials
+	}
 	var in struct {
 		CurrentPassword string `json:"current_password"`
 		NewPassword     string `json:"new_password"`
@@ -638,14 +715,19 @@ func (s *Server) handleChangePassword(c *Ctx) error {
 	if err := c.Tx.QueryRow(c.Context(), `SELECT password_hash FROM staff_users WHERE id = $1`, c.User.ID).Scan(&cur); err != nil {
 		return err
 	}
-	if ok, _, err := security.VerifyPassword(in.CurrentPassword, deref(cur), s.argon); err != nil || !ok || len(in.CurrentPassword) > 1024 {
+	if len(in.CurrentPassword) > 1024 {
+		return invalidCredentials
+	}
+	if ok, _, err := s.verifyPassword(c, in.CurrentPassword, deref(cur)); err != nil {
+		return err
+	} else if !ok {
 		s.recordFailure(c.Context(), c.User.ID, string(c.User.Role), c)
 		return invalidCredentials
 	}
 	if err := security.CheckPasswordPolicy(in.NewPassword); err != nil {
 		return badRequest("new_password", err.Error())
 	}
-	h, err := security.HashPassword(in.NewPassword, s.argon)
+	h, err := s.hashPassword(c, in.NewPassword)
 	if err != nil {
 		return err
 	}
@@ -730,7 +812,7 @@ func (s *Server) handleInviteAccept(c *Ctx) error {
 	if err != nil {
 		return err
 	}
-	h, err := security.HashPassword(in.Password, s.argon)
+	h, err := s.hashPassword(c, in.Password)
 	if err != nil {
 		return err
 	}

@@ -4,12 +4,14 @@
 package security
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
@@ -42,22 +44,45 @@ func CheckPasswordPolicy(pw string) error {
 
 // argonSlots bounds concurrent Argon2 work: each takes Memory KiB (64 MiB by default), so without a bound a burst of
 // sign-ins could exceed the API container's memory limit (512 MiB) and get it killed. Four at once is 256 MiB; the
-// rest wait their turn (the request timeout still applies).
+// rest wait their turn, but at most ArgonWait and never past the request's context: the wait happens inside the
+// request's database transaction, so an unbounded queue would hold every pool connection.
 var argonSlots = make(chan struct{}, 4)
 
-func idKey(pw, salt []byte, p Argon2Params) []byte {
-	argonSlots <- struct{}{}
+// ArgonWait is the longest a caller waits for a free slot before getting ErrBusy.
+var ArgonWait = 2 * time.Second
+
+// ErrBusy means no Argon2 slot became free in time; callers answer 503 and the client tries again.
+var ErrBusy = errors.New("password hashing busy")
+
+func idKey(ctx context.Context, pw, salt []byte, p Argon2Params) ([]byte, error) {
+	t := time.NewTimer(ArgonWait)
+	defer t.Stop()
+	select {
+	case argonSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ErrBusy
+	case <-t.C:
+		return nil, ErrBusy
+	}
 	defer func() { <-argonSlots }()
-	return argon2.IDKey(pw, salt, p.Time, p.Memory, p.Threads, p.KeyLen)
+	return argon2.IDKey(pw, salt, p.Time, p.Memory, p.Threads, p.KeyLen), nil
 }
 
 // HashPassword returns a PHC-format string: $argon2id$v=19$m=..,t=..,p=..$salt$hash
 func HashPassword(pw string, p Argon2Params) (string, error) {
+	return HashPasswordCtx(context.Background(), pw, p)
+}
+
+// HashPasswordCtx is HashPassword that gives up with ErrBusy when ctx ends or no Argon2 slot is free in time.
+func HashPasswordCtx(ctx context.Context, pw string, p Argon2Params) (string, error) {
 	salt := make([]byte, p.SaltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	h := idKey([]byte(pw), salt, p)
+	h, err := idKey(ctx, []byte(pw), salt, p)
+	if err != nil {
+		return "", err
+	}
 	b64 := base64.RawStdEncoding
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, p.Memory, p.Time, p.Threads,
 		b64.EncodeToString(salt), b64.EncodeToString(h)), nil
@@ -65,6 +90,11 @@ func HashPassword(pw string, p Argon2Params) (string, error) {
 
 // VerifyPassword compares in constant time. needsRehash is true when the stored parameters differ from want.
 func VerifyPassword(pw, encoded string, want Argon2Params) (ok bool, needsRehash bool, err error) {
+	return VerifyPasswordCtx(context.Background(), pw, encoded, want)
+}
+
+// VerifyPasswordCtx is VerifyPassword that gives up with ErrBusy when ctx ends or no Argon2 slot is free in time.
+func VerifyPasswordCtx(ctx context.Context, pw, encoded string, want Argon2Params) (ok bool, needsRehash bool, err error) {
 	parts := strings.Split(encoded, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false, false, errors.New("unsupported password hash")
@@ -90,7 +120,10 @@ func VerifyPassword(pw, encoded string, want Argon2Params) (ok bool, needsRehash
 		return false, false, errors.New("bad argon2 hash")
 	}
 	p.KeyLen = uint32(len(sum))
-	got := idKey([]byte(pw), salt, p)
+	got, err := idKey(ctx, []byte(pw), salt, p)
+	if err != nil {
+		return false, false, err
+	}
 	ok = subtle.ConstantTimeCompare(got, sum) == 1
 	needsRehash = p.Memory != want.Memory || p.Time != want.Time || p.Threads != want.Threads ||
 		uint32(len(sum)) != want.KeyLen

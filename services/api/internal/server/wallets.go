@@ -246,7 +246,7 @@ func (s *Server) issueCodes(c *Ctx, orderID, resellerID, productID string, count
 			return nil, err
 		}
 		if _, err := c.Tx.Exec(ctx, `INSERT INTO activation_codes (order_id, reseller_id, product_id, code_hash, code_sealed,
-			code_last4, unit_price_minor, currency, expires_at, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+			code_last4, unit_price_minor, currency, expires_at, created_at, lookup_v) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,2)`,
 			orderID, resellerID, productID, h, sealed, norm[len(norm)-4:], unitPrice, currency, expires, s.now()); err != nil {
 			return nil, err
 		}

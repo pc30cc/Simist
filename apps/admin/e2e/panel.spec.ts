@@ -133,6 +133,7 @@ test('invite: new release manager sets a password, signs in, enrols TOTP volunta
   await p2.getByRole('button', { name: 'راه‌اندازی تأیید دومرحله‌ای' }).click()
   await expect(p2.locator('img.qr')).toBeVisible()
   const secret = (await p2.locator('bdi.mono').textContent())!.trim()
+  await p2.locator('input[name="mfa_current_password"]').fill('a long synthetic passphrase')
   await p2.locator('input[name="code"]').fill(await freshCode(secret))
   await p2.getByRole('button', { name: 'فعال‌سازی' }).click()
   await expect(p2.locator('.codes code')).toHaveCount(10)

@@ -18,6 +18,7 @@ export function MyAccount() {
   const [secret, setSecret] = useState('')
   const [qr, setQr] = useState('')
   const [code, setCode] = useState('')
+  const [mfaPw, setMfaPw] = useState('')
   const [codes, setCodes] = useState<string[]>([])
   const u = session.user
   const startSetup = async () => {
@@ -30,7 +31,7 @@ export function MyAccount() {
   const activate = async (e: React.FormEvent) => {
     e.preventDefault()
     const r = await run(
-      () => api<{ session: { csrf_token: string }; recovery_codes: string[] }>('POST', '/v1/auth/mfa/activate', { code: toLatinDigits(code).trim() }),
+      () => api<{ session: { csrf_token: string }; recovery_codes: string[] }>('POST', '/v1/auth/mfa/activate', { code: toLatinDigits(code).trim(), current_password: mfaPw }),
       t('me.mfaEnabled'),
     )
     if (r) {
@@ -38,6 +39,7 @@ export function MyAccount() {
       setCodes(r.recovery_codes)
       setSecret('')
       setCode('')
+      setMfaPw('')
       refresh()
     }
   }
@@ -70,8 +72,9 @@ export function MyAccount() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {qr && <img className="qr" src={qr} alt="QR" />}
             <p className="small">{t('auth.secretManual')} <bdi dir="ltr" className="mono">{secret}</bdi></p>
+            <TextField label={t('my.currentPassword')} type="password" value={mfaPw} onChange={setMfaPw} autoComplete="current-password" required name="mfa_current_password" />
             <TextField label={t('auth.code')} value={code} onChange={setCode} inputMode="numeric" autoComplete="one-time-code" dir="ltr" required name="code" />
-            <div><button className="btn btn-primary" disabled={busy}>{t('auth.activate')}</button></div>
+            <div><button className="btn btn-primary" disabled={busy || !mfaPw}>{t('auth.activate')}</button></div>
           </form>
         )}
         {u.mfa_enabled && (

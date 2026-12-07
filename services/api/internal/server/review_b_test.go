@@ -44,7 +44,8 @@ func TestStolenSessionCannotRefreshReauth(t *testing.T) {
 	}
 	v.req("POST", "/v1/auth/mfa/setup", nil, nil).decode(t, &su)
 	e.clk.add(31 * time.Second)
-	r := v.req("POST", "/v1/auth/mfa/activate", map[string]string{"code": security.TOTPCodeAt(su.Secret, e.clk.now())}, nil)
+	r := v.req("POST", "/v1/auth/mfa/activate", map[string]string{"code": security.TOTPCodeAt(su.Secret, e.clk.now()),
+		"current_password": "a long synthetic passphrase"}, nil)
 	if r.Code != 200 {
 		t.Fatalf("activate: %d %s", r.Code, r.Body)
 	}

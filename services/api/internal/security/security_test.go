@@ -2,6 +2,8 @@ package security
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -124,5 +126,39 @@ func TestMAC(t *testing.T) {
 	}
 	if !EqualMAC(MAC(k, "x"), MAC(k, "x")) {
 		t.Fatal("equal")
+	}
+}
+
+// Review N5: a full Argon2 queue gives ErrBusy within ArgonWait or when the context ends, instead of waiting forever
+// inside the request's database transaction.
+func TestArgonWaitIsBounded(t *testing.T) {
+	for i := 0; i < cap(argonSlots); i++ {
+		argonSlots <- struct{}{}
+	}
+	defer func() {
+		for i := 0; i < cap(argonSlots); i++ {
+			<-argonSlots
+		}
+	}()
+	old := ArgonWait
+	ArgonWait = 100 * time.Millisecond
+	defer func() { ArgonWait = old }()
+	done := make(chan error, 2)
+	go func() { _, err := HashPasswordCtx(context.Background(), "x", TestArgon2); done <- err }()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	go func() {
+		_, _, err := VerifyPasswordCtx(ctx, "x", "$argon2id$v=19$m=8,t=1,p=1$c2FsdHNhbHQ$aGFzaGhhc2g", TestArgon2)
+		done <- err
+	}()
+	for i := 0; i < 2; i++ {
+		select {
+		case err := <-done:
+			if !errors.Is(err, ErrBusy) {
+				t.Fatalf("got %v, want ErrBusy", err)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("still waiting for an Argon2 slot")
+		}
 	}
 }

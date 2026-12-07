@@ -340,3 +340,24 @@ Open (listed, not done in this round):
 | 6. Gift/credit dedupe is per request id, not per account | OPEN; low risk (admin-only, re-auth, audit) |
 | 7. Package edits do not ask for re-auth | OPEN; admin-only and audited |
 | 9. Informational: kb-fa/13 network wording (fixed now: Traefik shares the app network); router runs as root inside to bind :80 (A5); support grant length cap; after a restore from an old dump the Resend key must be entered again | wording DONE; the rest OPEN/informational |
+
+### 19.1 Re-check at 4419bc68: N1–N7 (2026-12-07)
+
+B1 and B3 confirmed closed by the coordinator's reviewer (B3's test fails on the old key derivation). Fixed now. The
+tests for N1, N2 and N3 were run against 08f329b, the code before these fixes, and failed there. The N5 test does not
+compile against that code (the function it calls did not exist yet):
+
+| Id | Problem | Fix | Test | Status |
+|---|---|---|---|---|
+| N1 | Lockout not enforced on `/v1/auth/reauth` and `/v1/auth/password`; no rate limit on `/password`; ACTIVE sessions kept their re-auth window after a lockout | Both handlers refuse a locked account with `invalid_credentials` before checking anything; `/password` limited per user (5 per minute); a lockout clears `reauth_at` on every open session of that user. The customer's current-password check refuses a locked account too | `TestLockoutHoldsOnReauth`, `TestLockoutHoldsOnPasswordChange` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host) |
+| N2 | TOTP enrolment inside the re-auth window needed no password | `mfa/activate` on an ACTIVE session needs `current_password` (wrong = counted failure; refused while locked); the panel asks for it | `TestMFAActivateNeedsCurrentPassword`; e2e enrolment fills it | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host) |
+| N3 | `lookup_v DEFAULT 2` tagged rows written by an old binary as version 2, so they were never re-hashed | Migration 0010 sets `DEFAULT 1`; `issueCodes` writes `lookup_v = 2` explicitly | `TestCodeFromOldBinaryIsRehashed` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host) |
+| N5 | Argon2 slot wait ignored the context and ran inside the request transaction (pool exhaustion) | Wait at most 2 s or until the request context ends, then 503 `busy` (never counted as a failed sign-in) | `TestArgonWaitIsBounded` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host); DB_MAX_CONNS headroom and GOMEMLIMIT: OPEN |
+
+Listed as open:
+
+| Id | Item | Status |
+|---|---|---|
+| N4 | `RehashCodes` skips rows whose old hash does not match the current SESSION_SECRET (the AES-GCM associated data already binds the plaintext, so the check can go); `n++` also counts updates of 0 rows | OPEN; live database has 0 codes |
+| N6 | A sign-up flood can delay real verification mail past the token lifetime under the 300-per-hour cap; the cap can overshoot by about 19 per run | OPEN |
+| N7 | Before running 0009 on any other existing database: `SELECT currency, count(*) FROM wallets / product_prices / reseller_packages GROUP BY 1`. Other currency columns still accept any 3 letters. Item 5 (0008 double divide) is confirmed real | OPEN; 2Tell live database already migrated without error |
