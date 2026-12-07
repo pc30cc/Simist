@@ -88,6 +88,17 @@ final class CompanionLinkService {
         #if DEBUG
         guard started else { return }
         session.sceneBecameActive()
+        session.phone.sceneBecameActive() // NF-2: the shown sheet's draft notice goes
+        #endif
+    }
+
+    /// The app's scene went to the background (`SimCompanionApp`): a tapped notice's draft whose sheet never came up,
+    /// and the shown thread sheet's text, go to Notification Center (NF-2, `PhoneCenter.sceneEnteredBackground`).
+    /// Debug builds only.
+    func sceneEnteredBackground() {
+        #if DEBUG
+        guard started else { return }
+        session.phone.sceneEnteredBackground()
         #endif
     }
 }
@@ -97,7 +108,15 @@ final class CompanionLinkService {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        MainActor.assumeIsolated { CompanionLinkService.shared.processStarted() }
+        MainActor.assumeIsolated {
+            #if DEBUG
+            // NF-2: the notification delegate and the SMS Reply category first, as an explicit launch step: they must be
+            // set before the app finishes launching, so a tap or a Reply that relaunched the app is delivered, whatever
+            // later creates the session and its notifier (debug builds only, like the notices themselves).
+            NoticeSetup.register()
+            #endif
+            CompanionLinkService.shared.processStarted()
+        }
         return true
     }
 }

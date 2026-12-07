@@ -116,10 +116,24 @@ struct ThreadView: View {
     let phone: PhoneCenter
     let conversationID: String
     let address: String
-    @State private var text = ""
+    @State private var text: String
     @State private var sim: Data?
     @State private var shown = 100
     @State private var forward: String?
+    private let onText: ((String) -> Void)?
+
+    /// [draft] and [sim]: what the composer starts with (NF-2: a "Not sent" notice's draft and the SIM its text came in
+    /// on); nothing is sent until the person taps send. [onText]: the composer's text as it changes (NF-2: the
+    /// notice's sheet holds input while it is not empty).
+    init(phone: PhoneCenter, conversationID: String, address: String, draft: String = "", sim: Data? = nil,
+         onText: ((String) -> Void)? = nil) {
+        self.phone = phone
+        self.conversationID = conversationID
+        self.address = address
+        self.onText = onText
+        _text = State(initialValue: draft)
+        _sim = State(initialValue: sim)
+    }
 
     var body: some View {
         let _ = phone.version
@@ -165,6 +179,7 @@ struct ThreadView: View {
         }
         .navigationTitle(Text(verbatim: phone.displayName(address)))
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: text) { _, t in onText?(t) }
         .toolbar {
             if NumberShape.canReply(to: address) {
                 ToolbarItem(placement: .primaryAction) {
@@ -183,6 +198,115 @@ struct ThreadView: View {
     }
 }
 
+/// NF-2: a tap on an SMS, "Not sent" or "Not confirmed" notice opens its conversation over the session screen (as
+/// `CallScreenPresenter` does for a call notice), with the notice's draft in the composer addressed to exactly the
+/// number the text came from (review round 3, N1). The development screen's smallest way to open one thread from
+/// outside the list; the product's thread target is the UI branch's. The sheet comes up once no other sheet of these
+/// screens is open (`PhoneCenter.openThread`); its target and draft stay until the sheet has appeared and closed.
+struct ThreadTargetPresenter: ViewModifier {
+    let phone: PhoneCenter
+
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding(get: { phone.threadTarget }, set: { if $0 == nil { phone.dismissThreadSheet() } })) {
+            target in
+            ThreadTargetSheet(phone: phone, target: target)
+        }
+    }
+}
+
+/// The sheet: it holds the person's input while its composer (or the draft shown as text) is not empty, so a later
+/// tap does not close it (`heldInput`).
+private struct ThreadTargetSheet: View {
+    let phone: PhoneCenter
+    let target: ThreadTarget
+    @State private var typed: String
+
+    init(phone: PhoneCenter, target: ThreadTarget) {
+        self.phone = phone
+        self.target = target
+        _typed = State(initialValue: target.draft)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ThreadTargetView(phone: phone, target: target, typed: $typed)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("calls.close") { phone.dismissThreadSheet() } }
+                }
+        }
+        // Each report names this sheet's own target: only closing this sheet removes it (review round 4).
+        .onAppear { phone.threadTargetAppeared(target.id, text: typed) }
+        .onChange(of: typed) { _, t in phone.threadTyped(target.id, t) }
+        .onDisappear { phone.threadSheetClosed(target.id) }
+        .heldInput(phone, holds: !typed.isEmpty, close: { phone.dismissThreadSheet() })
+    }
+}
+
+/// The target's conversation with the composer to exactly the sender (`PhoneCenter.threadOpen`). Otherwise no composer:
+/// a note and the draft as selectable text, so it is never lost and never goes to a look-alike number. Until this iPhone
+/// holds the conversation (iOS ended the app since: the sync or the fetch of its row brings it) the note says so; when
+/// the conversation is held but no held text is from exactly that number, the note says it could not be matched.
+private struct ThreadTargetView: View {
+    let phone: PhoneCenter
+    let target: ThreadTarget
+    @Binding var typed: String
+
+    var body: some View {
+        let _ = phone.version
+        switch phone.threadOpen(for: target) {
+        case .thread(let conversationID, let address):
+            ThreadView(phone: phone, conversationID: conversationID, address: address, draft: target.draft,
+                       sim: target.route.simRef.isEmpty ? nil : target.route.simRef, onText: { typed = $0 })
+        case .unmatched:
+            DraftOnlyView(note: "messages.open_thread.unmatched", draft: target.draft)
+        case .waiting:
+            DraftOnlyView(note: "messages.open_thread.waiting", draft: target.draft)
+        case .unconfirmed:
+            // It may have gone out: never in a composer; a resend is a deliberate new message (review round 4).
+            DraftOnlyView(note: "messages.open_thread.unconfirmed", draft: target.draft)
+        }
+    }
+}
+
+private struct DraftOnlyView: View {
+    let note: LocalizedStringKey
+    let draft: String
+
+    var body: some View {
+        List {
+            Text(note).font(.footnote)
+            if !draft.isEmpty {
+                Text(verbatim: draft).textSelection(.enabled)
+            }
+        }
+        .navigationTitle(Text("messages.title"))
+    }
+}
+
+/// NF-2 review round 3 (N3): an open sheet of these screens, as `PhoneCenter` needs to know it when a notice is tapped.
+/// The tap closes it ([close]) only while it holds none of the person's input ([holds]: typed text, a forward, a USSD
+/// code); otherwise it stays and the tapped conversation comes up once it has closed (its disappearance tells).
+private struct HeldInput: ViewModifier {
+    let phone: PhoneCenter
+    let holds: Bool
+    let close: () -> Void
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { phone.presentationOpened(id, holdsInput: holds) }
+            .onChange(of: holds) { _, now in phone.presentationOpened(id, holdsInput: now) }
+            .onChange(of: phone.presentationsCleared) { if !holds { close() } }
+            .onDisappear { phone.presentationClosed(id) }
+    }
+}
+
+extension View {
+    func heldInput(_ phone: PhoneCenter, holds: Bool, close: @escaping () -> Void) -> some View {
+        modifier(HeldInput(phone: phone, holds: holds, close: close))
+    }
+}
+
 private struct ForwardDraft: Identifiable {
     let text: String
     var id: String { text }
@@ -195,9 +319,11 @@ struct NewMessageView: View {
     @State private var number: String
     @State private var text: String
     @State private var sim: Data?
+    private let openedWith: String
 
     init(phone: PhoneCenter, number: String, text: String = "") {
         self.phone = phone
+        openedWith = number
         _number = State(initialValue: number)
         _text = State(initialValue: text)
     }
@@ -226,6 +352,8 @@ struct NewMessageView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("calls.close") { dismiss() } }
             }
         }
+        // NF-2: a tapped notice closes it only while nothing is typed (a forward holds its text).
+        .heldInput(phone, holds: !text.isEmpty || number != openedWith, close: { dismiss() })
     }
 }
 

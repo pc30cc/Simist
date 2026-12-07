@@ -1775,6 +1775,46 @@ MUTATIONS=(
   "PH21|scripts/mac/lk1-battery-report.py|    if kind == \"send\" and rec.get(\"res\") == \"queued\":|    if False:|battery_report_suite"
   # ... or the read-back keeps run-as's error text as the gateway history (adb exec-out exits 0).
   "PH22|scripts/mac/lk1-battery-readback.sh|  if [[ \$first == \"{\" ]]; then|  if [[ -s \$1 ]]; then|zsh_suite"
+  # NF-2 (host-tested only): a Reply that no longer asks for an unlock by default (owner decision D27, NATIVE-FEEL §9
+  # Q1: a setting, off until the person turns it on), a repeated delivery of one response sent again, a second send
+  # for one reply, a reply on a guessed SIM ...
+  "NR1|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|public static let lockScreenReplyDefault = false|public static let lockScreenReplyDefault = true|swift_suite"
+  "NR2|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|guard !claimed.contains(key) else { return false }||swift_suite"
+  "NR3|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|state = .sending|state = .waiting(fetchAsked: true)|swift_suite"
+  "NR4|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return listed.count == 1 ? .use(listed[0]) : .unknown|return listed.first.map { ReplySim.use(\$0) } ?? .unknown|swift_suite"
+  # ... a wait for the session without its bound, a reply to whoever now holds a reused gateway id, an unconfirmed
+  # reply without a notice, a notice whose identifier and user info name different texts ...
+  "NR5|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|            if nowMs >= deadline {|            if false {|swift_suite"
+  "NR6|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|if token(address: m.address) == want, sender(address: m.address) == from { return .address(m.address) }|return .address(m.address)|swift_suite"
+  "NR7|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .noAnswer, .outcomeUnknown, .notReported, .failedAfterSubmit, .expiredAfterSend: return .unconfirmed|case .noAnswer, .outcomeUnknown, .notReported, .failedAfterSubmit, .expiredAfterSend: return .none|swift_suite"
+  "NR8|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|let id = NotificationRoutes.decimal(m), id == idFromIdentifier,|let id = NotificationRoutes.decimal(m),|swift_suite"
+  # ... one thread for every conversation, or a token key replaced while it is there but cannot be read (before the first
+  # unlock), which would cut every earlier notice from its conversation.
+  "NR9|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return threadPrefix + token|return sharedThread|swift_suite"
+  "NR10|apps/ios/Sources/SimCompanionPhone/NoticeKeyFile.swift|if FileManager.default.fileExists(atPath: url.path) { return nil } // there, not readable now||swift_suite"
+  # NF-2 review round 2: ACCEPTED or SUBMITTED taken for a sent reply, a failure after the submission called "not
+  # sent", a send after iOS ended the background time, a reply dropped as a duplicate when Android reused the message
+  # id, a reply to a look-alike number (same last ten digits) once the text's row is gone, a send after Unpair.
+  "NR11|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .sentReported, .deliveryReported, .completed: return .sent|case .accepted, .submitted, .sentReported, .deliveryReported, .completed: return .sent|swift_suite"
+  "NR12|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return !progressed && Self.failedBeforeSubmission.contains(issue) ? .refused : .failedAfterSubmit|return .refused|swift_suite"
+  "NR13|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|        state = .finished(o) // no send after the expiry||swift_suite"
+  "NR14|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|delivered: delivered.timeIntervalSince1970,|delivered: 0,|swift_suite"
+  "NR15|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|if sender(address: a) == from { return .address(a) } // exactly the sender, not the conversation's newest|return .address(a)|swift_suite"
+  "NR16|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|        if facts.pairing != pairing { return finish(.forgotten) }||swift_suite"
+  # NF-2 review round 3: a tapped draft's composer addressed to the conversation's newest address (a look-alike's), a
+  # second tap that replaces a waiting draft, and a failure counted "not sent" though a segment was counted sent or the
+  # operation was seen SUBMITTED.
+  "NR17|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|return conversation(route.conversation, in: conversations) == nil ? .waiting : .unmatched|return conversation(route.conversation, in: conversations).map { ThreadOpen.thread(conversationID: \$0.id, address: \$0.address) } ?? .waiting|swift_suite"
+  "NR18|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|targets.append(target)|targets = [target]|swift_suite"
+  "NR19|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|facts.segmentsSent > 0) {|false) {|swift_suite"
+  "NR20|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|segmentsSent > 0) ?? .expiredAfterSend|false) ?? .expiredAfterSend|swift_suite"
+  "NR21|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .submitted, .sentReported, .deliveryReported, .completed, .outcomeUnknown: return true|case .sentReported, .deliveryReported, .completed, .outcomeUnknown: return true|swift_suite"
+  # NF-2 review round 4: a fifth tap that evicts the sheet on screen (the head) instead of the oldest target not shown,
+  # and a "Not confirmed" draft put in the exact-sender composer.
+  "NR22|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|guard let i = targets.firstIndex(where: { \$0.id != shown }) else { return target }|guard let i = targets.indices.first else { return target }|swift_suite"
+  "NR23|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|        if route.replyClass == .unconfirmed { return .unconfirmed } // it may have gone out: never in a composer||swift_suite"
+  # NF-2, owner decision D27: the setting off and the Reply still asks no unlock (the mapping ignores the setting).
+  "NR24|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|lockScreenReply ? [] : [.authenticationRequired]|[]|swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

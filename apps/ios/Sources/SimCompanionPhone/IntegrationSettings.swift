@@ -14,6 +14,9 @@
 //   and an off whose `ContactProviderManager.disable()` has not finished (PRIVACY_DATA_MAP C23). Off until the person
 //   turns it on. The App follows the stored choice, never `isEnabled` alone, and decides only once protected data is
 //   available (`ContactsProviderPolicy`).
+// - NF-2, owner decision D27 (NATIVE-FEEL §9 Q1): "Reply from the Lock Screen without unlocking". Off until the person
+//   turns it on after a warning (`NotificationRoutes.lockScreenReplyDefault`); off, iOS asks for an unlock before a
+//   Reply from a text notification runs. Kept like switches 1 and 2: a preference of this iPhone, not reset at Unpair.
 // Only Bools are stored, under the keys below; nothing about a call, a contact, a number or a name.
 
 import Foundation
@@ -55,6 +58,8 @@ public struct IntegrationSettings {
     public static let contactsProviderKey = "sc_d22_contacts_provider_v1"
     /// Switch 3: an off (the switch, Settings, Unpair) whose `ContactProviderManager.disable()` has not finished yet.
     public static let contactsProviderDisablePendingKey = "sc_d22_contacts_provider_disable_pending_v1"
+    /// NF-2 (D27): "Reply from the Lock Screen without unlocking".
+    public static let lockScreenReplyKey = "sc_nf2_lock_screen_reply_v1"
 
     public let store: KeyValueStore
 
@@ -122,6 +127,13 @@ public struct IntegrationSettings {
     public var contactsProviderDisablePending: Bool {
         get { flag(Self.contactsProviderDisablePendingKey) }
         nonmutating set { store.set(newValue, forKey: Self.contactsProviderDisablePendingKey) }
+    }
+
+    /// NF-2 (D27): a Reply from a text notification runs without an unlock. Anything but a stored Bool reads as the
+    /// default (off).
+    public var lockScreenReply: Bool {
+        get { store.object(forKey: Self.lockScreenReplyKey) as? Bool ?? NotificationRoutes.lockScreenReplyDefault }
+        nonmutating set { store.set(newValue, forKey: Self.lockScreenReplyKey) }
     }
 
     /// The call plan's policy. [mediaRoute]: whether a call's audio can run on this iPhone (ADR-0010 Amendment 1; the
