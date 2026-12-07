@@ -160,7 +160,13 @@ LINK = {
                adv_failed=[], adapter_off=[("central", BOOL, True)], adapter_on=[], adapter_failed=[], boot_start=[],
                boot_skip=[]),
     "ios": dict(LINK_COMMON, ready=LINK_COMMON["ready"] + [("after_uptime_ms", INT, False)],
-                ble=[("phase", W(BLE_PHASES), True)], link_up=[]),
+                ble=[("phase", W(BLE_PHASES), True)], link_up=[],
+                # EV-B04-BG-5 F17 diagnostics (counts only).
+                start_requested=[("running", BOOL, True)],
+                ble_manager=[("made", W(["created", "already", "not_created"]), True), ("create_ms", INT, False),
+                             ("bg_left_s", INT, True)],
+                restored=[("peripherals", INT, True), ("connected", INT, True), ("scan", BOOL, True),
+                          ("pending_kept", INT, True)]),
 }
 
 LOWER_SLACK_MS = 5      # `t=` is read just after the hand-off (design 6.2)

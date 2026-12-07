@@ -2759,7 +2759,10 @@ def _self_test_ios_filter():
     own tagged Notice lines are kept, in the relay's 1.4.0 forms (bare main binary, debug dylib) and the fixtures' form;
     per-minute counts by the iPhone's line time, the last one written when the relay ends; the heartbeat at line 1, also
     when the relay gives only that line (a second run of one line, the heartbeat file holding "x" before it: review T2-4,
-    the 13-line run alone also passes with the heartbeat at line 2)."""
+    the 13-line run alone also passes with the heartbeat at line 2). With sys given (F17/F18): runningboardd lines that
+    name the app with a lifecycle keyword, or with assertion and bluetooth, as time and message with UUIDs, address-like
+    groups and long hex runs replaced; other processes, other apps, other runningboardd lines about the app and the
+    message's cut at 400 characters; without sys no such file (the runningboardd wording is made up here)."""
     prog = Path(__file__).resolve().with_name("lt1-ios-filter.awk")
     awk = shutil.which("awk")
     assert prog.is_file(), f"{prog} missing (capture-lt1.sh needs it next to it)"
@@ -2769,6 +2772,28 @@ def _self_test_ios_filter():
             "Dec  6 13:01:36.000001 SimCompanion[444] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true "
             "app=background gw_session_ms=1000",
             "Dec  6 13:01:36.100000 SimCompanion(SimCompanion)[444] <Notice>: DIAG1 facts ios=27.2 trigger=app-active"]
+    app = "[app<application.com.example.simcompanion.companion.dev.1234.5678(501)>:444]"
+    persona = "[app<com.example.simcompanion.companion.dev(8F3C2A10-1B2C-4D5E-9F00-AABBCCDDEEFF)>:444]"
+    rb = "Dec  6 13:01:5{} runningboardd(RunningBoard)[33] <Notice>: "
+    sys_in = [rb.format("0.000001") + app + " Suspending task.",
+              "Dec  6 13:01:50.100002 runningboardd[33] <Default>: " + persona
+              + " Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:signal(2)>>.",
+              rb.format("0.200003") + "Acquiring assertion targeting " + app + " from originator "
+              "[osservice<com.apple.bluetoothd>:90] with description <RBSAssertionDescriptor| \"CoreBluetooth event "
+              "0A:1B:2C:3D:4E:5F\" ID:33-90-0123456789abcdef0123 target:444>",
+              rb.format("0.300004") + app + " TERMINATING: watchdog " + "x" * 500,
+              rb.format("0.400005") + "[app<com.apple.mobilesafari(501)>:600] Suspending task.",
+              rb.format("0.500006") + app + " Set darwin role to: Background",
+              rb.format("0.600007") + "Acquiring assertion targeting " + app + " from originator "
+              "[osservice<com.apple.SpringBoard>:50]",
+              "Dec  6 13:01:50.700008 SpringBoard(FrontBoard)[50] <Notice>: " + app + " suspend"]
+    sys_out = ["13:01:50.000001 " + app + " Suspending task.",
+               "13:01:50.100002 [app<com.example.simcompanion.companion.dev(<uuid>)>:444] Process exited: "
+               "<RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:signal(2)>>.",
+               "13:01:50.200003 Acquiring assertion targeting " + app + " from originator "
+               "[osservice<com.apple.bluetoothd>:90] with description <RBSAssertionDescriptor| \"CoreBluetooth event "
+               "<addr>\" ID:33-90-<hex> target:444>",
+               "13:01:50.300004 " + (app + " TERMINATING: watchdog " + "x" * 500)[:400]]
     lines = ["[connected:SELFTEST-NOT-A-DEVICE]", *kept,
              "Dec  6 13:01:36.200000 SimCompanion(CoreFoundation)[444] <Notice>: LK1 session",
              "Dec  6 13:01:36.300000 SimCompanion(SimCompanion.debug.dylib)[444] <Info>: LK1 not at Notice level",
@@ -2777,15 +2802,18 @@ def _self_test_ios_filter():
              "Dec  6 13:01:36.600000 bluetoothd[90] <Notice>: first line of a multi-line message",
              "  its second line, with no time of its own",
              "Dec  6 13:01:59.900000 SimCompanionHelper[445] <Notice>: LK1 a process with a longer name",
+             *sys_in,
              "Dec  6 13:02:00.000000 bluetoothd[90] <Notice>: the next minute",
              "[disconnected:SELFTEST-NOT-A-DEVICE]"]
     with tempfile.TemporaryDirectory() as d:
-        out, hb, cnt = (str(Path(d) / n) for n in ("ios.log", "hb", "counts"))
-        p = subprocess.run([awk, "-v", f"out={out}", "-v", f"hb={hb}", "-v", f"cnt={cnt}", "-f", str(prog)],
+        out, hb, cnt, sys_ = (str(Path(d) / n) for n in ("ios.log", "hb", "counts", "sys"))
+        p = subprocess.run([awk, "-v", f"out={out}", "-v", f"hb={hb}", "-v", f"cnt={cnt}", "-v", f"sys={sys_}",
+                            "-f", str(prog)],
                            input="\n".join(lines) + "\n", text=True, capture_output=True, timeout=60)
         assert p.returncode == 0 and p.stdout == "", (p.returncode, p.stdout, p.stderr)
         assert Path(out).read_text().splitlines() == kept, Path(out).read_text()
-        assert Path(cnt).read_text().splitlines() == ["13:01 total=11 app=6 kept=3",
+        assert Path(sys_).read_text().splitlines() == sys_out, Path(sys_).read_text()
+        assert Path(cnt).read_text().splitlines() == ["13:01 total=19 app=6 kept=3",
                                                       "13:02 total=2 app=0 kept=0 (relay ended)"], Path(cnt).read_text()
         assert Path(hb).read_text().strip().isdigit(), Path(hb).read_text()
         Path(hb).write_text("x\n")
@@ -2797,6 +2825,11 @@ def _self_test_ios_filter():
         assert Path(hb).read_text().strip().isdigit(), Path(hb).read_text()
         assert not Path(out).exists(), Path(out).read_text()
         assert Path(cnt).read_text().splitlines() == ["--:-- total=1 app=0 kept=0 (relay ended)"], Path(cnt).read_text()
+        Path(sys_).unlink()
+        p = subprocess.run([awk, "-v", f"out={out}", "-v", f"hb={hb}", "-v", f"cnt={cnt}", "-f", str(prog)],
+                           input="\n".join(lines) + "\n", text=True, capture_output=True, timeout=60)
+        assert p.returncode == 0 and p.stdout == "", (p.returncode, p.stdout, p.stderr)
+        assert not Path(sys_).exists(), "lifecycle lines written without sys"
 
 
 def _self_test_two_sided_rules():

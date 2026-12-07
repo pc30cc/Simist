@@ -51,6 +51,10 @@
 # stayed fresh; the cause is not known. The filter therefore also writes per-minute counts to lt1-ios-$STAMP.counts
 # (all relay lines, the app process's lines of any image or level, the lines kept; counts only): a diagnostic for
 # such minutes, not a recovery of the lines.
+#
+# EV-B04-BG-5 F17/F18: iOS's own runningboardd lines about the app's process (suspended, resumed, exited, terminated,
+# watchdog, jetsam, Bluetooth assertions) go to lt1-ios-$STAMP.sys, as time and message with UUIDs, address-like groups
+# and long hex runs replaced (lt1-ios-filter.awk). On the Mac only; an evidence import takes what it needs from it.
 MIN=${1:-90}
 # MIN goes into $(( )) in both watchdogs: anything else than a whole number would kill them or end them at once while
 # this script still reported a capture running (lt1-current written, exit 0), so lk1-background-start.sh went on.
@@ -63,6 +67,7 @@ STATUS=$OUT/lt1-ios-$STAMP.status
 HB=$OUT/.lt1-ios-heartbeat
 PIDS=$OUT/.lt1-capture.pids
 COUNTS=$OUT/lt1-ios-$STAMP.counts
+SYS_LOG=$OUT/lt1-ios-$STAMP.sys
 zmodload zsh/datetime   # EPOCHSECONDS: the watchdogs' clock without a `date` per second
 # Relay line format (checked 2026-12-04): "Mon DD HH:MM:SS.ffffff process(image)[pid] <Level>: text";
 # no field carries the device name. 1.4.0 leaves "(image)" out when the image's name equals the process's: the main
@@ -87,6 +92,7 @@ pkill -f "idevicesyslog --no-colors" 2>/dev/null
 sleep 1
 : > $IOS_LOG
 : > $STATUS
+: > $SYS_LOG
 
 note() { print -r -- "$(date '+%b %e %H:%M:%S') capture: $1" >> $STATUS; }
 
@@ -193,7 +199,7 @@ WD_ANDROID=$!
   while (( SECONDS < END )); do
     S=$EPOCHSECONDS
     print -r -- $(( S - 1 )) > $HB   # older than any line of this relay: a heartbeat >= S means it delivered
-    idevicesyslog --no-colors -x 2>/dev/null | awk -v out="$IOS_LOG" -v hb="$HB" -v cnt="$COUNTS" "$PROG" &
+    idevicesyslog --no-colors -x 2>/dev/null | awk -v out="$IOS_LOG" -v hb="$HB" -v cnt="$COUNTS" -v sys="$SYS_LOG" "$PROG" &
     RELAY=$!   # awk, the pipeline's last process: it ends when the relay ends (-x: also when the iPhone goes away)
     why=""
     while (( SECONDS < END )); do
