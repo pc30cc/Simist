@@ -216,10 +216,29 @@ class SyntheticSeriesTest {
         assertEquals("\"done\"", field(r.records("end").single(), "why"))
         assertFalse(r.states.state!!.active)
         assertEquals(listOf(true, true, true, true, true, false), r.observerCalls)
-        // Between events: nothing sent, nothing set; one guard timer per fire, none else.
-        assertEquals(4, r.timers.size)
-        assertTrue(r.timers.all { it.first == SyntheticSeries.GUARD_MS })
         assertEquals(listOf("proc", "arm", "fire", "next", "fire", "next", "fire", "next", "fire", "end"), r.kinds())
+    }
+
+    @Test
+    fun nothingIsSentOrScheduledBetweenEvents() {
+        val r = Rig()
+        assertTrue(r.series.arm(SeriesPlan.D0))
+        r.fireNext()
+        val sends = r.sends.size
+        val alarms = r.alarms.set.size
+        // Time passes, the link logs, the system changes, the guard runs: no send, no alarm, no timer, no wake.
+        r.advance(30_000)
+        r.recorder.onLogLine("LK1 state DEGRADED")
+        r.series.onPower(PowerEvent.SCREEN_OFF)
+        r.runTimers()
+        r.runBackground()
+        assertEquals(sends, r.sends.size)
+        assertEquals(alarms, r.alarms.set.size)
+        assertEquals(0, r.timers.size)
+        assertEquals(emptyList<String>(), r.records("guard"))
+        // One guard timer per fire, none else.
+        r.fireNext()
+        assertEquals(listOf(SyntheticSeries.GUARD_MS), r.timers.map { it.first })
     }
 
     @Test
@@ -273,7 +292,7 @@ class SyntheticSeriesTest {
     }
 
     @Test
-    fun aRefusedEventDoesNotEndTheSeriesAndIsNeverSentAgain() {
+    fun aRefusedEventDoesNotEndTheSeries() {
         val r = Rig()
         assertTrue(r.series.arm(SeriesPlan.D0))
         r.linkThread = false
@@ -297,7 +316,7 @@ class SyntheticSeriesTest {
     }
 
     @Test
-    fun theWakeIsReleasedOnceAfterTheHandOffOnly() {
+    fun theWakeIsReleasedOnceAfterTheSendOnly() {
         val r = Rig()
         r.handOffAtOnce = false
         assertTrue(r.series.arm(SeriesPlan.D0))
@@ -317,7 +336,7 @@ class SyntheticSeriesTest {
     }
 
     @Test
-    fun theGuardReleasesAWakeTheHandOffNeverReleased() {
+    fun theGuardReleasesAWakeTheSendNeverReleased() {
         val r = Rig()
         r.handOffAtOnce = false
         assertTrue(r.series.arm(SeriesPlan.D0))

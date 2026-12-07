@@ -16,7 +16,7 @@ object Fixture {
         FixtureRow(cols[0], cols[1] == "keep", cols[2], cols[3].takeIf { it != "-" }, n + 1)
     }.filter { it.side == side }
 
-    /** The records an app writes directly (`records.tsv`): `written` today, `series` waiting for Q1. */
+    /** The records an app writes directly (`records.tsv`): `written` by the recorders, `series` by the timed series. */
     data class RecordRow(val side: String, val status: String, val json: String)
 
     fun records(side: String): List<RecordRow> =

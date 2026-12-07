@@ -185,8 +185,9 @@ class SyntheticSeries(
 
     private fun fire(series: Int, index: Int, hold: WakeHold) {
         checkRestart("alarm")
-        val st = states.load()
-        if (st == null || !st.active || st.id != series || st.next != index) {
+        // The active series' next event, or null: any other alarm is stale.
+        val st = states.load()?.takeIf { it.active && it.id == series && it.next == index }
+        if (st == null) {
             recorder.record(Rec("stale", "series" to series.toLong(), "index" to index.toLong()), "alarm")
             log("SYNTH series alarm ignored: not the current series")
             hold.release()
