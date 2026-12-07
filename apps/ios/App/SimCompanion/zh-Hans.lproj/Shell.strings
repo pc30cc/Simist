@@ -304,7 +304,7 @@
 "welcome.fact.no_server" = "所有内容都不经过服务器。";
 "action.set_up" = "开始设置";
 "pair.title" = "与你的 Android 手机配对";
-"pair.step.open" = "在 Android 手机上，按住 SIM Companion 图标，选择“新设计（预览）”。轻点“设置此手机”并按步骤操作，然后轻点“配对 iPhone”。如果显示“已与 iPhone 配对”，请先在那里轻点“忘记此 iPhone”。";
+"pair.step.open" = "在 Android 手机上，按住 SIM Companion 图标，选择“新设计（预览）”。轻点“设置此手机”并按步骤操作，然后轻点“配对 iPhone”。如果 Android 手机显示某台 iPhone 为“已配对”，请先在那里轻点“忘记此 iPhone”。";
 "pair.step.scan" = "扫描你的 Android 手机显示的配对码。";
 "action.scan" = "扫描配对码";
 "pair.waiting.detail" = "在完成之前，请让两部手机保持靠近。";

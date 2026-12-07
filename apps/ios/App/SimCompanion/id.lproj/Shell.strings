@@ -156,8 +156,8 @@
 "delivery.submitted" = "Diserahkan ke jaringan";
 "delivery.sent" = "Terkirim";
 "delivery.delivered" = "Sampai";
-"delivery.partial" = "%1$lld dari %2$lld bagian terkirim";
-"delivery.failed" = "Tidak terkirim";
+"delivery.partial" = "%1$lld dari %2$lld bagian sampai";
+"delivery.failed" = "Tidak sampai";
 "delivery.not_sent" = "Tidak dikirim";
 "delivery.unknown" = "Hasil tidak diketahui";
 "delivery.queued" = "Menunggu dikirim";
@@ -303,7 +303,7 @@
 "welcome.fact.no_server" = "Tidak ada yang melewati server.";
 "action.set_up" = "Siapkan";
 "pair.title" = "Pasangkan dengan ponsel Android Anda";
-"pair.step.open" = "Di ponsel Android Anda, sentuh lama ikon SIM Companion, lalu pilih Desain baru (pratinjau). Ketuk Siapkan ponsel ini, ikuti langkahnya, lalu ketuk Pasangkan iPhone. Jika muncul Dipasangkan dengan iPhone, ketuk Lupakan iPhone ini di sana terlebih dahulu.";
+"pair.step.open" = "Di ponsel Android Anda, sentuh lama ikon SIM Companion, lalu pilih Desain baru (pratinjau). Ketuk Siapkan ponsel ini, ikuti langkahnya, lalu ketuk Pasangkan iPhone. Jika ponsel Android Anda menampilkan iPhone sebagai Dipasangkan, ketuk Lupakan iPhone ini di sana terlebih dahulu.";
 "pair.step.scan" = "Pindai kode yang ditampilkan ponsel Android Anda.";
 "action.scan" = "Pindai kode";
 "pair.waiting.detail" = "Dekatkan kedua ponsel sampai proses ini selesai.";
