@@ -2,7 +2,8 @@
 
 Status: **DOCUMENTED** (step U0, 2026-12-06, under D21). These rules apply to every text of the new product screens
 (the iOS `Shell` string table, the Android `strings_shell.xml` files, the shell's accessibility labels and the sample
-data) in all seven languages. They do not change any development string: the en/fa development tables stay
+data) in all the app's languages (English, Arabic, Persian and Turkish since owner decision D34; D28 had seven). They
+do not change any development string: the en/fa development tables stay
 byte-identical (`docs/product/DEV-UI-CONTRACT.md`). Terms are fixed in `docs/l10n/GLOSSARY.md`; per-language writing
 rules are in `docs/l10n/STYLE.md`.
 
@@ -172,8 +173,10 @@ used word for word, in English or translated directly, and they go on the `check
   caught), the section 9 phrases), placeholder parity, plural categories, draft headers, and
   no `NSMicrophoneUsageDescription` or `CFBundleDisplayName` in any `InfoPlist.strings` (section 5). Two entries also
   look at the translations (review round 3): the setup chip (`shell_setup_step`, `setup.chip`) carries no 'step' word
-  in any language (步, adım, خطوة, مرحله/گام, مرحلہ/قدم, langkah/tahap), and the Chinese drafts never say a call is
-  answered 在 iPhone 上 ("on the iPhone"; section 2). The rest of a translation's wording is the native reviewer's.
+  in any language (adım, خطوة, مرحله/گام), and the Turkish drafts never say a call is answered or talked "on" the
+  iPhone (iPhone'da / iPhone'unuzda with yanıtla, cevapla, konuş or görüş; section 2). Until owner decision D34 removed
+  Simplified Chinese, the same entry read the Chinese drafts (在 iPhone 上 with 接听). The rest of a translation's wording
+  is the native reviewer's.
 - `scripts/check-shell-ui.sh` (U6 Compose, U7 SwiftUI): no literal `Text("…")` in shell views (every text comes from
   the table) and the RTL token patterns of `D17-UI-PLAN.md` section 5.
 - A person's review of the English copy and a native review per language before anything leaves the debug preview.

@@ -6,6 +6,11 @@ what may be claimed comes from `docs/product/COPY-RULES.md`. Every non-English f
 reviews it (`docs/l10n/REVIEW.md`); no language is recorded as complete before that review (spec §22: "Do not mark an
 untranslated string catalog as completed localization").
 
+Languages: English, Arabic, Persian and Turkish (owner decision D34, 2026-12-07). Simplified Chinese, Bahasa Indonesia
+and Urdu, drafted for D28's seven languages, were removed from both apps; their sections below are kept as empty
+headings so that the section numbers other documents cite stay valid. Persian is accepted by the owner (D28); Arabic
+and Turkish are machine drafts that need a native reviewer before any store text.
+
 ## 1. All languages
 - **Short sentences, second person**, plain words. Say what happens and what to do next. One idea per sentence.
 - **No claims** (COPY-RULES section 2): no "full calling", no HD or quality words, no comparisons, no calls "on your
@@ -13,15 +18,15 @@ untranslated string catalog as completed localization").
   phone. Unverified features say "In testing".
 - **No concatenation.** One catalogue entry per sentence. Values go in with positional placeholders (iOS `%1$@`,
   `%2$lld`; Android `%1$s`, `%1$d`), so a translation can reorder them. Never build a sentence from translated parts.
-- **Plurals** through `Shell.stringsdict` and `<plurals>` with the language's CLDR categories (en/fa/tr/ur: one, other;
-  ar: zero, one, two, few, many, other; zh-Hans/id: other). Never "1 message(s)".
+- **Plurals** through `Shell.stringsdict` and `<plurals>` with the language's CLDR categories (en/fa/tr: one, other;
+  ar: zero, one, two, few, many, other). Never "1 message(s)".
 - **No case transforms** in code (`.uppercased()`, `textCase(.uppercase)`, `toUpperCase`), so Turkish İ/ı and other
   scripts stay correct. Write the case you want in the string.
 - **Numbers and dates** through locale formatters (counts, times, relative times, dates). Phone numbers, USSD codes,
   one-time codes and the pairing payload always stay in ASCII digits and left-to-right: an LTR environment in fields,
   and LRI…PDI isolates (U+2066 … U+2069) inside sentences. Persian, Arabic-Indic and Latin digits typed into the keypad
   are folded to ASCII for the number only; message text is never changed.
-- **Direction of right-to-left text (ar, fa, ur).** The platform lays a text out in the direction of its first strong
+- **Direction of right-to-left text (ar, fa).** The platform lays a text out in the direction of its first strong
   character (Android: Compose's default text direction in a right-to-left layout, TextView's FIRSTSTRONG_RTL), so a
   value that would start with a Latin word ("iPhone شما ...", "Bluetooth ...", "%1$d SIM ...") starts with U+200F
   RIGHT-TO-LEFT MARK (in Android XML `&#x200F;`), or is reworded to start with a word of the language. Code-like Latin
@@ -31,7 +36,7 @@ untranslated string catalog as completed localization").
 - **Names that stay as they are:** iPhone, Android, SIM, USSD, the app name (`app.name`, D01 placeholder).
 - **Accessibility labels** are full words, never a code's digits or the QR text.
 - **Layout safety:** no fixed text heights, no single-line truncation of titles, room for 30–40% longer text than
-  English (Turkish and Indonesian often run longer; Urdu Nastaliq needs more line height).
+  English (Turkish often runs longer; Arabic and Persian Naskh need more line height).
 - **Apostrophes:** in Android XML escape them (`\'`); in `.strings` files use straight or typographic apostrophes as
   the language prefers, consistently within the file.
 - **Every translated file carries the draft header**
@@ -60,19 +65,9 @@ untranslated string catalog as completed localization").
 - Arabic punctuation: ، ؛ ؟ and the Arabic quotation marks « ».
 - RTL: the layout mirrors; numbers and Latin words inside a sentence keep their own direction through isolates.
 
-## 4. Simplified Chinese (`zh-Hans`, Android `values-b+zh+Hans`)
-- Full-width punctuation (，。？！：；「」 or “”), no spaces between Han characters.
-- A space between Han characters and Latin words or numbers (iPhone、Android、SIM), as Apple's and Google's zh-Hans
-  interfaces write it ("你的 Android 手机").
-- "你" (not "您") for a friendly, consistent tone; reviewers may change it in the glossary for the whole table.
-- Short labels: two-character labels may wrap but must never be truncated.
-- No plural forms: one `other` entry.
+## 4. (Simplified Chinese: removed, owner decision D34)
 
-## 5. Bahasa Indonesia (`id`, Android `values-in`, localeConfig `id`)
-- Concise and polite: "Anda" for "you", imperative verbs for buttons ("Pindai", "Pasangkan lagi").
-- Avoid English loan words when a common Indonesian word exists ("ponsel", not "phone"; "pengaturan", not "settings"),
-  except the never-translated names.
-- No plural forms: one `other` entry; no reduplication tricks for plurals in fixed text.
+## 5. (Bahasa Indonesia: removed, owner decision D34)
 
 ## 6. Persian (`fa`, Android `values-fa`)
 - Letters ی and ک (U+06CC, U+06A9), never Arabic ي/ك. Use the zero-width non-joiner (U+200C) where Persian spelling
@@ -87,28 +82,27 @@ untranslated string catalog as completed localization").
 - Formal "siz" forms ("telefonunuz"), imperative for buttons ("Tara", "Yeniden eşleştir").
 - **No case transforms**; write İ/ı exactly. Suffixes on proper nouns take an apostrophe ("iPhone'unuz"); write
   "Android telefonunuz" rather than a suffix on "Android".
+- Calls are answered "from" the iPhone (ablative, "iPhone'unuzdan"), never "on" it (locative "iPhone'da",
+  "iPhone'unuzda", or "iPhone üzerinde") together with answering or talking: that suggests call audio on the iPhone
+  (COPY-RULES section 2; `scripts/check-l10n.py` class `denylist`).
 - Plurals: one, other (Turkish uses the singular noun after numbers; the `one`/`other` split is still filled).
 
-## 8. Urdu (`ur`, Android `values-ur`)
-- Letters ی ک ہ ھ ے as Urdu spells them (U+06CC, U+06A9, U+06C1, U+06BE, U+06D2), never Arabic ي/ك or Persian-only
-  forms where Urdu differs.
-- Nastaliq-safe: no fixed heights, no clipping; Android applies line height × 1.25 for ar/fa/ur; iOS uses Dynamic Type
-  without `lineLimit(1)` on titles.
-- Polite "آپ" for "you".
-- English technical loans are common in Urdu phone UIs (اسکین، سیٹ اپ); prefer the form a native reviewer marks as
-  natural.
-- Plurals: one, other.
+## 8. (Urdu: removed, owner decision D34)
+Android still applies line height × 1.25 for ar and fa (Naskh needs the room); iOS uses Dynamic Type without
+`lineLimit(1)` on titles.
 
 ## 9. Checks (when the string tables exist)
-- `python3 -I scripts/check-l10n.py` (U4 for iOS, U5 for Android): key parity across the seven languages, placeholder
+- `python3 -I scripts/check-l10n.py` (U4 for iOS, U5 for Android): key parity across the four languages, placeholder
   count/type/order parity, CLDR plural categories, no empty values, valid syntax, Android apostrophe escaping, draft
   headers against `docs/l10n/REVIEW.md` (in the first comment; in XML files right after the XML declaration),
   Arabic-script letter variants per language, no English left in a translation except an allowlist (SIM, USSD,
-  iPhone, Android), the English deny-list from COPY-RULES, and the direction of each value (section 1: ar, fa and ur
-  values start right to left, `%n$s` and "Latin word + number" isolated, isolates closed; LTR languages start left to
+  iPhone, Android), the English deny-list from COPY-RULES (and, in translation, no 'step' word in the setup chip and
+  no Turkish call taken "on" the iPhone), and the direction of each value (section 1: ar and fa values start right to
+  left, `%n$s` and "Latin word + number" isolated, isolates closed; LTR languages start left to
   right).
-- Linux `ShellCatalogTests` (U4): every `ShellKey` in all seven `Shell.strings`.
-- Robolectric `ShellStringsTest` (U5): every `shell_` id resolves in all seven locales, including Locale `id` →
-  `values-in` and zh-CN / zh-SG → `values-b+zh+Hans`; plural quantities; RTL layout direction for ar, fa and ur, the
-  app's `android:supportsRtl`, every ar/fa/ur value right to left by `TextDirectionHeuristics.FIRSTSTRONG_RTL` (and
-  every other value left to right), and the version name and "SIM 2" kept in order inside right-to-left text.
+- Linux `ShellCatalogTests` (U4): every `ShellKey` in all four `Shell.strings`.
+- Robolectric `ShellStringsTest` (U5): every `shell_` id resolves in all four locales and their regional tags (ar-EG,
+  fa-IR, tr-TR), and the tags of the languages D34 removed (zh-Hans, id / in, ur) resolve to English with no folder of
+  their own; plural quantities; RTL layout direction for ar and fa, the app's `android:supportsRtl`, every ar/fa value
+  right to left by `TextDirectionHeuristics.FIRSTSTRONG_RTL` (and every other value left to right), and the version
+  name and "SIM 2" kept in order inside right-to-left text.

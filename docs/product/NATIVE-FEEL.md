@@ -216,8 +216,8 @@ measured hop for texts and missed calls is under 0.2 s. A cold relaunch adds a s
 Rules for every item: debug builds first, host tests (SwiftPM on Linux) and mutation-smoke entries for the pure logic,
 nothing installed on a phone or merged to `main` without the owner (D21); no new background mode, no `voip`, no
 PushKit, no keepalive (ADR-0009, spec §15/§20); no full-calling wording (CLAUDE.md); every new kind of data on the
-iPhone gets its PRIVACY_DATA_MAP row before the code merges; strings in the seven languages as drafts for native
-review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-calls`, **D22-contacts** =
+iPhone gets its PRIVACY_DATA_MAP row before the code merges; strings in the app's languages as drafts for native
+review (UI branch; four since owner decision D34: en, ar, fa, tr). "Depends" names the branches: **D22-calls** = `claude/d22-calls`, **D22-contacts** =
 `claude/d22-contacts`, **UI** = `claude/ws-u-ui-ios`.
 
 | Order | Item | Adds | Depends |

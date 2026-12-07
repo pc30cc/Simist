@@ -150,10 +150,12 @@ is promised (several touch platform limits), and calling features stay under G2/
   button with an indigo-to-violet gradient and a soft glow; colourful rounded icon tiles in lists; a floating
   pill-shaped tab bar (Calls, Contacts, Messages, Settings) with a separate round keypad button; large bold titles;
   a step indicator ("Step 1 of 2"). iOS: SwiftUI with the current system materials (Liquid Glass on iOS 26+);
-  Android: Compose, Material 3 with a matching custom theme. Portrait only (done, 8dec43f). RTL layouts for Arabic,
-  Persian and Urdu.
-- **Languages (settings list in the screenshots).** English, Arabic (Egypt), Simplified Chinese, Bahasa Indonesia,
-  Persian, Turkish, Urdu. Today: English and Persian (development UI). The owner may send more.
+  Android: Compose, Material 3 with a matching custom theme. Portrait only (done, 8dec43f). RTL layouts for Arabic
+  and Persian.
+- **Languages.** The screenshots' settings list had seven (English, Arabic (Egypt), Simplified Chinese, Bahasa
+  Indonesia, Persian, Turkish, Urdu; D28). Owner decision D34 (2026-12-07): English, Arabic, Persian and Turkish
+  only; Simplified Chinese, Bahasa Indonesia and Urdu were removed from both apps (branch `claude/d34-languages`).
+  Persian is accepted (D28); Arabic and Turkish are machine drafts that need a native reviewer.
 - **Setup.** Step 1: pair (instructions, Scan, QR only, no code to compare: D16). Step 2: copy data from the Android
   phone (contacts, call history, messages; each switchable; over the encrypted link, kept only in the app, never on
   a server; can be turned off or deleted later); progress per item. A result screen with the Android phone's name,

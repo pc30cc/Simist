@@ -227,38 +227,42 @@ a tripwire to re-check the run texts below, not a ban.
 - **iPhone layout:** notice, Start/Stop, Pairing section, the debug notification button, links (Phone, Messages,
   Command test), Status, peer report, Log (LinkSessionView.swift); the call-screen presenter is attached to this view.
 - **Per-app language on Android** chosen in system settings also applies to the development screens: Persian is
-  translated; other languages show English and ar/ur mirror the layout. The "row with the two Start buttons, Pairing
+  translated; other languages show English and ar mirrors the layout (the shell's languages are en, ar, fa and tr
+  since owner decision D34). The "row with the two Start buttons, Pairing
   card below it" order still holds. The owner is asked to keep the system language or Persian for device runs (U13).
   Persian no longer changes the gateway's launcher label: it is "2Tell" in both languages since D36 (section 10).
 - **iOS development screens in the new languages** show English: `scripts/l10n.py sync-dev` (U4) generates
-  `Localizable.strings` for ar, zh-Hans, id, tr and ur as a one-line header ("development screens, English by design,
+  `Localizable.strings` for ar and tr (zh-Hans, id and ur until owner decision D34 removed them) as a one-line header ("development screens, English by design,
   generated; do not translate") followed by en's bytes, so no raw keys appear; `scripts/l10n.py sync-dev --check`
   (scripts/test-ui.sh) and `ShellCatalogTests` fail when a copy drifts. The en and fa files are not touched.
   The text stays English, but the app's language does not: before U4 the bundle had only en.lproj and fa.lproj, so an
-  iPhone set to Arabic, Urdu, Chinese, Indonesian or Turkish ran the app in English, left to right. Now iOS picks the
-  matching lproj, so with ar or ur the development screens (LinkSessionView, CommandDevView, the phone and messages
-  screens) run right to left with the layout mirrored, as Persian already did, and with zh-Hans, id or tr numbers and
-  dates on those screens can follow that language's formats. The labels the scripts quote stay the same English text.
+  iPhone set to Arabic or Turkish ran the app in English, left to right. Now iOS picks the matching lproj, so with ar
+  the development screens (LinkSessionView, CommandDevView, the phone and messages screens) run right to left with the
+  layout mirrored, as Persian already did, and with tr numbers and dates on those screens can follow that language's
+  formats. Since D34 an iPhone set to Chinese, Indonesian or Urdu runs the app in English again, left to right. The labels the scripts quote stay the same English text.
   As on Android, the owner is asked to keep the iPhone's language (system or per-app) at English or Persian for device
   runs (U13).
 - **iOS permission prompts are localized in every build** (U4): iOS reads `<lang>.lproj/InfoPlist.strings` for the
   system Bluetooth and camera prompts whichever SwiftUI root is showing, and project.yml adds the whole
-  `App/SimCompanion` folder to the target with no per-configuration exclusion, so the seven `InfoPlist.strings` (and
+  `App/SimCompanion` folder to the target with no per-configuration exclusion, so the four `InfoPlist.strings` (and
   the shell's `Shell.strings` / `Shell.stringsdict`, read only by the shell, which only a DEBUG build can open) are
   bundled in Debug and Release alike. English is unchanged (`en.lproj/InfoPlist.strings` equals project.yml; checked by
-  `scripts/check-l10n.py --ios`). An iPhone set to Persian, Arabic, Chinese, Indonesian, Turkish or Urdu now shows the
+  `scripts/check-l10n.py --ios`). An iPhone set to Persian, Arabic or Turkish now shows the
   machine-drafted texts (NEEDS NATIVE REVIEW, `docs/l10n/REVIEW.md`; fa accepted as is by the owner on 2026-12-07,
   D28, who checks it in use) in these two prompts on the development surface
-  too, and a Release build declares seven localizations. The microphone prompt and `CFBundleDisplayName` stay English.
+  too, and a Release build declares four localizations (seven until owner decision D34). The microphone prompt and `CFBundleDisplayName` stay English.
   lk1-ios-reinstall-run.sh only asks the person to allow both prompts, and no run text, kb-fa note or procedure quotes
   their wording. Keeping the drafts out of Release (`EXCLUDED_SOURCE_FILE_NAMES[config=Release]` for the shell tables
   and the draft `InfoPlist.strings`) would edit project.yml, whose lines `tests/dev-ui-contract.json` pins (UC6 among
   them); it is left for U7, which touches project.yml for the shell dependency, and needs the owner's agreement.
   U7 added only the dependency. On 2026-12-07 (D28) the owner kept exactly the seven languages he listed for D17,
   bundled as they are now («نه فقط همون زبان هایی که قبلا بهت گفتم», "no, only the languages I told you before"), so
-  the exclusion is not made: the drafts stay in Release, and project.yml keeps its pinned lines. U7's
-  `scripts/build-ios.sh` checks that the Debug app carries the seven lproj folders, each with `Shell.strings`,
-  `Shell.stringsdict` and `InfoPlist.strings` with both prompt texts, and the English display name;
+  the exclusion is not made: the drafts stay in Release, and project.yml keeps its pinned lines. Owner decision D34
+  (2026-12-07) then narrowed the languages to English, Arabic, Persian and Turkish: the zh-Hans, id and ur lproj
+  folders were deleted (XcodeGen derives the project's regions from the folders, so project.yml is unchanged). U7's
+  `scripts/build-ios.sh` checks that the Debug app carries the four lproj folders, each with `Shell.strings`,
+  `Shell.stringsdict` and `InfoPlist.strings` with both prompt texts, none of the three removed ones, and the English
+  display name;
   `scripts/check-ios-release-compile.sh` compiles the Release configuration (simulator, unsigned, no archive) in CI.
 
 ## 8. Log lines emitted by UI actions or the UI lifecycle (tooling map F)
