@@ -545,6 +545,7 @@ public enum CatalogueSemantics {
             "phones": .array(m.phones.map(contactPhone)),
             "starred": .bool(m.starred),
             "revision": .string(String(m.revision)),
+            "stable_id": .string(WireSemantics.hex(m.stableID)),
         ])
     }
 
@@ -556,6 +557,7 @@ public enum CatalogueSemantics {
         m.phones = try arr(o?["phones"]).map { try contactPhoneFrom($0) }
         m.starred = try bool(o?["starred"])
         m.revision = try u64(o?["revision"])
+        m.stableID = try WireSemantics.data(str(o?["stable_id"]))
         return m
     }
 

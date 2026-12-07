@@ -78,7 +78,8 @@ Its reported failure modes are taken over as **H5 test cases**:
 - `VOICE_UPLINK` self-checks being blind to injected audio (so H4 must be judged on line C, as planned).
 
 The gateway test phone available to us is a different Samsung model and SoC (`environment.md`, 2026-12-04), so
-none of these results transfer. H1 is a single read-only command, but it is **not run** before D04.
+none of these results transfer. H1 is a single read-only command; it was run under D04 (2026-12-04) and
+passed (status above; `evidence/EV-LAB-001-H1-android-1.json`).
 
 ## Distribution questions (desk research, before any decision)
 - Store policies (Google Play, Cafe Bazaar, Myket) on apps that require Developer options,

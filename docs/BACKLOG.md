@@ -181,14 +181,25 @@ is promised (several touch platform limits), and calling features stay under G2/
 - **Alerts and shortcuts.** Phone getting far away (signal falls fast), out of reach (a minute after the link
   drops), with or without sound and vibration, low battery, SIM without signal for a minute; also on an Apple Watch;
   the Android phone's signal and battery in the Dynamic Island and on the lock screen (Live Activity).
-- **Use for calls and texts.** Checked in ADR-0010 (PROPOSED): the default calling app is not possible with the
+- **Use for calls and texts.** Checked in ADR-0010 (accepted by the owner as D22, 2026-12-06): the default calling app is not possible with the
   current design (it needs `voip` and real VoIP conversations; A4), and the default messaging app does not apply (it
   only handles `im:` links; C1). Nothing to build.
-- **Inside the iPhone's own apps (D22; ADR-0010 PROPOSED).** Three switches in Settings, off until the user turns
-  them on or answers at setup: the iPhone's system call screen for the ring only (CallKit; after the answer the call
-  continues in the app, spec §15; the voice stays on the Android phone, G2-MEDIA BLOCKED), calls in the Phone app's
-  Recents, the Android contacts in the Contacts app (a Contact Provider extension, iOS 18+). SMS cannot go into
-  Messages (no API). Each switch waits for its device tests (ADR-0010) and the owner's answers (kb-fa 04, row 14).
+- **Inside the iPhone's own apps (D22; ADR-0010 accepted with its recommended options).** Three switches, off until
+  the user turns them on or answers at setup: the iPhone's system call screen for the ring only (CallKit; after the
+  answer the call continues in the app, spec §15; the voice stays on the Android phone, G2-MEDIA BLOCKED), calls in
+  the Phone app's Recents, the Android contacts in the Contacts app (a Contact Provider extension, iOS 18+). SMS cannot
+  go into Messages (no API). **Code merged and host-tested (2026-12-07):** switches 1 and 2 with NF-1 (ba10686,
+  TR #208), switch 3 in the opt-in contacts build (f2b1b47, TR #210). Open: the Settings and setup screens (with the
+  UI branch), the Mac build with Xcode 27.2, the App Group registration (owner, kb-fa 04 row 16), the device tests
+  T1–T16 of ADR-0010.
+- **It must feel as if the SIM were in the iPhone (D25).** Plan `docs/product/NATIVE-FEEL.md` (kb-fa/11): each item
+  with its honest limit; NF-1 done (above); NF-2 (reply from the notification) and later items after the UI branch.
+- **Call audio, audio r2 (2026-12-06/07; D18, D23).** U1–U4, U6 and U8 merged (TR #209, #211; host only); the U6
+  gate failed (13 bounds), so U7 is not started and needs a new rule design; U5 (gateway timing, lab only) in
+  progress. The commercial route is ADR-0011 (PROPOSED; eight owner decisions, kb-fa 04 row 15).
+- **Customer account (D24).** Web admin and reseller panel in a separate session (`claude/admin-panel`, ADR-0012);
+  sign-in in the gateway's development debug build (`claude/android-signin`, ADR-0013 PROPOSED), not merged until
+  the owner agrees (kb-fa 04 row 17).
 - **Help and troubleshooting.** The tour, a full guide, connection tests; the app version.
 
 ## Blocked tasks and the exact unblocking input

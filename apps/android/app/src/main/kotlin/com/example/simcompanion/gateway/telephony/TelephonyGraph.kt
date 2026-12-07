@@ -16,6 +16,8 @@ import com.example.simcompanion.gateway.telephony.common.AndroidTelephonyClock
 import com.example.simcompanion.gateway.telephony.common.AndroidTelephonyLog
 import com.example.simcompanion.gateway.telephony.common.HandlerScheduler
 import com.example.simcompanion.gateway.telephony.common.PrefsKeyValueStore
+import com.example.simcompanion.gateway.telephony.contacts.ContactIdSalt
+import com.example.simcompanion.gateway.telephony.contacts.ContactIds
 import com.example.simcompanion.gateway.telephony.contacts.ContactsReader
 import com.example.simcompanion.gateway.telephony.device.AndroidDeviceStatus
 import com.example.simcompanion.gateway.telephony.device.AndroidSimDirectory
@@ -72,7 +74,9 @@ class TelephonyGraph(context: Context) {
     val smsWriter = SmsWriter(app.contentResolver, smsReader, access, log)
     val smsSender = SmsSendExecutor(journal, fingerprints, access, sims, AndroidSmsTransport(app), scheduler, clock, log)
 
-    val contacts = ContactsReader(app.contentResolver, log)
+    /** The salt of the contacts' opaque wire ids (no backup; Unpair deletes it: CommandHost.forgetPairing). */
+    val contactIdSalt = ContactIdSalt(File(dir, ContactIdSalt.FILE_NAME))
+    val contacts = ContactsReader(app.contentResolver, log, ContactIds(contactIdSalt::get))
     val callLog = CallLogReader(app.contentResolver, sims::subForCallLogAccountId, log)
     val deviceStatus = AndroidDeviceStatus(app, sims, access, log)
 

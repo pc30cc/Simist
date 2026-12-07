@@ -167,4 +167,39 @@ final class Box<T>: @unchecked Sendable {
         #expect(pipeline.receiverStats.played > 50)
         #expect(!pipeline.logLine.isEmpty)
     }
+
+    /// Local mute (audio r2 U4): while muted the uplink decodes to near-silence (below -50 dBFS RMS) and the sequence
+    /// and timestamp stay continuous; after unmute it correlates with the signal again.
+    @Test func muteSendsSilenceWithAContinuousSequence() throws {
+        let sent = Box<[[UInt8]]>([])
+        let made = CallMediaPipeline(clock: { 0 }, sendRecord: { sent.value.append($0) })
+        let pipeline = try #require(made)
+        for i in 0..<100 {
+            if i == 30 { pipeline.setUplinkMuted(true) }
+            if i == 60 { pipeline.setUplinkMuted(false) }
+            pipeline.captured(SyntheticSignal.frame(i))
+        }
+        #expect(!pipeline.uplinkMuted)
+        #expect(sent.value.count == 100)
+        let frames = try sent.value.map { try MediaFrame.decode($0, expected: .uplink) }
+        for (k, f) in frames.enumerated() {
+            #expect(f.sequence == UInt16(k) && f.timestamp == UInt32(k) * MediaConstants.ticksPerFrame, "frame \(k)")
+        }
+        #expect(frames.filter(\.discontinuity).count == 1, "mute is not a new stream")
+        let dec = try #require(LibOpusDecoder())
+        var pcm: [Int16] = []
+        for f in frames { pcm += try #require(dec.decode(f.payload)) }
+        // The muted span, after two frames of the codec's own tail.
+        let muted = pcm[(32 * 320)..<(60 * 320)]
+        let rms = (muted.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(muted.count)).squareRoot()
+        #expect(rms < 104, "muted RMS \(rms) (-50 dBFS is about 104)")
+        let speech = pcm[(5 * 320)..<(28 * 320)]
+        let speechRms = (speech.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(speech.count)).squareRoot()
+        #expect(speechRms > 1000, "unmuted RMS \(speechRms)")
+        let score = Correlation.score(reference: SyntheticSignal.samples(frames: 100), decoded: pcm,
+                                      from: 64 * 320, to: 97 * 320)
+        #expect(score > 0.9, "correlation after unmute \(score)")
+        #expect(pipeline.summary.uplinkMuted == 30)
+        #expect(pipeline.summary.uplinkSent == 100)
+    }
 }

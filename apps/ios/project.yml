@@ -2,6 +2,7 @@
 # Generate: `cd apps/ios && xcodegen generate` then open SimCompanion.xcodeproj.
 # Bundle id is a PLACEHOLDER (com.example.*) until owner decision D01. No signing team is
 # configured: the owner selects their own team in Xcode (spec §32 signing ownership).
+# Opt-in: project-contacts.yml includes this spec and adds the Contact Provider extension and the App Group (D22).
 name: SimCompanion
 options:
   bundleIdPrefix: com.example.simcompanion
@@ -32,6 +33,11 @@ targets:
         # restoration (CompanionLinkService / SharedCentral); no keepalive, no polling, no timers to stay awake.
         # No voip, no PushKit, no silent audio; scripts/build-ios.sh fails unless exactly these two appear.
         UIBackgroundModes: [audio, bluetooth-central]
+        # D22 switch 2 (ADR-0010 A2, A3): a call started from the Phone app's Recents or a contact card reaches the app as
+        # an INStartCallIntent user activity (CallIntentRoute); handled only while switches 1 and 2 are on.
+        NSUserActivityTypes: [INStartCallIntent]
+        # D22 privacy default (ADR-0010): the app's CallKit calls are not offered for research data generation.
+        SRResearchDataGeneration: false
     dependencies:
       - package: SimCompanionKit
         product: SimCompanionCore

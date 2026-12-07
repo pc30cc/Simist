@@ -102,6 +102,33 @@
     gateway app in the background for 180 s (TR #89).
   - The owner set the development direction (D04, 2026-12-04): build the full feature set, including the
     debugging-assisted call-audio helper route. It is our own implementation; see BACKLOG "Plan".
+  - **2026-12-06/07, owner decisions D21–D25 and what is on main (host-tested only; nothing below is
+    DEVICE_VERIFIED):**
+    - D22 (ADR-0010 accepted, recommended options): three iPhone switches, all off by default, merged and host-tested:
+      switch 1 ring-only CallKit with `answeredElsewhere`, switch 2 Recents plus `INStartCallIntent` (merged ba10686,
+      TR #208, with NF-1: a refused CallKit report becomes a notification, a refused tap goes to the gateway once);
+      switch 3 the Contact Provider list in the opt-in `apps/ios/project-contacts.yml` build with one App Group,
+      `Contact.stable_id` (salted, per pairing epoch) and the gateway's contacts observer (merged f2b1b47, TR #210).
+      The Settings and setup screens for the switches wait for the UI branch. The App Group is not registered (owner).
+      Built on the Mac on 51b3f91 with Xcode 26.4 (TR #212: signed default build with the D22 Info.plist keys, unsigned
+      contacts build, ContactProvider linked weakly); not on the pinned 27.2, which the Mac does not have.
+    - D23 (commercial quality): ADR-0011 (PROPOSED, merged 32d6b13) on the commercial call-audio route: S0 first (SMS
+      and call control; voice stays on the Android phone), an HFP accessory evaluation (EVAL-ACC-0), the lab route for
+      the lab only; eight owner decisions (kb-fa/04 row 15).
+    - Audio r2 (owner request to learn from 2tell-old's iPhone audio, D18 rules): U2 and U8 merged de38078 (TR #209: the
+      lab bridge connects, INTERNET in the lab manifest only and checked by `check-lab-isolation.sh`; LAB-001 media and
+      G2-MEDIA run tooling); U1, U3, U4 and U6 merged 844fd0a (TR #211: a send queue that drops stale media before
+      sealing, engine recovery in one budget, mute before capture, the r2 playout rules prototyped with the trace check
+      pinned). **The U6 gate FAILED (13 bounds), so U7 (changing the pinned jitter buffer) is not started.** U5
+      (gateway timing, lab only) is in progress on `claude/audio-r2-u5`. G2-MEDIA stays BLOCKED.
+    - D25 (it must feel as if the SIM were in the iPhone): plan `docs/product/NATIVE-FEEL.md` and kb-fa/11 (merged
+      28cf965), with honest limits per item.
+    - D21 (UI before the core is complete, debug builds only): branches `claude/ws-u-ui*`, not merged.
+    - D24 (web admin and reseller panel, Persian): a separate child session; its API contract (ADR-0012) is on
+      `claude/admin-panel` (c7a1fe3), not merged, nothing deployed. Customer sign-in in the Android gateway (D24 item 9):
+      branch `claude/android-signin` (05a31ee, ADR-0013 PROPOSED: INTERNET only in the development debug build, in an
+      `:account` module, checked by `scripts/check-network-isolation.sh`), under independent review; **merging it needs
+      the owner's agreement** because it adds INTERNET to the gateway's debug build.
 - **Spec:** `docs/MASTER_SPEC.txt`, sha256 `7c63619712f32d53c9436d5e35bece4dc4a231e8fad31e24eb503598b22eea1a`.
 - **Last verified commit:** see `git log`.
   - Host evidence: `evidence/host/2026-12-03-5c989f2/` (TEST_RESULTS 2026-12-03 #17–#29). It contains:
@@ -253,7 +280,16 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
    - Next with you, at a time you choose: the B9 ×3 + B13 re-run in one run with the F12 fixes once merged and built,
      then a longer run on battery without a debugger (BAT-1, design PROPOSED in `docs/lab/BAT-1-design.md`, not
      implemented; one owner question, kb-fa/04 row 13: may the debug gateway wake itself with an exact alarm at each event).
+   - Open owner decisions from 2026-12-06/07 (each explained in Persian in `docs/kb-fa/04-owner-actions.md`): ADR-0011's
+     eight decisions (row 15); D20 (refusals, R23); ADR-0013 (sign-in in the gateway's debug build: may it be merged with
+     INTERNET in that build?) once its review is done; register the App Group
+     `group.com.example.simcompanion.companion` for the `.dev` and `.dev.contacts` app ids (needed for switch 3 on a
+     phone); for the admin panel: a server, DNS for the chosen domain, a mail service, a payment provider and the
+     reseller commission terms.
 2. **Next tasks (BACKLOG "Plan"):**
+   - 2026-12-07: merge U5 after review (the Mac build of main with the D22 calls and contacts and the audio r2 glue is
+     done, TR #212); review the sign-in branch and adapt `check-lab-isolation.sh` to it at merge (exact
+     permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
      flavor `com.example.simcompanion.gateway.lab`; its H2–H5 runs need a live call with the owner),

@@ -56,6 +56,7 @@ object WireMapping {
     const val MAX_SIM_LABEL = 32
     const val MAX_USSD_TEXT = 512
     const val MAX_PHONES = 16
+    const val STABLE_ID_BYTES = 16
 
     fun wireKind(k: OperationKind): WireKind = when (k) {
         OperationKind.SMS_SEND -> WireKind.OPERATION_KIND_SMS_SEND
@@ -260,10 +261,16 @@ object WireMapping {
      */
     const val UNKNOWN_ENUM = 99
 
+    /**
+     * A contact on the wire. `stable_id` is the reader's opaque id (16 bytes; never the lookup key), left empty unless it
+     * is exactly that long; `revision` changes with the contact (MESSAGES.md §5.3 "Contact identity").
+     */
     fun contact(c: ContactRecord): WireContact = WireContact.newBuilder()
         .setId(c.contactId)
         .setDisplayName(plain(c.displayName, MAX_NAME))
         .setStarred(c.starred)
+        .setRevision(c.revision.coerceAtLeast(0))
+        .setStableId(c.stableId.unhex()?.takeIf { it.size == STABLE_ID_BYTES }?.let(ByteString::copyFrom) ?: ByteString.EMPTY)
         .addAllPhones(c.phones.mapNotNull { p ->
             val n = storedNumber(p.number) ?: return@mapNotNull null
             val label = p.label?.let { plain(it, MAX_LABEL) }?.ifEmpty { null }

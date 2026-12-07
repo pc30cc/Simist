@@ -41,9 +41,19 @@ struct PhoneView: View {
                 Menu {
                     Button { phone.showUssd = true } label: { Label("calls.ussd.open", systemImage: "number") }
                         .disabled(!phone.serves(.ussd))
+                    // D22 switches (development toggles; the product's Settings and setup are the UI branch's).
+                    // NF-1 (e): "Not available" once CallKit refused this app for a missing VoIP mode (never added).
+                    Toggle(isOn: Binding(get: { phone.systemCallScreen && phone.systemCallScreenAvailable },
+                                         set: { phone.systemCallScreen = $0 })) {
+                        Label(LocalizedStringKey(phone.systemCallScreenAvailable
+                                                 ? "calls.setting.system_screen" : "calls.setting.system_screen.unavailable"),
+                              systemImage: "phone.arrow.down.left")
+                    }
+                    .disabled(!phone.systemCallScreenAvailable)
                     Toggle(isOn: Binding(get: { phone.callsInPhoneRecents }, set: { phone.callsInPhoneRecents = $0 })) {
                         Label("calls.setting.recents", systemImage: "clock.arrow.circlepath")
                     }
+                    .disabled(!phone.systemCallScreen || !phone.systemCallScreenAvailable) // switch 2 needs switch 1
                     Button { phone.refresh() } label: { Label("calls.refresh", systemImage: "arrow.clockwise") }
                 } label: {
                     Image(systemName: "ellipsis.circle").accessibilityLabel(Text("calls.more"))
@@ -138,6 +148,8 @@ struct ContactsList: View {
             SearchText.matches(search, names: [$0.displayName, $0.organization], numbers: $0.phones.map(\.number))
         }
         List {
+            // Only in a build with the Contact Provider extension, on iOS 18 (review m2): never a switch that cannot work.
+            if phone.contactsProvider.available { ContactsProviderToggle(provider: phone.contactsProvider) }
             if !phone.serves(.contactsSync) {
                 Text("calls.contacts.not_served").font(.footnote)
             } else if all.isEmpty {
@@ -158,6 +170,32 @@ struct ContactsList: View {
         .listStyle(.plain)
         .searchable(text: $search, prompt: Text("calls.search"))
         .refreshable { phone.refresh() }
+    }
+}
+
+/// Development toggle for switch 3 (D22, ADR-0010 B1; off by default): the Android contacts as a separate, read-only
+/// list in the Contacts app. Shown only where the switch is available: not in the default build, before iOS 18 or
+/// without the App Group.
+struct ContactsProviderToggle: View {
+    let provider: ContactsProviderSwitch
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { provider.isOn }, set: { provider.set($0) })) {
+                Text("calls.contacts.provider.toggle")
+            }
+            .disabled(provider.busy)
+        } footer: {
+            Text(LocalizedStringKey(footer)).font(.footnote)
+        }
+    }
+
+    private var footer: String {
+        switch provider.issue {
+        case .denied?: return "calls.contacts.provider.denied"
+        case .failed?: return "calls.contacts.provider.failed"
+        case nil: return "calls.contacts.provider.note"
+        }
     }
 }
 

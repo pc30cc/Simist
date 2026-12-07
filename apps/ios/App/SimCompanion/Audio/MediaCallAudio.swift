@@ -12,17 +12,42 @@ import SimCompanionProtocol
 /// call is up, and only then is the channel kept while the app is in the background (ADR-0008 decision 7, amendment
 /// 2026-12-04: the documented `audio` background mode for an active call only; no keepalive, no silent audio).
 /// Main actor only. Logs carry states and counts only, never audio, numbers or keys.
+///
+/// Audio r2 U3: a start that fails is retried by the coordinator's rule (at most 3 times, 500 ms apart, while the three
+/// conditions hold); an engine whose own recovery gave up is stopped and reported (`engineGaveUp`). After a media-services
+/// reset, while a call is up and CallKit's activation stands, the category is set again and a new `CallAudioEngine` is
+/// built around the same pipeline; if it cannot start, the session is activated once for this reset and the start
+/// tried once more.
+///
+/// Audio r2 U4: local mute (CallKit's CXSetMutedCallAction) is honoured only while the engine carries the call: the
+/// uplink is then encoded from zeros (MF1 unchanged), kept across engine restarts and cleared at the call's end; a new
+/// pipeline is made in the call's mute state, before its engine captures anything (review round 1). At
+/// activation the microphone permission is logged; `micWarning` (for the UI later) follows it and the engine's silence
+/// check. Each engine run ends with a counts-only summary line.
 @MainActor
 final class MediaCallAudio {
+    enum MicWarning: String, Sendable { case permissionDenied, captureSilent }
+
     private var coordinator = MediaCallCoordinator()
     private let link = MediaChannelLink()
     private weak var channels: L2capCompanionChannels?
     private var engine: CallAudioEngine?
-    private var sender: MainQueueRecordSender?
+    private var sender: QueuedRecordSender?
     private var activeSession: AVAudioSession?
+    private var uplinkMuted = false
+    /// The microphone looks unusable for this call (for the UI later; nil when fine or unknown).
+    private(set) var micWarning: MicWarning?
     var onLog: ((String) -> Void)?
+    /// The media-services-reset observer, removed when this object goes.
+    private let resetObserver = ObserverToken()
 
-    init() { link.owner = self }
+    init() {
+        link.owner = self
+        resetObserver.token = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.mediaServicesWereReset() }
+        }
+    }
 
     /// A new channel manager (a new authenticated session): MEDIA acceptor and background flag as of now.
     func install(on ch: L2capCompanionChannels) {
@@ -39,14 +64,38 @@ final class MediaCallAudio {
         channels?.keepInBackground(.media, coordinator.keepMediaInBackground)
         log("MEDIA call up=\(up)")
         apply(a)
-        if !up { link.release() } // no call: no media channel (the gateway releases it too)
+        if !up {
+            link.release() // no call: no media channel (the gateway releases it too)
+            uplinkMuted = false
+            micWarning = nil
+        }
+    }
+
+    /// CXSetMutedCallAction: true when the engine carries the call and its uplink now follows `muted`; false (the
+    /// action fails, as before) otherwise.
+    func setUplinkMuted(_ muted: Bool) -> Bool {
+        guard coordinator.callUp, engine != nil, let pipeline = link.pipeline else { return false }
+        uplinkMuted = muted
+        pipeline.setUplinkMuted(muted)
+        log("MEDIA uplink muted=\(muted)")
+        return true
     }
 
     /// Before fulfilling CXStartCallAction / CXAnswerCallAction.
-    func prepareSession() throws { try CallAudioSession.configureForCall() }
+    func prepareSession() throws {
+        if let note = try CallAudioSession.configureForCall() { log("MEDIA audio session: \(note)") }
+    }
 
     func callAudioDidActivate(_ session: AVAudioSession) {
         activeSession = session
+        let permission: String
+        switch AVAudioApplication.shared.recordPermission {
+        case .granted: permission = "granted"; if micWarning == .permissionDenied { micWarning = nil }
+        case .denied: permission = "denied"; micWarning = .permissionDenied
+        case .undetermined: permission = "undetermined"
+        @unknown default: permission = "unknown"
+        }
+        log("MEDIA microphone permission=\(permission)")
         apply(coordinator.audioSessionActivated())
     }
 
@@ -70,34 +119,139 @@ final class MediaCallAudio {
         case .none: return
         case .startEngine: startEngine()
         case .stopEngine: stopEngine()
+        case .retryStartLater:
+            let ms = MediaCallCoordinator.startRetryDelayMs
+            log("MEDIA engine start retry in \(ms) ms failures=\(coordinator.startFailures)")
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(ms))
+                guard let self else { return }
+                self.apply(self.coordinator.retryStart())
+            }
         }
     }
 
+    private static let clock: @Sendable () -> Int64 = { Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
+
+    /// The uplink's send queue in front of `channel`, drained on the main queue, the channel manager's context
+    /// (`QueuedRecordSender`, SimCompanionMedia, host-tested).
+    private static func sender(on channel: L2capChannel) -> QueuedRecordSender {
+        QueuedRecordSender(clock: Self.clock, post: { block in DispatchQueue.main.async { block() } },
+                           backlog: { channel.sendBacklog }, send: { channel.send($0) })
+    }
+
     private func startEngine() {
-        guard let channel = link.channel, let session = activeSession else { return log("MEDIA engine not started: no channel or session") }
-        let s = MainQueueRecordSender(channel: channel)
-        let clock: @Sendable () -> Int64 = { Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
-        guard let pipeline = CallMediaPipeline(clock: clock, sendRecord: { record in s.send(record) }) else {
-            return log("MEDIA engine not started: Opus unavailable")
-        }
-        let e = CallAudioEngine()
-        do {
-            try e.start(audioSession: session, pipeline: pipeline)
-        } catch {
+        guard let channel = link.channel, let session = activeSession else { return startFailed("no channel or session") }
+        let s = Self.sender(on: channel)
+        // Made in the call's mute state: the engine's first captured frame already follows it.
+        guard let pipeline = CallMediaPipeline(uplinkMuted: uplinkMuted, clock: Self.clock,
+                                               sendRecord: { record in s.send(record) }) else {
             s.close()
-            return log("MEDIA engine not started: \(type(of: error))")
+            return startFailed("Opus unavailable")
+        }
+        guard let e = makeEngine(pipeline: pipeline, sender: s, session: session) else {
+            s.close()
+            return startFailed("engine")
         }
         engine = e
         sender = s
         link.pipeline = pipeline
-        log("MEDIA engine started")
+        coordinator.engineStarted()
+        log("MEDIA engine started muted=\(uplinkMuted)")
+    }
+
+    /// A new `CallAudioEngine` for the pipeline, started; nil (logged) if it did not start.
+    private func makeEngine(pipeline: CallMediaPipeline, sender s: QueuedRecordSender, session: AVAudioSession) -> CallAudioEngine? {
+        let e = CallAudioEngine()
+        e.statsSuffix = { [s] in s.queue.logLine }
+        e.onFailed = { [weak self, weak e] in
+            MainActor.assumeIsolated {
+                guard let self, let e else { return }
+                self.engineGaveUp(e)
+            }
+        }
+        e.onMicEvent = { [weak self, weak e] event in
+            MainActor.assumeIsolated {
+                guard let self, let e, e === self.engine else { return }
+                self.microphoneEvent(event)
+            }
+        }
+        do {
+            try e.start(audioSession: session, pipeline: pipeline)
+            return e
+        } catch {
+            log("MEDIA engine did not start: \(type(of: error))")
+            return nil
+        }
+    }
+
+    private func microphoneEvent(_ event: CaptureSilenceCheck.Event) {
+        switch event {
+        case .silent:
+            if micWarning == nil { micWarning = .captureSilent }
+            log("MEDIA microphone captured only silence for \(CaptureSilenceCheck.silentAfterSeconds) s")
+        case .sound:
+            if micWarning == .captureSilent { micWarning = nil }
+            log("MEDIA microphone sound")
+        }
+    }
+
+    private func startFailed(_ why: String) {
+        log("MEDIA engine not started: \(why)")
+        apply(coordinator.engineStartFailed())
+    }
+
+    /// The running engine's own recovery gave up: stop it; only a change of a condition starts it again.
+    private func engineGaveUp(_ e: CallAudioEngine) {
+        guard e === engine else { return }
+        log("MEDIA engine gave up")
+        apply(coordinator.engineGaveUp())
+    }
+
+    /// mediaserverd restarted: every engine, node and converter is invalid. Only while a call is up and CallKit's
+    /// activation stands: the category again (no activation), then a new engine around the same pipeline; if it cannot
+    /// start, one `setActive(true)` for this reset (the reset may have deactivated the session; the call is still
+    /// CallKit's) and one more try. Otherwise nothing: CallController sets CallKit up again itself.
+    private func mediaServicesWereReset() {
+        guard coordinator.callUp, coordinator.audioActive,
+              EngineDecision.onMediaServicesReset(sessionActive: coordinator.audioActive) == .rebuild else { return }
+        log("MEDIA media services were reset")
+        do {
+            if let note = try CallAudioSession.configureForCall() { log("MEDIA audio session: \(note)") }
+        } catch {
+            log("MEDIA audio session not configured after the reset: \(type(of: error))")
+        }
+        guard let old = engine, let s = sender, let pipeline = link.pipeline else { return }
+        old.stop()
+        engine = nil
+        pipeline.restartUplink()
+        pipeline.resetDownlink()
+        let session = activeSession ?? AVAudioSession.sharedInstance()
+        if let e = makeEngine(pipeline: pipeline, sender: s, session: session) {
+            engine = e
+            return log("MEDIA engine rebuilt after the reset")
+        }
+        guard coordinator.callUp, coordinator.audioActive else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            log("MEDIA audio session not activated after the reset: code=\((error as NSError).code)")
+        }
+        if let e = makeEngine(pipeline: pipeline, sender: s, session: session) {
+            engine = e
+            return log("MEDIA engine rebuilt after the reset and an activation")
+        }
+        log("MEDIA engine not rebuilt after the reset")
+        // Nothing runs: stop the rest (pipeline, sender) the same way as a recovery that gave up.
+        engine = old
+        apply(coordinator.engineGaveUp())
     }
 
     private func stopEngine() {
         link.pipeline = nil
         sender?.close()
-        engine?.stop()
-        if engine != nil { log("MEDIA engine stopped dropped_sends=\(sender?.drops ?? 0)") }
+        let summary = engine?.stop()
+        if engine != nil { log("MEDIA engine stopped \(sender?.queue.logLine ?? "")") }
+        if let summary { log("MEDIA engine summary \(summary)") }
         engine = nil
         sender = nil
     }
@@ -153,31 +307,8 @@ final class MediaChannelLink: ChannelHandler {
     }
 }
 
-/// The pipeline's uplink records (capture thread) to `L2capChannel.send` on the main queue, at most `maxInFlight`
-/// waiting (25 = 500 ms); more are dropped and counted. Nothing is sent after `close()`.
-final class MainQueueRecordSender: @unchecked Sendable {
-    static let maxInFlight = 25
-    private let lock = AudioLock()
-    private var inFlight = 0
-    private var dropped = 0
-    private var closed = false
-    private let channel: L2capChannel // used on the main queue only
-
-    init(channel: L2capChannel) { self.channel = channel }
-
-    func send(_ record: [UInt8]) {
-        let ok: Bool = lock.with {
-            if closed || inFlight >= Self.maxInFlight { dropped += 1; return false }
-            inFlight += 1
-            return true
-        }
-        guard ok else { return }
-        DispatchQueue.main.async { [self] in
-            let live: Bool = lock.with { inFlight -= 1; return !closed }
-            if live { _ = channel.send(record) }
-        }
-    }
-
-    func close() { lock.with { closed = true } }
-    var drops: Int { lock.with { dropped } }
+/// A NotificationCenter block observer's token, removed when the holder goes.
+final class ObserverToken: @unchecked Sendable {
+    var token: NSObjectProtocol?
+    deinit { if let token { NotificationCenter.default.removeObserver(token) } }
 }

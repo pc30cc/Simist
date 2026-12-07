@@ -26,6 +26,7 @@ object CatalogueLimits {
     const val MAX_NAME_CHARS: Int = 128
     const val MAX_LABEL_CHARS: Int = 32
     const val MAX_CONTACT_PHONES: Int = 16
+    const val CONTACT_STABLE_ID_BYTES: Int = 16
     const val MAX_CARRIER_NAME_CHARS: Int = 64
     const val MAX_SIGNAL_LEVEL: Int = 4
     const val MAX_SLOT_INDEX: Int = 3
@@ -364,6 +365,7 @@ object CatalogueValidator {
         val page = e.contactsPage
         if (page.contactsCount > CatalogueLimits.MAX_PAGE_ITEMS) return "contacts_page.contacts"
         val seen = HashSet<Long>()
+        val seenStable = HashSet<com.google.protobuf.ByteString>()
         val p = "contacts_page.contacts"
         for (c in page.contactsList) {
             if (c.id == 0L || !seen.add(c.id)) return "$p.id"
@@ -380,6 +382,13 @@ object CatalogueValidator {
                 ) {
                     return "$p.phones.label"
                 }
+            }
+            // Empty (a gateway built before the field) or exactly CONTACT_STABLE_ID_BYTES; unique when set.
+            val sid = c.stableId
+            if ((sid.size() != 0 && sid.size() != CatalogueLimits.CONTACT_STABLE_ID_BYTES) ||
+                (!sid.isEmpty && !seenStable.add(sid))
+            ) {
+                return "$p.stable_id"
             }
         }
         return if (!cursor(page.nextCursor, required = true)) "contacts_page.next_cursor" else null

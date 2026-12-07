@@ -34,6 +34,19 @@ media_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
 }
+# The shared media core (`:core`, pure JVM: MF1, jitter buffer, Opus, the send queue of FRAMING.md 7.7); the
+# kotlin_suite runs only `:protocol`.
+core_media_suite() {
+  ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :core:test \
+      --tests '*media*' >/dev/null 2>&1 )
+}
+# The media reference (audio r2 U6): media-v1.json and the pinned r1/r2 trace output fresh, and the r1/r2 playout
+# trace check (the detector self-check, the r2 invariant, the output equal to the pinned table, verdict and failed
+# bounds); the existing vector_check omits gen_media_vectors.py.
+media_vector_suite() {
+  ( cd "$WT" && python3 -I packages/test-vectors/generator/gen_media_vectors.py --check >/dev/null 2>&1 \
+      && python3 -I packages/test-vectors/generator/gen_media_vectors.py --trace-check >/dev/null 2>&1 )
+}
 # The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, the gateway app's LK1
 # session over it (its idle pause), and the gateway's Pair ending that pause once its window opened (GatewayPairing.begin,
 # MainActivity), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
@@ -43,13 +56,13 @@ link_suite() {
       --tests '*GattServerTransportAdapterPowerTest*' --tests '*GatewayPairingBeginTest*' \
       --tests '*MainActivityPairTest*' >/dev/null 2>&1 )
 }
-# The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`), also `:app`: BLOCKED
-# without the Android SDK like app_suite.
+# The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`) and the contacts reader's
+# ids, revisions and version (D22), also `:app`: BLOCKED without the Android SDK like app_suite.
 reader_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*SmsProviderTest*' --tests '*CallLogReaderTest*' --tests '*ProviderSelectionTest*' \
-      --tests '*AndroidGatewayDataTest*' >/dev/null 2>&1 )
+      --tests '*AndroidGatewayDataTest*' --tests '*ContactsReaderTest*' >/dev/null 2>&1 )
 }
 # The gateway's privacy fixes outside the router and readers (PRIVACY_DATA_MAP RG3, RG6, RG8, RG18; Robolectric): Unpair
 # cleanup, the debug-only launch extras, the foreground notification's text. Also `:app`: BLOCKED without the Android SDK
@@ -93,6 +106,17 @@ secure_suite() {
   ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT CARGO="$CARGO_BIN" ./gradlew --no-daemon -q \
       :securesession:test --tests '*PairingKeyringTest*' --tests '*NoiseLinkAuthenticatorTest*' >/dev/null 2>&1 )
 }
+# The LAB-001 lab module and the lab flavor's media glue (audio r2 U2): `:labhelper` (StartReport) and the lab variant's
+# gateway.lab.* and gateway.media.* tests. Android SDK (`:app`, and `:labhelper` is an Android library): BLOCKED
+# without it like app_suite.
+lab_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :labhelper:test :app:testLabDebugUnitTest \
+      --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' >/dev/null 2>&1 )
+}
+# The LAB-001 report (audio r2 U8, pure Python): its --self-test over synthetic lines (the media cases and their
+# verdict checks, the scrubber, the capture filters, the word lists, the H2-H5 table).
+lab_report_suite() { ( cd "$WT" && python3 -I scripts/mac/lab-001-report.py --self-test >/dev/null 2>&1 ); }
 # Customer sign-in (ADR-0013, WS-ACCOUNT): the pure-JVM `:account` client against its fake HTTP server on 127.0.0.1
 # (no Android SDK needed), the network isolation check's rules on synthetic dexdump text (no SDK needed), and the
 # development debug glue (Robolectric, `:app`: BLOCKED without the Android SDK like app_suite).
@@ -106,6 +130,7 @@ account_glue_suite() {
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
   case "$1" in
+    lab_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite|account_glue_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
     sim_cases_suite) [[ -n "$ZSH_BIN" ]] || echo "no zsh" ;;
@@ -253,7 +278,7 @@ MUTATIONS=(
   "S42|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|guard authenticated else { return [] }||swift_suite"
   "S43|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if ev.kind == .received, isNew, ev.message.box == .inbox, !ev.message.read {|if ev.kind == .received, ev.message.box == .inbox, !ev.message.read {|swift_suite"
   "S44|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard !c.emergency, c.status|guard c.status|swift_suite"
-  "S45|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if c.direction == .incoming && c.status == .ringingIn {|if c.status != .ringingOut {|swift_suite"
+  "S45|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard !c.emergency, c.status == .ringingIn, c.direction == .incoming,|guard !c.emergency, c.status != .ringingOut,|swift_suite"
   "S46|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|digits.allSatisfy({ \"0123456789*#\".contains(\$0) })|true|swift_suite"
   "S47|apps/ios/Sources/SimCompanionPhone/DeliveryStatus.swift|case .outcomeUnknown: return .unknown(.outcomeUnknown)|case .outcomeUnknown: return .sent|swift_suite"
   "S48|apps/ios/Sources/SimCompanionPhone/MessageText.swift|guard !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,|guard true,|swift_suite"
@@ -291,6 +316,52 @@ MUTATIONS=(
   "S57|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|let want = callUp && channelBound && audioActive|let want = callUp && channelBound|swift_suite"
   # ... or a MEDIA offer is accepted without a CallKit call.
   "S58|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|public var acceptsMediaOffer: Bool { callUp }|public var acceptsMediaOffer: Bool { true }|swift_suite"
+  # Audio r2 U1 (FRAMING.md 7.7), the media send queue: stale records are sent instead of dropped ...
+  "KM1|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|while (entries.isNotEmpty() && nowMs - entries.first().atMs > maxAgeMs) {|while (false) {|core_media_suite"
+  "SM1|apps/ios/Sources/SimCompanionMedia/MediaSendQueue.swift|while let head = entries.first, nowMs - head.atMs > maxAgeMs {|while let head = entries.first, nowMs - head.atMs > maxAgeMs, false {|swift_suite"
+  # ... records are sent whatever the channel's backlog (a hold-up fills the transport, which closes the channel) ...
+  "KM2|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|if (b >= maxBacklogFrames) {|if (false) {|core_media_suite"
+  "SM2|apps/ios/Sources/SimCompanionMedia/MediaSendQueue.swift|if b >= maxBacklogFrames {|if false {|swift_suite"
+  # ... the gateway sends its downlink without the queue ...
+  "KM3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|if (!sendQueue.offer(record, clock.nowMs())) return false|post { channel?.send(record) }; return true|media_suite"
+  # ... or a dropped record's DISCONTINUITY is lost (a restarted sender then reads as a backward jump).
+  "KM4|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|if (record.size > 2 && (record[2].toInt() and MediaConstants.FLAG_DISCONTINUITY) != 0) carry = true||core_media_suite"
+  "SM3|apps/ios/Sources/SimCompanionMedia/MediaSendQueue.swift|if record.count > 2, record[2] & MediaConstants.flagDiscontinuity != 0 { carry = true }||swift_suite"
+  # Audio r2 U3, the iPhone engine's lifecycle: voice processing's channel counts read as new formats, so a running
+  # engine in the same rates is rebuilt (the rebuild loop) ...
+  "SM4|apps/ios/Sources/SimCompanionMedia/EngineDecision.swift|public func sameGraph(_ o: EngineFormat) -> Bool { inputRate == o.inputRate && outputRate == o.outputRate }|public func sameGraph(_ o: EngineFormat) -> Bool { self == o }|swift_suite"
+  # ... the engine's recovery never gives up ...
+  "SM5|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|if retriesUsed < Self.maxRetries {|if true {|swift_suite"
+  # ... or a failed start leaves engineRunning set (never retried).
+  "SM6|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|engineRunning = false // the start failed: only a scheduled retry or a condition change starts it again||swift_suite"
+  # Audio r2 U4, iPhone capture and playout: local mute is ignored (the uplink keeps the microphone) ...
+  "SM7|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|public func setUplinkMuted(_ m: Bool) { lock.with { muted = m } }|public func setUplinkMuted(_ m: Bool) {}|swift_suite"
+  # ... the sink node's ring ignores the stride (an interleaved input mixes channels into the uplink) ...
+  "SM8|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|                j += step|                j += 1|swift_suite"
+  # ... or the microphone silence check never fires.
+  "SM9|apps/ios/Sources/SimCompanionMedia/CaptureSilenceCheck.swift|if !silentReported && captured >= Int64(rate) * Int64(Self.silentAfterSeconds) {|if false {|swift_suite"
+  # Audio r2 U6, the playout rules r2 prototyped in the reference: r2 drains a head without the QUIET hint outside a
+  # forced drop (speech cut by the quiet drain).
+  "PM1|packages/test-vectors/generator/gen_media_vectors.py|and self.quiet.get(self.next, False) and len(self.buf) > self.target + slack):|and len(self.buf) > self.target + slack):|media_vector_suite"
+  # Audio r2 review round 1 (ids after the plan's U7 names SM10-SM13, KM8-KM11 and PM2, which stay reserved, and
+  # after audio r2 lab's PM3-PM12, KM5, KM6): a new pipeline ignores the call's mute state until it is set again
+  # (the first frames after a start or retry unmuted) ...
+  "SM14|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|muted = uplinkMuted // the state before any capture|muted = false // the state before any capture|swift_suite"
+  # ... the low-water mark never forgets a large render request, nor after a downlink reset or a rebuild ...
+  "SM15|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|if windowRead >= readWindow { previousWindowMax = windowMax; windowMax = 0; windowRead = 0 }|if windowRead >= readWindow { windowRead = 0 }|swift_suite"
+  "SM16|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|public func clear() { lock.with { r = 0; w = 0; count = 0; forgetReadSizes() } }|public func clear() { lock.with { r = 0; w = 0; count = 0 } }|swift_suite"
+  "SM17|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|public func resetRenderSize() { ring.resetReadSizes() }|public func resetRenderSize() {}|swift_suite"
+  # ... the iPhone's uplink sender posts a drain per record (the main queue's backlog grows while it stalls) ...
+  "SM18|apps/ios/Sources/SimCompanionMedia/QueuedRecordSender.swift|if drainPosted { return false } // one drain waits already: it takes this record too|// one drain waits already: it takes this record too|swift_suite"
+  # ... an engine restart or rebuild costs no recovery budget, or any run refills it (a start-then-stop loop forever) ...
+  "SM19|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|guard take() else { return .gaveUp } // a restart or rebuild uses the budget too|// a restart or rebuild uses the budget too|swift_suite"
+  "SM20|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|if let since = runningSinceMs, nowMs - since >= Self.stableMs { retriesUsed = 0 }|if runningSinceMs != nil { retriesUsed = 0 }|swift_suite"
+  # ... the DISCONTINUITY carry flags the caller's own array (the gateway pump's record) instead of a copy ...
+  "KM12|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|r = r.copyOf() // the caller's array stays as it was offered|// the caller's array is flagged in place|media_suite"
+  # ... or the r2 reference drifts without the gate check noticing: the quiet drain without the depth condition, or
+  # the concealment bound loosened to r1 + 2000 (both left the exit status alone before the pinned output).
+  "PM13|packages/test-vectors/generator/gen_media_vectors.py|False) and len(self.buf) > self.target + slack):|False)):|media_vector_suite"
+  "PM14|packages/test-vectors/generator/gen_media_vectors.py|if b[\"concealed_ms_min\"] > a[\"concealed_ms_min\"] + 20:|if b[\"concealed_ms_min\"] > a[\"concealed_ms_min\"] + 2000:|media_vector_suite"
   # WS-B liveness (LINK.md 5.1, ADR-0009 decision 4): a missed probe deadline is not a failure ...
   "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
   "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"
@@ -585,6 +656,78 @@ MUTATIONS=(
   "KS19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|atMostId = upToId)|atMostId = null)|reader_suite"
   "KS20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.callLog.since(0, limit, minDateMs, upToId = maxId)|g.callLog.since(0, limit, minDateMs)|reader_suite"
   "KS21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|\${CallLog.Calls._ID} DESC\")|\${CallLog.Calls._ID} ASC\")|reader_suite"
+  # D22 contacts (ADR-0010 B1; MESSAGES.md 5.3 "Contacts: identity, revision and changes"). KC: the gateway. The opaque
+  # id unsalted (linkable across pairings), the raw lookup key sent as the id, a revision that never changes ...
+  "KC1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|update(salt())|update(ByteArray(0))|reader_suite"
+  "KC2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|ids.of(it.lookup, epoch)|it.lookup.orEmpty()|reader_suite"
+  "KC3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|ids.revision(revisions[it.id].orEmpty(), epoch)|0L|reader_suite"
+  # ... (review n2, n3) the formula's domain tag, a separator byte or the pairing epoch dropped (the fixed outputs in
+  # ContactsReaderTest catch each; without the epoch a salt written again by a read racing Unpair links two pairings) ...
+  "KC15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|update(domain)||reader_suite"
+  "KC16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|update(0) // ends the domain tag|// ends the domain tag|reader_suite"
+  "KC17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|update(epoch.toByteArray(Charsets.UTF_8))||reader_suite"
+  # ... a refused read answered as an empty page (the iPhone must never delete on it) ...
+  "KC4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val all = data.contacts(epoch)?.sortedBy { it.contactId } ?: return null|val all = (data.contacts(epoch) ?: emptyList()).sortedBy { it.contactId }|app_suite"
+  # ... (review M1) a stable id two aggregates share sent twice (every validator rejects that page: sync stalls), or
+  # compared as text so that one in upper case slips through ...
+  "KC18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val id = c.stableId.lowercase()|val id = c.stableId.lowercase() + c.contactId|app_suite"
+  "KC19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val id = c.stableId.lowercase()|val id = c.stableId|app_suite"
+  # ... (review m7) one fetch series reading the whole book per page, or a kept read served after the book changed ...
+  "KC20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (version.isNotEmpty()) contactsRead = ContactsRead(epoch, version, now, unique)||app_suite"
+  "KC21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|r.epoch == epoch && r.version == version && now - r.atMs < CONTACTS_READ_KEEP_MS|true|app_suite"
+  # ... provider noise reported (no version check), no upper bound on the debounce (a long sync never reported), no
+  # quiet period (one report per change of a burst), the pairing's first session reporting, no check at activation
+  # (an edit made while no session ran never reported) ...
+  "KC5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (seen == version) return||app_suite"
+  "KC6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val delay = minOf(CONTACTS_QUIET_MS, (first + CONTACTS_MAX_DELAY_MS - now).coerceAtLeast(0))|val delay = CONTACTS_QUIET_MS|app_suite"
+  "KC7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val delay = minOf(CONTACTS_QUIET_MS, (first + CONTACTS_MAX_DELAY_MS - now).coerceAtLeast(0))|val delay = (first + CONTACTS_MAX_DELAY_MS - now).coerceAtLeast(0)|app_suite"
+  "KC8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (seen != null && !sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)) return|if (!sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)) return|app_suite"
+  # ... (review m1) the version recorded although its dataset_changed could not be sent (never sent again) ...
+  "KC22|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (seen != null && !sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)) return|if (seen != null) sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)|app_suite"
+  "KC9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|checkContactsVersion() // contacts edited while no session ran|// contacts edited while no session ran|app_suite"
+  # ... the pairing's contacts version kept at Unpair, the id salt kept at Unpair (PRIVACY_DATA_MAP G26), a malformed
+  # id put on the wire ...
+  "KC10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|store.keys(EventSequence.CONTACTS_KEY_PREFIX)) - kept|emptySet<String>()) - kept|app_suite"
+  "KC11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|runCatching { app.telephonyGraph().contactIdSalt.forget() }|runCatching { }|privacy_suite"
+  "KC12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/WireMapping.kt|?.takeIf { it.size == STABLE_ID_BYTES }||app_suite"
+  # ... or the catalogue rule on Contact.stable_id (unique, empty or contact_stable_id_bytes) lost in either validator.
+  "KC13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|(!sid.isEmpty && !seenStable.add(sid))|(false)|kotlin_suite"
+  "KC14|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|sid.size() != CatalogueLimits.CONTACT_STABLE_ID_BYTES)|false)|kotlin_suite"
+  "SC1|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|(!sid.isEmpty && !seenStable.insert(sid).inserted)|false|swift_suite"
+  "SC2|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|sid.count == CatalogueLimits.contactStableIdBytes|true|swift_suite"
+  # SC: the iPhone's provided contacts (switch 3). An empty read emptying the stored list, two items with one id, ids
+  # from the gateway's row id although a stable id came (a re-aggregated contact deleted and added again) ...
+  "SC3|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|guard !items.isEmpty else { return .keep(.emptyRead) } // a stored list is never emptied by a read||swift_suite"
+  "SC4|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|seen.insert(i.id).inserted else { continue }|true else { continue }|swift_suite"
+  "SC5|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|let id = c.stableID.count == CatalogueLimits.contactStableIdBytes|let id = false|swift_suite"
+  # ... the extension's change anchors of another list, or older than the log, taken as current; a content page of an
+  # older generation served ...
+  "SC6|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|m.scope == list.scope, m.base >= list.logBase,|m.base >= list.logBase,|swift_suite"
+  "SC7|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|m.scope == list.scope, m.base >= list.logBase,|m.scope == list.scope,|swift_suite"
+  "SC8|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|if let marker, Marker(marker) != current { return .expired }||swift_suite"
+  # ... the re-read deaf to dataset_changed(CONTACTS), looping on a page below its start, handing over a refused read
+  # as complete, not reading after the clock went back, a continuation not sent taken as nothing, no bound, a late
+  # message id restarting a read the session end dropped.
+  "SC9|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|if d.dataset == .contacts { wanted = true }||swift_suite"
+  "SC10|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|max(), last >= from,|max(),|swift_suite"
+  "SC11|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|return .finished(fail(.refused))|return .finished(.complete(collected))|swift_suite"
+  "SC12|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|if nowMs < list.readAtMs { return true } // the clock went back|if nowMs < list.readAtMs { return false } // the clock went back|swift_suite"
+  "SC13|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|return continuing ? fail(.interrupted, again: true) : nil|return nil|swift_suite"
+  "SC14|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|collected.count >= ProvidedContactsPlanner.maxItems {|false {|swift_suite"
+  "SC15|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|guard sending else { return nil } // the session ended meanwhile||swift_suite"
+  # ... (review m6) a first fetch before the session's authorization (its own device_status), no request time-out
+  # or one a millisecond late; (review m1) a gap in event_seq that does not ask for a read ...
+  "SC16|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|guard wanted, !reading, authorizedSession == session, serves else { return nil }|guard wanted, !reading else { return nil }|swift_suite"
+  "SC17|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|guard let deadline = deadlineMs, nowMs >= deadline else { return nil }|guard let deadline = deadlineMs, nowMs > deadline else { return nil }|swift_suite"
+  "SC18|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|if seq != last + 1 { wanted = true }||swift_suite"
+  # ... (review M2) switch 3 decided before the first unlock (UserDefaults reads nothing: a provider turned on is
+  # disabled), a manager that fails taken as off, a failed disable() forgotten, an off decided but not recorded ...
+  "SC19|apps/ios/Sources/SimCompanionPhone/ContactsProviderPolicy.swift|guard protectedDataAvailable, !callInFlight else { return nil }|guard !callInFlight else { return nil }|swift_suite"
+  "SC20|apps/ios/Sources/SimCompanionPhone/ContactsProviderPolicy.swift|isEnabled != false {|isEnabled == true {|swift_suite"
+  "SC21|apps/ios/Sources/SimCompanionPhone/ContactsProviderPolicy.swift|if ok && !settings.contactsProvider { settings.contactsProviderDisablePending = false }|settings.contactsProviderDisablePending = false|swift_suite"
+  "SC22|apps/ios/Sources/SimCompanionPhone/ContactsProviderPolicy.swift|if disable { turningOff(settings) }||swift_suite"
+  # ... (review m5) the good list file deleted when an atomic write fails.
+  "SC23|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|do { try write() } catch { return false }|do { try write() } catch { remove(); return false }|swift_suite"
   # KP/SP: the central's pending work in the link drivers (ws-g/ios-connect-pending; named KB8-KB20 / SB8-SB26 on that
   # branch before its merge with main, whose KB8-KB20 above are the gateway's GATT transport).
   # Pending work of the central (LINK.md 5.1 "Pending work"; EV-B04-BG-1 B9): a deadline before link up; no GATT setup
@@ -1065,6 +1208,111 @@ MUTATIONS=(
   "KB41|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|if (apply(PairingEvent.Begin) == null) return@onMain|if (apply(PairingEvent.Begin) == null) return@onMain onOpened()|link_suite"
   "KB42|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt|        onOpened()||link_suite"
   "KB43|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|p.begin { controller.resumeDiscoveryNow(\"pairing window opened\") }|p.begin()|link_suite"
+  # D22 calls (ADR-0010 Recommendation A, Amendment 1). The switches: switch 2 counts without switch 1, can be stored
+  # while switch 1 is off, or survives switch 1 going off; a missing value reads as on; the old Recents value stays ...
+  "SD1|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|get { systemCallScreen && flag(Self.phoneRecentsKey) }|get { flag(Self.phoneRecentsKey) }|swift_suite"
+  "SD2|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift| systemCallScreen else { return }| true else { return }|swift_suite"
+  "SD3|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|if !newValue { store.set(false, forKey: Self.phoneRecentsKey) }||swift_suite"
+  "SD4|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|store.object(forKey: key) as? Bool ?? false|store.object(forKey: key) as? Bool ?? true|swift_suite"
+  "SD5|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|store.removeObject(forKey: Self.legacyPhoneRecentsKey)||swift_suite"
+  # ... the call plan: CallKit with switch 1 off; an answer on the Android phone keeps ringing here; a call answered
+  # here stays in CallKit without a media route, without the honest-limit notice, after its audio never started or
+  # stopped; dials through CallKit without a media route ...
+  "SD6|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|            if ringsInCallKit {|            if true {|swift_suite"
+  "SD7|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if !e.started && !e.answered && Self.answeredStatuses.contains(c.status) {|if false {|swift_suite"
+  "SD8|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if policy.mediaRoute {|if true {|swift_suite"
+  "SD9|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|post(e.started ? .connectedOnAndroid : .answeredOnAndroid, ref, handle: \"\")]|]|swift_suite"
+  "SD10|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|nowMs >= since + Self.mediaStartWaitMs|nowMs >= since + Self.mediaStartWaitMs + 3_600_000|swift_suite"
+  "SD11|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|            if running {|            if true {|swift_suite"
+  "SD12|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|var dialsThroughCallKit: Bool { systemCallScreen && mediaRoute }|var dialsThroughCallKit: Bool { systemCallScreen }|swift_suite"
+  # ... a ringing call gets a new UUID after a short drop (ended at the loss, or by the empty list before the session's
+  # call_snapshot, or by the client never marking its list known); the grace never waits; a decline while the link
+  # is down is sent; an ended call rings again ...
+  "SD13|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if ringing { continue }||swift_suite"
+  "SD14|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|let known = snapshotDueUntilMs == nil|let known = true|swift_suite"
+  "SD15|apps/ios/Sources/SimCompanionCommands/CommandClient.swift|callsKnown = true|callsKnown = false|swift_suite"
+  "SD16|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard nowMs >= lost + Self.ringReconnectGraceMs else { return [] }||swift_suite"
+  "SD17|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if lostAtMs != nil, e.ref != nil {|if false, e.ref != nil {|swift_suite"
+  "SD18|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if done.contains(ref) { continue }||swift_suite"
+  # ... Hold and the keypad offered whatever supported_actions says; the incoming notice stays after the answer or is
+  # posted again on every update ...
+  "SD19|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|holding = actions.contains(.hold)|holding = true|swift_suite"
+  "SD20|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|dtmf = actions.contains(.dtmf)|dtmf = true|swift_suite"
+  "SD21|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if kinds.contains(.incoming), c?.status != .ringingIn {|if kinds.contains(.incoming), c == nil {|swift_suite"
+  "SD22|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|!released.contains(ref), notices[ref] == nil else { continue }|!released.contains(ref) else { continue }|swift_suite"
+  # ... a call from the Phone app: an emergency number dialled through the Android phone, a dial with the switches off.
+  "SD23|apps/ios/Sources/SimCompanionPhone/StartCallIntent.swift|if isEmergency(number) { return .emergency(url: \"tel:\" + number) }||swift_suite"
+  "SD24|apps/ios/Sources/SimCompanionPhone/StartCallIntent.swift|return enabled ? .dial(number) : .ignored(.switchesOff)|return .dial(number)|swift_suite"
+  # NF-1 (SC1-F7, NATIVE-FEEL.md): a refused report rings nowhere (Focus, missing VoIP mode) or despite the person's
+  # block list; missingVoIPBackgroundMode leaves CallKit in use for the calls that follow, for the ring or for dials ...
+  "SF1|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var notifies: Bool { self != .blockList }|public var notifies: Bool { self == .other }|swift_suite"
+  "SF2|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var notifies: Bool { self != .blockList }|public var notifies: Bool { true }|swift_suite"
+  "SF3|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if refusal == .missingVoIPBackgroundMode { callKitUnavailable = true }||swift_suite"
+  "SF4|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var ringsInCallKit: Bool { policy.systemCallScreen && !callKitUnavailable }|public var ringsInCallKit: Bool { policy.systemCallScreen }|swift_suite"
+  "SF5|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var dialsThroughCallKit: Bool { policy.dialsThroughCallKit && !callKitUnavailable }|public var dialsThroughCallKit: Bool { policy.dialsThroughCallKit }|swift_suite"
+  # ... a tap on the app's call screen never goes through CallKit, is sent directly after CallKit performed it or twice
+  # after one refusal, declines a ringing call with an end, or sends several keys at once.
+  "SF6|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if let uuid = byRef[callRef], entries[uuid]?.callKit == true {|if let uuid = byRef[callRef], false {|swift_suite"
+  "SF7|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if let i = screenTaps.firstIndex(where: { \$0.uuid == uuid && \$0.action == action }) { screenTaps.remove(at: i) }||swift_suite"
+  "SF8|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|return screenTaps.remove(at: i)|return screenTaps[i]|swift_suite"
+  "SF9|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|case .end: return status == .ringingIn ? .reject(callRef) : .end(callRef)|case .end: return .end(callRef)|swift_suite"
+  "SF10|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard digits.count == 1, let d = digits.first,|guard let d = digits.first,|swift_suite"
+  # Review of D22 (the reviewer's surviving mutants M1, M4, M6): a refused report posts the ring notice for a call that
+  # no longer rings, a lost session keeps the calls it knew (a refused report then rings a call that ended), a dial
+  # cancelled before it connected ends as remote ended ...
+  "SR1|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard c.status == .ringingIn else { return [] }|guard true else { return [] }|swift_suite"
+  "SR2|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|calls.removeAll()||swift_suite"
+  "SR3|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|case .canceled? where entry.started && !entry.reportedConnected: return .failed||swift_suite"
+  # ... finding 1: the pre-RC1 value removed before the first unlock, the switches read only once ...
+  "SR4|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|if protectedDataAvailable && !legacyRemoved {|if !legacyRemoved {|swift_suite"
+  "SR5|apps/ios/Sources/SimCompanionPhone/IntegrationSettings.swift|guard now != applied else { return nil }|guard applied == nil else { return nil }|swift_suite"
+  # ... finding 2: the reconnect grace kept while the app is in the background (suspended, no tick) ...
+  "SR6|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if canWait {|if true {|swift_suite"
+  # ... findings 4 to 7: a declined call answered on the Android phone kept as a CallKit call, a tap CallKit performs
+  # after the plan let the call go lost, a refused tap's command computed from a later status, a failed answer kept
+  # by the plan without its notice ...
+  "SR7|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if action == .end, ref != nil { release(uuid) }||swift_suite"
+  "SR8|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard var e = entries[uuid] else { return .fail }|guard var e = entries[uuid] else { screenTaps.removeAll { \$0.uuid == uuid }; return .fail }|swift_suite"
+  "SR9|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|addTap(ScreenTap(uuid: uuid, action: action, owed: req))|addTap(ScreenTap(uuid: uuid, action: action, owed: Self.directRequest(action, callRef: callRef, status: .active)))|swift_suite"
+  "SR10|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|return [.reportEnded(uuid, .failed)] + ringAsNotice(ref)|return []|swift_suite"
+  "SR11|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|noticeOwed.append(ref)||swift_suite"
+  # ... finding 8 and the nits: call notices of an earlier process kept, a notice flashed for a call answered directly,
+  # a cancelled CallKit dial not recorded as a tap, the honest-limit notices posted with the app in front, a refusal
+  # code read in another domain, a CallKit action taken for a tap of the call screen.
+  "SR12|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|} && !isLive(id)|} && true|swift_suite"
+  "SR13|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|guard refusal.notifies, !e.answered, !answerSent.contains(ref) else { return [] }|guard refusal.notifies, !e.answered else { return [] }|swift_suite"
+  "SR14|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|addTap(ScreenTap(uuid: uuid, action: .end, owed: nil))||swift_suite"
+  "SR15|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|public var postsWhileAppInFront: Bool { self == .incoming }|public var postsWhileAppInFront: Bool { true }|swift_suite"
+  "SR16|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|if domain == incomingCallDomain, code == blockList { return .blockList }|if code == blockList { return .blockList }|swift_suite"
+  "SR17|apps/ios/Sources/SimCompanionPhone/CallKitPlanner.swift|let tapped = isScreenTap(action, uuid: uuid)|let tapped = false|swift_suite"
+  # Audio r2 U2 (the lab bridge fails honestly): the helper's START says started although capture did not open ...
+  "LM1|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/StartReport.kt|.put(\"started\", captureError == null)|.put(\"started\", true)|lab_suite"
+  # ... a port that appears after the call is ACTIVE gets no MEDIA offer ...
+  "KM5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|        evaluate() // a port that appeared after ACTIVE|        // a port that appeared after ACTIVE|media_suite"
+  # ... or a port that fails after its start does not release the MEDIA channel.
+  "KM6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|drop(release = true, why = \"call audio port failed\")|drop(release = false, why = \"call audio port failed\")|media_suite"
+  # Audio r2 U8: the LAB-001 report accepts a media case without the people's verdict.
+  "PM3|scripts/mac/lab-001-report.py|return \"FAIL\", [\"no verdict recorded\"]|return \"PASS\", []|lab_report_suite"
+  # Audio r2 U8 review: the G2-MEDIA label without the phones' logs. A missing or empty phone log is not seen ...
+  "PM4|scripts/mac/lab-001-report.py|    logs_ok = all(v == \"present\" for v in phone_logs.values())|    logs_ok = True|lab_report_suite"
+  # ... a MEDIA channel end before the hang-up (M6, M9) counts as asked for ...
+  "PM5|scripts/mac/lab-001-report.py|and (first_end is None or rel < first_end - CLOCK_SLACK_S)]|and False]|lab_report_suite"
+  # ... M8 needs no new MEDIA offer after the link loss ...
+  "PM6|scripts/mac/lab-001-report.py|reasons.append(\"gateway: MEDIA not offered again after the loss\")|pass|lab_report_suite"
+  # ... M9's jitter depth and target may grow through the call ...
+  "PM7|scripts/mac/lab-001-report.py|if growth > GROWTH_MAX:|if False:|lab_report_suite"
+  # ... M9's losses are not bounded ...
+  "PM8|scripts/mac/lab-001-report.py|if share > LOSS_MAX:|if False:|lab_report_suite"
+  # ... M6 needs no media counters while B is locked ...
+  "PM9|scripts/mac/lab-001-report.py|reasons.append(f\"{side}: media counters not logged throughout (MEDIA not shown flowing)\")|pass|lab_report_suite"
+  # ... M6 accepts a link that left READY ...
+  "PM10|scripts/mac/lab-001-report.py|reasons.append(f\"{side}: link left READY\")|pass|lab_report_suite"
+  # ... or the label ignores the log facts.
+  "PM11|scripts/mac/lab-001-report.py|if label_ok and criteria[\"log_facts_m6_m8_m9_both_calls\"]:|if label_ok:|lab_report_suite"
+  # Audio r2 U8 review: the H run keeps the routed device's product name from an older helper.
+  "PM12|scripts/mac/lab-001-report.py|text = rx.sub(to, text)|text = text|lab_report_suite"
+  # Audio r2 U2 review: a closed lab bridge stays the call audio port.
+  "LM2|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|LabBridgeHolder.clear(this)|LabBridgeHolder.clear(null)|lab_suite"
   # Customer sign-in (ADR-0013, WS-ACCOUNT). The `:account` client: a caller holding a refused token refreshes again
   # although another caller already did (no single flight; concurrent 401s make two refreshes) ...
   "NA1|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|if (cur != null && cur.token != stale && clock|if (cur != null && stale == null && clock|account_suite"
@@ -1107,7 +1355,7 @@ MUTATIONS=(
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite account_suite netiso_suite account_glue_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite account_suite netiso_suite account_glue_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi

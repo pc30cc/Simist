@@ -302,3 +302,34 @@ the refusal), `decode` cases (frame fields or the error) and `jitter` scenarios:
 (`tag` names the frame played or used for FEC, `s<seq>`), and the `final` counters. Kotlin
 (`apps/android/core`) and Swift (`SimCompanionMedia`) replay every case. Regenerate with
 `scripts/generate-vectors.sh`; never edit by hand.
+
+### 7.7 Sending (`media.send`, both phones, PROPOSED)
+
+Media is real time: a frame that cannot leave soon is worth less than the next one (spec §19: drop stale media
+rather than accumulate it). Each sender keeps a small queue in front of the channel (`MediaSendQueue` in Kotlin
+`core/media` and Swift `SimCompanionMedia`); the audio thread offers records to it, and the channel's context (the
+gateway's link Handler, the iPhone's main queue) drains it in order. The thresholds are not measured on our link.
+
+1. **Drop before sealing, never after.** A record leaves the queue only to be sealed and written at once. A sealed
+   record that is dropped would break the channel's Noise nonce sequence, so the channel's own queue never drops.
+2. **Age.** When the channel's context reaches a record that is older than `max_age_ms` (60), it is dropped
+   (`dropped_late`). A record exactly `max_age_ms` old is still sent.
+3. **Backlog.** The channel reports its send backlog: frames queued in the transport plus the frame being written
+   (`ChannelStream.pendingSends`, `L2capChannel.sendBacklog`; 0 for a channel that is not bound). While it is at
+   least `max_backlog_frames` (4) the head record waits (`waits`), until the backlog falls or the record ages out.
+   The queue is drained when the audio side offers a record (every 20 ms while the call's audio runs), not on the
+   transport's can-send signal: a waiting record leaves at the first drain after the backlog has fallen, at most one
+   frame time later, or is dropped there by rule 2. Bytes already handed to the platform's Bluetooth stack are not
+   visible in the backlog.
+4. **Bound.** At most `max_queued_frames` (5) records wait; offering one more drops the oldest
+   (`dropped_overflow`). With rules 3 and 4, media never reaches the transport's own bound (8 frames, after which
+   the stream refuses and the channel closes).
+5. **DISCONTINUITY carry.** A dropped record that carried DISCONTINUITY passes the flag to the next record sent:
+   the MF1 `flags` byte (offset 2) of that record gets `0x01` ORed in before it is sealed (`carried_discontinuity`).
+   Without this, a restarted sender whose flagged first frame was dropped (for example a new pipeline at sequence 0
+   after CallKit reactivates the iPhone's audio session) is read by the receiver as a backward jump: every frame is
+   then LATE and raises the target, until the sequence passes the old value.
+6. **Gaps.** The sender's sequence and timestamp have already advanced for a dropped record, so the receiver
+   conceals the gap with FEC or PLC (7.5); nothing is resent.
+7. **Counts.** `sent`, `dropped_late`, `dropped_overflow`, `waits`, `carried_discontinuity` and the largest backlog
+   seen go to the logs; never payload bytes. After `close()` nothing more is sent.

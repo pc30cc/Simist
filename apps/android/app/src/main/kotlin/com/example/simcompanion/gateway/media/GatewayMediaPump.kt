@@ -45,6 +45,7 @@ class GatewayMediaPump(
     private val sink = object : CallAudioPort.Sink {
         override fun onDownlink(frame: ShortArray) = this@GatewayMediaPump.onDownlink(frame)
         override fun nextUplink(): ShortArray = this@GatewayMediaPump.nextUplink()
+        override fun onPortFailed(reason: String) = this@GatewayMediaPump.onPortFailed(reason)
     }
 
     /** IDLE → RUNNING when the port starts; else STOPPED. Returns whether it runs. */
@@ -74,6 +75,16 @@ class GatewayMediaPump(
     fun onChannelClosed(reason: String) {
         if (state != State.RUNNING) return
         log("media pump: channel closed reason=$reason")
+        stop()
+    }
+
+    /**
+     * The port failed after it started (audio r2 U2; the port's thread): the pump stops, so nothing more is encoded or
+     * played. The controller releases the channel. Logs the fixed reason and the counts only.
+     */
+    internal fun onPortFailed(reason: String) {
+        if (state != State.RUNNING) return
+        log("media pump: port failed reason=$reason")
         stop()
     }
 

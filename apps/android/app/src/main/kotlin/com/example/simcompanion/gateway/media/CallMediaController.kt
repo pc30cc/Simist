@@ -1,5 +1,6 @@
 package com.example.simcompanion.gateway.media
 
+import com.example.simcompanion.core.media.MediaSendQueue
 import com.example.simcompanion.gateway.telephony.calls.CallSnapshot
 import com.example.simcompanion.gateway.telephony.calls.CallState
 import com.example.simcompanion.protocol.ChannelEnd
@@ -8,11 +9,17 @@ import com.example.simcompanion.protocol.L2capChannel
 import com.example.simcompanion.protocol.L2capGatewayChannels
 import com.example.simcompanion.protocol.LinkClock
 import com.example.simcompanion.protocol.LinkTimer
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Where the call's audio comes from on this build: the flavor's provider ([FlavorCallAudioPorts]); null when none. */
 fun interface CallAudioPortSource {
     fun current(): CallAudioPort?
+
+    /**
+     * Calls [listener] (on any thread) when [current] may have changed, until the returned handle is closed (audio r2
+     * U2: the lab bridge connected or went). The development provider never changes, so by default nothing is called.
+     */
+    fun observe(listener: () -> Unit): AutoCloseable = AutoCloseable {}
 }
 
 /** Offers one MEDIA channel on the current control session (`L2capGatewayChannels.open(MEDIA, validForMs, handler)`). */
@@ -43,8 +50,10 @@ interface MediaPump {
  * session during the call starts the count again.
  *
  * Every method runs on the link context ([clock]'s thread, the link Handler); the pump's downlink frames arrive on the
- * port's audio thread and are handed to the link context through [post], at most [maxInFlight] frames at a time (more
- * are dropped and counted by the pump). Logs carry counts and reasons only, never audio, numbers or keys.
+ * port's audio thread and go through a [MediaSendQueue] (FRAMING.md 7.7) drained on the link context through [post]:
+ * a frame older than 60 ms is dropped before sealing and frames wait while the channel's send backlog is 4 or more, so
+ * a Bluetooth hold-up never fills the channel's own queue (whose overflow would close it). Logs carry counts and
+ * reasons only, never audio, numbers or keys.
  */
 class CallMediaController(
     private val ports: CallAudioPortSource,
@@ -55,7 +64,6 @@ class CallMediaController(
     },
     private val validForMs: Int = OFFER_VALID_MS,
     private val retryDelayMs: Long = RETRY_DELAY_MS,
-    private val maxInFlight: Int = MAX_IN_FLIGHT,
     private val log: (String) -> Unit = {},
 ) {
     private var opener: MediaChannelOpener? = null
@@ -65,6 +73,7 @@ class CallMediaController(
     private var current: Attempt? = null
     private var retryTimer: LinkTimer? = null
     private var noPortLogged = false
+    private var portWatch: AutoCloseable? = null
 
     /** Counts for tests and the log. */
     var offersMade = 0
@@ -83,7 +92,17 @@ class CallMediaController(
         if (this.opener != null) onSessionEnded()
         this.opener = opener
         offers = 0
+        portWatch = ports.observe { post { portsChanged() } }
         evaluate()
+    }
+
+    /**
+     * The flavor's call audio port may have changed (the lab bridge connected or went): a call already ACTIVE gets its
+     * offer now, not only at its next state change (WS-G open question 4). Link context.
+     */
+    fun portsChanged() {
+        noPortLogged = false
+        evaluate() // a port that appeared after ACTIVE
     }
 
     /**
@@ -92,6 +111,8 @@ class CallMediaController(
      */
     fun onSessionEnded() {
         opener = null
+        portWatch?.close()
+        portWatch = null
         cancelRetry()
         drop(release = false, why = "control session ended")
     }
@@ -163,18 +184,32 @@ class CallMediaController(
         val a = current ?: return
         current = null
         a.closed = true
+        a.sendQueue.close()
         val p = a.pump
         a.pump = null
         p?.stop()
         if (release) a.channel?.release()
-        log("media: media stopped ($why)")
+        log("media: media stopped ($why) | ${a.sendQueue.logLine()}")
     }
 
-    private inner class Attempt(val port: CallAudioPort) : ChannelHandler {
+    private inner class Attempt(source: CallAudioPort) : ChannelHandler {
+        /** [source] as the pump sees it: a failure it reports after its start reaches [portFailed] (audio r2 U2). */
+        val port: CallAudioPort = object : CallAudioPort {
+            override fun start(sink: CallAudioPort.Sink) = source.start(object : CallAudioPort.Sink by sink {
+                override fun onPortFailed(reason: String) {
+                    sink.onPortFailed(reason) // the pump stops on the port's thread
+                    post { portFailed(reason) }
+                }
+            })
+
+            override fun stop() = source.stop()
+        }
         var channel: L2capChannel? = null
         var pump: MediaPump? = null
         @Volatile var closed = false
-        private val inFlight = AtomicInteger()
+        val sendQueue = MediaSendQueue()
+        /** At most one drain waits on the link context, however long it stalls. */
+        private val drainPosted = AtomicBoolean()
 
         override fun onBound(channel: L2capChannel) {
             if (current !== this || closed) {
@@ -198,31 +233,41 @@ class CallMediaController(
             }
         }
 
+        /** The port failed after it started (link context): no audio for this attempt; release, one more offer at most. */
+        fun portFailed(reason: String) {
+            if (current !== this) return
+            log("media: call audio port failed ($reason)")
+            drop(release = true, why = "call audio port failed")
+            scheduleRetry()
+        }
+
         override fun onRecord(channel: L2capChannel, record: ByteArray) {
             if (current === this) pump?.onMediaRecord(record)
         }
 
         override fun onClosed(channel: L2capChannel, end: ChannelEnd) {
             closed = true
+            sendQueue.close()
             val p = pump
             pump = null
             p?.onChannelClosed(end.reasonName)
             if (current !== this) return
             current = null
-            log("media: MEDIA channel ended ${end.reasonName}${if (end.byPeer) " by peer" else ""}")
+            log("media: MEDIA channel ended ${end.reasonName}${if (end.byPeer) " by peer" else ""} | ${sendQueue.logLine()}")
             scheduleRetry()
         }
 
-        /** The pump's downlink record, on the port's audio thread: handed to the link context, bounded. */
+        /**
+         * The pump's downlink record, on the port's audio thread: queued (bounded, the oldest dropped) and drained on
+         * the link context, where stale records are dropped before sealing (FRAMING.md 7.7).
+         */
         fun sendFromAudioThread(record: ByteArray): Boolean {
             if (closed) return false
-            if (inFlight.incrementAndGet() > maxInFlight) {
-                inFlight.decrementAndGet()
-                return false
-            }
-            post {
-                inFlight.decrementAndGet()
-                if (!closed) channel?.send(record)
+            if (!sendQueue.offer(record, clock.nowMs())) return false
+            if (drainPosted.compareAndSet(false, true)) post {
+                drainPosted.set(false)
+                val ch = channel
+                if (!closed && ch != null) sendQueue.drain(clock.nowMs(), { ch.sendBacklog }) { ch.send(it) }
             }
             return true
         }
@@ -234,8 +279,6 @@ class CallMediaController(
         /** The first offer and one retry per call. */
         const val MAX_OFFERS_PER_CALL = 2
         const val RETRY_DELAY_MS = 2_000L
-        /** 25 frames = 500 ms of downlink waiting for the link thread; more are dropped. */
-        const val MAX_IN_FLIGHT = 25
     }
 }
 

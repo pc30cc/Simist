@@ -19,29 +19,44 @@ import java.security.SecureRandom
  * docs/product/2tell-old-comparison.md section 3). The helper is started by the tester's computer over USB; the
  * computer supplies the one-shot [port]/[token], and we only connect to an already-running helper. The helper must
  * prove it holds the token (mutual challenge-response) before we send anything; the token never crosses the socket.
+ *
+ * Honest failures (audio r2 U2): the state becomes BRIDGING only when the helper's START answer says `started: true`,
+ * which since StartReport means capture really opened. A START answered with `started: false`, or the helper connection
+ * ending while BRIDGING, calls [onFailed]. [connect] blocks (socket, then the HELLO wait): call it off the main thread.
+ * Logs (tag `SC.lab`) carry states, method names, open flags and exception classes only.
  */
 class HelperBridge(
     private val port: Int,
     private val token: String,
     override val sampleRate: Int = 16000,
 ) : LabCallAudioPort {
-    companion object { const val TAG = "sim-lab" }
+    companion object {
+        const val TAG = "SC.lab"
+        const val REASON_NO_CAPTURE = "helper START opened no capture"
+        const val REASON_CONNECTION_ENDED = "helper connection ended"
+    }
 
     @Volatile private var sock: Socket? = null
     @Volatile private var out: DataOutputStream? = null
     @Volatile private var _state: LabCallAudioPort.State = LabCallAudioPort.State.DISCONNECTED
     @Volatile var hello: JSONObject? = null; private set
     @Volatile var lastInfo: JSONObject? = null; private set
+    /** A START was sent and its answer has not arrived yet. */
+    @Volatile private var startPending = false
 
     override val state get() = _state
     override var onDownlink: ((ShortArray) -> Unit)? = null
     override var onStateChange: ((LabCallAudioPort.State) -> Unit)? = null
+    override var onFailed: ((String) -> Unit)? = null
 
     private fun setState(s: LabCallAudioPort.State) { _state = s; runCatching { onStateChange?.invoke(s) } }
 
     val connected get() = sock != null && hello != null
 
-    /** Connects to a helper the tester's computer has already started. Returns true once HELLO is received. */
+    /**
+     * Connects to a helper the tester's computer has already started. Returns true once HELLO is received. Blocking
+     * (up to 0.5 s connect, 2 s challenge, 1 s HELLO): never on the main thread.
+     */
     @Synchronized fun connect(): Boolean {
         if (connected) return true
         return try {
@@ -61,9 +76,9 @@ class HelperBridge(
             sock = s; out = o
             Thread({ readLoop(input) }, "lab-helper-rx").apply { isDaemon = true }.start()
             repeat(40) { if (hello != null) return true; Thread.sleep(25) }
-            (hello != null).also { if (it) setState(LabCallAudioPort.State.CONNECTED) }
+            Log.w(TAG, "connect failed: no HELLO from the helper"); close(); setState(LabCallAudioPort.State.ERROR); false
         } catch (e: Exception) {
-            Log.w(TAG, "connect failed: $e"); setState(LabCallAudioPort.State.ERROR); false
+            Log.w(TAG, "connect failed: ${e.javaClass.simpleName}"); setState(LabCallAudioPort.State.ERROR); false
         }
     }
 
@@ -77,20 +92,36 @@ class HelperBridge(
                     Frames.INFO -> {
                         val o = runCatching { JSONObject(String(payload)) }.getOrNull()
                         lastInfo = o
-                        if (o?.optBoolean("started") == true) setState(LabCallAudioPort.State.BRIDGING)
+                        if (o != null && o.has("started")) onStartAnswer(o)
                     }
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "read loop ended: $e")
+            Log.w(TAG, "read loop ended: ${e.javaClass.simpleName}")
         } finally {
             close()
         }
     }
 
+    /** The helper's answer to START (labhelper StartReport): BRIDGING only when capture opened; else the port failed. */
+    private fun onStartAnswer(o: JSONObject) {
+        val pending = startPending
+        startPending = false
+        val started = o.optBoolean("started")
+        Log.i(TAG, "START answered started=$started capture=${o.optString("capture")} capture_open=${o.optBoolean("captureOpen")} " +
+            "inject=${o.optString("inject")} inject_open=${o.optBoolean("injectOpen")} errors=${o.optJSONArray("errors") ?: "[]"}")
+        if (started) setState(LabCallAudioPort.State.BRIDGING) else if (pending) fail(REASON_NO_CAPTURE)
+    }
+
+    /** Never called while holding this bridge's lock (the consumer's callback takes its own locks). */
+    private fun fail(reason: String) {
+        Log.w(TAG, "bridge failed: $reason")
+        runCatching { onFailed?.invoke(reason) }
+    }
+
     private fun send(type: Int, payload: ByteArray): Boolean = synchronized(this) {
         val o = out ?: return false
-        return try { Frames.write(o, type, payload); true } catch (e: Exception) { Log.w(TAG, "send failed: $e"); false }
+        return try { Frames.write(o, type, payload); true } catch (e: Exception) { Log.w(TAG, "send failed: ${e.javaClass.simpleName}"); false }
     }
 
     override fun offerUplink(frame: ShortArray) { if (_state == LabCallAudioPort.State.BRIDGING) send(Frames.UP, Frames.bytes(frame)) }
@@ -99,7 +130,8 @@ class HelperBridge(
         val cfg = JSONObject().put("rate", sampleRate)
         if (captureMethod != "auto") cfg.put("capture", captureMethod)
         if (injectMethod != "auto") cfg.put("inject", injectMethod)
-        send(Frames.START, cfg.toString().toByteArray())
+        startPending = true
+        if (!send(Frames.START, cfg.toString().toByteArray())) startPending = false
     }
 
     override fun stop() { send(Frames.STOP, ByteArray(0)); if (_state == LabCallAudioPort.State.BRIDGING) setState(LabCallAudioPort.State.CONNECTED) }
@@ -110,9 +142,17 @@ class HelperBridge(
     /** Asks the helper for a read-only probe (H2); the result arrives as an INFO `{probe}`. */
     fun probe(): Boolean = send(Frames.PROBE, ByteArray(0))
 
-    @Synchronized fun close() {
-        runCatching { sock?.close() }
-        sock = null; out = null; hello = null
-        if (_state != LabCallAudioPort.State.ERROR) setState(LabCallAudioPort.State.DISCONNECTED)
+    fun close() {
+        val wasBridging = synchronized(this) {
+            val b = _state == LabCallAudioPort.State.BRIDGING
+            runCatching { sock?.close() }
+            sock = null; out = null; hello = null; startPending = false
+            if (_state != LabCallAudioPort.State.ERROR) setState(LabCallAudioPort.State.DISCONNECTED)
+            b
+        }
+        // Outside the lock: the consumer's callback stops its pump, which may send STOP through this bridge.
+        if (wasBridging) fail(REASON_CONNECTION_ENDED)
+        // A closed bridge is no call audio port any more: the media glue stops offering it (a newer bridge stays).
+        LabBridgeHolder.clear(this)
     }
 }

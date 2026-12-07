@@ -630,7 +630,8 @@ message Contact {
   string organization = 3;       // <= max_name_chars
   repeated ContactPhone phones = 4; // <= max_contact_phones
   bool starred = 5;
-  uint64 revision = 6;
+  uint64 revision = 6;           // changes when the contact changes; 0 = not known (opaque: compare, never order)
+  bytes stable_id = 7;           // empty or contact_stable_id_bytes; opaque, stable across syncs and aggregation
 }
 
 message ContactsPage {

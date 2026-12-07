@@ -2788,7 +2788,11 @@ public nonisolated struct SCv1_Contact: Sendable {
 
   public var starred: Bool = false
 
+  /// changes when the contact changes; 0 = not known (opaque: compare, never order)
   public var revision: UInt64 = 0
+
+  /// empty or contact_stable_id_bytes; opaque, stable across syncs and aggregation
+  public var stableID: Data = Data()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -5146,7 +5150,7 @@ nonisolated extension SCv1_ContactPhone: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension SCv1_Contact: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Contact"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_name\0\u{1}organization\0\u{1}phones\0\u{1}starred\0\u{1}revision\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_name\0\u{1}organization\0\u{1}phones\0\u{1}starred\0\u{1}revision\0\u{3}stable_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5160,6 +5164,7 @@ nonisolated extension SCv1_Contact: SwiftProtobuf.Message, SwiftProtobuf._Messag
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.phones) }()
       case 5: try { try decoder.decodeSingularBoolField(value: &self.starred) }()
       case 6: try { try decoder.decodeSingularUInt64Field(value: &self.revision) }()
+      case 7: try { try decoder.decodeSingularBytesField(value: &self.stableID) }()
       default: break
       }
     }
@@ -5184,6 +5189,9 @@ nonisolated extension SCv1_Contact: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if self.revision != 0 {
       try visitor.visitSingularUInt64Field(value: self.revision, fieldNumber: 6)
     }
+    if !self.stableID.isEmpty {
+      try visitor.visitSingularBytesField(value: self.stableID, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5194,6 +5202,7 @@ nonisolated extension SCv1_Contact: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if lhs.phones != rhs.phones {return false}
     if lhs.starred != rhs.starred {return false}
     if lhs.revision != rhs.revision {return false}
+    if lhs.stableID != rhs.stableID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -173,6 +173,7 @@ Repeated fields are checked element by element; within an element in the order l
 | | `.contacts.display_name`, `.organization` | plain text 0..`max_name_chars` (128) |
 | | `.contacts.phones` | count <= `max_contact_phones` (16) |
 | | `.contacts.phones.number`, `.type`, `.label` | stored number; non-zero; plain text 0..`max_label_chars` (32), non-empty only with CUSTOM |
+| | `.contacts.stable_id` | empty or `contact_stable_id_bytes` (16), unique among the non-empty ones of the page |
 | | `.next_cursor` | required cursor |
 | call_log_page | `.entries` | count <= 50 |
 | | `.entries.id` | >= 1, unique |
@@ -366,6 +367,48 @@ minor (a 1.0 sender never sets the fields).
   an earlier range that came with `has_more`. These pages are history: they never notify and never move the cursor,
   the notice mark or its floor; a row above the mark dated at or after the floor is not listed from them (the sync
   above the mark lists it, and notifies it if it is a lost message).
+- **Contacts: identity, revision and changes** (D22 switch 3, ADR-0010 B; gateway and iPhone host-tested only, not
+  checked on a device). `Contact.id` is the Android aggregate contact's row id: good for paging and `fetch_ids`, but
+  Android may give the same person a new row id when it re-aggregates raw contacts (an account sync, a join or split).
+  `Contact.stable_id` (field 7, added to minor 1 as an additive field under the pre-release exception of §9: a
+  receiver built before it ignores it, a gateway built before it leaves it empty) is the lasting identity: 16 bytes,
+  the first half of SHA-256 over `"sc-contact-id-v2"`, a 0 byte, the gateway's salt, the pairing's epoch id (UTF-8), a
+  0 byte and the contact's Android `LOOKUP_KEY` (UTF-8). The salt is 32 random bytes the gateway makes for itself, kept
+  in its no-backup storage and deleted at Unpair; the epoch id is the gateway's random id of the pairing, also removed
+  at Unpair. Neither is key material, and neither leaves the gateway. A new pairing gets new ids (also when a read that
+  raced Unpair made a new salt, since the epoch differs), so the stable ids of two pairings cannot be linked by
+  themselves. `Contact.id` (the aggregate row id) is the same across pairings; the gain is that `LOOKUP_KEY` never
+  leaves the gateway (it cannot be read back from the id). The id survives syncs and re-aggregation as long as Android
+  keeps the lookup key, which changes when a person joins or splits contacts or renames a contact stored only on the
+  phone (the companion then sees one contact go and one come). It is empty when the gateway could not read a lookup
+  key; a receiver then falls back to `id`. Two aggregates can share a lookup key: the gateway then sends the id only
+  with the lowest row id of its read and leaves it empty on the others, so no page repeats one (§4). `Contact.revision`
+  changes whenever the contact or one of its raw contacts changes: 63 bits of SHA-256 over `"sc-contact-rev-v1"`, a 0
+  byte, the same salt and epoch id, a 0 byte and the raw contacts' row ids and `VERSION` values, never 0. It is
+  opaque: compared for equality, never ordered, and it carries no edit time; 0 = not known (a gateway built before it).
+  `dataset_changed(CONTACTS)`: the gateway watches the contacts provider; after a change it waits until no change came
+  for 3 s (at most 30 s after the first change of a burst), then compares a version of the whole address book (a hash
+  of every raw contact's contact id, row id and `VERSION`) with the last one it saw for the pairing (kept per pairing,
+  removed at Unpair) and sends one `dataset_changed(CONTACTS)` only when it moved. It records the new version only
+  once the event was handed to the link, so an event that could not be sent is sent at the next check. It compares
+  again when a session becomes active, so an edit made while no session ran is reported then; the pairing's first
+  session only records the version. Provider changes that move no version (usage counters, sync state) send nothing. A contacts read the
+  gateway is refused (permission revoked, provider failing) is answered with `ErrorReport{PERMISSION_REVOKED}` to the
+  `sync_request` or `reconcile_request`, never with an empty page or a `reconcile_result` that removes everything.
+  The pages of one fetch series come from one read of the address book while its version stays the same (at most
+  60 s; dropped after a last page, at the session's end and at Unpair).
+- **Companion behaviour: the contacts list for the Contacts app** (iPhone, D22 switch 3; no further wire change;
+  host-tested only). With switch 3 on, the iPhone re-reads every contact with an explicit fetch (`fetch_ids`
+  [1, 2^63 - 1], then [last id + 1, 2^63 - 1] page after page until a page has no `has_more`) when the switch is turned
+  on, on `dataset_changed(CONTACTS)`, on pull to refresh, and at a session's start when it has no complete read or the
+  last one is older than 7 days. Only a complete read changes the stored list: an `ErrorReport`, the end of the
+  session or a new request before the read ended drops it, and a complete read with no contact keeps the list (an
+  Android phone whose contacts permission was revoked, or an old gateway, must not empty it). Items are keyed by
+  `stable_id` (else by `id`), under a random scope token minted with the list, so ids never cross pairings. The iPhone
+  does not use `reconcile_request` for contacts: it cannot see edits, and an aggregate id that moved would read as a
+  deletion. It starts the first page only after the session's authorization is complete (this session's
+  `device_status` came), waits at most 15 s for each page (then the read ends as interrupted and is wanted again), and
+  also re-reads after a gap in `event_seq` (a `dataset_changed` may have been lost).
 
 ### 5.4 SMS (spec §17)
 - `sms_send`: an explicitly selected SIM (`sim_ref`), a destination, the body, and whether a delivery report
@@ -480,6 +523,10 @@ lock-screen device runs of ADR-0009. It is **not** an application message:
 - DTMF digits and USSD codes are not logged.
 - Opaque refs and gateway ids are local to one pairing and carry no device or subscriber identifier.
 - No contact photos, e-mail addresses or account data in 1.1 (not needed; smaller exposure).
+- `Contact.stable_id` is a hash of Android's lookup key keyed with the gateway's salt and the pairing's epoch id,
+  never the key itself; both stay on the gateway and go at Unpair, so the id names a contact only inside one pairing.
+  `Contact.revision` is keyed the same way. `Contact.id` (the aggregate row id) is the same across pairings; the gain
+  is that `LOOKUP_KEY` never leaves the gateway.
 - Vectors and tests use synthetic data only: numbers in the fictional +1 555-01xx range, made-up texts.
 
 ## 9. Change rules
@@ -489,3 +536,16 @@ As ENVELOPE.md §11, plus: a new catalogue body or field is a minor change (upda
 and regenerate with `scripts/generate-vectors.sh` and `scripts/generate-swift-proto.sh`). A new value of a
 binding enum is a minor change whose senders must check the negotiated minor. Deleted fields go to
 `reserved`.
+
+**Pre-release exception.** Until the first public release, additive optional fields that a peer can ignore stay in
+minor 1: they are added to minor 1 itself instead of opening minor 2, because no released build exists whose minor 1
+lacks them. The field must be optional and additive (an older receiver ignores it, an older sender leaves it empty or
+absent, and the meaning of the empty value is defined), and the validators must accept a message without it. Cases so
+far:
+
+- `synthetic_event` (envelope field 32, commit 8ea5db7, §10a): a debug-builds-only body added to minor 1.
+- `Contact.stable_id` (field 7, D22 switch 3, §5.3): empty = not known (a gateway built before it). (`Contact.revision`,
+  field 6, was already in minor 1; D22 only gave it a value.)
+
+The exception ends at the first public release: from then on every new field or body opens a new minor as above.
+NEGOTIATION.md §2 points here.

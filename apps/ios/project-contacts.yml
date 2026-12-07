@@ -1,0 +1,58 @@
+# XcodeGen spec of the CONTACTS build (D22 switch 3, ADR-0010 B1): project.yml plus the Contact Provider extension
+# (iOS 18+) and the App Group the app and the extension share for the file of the Android contacts
+# (PRIVACY_DATA_MAP C23). The default build is project.yml alone and is unchanged: no extension, no entitlements, and
+# the app's switch 3 compiles as "unavailable".
+#
+# Generate: `cd apps/ios && xcodegen generate --spec project-contacts.yml` (or `SC_CONTACT_PROVIDER=1
+# scripts/build-ios.sh simulator debug` for the unsigned compile check). Both write the same SimCompanion.xcodeproj
+# as project.yml; generate from project.yml again to go back.
+#
+# OWNER ACTION before it can run on a phone: register the App Group `group.com.example.simcompanion.companion`
+# (placeholder until D01) in the developer account, add it to the app id `com.example.simcompanion.companion.dev` and
+# to a new app id `com.example.simcompanion.companion.dev.contacts`, and select the team for both targets in Xcode
+# (signing stays the owner's, spec §32). An unsigned compile (CODE_SIGNING_ALLOWED=NO) needs none of this.
+include:
+  - project.yml
+targets:
+  SimCompanion:
+    dependencies:
+      # Embedded into the app's Extensions folder (ExtensionKit) by XcodeGen.
+      - target: SimCompanionContacts
+    settings:
+      base:
+        # Compiles ContactsProviderSwitch's ContactProvider calls (else the switch is unavailable). OTHER_SWIFT_FLAGS,
+        # not SWIFT_ACTIVE_COMPILATION_CONDITIONS, so the configurations' DEBUG condition is kept.
+        OTHER_SWIFT_FLAGS: "$(inherited) -DSC_CONTACT_PROVIDER"
+        # The app still runs on iOS 17 (deployment target 17.0), where ContactProvider does not exist: weak link.
+        OTHER_LDFLAGS: "$(inherited) -weak_framework ContactProvider"
+        # The app's first entitlements file: the App Group only.
+        CODE_SIGN_ENTITLEMENTS: Entitlements/SimCompanion.entitlements
+  SimCompanionContacts:
+    type: extensionkit-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: App/SimCompanionContacts
+    # Written by `xcodegen generate` (not committed), like the app's Info.plist.
+    info:
+      path: Config/SimCompanionContacts-Info.plist
+      properties:
+        # Apple: "For the system to recognize your app extension, use the following identifier in the extension's
+        # Info.plist file" (ContactProviderExtension).
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: com.apple.contact.provider.extension
+    dependencies:
+      # The provided-contacts model, paging and file (host-tested on Linux).
+      - package: SimCompanionKit
+        product: SimCompanionPhone
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.simcompanion.companion.dev.contacts
+        MARKETING_VERSION: 0.0.1
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "SIM Companion (dev)"
+        CODE_SIGN_ENTITLEMENTS: Entitlements/SimCompanionContacts.entitlements
+        CODE_SIGN_STYLE: Automatic
