@@ -1,0 +1,2271 @@
+# Generated from internal/server/routes.go by `api openapi`. Do not edit by hand.
+openapi: 3.1.0
+info:
+  title: Admin and reseller API
+  version: 1.0.0
+  description: >-
+    Administration and reseller API (ADR-0012). Session cookie (HttpOnly, SameSite=Strict, host-only) plus
+    X-CSRF-Token on every unsafe method. x-permission names the role permission checked on the server;
+    x-reauth means a password+TOTP confirmation within the last 10 minutes; x-idempotent means an
+    Idempotency-Key header is required. Request bodies reject unknown fields. No endpoint accepts or returns
+    pairing keys, QR contents, session material, SMS, contacts, call logs, call audio or phone numbers.
+servers:
+  - url: /
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-panel_session
+    customerBearer:
+      type: http
+      scheme: bearer
+      description: >-
+        App access token (15 minutes) from /v1/customer/login with client=app; renew with
+        /v1/customer/token/refresh (rotating refresh token, bound to the installation id; reuse revokes).
+    customerCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-customer_session
+      description: Web customer area; unsafe methods also need X-CSRF-Token from /v1/customer/session.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 8, maxLength: 128}
+    CSRF:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema: {type: string}
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    Offset:
+      name: offset
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [unauthenticated, mfa_required, mfa_enrollment_required, forbidden, reauth_required,
+                csrf_failed, not_found, validation_failed, conflict, immutable, idempotency_key_required,
+                idempotency_key_reused, idempotency_in_progress, rate_limited, invalid_credentials, invalid_code,
+                invite_invalid, reseller_inactive, payload_too_large, timeout, not_ready, internal, email_unverified,
+                token_invalid, refresh_invalid]
+            message: {type: string}
+            field: {type: string}
+    Accepted:
+      type: object
+      description: The same answer whether or not the email has an account.
+      required: [result]
+      properties: {result: {type: string, enum: [accepted]}}
+    Result:
+      type: object
+      required: [result]
+      properties: {result: {type: string}}
+    VerifyResult:
+      type: object
+      required: [result]
+      properties: {result: {type: string, enum: [verified, email_changed]}}
+    EmailOnly:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties: {email: {type: string, format: email, maxLength: 254}}
+    Token:
+      type: object
+      additionalProperties: false
+      required: [token]
+      description: The single-use token from the emailed link (the part after "#t=").
+      properties: {token: {type: string, minLength: 20}}
+    CustomerSignup:
+      type: object
+      additionalProperties: false
+      required: [email, password, accept_terms_version, accept_privacy_version]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+        password: {type: string, minLength: 12, maxLength: 128, description: "12-128 characters (counted as Unicode code points)"}
+        locale: {type: string, enum: [fa, en], default: fa}
+        accept_terms_version: {type: string, description: "must equal terms_version of GET /v1/public/legal"}
+        accept_privacy_version: {type: string, description: "must equal privacy_version of GET /v1/public/legal"}
+        referral_code: {type: string, maxLength: 16, description: "optional reseller referral code"}
+        client: {type: string, enum: [web, app]}
+    CustomerLogin:
+      type: object
+      additionalProperties: false
+      required: [email, password, client]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+        password: {type: string, maxLength: 1024}
+        client: {type: string, enum: [web, app]}
+        installation_id:
+          type: string
+          format: uuid
+          description: >-
+            Required for client=app: a random UUID version 4 that the app creates once per installation and keeps.
+            Never derived from hardware, IMEI, advertising ids or the phone pairing.
+    Tokens:
+      type: object
+      required: [access_token, access_expires_in, refresh_token, refresh_expires_at, token_type]
+      properties:
+        access_token: {type: string, description: "opaque; send as Authorization: Bearer"}
+        access_expires_in: {type: integer, description: "seconds (900)"}
+        refresh_token: {type: string, description: "opaque; single use: every refresh returns a new one"}
+        refresh_expires_at: {type: string, format: date-time}
+        token_type: {type: string, enum: [Bearer]}
+    CustomerLoginResult:
+      type: object
+      description: "client=app: tokens + account; client=web: csrf_token + account (and a cookie)."
+      properties:
+        tokens: {$ref: '#/components/schemas/Tokens'}
+        csrf_token: {type: string}
+        account: {$ref: '#/components/schemas/CustomerAccount'}
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refresh_token, installation_id]
+      properties:
+        refresh_token: {type: string}
+        installation_id: {type: string, format: uuid}
+    RefreshResult:
+      type: object
+      required: [tokens]
+      properties: {tokens: {$ref: '#/components/schemas/Tokens'}}
+    ResetFinish:
+      type: object
+      additionalProperties: false
+      required: [token, password]
+      properties:
+        token: {type: string}
+        password: {type: string, minLength: 12, maxLength: 128}
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_password]
+      properties:
+        current_password: {type: string}
+        new_password: {type: string, minLength: 12, maxLength: 128}
+    EmailChange:
+      type: object
+      additionalProperties: false
+      required: [new_email, password]
+      properties:
+        new_email: {type: string, format: email}
+        password: {type: string}
+    PasswordOnly:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties: {password: {type: string}}
+    Locale:
+      type: object
+      additionalProperties: false
+      required: [locale]
+      properties: {locale: {type: string, enum: [fa, en]}}
+    CustomerAccount:
+      type: object
+      required: [id, email, locale, status, email_verified, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string}
+        locale: {type: string, enum: [fa, en]}
+        status: {type: string, enum: [ACTIVE, DELETION_REQUESTED, DELETED]}
+        email_verified: {type: boolean}
+        deletion_due_at: {type: [string, "null"], format: date-time}
+        created_at: {type: string, format: date-time}
+    CustomerSessionInfo:
+      type: object
+      required: [account, kind]
+      properties:
+        account: {$ref: '#/components/schemas/CustomerAccount'}
+        kind: {type: string, enum: [web, app]}
+        csrf_token: {type: string, description: "web only"}
+    CustomerMe:
+      type: object
+      required: [account, entitled, entitlements, device_pairs, purchases, sessions, payment_provider_connected]
+      properties:
+        account: {$ref: '#/components/schemas/CustomerAccount'}
+        entitled: {type: boolean, description: "an active licence exists now"}
+        entitlements:
+          type: array
+          items:
+            type: object
+            properties:
+              product_sku: {type: [string, "null"]}
+              name_fa: {type: [string, "null"]}
+              name_en: {type: [string, "null"]}
+              source: {type: string, enum: [purchase, manual_adjustment]}
+              starts_at: {type: string, format: date-time}
+              ends_at: {type: [string, "null"], format: date-time, description: "null = no end"}
+        device_pairs:
+          type: array
+          description: Sanitized compatibility facts only; no identifiers.
+          items:
+            type: object
+            properties:
+              gateway_os: {type: string}
+              gateway_app_version: {type: string}
+              companion_os: {type: string}
+              companion_app_version: {type: string}
+              compatibility: {type: string, enum: [COMPATIBLE, LIMITED, UNSUPPORTED, UNKNOWN]}
+              assigned_at: {type: string, format: date-time}
+        purchases:
+          type: array
+          items:
+            type: object
+            properties:
+              product_sku: {type: string}
+              amount_minor: {type: integer}
+              currency: {type: string}
+              occurred_at: {type: string, format: date-time}
+              refunded: {type: boolean}
+        sessions:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              kind: {type: string, enum: [web, app]}
+              current: {type: boolean}
+              created_at: {type: string, format: date-time}
+              last_seen_at: {type: string, format: date-time}
+              user_agent: {type: string}
+        payment_provider_connected: {type: boolean}
+    DeletionScheduled:
+      type: object
+      required: [deletion_due_at]
+      properties: {deletion_due_at: {type: string, format: date-time}}
+    Legal:
+      type: object
+      properties:
+        terms_version: {type: string}
+        privacy_version: {type: string}
+        deletion_grace_days: {type: integer}
+        attribution_window_days: {type: integer}
+    PublicPricing:
+      type: object
+      properties:
+        payment_provider_connected: {type: boolean}
+        plans:
+          type: array
+          items:
+            type: object
+            properties:
+              sku: {type: string}
+              name_fa: {type: string}
+              name_en: {type: string}
+              kind: {type: string, enum: [subscription, term_pass, lifetime]}
+              duration_days: {type: [integer, "null"]}
+              trial_days: {type: [integer, "null"]}
+              prices:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    region: {type: string}
+                    currency: {type: string}
+                    amount_minor: {type: integer}
+                    status: {type: string, enum: [DRAFT, APPROVED]}
+    CustomerWallet:
+      type: object
+      required: [wallet, entries, plans]
+      properties:
+        wallet:
+          type: object
+          properties:
+            currency: {type: string}
+            balance_minor: {type: integer}
+        entries:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: {type: integer}
+                  amount_minor: {type: integer}
+                  balance_after: {type: integer}
+                  currency: {type: string, enum: [IRT, USD]}
+                  kind: {type: string, enum: [admin_credit, admin_debit, gift, plan_purchase]}
+                  reference: {type: string}
+                  reason: {type: string}
+                  created_at: {type: string, format: date-time}
+            total: {type: integer}
+        wallets:
+          type: array
+          description: every wallet the customer has (IRT toman, USD dollars in cents)
+          items:
+            type: object
+            properties:
+              currency: {type: string, enum: [IRT, USD]}
+              balance_minor: {type: integer}
+        plans:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id: {type: string, format: uuid}
+              sku: {type: string}
+              name_fa: {type: string}
+              name_en: {type: string}
+              duration_days: {type: [integer, "null"]}
+              prices:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    currency: {type: string, enum: [IRT, USD]}
+                    price_minor: {type: integer}
+    RedeemCode:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties: {code: {type: string, maxLength: 64}}
+    LicenceAdded:
+      type: object
+      properties:
+        product_sku: {type: string}
+        product_name_fa: {type: string}
+        product_name_en: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: [string, "null"], format: date-time}
+    WalletBuy:
+      type: object
+      additionalProperties: false
+      required: [product_id, request_id]
+      properties:
+        product_id: {type: string, format: uuid}
+        request_id: {type: string, format: uuid, description: "chosen once per purchase; a repeat answers 200 already_done without a second debit"}
+        currency: {type: string, enum: [IRT, USD], description: "which wallet pays (default IRT)"}
+    WalletBought:
+      type: object
+      properties:
+        product_sku: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: [string, "null"], format: date-time}
+        balance_minor: {type: integer}
+        currency: {type: string}
+  headers:
+    RetryAfter:
+      description: Seconds to wait before retrying (sent with 429).
+      schema: {type: integer, minimum: 1}
+  responses:
+    RateLimited:
+      description: rate_limited
+      headers:
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Error:
+      description: Typed error
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+paths:
+  /health/live:
+    get:
+      summary: "liveness"
+      operationId: get_health_live
+      security: []
+      x-access: public
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /health/ready:
+    get:
+      summary: "readiness (database reachable)"
+      operationId: get_health_ready
+      security: []
+      x-access: public
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/accounts:
+    get:
+      summary: "list customer accounts"
+      operationId: get_v1_admin_accounts
+      security: [{session: []}]
+      x-access: full session
+      x-permission: accounts.read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "create a customer account"
+      operationId: post_v1_admin_accounts
+      security: [{session: []}]
+      x-access: full session
+      x-permission: accounts.write
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/accounts/{id}:
+    get:
+      summary: "account with entitlements, purchases and pairs"
+      operationId: get_v1_admin_accounts_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: accounts.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/accounts/{id}/grants:
+    post:
+      summary: "manual entitlement adjustment"
+      operationId: post_v1_admin_accounts_id_grants
+      security: [{session: []}]
+      x-access: full session
+      x-permission: entitlements.adjust
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/accounts/{id}/purchases:
+    post:
+      summary: "record a manual sale (no payment provider)"
+      operationId: post_v1_admin_accounts_id_purchases
+      security: [{session: []}]
+      x-access: full session
+      x-permission: purchases.record
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/accounts/{id}/status:
+    post:
+      summary: "mark deletion requested or active"
+      operationId: post_v1_admin_accounts_id_status
+      security: [{session: []}]
+      x-access: full session
+      x-permission: accounts.write
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/accounts/{id}/wallet:
+    get:
+      summary: "customer wallet and entries"
+      operationId: get_v1_admin_accounts_id_wallet
+      security: [{session: []}]
+      x-access: full session
+      x-permission: accounts.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/audit:
+    get:
+      summary: "audit history"
+      operationId: get_v1_admin_audit
+      security: [{session: []}]
+      x-access: full session
+      x-permission: audit.read
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/audit/verify:
+    get:
+      summary: "recompute the audit hash chain"
+      operationId: get_v1_admin_audit_verify
+      security: [{session: []}]
+      x-access: full session
+      x-permission: audit.read
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/commissions:
+    get:
+      summary: "commission ledger"
+      operationId: get_v1_admin_commissions
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.read
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/commissions/approve:
+    post:
+      summary: "approve eligible entries"
+      operationId: post_v1_admin_commissions_approve
+      security: [{session: []}]
+      x-access: full session
+      x-permission: commissions.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/commissions/{id}/reverse:
+    post:
+      summary: "reverse an unpaid entry"
+      operationId: post_v1_admin_commissions_id_reverse
+      security: [{session: []}]
+      x-access: full session
+      x-permission: commissions.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/dashboard:
+    get:
+      summary: "role-scoped figures"
+      operationId: get_v1_admin_dashboard
+      security: [{session: []}]
+      x-access: full session
+      x-permission: dashboard.view
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/device-pairs:
+    get:
+      summary: "sanitized compatibility facts"
+      operationId: get_v1_admin_device_pairs
+      security: [{session: []}]
+      x-access: full session
+      x-permission: pairs.read
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/device-pairs/{id}/release:
+    post:
+      summary: "record a released licence seat"
+      operationId: post_v1_admin_device_pairs_id_release
+      security: [{session: []}]
+      x-access: full session
+      x-permission: pairs.release
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/discount-codes:
+    get:
+      summary: "list discount codes"
+      operationId: get_v1_admin_discount_codes
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "create a discount code (optionally a reseller's)"
+      operationId: post_v1_admin_discount_codes
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/discount-codes/{id}:
+    patch:
+      summary: "deactivate or end a discount code"
+      operationId: patch_v1_admin_discount_codes_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/gifts:
+    get:
+      summary: "gifts sent"
+      operationId: get_v1_admin_gifts
+      security: [{session: []}]
+      x-access: full session
+      x-permission: gifts.send
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "give credit, a plan or codes to one or all customers or resellers"
+      operationId: post_v1_admin_gifts
+      security: [{session: []}]
+      x-access: full session
+      x-permission: gifts.send
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/grants/{grant_id}/revoke:
+    post:
+      summary: "revoke a manual grant"
+      operationId: post_v1_admin_grants_grant_id_revoke
+      security: [{session: []}]
+      x-access: full session
+      x-permission: entitlements.adjust
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: grant_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/mail-settings:
+    get:
+      summary: "email provider settings (secrets shown only as set or not set)"
+      operationId: get_v1_admin_mail_settings
+      security: [{session: []}]
+      x-access: full session
+      x-permission: settings.write
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      summary: "choose the email provider and sender; secrets are write-only"
+      operationId: put_v1_admin_mail_settings
+      security: [{session: []}]
+      x-access: full session
+      x-permission: settings.write
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/mail-settings/remove-secret:
+    post:
+      summary: "remove the stored SMTP password or Resend API key"
+      operationId: post_v1_admin_mail_settings_remove_secret
+      security: [{session: []}]
+      x-access: full session
+      x-permission: settings.write
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/mail-settings/test:
+    post:
+      summary: "send a test email now; answers the outcome class only"
+      operationId: post_v1_admin_mail_settings_test
+      security: [{session: []}]
+      x-access: full session
+      x-permission: settings.write
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/packages:
+    get:
+      summary: "reseller packages of activation codes"
+      operationId: get_v1_admin_packages
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.read
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "create a package"
+      operationId: post_v1_admin_packages
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/packages/{id}:
+    patch:
+      summary: "change a package (name, price, size, active)"
+      operationId: patch_v1_admin_packages_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/payouts:
+    get:
+      summary: "payout requests"
+      operationId: get_v1_admin_payouts
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.read
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/payouts/{id}/approve:
+    post:
+      summary: "approve a payout request"
+      operationId: post_v1_admin_payouts_id_approve
+      security: [{session: []}]
+      x-access: full session
+      x-permission: commissions.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/payouts/{id}/mark-paid:
+    post:
+      summary: "record a manual transfer"
+      operationId: post_v1_admin_payouts_id_mark_paid
+      security: [{session: []}]
+      x-access: full session
+      x-permission: commissions.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/payouts/{id}/reject:
+    post:
+      summary: "reject a payout request"
+      operationId: post_v1_admin_payouts_id_reject
+      security: [{session: []}]
+      x-access: full session
+      x-permission: commissions.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/products:
+    get:
+      summary: "products and draft prices"
+      operationId: get_v1_admin_products
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.read
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "create a product"
+      operationId: post_v1_admin_products
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/products/{id}:
+    patch:
+      summary: "rename or (de)activate"
+      operationId: patch_v1_admin_products_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/products/{id}/price-history:
+    get:
+      summary: "append-only price history"
+      operationId: get_v1_admin_products_id_price_history
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/products/{id}/prices:
+    put:
+      summary: "set a draft price (back to DRAFT if it changes)"
+      operationId: put_v1_admin_products_id_prices
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/products/{id}/prices/approve:
+    post:
+      summary: "approve a draft price (owner decision; charges nothing)"
+      operationId: post_v1_admin_products_id_prices_approve
+      security: [{session: []}]
+      x-access: full session
+      x-permission: pricing.approve
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/products/{id}/trial:
+    put:
+      summary: "set the trial rule"
+      operationId: put_v1_admin_products_id_trial
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/purchases/{id}/refunds:
+    post:
+      summary: "record a refund"
+      operationId: post_v1_admin_purchases_id_refunds
+      security: [{session: []}]
+      x-access: full session
+      x-permission: purchases.record
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/releases:
+    get:
+      summary: "releases and version adoption"
+      operationId: get_v1_admin_releases
+      security: [{session: []}]
+      x-access: full session
+      x-permission: releases.read
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "draft a release record"
+      operationId: post_v1_admin_releases
+      security: [{session: []}]
+      x-access: full session
+      x-permission: releases.write
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/releases/{id}/status:
+    post:
+      summary: "move a release record"
+      operationId: post_v1_admin_releases_id_status
+      security: [{session: []}]
+      x-access: full session
+      x-permission: releases.write
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers:
+    get:
+      summary: "list resellers"
+      operationId: get_v1_admin_resellers
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "create a reseller and invite its owner"
+      operationId: post_v1_admin_resellers
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.write
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}:
+    get:
+      summary: "reseller with users, balances and payouts"
+      operationId: get_v1_admin_resellers_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      summary: "change a reseller"
+      operationId: patch_v1_admin_resellers_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.write
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/codes:
+    get:
+      summary: "reseller activation codes (last 4 characters only)"
+      operationId: get_v1_admin_resellers_id_codes
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/codes/refund:
+    post:
+      summary: "take back unused codes and return their price to the wallet"
+      operationId: post_v1_admin_resellers_id_codes_refund
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/credit-limit:
+    post:
+      summary: "set how far below zero a reseller may buy"
+      operationId: post_v1_admin_resellers_id_credit_limit
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.write
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/referral-code:
+    post:
+      summary: "issue a new referral code"
+      operationId: post_v1_admin_resellers_id_referral_code
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.write
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/staff:
+    post:
+      summary: "invite a reseller user"
+      operationId: post_v1_admin_resellers_id_staff
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.write
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/statement.csv:
+    get:
+      summary: "statement export"
+      operationId: get_v1_admin_resellers_id_statement_csv
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 'CSV, UTF-8 with BOM, formula cells neutralised', content: {text/csv: {}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/wallet:
+    get:
+      summary: "reseller wallet, entries, code counts and top-up requests"
+      operationId: get_v1_admin_resellers_id_wallet
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/settings:
+    get:
+      summary: "settings with their source"
+      operationId: get_v1_admin_settings
+      security: [{session: []}]
+      x-access: full session
+      x-permission: settings.read
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      summary: "change brand, domain and business settings"
+      operationId: patch_v1_admin_settings
+      security: [{session: []}]
+      x-access: full session
+      x-permission: settings.write
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/staff:
+    get:
+      summary: "list panel users"
+      operationId: get_v1_admin_staff
+      security: [{session: []}]
+      x-access: full session
+      x-permission: staff.manage
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "invite a panel user"
+      operationId: post_v1_admin_staff
+      security: [{session: []}]
+      x-access: full session
+      x-permission: staff.manage
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/staff/{id}:
+    get:
+      summary: "one panel user"
+      operationId: get_v1_admin_staff_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: staff.manage
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      summary: "change name, role or status"
+      operationId: patch_v1_admin_staff_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: staff.manage
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/staff/{id}/access-link:
+    post:
+      summary: "issue a new set-password link"
+      operationId: post_v1_admin_staff_id_access_link
+      security: [{session: []}]
+      x-access: full session
+      x-permission: staff.manage
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/staff/{id}/reset-mfa:
+    post:
+      summary: "reset another user's TOTP"
+      operationId: post_v1_admin_staff_id_reset_mfa
+      security: [{session: []}]
+      x-access: full session
+      x-permission: staff.manage
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/staff/{id}/unlock:
+    post:
+      summary: "end a sign-in lockout"
+      operationId: post_v1_admin_staff_id_unlock
+      security: [{session: []}]
+      x-access: full session
+      x-permission: staff.manage
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/support/cases:
+    get:
+      summary: "list cases"
+      operationId: get_v1_admin_support_cases
+      security: [{session: []}]
+      x-access: full session
+      x-permission: support.read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "open a case"
+      operationId: post_v1_admin_support_cases
+      security: [{session: []}]
+      x-access: full session
+      x-permission: support.write
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/support/cases/{id}:
+    get:
+      summary: "case with notes and diagnostics"
+      operationId: get_v1_admin_support_cases_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: support.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      summary: "change status, priority, category or assignee"
+      operationId: patch_v1_admin_support_cases_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: support.write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/support/cases/{id}/diagnostics:
+    post:
+      summary: "attach reviewed allowlisted diagnostics"
+      operationId: post_v1_admin_support_cases_id_diagnostics
+      security: [{session: []}]
+      x-access: full session
+      x-permission: support.write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/support/cases/{id}/notes:
+    post:
+      summary: "add an internal note"
+      operationId: post_v1_admin_support_cases_id_notes
+      security: [{session: []}]
+      x-access: full session
+      x-permission: support.write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/wallet-topups:
+    get:
+      summary: "reseller top-up requests"
+      operationId: get_v1_admin_wallet_topups
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/wallet-topups/{id}/approve:
+    post:
+      summary: "approve a checked transfer and credit the wallet"
+      operationId: post_v1_admin_wallet_topups_id_approve
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/wallet-topups/{id}/reject:
+    post:
+      summary: "reject a top-up request"
+      operationId: post_v1_admin_wallet_topups_id_reject
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/wallets/adjust:
+    post:
+      summary: "credit or debit a reseller's or a customer's wallet"
+      operationId: post_v1_admin_wallets_adjust
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/wallets/debtors:
+    get:
+      summary: "resellers below zero"
+      operationId: get_v1_admin_wallets_debtors
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/invite/accept:
+    post:
+      summary: "set a password from an invitation link"
+      operationId: post_v1_auth_invite_accept
+      security: []
+      x-access: public
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/invite/info:
+    post:
+      summary: "describe an invitation link"
+      operationId: post_v1_auth_invite_info
+      security: []
+      x-access: public
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/locale:
+    post:
+      summary: "set own interface language"
+      operationId: post_v1_auth_locale
+      security: [{session: []}]
+      x-access: full session
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/login:
+    post:
+      summary: "sign in with email and password"
+      operationId: post_v1_auth_login
+      security: []
+      x-access: public
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/logout:
+    post:
+      summary: "sign out"
+      operationId: post_v1_auth_logout
+      security: [{session: []}]
+      x-access: session (MFA step may still be pending)
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/mfa/activate:
+    post:
+      summary: "confirm TOTP enrolment; returns recovery codes once"
+      operationId: post_v1_auth_mfa_activate
+      security: [{session: []}]
+      x-access: session (MFA step may still be pending)
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/mfa/disable:
+    post:
+      summary: "turn off own TOTP when the policy allows"
+      operationId: post_v1_auth_mfa_disable
+      security: [{session: []}]
+      x-access: full session
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/mfa/setup:
+    post:
+      summary: "start TOTP enrolment"
+      operationId: post_v1_auth_mfa_setup
+      security: [{session: []}]
+      x-access: session (MFA step may still be pending)
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/mfa/verify:
+    post:
+      summary: "second step: TOTP or recovery code"
+      operationId: post_v1_auth_mfa_verify
+      security: [{session: []}]
+      x-access: session (MFA step may still be pending)
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/password:
+    post:
+      summary: "change own password"
+      operationId: post_v1_auth_password
+      security: [{session: []}]
+      x-access: full session
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/reauth:
+    post:
+      summary: "confirm password and code for sensitive actions"
+      operationId: post_v1_auth_reauth
+      security: [{session: []}]
+      x-access: full session
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/session:
+    get:
+      summary: "current session, user, permissions and CSRF token"
+      operationId: get_v1_auth_session
+      security: [{session: []}]
+      x-access: session (MFA step may still be pending)
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/auth/sessions/revoke-others:
+    post:
+      summary: "sign out other sessions"
+      operationId: post_v1_auth_sessions_revoke_others
+      security: [{session: []}]
+      x-access: full session
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/deletion:
+    post:
+      summary: "request account deletion after the grace period"
+      operationId: post_v1_customer_deletion
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasswordOnly'}
+      description: "Deletion after deletion_grace_days (GET /v1/public/legal; default 14); other sessions end; cancellable."
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/DeletionScheduled'}}}}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended; invalid_credentials: the current password is wrong"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "conflict: deletion already requested"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/deletion/cancel:
+    post:
+      summary: "cancel a pending deletion"
+      operationId: post_v1_customer_deletion_cancel
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      responses:
+        '204': {description: Done}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "conflict: no deletion is pending"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/email:
+    post:
+      summary: "change email: a link goes to the new address"
+      operationId: post_v1_customer_email
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailChange'}
+      description: "A link goes to the new address (24 h); the email changes when it is confirmed. Same answer if the address is taken."
+      responses:
+        '202': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Accepted'}}}}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended; invalid_credentials: the current password is wrong"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/locale:
+    post:
+      summary: "set language"
+      operationId: post_v1_customer_locale
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Locale'}
+      responses:
+        '204': {description: Done}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/login:
+    post:
+      summary: "sign in: web gets a cookie, app gets access and refresh tokens"
+      operationId: post_v1_customer_login
+      security: []
+      x-access: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CustomerLogin'}
+      description: "Limits: 10 per IP and 5 per email, refilling at the same rate per minute. client=app returns tokens; client=web sets the cookie and returns csrf_token."
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CustomerLoginResult'}}}}
+        '401':
+          description: "invalid_credentials: wrong email or password, unknown or deleted account, or locked (10 failures lock 15 min)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "email_unverified: right password, address not confirmed yet (offer resend)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/logout:
+    post:
+      summary: "sign out this session"
+      operationId: post_v1_customer_logout
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      responses:
+        '204': {description: Done}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/logout-all:
+    post:
+      summary: "sign out every session"
+      operationId: post_v1_customer_logout_all
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      responses:
+        '204': {description: Done}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/me:
+    get:
+      summary: "own account, licence, sanitized pairs, purchases, sessions"
+      operationId: get_v1_customer_me
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CustomerMe'}}}}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/password:
+    post:
+      summary: "change password (current password needed)"
+      operationId: post_v1_customer_password
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasswordChange'}
+      description: "Ends the other sessions. Current-password checks: 5 per account (refill 5/min)."
+      responses:
+        '204': {description: Done}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended; invalid_credentials: the current password is wrong"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/password/reset:
+    post:
+      summary: "start a password reset by email (generic answer)"
+      operationId: post_v1_customer_password_reset
+      security: []
+      x-access: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailOnly'}
+      description: "Always 202. Limits as resend (5 per IP refill 1/min; per account 60 s cooldown, 5 an hour). The link is valid 1 h."
+      responses:
+        '202': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Accepted'}}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/password/reset/finish:
+    post:
+      summary: "set a new password with the emailed token"
+      operationId: post_v1_customer_password_reset_finish
+      security: []
+      x-access: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResetFinish'}
+      description: "Sets the password, confirms the address, ends every session."
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
+        '404':
+          description: "token_invalid: the link is invalid, used or expired"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/redeem:
+    post:
+      summary: "redeem an activation code from a reseller"
+      operationId: post_v1_customer_redeem
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RedeemCode'}
+      description: "Activation code from a reseller (12 symbols; spaces, dashes, case and Persian digits ignored). Limits: 10 per IP refilling 2/min, 5 per account refilling 1/min. The new period starts when the current one of the same plan ends."
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/LicenceAdded'}}}}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "code_used: already redeemed; code_expired: past its date; conflict: account not active"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it; code_invalid: unknown or taken back"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/session:
+    get:
+      summary: "current customer session (and the web CSRF token)"
+      operationId: get_v1_customer_session
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CustomerSessionInfo'}}}}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/sessions/{id}/revoke:
+    post:
+      summary: "sign out one of own sessions"
+      operationId: post_v1_customer_sessions_id_revoke
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Done}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: "not_found: no such active session of this account"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/signup:
+    post:
+      summary: "sign up with email and password (same answer for existing emails)"
+      operationId: post_v1_customer_signup
+      security: []
+      x-access: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CustomerSignup'}
+      description: "Same answer for new and existing emails. Limit: 5 per IP, refilling 1 a minute. A verification email goes to a new address; an existing unverified one gets a new link (same limits as resend); a verified one gets a notice (at most hourly)."
+      responses:
+        '202': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Accepted'}}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/token/refresh:
+    post:
+      summary: "rotate the app's refresh token (installation-bound, reuse revokes)"
+      operationId: post_v1_customer_token_refresh
+      security: []
+      x-access: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RefreshRequest'}
+      description: "Rotates both tokens. Grace: the immediately previous refresh token is accepted once within 60 s of its rotation (lost answer, HTTP retry) and returns a new pair; any older or repeated use revokes the session. Limit: 30 per IP (refill 30/min)."
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/RefreshResult'}}}}
+        '401':
+          description: "refresh_invalid: unknown, expired, other installation, deleted account, or reuse (the session is then revoked): sign in again"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/verify:
+    post:
+      summary: "confirm an email address (sign-up or change) with the emailed token"
+      operationId: post_v1_customer_verify
+      security: []
+      x-access: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Token'}
+      description: "Limit: 20 per IP, refilling 10 a minute. Tokens: verification 48 h, email change 24 h; single use."
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/VerifyResult'}}}}
+        '404':
+          description: "token_invalid: the link is invalid, used or expired"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "conflict: the new address of an email change is now used by another account"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/verify/resend:
+    post:
+      summary: "send the verification email again (generic answer)"
+      operationId: post_v1_customer_verify_resend
+      security: []
+      x-access: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailOnly'}
+      description: "Always 202. Sends only to an existing, unverified, not deleted account. Limits: 5 per IP (refill 1/min); per account a 60 s cooldown and at most 5 links an hour (beyond that nothing is sent, the answer is unchanged). A new link invalidates the previous one."
+      responses:
+        '202': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Accepted'}}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/wallet:
+    get:
+      summary: "own wallet, its entries and the plans the wallet can buy"
+      operationId: get_v1_customer_wallet
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      description: "Website feature; the apps sell nothing and need not call it."
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CustomerWallet'}}}}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/customer/wallet/buy:
+    post:
+      summary: "buy a plan with the wallet balance (website)"
+      operationId: post_v1_customer_wallet_buy
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WalletBuy'}
+      description: "Website only. Buys a plan with an approved price in the default currency from the wallet; the same request_id is charged once (a repeat answers 200 with already_done). Limit: 5 per account refilling 2/min."
+      responses:
+        '201': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/WalletBought'}}}}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "insufficient_balance: the wallet balance is not enough"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/portal/codes:
+    get:
+      summary: "own activation codes (usable ones in full)"
+      operationId: get_v1_portal_codes
+      security: [{session: []}]
+      x-access: full session
+      x-permission: portal.view
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/portal/overview:
+    get:
+      summary: "own wallet, code counts and packages"
+      operationId: get_v1_portal_overview
+      security: [{session: []}]
+      x-access: full session
+      x-permission: portal.view
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/portal/packages/{id}/buy:
+    post:
+      summary: "buy a package with the wallet (within the credit limit)"
+      operationId: post_v1_portal_packages_id_buy
+      security: [{session: []}]
+      x-access: full session
+      x-permission: portal.wallet
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/portal/topups:
+    get:
+      summary: "own top-up requests"
+      operationId: get_v1_portal_topups
+      security: [{session: []}]
+      x-access: full session
+      x-permission: portal.view
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "report a transfer for finance to check"
+      operationId: post_v1_portal_topups
+      security: [{session: []}]
+      x-access: full session
+      x-permission: portal.wallet
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/portal/wallet:
+    get:
+      summary: "own wallet entries"
+      operationId: get_v1_portal_wallet
+      security: [{session: []}]
+      x-access: full session
+      x-permission: portal.view
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/public/branding:
+    get:
+      summary: "app name and public domain"
+      operationId: get_v1_public_branding
+      security: []
+      x-access: public
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/public/legal:
+    get:
+      summary: "current terms and privacy versions"
+      operationId: get_v1_public_legal
+      security: []
+      x-access: public
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Legal'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/public/pricing:
+    get:
+      summary: "plans and prices (draft or approved) for the public pricing page"
+      operationId: get_v1_public_pricing
+      security: []
+      x-access: public
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/PublicPricing'}}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/public/referrals/{code}:
+    get:
+      summary: "transparent referral notice"
+      operationId: get_v1_public_referrals_code
+      security: []
+      x-access: public
+      parameters:
+        - {name: code, in: path, required: true, schema: {type: string, format: referral-code}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}

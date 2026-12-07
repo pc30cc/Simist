@@ -70,6 +70,14 @@ class LinkTestController private constructor(private val context: Context) {
         val bytesEchoed: Long = 0,
         val lastError: String? = null,
         val log: List<String> = emptyList(),
+        /**
+         * The running test's transport has lost its GATT service for good ([GattServerTransport.serviceLost], mirrored
+         * after each transport event): the adapter-on tries ran out, or a service registered again was refused. The phase
+         * stays where it was (only a STARTING start becomes FAILED); Stop/Start is the recovery. The D17 preview shell's
+         * Home offers that restart instead of "Waiting for your iPhone" (review AND-R3-1); the development screens show
+         * [lastError] as before. A new start begins with false.
+         */
+        val transportDown: Boolean = false,
     )
 
     companion object {
@@ -224,11 +232,12 @@ class LinkTestController private constructor(private val context: Context) {
     }
 
     /**
-     * The gateway's Pair opened a pairing window (MainActivity.beginPairing, once GatewayPairing.begin opened it): end the
-     * running LK1 session's idle pause now, so that the gateway advertises at once for the iPhone that will scan the QR
-     * (GatewayLinkSession.resumeDiscoveryNow, LINK.md 5.1 "Idle restart"). Only the gateway's own UI calls this: no
-     * callback of the transport, the session or the pairing does, so no peer can shorten the pause. Nothing happens
-     * without a running session or outside a pause; a session that Pair starts or restarts has a new driver, with none.
+     * The gateway's Pair opened a pairing window (MainActivity.beginPairing, or the D17 preview shell's Pair through
+     * PairingLauncher, once GatewayPairing.begin opened it): end the running LK1 session's idle pause now, so that the
+     * gateway advertises at once for the iPhone that will scan the QR (GatewayLinkSession.resumeDiscoveryNow, LINK.md
+     * 5.1 "Idle restart"). Only the gateway's own UI calls this, from those two Pair buttons: no callback of the
+     * transport, the session or the pairing does, so no peer can shorten the pause. Nothing happens without a running
+     * session or outside a pause; a session that Pair starts or restarts has a new driver, with none.
      */
     fun resumeDiscoveryNow(why: String) {
         handler?.post { session?.resumeDiscoveryNow(why) }
@@ -428,6 +437,7 @@ class LinkTestController private constructor(private val context: Context) {
 
     private val listener = object : GattServerTransport.Listener {
         override fun onAdvertising(active: Boolean, errorCode: Int?) {
+            mirrorServiceLost()
             if (active) {
                 log("advertising service")
                 set { it.copy(phase = Phase.ADVERTISING) }
@@ -487,10 +497,14 @@ class LinkTestController private constructor(private val context: Context) {
             set { it.copy(phase = Phase.ADVERTISING) }
         }
 
-        override fun onNote(line: String) = log(line)
+        override fun onNote(line: String) {
+            log(line)
+            mirrorServiceLost() // adapter off and on, and each try at ON, come as notes
+        }
 
         override fun onTransportError(reason: String) {
             fail(reason)
+            mirrorServiceLost()
             val s = session
             if (s != null) s.onTransportError() else transport?.disconnectCentral()
         }
@@ -526,6 +540,12 @@ class LinkTestController private constructor(private val context: Context) {
         val e = echo ?: return
         set { it.copy(recordsEchoed = echoedBefore + e.recordsEchoed, bytesEchoed = bytesBefore + e.bytesEchoed) }
         if (e.recordsEchoed % 4 == 0L) Log.i(TAG, "echoed records=${echoedBefore + e.recordsEchoed} bytes=${bytesBefore + e.bytesEchoed}")
+    }
+
+    /** [State.transportDown] follows the running transport's [GattServerTransport.serviceLost] (on the link thread). */
+    private fun mirrorServiceLost() {
+        val lost = transport?.serviceLost == true
+        if (state.value.transportDown != lost) set { it.copy(transportDown = lost) }
     }
 
     private fun fail(reason: String) {

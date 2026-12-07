@@ -20,7 +20,7 @@
   ADR-0008 (L2CAP) except the additions proposed in section 3.3, which go through `constants.json` first; ADR-0009
   (background modes); ADR-0010; D19/D21 (no install, signing, store action or merge without the owner); D24 and
   ADMIN_SCOPE (no key, pairing or communication data on a server; the local link never depends on the server); D28
-  (exactly the seven languages, no UI screenshots in CI). **No acceptance criterion is loosened.**
+  (no UI screenshots in CI; the languages are D34's four: en, ar, fa, tr). **No acceptance criterion is loosened.**
 - **Depends on:** D01 (the first real brand's name and ids) stays OPEN; the D17 UI preview (branch `claude/ws-u-ui`,
   merge approved by D28) carries most of the name-bearing strings and the colour tokens; the admin panel (branch
   `claude/admin-panel`, ADR-0012) and the Android sign-in (branch `claude/android-signin`, ADR-0013 PROPOSED) carry the
@@ -89,8 +89,8 @@ scopes the value to one installed app, so two brands cannot collide on it.
 |---|---|---|---|---|---|
 | I13 | iOS display name | `project.yml:65`, `project-contacts.yml:56` | `SIM Companion (dev)`, not localized (COPY-RULES §1 on `claude/ws-u-ui`); no `InfoPlist.strings` carries it | **MUST** | The name under the icon. App Store names are 2 to 30 characters [C]. |
 | I14 | Android `app_name` and lab label | `src/main/res/values/strings.xml:4`, `values-fa/strings.xml:3`, `src/lab/res/values/strings.xml:3` | `SIM Companion (dev)`, `SIM Companion (توسعه)`, `SIM Companion Lab` | **MUST** (lab: default brand only) | Launcher label (`AndroidManifest.xml:38`). |
-| I15 | The app name inside feature texts | main: `strings.xml:32,36,38,63` and `values-fa/strings.xml:31,33,35,60` (notification titles, pairing hint); `en.lproj` and `fa.lproj/Localizable.strings:47` (`pairing.scan.denied.body`). `claude/ws-u-ui`: `Shell.strings` 14 entries in each of the 7 languages, `Localizable.strings` 1 in each, `strings_shell.xml` 3 in English (with `shell_app_name`, `translatable="false"`) and 2 in each other language, `app.name` in every `Shell.strings` | `SIM Companion` | Name **MUST**; the copy around it **SAME** | Feature copy stays shared (D29). Turkish inflects the name (`iPhone'unuzda SIM Companion'ı açın`, `values-tr/strings_shell.xml:41` on the UI branch), so a plain substitution can be wrong (section 3.6). |
-| I16 | Permission usage texts | `project.yml:67-71`; `InfoPlist.strings` in 7 languages on `claude/ws-u-ui` | no app name | **SAME** | Shared copy. |
+| I15 | The app name inside feature texts | main: `strings.xml:32,36,38,63` and `values-fa/strings.xml:31,33,35,60` (notification titles, pairing hint); `en.lproj` and `fa.lproj/Localizable.strings:47` (`pairing.scan.denied.body`). `claude/ws-u-ui`: `Shell.strings` 14 entries in each language (7 on that branch; en, ar, fa, tr since D34), `Localizable.strings` 1 in each, `strings_shell.xml` 3 in English (with `shell_app_name`, `translatable="false"`) and 2 in each other language, `app.name` in every `Shell.strings` | `SIM Companion` | Name **MUST**; the copy around it **SAME** | Feature copy stays shared (D29). Turkish inflects the name (`iPhone'unuzda SIM Companion'ı açın`, `values-tr/strings_shell.xml:41` on the UI branch), so a plain substitution can be wrong (section 3.6). |
+| I16 | Permission usage texts | `project.yml:67-71`; `InfoPlist.strings` in each language (7 on `claude/ws-u-ui`; en, ar, fa, tr since D34) | no app name | **SAME** | Shared copy. |
 | I17 | Notification ids | Android channels `link_test`, `telephony_calls`, `telephony_missed` (`LinkTestService.kt:57`, `CallNotifications.kt:109-110`); iOS category `sc.sms`, action `sc.sms.reply` (`Sources/SimCompanionPhone/NotificationRoutes.swift:22,24`), threads `calls`, `missed-calls`, `synthetic-test` | no name | **SAME** | Per app. Channel names are shared strings; titles with the name are I15. |
 | I18 | CallKit mark | `apps/ios/App/SimCompanion/Calls/CallController.swift:93-122` (`iconTemplateImageData`, a SIM outline drawn in code, "A placeholder until the brand (owner decision D01)"); no `localizedName` | drawn glyph | **MAY** | A brand glyph is optional; the default keeps today's drawing. |
 
@@ -203,7 +203,7 @@ One folder per brand; the folder name is the brand id. Proposed layout (nothing 
 | `link.ble` | four UUIDs: random v4 base, low byte of the first field `10`, `11`, `12`, `13` (the scheme of `constants.json`); never a Bluetooth SIG base UUID; unique across families | `constants.json` `ble` |
 | `account.base_url` | empty or an HTTPS origin (ADR-0013's rule) | `""` |
 | `admin.public_domain`, `admin.privacy_url`, `admin.support_url` | lower-case host; HTTPS URLs; unique domain per brand | empty |
-| `store.languages` | a subset of the seven D28 languages | `[]` |
+| `store.languages` | a subset of D34's four languages (`en`, `ar`, `fa`, `tr`; D28's seven until D34) | `[]` |
 
 Team IDs, signing keys, keystore passwords and store credentials are **never** in a brand folder: signing stays the
 owner's (spec §32), chosen in Xcode or passed at release time.
@@ -435,7 +435,7 @@ Swift codegen → Kotlin and Swift; parity tests stay green. Proposed additions 
 | Play declarations | Permissions Declaration for SMS and call log; data safety; each per app | S12 [R] |
 | Privacy policy and support | a public privacy-policy URL naming the brand's legal entity; a support URL or email | [I] |
 | Admin panel | a domain, DNS, a server, a mail sender domain; one deployment per brand (D24 owner actions) | ADR-0012 [R] |
-| Store text | title and descriptions in each store language; only the seven D28 languages; native review per language (only Persian is accepted today, D28) | D28 [R] |
+| Store text | title and descriptions in each store language; only D34's four languages (Persian is not an App Store localization: `docs/research/STORE-LANGUAGE-VARIANTS.md`); native review per language (only Persian is accepted today, D28) | D28, D34 [R] |
 | Icons and screenshots | Android adaptive icon (foreground, background, monochrome), iOS 1024 px icon, optional CallKit glyph; screenshots made by hand from the brand's build | D28 [R] |
 | Link family | none: we generate the family id and UUIDs; the owner only decides whether brands may pair across (Q4) | section 2 |
 

@@ -12,7 +12,8 @@ nothing, and store nothing. It does **not** test G1/G2; it records what each pho
 ## Steps — Android gateway
 1. `scripts/doctor.sh` (records host + adb).
 2. `scripts/build-android.sh development debug` → APK under `apps/android/app/build/outputs/apk/development/debug/`.
-3. `adb install -r <apk>`; open **SIM Companion (dev)**.
+3. `adb install -r <apk>`; open **2Tell** (the home-screen name since owner decision D36; builds before it show
+   "SIM Companion (dev)").
 4. Tap **Refresh**. Record each capability row (id, state, findings) and the facts block.
 5. Record: model, Android version/security patch, SIM count (do NOT record numbers/IMSI/ICCID).
 

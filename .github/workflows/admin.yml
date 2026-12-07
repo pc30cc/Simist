@@ -1,0 +1,146 @@
+# Admin panel and its API (D24; docs/CI.md). Runs only when admin paths change, so mobile-only changes do not
+# start it and admin-only changes do not start ci.yml. Standard GitHub-hosted runner; no secrets; nothing deployed.
+name: admin
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['apps/admin/**', 'services/**', 'infrastructure/**', 'scripts/admin-e2e.sh', '.github/workflows/admin.yml']
+  pull_request:
+    paths: ['apps/admin/**', 'services/**', 'infrastructure/**', 'scripts/admin-e2e.sh', '.github/workflows/admin.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admin-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GOTOOLCHAIN: go1.27.4 # fetched and checksum-verified by the go command (sum.golang.org)
+  NODE_URL: https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.xz
+  NODE_SHA256: 9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  api:
+    name: API (vet, format, unit + PostgreSQL integration tests, OpenAPI freshness)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: go vet, gofmt
+        working-directory: services/api
+        run: |
+          go version
+          go vet ./...
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: Tests (REQUIRE_DB=1 makes a missing database a failure, not a skip)
+        working-directory: services/api
+        env:
+          TEST_DATABASE_URL: postgres://postgres:ci-only-not-a-secret@127.0.0.1:5432/postgres?sslmode=disable
+          REQUIRE_DB: '1'
+        run: go test -count=1 -race ./...
+      - name: Build
+        working-directory: services/api
+        run: CGO_ENABLED=0 go build -o /dev/null ./cmd/api
+      - name: OpenAPI 3.1 document is valid (openapi-spec-validator 0.7.2)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oav"
+          "$RUNNER_TEMP/oav/bin/pip" install -q openapi-spec-validator==0.7.2
+          "$RUNNER_TEMP/oav/bin/python" -I -c "from openapi_spec_validator import validate; from openapi_spec_validator.readers import read_from_filename; validate(read_from_filename('services/api/openapi/openapi.yaml')[0]); print('valid')"
+
+  web:
+    name: Web (lint, typecheck, unit tests, production build) and Compose config
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node 26.14.0 LTS (checksum pinned)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/node.tar.xz" "$NODE_URL"
+          echo "$NODE_SHA256  $RUNNER_TEMP/node.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/node" && tar -xJf "$RUNNER_TEMP/node.tar.xz" -C "$RUNNER_TEMP/node" --strip-components=1
+          echo "$RUNNER_TEMP/node/bin" >> "$GITHUB_PATH"
+      - name: Install (lockfile only), lint, typecheck, unit tests, build
+        working-directory: apps/admin
+        run: |
+          node --version
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm run lint
+          npm run typecheck
+          npm test
+          npx next build
+      - name: Compose file is valid (placeholders from .env.example)
+        working-directory: infrastructure
+        run: cp .env.example .env && docker compose config -q && rm .env
+
+  e2e:
+    name: Playwright end-to-end against the local stack (synthetic data)
+    needs: [api, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node 26.14.0 LTS (checksum pinned)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/node.tar.xz" "$NODE_URL"
+          echo "$NODE_SHA256  $RUNNER_TEMP/node.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/node" && tar -xJf "$RUNNER_TEMP/node.tar.xz" -C "$RUNNER_TEMP/node" --strip-components=1
+          echo "$RUNNER_TEMP/node/bin" >> "$GITHUB_PATH"
+      - name: Install and the Playwright Chromium matching @playwright/test
+        working-directory: apps/admin
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: End-to-end
+        env:
+          ADMIN_E2E_DB_ADMIN_URL: postgres://postgres:ci-only-not-a-secret@127.0.0.1:5432/postgres?sslmode=disable
+        run: scripts/admin-e2e.sh
+
+  images:
+    name: Container images build (API, web; not pushed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build both images and check the API image runs as non-root
+        run: |
+          docker build -t panel-api:ci services/api
+          docker build -t panel-web:ci apps/admin
+          docker image inspect panel-api:ci --format 'api user={{.Config.User}} size={{.Size}}'
+          docker image inspect panel-web:ci --format 'web user={{.Config.User}} size={{.Size}}'
+          test "$(docker image inspect panel-api:ci --format '{{.Config.User}}')" = "nonroot:nonroot"
+          test "$(docker image inspect panel-web:ci --format '{{.Config.User}}')" = "node"
+          docker run --rm panel-api:ci openapi > "$RUNNER_TEMP/openapi.yaml"  # no pipe into head: SIGPIPE under pipefail
+          head -3 "$RUNNER_TEMP/openapi.yaml"

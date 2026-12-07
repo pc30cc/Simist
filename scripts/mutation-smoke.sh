@@ -89,6 +89,35 @@ gate_suite() {
 vector_check() { ( cd "$WT" && for g in gen_envelope_vectors.py gen_negotiation_vectors.py gen_pairing_vectors.py gen_catalogue_vectors.py gen_stream_framing_vectors.py; do python3 -I "packages/test-vectors/generator/$g" --check >/dev/null 2>&1 || exit 1; done ); }
 # The ADR-0009 device-run report (lk1-background-report.py, pure Python): its own --self-test over synthetic lines.
 report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-background-report.py --self-test >/dev/null 2>&1 ); }
+# D17 UI guard rails (D21; docs/product/DEV-UI-CONTRACT.md). The development-UI contract (pure Python): the quoted
+# labels with their en/fa values, the verbatim debug literals, structure and log anchors, ids, the QR constants, the
+# launch keys and script launch forms, every mutation target exactly once, and the protected files' sha256.
+contract_suite() { python3 -I "$WT/scripts/check-dev-ui-contract.py" --root "$WT" >/dev/null 2>&1; }
+# The shell's string tables (pure Python, scripts/check-l10n.py): keys, placeholders, plural categories, escaping, draft
+# headers against docs/l10n/REVIEW.md, letter variants, English left in a translation, the English deny-list.
+l10n_suite() { python3 -I "$WT/scripts/check-l10n.py" --root "$WT" >/dev/null 2>&1; }
+# The shell-UI lint (D17, scripts/check-shell-ui.sh; pure Python inside bash): literal texts, colour tokens, mirrored
+# codes, case changes, the sample banner over covering views.
+shell_ui_suite() { bash "$WT/scripts/check-shell-ui.sh" --root "$WT" >/dev/null 2>&1; }
+# The gateway's pairing QR as PairingCard.qrBitmap draws it, decoded back by zxing (Robolectric, QrBitmapDecodeTest):
+# the same text, ECC M, a 4-module quiet zone; and the shell's QR card (ShellQrCardTest, step U6): FLAG_SECURE and
+# keep-screen-on only while a code is shown, no payload in accessibility text, never mirrored, at least 280 dp. Also
+# `:app`: BLOCKED without the Android SDK like app_suite.
+ui_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*QrBitmapDecodeTest*' --tests '*ShellQrCardTest*' >/dev/null 2>&1 )
+}
+# The gateway shell's models and strings (D17 preview, D21, step U5): GatewayStatus, ServedFeatures against the real
+# CommandRouter, PermissionChecklist, DeviceCardPresenter, ShellAvailability and the setup flow (JVM), and every shell_
+# string in the seven locales (ShellStringsTest, Robolectric); since step U6 also the shell's activity, screens and
+# navigation and the shell's Pair sequence (PairingLauncherTest). Also `:app`: BLOCKED without the Android SDK like
+# app_suite.
+shell_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests 'com.example.simcompanion.gateway.shell.*' >/dev/null 2>&1 )
+}
 # The SIM-CONTROL-1 / SIM-CONTROL-0 reports (pure Python): their --self-tests over synthetic logcat/idevicesyslog lines.
 sim_report_suite() {
   ( cd "$WT" && python3 -I scripts/mac/sim-control-report.py --self-test && \
@@ -116,7 +145,8 @@ secure_suite() {
 lab_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :labhelper:test :app:testLabDebugUnitTest \
-      --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' >/dev/null 2>&1 )
+      --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' \
+      --tests 'com.example.simcompanion.gateway.shell.ShellLauncherTest' >/dev/null 2>&1 )
 }
 # The LAB-001 report (audio r2 U8, pure Python): its --self-test over synthetic lines (the media cases and their
 # verdict checks, the scrubber, the capture filters, the word lists, the H2-H5 table).
@@ -158,7 +188,7 @@ brand_suite() {
 blocked_reason() {
   case "$1" in
     lab_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
-    app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite|battery_app_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
+    app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite|ui_suite|shell_suite|battery_app_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
     sim_cases_suite|zsh_suite) [[ -n "$ZSH_BIN" ]] || echo "no zsh" ;;
   esac
@@ -1367,6 +1397,198 @@ MUTATIONS=(
   # RG18 (both sides): the activation poll's rows are posted, so a request handled after the Ready is answered first and
   # the iPhone's opening is over before the backlog arrives.
   "PG34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (Thread.currentThread() === activating) {|if (false) {|app_suite"
+  # D17 UI guard rails (D21, step U1). The development-UI contract check fails when a label the run texts quote changes
+  # (iPhone "Keep pairing", gateway "Start LK1 session"), a debug button's text changes ("DTMF 1"), the iPhone root's
+  # scenePhase hook stops writing trigger=app-active (APP_ACTIVE, B9), the gateway's pairing card leaves list position 3
+  # (auto-scroll), or the iPhone's display name changes. The check does not count contract_suite targets itself, so
+  # each entry is caught by a label, literal, anchor, order, project or hash check.
+  "UC1|apps/ios/App/SimCompanion/en.lproj/Localizable.strings|\"Keep pairing\"|\"Keep the pairing\"|contract_suite"
+  "UC2|apps/android/app/src/main/res/values/strings.xml|>Start LK1 session<|>Start session<|contract_suite"
+  "UC3|apps/ios/App/SimCompanion/Link/CommandDevView.swift|Button(\"DTMF 1\")|Button(\"DTMF one\")|contract_suite"
+  "UC4|apps/ios/App/SimCompanion/SimCompanionApp.swift|trigger: \"app-active\"|trigger: \"appear\"|contract_suite"
+  "UC5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt|private const val PAIRING_ITEM = 3|private const val PAIRING_ITEM = 4|contract_suite"
+  "UC6|apps/ios/project.yml|INFOPLIST_KEY_CFBundleDisplayName: \"2Tell\"|INFOPLIST_KEY_CFBundleDisplayName: \"2Tell (debug)\"|contract_suite"
+  # ... and the gateway's pairing QR as drawn loses its 4-module quiet zone or error correction M (the scripts read it
+  # from a screenshot; the shell's QR card draws the same bitmap).
+  "UQ1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt|EncodeHintType.MARGIN to 4|EncodeHintType.MARGIN to 1|ui_suite"
+  "UQ2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt|ErrorCorrectionLevel.M|ErrorCorrectionLevel.L|ui_suite"
+  # D17 shell (D21, step U5): the Home status says "Linked" for a READY session on debug fixture keys or without
+  # authentication (the stored pairing's keys no longer required) ...
+  "UA1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|link.auth == LinkTestController.Auth.NOISE_PAIRED_KEYS|true|shell_suite"
+  # ... the shell's feature card lists answering and ending calls without the default phone app role (the router does
+  # not) ...
+  "UA2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/ServedFeatures.kt|if (holdsDialer) {|if (true) {|shell_suite"
+  # ... call audio through the iPhone is shown as available while G2-MEDIA is open ...
+  "UA3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/ShellAvailability.kt|val callAudio: Availability = Availability.NOT_YET|val callAudio: Availability = Availability.AVAILABLE|shell_suite"
+  # ... or a language loses a string (Arabic "Roaming"; Urdu until owner decision D34 removed the language).
+  "UL6|apps/android/app/src/main/res/values-ar/strings_shell.xml|<string name=\"shell_sim_roaming\">تجوال</string>||l10n_suite"
+  # U5 review: a failed start (FAILED, link thread still held) shows "Link is off" with "Turn on link", which then
+  # does nothing (U5-R3) ...
+  "UA7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|link.phase == LinkTestController.Phase.FAILED -> LINK_FAILED|false -> LINK_FAILED|shell_suite"
+  # ... the hero offers "Show the code" while the iPhone checks a code that is already gone (U5-R5) ...
+  "UA8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|-> if (i.verifying) PAIRING_VERIFYING else PAIRING|-> PAIRING|shell_suite"
+  # ... or a Persian sentence that starts with "iPhone" loses its right-to-left mark and is laid out left to right
+  # (U5-R1).
+  "UL7|apps/android/app/src/main/res/values-fa/strings_shell.xml|<string name=\"shell_access_messages_body\">&#x200F;|<string name=\"shell_access_messages_body\">|l10n_suite"
+  # D17 shell activity (step U6): the shell acts on a MainActivity launch extra (sc_pairing_open opens a pairing window
+  # from an intent; ShellActivityExtrasTest) ...
+  "UA4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|setContent {|if (intent.getBooleanExtra(\"sc_pairing_open\", false)) PairingLauncher.begin(this, controller); setContent {|shell_suite"
+  # ... the shell's QR card no longer makes the window secure, so a screenshot or recording shows the pairing code
+  # (ShellQrCardTest) ...
+  "UA5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/QrCard.kt|window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)||shell_suite"
+  # ... or ShellActivity is exported, so any installed app can start it (ShellLauncherTest).
+  "UA6|apps/android/app/src/developmentDebug/AndroidManifest.xml|android:exported=\"false\"|android:exported=\"true\"|shell_suite"
+  # D17 shell, U6 review: the shell's Pair makes the pairing and starts the session but never opens the pairing window
+  # (PairingLauncherTest) ...
+  "UA9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/PairingLauncher.kt|p.begin { controller.resumeDiscoveryNow(\"pairing window opened\") }||shell_suite"
+  # ... the SIM card's Allow asks for Place calls' permissions, so showing the SIM cards also shares call placement
+  # (ShellHomeSemanticsTest) ...
+  "UA10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/HomeScreen.kt|PermissionChecklist.request(PermissionChecklist.SIM_CARDS, facts.permissions)|PermissionChecklist.request(PermissionChecklist.Item.PLACE_CALLS, facts.permissions)|shell_suite"
+  # ... or Back from Settings always goes to Home, so an unpaired phone leaves the setup (ShellNavigationTest).
+  "UA11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellApp.kt|is ShellRoute.Settings -> go(r.from)|is ShellRoute.Settings -> go(GatewaySetupFlow.Step.HOME)|shell_suite"
+  # D17 shell, merge of main (review R1-DEV-2 / A1): the shell's Pair opens the window but no longer ends a running LK1
+  # session's idle pause, unlike MainActivity's Pair since main's a9515b7 (PairingLauncherTest) ...
+  "UA12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/PairingLauncher.kt|controller.resumeDiscoveryNow(\"pairing window opened\") }|}|shell_suite"
+  # ... or the controller steps drop the window's callback, so the real session stays paused for up to 16 s while the
+  # iPhone scans the shell's QR (PairingLauncherPauseTest).
+  "UA13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/PairingLauncher.kt|Window { opened -> pairing.begin(opened) }|Window { _ -> pairing.begin() }|shell_suite"
+  # The shell marks a permission refused for good as soon as an answer comes back denied with no rationale, so Back
+  # closing Android's question hides Allow behind 'Android won't ask again' (review A3; PermissionChecklistTest).
+  "UA14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/PermissionChecklist.kt|else -> once += name|else -> forGood += name|shell_suite"
+  # The shell reaches the lab flavor's manifest (review A4; ShellLauncherTest.otherFlavorsHaveNoShell, run in labDebug).
+  "UA15|apps/android/app/src/lab/AndroidManifest.xml|<!-- A separate launcher entry for the lab screen; MainActivity (src/main) stays the normal entry point. -->|<activity android:name=\"com.example.simcompanion.gateway.shell.ShellActivity\" android:exported=\"false\" />|lab_suite"
+  # A development string loses its Persian copy, which lint no longer reports since app/lint.xml ignores
+  # MissingTranslation for values/strings.xml (review R1-DEV-3; DevelopmentStringsPersianTest).
+  "UA16|apps/android/app/src/main/res/values-fa/strings.xml|    <string name=\"tab_link_test\">آزمون لینک بلوتوث</string>||shell_suite"
+  # D17 UI shell logic (D21, step U2; pure Swift, host-tested). The shell must not open on a launch that carries a
+  # development argument (scripts and run texts keep the development screens), say "Linked" without an authenticated
+  # command session, offer call audio on this iPhone, wait ten minutes before "Can't reach", or send an emergency number
+  # to the gateway instead of this iPhone's own Phone app.
+  "US1|apps/ios/Sources/SimCompanionShell/AppSurface.swift|\"sc_link_mode\", \"sc_lab_tools\",|\"sc_lab_tools\",|swift_suite"
+  "US2|apps/ios/Sources/SimCompanionShell/LinkBadge.swift|commandsConnected && link == .ready|link == .ready|swift_suite"
+  "US3|apps/ios/Sources/SimCompanionShell/ShellFeature.swift|if self == .callAudioOnIPhone { return .notYet }|if self == .callAudioOnIPhone { return .inTesting }|swift_suite"
+  "US4|apps/ios/Sources/SimCompanionShell/CompanionStatus.swift|cannotReachAfterMs: Int64 = 60_000|cannotReachAfterMs: Int64 = 600_000|swift_suite"
+  "US5|apps/ios/Sources/SimCompanionShell/EmergencyNumbers.swift|isEmergency(typed) ? .system : .gateway|isEmergency(typed) ? .gateway : .gateway|swift_suite"
+  # D17 UI shell lists and sample phone (D21, step U3; pure Swift, host-tested). The made-up phone must keep every
+  # number in the fictional 555-0100..0199 range, keep everything it shows flagged as sample (no real command path),
+  # and the Calls list's Missed filter must keep only missed and declined calls.
+  "US6|apps/ios/Sources/SimCompanionShell/DemoDataset.swift|(100...199).contains(line)|(100...999).contains(line)|swift_suite"
+  "US7|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|public let isSample = true|public let isSample = false|swift_suite"
+  "US8|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|if filter == .missed { shown = shown.filter { CallKind.of(\$0.type).isMissed } }||swift_suite"
+  # D17 Settings (D21, step U10; pure Swift, host-tested). "Delete copies from this iPhone" runs the unpair wipe, which
+  # forgets the command client's operations: it must stay refused while a call is live on the Android phone, not only
+  # while one is being dialled.
+  "US9|apps/ios/Sources/SimCompanionShell/CopiedData.swift|if liveCalls > 0 |if liveCalls > 1 |swift_suite"
+  # D17 shell string tables, iOS (D21, step U4; scripts/check-l10n.py, pure Python). A language loses a key (Arabic
+  # "Next"), a translation drops a positional argument (Turkish sample code), a draft loses its NEEDS NATIVE REVIEW
+  # header (Turkish; Urdu until owner decision D34 removed the language), the English source promises quality
+  # ("HD"), or Arabic loses its dual plural form.
+  "UL1|apps/ios/App/SimCompanion/ar.lproj/Shell.strings|\"tour.next\" = \"التالي\";||l10n_suite"
+  "UL2|apps/ios/App/SimCompanion/tr.lproj/Shell.strings|Örnek kodunuz %1\$@.|Örnek kodunuz %@.|l10n_suite"
+  "UL3|apps/ios/App/SimCompanion/tr.lproj/Shell.strings|DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (tr)|Draft (tr)|l10n_suite"
+  "UL4|apps/ios/App/SimCompanion/en.lproj/Shell.strings|\"pill.works\" = \"Works\";|\"pill.works\" = \"Works in HD\";|l10n_suite"
+  "UL5|apps/ios/App/SimCompanion/ar.lproj/Shell.stringsdict|<key>two</key><string>%1\$lld رسالتان غير مقروءتين</string>||l10n_suite"
+  # D17 iPhone root switch (D21, step U7). With the product shell as a second root, the one scenePhase hook must still
+  # run on the first activation of either surface (DIAG1 trigger=app-active and "LK1 app front" when the app opens in
+  # front; APP_ACTIVE, B9): it loses `initial: true`. Caught by the contract's anchor on the hook. The surface choice
+  # itself is US1 (AppSurface, host-tested).
+  "UC7|apps/ios/App/SimCompanion/SimCompanionApp.swift|.onChange(of: scenePhase, initial: true)|.onChange(of: scenePhase)|contract_suite"
+  # D17 merge of main's D22 (review R1-DEV-1): a call from the Phone app's Recents while the product shell is shown
+  # leaves the confirmation unmounted (the shell has no development call presenter), so it pops up later on Leave.
+  # Caught by the contract's order anchor on the D22 entry.
+  "UC8|apps/ios/App/SimCompanion/SimCompanionApp.swift|surface = .development // the shell's root mounts no such confirmation||contract_suite"
+  # D17 shell lists, review L10N-1 / L10N-5 (pure Swift, host-tested): an Arabic app names the folded ک group with
+  # Persian keheh instead of Arabic ك, or a Turkish app puts İrem and Irmak (and Şule and Sena) in one section.
+  "US10|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|case \"\\u{06A9}\": return \"\\u{0643}\"||swift_suite"
+  "US11|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|if latin == .turkish, let letter = LatinSections.turkishCapitals[first] { return letter }||swift_suite"
+  # D17 review round 2. R2-DEV-1: a script or lab launch (a development argument such as -sc_link_mode lt1soak) is
+  # offered the Preview tab, whose shell would drop the LT1 test (AppSurface.offersPreview, host-tested), or the root
+  # stops asking it before showing the tab (the contract's anchor). R2-IOS-3: a call from the Phone app's Recents that
+  # the development screens refuse still switches the shell away (the contract's order group).
+  "US12|apps/ios/Sources/SimCompanionShell/AppSurface.swift|!developmentKeys.contains(where: { argument(\$0) != nil })|true|swift_suite"
+  "UC9|apps/ios/App/SimCompanion/SimCompanionApp.swift|if Self.previewOffered {|if true {|contract_suite"
+  "UC10|apps/ios/App/SimCompanion/SimCompanionApp.swift|if CompanionLinkService.shared.session.phone.phoneAppCall != nil {|if true {|contract_suite"
+  # R2-IOS-1: a placed call that ends without an answer reports an earlier call's refusal as its own.
+  "US13|apps/ios/Sources/SimCompanionShell/PlacedCallWatch.swift|guard let dial = now.dial, dial.id != earlierDial else { return nil }|guard let dial = now.dial else { return nil }|swift_suite"
+  # SEC-R2-1 / HC2-1 / HC2-3: with a D22 switch on, Copied data still says "only in this app's memory", the delete and
+  # forget confirmations stop saying that calls stay in the Phone app's Recents, or the tour's copied-data step keeps
+  # its memory-only text.
+  "US14|apps/ios/Sources/SimCompanionShell/CopiedData.swift|[any ? .copiedNoteOutside : .copiedNote] + noteLines|[.copiedNote] + noteLines|swift_suite"
+  "US15|apps/ios/Sources/SimCompanionShell/CopiedData.swift|(callsInPhoneApp ? [.outsideCallsStay] : [])|(false ? [.outsideCallsStay] : [])|swift_suite"
+  "US16|apps/ios/Sources/SimCompanionShell/TourScript.swift|step.body == .tourCopiedDataBody ? outside.tourCopiedDataBody : step.body|step.body|swift_suite"
+  # R2-AND-1: the gateway shell's "Development screens" starts a second MainActivity over a running one instead of
+  # bringing it to the front (ShellLauncherTest).
+  "UA17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|?.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)||shell_suite"
+  # HC2-4: the guided tour's spotlight covers the sample phone's banner (scripts/check-shell-ui.sh, class banner).
+  "UI1|apps/ios/App/SimCompanion/Shell/Tour/TourOverlay.swift|.sheetSampleBanner(model) { model.skipTour() } // over the scrim too (HC2-4)||shell_ui_suite"
+  # SEC-R2-2: the shells store state again (the tour's "seen" in UserDefaults, the permission refusals in
+  # SharedPreferences) instead of keeping it in memory (scripts/check-shell-ui.sh, class stored).
+  "UI2|apps/ios/App/SimCompanion/Shell/ShellModel.swift|Self.tourSeen = true|Self.tourSeen = true; UserDefaults.standard.set(true, forKey: TourScript.progress.rawValue)|shell_ui_suite"
+  "UI3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|ShellRefusals.value = after|ShellRefusals.value = after; getSharedPreferences(packageName, MODE_PRIVATE)|shell_ui_suite"
+  # D17 review round 3. R3-DEV-1: main's start-delay probe argument (merged at 257be67) no longer forces the
+  # development screens, so a probe launch offers the Preview tab and the shell's pair step could start a link session
+  # during the probe (AppSurfaceTests).
+  "US17|apps/ios/Sources/SimCompanionShell/AppSurface.swift|        \"sc_start_delay_probe\",||swift_suite"
+  # SEC-R3-2: VoiceOver reads a one-time code's digits again, in the bubble and the conversation row (the redaction
+  # replaces nothing; ConversationReviewTests) ...
+  "US18|apps/ios/Sources/SimCompanionShell/SpokenText.swift|guard !cuts.isEmpty else { return nil }|return nil|swift_suite"
+  # ... SEC-R3-1: a code cut by the row's 80-character preview is read in part ...
+  "US19|apps/ios/Sources/SimCompanionShell/SpokenText.swift|if !digits.isEmpty, wanted.contains(where: { \$0.hasPrefix(digits) }) {|if false {|swift_suite"
+  # ... or the gateway QR card's accessibility text holds the pairing payload (ShellQrCardTest).
+  "UA18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/QrCard.kt|contentDescription = description,|contentDescription = text,|shell_suite"
+  # R3-COPY-3: the sample phone's Forget and Delete ask first again, with confirmations that promise a deletion and
+  # tell the person to forget this iPhone on their real Android phone (DemoDatasetTests).
+  "US20|apps/ios/Sources/SimCompanionShell/CopiedData.swift|public var asksBeforeForgetOrDelete: Bool { self == .live }|public var asksBeforeForgetOrDelete: Bool { true }|swift_suite"
+  # AND-R3-1: a paired session whose transport lost its GATT service for good (the adapter-on tries ran out) says
+  # "Waiting for your iPhone / The link is on" with no action: the hero ignores the flag, the controller stops mirroring
+  # it, or the transport stops setting it after the last try (GatewayStatusTest, TransportDownRestartTest).
+  "UA19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|running && link.transportDown -> LINK_FAILED|false -> LINK_FAILED|shell_suite"
+  "UA20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|if (state.value.transportDown != lost) set { it.copy(transportDown = lost) }||shell_suite"
+  "UA21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|serviceLost = true // the last try: dark until Stop/Start||shell_suite"
+  # ShellActivity's buttons on the real activity and controller (review AND-R3-2; ShellActivityActionsTest): Turn on
+  # link restarts the controller instead of queueing the SESSION service, Restart link only queues the service (a FAILED
+  # start keeps its thread, so nothing starts again: U5-R3), Pair opens the window without PairingLauncher's session
+  # start (A1), or the rationale before a request is no longer captured, so a second denial never counts for good (A3).
+  "UA22|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|turnOnLink = { LinkTestService.start(this, LinkTestController.Mode.SESSION) },|turnOnLink = { controller.restart(LinkTestController.Mode.SESSION) },|shell_suite"
+  "UA23|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|restartLink = { controller.restart(LinkTestController.Mode.SESSION) },|restartLink = { LinkTestService.start(this, LinkTestController.Mode.SESSION) },|shell_suite"
+  "UA24|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|pair = { PairingLauncher.begin(this, controller) },|pair = { controller.pairingForUse().begin() },|shell_suite"
+  "UA25|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|rationaleBeforeRequest = permissions.filter { shouldShowRequestPermissionRationale(it) }.toSet()||shell_suite"
+  # Owner decision D36 (the iPhone shell as the iPhone's own apps, light or dark; ShellAppearanceTests, PresenterTests,
+  # ConversationScreenTests): secondary words drawn in the tertiary grey, a status word in the light orange or green,
+  # a week-old call shown by its weekday, a tap that calls while calling back is not offered, every call marked with a
+  # direction symbol, Delete on an empty keypad, a reason listed once per number, a Call button for numbers that do not
+  # offer Call, or a shell screen forced dark again (scripts/check-shell-ui.sh, class appearance).
+  "US21|apps/ios/Sources/SimCompanionShell/ShellAppearance.swift|case .textSecondary: return .secondaryLabel|case .textSecondary: return .tertiaryLabel|swift_suite"
+  "US22|apps/ios/Sources/SimCompanionShell/ShellAppearance.swift|tone == .danger ? .danger : .textPrimary|tone == .danger ? .danger : ShellRole.tone(tone)|swift_suite"
+  "US23|apps/ios/Sources/SimCompanionShell/ListTime.swift|(2...6).contains(d)|(2...7).contains(d)|swift_suite"
+  "US24|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|return callBack.isAvailable ? .call : .details|return .call|swift_suite"
+  "US25|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|kind == .outgoing ? kind.symbol : nil|kind.symbol|swift_suite"
+  "US26|apps/ios/Sources/SimCompanionShell/KeypadPresenter.swift|let showsDelete = !typed.isEmpty|let showsDelete = true|swift_suite"
+  "US27|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|if case .unavailable(let reason?) = state, !out.contains(reason) { out.append(reason) }|if case .unavailable(let reason?) = state { out.append(reason) }|swift_suite"
+  "US28|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|public var callTargets: [ContactNumberRow] { numbers.filter { \$0.call.isAvailable } }|public var callTargets: [ContactNumberRow] { numbers }|swift_suite"
+  "UI4|apps/ios/App/SimCompanion/Shell/ShellRootView.swift|.id(mode)|.id(mode).preferredColorScheme(.dark)|shell_ui_suite"
+  # D37 (the gateway shell is standard Material 3, docs/product/ANDROID-MATERIAL-SHELL.md): the shell draws the D21
+  # preview's always-dark scheme on a light phone, a Persian page loses its taller lines (Arabic and Persian have them
+  # since owner decision D34 removed Urdu), the tall lines are no taller, or one of the thirty styles is left at
+  # Material's height (ShellMaterialThemeTest) ...
+  "UM1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellTheme.kt|fun choose(dark: Boolean): Choice = if (dark) Choice.DYNAMIC_DARK else Choice.DYNAMIC_LIGHT|fun choose(dark: Boolean): Choice = Choice.DYNAMIC_DARK|shell_suite"
+  "UM2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|private val TALL_SCRIPTS = setOf(\"ar\", \"fa\")|private val TALL_SCRIPTS = setOf(\"ar\")|shell_suite"
+  "UM3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|fun TextStyle.taller() = copy(lineHeight = lineHeight * TALL_LINE_FACTOR)|fun TextStyle.taller() = copy(lineHeight = lineHeight)|shell_suite"
+  "UM4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|labelSmallEmphasized = t.labelSmallEmphasized.taller(),||shell_suite"
+  # ... the system bar icons stay light over the light page, as the D21 call forced them (ShellSystemBarsTest) ...
+  "UM5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|        enableEdgeToEdge()|        enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))|shell_suite"
+  # ... a failed link is shown in the attention colour, or linked not in the colour of what works (StatusToneTest) ...
+  "UM6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/StatusTone.kt|GatewayStatus.LINK_FAILED -> ERROR|GatewayStatus.LINK_FAILED -> ATTENTION|shell_suite"
+  "UM7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/StatusTone.kt|GatewayStatus.LINKED -> POSITIVE|GatewayStatus.LINKED -> INFO|shell_suite"
+  # ... the setup progress bar lags a step behind (GatewaySetupFlowTest) ...
+  "UM8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewaySetupFlow.kt|if (number in 1..NUMBERED) number.toFloat() / NUMBERED else null|if (number in 1..NUMBERED) (number - 1).toFloat() / NUMBERED else null|shell_suite"
+  # ... the pairing code's plate takes the theme's surface, so in the dark theme the code is no longer dark on light
+  # (ShellQrCardTest) ...
+  "UM9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/QrCard.kt|val plate = ShellColors.QrPlate|val plate = androidx.compose.material3.MaterialTheme.colorScheme.surface|shell_suite"
+  # ... or a numbered step no longer says "Setup n of 5" as its state, or a clickable list row is not a button for
+  # TalkBack (ShellPagesSemanticsTest).
+  "UM10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/ShellPage.kt|modifier = Modifier.clearAndSetSemantics { stateDescription = label },|modifier = Modifier,|shell_suite"
+  "UM11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/components/ShellList.kt|modifier = modifier.semantics { role = Role.Button },|modifier = modifier,|shell_suite"
   # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
   # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
   "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"
@@ -1881,6 +2103,114 @@ MUTATIONS=(
   "BV29|scripts/brand/validate.py|                raise ValueError(f\"duplicate key {k!r}\")|                pass|brand_suite"
   # ... or a store title of 31 characters passes.
   "BV30|scripts/brand/validate.py|STORE_TEXT = {\"title\": 30,|STORE_TEXT = {\"title\": 31,|brand_suite"
+  # NF-3 (WS-NF3): the badge without the missed calls, a negative count, a missed call counted twice, a thread on
+  # screen or opened that reads nothing, a mark that covers later texts, texts read that keep their notices, the
+  # Android read flag ignored, the missed list that sees nothing.
+  "NB1|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unreadTexts.addingReportingOverflow(unseenMissedCalls)|unreadTexts.addingReportingOverflow(0)|swift_suite"
+  "NB2|apps/ios/Sources/SimCompanionPhone/ReadState.swift|self.unreadTexts = max(0, unreadTexts)|self.unreadTexts = unreadTexts|swift_suite"
+  "NB3|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard !ref.isEmpty, !unseenCalls.contains(ref) else { return false }|guard !ref.isEmpty else { return false }|swift_suite"
+  "NB4|apps/ios/Sources/SimCompanionPhone/ReadState.swift|for id in visible.sorted() { read(conversation: id, in: messages) }||swift_suite"
+  "NB5|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return m.id <= through|return true|swift_suite"
+  "NB6|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if isUnread(m) { unread.insert(m.id) } else if counted.contains(m.id) { read.insert(m.id) }|if isUnread(m) { unread.insert(m.id) }|swift_suite"
+  "NB7|apps/ios/Sources/SimCompanionPhone/ReadState.swift|m.box == .inbox && !m.read && !isReadHere(m)|m.box == .inbox && !isReadHere(m)|swift_suite"
+  "NB8|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = missedListOpened ? missedCallsSeen() : []|let seen: [Data] = []|swift_suite"
+  "NB9|apps/ios/Sources/SimCompanionPhone/ReadState.swift|marks.unseenCalls.removeAll { listedCalls.contains(\$0) }||swift_suite"
+  "NB10|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if m.box == .inbox, !m.read, readHere.insert(m.id).inserted { changed = true }||swift_suite"
+  # NF-3: Unpair that keeps the marks or counts the next pairing at once; a badge set before the texts can be
+  # counted or set again unchanged; texts countable before the session is known.
+  "NB11|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|readState.clear() // NF-3: the read marks and the unseen missed calls too||swift_suite"
+  "NB12|apps/ios/Sources/SimCompanionPhone/ReadState.swift|        textsKnown = false||swift_suite"
+  "NB13|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard loaded, textsKnown else { return nil }|guard loaded else { return nil }|swift_suite"
+  "NB14|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard b != shown else { return nil }||swift_suite"
+  "NB15|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard connected, statusKnown else { return false }||swift_suite"
+  # NF-3: the stored marks: missed calls not written, a file that cannot be read taken as none (and so replaced),
+  # a write while it cannot be read, the marks made meanwhile not merged, a mark lowered, no bound, a file beyond
+  # its bounds read.
+  "NB16|apps/ios/Sources/SimCompanionPhone/ReadState.swift|calls: marks.unseenCalls.map(NotificationRoutes.hex))|calls: [])|swift_suite"
+  "NB17|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return FileManager.default.fileExists(atPath: url.path) ? .unreadable : .none|return .none|swift_suite"
+  "NB18|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard loaded else { return } // a file that cannot be read now is never replaced||swift_suite"
+  "NB19|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let all = stored.merged(with: marks)|let all = stored|swift_suite"
+  "NB20|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let raised = id > (old ?? 0)|let raised = true|swift_suite"
+  "NB21|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if order.count > Self.maxThreads { // the one just read is last: never among these|if false {|swift_suite"
+  "NB22|apps/ios/Sources/SimCompanionPhone/ReadState.swift|s.threads.count <= ReadMarks.maxThreads, s.calls.count <= ReadMarks.maxUnseenCalls else { return .none }|true else { return .none }|swift_suite"
+  # NF-3: which notices go: a draft or another conversation removed, the conversation's own thread or its texts in
+  # the shared thread kept, the shared thread taken for a conversation, a seen missed call's notice kept, unread
+  # texts or the summary swept.
+  "NB23|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard case (.message, let id)? = NotificationRoutes.kind(ofIdentifier: d.identifier) else { return nil }|let id = UInt64(0)|swift_suite"
+  "NB24|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return held.contains(id) ? d.identifier : nil|return d.identifier|swift_suite"
+  "NB25|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return held.contains(id) ? d.identifier : nil|return nil|swift_suite"
+  "NB26|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let early = !textsKnown|let early = false|swift_suite"
+  "NB27|apps/ios/Sources/SimCompanionPhone/ReadState.swift|refs.map { PhoneNotice.missedCall(ref:|refs.dropFirst().map { PhoneNotice.missedCall(ref:|swift_suite"
+  "NB28|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return isRead(id) ? d.identifier : nil|return d.identifier|swift_suite"
+  "NB29|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return noneUnread && d.identifier.hasPrefix(summaryPrefix) ? d.identifier : nil|return d.identifier.hasPrefix(summaryPrefix) ? d.identifier : nil|swift_suite"
+  # NF-3: the store: a missed call never counted, the conversations list ignoring what was read here, a text that
+  # came in late counted read, a sent text among a conversation's notices, a sent text taken as read (the sweep).
+  "NB30|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|readState.noteMissedCall(m.callRef) // NF-3: counted until the missed-calls list is opened||swift_suite"
+  "NB31|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|return readState.isUnread(m)|return m.box == .inbox && !m.read|swift_suite"
+  "NB32|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if m.box == .inbox, marks.covers(m) { late.insert(m.id) }||swift_suite"
+  "NB33|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if late.remove(m.id) != nil { changed = true }||swift_suite"
+  "NB34|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if unheld.contains(msg.id) { readState.arrived(msg) }||swift_suite"
+  "NB35|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|Set(messages.values.filter { \$0.box == .inbox && PhoneFormat.matchKey(\$0.address) == id }.map(\.id))|Set(messages.values.filter { PhoneFormat.matchKey(\$0.address) == id }.map(\.id))|swift_suite"
+  "NB36|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|guard let m = messages[id], m.box == .inbox else { return false }|guard let m = messages[id] else { return false }|swift_suite"
+  # NF-3 review round 1: CURSOR_INVALID dropping the marks; a Reply that reads nothing.
+  "NB37|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if r.code == .cursorInvalid, answers == .sms { forgetMark() }|if r.code == .cursorInvalid, answers == .sms { forgetMark(); readState.clear() }|swift_suite"
+  "NB38|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if marks.read(thread: m.threadID, through: m.id) { save() }|if false { save() }|swift_suite"
+  # NF-3 review round 1: missed calls seen before the call log's sync listed them (never listed, every call seen, a row
+  # not written yet taken as read, the call log's change ignored, nothing seen without a call log, a call of an
+  # earlier session waiting for a change its session lost).
+  "NB39|apps/ios/Sources/SimCompanionPhone/ReadState.swift|listedCalls.formUnion(requestedCalls)||swift_suite"
+  "NB40|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = marks.unseenCalls.filter { listedCalls.contains(\$0) }|let seen = marks.unseenCalls|swift_suite"
+  "NB41|apps/ios/Sources/SimCompanionPhone/ReadState.swift|requestedCalls.formUnion(marks.unseenCalls.filter { !unwritten.contains(\$0) })|requestedCalls.formUnion(marks.unseenCalls)|swift_suite"
+  "NB42|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten = [] // the rows are written||swift_suite"
+  "NB43|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten.insert(ref)||swift_suite"
+  "NB44|apps/ios/Sources/SimCompanionPhone/ReadState.swift|listedCalls.formUnion(marks.unseenCalls)||swift_suite"
+  "NB56|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten = [] // noted in an earlier session||swift_suite"
+  # NF-3 review round 1: a badge not shown never set again. Round 2 retargets NB46 and NB47 (the code they mutated is
+  # gone): the marks of conversations read early raised over a text not shown (the fold's order), a text whose event
+  # comes late never flagged; NB24 to NB26 and NB34 likewise (a not-held text's notice removed, none removed, an open
+  # before the texts are known raising the mark, a recovered text never flagged); NB10 and NB38 follow the renames.
+  "NB45|apps/ios/Sources/SimCompanionPhone/ReadState.swift|shown = nil||swift_suite"
+  "NB46|apps/ios/Sources/SimCompanionPhone/ReadState.swift|.sorted(by: { \$0.id < \$1.id })|.sorted(by: { \$0.id > \$1.id })|swift_suite"
+  "NB47|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if unknown { readState.arrived(ev.message) } else if notified { readState.arrived(ev.message) }||swift_suite"
+  # NF-3 review round 1: a covered thread or Recents list counted as shown (a sheet over the list, the call screen over
+  # a notice's sheet, the notice's sheet over Recents).
+  "NB48|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return covering == 0 ? Set(listThreads.keys) : []|return Set(listThreads.keys)|swift_suite"
+  "NB49|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return covering <= 1 ? Set(sheetThreads.keys) : []|return Set(sheetThreads.keys)|swift_suite"
+  "NB50|apps/ios/Sources/SimCompanionPhone/ReadState.swift|recents > 0 && covering == 0 && sheetThreads.isEmpty|recents > 0|swift_suite"
+  # NF-3 review round 1: texts counted from while the SMS sync has pages left (the cap, a refusal).
+  "NB51|apps/ios/Sources/SimCompanionPhone/ReadState.swift|smsSyncPending: client.needsSync.contains(.sms))|smsSyncPending: false)|swift_suite"
+  # NF-3 review round 1: at the bound the conversation just read evicted, one read again not counted as read last, the
+  # file losing the order; a late text replied to left unread.
+  "NB52|apps/ios/Sources/SimCompanionPhone/ReadState.swift|order.append(thread)|order.insert(thread, at: 0)|swift_suite"
+  "NB53|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if !last {|if old == nil {|swift_suite"
+  "NB54|apps/ios/Sources/SimCompanionPhone/ReadState.swift|threads: marks.order.map { Stored.Thread(t: \$0, to: marks.threads[\$0] ?? 0) }|threads: marks.threads.keys.sorted().map { Stored.Thread(t: \$0, to: marks.threads[\$0] ?? 0) }|swift_suite"
+  "NB55|apps/ios/Sources/SimCompanionPhone/ReadState.swift|late.remove(m.id) // a text that came in late, replied to: read too||swift_suite"
+  # NF-3 review round 2: a recovered text the store held before (a backlog event's, read in its thread) flagged late; a
+  # text an earlier process knew (at or below the sync mark, or notified by it) flagged late when its event comes
+  # again; a Reply or an open before the texts are known raising the mark (over texts not held yet); the marks of
+  # conversations read before then never raised, or raised before the texts are known; a seen missed call, a read
+  # text or a summary with nothing unread posted; an order-only change not written; a file with too many
+  # conversations read.
+  "NB57|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if unheld.contains(msg.id) { readState.arrived(msg) }|readState.arrived(msg)|swift_suite"
+  "NB58|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|var unknown = ev.message.id > (mark.syncedThrough ?? 0)|var unknown = true|swift_suite"
+  "NB59|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if mark.wasNotified(ev.message.id, timestampMs: ev.message.timestampMs) { unknown = false }||swift_suite"
+  "NB60|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard textsKnown, m.threadID != 0 else {|guard m.threadID != 0 else {|swift_suite"
+  "NB61|apps/ios/Sources/SimCompanionPhone/ReadState.swift|foldEarlyReads(messages)||swift_suite"
+  "NB62|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard textsKnown, !readEarly.isEmpty else { return }|guard !readEarly.isEmpty else { return }|swift_suite"
+  "NB63|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|readState.isUnseen(ref)|true|swift_suite"
+  "NB64|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|case .message(let id, _, _): return !receivedRead(id)|case .message: return true|swift_suite"
+  "NB65|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|badgeCounts.unreadTexts > 0|true|swift_suite"
+  "NB66|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let reordered = all.order != stored.order|let reordered = false|swift_suite"
+  "NB67|apps/ios/Sources/SimCompanionPhone/ReadState.swift|s.threads.count <= ReadMarks.maxThreads, s.calls.count|s.calls.count|swift_suite"
+  # NF-3 re-review of round 2: a later SMS that reuses a deleted row's id, notified as new, not flagged (read by the
+  # old mark); the fold of conversations read early never run again once stopped below a text not shown; with no call
+  # log served, a missed call that comes in while the list stays shown seen, a list shown again not counted as
+  # appearing, the status's lack of a call log kept after it changed.
+  "NB68|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|} else if notified { readState.arrived(ev.message) }|}|swift_suite"
+  "NB69|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if !pending { readEarly.remove(t) }|readEarly.remove(t)|swift_suite"
+  "NB70|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let appeared = missedListOpened && !missedListShown|let appeared = missedListOpened|swift_suite"
+  "NB71|apps/ios/Sources/SimCompanionPhone/ReadState.swift|missedListShown = false // shown again: it appears||swift_suite"
+  "NB72|apps/ios/Sources/SimCompanionPhone/ReadState.swift|noCallLogNow = false // the status is given again before each refresh||swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
@@ -1890,7 +2220,7 @@ if [[ -n "$dup_ids" ]]; then say "duplicate mutation ids (one entry each): $(tr 
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite synthrun_suite battery_app_suite battery_report_suite brand_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite shell_ui_suite sim_report_suite sim_cases_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite synthrun_suite battery_app_suite battery_report_suite brand_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi

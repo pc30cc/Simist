@@ -24,6 +24,21 @@ made the repository **public** ("ریپو پابلیک کردم").
 - Never in CI: signing identities, release or store builds, store uploads, release keys, anything on a phone. CI
   results are host and build evidence only; they are never device or G1/G2 device evidence.
 
+## No UI screenshots in CI (owner decision D28, 2026-12-07)
+CI takes **no UI screenshots**. The owner answered the D17 plan's question 12 on 2026-12-07 (D28): «عکس صفحه در ci
+گرفته نشه», "do not take screenshots in CI" (the last two words were typed on an English keyboard layout as
+`'vtji kai`). The optional U12 workflow `ui-screenshots.yml` (manual start, iOS simulator pictures of the sample phone)
+was therefore removed from claude/ws-u-ui before that branch is merged, so it never reaches the default branch and
+cannot be dispatched. `ci.yml` is the only workflow, and none of its steps takes a screenshot.
+- `scripts/ci/ios-ui-screenshots.sh` stays in the repository as a **local Mac tool only**: nothing in CI calls it. A
+  person may run it on their own Mac with Xcode after `scripts/build-ios.sh simulator debug`; it makes its own iPhone
+  simulator, captures the sample phone (made-up data, no command path, the sample banner on every screen) in the four
+  languages of owner decision D34 (en, ar, fa, tr) at the default text size and at AX5, writes `<lang>-default.png` / `<lang>-ax5.png` and `MANIFEST.txt`
+  into the folder given (default `build/ui-screenshots`, not tracked) and deletes the simulator. It uploads nothing.
+- Its pictures are review material only: never evidence of function, never DEVICE_VERIFIED (the simulator has no
+  Bluetooth link, no Android phone and no SIM). The non-English text in them is a draft that needs native review,
+  except Persian, which the owner accepted as is on 2026-12-07 (D28) and checks in use (`docs/l10n/REVIEW.md`).
+
 ## Quota and cost (GitHub docs, read 2026-12-04 from the `github/docs` sources)
 - Standard GitHub-hosted runners are **free in public repositories** (`content/billing/concepts/product-billing/
   github-actions.md`: "Public repositories: This usage remains free"). Since the repository is public, these jobs use
@@ -64,3 +79,17 @@ made the repository **public** ("ریپو پابلیک کردم").
   phone and messages screens compiled by the simulator build).
 - Logs: once the repository was public, the job logs could be read with `gh api repos/pc30cc/Simist/actions/jobs/<id>/logs`
   from this session; results are recorded from those logs and the check-runs API.
+
+## Admin panel workflow (`.github/workflows/admin.yml`, WS-ADMIN, D24)
+Runs only when `apps/admin/**`, `services/**`, `infrastructure/**`, `scripts/admin-e2e.sh` or the workflow itself
+change; `ci.yml` ignores those paths, so admin-only commits do not start the mobile jobs and mobile-only commits do
+not start the admin jobs (a commit touching both starts both). `contents: read`, no secrets, nothing uploaded.
+| Job | Runner | Time limit | What it does |
+|---|---|---|---|
+| `api` | `ubuntu-24.04` + PostgreSQL 18.7 service | 15 min | `go vet`, `gofmt -l`, `go test -race` with `REQUIRE_DB=1` (integration tests on the service database, OpenAPI freshness), static build |
+| `web` | `ubuntu-24.04` | 15 min | Node 26.14.0 LTS by sha256; `npm ci`, `npm audit --omit=dev --audit-level=high`, ESLint, `tsc`, unit tests, `next build`; `docker compose config` with `.env.example` |
+| `e2e` | `ubuntu-24.04` + PostgreSQL 18.7 service | 20 min | Playwright Chromium against the local stack through `scripts/admin-e2e.sh` (synthetic seed) |
+| `images` | `ubuntu-24.04` | 15 min | `docker build` of the API and web images (not pushed); checks the non-root users |
+Go comes from `GOTOOLCHAIN=go1.27.4` (downloaded and verified by the go command against sum.golang.org).
+First run on d250878 (branch `claude/admin-panel`): api success 1 min 34 s, web success 34 s, e2e success 1 min 53 s
+(check-runs API). That commit also edited `ci.yml`, so the mobile jobs ran once as well.

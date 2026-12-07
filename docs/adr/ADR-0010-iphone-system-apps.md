@@ -567,7 +567,7 @@ report or transaction (never a number, name or digit), so `missingVoIPBackground
   - Settings (D17 shell, U10) and the setup step (U8): switch 1 and switch 2, each with a **new** UserDefaults key;
     the old `callsInPhoneRecents` value is removed at launch so a value stored before RC1 is never taken as consent.
     `PhoneCenter.callsInPhoneRecents` reads and writes the new key, so the development PhoneView toggle (pinned by the
-    DEV-UI contract) stays unchanged. Switch 2 is disabled while switch 1 is off. Strings in the seven languages,
+    DEV-UI contract) stays unchanged. Switch 2 is disabled while switch 1 is off. Strings in the four D34 languages,
     drafts marked for native review.
   - The defaults and the dependency in a pure, host-tested type (SimCompanionPhone or SimCompanionShell) with
     mutation-smoke entries; today the default lives in untested App code.

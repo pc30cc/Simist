@@ -1,21 +1,25 @@
 # Build and test on GitHub-hosted standard runners (owner decision D19, item 2; docs/CI.md).
 # Covered: protocol vectors + Kotlin + Swift (Linux) + differential tests, the Rust secure session (cargo test,
 # cargo deny, binding check, Kotlin binding tests), the Android debug build with unit tests and lint, the iOS
-# xcframework + Swift package tests on macOS and the unsigned iOS simulator build, the SIM-CONTROL reports'
-# self-tests, the run scripts' case lists under zsh, their keyed line tag (a fictional number only) and the check that
-# evidence withholds the line tag, the LAB-001 report's self-test and its run scripts' syntax, the ADR-0009 run
-# report's self-test and the run scripts' zsh self-test, the BAT-1 battery report's self-test with its read-back
+# xcframework + Swift package tests on macOS, the unsigned iOS simulator build (Debug) and an unsigned Release compile
+# for the simulator (D17 step U7: the shell compiles where it has no entry; no archive, no export), the SIM-CONTROL
+# reports' self-tests, the run scripts' case lists under zsh, their keyed line tag (a fictional number only) and the
+# check that evidence withholds the line tag, the LAB-001 report's self-test and its run scripts' syntax, the ADR-0009
+# run report's self-test and the run scripts' zsh self-test, the BAT-1 battery report's self-test with its read-back
 # scripts' syntax, the brand files' validator (ADR-0014 S1: brands/ against today's ids, and its self-test on synthetic
 # bad brands), and the BAT-1 release-clean check (no battery-run tooling in the developmentRelease APK).
-# Not covered, by design: signing, release builds, store uploads, release keys, device tests. No secrets are used.
+# Admin panel paths (apps/admin, services, infrastructure) run only in admin.yml, and admin-only changes skip
+# these mobile jobs.
+# Not covered, by design: signing, archives and release artefacts, store uploads, release keys, device tests. No
+# secrets are used.
 name: ci
 
 on:
   push:
     branches: [main, 'claude/**']
-    paths-ignore: ['docs/**', 'evidence/**', '**/*.md']
+    paths-ignore: ['docs/**', 'evidence/**', '**/*.md', 'apps/admin/**', 'services/**', 'infrastructure/**', 'scripts/admin-e2e.sh', '.github/workflows/admin.yml']
   pull_request:
-    paths-ignore: ['docs/**', 'evidence/**', '**/*.md']
+    paths-ignore: ['docs/**', 'evidence/**', '**/*.md', 'apps/admin/**', 'services/**', 'infrastructure/**', 'scripts/admin-e2e.sh', '.github/workflows/admin.yml']
   workflow_dispatch:
 
 permissions:
@@ -102,6 +106,11 @@ jobs:
           scripts/test-secure-session.sh
           scripts/generate-secure-bindings.sh --check
           (cd apps/android && ./gradlew --max-workers=2 :securesession:test)
+      # D17 UI guard rails (D21): the development screens the run scripts quote stay as they are; the shell's string
+      # tables and its UI lint (U7). Python only, seconds; runs even when an earlier step failed.
+      - name: Development-UI contract, shell string tables and shell UI lint, with self-tests (scripts/test-ui.sh)
+        if: ${{ !cancelled() }}
+        run: scripts/test-ui.sh
       - name: Keep test reports (7 days)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -141,10 +150,10 @@ jobs:
           cd apps/android
           ./gradlew --max-workers=2 :app:testDevelopmentDebugUnitTest :app:assembleDevelopmentDebug :app:lintDevelopmentDebug
           sha256sum app/build/outputs/apk/development/debug/app-development-debug.apk
-      - name: LAB-001 lab module tests and build (labhelper tests, lab glue tests, lab debug APK)
+      - name: LAB-001 lab module tests and build (labhelper tests, lab glue tests, no shell in lab, lab debug APK)
         run: |
           cd apps/android
-          ./gradlew --max-workers=2 :labhelper:test :app:testLabDebugUnitTest --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' :app:assembleLabDebug
+          ./gradlew --max-workers=2 :labhelper:test :app:testLabDebugUnitTest --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' --tests 'com.example.simcompanion.gateway.shell.ShellLauncherTest' :app:assembleLabDebug
       - name: LAB-001 isolation check (no lab/helper/hidden-API symbols in the development variants)
         run: scripts/check-lab-isolation.sh
       - name: BAT-1 release-clean check (no battery-run history, series or exact-alarm permission in developmentRelease)
@@ -163,7 +172,7 @@ jobs:
   ios-simulator:
     name: iOS xcframework, Swift tests on macOS, simulator build
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,6 +196,8 @@ jobs:
         run: cd apps/ios && swift test
       - name: iOS simulator build (Debug, unsigned)
         run: scripts/build-ios.sh simulator debug
+      - name: iOS Release compile (simulator, unsigned, no archive)
+        run: scripts/check-ios-release-compile.sh
       - name: Keep the build record (7 days)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

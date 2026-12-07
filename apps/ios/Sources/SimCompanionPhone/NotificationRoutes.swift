@@ -18,7 +18,8 @@ import UserNotifications
 public enum NotificationRoutes {
     /// The category of a received SMS whose sender can get a reply (`NumberShape.canReply`): one Reply action. Notices of
     /// other senders (alphanumeric, short codes) and of a conversation without a token carry no category, so no Reply
-    /// that could only fail is offered. No "Mark as read" action: the iPhone has no read state yet (NF-3).
+    /// that could only fail is offered. No "Mark as read" action: NF-3's read state follows opening the thread only (an
+    /// action is an open question for the owner, WS-NF3).
     public static let smsCategory = "sc.sms"
     /// The Reply action (`UNTextInputNotificationAction`).
     public static let replyAction = "sc.sms.reply"

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gateway shell theme (D17 development preview, owner decision D21; D37: the shell looks like Android itself,
+  docs/product/ANDROID-MATERIAL-SHELL.md). Only ShellActivity uses it; it is declared in
+  src/developmentDebug/AndroidManifest.xml. Light here, dark in values-night/themes.xml, as the phone's own setting says.
+  The window background is the phone's own neutral tone closest to the page colour Compose draws (the dynamic scheme's
+  surfaceContainer), so the window never flashes another colour before Compose draws; the bars are transparent and
+  ShellActivity's enableEdgeToEdge() sets their icons. The application and every development activity keep
+  @android:style/Theme.Material.NoActionBar (main manifest, unchanged).
+-->
+<resources>
+    <style name="Theme.SimCompanion.Shell" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/system_neutral1_50</item>
+        <item name="android:colorBackground">@android:color/system_neutral1_50</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SIM Companion (توسعه)</string>
+    <string name="app_name">2Tell</string>
     <string name="diagnostics_title">عیب‌یابی دستگاه</string>
     <string name="build_label">نسخه ساخت %1$s</string>
     <string name="diagnostics_only_notice">این نسخه فقط برای عیب‌یابی است. جفت‌سازی، پیامک، تماس و صدای تماس هنوز پیاده‌سازی نشده‌اند. هیچ موردی در این صفحه به این معنا نیست که قابلیتی روی این گوشی کار می‌کند.</string>
@@ -28,11 +28,11 @@
     <string name="link_test_status">وضعیت: %1$s\nATT MTU: %2$d (واحد %3$d بایت)\nاتصال‌ها: %4$d\nرکوردهای برگشتی: %5$d\nبایت‌های برگشتی: %6$d</string>
     <string name="link_test_last_error">آخرین خطا: %1$s</string>
     <string name="link_test_channel">آزمون پیوند</string>
-    <string name="link_test_notification_title">آزمون پیوند SIM Companion در حال اجرا</string>
+    <string name="link_test_notification_title">آزمون پیوند 2Tell در حال اجرا</string>
     <string name="link_test_notification_text">آزمون توسعهٔ بلوتوث، بدون احراز هویت. برای باز کردن لمس کنید.</string>
-    <string name="link_notification_title_paired">پیوند SIM Companion در حال اجرا</string>
+    <string name="link_notification_title_paired">پیوند 2Tell در حال اجرا</string>
     <string name="link_notification_text_paired">پیوند بلوتوث احراز هویت‌شده و رمزنگاری‌شده برای آیفون جفت‌شده. برای باز کردن لمس کنید.</string>
-    <string name="link_notification_title_unpaired">SIM Companion: هیچ آیفونی جفت نشده است</string>
+    <string name="link_notification_title_unpaired">&#x200F;2Tell: هیچ آیفونی جفت نشده است</string>
     <string name="link_notification_text_unpaired">هیچ آیفونی جفت نشده است؛ پیوند بلوتوث در انتظار جفت کردن است. برای باز کردن لمس کنید.</string>
     <string name="link_notification_text_fixture">آزمون توسعهٔ بلوتوث با کلیدهای اشکال‌زدایی. برای باز کردن لمس کنید.</string>
     <string name="link_test_log">گزارش</string>
@@ -57,7 +57,7 @@
     <string name="pairing_unpair_dialog_text">این گوشی آیفون جفت‌شده را فراموش می‌کند و جلسهٔ آن را همین حالا می‌بندد. برای جفت‌سازی دوباره، جفت‌سازی را روی آیفون هم لغو کنید، سپس با آیفون یک کد QR تازه را از این گوشی اسکن کنید. با لغو جفت‌سازی روی آیفون، پیام‌ها، مخاطبان و تماس‌های این گوشی که روی آیفون نگه داشته شده‌اند از آن پاک می‌شوند.</string>
     <string name="pairing_unpair_dialog_confirm">لغو جفت‌سازی</string>
     <string name="pairing_unpair_dialog_keep">جفت‌سازی بماند</string>
-    <string name="pairing_scan_hint">این کد را با SIM Companion روی آیفون اسکن کنید. فقط یک بار قابل استفاده است.</string>
+    <string name="pairing_scan_hint">این کد را با 2Tell روی آیفون اسکن کنید. فقط یک بار قابل استفاده است.</string>
     <string name="pairing_verifying_hint">آیفون کد را اسکن کرد. در حال بررسی اتصال امن…</string>
     <string name="pairing_seconds_left">%1$d ثانیه مانده</string>
     <string name="pairing_qr_description">کد QR جفت‌سازی برای آیفون</string>

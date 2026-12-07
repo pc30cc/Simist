@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "SimCompanionCommands", targets: ["SimCompanionCommands"]),
         .library(name: "SimCompanionPhone", targets: ["SimCompanionPhone"]),
         .library(name: "SimCompanionMedia", targets: ["SimCompanionMedia"]),
+        .library(name: "SimCompanionShell", targets: ["SimCompanionShell"]),
     ],
     dependencies: [
         // Exact pin (docs/toolchain-lock.md). Generated code in Sources/SimCompanionProtocol/Generated
@@ -48,6 +49,12 @@ let package = Package(
         // The companion's media path (WS-A): MF1 frames, jitter buffer, Opus on libopus, the call media pipeline.
         // Platform audio (AVAudioEngine, AVAudioSession) is in App/SimCompanion/Audio, built only by Xcode.
         .target(name: "SimCompanionMedia", dependencies: ["COpus"]),
+        // The D17 product shell's logic (D21, debug-only development preview): which surface opens, link status and
+        // recovery, feature availability, the "What works today" table, the Android phone card, the setup flow, issue
+        // keys, emergency routing, the Shell string-table key registry and the design tokens. Pure value types, tested
+        // on Linux; SwiftUI views and Observation stay in App/SimCompanion/Shell.
+        .target(name: "SimCompanionShell",
+                dependencies: ["SimCompanionCore", "SimCompanionProtocol", "SimCompanionCommands", "SimCompanionPhone"]),
         // Cross-language Opus fixtures (scripts/media-cross-test.sh). Test tool, never linked into the app.
         .executableTarget(name: "sc-opus-tool", dependencies: ["SimCompanionMedia"]),
         // Test support (not a product, never linked into the app): SF1 semantic form used by
@@ -64,5 +71,7 @@ let package = Package(
         .testTarget(name: "SimCompanionPhoneTests",
                     dependencies: ["SimCompanionPhone", "SimCompanionCommands", "SimCompanionProtocol"]),
         .testTarget(name: "SimCompanionMediaTests", dependencies: ["SimCompanionMedia"]),
+        .testTarget(name: "SimCompanionShellTests",
+                    dependencies: ["SimCompanionShell", "SimCompanionPhone", "SimCompanionCommands", "SimCompanionProtocol"]),
     ]
 )

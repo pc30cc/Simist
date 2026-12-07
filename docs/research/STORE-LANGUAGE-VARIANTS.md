@@ -5,6 +5,10 @@
   Urdu), without the stores objecting?
 - **Status:** research note, 2026-12-07. Decides nothing; changes no code. Background: ADR-0014 section 4 (Apple 4.3,
   Google Play Repetitive Content).
+- **Outcome (owner decision D34, 2026-12-07, after this note):** «ترکی انگلیسی فارسی عربی کافیه», "Turkish, English,
+  Persian, Arabic is enough". Both apps now ship English, Arabic, Persian and Turkish only; Simplified Chinese, Bahasa
+  Indonesia and Urdu were removed (branch `claude/d34-languages`). The note below is kept as it was written, with the
+  seven D28 languages.
 - **Labels.** **[C]** confirmed in a source fetched on 2026-12-07 (section 5). **[I]** our inference. **[U]** unknown.
 - **Limits.** `cafebazaar.ir`, `developers.cafebazaar.ir`, `myket.ir`, `developer.myket.ir` and `play.google.com`
   were refused by this session's network policy (proxy 403 or DNS failure in the fetch tool), so **no Cafe Bazaar or

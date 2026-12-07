@@ -53,6 +53,6 @@ targets:
         SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: "SIM Companion (dev)"
+        INFOPLIST_KEY_CFBundleDisplayName: "2Tell"
         CODE_SIGN_ENTITLEMENTS: Entitlements/SimCompanionContacts.entitlements
         CODE_SIGN_STYLE: Automatic

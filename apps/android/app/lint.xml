@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Android lint configuration of the gateway app (read by AGP from the module directory).
+
+  MissingTranslation stays an error for every string file except the development strings in
+  src/main/res/values/strings.xml: those were written for the development screens in English with a Persian copy only,
+  and the gateway shell's other locales (ar, tr; D17 preview, D21; owner decision D34) do not translate them. The
+  shell's own strings (values*/strings_shell.xml) must exist in every locale; a missing one fails lintDevelopmentDebug.
+  scripts/check-l10n.py checks the same completeness, placeholders and plural categories outside Gradle. The Persian
+  copy of the development strings is still required: DevelopmentStringsPersianTest fails when values-fa/strings.xml
+  lacks a translatable key of values/strings.xml (review R1-DEV-3).
+-->
+<lint>
+    <issue id="MissingTranslation">
+        <ignore path="src/main/res/values/strings.xml" />
+    </issue>
+</lint>

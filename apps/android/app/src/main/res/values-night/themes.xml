@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gateway shell theme, dark (D37; the light one and its notes are in values/themes.xml): the same style name, so
+  ShellActivity's manifest entry is unchanged; the window background is the phone's own dark neutral tone closest to
+  the dark scheme's surfaceContainer.
+-->
+<resources>
+    <style name="Theme.SimCompanion.Shell" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/system_neutral1_900</item>
+        <item name="android:colorBackground">@android:color/system_neutral1_900</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

@@ -129,7 +129,7 @@ texts never enter Messages (section 7).
 | # | Touchpoint | A SIM in the iPhone gives | We give today | What we can give, and how | Status |
 |---|---|---|---|---|---|
 | D1 | Missed-call alert | notification, Recents in red | local notification (C14) [R]; DEVICE_VERIFIED with the app in front (SIM-CONTROL-1 C5) [R]; locked with a real call: not run | — | DONE (debug; locked: IN PROGRESS under G2-LIFECYCLE) |
-| D2 | App icon badge | Phone and Messages badges | permission asked, no badge ever set [R] | `setBadgeCount` (iOS 16) [C N7] | POSSIBLE NOW (NF-3) |
+| D2 | App icon badge | Phone and Messages badges | permission asked, no badge ever set [R] | `setBadgeCount` (iOS 16) [C N7] | IMPLEMENTED (branch `claude/nf3-read-badge`: NF-3, debug; host-tested only, never on a phone; the tab badges are UI's) |
 | D3 | Phone app badge for gateway missed calls | yes | none | whether CallKit entries count in the Phone app's badge: [U] (T7) | IN PROGRESS (`claude/d22-calls`) [U] |
 | D4 | Voicemail | Voicemail tab, visual voicemail | the person can dial the voicemail number on the keypad and send tones [R] | no API puts anything in the Phone app's Voicemail tab [I]; a one-tap voicemail button needs the access number from the gateway (protocol change) [I]; Android visual voicemail for a store app: [U] | Voicemail tab: NOT POSSIBLE [I]; button: POSSIBLE NOW (NF-16) |
 
@@ -141,7 +141,7 @@ texts never enter Messages (section 7).
 | E2 | Text notification (banner, Lock Screen, Notification Center) | yes | C14 [R]; DEVICE_VERIFIED in front (S2) [R]; locked delivery after a restart seen for synthetic events [R] | — | DONE (debug) |
 | E3 | Reply from the notification, also locked | inline reply | none [R] | `UNTextInputNotificationAction` [C N1]; the system "launches your app in the background" to handle an action [C N2]; `authenticationRequired` asks for an unlock first [C N3] | IMPLEMENTED (NF-2, debug; after an unlock unless the person turned on "Reply from the Lock Screen without unlocking", D27; host-tested only, never on a phone) |
 | E4 | Reply on the Apple Watch | yes | the notification reaches the Watch [C N26]; no action to use [R] | the iPhone's notification is forwarded with its actions; a background action "runs it in the background on their iPhone" [C N28]; text input on the Watch for a forwarded notification without a watchOS app [I] | IMPLEMENTED on the iPhone side (NF-2, debug); the Watch path [I], never run |
-| E5 | Mark as read | reading clears it | the read flag comes only from the Android phone [R] | iPhone-side read state, badge and notification removal (`removeDeliveredNotifications` [C N8]); on the Android phone it needs the default SMS role and `SMS_MODIFY`, never served [R] | iPhone: POSSIBLE NOW (NF-3); Android: POSSIBLE NOW (NF-14) |
+| E5 | Mark as read | reading clears it | the read flag comes only from the Android phone [R] | iPhone-side read state, badge and notification removal (`removeDeliveredNotifications` [C N8]); on the Android phone it needs the default SMS role and `SMS_MODIFY`, never served [R] | iPhone: IMPLEMENTED (branch `claude/nf3-read-badge`: NF-3, debug; host-tested only, never on a phone); Android: POSSIBLE NOW (NF-14) |
 | E6 | One-time code from a notification | AutoFill | "Copy code" inside the thread [R] | a "Copy code" action on the notification [C N2]; the code read from the store by message id, never put in the notification [I]; a pasteboard write from a background action: [U] (fallback `foreground` [C N4]) | POSSIBLE NOW (NF-4, owner decision first) |
 | E7 | Security Code AutoFill in other apps | the QuickType bar offers the code | none | iOS uses "data detector heuristics to infer that an incoming message carries a security code" [C N37], for fields typed `oneTimeCode` [C N35, N36]; no API lets an app's notification or data feed that feature [I]; the only app-side source is an AutoFill credential provider supplying OTPs (iOS 18) [C N38, N39], built for authenticator codes the person picks, enabled in Settings [C N38]; its fit for forwarded SMS codes [I] and App Review [U]; spec §15: do not promise "universal keyboard OTP autofill" | system feature: NOT POSSIBLE; credential provider: POSSIBLE NOW as research only (NF-18) |
 | E8 | Sender avatars, Messages-like look | Messages notifications | plain notifications [R] | communication notifications: "prominent avatars", break through the summary and can break through Focus; `INSendMessageIntent` donation and `updating(from:)` [C N11, N12]; an exact match with the iPhone's contacts through a phone handle [C N11]; the entitlement key name is not in Apple's entitlements list [U, N25] | POSSIBLE NOW (NF-5; a separate opt-in, ADR-0010 C2) |
@@ -216,8 +216,8 @@ measured hop for texts and missed calls is under 0.2 s. A cold relaunch adds a s
 Rules for every item: debug builds first, host tests (SwiftPM on Linux) and mutation-smoke entries for the pure logic,
 nothing installed on a phone or merged to `main` without the owner (D21); no new background mode, no `voip`, no
 PushKit, no keepalive (ADR-0009, spec §15/§20); no full-calling wording (CLAUDE.md); every new kind of data on the
-iPhone gets its PRIVACY_DATA_MAP row before the code merges; strings in the seven languages as drafts for native
-review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-calls`, **D22-contacts** =
+iPhone gets its PRIVACY_DATA_MAP row before the code merges; strings in the app's languages as drafts for native
+review (UI branch; four since owner decision D34: en, ar, fa, tr). "Depends" names the branches: **D22-calls** = `claude/d22-calls`, **D22-contacts** =
 `claude/d22-contacts`, **UI** = `claude/ws-u-ui-ios`.
 
 | Order | Item | Adds | Depends |
@@ -314,6 +314,21 @@ review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-ca
 - **Depends:** none on the development screens; UI to open the thread in the product shell.
 
 ### NF-3 Read state on the iPhone and the app badge
+- **Status (2026-12-07, branch `claude/nf3-read-badge`, not merged; review rounds 1 and 2 and the re-review fixed):**
+  IMPLEMENTED in debug builds. The pure part (`SimCompanionPhone/ReadState.swift`, wired in `ConversationStore`) is
+  AUTOMATED_TEST_VERIFIED on the Linux host (35 tests in 3 suites; mutation entries NB1–NB72 shown caught by hand);
+  the App code (`PhoneCenter`, `LocalNotifier`, two modifiers each on `ThreadView` and `RecentsList`) is
+  BUILD_VERIFIED by CI's macOS simulator build only; **nothing ran on a phone**. The read marks persist (C26: per
+  Android conversation the highest gateway id held there, sent rows included, when it was last read here; and the
+  unseen missed calls' `call_ref`s). A thread counts as read, and the Recents list as seen, only while shown with the
+  app in front and nothing over it; before the session's SMS sync has ended, opening a thread reads only the texts it
+  holds, and its mark rises once the sync has ended, never over a text not shown. A missed call is seen only once the
+  call log's sync has brought it into the list. A text read as it comes in gets no notice. With no call log served,
+  the missed calls noted when Recents appears are seen then. The badge is first set once the session's SMS cursor sync
+  has sent its last page (never at the page cap or after a refusal), then only when it changed. The development
+  Recents list stands for the missed-calls list. Open for the owner: whether texts unread on the Android phone before
+  the pairing count, a "Mark as read" action, missed calls when the Android phone serves no call log. The tab badges
+  stay with UI (`ConversationStore.badgeCounts`). Record: `docs/workstreams/WS-NF3.md`.
 - **Adds:** badges and unread marks behave as with Messages and Phone.
 - **Scope:** an iPhone-side read mark per conversation (gateway ids); the app icon badge = unread received texts +
   unseen missed calls (`setBadgeCount`, iOS 16 [C N7]); opening a thread or the missed list clears its count and removes
