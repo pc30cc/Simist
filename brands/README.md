@@ -30,7 +30,7 @@ at the top):
 | `brand_id` | 3 to 16 of `a-z0-9`, starting with a letter; equals the folder name |
 | `default` | true only for `placeholder` |
 | `store_eligible` | never for the default brand, never with `com.example.` ids; when true, the owner items below must be there (else exit 4) |
-| `name` | 2 to 30 characters, no control or direction characters, no `(dev)`; never contains, or is contained in, another brand's name (case-folded) |
+| `name` | 2 to 30 characters, no control or direction characters, no `(dev)`; never contains, or is contained in, another brand's name (case-folded). Every build shows it as it is (D36): the iOS display name and the Android `app_name` in English and Persian are the name itself, the lab activity is `<name> Lab` |
 | `android.application_id` | two or more segments of `[A-Za-z0-9_]`, each starting with a letter; it, its `.dev` id and (default brand only) its `.lab` id are unique across brands |
 | `android.lab` | true only for the default brand (LAB-001) |
 | `ios.bundle_id` | reverse DNS; it, `<bundle_id>.dev`, `<bundle_id>.dev.contacts` and the App Group `group.<bundle_id>` are unique across brands |

@@ -52,9 +52,10 @@ ANDROID_LAB_SUFFIX = ".lab"
 IOS_DEV_SUFFIX = ".dev"
 IOS_CONTACTS_SUFFIX = ".dev.contacts"
 APP_GROUP_PREFIX = "group."
-# The development display names around the brand's name (project.yml, project-contacts.yml, strings.xml).
-DEV_NAME = "{} (dev)"
-DEV_NAME_FA = "{} (توسعه)"
+# The names the builds show (owner decision D36): the brand's name itself, never translated and with no "(dev)" suffix
+# (before D36 the development builds showed "SIM Companion (dev)", in Persian "SIM Companion (توسعه)"), in project.yml,
+# project-contacts.yml and the Android app_name of values/ and values-fa/; the lab activity adds " Lab".
+APP_NAME = "{}"
 LAB_NAME = "{} Lab"
 # The apps' languages (owner decision D34, replacing D28's seven), as the iOS .lproj folders name them.
 LANGUAGES = ("en", "ar", "fa", "tr")
@@ -349,7 +350,7 @@ def name_problems(name):
     if name != name.strip() or "  " in name:
         out.append("leading, trailing or double spaces")
     if "(dev)" in name.casefold():
-        out.append('"(dev)": development names are derived from the name, never part of it')
+        out.append('"(dev)": every build shows the name itself (D36), so a development label never belongs in it')
     return out
 
 
@@ -638,8 +639,8 @@ def check_today(d, ctx, issues, notes):
          len(re.findall(r"\bapplicationIdSuffix\b", gradle)) - sum(len(v) for v in flavours.values()), 0)
 
     try:
-        same(f"{STRINGS} app_name", android_strings(root / STRINGS, "app_name"), [DEV_NAME.format(name)])
-        same(f"{STRINGS_FA} app_name", android_strings(root / STRINGS_FA, "app_name"), [DEV_NAME_FA.format(name)])
+        same(f"{STRINGS} app_name", android_strings(root / STRINGS, "app_name"), [APP_NAME.format(name)])
+        same(f"{STRINGS_FA} app_name", android_strings(root / STRINGS_FA, "app_name"), [APP_NAME.format(name)])
         if lab:
             same(f"{STRINGS_LAB} lab_activity_label", android_strings(root / STRINGS_LAB, "lab_activity_label"),
                  [LAB_NAME.format(name)])
@@ -653,11 +654,11 @@ def check_today(d, ctx, issues, notes):
          [bundle.startswith(p + ".") for p in prefixes], [True])
     same(f"{PROJECT} PRODUCT_BUNDLE_IDENTIFIER", yaml_values(project, "PRODUCT_BUNDLE_IDENTIFIER"),
          [bundle + IOS_DEV_SUFFIX])
-    same(f"{PROJECT} display name", yaml_values(project, "INFOPLIST_KEY_CFBundleDisplayName"), [DEV_NAME.format(name)])
+    same(f"{PROJECT} display name", yaml_values(project, "INFOPLIST_KEY_CFBundleDisplayName"), [APP_NAME.format(name)])
     same(f"{PROJECT_CONTACTS} PRODUCT_BUNDLE_IDENTIFIER", yaml_values(contacts, "PRODUCT_BUNDLE_IDENTIFIER"),
          [bundle + IOS_CONTACTS_SUFFIX])
     same(f"{PROJECT_CONTACTS} display name", yaml_values(contacts, "INFOPLIST_KEY_CFBundleDisplayName"),
-         [DEV_NAME.format(name)])
+         [APP_NAME.format(name)])
 
     ents = {f"{IOS_DIR}/{p}" for p in yaml_values(project, "CODE_SIGN_ENTITLEMENTS") +
             yaml_values(contacts, "CODE_SIGN_ENTITLEMENTS")}

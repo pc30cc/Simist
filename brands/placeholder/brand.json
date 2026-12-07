@@ -5,7 +5,7 @@
   "brand_id": "placeholder",
   "default": true,
   "store_eligible": false,
-  "name": "SIM Companion",
+  "name": "2Tell",
   "android": {
     "application_id": "com.example.simcompanion.gateway",
     "lab": true

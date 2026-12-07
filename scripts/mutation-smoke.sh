@@ -2101,8 +2101,15 @@ MUTATIONS=(
   "BV28|scripts/brand/validate.py| or c in DIRECTION_CONTROLS]|]|brand_suite"
   # ... a key given twice in brand.json passes (the later value wins unseen) ...
   "BV29|scripts/brand/validate.py|                raise ValueError(f\"duplicate key {k!r}\")|                pass|brand_suite"
-  # ... or a store title of 31 characters passes.
+  # ... a store title of 31 characters passes ...
   "BV30|scripts/brand/validate.py|STORE_TEXT = {\"title\": 30,|STORE_TEXT = {\"title\": 31,|brand_suite"
+  # ... the placeholder is held to the pre-D36 development name "<name> (dev)" again (D36: every build shows the name
+  # itself) ...
+  "BV31|scripts/brand/validate.py|APP_NAME = \"{}\"|APP_NAME = \"{} (dev)\"|brand_suite"
+  # ... the Persian Android app name is not compared (its pre-D36 suffix "(توسعه)" passes) ...
+  "BV32|scripts/brand/validate.py|        same(f\"{STRINGS_FA} app_name\", android_strings(root / STRINGS_FA, \"app_name\"), [APP_NAME.format(name)])||brand_suite"
+  # ... or the iOS display name in project.yml is not compared ("<name> (dev)" passes).
+  "BV33|scripts/brand/validate.py|    same(f\"{PROJECT} display name\", yaml_values(project, \"INFOPLIST_KEY_CFBundleDisplayName\"), [APP_NAME.format(name)])||brand_suite"
   # NF-3 (WS-NF3): the badge without the missed calls, a negative count, a missed call counted twice, a thread on
   # screen or opened that reads nothing, a mark that covers later texts, texts read that keep their notices, the
   # Android read flag ignored, the missed list that sees nothing.

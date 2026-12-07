@@ -9,4 +9,4 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.fixture.companion.dev
-        INFOPLIST_KEY_CFBundleDisplayName: "Fixture Default (dev)"
+        INFOPLIST_KEY_CFBundleDisplayName: "Fixture Default"
