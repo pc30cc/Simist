@@ -1775,6 +1775,22 @@ MUTATIONS=(
   "PH21|scripts/mac/lk1-battery-report.py|    if kind == \"send\" and rec.get(\"res\") == \"queued\":|    if False:|battery_report_suite"
   # ... or the read-back keeps run-as's error text as the gateway history (adb exec-out exits 0).
   "PH22|scripts/mac/lk1-battery-readback.sh|  if [[ \$first == \"{\" ]]; then|  if [[ -s \$1 ]]; then|zsh_suite"
+  # NF-2 (host-tested only): a Reply that no longer asks for an unlock while the owner question (NATIVE-FEEL §9 Q1) is
+  # open, a repeated delivery of one response sent again, a second send for one reply, a reply on a guessed SIM ...
+  "NR1|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|public static let replyRequiresUnlock = true|public static let replyRequiresUnlock = false|swift_suite"
+  "NR2|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|guard !claimed.contains(key) else { return false }||swift_suite"
+  "NR3|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|state = .sending|state = .waiting(fetchAsked: true)|swift_suite"
+  "NR4|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return listed.count == 1 ? .use(listed[0]) : .unknown|return listed.first.map { ReplySim.use(\$0) } ?? .unknown|swift_suite"
+  # ... a wait for the session without its bound, a reply to whoever now holds a reused gateway id, an unconfirmed
+  # reply without a notice, a notice whose identifier and user info name different texts ...
+  "NR5|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return nowMs >= deadline ? finish(.noSession) : .wait(untilMs: deadline)|return .wait(untilMs: deadline)|swift_suite"
+  "NR6|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|if let m = message, m.id == route.messageID, token(address: m.address) == want { return m.address }|if let m = message { return m.address }|swift_suite"
+  "NR7|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .noAnswer, .outcomeUnknown: return .unconfirmed|case .noAnswer, .outcomeUnknown: return .none|swift_suite"
+  "NR8|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|let id = NotificationRoutes.decimal(m), id == idFromIdentifier,|let id = NotificationRoutes.decimal(m),|swift_suite"
+  # ... one thread for every conversation, or a token key replaced while it is there but cannot be read (before the first
+  # unlock), which would cut every earlier notice from its conversation.
+  "NR9|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return threadPrefix + token|return sharedThread|swift_suite"
+  "NR10|apps/ios/Sources/SimCompanionPhone/NoticeKeyFile.swift|if FileManager.default.fileExists(atPath: url.path) { return nil } // there, not readable now||swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
