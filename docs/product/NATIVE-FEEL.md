@@ -323,11 +323,12 @@ review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-ca
   unseen missed calls' `call_ref`s). A thread counts as read, and the Recents list as seen, only while shown with the
   app in front and nothing over it; before the session's SMS sync has ended, opening a thread reads only the texts it
   holds, and its mark rises once the sync has ended, never over a text not shown. A missed call is seen only once the
-  call log's sync has brought it into the list. A text read as it comes in gets no notice. With no call log served,
-  the missed calls noted when Recents appears are seen then. The badge is first set once the session's SMS cursor sync
-  has sent its last page (never at the page cap or after a refusal), then only when it changed. The development
-  Recents list stands for the missed-calls list. Open for the owner: whether texts unread on the Android phone before
-  the pairing count, a "Mark as read" action, missed calls when the Android phone serves no call log. The tab badges
+  call log's sync has brought it into the list. A text read as it comes in gets no notice. With no call log served
+  (owner decision D38 item 3, branch `claude/nf3-shell`), the product shell's Recents lists the missed calls learned
+  from call events in a list of their own, which sees them while it is on display; the shell's thread and Recents
+  count as the development screens do (one `ShownScreens`). The badge is first set once the session's SMS cursor sync
+  has sent its last page (never at the page cap or after a refusal), then only when it changed. Open for the owner:
+  whether texts unread on the Android phone before the pairing count, a "Mark as read" action. The tab badges
   stay with UI (`ConversationStore.badgeCounts`). Record: `docs/workstreams/WS-NF3.md`.
 - **Adds:** badges and unread marks behave as with Messages and Phone.
 - **Scope:** an iPhone-side read mark per conversation (gateway ids); the app icon badge = unread received texts +

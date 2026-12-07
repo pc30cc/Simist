@@ -378,7 +378,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case recentsMissedOnlyTitle = "recents.missed_only.title" // Full call history isn't available
     case recentsMissedOnlyDetail = "recents.missed_only.detail" // Your Android phone doesn't share its call history. Only the missed calls it reported to this iPhone are listed here.
     case recentsMissedOnlyEarlier = "recents.missed_only.earlier" // %1$lld earlier missed calls (plural: Shell.stringsdict)
-    case recentsMissedOnlyEarlierDetail = "recents.missed_only.earlier.detail" // This iPhone no longer holds their numbers and times.
+    case recentsMissedOnlyEarlierDetail = "recents.missed_only.earlier.detail" // This iPhone no longer holds who called or when.
 
     // Settings (U10): the Settings page and its rows (SettingsPage), Your Android phone, SIM cards, Copied data
     // (DeleteCopies), General (NotificationAccess, ShellLanguage), Help with the connection check (ConnectionCheck),
