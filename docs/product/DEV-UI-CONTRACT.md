@@ -49,9 +49,9 @@ stop and refusal lines; `DIAG1 … trigger=app-active`; `LK1 app front`; the LT1
 `LK1 pending connect refreshed (asked by the app)`; BAT-1's `LK1 HIST new prev=`) and the wiring that gives the pairing
 and command lines their `LK1 ` prefix. Since the merge of main b4031c4 `CompanionLinkService.swift` also carries NF-2's
 `NoticeSetup.register()` in `AppDelegate`, anchored before `processStarted()`: the notification delegate and the SMS
-Reply category (D27) are set before the app finishes launching. `SharedCentral.swift` has no line a report parses; its one anchor is the CoreBluetooth restore
-identifier (`com.example.simcompanion.companion.central`), which must stay the same on every launch for the
-background relaunch of the B runs (ADR-0009 decision 3).
+Reply category (D27) are set before the app finishes launching. `SharedCentral.swift` has no line a report parses; its
+one anchor is the CoreBluetooth restore identifier (`com.example.simcompanion.companion.central`), which must stay the
+same on every launch for the background relaunch of the B runs (ADR-0009 decision 3).
 
 **The one existing app source or view file the preview edits** (under `apps/ios/App/` and `apps/ios/Sources/`; on
 Android no existing source file is edited): `apps/ios/App/SimCompanion/SimCompanionApp.swift`. The existing build,
@@ -66,12 +66,12 @@ the default `LinkSessionView.launchedForLt1Soak ? 0 : 1`) plus one appended tag 
 NF-2 (merged at b4031c4) adds, on that same content and anchored in this order: `sceneEnteredBackground()` inside the
 hook on `phase == .background`, and `.onReceive(… SmsNoticeTap.name) { _ in tab = 1 }`, which brings the session tab
 for a tapped SMS, "Not sent" or "Not confirmed" notice (its conversation sheet, `ThreadTargetPresenter`, is mounted in
-`LinkSessionView` only). The
-`#else DiagnosticsView()` release branch is unchanged. These are anchored, not hashed. The anchors also pin where the
-hook sits: it is the first modifier on `content` in the body's only `WindowGroup`, outside `#if DEBUG`, and the DIAG1
-write comes before the `#if DEBUG` that holds only `sceneBecameActive()` (so release builds keep the DIAG1 line). They
-forbid `.fullScreenCover`, `.sheet`, `.popover`, `.inspector`, `.overlay`, `.background` (NF-2's scene-phase
-comparison `phase == .background` is the one form let through), `ZStack` and `CallScreenPresenter` in this file, so the product root can only replace the `TabView`, never sit over or under it,
+`LinkSessionView` only). The `#else DiagnosticsView()` release branch is unchanged. These are anchored, not hashed.
+The anchors also pin where the hook sits: it is the first modifier on `content` in the body's only `WindowGroup`,
+outside `#if DEBUG`, and the DIAG1 write comes before the `#if DEBUG` that holds only `sceneBecameActive()` (so release
+builds keep the DIAG1 line). They forbid `.fullScreenCover`, `.sheet`, `.popover`, `.inspector`, `.overlay`,
+`.background` (NF-2's scene-phase comparison `phase == .background` is the one form let through), `ZStack` and
+`CallScreenPresenter` in this file, so the product root can only replace the `TabView`, never sit over or under it,
 and exactly one `CallScreenPresenter` is mounted.
 U7 (IMPLEMENTED) adds the switch and anchors
 it: `@State private var surface = AppSurface.initial` once and nothing that persists it (`@AppStorage`,
@@ -115,9 +115,9 @@ a tripwire to re-check the run texts below, not a ban.
   lk1-stall-run.sh uses only `PKG` (no launch).
 - Two launch forms reach `MainActivity`:
   - **single-top with extras**, `am start --activity-single-top -n <MainActivity> [extras]`: lk1-auth-gate-run.sh,
-    lk1-background-run.sh, lk1-background-start.sh, lk1-battery-readback.sh, lk1-battery-start.sh, lk1-g1-run.sh, lk1-ios-reinstall-run.sh, lk1-keystore-run.sh,
-    lk1-l2cap-run.sh, lk1-lifecycle-act.sh, lk1-noise-run.sh, lk1-pair-run.sh, lk1-pairing-human-run.sh,
-    lk1-pairing-qa-run.sh, lk1-qronly-run.sh, lk1-reconnect-run.sh;
+    lk1-background-run.sh, lk1-background-start.sh, lk1-battery-readback.sh, lk1-battery-start.sh, lk1-g1-run.sh,
+    lk1-ios-reinstall-run.sh, lk1-keystore-run.sh, lk1-l2cap-run.sh, lk1-lifecycle-act.sh, lk1-noise-run.sh,
+    lk1-pair-run.sh, lk1-pairing-human-run.sh, lk1-pairing-qa-run.sh, lk1-qronly-run.sh, lk1-reconnect-run.sh;
   - **plain**, `am start -n <MainActivity>` with no flag and no extra, to bring the app back after `KEYCODE_HOME`:
     lt1-gateway-matrix.sh (`foreground`) and lk1-gateway-bg-run.sh (section 4).
   Both forms must land on `MainActivity` in its own task, also while `ShellActivity` is open, so `MainActivity` stays
