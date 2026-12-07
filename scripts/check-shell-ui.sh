@@ -4,9 +4,10 @@
 # gateway/ui/theme/Shell*.kt under apps/android/app/src/main/kotlin/com/example/simcompanion). Outside comments it fails
 # on:
 #   - a literal text passed to a call that shows text: any argument of `Text(`, of the shell's own components
-#     (PrimaryGradientButton, SecondaryButton, StatusPill, ShellRow, UnavailableRow, BodyText, SetupStepChip, ShellPage,
-#     TopBarIcon, CardTitle, Fact) or a `contentDescription =` that is a string literal, positional or named, on one
-#     line or spread over several (`Text(\n    "…",`): every shell text comes from the string tables;
+#     (ShellButton, SectionHeader, StatusLabel, ShellRow, UnavailableRow, BodyText, ShellPage, TopBarIcon since D37's
+#     Material 3 shell; PrimaryGradientButton, SecondaryButton, StatusPill, SetupStepChip, CardTitle, Fact of the D21
+#     preview stay listed) or a `contentDescription =` that is a string literal, positional or named, on one line or
+#     spread over several (`Text(\n    "…",`): every shell text comes from the string tables;
 #   - a colour that is not a token: `Color(0x…)`, `Color.White` and the other named colours (Transparent and
 #     Unspecified are allowed) or `.copy(alpha = <number>)` outside ui/theme/ShellColors.kt, the mirror of
 #     packages/design/tokens.json (ShellColorsTest checks the contrast of the tokens only);
@@ -85,7 +86,8 @@ SCOPE = [f"{KOTLIN}/shell/**/*.kt", f"{KOTLIN}/ui/components/**/*.kt", f"{KOTLIN
 # Calls whose arguments are shown or read out as text: Compose's Text and the shell's own components (their String
 # parameters are titles, labels, reasons and descriptions). QrCard is left out: its text is the pairing payload.
 TEXT_CALLS = ["Text", "PrimaryGradientButton", "SecondaryButton", "StatusPill", "ShellRow", "UnavailableRow", "BodyText",
-              "SetupStepChip", "ShellPage", "TopBarIcon", "CardTitle", "Fact"]
+              "SetupStepChip", "ShellPage", "TopBarIcon", "CardTitle", "Fact", "ShellButton", "SectionHeader",
+              "StatusLabel"]
 TEXT_CALL = re.compile(r"(?<![\w.])(" + "|".join(TEXT_CALLS) + r")\s*\(")
 NAMED = re.compile(r"\s*[A-Za-z_]\w*\s*=(?!=)\s*")
 LITERAL_DESCRIPTION = re.compile(r"\bcontentDescription\s*=(?!=)")
@@ -151,6 +153,12 @@ LITERAL_FAILING = [
     'ShellPage(title = "Home", onBack = null) {}',
     'TopBarIcon(R.drawable.ic_shell_settings, "Settings", onSettings)',
     'Icon(painterResource(R.drawable.ic_shell_qr), contentDescription = "Pairing code")',
+    'ShellButton("Next", onNext)',
+    'ShellButton(\n        text = "Forget this iPhone",\n        onClick = forget,\n        style = ShellButtonStyle.DESTRUCTIVE,\n    )',
+    'SectionHeader("SIM cards")',
+    'StatusLabel("Not yet", StatusTone.ATTENTION)',
+    'ShellRow(title = "Battery", shapes = shapes, icon = R.drawable.ic_shell_battery)',
+    'UnavailableRow(stringResource(R.string.shell_sim_needs_access), "Allow phone access", shapes)',
 ]
 LITERAL_PASSING = [
     "Text(stringResource(R.string.shell_status_linked_title))",
@@ -164,6 +172,10 @@ LITERAL_PASSING = [
     'QrCard(ui.qrText)',
     'val description = stringResource(R.string.shell_qr_description)',
     'Text(name, style = MaterialTheme.typography.titleMedium, color = ShellColors.TextPrimary)',
+    'ShellButton(stringResource(R.string.shell_next), onNext, enabled = GatewaySetupFlow.canContinue(step, facts.setup))',
+    'StatusLabel(stringResource(row.state.label), StatusTone.of(row.state))',
+    'ShellRow(title = name, shapes = shapes, icon = R.drawable.ic_shell_sim, supporting = row.carrier)',
+    'fun ShellButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {}',
 ]
 EXTRA_PASSING = [
     '// Text("Linked") and TextAlign.Left in a line comment',
