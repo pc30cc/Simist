@@ -15,9 +15,11 @@
 #   dump         the owner taps "Dump test history to log (debug)"; the LK1 HIST lines of lt1-ios-S2.log are merged
 #                by index (lk1-battery-report.py --merge-ios-dump): battery-ios-STAMP.jsonl and
 #                battery-ios-delivered-STAMP.json. Records missing: the owner taps Dump again (at most 3 times).
+#   stop         `--ez sc_synthetic_series_stop true` (design 8 step 11): a series still active ends (`end{stopped}`,
+#                its alarm cancelled); one that ended already logs `SYNTH series stop: no series active`.
 #   R2           the history again (battery-gw-STAMP-R2.jsonl) and the phone's own `sha256sum` of it (the hash only,
-#                battery-gw-sha256-STAMP.txt); the series state file if there is one (none: the timed series is not
-#                implemented, it waits for the owner's answer to Q1; no stop extra is sent for the same reason);
+#                battery-gw-sha256-STAMP.txt); the series state file (battery-gw-series-STAMP.json; none when no series
+#                was ever armed on this install);
 #                `adb logcat -d -v epoch -s SCLinkTest:I` through `lk1-battery-report.py --ring-filter`
 #                (battery-gw-ring-STAMP.log: only the SYNTH lines the report's C5 reads, cut after what it reads, so no
 #                other SCLinkTest text reaches the Mac copy) and `adb logcat -g` (sizes only).
@@ -129,7 +131,16 @@ for try in 1 2 3; do
 done
 (( rc == 0 )) || act "the iPhone history did not merge completely (rc=$rc): the report's C2 fails"
 
-# R2, sha256, series state, ring -----------------------------------------------------------------------------------------
+# Stop, R2, sha256, series state, ring ---------------------------------------------------------------------------------
+T1=$($ADB shell date "+%m-%d\ %H:%M:%S.000" | tr -d '\r')
+$ADB shell am start --activity-single-top -n $ACT --ez sc_synthetic_series_stop true > /dev/null 2>&1
+act "series stop sent rc=$?"
+for i in {1..10}; do
+  sl=$($ADB logcat -d -s SCLinkTest:I -T "$T1" 2>/dev/null | grep -oE 'SYNTH series (end id=[0-9]+: stopped|stop: no series active)' | head -n 1)
+  [[ -n $sl ]] && break
+  sleep 1
+done
+act "series stop: ${sl:-no answer in the gateway's log within 10 s}"
 copy $OUT/battery-gw-$STAMP-R2.jsonl || act "R2: no gateway history (the report's C3 fails)"
 # The hash only, and only a hash (64 hex digits): an error line is not kept.
 $ADB shell run-as $PKG sha256sum $HIST 2>/dev/null | tr -d '\r' |
@@ -141,7 +152,7 @@ if [[ $(head -c 1 $OUT/battery-gw-series-$STAMP.json 2>/dev/null) == "{" ]]; the
   act "series state copied"
 else
   rm -f $OUT/battery-gw-series-$STAMP.json
-  act "no series state (the timed series is not implemented: waits for the owner's answer to Q1)"
+  act "no series state (no series was armed on this install: the report's C3 fails)"
 fi
 RING=$OUT/battery-gw-ring-$STAMP.log
 $ADB logcat -d -v epoch -s SCLinkTest:I 2>/dev/null | python3 -I $REPORT --ring-filter > $RING
