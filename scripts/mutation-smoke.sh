@@ -2151,6 +2151,21 @@ MUTATIONS=(
   "NS6|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard covering == 0, sheetThreads.isEmpty else { return [] }|guard covering == 0 else { return [] }|swift_suite"
   "NS7|apps/ios/Sources/SimCompanionPhone/ReadState.swift|refresh(messages, visible: visible, missedLists: missedListOpened ? [.callLog] : [])|refresh(messages, visible: visible, missedLists: missedListOpened ? [.missedCalls] : [])|swift_suite"
   "NS8|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|refreshReadState(visible: visible, missedLists: missedListOpened ? [.callLog] : [])|refreshReadState(visible: visible, missedLists: missedListOpened ? [.missedCalls] : [])|swift_suite"
+  # NF-3 in the shell (ShellReadScreens): a view's appearance told twice, a view gone that stays counted, a change told
+  # for a view not on display, a second sheet that hides again, the last sheet but one that shows again, a view told
+  # while a sheet covers it, a sheet that hides nothing or never shows again, the shell's thread not the messages
+  # list's conversation; the sample phone that reads its own texts.
+  "NS9|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|guard old != screen else { return } // appeared again without disappearing: told once||swift_suite"
+  "NS10|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|if let i = screens.firstIndex(where: { \$0.token == token }) {|if let i = screens.firstIndex(where: { _ in false }) {|swift_suite"
+  "NS11|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|let old = screens.remove(at: i).screen|let old = screens[i].screen|swift_suite"
+  "NS12|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|guard screens.contains(where: { \$0.token == token }) else { return } // not on display: told when it appears||swift_suite"
+  "NS13|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|guard covers.count == 1 else { return } // already covered||swift_suite"
+  "NS14|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|guard covers.isEmpty else { return } // another one still covers them||swift_suite"
+  "NS15|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|if !covered { sink.readScreen(screen, shown: true) }|sink.readScreen(screen, shown: true)|swift_suite"
+  "NS16|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|for s in screens { sink.readScreen(s.screen, shown: false) }||swift_suite"
+  "NS17|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|for s in screens { sink.readScreen(s.screen, shown: true) }||swift_suite"
+  "NS18|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|.thread(PhoneFormat.matchKey(address), inNoticeSheet: false)|.thread(address, inNoticeSheet: false)|swift_suite"
+  "NS19|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|readReports.append(ShellReadReport(screen: screen, shown: shown))|readReports.append(ShellReadReport(screen: screen, shown: shown)); store.readState.textsSettled(); if case .thread(let id, _) = screen { _ = store.refreshReadState(visible: [id], missedLists: []) }|swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

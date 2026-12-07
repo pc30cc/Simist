@@ -80,6 +80,7 @@ private struct ShellContent: View {
         }
         .sheet(isPresented: $model.pairSheetShown) {
             PairSheet(model: model)
+                .shellReadCover(model.readScreens) // NF-3: the screens under it are not on display
         }
         // The call screen and its return banner in the live shell only; the sample phone gives way to a live call.
         .modifier(ShellCallPresenter(phone: model.mode == .live ? model.phone : nil))
@@ -143,6 +144,7 @@ private struct ShellTabs: View {
             if let url = model.placePendingCall() { openURL(url) }
         }) {
             ShellKeypadSheet(model: model)
+                .shellReadCover(model.readScreens) // NF-3: Recents under it is not on display
         }
         .modifier(TourPresenter(model: model))
     }
@@ -289,7 +291,8 @@ private struct ShellBars: View {
             }
             if let status = model.status, status.showsBanner {
                 LinkBanner(status: status,
-                           handlers: LinkStatusHandlers(pair: { model.pairSheetShown = true }, leave: leave))
+                           handlers: LinkStatusHandlers(pair: { model.pairSheetShown = true }, leave: leave),
+                           readScreens: model.readScreens)
                     .tourAnchor(.linkBanner, in: model.tourFrames)
             }
         }

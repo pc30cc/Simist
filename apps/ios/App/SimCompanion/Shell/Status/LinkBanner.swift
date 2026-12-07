@@ -10,6 +10,8 @@ import SwiftUI
 struct LinkBanner: View {
     let status: CompanionStatus
     let handlers: LinkStatusHandlers
+    /// NF-3: the details sheet covers the screens under it (`ShellReadScreens`).
+    let readScreens: ShellReadScreens
     @Environment(\.openURL) private var openURL
     @State private var detailsShown = false
     /// An action chosen in the details sheet, run once the sheet is gone (one presentation at a time).
@@ -65,6 +67,7 @@ struct LinkBanner: View {
                 afterDetails = chosen
                 detailsShown = false
             }
+            .shellReadCover(readScreens)
         }
     }
 }

@@ -8,6 +8,8 @@
 // - Every action that would call, send, delete or forget does nothing and says so ("Sample phone: nothing was sent").
 //   The store is never changed by an action.
 // - Everything it shows is flagged as sample (`isSample`): rows, the feature context and the banner.
+// - NF-3 (owner decision D38): the reports of its thread and Recents screens (`ShellReadScreens`) are noted and change
+//   nothing: it has no read state of the live phone to reach, and its made-up store keeps its unread texts.
 // - An emergency number goes to this iPhone's own Phone app in both modes, before any source sees it.
 //
 // The live link keeps running underneath the sample phone, so a real call can come in. A live call leaves the sample
@@ -51,9 +53,10 @@ public enum ShellActionOutcome: Equatable, Sendable {
 }
 
 /// The data and actions behind the shell's screens. `@MainActor`: the live source reads `PhoneCenter` and
-/// `LinkSessionModel`, which are main-actor state.
+/// `LinkSessionModel`, which are main-actor state. Every source takes the NF-3 reports of the shell's screens
+/// (`ShellReadSink`): the live phone's read state follows them; the sample phone notes them and changes nothing.
 @MainActor
-public protocol ShellSource: AnyObject {
+public protocol ShellSource: ShellReadSink {
     /// The sample phone (made-up data, no command path).
     var isSample: Bool { get }
     /// Messages, call history and contacts this iPhone holds.
@@ -148,6 +151,18 @@ public final class DemoShellSource: ShellSource {
     /// The sample banner ("Sample phone · made-up data", with Exit); it cannot be dismissed while in the sample phone.
     public var banner: SampleBanner? { isSample ? SampleBanner() : nil }
 
+    /// The reports of the shell's screens kept at most (the newest).
+    public static let maxReadReports = 64
+    /// The NF-3 reports of the shell's thread and Recents screens (`ShellReadScreens`), the newest last: noted only.
+    public private(set) var readReports: [ShellReadReport] = []
+
+    /// Notes the report and changes nothing: the sample phone has no read state of the live phone to reach, and its
+    /// made-up store keeps its unread texts and missed calls (no action changes it).
+    public func readScreen(_ screen: ReadScreen, shown: Bool) {
+        readReports.append(ShellReadReport(screen: screen, shown: shown))
+        if readReports.count > Self.maxReadReports { readReports.removeFirst(readReports.count - Self.maxReadReports) }
+    }
+
     public func perform(_ action: ShellAction) -> ShellActionOutcome {
         guard isSample else { return .unavailable(nil) } // no command path, whatever the flag says
         switch action {
@@ -156,6 +171,17 @@ public final class DemoShellSource: ShellSource {
         case .deleteCopies, .forgetPhone: return .sampleNothingDone(.sampleNothingDeleted)
         case .refresh, .loadOlderMessages: return .ignored
         }
+    }
+}
+
+/// One report of a shell screen to its source (`ShellReadSink.readScreen`), as the sample phone notes it.
+public struct ShellReadReport: Equatable, Sendable {
+    public let screen: ReadScreen
+    public let shown: Bool
+
+    public init(screen: ReadScreen, shown: Bool) {
+        self.screen = screen
+        self.shown = shown
     }
 }
 

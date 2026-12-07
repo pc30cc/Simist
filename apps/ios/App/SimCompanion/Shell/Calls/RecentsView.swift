@@ -16,6 +16,8 @@
 // - Above the rows, call history and placing calls carry their "In testing" pills while they show live data (U9 review
 //   R4). The footnote says where calls go: out on the Android phone's SIM, in testing, and for now you talk on the
 //   Android phone.
+// - NF-3: while on display the view tells that it shows the call log (`ShellReadScreens`): it sees the missed calls
+//   its sync brought; the keypad and other sheets cover it.
 
 import SimCompanionPhone
 import SimCompanionShell
@@ -90,6 +92,7 @@ struct ShellRecentsView: View {
         .navigationDestination(item: $opened) { thread in
             ShellThreadView(model: model, address: thread.address)
         }
+        .shellReadScreen(.missedCalls(.callLog), in: model.readScreens)
     }
 
     @ViewBuilder private func recentRow(_ row: RecentRow) -> some View {

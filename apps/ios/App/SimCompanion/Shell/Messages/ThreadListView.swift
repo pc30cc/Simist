@@ -76,6 +76,7 @@ struct ShellThreadListView: View {
             ShellComposeSheet(model: model) { address in
                 opened = ShellOpenedThread(address: address)
             }
+            .shellReadCover(model.readScreens) // NF-3: the screens under it are not on display
         }
         .navigationDestination(item: $opened) { thread in
             ShellThreadView(model: model, address: thread.address)
