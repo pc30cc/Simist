@@ -1783,14 +1783,23 @@ MUTATIONS=(
   "NR4|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return listed.count == 1 ? .use(listed[0]) : .unknown|return listed.first.map { ReplySim.use(\$0) } ?? .unknown|swift_suite"
   # ... a wait for the session without its bound, a reply to whoever now holds a reused gateway id, an unconfirmed
   # reply without a notice, a notice whose identifier and user info name different texts ...
-  "NR5|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return nowMs >= deadline ? finish(.noSession) : .wait(untilMs: deadline)|return .wait(untilMs: deadline)|swift_suite"
-  "NR6|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|if let m = message, m.id == route.messageID, token(address: m.address) == want { return m.address }|if let m = message { return m.address }|swift_suite"
-  "NR7|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .noAnswer, .outcomeUnknown: return .unconfirmed|case .noAnswer, .outcomeUnknown: return .none|swift_suite"
+  "NR5|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|            if nowMs >= deadline {|            if false {|swift_suite"
+  "NR6|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|if token(address: m.address) == want, sender(address: m.address) == from { return .address(m.address) }|return .address(m.address)|swift_suite"
+  "NR7|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .noAnswer, .outcomeUnknown, .notReported, .failedAfterSubmit, .expiredAfterSend: return .unconfirmed|case .noAnswer, .outcomeUnknown, .notReported, .failedAfterSubmit, .expiredAfterSend: return .none|swift_suite"
   "NR8|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|let id = NotificationRoutes.decimal(m), id == idFromIdentifier,|let id = NotificationRoutes.decimal(m),|swift_suite"
   # ... one thread for every conversation, or a token key replaced while it is there but cannot be read (before the first
   # unlock), which would cut every earlier notice from its conversation.
   "NR9|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return threadPrefix + token|return sharedThread|swift_suite"
   "NR10|apps/ios/Sources/SimCompanionPhone/NoticeKeyFile.swift|if FileManager.default.fileExists(atPath: url.path) { return nil } // there, not readable now||swift_suite"
+  # NF-2 review round 2: ACCEPTED or SUBMITTED taken for a sent reply, a failure after the submission called "not
+  # sent", a send after iOS ended the background time, a reply dropped as a duplicate when Android reused the message
+  # id, a reply to a look-alike number (same last ten digits) once the text's row is gone, a send after Unpair.
+  "NR11|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .sentReported, .deliveryReported, .completed: return .sent|case .accepted, .submitted, .sentReported, .deliveryReported, .completed: return .sent|swift_suite"
+  "NR12|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return !progressed && Self.failedBeforeSubmission.contains(issue) ? .refused : .failedAfterSubmit|return .refused|swift_suite"
+  "NR13|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|        state = .finished(o) // no send after the expiry||swift_suite"
+  "NR14|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|delivered: delivered.timeIntervalSince1970,|delivered: 0,|swift_suite"
+  "NR15|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|if sender(address: a) == from { return .address(a) } // exactly the sender, not the conversation's newest|return .address(a)|swift_suite"
+  "NR16|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|        if facts.pairing != pairing { return finish(.forgotten) }||swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
