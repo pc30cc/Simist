@@ -1116,12 +1116,16 @@ func (s *Server) handleCustomerBuy(c *Ctx) error {
 	}
 	var in struct {
 		ProductID string `json:"product_id"`
+		RequestID string `json:"request_id"` // chosen by the page once per purchase; a repeat is answered, not charged
 	}
 	if err := c.Decode(&in); err != nil {
 		return err
 	}
 	if !isUUID(in.ProductID) {
 		return badRequest("product_id", "choose a plan")
+	}
+	if !isUUID(in.RequestID) {
+		return badRequest("request_id", "a UUID chosen once per purchase")
 	}
 	ctx := c.Context()
 	st, err := s.settings(ctx, c.Tx)
@@ -1140,6 +1144,16 @@ func (s *Server) handleCustomerBuy(c *Ctx) error {
 	if err != nil {
 		return err
 	}
+	ref := "buy:" + strings.ToLower(in.RequestID)
+	// The wallet row is locked, so an earlier request with the same id has either committed (seen here) or not run.
+	var done bool
+	if err := c.Tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM wallet_entries WHERE wallet_id = $1 AND kind = 'plan_purchase'
+		AND reference = $2)`, w.ID, ref).Scan(&done); err != nil {
+		return err
+	}
+	if done {
+		return c.JSON(200, map[string]any{"already_done": true, "balance_minor": w.BalanceMinor, "currency": p.Currency})
+	}
 	if w.BalanceMinor < p.PriceMinor {
 		return errInsufficient
 	}
@@ -1147,7 +1161,7 @@ func (s *Server) handleCustomerBuy(c *Ctx) error {
 	if err != nil {
 		return err
 	}
-	after, err := s.post(c, w.ID, -p.PriceMinor, "plan_purchase", p.SKU, "plan bought on the website", &gid)
+	after, err := s.post(c, w.ID, -p.PriceMinor, "plan_purchase", ref, "plan bought on the website: "+p.SKU, &gid)
 	if err != nil {
 		return err
 	}

@@ -171,6 +171,8 @@ function WalletSection({ onChange }: { onChange: () => void }) {
   const w = useLoad<CustomerWallet>('/v1/customer/wallet')
   const [code, setCode] = useState('')
   const [buying, setBuying] = useState<CustomerWallet['plans'][number] | null>(null)
+  // One id per opened purchase dialog: a double click or a retry is charged once (the API answers already_done).
+  const [requestId, setRequestId] = useState('')
   const redeem = async (e: React.FormEvent) => {
     e.preventDefault()
     const r = await run(() => api<{ product_name_fa: string; product_name_en: string; ends_at: string | null }>('POST', '/v1/customer/redeem', { code }))
@@ -182,7 +184,7 @@ function WalletSection({ onChange }: { onChange: () => void }) {
   }
   const buy = async () => {
     if (!buying) return
-    const ok = await run(() => api('POST', '/v1/customer/wallet/buy', { product_id: buying.product_id }), t('my.bought'))
+    const ok = await run(() => api('POST', '/v1/customer/wallet/buy', { product_id: buying.product_id, request_id: requestId }), t('my.bought'))
     setBuying(null)
     if (ok) {
       w.reload()
@@ -211,7 +213,7 @@ function WalletSection({ onChange }: { onChange: () => void }) {
                   <span>{locale === 'fa' ? p.name_fa : p.name_en}</span>
                   <span className="muted small">{p.duration_days ? t('pricing.perDuration', { days: num(p.duration_days) }) : t('pricing.lifetime')}</span>
                   <strong>{money(p.price_minor, p.currency)}</strong>
-                  <button className="btn btn-sm" disabled={busy || w.data!.wallet.balance_minor < p.price_minor} onClick={() => setBuying(p)}>{t('my.buy')}</button>
+                  <button className="btn btn-sm" disabled={busy || w.data!.wallet.balance_minor < p.price_minor} onClick={() => { setRequestId(crypto.randomUUID()); setBuying(p) }}>{t('my.buy')}</button>
                 </li>
               ))}
             </ul>

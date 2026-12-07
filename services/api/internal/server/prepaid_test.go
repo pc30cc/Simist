@@ -222,8 +222,11 @@ func TestCustomerWalletAndGifts(t *testing.T) {
 	acc := e.one(t, `SELECT id::text FROM customer_accounts WHERE email = 'walleter@example.test'`)
 	month := e.one(t, `SELECT id::text FROM products WHERE sku = 'pass.month'`) // approved 1 500 000 IRR in the seed
 
+	n := 0
 	buy := func() resp {
-		return cust.req("POST", "/v1/customer/wallet/buy", map[string]string{"product_id": month}, h)
+		n++
+		return cust.req("POST", "/v1/customer/wallet/buy", map[string]string{"product_id": month,
+			"request_id": fmt.Sprintf("00000000-0000-4000-8000-%012d", n)}, h)
 	}
 	if r := buy(); r.errCode() != "insufficient_balance" {
 		t.Fatalf("buy with empty wallet: %d %s", r.Code, r.Body)
@@ -264,6 +267,15 @@ func TestCustomerWalletAndGifts(t *testing.T) {
 	}
 	if b := e.one(t, `SELECT balance_minor::text FROM wallets WHERE account_id = $1`, acc); b != "500000" {
 		t.Fatalf("balance after buy %s", b)
+	}
+	// The same request again (double click, retry) is answered without a second debit.
+	again := cust.req("POST", "/v1/customer/wallet/buy", map[string]string{"product_id": month,
+		"request_id": fmt.Sprintf("00000000-0000-4000-8000-%012d", n)}, h)
+	if again.Code != 200 || !strings.Contains(string(again.Body), "already_done") {
+		t.Fatalf("repeat: %d %s", again.Code, again.Body)
+	}
+	if b := e.one(t, `SELECT balance_minor::text FROM wallets WHERE account_id = $1`, acc); b != "500000" {
+		t.Fatalf("balance after a repeated request %s", b)
 	}
 	var me struct {
 		Entitled bool `json:"entitled"`

@@ -330,8 +330,10 @@ components:
     WalletBuy:
       type: object
       additionalProperties: false
-      required: [product_id]
-      properties: {product_id: {type: string, format: uuid}}
+      required: [product_id, request_id]
+      properties:
+        product_id: {type: string, format: uuid}
+        request_id: {type: string, format: uuid, description: "chosen once per purchase; a repeat answers 200 already_done without a second debit"}
     WalletBought:
       type: object
       properties:
@@ -2060,7 +2062,7 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/WalletBuy'}
-      description: "Website only. Buys a plan with an approved price in the default currency from the wallet. Limit: 5 per account refilling 2/min."
+      description: "Website only. Buys a plan with an approved price in the default currency from the wallet; the same request_id is charged once (a repeat answers 200 with already_done). Limit: 5 per account refilling 2/min."
       responses:
         '201': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/WalletBought'}}}}
         '401':

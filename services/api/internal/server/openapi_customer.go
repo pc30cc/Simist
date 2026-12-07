@@ -67,7 +67,7 @@ var customerOps = map[string]opSchema{
 		"Activation code from a reseller (12 symbols; spaces, dashes, case and Persian digits ignored). Limits: 10 per IP refilling 2/min, 5 per account refilling 1/min. The new period starts when the current one of the same plan ends."},
 	"POST /v1/customer/wallet/buy": {"WalletBuy", "201", "WalletBought", merge(eAuth, eCSRF, eBody, eRate, map[string]string{
 		"409": "insufficient_balance: the wallet balance is not enough"}),
-		"Website only. Buys a plan with an approved price in the default currency from the wallet. Limit: 5 per account refilling 2/min."},
+		"Website only. Buys a plan with an approved price in the default currency from the wallet; the same request_id is charged once (a repeat answers 200 with already_done). Limit: 5 per account refilling 2/min."},
 	"POST /v1/customer/deletion": {"PasswordOnly", "200", "DeletionScheduled", merge(eAuth, eCSRF, eBody, eRate, map[string]string{
 		"401": "invalid_credentials: the current password is wrong", "409": "conflict: deletion already requested"}),
 		"Deletion after deletion_grace_days (GET /v1/public/legal; default 14); other sessions end; cancellable."},
@@ -341,8 +341,10 @@ const customerSchemaYAML = `    Accepted:
     WalletBuy:
       type: object
       additionalProperties: false
-      required: [product_id]
-      properties: {product_id: {type: string, format: uuid}}
+      required: [product_id, request_id]
+      properties:
+        product_id: {type: string, format: uuid}
+        request_id: {type: string, format: uuid, description: "chosen once per purchase; a repeat answers 200 already_done without a second debit"}
     WalletBought:
       type: object
       properties:
