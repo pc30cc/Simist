@@ -96,9 +96,13 @@ services:
     pids_limit: 128
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/health/live"]
+      # Coolify's Traefik routes only to a healthy container: check every 2 s while starting, so a deploy is
+      # not answered with 503 for a whole interval.
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 20s
+      start_interval: 2s
 
 volumes:
   db-data: {}
