@@ -178,8 +178,10 @@ class GatewayMediaPumpTest {
 
     /**
      * Audio r2 U5: the timing figures on the stats line, from an injected encode clock and injected arrival times. 150
-     * downlink frames (3 s): one encode takes 5000 us and the rest 1000 us; one gap is 60 ms and the rest 20 ms; the
-     * first second is all zeros, the second is a tone with one zero frame, the third is zeros with one non-zero sample.
+     * downlink frames (3 s), a periodic line every 50: one encode (the 11th) takes 5000 us and the rest 1000 us; one gap
+     * (frames 49 to 50, across the first periodic line) is 60 ms and the rest 20 ms; the first second is all zeros, the
+     * second is a tone with one zero frame, the third is zeros with one non-zero sample. Each periodic line carries its
+     * own interval's figures and the stop line the whole call's (U5 review round 1).
      */
     @Test
     fun theStatsLineCarriesEncodeTimeCaptureSpacingZeroSecondsAndTheSendQueue() {
@@ -225,7 +227,13 @@ class GatewayMediaPumpTest {
         // The new fields are numbers only, in the periodic lines too.
         val periodic = logs.filter { it.startsWith("media pump: tx ") }
         assertEquals(3, periodic.size)
-        assertTrue(periodic[0], periodic[0].contains(" gap_worst_ms=20 gaps_over_50ms=0 zero_s=1 "))
+        // The first interval: the slow encode, 49 even gaps, the zero second.
+        assertTrue(periodic[0], periodic[0].contains(" encode_us_avg=1080 encode_us_max=5000 | capture arrivals=50 gap_dev_ms=0.0 gap_worst_ms=20 gaps_over_50ms=0 zero_s=1 | "))
+        // The second: the 60 ms gap from the first interval's last frame is this interval's; no slow encode, no zero second.
+        assertTrue(periodic[1], periodic[1].contains(" encode_us_avg=1000 encode_us_max=1000 | capture arrivals=50 gap_dev_ms=0.8 gap_worst_ms=60 gaps_over_50ms=1 zero_s=0 | "))
+        assertTrue(periodic[2], periodic[2].contains(" encode_us_avg=1000 encode_us_max=1000 | capture arrivals=50 gap_dev_ms=0.0 gap_worst_ms=20 gaps_over_50ms=0 zero_s=0 | "))
+        // The counters stay cumulative on every line.
+        for ((i, l) in periodic.withIndex()) assertTrue(l, l.startsWith("media pump: tx stream=DOWNLINK sent=${50 * (i + 1)} "))
         for (l in periodic + line) {
             val fields = Regex("""(encode_us_avg|encode_us_max|arrivals|gap_dev_ms|gap_worst_ms|gaps_over_50ms|zero_s)=(\S+)""").findAll(l).toList()
             assertEquals(l, 7, fields.size)
@@ -244,5 +252,35 @@ class GatewayMediaPumpTest {
         val line = pump.statsLine()
         assertFalse(line, line.contains("sendq"))
         assertTrue(line, Regex("""^tx [^|]* encode_us_avg=\d+ encode_us_max=\d+ \| capture arrivals=1 gap_dev_ms=0\.0 gap_worst_ms=0 gaps_over_50ms=0 zero_s=0 \| rx [^|]*$""").matches(line))
+    }
+
+    /**
+     * U5 review round 1: `zero_s` counts each all-zero second wherever it falls, here the second and the fourth of five
+     * (the third has one tone frame among 49 zero frames): 2 in the call, 1 in the intervals that hold them.
+     */
+    @Test
+    fun allZeroSecondsAreCountedWhereverTheyFall() {
+        val port = FakePort()
+        val clock = Clock()
+        val logs = ArrayList<String>()
+        val pump = GatewayMediaPump(port, { true }, clock, statsEveryFrames = 50, log = { logs.add(it) })
+        pump.start()
+        val silent = ShortArray(MediaConstants.FRAME_SAMPLES)
+        for (i in 0 until 250) {
+            clock.now = i * 20L
+            val second = i / 50
+            val f = when (second) {
+                1, 3 -> silent.copyOf()
+                2 -> if (i == 120) frame(i) else silent.copyOf()
+                else -> frame(i)
+            }
+            port.sink!!.onDownlink(f)
+        }
+        pump.stop()
+        val zeros = logs.filter { it.startsWith("media pump: tx ") }.map { Regex(""" zero_s=(\d+) """).find(it)!!.groupValues[1].toInt() }
+        assertEquals(listOf(0, 1, 0, 1, 0), zeros)
+        val stop = logs.single { it.startsWith("media pump: stopped") }
+        assertTrue(stop, stop.contains(" gaps_over_50ms=0 zero_s=2 | rx "))
+        assertTrue(pump.statsLine(), pump.statsLine().contains(" zero_s=2 | rx "))
     }
 }

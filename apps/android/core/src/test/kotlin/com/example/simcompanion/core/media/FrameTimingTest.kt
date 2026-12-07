@@ -56,6 +56,29 @@ class FrameTimingTest {
         assertEquals(35L, t.worstGapMs)
     }
 
+    /**
+     * U5 review round 1: the pump's periodic lines carry each interval's own figures. The next interval starts empty,
+     * keeps the stream's last arrival, so a hold-up across the boundary is in the interval it ends in, and the first
+     * interval's figures are untouched.
+     */
+    @Test
+    fun theNextIntervalStartsEmptyAndMeasuresFromTheLastArrival() {
+        val first = timing(0, 20, 40)
+        val second = first.next()
+        assertEquals("arrivals=0 gap_dev_ms=0.0 gap_worst_ms=0 gaps_over_50ms=0", second.logLine())
+        second.arrival(100) // 60 ms after the first interval's last arrival
+        second.arrival(120)
+        assertEquals(2L, second.arrivals)
+        assertEquals(2L, second.gaps)
+        assertEquals(60L, second.worstGapMs)
+        assertEquals(1L, second.gapsOver50Ms)
+        // |60 - 20| + |20 - 20| = 40 over 2 gaps.
+        assertEquals(20.0, second.meanDeviationMs, 1e-9)
+        assertEquals("arrivals=3 gap_dev_ms=0.0 gap_worst_ms=20 gaps_over_50ms=0", first.logLine())
+        // An interval after one with no arrival still has no previous arrival.
+        assertEquals(0L, FrameTiming().next().apply { arrival(5) }.gaps)
+    }
+
     @Test
     fun exactlyFiftyIsNotOverAndAClockGoingBackIsAZeroGap() {
         val t = timing(100, 150, 140)

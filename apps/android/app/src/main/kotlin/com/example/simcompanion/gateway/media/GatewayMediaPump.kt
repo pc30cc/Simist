@@ -27,6 +27,10 @@ import com.example.simcompanion.core.media.VoiceEncoder
  *   `zero_s`, the seconds of downlink (50 frames each) in which every frame was all zeros;
  * - `sendq ...`: the channel's send-queue counters ([MediaRecordChannel.countsLine]).
  *
+ * The periodic lines carry the encode and capture figures of their own interval (since the previous periodic line), so
+ * a hold-up mid-call shows where it happened and the cold first encode stays in the first interval; the stop line
+ * carries them for the whole call (U5 review round 1). The tx, rx and send-queue counters are cumulative on every line.
+ *
  * Logs ([log]) carry counts, sequence numbers, loss/late percentages, buffer depth and times only, never samples or
  * payloads.
  */
@@ -45,14 +49,35 @@ class GatewayMediaPump(
 
     private val txLock = Any()
     private val rxLock = Any()
-    // Under txLock: the encode timing, the capture spacing and the zero-frame seconds (audio r2 U5).
-    private var encodes = 0L
-    private var encodeNanos = 0L
-    private var encodeMaxNanos = 0L
-    private val captureTiming = FrameTiming()
+    /** The encode timing, the capture spacing and the all-zero seconds over a span of downlink frames. */
+    private class Span(val capture: FrameTiming = FrameTiming()) {
+        var encodes = 0L
+        var encodeNanos = 0L
+        var encodeMaxNanos = 0L
+        var zeroSeconds = 0L
+
+        fun encoded(dt: Long) {
+            encodes++
+            encodeNanos += dt
+            if (dt > encodeMaxNanos) encodeMaxNanos = dt
+        }
+
+        fun encodeFigures(): String {
+            val avgUs = if (encodes == 0L) 0L else encodeNanos / encodes / 1000
+            return "encode_us_avg=$avgUs encode_us_max=${encodeMaxNanos / 1000}"
+        }
+
+        fun captureFigures(): String = "capture ${capture.logLine()} zero_s=$zeroSeconds"
+
+        /** The next interval: empty, its first gap measured from this one's last arrival. */
+        fun next(): Span = Span(capture.next())
+    }
+
+    // Under txLock (audio r2 U5): the whole call's figures and the current interval's.
+    private val call = Span()
+    private var interval = Span()
     private var framesThisSecond = 0
     private var zeroFramesThisSecond = 0
-    private var zeroSeconds = 0L
 
     /** [encoder] with [nanoTime] around each call. */
     private val timedEncoder = object : VoiceEncoder {
@@ -60,9 +85,8 @@ class GatewayMediaPump(
             val t0 = nanoTime()
             val packet = encoder.encode(pcm)
             val dt = nanoTime() - t0
-            encodes++
-            encodeNanos += dt
-            if (dt > encodeMaxNanos) encodeMaxNanos = dt
+            call.encoded(dt)
+            interval.encoded(dt)
             return packet
         }
 
@@ -133,12 +157,12 @@ class GatewayMediaPump(
         val record = synchronized(txLock) {
             if (state != State.RUNNING) return
             downlinkFrames++
-            captureTiming.arrival(clock.nowMs())
+            arrived(clock.nowMs())
             countZeroSecond(frame)
             sender.frame(frame)
         }
         if (record != null && !channel.send(record)) channelDrops++
-        if (downlinkFrames % statsEveryFrames == 0L) log("media pump: ${statsLine()}")
+        if (downlinkFrames % statsEveryFrames == 0L) log("media pump: ${statsLine(nextInterval = true)}")
     }
 
     internal fun nextUplink(): ShortArray {
@@ -146,21 +170,35 @@ class GatewayMediaPump(
         return synchronized(rxLock) { receiver.pull(now) }
     }
 
+    /** Under txLock: a downlink frame's arrival, in the call's and the interval's spacing. */
+    private fun arrived(nowMs: Long) {
+        call.capture.arrival(nowMs)
+        interval.capture.arrival(nowMs)
+    }
+
     /** Under txLock: a second of downlink (50 frames) in which every frame was all zeros counts once. */
     private fun countZeroSecond(frame: ShortArray) {
         if (frame.all { it.toInt() == 0 }) zeroFramesThisSecond++
         if (++framesThisSecond < FRAMES_PER_SECOND) return
-        if (zeroFramesThisSecond == FRAMES_PER_SECOND) zeroSeconds++
-        framesThisSecond = 0
-        zeroFramesThisSecond = 0
+        if (zeroFramesThisSecond == FRAMES_PER_SECOND) {
+            call.zeroSeconds++
+            interval.zeroSeconds++
+        }
+        framesThisSecond = 0 // the next second starts
+        zeroFramesThisSecond = 0 // and has no zero frame yet
     }
 
-    /** Counts and times only. */
-    fun statsLine(): String {
+    /** Counts and times only; the encode and capture figures over the whole call (as on the stop line). */
+    fun statsLine(): String = statsLine(nextInterval = false)
+
+    /**
+     * Counts and times only. With [nextInterval] (the periodic line) the encode and capture figures are the current
+     * interval's, and the next interval starts; else they are the whole call's.
+     */
+    private fun statsLine(nextInterval: Boolean): String {
         val (tx, capture) = synchronized(txLock) {
-            val avgUs = if (encodes == 0L) 0L else encodeNanos / encodes / 1000
-            "${sender.logLine()} channel_drops=$channelDrops encode_us_avg=$avgUs encode_us_max=${encodeMaxNanos / 1000}" to
-                "capture ${captureTiming.logLine()} zero_s=$zeroSeconds"
+            val span = if (nextInterval) interval.also { interval = it.next() } else call
+            "${sender.logLine()} channel_drops=$channelDrops ${span.encodeFigures()}" to span.captureFigures()
         }
         val rx = synchronized(rxLock) { receiver.logLine() }
         val sendq = channel.countsLine()?.let { " | $it" } ?: ""

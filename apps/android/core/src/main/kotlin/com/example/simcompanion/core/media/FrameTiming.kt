@@ -12,7 +12,8 @@ import kotlin.math.roundToLong
  * - [worstGapMs]: the longest gap;
  * - [gapsOver50Ms]: gaps longer than 50 ms (a hold-up of more than two frames). A gap of exactly 50 ms is not one.
  *
- * A clock that goes back counts as a zero gap.
+ * A clock that goes back counts as a zero gap. [next] starts the next interval of the same stream: its first gap is
+ * measured from this interval's last arrival (audio r2 U5 review round 1: per-interval figures on the pump's lines).
  */
 class FrameTiming {
     var arrivals = 0L
@@ -20,6 +21,9 @@ class FrameTiming {
     var worstGapMs = 0L
         private set
     var gapsOver50Ms = 0L
+        private set
+    /** Gaps measured: one fewer than the arrivals, or as many when this interval continues an earlier one ([next]). */
+    var gaps = 0L
         private set
     private var last: Long? = null
     private var sumDeviationMs = 0L
@@ -29,14 +33,15 @@ class FrameTiming {
         val prev = last
         last = nowMs
         if (prev == null) return
+        gaps++
         val gap = maxOf(nowMs - prev, 0L)
         sumDeviationMs += abs(gap - FRAME_MS)
         if (gap > worstGapMs) worstGapMs = gap
         if (gap > LONG_GAP_MS) gapsOver50Ms++
     }
 
-    /** Gaps measured (one fewer than the arrivals). */
-    val gaps: Long get() = maxOf(arrivals - 1, 0L)
+    /** A new, empty interval of the same stream whose first gap is measured from this one's last arrival. */
+    fun next(): FrameTiming = FrameTiming().also { it.last = last }
 
     val meanDeviationMs: Double get() = if (gaps == 0L) 0.0 else sumDeviationMs.toDouble() / gaps
 
