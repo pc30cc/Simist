@@ -70,7 +70,7 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # Portrait only: the app does not turn with the phone (owner, 2026-12-04).
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_CFBundleDisplayName: "SIM Companion (dev)"
+        INFOPLIST_KEY_CFBundleDisplayName: "2Tell"
         # The app icon (owner decision D35): the 2Tell D2 "infinity" icon from the owner's brand pack v4, light by default
         # and the dark variant for dark mode (iOS 18+); App/SimCompanion/Assets.xcassets/AppIcon.appiconset.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

@@ -6,7 +6,7 @@
    English source (scripts/check-l10n.py --ios, ShellCatalogTests). */
 
 /* App: the D01 placeholder name; one key, never translated or transliterated */
-"app.name" = "SIM Companion";
+"app.name" = "2Tell";
 
 /* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
    "connected" or "encrypted" (COPY-RULES section 4) */
@@ -18,7 +18,7 @@
 
 /* Recovery (CompanionStatus): one state, one reason, one action */
 "recovery.bluetooth_not_allowed" = "未允许使用 Bluetooth";
-"recovery.bluetooth_not_allowed.detail" = "请在“设置”中允许 SIM Companion 使用 Bluetooth。";
+"recovery.bluetooth_not_allowed.detail" = "请在“设置”中允许 2Tell 使用 Bluetooth。";
 "recovery.not_paired.detail" = "要开始使用，请将此 iPhone 与你的 Android 手机配对。";
 "recovery.pairing" = "正在与你的 Android 手机配对";
 "recovery.pair_again" = "重新配对";
@@ -26,14 +26,14 @@
 "recovery.unpaired_on_android" = "已在你的 Android 手机上取消配对";
 "recovery.unpaired_on_android.detail" = "你的 Android 手机上已没有此配对。请重新配对后再使用。";
 "recovery.link_not_usable" = "你的 Android 手机无法接收来自这里的请求";
-"recovery.link_not_usable.detail" = "两部手机已找到彼此，但此 iPhone 无法通过这条关联发送请求。你的 Android 手机上的 SIM Companion 版本可能太旧，不适用于此 iPhone。";
+"recovery.link_not_usable.detail" = "两部手机已找到彼此，但此 iPhone 无法通过这条关联发送请求。你的 Android 手机上的 2Tell 版本可能太旧，不适用于此 iPhone。";
 "recovery.reconnecting" = "正在重新关联";
 "recovery.looking" = "正在查找你的 Android 手机";
 "recovery.cannot_reach" = "无法连接你的 Android 手机";
 "recovery.cannot_reach.detail" = "请检查以下几点：";
 "recovery.tip.nearby" = "你的 Android 手机就在附近。";
 "recovery.tip.bluetooth" = "两部手机都已打开 Bluetooth。";
-"recovery.tip.running" = "SIM Companion 已在 Android 手机上打开，并且其关联已开启。";
+"recovery.tip.running" = "2Tell 已在 Android 手机上打开，并且其关联已开启。";
 "recovery.link_stopped" = "此 iPhone 上的关联已停止";
 "recovery.link_stopped.detail" = "目前没有在查找你的 Android 手机。";
 "recovery.start_on_development_screens" = "目前请在开发界面中启动关联。";
@@ -68,8 +68,8 @@
 
 /* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
 "reason.not_linked" = "与你的 Android 手机关联后即可使用。";
-"reason.not_shared.allow" = "请在那部手机上的 SIM Companion 中允许此项。";
-"reason.not_shared.default_phone_app" = "需要在那部手机上将 SIM Companion 设为默认电话应用。";
+"reason.not_shared.allow" = "请在那部手机上的 2Tell 中允许此项。";
+"reason.not_shared.default_phone_app" = "需要在那部手机上将 2Tell 设为默认电话应用。";
 "reason.call_audio" = "目前你需要在 Android 手机上通话。";
 "reason.ussd_not_offered" = "你的 Android 手机暂不提供 USSD 代码。";
 "reason.choose_what_to_copy" = "目前两部手机关联后会自动开始复制。";
@@ -126,7 +126,7 @@
 
 /* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
 "issue.not_connected" = "未与你的 Android 手机关联。未发送任何内容。";
-"issue.protocol_too_old" = "你的 Android 手机上的 SIM Companion 版本太旧，无法执行此操作。未发送任何内容。";
+"issue.protocol_too_old" = "你的 Android 手机上的 2Tell 版本太旧，无法执行此操作。未发送任何内容。";
 "issue.feature_not_served" = "你的 Android 手机目前不提供此功能。未发送任何内容。";
 "issue.invalid_number" = "此号码无效。未发送任何内容。";
 "issue.service_code_refused" = "含有 * 或 # 的代码不能作为号码拨打。未发送任何内容。";
@@ -134,7 +134,7 @@
 "issue.call_not_found" = "通话已结束。";
 "issue.action_not_offered" = "此操作目前不适用于该通话。";
 "issue.emergency_number_refused" = "从这里绝不会通过你的 Android 手机拨打紧急号码。请使用此 iPhone 自带的“电话”应用。";
-"issue.role_not_held" = "已拒绝：SIM Companion 不是你的 Android 手机上的默认电话或信息应用。";
+"issue.role_not_held" = "已拒绝：2Tell 不是你的 Android 手机上的默认电话或信息应用。";
 "issue.permission_missing" = "已拒绝：你的 Android 手机上缺少一项权限。";
 "issue.sim_unavailable" = "已拒绝：所选的 SIM 卡不可用。";
 "issue.consent_required" = "已拒绝：需要先在你的 Android 手机上同意。";
@@ -299,12 +299,12 @@
    opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "欢迎";
 "welcome.lead" = "信息和电话都通过你的 Android 手机的 SIM 卡进行。";
-"welcome.fact.nearby" = "你的 Android 手机（装有 SIM 卡）需要在附近，并运行 SIM Companion。";
+"welcome.fact.nearby" = "你的 Android 手机（装有 SIM 卡）需要在附近，并运行 2Tell。";
 "welcome.fact.bluetooth" = "两部手机直接通过 Bluetooth 关联。";
 "welcome.fact.no_server" = "所有内容都不经过服务器。";
 "action.set_up" = "开始设置";
 "pair.title" = "与你的 Android 手机配对";
-"pair.step.open" = "在 Android 手机上，按住 SIM Companion 图标，选择“新设计（预览）”。轻点“设置此手机”并按步骤操作，然后轻点“配对 iPhone”。如果 Android 手机显示某台 iPhone 为“已配对”，请先在那里轻点“忘记此 iPhone”。";
+"pair.step.open" = "在 Android 手机上，按住 2Tell 图标，选择“新设计（预览）”。轻点“设置此手机”并按步骤操作，然后轻点“配对 iPhone”。如果 Android 手机显示某台 iPhone 为“已配对”，请先在那里轻点“忘记此 iPhone”。";
 "pair.step.scan" = "扫描你的 Android 手机显示的配对码。";
 "action.scan" = "扫描配对码";
 "pair.waiting.detail" = "在完成之前，请让两部手机保持靠近。";
@@ -320,7 +320,7 @@
 "scan.camera" = "用于扫描配对码的相机";
 "scan.read" = "已读取配对码";
 "scan.denied.title" = "未允许使用相机";
-"scan.denied.detail" = "要扫描配对码，请在“设置”中允许 SIM Companion 使用相机。";
+"scan.denied.detail" = "要扫描配对码，请在“设置”中允许 2Tell 使用相机。";
 "forget.title" = "要忘记你的 Android 手机吗？";
 "forget.message" = "此 iPhone 会忘记该配对，并删除已复制的内容：信息、通话记录、联系人以及此应用的通知。也请在 Android 手机上忘记此 iPhone。要重新关联，请重新配对。";
 "forget.confirm" = "忘记";
@@ -410,16 +410,16 @@
 "help.check.round_trip" = "上次往返时间";
 "help.check.next" = "下一步";
 "help.next.none" = "无需操作。两部手机已关联。";
-"help.next.allow_all" = "你的 Android 手机尚未共享任何内容。请在那部手机上打开 SIM Companion，并允许上方列出的各项。";
+"help.next.allow_all" = "你的 Android 手机尚未共享任何内容。请在那部手机上打开 2Tell，并允许上方列出的各项。";
 "help.next.allow_some" = "部分内容尚未共享。上方每一项都说明了需要在你的 Android 手机上更改什么。";
 "help.next.wait_status" = "请稍候，你的 Android 手机正在报告它共享的内容。";
 "help.next.wait_looking" = "让两部手机保持靠近。此 iPhone 会继续查找你的 Android 手机。";
 "help.next.checklist" = "请按上方的检查清单逐项检查。";
-"help.next.update" = "请确认你的 Android 手机上的 SIM Companion 是最新版本。";
+"help.next.update" = "请确认你的 Android 手机上的 2Tell 是最新版本。";
 "help.next.sample" = "这是示例手机，没有关联：退出后即可检查你的 Android 手机。";
 "help.tips.title" = "如果某项功能无法使用";
 "help.last_problem" = "最近一次请求";
-"help.tip.not_shared" = "如果某部分显示你的 Android 手机未共享，请在那部手机上的 SIM Companion 中允许它。";
+"help.tip.not_shared" = "如果某部分显示你的 Android 手机未共享，请在那部手机上的 2Tell 中允许它。";
 "help.tip.pairing" = "如果配对中断，请在你的 Android 手机上显示新的配对码，然后重新扫描。";
 "help.tour_again" = "再次查看引导浏览";
 "action.take_tour" = "开始引导浏览";

@@ -7,7 +7,7 @@
    \U200F (&#x200F; in XML), and "SIM n" is one left-to-right isolate (U+2066 … U+2069). */
 
 /* App: the D01 placeholder name; one key, never translated or transliterated */
-"app.name" = "SIM Companion";
+"app.name" = "2Tell";
 
 /* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
    "connected" or "encrypted" (COPY-RULES section 4) */
@@ -19,7 +19,7 @@
 
 /* Recovery (CompanionStatus): one state, one reason, one action */
 "recovery.bluetooth_not_allowed" = "\U200FBluetooth کی اجازت نہیں ہے";
-"recovery.bluetooth_not_allowed.detail" = "ترتیبات میں SIM Companion کے لیے Bluetooth کی اجازت دیں۔";
+"recovery.bluetooth_not_allowed.detail" = "ترتیبات میں 2Tell کے لیے Bluetooth کی اجازت دیں۔";
 "recovery.not_paired.detail" = "شروع کرنے کے لیے اس iPhone کا اپنے Android فون سے جوڑا بنائیں۔";
 "recovery.pairing" = "آپ کے Android فون سے جوڑا بن رہا ہے";
 "recovery.pair_again" = "دوبارہ جوڑا بنائیں";
@@ -27,14 +27,14 @@
 "recovery.unpaired_on_android" = "آپ کے Android فون پر جوڑا ختم کر دیا گیا";
 "recovery.unpaired_on_android.detail" = "آپ کے Android فون پر یہ جوڑا اب موجود نہیں۔ استعمال کے لیے دوبارہ جوڑا بنائیں۔";
 "recovery.link_not_usable" = "آپ کا Android فون یہاں سے درخواستیں نہیں لے سکتا";
-"recovery.link_not_usable.detail" = "دونوں فون ایک دوسرے کو مل گئے، لیکن یہ iPhone اس لنک پر درخواستیں نہیں بھیج سکتا۔ ہو سکتا ہے آپ کے Android فون پر SIM Companion اس iPhone کے لیے بہت پرانا ہو۔";
+"recovery.link_not_usable.detail" = "دونوں فون ایک دوسرے کو مل گئے، لیکن یہ iPhone اس لنک پر درخواستیں نہیں بھیج سکتا۔ ہو سکتا ہے آپ کے Android فون پر 2Tell اس iPhone کے لیے بہت پرانا ہو۔";
 "recovery.reconnecting" = "دوبارہ لنک ہو رہا ہے";
 "recovery.looking" = "آپ کا Android فون تلاش ہو رہا ہے";
 "recovery.cannot_reach" = "آپ کے Android فون تک رسائی نہیں ہو رہی";
 "recovery.cannot_reach.detail" = "یہ باتیں دیکھیں:";
 "recovery.tip.nearby" = "آپ کا Android فون قریب ہے۔";
 "recovery.tip.bluetooth" = "دونوں فونز پر Bluetooth آن ہے۔";
-"recovery.tip.running" = "\U200FAndroid فون پر SIM Companion کھلا ہے اور اس کا لنک آن ہے۔";
+"recovery.tip.running" = "\U200FAndroid فون پر 2Tell کھلا ہے اور اس کا لنک آن ہے۔";
 "recovery.link_stopped" = "اس iPhone پر لنک رکا ہوا ہے";
 "recovery.link_stopped.detail" = "ابھی آپ کا Android فون تلاش نہیں ہو رہا۔";
 "recovery.start_on_development_screens" = "فی الحال لنک ڈیولپمنٹ اسکرینز سے شروع کریں۔";
@@ -69,8 +69,8 @@
 
 /* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
 "reason.not_linked" = "اسے استعمال کرنے کے لیے اپنے Android فون سے لنک کریں۔";
-"reason.not_shared.allow" = "اُس فون پر SIM Companion میں اس کی اجازت دیں۔";
-"reason.not_shared.default_phone_app" = "اس کے لیے اُس فون پر SIM Companion کا ڈیفالٹ فون ایپ ہونا ضروری ہے۔";
+"reason.not_shared.allow" = "اُس فون پر 2Tell میں اس کی اجازت دیں۔";
+"reason.not_shared.default_phone_app" = "اس کے لیے اُس فون پر 2Tell کا ڈیفالٹ فون ایپ ہونا ضروری ہے۔";
 "reason.call_audio" = "فی الحال آپ Android فون پر بات کرتے ہیں۔";
 "reason.ussd_not_offered" = "آپ کا Android فون ابھی USSD کوڈز کی سہولت نہیں دیتا۔";
 "reason.choose_what_to_copy" = "فی الحال فونز کے لنک ہوتے ہی کاپی خود بخود شروع ہو جاتی ہے۔";
@@ -127,7 +127,7 @@
 
 /* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
 "issue.not_connected" = "آپ کے Android فون سے لنک نہیں۔ کچھ نہیں بھیجا گیا۔";
-"issue.protocol_too_old" = "آپ کے Android فون پر SIM Companion اس کے لیے بہت پرانا ہے۔ کچھ نہیں بھیجا گیا۔";
+"issue.protocol_too_old" = "آپ کے Android فون پر 2Tell اس کے لیے بہت پرانا ہے۔ کچھ نہیں بھیجا گیا۔";
 "issue.feature_not_served" = "آپ کا Android فون ابھی یہ سہولت نہیں دیتا۔ کچھ نہیں بھیجا گیا۔";
 "issue.invalid_number" = "یہ نمبر درست نہیں۔ کچھ نہیں بھیجا گیا۔";
 "issue.service_code_refused" = "* یا # والے کوڈ نمبر کی طرح ڈائل نہیں ہو سکتے۔ کچھ نہیں بھیجا گیا۔";
@@ -135,7 +135,7 @@
 "issue.call_not_found" = "کال ختم ہو چکی ہے۔";
 "issue.action_not_offered" = "یہ اس وقت اس کال کے لیے دستیاب نہیں۔";
 "issue.emergency_number_refused" = "ہنگامی نمبر یہاں سے کبھی آپ کے Android فون کے ذریعے ڈائل نہیں ہوتے۔ اس iPhone کی اپنی فون ایپ استعمال کریں۔";
-"issue.role_not_held" = "مسترد: SIM Companion آپ کے Android فون پر ڈیفالٹ فون یا پیغامات ایپ نہیں ہے۔";
+"issue.role_not_held" = "مسترد: 2Tell آپ کے Android فون پر ڈیفالٹ فون یا پیغامات ایپ نہیں ہے۔";
 "issue.permission_missing" = "مسترد: آپ کے Android فون پر ایک اجازت موجود نہیں۔";
 "issue.sim_unavailable" = "مسترد: منتخب SIM دستیاب نہیں۔";
 "issue.consent_required" = "مسترد: اس کے لیے پہلے آپ کے Android فون پر آپ کی رضامندی ضروری ہے۔";
@@ -300,12 +300,12 @@
    opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "خوش آمدید";
 "welcome.lead" = "ٹیکسٹ پیغامات اور کالز آپ کے Android فون کے SIM سے جاتی ہیں۔";
-"welcome.fact.nearby" = "آپ کا Android فون اپنے SIM کے ساتھ قریب رہتا ہے اور اس پر SIM Companion چلتا ہے۔";
+"welcome.fact.nearby" = "آپ کا Android فون اپنے SIM کے ساتھ قریب رہتا ہے اور اس پر 2Tell چلتا ہے۔";
 "welcome.fact.bluetooth" = "دونوں فون براہِ راست Bluetooth کے ذریعے لنک ہوتے ہیں۔";
 "welcome.fact.no_server" = "کچھ بھی کسی سرور سے نہیں گزرتا۔";
 "action.set_up" = "سیٹ اپ کریں";
 "pair.title" = "اپنے Android فون سے جوڑا بنائیں";
-"pair.step.open" = "اپنے Android فون پر SIM Companion کے آئیکن کو دبا کر رکھیں اور «نیا ڈیزائن (پیش منظر)» منتخب کریں۔ «یہ فون سیٹ اپ کریں» پر ٹیپ کریں، اس کے مراحل پر عمل کریں، پھر «iPhone کا جوڑا بنائیں» پر ٹیپ کریں۔ اگر آپ کا Android فون کسی iPhone کو «جوڑا بنا ہوا ہے» دکھائے تو پہلے وہیں «یہ iPhone بھول جائیں» پر ٹیپ کریں۔";
+"pair.step.open" = "اپنے Android فون پر 2Tell کے آئیکن کو دبا کر رکھیں اور «نیا ڈیزائن (پیش منظر)» منتخب کریں۔ «یہ فون سیٹ اپ کریں» پر ٹیپ کریں، اس کے مراحل پر عمل کریں، پھر «iPhone کا جوڑا بنائیں» پر ٹیپ کریں۔ اگر آپ کا Android فون کسی iPhone کو «جوڑا بنا ہوا ہے» دکھائے تو پہلے وہیں «یہ iPhone بھول جائیں» پر ٹیپ کریں۔";
 "pair.step.scan" = "آپ کا Android فون جو کوڈ دکھائے اسے اسکین کریں۔";
 "action.scan" = "کوڈ اسکین کریں";
 "pair.waiting.detail" = "یہ مکمل ہونے تک دونوں فون قریب رکھیں۔";
@@ -321,7 +321,7 @@
 "scan.camera" = "جوڑا بنانے کا کوڈ اسکین کرنے کے لیے کیمرہ";
 "scan.read" = "کوڈ پڑھ لیا گیا";
 "scan.denied.title" = "کیمرے کی اجازت نہیں ہے";
-"scan.denied.detail" = "کوڈ اسکین کرنے کے لیے ترتیبات میں SIM Companion کو کیمرے کی اجازت دیں۔";
+"scan.denied.detail" = "کوڈ اسکین کرنے کے لیے ترتیبات میں 2Tell کو کیمرے کی اجازت دیں۔";
 "forget.title" = "کیا اپنا Android فون بھول جائیں؟";
 "forget.message" = "یہ iPhone جوڑا بھول جاتا ہے اور جو کچھ اس نے کاپی کیا تھا اسے حذف کر دیتا ہے: پیغامات، کال ہسٹری، رابطے اور اس ایپ کی اطلاعات۔ اپنے Android فون پر بھی یہ iPhone بھول جائیں۔ دوبارہ لنک کرنے کے لیے دوبارہ جوڑا بنائیں۔";
 "forget.confirm" = "بھول جائیں";
@@ -411,16 +411,16 @@
 "help.check.round_trip" = "آخری آمد و رفت";
 "help.check.next" = "اگلا قدم";
 "help.next.none" = "کچھ کرنے کی ضرورت نہیں۔ دونوں فون لنک شدہ ہیں۔";
-"help.next.allow_all" = "آپ کا Android فون ابھی کچھ بھی شیئر نہیں کرتا۔ اُس فون پر SIM Companion کھولیں اور اوپر دیے گئے حصوں کی اجازت دیں۔";
+"help.next.allow_all" = "آپ کا Android فون ابھی کچھ بھی شیئر نہیں کرتا۔ اُس فون پر 2Tell کھولیں اور اوپر دیے گئے حصوں کی اجازت دیں۔";
 "help.next.allow_some" = "کچھ حصے ابھی شیئر نہیں ہوتے۔ اوپر ہر حصہ بتاتا ہے کہ اپنے Android فون پر کیا بدلنا ہے۔";
 "help.next.wait_status" = "تھوڑا انتظار کریں جب تک آپ کا Android فون بتائے کہ وہ کیا شیئر کرتا ہے۔";
 "help.next.wait_looking" = "دونوں فون قریب رکھیں۔ یہ iPhone آپ کا Android فون تلاش کرتا رہتا ہے۔";
 "help.next.checklist" = "اوپر دی گئی چیک لسٹ دیکھیں۔";
-"help.next.update" = "یقینی بنائیں کہ آپ کے Android فون پر SIM Companion تازہ ترین ہے۔";
+"help.next.update" = "یقینی بنائیں کہ آپ کے Android فون پر 2Tell تازہ ترین ہے۔";
 "help.next.sample" = "یہ نمونہ فون ہے اور اس کا کوئی لنک نہیں: اپنا Android فون جانچنے کے لیے اس سے باہر نکلیں۔";
 "help.tips.title" = "اگر کچھ کام نہ کرے";
 "help.last_problem" = "آخری درخواست";
-"help.tip.not_shared" = "اگر کوئی حصہ بتائے کہ آپ کا Android فون اسے شیئر نہیں کرتا، تو اسی فون پر SIM Companion میں اس کی اجازت دیں۔";
+"help.tip.not_shared" = "اگر کوئی حصہ بتائے کہ آپ کا Android فون اسے شیئر نہیں کرتا، تو اسی فون پر 2Tell میں اس کی اجازت دیں۔";
 "help.tip.pairing" = "اگر جوڑا بنانا رک جائے تو اپنے Android فون پر نیا کوڈ دکھائیں اور دوبارہ اسکین کریں۔";
 "help.tour_again" = "ٹور دوبارہ دیکھیں";
 "action.take_tour" = "ٹور دیکھیں";

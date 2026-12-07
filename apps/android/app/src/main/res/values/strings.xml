@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Working codename; public brand UNDECIDED (owner decision D01). -->
-    <string name="app_name">SIM Companion (dev)</string>
+    <string name="app_name">2Tell</string>
     <string name="diagnostics_title">Device diagnostics</string>
     <string name="build_label">Build %1$s</string>
     <string name="diagnostics_only_notice">Diagnostics-only build. Pairing, SMS, calls and call audio are not implemented yet. Nothing here means a feature works on this phone.</string>
@@ -29,13 +29,13 @@
     <string name="link_test_status">State: %1$s\nATT MTU: %2$d (unit %3$d bytes)\nConnections: %4$d\nRecords echoed: %5$d\nBytes echoed: %6$d</string>
     <string name="link_test_last_error">Last error: %1$s</string>
     <string name="link_test_channel">Link test</string>
-    <string name="link_test_notification_title">SIM Companion link test running</string>
+    <string name="link_test_notification_title">2Tell link test running</string>
     <string name="link_test_notification_text">Development Bluetooth test, not authenticated. Tap to open.</string>
     <!-- RG8: a session on the pairing's keys says it is authenticated for the paired iPhone only while one is paired;
          otherwise that no iPhone is paired. No content, no names. -->
-    <string name="link_notification_title_paired">SIM Companion link running</string>
+    <string name="link_notification_title_paired">2Tell link running</string>
     <string name="link_notification_text_paired">Authenticated, encrypted Bluetooth link for the paired iPhone. Tap to open.</string>
-    <string name="link_notification_title_unpaired">SIM Companion: no iPhone paired</string>
+    <string name="link_notification_title_unpaired">2Tell: no iPhone paired</string>
     <string name="link_notification_text_unpaired">No iPhone is paired; the Bluetooth link is waiting for a pairing. Tap to open.</string>
     <string name="link_notification_text_fixture">Development Bluetooth test with debug keys. Tap to open.</string>
     <string name="link_test_log">Log</string>
@@ -60,7 +60,7 @@
     <string name="pairing_unpair_dialog_text">This phone forgets the paired iPhone and ends its session now. To pair again, unpair on the iPhone too, then scan a new QR code from this phone with it. Unpairing on the iPhone removes this phone\'s messages, contacts and calls held there.</string>
     <string name="pairing_unpair_dialog_confirm">Unpair</string>
     <string name="pairing_unpair_dialog_keep">Keep pairing</string>
-    <string name="pairing_scan_hint">Scan this code with SIM Companion on the iPhone. Single use.</string>
+    <string name="pairing_scan_hint">Scan this code with 2Tell on the iPhone. Single use.</string>
     <string name="pairing_verifying_hint">The iPhone scanned the code. Checking the secure connection…</string>
     <string name="pairing_seconds_left">%1$d s left</string>
     <string name="pairing_qr_description">Pairing QR code for the iPhone</string>

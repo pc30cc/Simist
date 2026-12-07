@@ -42,7 +42,7 @@
     <string name="shell_bluetooth_on_body">&#x200F;Bluetooth روشن است.</string>
     <string name="shell_bluetooth_turn_on">روشن کردن Bluetooth</string>
     <string name="shell_pair_title">جفت کردن iPhone</string>
-    <string name="shell_pair_body">روی iPhone خود، SIM Companion را باز کنید و کدی را که این گوشی نشان می‌دهد اسکن کنید. هر کد فقط یک بار و برای مدت کوتاهی کار می‌کند.</string>
+    <string name="shell_pair_body">روی iPhone خود، 2Tell را باز کنید و کدی را که این گوشی نشان می‌دهد اسکن کنید. هر کد فقط یک بار و برای مدت کوتاهی کار می‌کند.</string>
     <string name="shell_pair_button">جفت کردن iPhone</string>
     <string name="shell_pair_scan_hint">این کد را با iPhone خود اسکن کنید.</string>
     <plurals name="shell_pair_seconds_left">
@@ -95,7 +95,7 @@
     <string name="shell_status_link_failed_detail">این گوشی نتوانست پیوند را از راه Bluetooth برقرار کند.</string>
     <string name="shell_status_try_again">تلاش دوباره</string>
     <string name="shell_status_waiting_title">در انتظار iPhone شما</string>
-    <string name="shell_status_waiting_detail">پیوند روشن است. فعلاً پیوند را در iPhone خود از صفحه‌های توسعهٔ SIM Companion شروع کنید.</string>
+    <string name="shell_status_waiting_detail">پیوند روشن است. فعلاً پیوند را در iPhone خود از صفحه‌های توسعهٔ 2Tell شروع کنید.</string>
     <string name="shell_status_linked_title">پیوند با iPhone شما برقرار است</string>
     <string name="shell_status_linked_detail">با جفت‌سازی ذخیره‌شده</string>
     <string name="shell_card_iphone">&#x200F;iPhone</string>

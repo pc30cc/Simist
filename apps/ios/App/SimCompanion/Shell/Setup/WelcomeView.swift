@@ -1,5 +1,5 @@
 // Welcome (D17-UI-PLAN.md section 8): the two phones and the link between them; texts and calls go through the Android
-// phone's SIM; the Android phone stays nearby and runs SIM Companion; the phones link directly over Bluetooth; nothing
+// phone's SIM; the Android phone stays nearby and runs 2Tell; the phones link directly over Bluetooth; nothing
 // goes through a server; "What works today" (`ReleaseFacts`, section 7); "Set up" and "Try the sample phone". A stored
 // pairing skips setup (`SetupFlow`), so Welcome is shown only without one.
 

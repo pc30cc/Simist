@@ -38,7 +38,7 @@
     <string name="shell_bluetooth_on_body">Bluetooth aktif.</string>
     <string name="shell_bluetooth_turn_on">Aktifkan Bluetooth</string>
     <string name="shell_pair_title">Pasangkan iPhone</string>
-    <string name="shell_pair_body">Di iPhone Anda, buka SIM Companion lalu pindai kode yang ditampilkan ponsel ini. Setiap kode hanya berlaku sekali, dalam waktu singkat.</string>
+    <string name="shell_pair_body">Di iPhone Anda, buka 2Tell lalu pindai kode yang ditampilkan ponsel ini. Setiap kode hanya berlaku sekali, dalam waktu singkat.</string>
     <string name="shell_pair_button">Pasangkan iPhone</string>
     <string name="shell_pair_scan_hint">Pindai kode ini dengan iPhone Anda.</string>
     <plurals name="shell_pair_seconds_left">
@@ -90,7 +90,7 @@
     <string name="shell_status_link_failed_detail">Ponsel ini tidak dapat memulai tautan lewat Bluetooth.</string>
     <string name="shell_status_try_again">Coba lagi</string>
     <string name="shell_status_waiting_title">Menunggu iPhone Anda</string>
-    <string name="shell_status_waiting_detail">Tautan aktif. Untuk sementara, mulai tautan di iPhone Anda dari layar pengembangan SIM Companion.</string>
+    <string name="shell_status_waiting_detail">Tautan aktif. Untuk sementara, mulai tautan di iPhone Anda dari layar pengembangan 2Tell.</string>
     <string name="shell_status_linked_title">Tertaut ke iPhone Anda</string>
     <string name="shell_status_linked_detail">Memakai pemasangan yang tersimpan</string>
     <string name="shell_card_iphone">iPhone</string>

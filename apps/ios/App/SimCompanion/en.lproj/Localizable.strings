@@ -44,7 +44,7 @@
 "pairing.scan.title" = "Scan pairing code";
 "pairing.scan.camera" = "Camera view for the pairing code";
 "pairing.scan.denied.title" = "No camera access";
-"pairing.scan.denied.body" = "Allow camera access for SIM Companion in Settings to scan the pairing code.";
+"pairing.scan.denied.body" = "Allow camera access for 2Tell in Settings to scan the pairing code.";
 "pairing.waiting" = "Connecting to the Android phone…";
 "pairing.cancel" = "Cancel";
 "pairing.unpair" = "Unpair";

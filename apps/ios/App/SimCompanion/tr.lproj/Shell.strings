@@ -6,7 +6,7 @@
    ShellCatalogTests). */
 
 /* App: the D01 placeholder name; one key, never translated or transliterated */
-"app.name" = "SIM Companion";
+"app.name" = "2Tell";
 
 /* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
    "connected" or "encrypted" (COPY-RULES section 4) */
@@ -18,7 +18,7 @@
 
 /* Recovery (CompanionStatus): one state, one reason, one action */
 "recovery.bluetooth_not_allowed" = "Bluetooth'a izin verilmedi";
-"recovery.bluetooth_not_allowed.detail" = "Ayarlar'da SIM Companion için Bluetooth'a izin verin.";
+"recovery.bluetooth_not_allowed.detail" = "Ayarlar'da 2Tell için Bluetooth'a izin verin.";
 "recovery.not_paired.detail" = "Başlamak için bu iPhone'u Android telefonunuzla eşleştirin.";
 "recovery.pairing" = "Android telefonunuzla eşleştiriliyor";
 "recovery.pair_again" = "Yeniden eşleştirin";
@@ -26,14 +26,14 @@
 "recovery.unpaired_on_android" = "Android telefonunuzda eşleştirme kaldırıldı";
 "recovery.unpaired_on_android.detail" = "Android telefonunuzda bu eşleştirme artık yok. Kullanmak için yeniden eşleştirin.";
 "recovery.link_not_usable" = "Android telefonunuz buradan istek alamıyor";
-"recovery.link_not_usable.detail" = "Telefonlar birbirini buldu, ancak bu iPhone bu bağlantı üzerinden istek gönderemiyor. Android telefonunuzdaki SIM Companion bu iPhone için fazla eski olabilir.";
+"recovery.link_not_usable.detail" = "Telefonlar birbirini buldu, ancak bu iPhone bu bağlantı üzerinden istek gönderemiyor. Android telefonunuzdaki 2Tell bu iPhone için fazla eski olabilir.";
 "recovery.reconnecting" = "Bağlantı yeniden kuruluyor";
 "recovery.looking" = "Android telefonunuz aranıyor";
 "recovery.cannot_reach" = "Android telefonunuza ulaşılamıyor";
 "recovery.cannot_reach.detail" = "Şunları kontrol edin:";
 "recovery.tip.nearby" = "Android telefonunuz yakında.";
 "recovery.tip.bluetooth" = "Her iki telefonda da Bluetooth açık.";
-"recovery.tip.running" = "SIM Companion, Android telefonda açık ve bağlantısı da açık.";
+"recovery.tip.running" = "2Tell, Android telefonda açık ve bağlantısı da açık.";
 "recovery.link_stopped" = "Bu iPhone'da bağlantı durduruldu";
 "recovery.link_stopped.detail" = "Şu anda Android telefonunuz aranmıyor.";
 "recovery.start_on_development_screens" = "Şimdilik bağlantıyı geliştirme ekranlarından başlatın.";
@@ -68,8 +68,8 @@
 
 /* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
 "reason.not_linked" = "Bunu kullanmak için Android telefonunuzla bağlantı kurun.";
-"reason.not_shared.allow" = "O telefondaki SIM Companion'da buna izin verin.";
-"reason.not_shared.default_phone_app" = "Bunun için o telefonda SIM Companion'ın varsayılan telefon uygulaması olması gerekir.";
+"reason.not_shared.allow" = "O telefondaki 2Tell'de buna izin verin.";
+"reason.not_shared.default_phone_app" = "Bunun için o telefonda 2Tell'in varsayılan telefon uygulaması olması gerekir.";
 "reason.call_audio" = "Şimdilik Android telefondan konuşursunuz.";
 "reason.ussd_not_offered" = "Android telefonunuz henüz USSD kodlarını sunmuyor.";
 "reason.choose_what_to_copy" = "Şimdilik telefonlar arasında bağlantı kurulunca kopyalama kendiliğinden başlar.";
@@ -126,7 +126,7 @@
 
 /* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
 "issue.not_connected" = "Android telefonunuzla bağlantı yok. Hiçbir şey gönderilmedi.";
-"issue.protocol_too_old" = "Android telefonunuzdaki SIM Companion bunun için fazla eski. Hiçbir şey gönderilmedi.";
+"issue.protocol_too_old" = "Android telefonunuzdaki 2Tell bunun için fazla eski. Hiçbir şey gönderilmedi.";
 "issue.feature_not_served" = "Android telefonunuz şu anda bunu sunmuyor. Hiçbir şey gönderilmedi.";
 "issue.invalid_number" = "Bu numara geçerli değil. Hiçbir şey gönderilmedi.";
 "issue.service_code_refused" = "* veya # içeren kodlar numara olarak aranamaz. Hiçbir şey gönderilmedi.";
@@ -134,7 +134,7 @@
 "issue.call_not_found" = "Arama sona erdi.";
 "issue.action_not_offered" = "Bu, şu anda bu arama için kullanılamıyor.";
 "issue.emergency_number_refused" = "Acil durum numaraları buradan hiçbir zaman Android telefonunuz üzerinden aranmaz. Bu iPhone'un kendi Telefon uygulamasını kullanın.";
-"issue.role_not_held" = "Reddedildi: SIM Companion, Android telefonunuzda varsayılan telefon veya mesaj uygulaması değil.";
+"issue.role_not_held" = "Reddedildi: 2Tell, Android telefonunuzda varsayılan telefon veya mesaj uygulaması değil.";
 "issue.permission_missing" = "Reddedildi: Android telefonunuzda bir izin eksik.";
 "issue.sim_unavailable" = "Reddedildi: Seçilen SIM kullanılamıyor.";
 "issue.consent_required" = "Reddedildi: Bunun için önce Android telefonunuzda onay vermeniz gerekiyor.";
@@ -299,12 +299,12 @@
    opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "Hoş geldiniz";
 "welcome.lead" = "Mesajlar ve aramalar Android telefonunuzun SIM kartı üzerinden gider.";
-"welcome.fact.nearby" = "SIM kartıyla birlikte Android telefonunuz yakında kalır ve SIM Companion'ı çalıştırır.";
+"welcome.fact.nearby" = "SIM kartıyla birlikte Android telefonunuz yakında kalır ve 2Tell'i çalıştırır.";
 "welcome.fact.bluetooth" = "İki telefon doğrudan Bluetooth üzerinden bağlantı kurar.";
 "welcome.fact.no_server" = "Hiçbir şey bir sunucudan geçmez.";
 "action.set_up" = "Kur";
 "pair.title" = "Android telefonunuzla eşleştirin";
-"pair.step.open" = "Android telefonunuzda SIM Companion simgesine dokunup basılı tutun ve Yeni tasarım (önizleme) seçeneğini seçin. Bu telefonu kur düğmesine dokunun, adımları izleyin, ardından iPhone eşleştir düğmesine dokunun. Android telefonunuz bir iPhone'u Eşleştirildi olarak gösteriyorsa önce orada Bu iPhone'u unut düğmesine dokunun.";
+"pair.step.open" = "Android telefonunuzda 2Tell simgesine dokunup basılı tutun ve Yeni tasarım (önizleme) seçeneğini seçin. Bu telefonu kur düğmesine dokunun, adımları izleyin, ardından iPhone eşleştir düğmesine dokunun. Android telefonunuz bir iPhone'u Eşleştirildi olarak gösteriyorsa önce orada Bu iPhone'u unut düğmesine dokunun.";
 "pair.step.scan" = "Android telefonunuzun gösterdiği kodu tarayın.";
 "action.scan" = "Kodu tara";
 "pair.waiting.detail" = "Bu işlem bitene kadar iki telefonu yakın tutun.";
@@ -320,7 +320,7 @@
 "scan.camera" = "Eşleştirme kodunu taramak için kamera";
 "scan.read" = "Kod okundu";
 "scan.denied.title" = "Kameraya izin verilmedi";
-"scan.denied.detail" = "Kodu taramak için Ayarlar'da SIM Companion'a kamera izni verin.";
+"scan.denied.detail" = "Kodu taramak için Ayarlar'da 2Tell'e kamera izni verin.";
 "forget.title" = "Android telefonunuz unutulsun mu?";
 "forget.message" = "Bu iPhone eşleştirmeyi unutur ve kopyaladıklarını siler: mesajlar, arama geçmişi, kişiler ve bu uygulamanın bildirimleri. Android telefonunuzda da bu iPhone'u unutun. Yeniden bağlantı için yeniden eşleştirin.";
 "forget.confirm" = "Unut";
@@ -410,16 +410,16 @@
 "help.check.round_trip" = "Son gidiş-dönüş süresi";
 "help.check.next" = "Sonraki adım";
 "help.next.none" = "Yapılacak bir şey yok. Telefonlar arasında bağlantı etkin.";
-"help.next.allow_all" = "Android telefonunuz henüz hiçbir şey paylaşmıyor. O telefonda SIM Companion'ı açın ve yukarıda listelenen bölümlere izin verin.";
+"help.next.allow_all" = "Android telefonunuz henüz hiçbir şey paylaşmıyor. O telefonda 2Tell'i açın ve yukarıda listelenen bölümlere izin verin.";
 "help.next.allow_some" = "Bazı bölümler henüz paylaşılmıyor. Yukarıdaki her bölüm, Android telefonunuzda neyi değiştirmeniz gerektiğini söylüyor.";
 "help.next.wait_status" = "Android telefonunuz neleri paylaştığını bildirirken biraz bekleyin.";
 "help.next.wait_looking" = "İki telefonu yakın tutun. Bu iPhone, Android telefonunuzu aramaya devam ediyor.";
 "help.next.checklist" = "Yukarıdaki kontrol listesini adım adım uygulayın.";
-"help.next.update" = "Android telefonunuzdaki SIM Companion'ın güncel olduğunu kontrol edin.";
+"help.next.update" = "Android telefonunuzdaki 2Tell'in güncel olduğunu kontrol edin.";
 "help.next.sample" = "Bu, örnek telefondur ve bağlantısı yoktur: Android telefonunuzu kontrol etmek için örnek telefondan çıkın.";
 "help.tips.title" = "Bir şey çalışmazsa";
 "help.last_problem" = "Son istek";
-"help.tip.not_shared" = "Bir bölüm Android telefonunuz tarafından paylaşılmadığını söylüyorsa, o telefondaki SIM Companion'da buna izin verin.";
+"help.tip.not_shared" = "Bir bölüm Android telefonunuz tarafından paylaşılmadığını söylüyorsa, o telefondaki 2Tell'de buna izin verin.";
 "help.tip.pairing" = "Eşleştirme durursa Android telefonunuzda yeni bir kod gösterin ve yeniden tarayın.";
 "help.tour_again" = "Turu yeniden başlat";
 "action.take_tour" = "Tura başla";

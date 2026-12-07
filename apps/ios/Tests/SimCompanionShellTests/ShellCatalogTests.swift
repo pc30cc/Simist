@@ -148,7 +148,7 @@ private func projectUsageTexts() throws -> [String: String] {
 
     @Test func theAppNameIsNeverTranslated() throws {
         for lang in shellLanguages {
-            #expect(try shellStrings(lang)[ShellKey.appName.rawValue] == "SIM Companion", "\(lang)")
+            #expect(try shellStrings(lang)[ShellKey.appName.rawValue] == "2Tell", "\(lang)")
         }
     }
 
@@ -167,14 +167,14 @@ private func projectUsageTexts() throws -> [String: String] {
         let keys: Set = ["NSBluetoothAlwaysUsageDescription", "NSCameraUsageDescription"]
         for lang in shellLanguages {
             let table = try readStringsFile(tableURL(lang, "InfoPlist.strings"))
-            // The display name ("SIM Companion (dev)") is never localized; the microphone text waits for its review.
+            // The display name ("2Tell", owner decision D36) is never localized; the microphone text waits for its review.
             #expect(Set(table.keys) == keys, "\(lang)")
             for (k, v) in table { #expect(!v.isEmpty, "\(lang): \(k)") }
             if lang == "en" {
                 for k in keys { #expect(table[k] == project[k], "\(k)") }
             }
         }
-        #expect(project["CFBundleDisplayName"] == "SIM Companion (dev)")
+        #expect(project["CFBundleDisplayName"] == "2Tell")
     }
 
     @Test func theGeneratedDevelopmentTablesAreEnglishCopies() throws {

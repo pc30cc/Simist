@@ -42,7 +42,7 @@
     <string name="shell_bluetooth_on_body">&#x200F;Bluetooth آن ہے۔</string>
     <string name="shell_bluetooth_turn_on">&#x200F;Bluetooth آن کریں</string>
     <string name="shell_pair_title">&#x200F;iPhone کا جوڑا بنائیں</string>
-    <string name="shell_pair_body">اپنے iPhone پر SIM Companion کھولیں اور وہ کوڈ اسکین کریں جو یہ فون دکھاتا ہے۔ ہر کوڈ صرف ایک بار اور تھوڑی دیر کے لیے کام کرتا ہے۔</string>
+    <string name="shell_pair_body">اپنے iPhone پر 2Tell کھولیں اور وہ کوڈ اسکین کریں جو یہ فون دکھاتا ہے۔ ہر کوڈ صرف ایک بار اور تھوڑی دیر کے لیے کام کرتا ہے۔</string>
     <string name="shell_pair_button">&#x200F;iPhone کا جوڑا بنائیں</string>
     <string name="shell_pair_scan_hint">یہ کوڈ اپنے iPhone سے اسکین کریں۔</string>
     <plurals name="shell_pair_seconds_left">
@@ -95,7 +95,7 @@
     <string name="shell_status_link_failed_detail">یہ فون Bluetooth کے ذریعے لنک شروع نہیں کر سکا۔</string>
     <string name="shell_status_try_again">دوبارہ کوشش کریں</string>
     <string name="shell_status_waiting_title">آپ کے iPhone کا انتظار ہے</string>
-    <string name="shell_status_waiting_detail">لنک آن ہے۔ فی الحال اپنے iPhone پر SIM Companion کی ڈیولپمنٹ اسکرینز سے لنک شروع کریں۔</string>
+    <string name="shell_status_waiting_detail">لنک آن ہے۔ فی الحال اپنے iPhone پر 2Tell کی ڈیولپمنٹ اسکرینز سے لنک شروع کریں۔</string>
     <string name="shell_status_linked_title">آپ کے iPhone سے لنک شدہ</string>
     <string name="shell_status_linked_detail">محفوظ شدہ جوڑا استعمال ہو رہا ہے</string>
     <string name="shell_card_iphone">&#x200F;iPhone</string>

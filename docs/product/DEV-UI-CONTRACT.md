@@ -36,7 +36,7 @@ every plain, script or background launch.
 | Android | `…/gateway/link/LinkTestService.kt` | PG18, PG25, PG26, PG33; the notification tap uses `getLaunchIntentForPackage` |
 | Android | `…/gateway/ui/DiagnosticsScreen.kt` | "Refresh" (DIAG-001, `uiautomator dump`) |
 | Android | `…/gateway/telephony/ui/DialerActivity.kt`, `…/telephony/ui/InCallActivity.kt`, `apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/LabActivity.kt` (lab flavor) | SIM-CONTROL-1 dial pad ("Make it the default phone app", the permissions button); ROLE_DIALER UI; LAB-001 |
-| Android | `apps/android/app/src/main/res/values/strings.xml`, `values-fa/strings.xml` | PG19, PG20, PG27, PG28; `app_name` "SIM Companion (dev)"; every label the scripts quote |
+| Android | `apps/android/app/src/main/res/values/strings.xml`, `values-fa/strings.xml` | PG19, PG20, PG27, PG28; `app_name` "2Tell" (owner decision D36; "SIM Companion (dev)" before); every label the scripts quote |
 | Android | `apps/android/app/src/main/AndroidManifest.xml`, `apps/android/app/src/development/AndroidManifest.xml` | `MainActivity` exported LAUNCHER, portrait; `LinkTestService` foreground service; BootReceiver |
 
 **Not edited, covered by text anchors only** (not hashed, because other workstreams change them):
@@ -95,7 +95,7 @@ The development tab choice in that handler stays main's: `tab = 1` before the ha
 session tab and its "ignored" or emergency log line come up on the development screens as before (review R3-DEV-3).
 
 **`apps/ios/project.yml`:** unchanged apart from the `SimCompanionShell` dependency (U7) and THIRD_PARTY_NOTICES as a
-resource (U10). Bundle id `com.example.simcompanion.companion.dev`, `CFBundleDisplayName` "SIM Companion (dev)",
+resource (U10). Bundle id `com.example.simcompanion.companion.dev`, `CFBundleDisplayName` "2Tell" (D36),
 target/scheme/executable `SimCompanion`, `UIBackgroundModes` exactly `[audio, bluetooth-central]`, portrait only, and
 the three usage strings stay as they are.
 
@@ -135,10 +135,11 @@ a tripwire to re-check the run texts below, not a ban.
 - iPhone product name `SimCompanion`: capture-lt1.sh keeps only `SimCompanion(SimCompanion…)` lines starting with
   `LT1 `, `LK1 ` or `DIAG1 `; `SimCompanion.debug.dylib` and `SimCompanion.app` are read by lk1-background-start.sh and
   lk1-ios-reinstall-run.sh; build-ios.sh builds scheme `SimCompanion`.
-- Display names "SIM Companion (dev)" on both phones (DIAG-001.md "open SIM Companion (dev)"). The iPhone's
-  `CFBundleDisplayName` is not localized, and the preview adds no `InfoPlist.strings` key for it. The gateway's
-  `app_name` is already localized in Persian, "SIM Companion (توسعه)" (`values-fa/strings.xml`), so under a Persian
-  system or app language the launcher label differs from DIAG-001.md (section 10). The preview changes neither.
+- Display names "2Tell" on both phones since owner decision D36 (DIAG-001.md "open 2Tell"; "SIM Companion (dev)"
+  before, and the gateway's Persian `app_name` was "SIM Companion (توسعه)"). The iPhone's `CFBundleDisplayName` is not
+  localized, and the preview adds no `InfoPlist.strings` key for it; the gateway's `app_name` is "2Tell" in English and
+  Persian alike, so the launcher label is the same under every system or app language. The bundle ids, package names,
+  the target, scheme and process `SimCompanion`, and the log tags below did not change with the name.
 - Log tags: gateway `SCLinkTest:I` (all report regexes use `SCLinkTest(`), SIM control `SC-CMD:I SC-TEL:I`; iPhone
   lines are `Logger.notice` with the `LK1 `, `LT1 ` or `DIAG1 ` prefix. Logs live under `~/simist-work/logs`.
 
@@ -228,7 +229,7 @@ a tripwire to re-check the run texts below, not a ban.
 - **Per-app language on Android** chosen in system settings also applies to the development screens: Persian is
   translated; other languages show English and ar/ur mirror the layout. The "row with the two Start buttons, Pairing
   card below it" order still holds. The owner is asked to keep the system language or Persian for device runs (U13).
-  Persian also changes the gateway's launcher label to "SIM Companion (توسعه)" (section 10).
+  Persian no longer changes the gateway's launcher label: it is "2Tell" in both languages since D36 (section 10).
 - **iOS development screens in the new languages** show English: `scripts/l10n.py sync-dev` (U4) generates
   `Localizable.strings` for ar, zh-Hans, id, tr and ur as a one-line header ("development screens, English by design,
   generated; do not translate") followed by en's bytes, so no raw keys appear; `scripts/l10n.py sync-dev --check`
@@ -299,7 +300,7 @@ a tripwire to re-check the run texts below, not a ban.
   "Test event" and Stop/Start.
 - docs/lab: SIM-CONTROL-1.md (session tab, dial pad, command screen steps); LAB-001-procedure.md (lab screen Connect,
   QR on the lab app, unpair the `.dev` pairing in the iPhone app, force-stop `.dev`).
-- tests/procedures/DIAG-001.md (open "SIM Companion (dev)", Refresh, rows).
+- tests/procedures/DIAG-001.md (open "2Tell", "SIM Companion (dev)" before D36; Refresh, rows).
 - evidence: EV-B04-BG-2.json ('Start' next to 'Start LK1 session'), EV-B04-BG-1 and EV-B04-BG-2 `mac-bg-actions.txt`
   ('Test event'), EV-B02-IOSREINSTALL-2.json and EV-B02-PAIRHUMAN-1.json ('Pair an iPhone'), EV-B02-QRONLY-1.json
   (screenshot QR read, FLAG_SECURE), EV-DIAG-001-android-1.json (Refresh, uiautomator), evidence/README.md.
@@ -315,10 +316,10 @@ a tripwire to re-check the run texts below, not a ban.
   current apps no longer have (ADR-0007 rev 2, D19 (1)).
 - The scripts quote only English labels. Both apps also ship Persian with identical key sets (iOS fa.lproj is
   line-aligned with en.lproj; Android values-fa has the same names), e.g. "شروع جلسه LK1", "جفت‌سازی بماند".
-- The gateway's `app_name` is localized in Persian ("SIM Companion (توسعه)", `values-fa/strings.xml:3`), so with Persian
-  as the system or per-app language (section 7 recommends Persian or the system language for device runs) the launcher
-  label is not the "SIM Companion (dev)" that `tests/procedures/DIAG-001.md` names. The iPhone's display name is not
-  localized.
+- Until D36 the gateway's `app_name` was localized in Persian ("SIM Companion (توسعه)", `values-fa/strings.xml:3`), so
+  with Persian as the system or per-app language the launcher label was not the "SIM Companion (dev)" that
+  `tests/procedures/DIAG-001.md` named. Since D36 both apps show "2Tell" in every language (the iPhone's display name is
+  not localized; the gateway's Persian `app_name` is the same "2Tell").
 
 ## 11. Existing tests that must stay green and unedited (tooling map I)
 - Android Robolectric: `ui/LinkTestButtonsTest`, `ui/UnpairConfirmationTest`, `MainActivityLaunchSettingsTest`,

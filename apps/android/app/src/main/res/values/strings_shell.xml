@@ -8,7 +8,7 @@
 -->
 <resources>
     <!-- The app name (D01 placeholder); one entry, never translated or transliterated. -->
-    <string name="shell_app_name" translatable="false">SIM Companion</string>
+    <string name="shell_app_name" translatable="false">2Tell</string>
 
     <!-- Entry: the static shortcut on the launcher icon (developmentDebug only). -->
     <string name="shell_shortcut_short">New design</string>
@@ -56,7 +56,7 @@
 
     <!-- Setup: pair an iPhone. The QR code itself is never read out. -->
     <string name="shell_pair_title">Pair an iPhone</string>
-    <string name="shell_pair_body">On your iPhone, open SIM Companion and scan the code this phone shows. Each code works once, for a short time.</string>
+    <string name="shell_pair_body">On your iPhone, open 2Tell and scan the code this phone shows. Each code works once, for a short time.</string>
     <string name="shell_pair_button">Pair an iPhone</string>
     <string name="shell_pair_scan_hint">Scan this code with your iPhone.</string>
     <plurals name="shell_pair_seconds_left">
@@ -117,7 +117,7 @@
     <string name="shell_status_link_failed_detail">This phone couldn\'t start the link over Bluetooth.</string>
     <string name="shell_status_try_again">Try again</string>
     <string name="shell_status_waiting_title">Waiting for your iPhone</string>
-    <string name="shell_status_waiting_detail">The link is on. For now, start the link on your iPhone from SIM Companion\'s development screens.</string>
+    <string name="shell_status_waiting_detail">The link is on. For now, start the link on your iPhone from 2Tell\'s development screens.</string>
     <string name="shell_status_linked_title">Linked to your iPhone</string>
     <string name="shell_status_linked_detail">Using your saved pairing</string>
 

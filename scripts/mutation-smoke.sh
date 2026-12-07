@@ -1400,7 +1400,7 @@ MUTATIONS=(
   "UC3|apps/ios/App/SimCompanion/Link/CommandDevView.swift|Button(\"DTMF 1\")|Button(\"DTMF one\")|contract_suite"
   "UC4|apps/ios/App/SimCompanion/SimCompanionApp.swift|trigger: \"app-active\"|trigger: \"appear\"|contract_suite"
   "UC5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt|private const val PAIRING_ITEM = 3|private const val PAIRING_ITEM = 4|contract_suite"
-  "UC6|apps/ios/project.yml|INFOPLIST_KEY_CFBundleDisplayName: \"SIM Companion (dev)\"|INFOPLIST_KEY_CFBundleDisplayName: \"SIM Companion (debug)\"|contract_suite"
+  "UC6|apps/ios/project.yml|INFOPLIST_KEY_CFBundleDisplayName: \"2Tell\"|INFOPLIST_KEY_CFBundleDisplayName: \"2Tell (debug)\"|contract_suite"
   # ... and the gateway's pairing QR as drawn loses its 4-module quiet zone or error correction M (the scripts read it
   # from a screenshot; the shell's QR card draws the same bitmap).
   "UQ1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt|EncodeHintType.MARGIN to 4|EncodeHintType.MARGIN to 1|ui_suite"
