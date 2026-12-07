@@ -27,7 +27,7 @@ Commits, in order: a13df2f (`:account` module), 414cf8e (test: a 429 on a GET is
 and screens), 428fbb8 (dex check, test-protocol, CI, CI.md), 4c95b18 (mutation entries), 86fd6d0 (ADR-0013, privacy
 map, threat model, notices), c8e828e (the dex check accepts relative APK paths), e9efd6e (notices correction),
 310a092 (hard deadline in a body; tests cannot hang), dea1cad (mutation NA13), 46a8993 (gawk-safe pattern in the dex
-check), then the commit that adds this record.
+check), 7997625 (this record), then a correction of its CI note.
 
 Endpoints used: `GET /v1/public/legal`; `POST /v1/customer/signup`, `/verify`, `/verify/resend`, `/login`,
 `/token/refresh`, `/password/reset`, `/password/reset/finish`, `/logout`, `/logout-all`, `/sessions/{id}/revoke`,
@@ -159,7 +159,9 @@ clone.
   `== Kotlin (:protocol, :core, :account)`); android 146299082432 success (`NETWORK ISOLATION SELF-TEST: OK (14
   cases)`, debug APK 20431 classes, account-module references 9, allowlisted third-party 23; release N4 ok;
   `NETWORK ISOLATION: OK (2 APK(s))`; no awk warning); iOS 146299082908 success.
-- The commit that adds this record runs CI again; its result is in the coordinator report, not here.
+- 7997625 (this record) and the correction after it change only `docs/**`, which the workflow's `paths-ignore`
+  skips: no CI run for them (`gh api …/actions/runs?branch=claude/android-signin` lists 46a8993 as the latest run).
+  46a8993 is the last commit with code or scripts.
 
 ## 3. Not run / not verified
 - Nothing on a phone or emulator: the screens were never seen running; Keystore, StrongBox and the no-backup
