@@ -142,4 +142,5 @@ jobs:
           docker image inspect panel-web:ci --format 'web user={{.Config.User}} size={{.Size}}'
           test "$(docker image inspect panel-api:ci --format '{{.Config.User}}')" = "nonroot:nonroot"
           test "$(docker image inspect panel-web:ci --format '{{.Config.User}}')" = "node"
-          docker run --rm panel-api:ci openapi | head -3
+          docker run --rm panel-api:ci openapi > "$RUNNER_TEMP/openapi.yaml"  # no pipe into head: SIGPIPE under pipefail
+          head -3 "$RUNNER_TEMP/openapi.yaml"
