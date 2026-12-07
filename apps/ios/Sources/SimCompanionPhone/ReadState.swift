@@ -276,7 +276,7 @@ public final class ReadState {
     /// those read before the store's texts could be counted from (`textsKnown`). Memory only.
     private var readHere: Set<UInt64> = []
     /// Android conversations read before the texts could be counted from: their marks rise once they can
-    /// (`foldEarlyReads`), never over a text not shown.
+    /// (`foldEarlyReads`), never over a text not shown; kept while a text read here lies above the mark.
     private var readEarly: Set<UInt64> = []
     /// Received texts counted unread at the last `refresh` (memory only).
     private var counted: Set<UInt64> = []
@@ -288,6 +288,11 @@ public final class ReadState {
     private var listedCalls: Set<Data> = []
     /// Unseen missed calls whose call-log row the cursor sync under way reads (`callLogRequested`).
     private var requestedCalls: Set<Data> = []
+    /// The status at the next `refresh` says the Android phone serves no call log (`noCallLog`).
+    private var noCallLogNow = false
+    /// The missed-calls list was shown at the last `refresh`; `missedListHidden` clears it, so the next refresh that
+    /// shows the list is an appearance.
+    private var missedListShown = false
     /// Missed calls noted in this session whose call-log row may not be written yet: no `dataset_changed` of the call log
     /// came since (`callLogChanged`, `sessionStarted`). Memory only: a call of an earlier process was written long ago.
     private var unwritten: Set<Data> = []
@@ -396,20 +401,23 @@ public final class ReadState {
 
     /// The conversations read before the texts could be counted from, now that they can: each mark rises over the texts
     /// held from it up that are read (here, on the Android phone, or sent), up to the last one before the first text
-    /// still unread (one the sync brought later, never shown). The texts read here above that stay read in memory.
+    /// still unread (one the sync brought later, never shown). The texts read here above that stay read in memory, and
+    /// the conversation is folded again at each refresh (when that text is read on the Android phone, say) until no
+    /// text read here lies above its mark: then the mark keeps them across a relaunch.
     private func foldEarlyReads(_ messages: some Collection<SCv1_SmsMessage>) {
         guard textsKnown, !readEarly.isEmpty else { return }
-        let threads = readEarly.sorted()
-        readEarly = []
         var marked = false
-        for t in threads {
+        for t in readEarly.sorted() {
             let from = marks.threads[t] ?? 0
+            let above = messages.filter({ $0.threadID == t && $0.id > from }).sorted(by: { $0.id < $1.id })
             var through = from
-            for m in messages.filter({ $0.threadID == t && $0.id > from }).sorted(by: { $0.id < $1.id }) {
+            for m in above {
                 guard m.box != .inbox || m.read || readHere.contains(m.id) else { break } // unread: not shown
                 through = m.id
             }
             if through > from, marks.read(thread: t, through: through) { marked = true }
+            let pending = above.contains { $0.id > through && readHere.contains($0.id) } // read here, above the mark
+            if !pending { readEarly.remove(t) }
         }
         if marked { save() }
     }
@@ -456,10 +464,17 @@ public final class ReadState {
         requestedCalls = []
     }
 
-    /// The Android phone serves no call log: no list will show the missed calls, so the open list sees them all.
+    /// The Android phone serves no call log (its status, before each `refresh`): no list will show the missed calls.
+    /// The list seen as it appears (owner question 3) sees the calls noted by then; one noted while it stays shown keeps
+    /// its notice and counts until the list appears again.
     public func noCallLog() {
-        prepare()
-        listedCalls.formUnion(marks.unseenCalls)
+        noCallLogNow = true
+    }
+
+    /// The missed-calls list is no longer shown (gone, covered, or the app not in front): the next `refresh` that shows
+    /// it is an appearance (as a thread is opened again when shown again).
+    public func missedListHidden() {
+        missedListShown = false // shown again: it appears
     }
 
     /// The missed-calls list is open: the missed calls it can show are seen (`callLogSynced`); the others wait until it
@@ -512,13 +527,18 @@ public final class ReadState {
     /// Follows the screens and the store: the marks of conversations read before the texts were known rise
     /// (`foldEarlyReads`), each conversation in [visible] (its thread on screen and not covered, the app in front) is
     /// read, and while [missedListOpened] (the missed-calls list on screen and not covered, the app in front) the
-    /// missed calls it can show are seen; then the counts over [messages], the texts read since the last refresh (here,
-    /// or by the Android phone's read flag), the missed calls seen, and the badge to set.
+    /// missed calls it can show are seen (with no call log served: those noted when it appeared, `noCallLog`); then the
+    /// counts over [messages], the texts read since the last refresh (here, or by the Android phone's read flag), the
+    /// missed calls seen, and the badge to set.
     public func refresh(_ messages: some Collection<SCv1_SmsMessage>, visible: Set<String>,
                         missedListOpened: Bool) -> Refresh {
         prepare()
         foldEarlyReads(messages)
         for id in visible.sorted() { read(conversation: id, in: messages) }
+        let appeared = missedListOpened && !missedListShown
+        missedListShown = missedListOpened
+        if appeared, noCallLogNow { listedCalls.formUnion(marks.unseenCalls) } // noted when the list appeared
+        noCallLogNow = false // the status is given again before each refresh
         let seen = missedListOpened ? missedCallsSeen() : []
         var unread = Set<UInt64>()
         var read = Set<UInt64>()
@@ -558,6 +578,8 @@ public final class ReadState {
         listedCalls.removeAll()
         requestedCalls.removeAll()
         unwritten.removeAll()
+        noCallLogNow = false
+        missedListShown = false
         store.clear()
         loaded = true
         textsKnown = false

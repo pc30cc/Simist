@@ -389,22 +389,96 @@ private final class Session {
         #expect(!t.readState.isReadHere(sms(750)), "never over 800's place")
     }
 
-    /// Review round 2 (d): no call log served and Recents on screen: the missed call is seen as it comes in, in the
-    /// refresh before its notice, so its notice is not posted.
-    @Test func aMissedCallSeenAsItComesInIsNotPosted() {
+    /// The re-review (g): the fold stops below a text never shown; once that text is read (here on the Android phone),
+    /// a later refresh folds again, so the text shown above it stays read across a relaunch.
+    @Test func aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead() {
+        let memory = MemoryReadMarksStore()
+        let s = ConversationStore(readMarks: memory)
+        s.observe(page([sms(600)]), authenticated: true) // the tapped notice's row
+        _ = s.refreshReadState(visible: [aliceID], missedListOpened: false)
+        _ = s.refreshReadState(visible: [], missedListOpened: false)
+        s.observe(page([sms(300)]), authenticated: true) // the sync brings 300, never shown
+        s.readState.textsSettled()
+        _ = s.refreshReadState(visible: [], missedListOpened: false)
+        #expect(memory.marks == nil && s.receivedRead(600) && !s.receivedRead(300), "stopped below 300")
+        // A relaunch now: 600 is read in memory only (a known edge while 300 is unread).
+        let early = ConversationStore(readMarks: MemoryReadMarksStore())
+        early.observe(page([sms(300), sms(600)]), authenticated: true)
+        early.readState.textsSettled()
+        #expect(early.refreshReadState(visible: [], missedListOpened: false).counts.unreadTexts == 2)
+        // 300 read on the Android phone (a changed row): the next refresh folds again, over 600.
+        s.observe(page([sms(300, read: true)]), authenticated: true)
+        let r = s.refreshReadState(visible: [], missedListOpened: false)
+        #expect(r.counts.unreadTexts == 0 && memory.marks?.threads[aliceThread] == 600)
+        // A later relaunch, its sync ended: the same rows, nothing unread.
+        let next = ConversationStore(readMarks: memory)
+        next.observe(page([sms(300, read: true), sms(600)]), authenticated: true)
+        next.readState.textsSettled()
+        #expect(next.refreshReadState(visible: [], missedListOpened: false).counts.unreadTexts == 0 && next.receivedRead(600))
+        // Folded: a later text is unread as usual.
+        s.observe(page([sms(700)]), authenticated: true)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).counts.unreadTexts == 1 && !s.receivedRead(700))
+    }
+
+    /// The re-review (e): a new SMS that reuses the id of a deleted row (the Android SMS table can reuse the id of a
+    /// deleted newest row, WS-I §3) while this iPhone is connected: its thread was read through that id and a page took
+    /// the sync mark past it. The store notifies it as new, so it is new here too: posted and unread.
+    @Test func aNewTextThatReusesADeletedRowsIdIsPostedAndUnread() {
+        let run = Session()
+        run.paired(1...10) // the sync mark at 10
+        _ = run.post([], visible: [aliceID]) // read through 10
+        _ = run.post([], visible: [])
+        var gone = SCv1_SmsEvent()
+        gone.kind = .removed
+        gone.removedID = 10
+        gone.eventSeq = 50
+        var e = SCv1_Envelope()
+        e.smsEvent = gone
+        run.deliver(e) // the newest row deleted on the Android phone
+        run.clock.now = floorMs + 60_000
+        let n = run.received(dated(10, at: run.clock.now)) // a new SMS with id 10, another timestamp, live
+        let after = run.post(n)
+        #expect(after.posted == ["sms-10"] && after.refresh.counts.unreadTexts == 1 && !run.store.receivedRead(10))
+        // Its thread read again: read.
+        #expect(run.post([], visible: [aliceID]).refresh.counts.unreadTexts == 0 && run.store.receivedRead(10))
+    }
+
+    /// No call log served: the Recents list seen as it appears sees the missed calls noted by then (review round 2 (d):
+    /// one seen in the refresh before its notice is posted gets no notice); one that comes in while the list stays
+    /// shown keeps its notice and counts until the list appears again (the re-review: without a call log the list
+    /// shows nothing, owner question 3).
+    @Test func withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears() {
         let s = ConversationStore()
         s.readState.textsSettled()
         let notices = s.observe(missed(7), authenticated: true)
         #expect(notices.map(\.identifier) == ["missed-070707070707"])
         #expect(s.needsPosting(notices[0]), "not seen yet")
         s.readState.noCallLog() // `followReadState`: the status serves no call log
-        let r = s.refreshReadState(visible: [], missedListOpened: true)
+        let r = s.refreshReadState(visible: [], missedListOpened: true) // the list appears
         #expect(r.callsSeen == [callRef(7)] && r.counts.unseenMissedCalls == 0)
         #expect(!s.needsPosting(notices[0]), "seen before it was posted")
-        // Recents not shown: posted. A missed call without a reference cannot be seen: always posted.
+        // A call while the list stays shown: not seen, posted, counted.
         let next = s.observe(missed(8), authenticated: true)
-        _ = s.refreshReadState(visible: [], missedListOpened: false)
+        s.readState.noCallLog()
+        let shown = s.refreshReadState(visible: [], missedListOpened: true)
+        #expect(shown.callsSeen.isEmpty && shown.counts.unseenMissedCalls == 1)
         #expect(next.allSatisfy { s.needsPosting($0) })
+        // Left or covered (`missedListHidden`, `PhoneCenter.screensHidden`), then shown again: it appears, and sees it.
+        s.readState.missedListHidden()
+        s.readState.noCallLog()
+        #expect(s.refreshReadState(visible: [], missedListOpened: true).callsSeen == [callRef(8)])
+        // A refresh while it is not shown (covered, the app in the background) is leaving it too.
+        _ = s.observe(missed(9), authenticated: true)
+        s.readState.noCallLog()
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).callsSeen.isEmpty)
+        s.readState.noCallLog()
+        #expect(s.refreshReadState(visible: [], missedListOpened: true).callsSeen == [callRef(9)])
+        // The call log served (no `noCallLog` before the refresh): an appearance sees only what its sync listed.
+        _ = s.observe(missed(10), authenticated: true)
+        s.readState.missedListHidden()
+        let served = s.refreshReadState(visible: [], missedListOpened: true)
+        #expect(served.callsSeen.isEmpty && served.counts.unseenMissedCalls == 1)
+        // A missed call without a reference cannot be seen: always posted.
         #expect(s.needsPosting(.missedCall(ref: Data(), number: "")))
     }
 
@@ -489,7 +563,9 @@ private final class Session {
         r.callLogChanged()
         r.callLogSynced()
         #expect(r.refresh([], visible: [], missedListOpened: true).callsSeen == [callRef(4)])
-        // No call log served: no list shows them, so the open list sees them all.
+        // No call log served: no list shows them, so the list seen as it appears (left, then shown again) sees the calls
+        // noted by then.
+        r.missedListHidden()
         r.noCallLog()
         let all = r.refresh([], visible: [], missedListOpened: true)
         #expect(all.callsSeen == [callRef(5)] && all.counts.unseenMissedCalls == 0)

@@ -1096,7 +1096,7 @@ final class PhoneCenter {
     /// A sheet of these screens appeared, or its input changed (`heldInput`).
     func presentationOpened(_ id: UUID, holdsInput: Bool) {
         presentations[id] = holdsInput
-        readScreens.formIntersection(shownNow().threads) // NF-3: a thread it covers is opened again when it closes
+        screensHidden() // NF-3: a thread or the Recents list it covers is opened again when it closes
     }
 
     /// A sheet of these screens closed: a waiting thread may come up. NF-3: a screen it covered is shown again.
@@ -1123,6 +1123,7 @@ final class PhoneCenter {
     func sceneBecameActive() {
         if let t = pendingThreads.head, t.id == threadTargetShown { notifier.removeReply(identifier: t.noticeID) }
         readScreens = []
+        store.readState.missedListHidden()
         followReadState()
     }
 
@@ -1181,7 +1182,7 @@ final class PhoneCenter {
 
     func threadDisappeared(_ id: String, inNoticeSheet: Bool) {
         screens.threadDisappeared(id, inNoticeSheet: inNoticeSheet)
-        readScreens.formIntersection(shownNow().threads)
+        screensHidden()
     }
 
     /// The Recents list appeared: once shown, the missed calls it shows are seen and their notices go.
@@ -1190,7 +1191,19 @@ final class PhoneCenter {
         followReadState()
     }
 
-    func recentsDisappeared() { screens.recentsDisappeared() }
+    func recentsDisappeared() {
+        screens.recentsDisappeared()
+        screensHidden()
+    }
+
+    /// NF-3: the threads and the Recents list no longer shown (gone, or covered) count as opened again when shown again:
+    /// a thread's notices go again (`readScreens`), and the Recents list appears again (`ReadState.missedListHidden`:
+    /// with no call log served, the missed calls noted by then are seen then).
+    private func screensHidden() {
+        let shown = shownNow()
+        readScreens.formIntersection(shown.threads)
+        if !shown.recents { store.readState.missedListHidden() }
+    }
 
     /// Badges were allowed (`LocalNotifier.onAuthorized`): the badge is set again, whatever was set before.
     private func badgeAllowed() {

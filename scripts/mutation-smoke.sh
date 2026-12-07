@@ -1882,8 +1882,8 @@ MUTATIONS=(
   # comes late never flagged; NB24 to NB26 and NB34 likewise (a not-held text's notice removed, none removed, an open
   # before the texts are known raising the mark, a recovered text never flagged); NB10 and NB38 follow the renames.
   "NB45|apps/ios/Sources/SimCompanionPhone/ReadState.swift|shown = nil||swift_suite"
-  "NB46|apps/ios/Sources/SimCompanionPhone/ReadState.swift|.sorted(by: { \$0.id < \$1.id }) {|.sorted(by: { \$0.id > \$1.id }) {|swift_suite"
-  "NB47|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|readState.arrived(ev.message)||swift_suite"
+  "NB46|apps/ios/Sources/SimCompanionPhone/ReadState.swift|.sorted(by: { \$0.id < \$1.id })|.sorted(by: { \$0.id > \$1.id })|swift_suite"
+  "NB47|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if unknown { readState.arrived(ev.message) } else if notified { readState.arrived(ev.message) }||swift_suite"
   # NF-3 review round 1: a covered thread or Recents list counted as shown (a sheet over the list, the call screen over
   # a notice's sheet, the notice's sheet over Recents).
   "NB48|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return covering == 0 ? Set(listThreads.keys) : []|return Set(listThreads.keys)|swift_suite"
@@ -1904,8 +1904,8 @@ MUTATIONS=(
   # text or a summary with nothing unread posted; an order-only change not written; a file with too many
   # conversations read.
   "NB57|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if unheld.contains(msg.id) { readState.arrived(msg) }|readState.arrived(msg)|swift_suite"
-  "NB58|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if ev.message.id > (mark.syncedThrough ?? 0),|if true,|swift_suite"
-  "NB59|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|!mark.wasNotified(ev.message.id, timestampMs: ev.message.timestampMs) {|true {|swift_suite"
+  "NB58|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|var unknown = ev.message.id > (mark.syncedThrough ?? 0)|var unknown = true|swift_suite"
+  "NB59|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if mark.wasNotified(ev.message.id, timestampMs: ev.message.timestampMs) { unknown = false }||swift_suite"
   "NB60|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard textsKnown, m.threadID != 0 else {|guard m.threadID != 0 else {|swift_suite"
   "NB61|apps/ios/Sources/SimCompanionPhone/ReadState.swift|foldEarlyReads(messages)||swift_suite"
   "NB62|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard textsKnown, !readEarly.isEmpty else { return }|guard !readEarly.isEmpty else { return }|swift_suite"
@@ -1914,6 +1914,15 @@ MUTATIONS=(
   "NB65|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|badgeCounts.unreadTexts > 0|true|swift_suite"
   "NB66|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let reordered = all.order != stored.order|let reordered = false|swift_suite"
   "NB67|apps/ios/Sources/SimCompanionPhone/ReadState.swift|s.threads.count <= ReadMarks.maxThreads, s.calls.count|s.calls.count|swift_suite"
+  # NF-3 re-review of round 2: a later SMS that reuses a deleted row's id, notified as new, not flagged (read by the
+  # old mark); the fold of conversations read early never run again once stopped below a text not shown; with no call
+  # log served, a missed call that comes in while the list stays shown seen, a list shown again not counted as
+  # appearing, the status's lack of a call log kept after it changed.
+  "NB68|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|} else if notified { readState.arrived(ev.message) }|}|swift_suite"
+  "NB69|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if !pending { readEarly.remove(t) }|readEarly.remove(t)|swift_suite"
+  "NB70|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let appeared = missedListOpened && !missedListShown|let appeared = missedListOpened|swift_suite"
+  "NB71|apps/ios/Sources/SimCompanionPhone/ReadState.swift|missedListShown = false // shown again: it appears||swift_suite"
+  "NB72|apps/ios/Sources/SimCompanionPhone/ReadState.swift|noCallLogNow = false // the status is given again before each refresh||swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

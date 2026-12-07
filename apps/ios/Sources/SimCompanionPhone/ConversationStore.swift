@@ -293,13 +293,16 @@ public final class ConversationStore {
                 put(ev.message)
                 trim()
                 if ev.kind == .received, isNew, ev.message.box == .inbox, !ev.message.read {
-                    // NF-3: new to this iPhone (above the sync mark, not notified by an earlier process), whatever its
-                    // notice: below a read mark, it came in late (a page that recovers it later finds it held).
-                    if ev.message.id > (mark.syncedThrough ?? 0),
-                       !mark.wasNotified(ev.message.id, timestampMs: ev.message.timestampMs) {
-                        readState.arrived(ev.message)
-                    }
-                    return eventNotice(ev.message, sessionKnown: sessionKnown)
+                    // NF-3: new to this iPhone (`ReadState.arrived`; below a read mark, it came in late) when it is
+                    // notified now as new (a live event, also a later SMS that reuses a deleted row's id: WS-I §3), or,
+                    // whatever its notice (backlog, doubtful), above the sync mark and not notified by an earlier
+                    // process. A page that recovers it later finds it held.
+                    var unknown = ev.message.id > (mark.syncedThrough ?? 0)
+                    if mark.wasNotified(ev.message.id, timestampMs: ev.message.timestampMs) { unknown = false }
+                    let out = eventNotice(ev.message, sessionKnown: sessionKnown)
+                    let notified = out.contains { if case .message = $0 { return true } else { return false } }
+                    if unknown { readState.arrived(ev.message) } else if notified { readState.arrived(ev.message) }
+                    return out
                 }
             case .removed:
                 messages[ev.removedID] = nil
