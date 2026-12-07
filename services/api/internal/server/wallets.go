@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/rand"
 	"math/big"
 	"strconv"
@@ -176,8 +177,58 @@ func toASCIIDigits(s string) string {
 	}, s)
 }
 
+// codeHash: the lookup key of an activation code (version 2). It is an HMAC under DATA_ENCRYPTION_KEY with its own
+// label, not under SESSION_SECRET, so rotating the session secret after a leak leaves sold codes working. The data
+// key also seals the codes and must never change without re-sealing; if this label or key ever changes, re-hash every
+// code from its sealed copy (RehashCodes shows how).
 func (s *Server) codeHash(norm string) string {
+	return security.MAC(s.cfg.DataKey, "activation-code-lookup-v1", norm)
+}
+
+// legacyCodeHash: version 1, under SESSION_SECRET (before review B3). Used only to re-hash old rows.
+func (s *Server) legacyCodeHash(norm string) string {
 	return security.MAC(s.cfg.SessionKey, "activation-code", norm)
+}
+
+// RehashCodes moves version-1 rows to version 2: open the sealed code with the old hash as associated data,
+// compute the new hash, re-seal. Run at start-up after migrations; a row that cannot be opened is left and logged.
+func (s *Server) RehashCodes(ctx context.Context) (int, error) {
+	type row struct {
+		id, hash string
+		sealed   []byte
+	}
+	rows, err := collect(ctx, s.pool, `SELECT id, code_hash, code_sealed FROM activation_codes WHERE lookup_v = 1`, nil,
+		func(r pgx.Rows) (row, error) {
+			var v row
+			return v, r.Scan(&v.id, &v.hash, &v.sealed)
+		})
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, r := range rows {
+		plain, err := s.box.Open(r.sealed, []byte("activation-code:"+r.hash))
+		if err != nil {
+			s.log.Error("activation code cannot be re-hashed (sealed copy not readable)", "code_id", r.id)
+			continue
+		}
+		norm := normalizeCode(string(plain))
+		if s.legacyCodeHash(norm) != r.hash {
+			s.log.Error("activation code hash does not match its sealed copy", "code_id", r.id)
+			continue
+		}
+		h := s.codeHash(norm)
+		sealed, err := s.box.Seal(plain, []byte("activation-code:"+h))
+		if err != nil {
+			return n, err
+		}
+		if _, err := s.pool.Exec(ctx, `UPDATE activation_codes SET code_hash = $2, code_sealed = $3, lookup_v = 2
+			WHERE id = $1 AND lookup_v = 1`, r.id, h, sealed); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }
 
 // issueCodes creates an order's codes; it returns the plain codes once, for the reseller's reply.

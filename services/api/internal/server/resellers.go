@@ -364,7 +364,7 @@ func (s *Server) handleCreateResellerStaff(c *Ctx) error {
 // ---- public referral page data (transparent: shows who referred and for how long) ----
 
 func (s *Server) handlePublicReferral(c *Ctx) error {
-	if !s.limiter.allow("referral-ip:"+c.IP, 30, 30, s.now()) {
+	if !s.limiter.allow("referral-ip:"+c.IPKey, 30, 30, s.now()) {
 		return errRateLimited
 	}
 	code := strings.ToUpper(c.R.PathValue("code"))

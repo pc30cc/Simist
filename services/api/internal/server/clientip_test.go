@@ -35,3 +35,15 @@ func TestClientIP(t *testing.T) {
 		t.Errorf("untrusted proxy header used: %q", got)
 	}
 }
+
+func TestLimitKeyGroupsIPv6By64(t *testing.T) {
+	if limitKey("2001:db8:1:2:aaaa::1") != limitKey("2001:db8:1:2:bbbb::9") {
+		t.Fatal("two addresses of one /64 must share a rate-limit bucket")
+	}
+	if limitKey("2001:db8:1:2::1") == limitKey("2001:db8:1:3::1") {
+		t.Fatal("different /64s must not share a bucket")
+	}
+	if limitKey("203.0.113.7") != "203.0.113.7" {
+		t.Fatal("IPv4 unchanged")
+	}
+}

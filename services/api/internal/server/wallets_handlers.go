@@ -1171,7 +1171,7 @@ func (s *Server) handleCustomerRedeem(c *Ctx) error {
 		return errWebOnly
 	}
 	now := s.now()
-	if !s.limiter.allow("redeem-ip:"+c.IP, 10, 2, now) || !s.limiter.allow("redeem-acct:"+c.Cust.ID, 5, 1, now) {
+	if !s.limiter.allow("redeem-ip:"+c.IPKey, 10, 2, now) || !s.limiter.allow("redeem-acct:"+c.Cust.ID, 5, 1, now) {
 		return errRateLimited
 	}
 	var in struct {

@@ -40,13 +40,24 @@ func CheckPasswordPolicy(pw string) error {
 	return nil
 }
 
+// argonSlots bounds concurrent Argon2 work: each takes Memory KiB (64 MiB by default), so without a bound a burst of
+// sign-ins could exceed the API container's memory limit (512 MiB) and get it killed. Four at once is 256 MiB; the
+// rest wait their turn (the request timeout still applies).
+var argonSlots = make(chan struct{}, 4)
+
+func idKey(pw, salt []byte, p Argon2Params) []byte {
+	argonSlots <- struct{}{}
+	defer func() { <-argonSlots }()
+	return argon2.IDKey(pw, salt, p.Time, p.Memory, p.Threads, p.KeyLen)
+}
+
 // HashPassword returns a PHC-format string: $argon2id$v=19$m=..,t=..,p=..$salt$hash
 func HashPassword(pw string, p Argon2Params) (string, error) {
 	salt := make([]byte, p.SaltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	h := argon2.IDKey([]byte(pw), salt, p.Time, p.Memory, p.Threads, p.KeyLen)
+	h := idKey([]byte(pw), salt, p)
 	b64 := base64.RawStdEncoding
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, p.Memory, p.Time, p.Threads,
 		b64.EncodeToString(salt), b64.EncodeToString(h)), nil
@@ -78,7 +89,8 @@ func VerifyPassword(pw, encoded string, want Argon2Params) (ok bool, needsRehash
 	if err != nil || len(sum) == 0 || len(sum) > 64 {
 		return false, false, errors.New("bad argon2 hash")
 	}
-	got := argon2.IDKey([]byte(pw), salt, p.Time, p.Memory, p.Threads, uint32(len(sum)))
+	p.KeyLen = uint32(len(sum))
+	got := idKey([]byte(pw), salt, p)
 	ok = subtle.ConstantTimeCompare(got, sum) == 1
 	needsRehash = p.Memory != want.Memory || p.Time != want.Time || p.Threads != want.Threads ||
 		uint32(len(sum)) != want.KeyLen

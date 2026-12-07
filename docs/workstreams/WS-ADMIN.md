@@ -91,7 +91,7 @@ on-demand TLS abuse (ask endpoint, internal listener only).
    from Iran if customers are there.
 2. DNS (owner's own zone, never WebYar's): `2tell.app` and `www.2tell.app` → the server (done by the owner, through
    Cloudflare). The old `2tell.webyar.app` record was the owner's to remove (removed 2026-12-07).
-3. On the server: `infrastructure/.env` from `.env.example` with secrets from `openssl rand -base64 32`;
+3. On the server: `infrastructure/.env` from `.env.example` with secrets (`openssl rand -hex 32` for POSTGRES_PASSWORD, `openssl rand -base64 32` for the two keys);
    `docker compose up -d --build`.
 4. First super_admin: `docker compose exec api api create-admin --email … --name …`, open the link, set the password,
    enrol TOTP, keep the recovery codes.
@@ -313,3 +313,30 @@ or the shared Traefik. Owner-facing Persian version: docs/kb-fa/13-2tell-shared-
   single panel user; phones show figures two per row.
 Commands: go vet, gofmt, `go test -count=1 -race ./...` all ok; web tsc, lint, unit 10/10; `scripts/admin-e2e.sh`
 13 passed; screenshots reviewed (site light, admin dark, reseller phone).
+
+## 19. Coordinator final review: blockers B1–B3 and recommended items (2026-12-07)
+
+Blockers, each with a test that fails on the code before the fix (checked by running the new tests against the old
+files) and passes now:
+
+| Id | Problem | Fix | Test | Status |
+|---|---|---|---|---|
+| B1 | A stolen ACTIVE session cookie could start MFA setup/activation, and activation set a fresh re-auth time, so the thief got re-auth rights; password change did not ask for the current password | MFA setup and activate on an ACTIVE session need a recent re-auth (`reauth_required` otherwise); activation keeps the old re-auth time instead of granting a new one; password change needs `current_password` (wrong value counts as a failed login); panel form asks for it | `TestStolenSessionCannotRefreshReauth` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host) |
+| B2 | A correct password reset the failed-login counter before the TOTP step, so TOTP guesses never locked the account | Counter and lock reset only after the full sign-in (password alone for accounts without TOTP; after TOTP otherwise) | `TestMFAFailuresLockDespitePasswordAgain` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host) |
+| B3 | Activation-code lookup HMAC used SESSION_SECRET, so rotating it made every unused code unredeemable | Lookup key is now derived from DATA_ENCRYPTION_KEY (`activation-code-lookup-v1`); migration 0009 adds `lookup_v`; on start the API re-hashes v1 rows (`RehashCodes`, logs the count); currency CHECK constraints (IRT/USD) added in the same migration | `TestCodesSurviveSessionSecretRotation` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host) |
+
+Recommended items done now: (1) argon2id runs at most 4 at a time (`argonSlots`), per-IP limits group IPv6 by /64
+(`TestLimitKeyGroupsIPv6By64`), outgoing mail capped at 300 per hour; (3) POSTGRES_PASSWORD is generated with
+`openssl rand -hex 32` (base64 can put `/` or `+` into DATABASE_URL); (8) THIRD_PARTY_NOTICES versions match the lock
+files (pgx 5.13.0, next 16.5.0, react/react-dom 19.3.1) and name Resend as an external service.
+
+Open (listed, not done in this round):
+
+| Item | Status |
+|---|---|
+| 2. SMTP settings can point at a private host/port (SSRF by a super admin) | OPEN; mitigated: only super admins with re-auth can save; Resend is the documented provider |
+| 4. backup.sh is not wired into Coolify's scheduler; a failed run can leave a partial `.age` file | OPEN; needs the owner's age public key and backup destination (A7) |
+| 5. Migration 0008 rial→toman conversion: check for a double divide on rows touched twice | OPEN; live data checked by hand after the migration (prices shown in toman as entered), no automated test |
+| 6. Gift/credit dedupe is per request id, not per account | OPEN; low risk (admin-only, re-auth, audit) |
+| 7. Package edits do not ask for re-auth | OPEN; admin-only and audited |
+| 9. Informational: kb-fa/13 network wording (fixed now: Traefik shares the app network); router runs as root inside to bind :80 (A5); support grant length cap; after a restore from an old dump the Resend key must be entered again | wording DONE; the rest OPEN/informational |

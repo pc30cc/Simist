@@ -367,7 +367,7 @@ type publicPlan struct {
 }
 
 func (s *Server) handlePublicPricing(c *Ctx) error {
-	if !s.limiter.allow("pricing-ip:"+c.IP, 60, 60, s.now()) {
+	if !s.limiter.allow("pricing-ip:"+c.IPKey, 60, 60, s.now()) {
 		return errRateLimited
 	}
 	ctx := c.Context()

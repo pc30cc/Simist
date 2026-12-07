@@ -14,6 +14,7 @@ export function MyAccount() {
   const toast = useToast()
   const { busy, run } = useAction()
   const [pw, setPw] = useState('')
+  const [curPw, setCurPw] = useState('')
   const [secret, setSecret] = useState('')
   const [qr, setQr] = useState('')
   const [code, setCode] = useState('')
@@ -86,12 +87,16 @@ export function MyAccount() {
           className="form"
           onSubmit={async (e) => {
             e.preventDefault()
-            if (await run(() => api('POST', '/v1/auth/password', { new_password: pw }), t('me.changed'))) setPw('')
+            if (await run(() => api('POST', '/v1/auth/password', { current_password: curPw, new_password: pw }), t('me.changed'))) {
+              setPw('')
+              setCurPw('')
+            }
           }}
         >
           <h2>{t('me.changePassword')}</h2>
+          <TextField label={t('my.currentPassword')} type="password" value={curPw} onChange={setCurPw} autoComplete="current-password" required name="current_password" />
           <TextField label={t('me.newPassword')} hint={t('invite.newPassword')} type="password" value={pw} onChange={setPw} autoComplete="new-password" required name="new_password" />
-          <div><button className="btn btn-primary" disabled={busy || pw.length < 12}>{t('common.save')}</button></div>
+          <div><button className="btn btn-primary" disabled={busy || pw.length < 12 || !curPw}>{t('common.save')}</button></div>
         </form>
       </section>
       <section className="card">

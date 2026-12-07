@@ -118,12 +118,26 @@ func (s *Server) enqueueMail(c *Ctx, to, template, locale, path string, days int
 	return err
 }
 
+// mailHourlyCap: at most this many messages leave per hour (all recipients together).
+const mailHourlyCap = 300
+
 // DeliverMail sends due outbox messages. After a successful send the bodies are cleared, so single-use links do not
 // stay in the database. Failures back off exponentially (1 min .. 6 h) and stop after 10 attempts.
 func (s *Server) DeliverMail(ctx context.Context) (sent int, err error) {
 	snd, err := s.pendingMailSender(ctx)
 	if err != nil || snd == nil {
 		return 0, err // on hold: messages wait without spending attempts
+	}
+	// A global ceiling on outgoing mail per hour, so abuse of sign-up, resend or reset cannot burn the provider's
+	// quota or reputation; the rest waits for the next hour (per-address limits stay the first line).
+	var lastHour int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM mail_outbox WHERE sent_at > $1`, s.now().Add(-time.Hour)).
+		Scan(&lastHour); err != nil {
+		return 0, err
+	}
+	if lastHour >= mailHourlyCap {
+		s.log.Warn("hourly mail cap reached; messages wait", "cap", mailHourlyCap)
+		return 0, nil
 	}
 	type item struct {
 		id                      int64
@@ -238,7 +252,7 @@ type signupReq struct {
 // the owner of an existing one gets a notice instead (at most once an hour).
 func (s *Server) handleCustomerSignup(c *Ctx) error {
 	now := s.now()
-	if !s.limiter.allow("c-signup-ip:"+c.IP, 5, 1, now) {
+	if !s.limiter.allow("c-signup-ip:"+c.IPKey, 5, 1, now) {
 		return errRateLimited
 	}
 	var in signupReq
@@ -350,7 +364,7 @@ func (s *Server) handleCustomerSignup(c *Ctx) error {
 }
 
 func (s *Server) handleCustomerVerify(c *Ctx) error {
-	if !s.limiter.allow("c-token-ip:"+c.IP, 20, 10, s.now()) {
+	if !s.limiter.allow("c-token-ip:"+c.IPKey, 20, 10, s.now()) {
 		return errRateLimited
 	}
 	var in struct {
@@ -408,7 +422,7 @@ func (s *Server) lookupCustomerForMail(c *Ctx, email string) (id, locale, status
 // handleCustomerResend: always the same answer; sends only to an existing, unverified, not deleted account,
 // respecting the per-account cooldown and hourly cap and a per-IP limit.
 func (s *Server) handleCustomerResend(c *Ctx) error {
-	if !s.limiter.allow("c-resend-ip:"+c.IP, 5, 1, s.now()) {
+	if !s.limiter.allow("c-resend-ip:"+c.IPKey, 5, 1, s.now()) {
 		return errRateLimited
 	}
 	var in struct {
@@ -436,7 +450,7 @@ func (s *Server) handleCustomerResend(c *Ctx) error {
 }
 
 func (s *Server) handleCustomerResetStart(c *Ctx) error {
-	if !s.limiter.allow("c-reset-ip:"+c.IP, 5, 1, s.now()) {
+	if !s.limiter.allow("c-reset-ip:"+c.IPKey, 5, 1, s.now()) {
 		return errRateLimited
 	}
 	var in struct {
@@ -464,7 +478,7 @@ func (s *Server) handleCustomerResetStart(c *Ctx) error {
 }
 
 func (s *Server) handleCustomerResetFinish(c *Ctx) error {
-	if !s.limiter.allow("c-token-ip:"+c.IP, 20, 10, s.now()) {
+	if !s.limiter.allow("c-token-ip:"+c.IPKey, 20, 10, s.now()) {
 		return errRateLimited
 	}
 	var in struct {
@@ -537,7 +551,7 @@ func (s *Server) handleCustomerLogin(c *Ctx) error {
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	now := s.now()
-	if !s.limiter.allow("c-login-ip:"+c.IP, 10, 10, now) || !s.limiter.allow("c-login-email:"+email, 5, 5, now) {
+	if !s.limiter.allow("c-login-ip:"+c.IPKey, 10, 10, now) || !s.limiter.allow("c-login-email:"+email, 5, 5, now) {
 		return errRateLimited
 	}
 	if in.Client != "web" && in.Client != "app" {
@@ -638,7 +652,7 @@ const refreshGrace = 60 * time.Second
 //   - Any other rotated-away token (older, after the window, or a second grace use): evidence of a copy; the whole
 //     session is revoked.
 func (s *Server) handleCustomerRefresh(c *Ctx) error {
-	if !s.limiter.allow("c-refresh-ip:"+c.IP, 30, 30, s.now()) {
+	if !s.limiter.allow("c-refresh-ip:"+c.IPKey, 30, 30, s.now()) {
 		return errRateLimited
 	}
 	var in struct {

@@ -72,6 +72,11 @@ func main() {
 		}
 		s, err := server.New(cfg, pool, log)
 		exitOn(err)
+		if n, err := s.RehashCodes(ctx); err != nil {
+			exitOn(err)
+		} else if n > 0 {
+			log.Info("activation codes re-hashed to the data-key lookup", "codes", n)
+		}
 		exitOn(serve(ctx, cfg, s, log))
 	case "create-admin":
 		fs := flag.NewFlagSet("create-admin", flag.ExitOnError)

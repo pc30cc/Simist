@@ -64,7 +64,8 @@
 ۴. فایل تنظیمات را بسازید و رمزها را **روی خود سرور** تولید کنید:
 ```
 cp .env.example .env
-openssl rand -base64 32   # سه بار؛ برای POSTGRES_PASSWORD و DATA_ENCRYPTION_KEY و SESSION_SECRET
+openssl rand -hex 32      # برای POSTGRES_PASSWORD (فقط hex؛ داخل نشانی پایگاه‌داده می‌رود)
+openssl rand -base64 32   # دو بار؛ برای DATA_ENCRYPTION_KEY و SESSION_SECRET
 nano .env                  # مقدارها را جایگزین کنید؛ ACME_EMAIL را ایمیل خودتان بگذارید
 chmod 600 .env
 ```

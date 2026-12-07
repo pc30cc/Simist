@@ -144,6 +144,7 @@ type Ctx struct {
 	Cust      *CustomerPrincipal
 	RequestID string
 	IP        string
+	IPKey     string // the address used for per-IP rate limits: an IPv6 address counts as its /64
 	status    int
 	body      []byte
 	raw       bool
@@ -174,6 +175,7 @@ type Principal struct {
 func (s *Server) serve(rt Route, w http.ResponseWriter, r *http.Request) {
 	start := s.now()
 	c := &Ctx{W: w, R: r, S: s, RequestID: security.RandomToken(9), IP: s.clientIP(r)}
+	c.IPKey = limitKey(c.IP)
 	w.Header().Set("X-Request-Id", c.RequestID)
 	err := s.run(rt, c)
 	if err != nil {
@@ -384,4 +386,14 @@ func (c *Ctx) actorID() *string {
 	}
 	id := c.User.ID
 	return &id
+}
+
+// limitKey groups IPv6 addresses by /64 (one subscriber usually holds a whole /64, so per-address limits could be
+// sidestepped by changing the low bits); IPv4 addresses stay as they are.
+func limitKey(ip string) string {
+	a := net.ParseIP(ip)
+	if a == nil || a.To4() != nil {
+		return ip
+	}
+	return a.Mask(net.CIDRMask(64, 128)).String() + "/64"
 }

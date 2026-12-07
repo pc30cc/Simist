@@ -123,13 +123,21 @@ func (s *Server) newSession(c *Ctx, userID, state string, reauth bool) (string, 
 	return raw, nil
 }
 
-// promote replaces the current session with a fresh ACTIVE one.
-func (s *Server) promote(c *Ctx) (string, error) {
+// promote replaces the current session with a fresh ACTIVE one. freshReauth: the person has just given both factors
+// (the MFA step after the password); otherwise the new session keeps the old session's re-auth time, so enrolling
+// TOTP with only a cookie never opens the re-auth window (review B1).
+func (s *Server) promote(c *Ctx, freshReauth bool) (string, error) {
 	if _, err := c.Tx.Exec(c.Context(), `UPDATE staff_sessions SET revoked_at = now() WHERE id_hash = $1`,
 		c.Session.hash); err != nil {
 		return "", err
 	}
-	return s.newSession(c, c.User.ID, "ACTIVE", true)
+	raw, err := s.newSession(c, c.User.ID, "ACTIVE", freshReauth)
+	if err != nil || freshReauth || c.Session.reauthAt == nil {
+		return raw, err
+	}
+	_, err = c.Tx.Exec(c.Context(), `UPDATE staff_sessions SET reauth_at = $2 WHERE id_hash = $1`,
+		security.HashToken(raw), *c.Session.reauthAt)
+	return raw, err
 }
 
 type sessionView struct {
@@ -198,7 +206,7 @@ func (s *Server) handleLogin(c *Ctx) error {
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	now := s.now()
-	if !s.limiter.allow("login-ip:"+c.IP, 10, 10, now) || !s.limiter.allow("login-email:"+email, 5, 5, now) {
+	if !s.limiter.allow("login-ip:"+c.IPKey, 10, 10, now) || !s.limiter.allow("login-email:"+email, 5, 5, now) {
 		return errRateLimited
 	}
 	if len(in.Password) > 1024 {
@@ -236,7 +244,13 @@ func (s *Server) handleLogin(c *Ctx) error {
 			}
 		}
 	}
-	if _, err := c.Tx.Exec(ctx, `UPDATE staff_users SET failed_logins = 0, locked_until = NULL, last_login_at = $2
+	// The failure counter is cleared only by a full sign-in: with TOTP, after the code (handleMFAVerify). Otherwise
+	// password, wrong codes, password again … would never lock the account (review B2).
+	if totp {
+		if _, err := c.Tx.Exec(ctx, `UPDATE staff_users SET last_login_at = $2 WHERE id = $1`, id, now); err != nil {
+			return err
+		}
+	} else if _, err := c.Tx.Exec(ctx, `UPDATE staff_users SET failed_logins = 0, locked_until = NULL, last_login_at = $2
 		WHERE id = $1`, id, now); err != nil {
 		return err
 	}
@@ -387,8 +401,13 @@ func (s *Server) handleMFAVerify(c *Ctx) error {
 		s.recordFailure(c.Context(), c.User.ID, string(c.User.Role), c)
 		return invalidCode
 	}
-	raw, err := s.promote(c)
+	raw, err := s.promote(c, true) // password and code just given
 	if err != nil {
+		return err
+	}
+	// A full sign-in: only now is the failure counter cleared (review B2).
+	if _, err := c.Tx.Exec(c.Context(), `UPDATE staff_users SET failed_logins = 0, locked_until = NULL WHERE id = $1`,
+		c.User.ID); err != nil {
 		return err
 	}
 	method := "totp"
@@ -408,9 +427,24 @@ func (s *Server) handleMFAVerify(c *Ctx) error {
 }
 
 // handleMFASetup issues a new secret (not yet active). Allowed while enrolling, or for a user without MFA.
+// errReauth: the same answer as a Reauth route, so the panel's re-auth dialog appears.
+var errReauth = &APIError{Status: 403, Code: "reauth_required", Message: "confirm your password and code again"}
+
+// voluntaryNeedsReauth: enrolling from an ACTIVE session (voluntary, from "My account") needs a recent password;
+// a session in MFA_ENROLL has just given the password at sign-in.
+func (s *Server) voluntaryNeedsReauth(c *Ctx) error {
+	if c.Session.state == "ACTIVE" && !s.recentlyAuthenticated(c.Session) {
+		return errReauth
+	}
+	return nil
+}
+
 func (s *Server) handleMFASetup(c *Ctx) error {
 	if c.User.TOTPEnabled {
 		return conflict("two-step verification is already active; a super_admin can reset it")
+	}
+	if err := s.voluntaryNeedsReauth(c); err != nil {
+		return err
 	}
 	b, err := s.branding(c.Context(), c.Tx)
 	if err != nil {
@@ -434,6 +468,9 @@ func (s *Server) handleMFASetup(c *Ctx) error {
 func (s *Server) handleMFAActivate(c *Ctx) error {
 	if c.User.TOTPEnabled {
 		return conflict("two-step verification is already active")
+	}
+	if err := s.voluntaryNeedsReauth(c); err != nil {
+		return err
 	}
 	if !s.limiter.allow("mfa:"+c.User.ID, 5, 5, s.now()) {
 		return errRateLimited
@@ -470,15 +507,14 @@ func (s *Server) handleMFAActivate(c *Ctx) error {
 		return err
 	}
 	c.User.TOTPEnabled = true
-	raw, err := s.promote(c)
+	raw, err := s.promote(c, false)
 	if err != nil {
 		return err
 	}
 	if err := c.Audit("auth.mfa_enrolled", "staff_user", c.User.ID, "two-step verification set up", nil, nil); err != nil {
 		return err
 	}
-	now := s.now()
-	v, err := s.viewSession(c, raw, "ACTIVE", &now)
+	v, err := s.viewSession(c, raw, "ACTIVE", c.Session.reauthAt)
 	if err != nil {
 		return err
 	}
@@ -591,10 +627,20 @@ func (s *Server) handleRevokeOtherSessions(c *Ctx) error {
 
 func (s *Server) handleChangePassword(c *Ctx) error {
 	var in struct {
-		NewPassword string `json:"new_password"`
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
 	}
 	if err := c.Decode(&in); err != nil {
 		return err
+	}
+	// The current password as well as the re-auth window: a stolen session alone cannot take the account over.
+	var cur *string
+	if err := c.Tx.QueryRow(c.Context(), `SELECT password_hash FROM staff_users WHERE id = $1`, c.User.ID).Scan(&cur); err != nil {
+		return err
+	}
+	if ok, _, err := security.VerifyPassword(in.CurrentPassword, deref(cur), s.argon); err != nil || !ok || len(in.CurrentPassword) > 1024 {
+		s.recordFailure(c.Context(), c.User.ID, string(c.User.Role), c)
+		return invalidCredentials
 	}
 	if err := security.CheckPasswordPolicy(in.NewPassword); err != nil {
 		return badRequest("new_password", err.Error())
@@ -645,7 +691,7 @@ func (s *Server) inviteLookup(ctx context.Context, q querier, token string, forU
 }
 
 func (s *Server) handleInviteInfo(c *Ctx) error {
-	if !s.limiter.allow("invite-ip:"+c.IP, 20, 10, s.now()) {
+	if !s.limiter.allow("invite-ip:"+c.IPKey, 20, 10, s.now()) {
 		return errRateLimited
 	}
 	var in struct {
@@ -666,7 +712,7 @@ func (s *Server) handleInviteInfo(c *Ctx) error {
 }
 
 func (s *Server) handleInviteAccept(c *Ctx) error {
-	if !s.limiter.allow("invite-ip:"+c.IP, 20, 10, s.now()) {
+	if !s.limiter.allow("invite-ip:"+c.IPKey, 20, 10, s.now()) {
 		return errRateLimited
 	}
 	var in struct {
@@ -703,4 +749,11 @@ func (s *Server) handleInviteAccept(c *Ctx) error {
 	sub := *c
 	sub.User = &Principal{ID: uid, Role: "invitee"}
 	return sub.Audit("auth.invite_accepted", "staff_user", uid, "password set from an invitation link", nil, nil)
+}
+
+func deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }
