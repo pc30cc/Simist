@@ -6,7 +6,7 @@ import { formatBps, parseMoney, toLatinDigits } from '@/lib/format'
 import { useI18n } from '@/components/providers'
 import { useSession } from '@/components/session'
 import { Guard } from '@/components/shell'
-import { Badge, ConfirmWithReason, Empty, ErrorBox, Field, Loading, Ltr, Modal, Notice, ReasonField, SelectField, TextField, useAction, useLoad } from '@/components/ui'
+import { Badge, ConfirmWithReason, Empty, ErrorBox, Field, Loading, Ltr, Modal, Notice, ReasonField, SelectField, TextField, useAction, useLoad, CurrencySelect } from '@/components/ui'
 
 interface Price { id: string; region: string; currency: string; amount_minor: number; status: string; updated_at: string }
 interface Product { id: string; sku: string; name_fa: string; name_en: string; kind: string; duration_days: number | null; active: boolean; prices: Price[]; trial_days: number | null; trial_active: boolean | null }
@@ -44,7 +44,7 @@ function Plans() {
                 <ul className="stack">
                   {p.prices.map((pr) => (
                     <li key={pr.id} className="row">
-                      <Ltr>{pr.region}</Ltr>: {money(pr.amount_minor, pr.currency)}
+                      <span>{money(pr.amount_minor, pr.currency)}</span>
                       {pr.status === 'APPROVED' ? <Badge tone="ok">{t('pricing.approved')}</Badge> : <Badge tone="warn">{t('pricing.draft')}</Badge>}
                       {pr.status === 'DRAFT' && can('pricing.approve') && (
                         <button className="btn btn-sm" onClick={() => setApprove({ p, pr })}>{t('pricing.approve')}</button>
@@ -189,7 +189,7 @@ function Discounts() {
               {list.data.items.map((d) => (
                 <tr key={d.id}>
                   <td><Ltr mono>{d.code}</Ltr></td>
-                  <td>{d.kind === 'percent' ? formatBps(d.percent_bps, locale) : money(d.amount_minor ?? 0, d.currency ?? 'IRR')}</td>
+                  <td>{d.kind === 'percent' ? formatBps(d.percent_bps, locale) : money(d.amount_minor ?? 0, d.currency ?? 'IRT')}</td>
                   <td><Ltr mono>{d.product_sku ?? '—'}</Ltr></td>
                   <td>{d.reseller_name ?? '—'}</td>
                   <td className="nowrap">{d.valid_until ? date(d.valid_until, false) : '—'}</td>
@@ -225,7 +225,7 @@ function NewDiscount({ open, onClose, onDone }: { open: boolean; onClose: () => 
   const [kind, setKind] = useState('percent')
   const [pct, setPct] = useState('1000')
   const [amount, setAmount] = useState('')
-  const [currency, setCurrency] = useState('IRR')
+  const [currency, setCurrency] = useState('IRT')
   const [product, setProduct] = useState('')
   const [reseller, setReseller] = useState('')
   const [until, setUntil] = useState('')
@@ -250,7 +250,7 @@ function NewDiscount({ open, onClose, onDone }: { open: boolean; onClose: () => 
         ) : (
           <div className="form-row">
             <TextField label={t('pricing.amount')} value={amount} onChange={setAmount} inputMode="decimal" dir="ltr" required name="amount" />
-            <TextField label={t('accounts.currency')} value={currency} onChange={(v) => setCurrency(v.toUpperCase())} dir="ltr" required name="currency" maxLength={3} />
+            <CurrencySelect value={currency} onChange={setCurrency} />
           </div>
         )}
         <SelectField label={t('pricing.product')} value={product} onChange={setProduct} options={[{ value: '', label: t('common.all') }, ...(products.data?.items ?? []).map((p) => ({ value: p.id, label: locale === 'fa' ? p.name_fa : p.name_en }))]} />
@@ -298,8 +298,9 @@ function NewProduct({ open, onClose, onDone }: { open: boolean; onClose: () => v
 function PriceDialog({ product, onClose, onDone }: { product: Product | null; onClose: () => void; onDone: () => void }) {
   const { t } = useI18n()
   const { busy, run } = useAction()
-  const [region, setRegion] = useState('IR')
-  const [currency, setCurrency] = useState('IRR')
+  // One price per currency: toman (region IR) and dollars (region US).
+  const [currency, setCurrency] = useState('IRT')
+  const region = currency === 'IRT' ? 'IR' : 'US'
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   if (!product) return null
@@ -311,10 +312,7 @@ function PriceDialog({ product, onClose, onDone }: { product: Product | null; on
   return (
     <Modal open title={`${t('catalog.setPrice')} — ${product.sku}`} onClose={onClose}>
       <form className="form" onSubmit={submit}>
-        <div className="form-row">
-          <TextField label={t('catalog.region')} value={region} onChange={(v) => setRegion(v.toUpperCase())} dir="ltr" required name="region" maxLength={2} />
-          <TextField label={t('accounts.currency')} value={currency} onChange={(v) => setCurrency(v.toUpperCase())} dir="ltr" required name="currency" maxLength={3} />
-        </div>
+        <CurrencySelect value={currency} onChange={setCurrency} />
         <TextField label={t('accounts.amount')} value={amount} onChange={setAmount} inputMode="decimal" dir="ltr" required name="amount" />
         <ReasonField value={reason} onChange={setReason} />
         <div className="row"><span className="spacer" /><button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn btn-primary" disabled={busy || minor === null}>{t('common.save')}</button></div>

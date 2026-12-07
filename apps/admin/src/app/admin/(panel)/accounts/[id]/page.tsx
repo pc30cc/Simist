@@ -7,7 +7,7 @@ import { useI18n } from '@/components/providers'
 import { useSession } from '@/components/session'
 import { AdjustWallet, WalletEntries, WalletStats, type Wallet, type WalletEntry } from '@/components/wallet'
 import { Guard } from '@/components/shell'
-import { Badge, ConfirmWithReason, Empty, ErrorBox, Loading, Ltr, Modal, Notice, ReasonField, SelectField, TextField, useAction, useLoad } from '@/components/ui'
+import { Badge, ConfirmWithReason, Empty, ErrorBox, Loading, Ltr, Modal, Notice, ReasonField, SelectField, TextField, useAction, useLoad, CurrencySelect } from '@/components/ui'
 import type { Account } from '@/components/domain'
 
 interface Grant {
@@ -282,7 +282,7 @@ function SaleDialog({ open, accountId, onClose, onDone }: { open: boolean; accou
   const [env, setEnv] = useState('sandbox')
   const [ref, setRef] = useState('')
   const [amount, setAmount] = useState('')
-  const [currency, setCurrency] = useState('IRR')
+  const [currency, setCurrency] = useState('IRT')
   const [reason, setReason] = useState('')
   const minor = parseMoney(amount, currency)
   const submit = async (e: React.FormEvent) => {
@@ -305,7 +305,7 @@ function SaleDialog({ open, accountId, onClose, onDone }: { open: boolean; accou
         <TextField label={t('accounts.externalRef')} value={ref} onChange={setRef} dir="ltr" required name="external_ref" />
         <div className="form-row">
           <TextField label={t('accounts.amount')} value={amount} onChange={setAmount} inputMode="decimal" dir="ltr" required name="amount" />
-          <TextField label={t('accounts.currency')} value={currency} onChange={(v) => setCurrency(v.toUpperCase())} dir="ltr" required name="currency" maxLength={3} />
+          <CurrencySelect value={currency} onChange={setCurrency} />
         </div>
         <ReasonField value={reason} onChange={setReason} />
         <div className="row">
@@ -363,7 +363,7 @@ function AccountWallet({ accountId }: { accountId: string }) {
       {data && (
         <>
           <WalletStats wallet={data.wallet} />
-          <WalletEntries entries={data.entries.items} currency={data.wallet.currency} showAuthor />
+          <WalletEntries entries={data.entries.items} showAuthor />
           <AdjustWallet target={{ account_id: accountId }} currency={data.wallet.currency} open={open} onClose={() => setOpen(false)} onDone={reload} />
         </>
       )}

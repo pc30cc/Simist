@@ -339,6 +339,7 @@ const en: Dict = {
     class_invalid_request: 'The request was not valid (check the sender and recipient addresses).',
     class_unavailable: 'The email service could not be reached; it will be tried again.',
   },
+  currency: { label: 'Currency', IRT: 'Toman', USD: 'US dollar', payWith: 'Pay from the wallet', usdPrice: 'Dollar price (optional, e.g. 2.99)', irtPrice: 'Toman price' },
   errors: {
     generic: 'That did not work. Try again.', forbidden: 'Your role does not allow this.', notFound: 'Not found.',
     conflict: 'Not possible in the current state.', validation: 'A value is not valid.',

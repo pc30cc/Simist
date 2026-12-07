@@ -6,14 +6,14 @@ import { parseMoney } from '@/lib/format'
 import { useI18n } from '@/components/providers'
 import { useSession } from '@/components/session'
 import { Guard } from '@/components/shell'
-import { Badge, ConfirmWithReason, Empty, ErrorBox, Loading, Ltr, Modal, Pager, ReasonField, Stat, TextField, useAction, useLoad } from '@/components/ui'
+import { Badge, ConfirmWithReason, CurrencySelect, Empty, ErrorBox, Loading, Ltr, Modal, Pager, ReasonField, Stat, TextField, useAction, useLoad } from '@/components/ui'
 import { InviteLinkBox, resellerTone, type Reseller } from '@/components/domain'
-import { AdjustWallet, WalletEntries, WalletStats, codeTone, topupTone, type Code, type CodeCounts, type Topup, type Wallet, type WalletEntry } from '@/components/wallet'
+import { AdjustWallet, WalletEntries, WalletList, codeTone, topupTone, type Code, type CodeCounts, type Topup, type Wallet, type WalletEntry } from '@/components/wallet'
 
 interface Detail extends Reseller {
   staff: { id: string; email: string; display_name: string; role: string; status: string; mfa_enabled: boolean }[]
 }
-interface WalletInfo { wallet: Wallet; codes: CodeCounts; entries: { items: WalletEntry[] }; topups: Topup[] }
+interface WalletInfo { wallet: Wallet; wallets: Wallet[]; codes: CodeCounts; entries: { items: WalletEntry[] }; topups: Topup[] }
 
 export default function ResellerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -25,6 +25,7 @@ export default function ResellerPage({ params }: { params: Promise<{ id: string 
   const [status, setStatus] = useState<string | null>(null)
   const [addUser, setAddUser] = useState(false)
   const [limit, setLimit] = useState<string | null>(null)
+  const [limitCur, setLimitCur] = useState('IRT')
   const [adjust, setAdjust] = useState(false)
   if (loading && !data) return <Loading />
   if (error) return <ErrorBox error={error} onRetry={reload} />
@@ -50,14 +51,14 @@ export default function ResellerPage({ params }: { params: Promise<{ id: string 
         <div className="page-head">
           <h2 id="w-h">{t('wallet.title')}</h2>
           <div className="row">
-            {write && wallet && <button className="btn btn-sm" onClick={() => setLimit(String(wallet.credit_limit_minor ?? 0))}>{t('wallet.setLimit')}</button>}
+            {write && wallet && <button className="btn btn-sm" onClick={() => { setLimitCur('IRT'); setLimit('') }}>{t('wallet.setLimit')}</button>}
             {can('wallets.manage') && <button className="btn btn-sm btn-primary" onClick={() => setAdjust(true)}>{t('wallet.adjust')}</button>}
           </div>
         </div>
         {w.error ? <ErrorBox error={w.error} onRetry={w.reload} /> : null}
         {w.data && (
           <>
-            <WalletStats wallet={w.data.wallet} showCredit />
+            <WalletList wallets={w.data.wallets} fallback={w.data.wallet} showCredit />
             <div className="grid">
               <Stat label={t('codes.st_AVAILABLE')} value={w.data.codes.available} />
               <Stat label={t('codes.st_REDEEMED')} value={w.data.codes.redeemed} />
@@ -70,7 +71,7 @@ export default function ResellerPage({ params }: { params: Promise<{ id: string 
       {w.data && w.data.topups.length > 0 && <TopupList items={w.data.topups} />}
       <section className="card" aria-labelledby="e-h">
         <h2 id="e-h">{t('wallet.entries')}</h2>
-        {w.data && <WalletEntries entries={w.data.entries.items} currency={w.data.wallet.currency} showAuthor />}
+        {w.data && <WalletEntries entries={w.data.entries.items} showAuthor />}
       </section>
       <CodesCard id={id} onChange={w.reload} />
       <section className="card">
@@ -97,12 +98,15 @@ export default function ResellerPage({ params }: { params: Promise<{ id: string 
           open={limit !== null}
           title={t('wallet.setLimit')}
           note={t('wallet.limitHint')}
-          extra={<TextField label={`${t('wallet.creditLimit')} (${wallet.currency})`} value={limit ?? ''} onChange={setLimit} inputMode="decimal" dir="ltr" name="credit_limit" />}
+          extra={<>
+            <CurrencySelect value={limitCur} onChange={setLimitCur} />
+            <TextField label={`${t('wallet.creditLimit')} (${t(`currency.${limitCur}`)})`} value={limit ?? ''} onChange={setLimit} inputMode="decimal" dir="ltr" name="credit_limit" />
+          </>}
           onClose={() => setLimit(null)}
           onConfirm={async (reason) => {
-            const v = (limit ?? '').trim() === '' || (limit ?? '').trim() === '0' ? 0 : parseMoney(limit ?? '', wallet.currency)
+            const v = (limit ?? '').trim() === '' || (limit ?? '').trim() === '0' ? 0 : parseMoney(limit ?? '', limitCur)
             if (v === null) return
-            if (await run(() => api('POST', `/v1/admin/resellers/${id}/credit-limit`, { currency: wallet.currency, credit_limit_minor: v, reason }), t('wallet.limitSaved'))) {
+            if (await run(() => api('POST', `/v1/admin/resellers/${id}/credit-limit`, { currency: limitCur, credit_limit_minor: v, reason }), t('wallet.limitSaved'))) {
               setLimit(null)
               w.reload()
             }

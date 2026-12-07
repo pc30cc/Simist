@@ -22,8 +22,12 @@ export function toLatinDigits(s: string): string {
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
 }
 
-/** Number of minor-unit digits of a currency according to ISO 4217 as the platform knows it (IRR: 0 here). */
+/** The panel's currencies: toman (IRT, whole units; the rial is not used) and US dollars (USD, cents). */
+export const CURRENCIES = ['IRT', 'USD'] as const
+
+/** Number of minor-unit digits: IRT 0 (not an ISO code: the common code for the toman), others per ISO 4217. */
 export function minorDigits(currency: string): number {
+  if (currency === 'IRT') return 0
   try {
     return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
   } catch {
@@ -34,6 +38,7 @@ export function minorDigits(currency: string): number {
 export function formatMoney(amountMinor: number, currency: string, l: Locale): string {
   const digits = minorDigits(currency)
   const value = amountMinor / 10 ** digits
+  if (currency === 'IRT') return `${formatNumber(value, l)} ${l === 'fa' ? 'تومان' : 'Toman'}`
   try {
     return new Intl.NumberFormat(numberLocale(l), {
       style: 'currency',

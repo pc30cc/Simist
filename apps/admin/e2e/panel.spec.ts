@@ -152,7 +152,7 @@ test('public referral page is transparent and stores nothing', async ({ page, re
 test('pricing: a super admin approves a draft price; the public page shows it', async ({ page }) => {
   await signIn(page, L['superadmin@example.test']!)
   await page.getByRole('link', { name: 'محصولات و قیمت‌ها' }).click()
-  const card = page.locator('section.card', { hasText: 'lifetime' })
+  const card = page.locator('section.card', { hasText: 'lifetime' }).locator('li', { hasText: 'تومان' })
   await expect(card.getByText('پیش‌نویس', { exact: true })).toBeVisible()
   await card.getByRole('button', { name: 'تأیید قیمت' }).click()
   await page.locator('dialog input[name="reason"]').fill('مالک این قیمت را تأیید کرد (آزمون)')
@@ -163,5 +163,5 @@ test('pricing: a super admin approves a draft price; the public page shows it', 
   await page.goto('/pricing')
   const pub = page.locator('section.price-card', { hasText: 'دائمی' })
   await expect(pub.getByText('تأییدشده', { exact: true })).toBeVisible()
-  await expect(pub.locator('.price-amount')).toHaveText(/[۰-۹]/)
+  await expect(pub.locator('.price-amount', { hasText: 'تومان' })).toHaveText(/[۰-۹]/)
 })

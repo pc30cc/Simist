@@ -7,11 +7,12 @@ import { useI18n } from '@/components/providers'
 import { Guard } from '@/components/shell'
 import { useSession } from '@/components/session'
 import { CopyButton, ErrorBox, Loading, Ltr, Modal, Notice, Stat, useAction, useLoad } from '@/components/ui'
-import { WalletStats, type CodeCounts, type Package, type Wallet } from '@/components/wallet'
+import { WalletList, packagePrices, type CodeCounts, type Package, type Wallet } from '@/components/wallet'
 
 interface Overview {
   reseller: { display_name: string; city: string; status: string }
   wallet: Wallet
+  wallets: Wallet[]
   codes: CodeCounts
   low_codes: boolean
   packages: Package[]
@@ -27,10 +28,21 @@ export default function ResellerHome() {
   const { data, error, loading, reload } = useLoad<Overview>('/v1/portal/overview')
   const { busy, run } = useAction()
   const [buying, setBuying] = useState<Package | null>(null)
+  const [payWith, setPayWith] = useState('IRT')
+  // What each wallet can still spend (balance + credit limit); a currency without a wallet has nothing.
+  const available = (cur: string) => {
+    const w = data?.wallets.find((x) => x.currency === cur)
+    return w ? (w.available_minor ?? w.balance_minor) : 0
+  }
+  const payable = (p: Package) => packagePrices(p).filter((x) => available(x.currency) >= x.price_minor)
+  const openBuy = (p: Package) => {
+    setPayWith(payable(p)[0]?.currency ?? 'IRT')
+    setBuying(p)
+  }
   const [fresh, setFresh] = useState<string[] | null>(null)
   const buy = async () => {
     if (!buying) return
-    const r = await run(() => api<{ codes: string[] }>('POST', `/v1/portal/packages/${buying.id}/buy`, {}, { idempotent: true }), t('packages.bought'))
+    const r = await run(() => api<{ codes: string[] }>('POST', `/v1/portal/packages/${buying.id}/buy`, { currency: payWith }, { idempotent: true }), t('packages.bought'))
     setBuying(null)
     if (r) {
       setFresh(r.codes)
@@ -51,7 +63,7 @@ export default function ResellerHome() {
             <Link className="btn" href="/reseller/wallet">{t('wallet.topupRequest')}</Link>
           </div>
           {data.low_codes && <Notice kind="warn">{t('codes.lowWarning')}</Notice>}
-          <WalletStats wallet={data.wallet} showCredit />
+          <WalletList wallets={data.wallets} fallback={data.wallet} showCredit />
           <div className="grid">
             <Stat label={t('codes.st_AVAILABLE')} value={<Link href="/reseller/codes">{num(data.codes.available)}</Link>} />
             <Stat label={t('codes.st_REDEEMED')} value={num(data.codes.redeemed)} />
@@ -68,15 +80,17 @@ export default function ResellerHome() {
             {data.packages.length === 0 ? <p className="muted">{t('packages.none')}</p> : (
               <div className="price-grid">
                 {data.packages.map((p) => {
-                  const enough = (data.wallet.available_minor ?? data.wallet.balance_minor) >= p.price_minor || data.wallet.currency !== p.currency
+                  const enough = payable(p).length > 0
                   return (
                     <article key={p.id} className="card pkg-card">
                       <h3>{locale === 'fa' ? p.name_fa : p.name_en}</h3>
                       <p className="muted small">{num(p.code_count)} × {locale === 'fa' ? p.product_name_fa : p.product_name_en}</p>
-                      <p className="price-amount">{money(p.price_minor, p.currency)}</p>
-                      <p className="small muted">{t('packages.perCode')}: {money(Math.floor(p.price_minor / p.code_count), p.currency)}</p>
+                      {packagePrices(p).map((x) => (
+                        <p key={x.currency} className="price-amount">{money(x.price_minor, x.currency)}</p>
+                      ))}
+                      <p className="small muted">{t('packages.perCode')}: {packagePrices(p).map((x) => money(Math.floor(x.price_minor / p.code_count), x.currency)).join(' / ')}</p>
                       {can('portal.wallet') && (
-                        <button className="btn btn-primary" disabled={!enough || busy} onClick={() => setBuying(p)}>{t('packages.buy')}</button>
+                        <button className="btn btn-primary" disabled={!enough || busy} onClick={() => openBuy(p)}>{t('packages.buy')}</button>
                       )}
                       {!enough && <p className="small text-danger">{t('packages.notEnough')}</p>}
                     </article>
@@ -96,7 +110,22 @@ export default function ResellerHome() {
               </>
             }
           >
-            {buying && <p>{t('packages.buyConfirm', { price: money(buying.price_minor, buying.currency), after: money(data.wallet.balance_minor - buying.price_minor, buying.currency) })}</p>}
+            {buying && payable(buying).length > 1 && (
+              <fieldset className="form">
+                <legend>{t('currency.payWith')}</legend>
+                {payable(buying).map((x) => (
+                  <label key={x.currency} className="check">
+                    <input type="radio" name="pay_with" value={x.currency} checked={payWith === x.currency} onChange={() => setPayWith(x.currency)} />{' '}
+                    {t(`currency.${x.currency}`)}: {money(x.price_minor, x.currency)}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {buying && (() => {
+              const x = packagePrices(buying).find((y) => y.currency === payWith)
+              const w = data.wallets.find((y) => y.currency === payWith)
+              return x ? <p>{t('packages.buyConfirm', { price: money(x.price_minor, x.currency), after: money((w?.balance_minor ?? 0) - x.price_minor, x.currency) })}</p> : null
+            })()}
           </Modal>
           <Modal open={fresh !== null} title={t('codes.newCodes')} onClose={() => setFresh(null)} actions={<><CopyButton text={(fresh ?? []).join('\n')} /><Link className="btn" href="/reseller/codes">{t('nav.portalCodes')}</Link></>}>
             <div className="code-list">{(fresh ?? []).map((c) => <code key={c}>{c}</code>)}</div>

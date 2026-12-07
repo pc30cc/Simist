@@ -6,7 +6,7 @@ import { toLatinDigits } from '@/lib/format'
 import { useI18n } from '@/components/providers'
 import { useSession } from '@/components/session'
 import { Guard } from '@/components/shell'
-import { Badge, ErrorBox, Loading, Notice, ReasonField, TextField, useAction, useLoad } from '@/components/ui'
+import { Badge, ErrorBox, Loading, Notice, ReasonField, TextField, useAction, useLoad, CurrencySelect } from '@/components/ui'
 
 interface Settings {
   app_name: string
@@ -106,7 +106,9 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
           <Notice kind="warn">{t('settings.businessNote')}</Notice>
           <div className="form-row">
             {field('attribution_window_days', t('settings.attributionWindow'), { dir: 'ltr', numeric: true })}
-            {field('default_currency', t('settings.currency'), { dir: 'ltr' })}
+            <div>
+              <CurrencySelect label={t('settings.currency')} value={f.default_currency ?? 'IRT'} onChange={set('default_currency')} name="default_currency" />
+            </div>
           </div>
         </fieldset>
         <fieldset className="card form" disabled={!write}>

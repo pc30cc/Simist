@@ -37,7 +37,7 @@ export default function PackagesPage() {
                   <td>{locale === 'fa' ? p.name_fa : p.name_en}</td>
                   <td>{locale === 'fa' ? p.product_name_fa : p.product_name_en}</td>
                   <td className="num">{num(p.code_count)}</td>
-                  <td className="num">{money(p.price_minor, p.currency)}</td>
+                  <td className="num">{money(p.price_minor, p.currency)}{p.price_usd_minor ? <div className="small muted">{money(p.price_usd_minor, 'USD')}</div> : null}</td>
                   <td className="num">{money(Math.floor(p.price_minor / p.code_count), p.currency)}</td>
                   <td>{p.active ? <Badge tone="ok">{t('packages.active')}</Badge> : <Badge>{t('packages.inactive')}</Badge>}</td>
                   <td>{can('catalog.write') && <button className="btn btn-sm" onClick={() => setEdit(p)}>{t('common.edit')}</button>}</td>
@@ -60,15 +60,16 @@ function PackageForm({ pkg, onClose, onDone }: { pkg: Package | null; onClose: (
   const [nameEn, setNameEn] = useState(pkg?.name_en ?? '')
   const [product, setProduct] = useState(pkg?.product_id ?? '')
   const [count, setCount] = useState(String(pkg?.code_count ?? 10))
-  const [currency, setCurrency] = useState(pkg?.currency ?? 'IRR')
   const [price, setPrice] = useState(pkg ? String(pkg.price_minor) : '')
+  const [usd, setUsd] = useState(pkg?.price_usd_minor ? (pkg.price_usd_minor / 100).toFixed(2) : '')
   const [active, setActive] = useState(pkg?.active ?? true)
   const [reason, setReason] = useState('')
-  const minor = parseMoney(price, currency)
+  const minor = parseMoney(price, 'IRT')
+  const usdMinor = usd.trim() === '' ? 0 : parseMoney(usd, 'USD')
   const n = Number.parseInt(count, 10)
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const body = { name_fa: nameFa, name_en: nameEn, product_id: product, code_count: n, price_minor: minor, currency, active, reason }
+    const body = { name_fa: nameFa, name_en: nameEn, product_id: product, code_count: n, price_minor: minor, currency: 'IRT', price_usd_minor: usdMinor, active, reason }
     const ok = pkg ? await run(() => api('PATCH', `/v1/admin/packages/${pkg.id}`, body), t('packages.saved')) : await run(() => api('POST', '/v1/admin/packages', body), t('packages.saved'))
     if (ok) {
       onDone()
@@ -86,13 +87,13 @@ function PackageForm({ pkg, onClose, onDone }: { pkg: Package | null; onClose: (
         <SelectField label={t('packages.product')} value={product} onChange={setProduct} options={[{ value: '', label: '—' }, ...opts]} name="product" />
         <div className="form-row">
           <TextField label={t('packages.count')} value={count} onChange={setCount} inputMode="numeric" dir="ltr" required name="code_count" />
-          <TextField label={`${t('packages.price')} (${currency})`} value={price} onChange={setPrice} inputMode="decimal" dir="ltr" required name="price" />
-          <TextField label={t('accounts.currency')} value={currency} onChange={(v) => setCurrency(v.toUpperCase())} dir="ltr" maxLength={3} required name="currency" />
+          <TextField label={`${t('packages.price')} (${t('currency.IRT')})`} value={price} onChange={setPrice} inputMode="decimal" dir="ltr" required name="price" />
+          <TextField label={t('currency.usdPrice')} value={usd} onChange={setUsd} inputMode="decimal" dir="ltr" name="price_usd" />
         </div>
         <label className="check"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> {t('packages.active')}</label>
         <ReasonField value={reason} onChange={setReason} />
         <div className="row">
-          <button className="btn btn-primary" disabled={busy || !product || !minor || !(n >= 1 && n <= 500) || reason.trim().length < 3}>{t('common.save')}</button>
+          <button className="btn btn-primary" disabled={busy || !product || !minor || usdMinor === null || !(n >= 1 && n <= 500) || reason.trim().length < 3}>{t('common.save')}</button>
           <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
         </div>
       </form>

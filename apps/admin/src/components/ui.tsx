@@ -381,3 +381,12 @@ export function Stat({ label, value }: { label: string; value: React.ReactNode }
     </div>
   )
 }
+
+/** The panel's two currencies: toman (IRT) and dollars (USD). */
+export function CurrencySelect({ value, onChange, label, name = 'currency' }: { value: string; onChange: (v: string) => void; label?: string; name?: string }) {
+  const { t } = useI18n()
+  return (
+    <SelectField label={label ?? t('currency.label')} value={value} onChange={onChange} name={name}
+      options={[{ value: 'IRT', label: t('currency.IRT') }, { value: 'USD', label: t('currency.USD') }]} />
+  )
+}

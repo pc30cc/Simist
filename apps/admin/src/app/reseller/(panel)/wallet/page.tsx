@@ -6,20 +6,20 @@ import { parseMoney } from '@/lib/format'
 import { useI18n } from '@/components/providers'
 import { Guard } from '@/components/shell'
 import { useSession } from '@/components/session'
-import { Badge, Empty, ErrorBox, Loading, Notice, Pager, TextField, useAction, useLoad } from '@/components/ui'
-import { WalletEntries, WalletStats, topupTone, type Topup, type Wallet, type WalletEntry } from '@/components/wallet'
+import { Badge, CurrencySelect, Empty, ErrorBox, Loading, Notice, Pager, TextField, useAction, useLoad } from '@/components/ui'
+import { WalletEntries, WalletList, topupTone, type Topup, type Wallet, type WalletEntry } from '@/components/wallet'
 
 export default function ResellerWallet() {
   const { t, money, date } = useI18n()
   const { can } = useSession()
   const [offset, setOffset] = useState(0)
-  const w = useLoad<{ wallet: Wallet; entries: { items: WalletEntry[]; total: number; limit: number; offset: number } }>(`/v1/portal/wallet${qs({ offset })}`)
+  const w = useLoad<{ wallet: Wallet; wallets: Wallet[]; entries: { items: WalletEntry[]; total: number; limit: number; offset: number } }>(`/v1/portal/wallet${qs({ offset })}`)
   const tops = useLoad<{ items: Topup[] }>('/v1/portal/topups')
   const { busy, run } = useAction()
   const [amount, setAmount] = useState('')
   const [ref, setRef] = useState('')
   const [note, setNote] = useState('')
-  const currency = w.data?.wallet.currency ?? 'IRR'
+  const [currency, setCurrency] = useState('IRT')
   const minor = parseMoney(amount, currency)
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -36,14 +36,15 @@ export default function ResellerWallet() {
       <div className="page-head"><h1>{t('wallet.title')}</h1></div>
       {w.loading && !w.data && <Loading />}
       {w.error ? <ErrorBox error={w.error} onRetry={w.reload} /> : null}
-      {w.data && <WalletStats wallet={w.data.wallet} showCredit />}
+      {w.data && <WalletList wallets={w.data.wallets} fallback={w.data.wallet} showCredit />}
       {can('portal.wallet') && (
         <section className="card" aria-labelledby="top-h">
           <h2 id="top-h">{t('wallet.topupRequest')}</h2>
           <Notice>{t('wallet.topupIntro')}</Notice>
           <form className="form" onSubmit={submit}>
             <div className="form-row">
-              <TextField label={`${t('wallet.amount')} (${currency})`} value={amount} onChange={setAmount} inputMode="decimal" dir="ltr" required name="amount" />
+              <CurrencySelect value={currency} onChange={setCurrency} />
+              <TextField label={`${t('wallet.amount')} (${t(`currency.${currency}`)})`} value={amount} onChange={setAmount} inputMode="decimal" dir="ltr" required name="amount" />
               <TextField label={t('wallet.reference')} value={ref} onChange={setRef} dir="ltr" required maxLength={120} name="reference" />
             </div>
             <TextField label={t('wallet.note')} value={note} onChange={setNote} maxLength={500} name="note" />
@@ -74,7 +75,7 @@ export default function ResellerWallet() {
       </section>
       <section className="card" aria-labelledby="ent-h">
         <h2 id="ent-h">{t('wallet.entries')}</h2>
-        {w.data && <WalletEntries entries={w.data.entries.items} currency={currency} />}
+        {w.data && <WalletEntries entries={w.data.entries.items} />}
         {w.data && <Pager total={w.data.entries.total} limit={w.data.entries.limit} offset={w.data.entries.offset} onOffset={setOffset} />}
       </section>
     </Guard>

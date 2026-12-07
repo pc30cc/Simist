@@ -61,15 +61,19 @@ test('Persian digits both ways', () => {
   assert.equal(formatNumber(1234567, 'fa'), '۱٬۲۳۴٬۵۶۷')
 })
 
-test('money: integer minor units, IRR without decimals', () => {
-  assert.equal(minorDigits('IRR'), 0)
+test('money: integer minor units, toman without decimals', () => {
+  assert.equal(minorDigits('IRT'), 0)
+  assert.equal(formatMoney(150000, 'IRT', 'fa'), '۱۵۰٬۰۰۰ تومان')
+  assert.equal(formatMoney(150000, 'IRT', 'en'), '150,000 Toman')
   assert.equal(minorDigits('USD'), 2)
-  assert.equal(parseMoney('۱۲٬۵۰۰', 'IRR'), 12500)
+  assert.equal(parseMoney('2.99', 'USD'), 299)
+  assert.equal(minorDigits('USD'), 2)
+  assert.equal(parseMoney('۱۲٬۵۰۰', 'IRT'), 12500)
   assert.equal(parseMoney('12.5', 'USD'), 1250)
   assert.equal(parseMoney('12.555', 'USD'), null)
   assert.equal(parseMoney('-3', 'USD'), null)
-  assert.equal(parseMoney('abc', 'IRR'), null)
-  assert.match(formatMoney(1500000, 'IRR', 'fa'), /۱٬۵۰۰٬۰۰۰/)
+  assert.equal(parseMoney('abc', 'IRT'), null)
+  assert.match(formatMoney(1500000, 'IRT', 'fa'), /۱٬۵۰۰٬۰۰۰/)
   assert.match(formatMoney(1250, 'USD', 'en'), /12\.50/)
 })
 

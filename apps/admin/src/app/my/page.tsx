@@ -159,11 +159,13 @@ export default function MyAccount() {
 
 interface CustomerWallet {
   wallet: { currency: string; balance_minor: number }
+  wallets: { currency: string; balance_minor: number }[]
   entries: { items: WalletEntry[] }
-  plans: { product_id: string; sku: string; name_fa: string; name_en: string; duration_days: number | null; price_minor: number; currency: string }[]
+  plans: { product_id: string; sku: string; name_fa: string; name_en: string; duration_days: number | null; prices: { currency: string; price_minor: number }[] }[]
 }
 
-// Website only: redeem a reseller's code, see the wallet, buy a plan with it. The apps sell nothing.
+// Website only: redeem a reseller's code, see the wallets (toman, dollars or both), buy a plan choosing which wallet
+// pays. The apps sell nothing.
 function WalletSection({ onChange }: { onChange: () => void }) {
   const { t, money, date, locale, num } = useI18n()
   const toast = useToast()
@@ -171,8 +173,12 @@ function WalletSection({ onChange }: { onChange: () => void }) {
   const w = useLoad<CustomerWallet>('/v1/customer/wallet')
   const [code, setCode] = useState('')
   const [buying, setBuying] = useState<CustomerWallet['plans'][number] | null>(null)
+  const [payWith, setPayWith] = useState('IRT')
   // One id per opened purchase dialog: a double click or a retry is charged once (the API answers already_done).
   const [requestId, setRequestId] = useState('')
+  const balance = (cur: string) => w.data?.wallets.find((x) => x.currency === cur)?.balance_minor ?? 0
+  // The wallets that can pay this plan: it has a price in that currency and the balance covers it.
+  const payable = (p: CustomerWallet['plans'][number]) => p.prices.filter((x) => balance(x.currency) >= x.price_minor)
   const redeem = async (e: React.FormEvent) => {
     e.preventDefault()
     const r = await run(() => api<{ product_name_fa: string; product_name_en: string; ends_at: string | null }>('POST', '/v1/customer/redeem', { code }))
@@ -182,15 +188,22 @@ function WalletSection({ onChange }: { onChange: () => void }) {
       onChange()
     }
   }
+  const open = (p: CustomerWallet['plans'][number]) => {
+    setRequestId(crypto.randomUUID())
+    setPayWith(payable(p)[0]?.currency ?? 'IRT')
+    setBuying(p)
+  }
   const buy = async () => {
     if (!buying) return
-    const ok = await run(() => api('POST', '/v1/customer/wallet/buy', { product_id: buying.product_id, request_id: requestId }), t('my.bought'))
+    const ok = await run(() => api('POST', '/v1/customer/wallet/buy', { product_id: buying.product_id, request_id: requestId, currency: payWith }), t('my.bought'))
     setBuying(null)
     if (ok) {
       w.reload()
       onChange()
     }
   }
+  const wallets = w.data ? (w.data.wallets.length ? w.data.wallets : [w.data.wallet]) : []
+  const chosen = buying?.prices.find((x) => x.currency === payWith)
   return (
     <>
       <section className="card" id="redeem" aria-labelledby="red-h">
@@ -204,7 +217,11 @@ function WalletSection({ onChange }: { onChange: () => void }) {
       {w.data && (
         <section className="card" aria-labelledby="wal-h">
           <h2 id="wal-h">{t('my.wallet')}</h2>
-          <p className="price-amount">{money(w.data.wallet.balance_minor, w.data.wallet.currency)}</p>
+          <div className="row">
+            {wallets.map((x) => (
+              <p key={x.currency} className="price-amount" data-currency={x.currency}>{money(x.balance_minor, x.currency)}</p>
+            ))}
+          </div>
           <h3>{t('my.buyWithWallet')}</h3>
           {w.data.plans.length === 0 ? <p className="muted">{t('my.noWalletPlans')}</p> : (
             <ul className="stack">
@@ -212,8 +229,8 @@ function WalletSection({ onChange }: { onChange: () => void }) {
                 <li key={p.product_id} className="row">
                   <span>{locale === 'fa' ? p.name_fa : p.name_en}</span>
                   <span className="muted small">{p.duration_days ? t('pricing.perDuration', { days: num(p.duration_days) }) : t('pricing.lifetime')}</span>
-                  <strong>{money(p.price_minor, p.currency)}</strong>
-                  <button className="btn btn-sm" disabled={busy || w.data!.wallet.balance_minor < p.price_minor} onClick={() => { setRequestId(crypto.randomUUID()); setBuying(p) }}>{t('my.buy')}</button>
+                  <strong>{p.prices.map((x) => money(x.price_minor, x.currency)).join(' / ')}</strong>
+                  <button className="btn btn-sm" disabled={busy || payable(p).length === 0} onClick={() => open(p)}>{t('my.buy')}</button>
                 </li>
               ))}
             </ul>
@@ -221,7 +238,7 @@ function WalletSection({ onChange }: { onChange: () => void }) {
           {w.data.entries.items.length > 0 && (
             <>
               <h3>{t('my.walletHistory')}</h3>
-              <WalletEntries entries={w.data.entries.items} currency={w.data.wallet.currency} />
+              <WalletEntries entries={w.data.entries.items} />
             </>
           )}
         </section>
@@ -230,9 +247,20 @@ function WalletSection({ onChange }: { onChange: () => void }) {
         open={buying !== null}
         title={buying ? (locale === 'fa' ? buying.name_fa : buying.name_en) : ''}
         onClose={() => setBuying(null)}
-        actions={<><button className="btn btn-primary" disabled={busy} onClick={buy}>{t('my.buy')}</button><button className="btn" onClick={() => setBuying(null)}>{t('common.cancel')}</button></>}
+        actions={<><button className="btn btn-primary" disabled={busy || !chosen} onClick={buy}>{t('my.buy')}</button><button className="btn" onClick={() => setBuying(null)}>{t('common.cancel')}</button></>}
       >
-        {buying && <p>{t('my.buyConfirm', { price: money(buying.price_minor, buying.currency) })}</p>}
+        {buying && payable(buying).length > 1 && (
+          <fieldset className="form">
+            <legend>{t('currency.payWith')}</legend>
+            {payable(buying).map((x) => (
+              <label key={x.currency} className="check">
+                <input type="radio" name="pay_with" value={x.currency} checked={payWith === x.currency} onChange={() => setPayWith(x.currency)} />{' '}
+                {t(`currency.${x.currency}`)}: {money(x.price_minor, x.currency)} ({t('wallet.balance')}: {money(balance(x.currency), x.currency)})
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {chosen && <p>{t('my.buyConfirm', { price: money(chosen.price_minor, chosen.currency) })}</p>}
       </Modal>
     </>
   )

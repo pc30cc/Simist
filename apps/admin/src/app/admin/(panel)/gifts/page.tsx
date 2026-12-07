@@ -5,7 +5,7 @@ import { api, qs } from '@/lib/api'
 import { parseMoney } from '@/lib/format'
 import { useI18n, useToast } from '@/components/providers'
 import { Guard } from '@/components/shell'
-import { Empty, ErrorBox, Loading, Notice, ReasonField, SelectField, TextField, useAction, useLoad } from '@/components/ui'
+import { Empty, ErrorBox, Loading, Notice, ReasonField, SelectField, TextField, useAction, useLoad, CurrencySelect } from '@/components/ui'
 import type { Account, Reseller } from '@/components/domain'
 
 interface Gift {
@@ -39,7 +39,7 @@ export default function GiftsPage() {
   const [lookup, setLookup] = useState('')
   const [reseller, setReseller] = useState('')
   const [amount, setAmount] = useState('')
-  const [currency, setCurrency] = useState('IRR')
+  const [currency, setCurrency] = useState('IRT')
   const [product, setProduct] = useState('')
   const [days, setDays] = useState('7')
   const [count, setCount] = useState('1')
@@ -79,7 +79,7 @@ export default function GiftsPage() {
     }
   }
   const describe = (g: Gift) =>
-    g.kind === 'credit' ? money(g.amount_minor ?? 0, g.currency ?? 'IRR') : g.kind === 'plan' ? `${g.product_sku} · ${t('common.days', { n: num(g.days ?? 0) })}` : `${num(g.code_count ?? 0)} × ${g.product_sku}`
+    g.kind === 'credit' ? money(g.amount_minor ?? 0, g.currency ?? 'IRT') : g.kind === 'plan' ? `${g.product_sku} · ${t('common.days', { n: num(g.days ?? 0) })}` : `${num(g.code_count ?? 0)} × ${g.product_sku}`
   return (
     <Guard perm="gifts.send">
       <div className="page-head"><h1>{t('gifts.title')}</h1></div>
@@ -105,7 +105,7 @@ export default function GiftsPage() {
           {k === 'credit' && (
             <div className="form-row">
               <TextField label={`${t('wallet.amount')} (${currency})`} value={amount} onChange={setAmount} inputMode="decimal" dir="ltr" name="amount" />
-              <TextField label={t('accounts.currency')} value={currency} onChange={(v) => setCurrency(v.toUpperCase())} dir="ltr" maxLength={3} name="currency" />
+              <CurrencySelect value={currency} onChange={setCurrency} />
             </div>
           )}
           {k !== 'credit' && (
