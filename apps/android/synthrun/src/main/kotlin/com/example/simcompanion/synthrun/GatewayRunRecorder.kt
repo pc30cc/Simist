@@ -18,8 +18,8 @@ data class LinkFacts(val phase: String, val state: String?, val readyN: Int, val
  *   (one previous generation kept) and the new one starts with `begin{why:"adb", phase, state, ready_n, auth}`.
  *
  * It sends nothing, starts or stops nothing and changes no timer, rule or key: every record is written after the line was
- * logged, by the caller's thread (one write, no fsync). [log] logs this recorder's own line (`SYNTH history new prev=N`)
- * past the tap, so it never becomes a record.
+ * logged, by the caller's thread (one write, no fsync). [log] logs this recorder's own lines (`SYNTH history new prev=N`,
+ * `SYNTH history new failed (the file was not rotated)`) past the tap, so they never become records.
  */
 class GatewayRunRecorder(
     private val history: RunHistory,
@@ -48,19 +48,24 @@ class GatewayRunRecorder(
         }
     }
 
-    /** Starts a new history file; the previous file's record count. */
-    fun newHistory(): Int {
-        val previous: Int
+    /**
+     * Starts a new history file; the previous file's record count, or null when the file could not be rotated: the
+     * current file then goes on and gets no `begin` (logged `SYNTH history new failed (the file was not rotated)`).
+     */
+    fun newHistory(): Int? {
+        val previous: Int?
         synchronized(this) {
             previous = history.rotate()
-            procWritten = false
-            val f = linkFacts()
-            history.append(
-                Rec("begin", "why" to "adb", "phase" to f.phase, "state" to (f.state ?: "none"), "ready_n" to f.readyN, "auth" to f.auth),
-            )
-            writeProcOnce()
+            if (previous != null) {
+                procWritten = false
+                val f = linkFacts()
+                history.append(
+                    Rec("begin", "why" to "adb", "phase" to f.phase, "state" to (f.state ?: "none"), "ready_n" to f.readyN, "auth" to f.auth),
+                )
+                writeProcOnce()
+            }
         }
-        log("SYNTH history new prev=$previous")
+        log(if (previous != null) "SYNTH history new prev=$previous" else "SYNTH history new failed (the file was not rotated)")
         return previous
     }
 

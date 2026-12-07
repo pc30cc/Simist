@@ -16,6 +16,7 @@ import com.example.simcompanion.gateway.link.SyntheticRun
 import com.example.simcompanion.gateway.link.SyntheticRunHost
 import com.example.simcompanion.synthrun.FileHistoryStore
 import com.example.simcompanion.synthrun.GatewayRunRecorder
+import com.example.simcompanion.synthrun.HistoryStore
 import com.example.simcompanion.synthrun.LinkFacts
 import com.example.simcompanion.synthrun.Plug
 import com.example.simcompanion.synthrun.PowerFacts
@@ -37,6 +38,9 @@ import java.util.concurrent.Executors
  *   are read on this run's own thread, never the link thread.
  * - `am start --activity-single-top -n …/…MainActivity --ez sc_synthetic_history_new true` starts a new history (once
  *   per launch, MainActivity.applyLaunch), logged as `SYNTH history new prev=N` (not a record).
+ * - Neither entry point ever throws into its caller (the controller's `log()`, MainActivity's launch): a failure is
+ *   logged as one typed line with the exception's class name only (the record, or the new history's `begin`, is lost)
+ *   and the history goes on.
  *
  * It sends nothing, starts or stops no session and changes no link timer, rule or key. The timed series (alarms,
  * `SCHEDULE_EXACT_ALARM`, `SeriesAlarmReceiver`, the arm extra) is not here: it waits for the owner's answer to Q1.
@@ -44,14 +48,15 @@ import java.util.concurrent.Executors
 class DebugSyntheticRun internal constructor(
     context: Context,
     private val host: SyntheticRunHost,
+    store: HistoryStore? = null,
     background: ((Runnable) -> Unit)?,
 ) : SyntheticRun {
-    constructor(context: Context, host: SyntheticRunHost) : this(context, host, null)
+    constructor(context: Context, host: SyntheticRunHost) : this(context, host, null, null)
 
     private val app: Context = context.applicationContext ?: context
 
-    internal val store = FileHistoryStore { app.noBackupFilesDir }
-    internal val history = RunHistory(store, AndroidRunClock)
+    internal val store: HistoryStore = store ?: FileHistoryStore { app.noBackupFilesDir }
+    internal val history = RunHistory(this.store, AndroidRunClock)
 
     private val recorder = GatewayRunRecorder(
         history = history,
@@ -73,7 +78,12 @@ class DebugSyntheticRun internal constructor(
     }
 
     override fun onLaunch(intent: Intent) {
-        if (intent.getBooleanExtra(EXTRA_HISTORY_NEW, false)) recorder.newHistory()
+        try {
+            if (intent.getBooleanExtra(EXTRA_HISTORY_NEW, false)) recorder.newHistory()
+        } catch (e: RuntimeException) {
+            // Never into MainActivity.applyLaunch: no `begin` record (and no new file if the rotation threw).
+            Log.w(LinkTestController.TAG, "SYNTH history: no new history (${e.javaClass.simpleName})")
+        }
     }
 
     companion object {

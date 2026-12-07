@@ -151,12 +151,19 @@ class RunHistory(
         return write(line)
     }
 
-    /** Starts a new file, keeping the current one as the previous generation; the current file's record count. */
+    /**
+     * Starts a new file, keeping the current one as the previous generation; the current file's record count, or null
+     * when the store could not start a new file (counted as a write failure): the current file then stays, with its
+     * count and caps, so its next record still gets the next index.
+     */
     @Synchronized
-    fun rotate(): Int {
+    fun rotate(): Int? {
         ensureOpen()
         val previous = records
-        if (!store.rotate()) failures++
+        if (!store.rotate()) {
+            failures++
+            return null // the current file goes on: no reset of its count, bytes or caps
+        }
         opened = true
         records = 0
         bytes = 0
@@ -198,8 +205,12 @@ class RunHistory(
     }
 }
 
-/** A history in memory (tests). */
-class MemoryHistoryStore(var readable: Boolean = true, var writable: Boolean = true) : HistoryStore {
+/** A history in memory (tests). [rotatable] false: a new file cannot be started (the current one stays). */
+class MemoryHistoryStore(
+    var readable: Boolean = true,
+    var writable: Boolean = true,
+    var rotatable: Boolean = true,
+) : HistoryStore {
     val lines = mutableListOf<String>()
     val previous = mutableListOf<String>()
 
@@ -212,6 +223,7 @@ class MemoryHistoryStore(var readable: Boolean = true, var writable: Boolean = t
     }
 
     override fun rotate(): Boolean {
+        if (!rotatable) return false
         previous.clear()
         previous += lines
         lines.clear()

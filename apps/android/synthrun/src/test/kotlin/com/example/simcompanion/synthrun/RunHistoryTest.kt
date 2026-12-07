@@ -2,6 +2,7 @@ package com.example.simcompanion.synthrun
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -133,6 +134,23 @@ class RunHistoryTest {
         assertTrue(store.file.readText().contains("\"seq\":2,"))
         assertTrue(store.previousFile.readText().contains("\"seq\":1,"), "the previous generation is the last one")
         assertEquals(setOf(FileHistoryStore.FILE, FileHistoryStore.PREVIOUS_FILE), dir.list()!!.toSet())
+    }
+
+    @Test
+    fun aFailedRotateKeepsTheCurrentFileItsIndexAndItsCaps() {
+        val store = MemoryHistoryStore()
+        val h = RunHistory(store, FakeClock(), Caps(softRecords = 2, hardRecords = 50, hardBytes = 1 shl 20))
+        h.append(link); h.append(link)
+        assertFalse(h.append(link), "soft cap")
+        store.rotatable = false
+        assertNull(h.rotate(), "no new file")
+        assertEquals(1, h.writeFailures)
+        assertEquals(3, h.recordCount)
+        assertFalse(h.append(link), "the soft cap still holds in the current file")
+        assertTrue(h.append(send(1)))
+        assertEquals(4, store.lines.size)
+        assertTrue(store.lines[3].contains("\"i\":3,\"k\":\"send\""), "the next record keeps counting in the current file")
+        assertEquals(0, store.previous.size)
     }
 
     @Test

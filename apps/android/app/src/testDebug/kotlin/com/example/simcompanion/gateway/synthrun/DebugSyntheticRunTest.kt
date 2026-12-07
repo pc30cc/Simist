@@ -6,6 +6,8 @@ import android.os.BatteryManager
 import com.example.simcompanion.gateway.link.LinkSnapshot
 import com.example.simcompanion.gateway.link.LinkTestController
 import com.example.simcompanion.synthrun.FileHistoryStore
+import com.example.simcompanion.synthrun.HistoryStore
+import com.example.simcompanion.synthrun.Opened
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,5 +107,39 @@ class DebugSyntheticRunTest {
         assertTrue(lines[0], lines[0].endsWith(""""why":"adb","phase":"SUBSCRIBED","state":"READY","ready_n":2,"auth":"NOISE_PAIRED_KEYS"}"""))
         assertTrue(lines[1], lines[1].contains(""""k":"proc""""))
         assertTrue(ShadowLog.getLogsForTag(LinkTestController.TAG).any { it.msg == "SYNTH history new prev=2" })
+    }
+
+    /** A history whose store throws on every call (a RuntimeException from the file layer or below). */
+    private class ThrowingStore : HistoryStore {
+        override fun open(): Opened? = throw IllegalStateException("synthetic")
+        override fun append(line: ByteArray): Boolean = throw IllegalStateException("synthetic")
+        override fun rotate(): Boolean = throw IllegalStateException("synthetic")
+    }
+
+    private fun logged(msg: String) = ShadowLog.getLogsForTag(LinkTestController.TAG).count { it.msg == msg }
+
+    @Test
+    fun aThrowingHistoryNeverThrowsIntoTheLoggingCaller() {
+        val r = DebugSyntheticRun(app, { snapshot }, ThrowingStore()) { it.run() }
+        r.onLogLine("LK1 state READY")
+        r.onLogLine("SYNTH queued seq=1 t=5000 session_ms=1200")
+        r.onLogLine("LK1 pairing confirmation code 123456") // dropped by the whitelist: no record, nothing thrown
+        assertEquals(2, logged("SYNTH history: a record was not written (IllegalStateException)"))
+        assertFalse(historyFile.exists())
+    }
+
+    @Test
+    fun aThrowingNewHistoryNeverThrowsIntoTheLaunch() {
+        val r = DebugSyntheticRun(app, { snapshot }, ThrowingStore()) { it.run() }
+        r.onLaunch(Intent().putExtra(DebugSyntheticRun.EXTRA_HISTORY_NEW, true))
+        assertEquals(1, logged("SYNTH history: no new history (IllegalStateException)"))
+        // The same when the link facts for the `begin` record cannot be read; the file history then goes on.
+        val noFacts = DebugSyntheticRun(app, { throw UnsupportedOperationException("synthetic") }) { it.run() }
+        noFacts.onLogLine("LK1 state READY")
+        noFacts.onLaunch(Intent().putExtra(DebugSyntheticRun.EXTRA_HISTORY_NEW, true))
+        assertEquals(1, logged("SYNTH history: no new history (UnsupportedOperationException)"))
+        noFacts.onLogLine("LK1 state DEGRADED")
+        assertTrue(historyFile.readLines().last().endsWith(""""ev":"state","state":"DEGRADED"}"""))
+        assertEquals(0, logged("SYNTH history new prev=2"))
     }
 }

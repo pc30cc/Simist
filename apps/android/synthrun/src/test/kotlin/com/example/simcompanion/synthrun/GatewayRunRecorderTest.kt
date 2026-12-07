@@ -1,6 +1,7 @@
 package com.example.simcompanion.synthrun
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -120,5 +121,19 @@ class GatewayRunRecorderTest {
         // The recorder's own line is not a record.
         r.recorder.onLogLine(r.logged.single())
         assertEquals(3, r.store.lines.size)
+    }
+
+    @Test
+    fun aNewHistoryThatCannotRotateWritesNoBeginAndSaysSo() {
+        val r = Rig()
+        r.recorder.onLogLine("LK1 state READY")
+        r.store.rotatable = false
+        assertNull(r.recorder.newHistory())
+        r.recorder.onLogLine("LK1 state DEGRADED")
+        assertEquals(listOf("proc", "link", "link"), r.kinds())
+        assertTrue(r.store.lines[2].contains(""""i":2,"k":"link""""), "the current file goes on with its index")
+        assertEquals(listOf("SYNTH history new failed (the file was not rotated)"), r.logged)
+        r.recorder.onLogLine(r.logged.single())
+        assertEquals(3, r.store.lines.size, "the recorder's own line is not a record")
     }
 }
