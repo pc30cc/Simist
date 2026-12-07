@@ -1,7 +1,11 @@
 # ADR-0014 — Several branded copies of both apps from one codebase (D29)
 
-- **Status:** PROPOSED (2026-12-07). Written for owner request D29. Nothing is built, changed or decided until the owner
-  answers the questions in section 6. This ADR changes no code, protocol, build file or test.
+- **Status:** PROPOSED (2026-12-07). Written for owner request D29. **Owner direction D32 (2026-12-07):** «همون فعلا برو جلو فوقش اینکه که سایت اسمش عوض میکنم ولی اپ ها از یکی دانلود بشن»
+  (go ahead with this for now; at worst I change only the website's name and the apps are downloaded from one [app]).
+  So the code steps S1–S5 proceed now, each its own branch, review and merge; S6 after the UI merge (D28); S7–S9 wait
+  for the questions of section 6 they depend on. Until the owner answers Q4–Q8 the recommended answers are the working
+  defaults; they only matter once a second brand exists. Q1 (D01) stays OPEN, so no real brand is built. The owner's
+  fallback, if the stores refuse a second app, is option D plus separate website names (section 5.4).
 - **Question.** The owner wants to build, whenever they like, separately branded copies of both apps (the Android
   gateway and the iPhone companion) from this one codebase: «میخام هر وقت خواستم اپ از همین پروژه با نام های دیگه هم
   درست کنم» (D29). A copy differs in name, ids, icons, colours, store text and admin-panel domain. What must differ per
@@ -474,6 +478,17 @@ is its own link family unless the owner decides otherwise (Q4).
   values); `zsh-self-test.zsh` extended. Only when a real brand needs device runs.
 - **S9 First real brand (D01).** `brands/<id>/` with the owner's answers; built with the commands of 3.9; installed and
   signed by the owner; paired again by QR on the test phones.
+
+### 5.4 The owner's fallback: one app, several website names (D32)
+If a second app is refused (section 4.4), the owner keeps one app per platform (option D) and gives only the website a
+different name and domain per brand; every site sends its customers to the same store listing. Consequences [I]:
+- The app has one account address (`simcompanion.accountBaseUrl`), so the websites must share one account service:
+  either one panel answering on several domains with a name per domain (host-based branding: a new ADR, ADR-0012 is
+  single-tenant), or several marketing sites that link to one panel. Accounts, resellers and codes then cross the
+  website names.
+- The app's store name stays one per language (section 4.1, B3); a website name that differs from the app's name must
+  not make the store listing misleading (store text says which app the customer installs).
+- Nothing of this is built now; it is designed when the owner asks for a second website name.
 
 ## 6. Questions for the owner
 - **Q1 (D01).** The first real brand: its name (2–30 characters), and may we derive its ids from a domain you own
