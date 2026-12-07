@@ -74,6 +74,9 @@ Confidence: H/M/L. Status: DOCUMENTED (official source read) / UNVERIFIED / BLOC
 Rows S42 and later carry their own fetch date in the "Page rev." column. S43–S71 and X16–X24 were added for ADR-0011
 (2026-12-06). ADR-0010 numbers its Apple sources locally (S1–S103, listed at the end of that ADR): those are not
 register ids, and the same number can mean a different source there.
+ADR-0014 (2026-12-07) also numbers its sources locally (B1–B20, listed at its end, each fetched on 2026-12-07). It
+re-read the App Review Guidelines (S11) for 2.3.7, 4.1, 4.2.6, 4.3, 5.1.1(ix), 5.2.1 and 5.6 only; S11 stays
+"not yet re-read" for the rest.
 
 ## Additional sources fetched
 
