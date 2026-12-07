@@ -24,6 +24,7 @@
 
     <string name="account_legal_loading">Loading the current Terms and Privacy Policy versions…</string>
     <string name="account_legal_retry">Load again</string>
+    <string name="account_legal_changed">The Terms or the Privacy Policy changed while you signed up. Read the new versions, accept them, and create the account again.</string>
     <string name="account_accept_legal">I accept the Terms (version %1$s) and the Privacy Policy (version %2$s).</string>
     <string name="account_signup_sent">If this address can be used, a confirmation email is on its way. Open its link on this phone and paste the whole link below.</string>
 
@@ -71,7 +72,7 @@
 
     <string name="account_dev_open">Development server…</string>
     <string name="account_dev_title">Development server</string>
-    <string name="account_dev_body">Debug builds only. HTTPS, or HTTP to this phone (127.0.0.1, localhost) or to the emulator\'s host (10.0.2.2). It can be changed only while signed out.</string>
+    <string name="account_dev_body">Debug builds only. A server on this phone (127.0.0.1, localhost; with adb reverse) or on the emulator\'s host (10.0.2.2), over HTTP or HTTPS. Any other server is a build setting. It can be changed only while signed out.</string>
     <string name="account_dev_url">Server address</string>
     <string name="account_dev_use">Use this server</string>
     <string name="account_dev_save">Save</string>

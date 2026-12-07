@@ -35,9 +35,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.simcompanion.account.AccountError
+import com.example.simcompanion.account.ServiceEndpoint
 import com.example.simcompanion.account.TransportException
 import com.example.simcompanion.account.VerifyResult
-import com.example.simcompanion.gateway.BuildConfig
 import com.example.simcompanion.gateway.R
 import kotlinx.coroutines.delay
 
@@ -128,12 +128,13 @@ private fun SignIn(c: AccountController) {
 private fun SignUp(c: AccountController) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var accepted by remember { mutableStateOf(false) }
+    val legal = c.legal
+    // Accepting is for these versions only: new versions (after a sign-up refused for old ones) need a new tick.
+    var accepted by remember(legal) { mutableStateOf(false) }
     val locale = if (LocalConfiguration.current.locales[0].language == "fa") "fa" else "en"
     LaunchedEffect(c.endpoint) { c.loadLegal() }
     EmailField(email) { email = it }
     PasswordField(password, R.string.account_new_password) { password = it }
-    val legal = c.legal
     if (legal == null) {
         Text(stringResource(R.string.account_legal_loading), style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = { c.loadLegal() }, enabled = !c.busy) { Text(stringResource(R.string.account_legal_retry)) }
@@ -262,9 +263,10 @@ private fun DevServer(c: AccountController) {
     var enabled by remember { mutableStateOf(saved.enabled) }
     Text(stringResource(R.string.account_dev_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     Text(stringResource(R.string.account_dev_body))
+    val configured = remember { ServiceEndpoint.configured() }
     Text(
-        if (BuildConfig.ACCOUNT_BASE_URL.isEmpty()) stringResource(R.string.account_build_server_none)
-        else stringResource(R.string.account_build_server, BuildConfig.ACCOUNT_BASE_URL),
+        if (configured == null) stringResource(R.string.account_build_server_none)
+        else stringResource(R.string.account_build_server, configured.origin),
         style = MaterialTheme.typography.bodySmall,
     )
     OutlinedTextField(
@@ -289,7 +291,8 @@ private fun DevServer(c: AccountController) {
 
 @Composable
 private fun NoticeCard(n: Notice) {
-    val error = n is Notice.Failed || n == Notice.DevServerInvalid || n == Notice.PasswordRule || n == Notice.EmailRule || n == Notice.StorageFailed
+    val error = n is Notice.Failed || n == Notice.DevServerInvalid || n == Notice.PasswordRule || n == Notice.EmailRule ||
+        n == Notice.StorageFailed || n == Notice.LegalChanged
     Card(modifier = Modifier.fillMaxWidth()) {
         Text(
             noticeText(n),
@@ -316,6 +319,7 @@ private fun noticeText(n: Notice): String = when (n) {
     Notice.PasswordRule -> stringResource(R.string.account_err_password_rule)
     Notice.EmailRule -> stringResource(R.string.account_err_email_rule)
     Notice.StorageFailed -> stringResource(R.string.account_err_local)
+    Notice.LegalChanged -> stringResource(R.string.account_legal_changed)
     is Notice.Failed -> errorText(n.error)
 }
 

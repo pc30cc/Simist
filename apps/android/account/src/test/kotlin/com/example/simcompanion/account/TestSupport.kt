@@ -18,7 +18,7 @@ class FakeClock(start: Long = 1_000_000) : AccountClock {
 }
 
 /** Records each backoff; advances [clock] by it when given, so the retry budget can be exercised without waiting. */
-class RecordingSleeper(private val clock: FakeClock? = null) : Sleeper {
+internal class RecordingSleeper(private val clock: FakeClock? = null) : Sleeper {
     val sleeps = ConcurrentLinkedQueue<Long>()
     override fun sleep(millis: Long) {
         sleeps.add(millis)
@@ -67,8 +67,27 @@ class CapturingLogger : AccountLogger {
     override fun log(line: AccountLogLine) { lines.add(line.render()) }
 }
 
-/** A client wired as the app wires it, against [server] through the real HttpURLConnection transport. */
-class Harness(
+/** A [SessionStore] whose saves can be made to fail, as a broken key store or a full disk would. */
+class FlakyStore(private val inner: SessionStore) : SessionStore {
+    @Volatile var failSaves = false
+    @Volatile var failClears = false
+    override fun load(): StoredSession? = inner.load()
+    override fun save(session: StoredSession) {
+        if (failSaves) throw IllegalStateException("synthetic key store failure")
+        inner.save(session)
+    }
+    override fun clear() {
+        if (failClears) throw IllegalStateException("synthetic key store failure")
+        inner.clear()
+    }
+}
+
+/**
+ * A client wired as [AccountClient.create] wires it, against [server] through the real HttpURLConnection transport,
+ * except that POST bodies are buffered by default ([UrlConnectionTransport.PostMode]: the JDK drops 401 bodies when
+ * streaming; the test JVM runs with sun.net.http.retryPost=false).
+ */
+internal class Harness(
     origin: String,
     val clock: FakeClock = FakeClock(),
     // Advances the harness clock: a retry loop always ends by the budget (a lost attempt bound fails a test, never hangs).
@@ -79,20 +98,22 @@ class Harness(
     val sealer: TestSealer = TestSealer(),
     val sessionFile: MemoryFile = MemoryFile(),
     val installationFile: MemoryFile = MemoryFile(),
-    endpoint: ServiceEndpoint = ServiceEndpoint.developmentOverride(origin)!!,
+    val endpoint: ServiceEndpoint = ServiceEndpoint.developmentServer(origin)!!,
+    postMode: UrlConnectionTransport.PostMode = UrlConnectionTransport.PostMode.BUFFERED,
 ) {
-    val transport = UrlConnectionTransport(endpoint, USER_AGENT, timeouts)
+    val transport = UrlConnectionTransport(endpoint, USER_AGENT, timeouts, postMode = postMode)
     val api = AccountApi(transport, retry, clock, sleeper, log)
-    val store = SealedSessionStore(sealer, sessionFile, log)
+    val store = FlakyStore(SealedSessionStore(sealer, sessionFile, log))
     val installation = FileInstallationId(installationFile)
-    val session = AccountSession(api, store, installation, clock, log)
+    val session = AccountSession(api, store, installation, endpoint.origin, clock, log)
     val client = AccountClient(api, session, clock, log)
 
     /** A second process on the same phone: same files and key, nothing in memory. */
-    fun restarted(): AccountSession = AccountSession(api, SealedSessionStore(sealer, sessionFile, log), FileInstallationId(installationFile), clock, log)
+    fun restarted(): AccountSession =
+        AccountSession(api, SealedSessionStore(sealer, sessionFile, log), FileInstallationId(installationFile), endpoint.origin, clock, log)
 
     companion object {
-        const val USER_AGENT = "SimCompanion-Gateway/0.0.1-test (Android)"
+        val USER_AGENT = AccountClient.userAgent("0.0.1-test")
     }
 }
 

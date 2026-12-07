@@ -37,6 +37,7 @@ sealed interface Notice {
     data object PasswordRule : Notice
     data object EmailRule : Notice
     data object StorageFailed : Notice
+    data object LegalChanged : Notice
     data class Failed(val error: AccountError) : Notice
 }
 
@@ -68,18 +69,34 @@ class AccountController private constructor(private val graph: AccountGraph) {
     val endpoint: ServiceEndpoint? get() = graph.endpoint
     val devServer: DevServerSetting get() = graph.devServer
 
+    /**
+     * False from the start until the session's state was read (off the main thread): until then [signedIn] is not known
+     * and the development server cannot be changed. The sealed session names its server too, so a token is never sent
+     * elsewhere even if the setting changed (ADR-0013 "Transport").
+     */
+    var stateKnown = false
+        private set
+
     init {
         attach()
     }
 
     private fun attach() {
-        val c = graph.client ?: return
+        val c = graph.client
+        if (c == null) {
+            stateKnown = true // no client: no session can be used
+            return
+        }
+        stateKnown = false
         c.session.onStateChanged = { s -> main.post { onSessionState(s) } }
         worker.execute {
-            val s = guarded { c.session.state() } ?: return@execute
+            val s = guarded { c.session.state() }
             main.post {
-                onSessionState(s)
-                if (s is AccountSession.State.SignedIn) loadOverview()
+                stateKnown = true
+                if (s != null) {
+                    onSessionState(s)
+                    if (s is AccountSession.State.SignedIn) loadOverview()
+                }
             }
         }
     }
@@ -147,7 +164,18 @@ class AccountController private constructor(private val graph: AccountGraph) {
                     screen = AccountScreen.VERIFY
                     notice = Notice.SignUpSent
                 }
-                is Outcome.Failed -> notice = Notice.Failed(r.error)
+                is Outcome.Failed -> {
+                    val e = r.error
+                    if (e is AccountError.Invalid && e.field in LEGAL_FIELDS) {
+                        // The versions changed since they were loaded: load the current ones; the person reads and
+                        // accepts them (the tick resets with them) and taps "create" again.
+                        legal = null
+                        notice = Notice.LegalChanged
+                        loadLegal()
+                    } else {
+                        notice = Notice.Failed(e)
+                    }
+                }
             }
         }
     }
@@ -232,10 +260,13 @@ class AccountController private constructor(private val graph: AccountGraph) {
         }
     }
 
-    /** Saves the development server setting; refused while signed in, so a session never moves to another server. */
+    /**
+     * Saves the development server setting; refused while signed in, and until the sign-in state is known, so a session
+     * never moves to another server (were it to, its sealed origin keeps its token from being sent there).
+     */
     fun saveDevServer(url: String, enabled: Boolean) {
-        if (signedIn || busy) return
-        if (enabled && ServiceEndpoint.developmentOverride(url) == null) {
+        if (signedIn || busy || !stateKnown) return
+        if (enabled && ServiceEndpoint.developmentServer(url) == null) {
             notice = Notice.DevServerInvalid
             return
         }
@@ -288,6 +319,9 @@ class AccountController private constructor(private val graph: AccountGraph) {
     }
 
     companion object {
+        /** The sign-up fields a 422 names when the accepted Terms or Privacy Policy version is no longer current. */
+        private val LEGAL_FIELDS = setOf("accept_terms_version", "accept_privacy_version")
+
         @Volatile
         private var instance: AccountController? = null
 

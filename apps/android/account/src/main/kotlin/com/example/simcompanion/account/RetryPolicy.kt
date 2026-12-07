@@ -9,7 +9,7 @@ fun interface AccountClock {
     }
 }
 
-fun interface Sleeper {
+internal fun interface Sleeper {
     fun sleep(millis: Long)
 
     companion object {
@@ -33,7 +33,7 @@ fun interface Sleeper {
  * - a TLS failure (a certificate problem does not fix itself; repeating it only talks to the same interceptor again);
  * - a 429: the screens show its Retry-After instead.
  */
-class RetryPolicy(
+internal class RetryPolicy(
     val maxAttempts: Int = 3,
     val backoffMillis: List<Long> = listOf(500, 1_500),
     val budgetMillis: Long = 40_000,

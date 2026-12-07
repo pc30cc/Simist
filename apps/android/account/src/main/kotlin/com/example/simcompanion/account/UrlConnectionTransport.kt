@@ -24,20 +24,40 @@ import javax.net.ssl.SSLException
  *   on another thread, so the caller never waits for a close;
  * - no redirects followed (a 3xx is returned as is and treated as an unexpected answer), no response cache, no cookies
  *   kept by this client, a response of at most [maxResponseBytes];
- * - `Connection: close`: every request gets its own connection, so the HTTP stack never resends a request on a stale
- *   pooled connection by itself (a silent resend of a refresh would look like refresh-token reuse);
+ * - `Connection: close`: every request asks for its own connection. A server that answers `Connection: close` too (Go's
+ *   net/http does for such a request) leaves the stack nothing to reuse; the JDK's stack keeps the connection for reuse
+ *   when the answer does not say so (checked on JDK 21) and then fails on it, which is why the POST mode matters:
+ * - every POST body in fixed-length streaming mode ([PostMode]), so the stack holds no copy it could send again (a silent
+ *   resend of a refresh would look like refresh-token reuse and revoke the session);
+ * - only the requests [AccountRoutes] lists (method, path, token, body fields), checked before anything is opened;
  * - a fixed, minimal User-Agent: the server shows it in the account's session list, and the platform default would
  *   include the phone model and build.
  * It does not retry; [AccountApi] decides that with [RetryPolicy].
  */
-class UrlConnectionTransport(
+internal class UrlConnectionTransport(
     private val endpoint: ServiceEndpoint,
     private val userAgent: String,
     private val timeouts: Timeouts = Timeouts(),
     private val maxResponseBytes: Int = 256 * 1024,
+    private val postMode: PostMode = PostMode.FIXED_LENGTH,
 ) : HttpTransport {
 
-    class Timeouts(
+    /**
+     * How a POST body goes out (ADR-0013 "Requests").
+     * - [FIXED_LENGTH], the app's mode: the length is declared and the body is written once, straight to the connection,
+     *   so the HTTP stack keeps no copy to send again by itself. With a buffered body Android's stack may repeat the
+     *   request after a connection failure, and the JDK's repeats a POST once when the connection closes before an
+     *   answer (checked on JDK 21: the server received it twice; `sun.net.http.retryPost=false` stops it). A silent
+     *   resend of a refresh presents a rotated-away token, which revokes the session. That Android's stack also keeps
+     *   the body of a 401 in this mode (so `invalid_credentials` and `refresh_invalid` stay readable) is UNVERIFIED until
+     *   a phone run: Android has its own HttpURLConnection, and the JDK's (below) does not.
+     * - [BUFFERED], for this module's JVM tests only: in streaming mode the JDK drops the body of every 401 (checked: its
+     *   error stream is null), which would hide the error codes the tests check. The test JVM sets
+     *   `sun.net.http.retryPost=false` (account/build.gradle.kts), and a test shows a POST arrives once in either mode.
+     */
+    enum class PostMode { FIXED_LENGTH, BUFFERED }
+
+    internal class Timeouts(
         val connectMillis: Int = 10_000,
         val readMillis: Int = 15_000,
         /** The whole exchange (connect, send, read) ends by this deadline at the latest. */
@@ -49,9 +69,7 @@ class UrlConnectionTransport(
     }
 
     override fun execute(request: HttpRequest): HttpResponse {
-        require(request.path.startsWith("/v1/") && !request.path.contains("..") && !request.path.contains("//")) {
-            "not an account API path"
-        }
+        require(AccountRoutes.permits(request)) { "not an account API request" }
         val url = URL(endpoint.origin + request.path)
         val conn = url.openConnection() as HttpURLConnection
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeouts.hardDeadlineMillis)
@@ -75,12 +93,13 @@ class UrlConnectionTransport(
             conn.setRequestProperty("User-Agent", userAgent)
             conn.setRequestProperty("Connection", "close")
             request.bearer?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
+            val post = request.method == HttpMethod.POST
             val body = request.jsonBody?.toByteArray(Charsets.UTF_8)
-            if (body != null) {
-                // Buffered, not streaming: the bodies are small, and in streaming mode the JDK's stack drops the body of a
-                // 401 (it throws HttpRetryException), which would hide `invalid_credentials` behind a bare 401.
+            if (post) {
+                // A POST the contract gives no body goes out with Content-Length: 0 and no Content-Type.
                 conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                if (postMode == PostMode.FIXED_LENGTH) conn.setFixedLengthStreamingMode(body?.size ?: 0)
+                if (body != null) conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             }
             try {
                 conn.connect() // name lookup, TCP and TLS: nothing of the request has left yet
@@ -88,7 +107,7 @@ class UrlConnectionTransport(
                 throw classify(e, sent = false, phase.get() == Phase.ABANDONED)
             }
             try {
-                if (body != null) conn.outputStream.use { it.write(body) }
+                if (post) conn.outputStream.use { out -> if (body != null) out.write(body) }
                 val status = conn.responseCode
                 stream = if (status >= 400) conn.errorStream else conn.inputStream
                 if (!phase.compareAndSet(Phase.EXCHANGE, Phase.BODY)) {

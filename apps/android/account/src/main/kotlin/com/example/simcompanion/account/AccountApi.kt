@@ -18,9 +18,10 @@ import kotlinx.serialization.json.put
  * The customer API (the `/v1/customer/` routes and `GET /v1/public/legal`) as WS-ADMIN defines it (services/api/openapi/openapi.yaml
  * and internal/server/openapi_customer.go at origin/claude/admin-panel c7a1fe3; ADR-0012 §9). Stateless: tokens are
  * handled by [AccountSession]. Every body holds exactly the fields the contract names (the server refuses unknown fields
- * with 422); nothing else is ever sent: no phone, SIM, contact, message, call, pairing or link data.
+ * with 422), and the routes without a body send none; nothing else is ever sent: no phone, SIM, contact, message, call,
+ * pairing or link data. [AccountRoutes] checks each request again in the transport. Internal to this module.
  */
-class AccountApi(
+internal class AccountApi(
     private val transport: HttpTransport,
     private val retry: RetryPolicy = RetryPolicy(),
     private val clock: AccountClock = AccountClock.SYSTEM,
@@ -115,14 +116,14 @@ class AccountApi(
         }
 
     fun logout(access: String): Outcome<Unit> =
-        call(AccountOp.LOGOUT, post("/v1/customer/logout", EMPTY, access), expect = 204) { }
+        call(AccountOp.LOGOUT, post("/v1/customer/logout", null, access), expect = 204) { }
 
     fun logoutAll(access: String): Outcome<Unit> =
-        call(AccountOp.LOGOUT_ALL, post("/v1/customer/logout-all", EMPTY, access), expect = 204) { }
+        call(AccountOp.LOGOUT_ALL, post("/v1/customer/logout-all", null, access), expect = 204) { }
 
     fun revokeSession(access: String, sessionId: String): Outcome<Unit> {
         if (!UUID_SHAPE.matches(sessionId)) return Outcome.Failed(AccountError.Invalid("id"))
-        return call(AccountOp.SESSION_REVOKE, post("/v1/customer/sessions/$sessionId/revoke", EMPTY, access), expect = 204) { }
+        return call(AccountOp.SESSION_REVOKE, post("/v1/customer/sessions/$sessionId/revoke", null, access), expect = 204) { }
     }
 
     /** Asks for deletion after the grace period; returns `deletion_due_at`. The server ends the account's other sessions. */
@@ -132,7 +133,7 @@ class AccountApi(
         }
 
     fun cancelDeletion(access: String): Outcome<Unit> =
-        call(AccountOp.DELETION_CANCEL, post("/v1/customer/deletion/cancel", EMPTY, access), expect = 204) { }
+        call(AccountOp.DELETION_CANCEL, post("/v1/customer/deletion/cancel", null, access), expect = 204) { }
 
     // ---- plumbing ----
 
@@ -140,8 +141,9 @@ class AccountApi(
 
     private fun emailOnly(email: String) = buildJsonObject { put("email", email.trim()) }
 
-    private fun post(path: String, body: JsonObject, bearer: String? = null) =
-        HttpRequest(HttpMethod.POST, path, body.toString(), bearer)
+    /** A POST; [body] null where the contract defines no request body (sent with Content-Length: 0). */
+    private fun post(path: String, body: JsonObject?, bearer: String? = null) =
+        HttpRequest(HttpMethod.POST, path, body?.toString(), bearer)
 
     /**
      * Sends [request] with bounded retries, then maps the answer. [expect] is the success status the contract names

@@ -52,14 +52,45 @@ class ResendGate(
 
 /**
  * Everything the account screens do, in one place: the public calls (legal versions, sign-up, verification and its
- * resend, password reset) with the emailed-link limits, and the signed-in calls through [session].
+ * resend, password reset) with the emailed-link limits, and the signed-in calls through [session]. Made only by
+ * [create]: code outside this module can call these operations and nothing else (no request of its own, no other
+ * address than [ServiceEndpoint.configured] or a development server).
  */
-class AccountClient(
-    val api: AccountApi,
+class AccountClient internal constructor(
+    internal val api: AccountApi,
     val session: AccountSession,
     clock: AccountClock = AccountClock.SYSTEM,
     private val log: AccountLogger = AccountLogger.NONE,
 ) {
+    companion object {
+        /** What may follow `SimCompanion-Gateway/` in the User-Agent: a version name, nothing that could carry data. */
+        private val APP_VERSION = Regex("^[0-9A-Za-z.+-]{1,32}$")
+
+        /**
+         * The client the app uses (ADR-0013): the platform's HttpURLConnection to [endpoint], the User-Agent
+         * `SimCompanion-Gateway/<appVersion> (Android)` (the server lists it with each session; the platform default
+         * would add the phone model and build), the refresh token sealed by [sealer] in [sessionFile], the installation
+         * id in [installationFile].
+         */
+        fun create(
+            endpoint: ServiceEndpoint,
+            appVersion: String,
+            sealer: SecretSealer,
+            sessionFile: SecretFile,
+            installationFile: SecretFile,
+            clock: AccountClock = AccountClock.SYSTEM,
+            log: AccountLogger = AccountLogger.NONE,
+        ): AccountClient {
+            require(APP_VERSION.matches(appVersion)) { "not a version name" }
+            val api = AccountApi(UrlConnectionTransport(endpoint, userAgent(appVersion)), clock = clock, log = log)
+            val store = SealedSessionStore(sealer, sessionFile, log)
+            val session = AccountSession(api, store, FileInstallationId(installationFile), endpoint.origin, clock, log)
+            return AccountClient(api, session, clock, log)
+        }
+
+        internal fun userAgent(appVersion: String): String = "SimCompanion-Gateway/$appVersion (Android)"
+    }
+
     private val verifyGate = ResendGate(clock)
     private val resetGate = ResendGate(clock)
 

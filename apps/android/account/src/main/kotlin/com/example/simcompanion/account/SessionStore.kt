@@ -31,9 +31,14 @@ interface SecretFile {
     fun delete()
 }
 
-/** What survives a restart of the app: the refresh token only. The access token stays in memory; no password, ever. */
-class StoredSession(val refreshToken: String, val refreshExpiresAt: String) {
-    override fun toString(): String = "StoredSession(refresh=redacted, expiresAt=$refreshExpiresAt)"
+/**
+ * What survives a restart of the app: the refresh token, and the [origin] of the server that issued it. The access token
+ * stays in memory; no password, ever. [AccountSession] uses the token only with a client for the same origin: after a
+ * development server switch or a build with another service address, the phone counts as signed out and the token is
+ * never sent to the other server.
+ */
+class StoredSession(val origin: String, val refreshToken: String, val refreshExpiresAt: String) {
+    override fun toString(): String = "StoredSession(refresh=redacted, expiresAt=$refreshExpiresAt, origin=$origin)"
 }
 
 interface SessionStore {
@@ -43,9 +48,10 @@ interface SessionStore {
 }
 
 /**
- * The refresh token sealed by [sealer] in [file] (`{"v":1,"refresh_token":…,"refresh_expires_at":…}`). A record that
- * does not open (after a reinstall the Keystore key is gone; a file copied from elsewhere never opens) is deleted and
- * treated as signed out. [clear] deletes the file and the key.
+ * The refresh token sealed by [sealer] in [file] (`{"v":2,"origin":…,"refresh_token":…,"refresh_expires_at":…}`). A
+ * record that does not open (after a reinstall the Keystore key is gone; a file copied from elsewhere never opens) or
+ * has another format (version 1 had no origin) is deleted and treated as signed out. [clear] deletes the file and the
+ * key.
  */
 class SealedSessionStore(
     private val sealer: SecretSealer,
@@ -68,7 +74,8 @@ class SealedSessionStore(
     @Synchronized
     override fun save(session: StoredSession) {
         val plain = buildJsonObject {
-            put("v", 1)
+            put("v", 2)
+            put("origin", session.origin)
             put("refresh_token", session.refreshToken)
             put("refresh_expires_at", session.refreshExpiresAt)
         }.toString().toByteArray(Charsets.UTF_8)
@@ -88,9 +95,14 @@ class SealedSessionStore(
     private fun parse(bytes: ByteArray): StoredSession? = try {
         val o = Json.parseToJsonElement(bytes.toString(Charsets.UTF_8)) as? JsonObject
         val v = (o?.get("v") as? JsonPrimitive)?.intOrNull
+        val origin = (o?.get("origin") as? JsonPrimitive)?.contentOrNull
         val token = (o?.get("refresh_token") as? JsonPrimitive)?.contentOrNull
         val exp = (o?.get("refresh_expires_at") as? JsonPrimitive)?.contentOrNull
-        if (v == 1 && token != null && token.length in 20..512 && exp != null) StoredSession(token, exp) else null
+        if (v == 2 && !origin.isNullOrEmpty() && token != null && token.length in 20..512 && exp != null) {
+            StoredSession(origin, token, exp)
+        } else {
+            null
+        }
     } catch (e: SerializationException) {
         null
     } catch (e: IllegalArgumentException) {

@@ -23,11 +23,9 @@ android {
         versionName = "0.0.1-p00"
         // The unauthenticated BLE link test (LT1, LINK.md section 8) exists only in development builds.
         buildConfigField("boolean", "LINK_TEST_ENABLED", "false")
-        // Customer account service address (ADR-0013, PROPOSED; D24 item 9): a build setting because the domain can
-        // change (D24). HTTPS origin only, e.g. -Psimcompanion.accountBaseUrl=https://account.example.com; empty by
-        // default, and then the account screens send nothing anywhere. Only development debug builds contain the
-        // account client (developmentDebugImplementation below); other builds carry the field and never read it.
-        buildConfigField("String", "ACCOUNT_BASE_URL", "\"${accountBaseUrl()}\"")
+        // The customer account service address (-Psimcompanion.accountBaseUrl; ADR-0013, D24 item 9) is compiled into
+        // :account (account/build.gradle.kts), not into BuildConfig: only that module turns it into an address, and
+        // builds without the account client carry no trace of it.
     }
 
     // Distribution channels (spec §25). Only `development` exists in P00; store flavors
@@ -135,17 +133,4 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.18.1") { // MIT
         exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
     }
-}
-
-/**
- * `simcompanion.accountBaseUrl` (gradle property), checked here so a typo fails the build instead of shipping: empty, or
- * `https://host[:port]` with nothing after it. Plain HTTP is never a build setting; a debug build reaches a local server
- * through the development server switch on the account screen.
- */
-fun accountBaseUrl(): String {
-    val raw = (findProperty("simcompanion.accountBaseUrl") as String?)?.trim().orEmpty()
-    require(raw.isEmpty() || Regex("^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$").matches(raw)) {
-        "simcompanion.accountBaseUrl must be empty or an https origin (scheme, host, optional port), got a different value"
-    }
-    return raw.removeSuffix("/")
 }

@@ -57,11 +57,21 @@ class FakeAccountServer : AutoCloseable {
     val bodies = ConcurrentLinkedQueue<Pair<String, String>>()
     val userAgents = ConcurrentLinkedQueue<String>()
     val connectionHeaders = ConcurrentLinkedQueue<String>()
+    /** "METHOD path" to the request's Content-Type and Content-Length headers (null when absent), in arrival order. */
+    val requestMeta = ConcurrentLinkedQueue<Triple<String, String?, String?>>()
+    /** The client's port of each request: a new port is a new connection. */
+    val clientPorts = ConcurrentLinkedQueue<Int>()
+    /** Runs at the start of every request with "METHOD path" (tests use it to move a fake clock mid-request). */
+    @Volatile var onRequest: ((String) -> Unit)? = null
 
     // ---- hooks (keys are paths such as "/v1/customer/me") ----
     val delayMillis = ConcurrentHashMap<String, Long>()
     val dripMillisPerByte = ConcurrentHashMap<String, Long>()
     val forcedStatus = ConcurrentHashMap<String, ArrayDeque<Int>>()
+    /** Statuses answered with no body and no Content-Type at all. */
+    val bareStatus = ConcurrentHashMap<String, ArrayDeque<Int>>()
+    /** Until removed: every request to the path is answered with this status and error code. */
+    val forcedCode = ConcurrentHashMap<String, Pair<Int, String>>()
     val rateLimited = ConcurrentHashMap<String, Long>()
     val redirectTo = ConcurrentHashMap<String, String>()
     val htmlAnswer = ConcurrentHashMap<String, Boolean>()
@@ -96,6 +106,10 @@ class FakeAccountServer : AutoCloseable {
         forcedStatus.getOrPut(path) { ArrayDeque() }.addAll(statuses.toList())
     }
 
+    fun forceBare(path: String, vararg statuses: Int) {
+        bareStatus.getOrPut(path) { ArrayDeque() }.addAll(statuses.toList())
+    }
+
     fun newEmailToken(map: ConcurrentHashMap<String, Account>, account: Account): String =
         secret("").also { map[it] = account }
 
@@ -117,11 +131,19 @@ class FakeAccountServer : AutoCloseable {
     private fun handle(ex: HttpExchange) {
         val method = ex.requestMethod
         val path = ex.requestURI.rawPath
+        onRequest?.invoke("$method $path")
         counts.computeIfAbsent("$method $path") { AtomicInteger() }.incrementAndGet()
         ex.requestHeaders.getFirst("User-Agent")?.let { userAgents.add(it) }
         connectionHeaders.add(ex.requestHeaders.getFirst("Connection") ?: "")
+        requestMeta.add(Triple("$method $path", ex.requestHeaders.getFirst("Content-Type"), ex.requestHeaders.getFirst("Content-Length")))
+        clientPorts.add(ex.remoteAddress.port)
         val body = ex.requestBody.readBytes().toString(Charsets.UTF_8)
         bodies.add("$method $path" to body)
+        // As Go's net/http answers a request that says `Connection: close`: the answer says so too, and the connection
+        // ends. (This server does not echo it by itself; the JDK client then keeps the closed connection for reuse.)
+        if (ex.requestHeaders.getFirst("Connection").equals("close", ignoreCase = true)) {
+            ex.responseHeaders.set("Connection", "close")
+        }
 
         delayMillis[path]?.let { Thread.sleep(it) }
         redirectTo[path]?.let {
@@ -135,6 +157,11 @@ class FakeAccountServer : AutoCloseable {
         rateLimited[path]?.let {
             ex.responseHeaders.add("Retry-After", it.toString())
             return error(ex, 429, "rate_limited")
+        }
+        forcedCode[path]?.let { (s, c) -> return error(ex, s, c) }
+        bareStatus[path]?.let { q ->
+            val s = synchronized(q) { q.removeFirstOrNull() }
+            if (s != null) return send(ex, s, null)
         }
         forcedStatus[path]?.let { q ->
             val s = synchronized(q) { q.removeFirstOrNull() }

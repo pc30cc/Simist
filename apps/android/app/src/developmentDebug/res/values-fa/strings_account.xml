@@ -24,6 +24,7 @@
 
     <string name="account_legal_loading">در حال دریافت نسخه فعلی شرایط استفاده و سیاست حریم خصوصی…</string>
     <string name="account_legal_retry">دریافت دوباره</string>
+    <string name="account_legal_changed">شرایط استفاده یا سیاست حریم خصوصی هنگام ثبت‌نام تغییر کرد. نسخه‌های جدید را بخوانید، بپذیرید و دوباره حساب بسازید.</string>
     <string name="account_accept_legal">شرایط استفاده (نسخه %1$s) و سیاست حریم خصوصی (نسخه %2$s) را می‌پذیرم.</string>
     <string name="account_signup_sent">اگر این نشانی قابل استفاده باشد، ایمیل تأیید در راه است. پیوند آن را روی همین گوشی باز کنید و کل پیوند را پایین بچسبانید.</string>
 
@@ -71,7 +72,7 @@
 
     <string name="account_dev_open">سرور توسعه…</string>
     <string name="account_dev_title">سرور توسعه</string>
-    <string name="account_dev_body">فقط نسخه‌های اشکال‌زدایی. HTTPS، یا HTTP به همین گوشی (127.0.0.1، localhost) یا میزبان شبیه‌ساز (10.0.2.2). فقط وقتی خارج شده‌اید قابل تغییر است.</string>
+    <string name="account_dev_body">فقط نسخه‌های اشکال‌زدایی. سروری روی همین گوشی (127.0.0.1، localhost؛ با adb reverse) یا روی میزبان شبیه‌ساز (10.0.2.2)، با HTTP یا HTTPS. هر سرور دیگری تنظیم زمان ساخت است. فقط وقتی خارج شده‌اید قابل تغییر است.</string>
     <string name="account_dev_url">نشانی سرور</string>
     <string name="account_dev_use">استفاده از این سرور</string>
     <string name="account_dev_save">ذخیره</string>

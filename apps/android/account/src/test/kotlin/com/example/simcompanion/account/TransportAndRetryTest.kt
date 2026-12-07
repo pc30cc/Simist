@@ -60,7 +60,7 @@ class TransportAndRetryTest {
     fun `a request that never reached a server is repeated a bounded number of times, then reported`() {
         val closedPort = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val attempts = AtomicInteger()
-        val endpoint = ServiceEndpoint.developmentOverride("http://127.0.0.1:$closedPort")!!
+        val endpoint = ServiceEndpoint.developmentServer("http://127.0.0.1:$closedPort")!!
         val real = UrlConnectionTransport(endpoint, Harness.USER_AGENT, short)
         val clock = FakeClock()
         val sleeper = RecordingSleeper(clock)
@@ -164,10 +164,16 @@ class TransportAndRetryTest {
 
     @Test
     fun `requests carry the fixed user agent and ask for their own connection`() {
-        Harness(server.origin).client.legal().ok()
+        val h = Harness(server.origin)
+        h.client.legal().ok()
         assertEquals(listOf(Harness.USER_AGENT), server.userAgents.toList())
         assertFalse(server.userAgents.single().contains("Dalvik"))
         assertEquals("close", server.connectionHeaders.single().lowercase())
+        server.addAccount(EMAIL, PASSWORD)
+        h.session.signIn(EMAIL, PASSWORD).ok()
+        h.session.overview().ok()
+        h.session.signOut()
+        assertEquals(4, server.clientPorts.toSet().size, "four requests, four connections")
     }
 
     @Test
@@ -187,11 +193,84 @@ class TransportAndRetryTest {
     }
 
     @Test
-    fun `the transport refuses paths outside the account API`() {
-        val t = UrlConnectionTransport(ServiceEndpoint.developmentOverride(server.origin)!!, Harness.USER_AGENT)
-        for (p in listOf("/admin", "/v1/../admin", "//evil.example/v1/x")) {
-            val e = runCatching { t.execute(HttpRequest(HttpMethod.GET, p)) }.exceptionOrNull()
-            assertTrue(e is IllegalArgumentException, "refused: $p")
+    fun `the transport sends only the contract's requests`() {
+        val t = UrlConnectionTransport(ServiceEndpoint.developmentServer(server.origin)!!, Harness.USER_AGENT)
+        val inst = "6f1c3c2e-6b4b-4c41-9b0e-3b8d2f0f4a11"
+        val refused = listOf(
+            HttpRequest(HttpMethod.GET, "/admin"),
+            HttpRequest(HttpMethod.GET, "/v1/../admin"),
+            HttpRequest(HttpMethod.GET, "//evil.example/v1/public/legal"),
+            HttpRequest(HttpMethod.GET, "/v1/public/legal?x=1"),
+            HttpRequest(HttpMethod.POST, "/v1/public/legal"),
+            HttpRequest(HttpMethod.GET, "/v1/public/legal", "{\"x\":\"y\"}"),
+            HttpRequest(HttpMethod.POST, "/v1/customer/sms", "{\"sms\":\"synthetic\"}"),
+            // A field the contract does not name, a nested value, a number, an empty body, a body that is not JSON.
+            HttpRequest(HttpMethod.POST, "/v1/customer/login", "{\"email\":\"$EMAIL\",\"password\":\"p\",\"client\":\"app\",\"installation_id\":\"$inst\",\"sms\":\"x\"}"),
+            HttpRequest(HttpMethod.POST, "/v1/customer/login", "{\"email\":{\"sms\":\"x\"}}"),
+            HttpRequest(HttpMethod.POST, "/v1/customer/login", "{\"email\":1}"),
+            HttpRequest(HttpMethod.POST, "/v1/customer/login", "{}"),
+            HttpRequest(HttpMethod.POST, "/v1/customer/login", "sms=x"),
+            HttpRequest(HttpMethod.POST, "/v1/customer/login", "{\"email\":\"${"a".repeat(AccountRoutes.MAX_FIELD_CHARS + 1)}\"}"),
+            // The access token only where the contract asks for it; no body where it has none.
+            HttpRequest(HttpMethod.GET, "/v1/customer/me"),
+            HttpRequest(HttpMethod.POST, "/v1/customer/login", "{\"email\":\"$EMAIL\"}", bearer = "at_x"),
+            HttpRequest(HttpMethod.POST, "/v1/customer/logout", "{}", bearer = "at_x"),
+            HttpRequest(HttpMethod.POST, "/v1/customer/sessions/not-a-uuid/revoke", bearer = "at_x"),
+            HttpRequest(HttpMethod.POST, "/v1/customer/sessions/$inst/revoke/x", bearer = "at_x"),
+        )
+        for (r in refused) {
+            val e = runCatching { t.execute(r) }.exceptionOrNull()
+            assertTrue(e is IllegalArgumentException, "refused: $r ${r.jsonBody}")
         }
+        assertTrue(server.bodies.isEmpty(), "nothing reached the server")
+        assertEquals(200, t.execute(HttpRequest(HttpMethod.GET, "/v1/public/legal")).status)
+    }
+
+    @Test
+    fun `the test JVM turns off the JDK's resend of a buffered POST`() {
+        assertEquals("false", System.getProperty("sun.net.http.retryPost"), "set in account/build.gradle.kts")
+    }
+
+    @Test
+    fun `a POST whose connection closes before an answer is sent once, in either body mode`() {
+        val received = AtomicInteger()
+        val silent = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
+        val acceptor = thread(isDaemon = true) {
+            try {
+                while (true) {
+                    silent.accept().use { s ->
+                        received.incrementAndGet()
+                        s.soTimeout = 500
+                        runCatching { s.getInputStream().read(ByteArray(8192)) }
+                    } // closed without an answer
+                }
+            } catch (e: Exception) {
+                // closed
+            }
+        }
+        try {
+            val endpoint = ServiceEndpoint.developmentServer("http://127.0.0.1:${silent.localPort}")!!
+            for (mode in UrlConnectionTransport.PostMode.entries) {
+                received.set(0)
+                val api = AccountApi(UrlConnectionTransport(endpoint, Harness.USER_AGENT, short, postMode = mode), RetryPolicy(), FakeClock(), RecordingSleeper())
+                assertEquals(AccountError.Network(TransportException.Kind.NETWORK, sent = true), api.refresh("rt_" + "A".repeat(43), "6f1c3c2e-6b4b-4c41-9b0e-3b8d2f0f4a11").err())
+                Thread.sleep(300)
+                assertEquals(1, received.get(), "$mode: a refresh is never sent twice by the HTTP stack")
+            }
+        } finally {
+            silent.close()
+            acceptor.join(1_000)
+        }
+    }
+
+    @Test
+    fun `in fixed-length mode the JDK drops the body of a 401, which is why the JVM tests buffer`() {
+        // The app streams (PostMode.FIXED_LENGTH). On the JDK a 401 then has no readable body; Android has its own
+        // HttpURLConnection, where this is UNVERIFIED until a phone run (ADR-0013 "Requests").
+        server.addAccount(EMAIL, PASSWORD)
+        val streaming = Harness(server.origin, postMode = UrlConnectionTransport.PostMode.FIXED_LENGTH)
+        assertEquals(AccountError.Unauthenticated, streaming.session.signIn(EMAIL, "wrong password 123").err())
+        val buffered = Harness(server.origin)
+        assertEquals(AccountError.WrongCredentialsOrLocked, buffered.session.signIn(EMAIL, "wrong password 123").err())
     }
 }

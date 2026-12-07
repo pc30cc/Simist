@@ -5,17 +5,10 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.edit
-import com.example.simcompanion.account.AccountApi
 import com.example.simcompanion.account.AccountClient
 import com.example.simcompanion.account.AccountClock
 import com.example.simcompanion.account.AccountLogger
-import com.example.simcompanion.account.AccountSession
-import com.example.simcompanion.account.FileInstallationId
-import com.example.simcompanion.account.InstallationIdSource
-import com.example.simcompanion.account.SealedSessionStore
 import com.example.simcompanion.account.ServiceEndpoint
-import com.example.simcompanion.account.SessionStore
-import com.example.simcompanion.account.UrlConnectionTransport
 import com.example.simcompanion.gateway.BuildConfig
 import java.io.File
 
@@ -38,27 +31,29 @@ class DevServerSetting(private val prefs: SharedPreferences) {
         private const val KEY_ENABLED = "use_server"
 
         /**
-         * The address the client uses: the development server when a debug build has it switched on (HTTPS, or HTTP to
-         * the phone itself or the emulator host only), else the build's HTTPS address; null when neither is valid, and
-         * then nothing is sent anywhere.
+         * The address the client uses: the development server when a debug build has it switched on (the phone itself
+         * or the emulator host only), else the build's HTTPS address (-Psimcompanion.accountBaseUrl, compiled into
+         * :account); null when neither is set or valid, and then nothing is sent anywhere.
          */
-        fun resolve(buildUrl: String, debug: Boolean, setting: Value): ServiceEndpoint? =
-            if (debug && setting.enabled) ServiceEndpoint.developmentOverride(setting.url) else ServiceEndpoint.release(buildUrl)
+        fun resolve(debug: Boolean, setting: Value): ServiceEndpoint? =
+            if (debug && setting.enabled) ServiceEndpoint.developmentServer(setting.url) else ServiceEndpoint.configured()
     }
 }
 
 /**
  * The account client of this process (development debug builds only; ADR-0013). Files live in `no_backup/account/`:
- * `session-v1.bin` (the refresh token, sealed by [AccountKeySealer]) and `installation-id` (random UUID v4). The access
- * token lives only in [session]'s memory. Nothing here is reachable from the link, SMS or call code.
+ * `session-v1.bin` (the refresh token and its server's origin, sealed by [AccountKeySealer]) and `installation-id`
+ * (random UUID v4). The access token lives only in the session's memory. Nothing here is reachable from the link, SMS
+ * or call code, and this package reads nothing from them (scripts/check-network-isolation.sh, N6 and N7).
  */
 class AccountGraph private constructor(context: Context) {
     private val dir = File(context.noBackupFilesDir, "account")
     val devServer = DevServerSetting(context.getSharedPreferences(DevServerSetting.PREFS, Context.MODE_PRIVATE))
     private val log = AccountLogger { Log.i(TAG, it.render()) }
     private val clock = AccountClock { SystemClock.elapsedRealtime() }
-    private val installation: InstallationIdSource = FileInstallationId(NoBackupFile(dir, "installation-id"))
-    private val store: SessionStore = SealedSessionStore(AccountKeySealer(), NoBackupFile(dir, "session-v1.bin"), log)
+    private val sealer = AccountKeySealer()
+    private val sessionFile = NoBackupFile(dir, "session-v1.bin")
+    private val installationFile = NoBackupFile(dir, "installation-id")
 
     @Volatile
     var endpoint: ServiceEndpoint? = null
@@ -78,19 +73,14 @@ class AccountGraph private constructor(context: Context) {
      */
     @Synchronized
     fun rebuild() {
-        val e = DevServerSetting.resolve(BuildConfig.ACCOUNT_BASE_URL, BuildConfig.DEBUG, devServer.read())
+        val e = DevServerSetting.resolve(BuildConfig.DEBUG, devServer.read())
         endpoint = e
-        client = e?.let {
-            val api = AccountApi(UrlConnectionTransport(it, USER_AGENT), clock = clock, log = log)
-            AccountClient(api, AccountSession(api, store, installation, clock, log), clock, log)
-        }
+        // The User-Agent is SimCompanion-Gateway/<version name> (Android): the server lists it with each session.
+        client = e?.let { AccountClient.create(it, BuildConfig.VERSION_NAME, sealer, sessionFile, installationFile, clock, log) }
     }
 
     companion object {
         const val TAG = "SC-ACCOUNT"
-
-        /** The server lists it with each session; the platform default would add the phone model and build. */
-        val USER_AGENT = "SimCompanion-Gateway/${BuildConfig.VERSION_NAME} (Android)"
 
         @Volatile
         private var instance: AccountGraph? = null

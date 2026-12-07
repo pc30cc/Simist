@@ -11,6 +11,10 @@ import java.util.UUID
 
 /** The service address rules, the sealed store, the installation id and the input checks (ADR-0013). */
 class EndpointAndStorageTest {
+    private companion object {
+        const val ORIGIN = "https://accounts.example.test"
+    }
+
     @Test
     fun `the release address is HTTPS only and nothing but an origin`() {
         assertEquals("https://accounts.example.test", ServiceEndpoint.release("https://Accounts.Example.Test/")!!.origin)
@@ -27,14 +31,49 @@ class EndpointAndStorageTest {
     }
 
     @Test
-    fun `a development override allows plain HTTP only to the phone itself or the emulator host`() {
-        for (ok in listOf("http://127.0.0.1:8080", "http://localhost:8080", "http://10.0.2.2:8080", "https://dev.example.test")) {
-            val e = ServiceEndpoint.developmentOverride(ok)
+    fun `a development server is the phone itself or the emulator host, and nothing else`() {
+        for (ok in listOf("http://127.0.0.1:8080", "http://localhost:8080", "http://10.0.2.2:8080", "https://localhost:8443")) {
+            val e = ServiceEndpoint.developmentServer(ok)
             assertTrue(e != null && e.isDevelopmentOverride, "allowed: $ok")
         }
-        for (bad in listOf("http://192.168.1.10:8080", "http://dev.example.test", "http://127.0.0.2", "http://localhost.example.test")) {
-            assertNull(ServiceEndpoint.developmentOverride(bad), "refused: $bad")
+        for (bad in listOf(
+            "http://192.168.1.10:8080", "http://dev.example.test", "https://dev.example.test", "http://127.0.0.2",
+            "http://localhost.example.test", "https://10.0.2.3", "https://user@localhost:8443", "http://localhost:8080/x",
+        )) {
+            assertNull(ServiceEndpoint.developmentServer(bad), "refused: $bad")
         }
+    }
+
+    @Test
+    fun `the configured service is the build setting, empty by default`() {
+        // account/build.gradle.kts compiles -Psimcompanion.accountBaseUrl in; the test build sets none.
+        assertEquals("", ConfiguredService.BASE_URL)
+        assertNull(ServiceEndpoint.configured(), "no build setting: no address, nothing is sent anywhere")
+    }
+
+    @Test
+    fun `the user agent carries a version name and nothing else`() {
+        val h = MemoryFile()
+        val e = ServiceEndpoint.developmentServer("http://127.0.0.1:9")!!
+        AccountClient.create(e, "0.0.1-p00-dev", TestSealer(), h, MemoryFile())
+        for (bad in listOf("", "0.1 (Linux; Pixel 9)", "1".repeat(33), "0.1/x", "0.1\nX-Phone: 1")) {
+            assertThrows(IllegalArgumentException::class.java, { AccountClient.create(e, bad, TestSealer(), h, MemoryFile()) }, bad)
+        }
+    }
+
+    @Test
+    fun `the sealed record names the server that issued it, and an older format is not used`() {
+        val sealer = TestSealer()
+        val file = MemoryFile()
+        val store = SealedSessionStore(sealer, file)
+        store.save(StoredSession(ORIGIN, "rt_" + "C".repeat(43), "2027-02-04T10:00:00Z"))
+        val plain = sealer.open(file.bytes!!)!!.toString(Charsets.UTF_8)
+        assertTrue(plain.contains("\"origin\":\"$ORIGIN\""), "origin sealed with the token")
+        assertEquals(ORIGIN, store.load()!!.origin)
+        // Version 1 (before review round 1) had no origin: such a record is deleted, never used.
+        file.bytes = sealer.seal("{\"v\":1,\"refresh_token\":\"rt_${"D".repeat(43)}\",\"refresh_expires_at\":\"x\"}".toByteArray())
+        assertNull(store.load())
+        assertNull(file.bytes)
     }
 
     @Test
@@ -43,7 +82,7 @@ class EndpointAndStorageTest {
         val file = MemoryFile()
         val store = SealedSessionStore(sealer, file)
         val token = "rt_" + "A".repeat(43)
-        store.save(StoredSession(token, "2027-02-04T10:00:00Z"))
+        store.save(StoredSession(ORIGIN, token, "2027-02-04T10:00:00Z"))
         assertFalse(file.bytes!!.toString(Charsets.ISO_8859_1).contains(token))
         assertEquals(token, store.load()!!.refreshToken)
         assertFalse(store.load().toString().contains(token))
@@ -59,7 +98,7 @@ class EndpointAndStorageTest {
         val sealer = TestSealer()
         val file = MemoryFile()
         val store = SealedSessionStore(sealer, file)
-        store.save(StoredSession("rt_" + "B".repeat(43), "2027-02-04T10:00:00Z"))
+        store.save(StoredSession(ORIGIN, "rt_" + "B".repeat(43), "2027-02-04T10:00:00Z"))
         val copy = file.bytes!!
         store.clear()
         assertNull(file.bytes)
