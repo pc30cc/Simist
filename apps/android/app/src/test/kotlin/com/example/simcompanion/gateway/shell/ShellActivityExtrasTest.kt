@@ -28,11 +28,13 @@ import java.io.File
 
 /**
  * The gateway shell takes no command from its intent (D17 step U6; DEV-UI-CONTRACT section 9): launched with every
- * MainActivity launch extra and the noise-fixture extras, at a fresh start, into the running activity and at a
- * recreation, with the Bluetooth permissions granted or not, it starts no service, opens no pairing window, presses
- * no Cancel or Unpair, sets no debug opt-in, probe plan or fixture key, sends no synthetic event (the controller's log
- * and last error stay as they were), posts no notification and stores no preference; the intent keeps its extras
- * (nothing reads and removes them). The launch commands stay MainActivity's (MainActivityLaunchCommandsTest).
+ * MainActivity launch extra, the noise-fixture extras and main's BAT-1 debug extras (a new test history, arm and stop
+ * a timed series; read by MainActivity through controller.syntheticRun only), at a fresh start, into the running
+ * activity and at a recreation, with the Bluetooth permissions granted or not, it starts no service, opens no pairing
+ * window, presses no Cancel or Unpair, sets no debug opt-in, probe plan or fixture key, sends no synthetic event (the
+ * controller's log and last error stay as they were), starts no test history or series (their files are under
+ * no_backup), posts no notification and stores no preference; the intent keeps its extras (nothing reads and removes
+ * them). The launch commands stay MainActivity's (MainActivityLaunchCommandsTest).
  *
  * Reading the SIM cards builds the process-wide telephony graph (ShellActivity's KDoc): the only files a launch adds are
  * the graph's under no_backup/telephony, the only channels its two call channels; once the graph exists, a launch adds
@@ -52,6 +54,12 @@ class ShellActivityExtrasTest {
         .map { it.isAccessible = true; it.get(null) as String }
 
     private val fixtureExtras = listOf(NoiseFixture.EXTRA_STATIC, NoiseFixture.EXTRA_PSK, NoiseFixture.EXTRA_PUBLIC, NoiseFixture.EXTRA_ATTEMPT)
+
+    /**
+     * BAT-1's debug-only extras (DebugSyntheticRun.EXTRA_HISTORY_NEW, EXTRA_SERIES, EXTRA_SERIES_STOP), spelled out as in
+     * MainActivityLaunchCommandsTest: that class exists in debug variants only.
+     */
+    private val batteryExtras = listOf("sc_synthetic_history_new", "sc_synthetic_series", "sc_synthetic_series_stop")
 
     private fun noProcess() {
         LinkTestController::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
@@ -80,6 +88,9 @@ class ShellActivityExtrasTest {
         putExtra(NoiseFixture.EXTRA_PSK, "22".repeat(32))
         putExtra(NoiseFixture.EXTRA_PUBLIC, "33".repeat(32))
         putExtra(NoiseFixture.EXTRA_ATTEMPT, "44".repeat(8))
+        putExtra("sc_synthetic_history_new", true)
+        putExtra("sc_synthetic_series", "settle=900;gaps=60,120") // a synthetic plan, made for this test
+        putExtra("sc_synthetic_series_stop", true)
     }
 
     private fun prefsFiles(): Map<String, String> =
@@ -145,7 +156,7 @@ class ShellActivityExtrasTest {
         val prefs = stored()
         val intent = everything()
         val keys = intent.extras!!.keySet().toSet()
-        assertTrue("every MainActivity extra is sent: $keys", keys.containsAll(mainExtras + fixtureExtras))
+        assertTrue("every MainActivity extra is sent: $keys", keys.containsAll(mainExtras + fixtureExtras + batteryExtras))
         assertTrue("sc_pairing_open is among them", MainActivity.EXTRA_PAIRING_OPEN in keys)
 
         val ac = Robolectric.buildActivity(ShellActivity::class.java, intent).setup()

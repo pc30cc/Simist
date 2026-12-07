@@ -152,7 +152,7 @@ a tripwire to re-check the run texts below, not a ban.
   `controller.syntheticRun?.onLaunch(intent)` (sent by lk1-battery-start.sh and lk1-battery-readback.sh). A launch
   with `sc_link_test` or `sc_pairing_open` selects tab 1; each launch acts once; a plain `am start` brings the app to
   the front without restarting the session. `ShellActivity` reads none of them (pinned by `ShellActivityExtrasTest`,
-  U6).
+  U6, which since the merge of main b4031c4 also sends the three BAT-1 extras).
 - iPhone arguments (`devicectl … process launch --terminate-existing … --`): `-sc_link_mode session|lt1soak`,
   `-sc_lab_tools YES`, `-sc_pairing_unpair YES`, `-sc_pairing_scan`, `-sc_link_unauthenticated YES`,
   `-sc_replay_probe_after_pongs`, `-sc_session_max_age_ms`, `-sc_l2cap_probe_echo YES`, `-sc_l2cap_probe_stale YES`,
