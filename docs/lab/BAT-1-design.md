@@ -7,24 +7,32 @@ branches `origin/claude/ws-t-capture-f13` (F13, capture) and `origin/claude/ws-g
 Platform behaviour marked **(doc)** comes from Android or Apple documentation. None of it has been checked on the
 SM-A185N (Android 17) or the iPhone17,2 (iOS 27.2).
 
-**Implementation status (2026-12-07, branch `claude/bat1-histories` from main 92a4451; host checks and CI only,
-nothing installed or run on a phone; the record is `docs/workstreams/BAT-1.md`):**
-- **IMPLEMENTED, debug builds only:** the two histories of §4 with the shared fixture of §4.1 (gateway §4.2 from
-  `LinkTestController.log()`, iPhone §4.3 from `LinkSessionModel.note()`), the read-back of §5
-  (`scripts/mac/lk1-battery-readback.sh`), the clocks and brackets of §6 as far as the report needs them, the report
-  of §7 (`scripts/mac/lk1-battery-report.py`, with `--self-test` and `--merge-ios-dump`), the release-clean check of
-  §9.5, and the §10 mutation entries that need no series (KH8–KH11, KH13, SH1–SH7, PH1–PH10, plus new KH17–KH18).
-- **Owner Q1 answered (D26, 2026-12-07): yes, as the coordinator judged the alarm needed; being implemented, not merged.** Until it is merged: not implemented. The timed series of §3.1–§3.3 and everything that only serves it:
-  `SeriesPlan`, `SyntheticSeries`, `SeriesAlarmReceiver`, any `AlarmManager` use, `SCHEDULE_EXACT_ALARM` or any other
-  new permission, the debug manifest, the `sc_synthetic_series` arm extra and its state file, `sendOne` /
-  `sendOneSyntheticEvent`, `lk1-battery-start.sh`, the MESSAGES §10a note, and mutation entries KH1–KH7, KH12 and
-  KH14–KH16. The apps write no `arm`, `fire`, `next`, `end`, `stale`, `guard`, `power` or `proc{why:"alarm"}` record;
-  the report already reads them from the fixture `tests/fixtures/battery-history/records.tsv`.
-- **Where the code differs from this text:**
+**Implementation status (2026-12-07; host checks and CI only, nothing installed or run on a phone; the record is
+`docs/workstreams/BAT-1.md`):**
+- **IMPLEMENTED, debug builds only, merged (branch `claude/bat1-histories` from main 92a4451):** the two histories of §4
+  with the shared fixture of §4.1 (gateway §4.2 from `LinkTestController.log()`, iPhone §4.3 from
+  `LinkSessionModel.note()`), the read-back of §5 (`scripts/mac/lk1-battery-readback.sh`), the clocks and brackets of §6
+  as far as the report needs them, the report of §7 (`scripts/mac/lk1-battery-report.py`, with `--self-test` and
+  `--merge-ios-dump`), the release-clean check of §9.5, and the §10 mutation entries that need no series (KH8–KH11,
+  KH13, SH1–SH7, PH1–PH10, plus new KH17–KH18).
+- **IMPLEMENTED, debug builds only, owner Q1 answered yes (D26), branch `claude/bat1-series` from main 733c958 (not
+  merged when this was written):** the timed series of §3.1–§3.3. In `:synthrun`: `SeriesPlan`, `SeriesState` (the
+  state file) and `SyntheticSeries` (arm, fire, next, end, stale, guard, stop, the reboot check). In `src/debug`:
+  `SeriesAlarmReceiver` (`goAsync()`), `AndroidAlarmPort` (`setExactAndAllowWhileIdle(ELAPSED_REALTIME_WAKEUP, …)`,
+  `FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT`, request code 0x5EA1, gated by `canScheduleExactAlarms()`), the power
+  observers, the extras `sc_synthetic_series` and `sc_synthetic_series_stop` (once per launch), and
+  `src/debug/AndroidManifest.xml` with `SCHEDULE_EXACT_ALARM` and the non-exported receiver. In main:
+  `SyntheticEventSender.sendOne`, `GatewayLinkSession.sendOneSyntheticEvent` and `LinkTestController`'s hand-off.
+  Also `scripts/mac/lk1-battery-start.sh`, the read-back's stop step, the MESSAGES §10a note, the series rows of
+  `check-release-clean.sh`, and mutation entries KH1–KH7, KH12, KH14–KH16 plus new KH22–KH26. The gateway now writes
+  `arm`, `fire`, `next`, `end`, `stale`, `guard`, `power`, `send{refused, no_session}` and `proc{why:"alarm"}` itself,
+  in the forms of `tests/fixtures/battery-history/records.tsv`. AUTOMATED_TEST_VERIFIED on the host (JUnit 5 and
+  Robolectric); never run on a phone.
+- **Where the code differs from this text (histories):**
   - privacy rows **G32, C24 and T5**, not G26 and C23: D22 took G26 and C23 on main, and `origin/claude/android-signin`
     uses G27–G31;
-  - the gateway's debug wiring (`debugImplementation(project(":synthrun"))`, `DebugSyntheticRun`) is in without Q1:
-    without the series it holds only the history, which observes; §12 step 5 had put it after Q1 because it carried
+  - the gateway's debug wiring (`debugImplementation(project(":synthrun"))`, `DebugSyntheticRun`) went in before Q1:
+    without the series it held only the history, which observes; §12 step 5 had put it after Q1 because it carried
     the receiver and the permission;
   - without an arm, a new gateway history starts with the debug extra `--ez sc_synthetic_history_new true` (once per
     launch) and its first record is `begin{why:"adb", phase, state, ready_n, auth}`;
@@ -36,6 +44,53 @@ nothing installed or run on a phone; the record is `docs/workstreams/BAT-1.md`):
   - `SyntheticEventNotifier`'s methods are `#if DEBUG` (a release build keeps an empty class);
   - a second fixture, `records.tsv`, pins the records an app writes itself (Kotlin and Swift check their keys and key
     order against it) and the series records (the report's schema check).
+- **Where the code differs from this text (timed series, `claude/bat1-series`):**
+  - no `pw` at the `arm` and none at the `fire` (§3.3 arm step 3, fire step 4): `pw` stays after each tapped `send`
+    with a seq, as the merged recorder writes it. A fire's records come in this order: `fire`, then `next` (or `end`),
+    then the tapped `send` and its `pw` from the link thread and the history's thread;
+  - the state file has one more key, `next_t` (the next event's planned elapsedRealtime), so `fire.planned_t` and
+    `late_ms` are right in a process the alarm started:
+    `{"v":1,"id":…,"plan":"…","next":…,"next_t":…,"active":…,"armed_t":…,"boot_w":…,"last_t":…}`;
+  - a series whose next alarm cannot be exact (the permission withdrawn mid-run, or `SecurityException` from
+    `setExactAndAllowWhileIdle`) ends: `end{why:"exact_not_allowed"}` and `SYNTH series end id=N: exact alarms not
+    allowed` (a new `why` word, in the report and in `records.tsv` too); it never sets an inexact alarm. At the arm the
+    same case is the refusal `exact alarms not allowed`;
+  - new log line `SYNTH series stop: no series active` (a stop with nothing active); the read-back sends the stop
+    extra before its R2 copy (§8 step 11) and logs which line answered;
+  - `SYNTH series refused: plan invalid (<word>)` adds the plan's refusal word; an arm refused for an invalid plan is
+    recorded with `settle_s` 0 and `gaps_s` []; `exact` is `canScheduleExactAlarms()` at the arm, refused or not; the
+    refused `arm`'s `series` is the id the arm would have taken;
+  - a plan may omit `gaps` (`settle=<s>`: one event);
+  - the wake: `PendingResult.finish()` is called by the thread that releases it (any thread may call it), not posted
+    to the main thread. It is released once, when the hand-off has returned **and** the fire's own steps are done (the
+    next alarm set, the state saved), so the CPU cannot sleep before the next alarm exists; the 5 s guard still
+    releases it (`guard`) if the hand-off never returns. Never for the Pong;
+  - `send{refused, no_session}` for an alarm in a process with no link thread is written by `SyntheticSeries`, not by
+    the receiver; with a link thread but no session, `LinkTestController` logs `SYNTH not sent seq=N: no LK1 session
+    running` through `log()` and the tap records the same;
+  - every series step (arm, stop, fire, guard, power, the reboot check) holds one lock, the recorder's, so the
+    records keep their order across the main, link and history threads;
+  - the reboot check runs at the first record of each process (the recorder's `proc` hook), and again at arm, stop
+    and fire;
+  - the power observers are registered on the application context (`RECEIVER_NOT_EXPORTED`) while a series is active,
+    and again in a process an alarm started;
+  - `SyntheticRunHost` stays a `fun interface`: `sendOneSyntheticEvent(seq, done)` has a default that refuses
+    (false), and `LinkSnapshot` gains `sessionRunning`. Main's hand-off returns false at once in a release build
+    (`BuildConfig.DEBUG`), so R8 drops it;
+  - tests (§9): the design's `:synthrun` test `everyEventIsAnExactAllowWhileIdleElapsedWakeupAlarm` is split. In
+    `:synthrun`, `everyEventGetsOneAlarmAtItsTime` (fake alarm port). The exact, allow-while-idle, elapsed-wakeup and
+    immutable checks are the Robolectric `DebugSyntheticRunTest.everyEventIsAnExactAllowWhileIdleElapsedWakeupAlarm`, so
+    KH5 runs in `battery_app_suite`. `thePowerRecordCarriesDozePlugAndDebugger` is in `GatewayRunRecorderTest`
+    (merged with the histories);
+  - mutation entries (§10): KH3 plants "the next alarm waits for the hand-off" (`if (hold.released) scheduleNext(…)`):
+    in this code the outcome never reaches the series, so this is the nearest form of "set in the outcome callback".
+    KH7 removes the stored state's match (`takeIf { active && id && next }`). New: KH22 (the arm's exact check
+    removed), KH23 (the exact check before each next alarm removed), KH24 (the 5 s guard removed), KH25 (the receiver
+    exported), KH26 (`FLAG_MUTABLE`);
+  - `lk1-battery-start.sh`: each check the owner must fix ("Alarms & reminders", READY, the iPhone's new history) is
+    asked at most 3 times, then exit 4; "do not touch before" is the last planned event + 15 min (Mac clock,
+    approximate); exits 2 for a plan the gateway refuses as invalid, 1 for a release build or no answer, 4 for the
+    other refusals.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -194,8 +249,8 @@ EV-B04-BG-1…4. G2-LIFECYCLE stays BLOCKED, and the report has no pass criterio
 
 ## 3. Gateway: the timed series
 
-**Owner Q1 answered yes (D26, 2026-12-07); not implemented until the series is merged.** Sections 3.1–3.3 are design only until then; 3.4 and 3.5 hold as far as the
-history needs them (see the status at the top).
+**Owner Q1 answered yes (D26, 2026-12-07). Sections 3.1–3.5 are implemented on branch `claude/bat1-series`, debug
+builds only (see the status at the top for where the code differs).**
 
 ### 3.1 Trigger and its limits (ADR-0009 decision 8a, PROPOSED, owner Q1)
 

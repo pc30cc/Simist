@@ -489,3 +489,17 @@ which iOS refused (`invalidParameters`, code not logged).
   that wakes itself with an exact alarm at each planned event, is not added to this ADR and has no code: no
   `SCHEDULE_EXACT_ALARM`, no alarm receiver, no arm extra. The test plan's "longer run on battery with no debugger
   attached" therefore has no timed series yet.
+
+## Note 2026-12-07: BAT-1 timed series implemented (branch `claude/bat1-series`, owner decision D26)
+- The owner answered Q1 (D26), so the design's decision 8a is implemented, debug gateway builds only: armed once over
+  adb (`--es sc_synthetic_series "settle=<s>;gaps=<s>,…"`, once per launch; `--ez sc_synthetic_series_stop true` ends
+  it), each planned event fired by one `setExactAndAllowWhileIdle(ELAPSED_REALTIME_WAKEUP, …)` alarm to a non-exported
+  receiver (`FLAG_IMMUTABLE`, one pending alarm), at least 60 s apart, at most 24 events and 24 h. The arm is refused
+  while `canScheduleExactAlarms()` is false, and a series whose next alarm cannot be exact ends; it never falls back to
+  an inexact alarm. The alarm's wake lasts until the event is handed to the link, never for the probe's Pong; nothing
+  is sent and no wake is held between events; the series never starts, stops or restarts a session, and a refused
+  event is recorded, never re-sent. It is not a keepalive. `SCHEDULE_EXACT_ALARM`, the receiver and the series code are
+  in the debug build only (`scripts/mac/check-release-clean.sh`). Host tests only; nothing ran on a phone.
+- Decision 8 and every link rule, timer and protocol field are unchanged. The limitation D26 names stays with every
+  battery run: the allow-while-idle alarm's short Doze allowlist and the exact-alarm permission may relax background
+  limits for the debug app, so a run may look better than a release build would.

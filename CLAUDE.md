@@ -86,6 +86,7 @@ Never copy the master spec into this file. Resume work with Prompt P10 (spec §3
   build of COMMIT (nothing uninstalled, pairing kept), starts a capture and the gateway's LK1 session, and sends the start
   again (at most 3 times) until the gateway logs its session start line (EV-B04-BG-2 F10); then
   `scripts/mac/lk1-background-run.sh` (ADR-0009 states), checked with `scripts/mac/lk1-background-report.py`.
+  `scripts/mac/lk1-battery-start.sh TAG [default|d0|PLAN]` — BAT-1 with the owner: checks, bracket, arms the series.
 - `scripts/mac/sim-control-run.sh` / `sim-control-report.py` — SIM-CONTROL-1 (real SIM, consenting participant);
   `scripts/mac/sim-control-preflight.sh` / `sim-control-preflight-report.py` — SIM-CONTROL-0, the same command path
   without a SIM (stops unless every slot reads ABSENT; refusals only, nothing sent or dialled).
