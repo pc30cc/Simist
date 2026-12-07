@@ -64,12 +64,12 @@ services:
     cap_drop: [ALL]
 
   router:
-    image: caddy:2.11.9-alpine
+    build:
+      context: infrastructure/coolify
+      dockerfile: router.Dockerfile
     restart: unless-stopped
     depends_on: [api, web]
     expose: ["80"]
-    volumes:
-      - ./infrastructure/coolify/Caddyfile:/etc/caddy/Caddyfile:ro
     security_opt: ["no-new-privileges:true"]
 
 volumes:
