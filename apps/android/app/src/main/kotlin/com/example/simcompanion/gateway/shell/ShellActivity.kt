@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.BuildConfig
 import com.example.simcompanion.gateway.PlatformFactsCollector
@@ -61,11 +60,34 @@ import kotlinx.coroutines.flow.StateFlow
  * data source D17-UI-PLAN.md names). Reading it builds the graph if nothing has yet, as the development dial pad, the
  * command router or a pairing's start-up clean-up (CommandHost.forgetPairing) would: the graph then keeps its own files
  * (no_backup/telephony: the operation journal and its fingerprint key), its two call notification channels and, once
- * READ_PHONE_STATE is granted, its SIM listeners, for the life of the process. The only thing the shell itself stores is
- * which permissions Android's answers to its own requests refused (PermissionChecklist.Refusals, so that a permanent
- * denial offers app settings), written only when such an answer comes back. ShellActivityExtrasTest pins both: a launch
- * adds nothing outside the graph's files and channels, and nothing at all once the graph exists.
+ * READ_PHONE_STATE is granted, its SIM listeners, for the life of the process. The shell itself stores nothing (review
+ * SEC-R2-2): which permissions Android's answers to its own requests refused (PermissionChecklist.Refusals, so that a
+ * permanent denial offers app settings) is kept in memory for the life of the process ([ShellRefusals]).
+ * ShellActivityExtrasTest pins it: a launch adds nothing outside the graph's files and channels, nothing at all once the
+ * graph exists, and no shell preferences.
  */
+/**
+ * "Open development screens" (Settings' Developer row and the DEVELOPMENT_TEST hero action): MainActivity's launcher
+ * intent, with FLAG_ACTIVITY_REORDER_TO_FRONT (review R2-AND-1). A run script starts MainActivity's task with
+ * `am start -n …/MainActivity`, a base intent with no action or category; the launcher intent (MAIN, LAUNCHER, NEW_TASK)
+ * finds that task by affinity, but its filter differs from the task's, so without the flag Android starts a second
+ * MainActivity on top (Diagnostics tab, none of the running test's screen state). With it the existing MainActivity is
+ * moved to the front and gets onNewIntent with no extras, which acts on nothing and keeps its tab. Not seen on a device.
+ */
+internal fun developmentScreensIntent(context: Context): Intent? =
+    context.packageManager.getLaunchIntentForPackage(context.packageName)?.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+
+/**
+ * What Android's answers to the shell's own permission requests refused, in memory for the life of the process and
+ * never stored (review SEC-R2-2; the shell adds no stored data, PRIVACY_DATA_MAP). It outlives a recreation of the
+ * activity, not the process: after a process end a permission refused for good needs one more refused answer before the
+ * shell offers app settings again (review A3: only a repeated refusal counts as permanent).
+ */
+internal object ShellRefusals {
+    @Volatile
+    var value = PermissionChecklist.Refusals()
+}
+
 class ShellActivity : ComponentActivity() {
     private var env by mutableStateOf(Env())
 
@@ -92,7 +114,6 @@ class ShellActivity : ComponentActivity() {
     private val bluetoothChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = refresh()
     }
-    private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -172,7 +193,7 @@ class ShellActivity : ComponentActivity() {
         forgetIphone = { controller.pairing?.unpair() },
         turnOnLink = { LinkTestService.start(this, LinkTestController.Mode.SESSION) },
         restartLink = { controller.restart(LinkTestController.Mode.SESSION) },
-        openDevelopmentScreens = { packageManager.getLaunchIntentForPackage(packageName)?.let(::open) },
+        openDevelopmentScreens = { developmentScreensIntent(this)?.let(::open) },
         openDialPad = { open(Intent(this, DialerActivity::class.java)) },
         openBatterySettings = { open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
         openLanguageSettings = {
@@ -201,18 +222,10 @@ class ShellActivity : ComponentActivity() {
             shouldShowRequestPermissionRationale(it)
         }
         rationaleBeforeRequest = emptySet()
-        if (after != before) {
-            prefs.edit {
-                putStringSet(KEY_REFUSED_ONCE, after.once)
-                putStringSet(KEY_REFUSED_FOR_GOOD, after.forGood)
-            }
-        }
+        ShellRefusals.value = after
     }
 
-    private fun refusals() = PermissionChecklist.Refusals(
-        once = prefs.getStringSet(KEY_REFUSED_ONCE, emptySet()).orEmpty().toSet(),
-        forGood = prefs.getStringSet(KEY_REFUSED_FOR_GOOD, emptySet()).orEmpty().toSet(),
-    )
+    private fun refusals() = ShellRefusals.value
 
     /** Reads again what the shell shows from Android (not the link or the pairing, which it collects as they change). */
     private fun refresh() {
@@ -232,21 +245,12 @@ class ShellActivity : ComponentActivity() {
             batteryUnrestricted = runCatching {
                 getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName)
             }.getOrNull(),
+            // The language's own name as the system gives it, with no case change in code (docs/l10n/STYLE.md
+            // section 1; review L10N-R2-2): the seven shipped names are already written in their own case.
             language = runCatching {
                 getSystemService(LocaleManager::class.java)?.applicationLocales?.takeUnless { it.isEmpty }?.get(0)
-                    ?.let { it.getDisplayName(it).replaceFirstChar { c -> c.titlecase(it) } }
+                    ?.let { it.getDisplayName(it) }
             }.getOrNull(),
         )
-    }
-
-    private companion object {
-        /** SharedPreferences of the shell: only [KEY_REFUSED_ONCE] and [KEY_REFUSED_FOR_GOOD]. */
-        const val PREFS = "shell"
-
-        /** Permission names an answer refused once with no rationale ([PermissionChecklist.Refusals.once]). */
-        const val KEY_REFUSED_ONCE = "refused_once"
-
-        /** Permission names refused for good, so that a permanent denial is told apart (Refusals.forGood). */
-        const val KEY_REFUSED_FOR_GOOD = "refused_for_good"
     }
 }

@@ -81,6 +81,26 @@ class ShellLauncherTest {
         }
     }
 
+    /**
+     * The shell's "Open development screens" brings the running MainActivity forward instead of stacking a second one
+     * on a task a run script started with `am start -n` (review R2-AND-1): the launcher intent plus REORDER_TO_FRONT,
+     * no flag that clears the task or the activities above, and no extra MainActivity would act on.
+     */
+    @Test
+    fun openDevelopmentScreensReordersTheRunningMainActivity() {
+        val intent = developmentScreensIntent(app)
+        assertNotNull("an intent for the development screens", intent)
+        assertEquals(MainActivity::class.java.name, intent!!.component?.className)
+        val flags = intent.flags
+        assertTrue("REORDER_TO_FRONT", flags and Intent.FLAG_ACTIVITY_REORDER_TO_FRONT != 0)
+        assertTrue("NEW_TASK (the shell has its own task)", flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        for ((name, flag) in listOf("CLEAR_TOP" to Intent.FLAG_ACTIVITY_CLEAR_TOP, "CLEAR_TASK" to Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                                   "SINGLE_TOP" to Intent.FLAG_ACTIVITY_SINGLE_TOP)) {
+            assertFalse(name, flags and flag != 0)
+        }
+        assertTrue("no extras", intent.extras?.isEmpty ?: true)
+    }
+
     @Test
     fun mainActivityIsTheOnlyLauncherOfTheDevelopmentFlavor() {
         assumeTrue(development)

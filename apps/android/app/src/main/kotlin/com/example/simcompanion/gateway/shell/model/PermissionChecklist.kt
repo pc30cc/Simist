@@ -100,8 +100,9 @@ object PermissionChecklist {
         if (state(permissions, f) == RowState.ASK) permissions.filterNot(f.granted) else emptyList()
 
     /**
-     * What the activity keeps about refusals, written only from the answer to one of its own requests: [once] came back
-     * denied with no rationale, which may also be Back closing Android's question; [forGood] are refused for good.
+     * What the shell keeps about refusals (in memory for the life of the process, never stored: ShellRefusals, review
+     * SEC-R2-2), written only from the answer to one of its own requests: [once] came back denied with no rationale,
+     * which may also be Back closing Android's question; [forGood] are refused for good.
      */
     data class Refusals(val once: Set<String> = emptySet(), val forGood: Set<String> = emptySet())
 
