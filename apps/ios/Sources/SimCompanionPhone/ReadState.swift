@@ -1,7 +1,8 @@
 // NF-3 (docs/product/NATIVE-FEEL.md): read state on the iPhone and the app icon badge. The pure part, host-tested: the
-// iPhone's read marks, the badge's arithmetic, which notices go when a thread or the missed-calls list is opened or a
-// text is read on the Android phone, and what Unpair clears. The app (`PhoneCenter`, `LocalNotifier`, the thread and
-// Recents screens) only applies what these say.
+// iPhone's read marks, the badge's arithmetic and when it can be set, which missed calls the list can show, which
+// notices go when a thread or the missed-calls list is shown or a text is read on the Android phone, which screens count
+// as shown, and what Unpair clears. The app (`PhoneCenter`, `LocalNotifier`, the thread and Recents screens) only
+// applies what these say.
 //
 // Unread is the conversation store's own notion (`ConversationStore`: a received text the Android phone has not marked
 // read), less what was read on this iPhone. Missed calls are the store's `missed_call`s, less those seen here. Nothing

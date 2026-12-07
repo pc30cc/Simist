@@ -314,15 +314,19 @@ review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-ca
 - **Depends:** none on the development screens; UI to open the thread in the product shell.
 
 ### NF-3 Read state on the iPhone and the app badge
-- **Status (2026-12-07, branch `claude/nf3-read-badge`, not merged):** IMPLEMENTED in debug builds. The pure part
-  (`SimCompanionPhone/ReadState.swift`, wired in `ConversationStore`) is AUTOMATED_TEST_VERIFIED on the Linux host
-  (18 tests; mutation entries NB1–NB38 shown caught by hand); the App code (`PhoneCenter`, `LocalNotifier`, two
-  modifiers each on `ThreadView` and `RecentsList`) is BUILD_VERIFIED by CI's macOS simulator build only; **nothing ran
-  on a phone**. The read marks persist (C26: per Android conversation the highest gateway id read here, and the unseen
-  missed calls' `call_ref`s). The badge is set once the session's SMS sync has ended and only when it changed. The
-  development Recents list stands for the missed-calls list. Open for the owner: whether texts unread on the Android
-  phone before the pairing count, a "Mark as read" action, a missed call that comes while Recents is on screen. The tab
-  badges stay with UI (`ConversationStore.badgeCounts`). Record: `docs/workstreams/WS-NF3.md`.
+- **Status (2026-12-07, branch `claude/nf3-read-badge`, not merged; review round 1 fixed):** IMPLEMENTED in debug
+  builds. The pure part (`SimCompanionPhone/ReadState.swift`, wired in `ConversationStore`) is AUTOMATED_TEST_VERIFIED
+  on the Linux host (26 tests in 3 suites; mutation entries NB1–NB56 shown caught by hand); the App code
+  (`PhoneCenter`, `LocalNotifier`, two modifiers each on `ThreadView` and `RecentsList`) is BUILD_VERIFIED by CI's
+  macOS simulator build only; **nothing ran on a phone**. The read marks persist (C26: per Android conversation the
+  highest gateway id held there, sent rows included, when it was last read here; and the unseen missed calls'
+  `call_ref`s). A thread counts as read, and the Recents list as seen, only while shown with the app in front and
+  nothing over it; a missed call is seen only once the call log's sync has brought it into the list. The badge is first
+  set once the session's SMS cursor sync has sent its last page (never at the page cap or after a refusal), then only
+  when it changed. The development Recents list stands for the missed-calls list. Open for the owner: whether texts
+  unread on the Android phone before the pairing count, a "Mark as read" action, missed calls when the Android phone
+  serves no call log. The tab badges stay with UI (`ConversationStore.badgeCounts`). Record:
+  `docs/workstreams/WS-NF3.md`.
 - **Adds:** badges and unread marks behave as with Messages and Phone.
 - **Scope:** an iPhone-side read mark per conversation (gateway ids); the app icon badge = unread received texts +
   unseen missed calls (`setBadgeCount`, iOS 16 [C N7]); opening a thread or the missed list clears its count and removes
