@@ -153,17 +153,39 @@ private func held(_ addresses: String...) -> [Conversation] {
         let noSender = try #require(SmsNoticeRoute(kind: .message, conversation: r.conversation, messageID: 9,
                                                    simRef: Data()))
         #expect(!noSender.canReply, "a reply needs the sender digest")
+        // A reply notice adds its class word (review round 4), nothing else.
+        #expect(r.replyClass == nil)
+        for (c, word) in [(SmsNoticeRoute.ReplyClass.notSent, "not_sent"), (.unconfirmed, "unconfirmed")] {
+            let ri = r.reply(c).userInfo
+            #expect(Set(ri.keys.compactMap { $0.base as? String })
+                    == ["sc_conversation", "sc_sender", "sc_message", "sc_sim", "sc_reply"])
+            #expect(ri["sc_reply"] as? String == word)
+        }
     }
 
     @Test func aNoticeIsParsedBackFromItsIdentifierAndUserInfo() throws {
         let r = route(id: 41)
         #expect(SmsNoticeRoute.parse(identifier: "sms-41", userInfo: r.userInfo) == r)
-        let ns = r.notSent
+        let ns = r.reply(.notSent)
         #expect(ns.kind == .notSent && ns.conversation == r.conversation && ns.sender == r.sender && ns.messageID == 41
-                && ns.simRef == simA)
+                && ns.simRef == simA && ns.replyClass == .notSent)
         let id = NotificationRoutes.notSentIdentifier(messageID: 41, nonce: 0xbeef)
         #expect(id == "sms-reply-41-0000beef")
         #expect(SmsNoticeRoute.parse(identifier: id, userInfo: ns.userInfo) == ns)
+        let nc = r.reply(.unconfirmed)
+        #expect(SmsNoticeRoute.parse(identifier: id, userInfo: nc.userInfo) == nc)
+        #expect(nc.replyClass == .unconfirmed && nc != ns)
+        // A reply notice of an earlier build (no class): "Not confirmed", the safe side; a received SMS has no class.
+        var old = ns.userInfo
+        old["sc_reply"] = nil
+        #expect(SmsNoticeRoute.parse(identifier: id, userInfo: old)?.replyClass == .unconfirmed)
+        #expect(SmsNoticeRoute.parse(identifier: "sms-41", userInfo: ns.userInfo)?.replyClass == nil)
+        // A damaged class is not a route.
+        for bad in [7, "sent", "NOT_SENT"] as [Any] {
+            var b = ns.userInfo
+            b["sc_reply"] = bad
+            #expect(SmsNoticeRoute.parse(identifier: id, userInfo: b) == nil)
+        }
         #expect(NotificationRoutes.notSentIdentifier(messageID: 41, nonce: 1) != id)
         // An empty SIM (the gateway did not say) round-trips.
         let noSim = route(id: 5, sim: Data())
@@ -635,7 +657,7 @@ private func held(_ addresses: String...) -> [Conversation] {
     private func ids(_ q: PendingThreads<T>) -> [Int] { q.targets.map(\.id) }
 
     @Test func aTappedDraftGoesToExactlyTheSenderNeverToALookAlike() {
-        let r = route(.notSent, address: alice, id: 41)
+        let r = route(address: alice, id: 41).reply(.notSent)
         // Alice's text and then the look-alike's: one conversation (same last ten digits) whose newest address is the
         // look-alike's. The composer gets Alice's number all the same.
         let both = held(alice, twin)
@@ -650,22 +672,43 @@ private func held(_ addresses: String...) -> [Conversation] {
         #expect(tokens.threadOpen(for: r, row: sms(41, from: twin), held: [twin], conversations: held(twin))
                 == .unmatched)
         // The look-alike's own notice opens the look-alike's number.
-        #expect(tokens.threadOpen(for: route(.notSent, address: twin, id: 42), row: nil, held: [alice, twin],
+        #expect(tokens.threadOpen(for: route(address: twin, id: 42).reply(.notSent), row: nil, held: [alice, twin],
                                   conversations: both)
                 == .thread(conversationID: PhoneFormat.matchKey(twin), address: twin))
         // Nothing held yet: waiting (the sync or the fetch may bring it).
         #expect(tokens.threadOpen(for: r, row: nil, held: [], conversations: []) == .waiting)
         #expect(tokens.threadOpen(for: r, row: nil, held: [bob], conversations: held(bob)) == .waiting)
         // A route without a sender digest (a notice of an earlier build): never the conversation's newest address.
-        let noSender = SmsNoticeRoute(kind: .notSent, conversation: r.conversation, messageID: 41, simRef: simA)!
+        let noSender = SmsNoticeRoute(kind: .notSent, conversation: r.conversation, messageID: 41, simRef: simA,
+                                      replyClass: .notSent)!
         #expect(tokens.threadOpen(for: noSender, row: nil, held: [alice], conversations: held(alice)) == .unmatched)
+        // A received SMS's notice: the composer to exactly its sender too (empty).
+        #expect(tokens.threadOpen(for: route(address: alice, id: 41), row: nil, held: [alice, twin], conversations: both)
+                == .thread(conversationID: PhoneFormat.matchKey(alice), address: alice))
+    }
+
+    @Test func aNotConfirmedDraftNeverGoesIntoAComposer() {
+        // It may have gone out: shown as text only, whatever this iPhone holds, even exactly the sender's number.
+        let r = route(address: alice, id: 41).reply(.unconfirmed)
+        #expect(tokens.threadOpen(for: r, row: sms(41, from: alice), held: [alice], conversations: held(alice))
+                == .unconfirmed)
+        #expect(tokens.threadOpen(for: r, row: nil, held: [], conversations: []) == .unconfirmed)
+        // A reply notice of an earlier build (no class) counts as not confirmed.
+        let old = SmsNoticeRoute(kind: .notSent, conversation: r.conversation, sender: r.sender, messageID: 41,
+                                 simRef: simA)!
+        #expect(tokens.threadOpen(for: old, row: sms(41, from: alice), held: [alice], conversations: held(alice))
+                == .unconfirmed)
+        // "Not sent": the composer, to exactly the sender.
+        #expect(tokens.threadOpen(for: route(address: alice, id: 41).reply(.notSent), row: sms(41, from: alice),
+                                  held: [alice], conversations: held(alice))
+                == .thread(conversationID: PhoneFormat.matchKey(alice), address: alice))
     }
 
     @Test func aSecondTapNeverReplacesAWaitingDraft() {
         var q = PendingThreads<T>()
         #expect(q.isEmpty && q.head == nil)
-        #expect(q.add(T(id: 1)) == nil)
-        #expect(q.add(T(id: 2)) == nil)
+        #expect(q.add(T(id: 1), keeping: nil) == nil)
+        #expect(q.add(T(id: 2), keeping: nil) == nil)
         #expect(ids(q) == [1, 2], "both kept, oldest first")
         #expect(q.head == T(id: 1))
         q.remove(1)
@@ -677,19 +720,34 @@ private func held(_ addresses: String...) -> [Conversation] {
     @Test func theQueueIsBoundedAndHandsTheOldestBack() {
         var q = PendingThreads<T>()
         #expect(PendingThreads<T>.capacity == 4)
-        for i in 1...4 { #expect(q.add(T(id: i)) == nil) }
-        #expect(q.add(T(id: 5)) == T(id: 1), "handed back, so its draft can be posted again")
+        for i in 1...4 { #expect(q.add(T(id: i), keeping: nil) == nil) }
+        #expect(q.add(T(id: 5), keeping: nil) == T(id: 1), "handed back, so its draft can be posted again")
         #expect(ids(q) == [2, 3, 4, 5])
+    }
+
+    @Test func aFullQueueNeverEvictsTheSheetOnScreen() {
+        var q = PendingThreads<T>()
+        for i in 1...4 { _ = q.add(T(id: i), keeping: nil) }
+        // 1's sheet is on screen: the oldest of the others leaves, never 1.
+        #expect(q.add(T(id: 5), keeping: 1) == T(id: 2))
+        #expect(ids(q) == [1, 3, 4, 5])
+        #expect(q.add(T(id: 6), keeping: 1) == T(id: 3))
+        #expect(ids(q) == [1, 4, 5, 6])
+        #expect(q.head == T(id: 1))
+        // Once 1 is closed, the oldest leaves again.
+        q.remove(1)
+        _ = q.add(T(id: 7), keeping: nil)
+        #expect(q.add(T(id: 8), keeping: nil) == T(id: 4))
     }
 
     @Test func unshownTargetsLeaveAtTheBackgroundAndUnpairClearsAll() {
         var q = PendingThreads<T>()
-        for i in 1...3 { _ = q.add(T(id: i)) }
+        for i in 1...3 { _ = q.add(T(id: i), keeping: nil) }
         #expect(q.leaveUnshown(keeping: 1).map(\.id) == [2, 3])
         #expect(ids(q) == [1])
         #expect(q.leaveUnshown(keeping: nil).map(\.id) == [1])
         #expect(q.isEmpty)
-        for i in 1...2 { _ = q.add(T(id: i)) }
+        for i in 1...2 { _ = q.add(T(id: i), keeping: nil) }
         q.clear()
         #expect(q.isEmpty && q.head == nil)
     }

@@ -222,7 +222,17 @@ public struct SmsNoticeRoute: Equatable, Sendable {
         case notSent = "sms_not_sent"
     }
 
+    /// A reply notice's class (`sc_reply`, review round 4): what its draft may do on a tap.
+    public enum ReplyClass: String, Equatable, Sendable {
+        /// "Not sent": nothing went out; the draft opens in the composer.
+        case notSent = "not_sent"
+        /// "Not confirmed": it may have gone out; the draft is shown as text only, never in a composer.
+        case unconfirmed = "unconfirmed"
+    }
+
     public let kind: Kind
+    /// For a reply notice (`kind == .notSent`) its class, never nil there; nil for a received SMS.
+    public let replyClass: ReplyClass?
     /// The conversation's token (`ConversationTokens`), nil when none could be made.
     public let conversation: String?
     /// The sender digest (`ConversationTokens.sender`), nil when none could be made: a reply needs it.
@@ -236,15 +246,19 @@ public struct SmsNoticeRoute: Equatable, Sendable {
     static let senderKey = "sc_sender"
     static let messageKey = "sc_message"
     static let simKey = "sc_sim"
+    static let replyKey = "sc_reply"
 
     /// Nil unless [conversation] and [sender] are tokens or nil, [messageID] is at least 1 and [simRef] is empty or 8 to
-    /// 16 bytes.
-    public init?(kind: Kind, conversation: String?, sender: String? = nil, messageID: UInt64, simRef: Data) {
+    /// 16 bytes. A reply notice without [replyClass] is "Not confirmed" (it may have gone out: the safe side); a received
+    /// SMS has none.
+    public init?(kind: Kind, conversation: String?, sender: String? = nil, messageID: UInt64, simRef: Data,
+                 replyClass: ReplyClass? = nil) {
         if let conversation, !ConversationTokens.isToken(conversation) { return nil }
         if let sender, !ConversationTokens.isToken(sender) { return nil }
         guard messageID >= 1, simRef.isEmpty
                 || (CatalogueLimits.minRefBytes...CatalogueLimits.maxRefBytes).contains(simRef.count) else { return nil }
         self.kind = kind
+        self.replyClass = kind == .notSent ? replyClass ?? .unconfirmed : nil
         self.conversation = conversation
         self.sender = sender
         self.messageID = messageID
@@ -254,16 +268,18 @@ public struct SmsNoticeRoute: Equatable, Sendable {
     /// A reply can find exactly its sender: the notice offers Reply only then.
     public var canReply: Bool { conversation != nil && sender != nil }
 
-    /// The same route for the "Not sent" notice of a reply to it.
-    public var notSent: SmsNoticeRoute {
-        SmsNoticeRoute(kind: .notSent, conversation: conversation, sender: sender, messageID: messageID, simRef: simRef)!
+    /// The same route for the "Not sent" or "Not confirmed" notice ([replyClass]) of a reply to it.
+    public func reply(_ replyClass: ReplyClass) -> SmsNoticeRoute {
+        SmsNoticeRoute(kind: .notSent, conversation: conversation, sender: sender, messageID: messageID, simRef: simRef,
+                       replyClass: replyClass)!
     }
 
-    /// The notice's `userInfo`: ids only, never a number, a text or a name.
+    /// The notice's `userInfo`: ids only (and a reply notice's class word), never a number, a text or a name.
     public var userInfo: [AnyHashable: Any] {
         var info: [AnyHashable: Any] = [Self.messageKey: String(messageID), Self.simKey: NotificationRoutes.hex(simRef)]
         if let conversation { info[Self.conversationKey] = conversation }
         if let sender { info[Self.senderKey] = sender }
+        if let replyClass { info[Self.replyKey] = replyClass.rawValue }
         return info
     }
 
@@ -283,7 +299,14 @@ public struct SmsNoticeRoute: Equatable, Sendable {
             guard let f = f as? String else { return nil }
             sender = f
         }
-        return SmsNoticeRoute(kind: kind, conversation: conversation, sender: sender, messageID: id, simRef: sim)
+        // A reply notice of an earlier build has no class: "Not confirmed" (the initializer's default).
+        var replyClass: ReplyClass?
+        if kind == .notSent, let r = userInfo[replyKey] {
+            guard let r = r as? String, let c = ReplyClass(rawValue: r) else { return nil }
+            replyClass = c
+        }
+        return SmsNoticeRoute(kind: kind, conversation: conversation, sender: sender, messageID: id, simRef: sim,
+                              replyClass: replyClass)
     }
 }
 
