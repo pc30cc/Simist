@@ -291,7 +291,9 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      B9#2 READY 14.5 s and B13 READY 127 s after the first unlock (B13 reconnected while the gateway was carried back);
      15 of 16 triggers sent, 14 received and seen. F12 continued (restored pending connects 8, 9, 11), F13 continued.
    - Next with you, at a time you choose: repeat B9 (the null occurrence) in a run with the app's own debug history
-     (BAT-1, so a relay gap cannot make an occurrence null) and F17 start diagnostics, both host work first;
+     (BAT-1, so a relay gap cannot make an occurrence null) and the F17/F18 diagnostics (merged cae4fc2, TR #220, host
+     only: the iPhone's start-request and manager lines, the history keeping them and iOS's restore line, and iOS's own
+     lifecycle lines of the app in `lt1-ios-STAMP.sys` on the Mac); first a Mac build of main with them;
      then a longer run on battery without a debugger (BAT-1: design in `docs/lab/BAT-1-design.md`; its debug-only
      histories, report and read-back are merged into main (0d0122d, TR #219, host only, not on a phone); the owner
      answered Q1 on 2026-12-07 (D26: «اگر لازم هست انجام بده»; needed, so yes): the timed series with one exact
@@ -307,7 +309,9 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
    - 2026-12-07: done: F12/F13 merged (3931ac5, TR #213), U5 merged (45531de, TR #214). The Mac build of main
      257be67 (the F12 fixes and U5; build only) passed (TR #215); the B9 ×3 + B13 run with the owner on it is recorded
      (TR #217–#218, EV-B04-BG-5: B9 verdict not reached, B9#3 null; F17 and F18 open); the full mutation smoke on
-     a7e240f passed 796 of 796 (TR #216). BAT-1 histories merged (0d0122d, TR #219); owner Q1 answered yes (D26). Next: the BAT-1 timed series and F17 start diagnostics (host); the sign-in branch is reviewed and ready
+     a7e240f passed 796 of 796 (TR #216). BAT-1 histories merged (0d0122d, TR #219); owner Q1 answered yes (D26). F17/F18 diagnostics merged (cae4fc2, TR #220,
+     host only). Next: the BAT-1 timed series (being built, D26), then one full mutation smoke on the merged tree and a
+     Mac build for the B9 repeat; the sign-in branch is reviewed and ready
      (d75dc68, kb-fa/04 row 17) and is merged only after the owner agrees (its `check-lab-isolation.sh` already checks
      the exact permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
