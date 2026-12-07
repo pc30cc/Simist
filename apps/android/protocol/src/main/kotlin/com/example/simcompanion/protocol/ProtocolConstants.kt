@@ -47,9 +47,17 @@ object BleIdentifiers {
  */
 object LinkPolicy {
     const val DISCOVERY_TIMEOUT_MS: Int = 30_000
+
+    /** An attempt's scan window while it only looks (LINK.md 5.1 "Reconnect pacing"); not the GATT setup limit. */
     const val CONNECT_TIMEOUT_MS: Int = 10_000
+
+    /**
+     * From link up (the central's `didConnect`, the peripheral's central connection): service discovery and subscribing,
+     * bounded like the handshake; also the gateway's subscribe guard (LINK.md 5.1 "Transport guards").
+     */
+    const val GATT_SETUP_TIMEOUT_MS: Int = 20_000
     const val AUTHENTICATE_TIMEOUT_MS: Int = 15_000
-    const val NEGOTIATE_TIMEOUT_MS: Int = 5_000
+    const val NEGOTIATE_TIMEOUT_MS: Int = 15_000
     const val DEGRADED_GRACE_MS: Int = 20_000
 
     /** READY/DEGRADED liveness (no silence rule): a probe Ping's Pong is due within this long, else QualityDropped. */
@@ -84,7 +92,10 @@ object LinkPolicy {
     const val UNANSWERED_HINT_AFTER_IN_A_ROW: Int = 6
     const val UNANSWERED_HINT_MIN_SPAN_MS: Int = 120_000
 
-    /** The timeout the driver arms on entering a timed state, in milliseconds. */
+    /**
+     * The limit of a timed phase, in milliseconds. CONNECT is the attempt's scan window (`connect`), not the limit of
+     * CONNECTING after link up, which is [GATT_SETUP_TIMEOUT_MS] (CONNECTING has no deadline before link up).
+     */
     fun timeoutMsFor(phase: LinkPhase): Int = when (phase) {
         LinkPhase.DISCOVERY -> DISCOVERY_TIMEOUT_MS
         LinkPhase.CONNECT -> CONNECT_TIMEOUT_MS

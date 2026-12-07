@@ -76,14 +76,29 @@ interface NoiseKeyring {
 /**
  * A [NoiseKeyring] that reports each handshake it is asked for: the mode, this side's role and whether it can run it.
  * Never reports key material. For diagnostics and device evidence.
+ *
+ * With a [clock] (EV-B04-BG-3 F12 option E) it also times each handshake's steps and reports them on a line of their
+ * own, once, when the handshake finishes or ends before it finished: `Noise M handshake steps as R: keys N ms, message
+ * k sent|read at N ms, …, finished at N ms` (or `ended at N ms before it finished`). `keys` is how long the keyring took
+ * to give the engine (the apps read their keys per handshake); each time counts from the handshake's start. The line is
+ * never appended to `Noise M as R`, whose end anchors the run report's pattern. Mirrors the Swift class.
  */
-class ReportingNoiseKeyring(private val inner: NoiseKeyring, private val report: (String) -> Unit) : NoiseKeyring {
+class ReportingNoiseKeyring(
+    private val inner: NoiseKeyring,
+    private val clock: LinkClock? = null,
+    private val report: (String) -> Unit,
+) : NoiseKeyring {
     override fun initiatorMode(): NoiseMode = inner.initiatorMode()
 
-    override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? =
-        inner.newHandshake(mode, initiator, prologue).also {
-            report("Noise $mode as ${role(initiator)}${if (it == null) ": no keys for it" else ""}")
-        }
+    override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? {
+        val startMs = clock?.nowMs()
+        val e = inner.newHandshake(mode, initiator, prologue)
+        report("Noise $mode as ${role(initiator)}${if (e == null) ": no keys for it" else ""}")
+        if (e == null || clock == null || startMs == null) return e
+        val steps = HandshakeSteps("Noise $mode handshake steps as ${role(initiator)}", startMs, clock, report)
+        steps.add("keys ${clock.nowMs() - startMs} ms")
+        return TimedEngine(e, steps)
+    }
 
     override fun pairingBinding(): ByteArray? = inner.pairingBinding()
 
@@ -95,6 +110,46 @@ class ReportingNoiseKeyring(private val inner: NoiseKeyring, private val report:
     override fun handshakeFailed(mode: NoiseMode?, initiator: Boolean) = inner.handshakeFailed(mode, initiator)
 
     private fun role(initiator: Boolean) = if (initiator) "initiator" else "responder"
+
+    /** One handshake's steps, reported once ([end]). */
+    private class HandshakeSteps(
+        private val head: String,
+        private val startMs: Long,
+        private val clock: LinkClock,
+        private val report: (String) -> Unit,
+    ) {
+        private val parts = mutableListOf<String>()
+        private var messages = 0
+        private var reported = false
+
+        fun add(part: String) { parts += part }
+
+        fun message(what: String) {
+            messages++
+            add("message $messages $what at ${clock.nowMs() - startMs} ms")
+        }
+
+        fun end(how: String) {
+            if (reported) return
+            reported = true
+            val last = "$how at ${clock.nowMs() - startMs} ms${if (how == "ended") " before it finished" else ""}"
+            report("$head: ${(parts + last).joinToString(", ")}")
+        }
+    }
+
+    /** The keyring's engine, timed: each message once it was written or read, the end once. */
+    private class TimedEngine(private val inner: NoiseHandshakeEngine, private val steps: HandshakeSteps) : NoiseHandshakeEngine {
+        override fun writeMessage(payload: ByteArray): ByteArray = inner.writeMessage(payload).also { steps.message("sent") }
+        override fun readMessage(message: ByteArray): ByteArray = inner.readMessage(message).also { steps.message("read") }
+        override fun isFinished(): Boolean = inner.isFinished()
+        override fun handshakeHash(): ByteArray = inner.handshakeHash()
+        override fun intoTransport(): NoiseTransport = inner.intoTransport().also { steps.end("finished") }
+
+        override fun close() {
+            steps.end("ended")
+            inner.close()
+        }
+    }
 }
 
 /**

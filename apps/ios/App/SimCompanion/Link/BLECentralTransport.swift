@@ -67,6 +67,9 @@ final class BLECentralTransport: NSObject, UnitTransport {
     static let closeFlushTimeoutMs = 1_000
 
     var onPhase: ((Phase, String?) -> Void)?
+    /// One-off lines of the transport that are no phase (a restored peripheral's connect that ended before link up, a
+    /// long wait to send).
+    var onNote: ((String) -> Void)?
     var onDiscoveryInfo: (([UInt8]) -> Void)?
     /// L2CAP channels (ADR-0008; WS-W): `peripheral(_:didOpen:error:)` of this link's peripheral, forwarded as is.
     /// The GATT link does not use or wait for it.
@@ -83,6 +86,8 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private var closeFlush: DispatchWorkItem?
     private var barrierSent = false
     private var queue = BoundedUnitQueue(maxUnits: 8_192, maxBytes: 262_144)
+    /// Waits for the stack to take more writes, one line per wait (`SendWaitMeter`, EV-B04-BG-3 F12 option E).
+    private var sendWait = SendWaitMeter()
     private var receive: (([UInt8]) -> Void)?
     private var wanted = false
     /// Whether this transport connects to the gateway its scan finds: at once (the LT1 link test), or once the driver
@@ -95,6 +100,12 @@ final class BLECentralTransport: NSObject, UnitTransport {
     private var connectStartsAtMs: Int64 = 0
     /// The start delay the last connect was issued with (0: at once), for the port's `connectStarted` report.
     private(set) var connectStartDelayMs: Int64 = 0
+    /// The identifier of the peripheral this link is up with, for the restart summary's in-memory comparison
+    /// (`SharedCentral.restartFacts`); never logged.
+    var linkedPeripheralIdentifier: UUID? { stage == .linkUp ? peripheral?.identifier : nil }
+    /// The pending connect is one to a peripheral iOS restored (`adoptRestored`), not one the driver asked for or paced:
+    /// its end before link up is no failed connection (`CentralLinkRules.restoredConnectEnded`, EV-B04-BG-3 F12).
+    private var restoredConnect = false
     /// Peripherals the port passes over after rejected session setups, each until its window ends
     /// (`CentralLinkPort.excludeLastPeer(forMs:)`): their scan reports change nothing (`CentralLinkRules.scanResult`,
     /// `excluded`). None for the LT1 link test.
@@ -223,9 +234,11 @@ final class BLECentralTransport: NSObject, UnitTransport {
         heldRSSI = nil
         connectStartsAtMs = 0
         connectStartDelayMs = 0
+        restoredConnect = false
         writeCharacteristic = nil
         notifyCharacteristic = nil
         infoCharacteristic = nil
+        if let line = sendWait.linkEnded(queued: queue.count, nowMs: Self.uptimeMs()) { onNote?(line) }
         queue.clear()
     }
 
@@ -243,10 +256,38 @@ final class BLECentralTransport: NSObject, UnitTransport {
     /// left pending) while the scan keeps looking. At once, also before the driver asks: the port reports it as found.
     private func adoptRestored(_ p: CBPeripheral) {
         connect(p, "restored peripheral, pending connect")
+        restoredConnect = true
+    }
+
+    /// A connect to a restored peripheral ended before its link came up (`why`: the connect failed, or a disconnect
+    /// before `didConnect`). True when it is handled here as no failed connection (`CentralLinkRules.restoredConnectEnded`,
+    /// LINK.md 5.1 "Restoration"): the next restored peripheral, or a new scan whose report the driver's pending ask
+    /// connects to at once; the driver stays in CONNECTING and paces nothing. `cancel`: the failed connect is cancelled
+    /// as `fail` does; a disconnect is not (SharedCentral already dropped the owner, and a second cancel would bring
+    /// another late didDisconnect).
+    private func restoredConnectEnded(_ why: String, cancel: Bool) -> Bool {
+        guard wanted, closeFlush == nil, let p = peripheral, let central, central.state == .poweredOn else { return false }
+        let next = CentralLinkRules.restoredConnectEnded(restored: restoredConnect, linkWasUp: stage == .linkUp,
+                                                         anotherRestored: shared.hasRestoredPeripheral)
+        guard next != .fail else { return false }
+        if cancel { shared.cancel(p, for: self) }
+        resetLink()
+        shared.noteRestoredConnectEnded()
+        let then = next == .adoptNextRestored ? "the next restored peripheral" : "a new scan"
+        onNote?("BLE restored peripheral's pending connect ended before link up (\(why)): not a failed connection; \(then)")
+        if next == .adoptNextRestored, let r = shared.takeRestoredPeripheral() {
+            adoptRestored(r)
+            return true
+        }
+        // A new scan: the running one may have reported the gateway already, and iOS reports a peripheral once per scan.
+        shared.startScan(for: self)
+        set(.scanning)
+        return true
     }
 
     /// A pending connect; the scan keeps running next to it (`CentralLinkRules.scanRuns`).
     private func connect(_ p: CBPeripheral, _ detail: String?, startDelayMs: Int64 = 0) {
+        restoredConnect = false // a connect the driver asked for (or a scan report's replacement): it fails as before
         peripheral = p
         connectStartsAtMs = startDelayMs > 0 ? Self.uptimeMs() + startDelayMs : 0
         connectStartDelayMs = max(0, startDelayMs)
@@ -287,6 +328,7 @@ final class BLECentralTransport: NSObject, UnitTransport {
             p.writeValue(Data(unit), for: c, type: .withoutResponse)
             queue.poll()
         }
+        if let line = sendWait.pumped(queued: queue.count, nowMs: Self.uptimeMs()) { onNote?(line) }
         if closeFlush != nil, queue.peek() == nil, !barrierSent, let info = infoCharacteristic {
             barrierSent = true
             p.readValue(for: info)
@@ -358,18 +400,29 @@ extension BLECentralTransport {
 
     func peripheralFailedToConnect(_ peripheral: CBPeripheral, error: Error?) {
         guard peripheral == self.peripheral else { return }
-        fail("connect failed: \(error.map { "\($0.localizedDescription)" } ?? "unknown")")
+        let why = "connect failed: \(Self.errorText(error))"
+        if restoredConnectEnded(why, cancel: true) { return }
+        fail(why)
+    }
+
+    /// An error's text with its domain and code (EV-B04-BG-3: iOS refused delayed connects and only the text was
+    /// logged). Never an identifier.
+    static func errorText(_ error: Error?) -> String {
+        guard let error else { return "unknown" }
+        let ns = error as NSError
+        return "\(ns.localizedDescription) (\(ns.domain) \(ns.code))"
     }
 
     func peripheralDisconnected(_ peripheral: CBPeripheral, error: Error?) {
         guard peripheral == self.peripheral else { return }
         if closeFlush != nil { return finishClose() }
+        if stage == .connectPending, restoredConnectEnded("disconnected: \(Self.errorText(error))", cancel: false) { return }
         // A connect that ends before the link is up leaves the scan kept next to it: it ends here, as in `fail`, or it
         // would run on with no transport to take its results (no cancel: SharedCentral already dropped the owner, and
         // a second cancel would bring another late didDisconnect).
         shared.stopScan(for: self)
         resetLink()
-        set(.disconnected, error.map { $0.localizedDescription })
+        set(.disconnected, error.map { Self.errorText($0) })
     }
 }
 

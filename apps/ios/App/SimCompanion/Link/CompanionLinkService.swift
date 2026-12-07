@@ -1,4 +1,5 @@
 import Foundation
+import SimCompanionProtocol
 import UIKit
 
 /// The companion's one link service per process (ADR-0009 decision 2). Created when the process starts, also for a
@@ -20,6 +21,10 @@ final class CompanionLinkService {
     let central = SharedCentral()
     private(set) lazy var session = LinkSessionModel(central: central)
     private var started = false
+    #if DEBUG
+    /// The start-delay probe, when a launch asked for it (EV-B04-BG-3 F12 option D step 2); the session does not run then.
+    private var probe: StartDelayProbeRunner?
+    #endif
 
     private init() {}
 
@@ -28,6 +33,7 @@ final class CompanionLinkService {
         guard !started else { return }
         started = true
         #if DEBUG
+        if let mode = StartDelayProbeRunner.requestedMode { return startProbe(mode) }
         let wantsSession = LinkSessionView.launchedForSession || LinkSessionView.launchedForPairing
         central.sessionWillRun = wantsSession
         central.onLine = { [weak self] line in MainActor.assumeIsolated { self?.session.note("LK1 \(line)") } }
@@ -44,6 +50,26 @@ final class CompanionLinkService {
         if wantsSession { s.startWhenTrustReadable() }
         #endif
     }
+
+    #if DEBUG
+    /// The start-delay probe instead of the session (`-sc_start_delay_probe front|background`): no link session, no
+    /// SharedCentral manager; the probe's own connects are the only ones. `background` starts it when the app enters the
+    /// background, or at once for a process iOS started in the background.
+    private func startProbe(_ mode: StartDelayProbe.Mode) {
+        central.sessionWillRun = false
+        let s = session
+        let probe = StartDelayProbeRunner { line in MainActor.assumeIsolated { s.note("LK1 \(line)") } }
+        self.probe = probe
+        let state = UIApplication.shared.applicationState
+        s.note("LK1 process start: app=\(state == .background ? "background" : "front") protected_data=\(UIApplication.shared.isProtectedDataAvailable ? "yes" : "no")")
+        s.note("LK1 \(StartDelayProbe.started(mode))")
+        if mode == .front || state == .background { return probe.begin() }
+        _ = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
+                                                   object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.probe?.begin() }
+        }
+    }
+    #endif
 
     /// The app's scene became active (`SimCompanionApp`): the session counts it as coming to the front when no
     /// willEnterForeground did (`LinkSessionModel.sceneBecameActive`). Debug builds only, like the session.
