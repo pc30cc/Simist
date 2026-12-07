@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -94,12 +95,19 @@ func TestPrepaidResellerFlow(t *testing.T) {
 
 	// A customer redeems a code typed loosely (lower case, spaces, Persian digits are accepted).
 	e.signupVerified(t, "redeemer@example.test")
+	// Website only: an app token is refused on redeem, wallet and buy.
 	cs, lr := e.appLogin(t, "redeemer@example.test", custPW, "a7d3f9a2-0b4c-4e1d-9f2a-3c5b7d9e1f20")
 	if lr.Code != 200 {
 		t.Fatalf("login: %d %s", lr.Code, lr.Body)
 	}
-	cust := &client{t: t, e: e}
-	h := bearer(cs.access)
+	app := &client{t: t, e: e}
+	for _, rq := range []struct{ m, p string }{{"POST", "/v1/customer/redeem"}, {"GET", "/v1/customer/wallet"}, {"POST", "/v1/customer/wallet/buy"}} {
+		if r := app.req(rq.m, rq.p, map[string]string{"code": bought.Codes[0]}, bearer(cs.access)); r.errCode() != "web_only" {
+			t.Fatalf("app token on %s: %d %s", rq.p, r.Code, r.Body)
+		}
+	}
+	cust := e.webLogin(t, "redeemer@example.test")
+	var h map[string]string
 	loose := strings.ToLower(strings.ReplaceAll(bought.Codes[0], "-", " "))
 	r = cust.req("POST", "/v1/customer/redeem", map[string]string{"code": loose}, h)
 	if r.Code != 200 {
@@ -213,12 +221,8 @@ func TestCustomerWalletAndGifts(t *testing.T) {
 	fin := e.signIn(t, "finance@example.test")
 	fin.reauth()
 	e.signupVerified(t, "walleter@example.test")
-	cs, lr := e.appLogin(t, "walleter@example.test", custPW, "b7d3f9a2-0b4c-4e1d-9f2a-3c5b7d9e1f21")
-	if lr.Code != 200 {
-		t.Fatalf("login: %d", lr.Code)
-	}
-	cust := &client{t: t, e: e}
-	h := bearer(cs.access)
+	cust := e.webLogin(t, "walleter@example.test")
+	var h map[string]string
 	acc := e.one(t, `SELECT id::text FROM customer_accounts WHERE email = 'walleter@example.test'`)
 	month := e.one(t, `SELECT id::text FROM products WHERE sku = 'pass.month'`) // approved 1 500 000 IRR in the seed
 
@@ -349,5 +353,77 @@ func TestCustomerWalletAndGifts(t *testing.T) {
 	}
 	if _, err := e.pool.Exec(t.Context(), `DELETE FROM gifts`); err == nil {
 		t.Fatal("gift history deleted")
+	}
+}
+
+// TestPrepaidHardening: codes are not kept in idempotent replays, parallel grants do not overlap, paid time cannot be
+// revoked by support, and the MFA step stops while the account is locked.
+func TestPrepaidHardening(t *testing.T) {
+	e := setup(t)
+	ow := e.signIn(t, "owner.alef@example.test")
+	fin := e.signIn(t, "finance@example.test")
+	var np struct {
+		ID string `json:"id"`
+	}
+	fin.req("POST", "/v1/admin/packages", map[string]any{"name_fa": "۳ کد آزمون", "name_en": "3 test codes",
+		"product_id": e.one(t, `SELECT id::text FROM products WHERE sku = 'pass.month'`), "code_count": 3,
+		"price_minor": 3000, "currency": "IRR", "reason": "hardening test"}, nil).decode(t, &np)
+	pkg := np.ID
+	key := ikey()
+	r := ow.req("POST", "/v1/portal/packages/"+pkg+"/buy", map[string]any{}, key)
+	if r.Code != 201 {
+		t.Fatalf("buy: %d %s", r.Code, r.Body)
+	}
+	var b struct {
+		Codes []string `json:"codes"`
+	}
+	r.decode(t, &b)
+	if n := e.one(t, `SELECT count(*)::text FROM idempotency_keys WHERE position(convert_to($1, 'UTF8') in response) > 0`, b.Codes[0]); n != "0" {
+		t.Fatal("a plain code is kept in the idempotent replay")
+	}
+	rep := ow.req("POST", "/v1/portal/packages/"+pkg+"/buy", map[string]any{}, key)
+	if rep.Hdr.Get("Idempotent-Replayed") != "true" || strings.Contains(string(rep.Body), b.Codes[0]) || !strings.Contains(string(rep.Body), "codes_on_codes_page") {
+		t.Fatalf("replay: %d %s", rep.Code, rep.Body)
+	}
+
+	// Two codes redeemed at the same moment by one customer: the periods follow each other, none overlaps.
+	e.signupVerified(t, "parallel@example.test")
+	cust := e.webLogin(t, "parallel@example.test")
+	done := make(chan int, 2)
+	for _, c := range b.Codes[:2] {
+		go func(code string) {
+			done <- cust.req("POST", "/v1/customer/redeem", map[string]string{"code": code}, nil).Code
+		}(c)
+	}
+	if a, z := <-done, <-done; a != 200 || z != 200 {
+		t.Fatalf("parallel redeems: %d %d", a, z)
+	}
+	acc := e.one(t, `SELECT id::text FROM customer_accounts WHERE email = 'parallel@example.test'`)
+	if n := e.one(t, `SELECT count(DISTINCT starts_at)::text FROM entitlement_grants WHERE account_id = $1`, acc); n != "2" {
+		t.Fatalf("parallel grants share a start (%s distinct)", n)
+	}
+	// Support cannot revoke time paid with a code.
+	sup := e.signIn(t, "support@example.test")
+	sup.reauth()
+	gid := e.one(t, `SELECT id::text FROM entitlement_grants WHERE account_id = $1 LIMIT 1`, acc)
+	if r := sup.req("POST", "/v1/admin/grants/"+gid+"/revoke", map[string]any{"reason": "test revoke"}, ikey()); r.Code != 409 {
+		t.Fatalf("revoke of paid time: %d %s", r.Code, r.Body)
+	}
+
+	// The MFA step refuses even the right code while the account is locked.
+	l := e.logins["finance@example.test"]
+	c := &client{t: t, e: e, login: l}
+	var sv map[string]any
+	c.req("POST", "/v1/auth/login", map[string]string{"email": l.Email, "password": l.Password}, nil).decode(t, &sv)
+	c.csrf = sv["csrf_token"].(string)
+	if _, err := e.pool.Exec(t.Context(), `UPDATE staff_users SET locked_until = $2 WHERE email = $1`, l.Email,
+		e.clk.now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		e.pool.Exec(context.Background(), `UPDATE staff_users SET locked_until = NULL WHERE email = $1`, l.Email) //nolint:errcheck
+	})
+	if r := c.req("POST", "/v1/auth/mfa/verify", map[string]string{"code": c.code()}, nil); r.errCode() != "invalid_code" {
+		t.Fatalf("MFA while locked: %d %s", r.Code, r.Body)
 	}
 }

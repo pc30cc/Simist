@@ -297,6 +297,11 @@ func (s *Server) doRecordFailure(ctx context.Context, userID string, c *Ctx) {
 			userID, until); err != nil {
 			return err
 		}
+		// A half-signed-in session must not keep taking code guesses while the account is locked.
+		if _, err := tx.Exec(ctx, `UPDATE staff_sessions SET revoked_at = $2 WHERE user_id = $1 AND state <> 'ACTIVE'
+			AND revoked_at IS NULL`, userID, now); err != nil {
+			return err
+		}
 		sub := &Ctx{R: c.R, Tx: tx, RequestID: c.RequestID, IP: c.IP}
 		return sub.Audit("auth.lockout", "staff_user", userID, "too many failed sign-in attempts", nil,
 			map[string]any{"locked_until": until.UTC().Format(time.RFC3339)})
@@ -362,6 +367,13 @@ func (s *Server) handleMFAVerify(c *Ctx) error {
 	}
 	if !s.limiter.allow("mfa:"+c.User.ID, 5, 5, s.now()) {
 		return errRateLimited
+	}
+	var locked *time.Time
+	if err := c.Tx.QueryRow(c.Context(), `SELECT locked_until FROM staff_users WHERE id = $1`, c.User.ID).Scan(&locked); err != nil {
+		return err
+	}
+	if locked != nil && locked.After(s.now()) {
+		return invalidCode // same answer as a wrong code: the lock is not revealed to a guesser
 	}
 	var in codeReq
 	if err := c.Decode(&in); err != nil {

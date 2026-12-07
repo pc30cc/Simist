@@ -148,6 +148,7 @@ type Ctx struct {
 	body      []byte
 	raw       bool
 	idemKey   string
+	idemBody  []byte // when set, stored as the idempotent replay instead of body
 	onFail    []func()
 }
 
@@ -303,9 +304,12 @@ func (s *Server) checkOrigin(r *http.Request) error {
 func (s *Server) clientIP(r *http.Request) string {
 	if s.cfg.TrustProxy {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			// The proxy appends the peer address last; take the right-most entry (the one our proxy saw).
+			// Our proxy sets the visitor's address as the right-most entry (infrastructure/coolify/Caddyfile). A value
+			// that is not an IP address (a header passed through unchecked) is not trusted.
 			parts := strings.Split(xff, ",")
-			return strings.TrimSpace(parts[len(parts)-1])
+			if ip := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); ip != nil {
+				return ip.String()
+			}
 		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)

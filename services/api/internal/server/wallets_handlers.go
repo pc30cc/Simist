@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -301,7 +302,16 @@ func (s *Server) handlePortalBuyPackage(c *Ctx) error {
 		"balance_after": after}); err != nil {
 		return err
 	}
-	return c.JSON(201, map[string]any{"order_id": oid, "codes": codes, "balance_minor": after, "currency": p.Currency})
+	// The reply carries the codes once; the stored replay copy does not (codes are kept sealed only). A replay
+	// answers with the order and points to the codes page.
+	replay, err := json.Marshal(map[string]any{"order_id": oid, "codes": []string{}, "codes_count": len(codes),
+		"codes_on_codes_page": true, "balance_minor": after, "currency": p.Currency})
+	if err != nil {
+		return err
+	}
+	c.idemBody = replay
+	return c.JSON(201, map[string]any{"order_id": oid, "codes": codes, "codes_count": len(codes), "balance_minor": after,
+		"currency": p.Currency})
 }
 
 func (s *Server) handlePortalCodes(c *Ctx) error {
@@ -951,9 +961,17 @@ func (s *Server) handleSendGift(c *Ctx) error {
 	case in.Kind == "plan":
 		where := "true"
 		args := []any{in.ProductID, in.Days, "gift", reason, c.User.ID, now}
+		lock := `SELECT id FROM customer_accounts WHERE status = 'ACTIVE' ORDER BY id FOR UPDATE`
+		lockArgs := []any{}
 		if single {
 			where = "a.id = $7"
 			args = append(args, in.TargetID)
+			lock = `SELECT id FROM customer_accounts WHERE id = $1 FOR UPDATE`
+			lockArgs = append(lockArgs, in.TargetID)
+		}
+		// The same account lock as every other extending grant (grantOne), so a gift and a redeem cannot overlap.
+		if _, err := c.Tx.Exec(ctx, lock, lockArgs...); err != nil {
+			return err
 		}
 		tag, err := c.Tx.Exec(ctx, grantSQL+where, args...)
 		if err != nil {
@@ -1007,6 +1025,10 @@ func (s *Server) handleSendGift(c *Ctx) error {
 
 // ---------- customer website: wallet, redeem, buy with the wallet ----------
 
+// errWebOnly: codes, wallet and purchases live on the website; the apps sell nothing and show no purchase path, so an
+// app token is refused on these routes (store rules, ADR-0012 §15).
+var errWebOnly = &APIError{Status: 403, Code: "web_only", Message: "this is done on the website, not in the app"}
+
 type walletPlan struct {
 	ProductID  string `json:"product_id"`
 	SKU        string `json:"sku"`
@@ -1034,6 +1056,9 @@ func (s *Server) plansFor(c *Ctx, q querier, currency, productID string) ([]wall
 }
 
 func (s *Server) handleCustomerWallet(c *Ctx) error {
+	if c.Cust.Kind != "web" {
+		return errWebOnly
+	}
 	ctx := c.Context()
 	st, err := s.settings(ctx, c.Q)
 	if err != nil {
@@ -1061,6 +1086,9 @@ func (s *Server) handleCustomerWallet(c *Ctx) error {
 }
 
 func (s *Server) handleCustomerRedeem(c *Ctx) error {
+	if c.Cust.Kind != "web" {
+		return errWebOnly
+	}
 	now := s.now()
 	if !s.limiter.allow("redeem-ip:"+c.IP, 10, 2, now) || !s.limiter.allow("redeem-acct:"+c.Cust.ID, 5, 1, now) {
 		return errRateLimited
@@ -1111,6 +1139,9 @@ func (s *Server) handleCustomerRedeem(c *Ctx) error {
 }
 
 func (s *Server) handleCustomerBuy(c *Ctx) error {
+	if c.Cust.Kind != "web" {
+		return errWebOnly
+	}
 	if !s.limiter.allow("wallet-buy:"+c.Cust.ID, 5, 2, s.now()) {
 		return errRateLimited
 	}

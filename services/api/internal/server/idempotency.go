@@ -63,7 +63,11 @@ func (s *Server) idempotencyFinish(c *Ctx) error {
 	if status == 0 {
 		status = http.StatusNoContent
 	}
+	body := c.body
+	if c.idemBody != nil { // a handler may keep secrets (activation codes) out of the stored replay copy
+		body = c.idemBody
+	}
 	_, err := c.Tx.Exec(c.Context(), `UPDATE idempotency_keys SET status_code = $3, response = $4
-		WHERE actor_id = $1 AND key = $2`, c.User.ID, c.idemKey, status, c.body)
+		WHERE actor_id = $1 AND key = $2`, c.User.ID, c.idemKey, status, body)
 	return err
 }

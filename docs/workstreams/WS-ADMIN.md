@@ -89,7 +89,8 @@ on-demand TLS abuse (ask endpoint, internal listener only).
 ## 7. Owner actions
 1. Choose and pay for a server (suggested minimum: Ubuntu 24.04, 2 vCPU, 4 GB RAM, 40 GB SSD); measure reachability
    from Iran if customers are there.
-2. DNS: `A 2tell → <server IPv4>` in the `webyar.app` zone (and AAAA if any).
+2. DNS (owner's own zone, never WebYar's): `2tell.app` and `www.2tell.app` → the server (done by the owner, through
+   Cloudflare). The old `2tell.webyar.app` record was the owner's to remove (removed 2026-12-07).
 3. On the server: `infrastructure/.env` from `.env.example` with secrets from `openssl rand -base64 32`;
    `docker compose up -d --build`.
 4. First super_admin: `docker compose exec api api create-admin --email … --name …`, open the link, set the password,
@@ -227,3 +228,25 @@ token model, Coolify's API switched on for the run, and both undone afterwards (
 - Checked from the server: `/`, `/admin/login`, `/reseller/login`, `/health/ready` → 200; `www` → 301 to the bare domain;
   `/my/redeem` → 307 to `/my#redeem`; wrong login → 401 `invalid_credentials`.
 - Updating: push to `claude/admin-panel`, then "Deploy" (or "Redeploy") on the application in Coolify.
+
+## 15. Independent review fixes (coordinator's reviewer, at 01d9437; 2026-12-07)
+1. HIGH, per-IP limits were one bucket: Traefik replaces X-Forwarded-For with its peer (checked with a whoami probe:
+   via Cloudflare XFF = a Cloudflare edge and CF-Connecting-IP = the visitor; on a direct hit XFF = the real peer and a
+   sent CF-Connecting-IP passes through unchanged). The Coolify Caddyfile now trusts private ranges strictly and sends
+   the visitor as the only XFF entry (CF-Connecting-IP only when the connecting address is in Cloudflare's published
+   ranges); the API accepts only a parsable IP. `TestClientIP`; router probe on the server with the hardened router
+   flags: CF IPv4, CF IPv6, direct spoof, web path, www redirect → 5/5 as expected.
+2. Grants lock the customer account first (grantOne; gifts lock the selected accounts); test: two parallel redeems
+   give two distinct starts.
+3. Package-buy replies are stored without codes as the idempotent replay (Ctx.idemBody); migration 0006 deletes older
+   replay rows of that route; test checks no plain code in idempotency_keys and a replay shows none. The owner's
+   server has no package order yet (no codes existed in the backups).
+4. Support revokes only `manual_adjustment` and `gift` grants; paid time (purchase, wallet, code) → 409.
+5. Customer wallet buy: `request_id` (bd3f473) + unique index 0005; test `TestCustomerWalletAndGifts` "The same
+   request again …" checks 200 already_done and an unchanged balance.
+6. Code lookup key derived from DATA_ENCRYPTION_KEY (label activation-code-lookup-v1), documented never-rotate.
+7. MFA step refuses codes while the account is locked; lockout revokes pending-MFA sessions.
+8. Redeem, wallet and buy refuse app tokens (403 `web_only`); tests use the web cookie and check the refusal.
+9. Coolify router: read-only, tmpfs /data /config /tmp, cap_drop ALL + NET_BIND_SERVICE, no-new-privileges.
+10. THREAT_MODEL A1/A18–A22 and header; this file's DNS step.
+Commands: `go vet ./...`, `gofmt -l .` empty, `go test -count=1 -race ./...` (PostgreSQL 16.15) all ok; web tsc, lint.

@@ -77,6 +77,30 @@ func (e *env) appLogin(t *testing.T, email, pw, inst string) (appSession, resp) 
 	return appSession{out.Tokens.AccessToken, out.Tokens.RefreshToken}, r
 }
 
+// webLogin signs a verified customer in on the website: cookie + CSRF.
+func (e *env) webLogin(t *testing.T, email string) *client {
+	t.Helper()
+	e.clk.add(13 * time.Second)
+	r := (&client{t: t, e: e}).req("POST", "/v1/customer/login", map[string]string{"email": email, "password": custPW, "client": "web"}, nil)
+	if r.Code != 200 {
+		t.Fatalf("web login: %d %s", r.Code, r.Body)
+	}
+	var lv struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	r.decode(t, &lv)
+	c := &client{t: t, e: e, csrf: lv.CSRFToken}
+	for _, ck := range r2cookies(r) {
+		if ck.Name == e.cfg.CustomerCookieName() {
+			c.cookie = ck
+		}
+	}
+	if c.cookie == nil {
+		t.Fatal("no customer cookie")
+	}
+	return c
+}
+
 func bearer(tok string) map[string]string { return map[string]string{"Authorization": "Bearer " + tok} }
 
 func TestCustomerSignupVerifyLogin(t *testing.T) {

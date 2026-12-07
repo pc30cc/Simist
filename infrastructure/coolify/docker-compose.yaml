@@ -70,7 +70,11 @@ services:
     restart: unless-stopped
     depends_on: [api, web]
     expose: ["80"]
+    read_only: true
+    tmpfs: [/data, /config, /tmp]
     security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
 
 volumes:
   db-data: {}

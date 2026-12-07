@@ -307,6 +307,11 @@ const grantSQL = `INSERT INTO entitlement_grants (account_id, product_id, source
 	WHERE a.status = 'ACTIVE' AND `
 
 func (s *Server) grantOne(c *Ctx, accountID, productID string, days *int, source, reason string) (id string, starts time.Time, ends *time.Time, err error) {
+	// Every extending grant locks the account first, so two at once (two codes, a code and a purchase, a gift)
+	// cannot both start from the same end and lose paid time.
+	if _, err = c.Tx.Exec(c.Context(), `SELECT 1 FROM customer_accounts WHERE id = $1 FOR UPDATE`, accountID); err != nil {
+		return
+	}
 	err = c.Tx.QueryRow(c.Context(), grantSQL+`a.id = $7 RETURNING id, starts_at, ends_at`, productID, days, source,
 		reason, c.actorID(), s.now(), accountID).Scan(&id, &starts, &ends)
 	if err == pgx.ErrNoRows {

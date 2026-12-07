@@ -1,9 +1,14 @@
-# Coolify variant: Coolify's proxy (Traefik) terminates HTTPS for the domain set in Coolify and forwards plain HTTP
-# here. This Caddy only routes: /v1 and /health to the API, everything else to the web app. It publishes no port.
+# Coolify variant: Cloudflare → Coolify's Traefik → this Caddy → api / web. Traefik terminates HTTPS and replaces any
+# X-Forwarded-For it receives with the address that connected to it (checked on the server, WS-ADMIN §15). So, as seen
+# here, X-Forwarded-For holds one address: a Cloudflare edge when the request came through Cloudflare, otherwise the
+# real peer. Only in the first case is Cloudflare's CF-Connecting-IP the visitor; on a direct hit it is ignored,
+# because anyone can send that header.
 {
 	auto_https off
 	servers {
 		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
 	}
 }
 
@@ -16,14 +21,24 @@
 		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
+	# The visitor's address, passed to the API as the only X-Forwarded-For entry (the API reads the right-most one).
+	# Cloudflare ranges from https://www.cloudflare.com/ips-v4 and /ips-v6 (2026-12-07); review them now and then.
+	vars real_ip {client_ip}
+	@cloudflare client_ip 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+	vars @cloudflare real_ip {header.CF-Connecting-IP}
+
 	# www.<domain> answers with a permanent redirect to the bare domain (both names point at this server).
 	@www header_regexp www Host ^www\.(.+)$
 	redir @www https://{re.www.1}{uri} permanent
 	@api path /v1/* /health/*
 	handle @api {
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {vars.real_ip}
+		}
 	}
 	handle {
-		reverse_proxy web:3000
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-For {vars.real_ip}
+		}
 	}
 }

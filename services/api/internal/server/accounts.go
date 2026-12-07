@@ -360,9 +360,10 @@ func (s *Server) handleRevokeGrant(c *Ctx) error {
 	if err := c.Tx.QueryRow(ctx, `SELECT account_id, source FROM entitlement_grants WHERE id = $1`, gid).Scan(&accountID, &source); err != nil {
 		return err
 	}
-	// A purchase's grant ends through a recorded refund (finance), never by a support edit of paid history.
-	if source == "purchase" {
-		return conflict("a purchased entitlement ends through a recorded refund, not a manual revocation")
+	// Only time that nobody paid for can be revoked here. A purchase ends through a recorded refund (finance); time
+	// bought with the wallet or a reseller's code is paid too: finance credits the wallet and records why.
+	if source != "manual_adjustment" && source != "gift" {
+		return conflict("a paid entitlement ends through a recorded refund or wallet credit, not a manual revocation")
 	}
 	tag, err := c.Tx.Exec(ctx, `INSERT INTO entitlement_revocations (grant_id, reason, revoked_by) VALUES ($1,$2,$3)
 		ON CONFLICT DO NOTHING`, gid, in.Reason, c.User.ID)
