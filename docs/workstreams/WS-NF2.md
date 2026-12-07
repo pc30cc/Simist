@@ -7,13 +7,16 @@
   runs only in the branch CI's host job. No Mac, no phones, no SIM. Nothing was installed or run on a device.
 - **Status words:**
   - **Pure part** (`apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift`, `NoticeKeyFile.swift`):
-    **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only** (Linux; after review round 2, 30 tests in 3
-    suites; mutation entries NR1–NR16, each shown caught by hand, §4 and §9).
+    **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only** (Linux; after review round 3, 35 tests in 4
+    suites; mutation entries NR1–NR21, each shown caught by hand, §4, §9 and §10).
   - **Review round 2** (§9) changed the reply's outcomes, bounds, expiry, dedupe key and destination, and the tap's
     presentation. Where §1–§5 (round 1, as delivered at 887c17e) differ from §9, §9 is the current state.
+  - **Review round 3** (§10) changed where a tapped notice opens, how a tap treats open sheets, the queue of tapped
+    notices and the expiry's hand-over. Where §9 differs from §10, §10 is the current state.
   - **App glue** (`apps/ios/App/SimCompanion/**`): **IMPLEMENTED**, debug builds only, and **BUILD_VERIFIED by the
     branch CI's iOS simulator build** (run 47805302841 on 5615f25; after review round 2, run 47813503068 on 569780f;
-    Xcode 26.6, Debug, unsigned; §5 row 8, §9.3 row 6). Here on Linux
+    after review round 3, run 47819401074 on e3a51a8; Xcode 26.6, Debug, unsigned; §5 row 8, §9.3 row 6, §10.3 row 7).
+    Here on Linux
     each changed App file was only checked with `swiftc -parse`. Never run. A Release build is not compiled by CI (by
     design, `docs/CI.md`).
   - **Nothing is DEVICE_VERIFIED.** The device test plan is in §6.
@@ -207,7 +210,10 @@ owner answers, the Reply asks for an unlock. The answer is a one-line change: `N
 - Edited shared docs:
   - `docs/product/NATIVE-FEEL.md`: E3, E4, E9 and F4 status cells, the note in 2.1, NF-2's status, and the Q1 note;
   - `docs/PRIVACY_DATA_MAP.md`: C8 and C14 additions, the new row **C25** (token key), and an RC2 sub-bullet.
-- Mutation ids **NR1–NR16** are appended after PH22 (NR11–NR16 in review round 2).
+- Mutation ids **NR1–NR21** are appended after PH22 (NR11–NR16 in review round 2, NR17–NR21 in review round 3).
+- Review round 3 adds `apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift`, the string key
+  `messages.open_thread.unmatched` (en, fa draft; 199 keys each), and edits `docs/PRIVACY_DATA_MAP.md` C14 and the RC2
+  NF-2 sub-bullet and `docs/product/NATIVE-FEEL.md` NF-2's status.
 - Review round 2 also edited `docs/PRIVACY_DATA_MAP.md` C14 (the sender digest in the user info, the new outcome
   classes) and C25 (the key also makes the sender digest).
 - The SMS notice identifiers are unchanged (`sms-<id>`). The new ones are:
@@ -313,4 +319,91 @@ longer "sent", the user info has a fourth key, and the dedupe key is wider.
   - the order of dismissals.
 - **[I] the 22 s total against a real reconnect and a real sent report.** A slow carrier report gives "Not confirmed" (safe), but it should be measured.
 - **Old notices:** notices posted before round 2 have no sender digest. A Reply on one ends "Not sent" with the draft until a new text arrives. This applies to debug builds only.
+- **App code** is compiled by the CI's Debug simulator build only; Release is not compiled by CI.
+
+## 10. Review round 3 (2026-12-07)
+
+The re-review of 887c17e..97a3660 found F1, F2, F3, F5, F6 and both test gaps fixed and F4 (the tap's presentation)
+only partly fixed, and found N1–N5. They were fixed in three code commits (c6858c4 pure part and tests, c8d1750 App
+glue, e3a51a8 mutation entries) and this docs commit.
+
+### 10.1 Findings and fixes
+
+| # | Finding | Fix | Where | Tests (host) |
+|---|---|---|---|---|
+| N1 | Tapping a "Not sent" / "Not confirmed" notice opened the draft in a composer addressed to the conversation's **newest** address (`Conversation.address`), which can be a look-alike's (same last ten digits) | `ConversationTokens.threadOpen(for:row:held:conversations:)` (pure) decides: `.thread(conversationID:address:)` with exactly the sender, by the reply's own rule (`destination` with the row taken as gone: the row if it is still the sender's, else the one held address with the route's token and sender digest); `.unmatched` when the conversation is held but no held text is from exactly that number; `.waiting` when it is not held. Only `.thread` shows a composer. `.unmatched` and `.waiting` show the draft as selectable text with a note (`messages.open_thread.unmatched`: the conversation could not be matched, copy the text to send it from the right conversation; `.waiting` keeps the round-1 note). A notice without a sender digest is `.unmatched` | `ThreadTargets.swift`; `PhoneCenter.threadOpen(for:)`; `MessagesView.swift` (`ThreadTargetView`, `DraftOnlyView`) | `aTappedDraftGoesToExactlyTheSenderNeverToALookAlike` (Alice's and the look-alike's texts: one conversation whose newest address is the look-alike's, and the composer still gets Alice's number; only the look-alike held: `.unmatched`) |
+| N2 | The expiry handler returned before `center.add` was called (the add ran in a task) and the task ended up to 1 s later | Inside the handler, on the main actor and in the same call: `PhoneCenter.expireReplies(handedOver:)` finishes each plan (`ReplyPlan.expire` still decides the notice) and calls `LocalNotifier.addReply`, which builds the request and calls `center.add(_:withCompletionHandler:)` directly. `BackgroundTask` ends the task in the adds' completion (`NoticeCountdown`), or after a grace of `min(1 s, max(0, backgroundTimeRemaining − 0.5 s))`, whichever is first; exactly once (`finish` is idempotent; after the expiry `end()` no longer ends it, so a reply that returns early cannot end it before the add) | `NoticeActions.swift` (`BackgroundTask`), `PhoneCenter.expireReplies`, `LocalNotifier.addReply` | stand-in §10.3 row 4 (App code) |
+| N3 | Opening the thread closed sheets with unsaved text (New message, Forward, the contact's message sheet, USSD) and replaced an earlier unshown target | `View.heldInput(_:holds:close:)`: each sheet of these screens registers with `PhoneCenter` while open and says whether it holds the person's input. A tap bumps `presentationsCleared`; only a sheet that holds no input closes itself: the call screen (the call goes on), an empty composer or contact message sheet, the scanner, the Unpair dialog (as before), a thread sheet with nothing typed. A composer or forward with text (or a changed number), a typed USSD code, and a thread sheet with a draft stay. The thread's sheet is asked for only once no registered sheet is open and no Phone-app call waits; each sheet's disappearance asks again | `MessagesView.swift` (`HeldInput`, `NewMessageView`), `UssdSheet.swift`, `InCallView.swift` (`CallScreenPresenter`), `LinkSessionView.swift` (scanner), `PhoneCenter.presentationOpened` / `presentationClosed` / `presentThread` | compile-only (SwiftUI) |
+| N4 | If the thread's sheet never showed, nothing asked again, and the next tap overwrote the draft | `PendingThreads` (pure): a FIFO of tapped notices, bounded at 4; a tap never replaces a waiting target; past 4 the oldest leaves and its draft is posted again. After asking for the sheet, `PhoneCenter` checks once more after 600 ms whether it appeared (`threadTargetAppeared`) and asks again, at most 3 times; any sheet closing, a later tap or a Phone-app choice asks again. When the scene goes to the background (`scenePhase` → `CompanionLinkService.sceneEnteredBackground` → `PhoneCenter.sceneEnteredBackground`), every target whose sheet was not shown leaves, and a "Not sent" / "Not confirmed" draft is posted again (`LocalNotifier.repostReply`: the tapped notice's own title and subtitle, so its class stays; a new `sms-reply-<id>-<nonce>` identifier; the same thread and user info; an empty title falls back to the "Not confirmed" wording). Unpair clears the queue (`PhoneCenter.clear`) and the notices (`removeAll`, as before) | `ThreadTargets.swift`; `PhoneCenter.openThread` / `presentThreadSoon` / `presentThread` / `threadSheetDismissed` / `sceneEnteredBackground`; `NoticeDelegate` passes the notice's title and subtitle (`SmsNoticeTap`) | `aSecondTapNeverReplacesAWaitingDraft`, `theQueueIsBoundedAndHandsTheOldestBack`, `unshownTargetsLeaveAtTheBackgroundAndUnpairClearsAll` |
+| N5 | Opening the thread cancelled a Phone-app call waiting for its SIM | Never cancelled: a waiting Phone-app call holds the screen (`threadScreenBusy`), and its confirmation or cancellation asks for the thread again | `PhoneCenter.openThread`, `confirmPhoneAppCall`, `cancelPhoneAppCall` | compile-only |
+| Minor | No mutation entries for the `progressed` term and `isSubmittedOrLater` | NR19, NR20, NR21 (§10.2) and a test of the expiry's FAILED after SUBMITTED or a counted segment | — | `atTheExpiryAFailureAfterTheSubmissionIsNotConfirmed` |
+
+**Decisions in round 3:**
+1. **A plain SMS notice uses the same rule:** its composer also goes to exactly the sender, and the conversation without
+   an exact match shows no composer. A notice from an earlier build (no sender digest) opens `.unmatched`.
+2. **The shown thread sheet is not replaced by a later tap while it holds a draft or typed text**: the later notice
+   waits behind it and opens when it closes. With nothing typed, the later tap closes it.
+3. **Only an unshown draft is posted again at the background**, as the review asked; a draft in a shown sheet's
+   composer lives in that view, as any composer's text does on these development screens.
+4. **The call screen still closes on a tap** (it holds no typed input; the call goes on and its banner brings it back).
+5. **The `|` in `a || b` cannot appear in a mutation entry** (the smoke splits entries on `|`): NR19 and NR20 drop the
+   counted-segment half of `progressed`; NR21 covers the SUBMITTED half through `isSubmittedOrLater`.
+
+### 10.2 Mutation entries (round 3)
+
+- **New:**
+  - NR17 N1: a tapped draft's composer to the conversation's newest address;
+  - NR18 N4: a second tap replacing a waiting draft;
+  - NR19: the counted-segment term of `progressed` dropped in the plan;
+  - NR20: the same in the expiry;
+  - NR21: `isSubmittedOrLater` without SUBMITTED.
+- **Checks:**
+  - every NR `from` occurs on exactly one line of its file, read the way the smoke reads it (the array sourced, each entry split with `IFS='|' read`, `grep -cF`): NR1–NR21, 1 each;
+  - `bash -n` is OK;
+  - 924 entries, no duplicate id.
+- **How each was shown caught:**
+  - The code was committed first, so a revert can never discard work.
+  - Each new mutant was applied by hand as the entry's exact `from` → `to`.
+  - `nice -n 15 swift test --filter 'NotificationRoutesTests|ReplyPlanTests|NoticeKeyFileTests|ThreadTargetsTests'` was run in `apps/ios`.
+  - The replacement was undone by hand.
+  - After the last one, `git status --short` was empty and the same filter passed 35/35 (exit 0).
+- **NR1–NR16:** their code and tests are unchanged except for added tests, so they were not re-run.
+- **Not run:** the full mutation smoke.
+
+| Id | Mutation | Run (exit) | Failing tests |
+|---|---|---|---|
+| **NR17** | `.unmatched` → the held conversation's newest address | exit 1, 3 issues | `aTappedDraftGoesToExactlyTheSenderNeverToALookAlike` |
+| **NR18** | `targets.append(target)` → `targets = [target]` | exit 1, 7 issues | `aSecondTapNeverReplacesAWaitingDraft`, `theQueueIsBoundedAndHandsTheOldestBack`, `unshownTargetsLeaveAtTheBackgroundAndUnpairClearsAll` |
+| **NR19** | `progressed: submittedSeen \|\| facts.segmentsSent > 0` → `… \|\| false` (plan) | exit 1, 1 issue | `aFailureAfterTheSubmissionIsNotConfirmed` |
+| **NR20** | the same in `expire` | exit 1, 1 issue | `atTheExpiryAFailureAfterTheSubmissionIsNotConfirmed` |
+| **NR21** | `isSubmittedOrLater` without `.submitted` | exit 1, 2 issues | `aFailureAfterTheSubmissionIsNotConfirmed`, `atTheExpiryAFailureAfterTheSubmissionIsNotConfirmed` |
+
+### 10.3 Commands and real results (2026-12-07, Linux cloud container)
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `cd apps/ios && nice -n 15 swift test --filter 'NotificationRoutesTests\|ReplyPlanTests\|NoticeKeyFileTests\|ThreadTargetsTests'` | **35 tests in 4 suites passed, exit 0** (13 + 15 + 3 + 4) |
+| 2 | `nice -n 15 swift test` (whole package), on the content of e3a51a8 | **exit 0**, no warnings. Test runs: **284** tests in 26 suites, **286** in 28 (SimCompanionPhone), **76** in 11, **32** in 2, **27** in 1, all passed: **705** tests |
+| 3 | `nice swiftc -parse` on each changed App file (`InCallView`, `PhoneCenter`, `PhoneView`, `UssdSheet`, `CompanionLinkService`, `LinkSessionView`, `LocalNotifier`, `MessagesView`, `NoticeActions`, `SimCompanionApp`) | exit 0 each (syntax only) |
+| 4 | `swiftc -swift-version 6 -strict-concurrency=complete` on a stand-in (`<scratch>/stubcheck3/main.swift`: `beginBackgroundTask` with a `@MainActor @Sendable` expiry handler, the round-3 `BackgroundTask`, `NoticeCountdown`, `addReply` and `postReply` over a non-Sendable center whose `add` completes on another queue, a reply woken by the expiry) and run | compiles with no diagnostics. With a 30 ms add and 2 s left: `["add called expired-r1", "handler returned", "r1 returned", "posted expired-r1 ok=true", "task ended"] ended=[1]`. With a 400 ms add and 0.6 s left (grace capped to 0.1 s): `["add called expired-r1", "handler returned", "r1 returned", "task ended", "posted expired-r1 ok=true"] ended=[1]`. So the add is called before the handler returns; the task ends once, at the add's completion or at the capped grace, whichever comes first; the reply returning early does not end it. A stand-in, not UIKit |
+| 5 | the `Localizable.strings` key sets, en vs fa | 199 keys each, the same set |
+| 6 | `bash -n scripts/mutation-smoke.sh`; the entry checks; the hand-applied mutants | §10.2 |
+| 7 | `git push -u origin claude/nf2-reply` (97a3660..e3a51a8); branch CI `gh run view 47819401074` | run **47819401074 (e3a51a8): success, 3/3 jobs**. Host tests (protocol, Kotlin, Swift Linux 6.3.3, differential, secure session): **success**. Android debug build, unit tests, lint: **success**. iOS job: **success**. Swift package tests on macOS: **705 tests in 68 suites passed**, among them `ThreadTargetsTests`. `xcodebuild … -configuration Debug -destination "generic/platform=iOS Simulator"`: **BUILD SUCCEEDED** (compiles the round-3 App glue: `HeldInput`, the reworked `BackgroundTask`, `PhoneCenter`'s queue). The opt-in Contact Provider simulator build: **BUILD SUCCEEDED**. Xcode 26.6 on the runner (the job warns that it differs from the pinned 27.2). No compiler warning or error in an NF-2 file. There was no earlier round-3 run to cancel: the three commits went in one push, and docs-only pushes start no run |
+
+### 10.4 Still open after round 3
+
+- **Device:** everything in §6 and §9.4. Round 3 adds these device checks:
+  - "Not sent" for a number whose look-alike wrote later: the composer shows the right number;
+  - a tap while New message has text: the text stays, and the thread opens after it is closed;
+  - a tap while a Phone-app call asks for its SIM: the dialog stays;
+  - a tap, then the app sent to the background before the sheet shows: the notice comes back with the draft.
+- **[I] SwiftUI:**
+  - that `onDismiss` and `onDisappear` fire as assumed;
+  - that `onAppear` means shown;
+  - that 600 ms × 3 tries is enough;
+  - that a sheet asked for while another closes is retried rather than lost (bounded; the draft then waits, and is posted again at the background).
+- **[I] iOS:** whether `center.add` called inside the expiry handler reaches Notification Center before the app is suspended. The add is now called before the handler returns, but its completion can come after the capped grace.
+- **Not covered:**
+  - a draft typed into a shown thread sheet is not posted again if iOS ends the app (as any composer on these screens);
+  - the Unpair dialog and the call screen are closed by a tap as before.
 - **App code** is compiled by the CI's Debug simulator build only; Release is not compiled by CI.
