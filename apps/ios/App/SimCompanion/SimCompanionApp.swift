@@ -15,6 +15,12 @@ struct SimCompanionApp: App {
     @State private var surface = AppSurface.initial { key in
         UserDefaults.standard.object(forKey: key).map { String(describing: $0) }
     }
+    /// The Preview tab only on a launch with no development argument (`AppSurface.offersPreview`, review R2-DEV-1): a
+    /// script or lab launch keeps the LT1 tab's test, which lives in the development `TabView`, and never reaches the
+    /// shell.
+    private static let previewOffered = AppSurface.offersPreview { key in
+        UserDefaults.standard.object(forKey: key).map { String(describing: $0) }
+    }
     #endif
 
     var body: some Scene {
@@ -34,14 +40,19 @@ struct SimCompanionApp: App {
                 }
                 // D22 switch 2: a call started from the Phone app's Recents or a contact card (INStartCallIntent).
                 .onContinueUserActivity(CallIntentRoute.activityType) { activity in
-                    #if DEBUG
-                    tab = 1 // the session screens show the confirmation naming the Android SIM
-                    // That confirmation belongs to the development call presenter, mounted only inside LinkSessionView.
-                    // From the product shell the development root comes back first, as its Leave does, so the dialog
-                    // shows now and not later on leaving the shell (D17 preview, review R1-DEV-1).
-                    surface = .development // the shell's root mounts no such confirmation
-                    #endif
                     CallIntentRoute.continueActivity(activity)
+                    #if DEBUG
+                    // Only a call that now waits for its confirmation naming the Android SIM changes the root (review
+                    // R2-IOS-3): an ignored one (switch 2 off, no number) or an emergency number handed to this
+                    // iPhone's Phone app leaves the shell as it is. That confirmation belongs to the development call
+                    // presenter, mounted only inside LinkSessionView: from the product shell the development root comes
+                    // back, as its Leave does, so the dialog shows now and not later on leaving the shell (D17 preview,
+                    // review R1-DEV-1). Both changes reach SwiftUI in the same update as the request.
+                    if CompanionLinkService.shared.session.phone.phoneAppCall != nil {
+                        tab = 1 // the session screens show the confirmation
+                        surface = .development // the shell's root mounts no such confirmation
+                    }
+                    #endif
                 }
         }
     }
@@ -68,10 +79,13 @@ struct SimCompanionApp: App {
                 DiagnosticsView()
                     .tabItem { Label("tab.diagnostics", systemImage: "stethoscope") }
                     .tag(2)
-                // The product preview's entry, never selected by default.
-                PreviewEntryView { mode in surface = .shell(mode) }
-                    .tabItem { Label { Text(shell: .previewTab) } icon: { Image(systemName: "sparkles") } }
-                    .tag(3)
+                // The product preview's entry, never selected by default, and only on a launch with no development
+                // argument (review R2-DEV-1).
+                if Self.previewOffered {
+                    PreviewEntryView { mode in surface = .shell(mode) }
+                        .tabItem { Label { Text(shell: .previewTab) } icon: { Image(systemName: "sparkles") } }
+                        .tag(3)
+                }
             }
         case .shell(let mode):
             ShellRootView(mode: mode, switchMode: { surface = .shell($0) }, leave: {

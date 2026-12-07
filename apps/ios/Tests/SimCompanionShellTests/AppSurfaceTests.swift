@@ -71,6 +71,24 @@ func launchArgumentTokens(in text: String) -> Set<String> {
         #expect(surface(["sc_pairing_scan": "SCPB:x", "sc_ui": "product"]) == .development)
     }
 
+    /// Review R2-DEV-1: a script or lab launch never offers the Preview tab, so it cannot swap the development TabView
+    /// (and the LT1 tab's test in it) for the shell; a plain launch and the shell's own arguments do.
+    @Test func thePreviewTabIsOfferedOnlyWithoutADevelopmentArgument() {
+        func offers(_ args: [String: String]) -> Bool { AppSurface.offersPreview { args[$0] } }
+        #expect(offers([:]))
+        #expect(offers(["sc_ui": "product"]))
+        #expect(offers(["sc_ui_demo": "YES"]))
+        for key in AppSurface.developmentKeys {
+            #expect(!offers([key: "YES"]), "\(key)")
+            #expect(!offers([key: ""]), "\(key)") // an empty value is still a present argument
+            // Whenever the Preview tab is gone, the launch opened the development screens.
+            #expect(surface([key: "YES"]) == .development, "\(key)")
+        }
+        #expect(!offers(["sc_link_mode": "lt1soak"]))
+        #expect(!offers(["sc_lab_tools": "YES"]))
+        #expect(!offers(["sc_link_mode": "lt1soak", "sc_ui_demo": "YES"]))
+    }
+
     /// Every iPhone launch argument a run script passes (`-sc_…` in scripts/mac/*.sh) must force the development
     /// screens, so that no script launch can land on the shell.
     @Test func everyScriptLaunchArgumentIsADevelopmentKey() throws {

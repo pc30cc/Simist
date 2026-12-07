@@ -46,6 +46,14 @@ public enum AppSurface: Equatable, Sendable {
         return .development
     }
 
+    /// Whether the development screens offer the Preview tab (tag 3) on this launch: only when no development argument
+    /// is present (review R2-DEV-1). A script or lab launch (`-sc_link_mode lt1soak`, `-sc_lab_tools YES`, …) can then
+    /// never reach the shell, whose root replaces the development `TabView`: that would free the LT1 tab's test with its
+    /// view (no "LT1 stopped" line, the idle timer left off) and start the launch-only soak again on the way back.
+    public static func offersPreview(_ argument: (String) -> String?) -> Bool {
+        !developmentKeys.contains(where: { argument($0) != nil })
+    }
+
     /// The development tab the root shows after leaving the shell: the LK1 session tab (tag 1), as on a plain launch.
     public static let sessionTab = 1
 

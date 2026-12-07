@@ -75,6 +75,16 @@ it: `@State private var surface = AppSurface.initial` once and nothing that pers
 `surface = .development`, then `#else DiagnosticsView() #endif`. The shell mounts its own `ShellCallPresenter`
 (D17-UI-PLAN.md section 5) on its root; `scripts/check-shell-ui.sh` keeps the live link session (`CompanionLinkService`,
 `LiveShellSource`, `LiveLinkStatus`) inside `#if DEBUG` in the shell's files.
+Leaving the development `TabView` for the shell frees the state its views own: `LinkTestView` keeps its
+`LinkTestModel` and its launch-once soak guard as view `@State`, so a running LT1 test would end with no "LT1 stopped"
+or soak result line and the idle timer left off, and coming back would start the launch-only soak again. So the
+Preview tab is offered only on a launch with no development argument (review R2-DEV-1): `AppSurface.offersPreview`
+(Linux-tested; mutation US12), read once into `previewOffered`, and `if Self.previewOffered {` around tag 3 (anchored,
+in the order group; mutation UC9). A script or lab launch (`-sc_link_mode lt1soak`, `-sc_lab_tools YES`, …) therefore
+shows tags 0/1/2 only and never reaches the shell; the LK1 session itself is the shared
+`CompanionLinkService.shared.session` and is not affected either way. A call from the Phone app's Recents
+(`onContinueUserActivity`) brings the development root back only when it now waits for its confirmation
+(`phone.phoneAppCall != nil` after `CallIntentRoute.continueActivity`; review R2-IOS-3; order group; mutation UC10).
 
 **`apps/ios/project.yml`:** unchanged apart from the `SimCompanionShell` dependency (U7) and THIRD_PARTY_NOTICES as a
 resource (U10). Bundle id `com.example.simcompanion.companion.dev`, `CFBundleDisplayName` "SIM Companion (dev)",

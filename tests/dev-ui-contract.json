@@ -655,6 +655,18 @@
     },
     {
       "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "private static let previewOffered = AppSurface.offersPreview",
+      "count": 1,
+      "why": "review R2-DEV-1: whether the Preview tab is offered comes from AppSurface.offersPreview (Linux-tested, US12: no development argument), read once per process"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "if Self.previewOffered {",
+      "count": 1,
+      "why": "review R2-DEV-1: the Preview tab (tag 3) only on a launch with no development argument, so a script or lab launch (lt1soak, lab tools) never swaps the development TabView, and with it the LT1 tab's test, for the shell"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
       "text": ".tag(3)",
       "count": 1,
       "why": "U7: tag 3 is the Preview tab"
@@ -1117,7 +1129,7 @@
     },
     {
       "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
-      "why": "U7: the content is a switch on the in-memory surface: the development TabView with Preview last (tag 3), or the shell root, whose leave closure goes back to tag 1; the release root after #else",
+      "why": "U7: the content is a switch on the in-memory surface: the development TabView with Preview last (tag 3), or the shell root, whose leave closure goes back to tag 1; the release root after #else; the Preview tab only on a launch with no development argument (review R2-DEV-1)",
       "texts": [
         "@ViewBuilder private var content: some View {",
         "#if DEBUG",
@@ -1125,6 +1137,7 @@
         "case .development:",
         "TabView(selection: $tab) {",
         ".tag(2)",
+        "if Self.previewOffered {",
         "PreviewEntryView",
         ".tag(3)",
         "case .shell(let mode):",
@@ -1138,13 +1151,15 @@
     },
     {
       "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
-      "why": "merge of main's D22 (review R1-DEV-1): a call from the Phone app's Recents (INStartCallIntent) brings the development root back before the call request is handed on, so the confirmation in the development CallScreenPresenter (inside LinkSessionView) is mounted; the shell's root has none",
+      "why": "merge of main's D22 (review R1-DEV-1): a call from the Phone app's Recents (INStartCallIntent) that waits for its confirmation brings the development root back, so the confirmation in the development CallScreenPresenter (inside LinkSessionView) is mounted; the shell's root has none. Review R2-IOS-3: only then (phoneAppCall set by the request just handed on, in the same SwiftUI update); an ignored request or an emergency number handed to the iPhone's Phone app leaves the shell as it is",
       "texts": [
         ".onContinueUserActivity(CallIntentRoute.activityType) { activity in",
+        "CallIntentRoute.continueActivity(activity)",
         "#if DEBUG",
+        "if CompanionLinkService.shared.session.phone.phoneAppCall != nil {",
+        "tab = 1 // the session screens show the confirmation",
         "surface = .development // the shell's root mounts no such confirmation",
         "#endif",
-        "CallIntentRoute.continueActivity(activity)",
         "@ViewBuilder private var content: some View {"
       ]
     },
