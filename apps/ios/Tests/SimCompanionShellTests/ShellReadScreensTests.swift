@@ -1,8 +1,9 @@
 // Host tests of NF-3 in the product shell (owner decision D38; docs/workstreams/WS-NF3.md section 11): the shell's
 // screen reports (`ShellReadScreens`: told once per view, released only after told, hidden under the shell's own
-// sheets, a change of the list a view shows as the old list going), the same `ShownScreens` counts as the development
-// views when the live source passes them on, and the sample phone noting them and changing nothing. Synthetic data
-// only; numbers in +1 NPA 555-0100…0199.
+// sheets, a Recents mode change as the old list going), the same `ShownScreens` counts as the development views when
+// the live source passes them on, the sample phone noting them and changing nothing, and D38 item 3 (`RecentsMode`,
+// the list of missed calls of their own: its rows, its earlier line and empty states, and that it shows every missed
+// call not seen). Synthetic data only; numbers in +1 NPA 555-0100…0199.
 
 import Foundation
 import SimCompanionPhone
@@ -10,7 +11,9 @@ import SimCompanionProtocol
 @testable import SimCompanionShell
 import Testing
 
-private let n1 = "+12025550101", n2 = "+12025550102"
+private let n1 = "+12025550101", n2 = "+12025550102", n3 = "+12025550103"
+private let everything = Set(SCv1_CatalogueFeature.allCases.filter { $0 != .unspecified })
+private let noCallLog = everything.subtracting([.callLogSync])
 
 /// A sink that records every report.
 @MainActor
@@ -158,5 +161,103 @@ private let ownList = ReadScreen.missedCalls(.missedCalls)
         // Bounded: the newest kept.
         for _ in 0..<(DemoShellSource.maxReadReports + 5) { src.readScreen(callLog, shown: true) }
         #expect(src.readReports.count == DemoShellSource.maxReadReports && src.readReports.last == shown(callLog))
+    }
+}
+
+// MARK: - D38 item 3: Recents without a call log
+
+private func envelope(_ fill: (inout SCv1_Envelope) -> Void) -> SCv1_Envelope {
+    var e = SCv1_Envelope()
+    fill(&e)
+    return e
+}
+
+private func call(_ ref: UInt8, _ number: String, at t: UInt64, presentation: SCv1_NumberPresentation = .allowed,
+                  logID: UInt64 = 0) -> SCv1_MissedCall {
+    var m = SCv1_MissedCall()
+    m.callRef = Data(repeating: ref, count: 16)
+    m.number = presentation == .allowed ? number : ""
+    m.presentation = presentation
+    m.startedMs = t
+    m.callLogID = logID
+    return m
+}
+
+private func store(_ calls: [SCv1_MissedCall], marks: ReadMarksStore = MemoryReadMarksStore()) -> ConversationStore {
+    let s = ConversationStore(noticeMarks: MemorySmsNoticeMarkStore(), readMarks: marks, nowMs: { 2_000_000_000_000 })
+    for m in calls { s.observe(envelope { $0.missedCall = m }, authenticated: true) }
+    return s
+}
+
+private func context(_ s: ConversationStore, features: FeatureContext = .live(linked: true, served: noCallLog))
+    -> ListContext {
+    ListContext(sample: false, features: features, sims: [], region: nil, name: { s.name(for: $0) })
+}
+
+@Suite struct RecentsWithoutCallLogTests {
+    @Test func theModeFollowsTheServedCallLog() {
+        #expect(RecentsMode.of(.sample) == .callLog)
+        #expect(RecentsMode.of(.live(linked: true, served: nil)) == .callLog, "no status yet: as before")
+        #expect(RecentsMode.of(.live(linked: false, served: nil)) == .callLog)
+        #expect(RecentsMode.of(.live(linked: true, served: everything)) == .callLog)
+        #expect(RecentsMode.of(.live(linked: true, served: noCallLog)) == .missedCalls)
+        #expect(RecentsMode.of(.live(linked: false, served: noCallLog)) == .missedCalls, "the last status")
+        #expect(RecentsMode.of(.live(linked: true, served: [])) == .missedCalls)
+        #expect(RecentsMode.callLog.screen == .missedCalls(.callLog))
+        #expect(RecentsMode.missedCalls.screen == .missedCalls(.missedCalls))
+    }
+
+    @Test func theRowsAreTheMissedCallsNewestFirstUnderAnHonestHeader() {
+        let s = store([call(1, n1, at: 300, logID: 41), call(2, n2, at: 500), call(3, n3, at: 300),
+                       call(4, "", at: 400, presentation: .restricted)])
+        let out = RecentsPresenter().missedList(s, context: context(s))
+        #expect(out.rows.map(\.ref) == [2, 4, 3, 1].map { Data(repeating: $0, count: 16) }, "a tie: the later first")
+        #expect(out.header.title == .recentsMissedOnlyTitle && out.header.detail == .recentsMissedOnlyDetail)
+        #expect(out.allow == .reasonNotSharedAllow)
+        #expect(out.earlier == 0 && out.empty == nil && out.note == nil)
+        // Drawn as Recents' missed rows: the kind's word, the number, the call-log id when the gateway knew it.
+        #expect(out.rows.allSatisfy { $0.row.kind == .missed })
+        #expect(out.rows[0].row.number == n2 && out.rows[0].row.startedMs == 500)
+        #expect(out.rows[3].row.id == 41 && out.rows[0].row.id == 0)
+        #expect(out.rows[1].row.number == nil && !out.rows[1].row.hasDetails, "a withheld caller: nothing to open")
+        #expect(out.rows[0].row.callBack == .available)
+        // Search matches rows by number.
+        let found = RecentsPresenter(query: "0102").missedList(s, context: context(s))
+        #expect(found.rows.map(\.row.number) == [n2])
+    }
+
+    @Test func theCallsAnEarlierProcessNotedAreOneLineUnderTheRows() {
+        let marks = MemoryReadMarksStore(ReadMarks(unseenCalls: [Data(repeating: 8, count: 16),
+                                                                 Data(repeating: 9, count: 16)]))
+        let s = store([call(1, n1, at: 100)], marks: marks)
+        let out = RecentsPresenter().missedList(s, context: context(s))
+        #expect(out.rows.count == 1 && out.earlier == 2 && out.empty == nil)
+        // The rows and the line together are every missed call not seen: the list sees all of them (NF-3).
+        #expect(out.rows.count + out.earlier == s.readState.unseenMissedCalls)
+        _ = s.refreshReadState(visible: [], missedLists: [.missedCalls]) // the list on display
+        #expect(s.readState.unseenMissedCalls == 0)
+        let seen = RecentsPresenter().missedList(s, context: context(s))
+        #expect(seen.rows.count == 1 && seen.earlier == 0, "a seen call stays a row; the line goes")
+        // While searching the line is not shown (a search matches rows only).
+        let only = store([], marks: MemoryReadMarksStore(ReadMarks(unseenCalls: [Data(repeating: 8, count: 16)])))
+        #expect(RecentsPresenter().missedList(only, context: context(only)).earlier == 1)
+        #expect(RecentsPresenter().missedList(only, context: context(only)).empty == nil)
+        let searching = RecentsPresenter(query: "zzz").missedList(only, context: context(only))
+        #expect(searching.earlier == 0 && searching.rows.isEmpty && searching.empty?.title == .recentsEmptyMissed)
+    }
+
+    @Test func itsEmptyStatesSayWhy() {
+        let none = store([])
+        #expect(RecentsPresenter().missedList(none, context: context(none)).empty?.title == .recentsEmptyMissed)
+        let noEvents = context(none, features: .live(linked: true, served: noCallLog.subtracting([.callEvents])))
+        let blocked = RecentsPresenter().missedList(none, context: noEvents)
+        #expect(blocked.empty?.title == .pillNotShared && blocked.empty?.detail == .reasonNotSharedDefaultPhoneApp)
+        let some = store([call(1, n1, at: 100)])
+        let miss = RecentsPresenter(query: "zzz").missedList(some, context: context(some))
+        #expect(miss.rows.isEmpty && miss.empty?.title == .searchNoResults)
+        // Not linked now: the reason above, the calls held from earlier stay.
+        let away = RecentsPresenter().missedList(some, context: context(some, features: .live(linked: false, served: noCallLog)))
+        #expect(away.note?.title == .statusNotLinked && away.rows.count == 1 && away.empty == nil)
+        #expect(away.rows[0].row.callBack == .unavailable(.reasonNotLinked))
     }
 }

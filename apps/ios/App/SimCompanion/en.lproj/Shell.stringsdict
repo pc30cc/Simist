@@ -103,5 +103,19 @@
 			<key>other</key><string>%1$lld characters left</string>
 		</dict>
 	</dict>
+	<key>recents.missed_only.earlier</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld earlier missed call</string>
+			<key>other</key><string>%1$lld earlier missed calls</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

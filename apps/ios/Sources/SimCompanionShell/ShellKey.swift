@@ -373,6 +373,12 @@ public enum ShellKey: String, Sendable, CaseIterable {
     // U9 review: Recents' footnote keeps "in testing" (R4); what a screen reader says for a one-time code (R2)
     case recentsNote = "recents.note" // Calls go out on your Android phone's SIM and are in testing. For now you talk on the Android phone.
     case spokenCode = "spoken.code" // one-time code
+    // Owner decision D38 item 3: Recents while the Android phone serves no call log (`RecentsMode.missedCalls`), the
+    // missed calls this iPhone learned from call events in a list of their own
+    case recentsMissedOnlyTitle = "recents.missed_only.title" // Full call history isn't available
+    case recentsMissedOnlyDetail = "recents.missed_only.detail" // Your Android phone doesn't share its call history. Only the missed calls it reported to this iPhone are listed here.
+    case recentsMissedOnlyEarlier = "recents.missed_only.earlier" // %1$lld earlier missed calls (plural: Shell.stringsdict)
+    case recentsMissedOnlyEarlierDetail = "recents.missed_only.earlier.detail" // This iPhone no longer holds their numbers and times.
 
     // Settings (U10): the Settings page and its rows (SettingsPage), Your Android phone, SIM cards, Copied data
     // (DeleteCopies), General (NotificationAccess, ShellLanguage), Help with the connection check (ConnectionCheck),
@@ -440,7 +446,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     public var placeholders: [String] {
         switch self {
         case .simNumbered, .threadsUnreadCount, .pairSecondsLeft, .shareCountMessages, .shareCountCalls, .shareCountContacts,
-             .composeParts, .composeCharactersLeft:
+             .composeParts, .composeCharactersLeft, .recentsMissedOnlyEarlier:
             return ["%1$lld"]
         case .setupChip, .deliveryPartial, .tourProgress: return ["%1$lld", "%2$lld"]
         case .demoMessageCode, .messageCallNumber: return ["%1$@"]
@@ -453,7 +459,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     public var isPlural: Bool {
         switch self {
         case .threadsUnreadCount, .pairSecondsLeft, .shareCountMessages, .shareCountCalls, .shareCountContacts,
-             .composeParts, .composeCharactersLeft:
+             .composeParts, .composeCharactersLeft, .recentsMissedOnlyEarlier:
             return true
         default: return false
         }

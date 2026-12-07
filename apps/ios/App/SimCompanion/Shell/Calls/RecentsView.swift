@@ -16,8 +16,13 @@
 // - Above the rows, call history and placing calls carry their "In testing" pills while they show live data (U9 review
 //   R4). The footnote says where calls go: out on the Android phone's SIM, in testing, and for now you talk on the
 //   Android phone.
-// - NF-3: while on display the view tells that it shows the call log (`ShellReadScreens`): it sees the missed calls
-//   its sync brought; the keypad and other sheets cover it.
+// - Owner decision D38 item 3: while the Android phone's last status does not list its call log (`RecentsMode`), the
+//   missed calls this iPhone learned from call events take the rows' place, in a list of their own under a header
+//   saying that the full call history is not available, with where to allow it; those not seen whose details this
+//   iPhone no longer holds are one line under them (`RecentsPresenter.missedList`). There is nothing to filter then:
+//   the All / Missed control is not drawn. Their rows act as the call log's do.
+// - NF-3: while on display the view tells which list it shows (`ShellReadScreens`): the call log's sees the missed
+//   calls its sync brought, the list of their own sees every one it shows; the keypad and other sheets cover it.
 
 import SimCompanionPhone
 import SimCompanionShell
@@ -40,33 +45,16 @@ struct ShellRecentsView: View {
 
     var body: some View {
         let context = model.listContext
-        let outcome = presenter.list(model.source.store, context: context)
+        let mode = RecentsMode.of(context.features)
         List {
             let testing = context.inTesting(ShellFeature.recentsList)
             if !testing.isEmpty {
                 ShellInTestingHeader(features: testing)
                     .listRowSeparator(.hidden)
             }
-            if let note = outcome.note {
-                ShellListNote(note: note)
-            }
-            if let empty = outcome.empty {
-                ShellEmptyStateView(state: empty)
-                    .listRowSeparator(.hidden)
-            }
-            Section {
-                ForEach(outcome.rows) { row in
-                    recentRow(row)
-                }
-            } footer: {
-                Label {
-                    Text(shell: .recentsNote)
-                } icon: {
-                    Image(systemName: "phone.connection")
-                }
-                .font(.footnote)
-                .foregroundStyle(ShellTheme.textSecondary)
-                .padding(.top, ShellMetrics.grid * 2)
+            switch mode {
+            case .callLog: callLogRows(context)
+            case .missedCalls: missedCallRows(context)
             }
         }
         .listStyle(.plain)
@@ -74,16 +62,18 @@ struct ShellRecentsView: View {
         .refreshable { model.perform(.refresh) }
         .navigationTitle(Text(shell: .tabCalls))
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker(selection: $presenter.filter) {
-                    ForEach(RecentsFilter.allCases, id: \.self) { filter in
-                        Text(shell: filter.word).tag(filter)
+            if mode == .callLog {
+                ToolbarItem(placement: .principal) {
+                    Picker(selection: $presenter.filter) {
+                        ForEach(RecentsFilter.allCases, id: \.self) { filter in
+                            Text(shell: filter.word).tag(filter)
+                        }
+                    } label: {
+                        Text(shell: .tabCalls)
                     }
-                } label: {
-                    Text(shell: .tabCalls)
+                    .pickerStyle(.segmented)
+                    .fixedSize()
                 }
-                .pickerStyle(.segmented)
-                .fixedSize()
             }
         }
         .navigationDestination(item: $details) { item in
@@ -92,7 +82,65 @@ struct ShellRecentsView: View {
         .navigationDestination(item: $opened) { thread in
             ShellThreadView(model: model, address: thread.address)
         }
-        .shellReadScreen(.missedCalls(.callLog), in: model.readScreens)
+        .shellReadScreen(mode.screen, in: model.readScreens)
+    }
+
+    /// The Android phone's call log (D36), with its note or empty state.
+    @ViewBuilder private func callLogRows(_ context: ListContext) -> some View {
+        let outcome = presenter.list(model.source.store, context: context)
+        if let note = outcome.note {
+            ShellListNote(note: note)
+        }
+        if let empty = outcome.empty {
+            ShellEmptyStateView(state: empty)
+                .listRowSeparator(.hidden)
+        }
+        Section {
+            ForEach(outcome.rows) { row in
+                recentRow(row)
+            }
+        } footer: {
+            footnote
+        }
+    }
+
+    /// No call log served (D38 item 3): the header, the missed calls learned from call events, the earlier line.
+    @ViewBuilder private func missedCallRows(_ context: ListContext) -> some View {
+        let outcome = presenter.missedList(model.source.store, context: context)
+        if let note = outcome.note {
+            ShellListNote(note: note)
+        }
+        VStack(alignment: .leading, spacing: ShellMetrics.grid) {
+            ShellListNote(note: outcome.header)
+            ShellReasonLine(reason: outcome.allow)
+        }
+        .listRowSeparator(.hidden)
+        if let empty = outcome.empty {
+            ShellEmptyStateView(state: empty)
+                .listRowSeparator(.hidden)
+        }
+        Section {
+            ForEach(outcome.rows) { missed in
+                recentRow(missed.row)
+            }
+            if outcome.earlier > 0 {
+                ShellEarlierMissedCalls(count: outcome.earlier)
+            }
+        } footer: {
+            footnote
+        }
+    }
+
+    /// Where calls go: out on the Android phone's SIM, in testing (U9 review R4).
+    private var footnote: some View {
+        Label {
+            Text(shell: .recentsNote)
+        } icon: {
+            Image(systemName: "phone.connection")
+        }
+        .font(.footnote)
+        .foregroundStyle(ShellTheme.textSecondary)
+        .padding(.top, ShellMetrics.grid * 2)
     }
 
     @ViewBuilder private func recentRow(_ row: RecentRow) -> some View {
@@ -216,6 +264,31 @@ struct ShellRecentRowView: View {
         }
         .frame(minHeight: ShellMetrics.touchMin)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Missed calls not seen whose details this iPhone no longer holds (D38 item 3): how many, and why there is no row.
+private struct ShellEarlierMissedCalls: View {
+    let count: Int
+
+    var body: some View {
+        HStack(alignment: .center, spacing: ShellMetrics.grid * 2) {
+            Image(systemName: "phone.down")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(ShellTheme.tone(.danger))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: ShellMetrics.grid / 2) {
+                Text(verbatim: ShellKey.recentsMissedOnlyEarlier.localizedFormat(count))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(ShellTheme.tone(.danger))
+                Text(shell: .recentsMissedOnlyEarlierDetail)
+                    .font(.subheadline)
+                    .foregroundStyle(ShellTheme.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: ShellMetrics.touchMin)
         .accessibilityElement(children: .combine)
     }
 }

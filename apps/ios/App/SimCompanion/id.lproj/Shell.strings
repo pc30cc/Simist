@@ -366,6 +366,11 @@
    as this word, never its digits (R2) */
 "recents.note" = "Panggilan keluar lewat SIM ponsel Android Anda dan masih dalam pengujian. Untuk saat ini Anda berbicara lewat ponsel Android.";
 "spoken.code" = "kode sekali pakai";
+/* Owner decision D38 item 3: Recents while the Android phone shares no call history, with the missed calls it
+   reported in a list of their own; the earlier line counts those this iPhone no longer holds */
+"recents.missed_only.title" = "Riwayat panggilan lengkap tidak tersedia";
+"recents.missed_only.detail" = "Ponsel Android Anda tidak membagikan riwayat panggilannya. Di sini hanya tercantum panggilan tak terjawab yang dilaporkannya ke iPhone ini.";
+"recents.missed_only.earlier.detail" = "iPhone ini tidak lagi menyimpan siapa yang menelepon atau kapan.";
 
 /* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
    licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused

@@ -2166,6 +2166,17 @@ MUTATIONS=(
   "NS17|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|for s in screens { sink.readScreen(s.screen, shown: true) }||swift_suite"
   "NS18|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|.thread(PhoneFormat.matchKey(address), inNoticeSheet: false)|.thread(address, inNoticeSheet: false)|swift_suite"
   "NS19|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|readReports.append(ShellReadReport(screen: screen, shown: shown))|readReports.append(ShellReadReport(screen: screen, shown: shown)); store.readState.textsSettled(); if case .thread(let id, _) = screen { _ = store.refreshReadState(visible: [id], missedLists: []) }|swift_suite"
+  # D38 item 3 (RecentsMode, RecentsPresenter.missedList): the list of their own shown with the call log served or
+  # before any status, the view telling the call log's list for it, the rows' order on a tie, the earlier line shown
+  # while searching or never, no reason when no call events are served either, an empty state over the earlier line.
+  "NS20|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|!served.contains(.callLogSync) else { return .callLog }|served.isEmpty else { return .callLog }|swift_suite"
+  "NS21|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|guard case .live(_, let served?) = features, !served.contains(.callLogSync)|guard case .live(_, let served) = features, !(served ?? []).contains(.callLogSync)|swift_suite"
+  "NS22|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|public var screen: ReadScreen { .missedCalls(self == .missedCalls ? .missedCalls : .callLog) }|public var screen: ReadScreen { .missedCalls(.callLog) }|swift_suite"
+  "NS23|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|a.element.startedMs > b.element.startedMs : a.offset > b.offset|a.element.startedMs > b.element.startedMs : a.offset < b.offset|swift_suite"
+  "NS24|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|let line = query.isEmpty ? max(0, earlier) : 0|let line = max(0, earlier)|swift_suite"
+  "NS25|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|missedList(store.missedCalls, earlier: store.unseenMissedCallsNotHeld, context: context)|missedList(store.missedCalls, earlier: 0, context: context)|swift_suite"
+  "NS26|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|} else if case .live(_, let served?) = context.features, !served.contains(.callEvents) {|} else if false {|swift_suite"
+  "NS27|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|if rows.isEmpty && line == 0 {|if rows.isEmpty {|swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

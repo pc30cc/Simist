@@ -136,5 +136,23 @@
 			<key>other</key><string>يتبقى %1$lld حرف</string>
 		</dict>
 	</dict>
+	<key>recents.missed_only.earlier</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>zero</key><string>%1$lld مكالمة فائتة سابقة</string>
+			<key>one</key><string>%1$lld مكالمة فائتة سابقة</string>
+			<key>two</key><string>%1$lld مكالمتان فائتتان سابقتان</string>
+			<key>few</key><string>%1$lld مكالمات فائتة سابقة</string>
+			<key>many</key><string>%1$lld مكالمة فائتة سابقة</string>
+			<key>other</key><string>%1$lld مكالمة فائتة سابقة</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

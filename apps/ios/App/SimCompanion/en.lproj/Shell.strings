@@ -370,6 +370,11 @@
    as this word, never its digits (R2) */
 "recents.note" = "Calls go out on your Android phone's SIM and are in testing. For now you talk on the Android phone.";
 "spoken.code" = "one-time code";
+/* Owner decision D38 item 3: Recents while the Android phone shares no call history, with the missed calls it
+   reported in a list of their own; the earlier line counts those this iPhone no longer holds */
+"recents.missed_only.title" = "Full call history isn't available";
+"recents.missed_only.detail" = "Your Android phone doesn't share its call history. Only the missed calls it reported to this iPhone are listed here.";
+"recents.missed_only.earlier.detail" = "This iPhone no longer holds who called or when.";
 
 /* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
    licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused

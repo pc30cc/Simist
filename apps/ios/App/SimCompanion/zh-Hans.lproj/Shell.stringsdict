@@ -99,5 +99,18 @@
 			<key>other</key><string>还可输入 %1$lld 个字符</string>
 		</dict>
 	</dict>
+	<key>recents.missed_only.earlier</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key><string>%1$lld 个更早的未接来电</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

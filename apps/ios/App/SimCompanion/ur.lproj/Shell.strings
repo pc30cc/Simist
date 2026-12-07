@@ -368,6 +368,11 @@
    as this word, never its digits (R2) */
 "recents.note" = "کالز آپ کے Android فون کے SIM سے جاتی ہیں اور آزمائش میں ہیں۔ فی الحال آپ Android فون پر بات کرتے ہیں۔";
 "spoken.code" = "ایک بار کا کوڈ";
+/* Owner decision D38 item 3: Recents while the Android phone shares no call history, with the missed calls it
+   reported in a list of their own; the earlier line counts those this iPhone no longer holds */
+"recents.missed_only.title" = "مکمل کال ہسٹری دستیاب نہیں";
+"recents.missed_only.detail" = "آپ کا Android فون اپنی کال ہسٹری شیئر نہیں کرتا۔ یہاں صرف وہ مس کالز درج ہیں جن کی خبر اُس نے اس iPhone کو دی۔";
+"recents.missed_only.earlier.detail" = "اس iPhone کے پاس اب یہ معلومات نہیں کہ کس نے اور کب کال کی۔";
 
 /* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
    licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused

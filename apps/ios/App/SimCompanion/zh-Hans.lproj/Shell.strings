@@ -367,6 +367,11 @@
    as this word, never its digits (R2) */
 "recents.note" = "电话通过你的 Android 手机的 SIM 卡拨出，此功能正在测试中。目前你需要在 Android 手机上通话。";
 "spoken.code" = "一次性验证码";
+/* Owner decision D38 item 3: Recents while the Android phone shares no call history, with the missed calls it
+   reported in a list of their own; the earlier line counts those this iPhone no longer holds */
+"recents.missed_only.title" = "无法查看完整通话记录";
+"recents.missed_only.detail" = "你的 Android 手机未共享其通话记录。这里只列出它告知此 iPhone 的未接来电。";
+"recents.missed_only.earlier.detail" = "此 iPhone 已不再保存来电者和来电时间。";
 
 /* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
    licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
