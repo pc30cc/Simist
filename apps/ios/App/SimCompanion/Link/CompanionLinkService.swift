@@ -46,7 +46,18 @@ final class CompanionLinkService {
         s.note("LK1 process start: app=\(state == .background ? "background" : "front") protected_data=\(UIApplication.shared.isProtectedDataAvailable ? "yes" : "no")")
         // Restoration needs the manager with its identifier at launch; created only when Bluetooth is already allowed,
         // so that a launch never prompts by itself (the first session start prompts, as before).
+        // F17 (EV-B04-BG-5): the first process after a restart logged its start and, 6 s later, the restore, but no
+        // session line. How long the manager took to create, and how much background time iOS gave this launch, tell a
+        // slow start from one that never ran.
+        let createdFrom = DispatchTime.now().uptimeNanoseconds
+        let hadManager = central.manager != nil
         central.createIfAuthorized()
+        let createMs = (DispatchTime.now().uptimeNanoseconds - createdFrom) / 1_000_000
+        let manager = hadManager ? "already there"
+            : central.manager != nil ? "created in \(createMs) ms" : "not created (Bluetooth not allowed yet)"
+        let left = UIApplication.shared.backgroundTimeRemaining
+        let time = left > 86_400 ? "unlimited" : "\(Int(left)) s"
+        s.note("LK1 BLE manager at process start: \(manager); background time left \(time)")
         if wantsSession { s.startWhenTrustReadable() }
         #endif
     }

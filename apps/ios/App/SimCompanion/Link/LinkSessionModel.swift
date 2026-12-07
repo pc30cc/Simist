@@ -286,6 +286,12 @@ final class LinkSessionModel {
     }
 
     func start() {
+        #if DEBUG
+        // F17 (EV-B04-BG-5): every start request on a line of its own, before any return, so that a start that never
+        // came, one that returned at once, and one that took long (this line's time against the "LK1 start:" line's)
+        // can be told apart.
+        note("LK1 start requested\(running ? ": already running, nothing to do" : "")")
+        #endif
         guard !running else { return }
         if trustUnreadable {
             // Never "no pairing": an unreadable Keychain must not lead to an unauthenticated session or a new pairing.
