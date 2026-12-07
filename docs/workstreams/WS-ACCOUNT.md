@@ -357,4 +357,9 @@ from `apps/android`, `ANDROID_HOME=/root/android-sdk`; the container was shared 
 whole (732 entries; only the entries above were run, the rest target-checked); lint of the lab and release variants;
 `scripts/doctor.sh`. Android's handling of a fixed-length streamed POST stays UNKNOWN (MINOR 8).
 
-**CI:** recorded below once the push has run.
+**CI:** pushed 05a31ee..3fe7550 to `claude/android-signin` (nothing pushed to `main`, no force-push). Run
+47735826795 (push, head 3fe7550) → success: job 146355539177 host tests → success; job 146355539395 Android → success
+(its log: `LAB ISOLATION SELF-TEST: OK (30 cases)`, `LAB ISOLATION: OK …`, `NETWORK ISOLATION SELF-TEST: OK (88
+cases)`, the three APKs ok as above, `res/8G.xml` for release, `NETWORK ISOLATION: OK (3 APK(s))`); job
+146355539468 iOS → success. This record's own CI note is a docs-only commit, which the workflow skips
+(`paths-ignore`).
