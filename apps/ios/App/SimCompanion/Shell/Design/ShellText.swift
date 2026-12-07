@@ -1,5 +1,5 @@
 // Shell texts come from the Shell table only (`Shell.strings`, `Shell.stringsdict`), never from the development table
-// and never as literals (scripts/check-shell-ui.sh, class literal_text). Every key is a `ShellKey` case, checked in seven
+// and never as literals (scripts/check-shell-ui.sh, class literal_text). Every key is a `ShellKey` case, checked in four
 // languages by ShellCatalogTests and scripts/check-l10n.py --ios.
 
 import SwiftUI

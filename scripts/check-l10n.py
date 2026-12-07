@@ -2,18 +2,18 @@
 """Localisation check for the D17 product screens' string tables (owner decision D21; docs/l10n/STYLE.md section 9,
 docs/product/COPY-RULES.md section 10, docs/l10n/REVIEW.md).
 
-Android (step U5): apps/android/app/src/main/res/<folder>/strings_shell.xml in seven languages (en source; ar, zh-Hans,
-id, fa, tr, ur drafts). The development strings (values/strings.xml, values-fa/strings.xml) are not checked here:
-they stay byte-identical (scripts/check-dev-ui-contract.py). Check classes, each failure printed as
-`FAIL [class] file: message`:
+Android (step U5): apps/android/app/src/main/res/<folder>/strings_shell.xml in the four languages of owner decision D34
+(en source; ar, fa and tr translations; D34 removed D28's zh-Hans, id and ur). The development strings
+(values/strings.xml, values-fa/strings.xml) are not checked here: they stay byte-identical
+(scripts/check-dev-ui-contract.py). Check classes, each failure printed as `FAIL [class] file: message`:
 
-  files         exactly the seven folders have a strings_shell.xml; no shell_ key in any other resource file
+  files         exactly the four folders have a strings_shell.xml; no shell_ key in any other resource file
   syntax        well-formed XML, nothing before the XML declaration, <resources> with only <string> and <plurals>,
                 every name starting with shell_, no duplicate names or quantities, no markup inside a value
   keys          every language has every translatable English key and no other; translatable="false" only in English
   placeholders  only positional %n$s / %n$d (and %%); the same placeholders as the English string in every language
                 and every plural quantity; English numbers them 1..n
-  plurals       exactly the CLDR plural categories of each language (ar six, en/fa/tr/ur one+other, zh-Hans/id other)
+  plurals       exactly the CLDR plural categories of each language (ar six, en/fa/tr one+other)
   empty         no empty value
   escape        Android escaping: no unescaped ' or ", no unknown backslash escape, no value starting with @ or ?
   header        the draft header `DRAFT <date>, machine-drafted for D17, NEEDS NATIVE REVIEW (<lang>)` in the first
@@ -22,33 +22,33 @@ they stay byte-identical (scripts/check-dev-ui-contract.py). Check classes, each
                 draft), with the ledger's (first) date; none in English or a REVIEWED file
   ledger        the Android table of docs/l10n/REVIEW.md: one row per language, the right folder, a known status that
                 matches whether the file exists, a reviewer and a date for REVIEWED and ACCEPTED_BY_OWNER
-  letters       Arabic-script letter variants: Arabic ي ك ه (no ی ک ہ ھ ے), Persian ی ک ه (no ي ك ى ہ ھ ے),
-                Urdu ی ک ہ ھ ے (no ي ك ى ه)
-  english       no English left in a translation: in ar, fa, ur and zh-Hans no Latin word outside the allowlist
-                (SIM, USSD, iPhone, Android, Bluetooth, QR and the app name 2Tell, owner decision D36); in id and tr
-                no value equal to the English one unless it holds only allowlisted words
+  letters       Arabic-script letter variants: Arabic ي ك ه (no ی ک ہ ھ ے), Persian ی ک ه (no ي ك ى ہ ھ ے)
+  english       no English left in a translation: in ar and fa no Latin word outside the allowlist (SIM, USSD,
+                iPhone, Android, Bluetooth, QR and the app name 2Tell, owner decision D36); in tr no value equal to the
+                English one unless it holds only allowlisted words
   denylist      the English source avoids what COPY-RULES rules out: full calling, HD, unlimited, encrypted/secure,
                 "connected" (the status says Linked), the phrases BACKLOG quotes from the reference app's screens,
                 "Step n of m", internal terms (LK1, LT1, GATT, L2CAP, PSK, Noise, gateway, catalogue), other product
                 names (the app's own name counts only as written, 2Tell; another spelling of it, or 2tell-old, is
                 caught), "companion" outside the app name, and test wording for call audio (it is "Not yet", not "In
-                testing": G2-MEDIA is open)
+                testing": G2-MEDIA is open); in translation, a 'step' word in the setup chip (ar, fa, tr) and a call
+                answered or talked "on" the iPhone (tr: iPhone'da / iPhone'unuzda with yanıtla, cevapla, konuş, görüş)
   direction     the paragraph direction Android picks from the text (the first strong character; Compose's default
                 text direction in an RTL layout and TextView's FIRSTSTRONG_RTL; STYLE.md sections 1 and 3): with
-                placeholders filled in, every ar, fa and ur value starts right to left (its first strong character is
-                R or AL, e.g. U+200F RIGHT-TO-LEFT MARK, and no isolate or embedding comes before it), and every en,
-                zh-Hans, id and tr value starts left to right; in ar, fa and ur a %n$s sits alone in an isolate
+                placeholders filled in, every ar and fa value starts right to left (its first strong character is
+                R or AL, e.g. U+200F RIGHT-TO-LEFT MARK, and no isolate or embedding comes before it), and every en
+                and tr value starts left to right; in ar and fa a %n$s sits alone in an isolate
                 (U+2066 or U+2068 before it, U+2069 after it), a Latin word followed by a number is inside an isolate
                 ("SIM 2" stays one left-to-right label), and every isolate is closed
 
 iOS (step U4): apps/ios/App/SimCompanion/<lproj>/Shell.strings, Shell.stringsdict and InfoPlist.strings in the same
-seven languages (lproj en, ar, zh-Hans, id, fa, tr, ur), against the key registry ShellKey
+four languages (lproj en, ar, fa, tr), against the key registry ShellKey
 (apps/ios/Sources/SimCompanionShell/ShellKey.swift), the iOS table of docs/l10n/REVIEW.md and apps/ios/project.yml.
 The development tables (Localizable.strings) are not checked here: en and fa stay byte-identical
-(scripts/check-dev-ui-contract.py) and the five generated English copies are checked by `scripts/l10n.py sync-dev
---check`. The same classes, read for iOS:
+(scripts/check-dev-ui-contract.py) and the two generated English copies (ar, tr) are checked by `scripts/l10n.py
+sync-dev --check`. The same classes, read for iOS:
 
-  files         exactly the seven lproj folders in the app, each with Shell.strings, Shell.stringsdict,
+  files         exactly the four lproj folders in the app, each with Shell.strings, Shell.stringsdict,
                 InfoPlist.strings and a development Localizable.strings; no Shell table anywhere else in the app
   syntax        .strings files: UTF-8 without a byte order mark, comments and `"key" = "value";` entries only,
                 a backslash only before \\, ", ', n, t, r or U and four hex digits, no duplicate key;
@@ -105,25 +105,19 @@ REVIEW = "docs/l10n/REVIEW.md"
 FILE = "strings_shell.xml"
 PREFIX = "shell_"
 
-# Language → values folder (Android reads `id` from values-in and zh-CN / zh-SG from b+zh+Hans).
+# Language → values folder: the four languages of owner decision D34 (D28's zh-Hans, id and ur were removed).
 ANDROID = {
     "en": "values",
     "ar": "values-ar",
-    "zh-Hans": "values-b+zh+Hans",
-    "id": "values-in",
     "fa": "values-fa",
     "tr": "values-tr",
-    "ur": "values-ur",
 }
 # CLDR cardinal plural categories (integers and decimals as CLDR lists them; Android picks with ICU).
 PLURALS = {
     "en": {"one", "other"},
     "ar": {"zero", "one", "two", "few", "many", "other"},
-    "zh-Hans": {"other"},
-    "id": {"other"},
     "fa": {"one", "other"},
     "tr": {"one", "other"},
-    "ur": {"one", "other"},
 }
 STATUSES = {"NOT_WRITTEN", "SOURCE", "DRAFT_NEEDS_NATIVE_REVIEW", "IN_REVIEW", "ACCEPTED_BY_OWNER", "REVIEWED"}
 # The statuses whose files keep the draft header. ACCEPTED_BY_OWNER (fa, owner decision D28): the owner accepted the
@@ -133,16 +127,16 @@ DRAFT_STATUSES = {"DRAFT_NEEDS_NATIVE_REVIEW", "IN_REVIEW", "ACCEPTED_BY_OWNER"}
 SIGNED_STATUSES = {"ACCEPTED_BY_OWNER", "REVIEWED"}
 HEADER = re.compile(r"DRAFT (\d{4}-\d{2}-\d{2}), machine-drafted for D17, NEEDS NATIVE REVIEW \(([^)]*)\)")
 
-# Arabic-script letters each language must not use (STYLE.md sections 3, 6 and 8).
+# Arabic-script letters each language must not use (STYLE.md sections 3 and 6; ہ ھ ے are Urdu letters, which neither
+# Arabic nor Persian uses).
 FORBIDDEN_LETTERS = {
-    "ar": {"\u06CC": "Persian/Urdu yeh ی", "\u06A9": "keheh ک", "\u06C1": "heh goal ہ", "\u06BE": "heh doachashmee ھ",
+    "ar": {"\u06CC": "Persian yeh ی", "\u06A9": "keheh ک", "\u06C1": "heh goal ہ", "\u06BE": "heh doachashmee ھ",
            "\u06D2": "yeh barree ے"},
     "fa": {"\u064A": "Arabic yeh ي", "\u0643": "Arabic kaf ك", "\u0649": "alef maksura ى", "\u06C1": "heh goal ہ",
            "\u06BE": "heh doachashmee ھ", "\u06D2": "yeh barree ے"},
-    "ur": {"\u064A": "Arabic yeh ي", "\u0643": "Arabic kaf ك", "\u0649": "alef maksura ى", "\u0647": "Arabic heh ه"},
 }
-NON_LATIN = {"ar", "fa", "ur", "zh-Hans"}
-RTL = {"ar", "fa", "ur"}
+NON_LATIN = {"ar", "fa"}
+RTL = {"ar", "fa"}
 # Bidi classes that decide a paragraph's direction (strong) or hide what follows from that decision (embeddings,
 # isolates): the first of them must be strong and of the language's direction.
 DIRECTION_DECIDERS = {"L", "R", "AL", "LRE", "LRO", "RLE", "RLO", "LRI", "RLI", "FSI"}
@@ -186,16 +180,17 @@ SETUP_CHIP_KEYS = {"shell_setup_step", "setup.chip"}
 STEP_WORDS = {
     "ar": re.compile(r"خطو"),                          # خطوة، خطوات
     "fa": re.compile(r"مرحله|گام"),
-    "ur": re.compile(r"مرحل|قدم"),
-    "id": re.compile(r"\b(langkah|tahap)\w*", re.I),
     "tr": re.compile(r"ad[ıi]m", re.I),
-    "zh-Hans": re.compile(r"步"),
 }
 # COPY-RULES section 2 in translation: answering or talking "on" the iPhone suggests call audio there (G2-MEDIA open);
-# the English source says "from your iPhone". In Chinese 在 iPhone 上接听 reads as taking the call on the iPhone.
+# the English source says "from your iPhone". In Turkish the locative iPhone'da / iPhone'unuzda ("on (your) iPhone"),
+# or "iPhone üzerinde", with answering or talking in the same sentence reads as taking the call on the iPhone; the
+# ablative iPhone'unuzdan ("from your iPhone") does not. Android keeps the apostrophe escaped (\'), iOS decoded.
+# (Until owner decision D34 it read Simplified Chinese 在 iPhone 上接听; zh-Hans is no longer an app language.)
 TRANSLATED_DENY = {
-    "zh-Hans": [(re.compile(r"在\s*(你的\s*)?iPhone\s*上[^。！？]*?(接听|接打|通话|打电话|讲话|说话)"),
-                 "says the call is taken on the iPhone (G2-MEDIA: say 从你的 iPhone, 'from')")],
+    "tr": [(re.compile(r"iPhone(?:\\?['’](?:u|un|unuz|nuz)?(?:da|de|ta|te)|\s+üzerinde)(?!\w)[^.!?…]*?"
+                       r"(yanıtla|cevapla|konuş|görüş)", re.I),
+            "says the call is taken on the iPhone (G2-MEDIA: say iPhone'unuzdan, 'from')")],
 }
 
 
@@ -302,7 +297,8 @@ def check_files(root, fail):
     res = root / RES
     found = {p.parent.name for p in res.glob(f"values*/{FILE}")}
     for folder in sorted(found - set(ANDROID.values())):
-        fail("files", f"{RES}/{folder}/{FILE}", "a strings_shell.xml outside the seven language folders")
+        fail("files", f"{RES}/{folder}/{FILE}", f"a strings_shell.xml outside the {len(ANDROID)} language folders "
+                                                 "(owner decision D34)")
     for lang, folder in ANDROID.items():
         if folder not in found:
             fail("files", f"{RES}/{folder}/{FILE}", f"missing ({lang})")
@@ -629,9 +625,9 @@ def _breakers(res, review):
         ("files", "a values-de/strings_shell.xml", extra_folder),
         ("files", "a shell_ key in another file", foreign_key),
         ("syntax", "a duplicate key in ar", lambda: _edit(p("ar"), r"^(\s*<string name=\"shell_next\">.*\n)", r"\1\1")),
-        ("keys", "one string deleted from ur", lambda: _edit(p("ur"), r"^\s*<string name=\"shell_sim_roaming\">.*\n", "")),
+        ("keys", "one string deleted from ar", lambda: _edit(p("ar"), r"^\s*<string name=\"shell_sim_roaming\">.*\n", "")),
         ("placeholders", "%2$d → %3$d in tr", lambda: _edit(p("tr"), r"%2\$d", "%3$d")),
-        ("placeholders", "a bare %d in id", lambda: _edit(p("id"), r"%1\$d", "%d")),
+        ("placeholders", "a bare %d in ar", lambda: _edit(p("ar"), r"%1\$d", "%d")),
         ("plurals", "ar loses its few quantity", lambda: _edit(p("ar"), r"^\s*<item quantity=\"few\">.*\n", "")),
         ("empty", "an empty tr value",
          lambda: _edit(p("tr"), r"(<string name=\"shell_back\">)[^<]*(</string>)", r"\1\2")),
@@ -641,18 +637,18 @@ def _breakers(res, review):
         ("header", "a draft header in English",
          lambda: _edit(p("en"), r"<!--", "<!-- DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (en)")),
         ("ledger", "the tr row removed", lambda: _edit(review, r"^\| Android \| tr \|.*\n", "")),
-        ("ledger", "zh-Hans with the wrong folder",
-         lambda: _edit(review, r"^(\| Android \| zh-Hans \| )values-b\+zh\+Hans", r"\1values-zh-rCN")),
+        ("ledger", "ar with the wrong folder",
+         lambda: _edit(review, r"^(\| Android \| ar \| )values-ar", r"\1values-ar-rEG")),
         ("ledger", "fa accepted by the owner without a reviewer",
          lambda: _edit(review, r"^(\| Android \| fa \| values-fa \| ACCEPTED_BY_OWNER \| )[^|]*", r"\1— ")),
         ("letters", "an Arabic yeh in fa",
          lambda: _edit(p("fa"), r"(<string name=\"[^\"]+\">[^<]*?)\u06CC", "\\1\u064A")),
-        ("letters", "an Arabic heh in ur",
-         lambda: _edit(p("ur"), r"(<string name=\"[^\"]+\">[^<]*?)\u06C1", "\\1\u0647")),
-        ("english", "English left in zh-Hans",
-         lambda: _edit(p("zh-Hans"), r"(<string name=\"shell_next\">)[^<]*", r"\1Next")),
-        ("english", "an untranslated id value",
-         lambda: _edit(p("id"), r"(<string name=\"shell_back\">)[^<]*", r"\1Back")),
+        ("letters", "an Urdu heh goal in ar",
+         lambda: _edit(p("ar"), r"(<string name=\"[^\"]+\">[^<]*?)\u0647", "\\1\u06C1")),
+        ("english", "English left in ar",
+         lambda: _edit(p("ar"), r"(<string name=\"shell_next\">)[^<]*", r"\1Next")),
+        ("english", "an untranslated tr value",
+         lambda: _edit(p("tr"), r"(<string name=\"shell_back\">)[^<]*", r"\1Back")),
         ("denylist", "'Connected' in English",
          lambda: _edit(p("en"), r"(<string name=\"shell_status_linked_title\">)[^<]*", r"\1Connected to your iPhone")),
         ("denylist", "'encrypted' in English",
@@ -662,17 +658,16 @@ def _breakers(res, review):
                        r"\1Moving call audio between the phones is still being tested.")),
         ("denylist", "the app's name in another spelling",
          lambda: _edit(p("en"), r"(<string name=\"shell_pair_body\">On your iPhone, open )2Tell", r"\g<1>2tell")),
-        ("denylist", "a 'step' word in the zh-Hans setup chip",
-         lambda: _edit(p("zh-Hans"), r"(<string name=\"shell_setup_step\">)[^<]*", r"\1设置第 %1$d 步，共 %2$d 步")),
+        ("denylist", "a 'step' word in the ar setup chip",
+         lambda: _edit(p("ar"), r"(<string name=\"shell_setup_step\">)[^<]*", r"\1الخطوة %1$d من %2$d")),
         ("denylist", "a 'step' word in the tr setup chip",
          lambda: _edit(p("tr"), r"(<string name=\"shell_setup_step\">)[^<]*", r"\1Kurulum adımı %1$d / %2$d")),
-        ("denylist", "a zh-Hans call answered on the iPhone",
-         lambda: _edit(p("zh-Hans"), r"(<string name=\"shell_access_dialer_body\">)要从你的 iPhone",
-                       r"\1要在 iPhone 上")),
+        ("denylist", "a tr call answered on the iPhone",
+         lambda: _edit(p("tr"), r"(<string name=\"shell_access_dialer_body\">iPhone\\')unuzdan", r"\1unuzda")),
         ("direction", "the right-to-left mark removed from a fa value that starts with iPhone",
          lambda: _edit(p("fa"), r"(<string name=\"shell_access_messages_body\">)&#x200F;", r"\1")),
-        ("direction", "the version name not isolated in ur",
-         lambda: _edit(p("ur"), r"&#x2066;(%1\$s)&#x2069;", r"\1")),
+        ("direction", "the version name not isolated in ar",
+         lambda: _edit(p("ar"), r"&#x2066;(%1\$s)&#x2069;", r"\1")),
         ("direction", "\"SIM n\" not isolated in ar",
          lambda: _edit(p("ar"), r"(<string name=\"shell_sim_slot\">&#x200F;)&#x2066;(SIM %1\$d)&#x2069;", r"\1\2")),
         ("direction", "an isolate left open in fa",
@@ -728,7 +723,7 @@ def self_test(root):
 # ---- iOS (step U4) ----
 
 IOS = "apps/ios/App/SimCompanion"
-IOS_LANGS = ["en", "ar", "zh-Hans", "id", "fa", "tr", "ur"]   # lproj names, the same languages as ANDROID
+IOS_LANGS = ["en", "ar", "fa", "tr"]   # lproj names, the same languages as ANDROID (owner decision D34)
 IOS_STRINGS = "Shell.strings"
 IOS_PLURALS = "Shell.stringsdict"
 IOS_INFOPLIST = "InfoPlist.strings"
@@ -835,14 +830,15 @@ def check_ios_files(root, fail):
     app = root / IOS
     found = {p.name[:-len(".lproj")] for p in app.glob("*.lproj") if p.is_dir()}
     for lang in sorted(found - set(IOS_LANGS)):
-        fail("files", f"{IOS}/{lang}.lproj", "an lproj folder outside the seven languages (XcodeGen makes it a region)")
+        fail("files", f"{IOS}/{lang}.lproj", f"an lproj folder outside the {len(IOS_LANGS)} languages of owner "
+                                             "decision D34 (XcodeGen makes it a region)")
     for lang in IOS_LANGS:
         for f in (IOS_STRINGS, IOS_PLURALS, IOS_INFOPLIST, IOS_DEV_TABLE):
             if not ios_path(root, lang, f).is_file():
                 fail("files", f"{IOS}/{lang}.lproj/{f}", f"missing ({lang})")
     for p in sorted(app.rglob("Shell.*")):
         if p.parent.parent != app or p.parent.name[:-len(".lproj")] not in IOS_LANGS:
-            fail("files", rel(root, p), "a Shell table outside the seven lproj folders")
+            fail("files", rel(root, p), f"a Shell table outside the {len(IOS_LANGS)} lproj folders")
 
 
 def read_utf8(root, path, fail):
@@ -1318,31 +1314,31 @@ def _ios_breakers(base):
         shutil.copytree(base / IOS / "tr.lproj", base / IOS / "de.lproj")
 
     def no_dev_table():
-        p("id", IOS_DEV_TABLE).unlink()
+        p("tr", IOS_DEV_TABLE).unlink()
 
     def stray_table():
         shutil.copy(p("en"), base / IOS / "Shell.strings")
 
     return [
         ("files", "a de.lproj folder", extra_lproj),
-        ("files", "id without its development Localizable.strings", no_dev_table),
+        ("files", "tr without its development Localizable.strings", no_dev_table),
         ("files", "a Shell.strings outside the lproj folders", stray_table),
-        ("syntax", "a missing semicolon in id", lambda: _edit(p("id"), r'^("tab\.calls" = "[^"]*");', r"\1")),
+        ("syntax", "a missing semicolon in ar", lambda: _edit(p("ar"), r'^("tab\.calls" = "[^"]*");', r"\1")),
         ("syntax", "a duplicate key in ar", lambda: _edit(p("ar"), r'^("tour\.next" = .*\n)', r"\1\1")),
         ("syntax", "an unknown escape in tr", lambda: _edit(p("tr"), r'^("tour\.skip" = ")', r"\1\\q")),
         ("syntax", "a byte order mark before the fa header",
          lambda: p("fa").write_bytes(b"\xef\xbb\xbf" + p("fa").read_bytes())),
-        ("syntax", "a broken zh-Hans stringsdict", lambda: _edit(p("zh-Hans", IOS_PLURALS), r"</plist>", "")),
-        ("keys", "one string deleted from ur", lambda: _edit(p("ur"), r'^"sim\.roaming" = .*\n', "")),
+        ("syntax", "a broken tr stringsdict", lambda: _edit(p("tr", IOS_PLURALS), r"</plist>", "")),
+        ("keys", "one string deleted from ar", lambda: _edit(p("ar"), r'^"sim\.roaming" = .*\n', "")),
         ("keys", "a key in tr that English lacks",
          lambda: _edit(p("tr"), r'^("tour\.done" = .*\n)', '\\1"tour.extra" = "Ekstra";\n')),
         ("keys", "a ShellKey without an English value", lambda: _edit(p("en"), r'^"tour\.done" = .*\n', "")),
         ("keys", "the app name translated in fa",
          lambda: _edit(p("fa"), r'^"app\.name" = "[^"]*";', '"app.name" = "همراه سیم";')),
         ("placeholders", "%2$lld → %3$lld in tr", lambda: _edit(p("tr"), r"%2\$lld", "%3$lld")),
-        ("placeholders", "%1$@ → %@ in id",
-         lambda: _edit(p("id"), r'^("demo\.message\.code" = "[^"]*)%1\$@', r"\1%@")),
-        ("placeholders", "a bare %d in an ur plural form", lambda: _edit(p("ur", IOS_PLURALS), r"%1\$lld", "%d")),
+        ("placeholders", "%1$@ → %@ in ar",
+         lambda: _edit(p("ar"), r'^("demo\.message\.code" = "[^"]*)%1\$@', r"\1%@")),
+        ("placeholders", "a bare %d in an ar plural form", lambda: _edit(p("ar", IOS_PLURALS), r"%1\$lld", "%d")),
         ("placeholders", "a non-positional format key in fa",
          lambda: _edit(p("fa", IOS_PLURALS), r"%1\$#@count@", "%#@count@")),
         ("plurals", "ar loses its few category",
@@ -1354,25 +1350,25 @@ def _ios_breakers(base):
         ("header", "the fa draft header removed",
          lambda: _edit(p("fa"), r"DRAFT \d{4}-\d{2}-\d{2}, machine-drafted for D17, NEEDS NATIVE REVIEW \(fa\)",
                        "Draft (fa)")),
-        ("header", "the ur stringsdict draft header removed",
-         lambda: _edit(p("ur", IOS_PLURALS), r"DRAFT \d{4}-\d{2}-\d{2}, machine-drafted for D17, NEEDS NATIVE "
-                                             r"REVIEW \(ur\)", "Draft (ur)")),
+        ("header", "the ar stringsdict draft header removed",
+         lambda: _edit(p("ar", IOS_PLURALS), r"DRAFT \d{4}-\d{2}-\d{2}, machine-drafted for D17, NEEDS NATIVE "
+                                             r"REVIEW \(ar\)", "Draft (ar)")),
         ("header", "a draft header in English",
          lambda: _edit(p("en"), r"^/\*", "/* DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (en)")),
-        ("header", "the wrong language in the id InfoPlist.strings header",
-         lambda: _edit(p("id", IOS_INFOPLIST), r"NEEDS NATIVE REVIEW \(id\)", "NEEDS NATIVE REVIEW (tr)")),
+        ("header", "the wrong language in the tr InfoPlist.strings header",
+         lambda: _edit(p("tr", IOS_INFOPLIST), r"NEEDS NATIVE REVIEW \(tr\)", "NEEDS NATIVE REVIEW (ar)")),
         ("ledger", "the iOS tr row removed", lambda: _edit(review, r"^\| iOS \| tr \|.*\n", "")),
-        ("ledger", "zh-Hans with the wrong lproj",
-         lambda: _edit(review, r"^(\| iOS \| zh-Hans \| )zh-Hans", r"\1zh_CN")),
+        ("ledger", "ar with the wrong lproj",
+         lambda: _edit(review, r"^(\| iOS \| ar \| )ar", r"\1ar-SA")),
         ("ledger", "fa accepted by the owner without a reviewer",
          lambda: _edit(review, r"^(\| iOS \| fa \| fa \| ACCEPTED_BY_OWNER \| )[^|]*", r"\1— ")),
         ("letters", "an Arabic yeh in fa",
          lambda: _edit(p("fa"), r'^("status\.not_linked" = "[^"]*?)\u06CC', "\\1\u064A")),
-        ("letters", "an Arabic heh in ur",
-         lambda: _edit(p("ur"), r'^("status\.linked" = "[^"]*?)\u06C1', "\\1\u0647")),
+        ("letters", "an Urdu heh goal in ar",
+         lambda: _edit(p("ar"), r'^("demo\.message\.code" = "[^"]*?)\u0647', "\\1\u06C1")),
         ("letters", "a Persian yeh in ar", lambda: _edit(p("ar"), r'^("pill\.sample" = "[^"]*?)\u064A', "\\1\u06CC")),
-        ("english", "English left in zh-Hans", lambda: _edit(p("zh-Hans"), r'^("tour\.next" = ")[^"]*', r"\1Next")),
-        ("english", "an untranslated id value", lambda: _edit(p("id"), r'^("tour\.done" = ")[^"]*', r"\1Done")),
+        ("english", "English left in ar", lambda: _edit(p("ar"), r'^("tour\.next" = ")[^"]*', r"\1Next")),
+        ("english", "an untranslated tr value", lambda: _edit(p("tr"), r'^("tour\.done" = ")[^"]*', r"\1Done")),
         ("denylist", "'Connected' in English", lambda: _edit(p("en"), r'^("status\.linked" = ")[^"]*', r"\1Connected")),
         ("denylist", "'encrypted' in English",
          lambda: _edit(p("en"), r'^("status\.linked\.detail" = ")[^"]*', r"\1Encrypted link")),
@@ -1386,15 +1382,15 @@ def _ios_breakers(base):
          lambda: _edit(p("en"), r'^("reason\.call_audio" = ")[^"]*', r"\1You talk on this iPhone.")),
         ("denylist", "the owner's earlier project by name",
          lambda: _edit(p("en"), r'^("recovery\.tip\.running" = ")2Tell', r"\g<1>2Tell-old")),
-        ("denylist", "a 'step' word in the zh-Hans setup chip",
-         lambda: _edit(p("zh-Hans"), r'^("setup\.chip" = ")[^"]*', r"\1设置第 %1$lld 步，共 %2$lld 步")),
+        ("denylist", "a 'step' word in the tr setup chip",
+         lambda: _edit(p("tr"), r'^("setup\.chip" = ")[^"]*', r"\1Kurulum adımı %1$lld / %2$lld")),
         ("denylist", "a 'step' word in the ar setup chip",
          lambda: _edit(p("ar"), r'^("setup\.chip" = ")[^"]*', r"\1الخطوة %1$lld من %2$lld")),
         ("direction", "the right-to-left mark removed from a fa value that starts with Bluetooth",
          lambda: _edit(p("fa"), r'^("recovery\.tip\.bluetooth" = ")\\U200F', r"\1")),
         ("direction", "\"SIM n\" not isolated in ar",
          lambda: _edit(p("ar"), r'^("sim\.numbered" = "\\U200F)\\U2066(SIM %1\$lld)\\U2069', r"\1\2")),
-        ("direction", "an isolate left open in ur", lambda: _edit(p("ur"), r"(SIM %1\$lld)\\U2069", r"\1")),
+        ("direction", "an isolate left open in ar", lambda: _edit(p("ar"), r"(SIM %1\$lld)\\U2069", r"\1")),
         ("direction", "a right-to-left mark in tr", lambda: _edit(p("tr"), r'^("tour\.next" = ")', r"\1\\U200F")),
         ("infoplist", "CFBundleDisplayName localized in ar",
          lambda: _edit(p("ar", IOS_INFOPLIST), r"\Z", '"CFBundleDisplayName" = "2Tell";\n')),
@@ -1402,8 +1398,8 @@ def _ios_breakers(base):
          lambda: _edit(p("en", IOS_INFOPLIST), r"\Z", '"NSMicrophoneUsageDescription" = "The microphone is used.";\n')),
         ("infoplist", "the English camera text differs from project.yml",
          lambda: _edit(p("en", IOS_INFOPLIST), r'^("NSCameraUsageDescription" = ")The camera', r"\1Your camera")),
-        ("infoplist", "the camera text missing in zh-Hans",
-         lambda: _edit(p("zh-Hans", IOS_INFOPLIST), r'^"NSCameraUsageDescription" = .*\n', "")),
+        ("infoplist", "the camera text missing in tr",
+         lambda: _edit(p("tr", IOS_INFOPLIST), r'^"NSCameraUsageDescription" = .*\n', "")),
     ]
 
 

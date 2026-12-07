@@ -35,7 +35,7 @@
 | Gateway telephony | default dialer, `InCallService`, screening, blocking, missed calls, SMS, contacts, call log, dual-SIM status, USSD; Robolectric tests | not started (C01/C02) | 2tell (it exists) | ADOPT CODE for the adapters; the USSD screen-automation fallback FORBIDDEN |
 | iPhone app | CallKit controller, notifications, contacts mirror, messages UI; pure helpers `MessageText`, `PhoneFormat`, `NumberShape` | pairing, link and diagnostics screens | 2tell | ADAPT DESIGN (CallKit, notifications); ADOPT CODE for the pure helpers |
 | Call audio | shell-uid helper started over self-paired Wireless debugging; Opus | ADR-0006, LAB-001 H1 only | 2tell (it exists) | ADOPT CODE into the lab module only; self-pairing debugging DEFERRED; turning debugging on FORBIDDEN |
-| UI, languages | Android views built in code; en/fa/tr; translation checker | development UI; en/fa; D17 asks for seven languages and our own look | mixed | KEEP OURS; ADAPT the fa/tr wording; ADOPT the checker |
+| UI, languages | Android views built in code; en/fa/tr; translation checker | development UI; en/fa; D17 asks for seven languages and our own look (four since owner decision D34: en, ar, fa, tr) | mixed | KEEP OURS; ADAPT the fa/tr wording; ADOPT the checker |
 | Tests, CI | about 800 Kotlin and 490 Swift test functions; CI; coverage floors; privacy and feature checks | fewer tests, deeper verification (vectors, differential, mutation, device evidence); no CI | 2tell on breadth and CI; ours on rigour | KEEP OURS; ADOPT the tooling (CI needs the owner's OK for Actions minutes) |
 | Release | GitHub releases, unsigned IPA, AltStore source, APK self-updater | store runbook and store matrix | ours for stores | KEEP OURS |
 

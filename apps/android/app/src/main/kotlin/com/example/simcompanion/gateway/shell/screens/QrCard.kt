@@ -88,7 +88,7 @@ internal fun qrCardBitmap(text: String): ImageBitmap = qrBitmap(text)
 
 /**
  * The layout direction the code is drawn in, on the image's semantics node (not mapped to any accessibility service):
- * ShellQrCardTest reads it under Arabic, Persian and Urdu to check the code is never mirrored.
+ * ShellQrCardTest reads it under Arabic and Persian to check the code is never mirrored.
  */
 internal val QrLayoutDirection = SemanticsPropertyKey<LayoutDirection>("ShellQrLayoutDirection")
 

@@ -1,6 +1,6 @@
 // Settings of the iPhone shell (D17-UI-PLAN.md section 8, "Settings" and its pages; step U10): which rows the Settings
 // page lists, in which order, with which title, symbol and tile; the notification state the General page shows; the
-// seven languages the app ships, named in their own language.
+// four languages the app ships (owner decision D34), named in their own language.
 //
 // - The Android phone card is at the top of Settings and opens "Your Android phone"; the rows follow: SIM cards,
 //   Copied data, General, the sample phone (live shell only: the sample phone's own banner has Exit) or, in the sample
@@ -135,22 +135,20 @@ public enum NotificationAccess: String, Sendable, CaseIterable {
     }
 }
 
-/// The seven languages of the shell (D17-UI-PLAN.md section "l10n"), named in their own language. The Arabic draft is
-/// Modern Standard Arabic readable in Egypt.
+/// The four languages of the shell (owner decision D34: English, Arabic, Persian and Turkish; Simplified Chinese,
+/// Bahasa Indonesia and Urdu were removed from D28's seven), named in their own language. The Arabic draft is Modern
+/// Standard Arabic readable in Egypt.
 public enum ShellLanguage: String, Sendable, CaseIterable {
     case en
     case ar
-    case zhHans = "zh-Hans"
-    case id
     case fa
     case tr
-    case ur
 
     /// The app's language from `Bundle.main.preferredLocalizations.first` (an lproj name); nil for anything else.
     public static func of(localization: String?) -> ShellLanguage? {
         guard let l = localization else { return nil }
         if let exact = ShellLanguage(rawValue: l) { return exact }
-        // "zh_Hans", "zh-Hans-CN", "ar-EG": the lproj name is the part the app ships.
+        // "ar_EG", "tr-TR", "fa-IR": the lproj name is the part the app ships.
         let normalized = l.replacingOccurrences(of: "_", with: "-")
         return allCases.first { normalized == $0.rawValue || normalized.hasPrefix($0.rawValue + "-") }
     }
@@ -162,13 +160,10 @@ public enum ShellLanguage: String, Sendable, CaseIterable {
         switch self {
         case .en: return "English"
         case .ar: return "العربية"
-        case .zhHans: return "简体中文"
-        case .id: return "Bahasa Indonesia"
         case .fa: return "فارسی"
         case .tr: return "Türkçe"
-        case .ur: return "اردو"
         }
     }
 
-    public var isRightToLeft: Bool { self == .ar || self == .fa || self == .ur }
+    public var isRightToLeft: Bool { self == .ar || self == .fa }
 }

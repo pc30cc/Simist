@@ -23,14 +23,14 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * The gateway shell's strings (D17 preview, D21) as Android resolves them: every `shell_` id in all seven locales,
- * including the language tags Android maps to another folder (Indonesian `id` reads values-in; Simplified Chinese for
- * China and Singapore reads b+zh+Hans), the plural quantities each language needs, the format arguments, and the
- * direction: the layout (right to left for Arabic, Persian and Urdu, which needs the app's android:supportsRtl) and the
- * text itself. Android lays a text out in the direction of its first strong character (Compose's default text
- * direction in a right-to-left layout and TextView's FIRSTSTRONG_RTL), so every Arabic, Persian and Urdu value must
- * start right to left, and code-like Latin inside such a sentence (the version name, "SIM 2") must keep its order
- * (STYLE.md sections 1 and 3; scripts/check-l10n.py [direction]). The expected text is read from the XML files
+ * The gateway shell's strings (D17 preview, D21) as Android resolves them: every `shell_` id in all four locales (owner
+ * decision D34: English, Arabic, Persian, Turkish), with the regional tags that must resolve to them, and the languages
+ * D34 removed (Simplified Chinese, Indonesian, Urdu) falling back to English; the plural quantities each language
+ * needs, the format arguments, and the direction: the layout (right to left for Arabic and Persian, which needs the
+ * app's android:supportsRtl) and the text itself. Android lays a text out in the direction of its first strong
+ * character (Compose's default text direction in a right-to-left layout and TextView's FIRSTSTRONG_RTL), so every
+ * Arabic and Persian value must start right to left, and code-like Latin inside such a sentence (the version name,
+ * "SIM 2") must keep its order (STYLE.md sections 1 and 3; scripts/check-l10n.py [direction]). The expected text is read from the XML files
  * themselves, so this checks resolution and direction, not wording; the drafts still need native review
  * (docs/l10n/REVIEW.md).
  */
@@ -46,12 +46,12 @@ class ShellStringsTest {
     private val locales = linkedMapOf(
         "" to listOf("en", "en-US", "en-GB"),
         "-ar" to listOf("ar", "ar-EG"),
-        "-b+zh+Hans" to listOf("zh-Hans", "zh-CN", "zh-SG", "zh-Hans-CN"),
-        "-in" to listOf("id", "id-ID", "in"),
         "-fa" to listOf("fa", "fa-IR"),
         "-tr" to listOf("tr", "tr-TR"),
-        "-ur" to listOf("ur", "ur-PK"),
     )
+
+    /** Language tags of the languages owner decision D34 removed: no shell folder, so English. */
+    private val removed = listOf("zh-Hans", "zh-CN", "zh-SG", "id", "id-ID", "in", "ur", "ur-PK")
 
     private val parsed = HashMap<String, Strings>()
 
@@ -139,7 +139,7 @@ class ShellStringsTest {
         }
     }
 
-    @Test fun everyShellStringResolvesInAllSevenLocales() {
+    @Test fun everyShellStringResolvesInAllFourLocales() {
         val en = parse("")
         for ((folder, tags) in locales) {
             val t = parse(folder)
@@ -149,6 +149,19 @@ class ShellStringsTest {
                     val expected = t.strings[name] ?: en.strings.getValue(name)
                     assertEquals("$tag $name", expected, ctx.resources.getText(stringId(name)).toString())
                 }
+            }
+        }
+    }
+
+    @Test fun theRemovedLanguagesHaveNoFolderAndShowEnglish() {
+        val en = parse("")
+        for (folder in listOf("-b+zh+Hans", "-zh-rCN", "-in", "-id", "-ur")) {
+            assertFalse("values$folder (owner decision D34)", File("src/main/res/values$folder").exists())
+        }
+        for (tag in removed) {
+            val ctx = localized(tag)
+            for (name in en.strings.keys) {
+                assertEquals("$tag $name", en.strings.getValue(name), ctx.resources.getText(stringId(name)).toString())
             }
         }
     }
@@ -175,7 +188,7 @@ class ShellStringsTest {
         }
     }
 
-    @Test fun arabicHasSixPluralFormsChineseAndIndonesianOne() {
+    @Test fun arabicHasSixPluralFormsTheOthersTwo() {
         val ar = localized("ar")
         val arItems = parse("-ar").plurals.getValue("shell_sim_count")
         val arLocale = ar.resources.configuration.locales[0]
@@ -183,9 +196,7 @@ class ShellStringsTest {
             assertEquals("ar $n", String.format(arLocale, arItems.getValue(category), n),
                 ar.resources.getQuantityString(R.plurals.shell_sim_count, n, n))
         }
-        assertEquals(setOf("other"), parse("-b+zh+Hans").plurals.getValue("shell_sim_count").keys)
-        assertEquals(setOf("other"), parse("-in").plurals.getValue("shell_sim_count").keys)
-        for (folder in listOf("", "-fa", "-tr", "-ur")) {
+        for (folder in listOf("", "-fa", "-tr")) {
             assertEquals(folder, setOf("one", "other"), parse(folder).plurals.getValue("shell_sim_count").keys)
         }
     }
@@ -239,21 +250,6 @@ class ShellStringsTest {
         assertEquals(parse("-fa").strings["shell_home_title"], app.getString(R.string.shell_home_title))
     }
 
-    @Test @Config(qualifiers = "ur") fun urduIsRightToLeft() {
-        assertDirection(View.LAYOUT_DIRECTION_RTL, "2Tell")
-        assertEquals(parse("-ur").strings["shell_home_title"], app.getString(R.string.shell_home_title))
-    }
-
-    @Test @Config(qualifiers = "b+zh+Hans") fun chineseIsLeftToRight() {
-        assertDirection(View.LAYOUT_DIRECTION_LTR, "2Tell")
-        assertEquals(parse("-b+zh+Hans").strings["shell_home_title"], app.getString(R.string.shell_home_title))
-    }
-
-    @Test @Config(qualifiers = "in") fun indonesianIsLeftToRight() {
-        assertDirection(View.LAYOUT_DIRECTION_LTR, "2Tell")
-        assertEquals(parse("-in").strings["shell_home_title"], app.getString(R.string.shell_home_title))
-    }
-
     @Test @Config(qualifiers = "tr") fun turkishIsLeftToRight() {
         assertDirection(View.LAYOUT_DIRECTION_LTR, "2Tell")
         assertEquals(parse("-tr").strings["shell_home_title"], app.getString(R.string.shell_home_title))
@@ -293,7 +289,7 @@ class ShellStringsTest {
         return out
     }
 
-    private val rtlFolders = listOf("-ar", "-fa", "-ur")
+    private val rtlFolders = listOf("-ar", "-fa")
 
     @Test fun theAppDeclaresRightToLeftSupport() {
         // android:supportsRtl="true" (src/main/AndroidManifest.xml): without it every screen stays left to right, whatever
@@ -303,6 +299,8 @@ class ShellStringsTest {
 
     @Test fun everyRightToLeftValueIsLaidOutRightToLeft() {
         var checked = 0
+        val rtlTags = rtlFolders.sumOf { locales.getValue(it).size }
+        assertEquals("ar, ar-EG, fa, fa-IR", 4, rtlTags)
         for (folder in rtlFolders) for (tag in locales.getValue(folder)) for ((label, text) in shown(tag)) {
             // What Compose (TextDirection.ContentOrRtl in an RTL layout) and TextView (FIRSTSTRONG_RTL) pick ...
             assertTrue("$label: $text", TextDirectionHeuristics.FIRSTSTRONG_RTL.isRtl(text, 0, text.length))
@@ -310,7 +308,7 @@ class ShellStringsTest {
             assertTrue("$label: $text", TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(text, 0, text.length))
             checked++
         }
-        assertTrue("$checked values", checked > 6 * 140)
+        assertTrue("$checked values", checked > rtlTags * 140)
     }
 
     @Test fun everyLeftToRightValueIsLaidOutLeftToRight() {
@@ -343,7 +341,7 @@ class ShellStringsTest {
     }
 
     @Test fun rightToLeftFollowsTheLanguageForEveryTag() {
-        val rtl = setOf("-ar", "-fa", "-ur")
+        val rtl = setOf("-ar", "-fa")
         for ((folder, tags) in locales) for (tag in tags) {
             val expected = if (folder in rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             assertEquals(tag, expected, localized(tag).resources.configuration.layoutDirection)

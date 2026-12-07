@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
  * Android itself; docs/product/ANDROID-MATERIAL-SHELL.md). Standard Material 3 as Android's own apps use it: the phone's
  * dynamic colours ([ShellScheme]; Android 12 and later, always there at minSdk 33), light or dark as the phone's own
  * setting says ([isSystemInDarkTheme]; a change recreates the activity), and the Material type scale with taller lines
- * for Arabic, Persian and Urdu ([ShellType]). Only ShellActivity uses it; MainActivity, DiagnosticsScreen,
+ * for Arabic and Persian ([ShellType]). Only ShellActivity uses it; MainActivity, DiagnosticsScreen,
  * DialerActivity and InCallActivity keep their own system light/dark themes.
  */
 @Composable

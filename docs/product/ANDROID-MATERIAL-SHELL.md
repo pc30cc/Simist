@@ -18,7 +18,7 @@
 | Colours | The phone's own dynamic colours: `dynamicLightColorScheme` or `dynamicDarkColorScheme`. minSdk is 33, so dynamic colour exists on every phone the app installs on; there is no fallback scheme and no colour of our own. | `ShellScheme` in `ShellTheme.kt` |
 | Light and dark | Follows the phone's setting (`isSystemInDarkTheme()`); a change recreates the activity. The D21 preview was dark only. | `ShellTheme` |
 | Surfaces | The page and its bars on `surfaceContainer`, the rows of a list group on `surfaceBright` (a tone lighter in both themes), the top bar on `surfaceContainerHigh` once the page scrolls under it. No borders, shadows, blur or translucency. | `ShellSurfaces` |
-| Type | Material 3's own `Typography()` with the system fonts, nothing bundled; every size in sp, so the font scale applies. Arabic, Persian and Urdu get 1.25 times the line height on all thirty styles (Naskh and Nastaliq need the room); only the line height changes. | `ShellType` |
+| Type | Material 3's own `Typography()` with the system fonts, nothing bundled; every size in sp, so the font scale applies. Arabic and Persian get 1.25 times the line height on all thirty styles (Naskh needs the room; Urdu had it too until owner decision D34 removed the language); only the line height changes. | `ShellType` |
 | Window | `Theme.SimCompanion.Shell` keeps its name (the manifest and `ShellLauncherTest` use it): `Theme.Material.Light.NoActionBar` in light, `Theme.Material.NoActionBar` in `values-night`, the window background the phone's neutral tone closest to the page (`system_neutral1_50`, `system_neutral1_900`), so nothing flashes before Compose draws; transparent bars. | `res/values*/themes.xml` |
 | System bars | `enableEdgeToEdge()` with the system's own styles: transparent bars, dark icons on the light page and light icons on the dark one. The D21 call forced light-on-dark icons. | `ShellActivity` |
 | Insets | `Scaffold` per page: the top app bar keeps clear of the status bar, the bottom bar of the navigation bar, the content scrolls under both and is padded by them (safe drawing). | `ShellPage` |
@@ -116,8 +116,8 @@ logged.
 
 - JVM: `StatusToneTest` (every state of every enum has its tone), `GatewaySetupFlowTest.theProgressBarFollowsTheNumberedSteps`.
 - Robolectric: `ShellMaterialThemeTest` (the dynamic light scheme on a light phone and the dark one on a dark phone;
-  page and row surfaces; tall lines for ar, fa, ur only, on all thirty styles, and applied by the rendered theme in
-  Persian and Urdu, not in English), `ShellSystemBarsTest` (bar icons follow light and dark), and the new dark-theme
+  page and row surfaces; tall lines for ar and fa only, on all thirty styles, and applied by the rendered theme in
+  Persian and Arabic, not in English; Urdu until owner decision D34), `ShellSystemBarsTest` (bar icons follow light and dark), and the new dark-theme
   test in `ShellQrCardTest`. The existing shell tests are unchanged and pass: `ShellHomeSemanticsTest`,
   `ShellNavigationTest`, `ShellRtlFontScaleTest`, `ShellQrCardTest`, `ShellActivityActionsTest`,
   `ShellActivityExtrasTest`, `ShellLauncherTest`, `ShellStringsTest`, `ShellColorsTest`.

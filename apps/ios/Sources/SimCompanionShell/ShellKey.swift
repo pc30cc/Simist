@@ -1,4 +1,4 @@
-// The key registry of the product shell's string table (`Shell.strings` / `Shell.stringsdict` in the seven lproj
+// The key registry of the product shell's string table (`Shell.strings` / `Shell.stringsdict` in the four lproj
 // folders of apps/ios/App/SimCompanion, step U4; docs/l10n). Every text the shell shows has a case here, so a view
 // never passes a literal and ShellCatalogTests / scripts/check-l10n.py --ios require every key in every language. The
 // development table (`Localizable.strings`, en/fa) is not used for shell text and is never edited.

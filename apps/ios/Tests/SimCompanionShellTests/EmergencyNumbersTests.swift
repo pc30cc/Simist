@@ -15,7 +15,8 @@ import Testing
     }
 
     @Test func moreThanOnly112And911() {
-        // spec "Emergency calls": not a hardcoded list of only 112/911. The regions of the app's languages included.
+        // spec "Emergency calls": not a hardcoded list of only 112/911. The regions of the D28 languages included, kept
+        // after D34 removed three of those languages from the app: an emergency number does not depend on the language.
         #expect(EmergencyNumbers.numbers.count >= 30)
         for n in ["112", "911", "999", "000", "08", "110", "118", "119", // 3GPP defaults
                   "122", "123", "180", // Egypt

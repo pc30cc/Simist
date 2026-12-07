@@ -1,6 +1,6 @@
 // "General" (D17-UI-PLAN.md section 8, Settings; step U10): the app's language and its notifications, as they are now,
 // with the way to change them. Both live in this app's page of the Settings app: the shell never overrides the
-// language in the app (the app ships seven localizations, each named here in its own language: `ShellLanguage`), and
+// language in the app (the app ships four localizations, D34, each named in its own language: `ShellLanguage`), and
 // notification permission is iOS's (asked once on Ready). The notification state is read again whenever the app
 // becomes active (`UNUserNotificationCenter`), so coming back from the Settings app shows the new one. Message
 // notifications show their text today, and the Notifications card says so with the "Not yet" row for private message

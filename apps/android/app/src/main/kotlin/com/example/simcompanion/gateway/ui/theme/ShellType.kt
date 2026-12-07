@@ -5,14 +5,14 @@ import androidx.compose.ui.text.TextStyle
 
 /**
  * The shell's type scale (D37): Material 3's own scale, unchanged (Typography()), with the system font (Roboto, or the
- * phone maker's font, and Noto for Arabic, Persian, Urdu Nastaliq and CJK; nothing bundled). Every size is in sp, so the
- * phone's font scale applies (usable up to 200%). Arabic, Persian and Urdu get [TALL_LINE_FACTOR] times the line height
- * on every style: Naskh and Nastaliq need the room (D17-UI-PLAN.md section 5). No style upper-cases text (Turkish İ/ı)
- * and none fixes a height; callers never set maxLines on titles.
+ * phone maker's font, and Noto for Arabic and Persian; nothing bundled). Every size is in sp, so the phone's font scale
+ * applies (usable up to 200%). Arabic and Persian get [TALL_LINE_FACTOR] times the line height on every style: Naskh
+ * needs the room (D17-UI-PLAN.md section 5; Urdu, which also had it, left the app with owner decision D34). No style
+ * upper-cases text (Turkish İ/ı) and none fixes a height; callers never set maxLines on titles.
  */
 object ShellType {
     /** The languages whose scripts get the taller lines. */
-    private val TALL_SCRIPTS = setOf("ar", "fa", "ur")
+    private val TALL_SCRIPTS = setOf("ar", "fa")
 
     /** How much taller their lines are. */
     const val TALL_LINE_FACTOR = 1.25f

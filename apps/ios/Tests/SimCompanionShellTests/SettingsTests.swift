@@ -4,7 +4,7 @@
 // the copied-data delete, refused during a call or while an operation is in flight and followed by a refresh only when
 // linked, and when such a refusal ends by itself; Help's connection check (round trip only while linked, one next step
 // per link status, "nothing to do" only when nothing is "Not shared"); the notification
-// words; and the seven languages by their own names, the same as the app's lproj folders.
+// words; and the four languages (owner decision D34) by their own names, the same as the app's lproj folders.
 
 import Foundation
 import SimCompanionCommands
@@ -232,27 +232,31 @@ import Testing
         #expect(all.allSatisfy { $0.word.placeholders.isEmpty })
     }
 
-    @Test func theSevenLanguagesAreTheAppsLprojFoldersByTheirOwnNames() throws {
+    @Test func theFourLanguagesAreTheAppsLprojFoldersByTheirOwnNames() throws {
         #expect(ShellLanguage.allCases.map(\.rawValue) == shellLanguages)
         let app = shellRepoRoot.appendingPathComponent("apps/ios/App/SimCompanion")
         let folders = try FileManager.default.contentsOfDirectory(atPath: app.path)
             .filter { $0.hasSuffix(".lproj") }.map { String($0.dropLast(".lproj".count)) }
         #expect(Set(folders) == Set(shellLanguages))
-        #expect(ShellLanguage.allCases.map(\.endonym)
-                == ["English", "العربية", "简体中文", "Bahasa Indonesia", "فارسی", "Türkçe", "اردو"])
-        #expect(ShellLanguage.allCases.filter(\.isRightToLeft) == [.ar, .fa, .ur])
+        #expect(ShellLanguage.allCases.map(\.endonym) == ["English", "العربية", "فارسی", "Türkçe"])
+        #expect(ShellLanguage.allCases.filter(\.isRightToLeft) == [.ar, .fa])
     }
 
     @Test func theAppLanguageIsReadFromItsLocalization() {
         #expect(ShellLanguage.of(localization: "fa") == .fa)
-        #expect(ShellLanguage.of(localization: "zh-Hans") == .zhHans)
-        #expect(ShellLanguage.of(localization: "zh_Hans") == .zhHans)
+        #expect(ShellLanguage.of(localization: "tr") == .tr)
+        #expect(ShellLanguage.of(localization: "tr_TR") == .tr)
         #expect(ShellLanguage.of(localization: "ar-EG") == .ar)
         #expect(ShellLanguage.of(localization: "Base") == nil)
         #expect(ShellLanguage.of(localization: "de") == nil)
         #expect(ShellLanguage.of(localization: nil) == nil)
-        // "id" is a prefix of no other language, and "en" does not catch "eo".
+        // The languages owner decision D34 removed are not the app's languages any more.
+        for removed in ["zh-Hans", "zh_Hans", "id", "ur", "ur-PK"] {
+            #expect(ShellLanguage.of(localization: removed) == nil, "\(removed)")
+        }
+        // "en" does not catch "eo", nor "fa" "ff".
         #expect(ShellLanguage.of(localization: "eo") == nil)
+        #expect(ShellLanguage.of(localization: "ff") == nil)
     }
 }
 

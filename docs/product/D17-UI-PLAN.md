@@ -25,7 +25,7 @@ D21 reads this narrowly:
 
 | | What | Where it is recorded |
 |---|---|---|
-| **Allowed now** | A development-quality product UI per D17 (look, screens, the seven languages with RTL) in **debug builds only**, next to the development screens. The development screens stay unchanged and stay the default on every plain or script launch. Host tests and CI builds only. | DECISIONS D21 (1); GATES G1 `forbidden_dependent_tasks` |
+| **Allowed now** | A development-quality product UI per D17 (look, screens, the seven languages with RTL; four since owner decision D34: en, ar, fa, tr) in **debug builds only**, next to the development screens. The development screens stay unchanged and stay the default on every plain or script launch. Host tests and CI builds only. | DECISIONS D21 (1); GATES G1 `forbidden_dependent_tasks` |
 | **Still behind its gate** | The final or release UI and store text: spec §07 Phase F, BACKLOG E01–E03 and C05. | DECISIONS D21 (2); BACKLOG E01–E03 note |
 | **Still forbidden** | Full-calling copy while G2-MEDIA is open. Any secure-link claim to outside users (RA-001 limits the `snow` acceptance to development and internal testing). | DECISIONS D21 (2), D19 (3); CLAUDE.md |
 | **Order** | The owner's remaining device tests (B13, the B9 restore, the battery run) come first when he is back. Nothing of this UI is installed on a phone or merged to `main` before those runs and his agreement. | DECISIONS D21 (3) |
@@ -201,10 +201,10 @@ tonal elevation 0, `enableEdgeToEdge(SystemBarStyle.dark(...))`, `Theme.SimCompa
 title3 semibold for card titles, headline for rows, body, subheadline, footnote, caption2 semibold for pills); keypad
 digits `.system(.largeTitle, design: .rounded).monospacedDigit()` scaled with `@ScaledMetric`; timers and counts
 monospaced digits. Android: an M3 Typography override (headlineMedium 28/36 sp bold, titleLarge 22/28 semibold,
-titleMedium 16/24 semibold, bodyLarge 16/24, bodyMedium 14/20, labelLarge 14/20 medium), system Roboto/Noto including
-Noto Nastaliq Urdu and CJK, line height × 1.25 for ar/fa/ur, usable up to 200% font scale. Everywhere: no fixed text
-heights, no `lineLimit(1)` on titles, no upper-casing (Turkish İ/ı), Chinese two-character labels may wrap but never
-truncate.
+titleMedium 16/24 semibold, bodyLarge 16/24, bodyMedium 14/20, labelLarge 14/20 medium), system Roboto/Noto, line
+height × 1.25 for ar/fa, usable up to 200% font scale (D37 replaced the override with Material's own scale; Urdu and
+Chinese, with their Nastaliq and CJK notes, left with owner decision D34). Everywhere: no fixed text heights, no
+`lineLimit(1)` on titles, no upper-casing (Turkish İ/ı).
 
 **Spacing and shape.** 4-pt/4-dp grid (4, 8, 12, 16, 20, 24, 32). Screen margin 20, card padding 16, gap between cards
 12, between sections 24. Rows at least 56. Touch targets at least 44 pt (iOS) and 48 dp (Android). Keypad keys 76
@@ -225,7 +225,7 @@ least 280 dp, `FilterQuality.None`).
 **Motion and haptics.** Short cross-fades and springs; Reduce Motion turns them into fades. iOS `.sensoryFeedback` on
 pairing success and keypad taps, following the system setting.
 
-**RTL (ar, fa, ur).** Leading/trailing and start/end only. `scripts/check-shell-ui.sh` fails on the tokens below in
+**RTL (ar, fa).** Leading/trailing and start/end only. `scripts/check-shell-ui.sh` fails on the tokens below in
 shell code, outside comments. Its `--self-test` has a failing and a passing fixture line for every pattern:
 - Android, Compose (`gateway/shell/**`, `gateway/ui/components/**`, `gateway/ui/theme/Shell*.kt`; the script starts in
   U6 with this scope): `\bTextAlign\.(Left|Right)\b`, `\bAbsoluteAlignment\.`, `\bArrangement\.Absolute\.`,
@@ -381,7 +381,7 @@ without a decision and its own review.
 | BACKLOG D17 item | Covered by | Not covered now, and why |
 |---|---|---|
 | Look (both apps): gradient, translucent cards, gradient button, icon tiles, floating tab bar with keypad button, large titles, step indicator, Liquid Glass on iOS 26+, Material 3 on Android, portrait, RTL | tokens U2; Android theme and components U6; iOS design system and shell root U7 | Portrait was done earlier (8dec43f). Light theme: owner question |
-| Languages: en, ar (Egypt), zh-Hans, id, fa, tr, ur | iOS tables U4; Android tables U5; glossary, style, ledger U0 | Drafts until a native reviewer signs off (REVIEW.md) |
+| Languages: en, ar (Egypt), fa, tr (owner decision D34; D17 and D28 listed zh-Hans, id and ur too, removed from both apps) | iOS tables U4; Android tables U5; glossary, style, ledger U0 | ar and tr: drafts until a native reviewer signs off; fa accepted by the owner (D28) (REVIEW.md) |
 | Setup step 1: pair (instructions, Scan, QR only) | iOS U8; gateway U6 | — |
 | Setup step 2: copy data, each item switchable, progress per item | iOS share step U8 (what is shared, counts) | Per-item switches: U14 (SyncConsent). Progress as a percentage: not possible (no totals), counts only |
 | Result screen with the Android phone's name, model and OS | Ready U8 shows "Not shared by this version yet" | Needs a device label in the authenticated Hello (U14, protocol change procedure) |
@@ -424,7 +424,7 @@ without a decision and its own review.
 | U1 | Guard rails: `tests/dev-ui-contract.json`, `scripts/check-dev-ui-contract.py`, `scripts/test-ui.sh` in the CI host job, `QrBitmapDecodeTest`, mutation suites `contract_suite` and `ui_suite` | yes | AUTOMATED_TEST_VERIFIED (host) |
 | U2 | `SimCompanionShell` part 1: surface choice, link badge, recovery status, feature availability (nil status as its own state), what works today, Android phone card, setup flow, issue keys, emergency routing, key registry, tokens | yes | AUTOMATED_TEST_VERIFIED (host) |
 | U3 | `SimCompanionShell` part 2: list presenters, demo dataset and source, the rule that a live call leaves the sample phone, tour script | yes | AUTOMATED_TEST_VERIFIED (host) |
-| U4 | iOS string tables in seven languages, generated English development tables for the new lproj folders, `scripts/l10n.py`, `scripts/check-l10n.py --ios`, catalogue tests | yes | IMPLEMENTED; drafts |
+| U4 | iOS string tables in seven languages (four since D34), generated English development tables for the new lproj folders, `scripts/l10n.py`, `scripts/check-l10n.py --ios`, catalogue tests | yes | IMPLEMENTED; drafts |
 | U5 | Android shell models and `strings_shell.xml` × 7, lint scope, `ServedFeatures` parity test | yes | AUTOMATED_TEST_VERIFIED (host) |
 | U6 | Android `ShellActivity` and its screens, theme, components, QrCard, PairingLauncher, shortcut, localeConfig, licences; `scripts/check-shell-ui.sh` with the Compose RTL patterns | yes | AUTOMATED_TEST_VERIFIED (host) |
 | U7 | iOS root switch, Preview tab, design system, shell root, `ShellCallPresenter`, LiveShellSource, the SwiftUI scope of `scripts/check-shell-ui.sh`, Release compile and Info.plist checks in CI | no (macOS CI) | BUILD_VERIFIED (CI) |
@@ -461,8 +461,8 @@ Mutation smoke: about 25 new entries in total across U1–U7 (`contract_suite`, 
   seen on the owner's launcher; the fallback is `exported=true` in `developmentDebug` only, still reading no extras.
 - **Honesty.** "In testing" must follow the gates; the deny-list catches only obvious wording, so a person still
   reviews the English copy.
-- **Translations.** Machine drafts may be wrong (Arabic register and plural forms, Urdu Nastaliq height, Persian vs
-  Arabic letter variants, Turkish casing). Never recorded complete before native review (spec §22).
+- **Translations.** Machine drafts may be wrong (Arabic register and plural forms, Persian vs Arabic letter variants,
+  Turkish casing). Never recorded complete before native review (spec §22).
 - **CallKit.** The system call screen shows mute and speaker controls while audio stays on the Android phone; copy
   cannot fix system UI. Owner question.
 - **Empty live tabs.** With nothing served (`features=[]` until permissions are granted on
@@ -482,7 +482,9 @@ Mutation smoke: about 25 new entries in total across U1–U7 (`contract_suite`, 
    *Persian answered 2026-12-07 (D28): the owner accepts it as is and checks it in use (`docs/l10n/REVIEW.md`,
    ACCEPTED_BY_OWNER); the other five stay DRAFT_NEEDS_NATIVE_REVIEW and their reviewers are still open. The same day
    the owner kept exactly the seven languages of his D17 request, bundled as they are now, Release included: «نه فقط
-   همون زبان هایی که قبلا بهت گفتم», "no, only the languages I told you before".*
+   همون زبان هایی که قبلا بهت گفتم», "no, only the languages I told you before". Then owner decision D34 (2026-12-07,
+   «ترکی انگلیسی فارسی عربی کافیه»): English, Arabic, Persian and Turkish only; Simplified Chinese, Indonesian and Urdu
+   were removed from both apps. Arabic and Turkish still need a native reviewer before any store text.*
 6. Incoming calls: keep the iPhone's system call screen (CallKit, with mute and speaker buttons that do nothing while
    audio stays on the Android phone), or a notification plus our own in-app call screen?
 7. Should the gateway's new setup already ask for the default phone app role (it makes our development in-call screen
@@ -495,6 +497,6 @@ Mutation smoke: about 25 new entries in total across U1–U7 (`contract_suite`, 
     ringtones and sounds now or later?
 11. Leave hotspot, photos and files, Apple Watch, Live Activity and "ring the Android phone" out of the screens until
     they are feasible, rather than showing them as coming?
-12. May CI run the screenshot set of the new screens in all seven languages, on manual start only?
+12. May CI run the screenshot set of the new screens in all seven languages (four since D34), on manual start only?
     *Answered 2026-12-07 (D28): no. «عکس صفحه در ci گرفته نشه», "do not take screenshots in CI". The workflow
     was removed before the merge; `scripts/ci/ios-ui-screenshots.sh` stays a local Mac tool (`docs/CI.md`).*

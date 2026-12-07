@@ -32,8 +32,8 @@ was therefore removed from claude/ws-u-ui before that branch is merged, so it ne
 cannot be dispatched. `ci.yml` is the only workflow, and none of its steps takes a screenshot.
 - `scripts/ci/ios-ui-screenshots.sh` stays in the repository as a **local Mac tool only**: nothing in CI calls it. A
   person may run it on their own Mac with Xcode after `scripts/build-ios.sh simulator debug`; it makes its own iPhone
-  simulator, captures the sample phone (made-up data, no command path, the sample banner on every screen) in the seven
-  languages at the default text size and at AX5, writes `<lang>-default.png` / `<lang>-ax5.png` and `MANIFEST.txt`
+  simulator, captures the sample phone (made-up data, no command path, the sample banner on every screen) in the four
+  languages of owner decision D34 (en, ar, fa, tr) at the default text size and at AX5, writes `<lang>-default.png` / `<lang>-ax5.png` and `MANIFEST.txt`
   into the folder given (default `build/ui-screenshots`, not tracked) and deletes the simulator. It uploads nothing.
 - Its pictures are review material only: never evidence of function, never DEVICE_VERIFIED (the simulator has no
   Bluetooth link, no Android phone and no SIM). The non-English text in them is a draft that needs native review,
