@@ -158,6 +158,67 @@ private func inboxStore(_ messages: [(UInt64, String, String)]) -> ConversationS
         #expect(!cancelled.waiting)
     }
 
+    // R2-IOS-1: the Android phone refuses or fails the call once `call_dial` is out. `lastIssue` stays nil (only the
+    // operation's phase says why), the plan ends the dial and the call screen closes: the note gives that reason.
+    @Test func aRefusalAfterTheRequestWentOutIsToldFromTheDialOperation() {
+        let earlier = Data([0x01])
+        let mine = Data([0x02])
+        var watch = PlacedCallWatch()
+        let before = LiveCallProgress(lastIssue: nil, dialing: false, callBound: false,
+                                      dial: DialOperationState(id: earlier, issue: .busy))
+        let sent = LiveCallProgress(lastIssue: nil, dialing: true, callBound: false,
+                                    dial: DialOperationState(id: mine, issue: nil))
+        watch.started(handedOver: true, now: sent, earlierDial: before.dial?.id)
+        #expect(watch.waiting)
+        #expect(watch.changed(sent) == nil)
+        // Refused while the call screen still says "calling": nothing yet, the dial has not ended.
+        let refusedStillDialling = LiveCallProgress(lastIssue: nil, dialing: true, callBound: false,
+                                                    dial: DialOperationState(id: mine, issue: .emergencyNumberRefused))
+        #expect(watch.changed(refusedStillDialling) == nil)
+        let ended = LiveCallProgress(lastIssue: nil, dialing: false, callBound: false,
+                                     dial: DialOperationState(id: mine, issue: .emergencyNumberRefused))
+        #expect(watch.changed(ended) == .emergencyNumberRefused)
+        #expect(watch.changed(ended) == nil) // once
+        #expect(!watch.waiting)
+
+        // No answer before this iPhone's deadline (the dial's watchdog) is told as well.
+        var late = PlacedCallWatch()
+        late.started(handedOver: true, now: sent, earlierDial: earlier)
+        #expect(late.changed(LiveCallProgress(lastIssue: nil, dialing: false, callBound: false,
+                                              dial: DialOperationState(id: mine, issue: .noAnswer))) == .noAnswer)
+    }
+
+    // A cancel on the call screen ends the dial while its operation is still under way: no note. Nor does an earlier
+    // call's refusal belong to a call that never got an operation of its own (CallKit's start never ran).
+    @Test func aCancelOrAnEarlierCallsRefusalEndsTheWatchQuietly() {
+        let earlier = Data([0x01])
+        let mine = Data([0x02])
+        var cancelled = PlacedCallWatch()
+        cancelled.started(handedOver: true, now: LiveCallProgress(lastIssue: nil, dialing: true, callBound: false,
+                                                                 dial: DialOperationState(id: mine, issue: nil)),
+                          earlierDial: earlier)
+        #expect(cancelled.changed(LiveCallProgress(lastIssue: nil, dialing: false, callBound: false,
+                                                   dial: DialOperationState(id: mine, issue: nil))) == nil)
+        #expect(!cancelled.waiting)
+
+        var noOperation = PlacedCallWatch()
+        let old = DialOperationState(id: earlier, issue: .busy)
+        noOperation.started(handedOver: true, now: LiveCallProgress(lastIssue: nil, dialing: true, callBound: false, dial: old),
+                            earlierDial: earlier)
+        #expect(noOperation.changed(LiveCallProgress(lastIssue: nil, dialing: false, callBound: false, dial: old)) == nil)
+        #expect(!noOperation.waiting)
+
+        // A call that went through: a later refusal of its operation is not told.
+        var bound = PlacedCallWatch()
+        bound.started(handedOver: true, now: LiveCallProgress(lastIssue: nil, dialing: true, callBound: false,
+                                                             dial: DialOperationState(id: mine, issue: nil)),
+                      earlierDial: earlier)
+        #expect(bound.changed(LiveCallProgress(lastIssue: nil, dialing: false, callBound: true,
+                                               dial: DialOperationState(id: mine, issue: nil))) == nil)
+        #expect(bound.changed(LiveCallProgress(lastIssue: nil, dialing: false, callBound: false,
+                                               dial: DialOperationState(id: mine, issue: .failed))) == nil)
+    }
+
     @Test func theSamplePhoneAndEmergencyNumbersAreNeverWatched() {
         var watch = PlacedCallWatch()
         watch.started(handedOver: false, now: dialling) // the sample phone's "nothing was made", an emergency number

@@ -33,6 +33,7 @@
 
 import Foundation
 import Observation
+import SimCompanionCommands
 import SimCompanionProtocol
 import SimCompanionShell
 import UIKit
@@ -187,18 +188,26 @@ final class ShellModel {
     /// Phone app (`ShellSource.call` routes it before any source sees it). A call the live phone took is watched until
     /// it becomes a call on the Android phone or fails (`liveCallChanged`).
     func call(_ number: String, sim: Data?) -> URL? {
+        let earlierDial = liveCallProgress?.dial?.id
         let outcome = source.call(number, sim: sim)
         let url = show(outcome)
-        placedCall.started(handedOver: outcome == .handedOver, now: liveCallProgress)
+        placedCall.started(handedOver: outcome == .handedOver, now: liveCallProgress, earlierDial: earlierDial)
         return url
     }
 
     /// The live phone's call state, read in a view body (observation of `PhoneCenter`); nil for the sample phone, whose
-    /// calls never reach it.
+    /// calls never reach it. The newest dial operation carries a refusal that comes back once the request is out (review
+    /// R2-IOS-1). The command client is not observable and is not observed here on purpose (`version` changes with every
+    /// sync page): its operation is read whenever the dial state changes, and the plan ends a refused dial in the same
+    /// pass that stores the refusal, so the operation's issue is there when `dialingNumber` goes.
     var liveCallProgress: LiveCallProgress? {
         guard mode == .live, let phone else { return nil }
+        let commands = phone.commands
+        let dial = commands.order.last { commands.operations[$0]?.kind == .callDial }.map { id in
+            DialOperationState(id: id, issue: commands.operations[id]?.phase.issue)
+        }
         return LiveCallProgress(lastIssue: phone.lastIssue, dialing: phone.dialingNumber != nil,
-                                callBound: phone.screenCall != nil)
+                                callBound: phone.screenCall != nil, dial: dial)
     }
 
     /// The live phone's call state changed: a call from the shell that failed after it was handed over (the request
