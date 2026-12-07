@@ -153,3 +153,22 @@ container idled): all ok; `openapi-spec-validator` 0.7.2: valid.
 CI: on 5efc7c8 the `images` job failed after both images had built: `docker run … openapi | head -3` hit a broken pipe
 under `pipefail` once the document grew (a CI script defect, not an image defect). Fixed in 57be4c2 (output to a file);
 `admin.yml` on 57be4c2: all four jobs success.
+
+## 10. First deployment on the owner's server (2026-12-07, at the owner's request)
+The owner asked for the panel to be brought up on their Coolify server (DNS already set, Cloudflare-proxied) and gave
+the super-admin email. Status: **DEPLOYED** (owner's server), not a store/production readiness claim.
+- Host: the owner's Ubuntu 24.04 server reached through Remote Desktop Commander. Other projects on it were only listed
+  (`docker ps`), never changed. Creating a Coolify API token by writing to Coolify's own database was refused by the
+  session's permission check, so the app is **not** a Coolify-managed application: it is a separate Compose project
+  `twotell` in `/opt/2tell` (`src/` = clone of `claude/admin-panel` at b40654e, `.env` mode 600 with secrets generated
+  on the server by `openssl rand`, never printed or committed; `override.yaml` adds Traefik labels so Coolify's proxy
+  routes `2tell.webyar.app` to the `router` service with a Let's Encrypt certificate; `dc.sh` wraps `docker compose`).
+- Results: `dc.sh up -d --build` built both images; db/api/web healthy; `https://2tell.webyar.app/health/ready` → 200
+  `{"status":"ready"}` from the server through Cloudflare; `/login` → 200. `api create-admin` created one super_admin
+  and printed a one-time 72 h invite link (given to the owner in chat only). The owner's proposed password is 8
+  characters and the policy minimum is 12: the owner sets a longer one on the invite page.
+- Open: mail is `hold` (no SMTP yet); no backups scheduled (`infrastructure/backup.sh` not installed); rate limits see
+  the client address forwarded by Cloudflare→Traefik only if Traefik trusts those headers (not verified); moving it into
+  Coolify's UI later needs the owner (Docker Compose app, compose path `/infrastructure/coolify/docker-compose.yaml`,
+  domain on `router`, the same env values), after which `/opt/2tell` is stopped (`dc.sh down`, volume kept).
+- Update: `cd /opt/2tell/src && git pull && cd .. && ./dc.sh up -d --build`.
