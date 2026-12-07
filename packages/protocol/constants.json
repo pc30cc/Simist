@@ -184,6 +184,7 @@
     "max_name_chars": 128,
     "max_label_chars": 32,
     "max_contact_phones": 16,
+    "contact_stable_id_bytes": 16,
     "max_carrier_name_chars": 64,
     "max_signal_level": 4,
     "max_slot_index": 3,

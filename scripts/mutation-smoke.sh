@@ -43,13 +43,13 @@ link_suite() {
       --tests '*GattServerTransportAdapterPowerTest*' --tests '*GatewayPairingBeginTest*' \
       --tests '*MainActivityPairTest*' >/dev/null 2>&1 )
 }
-# The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`), also `:app`: BLOCKED
-# without the Android SDK like app_suite.
+# The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`) and the contacts reader's
+# ids, revisions and version (D22), also `:app`: BLOCKED without the Android SDK like app_suite.
 reader_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*SmsProviderTest*' --tests '*CallLogReaderTest*' --tests '*ProviderSelectionTest*' \
-      --tests '*AndroidGatewayDataTest*' >/dev/null 2>&1 )
+      --tests '*AndroidGatewayDataTest*' --tests '*ContactsReaderTest*' >/dev/null 2>&1 )
 }
 # The gateway's privacy fixes outside the router and readers (PRIVACY_DATA_MAP RG3, RG6, RG8, RG18; Robolectric): Unpair
 # cleanup, the debug-only launch extras, the foreground notification's text. Also `:app`: BLOCKED without the Android SDK
@@ -587,6 +587,78 @@ MUTATIONS=(
   "KS19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|atMostId = upToId)|atMostId = null)|reader_suite"
   "KS20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|g.callLog.since(0, limit, minDateMs, upToId = maxId)|g.callLog.since(0, limit, minDateMs)|reader_suite"
   "KS21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/calllog/CallLogReader.kt|\${CallLog.Calls._ID} DESC\")|\${CallLog.Calls._ID} ASC\")|reader_suite"
+  # D22 contacts (ADR-0010 B1; MESSAGES.md 5.3 "Contacts: identity, revision and changes"). KC: the gateway. The opaque
+  # id unsalted (linkable across pairings), the raw lookup key sent as the id, a revision that never changes ...
+  "KC1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|update(salt())|update(ByteArray(0))|reader_suite"
+  "KC2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|ids.of(it.lookup, epoch)|it.lookup.orEmpty()|reader_suite"
+  "KC3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|ids.revision(revisions[it.id].orEmpty(), epoch)|0L|reader_suite"
+  # ... (review n2, n3) the formula's domain tag, a separator byte or the pairing epoch dropped (the fixed outputs in
+  # ContactsReaderTest catch each; without the epoch a salt written again by a read racing Unpair links two pairings) ...
+  "KC15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|update(domain)||reader_suite"
+  "KC16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|update(0) // ends the domain tag|// ends the domain tag|reader_suite"
+  "KC17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/contacts/Contacts.kt|update(epoch.toByteArray(Charsets.UTF_8))||reader_suite"
+  # ... a refused read answered as an empty page (the iPhone must never delete on it) ...
+  "KC4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val all = data.contacts(epoch)?.sortedBy { it.contactId } ?: return null|val all = (data.contacts(epoch) ?: emptyList()).sortedBy { it.contactId }|app_suite"
+  # ... (review M1) a stable id two aggregates share sent twice (every validator rejects that page: sync stalls), or
+  # compared as text so that one in upper case slips through ...
+  "KC18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val id = c.stableId.lowercase()|val id = c.stableId.lowercase() + c.contactId|app_suite"
+  "KC19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val id = c.stableId.lowercase()|val id = c.stableId|app_suite"
+  # ... (review m7) one fetch series reading the whole book per page, or a kept read served after the book changed ...
+  "KC20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (version.isNotEmpty()) contactsRead = ContactsRead(epoch, version, now, unique)||app_suite"
+  "KC21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|r.epoch == epoch && r.version == version && now - r.atMs < CONTACTS_READ_KEEP_MS|true|app_suite"
+  # ... provider noise reported (no version check), no upper bound on the debounce (a long sync never reported), no
+  # quiet period (one report per change of a burst), the pairing's first session reporting, no check at activation
+  # (an edit made while no session ran never reported) ...
+  "KC5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (seen == version) return||app_suite"
+  "KC6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val delay = minOf(CONTACTS_QUIET_MS, (first + CONTACTS_MAX_DELAY_MS - now).coerceAtLeast(0))|val delay = CONTACTS_QUIET_MS|app_suite"
+  "KC7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|val delay = minOf(CONTACTS_QUIET_MS, (first + CONTACTS_MAX_DELAY_MS - now).coerceAtLeast(0))|val delay = (first + CONTACTS_MAX_DELAY_MS - now).coerceAtLeast(0)|app_suite"
+  "KC8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (seen != null && !sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)) return|if (!sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)) return|app_suite"
+  # ... (review m1) the version recorded although its dataset_changed could not be sent (never sent again) ...
+  "KC22|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|if (seen != null && !sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)) return|if (seen != null) sendDatasetChanged(SyncDataset.SYNC_DATASET_CONTACTS)|app_suite"
+  "KC9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandRouter.kt|checkContactsVersion() // contacts edited while no session ran|// contacts edited while no session ran|app_suite"
+  # ... the pairing's contacts version kept at Unpair, the id salt kept at Unpair (PRIVACY_DATA_MAP G26), a malformed
+  # id put on the wire ...
+  "KC10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandSupport.kt|store.keys(EventSequence.CONTACTS_KEY_PREFIX)) - kept|emptySet<String>()) - kept|app_suite"
+  "KC11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/CommandHost.kt|runCatching { app.telephonyGraph().contactIdSalt.forget() }|runCatching { }|privacy_suite"
+  "KC12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/command/WireMapping.kt|?.takeIf { it.size == STABLE_ID_BYTES }||app_suite"
+  # ... or the catalogue rule on Contact.stable_id (unique, empty or contact_stable_id_bytes) lost in either validator.
+  "KC13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|(!sid.isEmpty && !seenStable.add(sid))|(false)|kotlin_suite"
+  "KC14|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/CatalogueValidator.kt|sid.size() != CatalogueLimits.CONTACT_STABLE_ID_BYTES)|false)|kotlin_suite"
+  "SC1|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|(!sid.isEmpty && !seenStable.insert(sid).inserted)|false|swift_suite"
+  "SC2|apps/ios/Sources/SimCompanionProtocol/CatalogueValidator.swift|sid.count == CatalogueLimits.contactStableIdBytes|true|swift_suite"
+  # SC: the iPhone's provided contacts (switch 3). An empty read emptying the stored list, two items with one id, ids
+  # from the gateway's row id although a stable id came (a re-aggregated contact deleted and added again) ...
+  "SC3|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|guard !items.isEmpty else { return .keep(.emptyRead) } // a stored list is never emptied by a read||swift_suite"
+  "SC4|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|seen.insert(i.id).inserted else { continue }|true else { continue }|swift_suite"
+  "SC5|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|let id = c.stableID.count == CatalogueLimits.contactStableIdBytes|let id = false|swift_suite"
+  # ... the extension's change anchors of another list, or older than the log, taken as current; a content page of an
+  # older generation served ...
+  "SC6|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|m.scope == list.scope, m.base >= list.logBase,|m.base >= list.logBase,|swift_suite"
+  "SC7|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|m.scope == list.scope, m.base >= list.logBase,|m.scope == list.scope,|swift_suite"
+  "SC8|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|if let marker, Marker(marker) != current { return .expired }||swift_suite"
+  # ... the re-read deaf to dataset_changed(CONTACTS), looping on a page below its start, handing over a refused read
+  # as complete, not reading after the clock went back, a continuation not sent taken as nothing, no bound, a late
+  # message id restarting a read the session end dropped.
+  "SC9|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|if d.dataset == .contacts { wanted = true }||swift_suite"
+  "SC10|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|max(), last >= from,|max(),|swift_suite"
+  "SC11|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|return .finished(fail(.refused))|return .finished(.complete(collected))|swift_suite"
+  "SC12|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|if nowMs < list.readAtMs { return true } // the clock went back|if nowMs < list.readAtMs { return false } // the clock went back|swift_suite"
+  "SC13|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|return continuing ? fail(.interrupted, again: true) : nil|return nil|swift_suite"
+  "SC14|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|collected.count >= ProvidedContactsPlanner.maxItems {|false {|swift_suite"
+  "SC15|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|guard sending else { return nil } // the session ended meanwhile||swift_suite"
+  # ... (review m6) a first fetch before the session's authorization (its own device_status), no request time-out
+  # or one a millisecond late; (review m1) a gap in event_seq that does not ask for a read ...
+  "SC16|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|guard wanted, !reading, authorizedSession == session, serves else { return nil }|guard wanted, !reading else { return nil }|swift_suite"
+  "SC17|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|guard let deadline = deadlineMs, nowMs >= deadline else { return nil }|guard let deadline = deadlineMs, nowMs > deadline else { return nil }|swift_suite"
+  "SC18|apps/ios/Sources/SimCompanionPhone/ContactsReread.swift|if seq != last + 1 { wanted = true }||swift_suite"
+  # ... (review M2) switch 3 decided before the first unlock (UserDefaults reads nothing: a provider turned on is
+  # disabled), a manager that fails taken as off, a failed disable() forgotten, an off decided but not recorded ...
+  "SC19|apps/ios/Sources/SimCompanionPhone/ContactsProviderPolicy.swift|guard protectedDataAvailable, !callInFlight else { return nil }|guard !callInFlight else { return nil }|swift_suite"
+  "SC20|apps/ios/Sources/SimCompanionPhone/ContactsProviderPolicy.swift|isEnabled != false {|isEnabled == true {|swift_suite"
+  "SC21|apps/ios/Sources/SimCompanionPhone/ContactsProviderPolicy.swift|if ok && !settings.contactsProvider { settings.contactsProviderDisablePending = false }|settings.contactsProviderDisablePending = false|swift_suite"
+  "SC22|apps/ios/Sources/SimCompanionPhone/ContactsProviderPolicy.swift|if disable { turningOff(settings) }||swift_suite"
+  # ... (review m5) the good list file deleted when an atomic write fails.
+  "SC23|apps/ios/Sources/SimCompanionPhone/ProvidedContacts.swift|do { try write() } catch { return false }|do { try write() } catch { remove(); return false }|swift_suite"
   # KP/SP: the central's pending work in the link drivers (ws-g/ios-connect-pending; named KB8-KB20 / SB8-SB26 on that
   # branch before its merge with main, whose KB8-KB20 above are the gateway's GATT transport).
   # Pending work of the central (LINK.md 5.1 "Pending work"; EV-B04-BG-1 B9): a deadline before link up; no GATT setup

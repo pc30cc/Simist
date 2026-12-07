@@ -38,6 +38,9 @@ final class PhoneCenter {
     /// The call's audio over the MEDIA channel (WS-G); held here, CallKit's `audio` hook is weak.
     @ObservationIgnored let media = MediaCallAudio()
     @ObservationIgnored private let notifier = LocalNotifier()
+    /// Switch 3 (D22): the Android phone's contacts as a list in the Contacts app (off unless turned on; iOS 18+, and only
+    /// in a build from `project-contacts.yml`). Its own state is observed by the view.
+    @ObservationIgnored let contactsProvider: ContactsProviderSwitch
     /// Diagnostic lines: kinds, states and counts only (never a number, a text, a name or a digit).
     @ObservationIgnored var onLog: ((String) -> Void)?
     @ObservationIgnored private var wasConnected = false
@@ -135,6 +138,8 @@ final class PhoneCenter {
         integrations = IntegrationSettings(store: UserDefaults.standard)
         planner = CallKitPlanner(policy: .off)
         callKit = CallController(recents: false)
+        // Switch 3 is kept in the same settings (C23); the switch decides only once protected data is available.
+        contactsProvider = ContactsProviderSwitch(client: commands, settings: integrations)
         callKit.onAction = { [weak self] action, uuid in self?.perform(action, uuid) ?? false }
         callKit.onAnswered = { [weak self] uuid in self?.answered(uuid) }
         callKit.onReportRefused = { [weak self] uuid, refusal in self?.reportRefused(uuid, refusal) }
@@ -159,6 +164,7 @@ final class PhoneCenter {
             self?.mediaLine(l)
         }
         notifier.onLog = { [weak self] l in self?.onLog?(l) }
+        contactsProvider.onLog = { [weak self] l in self?.onLog?(l) }
         // A tap on a call notification opens the app's call screen.
         NotificationCenter.default.addObserver(forName: CallNoticeTap.name, object: nil, queue: .main) { [weak self] n in
             let ref = n.userInfo?[CallNoticeTap.callRefKey] as? String
@@ -218,7 +224,7 @@ final class PhoneCenter {
             planner.noteEnded(c.callRef, cause: c.endCause) // the client drops ENDED states; keep the cause for CallKit
         case .smsPage? where commands.fetchDataset(answering: e.correlationID) == nil: pacer.answered(.sms) // not a gap fetch page
         case .callLogPage?: pacer.answered(.callLog)
-        case .contactsPage?: pacer.answered(.contacts)
+        case .contactsPage? where commands.fetchDataset(answering: e.correlationID) == nil: pacer.answered(.contacts)
         // A cursor refused (CURSOR_INVALID; also the earlier pairing's cursor at a new one): the client starts that dataset
         // again from an empty cursor. Asked again at once, not after the pacer's time-out, which nothing may come to
         // check on a quiet link (WS-I §8.13). Other errors keep the time-out: the same request would only be refused again.
@@ -227,6 +233,7 @@ final class PhoneCenter {
         default: break
         }
         // The store asks the client which of its sync requests a page or an error answers: before the client forgets it.
+        contactsProvider.observe(e) // switch 3's re-read (explicit fetches) and dataset_changed(CONTACTS)
         let notices = store.observe(e, client: commands)
         for n in notices { notifier.post(n, title: title(for: n)) }
         if case .smsPage? = e.body, !notices.isEmpty { onLog?("PHONE sms sync notices=\(notices.count)") }
@@ -262,6 +269,7 @@ final class PhoneCenter {
                 wasConnected = connected
                 pacer.reset()
                 onLog?("PHONE session connected=\(connected)")
+                contactsProvider.sessionChanged(connected: connected)
             }
             // A session lost in the background ends at once: iOS suspends the app, no tick runs through the grace.
             let steps = connected
@@ -274,7 +282,7 @@ final class PhoneCenter {
             followMedia()
             followScreen()
             collectUssd()
-            if connected { syncIfDue() }
+            if connected { syncIfDue(); contactsProvider.startIfDue() }
         } while again
         armCallTick()
     }
@@ -406,6 +414,7 @@ final class PhoneCenter {
         // Its operations (destinations, texts, dialled numbers, digits, USSD codes and answers), their stored copies and
         // debug bodies, recent messages and missed calls. Its change reaches `commandsChanged` at once.
         commands.forgetPairing()
+        contactsProvider.forgetPairing() // disable() and the file in the App Group container (PRIVACY_DATA_MAP C23)
         version += 1
     }
 
@@ -703,6 +712,7 @@ final class PhoneCenter {
         commands.requestStatus()
         pacer.reset()
         syncIfDue(force: true)
+        contactsProvider.refresh()
     }
 
     private func syncIfDue(force: Bool = false) {

@@ -43,7 +43,7 @@ data class CommandPolicy(
 /** Allowlisted router events (spec §23 "Logs"): only opaque ids, counts, flags and enum names, as `TelephonyLog`. */
 enum class CommandEvent {
     SESSION_ACTIVE, SESSION_INACTIVE, AUTHORIZATION_PENDING, UNAUTHORIZED_BODY, COMMAND, CONFLICT, SEND_FAILED,
-    SYNC, CURSOR_INVALID, EPOCH_NEW, EPOCH_REVOKED, EVENT, UPDATE, CALL, STATUS, MISSED,
+    SYNC, CURSOR_INVALID, EPOCH_NEW, EPOCH_REVOKED, EVENT, UPDATE, CALL, STATUS, MISSED, DATASET_CHANGED,
 }
 
 interface CommandLog {
@@ -92,9 +92,9 @@ sealed interface PairingAuthorization {
  *   ([PairingAuthorization.None]: a command, or any session change, the close after Unpair included); the next pairing
  *   then gets a new one in any case.
  * - A session whose pinned companion key differs from the epoch's key also gets a new epoch ([current]).
- * - Sim references and the event sequence are kept per epoch, so they are local to one pairing. [revoke] removes those
- *   of every epoch, and a new epoch removes those of every other epoch (also any left by a write that raced an Unpair,
- *   or by builds before this rule), so none outlives its pairing past the next Unpair or pairing.
+ * - Sim references, the event sequence and the contacts version are kept per epoch, so they are local to one pairing.
+ *   [revoke] removes those of every epoch, and a new epoch removes those of every other epoch (also any left by a write
+ *   that raced an Unpair, or by builds before this rule), so none outlives its pairing past the next Unpair or pairing.
  * Old epochs' journal entries are content-free and age out with the journal's retention.
  */
 class AuthorizationEpochs(private val store: KeyValueStore, private val newId: () -> ByteArray, private val log: CommandLog) {
@@ -135,10 +135,11 @@ class AuthorizationEpochs(private val store: KeyValueStore, private val newId: (
         return id
     }
 
-    /** Removes the SIM references and event sequences of every epoch but [keep]; returns how many keys went. */
+    /** Removes the SIM references, event sequences and contacts versions of every epoch but [keep]; returns how many keys went. */
     private fun forgetEpochData(keep: String?): Int {
-        val kept = keep?.let { setOf(SimRefs.keyFor(it), EventSequence.keyFor(it)) } ?: emptySet()
-        val doomed = (store.keys(SimRefs.KEY_PREFIX) + store.keys(EventSequence.KEY_PREFIX)) - kept
+        val kept = keep?.let { setOf(SimRefs.keyFor(it), EventSequence.keyFor(it), EventSequence.contactsKeyFor(it)) } ?: emptySet()
+        val doomed = (store.keys(SimRefs.KEY_PREFIX) + store.keys(EventSequence.KEY_PREFIX) +
+            store.keys(EventSequence.CONTACTS_KEY_PREFIX)) - kept
         doomed.forEach(store::remove)
         return doomed.size
     }
@@ -209,7 +210,11 @@ class CallRefs(private val random: (Int) -> ByteArray, private val capacity: Int
     }
 }
 
-/** The per-epoch event sequence of `sms_event` and `dataset_changed` (MESSAGES.md §5.3), persisted. */
+/**
+ * The per-epoch event sequence of `sms_event` and `dataset_changed` (MESSAGES.md §5.3), persisted; with it the address
+ * book version the epoch last saw, which decides `dataset_changed(CONTACTS)` (a hash of raw contact row ids and versions:
+ * no name, number or account).
+ */
 class EventSequence(private val store: KeyValueStore) {
     @Synchronized
     fun next(epoch: String): Long {
@@ -219,9 +224,18 @@ class EventSequence(private val store: KeyValueStore) {
         return n
     }
 
+    /** The contacts version recorded for [epoch], or null before its first authorized session read one. */
+    @Synchronized
+    fun contactsVersion(epoch: String): String? = store.getStrings(contactsKeyFor(epoch)).singleOrNull()
+
+    @Synchronized
+    fun setContactsVersion(epoch: String, version: String) = store.putStrings(contactsKeyFor(epoch), setOf(version))
+
     companion object {
         const val KEY_PREFIX = "cmd_event_seq_"
+        const val CONTACTS_KEY_PREFIX = "cmd_contacts_seen_"
         fun keyFor(epoch: String) = KEY_PREFIX + epoch
+        fun contactsKeyFor(epoch: String) = CONTACTS_KEY_PREFIX + epoch
     }
 }
 

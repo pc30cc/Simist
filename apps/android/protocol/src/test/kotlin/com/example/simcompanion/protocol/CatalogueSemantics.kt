@@ -546,6 +546,7 @@ object CatalogueSemantics {
             "phones" to JsonArray(m.phonesList.map { contactPhone(it) }),
             "starred" to JsonPrimitive(m.starred),
             "revision" to u64(m.revision),
+            "stable_id" to JsonPrimitive(WireSemantics.hex(m.stableId)),
         ),
     )
 
@@ -557,6 +558,7 @@ object CatalogueSemantics {
         o["phones"]!!.jsonArray.forEach { b.addPhones(contactPhoneFrom(it.jsonObject)) }
         o["starred"]!!.let { b.setStarred(it.jsonPrimitive.boolean) }
         o["revision"]!!.let { b.setRevision(it.jsonPrimitive.content.toULong().toLong()) }
+        o["stable_id"]!!.let { b.setStableId(WireSemantics.bytes(it.jsonPrimitive.content)) }
         return b.build()
     }
 

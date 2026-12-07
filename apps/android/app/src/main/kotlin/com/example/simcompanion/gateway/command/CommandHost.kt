@@ -6,6 +6,7 @@ import com.example.simcompanion.gateway.pairing.GatewayPairing
 import com.example.simcompanion.gateway.telephony.TelephonyGraph
 import com.example.simcompanion.gateway.telephony.calllog.CallLogEntry
 import com.example.simcompanion.gateway.telephony.common.PrefsKeyValueStore
+import com.example.simcompanion.gateway.telephony.contacts.ContactIdSalt
 import com.example.simcompanion.gateway.telephony.contacts.ContactRecord
 import com.example.simcompanion.gateway.telephony.device.DeviceStatus
 import com.example.simcompanion.gateway.telephony.sms.SmsMessage
@@ -38,8 +39,10 @@ object CommandHost {
      *   sequence are removed now, not at the next pairing;
      * - the SMS observer's cursor moves to the provider's newest row ([SmsObserver.rebase]), so SMS received while no
      *   pairing exists never reach a later pairing as live events. A row a session still open reports meanwhile is
-     *   dropped by the router (no pairing).
-     * Each step runs even if the other fails; a failure is logged by its class name only.
+     *   dropped by the router (no pairing);
+     * - the salt of the contacts' opaque ids is deleted ([ContactIdSalt.forget]), so a later pairing gets ids that cannot
+     *   be linked to this one's (D22, MESSAGES.md §5.3 "Contact identity").
+     * Each step runs even if the others fail; a failure is logged by its class name only.
      */
     fun forgetPairing(context: Context) {
         val app = context.applicationContext
@@ -47,6 +50,8 @@ object CommandHost {
             .onFailure { failed("epoch not revoked", it) }
         runCatching { app.telephonyGraph().smsObserver.rebase() }
             .onFailure { failed("SMS cursor not moved", it) }
+        runCatching { app.telephonyGraph().contactIdSalt.forget() }
+            .onFailure { failed("contact id salt not deleted", it) }
     }
 
     private fun failed(what: String, t: Throwable) =
@@ -95,22 +100,41 @@ class AndroidGatewayData(private val g: TelephonyGraph) : GatewayData {
         g.callLog.since(0, limit, minDateMs, upToId = maxId)
     override fun callLogMaxId(): Long? = g.callLog.maxId()
     override fun callLogIds(): List<Long>? = g.callLog.allIds()
-    override fun contacts(): List<ContactRecord> = g.contacts.all()
+    override fun contacts(epoch: String): List<ContactRecord>? = g.contacts.all(epoch).also { observeLater() }
+    override fun contactsVersion(): String = g.contacts.version()
     override fun ussdConsent(): Boolean = g.ussdConsent
     override fun smsEventsFromNow() = g.smsObserver.rebase()
 
+    @Volatile private var sink: GatewayData.Sink? = null
+
     override fun subscribe(sink: GatewayData.Sink) {
+        this.sink = sink
         g.smsObserver.onNew = sink::onSms
         runCatching { g.smsObserver.start() }
         runCatching { g.smsObserver.poll() } // what arrived while no session was up (the cursor did not move)
-        runCatching { g.callLog.observe({ sink.onCallLogChanged() }) }
-        g.deviceStatus.onChange = sink::onDeviceStatusChanged
+        observeLater()
+        g.deviceStatus.onChange = {
+            observeLater() // a permission granted since the subscription (the status lists the grants)
+            sink.onDeviceStatusChanged()
+        }
+    }
+
+    /**
+     * Registers the call-log and contacts observers that are not registered yet: a registration refused without the
+     * permission is tried again when the device status changes and at each contacts read.
+     */
+    private fun observeLater() {
+        val s = sink ?: return
+        runCatching { g.callLog.observe({ s.onCallLogChanged() }) } // a no-op once registered
+        runCatching { g.contacts.observe({ s.onContactsChanged() }) }
     }
 
     override fun unsubscribe() {
+        sink = null
         g.smsObserver.onNew = null
         runCatching { g.smsObserver.stop() }
         runCatching { g.callLog.stop() }
+        runCatching { g.contacts.stop() }
         g.deviceStatus.onChange = null
     }
 }

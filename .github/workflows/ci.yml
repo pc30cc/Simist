@@ -177,3 +177,8 @@ jobs:
           path: build/ios/build-info.txt
           retention-days: 7
           if-no-files-found: ignore
+      # D22 switch 3: the opt-in contacts build (apps/ios/project-contacts.yml) compiles the Contact Provider extension
+      # and the app's ContactProvider calls; unsigned, so no App Group registration is needed. After the record above,
+      # which stays the default build's.
+      - name: iOS simulator build with the Contact Provider extension (opt-in, Debug, unsigned)
+        run: SC_CONTACT_PROVIDER=1 scripts/build-ios.sh simulator debug

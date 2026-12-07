@@ -148,6 +148,10 @@
 "calls.action.call" = "تماس";
 "calls.contacts.empty" = "هنوز مخاطبی دریافت نشده است.";
 "calls.contacts.not_served" = "گوشی اندروید اکنون مخاطبانش را به اشتراک نمی‌گذارد (مجوز خاموش است).";
+"calls.contacts.provider.toggle" = "نمایش در برنامهٔ Contacts (آزمایشی)";
+"calls.contacts.provider.note" = "فهرستی جدا و فقط‌خواندنی در برنامهٔ Contacts آیفون که روی همین آیفون ذخیره می‌شود. برنامه‌هایی که به مخاطبان شما دسترسی دارند، و Phone و Mail، این نام‌ها و شماره‌ها را می‌بینند. با خاموش کردن این گزینه یا لغو جفت‌سازی، فهرست پاک می‌شود.";
+"calls.contacts.provider.denied" = "روشن نشد. وقتی iOS می‌پرسد، اجازه دهید.";
+"calls.contacts.provider.failed" = "فهرست در برنامهٔ Contacts تغییر نکرد. دوباره تلاش کنید.";
 "calls.copy" = "کپی";
 "calls.delete" = "حذف";
 "calls.filter" = "صافی";

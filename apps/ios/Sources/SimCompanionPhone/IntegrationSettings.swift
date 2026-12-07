@@ -10,7 +10,11 @@
 //   answered with both off (D22: "privacy defaults stay off until the user turns a switch on or answers at setup").
 // - The value stored before RC1 under `callsInPhoneRecents` (for example by a test toggle) is removed at launch, once
 //   protected data is available (`SwitchFollower`), and is never read: it never counts as consent (PRIVACY_DATA_MAP C3).
-// Only Bools are stored, under the keys below; nothing about a call, a number or a name.
+// - Switch 3 (ADR-0010 B1), the Android phone's contacts as a list in the iPhone's Contacts app: the person's choice
+//   and an off whose `ContactProviderManager.disable()` has not finished (PRIVACY_DATA_MAP C23). Off until the person
+//   turns it on. The App follows the stored choice, never `isEnabled` alone, and decides only once protected data is
+//   available (`ContactsProviderPolicy`).
+// Only Bools are stored, under the keys below; nothing about a call, a contact, a number or a name.
 
 import Foundation
 
@@ -47,6 +51,10 @@ public struct IntegrationSettings {
     public static let setupAnsweredKey = "sc_d22_setup_answered_v1"
     /// The "Show calls in the Phone app" value of builds before D22 (RC1). Removed at launch, never read.
     public static let legacyPhoneRecentsKey = "callsInPhoneRecents"
+    /// Switch 3: the Android phone's contacts in the iPhone's Contacts app (D22, ADR-0010 B1). The person's choice.
+    public static let contactsProviderKey = "sc_d22_contacts_provider_v1"
+    /// Switch 3: an off (the switch, Settings, Unpair) whose `ContactProviderManager.disable()` has not finished yet.
+    public static let contactsProviderDisablePendingKey = "sc_d22_contacts_provider_disable_pending_v1"
 
     public let store: KeyValueStore
 
@@ -102,6 +110,18 @@ public struct IntegrationSettings {
     /// Setup skipped: both switches off, and setup does not ask again (they stay in Settings).
     public func skipSetup() {
         answerSetup(systemCallScreen: false, phoneRecents: false)
+    }
+
+    /// Switch 3 as the person chose it (`ContactsProviderPolicy` moves it with the provider calls).
+    public var contactsProvider: Bool {
+        get { flag(Self.contactsProviderKey) }
+        nonmutating set { store.set(newValue, forKey: Self.contactsProviderKey) }
+    }
+
+    /// Switch 3: an off whose `disable()` has not finished; it is called again until it succeeds.
+    public var contactsProviderDisablePending: Bool {
+        get { flag(Self.contactsProviderDisablePendingKey) }
+        nonmutating set { store.set(newValue, forKey: Self.contactsProviderDisablePendingKey) }
     }
 
     /// The call plan's policy. [mediaRoute]: whether a call's audio can run on this iPhone (ADR-0010 Amendment 1; the
