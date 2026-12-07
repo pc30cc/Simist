@@ -126,7 +126,18 @@ ios	keep	LK1 BLE CONNECTING	{"k":"link","ev":"ble","phase":"CONNECTING"}
 ios	keep	LK1 BLE FAILED (connect failed: The connection has timed out unexpectedly.)	{"k":"link","ev":"ble","phase":"FAILED"}
 ios	keep	LK1 BLE DISCONNECTED (synthetic detail text)	{"k":"link","ev":"ble","phase":"DISCONNECTED"}
 ios	drop	LK1 BLE peripheral passed over for 300000 ms after rejected handshakes (1 passed over); the scan goes on	-
-ios	drop	LK1 BLE state restored by iOS: 1 peripheral(s), 0 connected, scan=yes, 1 pending connect(s) kept	-
+ios	keep	LK1 BLE state restored by iOS: 1 peripheral(s), 0 connected, scan=yes, 1 pending connect(s) kept	{"k":"link","ev":"restored","peripherals":1,"connected":0,"scan":true,"pending_kept":1}
+ios	keep	LK1 BLE state restored by iOS: 8 peripheral(s), 0 connected, scan=no, 8 pending connect(s) kept	{"k":"link","ev":"restored","peripherals":8,"connected":0,"scan":false,"pending_kept":8}
+ios	drop	LK1 BLE state restored by iOS: 1 peripheral(s), 0 connected, scan=maybe, 1 pending connect(s) kept	-
+ios	drop	LK1 BLE state restored by iOS: 1 peripheral(s), 0 connected, scan=yes, 1 pending connect(s) kept and more	-
+ios	keep	LK1 start requested	{"k":"link","ev":"start_requested","running":false}
+ios	keep	LK1 start requested: already running, nothing to do	{"k":"link","ev":"start_requested","running":true}
+ios	drop	LK1 start requested: synthetic other text	-
+ios	keep	LK1 BLE manager at process start: created in 3 ms; background time left 29 s	{"k":"link","ev":"ble_manager","made":"created","create_ms":3,"bg_left_s":29}
+ios	keep	LK1 BLE manager at process start: already there; background time left unlimited	{"k":"link","ev":"ble_manager","made":"already","bg_left_s":-1}
+ios	keep	LK1 BLE manager at process start: not created (Bluetooth not allowed yet); background time left 0 s	{"k":"link","ev":"ble_manager","made":"not_created","bg_left_s":0}
+ios	drop	LK1 BLE manager at process start: created in 3 ms	-
+ios	drop	LK1 BLE manager at process start: created in some ms; background time left 29 s	-
 ios	drop	LK1 BLE restored peripheral's pending connect ended before link up (synthetic): not a failed connection; scanning	-
 ios	drop	LK1 BLE SCANNINGX	-
 ios	keep	LK1 link up: service discovery and subscribing within 10000 ms	{"k":"link","ev":"link_up"}

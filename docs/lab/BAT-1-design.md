@@ -532,6 +532,9 @@ dropped):
 | `^LK1 BLE (IDLE\|WAITING_FOR_BLUETOOTH\|BLUETOOTH_OFF\|NOT_ALLOWED\|UNSUPPORTED\|SCANNING\|FOUND\|CONNECTING\|DISCOVERING_GATT\|SUBSCRIBING\|READY\|DISCONNECTED\|FAILED)\b` | `link{ev:"ble", phase}` (detail dropped) |
 | `^LK1 link up\b` | `link{ev:"link_up"}` |
 | `^LK1 stopped$` / `^LK1 start: session with the Noise handshake` | `link{ev:"session_stop" \| "session_start"}` |
+| **F17** `^LK1 start requested(: already running, nothing to do)?$` | `link{ev:"start_requested", running}` (EV-B04-BG-5 F17: the first process after a restart logged no session line) |
+| **F17** `^LK1 BLE manager at process start: (created in (\d+) ms\|already there\|not created \(Bluetooth not allowed yet\)); background time left (unlimited\|(\d+) s)$` | `link{ev:"ble_manager", made, create_ms?, bg_left_s}` (`made` = created, already, not_created; `bg_left_s` −1 for unlimited) |
+| **F17** `^LK1 BLE state restored by iOS: (\d+) peripheral\(s\), (\d+) connected, scan=(yes\|no), (\d+) pending connect\(s\) kept$` | `link{ev:"restored", peripherals, connected, scan, pending_kept}` (counts only; dropped before F17) |
 | `^LK1 SYNTH recv seq=(\d+) state=([A-Z]+) authenticated=(true\|false) app=(front\|background\|locked-protected-data) gw_session_ms=(\d+)$` | `recv{seq, gw_session_ms, state, auth, place, pd, lpm, thermal, bat, pct, bg_left_s, dbg}`. The context is read then: `isLowPowerModeEnabled`, `thermalState`, `UIDevice.batteryState/Level` (monitoring enabled by the recorder), `backgroundTimeRemaining` (−1 in front), `isProtectedDataAvailable`, and `P_TRACED` via `sysctl(KERN_PROC_PID)` |
 | `^LK1 SYNTH notification posted seq=(\d+) ok=(true\|false)$` / `^… not posted seq=(\d+): authorization=([a-z-]+)$` | `post{seq, ok, auth?}` |
 | **new** `^LK1 SYNTH notification settings seq=(\d+) authorization=(\w+) alert=(\w+) lock_screen=(\w+) center=(\w+) summary=(\w+) sound=(\w+)$` | `nset{…}` (enum names) |

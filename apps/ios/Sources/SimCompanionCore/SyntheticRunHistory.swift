@@ -150,6 +150,13 @@ public enum SyntheticRunLineTap {
     private static let reconnectAttempt = rx("^LK1 reconnect attempt (\(n))/[0-9]{1,9} in (\(ms)) ms$")
     private static let ble = rx("^LK1 BLE (\(blePhases.joined(separator: "|")))(?: \\(.*\\))?$")
     private static let linkUp = rx("^LK1 link up: service discovery and subscribing within [0-9]{1,9} ms$")
+    // EV-B04-BG-5 F17: the start request, the manager at process start and iOS's restore, so that the history shows
+    // whether the first process after a restart asked for its session and what it found (counts only, no identifier).
+    private static let startRequested = rx("^LK1 start requested(: already running, nothing to do)?$")
+    private static let bleManager = rx(
+        "^LK1 BLE manager at process start: (?:created in ([0-9]{1,15}) ms|(already there)|(not created) \\(Bluetooth not allowed yet\\)); background time left (?:unlimited|([0-9]{1,15}) s)$")
+    private static let restored = rx(
+        "^LK1 BLE state restored by iOS: (\(n)) peripheral\\(s\\), (\(n)) connected, scan=(yes|no), (\(n)) pending connect\\(s\\) kept$")
     private static let recv = rx(
         "^LK1 SYNTH recv seq=(\(n)) state=(\(s)) authenticated=(true|false) app=(front|background|locked-protected-data) gw_session_ms=(\(ms))$")
     private static let posted = rx("^LK1 SYNTH notification posted seq=(\(n)) ok=(true|false)$")
@@ -200,6 +207,18 @@ public enum SyntheticRunLineTap {
                      RunField("n", .int(n))]
             if let after = Int64(g[4]) { f.append(RunField("after_uptime_ms", .int(after))) }
             return RunRecord("link", f)
+        }
+        if let g = match(startRequested, line) { return link("start_requested", RunField("running", .bool(!g[1].isEmpty))) }
+        if let g = match(bleManager, line) {
+            let made = !g[1].isEmpty ? "created" : (!g[2].isEmpty ? "already" : "not_created")
+            var f = [RunField("ev", .word("ble_manager")), RunField("made", .word(made))]
+            if let ms = Int64(g[1]) { f.append(RunField("create_ms", .int(ms))) }
+            f.append(RunField("bg_left_s", .int(Int64(g[4]) ?? -1)))
+            return RunRecord("link", f)
+        }
+        if let g = match(restored, line), let all = Int64(g[1]), let up = Int64(g[2]), let kept = Int64(g[4]) {
+            return link("restored", RunField("peripherals", .int(all)), RunField("connected", .int(up)),
+                        RunField("scan", .bool(g[3] == "yes")), RunField("pending_kept", .int(kept)))
         }
         if let g = match(ble, line) { return link("ble", RunField("phase", .word(g[1]))) }
         if match(linkUp, line) != nil { return link("link_up") }
