@@ -130,17 +130,20 @@ zsh_suite() {
   ( cd "$WT" && "$ZSH_BIN" scripts/mac/zsh-self-test.zsh >/dev/null 2>&1 )
 }
 # BAT-1 (docs/lab/BAT-1-design.md 10): the gateway's debug history in `:synthrun` (pure JVM: the whitelist, the record
-# encoder and its caps, the recorder's power record), no Android SDK needed.
+# encoder and its caps, the recorder's power record) and the timed series (SeriesPlan, SyntheticSeries: the plan's
+# bounds, arm, fire, next, end, stale, the wake and its guard; owner decision D26), no Android SDK needed.
 synthrun_suite() {
   ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :synthrun:test >/dev/null 2>&1 )
 }
 # BAT-1: the controller's tap into the history and the debug build's history (src/debug: the file, the power facts, the
-# `sc_synthetic_history_new` extra), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite. The
-# design's series tests (SeriesAlarmReceiverTest, MainActivitySeriesExtrasTest, SyntheticEventSenderTest) wait for Q1.
+# `sc_synthetic_history_new` extra), and the timed series in the app (the exact allow-while-idle alarm, the receiver
+# and its goAsync wake, the arm and stop extras once per launch, SyntheticEventSender.sendOne), also `:app`
+# (Robolectric): BLOCKED without the Android SDK like app_suite.
 battery_app_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
-      --tests '*DebugSyntheticRunTest*' --tests '*LinkTestControllerTapTest*' >/dev/null 2>&1 )
+      --tests '*DebugSyntheticRunTest*' --tests '*SeriesAlarmReceiverTest*' --tests '*MainActivitySeriesExtrasTest*' \
+      --tests '*SyntheticEventSenderTest*' --tests '*LinkTestControllerTapTest*' >/dev/null 2>&1 )
 }
 # BAT-1: the battery report's --self-test over synthetic records and lines (pure Python).
 battery_report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-battery-report.py --self-test >/dev/null 2>&1 ); }
@@ -1636,9 +1639,40 @@ MUTATIONS=(
   "KM30|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt| else call| else interval|media_suite"
   # ... or a new interval forgets the last arrival (a hold-up across the boundary is lost).
   "KM31|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/FrameTiming.kt|fun next(): FrameTiming = FrameTiming().also { it.last = last }|fun next(): FrameTiming = FrameTiming()|core_media_suite"
-  # BAT-1 (docs/lab/BAT-1-design.md 10), the histories only: KH1-KH7, KH12 and KH14-KH16 plant bugs in the timed
-  # series, which waits for the owner's Q1 and is not implemented; KH17 and KH18 are new. The gateway's whitelist lets
-  # every LK1 line in (the pairing check code, CMD lines) ...
+  # BAT-1 (docs/lab/BAT-1-design.md 10), the timed series (owner decision D26): a gap below one minute is allowed ...
+  "KH1|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SeriesPlan.kt|        const val GAP_MIN_S = 60|        const val GAP_MIN_S = 1|synthrun_suite"
+  # ... the next alarm counts from the planned time, not the actual fire (a late fire shortens the silence) ...
+  "KH2|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        val at = t + gapMs|        val at = st.nextT + gapMs|synthrun_suite"
+  # ... the next alarm waits for the hand-off to the link (the design's "set in the outcome callback") ...
+  "KH3|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        scheduleNext(st, index, t)|        if (hold.released) scheduleNext(st, index, t)|synthrun_suite"
+  # ... an event with no link thread ends the fire: not recorded, and the series stops ...
+  "KH4|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        if (!posted) refuseNoSession(seq, hold)|        if (!posted) return|synthrun_suite"
+  # ... the alarm is inexact (a window instead of the planned time) ...
+  "KH5|apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/SeriesAlarmReceiver.kt|        am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsedMs, pi)|        am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsedMs, pi)|battery_app_suite"
+  # ... the wake is released before the link thread took the event ...
+  "KH6|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|            send.sendOne(seq) { hold.release() }|            send.sendOne(seq.also { hold.release() }) { }|synthrun_suite"
+  # ... an alarm of another series or index sends an event ...
+  "KH7|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        val st = states.load()?.takeIf { it.active && it.id == series && it.next == index }|        val st = states.load()|synthrun_suite"
+  # ... a release build arms ...
+  "KH12|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|                !debugBuild -> Refusal.RELEASE|                false -> Refusal.RELEASE|synthrun_suite"
+  # ... the alarm's receiver starts the link test's service (a session the owner did not start) ...
+  "KH14|apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/SeriesAlarmReceiver.kt|        val run = LinkTestController.get(context).syntheticRun as? DebugSyntheticRun|        com.example.simcompanion.gateway.link.LinkTestService.start(context); val run = LinkTestController.get(context).syntheticRun as? DebugSyntheticRun|battery_app_suite"
+  # ... the arm and stop extras act again when the activity is recreated ...
+  "KH15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch) controller.syntheticRun?.onLaunch(intent); if (controller != null && launch) applyLaunch(controller, intent)|battery_app_suite"
+  # ... sendOne starts an adb series of one event (superseding a running one, its seq lost) ...
+  "KH16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/SyntheticEventSender.kt|        return sendEvent(seq)|        return start(1)|battery_app_suite"
+  # ... the arm goes on without exact alarms ...
+  "KH22|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|                !exact -> Refusal.NOT_EXACT|                false -> Refusal.NOT_EXACT|synthrun_suite"
+  # ... the next alarm is set although exact alarms were taken away (the system would make it inexact or refuse) ...
+  "KH23|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        val set = alarms.exactAllowed() && try {|        val set = try {|synthrun_suite"
+  # ... no guard: a hand-off that never returns keeps the CPU awake ...
+  "KH24|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        guard.after(GUARD_MS) { onGuard(hold, seq) }||synthrun_suite"
+  # ... the alarm's receiver is exported (any app could fire events) ...
+  "KH25|apps/android/app/src/debug/AndroidManifest.xml|            android:exported=\"false\" />|            android:exported=\"true\" />|battery_app_suite"
+  # ... the alarm's PendingIntent is mutable ...
+  "KH26|apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/SeriesAlarmReceiver.kt|            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,|            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,|battery_app_suite"
+  # The histories: KH17 and KH18 are new. The gateway's whitelist lets every LK1 line in (the pairing check code, CMD
+  # lines) ...
   "KH8|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/GatewayLineTap.kt|if (line.startsWith(\"LK1 idle pause ended (\")) return linkRec(\"idle_pause_end\")|if (line.startsWith(\"LK1 \")) return linkRec(\"idle_pause_end\")|synthrun_suite"
   # ... F12's `limit fired` late-timer form is dropped ...
   "KH9|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/GatewayLineTap.kt|LIMIT_LATE.matchEntire(line)?.let { m -> return linkRec(\"limit_late\", \"what\" to m.groupValues[1], \"late_ms\" to m.long(2)) }||synthrun_suite"
