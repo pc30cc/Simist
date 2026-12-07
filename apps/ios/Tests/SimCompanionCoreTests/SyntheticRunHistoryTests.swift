@@ -323,6 +323,62 @@ private func object(_ line: String) throws -> [String: Any] {
         #expect(history.records == 1)
     }
 
+    @Test func aNewHistoryThatCannotRotateKeepsTheCurrentFileAndItsIndex() {
+        let store = MemorySyntheticRunStore()
+        let history = SyntheticRunHistory(store: store, clock: FakeClock())
+        var reported: [Int] = []
+        history.onWriteFailure = { reported.append($0) }
+        history.tap("LK1 state READY") { testContext }
+        history.tap(recvLine(1)) { testContext }
+        store.rotatable = false
+        let begin = RunRecord("begin", [RunField("why", .word("button")), RunField("state", .word("READY"))])
+        #expect(history.newHistory(begin: begin) == 2)
+        #expect(reported == [1])
+        #expect(history.records == 2)
+        #expect(store.previous.isEmpty)
+        history.tap(recvLine(2)) { testContext }
+        #expect(store.lines.count == 3)
+        #expect(store.lines[2].contains(#""i":2,"k":"recv""#))
+        #expect(!store.lines.contains { $0.contains(#""k":"begin""#) })
+    }
+
+    /// Before the first unlock with no file yet: `open()` gives 0 records (a missing file, as FileSyntheticRunStore says)
+    /// but the file cannot be created, so the append fails. Nothing was written in this process yet, so that is not a
+    /// write failure: the record waits in memory and is written later, with `gap{lost}` for what did not fit.
+    @Test func beforeTheFirstUnlockWithoutAFileRecordsWaitAndAreFlushedWithTheirGap() throws {
+        let store = MemorySyntheticRunStore()
+        store.creatable = false
+        let clock = FakeClock()
+        let history = SyntheticRunHistory(store: store, clock: clock)
+        var reported: [Int] = []
+        history.onWriteFailure = { reported.append($0) }
+        #expect(history.tap(recvLine(2001)) { testContext })
+        #expect(store.lines.isEmpty)
+        #expect(history.waiting == 1)
+        #expect(history.writeFailures == 0)
+        for n in 0..<66 {
+            clock.advance(1_000)
+            history.append(RunRecord("pd", [RunField("available", .bool(false)), RunField("n", .int(Int64(n)))]))
+        }
+        #expect(history.waiting == SyntheticRunHistory.queueLimit)
+        #expect(history.dropped == 3)
+        history.storeMayBeWritable() // still no file: nothing changes
+        #expect(store.lines.isEmpty)
+        #expect(history.waiting == SyntheticRunHistory.queueLimit)
+        store.creatable = true
+        history.storeMayBeWritable()
+        #expect(history.waiting == 0)
+        #expect(history.dropped == 0)
+        #expect(history.writeFailures == 0)
+        #expect(reported.isEmpty)
+        #expect(store.lines.count == 65)
+        #expect(store.lines[0].hasPrefix(#"{"v":1,"i":0,"k":"recv","m":5000000,"#))
+        let last = try object(store.lines[63])
+        #expect(last["n"] as? Int == 62)
+        #expect(store.lines[64].contains(#""i":64,"k":"gap","#))
+        #expect(store.lines[64].hasSuffix(#""lost":3}"# + "\n"))
+    }
+
     /// The records the history writes itself (gap, caps) have the keys, in order, of the shared fixture records.tsv.
     @Test func theRecordsItWritesHaveTheSharedFixturesKeys() throws {
         func form(_ json: String) throws -> [String] {

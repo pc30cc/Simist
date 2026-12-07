@@ -391,8 +391,15 @@ public protocol SyntheticRunStore: AnyObject {
 }
 
 public final class MemorySyntheticRunStore: SyntheticRunStore {
+    /// false: the file exists but cannot be read or written (before the first unlock): `open()` is nil.
     public var available = true
+    /// true: appends fail, the file reads as it is (a full disk, an I/O error).
     public var failing = false
+    /// true: the file does not exist yet and cannot be created (before the first unlock, in a protected directory):
+    /// `open()` gives 0 records, as `FileSyntheticRunStore` does for a missing file, and every append fails.
+    public var creatable = true
+    /// false: a new file cannot be started (the current one stays).
+    public var rotatable = true
     public private(set) var lines: [String] = []
     public private(set) var previous: [String] = []
     public init() {}
@@ -401,12 +408,13 @@ public final class MemorySyntheticRunStore: SyntheticRunStore {
         available ? RunStoreState(records: lines.count, bytes: lines.reduce(0) { $0 + $1.utf8.count }) : nil
     }
     public func append(_ line: Data) -> Bool {
-        guard available, !failing else { return false }
+        guard available, !failing, creatable || !lines.isEmpty else { return false }
         lines.append(String(decoding: line, as: UTF8.self))
         return true
     }
     public func readAll() -> Data? { available ? Data(lines.joined().utf8) : nil }
     public func rotate() -> Bool {
+        guard rotatable else { return false }
         previous = lines
         lines = []
         return true
@@ -591,11 +599,12 @@ public final class SyntheticRunHistory {
     /// The store may be writable now (`protectedDataDidBecomeAvailable`): writes the waiting records, then the gap.
     public func storeMayBeWritable() { flush() }
 
-    /// Starts a new file with [begin] as its first record; the previous file's record count.
+    /// Starts a new file with [begin] as its first record; the previous file's record count. When the store cannot start
+    /// a new file it counts as a write failure and the current file stays, with its count and caps, without [begin].
     @discardableResult
     public func newHistory(begin: RunRecord) -> Int {
         let previous = ensureOpen() ? records : 0
-        if !store.rotate() { failed() }
+        guard store.rotate() else { failed(); return previous } // no reset: its next record keeps its index
         opened = RunStoreState(records: 0, bytes: 0)
         append(begin)
         return previous
