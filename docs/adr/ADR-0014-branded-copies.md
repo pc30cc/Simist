@@ -460,7 +460,7 @@ is its own link family unless the owner decides otherwise (Q4).
 ### 5.3 Migration plan (later; each step a separate branch and merge, with its tests and mutation entries)
 - **S1 Brand files and validator.** `brands/placeholder/brand.json` equal to today; `scripts/brand/validate.py` with
   fixtures; CI host step; entries BV1–BV9. No build file changes. Test: the validator passes on `main` and fails on each
-  bad fixture.
+  bad fixture. As built: section 5.5.
 - **S2 Protocol families.** `constants.json` `brand` block and `OTHER_BRAND`; PAIRING.md, LINK.md, FRAMING.md (channel
   prologue length); generators with a fictional fixture family; `--check` shows every default vector byte-identical;
   `LinkIdentity` in Kotlin and Swift with defaults from `constants.json`; parity and differential tests; entries
@@ -492,6 +492,40 @@ different name and domain per brand; every site sends its customers to the same 
 - The app's store name stays one per language (section 4.1, B3); a website name that differs from the app's name must
   not make the store listing misleading (store text says which app the customer installs).
 - Nothing of this is built now; it is designed when the owner asks for a second website name.
+
+### 5.5 S1 notes (branch `claude/brand-s1`)
+- **Built (IMPLEMENTED; host checks AUTOMATED_TEST_VERIFIED, nothing built for a device):**
+  `brands/placeholder/brand.json`, `brands/README.md`, `scripts/brand/validate.py` (`--all`, `--brand`, `--self-test`),
+  the synthetic fixtures under `tests/fixtures/brands/` (a base world and one bad brand per rule), the CI host step
+  (`--all`, `--self-test`) and the mutation smoke's `brand_suite` with BV1–BV5 and BV7–BV33 (BV6, the contrast
+  threshold, stays reserved for S6). Commits 54f88ab8, bd224bf1, 8ddbf071 (from main ab193910).
+- **Brought up to main (2026-12-07).** `git merge origin/main` (64308dca, 222 commits: D34, D35 icons, D36 name, D37
+  Material shell, NF-3, the admin panel) as 86bcb55f, no rebase. Two conflicts, both sides kept:
+  `.github/workflows/ci.yml` (header comment only: main's text plus the brand validator sentence; main's admin path
+  filters and jobs unchanged, the brand step stays in the host job) and `scripts/mutation-smoke.sh` (main's NF-3 entries
+  NB1–NB72 and the BV entries together, no id twice, 1115 entries; `brand_suite` added to main's baseline list).
+- **The name 2Tell (D36), 728730b6.** main shows the plain name in every build: `CFBundleDisplayName` `2Tell` in
+  `project.yml` and `project-contacts.yml`, Android `app_name` `2Tell` in `values/` and `values-fa/` (no "(dev)" or
+  "(توسعه)" suffix; `values-ar` and `values-tr` have no `strings.xml`), the lab activity `2Tell Lab`. The validator
+  follows: `APP_NAME = "{}"` replaces `DEV_NAME`/`DEV_NAME_FA`, the lab rule `<name> Lab` is unchanged, and the
+  placeholder's `name` is `2Tell`. No app file was changed. Fixtures: the base world shows `Fixture Default`; the drift
+  cases now carry the old suffixes (`drift-display-name` "(dev)", `drift-android-name` "(توسعه)"). New mutants: BV31
+  (the old "<name> (dev)" rule back), BV32 (the Persian app name not compared), BV33 (`project.yml`'s display name not
+  compared). The store languages were already D34's four.
+- **Results on 5efab613 (the merged branch with the name change; this note's commit adds documentation only):** `python3
+  -I scripts/brand/validate.py --all` exit 0 (`placeholder equals today: 18 values compared in 10 files`, `ok
+  placeholder: '2Tell', android com.example.simcompanion.gateway, ios com.example.simcompanion.companion, family default
+  (SCPB:), not store-eligible`, `result: ok (exit 0; 0 issues)`); `--self-test` exit 0 (`self-test: 77 fixture cases, 92
+  runs, 42 codes covered by a failing fixture: ok`); `bash scripts/test-ui.sh` exit 0 (`dev-ui contract: OK (25 hashed
+  files, …, mutation targets of scripts/mutation-smoke.sh)`, `check-l10n: android: OK (4 languages, …)`, `check-l10n:
+  ios: OK (4 languages, …)`, `shell UI: 84 files, 0 findings`). Targeted mutation smoke from a clean clone at 5efab613
+  (`git clone`, never in a working checkout): every entry whose file is in `git diff --name-only origin/main...HEAD` (32
+  of 1118, all `scripts/brand/validate.py`: BV1–BV5, BV7–BV33), with a copy of the script that skips the other 1086 ids
+  (`SKIP_IDS_FILE`, one inserted line), `ANDROID_HOME=… nice -n 10 bash … --json …`, 22:04Z to 22:14Z: baseline all 27
+  suites `pass` (`brand_suite` included); 32 of 32 `caught=true reverted=true`; `main working tree unchanged: true`;
+  exit 0.
+- **Not covered by S1:** the shell's own name entries (`strings_shell.xml` `shell_app_name`, `Shell.strings` `app.name`,
+  both `2Tell`) are not compared with the brand file; they belong to the strings engine of S3/S4.
 
 ## 6. Questions for the owner
 - **Q1 (D01).** The first real brand: its name (2–30 characters), and may we derive its ids from a domain you own
