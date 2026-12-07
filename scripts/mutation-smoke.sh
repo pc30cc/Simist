@@ -1481,6 +1481,34 @@ MUTATIONS=(
   # SharedPreferences) instead of keeping it in memory (scripts/check-shell-ui.sh, class stored).
   "UI2|apps/ios/App/SimCompanion/Shell/ShellModel.swift|Self.tourSeen = true|Self.tourSeen = true; UserDefaults.standard.set(true, forKey: TourScript.progress.rawValue)|shell_ui_suite"
   "UI3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|ShellRefusals.value = after|ShellRefusals.value = after; getSharedPreferences(packageName, MODE_PRIVATE)|shell_ui_suite"
+  # D17 review round 3. R3-DEV-1: main's start-delay probe argument (merged at 257be67) no longer forces the
+  # development screens, so a probe launch offers the Preview tab and the shell's pair step could start a link session
+  # during the probe (AppSurfaceTests).
+  "US17|apps/ios/Sources/SimCompanionShell/AppSurface.swift|        \"sc_start_delay_probe\",||swift_suite"
+  # SEC-R3-2: VoiceOver reads a one-time code's digits again, in the bubble and the conversation row (the redaction
+  # replaces nothing; ConversationReviewTests) ...
+  "US18|apps/ios/Sources/SimCompanionShell/SpokenText.swift|guard !cuts.isEmpty else { return nil }|return nil|swift_suite"
+  # ... SEC-R3-1: a code cut by the row's 80-character preview is read in part ...
+  "US19|apps/ios/Sources/SimCompanionShell/SpokenText.swift|if !digits.isEmpty, wanted.contains(where: { \$0.hasPrefix(digits) }) {|if false {|swift_suite"
+  # ... or the gateway QR card's accessibility text holds the pairing payload (ShellQrCardTest).
+  "UA18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/QrCard.kt|contentDescription = description,|contentDescription = text,|shell_suite"
+  # R3-COPY-3: the sample phone's Forget and Delete ask first again, with confirmations that promise a deletion and
+  # tell the person to forget this iPhone on their real Android phone (DemoDatasetTests).
+  "US20|apps/ios/Sources/SimCompanionShell/CopiedData.swift|public var asksBeforeForgetOrDelete: Bool { self == .live }|public var asksBeforeForgetOrDelete: Bool { true }|swift_suite"
+  # AND-R3-1: a paired session whose transport lost its GATT service for good (the adapter-on tries ran out) says
+  # "Waiting for your iPhone / The link is on" with no action: the hero ignores the flag, the controller stops mirroring
+  # it, or the transport stops setting it after the last try (GatewayStatusTest, TransportDownRestartTest).
+  "UA19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|running && link.transportDown -> LINK_FAILED|false -> LINK_FAILED|shell_suite"
+  "UA20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|if (state.value.transportDown != lost) set { it.copy(transportDown = lost) }||shell_suite"
+  "UA21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|serviceLost = true // the last try: dark until Stop/Start||shell_suite"
+  # ShellActivity's buttons on the real activity and controller (review AND-R3-2; ShellActivityActionsTest): Turn on
+  # link restarts the controller instead of queueing the SESSION service, Restart link only queues the service (a FAILED
+  # start keeps its thread, so nothing starts again: U5-R3), Pair opens the window without PairingLauncher's session
+  # start (A1), or the rationale before a request is no longer captured, so a second denial never counts for good (A3).
+  "UA22|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|turnOnLink = { LinkTestService.start(this, LinkTestController.Mode.SESSION) },|turnOnLink = { controller.restart(LinkTestController.Mode.SESSION) },|shell_suite"
+  "UA23|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|restartLink = { controller.restart(LinkTestController.Mode.SESSION) },|restartLink = { LinkTestService.start(this, LinkTestController.Mode.SESSION) },|shell_suite"
+  "UA24|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|pair = { PairingLauncher.begin(this, controller) },|pair = { controller.pairingForUse().begin() },|shell_suite"
+  "UA25|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|rationaleBeforeRequest = permissions.filter { shouldShowRequestPermissionRationale(it) }.toSet()||shell_suite"
   # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
   # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
   "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"
