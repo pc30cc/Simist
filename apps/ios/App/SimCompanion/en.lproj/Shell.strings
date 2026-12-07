@@ -268,6 +268,7 @@
 "tour.android_phone.body" = "Link status, battery and SIM cards, as your Android phone reports them.";
 "tour.copied_data.title" = "Copied data";
 "tour.copied_data.body" = "What this app holds. It stays in the app's memory and is cleared when the app closes. Message notifications stay on this iPhone after the app closes.";
+"tour.copied_data.body.outside" = "What this app holds. Apart from what you turned on for the Phone app or the Contacts app, it stays in the app's memory and is cleared when the app closes. Message notifications stay on this iPhone after the app closes.";
 "tour.help.title" = "Help";
 "tour.help.body" = "Tips, a connection check and this tour again.";
 "tour.skip" = "Skip";
@@ -328,6 +329,7 @@
 "share.title" = "What your Android phone shares";
 "share.lead" = "This iPhone copies only what your Android phone shares with it.";
 "share.note" = "In this test build, copying starts by itself once the phones are linked. Copies stay only in this app's memory, and closing the app removes them. Message notifications stay on this iPhone after the app closes.";
+"share.note.outside" = "In this test build, copying starts by itself once the phones are linked. Apart from what is listed below, copies stay only in this app's memory, and closing the app removes them. Message notifications stay on this iPhone after the app closes.";
 "action.continue" = "Continue";
 "ready.title" = "You're set";
 "ready.android_phone" = "Your Android phone";
@@ -394,6 +396,11 @@
 "copied.refused.call" = "Not during a call. Try again once the call has ended.";
 "copied.refused.in_flight" = "Not while a message or call is still waiting for its result. Try again in a few minutes.";
 "copied.deleted" = "Copies deleted from this iPhone.";
+"copied.note.outside" = "Apart from what is listed below, copies stay only in this app's memory. Closing the app removes them, and they are copied again from your Android phone at the next link. Message notifications stay on this iPhone after the app closes.";
+"outside.calls" = "You turned on calls in the Phone app: calls that ring on this iPhone are also kept in the Phone app's Recents, with the caller's name. They stay there until you delete them in the Phone app, even after you turn this off, delete copies or forget your Android phone.";
+"outside.contacts" = "You turned on contacts in the Contacts app: your Android phone's contacts are also a list in the Contacts app, which apps with access to your contacts can read. The list stays after this app closes. Turning that switch off, deleting copies or forgetting your Android phone removes it.";
+"outside.calls.stay" = "Calls kept in the Phone app's Recents stay there. Delete them in the Phone app.";
+"outside.contacts.removed" = "The list in the Contacts app is removed too, and its switch is turned off. It does not come back by itself: turn it on again on the development screens.";
 "general.language" = "Language";
 "general.language.note" = "Choose the language of this app in the Settings app.";
 "general.notifications" = "Notifications";

@@ -14,8 +14,64 @@
 // cursors were forgotten, so the next sync starts from the beginning, as after a new pairing.
 //
 // `PhoneCenter.swift` is not edited: the live source reads what it needs and asks this type.
+//
+// Copies outside this app (reviews SEC-R2-1, HC2-1, HC2-3; `CopiesOutsideApp`). Main's D22 switches, set on the
+// development Phone screen (`PhoneView`), can put copies where closing the app, "Delete copies" and "Forget" do not
+// reach them, or where "Delete copies" reaches further than the app:
+// - switch 2, "Show calls in the Phone app" (`PhoneCenter.callsInPhoneRecents`, in effect only with switch 1, which
+//   stores it off when turned off): iOS writes each call that rings here, with the caller's name, into the Phone app's
+//   Recents, which may sync through iCloud and stays until the person deletes it there (PRIVACY_DATA_MAP C16);
+// - switch 3, "Show in the Contacts app" (`ContactsProviderSwitch.isOn`, opt-in contacts build only): the copied names
+//   and numbers are a file in the App Group container and a list in the Contacts app, which outlive the app (C23).
+//   "Delete copies" runs `PhoneCenter.clear()`, the unpair wipe, which turns the switch off and removes the list; it
+//   does not come back by itself, and the shell has no control to turn it on again.
+// So the shell never says "only in this app's memory" while one of them is on, and its delete and forget confirmations
+// say what happens to those copies.
 
 import SimCompanionCommands
+
+/// The copies a D22 switch puts outside this app's memory, as the live phone's switches stand now; none for the sample
+/// phone, which rings nothing and provides no contacts.
+public struct CopiesOutsideApp: Equatable, Sendable {
+    /// Switch 2 is on: calls that ring here are also kept in the Phone app's Recents.
+    public let callsInPhoneApp: Bool
+    /// Switch 3 is on: the Android phone's contacts are also a list in the Contacts app.
+    public let contactsInContactsApp: Bool
+
+    public init(callsInPhoneApp: Bool, contactsInContactsApp: Bool) {
+        self.callsInPhoneApp = callsInPhoneApp
+        self.contactsInContactsApp = contactsInContactsApp
+    }
+
+    public static let none = CopiesOutsideApp(callsInPhoneApp: false, contactsInContactsApp: false)
+
+    public var any: Bool { callsInPhoneApp || contactsInContactsApp }
+
+    /// Copied data's note on where the copies are: "only in this app's memory" only while no switch is on, else that
+    /// sentence for the rest, followed by one line per copy outside the app.
+    public var copiedNote: [ShellKey] { [any ? .copiedNoteOutside : .copiedNote] + noteLines }
+
+    /// The share step's note, the same way.
+    public var shareNote: [ShellKey] { [any ? .shareNoteOutside : .shareNote] + noteLines }
+
+    /// The guided tour's copied-data text.
+    public var tourCopiedDataBody: ShellKey { any ? .tourCopiedDataBodyOutside : .tourCopiedDataBody }
+
+    /// "Delete copies from this iPhone"'s confirmation: the Phone app's Recents stay; the Contacts app's list goes and
+    /// its switch is turned off.
+    public var deleteMessage: [ShellKey] { [.copiedDeleteMessage] + dialogLines }
+
+    /// "Forget"'s confirmation, the same way (Forget is the unpair path, which does the same to both).
+    public var forgetMessage: [ShellKey] { [.forgetMessage] + dialogLines }
+
+    private var noteLines: [ShellKey] {
+        (callsInPhoneApp ? [.outsideCalls] : []) + (contactsInContactsApp ? [.outsideContacts] : [])
+    }
+
+    private var dialogLines: [ShellKey] {
+        (callsInPhoneApp ? [.outsideCallsStay] : []) + (contactsInContactsApp ? [.outsideContactsRemoved] : [])
+    }
+}
 
 /// What the delete would cut into: one operation of the command client, by phase and final deadline.
 public struct OperationSnapshot: Equatable, Sendable {

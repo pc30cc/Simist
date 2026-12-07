@@ -267,6 +267,7 @@
 "tour.android_phone.body" = "Android telefonunuzun bildirdiği şekliyle bağlantı durumu, pil ve SIM kartlar.";
 "tour.copied_data.title" = "Kopyalanan veriler";
 "tour.copied_data.body" = "Bu uygulamanın tuttukları. Uygulamanın belleğinde kalır ve uygulama kapanınca silinir. Mesaj bildirimleri, uygulama kapandıktan sonra da bu iPhone'da kalır.";
+"tour.copied_data.body.outside" = "Bu uygulamanın tuttukları. Telefon uygulaması veya Kişiler uygulaması için açtıklarınız dışında, uygulamanın belleğinde kalır ve uygulama kapanınca silinir. Mesaj bildirimleri, uygulama kapandıktan sonra da bu iPhone'da kalır.";
 "tour.help.title" = "Yardım";
 "tour.help.body" = "İpuçları, bağlantı kontrolü ve bu tur yeniden.";
 "tour.skip" = "Atla";
@@ -327,6 +328,7 @@
 "share.title" = "Android telefonunuzun paylaştıkları";
 "share.lead" = "Bu iPhone yalnızca Android telefonunuzun onunla paylaştıklarını kopyalar.";
 "share.note" = "Bu test sürümünde kopyalama, telefonlar arasında bağlantı kurulunca kendiliğinden başlar. Kopyalar yalnızca bu uygulamanın belleğinde kalır ve uygulamayı kapatmak onları siler. Mesaj bildirimleri, uygulama kapandıktan sonra da bu iPhone'da kalır.";
+"share.note.outside" = "Bu test sürümünde kopyalama, telefonlar arasında bağlantı kurulunca kendiliğinden başlar. Aşağıda listelenenler dışında, kopyalar yalnızca bu uygulamanın belleğinde kalır ve uygulamayı kapatmak onları siler. Mesaj bildirimleri, uygulama kapandıktan sonra da bu iPhone'da kalır.";
 "action.continue" = "Devam";
 "ready.title" = "Her şey hazır";
 "ready.android_phone" = "Android telefonunuz";
@@ -391,6 +393,11 @@
 "copied.refused.call" = "Arama sırasında yapılamaz. Arama bittikten sonra yeniden deneyin.";
 "copied.refused.in_flight" = "Bir mesaj ya da arama hâlâ sonucunu beklerken yapılamaz. Birkaç dakika sonra yeniden deneyin.";
 "copied.deleted" = "Kopyalar bu iPhone'dan silindi.";
+"copied.note.outside" = "Aşağıda listelenenler dışında, kopyalar yalnızca bu uygulamanın belleğinde kalır. Uygulamayı kapatmak onları siler; bir sonraki bağlantıda Android telefonunuzdan yeniden kopyalanırlar. Mesaj bildirimleri, uygulama kapandıktan sonra bu iPhone'da kalır.";
+"outside.calls" = "Aramaları Telefon uygulamasında göstermeyi açtınız: bu iPhone'da çalan aramalar, arayanın adıyla birlikte Telefon uygulamasının Son Aramalar bölümünde de tutulur. Bunu kapatsanız, kopyaları silseniz veya Android telefonunuzu unutsanız bile, siz Telefon uygulamasında silene kadar orada kalırlar.";
+"outside.contacts" = "Kişileri Kişiler uygulamasında göstermeyi açtınız: Android telefonunuzun kişileri Kişiler uygulamasında bir liste olarak da bulunur ve kişilerinize erişimi olan uygulamalar bu listeyi okuyabilir. Liste, bu uygulama kapandıktan sonra da kalır. O anahtarı kapatmak, kopyaları silmek veya Android telefonunuzu unutmak listeyi kaldırır.";
+"outside.calls.stay" = "Telefon uygulamasının Son Aramalar bölümünde tutulan aramalar orada kalır. Onları Telefon uygulamasında silin.";
+"outside.contacts.removed" = "Kişiler uygulamasındaki liste de kaldırılır ve anahtarı kapatılır. Kendiliğinden geri gelmez: geliştirme ekranlarından yeniden açın.";
 "general.language" = "Dil";
 "general.language.note" = "Bu uygulamanın dilini Ayarlar uygulamasından seçin.";
 "general.notifications" = "Bildirimler";

@@ -7,8 +7,9 @@
 // The text claims nothing unverified (spec §21): calls go out on the Android phone's SIM and you talk on the Android
 // phone; every step about calls, call history, contacts or texts says it is in testing (COPY-RULES.md sections 3 and
 // 5; review U3-R2); copies stay in this app's memory, but message notifications stay on the iPhone after the app
-// closes (LocalNotifier shows the text), and the copied-data step says so (review U4-R3). Every text is a Shell table
-// key.
+// closes (LocalNotifier shows the text), and the copied-data step says so (review U4-R3); while one of main's D22
+// switches keeps copies in the Phone app or the Contacts app, that step's text says "apart from what you turned on"
+// (`TourScript.body`, review SEC-R2-1). Every text is a Shell table key.
 
 /// The shell's tabs, in order.
 public enum ShellTab: String, Sendable, CaseIterable {
@@ -87,11 +88,16 @@ public enum TourScript {
     public static let done: ShellKey = .tourDone
     public static let progress: ShellKey = .tourProgress
 
-    /// The `UserDefaults` key of the "seen" flag (not an `sc_` launch argument, so `AppSurface` never reads it).
-    public static let seenDefaultsKey = "shellTourSeen"
+    /// The text the tour shows for [step]: the copied-data step's says "apart from what you turned on" while one of
+    /// main's D22 switches keeps copies in the Phone app or the Contacts app (`CopiesOutsideApp`, review SEC-R2-1).
+    public static func body(_ step: TourStep, outside: CopiesOutsideApp) -> ShellKey {
+        step.body == .tourCopiedDataBody ? outside.tourCopiedDataBody : step.body
+    }
 
     /// Every key the tour shows.
-    public static var keys: [ShellKey] { steps.flatMap { [$0.title, $0.body] } + [skip, next, done, progress] }
+    public static var keys: [ShellKey] {
+        steps.flatMap { [$0.title, $0.body] } + [.tourCopiedDataBodyOutside, skip, next, done, progress]
+    }
 }
 
 /// Where the tour is.

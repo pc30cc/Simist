@@ -97,6 +97,13 @@ Rules:
   (`LocalNotifier`) and stay in Notification Center after the app closes, so a text that says what goes when the app
   closes also says that notifications stay (tour step "Copied data", review U4-R3). The development Phone screen's
   switch that adds calls to the iPhone's Recents is off unless the person turns it on.
+- While one of main's D22 switches keeps copies outside this app, the memory wording is qualified and those copies are
+  named (`CopiesOutsideApp`, reviews SEC-R2-1, HC2-1, HC2-3): switch 2 puts each call that rings here, with the caller's
+  name, into the Phone app's Recents, which "Delete copies", "Forget" and deleting the app do not clear (PRIVACY_DATA_MAP
+  C16); switch 3 (opt-in contacts build) makes the Android phone's contacts a list in the Contacts app that other apps
+  with Contacts access can read (C23). Copied data, the share step and the tour then say "apart from what is listed
+  below" (or "apart from what you turned on") and list them, and the delete and forget confirmations say that Recents
+  stay and that the Contacts app's list is removed with its switch turned off, which does not come back by itself.
 - "Delete copies from this iPhone" says what goes (the copied messages, call history and contacts, and this app's
   notifications in Notification Center) and that they are copied again at the next link, or with pull to refresh once
   the Android phone's status is back. While a call is live or a message or call is still being sent, it is refused

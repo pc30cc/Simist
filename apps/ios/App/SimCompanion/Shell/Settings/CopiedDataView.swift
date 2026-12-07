@@ -2,6 +2,10 @@
 // copied from the Android phone (messages, call history, contacts, each with its count while it is shared, else its
 // pill and reason), "Choose what to copy" as "Not yet" with its reason (until U14), where the copies live (only in
 // this app's memory; message notifications stay after the app closes), and "Delete copies from this iPhone".
+// While one of main's D22 switches keeps copies outside the app (calls in the Phone app's Recents, the Android phone's
+// contacts as a list in the Contacts app; `CopiesOutsideApp`, reviews SEC-R2-1, HC2-1, HC2-3), the note says "apart
+// from what is listed below" and lists them, and the delete confirmation says that Recents stay and that the list in
+// the Contacts app goes with its switch turned off.
 //
 // The delete asks first (a destructive confirmation dialog). It is refused, with the reason shown here and in the note
 // after the tap, during a call and while a message or call still waits for its result (`DeleteCopies`, through the
@@ -24,6 +28,7 @@ struct CopiedDataView: View {
         let source = model.source
         let context = source.featureContext
         let recheck = source.deleteCopiesRecheck
+        let outside = source.copiesOutsideApp
         ScrollView {
             VStack(alignment: .leading, spacing: ShellMetrics.cardGap) {
                 Text(shell: .copiedLead)
@@ -42,7 +47,11 @@ struct CopiedDataView: View {
                 }
                 ShellCard {
                     Label {
-                        Text(shell: .copiedNote)
+                        VStack(alignment: .leading, spacing: ShellMetrics.grid) {
+                            ForEach(outside.copiedNote, id: \.self) { key in
+                                Text(shell: key)
+                            }
+                        }
                     } icon: {
                         Image(systemName: "memorychip")
                     }
@@ -89,7 +98,7 @@ struct CopiedDataView: View {
                 Text(shell: .forgetKeep)
             }
         } message: {
-            Text(shell: .copiedDeleteMessage)
+            Text(shell: outside.deleteMessage)
         }
     }
 }

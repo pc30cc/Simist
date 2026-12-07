@@ -266,6 +266,7 @@
 "tour.android_phone.body" = "Status tautan, baterai, dan kartu SIM, seperti yang dilaporkan ponsel Android Anda.";
 "tour.copied_data.title" = "Data yang disalin";
 "tour.copied_data.body" = "Yang disimpan aplikasi ini. Data tetap di memori aplikasi dan dihapus saat aplikasi ditutup. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
+"tour.copied_data.body.outside" = "Yang disimpan aplikasi ini. Kecuali yang Anda aktifkan untuk aplikasi Telepon atau aplikasi Kontak, data tetap di memori aplikasi dan dihapus saat aplikasi ditutup. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
 "tour.help.title" = "Bantuan";
 "tour.help.body" = "Tips, pemeriksaan tautan, dan tur ini lagi.";
 "tour.skip" = "Lewati";
@@ -326,6 +327,7 @@
 "share.title" = "Yang dibagikan ponsel Android Anda";
 "share.lead" = "iPhone ini hanya menyalin yang dibagikan ponsel Android Anda kepadanya.";
 "share.note" = "Di versi uji ini, penyalinan dimulai sendiri setelah kedua ponsel bertaut. Salinan hanya ada di memori aplikasi ini, dan menutup aplikasi akan menghapusnya. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
+"share.note.outside" = "Di versi uji ini, penyalinan dimulai sendiri setelah kedua ponsel bertaut. Kecuali yang tercantum di bawah, salinan hanya ada di memori aplikasi ini, dan menutup aplikasi akan menghapusnya. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
 "action.continue" = "Lanjutkan";
 "ready.title" = "Semua siap";
 "ready.android_phone" = "Ponsel Android Anda";
@@ -390,6 +392,11 @@
 "copied.refused.call" = "Tidak bisa selama panggilan. Coba lagi setelah panggilan berakhir.";
 "copied.refused.in_flight" = "Tidak bisa selagi pesan atau panggilan masih menunggu hasilnya. Coba lagi dalam beberapa menit.";
 "copied.deleted" = "Salinan dihapus dari iPhone ini.";
+"copied.note.outside" = "Kecuali yang tercantum di bawah, salinan hanya tersimpan di memori aplikasi ini. Menutup aplikasi akan menghapusnya, dan semuanya disalin lagi dari ponsel Android Anda saat tautan berikutnya. Notifikasi pesan tetap ada di iPhone ini setelah aplikasi ditutup.";
+"outside.calls" = "Anda mengaktifkan panggilan di aplikasi Telepon: panggilan yang berdering di iPhone ini juga disimpan di Terbaru pada aplikasi Telepon, beserta nama penelepon. Panggilan itu tetap ada sampai Anda menghapusnya di aplikasi Telepon, bahkan setelah Anda menonaktifkan ini, menghapus salinan, atau melupakan ponsel Android Anda.";
+"outside.contacts" = "Anda mengaktifkan kontak di aplikasi Kontak: kontak ponsel Android Anda juga menjadi daftar di aplikasi Kontak, yang dapat dibaca oleh aplikasi yang memiliki akses ke kontak Anda. Daftar itu tetap ada setelah aplikasi ini ditutup. Menonaktifkan sakelar itu, menghapus salinan, atau melupakan ponsel Android Anda akan menghapusnya.";
+"outside.calls.stay" = "Panggilan yang disimpan di Terbaru pada aplikasi Telepon tetap ada di sana. Hapus panggilan itu di aplikasi Telepon.";
+"outside.contacts.removed" = "Daftar di aplikasi Kontak juga dihapus, dan sakelarnya dinonaktifkan. Daftar itu tidak kembali dengan sendirinya: aktifkan lagi di layar pengembangan.";
 "general.language" = "Bahasa";
 "general.language.note" = "Pilih bahasa aplikasi ini di aplikasi Pengaturan.";
 "general.notifications" = "Notifikasi";

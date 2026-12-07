@@ -272,6 +272,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case tourAndroidPhoneBody = "tour.android_phone.body" // Link status, battery and SIM cards, as your Android phone reports them.
     case tourCopiedDataTitle = "tour.copied_data.title" // Copied data
     case tourCopiedDataBody = "tour.copied_data.body" // What this app holds. It stays in the app's memory and is cleared when the app closes. Message notifications stay on this iPhone after the app closes.
+    case tourCopiedDataBodyOutside = "tour.copied_data.body.outside" // What this app holds. Apart from what you turned on for the Phone app or the Contacts app, it stays in the app's memory and is cleared when the app closes. Message notifications stay on this iPhone after the app closes.
     case tourHelpTitle = "tour.help.title" // Help
     case tourHelpBody = "tour.help.body" // Tips, a connection check and this tour again.
     case tourSkip = "tour.skip" // Skip
@@ -332,6 +333,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case shareCountCalls = "share.count.calls" // %1$lld calls copied so far (plural: Shell.stringsdict)
     case shareCountContacts = "share.count.contacts" // %1$lld contacts copied so far (plural: Shell.stringsdict)
     case shareNote = "share.note" // In this test build, copying starts by itself once the phones are linked. Copies stay only in this app's memory, and closing the app removes them. Message notifications stay on this iPhone after the app closes.
+    case shareNoteOutside = "share.note.outside" // In this test build, copying starts by itself once the phones are linked. Apart from what is listed below, copies stay only in this app's memory, and closing the app removes them. Message notifications stay on this iPhone after the app closes.
     case actionContinue = "action.continue" // Continue
     case readyTitle = "ready.title" // You're set
     case readyAndroidPhone = "ready.android_phone" // Your Android phone
@@ -396,6 +398,12 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case copiedRefusedCall = "copied.refused.call" // Not during a call. Try again once the call has ended.
     case copiedRefusedInFlight = "copied.refused.in_flight" // Not while a message or call is still waiting for its result. Try again in a few minutes.
     case copiedDeleted = "copied.deleted" // Copies deleted from this iPhone.
+    // Copies outside this app's memory while a D22 switch is on (`CopiesOutsideApp`, reviews SEC-R2-1, HC2-1, HC2-3)
+    case copiedNoteOutside = "copied.note.outside" // Apart from what is listed below, copies stay only in this app's memory. Closing the app removes them, and they are copied again from your Android phone at the next link. Message notifications stay on this iPhone after the app closes.
+    case outsideCalls = "outside.calls" // You turned on calls in the Phone app: calls that ring on this iPhone are also kept in the Phone app's Recents, with the caller's name. They stay there until you delete them in the Phone app, even after you turn this off, delete copies or forget your Android phone.
+    case outsideContacts = "outside.contacts" // You turned on contacts in the Contacts app: your Android phone's contacts are also a list in the Contacts app, which apps with access to your contacts can read. The list stays after this app closes. Turning that switch off, deleting copies or forgetting your Android phone removes it.
+    case outsideCallsStay = "outside.calls.stay" // Calls kept in the Phone app's Recents stay there. Delete them in the Phone app.
+    case outsideContactsRemoved = "outside.contacts.removed" // The list in the Contacts app is removed too, and its switch is turned off. It does not come back by itself: turn it on again on the development screens.
     case generalLanguage = "general.language" // Language
     case generalLanguageNote = "general.language.note" // Choose the language of this app in the Settings app.
     case generalNotifications = "general.notifications" // Notifications

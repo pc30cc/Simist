@@ -2,7 +2,8 @@
 // and contacts (`ShellFeature.shareStep`): shared, with the count this iPhone received so far, or the honest reason it
 // is not (not linked yet, checking with the Android phone, not shared by it). No switches: choosing what to copy is
 // "Not yet" (U14). The note says that copying starts by itself once linked, that copies stay only in this app's memory
-// and that closing the app removes them. A link status that is not "Linked" is shown with its one action.
+// and that closing the app removes them, apart from what one of main's D22 switches keeps outside the app, which it
+// lists (`CopiesOutsideApp`, review SEC-R2-1). A link status that is not "Linked" is shown with its one action.
 
 import SimCompanionPhone
 import SimCompanionShell
@@ -36,7 +37,11 @@ struct ShareStepView: View {
                     }
                 }
                 Label {
-                    Text(shell: .shareNote)
+                    VStack(alignment: .leading, spacing: ShellMetrics.grid) {
+                        ForEach(model.source.copiesOutsideApp.shareNote, id: \.self) { key in
+                            Text(shell: key)
+                        }
+                    }
                 } icon: {
                     Image(systemName: "memorychip")
                 }

@@ -82,7 +82,7 @@ struct PairStepView: View {
                 Text(shell: .forgetKeep)
             }
         } message: {
-            Text(shell: .forgetMessage)
+            Text(shell: model.source.copiesOutsideApp.forgetMessage)
         }
     }
 

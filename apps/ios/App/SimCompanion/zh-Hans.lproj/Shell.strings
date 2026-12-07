@@ -267,6 +267,7 @@
 "tour.android_phone.body" = "关联状态、电池和 SIM 卡，均以你的 Android 手机报告的为准。";
 "tour.copied_data.title" = "已复制的数据";
 "tour.copied_data.body" = "此应用保存的内容。它只保存在应用的内存中，应用关闭后即被清除。信息通知在应用关闭后仍会留在此 iPhone 上。";
+"tour.copied_data.body.outside" = "此应用保存的内容。除了你为“电话”应用或“通讯录”应用打开的内容，它只保存在应用的内存中，应用关闭后即被清除。信息通知在应用关闭后仍会留在此 iPhone 上。";
 "tour.help.title" = "帮助";
 "tour.help.body" = "提示、关联检查，以及再次查看本引导。";
 "tour.skip" = "跳过";
@@ -327,6 +328,7 @@
 "share.title" = "你的 Android 手机共享的内容";
 "share.lead" = "此 iPhone 只复制你的 Android 手机与它共享的内容。";
 "share.note" = "在此测试版本中，两部手机关联后会自动开始复制。副本只保存在此应用的内存中，关闭应用即会清除。信息通知在应用关闭后仍会留在此 iPhone 上。";
+"share.note.outside" = "在此测试版本中，两部手机关联后会自动开始复制。除下方列出的内容外，副本只保存在此应用的内存中，关闭应用即会清除。信息通知在应用关闭后仍会留在此 iPhone 上。";
 "action.continue" = "继续";
 "ready.title" = "一切就绪";
 "ready.android_phone" = "你的 Android 手机";
@@ -391,6 +393,11 @@
 "copied.refused.call" = "通话期间无法执行。请在通话结束后重试。";
 "copied.refused.in_flight" = "信息或通话仍在等待结果，暂时无法执行。请几分钟后重试。";
 "copied.deleted" = "已从此 iPhone 删除副本。";
+"copied.note.outside" = "除下方列出的内容外，副本只保存在此应用的内存中。关闭应用会将其移除，下次关联时会再次从你的 Android 手机复制。应用关闭后，信息通知仍会留在此 iPhone 上。";
+"outside.calls" = "你已打开在“电话”应用中显示通话：在此 iPhone 上响铃的通话也会连同来电者姓名保存在“电话”应用的“最近通话”中。它们会一直留在那里，直到你在“电话”应用中删除，即使你关闭此开关、删除副本或忘记你的 Android 手机也是如此。";
+"outside.contacts" = "你已打开在“通讯录”应用中显示联系人：你的 Android 手机的联系人也会作为一个列表出现在“通讯录”应用中，有权访问你的联系人的应用都可以读取。此应用关闭后，该列表仍会保留。关闭该开关、删除副本或忘记你的 Android 手机会将其移除。";
+"outside.calls.stay" = "保存在“电话”应用“最近通话”中的通话会留在那里。请在“电话”应用中删除它们。";
+"outside.contacts.removed" = "“通讯录”应用中的列表也会被移除，其开关会被关闭。它不会自动恢复：请在开发界面中重新打开。";
 "general.language" = "语言";
 "general.language.note" = "在“设置”应用中选择此应用的语言。";
 "general.notifications" = "通知";

@@ -138,7 +138,7 @@ private struct TourCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: ShellMetrics.cardRadius, style: .continuous)
         VStack(alignment: .leading, spacing: ShellMetrics.grid * 3) {
-            TourStepText(progress: progress, step: step)
+            TourStepText(progress: progress, step: step, outside: model.source.copiesOutsideApp)
             HStack(spacing: ShellMetrics.grid * 3) {
                 if !progress.isLast {
                     Button {
@@ -171,6 +171,8 @@ private struct TourCard: View {
 private struct TourStepText: View {
     let progress: TourProgress
     let step: TourStep
+    /// What a D22 switch keeps outside the app: the copied-data step says so (`TourScript.body`).
+    let outside: CopiesOutsideApp
 
     var body: some View {
         VStack(alignment: .leading, spacing: ShellMetrics.grid * 2) {
@@ -183,7 +185,7 @@ private struct TourStepText: View {
                 .font(.shellCardTitle)
                 .foregroundStyle(ShellTheme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            Text(shell: step.body)
+            Text(shell: TourScript.body(step, outside: outside))
                 .font(.body)
                 .foregroundStyle(ShellTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -204,7 +206,8 @@ private struct TourPagedSheet: View {
                     TabView(selection: Binding(get: { progress.index ?? 0 }, set: { page(to: $0) })) {
                         ForEach(Array(TourScript.steps.enumerated()), id: \.offset) { index, step in
                             ScrollView {
-                                TourStepText(progress: progressAt(index), step: step)
+                                TourStepText(progress: progressAt(index), step: step,
+                                             outside: model.source.copiesOutsideApp)
                                     .padding(.horizontal, ShellMetrics.screenMargin)
                                     .padding(.top, ShellMetrics.grid * 4)
                             }

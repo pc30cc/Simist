@@ -6,7 +6,9 @@
 //   pairing the step starts at "already paired", whose action forgets it first (the row's detail says so).
 // - "Forget this phone" asks first (a destructive confirmation dialog: "Forget your Android phone?", what goes, Forget
 //   or Keep), then runs the development path's own `LinkSessionModel.unpair()` through the source, which also deletes
-//   what this iPhone copied and this app's notifications. The sample phone forgets nothing and says so.
+//   what this iPhone copied and this app's notifications. While one of main's D22 switches is on, the message also says
+//   that calls in the Phone app's Recents stay and that the list in the Contacts app goes (`CopiesOutsideApp`, review
+//   HC2-3). The sample phone forgets nothing and says so.
 
 import SimCompanionShell
 import SwiftUI
@@ -53,7 +55,7 @@ struct AndroidPhoneView: View {
                 Text(shell: .forgetKeep)
             }
         } message: {
-            Text(shell: .forgetMessage)
+            Text(shell: model.source.copiesOutsideApp.forgetMessage)
         }
     }
 }

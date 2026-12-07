@@ -19,7 +19,10 @@
 //
 // Actions go to the same calls the development screens use, pairing included (`ShellPairing`, the shell's pair step).
 // "Delete copies from this iPhone" is refused during a call and while an operation waits for its outcome (U10,
-// `DeleteCopies`); "Forget this phone" is the development path's own `LinkSessionModel.unpair()`.
+// `DeleteCopies`); "Forget this phone" is the development path's own `LinkSessionModel.unpair()`. "Delete copies" runs
+// `PhoneCenter.clear()`, the unpair wipe: with main's switch 3 on (opt-in contacts build) it also removes the list in
+// the Contacts app and turns that switch off (logged with reason=unpair), and calls already in the Phone app's Recents
+// (switch 2) stay; the shell's confirmations say both (`CopiesOutsideApp`).
 // Emergency numbers never get here (`ShellSource.call(_:sim:)` routes them to this iPhone's own Phone app first), and a
 // service code is never dialled from the shell (U9).
 
@@ -123,6 +126,14 @@ final class LiveShellSource: ShellSource {
         let _ = session.commandsVersion
         let _ = phone.version
         return DeleteCopies.recheck(operations: operationSnapshots, nowMs: Self.commandClockMs())
+    }
+
+    /// The copies main's D22 switches put outside this app (`CopiesOutsideApp`; reviews SEC-R2-1, HC2-1, HC2-3): switch 2
+    /// as it works (`callsInPhoneRecents` is on only with switch 1), and switch 3 as shown in the opt-in contacts build.
+    /// Switch 2 is read as stored, not as CallKit last answered: what is already in Recents stays there either way.
+    var copiesOutsideApp: CopiesOutsideApp {
+        CopiesOutsideApp(callsInPhoneApp: phone.callsInPhoneRecents,
+                         contactsInContactsApp: phone.contactsProvider.available && phone.contactsProvider.isOn)
     }
 
     private var operationSnapshots: [OperationSnapshot] {

@@ -84,6 +84,8 @@ public protocol ShellSource: AnyObject {
     /// When a refusal of "Delete copies" ends by itself (`DeleteCopies.recheck`), so Copied data redraws then; nil when
     /// nothing in flight holds it (the sample phone never).
     var deleteCopiesRecheck: DeleteCopiesRecheck? { get }
+    /// The copies a D22 switch puts outside this app's memory (`CopiesOutsideApp`); none for the sample phone.
+    var copiesOutsideApp: CopiesOutsideApp { get }
 }
 
 extension ShellSource {
@@ -98,6 +100,8 @@ extension ShellSource {
     public var deleteCopies: DeleteCopiesDecision { .allowed(refreshAfter: false) }
 
     public var deleteCopiesRecheck: DeleteCopiesRecheck? { nil }
+
+    public var copiesOutsideApp: CopiesOutsideApp { .none }
 
     /// The Android phone card.
     public var card: GatewayCard { GatewayCard.of(deviceStatus) }

@@ -12,6 +12,14 @@ extension Text {
     }
 }
 
+extension Text {
+    /// Shell texts without arguments, one paragraph each, as one text (a confirmation dialog's message is one text).
+    init(shell keys: [ShellKey]) {
+        let paragraphs = keys.map(\.localized).joined(separator: "\n\n")
+        self.init(verbatim: paragraphs)
+    }
+}
+
 extension ShellKey {
     /// The text in the app's language, from the Shell table.
     var localized: String {
