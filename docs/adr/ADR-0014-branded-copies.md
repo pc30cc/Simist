@@ -6,6 +6,8 @@
   for the questions of section 6 they depend on. Until the owner answers Q4–Q8 the recommended answers are the working
   defaults; they only matter once a second brand exists. Q1 (D01) stays OPEN, so no real brand is built. The owner's
   fallback, if the stores refuse a second app, is option D plus separate website names (section 5.4).
+  **D33 (same day):** «فعلا نمیخام دو برند جدا باشه» (for now I don't want two separate brands): only S1 continues; S2–S5
+  wait until the owner wants a second brand. Research note on language-only twins: `docs/research/STORE-LANGUAGE-VARIANTS.md`.
 - **Question.** The owner wants to build, whenever they like, separately branded copies of both apps (the Android
   gateway and the iPhone companion) from this one codebase: «میخام هر وقت خواستم اپ از همین پروژه با نام های دیگه هم
   درست کنم» (D29). A copy differs in name, ids, icons, colours, store text and admin-panel domain. What must differ per
