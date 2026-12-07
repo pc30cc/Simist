@@ -1775,9 +1775,10 @@ MUTATIONS=(
   "PH21|scripts/mac/lk1-battery-report.py|    if kind == \"send\" and rec.get(\"res\") == \"queued\":|    if False:|battery_report_suite"
   # ... or the read-back keeps run-as's error text as the gateway history (adb exec-out exits 0).
   "PH22|scripts/mac/lk1-battery-readback.sh|  if [[ \$first == \"{\" ]]; then|  if [[ -s \$1 ]]; then|zsh_suite"
-  # NF-2 (host-tested only): a Reply that no longer asks for an unlock while the owner question (NATIVE-FEEL §9 Q1) is
-  # open, a repeated delivery of one response sent again, a second send for one reply, a reply on a guessed SIM ...
-  "NR1|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|public static let replyRequiresUnlock = true|public static let replyRequiresUnlock = false|swift_suite"
+  # NF-2 (host-tested only): a Reply that no longer asks for an unlock by default (owner decision D27, NATIVE-FEEL §9
+  # Q1: a setting, off until the person turns it on), a repeated delivery of one response sent again, a second send
+  # for one reply, a reply on a guessed SIM ...
+  "NR1|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|public static let lockScreenReplyDefault = false|public static let lockScreenReplyDefault = true|swift_suite"
   "NR2|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|guard !claimed.contains(key) else { return false }||swift_suite"
   "NR3|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|state = .sending|state = .waiting(fetchAsked: true)|swift_suite"
   "NR4|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return listed.count == 1 ? .use(listed[0]) : .unknown|return listed.first.map { ReplySim.use(\$0) } ?? .unknown|swift_suite"
@@ -1812,6 +1813,8 @@ MUTATIONS=(
   # and a "Not confirmed" draft put in the exact-sender composer.
   "NR22|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|guard let i = targets.firstIndex(where: { \$0.id != shown }) else { return target }|guard let i = targets.indices.first else { return target }|swift_suite"
   "NR23|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|        if route.replyClass == .unconfirmed { return .unconfirmed } // it may have gone out: never in a composer||swift_suite"
+  # NF-2, owner decision D27: the setting off and the Reply still asks no unlock (the mapping ignores the setting).
+  "NR24|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|lockScreenReply ? [] : [.authenticationRequired]|[]|swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
