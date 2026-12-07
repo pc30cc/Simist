@@ -1,7 +1,8 @@
-# AUDIO-R2-LAB — audio r2 units U2 (lab bridge) and U8 (LAB-001 media step, G2-MEDIA procedure)
+# AUDIO-R2-LAB — audio r2 units U2 (lab bridge), U8 (LAB-001 media step, G2-MEDIA procedure) and U5 (gateway timing)
 
 - **Branch:** `claude/audio-r2-lab`, from `main` 2531fc5. The other units of the reviewed plan are elsewhere: U1, U3,
-  U4, U6 and U7 on `claude/audio-r2-ios`; U5 later.
+  U4, U6 and U7 on `claude/audio-r2-ios`; U5 on `claude/audio-r2-u5`, from `main` 6e5f6df (its own section at the
+  end).
 - **Scope rules kept:** lab isolation (INTERNET in the lab flavor manifest only, loopback to the helper only; the
   development variants are checked to have none); nothing from 2tell-old comparison section 3 or the LAB-001
   "Forbidden" list (no debugging turned on by code, no `adb tcpip`, no self-ADB, no network switches, no recording or
@@ -255,3 +256,315 @@ The e8056ce push ran CI run 47710566957: success, 9 min 35 s.
   - M6 also requires both phones' media counters throughout the case, as evidence that MEDIA kept flowing while B
     was locked.
 - For the coordinator's TEST_RESULTS: R-1 … R-9 above, all host or CI results. None is device or G2 evidence.
+
+
+## U5 — gateway timing for the lab media path (audio-priority encoding, Concentus warm-up, capture backlog guard, timing figures)
+
+- **Branch:** `claude/audio-r2-u5`, from `main` 6e5f6df (U1, U2, U3, U4, U6 and U8 merged). While this unit was being
+  done, main moved to 51b3f91, a coordinator commit that changes only `docs/STATE.md`, `docs/BACKLOG.md` and
+  `docs/kb-fa/04-owner-actions.md`; the branch was kept on 6e5f6df as asked (MERGE_CHECK).
+- **Status:**
+  - `FrameTiming`, `MediaWarmup`, `CaptureBacklogGuard`, the pump's timing figures and the controller's warm-up request:
+    **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only** (JVM and Robolectric tests below).
+  - The lab helper's drain on open, its guard in the downlink thread, the AudioRecord timestamp backlog and the bridge
+    reader's thread priority: **IMPLEMENTED**, **BUILD_VERIFIED** (lab debug APK). The parts that touch AudioRecord and
+    `Process.setThreadPriority` run only on a phone; the priority is checked under Robolectric only.
+  - **Nothing here is DEVICE_VERIFIED. Nothing here is G2-MEDIA evidence; G2-MEDIA stays BLOCKED.** No phone and no Mac
+    were used.
+- **Protocol impact:** none. `constants.json`, FRAMING.md, the jitter buffer, the vectors and all Swift code are
+  unchanged.
+- Not edited (the coordinator moves these records): `docs/STATE.md`, `docs/BACKLOG.md`, `docs/TEST_RESULTS.md`,
+  `CLAUDE.md`.
+
+### Commits
+| Commit | What |
+|---|---|
+| baa3dc5 | core media: `FrameTiming` and the once-per-process Concentus warm-up, with their tests |
+| 756c897 | gateway media: the pump's timing figures, the send-queue segment and the controller's warm-up request, with their tests |
+| 0d1aba7 | lab: `CaptureBacklogGuard`, the drain on open and the guard in the helper's downlink, the urgent-audio bridge reader, THIRD_PARTY_NOTICES |
+| cdecc0c | PRIVACY_DATA_MAP G20 and G22 |
+| d920f84 | `scripts/mutation-smoke.sh`: LM3-LM7, KM7, KM13-KM20; `media_suite` also runs `GatewayMediaPumpTest` |
+| 4b5011f | `HelperBridgeTest`: the U2 review test waits for the observers, not only the cleared holder (a race; test only) |
+| (this record) | this section and the title and branch line above (docs only) |
+
+### What changed
+| Piece | Where | Change |
+|---|---|---|
+| Urgent-audio reader | `app/src/lab/.../lab/HelperBridge.kt` | The `lab-helper-rx` thread sets `THREAD_PRIORITY_URGENT_AUDIO` before it reads anything. It carries every downlink frame through `LabMediaPort` into the pump, which runs the Concentus encode on it. A refused priority is logged with the exception class only. Design only after 2tell-old's `HelperBridge.kt` line 109 (no code taken). The START answer's log line and a new "helper downlink stopped" line carry the helper's guard counts as `snake_key=number`. |
+| Capture backlog guard | `labhelper/.../helper/CaptureBacklogGuard.kt` (new, pure, adapted) | The minimum backlog over 50 reads (one second of 20 ms reads). Above one frame (320 samples at 16 kHz) it asks for a drain to half a frame (160) with non-blocking reads; the drain is `minimum − half a frame`. A negative (unknown) estimate neither counts in the window nor lowers its minimum, so a burst followed by an empty window never trims. Also the pure `drain(max, read)` (at most 1024 per read, stops at the first empty read) and `backlog(...)` (timestamp frame position plus the time since it, less the samples read). Counts in ms: `line()` for the stop line, `toJson()` for the INFO frames. |
+| Capture backlog and drain | `labhelper/.../helper/CallAudio.kt` | `Capture.backlogFrames()` from `AudioRecord.getTimestamp(TIMEBASE_MONOTONIC)` (−1 without a timestamp) and `Capture.drain(max)` with `READ_NON_BLOCKING`; every read, blocking or drained, counts in the samples read. |
+| Helper downlink | `labhelper/.../helper/HelperMain.kt` | When capture opens, up to 1 s of stale capture is drained before the first frame. The downlink thread feeds each read's backlog to the guard and drains what it asks. The START INFO carries `backlogGuard` (the open drain); at the end of the downlink the helper logs `downlink stopped \| backlog_guard …` and, while the same connection lasts, sends a `downlinkStopped` INFO with the counts. |
+| Codec warm-up | `core/.../media/MediaWarmup.kt` (new, our own) | Once per instance (the app uses `MediaWarmup.process`, the process's one instance): 300 Concentus encode and decode frames of a generated sweep (100 Hz to 4 kHz, about −12 dBFS; no call audio), handed to an injected `Executor` and never run on the calling thread. One log line of counts and milliseconds; a failure logs the exception class only. |
+| Warm-up request | `app/src/main/.../media/CallMediaController.kt` | The first RINGING_IN, DIALING, CONNECTING or ACTIVE call seen while `ports.current()` is non-null asks for the warm-up once, before that call's MEDIA offer. The default is `MediaWarmup.process` on `MediaWarmupThread`: a new daemon thread at `THREAD_PRIORITY_BACKGROUND`, never the link Handler. Without a port nothing is asked, so a development build never warms up. The pump's channel now also reports the attempt's send-queue counters (`countsLine()`). |
+| Frame timing | `core/.../media/FrameTiming.kt` (new, our own) | Mean \|gap − 20 ms\|, worst gap, gaps over 50 ms from injected arrival times; the same figures and log keys as Swift's `FrameTiming` (U4), so both phones report the same spacing the same way. |
+| Pump stats | `app/src/main/.../media/GatewayMediaPump.kt`, `CallAudioPort.kt` | The stats line (every 250 frames and at the stop) gains `encode_us_avg` and `encode_us_max` (an injected `nanoTime` around the encoder call), a `capture` segment (FrameTiming on the pump's clock, and `zero_s`: seconds of downlink, 50 frames each, in which every frame was all zeros) and a `sendq` segment (the U1 counters, from `MediaRecordChannel.countsLine()`, a new default method that returns null). `tx.sent` and `tx.channel_drops` stay in the first segment, so `lab-001-report.py`'s counter facts read the same keys. The stale "Not wired to a transport or to a call" comment is replaced, and so is `CallAudioPort`'s "Implemented later". |
+| Notices | `THIRD_PARTY_NOTICES` | The `CaptureBacklogGuard.kt` entry in the lab helper section, with its 2tell-old lines; the bridge priority as design only; MediaWarmup, FrameTiming and the stats as new. |
+| Privacy map | `docs/PRIVACY_DATA_MAP.md` | G22: the open drain and the trim discard samples in memory; only counts are logged. G20: what GatewayMediaPumpTest now checks, and the warm-up line. |
+| Mutants | `scripts/mutation-smoke.sh` | LM3-LM7 (`lab_suite`), KM7, KM13, KM14 (`core_media_suite`), KM15-KM20 (`media_suite`); `media_suite` now also runs `GatewayMediaPumpTest`. |
+
+A downlink line now reads like this (synthetic values from `GatewayMediaPumpTest`; the rx segment shortened):
+`media pump: stopped | tx stream=DOWNLINK sent=150 encode_fail=0 bad_frames=0 next_seq=150 channel_drops=0 encode_us_avg=1026 encode_us_max=5000 | capture arrivals=150 gap_dev_ms=0.3 gap_worst_ms=60 gaps_over_50ms=1 zero_s=1 | rx stream=UPLINK recv=0 … | sendq sent=0 dropped_late=0 dropped_overflow=145 waits=0 carried_disc=0 refused=0 max_backlog=0 queued=5`
+
+### Tests added
+- `CaptureBacklogGuardTest` (labhelper, 7): no trim while the window minimum is ≤ one frame (three windows whose
+  minimum is exactly 320, in three orders); a trim of exactly minimum − half a frame (800 − 160 = 640) at the 50th read,
+  with the minimum first and a higher 50th read; a burst followed by an empty window, and a burst at the very end of a
+  window, do not trim; a negative estimate is ignored (it neither ends nor lowers the window); the drain discards
+  exactly what was asked (1024 + 476) and stops at the first empty read or error code; the backlog from a timestamp;
+  the counts are numbers only.
+- `FrameTimingTest` (core, 5): no gap before the second arrival; the Swift test's spacing (gaps 20, 20, 15, 25, 77, 3,
+  20: mean 12.0, worst 77, one over 50); a 60 ms gap counted once (mean 8.0); 5 and 35 ms gaps both deviate by 15;
+  exactly 50 is not over; a clock going back is a zero gap.
+- `MediaWarmupTest` (core, 6): one task handed to the injected executor and nothing run on the calling thread; later
+  requests (another executor included) add nothing; eight concurrent callers give one task; a failure logs the class
+  only; `MediaWarmup.process` has 300 frames; the real round trip encodes and decodes all 300 sweep frames; the sweep
+  is deterministic, rises in frequency and peaks at 7000-8000.
+- `CallMediaControllerTest` (+3, 2 extended): the warm-up is asked once, at the first ringing call with a port, before
+  its offer, never while there is no port and not for later calls; a call first seen ACTIVE (or DIALING, CONNECTING) is
+  warmed up before its offer; the real development provider never warms up whatever the call states, with or without a
+  session (`theDevelopmentProviderNeverWarmsUp`); the pump's channel carries the send-queue counters.
+- `GatewayMediaPumpTest` (+2): 150 frames with an injected encode clock and arrival times give `encode_us_avg=1026`,
+  `encode_us_max=5000`, `gap_dev_ms=0.3 gap_worst_ms=60 gaps_over_50ms=1 zero_s=1` and the send queue's own line; every
+  new field in the periodic and stop lines is a number (regex); a channel without counters adds no `sendq` segment.
+- `HelperBridgeTest` (lab, Robolectric, +1): a DOWN frame reaches `onDownlink` on `lab-helper-rx` at
+  `THREAD_PRIORITY_URGENT_AUDIO`; the connecting thread keeps priority 0.
+
+### Deviations from the plan, and where the tree had moved on
+1. **Mutation ids.** The plan's LM2 was taken by the U2 review (a closed bridge stays the port), so the guard entry
+   (the instant backlog instead of the window minimum) is **LM3**. KM7 was free and is the warm-up entry (the warm-up
+   runs on the calling thread). KM8-KM11 stay reserved for U7 and KM12 is U1's, so the other new media entries are
+   KM13-KM20; the other lab entries are LM4-LM7.
+2. **Call states.** The tree's `CallState` has no RINGING: an incoming call rings as `RINGING_IN`. Its `CONNECTING`
+   (between DIALING or an answer and ACTIVE) also asks for the warm-up, since it is a call coming up too and only makes
+   the request earlier.
+3. **FrameTiming mirrors Swift.** U4 had already added `FrameTiming` to SimCompanionMedia. The Kotlin class is our own
+   code with the same figures, the same one-decimal format and the same log keys, so the two phones' lines compare
+   directly.
+4. **Where the send-queue counters come from.** The U1 queue belongs to the controller's attempt, not to the pump.
+   `MediaRecordChannel` gained `countsLine()` (default null) and the controller's channel returns the queue's line,
+   so the pump's stats line carries it without knowing the queue.
+5. **`zero_s` counts seconds of audio, not of the clock:** each block of 50 downlink frames (1 s of audio) in which
+   every frame was all zeros counts once. It does not depend on when the frames arrive (that is the `capture` spacing).
+6. **The guard's counts in the INFO frames:** the START INFO carries `backlogGuard` (the drain on open; the other counts
+   are still 0 then), and the end of the downlink sends a `downlinkStopped` INFO with all counts. The helper also logs
+   them in its stop line, and the bridge logs both INFOs as `SC.lab` lines.
+7. **Header form.** The new file names the 2tell-old paths and lines it was read from
+   (`android/helper/src/main/java/app/twotell/helper/...`), as U3's iOS files do, with the same "Adapted from Tether
+   1.3.3 (MIT, d1f97d3; same code as 2tell-old b5998b5)" prefix as the lab helper's other files. THIRD_PARTY_NOTICES
+   says so in the lab section.
+8. **Also changed, beyond the plan's list:**
+   - `media_suite` now also runs `GatewayMediaPumpTest`, so the pump's figures have mutants in the suite that already
+     covers the controller.
+   - `CallAudioPort`'s comment "Implemented later by the lab helper bridge" was stale too (LabMediaPort implements it)
+     and was fixed with the pump's.
+   - PRIVACY_DATA_MAP G20 and G22 (what the new lines carry, and that trimmed samples are dropped in memory).
+   - A race in the U2 review's `HelperBridgeTest.theHolderForgetsABridgeWhoseHelperWentAwayButKeepsANewerOne`. The
+     holder is cleared on the reader thread just before its observers are told, and the test read the count between
+     the two. It failed once that way in a loaded mutation run (expected 1, was 0). The test now waits for both.
+     Production code is unchanged.
+9. **Base.** The branch is on 6e5f6df as asked; main is now 51b3f91 (docs only). `git merge-tree --write-tree HEAD
+   51b3f91` merges cleanly.
+
+### Commands and real results (Linux cloud container, 2026-12-07)
+| # | Command | Result |
+|---|---|---|
+| U5-1 | `(cd apps/android && ANDROID_HOME=/root/android-sdk GRADLE_OPTS=-Dorg.gradle.workers.max=2 ./gradlew --no-daemon :core:test :labhelper:test :app:testDevelopmentDebugUnitTest :app:testLabDebugUnitTest :app:assembleLabDebug :app:assembleDevelopmentDebug :app:lintDevelopmentDebug)` at d920f84, after removing the old `build/test-results` folders | **BUILD SUCCESSFUL** in 4 min 22 s, exit 0. JUnit XML: core 106, labhelper 30, development 422, lab 437 tests; **0 failures, 0 errors, 0 skipped**. New and changed classes: FrameTimingTest 5, MediaWarmupTest 6, CaptureBacklogGuardTest 7, CallMediaControllerTest 19 (in both variants), GatewayMediaPumpTest 9 (both), HelperBridgeTest 5. Lint (developmentDebug): 0 errors, 8 warnings, none in a file of this unit. Both APKs built. The first attempt stopped after 1 min 49 s with "Gradle build daemon has been stopped: stop command received", which another session's Gradle sent; it was run again unchanged |
+| U5-2 | The same command at 4b5011f (the code head; adds only the HelperBridgeTest race fix), old result folders removed | **BUILD SUCCESSFUL** in 1 min 18 s, exit 0. The four test tasks ran again and wrote fresh XML; compilation, the APKs and the lint analysis were up to date (4b5011f changes only a unit test). JUnit XML: core 106, labhelper 30, development 422, lab 437 tests; **0 failures, 0 errors, 0 skipped** (FrameTimingTest 5, MediaWarmupTest 6, CaptureBacklogGuardTest 7, CallMediaControllerTest 19 and GatewayMediaPumpTest 9 in both variants, HelperBridgeTest 5). Lint (developmentDebug): 0 errors, 8 warnings, in `AndroidManifest.xml`, `LinkTestController.kt`, `build.gradle.kts` and `strings.xml`, none of them a file of this unit |
+| U5-3 | `ANDROID_HOME=/root/android-sdk scripts/check-lab-isolation.sh` at d920f84 | **exit 0** in about 4 min: `building developmentDebug developmentRelease labDebug ...`, `scanning developmentDebug`, `scanning developmentRelease`, `positive control labDebug: declares android.permission.INTERNET (loopback to the helper)`, `LAB ISOLATION: OK (no lab/helper/app_process/hidden-API symbols and no INTERNET in: developmentDebug developmentRelease; INTERNET in labDebug)`. 4b5011f changes only a lab unit test, which no APK carries |
+| U5-4 | `bash -n scripts/mutation-smoke.sh`; every entry loaded with bash's own unescaping and its target counted with `grep -cF` | exit 0; 690 entries, no id repeated, every target found exactly once |
+| U5-5 | `scripts/test-protocol.sh` at d920f84 | **exit 0**. Every vector file up to date (media-v1.json and trace-check-r1-r2.txt included); "GATE: FAIL (13 bounds): U7 is not started" and "matches the pinned output"; Kotlin `:protocol`, `:core` passed; Swift generated code up to date and 270 + 251 + 76 + 11 + 27 tests passed; differential 4101 checks, 0 failures, byte-identical 339/339, the three selftests detected |
+| U5-6 | `git merge-tree --write-tree HEAD 51b3f91` | clean (no conflict) |
+| U5-7 | Mutants (below) | 22 entries: the 14 new ones and the 8 older entries whose file or suite this unit changed (K49, K50, K51, KM3, KM5, KM6, KM12 and LM2). **22 caught, 22 reverted cleanly**; driver exit 0. Unmutated first: `media_suite` 28 tests in 55 s, `lab_suite` 73 tests in 46 s, `core_media_suite` 94 tests in 38 s, all passing. An earlier run of the 14 new entries at d920f84 also caught all 14 |
+
+### Mutants
+Each entry was applied once with the script's own exact-once replacement (the `FROM`/`TO` Python line of
+`mutation-smoke.sh`). Each ran with the script's own suite function, in a fresh clone of the code head under
+`/tmp/claude-0/s/911974856728/scratchpad/u5-mut` (never this working tree), and was then reverted. The clone was clean
+after every revert. The driver (`/tmp/claude-0/s/911974856728/scratchpad/u5/run_mutants.sh`) also reads the failed test
+names from the JUnit XML.
+
+| Id | Suite | Planted bug | Result: failing tests |
+|---|---|---|---|
+| K49 | `media_suite` | the offer limit per call removed | caught, reverted: CallMediaControllerTest.aDeclinedOfferIsRetriedOnceThenNotAgain |
+| K50 | `media_suite` | a dropped attempt no longer releases its channel | caught, reverted: CallMediaControllerTest: aPortFailureReleasesTheChannelAndUsesTheOneRetry, theCallEndingStopsThePumpAndReleasesTheChannel, theMediaEndsOnlyWithTheLastConnectedCall |
+| K51 | `media_suite` | uplink records no longer reach the pump | caught, reverted: CallMediaControllerTest.theBoundChannelStartsThePumpAndRoutesRecordsBothWays |
+| KM3 | `media_suite` | downlink records bypass the send queue | caught, reverted: CallMediaControllerTest: aDroppedDiscontinuityReachesTheChannelOnTheNextRecord, aStalledLinkDropsStaleFramesInsteadOfClosingTheChannel, downlinkFramesWaitingForTheLinkAreBounded |
+| KM5 | `media_suite` | a port that appears after ACTIVE is not evaluated | caught, reverted: CallMediaControllerTest.aPortThatAppearsAfterActiveGivesExactlyOneOffer |
+| KM6 | `media_suite` | a port failure keeps the channel | caught, reverted: CallMediaControllerTest.aPortFailureReleasesTheChannelAndUsesTheOneRetry |
+| KM12 | `media_suite` | the carried DISCONTINUITY flag is set in the caller's array | caught, reverted: CallMediaControllerTest.aDroppedDiscontinuityReachesTheChannelOnTheNextRecord |
+| LM2 | `lab_suite` | a closed bridge clears the holder unconditionally | caught, reverted: HelperBridgeTest.theHolderForgetsABridgeWhoseHelperWentAwayButKeepsANewerOne |
+| LM3 | `lab_suite` | **the guard uses the instant backlog instead of the window minimum** | caught, reverted: CaptureBacklogGuardTest: aBurstFollowedByAnEmptyWindowDoesNotTrim, aStandingBacklogIsTrimmedToHalfAFrameAtTheFiftiethRead, noTrimWhileTheWindowMinimumIsAtMostOneFrame, theCountsAreNumbersOnly |
+| LM4 | `lab_suite` | a negative (unknown) backlog counts in the window | caught, reverted: CaptureBacklogGuardTest: aNegativeBacklogEstimateIsIgnored, theCountsAreNumbersOnly |
+| LM5 | `lab_suite` | the drain reads a whole buffer, more than asked | caught, reverted: CaptureBacklogGuardTest.theDrainReadsOnlyWhatIsBufferedAndNeverMoreThanAsked |
+| LM6 | `lab_suite` | the backlog ignores the time since the timestamp | caught, reverted: CaptureBacklogGuardTest.theBacklogComesFromTheTimestampAndTheSamplesRead |
+| LM7 | `lab_suite` | the reader thread keeps the default priority | caught, reverted: HelperBridgeTest.theReaderThreadDeliversDownlinkAtUrgentAudioPriority (expected `(lab-helper-rx, -19)`, was `(lab-helper-rx, 0)` in the d920f84 run) |
+| KM7 | `core_media_suite` | **the warm-up runs on the calling thread** | caught, reverted: MediaWarmupTest: aFailedWarmUpLogsTheClassOnly, concurrentRequestsHandOverOneTask, runsOnceOnTheInjectedExecutorNeverOnTheCallingThread |
+| KM13 | `core_media_suite` | every request hands over a task (not once) | caught, reverted: MediaWarmupTest: concurrentRequestsHandOverOneTask, runsOnceOnTheInjectedExecutorNeverOnTheCallingThread |
+| KM14 | `core_media_suite` | the signed gap error instead of its absolute value | caught, reverted: FrameTimingTest: exactlyFiftyIsNotOverAndAClockGoingBackIsAZeroGap, shortAndLongGapsBothDeviate, syntheticSpacingWithOneHoldUp |
+| KM15 | `media_suite` | the warm-up asked without a port | caught, reverted: CallMediaControllerTest: theDevelopmentProviderNeverOffers, theDevelopmentProviderNeverWarmsUp, theWarmUpIsAskedOnceAtTheFirstRingingCallWithAPort |
+| KM16 | `media_suite` | only ACTIVE asks for the warm-up | caught, reverted: CallMediaControllerTest: aCallFirstSeenActiveWithAPortIsWarmedUpBeforeItsOffer, theWarmUpIsAskedOnceAtTheFirstRingingCallWithAPort |
+| KM17 | `media_suite` | a second with any zero frame counts as a zero second | caught, reverted: GatewayMediaPumpTest.theStatsLineCarriesEncodeTimeCaptureSpacingZeroSecondsAndTheSendQueue |
+| KM18 | `media_suite` | the encode maximum is the last encode time | caught, reverted: GatewayMediaPumpTest.theStatsLineCarriesEncodeTimeCaptureSpacingZeroSecondsAndTheSendQueue |
+| KM19 | `media_suite` | the controller's channel reports no send-queue counters | caught, reverted: CallMediaControllerTest.downlinkFramesWaitingForTheLinkAreBounded |
+| KM20 | `media_suite` | capture arrivals not timed | caught, reverted: GatewayMediaPumpTest: aChannelWithoutCountersAddsNoSendQueueSegment, theStatsLineCarriesEncodeTimeCaptureSpacingZeroSecondsAndTheSendQueue |
+
+For LM3-LM6 the labhelper tests (30) failed first, so Gradle stopped before the app's lab tests; the other
+`lab_suite` entries ran all 73. The test names are those of this run (fresh clone of 4b5011f). The earlier run at
+d920f84 had one extra failure under LM7: the U2 review test's race (deviation 8), fixed in 4b5011f; under LM7 at
+4b5011f only the priority test fails.
+
+`scripts/mutation-smoke.sh` as a whole was not run (it also needs the Swift suites; the entries above are the ones
+this unit adds, or whose file or suite it changes).
+
+### CI
+Run 47728559764 (the push of 4b5011f, 2026-12-07T01:21:59Z, 9 min 19 s): **success**.
+- Android debug build, unit tests, lint: success in 5 min 47 s (job 146332385460).
+- iOS xcframework, Swift tests on macOS, simulator build: success in 8 min 30 s (job 146332385743).
+- host tests (protocol, Kotlin, Swift Linux, differential, secure session): success in 9 min 16 s (job 146332385778).
+
+No re-run was needed (no Maven Central 429). The commit of this record changes only `docs/`, which the workflow's
+`paths-ignore` skips, so the code head's run is the branch's CI result.
+
+### Not run, and why
+- Nothing ran on a phone or a Mac: the task is host work only. So none of these were measured:
+  - the encode time on phone A;
+  - whether the reader thread gets URGENT_AUDIO;
+  - the AudioRecord timestamps on the capture paths;
+  - the warm-up's effect.
+- `scripts/mutation-smoke.sh` as a whole (see above). `scripts/media-cross-test.sh` was not run: the Opus profile, the
+  codec and the vectors are unchanged.
+- No Swift was changed, so no `swift test` beyond `scripts/test-protocol.sh`.
+
+### Device-only questions (for the coordinator with the owner; LAB-001 H2-H4 first)
+1. Does the lab app's `lab-helper-rx` thread get `THREAD_PRIORITY_URGENT_AUDIO` on phone A? There should be no
+   `rx thread priority not set` line. What are `encode_us_avg` and `encode_us_max` with the gateway in the background,
+   against the 20 ms frame?
+2. Does the capture path give AudioRecord timestamps? `backlog_guard … unknown=` should stay near 0 for the helper's
+   `intercept`, `voice_downlink` and `telephony_rx` paths. If it does not, the guard never trims there.
+3. How much stale capture is drained at open (`open_drained_ms`)? How often does the guard trim, and how much
+   (`trims`, `trimmed_ms`) in a 10-minute call? Does a trim cut far-end words? The M-run's word counts would show it.
+4. The downlink spacing at the pump (`capture … gap_dev_ms`, `gap_worst_ms`, `gaps_over_50ms`): does the helper deliver
+   in 20 ms steps, or in bursts?
+5. `zero_s` in a real call. A capture path that returns only zeros (the LAB-001 H3 question) should show
+   `zero_s` close to the call's length.
+6. The warm-up: how many ms do 300 frames take on phone A (`LK1 media: codec warm-up done … ms=`)? Is it done before
+   the first ACTIVE frames, and do the first seconds' `encode_us_max` values drop compared with a run without it?
+7. The send-queue counters in the pump's line (`sendq …`) during the M5 disturbances and the M8 link loss.
+
+### Records for the coordinator
+- **TEST_RESULTS:** U5-1 … U5-7 and the CI run above. All are host or CI results; none is device or G2 evidence.
+- **STATE:** U5 is IMPLEMENTED and host-tested on `claude/audio-r2-u5`. G2-MEDIA stays BLOCKED. The device questions
+  above join the M-run (they read lines the M-run already captures: `SC.media` and `SC.lab`).
+- **BACKLOG:** none new beyond the device questions. The U2 review test's race is fixed here.
+
+## U5 review round 1 (independent review of 80e4792, 2026-12-07)
+
+The review found no blocker and no major. All twelve findings are fixed on this branch (four of them NITs).
+**Status:** IMPLEMENTED and host-tested (JVM and Robolectric). Nothing ran on a phone or the Mac. Nothing here is
+DEVICE_VERIFIED, and G2-MEDIA stays BLOCKED. **Protocol impact:** none. `constants.json`, the jitter buffer and all
+Swift code are unchanged.
+
+The branch first merged origin/main a750b78 as ae8db60, a normal merge commit with no conflict. Main brought docs only:
+`docs/STATE.md`, `docs/BACKLOG.md`, `docs/TEST_RESULTS.md` and `docs/kb-fa/04-owner-actions.md`.
+
+The reviewer's planted bugs P1-P12 were the reviewer's own scratch changes, never in this branch. Each survived every
+test at 80e4792. The ones named in the request are re-applied below and now fail a test.
+
+### Commits
+| Commit | What |
+|---|---|
+| ae8db60 | Merge origin/main (a750b78) |
+| 8043061 | labhelper: the measure-only guard with stale and implausible estimates unknown, `CaptureReader`, `HelperMain.downlinkLoop`, START numbers, the urgent-audio downlink thread, their tests, THIRD_PARTY_NOTICES (findings 1, 3, 9, 10, 12) |
+| 47cb9d0 | `HelperBridge` and `LabActivity`: the trim switch, `start_seq`, the downlinkStopped INFO kept out of `lastInfo`, the numbers-only test, PRIVACY_DATA_MAP (findings 1, 8, 9) |
+| 5962366 | `MediaWarmup` catches Throwable and resets on a refused task; the controller's warm-up order; `MediaWarmupThreadTest` (findings 2, 5, 6) |
+| e1a3185 | `GatewayMediaPump` per-interval timing, `FrameTiming.next()`, the zero_s test, `lab-001-report.py` self-test (findings 4, 11) |
+| b97fd14 | `scripts/mutation-smoke.sh`: LM8-LM19 and KM21-KM31; LM6, KM15, KM17 and KM20 follow their changed lines; `media_suite` also runs `MediaWarmupThreadTest` |
+| (this record) | this section (docs only) |
+
+### Findings, fixes, tests and mutation entries
+| # | Finding | Fix | Commit | Tests | Mutation entries |
+|---|---|---|---|---|---|
+| 1 | **Guard design risk:** the timestamp gives the frame position at the microphone, so "captured minus read" also counts frames that cannot be drained yet | **Unknown estimates:** `CaptureBacklogGuard.backlog(...)` returns unknown (−1) for a timestamp more than 1 s old or more than 1 s in the future, a zero timestamp or clock, a negative position, a difference outside the Int range, and an estimate above two buffers (`2 × bufferSizeInFrames`). An unknown read counts in `unknown` and never in the window. **No overflow:** the age is at most 1 s before it is multiplied by the rate, the frame difference is range-checked, and the buffer limit is computed in Long. **Counts:** `trimRequests` and `trim_asked_ms` count what the guard asked for; `trims` and `trimmed_ms` count only drains that removed more than 0 samples. **Measure only by default:** the guard drains only when the START config has `trimBacklog: true`. The bridge sends `false` unless the lab screen is launched with `--ez sc_lab_trim_backlog true`. **Mode logged:** `trimming=0` or `1` heads the guard counts, in the START answer, the helper's stop line and the downlinkStopped INFO, so in the bridge's two `SC.lab` lines too | 8043061, 47cb9d0 | `CaptureBacklogGuardTest`: `measuringOnlyIsTheDefaultAndCountsWhatItWouldTrim`, `onlyADrainThatRemovedSomethingCountsAsATrim`, `aStaleZeroOrImplausibleTimestampIsUnknown` (a 7-day age, `Long.MAX_VALUE` positions, two buffers and one more frame). `DownlinkLoopTest` (a fake capture on a sample clock whose timestamp is the microphone position): `aFixedInputDelayIsRequestedButNothingIsTrimmed` (800 samples of input delay: with trimming on, 3 requests and 3 drains that remove nothing, so 0 trims; measuring only, 3 requests and no drain at all), `aRealBacklogIsDrainedAndTheEstimateFollows` (trimming on, a slow send: 2 requests and 2 trims of 640 and 800 samples; the second is right only because the drained samples count in the read position), `noTimestampOrAnImplausibleOneIsUnknown`. `HelperBridgeTest`: the START config says `trimBacklog: false` by default, and `aBridgeAskedToTrimSaysSoInItsStart` | LM8 (the guard drains whatever the mode), LM9 (trimming by default), LM10 (an empty drain counts as a trim), LM11 (no age limit), LM12 (no buffer limit), LM19 (the bridge never asks to trim); LM6 follows the new line |
+| 2 | `MediaWarmupThread` and the controller's default warm-up untested | Unchanged behaviour, now tested: `MediaWarmupThread` runs each task on a new daemon thread named `media-warmup` at `THREAD_PRIORITY_BACKGROUND`. The thread name is the constant `MediaWarmupThread.NAME` | 5962366 | `MediaWarmupThreadTest` (Robolectric, both variants): `aTaskRunsOnItsOwnDaemonThreadAtBackgroundPriorityNeverOnTheCaller`, and `theControllersDefaultWarmUpRunsTheRealOneOnThatThread` (the controller's default `warmUp`, on a ringing call with a port, logs `media: codec warm-up done encoded=300 decoded=300 ms=…` from `media-warmup` at background priority) | KM21 (the reviewer's execute-inline plant: `execute` runs the task on the caller), KM22 (no background priority) |
+| 3 | Helper wiring untested: the read position could miss drained samples (P2) and the backlog could be measured before the blocking read (P3) | The read position lives in `CaptureReader`, a pure wrapper over the AudioRecord calls (blocking read, non-blocking read, timestamp, clock); `CallAudio.openCapture` builds it. The loop is `HelperMain.downlinkLoop`: read, then that read's backlog on the same line, then the guard, the drain and the send. `downlink()` calls it | 8043061 | `DownlinkLoopTest`: `everySampleReadOrDrainedCountsInTheReadPosition` (P2), `eachReadsBacklogIsMeasuredRightAfterItsRead` (P3: with a 300-sample delay and a 40-sample send cost there is no request, and the calls go read, backlog, send), `theLoopEndsOnAFailedReadOrSend` | LM13 (P2), LM14 (P3) |
+| 4 | zero_s resets untested (P1, P1b) | Unchanged behaviour, now tested. The two resets are on their own lines | e1a3185 | `GatewayMediaPumpTest.allZeroSecondsAreCountedWhereverTheyFall`: 250 frames; seconds 1 and 3 all zero, second 2 all zero but one frame. The periodic lines' zero_s are 0, 1, 0, 1, 0 and the stop line has `zero_s=2` | KM27 (P1: the zero-frame count is not reset), KM28 (P1b: the frame count is not reset); KM17 follows the new line |
+| 5 | Warm-up order: request the warm-up in `portsChanged` before `evaluate`, and never start it while a media attempt is current | The controller asks for the warm-up (`warmUpIfWanted()`) at each call state change and at the start of `evaluate()`, so `portsChanged` asks before it offers. It remembers the live calls whose latest state is RINGING_IN, DIALING, CONNECTING or ACTIVE, so a port that appears while a call rings warms up then. It never starts the warm-up while a media attempt is current | 5962366 | `CallMediaControllerTest`: `aPortThatAppearsAfterActiveWarmsUpBeforeItsOffer`, `aRingingCallIsWarmedUpWhenThePortAppears` (both orders of port and call state; the earlier tests cover the port first), `theWarmUpNeverStartsWhileACallsMediaRuns` | KM23 (no request before the offer), KM24 (no check for a current attempt); KM15 follows the new line |
+| 6 | `MediaWarmup` failures: an Error would escape the task; a refused `execute` left `requested` set | The task catches Throwable and logs the class only. **Decision: reset.** If `executor.execute` throws, `requested` is set back to false, so a later request may try again; the class is logged (`media: codec warm-up not started (Class)`) and the request returns false | 5962366 | `MediaWarmupTest`: `anErrorInTheWarmUpIsLoggedByClassAndGoesNoFurther`, `aRefusedTaskIsLoggedAndALaterRequestMayTryAgain` | KM25 (catch Exception), KM26 (no reset) |
+| 7 | Warm-up code in the development APK | **The coordinator's reading, applied:** `MediaWarmup` stays in `core` and the request in `app/src/main`. No isolation patterns were added to `check-lab-isolation.sh`. The warm-up needs a lab port, so a development build carries the code but never runs it. `theDevelopmentProviderNeverWarmsUp` uses the real development provider (`FlavorCallAudioPorts`, asserted null), over every call state with and without a session | — (no change) | `theDevelopmentProviderNeverWarmsUp` (unchanged) | KM15 (the warm-up asked without a port) catches it |
+| 8 | The bridge's numbers-only filter untested (P10) | Unchanged behaviour, now tested | 47cb9d0 | `HelperBridgeTest.theGuardCountsAreLoggedAsNumbersOnlyWithTheirStart` (Robolectric `ShadowLog`): a START answer and two downlinkStopped INFOs whose guard objects also hold a string, a nested object, an array, a null and a fraction. Only the numbers are logged, as whole numbers | LM16 (P10, first half: every key present is logged); the full P10 is re-applied below |
+| 9 | NIT: a stale downlinkStopped INFO from an earlier START could be read as the answer to a newer START (it was stored in `lastInfo`), and the helper checked the connection outside its lock | Each START has a sequence number (`startSeq`), sent in its START answer and its downlinkStopped INFO. The bridge logs it as `start_seq` in both lines (−1 when missing) and never stores a downlinkStopped INFO in `lastInfo`. The helper sends that INFO under its lock, so the connection cannot change between the check and the send | 8043061, 47cb9d0 | `theGuardCountsAreLoggedAsNumbersOnlyWithTheirStart` (`start_seq=3` on the START line; `start_seq=-1` for a stopped INFO whose number is a string, `start_seq=2` for the other; `lastInfo` still the START answer) | LM17 (the stopped INFO kept as `lastInfo`), LM18 (`start_seq` always −1) |
+| 10 | NIT: notices cite too narrow a range of 2tell-old `CallAudio.kt` | The CaptureBacklogGuard entry (THIRD_PARTY_NOTICES and the file's header) cites lines 149-151 and 155-170, and names `CaptureReader` and the downlink loop | 8043061 | — | — |
+| 11 | NIT: periodic lines carried whole-call timing figures | Periodic stats lines carry the encode and capture figures of their own interval (since the previous line); the stop line carries the whole call's. The counters (`sent`, `channel_drops`, rx, sendq) stay cumulative. `FrameTiming.next()` starts an interval that measures from the last arrival, so the gap across an interval boundary is counted. `lab-001-report.py` reads only the cumulative counters; its self-test line is now the U5 format, with a new check that `numbers()` reads them | e1a3185 | `GatewayMediaPumpTest.theStatsLineCarriesEncodeTimeCaptureSpacingZeroSecondsAndTheSendQueue` (the three periodic lines checked exactly: the 60 ms gap only in the second interval); `FrameTimingTest.theNextIntervalStartsEmptyAndMeasuresFromTheLastArrival`; `lab-001-report.py --self-test` | KM29 (the interval never restarts), KM30 (the stop line uses the interval), KM31 (`next()` forgets the last arrival); KM20 follows the new line |
+| 12 | NIT: the helper's capture thread ran at default priority | The `lab-downlink` thread is started by `HelperMain.startAudioThread`, which sets `THREAD_PRIORITY_URGENT_AUDIO` first (a refusal is logged with its class). THIRD_PARTY_NOTICES lists it as design only, after 2tell-old `HelperMain.kt` lines 511 and 1047-1050 | 8043061 | `HelperAudioThreadTest.theHelpersDownlinkThreadRunsAtUrgentAudioPriority` (Robolectric, lab variant; like LM7's test: name, priority −19, daemon; the caller stays at 0) | LM15 (no urgent priority) |
+
+For the M-run the lab screen is started as before. The guard then only measures (`trimming=0`). Its
+`trim_requests` and `trim_asked_ms` show what it would have trimmed. A run that tries the trim adds
+`--ez sc_lab_trim_backlog true` to the lab screen's `am start`.
+
+### Commands and real results (Linux cloud container, 2026-12-07)
+| # | Command | Result |
+|---|---|---|
+| R1-1 | `(cd apps/android && ANDROID_HOME=/root/android-sdk ./gradlew --no-daemon :core:test :labhelper:test :app:testDevelopmentDebugUnitTest :app:testLabDebugUnitTest :app:assembleLabDebug :app:assembleDevelopmentDebug :app:lintDevelopmentDebug)` at b97fd14, after removing the old `build/test-results` folders | **BUILD SUCCESSFUL** in 2 min 51 s, exit 0. JUnit XML: core 109, labhelper 39, development 428, lab 446 tests; **0 failures, 0 errors, 0 skipped**. New and changed classes: FrameTimingTest 6, MediaWarmupTest 8, CaptureBacklogGuardTest 10, DownlinkLoopTest 6, CallMediaControllerTest 22, GatewayMediaPumpTest 10 and MediaWarmupThreadTest 2 (each in both variants), HelperBridgeTest 7, HelperAudioThreadTest 1. Lint (developmentDebug, SARIF): 0 errors, 8 warnings, in `build.gradle.kts` (3), `AndroidManifest.xml` (3), `strings.xml` and `LinkTestController.kt`, none of them a file of this unit. Both debug APKs built |
+| R1-2 | `ANDROID_HOME=/root/android-sdk scripts/check-lab-isolation.sh` at b97fd14 | **exit 0** in 120 s: `scanning developmentDebug`, `scanning developmentRelease`, `positive control labDebug: declares android.permission.INTERNET (loopback to the helper)`, `LAB ISOLATION: OK (no lab/helper/app_process/hidden-API symbols and no INTERNET in: developmentDebug developmentRelease; INTERNET in labDebug)` |
+| R1-3 | `scripts/test-protocol.sh` at b97fd14 | **exit 0** in 245 s. Every vector file up to date (media-v1.json and trace-check-r1-r2.txt included); "GATE: FAIL (13 bounds): U7 is not started" and "matches the pinned output"; Kotlin `:protocol`, `:core` passed; Swift generated code up to date and 270 + 251 + 76 + 11 + 27 tests passed; differential 4101 checks, 0 failures, byte-identical 339/339, the three selftests detected. The script's `apps/ios/.build` and `build/` were deleted afterwards |
+| R1-4 | `python3 -I scripts/mac/lab-001-report.py --self-test` | `lab-001-report self-test: OK`, exit 0 |
+| R1-5 | `bash -n scripts/mutation-smoke.sh`; every entry loaded with bash's own unescaping and its target counted with `grep -cF` | exit 0; 713 entries, no id repeated, every target found exactly once (the 27 below included) |
+| R1-6 | The 27 new or changed entries, in a fresh clone of b97fd14 (below) | Unmutated first: `lab_suite` 91 tests in 69 s, `media_suite` 34 tests in 44 s, `core_media_suite` 97 tests in 14 s, all passing. **27 caught, 27 reverted cleanly**, driver exit 0 |
+| R1-7 | The reviewer's P10 as planted (both halves at once), in the same clone | **caught**, reverted cleanly; driver exit 0 |
+| R1-8 | The 18 older entries whose file this round changed (K49, K50, K51, KM3, KM5, KM6, KM12, KM7, KM13, KM14, KM16, KM18, KM19, LM2, LM3, LM4, LM5, LM7), in the same clone after R1-7 | Unmutated first: `media_suite` 34, `lab_suite` 91 and `core_media_suite` 97 tests, all passing. **18 caught, 18 reverted cleanly**, driver exit 0. The failing tests include this round's new ones: LM3 also fails `DownlinkLoopTest.aRealBacklogIsDrainedAndTheEstimateFollows`; LM5 fails `DownlinkLoopTest.everySampleReadOrDrainedCountsInTheReadPosition`; KM5 fails the two warm-up-order tests; KM16 fails `MediaWarmupThreadTest.theControllersDefaultWarmUpRunsTheRealOneOnThatThread` |
+| R1-9 | CI on the branch | GitHub Actions run **47739226276**, the push of b97fd14 (2026-12-07 02:59-03:06 UTC, 7 min 19 s): **success**. Android debug build, unit tests, lint: success in 5 min 39 s (job 146366337973). iOS xcframework, Swift tests on macOS, simulator build: success in 6 min 15 s (job 146366337689). Host tests (protocol, Kotlin, Swift Linux, differential, secure session): success in 7 min 17 s (job 146366337918). No re-run was needed (no Maven Central 429). The commit of this record changes only `docs/`, which the workflow's `paths-ignore` skips, so the code head's run is the branch's CI result |
+
+### Mutants and the reviewer's plants
+Each entry was applied once with the script's own exact-once replacement and run with the script's own suite function,
+in a fresh clone of b97fd14 under `/tmp/claude-0/s/911974856728/scratchpad/u5-mut` (never this working tree). Each was
+then reverted, and the clone was clean after every revert. The failed test names come from the JUnit XML. In a
+`lab_suite` run with "of 39", the labhelper tests failed first, so Gradle stopped before the app's lab tests.
+
+The reviewer's plants P1, P1b, P2, P3 and the execute-inline plant are the entries KM27, KM28, LM13, LM14 and KM21: the
+same change on today's lines. P10 was applied as the reviewer planted it, both halves at once (`o.has(it)` and
+`o.opt(k)`; LM16 is its first half alone).
+
+| Id | Suite | Planted bug | Result: failing tests |
+|---|---|---|---|
+| LM6 | `lab_suite` | the backlog ignores the time since the timestamp (changed line) | caught, reverted (1 of 39 failed): CaptureBacklogGuardTest.theBacklogComesFromTheTimestampAndTheSamplesRead |
+| KM15 | `media_suite` | the warm-up asked without a port (changed line) | caught, reverted (6 of 34 failed): CallMediaControllerTest: aPortThatAppearsAfterActiveWarmsUpBeforeItsOffer, aRingingCallIsWarmedUpWhenThePortAppears, theDevelopmentProviderNeverOffers, theDevelopmentProviderNeverWarmsUp, theWarmUpIsAskedOnceAtTheFirstRingingCallWithAPort, theWarmUpNeverStartsWhileACallsMediaRuns |
+| KM17 | `media_suite` | a second with any zero frame counts as a zero second (changed line) | caught, reverted (2 of 34 failed): GatewayMediaPumpTest: allZeroSecondsAreCountedWhereverTheyFall, theStatsLineCarriesEncodeTimeCaptureSpacingZeroSecondsAndTheSendQueue |
+| KM20 | `media_suite` | capture arrivals not timed (changed line) | caught, reverted (2 of 34 failed): GatewayMediaPumpTest: aChannelWithoutCountersAddsNoSendQueueSegment, theStatsLineCarriesEncodeTimeCaptureSpacingZeroSecondsAndTheSendQueue |
+| LM8 | `lab_suite` | the guard drains whatever the mode (measure only lost) | caught, reverted (2 of 39 failed): CaptureBacklogGuardTest.measuringOnlyIsTheDefaultAndCountsWhatItWouldTrim; DownlinkLoopTest.aFixedInputDelayIsRequestedButNothingIsTrimmed |
+| LM9 | `lab_suite` | trimming is the default | caught, reverted (1 of 39 failed): CaptureBacklogGuardTest.measuringOnlyIsTheDefaultAndCountsWhatItWouldTrim |
+| LM10 | `lab_suite` | a drain that removed nothing counts as a trim | caught, reverted (2 of 39 failed): CaptureBacklogGuardTest.onlyADrainThatRemovedSomethingCountsAsATrim; DownlinkLoopTest.aFixedInputDelayIsRequestedButNothingIsTrimmed |
+| LM11 | `lab_suite` | no age limit on the timestamp | caught, reverted (1 of 39 failed): CaptureBacklogGuardTest.aStaleZeroOrImplausibleTimestampIsUnknown |
+| LM12 | `lab_suite` | no limit of two buffers on the estimate | caught, reverted (1 of 39 failed): CaptureBacklogGuardTest.aStaleZeroOrImplausibleTimestampIsUnknown |
+| LM13 | `lab_suite` | **P2:** drained samples not counted in the read position | caught, reverted (2 of 39 failed): DownlinkLoopTest: aRealBacklogIsDrainedAndTheEstimateFollows, everySampleReadOrDrainedCountsInTheReadPosition |
+| LM14 | `lab_suite` | **P3:** the backlog measured before the blocking read | caught, reverted (4 of 39 failed): DownlinkLoopTest: aFixedInputDelayIsRequestedButNothingIsTrimmed, aRealBacklogIsDrainedAndTheEstimateFollows, eachReadsBacklogIsMeasuredRightAfterItsRead, theLoopEndsOnAFailedReadOrSend |
+| LM15 | `lab_suite` | the downlink thread keeps the default priority | caught, reverted (1 of 91 failed): HelperAudioThreadTest.theHelpersDownlinkThreadRunsAtUrgentAudioPriority |
+| LM16 | `lab_suite` | **P10, first half:** every guard key present is logged | caught, reverted (1 of 91 failed): HelperBridgeTest.theGuardCountsAreLoggedAsNumbersOnlyWithTheirStart |
+| LM17 | `lab_suite` | a downlinkStopped INFO is kept as `lastInfo` | caught, reverted (1 of 91 failed): HelperBridgeTest.theGuardCountsAreLoggedAsNumbersOnlyWithTheirStart |
+| LM18 | `lab_suite` | `start_seq` always -1 | caught, reverted (1 of 91 failed): HelperBridgeTest.theGuardCountsAreLoggedAsNumbersOnlyWithTheirStart |
+| LM19 | `lab_suite` | the bridge never asks to trim | caught, reverted (1 of 91 failed): HelperBridgeTest.aBridgeAskedToTrimSaysSoInItsStart |
+| KM21 | `media_suite` | **execute-inline plant:** `MediaWarmupThread.execute` runs the task on the caller | caught, reverted (2 of 34 failed): MediaWarmupThreadTest: aTaskRunsOnItsOwnDaemonThreadAtBackgroundPriorityNeverOnTheCaller, theControllersDefaultWarmUpRunsTheRealOneOnThatThread |
+| KM22 | `media_suite` | the warm-up thread keeps the default priority | caught, reverted (2 of 34 failed): MediaWarmupThreadTest: aTaskRunsOnItsOwnDaemonThreadAtBackgroundPriorityNeverOnTheCaller, theControllersDefaultWarmUpRunsTheRealOneOnThatThread |
+| KM23 | `media_suite` | no warm-up request before the offer | caught, reverted (3 of 34 failed): CallMediaControllerTest: aPortThatAppearsAfterActiveWarmsUpBeforeItsOffer, aRingingCallIsWarmedUpWhenThePortAppears, theWarmUpNeverStartsWhileACallsMediaRuns |
+| KM24 | `media_suite` | the warm-up may start while a call's media runs | caught, reverted (1 of 34 failed): CallMediaControllerTest.theWarmUpNeverStartsWhileACallsMediaRuns |
+| KM25 | `core_media_suite` | the task catches Exception only | caught, reverted (1 of 97 failed): MediaWarmupTest.anErrorInTheWarmUpIsLoggedByClassAndGoesNoFurther |
+| KM26 | `core_media_suite` | a refused task leaves `requested` set | caught, reverted (1 of 97 failed): MediaWarmupTest.aRefusedTaskIsLoggedAndALaterRequestMayTryAgain |
+| KM27 | `media_suite` | **P1:** the zero-frame count is not reset each second | caught, reverted (1 of 34 failed): GatewayMediaPumpTest.allZeroSecondsAreCountedWhereverTheyFall |
+| KM28 | `media_suite` | **P1b:** the frame count is not reset each second | caught, reverted (1 of 34 failed): GatewayMediaPumpTest.allZeroSecondsAreCountedWhereverTheyFall |
+| KM29 | `media_suite` | the interval figures never restart | caught, reverted (2 of 34 failed): GatewayMediaPumpTest: allZeroSecondsAreCountedWhereverTheyFall, theStatsLineCarriesEncodeTimeCaptureSpacingZeroSecondsAndTheSendQueue |
+| KM30 | `media_suite` | the stop line uses the interval figures | caught, reverted (2 of 34 failed): GatewayMediaPumpTest: allZeroSecondsAreCountedWhereverTheyFall, theStatsLineCarriesEncodeTimeCaptureSpacingZeroSecondsAndTheSendQueue |
+| KM31 | `core_media_suite` | `FrameTiming.next()` forgets the last arrival | caught, reverted (1 of 97 failed): FrameTimingTest.theNextIntervalStartsEmptyAndMeasuresFromTheLastArrival |
+| P10 | `lab_suite` | **P10, as the reviewer planted it:** every guard key present, with its raw value (`o.has` and `o.opt`) | caught, reverted (1 of 91 failed): HelperBridgeTest.theGuardCountsAreLoggedAsNumbersOnlyWithTheirStart |
+
+### Not run, and why
+- Nothing ran on a phone or a Mac: this round is host work only. The device questions of the U5 section stand.
+  Question 3 now reads `trim_requests` and `trim_asked_ms`, since the guard only measures by default.
+- `scripts/mutation-smoke.sh` as a whole: it also needs the Swift suites. The entries run are the ones this round adds
+  or changes, and the 18 older entries on the files it changed (R1-8).
+- `scripts/media-cross-test.sh`: the Opus profile, the codec and the vectors are unchanged.
+- No Swift was changed, so no `swift test` beyond `scripts/test-protocol.sh`.
+
+### Records for the coordinator
+- **TEST_RESULTS:** R1-1 … R1-9 above. All are host or CI results; none is device or G2 evidence.
+- **STATE:** U5 review round 1 fixed on `claude/audio-r2-u5`. G2-MEDIA stays BLOCKED. The guard measures only by
+  default; the M-run decides whether trimming is ever turned on (`--ez sc_lab_trim_backlog true`).
+- **BACKLOG:** none new.

@@ -1,6 +1,7 @@
 package com.example.simcompanion.gateway.media
 
 import com.example.simcompanion.core.media.MediaSendQueue
+import com.example.simcompanion.core.media.MediaWarmup
 import com.example.simcompanion.gateway.telephony.calls.CallSnapshot
 import com.example.simcompanion.gateway.telephony.calls.CallState
 import com.example.simcompanion.protocol.ChannelEnd
@@ -9,6 +10,7 @@ import com.example.simcompanion.protocol.L2capChannel
 import com.example.simcompanion.protocol.L2capGatewayChannels
 import com.example.simcompanion.protocol.LinkClock
 import com.example.simcompanion.protocol.LinkTimer
+import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Where the call's audio comes from on this build: the flavor's provider ([FlavorCallAudioPorts]); null when none. */
@@ -54,6 +56,13 @@ interface MediaPump {
  * a frame older than 60 ms is dropped before sealing and frames wait while the channel's send backlog is 4 or more, so
  * a Bluetooth hold-up never fills the channel's own queue (whose overflow would close it). Logs carry counts and
  * reasons only, never audio, numbers or keys.
+ *
+ * Codec warm-up (audio r2 U5): [warmUp] is asked for once, as soon as a call is RINGING_IN, DIALING, CONNECTING or up
+ * (ACTIVE, HELD) while the flavor has a call audio port: at the call's state change, or when the port appears
+ * ([portsChanged]), and always before a MEDIA offer, never while a media attempt is current (so never while a call's
+ * media runs; U5 review round 1). By default that is the process's [MediaWarmup] on its own thread at background
+ * priority ([MediaWarmupThread]), never the link Handler. Without a port nothing is asked, so a development build (whose
+ * provider never has one) never warms up.
  */
 class CallMediaController(
     private val ports: CallAudioPortSource,
@@ -65,15 +74,19 @@ class CallMediaController(
     private val validForMs: Int = OFFER_VALID_MS,
     private val retryDelayMs: Long = RETRY_DELAY_MS,
     private val log: (String) -> Unit = {},
+    private val warmUp: () -> Unit = { MediaWarmup.process.request(MediaWarmupThread) { line -> log(line) } },
 ) {
     private var opener: MediaChannelOpener? = null
     /** Live calls that reached ACTIVE (ids are opaque registry ids, never logged). */
     private val connected = LinkedHashSet<String>()
+    /** Live calls whose latest state is one of [WARM_UP_STATES]. */
+    private val comingUp = LinkedHashSet<String>()
     private var offers = 0
     private var current: Attempt? = null
     private var retryTimer: LinkTimer? = null
     private var noPortLogged = false
     private var portWatch: AutoCloseable? = null
+    private var warmUpAsked = false
 
     /** Counts for tests and the log. */
     var offersMade = 0
@@ -102,7 +115,7 @@ class CallMediaController(
      */
     fun portsChanged() {
         noPortLogged = false
-        evaluate() // a port that appeared after ACTIVE
+        evaluate() // a port that appeared after ACTIVE (and the warm-up first)
     }
 
     /**
@@ -124,6 +137,8 @@ class CallMediaController(
             s.state == CallState.ACTIVE -> connected += s.callId
             else -> {}
         }
+        if (s.state in WARM_UP_STATES) comingUp += s.callId else comingUp -= s.callId
+        warmUpIfWanted() // at the call's state change
         if (connected.isEmpty()) {
             cancelRetry()
             drop(release = true, why = "call ended")
@@ -134,7 +149,21 @@ class CallMediaController(
         }
     }
 
+    /**
+     * Asks for the codec warm-up once: a call coming up or up, a call audio port, and no media attempt yet (never while
+     * a call's media runs). Link context.
+     */
+    private fun warmUpIfWanted() {
+        if (warmUpAsked) return
+        if (current != null) return // never while a call's media runs
+        if (comingUp.isEmpty() && connected.isEmpty()) return
+        if (ports.current() == null) return // no port: never (development builds)
+        warmUpAsked = true
+        warmUp()
+    }
+
     private fun evaluate() {
+        warmUpIfWanted() // before any offer
         val open = opener ?: return
         if (connected.isEmpty() || current != null || retryTimer != null) return
         if (offers >= MAX_OFFERS_PER_CALL) return
@@ -217,7 +246,10 @@ class CallMediaController(
                 return
             }
             this.channel = channel
-            val p = newPump(port, MediaRecordChannel { record -> sendFromAudioThread(record) })
+            val p = newPump(port, object : MediaRecordChannel {
+                override fun send(record: ByteArray) = sendFromAudioThread(record)
+                override fun countsLine() = sendQueue.logLine()
+            })
             pump = p
             if (p.start()) {
                 pumpsStarted++
@@ -279,6 +311,24 @@ class CallMediaController(
         /** The first offer and one retry per call. */
         const val MAX_OFFERS_PER_CALL = 2
         const val RETRY_DELAY_MS = 2_000L
+        /** The call states at which the codec warm-up is asked for (a call coming up, or up). */
+        val WARM_UP_STATES = setOf(CallState.RINGING_IN, CallState.DIALING, CallState.CONNECTING, CallState.ACTIVE)
+    }
+}
+
+/**
+ * The codec warm-up's thread (audio r2 U5): a new daemon thread [NAME] per task at background priority, so the warm-up
+ * never runs on the calling thread (the link Handler) or competes with a call's audio threads.
+ */
+object MediaWarmupThread : Executor {
+    const val NAME = "media-warmup"
+
+    override fun execute(command: Runnable) = newThread(command).start()
+
+    private fun newThread(command: Runnable) = Thread({ backgroundPriority(); command.run() }, NAME).apply { isDaemon = true }
+
+    private fun backgroundPriority() {
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
     }
 }
 

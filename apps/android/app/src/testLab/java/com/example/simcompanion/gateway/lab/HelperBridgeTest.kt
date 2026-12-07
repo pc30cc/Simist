@@ -1,8 +1,10 @@
 package com.example.simcompanion.gateway.lab
 
+import android.os.Process
 import com.example.simcompanion.lab.helper.Frames
 import com.example.simcompanion.lab.helper.HelperAuth
 import com.example.simcompanion.lab.helper.StartReport
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -12,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.InetAddress
@@ -35,6 +38,8 @@ class HelperBridgeTest {
     private val token = "00112233445566778899aabbccddeeff"
     private val server = ServerSocket().apply { bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0)) }
     private val commands = LinkedBlockingQueue<Int>()
+    /** The config of every START the bridge sent. */
+    private val starts = LinkedBlockingQueue<JSONObject>()
     @Volatile private var helperOut: DataOutputStream? = null
     @Volatile private var helperSocket: Socket? = null
 
@@ -50,7 +55,8 @@ class HelperBridgeTest {
             helperOut = o
             Frames.write(o, Frames.HELLO, JSONObject().put("version", 1).toString().toByteArray())
             while (true) {
-                val (type, _) = Frames.read(input) ?: break
+                val (type, payload) = Frames.read(input) ?: break
+                if (type == Frames.START) starts.put(JSONObject(String(payload)))
                 commands.put(type)
             }
         }
@@ -72,8 +78,8 @@ class HelperBridgeTest {
         }
     }
 
-    private fun connected(): Pair<HelperBridge, MutableList<String>> {
-        val b = HelperBridge(server.localPort, token)
+    private fun connected(trimBacklog: Boolean = false): Pair<HelperBridge, MutableList<String>> {
+        val b = HelperBridge(server.localPort, token, trimBacklog = trimBacklog)
         val failures = CopyOnWriteArrayList<String>()
         b.onFailed = { failures += it }
         assertTrue(b.connect())
@@ -86,6 +92,8 @@ class HelperBridgeTest {
         val (b, failures) = connected()
         b.start()
         assertEquals(Frames.START, commands.poll(5, TimeUnit.SECONDS))
+        // Audio r2 U5 review round 1: the helper's backlog guard only measures unless the lab screen asks for trimming.
+        assertEquals(false, starts.single().get("trimBacklog"))
         answer(StartReport.build(16000, "intercept", IllegalStateException(), "intercept", null, true))
         waitFor("onFailed") { failures.isNotEmpty() }
         assertEquals(listOf(HelperBridge.REASON_NO_CAPTURE), failures.toList())
@@ -124,7 +132,9 @@ class HelperBridgeTest {
         val watch = LabBridgeHolder.observe { changes.incrementAndGet() }
         try {
             helperSocket!!.close() // the helper process ended: the bridge closes itself
-            waitFor("holder cleared") { LabBridgeHolder.bridge == null }
+            // The holder is cleared on the bridge's reader thread just before its observers are told, so wait for both.
+            waitFor("holder cleared and observers told") { LabBridgeHolder.bridge == null && changes.get() > 0 }
+            Thread.sleep(50)
             assertEquals("observers hear the change once (the media glue stops offering MEDIA)", 1, changes.get())
             // A bridge closing after a newer one was set leaves the newer one in the holder.
             val newer = HelperBridge(server.localPort, token)
@@ -152,5 +162,76 @@ class HelperBridgeTest {
         waitFor("DISCONNECTED") { b.state == LabCallAudioPort.State.DISCONNECTED }
         Thread.sleep(50)
         assertFalse(failures.isNotEmpty())
+    }
+
+    /**
+     * Audio r2 U5: the reader thread, which carries every downlink frame into the media pump (and its Concentus
+     * encode), runs at THREAD_PRIORITY_URGENT_AUDIO; the thread that connected keeps its own priority.
+     */
+    @Test
+    fun theReaderThreadDeliversDownlinkAtUrgentAudioPriority() {
+        val (b, _) = connected()
+        try {
+            val seen = LinkedBlockingQueue<Pair<String, Int>>()
+            b.onDownlink = { seen.put(Thread.currentThread().name to Process.getThreadPriority(0)) }
+            synchronized(this) { Frames.write(helperOut!!, Frames.DOWN, Frames.bytes(ShortArray(320))) }
+            assertEquals(HelperBridge.RX_THREAD to Process.THREAD_PRIORITY_URGENT_AUDIO, seen.poll(5, TimeUnit.SECONDS))
+            assertEquals(0, Process.getThreadPriority(0))
+        } finally {
+            b.close()
+        }
+    }
+
+    /** Audio r2 U5 review round 1: the lab screen's trim switch reaches the helper in the START config. */
+    @Test
+    fun aBridgeAskedToTrimSaysSoInItsStart() {
+        val (b, _) = connected(trimBacklog = true)
+        try {
+            b.start("voice_downlink", "auto")
+            assertEquals(Frames.START, commands.poll(5, TimeUnit.SECONDS))
+            val cfg = starts.single()
+            assertEquals(true, cfg.get("trimBacklog"))
+            assertEquals("voice_downlink", cfg.getString("capture"))
+            assertFalse(cfg.has("inject"))
+        } finally {
+            b.close()
+        }
+    }
+
+    /**
+     * Audio r2 U5 review round 1: the helper's guard counts reach the SC.lab log as numbers only (a string, an object,
+     * an array or null in their place is left out; a fraction is logged whole), each line with its START's sequence
+     * number; a downlink-stopped INFO is logged, never kept as the last INFO (it can come from an earlier START).
+     */
+    @Test
+    fun theGuardCountsAreLoggedAsNumbersOnlyWithTheirStart() {
+        val (b, _) = connected()
+        try {
+            b.start()
+            assertEquals(Frames.START, commands.poll(5, TimeUnit.SECONDS))
+            val guard = JSONObject().put("trimming", 0).put("reads", 51).put("unknown", "not a count")
+                .put("windows", JSONObject().put("n", 1)).put("trimRequests", JSONArray().put(2)).put("trims", 2.7)
+                .put("maxBacklogMs", JSONObject.NULL).put("someOtherKey", 5)
+            answer(StartReport.build(16000, "intercept", null, "intercept", null, true).put("startSeq", 3).put("backlogGuard", guard))
+            waitFor("BRIDGING") { b.state == LabCallAudioPort.State.BRIDGING }
+            answer(JSONObject().put("startSeq", "three").put("downlinkStopped", guard))
+            answer(JSONObject().put("startSeq", 2).put("downlinkStopped", JSONObject().put("reads", 7)))
+            fun lines() = ShadowLog.getLogsForTag(HelperBridge.TAG).map { it.msg }
+            waitFor("both downlink-stopped lines") { lines().count { it.startsWith("helper downlink stopped") } == 2 }
+            val start = lines().single { it.startsWith("START answered") }
+            assertTrue(start, start.startsWith("START answered start_seq=3 started=true "))
+            assertTrue(start, start.endsWith(" backlog_guard trimming=0 reads=51 trims=2"))
+            assertEquals(
+                listOf(
+                    "helper downlink stopped start_seq=-1 backlog_guard trimming=0 reads=51 trims=2",
+                    "helper downlink stopped start_seq=2 backlog_guard reads=7",
+                ),
+                lines().filter { it.startsWith("helper downlink stopped") },
+            )
+            for (l in lines()) assertFalse(l, l.contains("not a count") || l.contains("{") || l.contains("2.7"))
+            assertTrue("the last INFO is still the START answer", b.lastInfo!!.has("started"))
+        } finally {
+            b.close()
+        }
     }
 }
