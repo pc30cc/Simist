@@ -352,3 +352,80 @@ func TestCustomerLockout(t *testing.T) {
 		t.Fatalf("locked account signed in: %d", r.Code)
 	}
 }
+
+func refreshOnce(t *testing.T, e *env, refresh, inst string) (resp, string, string) {
+	t.Helper()
+	r := (&client{t: t, e: e}).req("POST", "/v1/customer/token/refresh", map[string]string{"refresh_token": refresh, "installation_id": inst}, nil)
+	var v struct {
+		Tokens struct {
+			AccessToken  string `json:"access_token"`
+			RefreshToken string `json:"refresh_token"`
+		} `json:"tokens"`
+	}
+	if r.Code == 200 {
+		r.decode(t, &v)
+	}
+	return r, v.Tokens.AccessToken, v.Tokens.RefreshToken
+}
+
+// A lost refresh answer (or an HTTP retry) must not end the session: the immediately previous refresh token is
+// accepted once within 60 s. Anything else stays reuse and revokes the session.
+func TestCustomerRefreshGrace(t *testing.T) {
+	e := setup(t)
+	email := "cust.grace@example.test"
+	e.signupVerified(t, email)
+	inst := "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f"
+	s1, _ := e.appLogin(t, email, custPW, inst)
+	// First refresh: the answer is "lost".
+	r, _, lostRefresh := refreshOnce(t, e, s1.refresh, inst)
+	if r.Code != 200 {
+		t.Fatalf("first refresh: %d", r.Code)
+	}
+	// Retry with the same (previous) token within the window: a new pair, once.
+	e.clk.add(20 * time.Second)
+	r, access2, refresh2 := refreshOnce(t, e, s1.refresh, inst)
+	if r.Code != 200 {
+		t.Fatalf("grace retry refused: %d %s", r.Code, r.Body)
+	}
+	if r := (&client{t: t, e: e}).req("GET", "/v1/customer/me", nil, bearer(access2)); r.Code != 200 {
+		t.Fatalf("grace access token: %d", r.Code)
+	}
+	// The normal chain continues from the grace pair.
+	r, _, refresh3 := refreshOnce(t, e, refresh2, inst)
+	if r.Code != 200 || refresh3 == "" {
+		t.Fatalf("refresh after grace: %d", r.Code)
+	}
+	// The pair from the lost answer was discarded; presenting it now is reuse: the session ends.
+	if r, _, _ := refreshOnce(t, e, lostRefresh, inst); r.Code != 401 {
+		t.Fatalf("discarded refresh accepted: %d", r.Code)
+	}
+	if r, _, _ := refreshOnce(t, e, refresh3, inst); r.Code != 401 {
+		t.Fatalf("session survived reuse: %d", r.Code)
+	}
+
+	// A second grace use, and a use after the window, both revoke.
+	s2, _ := e.appLogin(t, email, custPW, inst)
+	refreshOnce(t, e, s2.refresh, inst)
+	refreshOnce(t, e, s2.refresh, inst) // grace, once
+	if r, _, _ := refreshOnce(t, e, s2.refresh, inst); r.Code != 401 {
+		t.Fatalf("second grace use accepted: %d", r.Code)
+	}
+	s3, _ := e.appLogin(t, email, custPW, inst)
+	r, _, cur := refreshOnce(t, e, s3.refresh, inst)
+	if r.Code != 200 {
+		t.Fatal("refresh")
+	}
+	e.clk.add(61 * time.Second)
+	if r, _, _ := refreshOnce(t, e, s3.refresh, inst); r.Code != 401 {
+		t.Fatalf("previous token accepted after the window: %d", r.Code)
+	}
+	if r, _, _ := refreshOnce(t, e, cur, inst); r.Code != 401 {
+		t.Fatalf("session survived a late replay: %d", r.Code)
+	}
+	// The grace path still checks the installation id.
+	s4, _ := e.appLogin(t, email, custPW, inst)
+	refreshOnce(t, e, s4.refresh, inst)
+	if r, _, _ := refreshOnce(t, e, s4.refresh, "22222222-2222-4222-8222-222222222222"); r.Code != 401 {
+		t.Fatalf("grace from another installation: %d", r.Code)
+	}
+}

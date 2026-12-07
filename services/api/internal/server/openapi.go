@@ -80,7 +80,18 @@ func (s *Server) OpenAPI() string {
 	w("            message: {type: string}")
 	w("            field: {type: string}")
 	b.WriteString(customerSchemaYAML)
+	w("  headers:")
+	w("    RetryAfter:")
+	w("      description: Seconds to wait before retrying (sent with 429).")
+	w("      schema: {type: integer, minimum: 1}")
 	w("  responses:")
+	w("    RateLimited:")
+	w("      description: rate_limited")
+	w("      headers:")
+	w("        Retry-After: {$ref: '#/components/headers/RetryAfter'}")
+	w("      content:")
+	w("        application/json:")
+	w("          schema: {$ref: '#/components/schemas/Error'}")
 	w("    Error:")
 	w("      description: Typed error")
 	w("      content:")
@@ -166,11 +177,28 @@ func (s *Server) OpenAPI() string {
 					w("          application/json:")
 					w("            schema: {$ref: '#/components/schemas/%s'}", op.req)
 				}
+				if op.note != "" {
+					w("      description: %q", op.note)
+				}
 				w("      responses:")
 				if op.resp == "" {
 					w("        '%s': {description: Done}", op.status)
 				} else {
 					w("        '%s': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/%s'}}}}", op.status, op.resp)
+				}
+				codes := make([]string, 0, len(op.errs))
+				for k := range op.errs {
+					codes = append(codes, k)
+				}
+				sort.Strings(codes)
+				for _, k := range codes {
+					if k == "429" {
+						w("        '429': {$ref: '#/components/responses/RateLimited'}")
+						continue
+					}
+					w("        '%s':", k)
+					w("          description: %q", op.errs[k])
+					w("          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}")
 				}
 				w("        default: {$ref: '#/components/responses/Error'}")
 				continue

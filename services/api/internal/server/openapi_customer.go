@@ -4,31 +4,69 @@ package server
 // /v1/customer/* route must have an entry here (openapi_test.go checks it).
 
 type opSchema struct {
-	req    string // component schema name of the JSON body ("" = no body)
-	status string // success status
-	resp   string // component schema name of the JSON result ("" = no body)
+	req    string            // component schema name of the JSON body ("" = no body)
+	status string            // success status
+	resp   string            // component schema name of the JSON result ("" = no body)
+	errs   map[string]string // HTTP status -> error codes and meaning
+	note   string            // limits and behaviour, added to the operation description
+}
+
+// Shared error lists.
+var (
+	eBody   = map[string]string{"422": "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it", "413": "payload_too_large"}
+	eAuth   = map[string]string{"401": "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"}
+	eCSRF   = map[string]string{"403": "csrf_failed (web cookie only)"}
+	eRate   = map[string]string{"429": "rate_limited; see Retry-After"}
+	eTokens = map[string]string{"404": "token_invalid: the link is invalid, used or expired"}
+)
+
+func merge(ms ...map[string]string) map[string]string {
+	out := map[string]string{}
+	for _, m := range ms {
+		for k, v := range m {
+			if old, ok := out[k]; ok {
+				v = old + "; " + v
+			}
+			out[k] = v
+		}
+	}
+	return out
 }
 
 var customerOps = map[string]opSchema{
-	"POST /v1/customer/signup":                {"CustomerSignup", "202", "Accepted"},
-	"POST /v1/customer/verify":                {"Token", "200", "VerifyResult"},
-	"POST /v1/customer/verify/resend":         {"EmailOnly", "202", "Accepted"},
-	"POST /v1/customer/login":                 {"CustomerLogin", "200", "CustomerLoginResult"},
-	"POST /v1/customer/token/refresh":         {"RefreshRequest", "200", "RefreshResult"},
-	"POST /v1/customer/password/reset":        {"EmailOnly", "202", "Accepted"},
-	"POST /v1/customer/password/reset/finish": {"ResetFinish", "200", "Result"},
-	"GET /v1/customer/session":                {"", "200", "CustomerSessionInfo"},
-	"GET /v1/customer/me":                     {"", "200", "CustomerMe"},
-	"POST /v1/customer/logout":                {"", "204", ""},
-	"POST /v1/customer/logout-all":            {"", "204", ""},
-	"POST /v1/customer/sessions/{id}/revoke":  {"", "204", ""},
-	"POST /v1/customer/password":              {"PasswordChange", "204", ""},
-	"POST /v1/customer/email":                 {"EmailChange", "202", "Accepted"},
-	"POST /v1/customer/locale":                {"Locale", "204", ""},
-	"POST /v1/customer/deletion":              {"PasswordOnly", "200", "DeletionScheduled"},
-	"POST /v1/customer/deletion/cancel":       {"", "204", ""},
-	"GET /v1/public/legal":                    {"", "200", "Legal"},
-	"GET /v1/public/pricing":                  {"", "200", "PublicPricing"},
+	"POST /v1/customer/signup": {"CustomerSignup", "202", "Accepted", merge(eBody, eRate),
+		"Same answer for new and existing emails. Limit: 5 per IP, refilling 1 a minute. A verification email goes to a new address; an existing unverified one gets a new link (same limits as resend); a verified one gets a notice (at most hourly)."},
+	"POST /v1/customer/verify": {"Token", "200", "VerifyResult", merge(eBody, eTokens, eRate, map[string]string{"409": "conflict: the new address of an email change is now used by another account"}),
+		"Limit: 20 per IP, refilling 10 a minute. Tokens: verification 48 h, email change 24 h; single use."},
+	"POST /v1/customer/verify/resend": {"EmailOnly", "202", "Accepted", merge(eBody, eRate),
+		"Always 202. Sends only to an existing, unverified, not deleted account. Limits: 5 per IP (refill 1/min); per account a 60 s cooldown and at most 5 links an hour (beyond that nothing is sent, the answer is unchanged). A new link invalidates the previous one."},
+	"POST /v1/customer/login": {"CustomerLogin", "200", "CustomerLoginResult", merge(eBody, eRate, map[string]string{
+		"401": "invalid_credentials: wrong email or password, unknown or deleted account, or locked (10 failures lock 15 min)",
+		"403": "email_unverified: right password, address not confirmed yet (offer resend)"}),
+		"Limits: 10 per IP and 5 per email, refilling at the same rate per minute. client=app returns tokens; client=web sets the cookie and returns csrf_token."},
+	"POST /v1/customer/token/refresh": {"RefreshRequest", "200", "RefreshResult", merge(eBody, eRate, map[string]string{
+		"401": "refresh_invalid: unknown, expired, other installation, deleted account, or reuse (the session is then revoked): sign in again"}),
+		"Rotates both tokens. Grace: the immediately previous refresh token is accepted once within 60 s of its rotation (lost answer, HTTP retry) and returns a new pair; any older or repeated use revokes the session. Limit: 30 per IP (refill 30/min)."},
+	"POST /v1/customer/password/reset": {"EmailOnly", "202", "Accepted", merge(eBody, eRate),
+		"Always 202. Limits as resend (5 per IP refill 1/min; per account 60 s cooldown, 5 an hour). The link is valid 1 h."},
+	"POST /v1/customer/password/reset/finish": {"ResetFinish", "200", "Result", merge(eBody, eTokens, eRate),
+		"Sets the password, confirms the address, ends every session."},
+	"GET /v1/customer/session":               {"", "200", "CustomerSessionInfo", eAuth, ""},
+	"GET /v1/customer/me":                    {"", "200", "CustomerMe", eAuth, ""},
+	"POST /v1/customer/logout":               {"", "204", "", merge(eAuth, eCSRF), ""},
+	"POST /v1/customer/logout-all":           {"", "204", "", merge(eAuth, eCSRF), ""},
+	"POST /v1/customer/sessions/{id}/revoke": {"", "204", "", merge(eAuth, eCSRF, map[string]string{"404": "not_found: no such active session of this account"}), ""},
+	"POST /v1/customer/password": {"PasswordChange", "204", "", merge(eAuth, eCSRF, eBody, eRate, map[string]string{"401": "invalid_credentials: the current password is wrong"}),
+		"Ends the other sessions. Current-password checks: 5 per account (refill 5/min)."},
+	"POST /v1/customer/email": {"EmailChange", "202", "Accepted", merge(eAuth, eCSRF, eBody, eRate, map[string]string{"401": "invalid_credentials: the current password is wrong"}),
+		"A link goes to the new address (24 h); the email changes when it is confirmed. Same answer if the address is taken."},
+	"POST /v1/customer/locale": {"Locale", "204", "", merge(eAuth, eCSRF, eBody), ""},
+	"POST /v1/customer/deletion": {"PasswordOnly", "200", "DeletionScheduled", merge(eAuth, eCSRF, eBody, eRate, map[string]string{
+		"401": "invalid_credentials: the current password is wrong", "409": "conflict: deletion already requested"}),
+		"Deletion after deletion_grace_days (GET /v1/public/legal; default 14); other sessions end; cancellable."},
+	"POST /v1/customer/deletion/cancel": {"", "204", "", merge(eAuth, eCSRF, map[string]string{"409": "conflict: no deletion is pending"}), ""},
+	"GET /v1/public/legal":              {"", "200", "Legal", nil, ""},
+	"GET /v1/public/pricing":            {"", "200", "PublicPricing", eRate, ""},
 }
 
 const customerSchemaYAML = `    Accepted:
@@ -72,8 +110,8 @@ const customerSchemaYAML = `    Accepted:
       additionalProperties: false
       required: [email, password, client]
       properties:
-        email: {type: string, format: email}
-        password: {type: string}
+        email: {type: string, format: email, maxLength: 254}
+        password: {type: string, maxLength: 1024}
         client: {type: string, enum: [web, app]}
         installation_id:
           type: string

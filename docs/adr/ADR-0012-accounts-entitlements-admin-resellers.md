@@ -165,7 +165,10 @@ non-root read-only containers, an internal network for the database.
   both random and stored only as hashes. Each session is bound to an `installation_id` that the app generates once as
   a random UUID v4 (never derived from hardware, IMEI, advertising ids or the pairing); refresh must present the same
   id. Refresh rotates both tokens; a rotated-away refresh token presented again revokes the whole session (copy
-  detection). Opaque tokens were chosen over JWTs: every request is checked against revocation, and no signing-key
+  detection), with one exception (amendment 2026-12-07, WS-ACCOUNT review): the immediately previous refresh token is
+  accepted once within 60 s of its rotation and returns a new pair, so a lost answer or an HTTP retry of the POST does
+  not end the session; the pair from the lost answer is retired unseen, and an older token, a second grace use or a use
+  after the window still revokes the session. Opaque tokens were chosen over JWTs: every request is checked against revocation, and no signing-key
   management is needed.
 - Account: own licence (current grants), sanitized device pairs, production purchases, sessions (revocable one by
   one or all), language. Deletion needs the password, waits `deletion_grace_days` (default 14, setting), can be
@@ -216,7 +219,9 @@ does. Locally the integration tests ran on PostgreSQL 16.15 (the container's onl
 Store billing and purchase verification (Google Play, App Store, others), signed offline entitlements and their key
 management (spec §26), in-app trial start and eligibility enforcement, refunds initiated by customers, invoices and
 tax handling, a customer support inbox/contact form, social or phone-number sign-in (phone numbers stay off the server),
-CAPTCHA, WebAuthn/passkeys, staff email notifications, data export ("download my data"), multi-instance shared rate
+CAPTCHA, WebAuthn/passkeys, app links for the emailed verification/reset links (they open the web pages today;
+Android App Links need the final domain, an `/.well-known/assetlinks.json` with the release signing certificate and an
+intent filter: open until the owner fixes the domain and the signing identity), staff email notifications, data export ("download my data"), multi-instance shared rate
 limiting, monitoring/alerting, and the Android/iOS sign-in screens (the coordinating session builds them against
 `openapi/openapi.yaml`).
 

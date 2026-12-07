@@ -136,3 +136,17 @@ Accepted risk added: A17 — no two-step sign-in for staff by the owner's choice
 Owner actions added: a mail provider and its SPF/DKIM/DMARC records; final terms and privacy texts (then bump the
 versions in Settings); approve prices; check store billing rules before any payment; switch on `require_mfa` before
 real customers or resellers use the panel.
+
+## 9. Contract questions from WS-ACCOUNT (Android sign-in), relayed 2026-12-07
+| # | Question | Answer (branch `claude/admin-panel`) |
+|---|---|---|
+| 1 | A lost refresh answer, or an HTTP retry of the POST, ends the session (the old token looks like reuse) | **Changed.** Grace window: the immediately previous refresh token is accepted **once within 60 s** of its rotation and returns a new pair; the pair from the lost answer is retired unseen. An older token, a second grace use, a use after 60 s, or a grace use from another installation id still fails, and reuse still revokes the whole session. Migration 0003 (`grace_until`, `grace_used`). Test `TestCustomerRefreshGrace`. An idempotency key was not chosen: it needs the client to keep the key across a crash, and the grace covers retries without new client state. ADR-0012 §9 amended |
+| 2 | Retry-After with 429 not declared | **Changed.** `components.headers.RetryAfter` and `components.responses.RateLimited`; every rate-limited customer operation lists `429` with it. The server sends `Retry-After: 60` (a conservative upper bound) |
+| 3 | Resend limits not in the contract | **Changed.** Each customer operation's description now states its limits (resend/reset: 5 per IP refilling 1/min, per account 60 s cooldown and 5 links an hour, beyond which nothing is sent and the answer stays 202; login: 10 per IP and 5 per email; refresh: 30 per IP; signup: 5 per IP refill 1/min; token use: 20 per IP refill 10/min; password checks: 5 per account) |
+| 4 | Error statuses not listed per operation | **Changed.** Every `/v1/customer/*` operation lists its error statuses with the `code` values and meaning (e.g. login: 401 `invalid_credentials` incl. locked, 403 `email_unverified`, 413, 422, 429) |
+| 5 | `email` in /login without maxLength | **Changed.** `email` maxLength 254, `password` maxLength 1024 (longer passwords are answered 401 `invalid_credentials`, never processed) |
+| 6 | Emailed links are web-only; app links need the domain and assetlinks | **Recorded as open** in ADR-0012 §14 (needs the owner's final domain and the release signing identity) |
+
+No path or payload field was removed or renamed; the only behaviour change is item 1 (a refresh that used to revoke now
+succeeds inside the grace rule). Commands: `go test -count=1 -race ./...` with PostgreSQL 16.15 (restarted after the
+container idled): all ok; `openapi-spec-validator` 0.7.2: valid.

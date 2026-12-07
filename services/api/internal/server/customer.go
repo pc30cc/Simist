@@ -610,8 +610,16 @@ func (s *Server) customerFailure(ctx context.Context, id string) {
 	}
 }
 
-// handleCustomerRefresh rotates the refresh token. A refresh token that was already rotated away is evidence of a
-// copy: the whole session is revoked. The installation id must match the one bound at sign-in.
+// refreshGrace: the immediately previous refresh token is accepted once more within this window, so a lost answer or
+// an HTTP retry does not end the session (D24 item 9 contract review, WS-ACCOUNT question 1).
+const refreshGrace = 60 * time.Second
+
+// handleCustomerRefresh rotates the refresh token. The installation id must match the one bound at sign-in.
+//   - The current refresh token: rotate (both tokens new).
+//   - The immediately previous one, within refreshGrace of its rotation, once: rotate again; the pair issued in the
+//     lost answer is discarded unseen.
+//   - Any other rotated-away token (older, after the window, or a second grace use): evidence of a copy; the whole
+//     session is revoked.
 func (s *Server) handleCustomerRefresh(c *Ctx) error {
 	if !s.limiter.allow("c-refresh-ip:"+c.IP, 30, 30, s.now()) {
 		return errRateLimited
@@ -626,34 +634,63 @@ func (s *Server) handleCustomerRefresh(c *Ctx) error {
 	ctx := c.Context()
 	now := s.now()
 	h := security.HashToken(in.RefreshToken)
+	invalid := &APIError{Status: 401, Code: "refresh_invalid", Message: "sign in again"}
 	var sid, accountID, inst string
 	var created, expires time.Time
-	err := c.Tx.QueryRow(ctx, `SELECT id, account_id, installation_id::text, created_at, expires_at FROM customer_sessions
-		WHERE refresh_hash = $1 AND revoked_at IS NULL AND kind = 'app' FOR UPDATE`, h).Scan(&sid, &accountID, &inst, &created, &expires)
+	var current []byte
+	err := c.Tx.QueryRow(ctx, `SELECT id, account_id, installation_id::text, created_at, expires_at, refresh_hash
+		FROM customer_sessions WHERE refresh_hash = $1 AND revoked_at IS NULL AND kind = 'app' FOR UPDATE`, h).
+		Scan(&sid, &accountID, &inst, &created, &expires, &current)
+	grace := false
 	if errors.Is(err, pgx.ErrNoRows) {
-		var reused string
-		if c.Tx.QueryRow(ctx, `SELECT session_id FROM customer_refresh_used WHERE token_hash = $1`, h).Scan(&reused) == nil {
+		var usedSession string
+		var graceUntil *time.Time
+		var graceUsed, latest bool
+		if c.Tx.QueryRow(ctx, `SELECT u.session_id, u.grace_until, u.grace_used,
+				u.used_at = (SELECT max(x.used_at) FROM customer_refresh_used x WHERE x.session_id = u.session_id)
+			FROM customer_refresh_used u WHERE u.token_hash = $1 FOR UPDATE`, h).
+			Scan(&usedSession, &graceUntil, &graceUsed, &latest) != nil {
+			return invalid
+		}
+		if !(latest && !graceUsed && graceUntil != nil && now.Before(*graceUntil)) {
 			c.onFail = append(c.onFail, func() {
 				s.pool.Exec(ctx, `UPDATE customer_sessions SET revoked_at = now(), revoke_reason = 'refresh token reuse'
-					WHERE id = $1 AND revoked_at IS NULL`, reused) //nolint:errcheck
+					WHERE id = $1 AND revoked_at IS NULL`, usedSession) //nolint:errcheck
 			})
+			return invalid
 		}
-		return &APIError{Status: 401, Code: "refresh_invalid", Message: "sign in again"}
+		err = c.Tx.QueryRow(ctx, `SELECT id, account_id, installation_id::text, created_at, expires_at, refresh_hash
+			FROM customer_sessions WHERE id = $1 AND revoked_at IS NULL AND kind = 'app' FOR UPDATE`, usedSession).
+			Scan(&sid, &accountID, &inst, &created, &expires, &current)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return invalid
+		}
+		grace = true
 	}
 	if err != nil {
 		return err
 	}
 	if now.After(expires) || !strings.EqualFold(inst, in.InstallationID) {
-		return &APIError{Status: 401, Code: "refresh_invalid", Message: "sign in again"}
+		return invalid
 	}
 	var status string
 	if err := c.Tx.QueryRow(ctx, `SELECT status FROM customer_accounts WHERE id = $1`, accountID).Scan(&status); err != nil {
 		return err
 	}
 	if status == "DELETED" {
-		return &APIError{Status: 401, Code: "refresh_invalid", Message: "sign in again"}
+		return invalid
 	}
-	if _, err := c.Tx.Exec(ctx, `INSERT INTO customer_refresh_used (token_hash, session_id) VALUES ($1,$2)`, h, sid); err != nil {
+	if grace {
+		// The answer with the current pair was lost: retire that pair (no grace for it) and mark the grace as spent.
+		if _, err := c.Tx.Exec(ctx, `UPDATE customer_refresh_used SET grace_used = true WHERE token_hash = $1`, h); err != nil {
+			return err
+		}
+		if _, err := c.Tx.Exec(ctx, `INSERT INTO customer_refresh_used (token_hash, session_id, used_at, grace_until, grace_used)
+			VALUES ($1,$2,$3,NULL,true)`, current, sid, now); err != nil {
+			return err
+		}
+	} else if _, err := c.Tx.Exec(ctx, `INSERT INTO customer_refresh_used (token_hash, session_id, used_at, grace_until)
+		VALUES ($1,$2,$3,$4)`, h, sid, now, now.Add(refreshGrace)); err != nil {
 		return err
 	}
 	access, refresh := "at_"+security.RandomToken(32), "rt_"+security.RandomToken(32)
