@@ -20,7 +20,7 @@
   ADR-0008 (L2CAP) except the additions proposed in section 3.3, which go through `constants.json` first; ADR-0009
   (background modes); ADR-0010; D19/D21 (no install, signing, store action or merge without the owner); D24 and
   ADMIN_SCOPE (no key, pairing or communication data on a server; the local link never depends on the server); D28
-  (exactly the seven languages, no UI screenshots in CI). **No acceptance criterion is loosened.**
+  (no UI screenshots in CI; the languages are D34's four: en, ar, fa, tr). **No acceptance criterion is loosened.**
 - **Depends on:** D01 (the first real brand's name and ids) stays OPEN; the D17 UI preview (branch `claude/ws-u-ui`,
   merge approved by D28) carries most of the name-bearing strings and the colour tokens; the admin panel (branch
   `claude/admin-panel`, ADR-0012) and the Android sign-in (branch `claude/android-signin`, ADR-0013 PROPOSED) carry the
@@ -203,7 +203,7 @@ One folder per brand; the folder name is the brand id. Proposed layout (nothing 
 | `link.ble` | four UUIDs: random v4 base, low byte of the first field `10`, `11`, `12`, `13` (the scheme of `constants.json`); never a Bluetooth SIG base UUID; unique across families | `constants.json` `ble` |
 | `account.base_url` | empty or an HTTPS origin (ADR-0013's rule) | `""` |
 | `admin.public_domain`, `admin.privacy_url`, `admin.support_url` | lower-case host; HTTPS URLs; unique domain per brand | empty |
-| `store.languages` | a subset of the seven D28 languages | `[]` |
+| `store.languages` | a subset of D34's four languages (`en`, `ar`, `fa`, `tr`; D28's seven until D34) | `[]` |
 
 Team IDs, signing keys, keystore passwords and store credentials are **never** in a brand folder: signing stays the
 owner's (spec §32), chosen in Xcode or passed at release time.
@@ -435,7 +435,7 @@ Swift codegen → Kotlin and Swift; parity tests stay green. Proposed additions 
 | Play declarations | Permissions Declaration for SMS and call log; data safety; each per app | S12 [R] |
 | Privacy policy and support | a public privacy-policy URL naming the brand's legal entity; a support URL or email | [I] |
 | Admin panel | a domain, DNS, a server, a mail sender domain; one deployment per brand (D24 owner actions) | ADR-0012 [R] |
-| Store text | title and descriptions in each store language; only the seven D28 languages; native review per language (only Persian is accepted today, D28) | D28 [R] |
+| Store text | title and descriptions in each store language; only D34's four languages (Persian is not an App Store localization: `docs/research/STORE-LANGUAGE-VARIANTS.md`); native review per language (only Persian is accepted today, D28) | D28, D34 [R] |
 | Icons and screenshots | Android adaptive icon (foreground, background, monochrome), iOS 1024 px icon, optional CallKit glyph; screenshots made by hand from the brand's build | D28 [R] |
 | Link family | none: we generate the family id and UUIDs; the owner only decides whether brands may pair across (Q4) | section 2 |
 
