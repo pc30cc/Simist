@@ -1198,6 +1198,10 @@ MUTATIONS=(
   # front; APP_ACTIVE, B9): it loses `initial: true`. Caught by the contract's anchor on the hook. The surface choice
   # itself is US1 (AppSurface, host-tested).
   "UC7|apps/ios/App/SimCompanion/SimCompanionApp.swift|.onChange(of: scenePhase, initial: true)|.onChange(of: scenePhase)|contract_suite"
+  # D17 merge of main's D22 (review R1-DEV-1): a call from the Phone app's Recents while the product shell is shown
+  # leaves the confirmation unmounted (the shell has no development call presenter), so it pops up later on Leave.
+  # Caught by the contract's order anchor on the D22 entry.
+  "UC8|apps/ios/App/SimCompanion/SimCompanionApp.swift|surface = .development // the shell's root mounts no such confirmation||contract_suite"
   # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
   # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
   "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"

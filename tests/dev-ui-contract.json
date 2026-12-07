@@ -1138,6 +1138,18 @@
     },
     {
       "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "why": "merge of main's D22 (review R1-DEV-1): a call from the Phone app's Recents (INStartCallIntent) brings the development root back before the call request is handed on, so the confirmation in the development CallScreenPresenter (inside LinkSessionView) is mounted; the shell's root has none",
+      "texts": [
+        ".onContinueUserActivity(CallIntentRoute.activityType) { activity in",
+        "#if DEBUG",
+        "surface = .development // the shell's root mounts no such confirmation",
+        "#endif",
+        "CallIntentRoute.continueActivity(activity)",
+        "@ViewBuilder private var content: some View {"
+      ]
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
       "why": "the development tabs keep tags 0, 1, 2 in this order",
       "texts": [
         "#if DEBUG",

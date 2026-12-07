@@ -36,6 +36,10 @@ struct SimCompanionApp: App {
                 .onContinueUserActivity(CallIntentRoute.activityType) { activity in
                     #if DEBUG
                     tab = 1 // the session screens show the confirmation naming the Android SIM
+                    // That confirmation belongs to the development call presenter, mounted only inside LinkSessionView.
+                    // From the product shell the development root comes back first, as its Leave does, so the dialog
+                    // shows now and not later on leaving the shell (D17 preview, review R1-DEV-1).
+                    surface = .development // the shell's root mounts no such confirmation
                     #endif
                     CallIntentRoute.continueActivity(activity)
                 }
