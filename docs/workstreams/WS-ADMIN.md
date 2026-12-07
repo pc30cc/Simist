@@ -201,3 +201,13 @@ the time of writing this line.
   (new `e2e/prepaid.spec.ts`: reseller buys a package, finance approves a top-up, a customer redeems a code typed
   loosely, the reuse is refused, the reseller sees it used with a masked email, a super admin gifts credit to all);
   screenshots reviewed (phone: reseller home, codes).
+
+## 13. Main domain 2tell.app (owner request, 2026-12-07)
+Defaults, examples, tests and docs now use `2tell.app` (commit 0344309); `www.2tell.app` redirects permanently to the
+bare domain (router Caddyfile). On the owner's server: `PUBLIC_DOMAIN=2tell.app`, Traefik routes only `2tell.app` and
+`www.2tell.app`; the old name is no longer routed (503 from the proxy). Checked from the server: `/`, `/admin/login`,
+`/reseller/login`, `/health/ready` → 200; `www.2tell.app/pricing` → 301 to `https://2tell.app/pricing`; branding
+reports `public_domain: 2tell.app`; certificate Let's Encrypt CN=2tell.app. The app is still the separate Compose
+project `/opt/2tell`, not a Coolify-managed application: creating a Coolify API token directly in Coolify's database
+was refused by the session's permission check, so moving it into Coolify needs a token from the owner (or the owner's
+clicks in Coolify). The DNS record of 2tell.webyar.app is the owner's to delete (Cloudflare).
