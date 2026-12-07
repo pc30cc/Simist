@@ -207,8 +207,8 @@ struct ThreadTargetPresenter: ViewModifier {
     let phone: PhoneCenter
 
     func body(content: Content) -> some View {
-        content.sheet(item: Binding(get: { phone.threadTarget }, set: { if $0 == nil { phone.dismissThreadSheet() } }),
-                      onDismiss: { phone.threadSheetDismissed() }) { target in
+        content.sheet(item: Binding(get: { phone.threadTarget }, set: { if $0 == nil { phone.dismissThreadSheet() } })) {
+            target in
             ThreadTargetSheet(phone: phone, target: target)
         }
     }
@@ -234,7 +234,10 @@ private struct ThreadTargetSheet: View {
                     ToolbarItem(placement: .cancellationAction) { Button("calls.close") { phone.dismissThreadSheet() } }
                 }
         }
-        .onAppear { phone.threadTargetAppeared(target.id) }
+        // Each report names this sheet's own target: only closing this sheet removes it (review round 4).
+        .onAppear { phone.threadTargetAppeared(target.id, text: typed) }
+        .onChange(of: typed) { _, t in phone.threadTyped(target.id, t) }
+        .onDisappear { phone.threadSheetClosed(target.id) }
         .heldInput(phone, holds: !typed.isEmpty, close: { phone.dismissThreadSheet() })
     }
 }
@@ -258,6 +261,9 @@ private struct ThreadTargetView: View {
             DraftOnlyView(note: "messages.open_thread.unmatched", draft: target.draft)
         case .waiting:
             DraftOnlyView(note: "messages.open_thread.waiting", draft: target.draft)
+        case .unconfirmed:
+            // It may have gone out: never in a composer; a resend is a deliberate new message (review round 4).
+            DraftOnlyView(note: "messages.open_thread.unconfirmed", draft: target.draft)
         }
     }
 }

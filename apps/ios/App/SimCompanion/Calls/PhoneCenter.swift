@@ -22,6 +22,8 @@ struct UssdLine: Identifiable, Equatable {
 struct ThreadTarget: Identifiable, Sendable {
     let id = UUID()
     let route: SmsNoticeRoute
+    /// The one identifier its draft notice has (`sms-reply-…`): the tapped reply notice's own, else a new one.
+    let noticeID: String
     let draft: String
     let title: String
     let subtitle: String
@@ -141,6 +143,8 @@ final class PhoneCenter {
     @ObservationIgnored private var threadRequest = 0
     /// Targets whose text's row was asked for (the text was not held: iOS ended the app since).
     @ObservationIgnored private var threadRowsAsked: Set<UUID> = []
+    /// The shown sheet's text (its composer, or its draft shown as text), posted as its draft notice at the background.
+    @ObservationIgnored private var shownText = ""
     /// NF-2: the key of the conversation tokens (`NoticeKeyFile`; PRIVACY_DATA_MAP C25), read once, deleted at Unpair.
     @ObservationIgnored private let noticeKeyFile = NoticeKeyFile.applicationSupport()
     @ObservationIgnored private var noticeKey: Data?
@@ -260,10 +264,13 @@ final class PhoneCenter {
         NotificationCenter.default.addObserver(forName: SmsNoticeTap.name, object: nil, queue: .main) { [weak self] n in
             let route = n.userInfo?[SmsNoticeTap.routeKey] as? SmsNoticeRoute
             let draft = n.userInfo?[SmsNoticeTap.draftKey] as? String ?? ""
+            let identifier = n.userInfo?[SmsNoticeTap.identifierKey] as? String ?? ""
             let title = n.userInfo?[SmsNoticeTap.titleKey] as? String ?? ""
             let subtitle = n.userInfo?[SmsNoticeTap.subtitleKey] as? String ?? ""
             MainActor.assumeIsolated {
-                if let route { self?.openThread(route, draft: draft, title: title, subtitle: subtitle) }
+                if let route {
+                    self?.openThread(route, identifier: identifier, draft: draft, title: title, subtitle: subtitle)
+                }
             }
         }
         // Review of D22: the switches can be read once protected data is available (findings 1), and a session lost
@@ -530,6 +537,7 @@ final class PhoneCenter {
         threadTargetPresented = false
         threadTargetShown = nil
         threadRowsAsked.removeAll()
+        shownText = ""
         threadRequest += 1
         noticeKey = nil
         noticeKeyFile.clear()
@@ -909,25 +917,37 @@ final class PhoneCenter {
         for c in waiting { c.resume() }
     }
 
-    /// A tap on an SMS, "Not sent" or "Not confirmed" notice: its conversation over the session screen, with the draft in
-    /// the composer (review round 3). The tap joins the queue (`PendingThreads`): it never replaces an earlier tap's
-    /// target, and the oldest of a full queue goes back to Notification Center with its draft. Every open sheet of these
-    /// screens that holds none of the person's input closes (`presentationsCleared`: the call screen, whose call goes on
-    /// and whose banner brings it back, an empty composer, the scanner, the Unpair dialog, a thread sheet with nothing
-    /// typed). One that holds input (a composer or a forward with text, a typed USSD code, a thread sheet with a draft)
-    /// stays, and so does a Phone-app call waiting for its SIM: the thread's sheet comes up once they have closed.
-    private func openThread(_ route: SmsNoticeRoute, draft: String, title: String, subtitle: String) {
-        let target = ThreadTarget(route: route, draft: draft, title: title, subtitle: subtitle)
-        if let dropped = pendingThreads.add(target) { postThreadAgain(dropped) }
+    /// A tap on an SMS, "Not sent" or "Not confirmed" notice ([identifier]): its conversation over the session screen,
+    /// with a "Not sent" draft in the composer (a "Not confirmed" draft as text only). The tap joins the queue
+    /// (`PendingThreads`): it never replaces an earlier tap's target, and when the queue is full the oldest target not
+    /// on screen goes back to Notification Center with its draft (review round 4: never the sheet on screen). A tap on
+    /// the draft notice of a target still in the queue (posted at the background) only brings its sheet back.
+    /// While no open sheet of these screens holds the person's input, each one closes (`presentationsCleared`: the call
+    /// screen, whose call goes on, an empty composer, the scanner, the Unpair dialog, a thread sheet with nothing typed).
+    /// While one does (a composer or a forward with text, also one opened from a thread sheet; a typed USSD code; a thread
+    /// sheet with a draft), nothing closes (review round 4), and a Phone-app call waiting for its SIM stays too: the
+    /// thread's sheet comes up once they have closed.
+    private func openThread(_ route: SmsNoticeRoute, identifier: String, draft: String, title: String, subtitle: String) {
+        if !identifier.isEmpty, pendingThreads.targets.contains(where: { $0.noticeID == identifier }) {
+            return presentThreadSoon()
+        }
+        let noticeID = route.kind == .notSent && !identifier.isEmpty ? identifier
+            : NotificationRoutes.notSentIdentifier(messageID: route.messageID, nonce: UInt32.random(in: 0...UInt32.max))
+        let target = ThreadTarget(route: route, noticeID: noticeID, draft: draft, title: title, subtitle: subtitle)
+        if let left = pendingThreads.add(target, keeping: threadTargetShown) {
+            threadRowsAsked.remove(left.id)
+            postThreadAgain(left, draft: left.draft)
+        }
         let open: String
         switch threadOpen(for: target) {
         case .thread: open = "found"
         case .unmatched: open = "unmatched"
         case .waiting: open = "waiting"
+        case .unconfirmed: open = "unconfirmed"
         }
         onLog?("NOTIFY action=open outcome=\(open) pending=\(pendingThreads.targets.count)")
         askThreadTargetRows()
-        presentationsCleared += 1
+        if !presentations.values.contains(true) { presentationsCleared += 1 }
         presentThreadSoon()
     }
 
@@ -964,23 +984,36 @@ final class PhoneCenter {
         }
     }
 
-    /// The thread's sheet appeared: from now on closing it may drop the target and its draft.
-    func threadTargetAppeared(_ id: UUID) {
-        if pendingThreads.head?.id == id { threadTargetShown = id }
+    /// The thread's sheet of [id] appeared, with [text] in its composer (or its draft shown as text): from now on only
+    /// closing that sheet may drop the target. An appearance after the request was withdrawn (a retry) does not count.
+    func threadTargetAppeared(_ id: UUID, text: String) {
+        guard threadTargetPresented, pendingThreads.head?.id == id else { return }
+        threadTargetShown = id
+        shownText = text
     }
 
-    /// The thread's sheet is to close (its Close button, a swipe, or a tap while it holds no input).
+    /// The text of the shown sheet changed. Sent (empty): its draft notice, if one was posted at the background, goes.
+    func threadTyped(_ id: UUID, _ text: String) {
+        guard threadTargetShown == id else { return }
+        shownText = text
+        if text.isEmpty, let t = pendingThreads.head, t.id == id { notifier.removeReply(identifier: t.noticeID) }
+    }
+
+    /// The thread's sheet is to close (its Close button, a swipe, or a tap while nothing holds input).
     func dismissThreadSheet() {
         threadTargetPresented = false
     }
 
-    /// The thread's sheet closed (`onDismiss`). A target whose sheet was shown leaves; then the next one comes up.
-    func threadSheetDismissed() {
-        threadTargetPresented = false
-        guard let shown = threadTargetShown else { return }
-        pendingThreads.remove(shown)
-        threadRowsAsked.remove(shown)
+    /// The sheet of [id] closed (its content disappeared). Only that target leaves, and only if its sheet had been shown:
+    /// a retry or an eviction never removes one (review round 4). Its draft notice, if any, goes; the next one comes up.
+    func threadSheetClosed(_ id: UUID) {
+        guard threadTargetShown == id else { return }
+        if let t = pendingThreads.targets.first(where: { $0.id == id }) { notifier.removeReply(identifier: t.noticeID) }
+        pendingThreads.remove(id)
+        threadRowsAsked.remove(id)
         threadTargetShown = nil
+        threadTargetPresented = false
+        shownText = ""
         presentThreadSoon()
     }
 
@@ -995,27 +1028,38 @@ final class PhoneCenter {
         presentThreadSoon()
     }
 
-    /// The app's scene went to the background (`SimCompanionApp`): a target whose sheet has not been shown leaves the
-    /// queue, and its draft goes back to Notification Center as the same notice (N4: a draft is never lost).
+    /// The app's scene went to the background (`SimCompanionApp`). A target whose sheet has not been shown leaves the
+    /// queue and its draft goes back to Notification Center (N4); the shown sheet's text, if any, is posted as its draft
+    /// notice (review round 4), removed again when the app comes back with that sheet still shown. A draft is never only
+    /// in memory while iOS may end the app.
     func sceneEnteredBackground() {
         let left = pendingThreads.leaveUnshown(keeping: threadTargetShown)
         if threadTargetShown == nil { threadTargetPresented = false }
         threadRowsAsked = threadRowsAsked.filter { id in pendingThreads.targets.contains { $0.id == id } }
-        for t in left { postThreadAgain(t) }
+        for t in left { postThreadAgain(t, draft: t.draft) }
+        if let t = pendingThreads.head, t.id == threadTargetShown, !shownText.isEmpty { postThreadAgain(t, draft: shownText) }
     }
 
-    /// A "Not sent" or "Not confirmed" notice's draft that never reached its sheet: posted again with that notice's title
-    /// and subtitle (a new identifier of the same scheme, the same thread and user info). Nothing is sent.
-    private func postThreadAgain(_ t: ThreadTarget) {
-        guard t.route.kind == .notSent, !t.draft.isEmpty else { return }
-        notifier.repostReply(title: t.title, subtitle: t.subtitle, route: t.route, draft: t.draft)
+    /// The app's scene is active again: the shown sheet's draft notice goes (the sheet holds the text).
+    func sceneBecameActive() {
+        if let t = pendingThreads.head, t.id == threadTargetShown { notifier.removeReply(identifier: t.noticeID) }
+    }
+
+    /// [t]'s draft goes to Notification Center under the target's one identifier (`sms-reply-…`, no category, the
+    /// route's user info with its reply class): a reply notice's own title and subtitle, so its class stays what the
+    /// person saw; a received SMS's thread as "Not sent" (nothing was sent). Nothing is sent.
+    private func postThreadAgain(_ t: ThreadTarget, draft: String) {
+        guard !draft.isEmpty else { return }
+        let route = t.route.kind == .notSent ? t.route : t.route.reply(.notSent)
+        notifier.repostReply(identifier: t.noticeID, title: t.title, subtitle: t.subtitle, route: route,
+                             name: replyName(route), draft: draft)
         onLog?("NOTIFY action=open outcome=posted_again")
     }
 
     /// Where [target]'s sheet opens (`ConversationTokens.threadOpen`): exactly the sender's address, never a
     /// look-alike's (review round 3, N1).
     func threadOpen(for target: ThreadTarget) -> ThreadOpen {
-        guard let t = tokens(create: false) else { return .unmatched }
+        guard let t = tokens(create: false) else { return target.route.replyClass == .unconfirmed ? .unconfirmed : .unmatched }
         return t.threadOpen(for: target.route, row: store.messages[target.route.messageID],
                             held: store.messages.values.map(\.address), conversations: store.conversations)
     }

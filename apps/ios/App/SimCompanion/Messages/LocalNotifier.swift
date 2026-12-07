@@ -138,11 +138,37 @@ final class LocalNotifier {
 
     /// The same notice as `postReply`, handed to Notification Center in this call (`center.add` before it returns: the
     /// expiry handler has no time for a task, review round 3 N2); [added] runs on the main actor once Notification
-    /// Center has it (or refused it), at once when there is no notice to post.
+    /// Center has it (or refused it), at once when there is no notice to post. Its user info carries its class
+    /// (`sc_reply`), so a tap puts a "Not sent" draft in the composer and shows a "Not confirmed" one as text only.
     func addReply(_ notice: ReplyOutcome.Notice, route: SmsNoticeRoute, name: String?, draft: String,
                   added: @escaping @MainActor @Sendable (Bool) -> Void) {
         guard notice != .none else { return added(true) }
-        let unconfirmed = notice == .unconfirmed
+        let replyRoute = route.reply(notice == .unconfirmed ? .unconfirmed : .notSent)
+        let (title, subtitle) = Self.replyWords(replyRoute, name: name)
+        let id = NotificationRoutes.notSentIdentifier(messageID: route.messageID, nonce: UInt32.random(in: 0...UInt32.max))
+        add(replyRequest(identifier: id, title: title, subtitle: subtitle, route: replyRoute, draft: draft),
+            kind: notice == .unconfirmed ? "sms_reply_unconfirmed" : "sms_reply_not_sent", added: added)
+    }
+
+    /// NF-2 review rounds 3 and 4: a tapped notice's draft that is only in memory goes back to Notification Center under
+    /// its target's one [identifier] (`sms-reply-…`; posting it again replaces it), with the tapped notice's own [title]
+    /// and [subtitle] so its class stays what the person saw; without them the words of [route]'s class (a reply route).
+    func repostReply(identifier: String, title: String, subtitle: String, route: SmsNoticeRoute, name: String?,
+                     draft: String) {
+        let words = title.isEmpty ? Self.replyWords(route, name: name) : (title, subtitle)
+        add(replyRequest(identifier: identifier, title: words.0, subtitle: words.1, route: route, draft: draft),
+            kind: "sms_reply_posted_again", added: { _ in })
+    }
+
+    /// A draft notice is no longer needed (its sheet holds the text again, sent it or closed): it goes by [identifier].
+    func removeReply(identifier: String) {
+        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+        center.removeDeliveredNotifications(withIdentifiers: [identifier])
+    }
+
+    /// The title and subtitle of a reply notice of [route]'s class (no class: "Not confirmed", the safe side).
+    private static func replyWords(_ route: SmsNoticeRoute, name: String?) -> (String, String) {
+        let unconfirmed = route.replyClass != .notSent
         let title: String
         switch (unconfirmed, name) {
         case (false, let name?): title = String(localized: "messages.reply.not_sent.title \(name)")
@@ -152,31 +178,20 @@ final class LocalNotifier {
         }
         let subtitle = unconfirmed ? String(localized: "messages.reply.unconfirmed.subtitle")
             : String(localized: "messages.reply.not_sent.subtitle")
-        add(replyRequest(title: title, subtitle: subtitle, route: route, draft: draft),
-            kind: unconfirmed ? "sms_reply_unconfirmed" : "sms_reply_not_sent", added: added)
+        return (title, subtitle)
     }
 
-    /// NF-2 review round 3 (N4): a "Not sent" or "Not confirmed" notice whose draft never reached its sheet goes back to
-    /// Notification Center with the tapped notice's own title and subtitle, so its class stays what the person saw (an
-    /// empty title: the "Not confirmed" wording, which never invites a blind resend). A new identifier of the same scheme.
-    func repostReply(title: String, subtitle: String, route: SmsNoticeRoute, draft: String) {
-        let known = !title.isEmpty
-        add(replyRequest(title: known ? title : String(localized: "messages.reply.unconfirmed.title_unknown"),
-                         subtitle: known ? subtitle : String(localized: "messages.reply.unconfirmed.subtitle"),
-                         route: route, draft: draft),
-            kind: "sms_reply_posted_again", added: { _ in })
-    }
-
-    private func replyRequest(title: String, subtitle: String, route: SmsNoticeRoute, draft: String) -> UNNotificationRequest {
+    /// [route]: the reply notice's route (its class in the user info). No category: a draft notice offers no Reply.
+    private func replyRequest(identifier: String, title: String, subtitle: String, route: SmsNoticeRoute,
+                              draft: String) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = title
         content.subtitle = subtitle
         content.body = draft
         content.threadIdentifier = NotificationRoutes.threadIdentifier(route.conversation)
         content.sound = .default
-        content.userInfo = route.notSent.userInfo
-        let id = NotificationRoutes.notSentIdentifier(messageID: route.messageID, nonce: UInt32.random(in: 0...UInt32.max))
-        return UNNotificationRequest(identifier: id, content: content, trigger: nil)
+        content.userInfo = route.userInfo
+        return UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
     }
 
     private func add(_ request: UNNotificationRequest, kind: String, added: @escaping @MainActor @Sendable (Bool) -> Void) {
@@ -205,6 +220,7 @@ enum SmsNoticeTap {
     static let name = Notification.Name("SimCompanion.smsNoticeTapped")
     static let routeKey = "route"
     static let draftKey = "draft"
+    static let identifierKey = "identifier"
     static let titleKey = "title"
     static let subtitleKey = "subtitle"
 }

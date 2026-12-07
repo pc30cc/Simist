@@ -88,11 +88,13 @@ final class CompanionLinkService {
         #if DEBUG
         guard started else { return }
         session.sceneBecameActive()
+        session.phone.sceneBecameActive() // NF-2: the shown sheet's draft notice goes
         #endif
     }
 
-    /// The app's scene went to the background (`SimCompanionApp`): a tapped notice's draft whose sheet never came up
-    /// goes back to Notification Center (NF-2, `PhoneCenter.sceneEnteredBackground`). Debug builds only.
+    /// The app's scene went to the background (`SimCompanionApp`): a tapped notice's draft whose sheet never came up,
+    /// and the shown thread sheet's text, go to Notification Center (NF-2, `PhoneCenter.sceneEnteredBackground`).
+    /// Debug builds only.
     func sceneEnteredBackground() {
         #if DEBUG
         guard started else { return }

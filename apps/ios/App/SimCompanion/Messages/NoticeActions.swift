@@ -63,8 +63,8 @@ final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable
             // go along, to post it again unchanged if its sheet never comes up.
             let reply = route.kind == .notSent
             let content = request.content
-            await NoticeActions.open(route, draft: reply ? content.body : "", title: reply ? content.title : "",
-                                     subtitle: reply ? content.subtitle : "")
+            await NoticeActions.open(route, identifier: request.identifier, draft: reply ? content.body : "",
+                                     title: reply ? content.title : "", subtitle: reply ? content.subtitle : "")
         }
     }
 }
@@ -88,10 +88,11 @@ enum NoticeActions {
     }
 
     /// A tap: the phone center opens the conversation (it observes `SmsNoticeTap`, as `CallNoticeTap`).
-    static func open(_ route: SmsNoticeRoute, draft: String, title: String, subtitle: String) {
+    static func open(_ route: SmsNoticeRoute, identifier: String, draft: String, title: String, subtitle: String) {
         NotificationCenter.default.post(name: SmsNoticeTap.name, object: nil,
-                                        userInfo: [SmsNoticeTap.routeKey: route, SmsNoticeTap.draftKey: draft,
-                                                   SmsNoticeTap.titleKey: title, SmsNoticeTap.subtitleKey: subtitle])
+                                        userInfo: [SmsNoticeTap.routeKey: route, SmsNoticeTap.identifierKey: identifier,
+                                                   SmsNoticeTap.draftKey: draft, SmsNoticeTap.titleKey: title,
+                                                   SmsNoticeTap.subtitleKey: subtitle])
     }
 }
 
