@@ -125,7 +125,7 @@
       of it has run on a phone. G2-MEDIA stays BLOCKED.
     - D25 (it must feel as if the SIM were in the iPhone): plan `docs/product/NATIVE-FEEL.md` and kb-fa/11 (merged
       28cf965), with honest limits per item.
-    - D21 (UI before the core is complete, debug builds only): branches `claude/ws-u-ui*`, not merged. Final verification of `claude/ws-u-ui` at f7c4e31 passed (TR #227: host tests, Gradle, CI 47757194830, full mutation smoke 900/900); it needs main merged in for serde_json before its next CI run; it reaches a phone or main only after the B9 repeat and the battery run and the owner's agreement (kb-fa/04 row 20).
+    - D21 (UI before the core is complete, debug builds only): `claude/ws-u-ui` (30df9c4) was **merged into main on 2026-12-07 (9ecd7d37, owner decision D28)** after a full mutation smoke of the branch head from clean clones (994 of 994 caught, TR #235) and checks on the merged tree (TR #236). The UI is still debug-only (D21): the product preview opens from a debug tab; final UI, store text and full-calling copy stay behind their gates. Next on main, in order: the D35 icons with D36/D37 (`claude/preview-d36-d37`), NF-3 (D38), the admin panel (D30, after review item N8), the brand files (ADR-0014 S1) and the D34 language removal.
     - D24 (web admin and reseller panel, Persian): a separate child session; its API contract (ADR-0012) is on
       `claude/admin-panel` (c7a1fe3), not merged, nothing deployed. Customer sign-in in the Android gateway (D24 item 9):
       branch `claude/android-signin` (05a31ee, ADR-0013 PROPOSED: INTERNET only in the development debug build, in an
