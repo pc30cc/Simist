@@ -4,21 +4,25 @@ after the run, and the live captures of the clock brackets, and writes lk1-batte
 
 Usage: lk1-battery-report.py LOG_DIR STAMP [--readback-stamp S2]
        lk1-battery-report.py --merge-ios-dump LOG_DIR STAMP S2
+       lk1-battery-report.py --ring-filter < logcat-output > battery-gw-ring-STAMP.log
        lk1-battery-report.py --self-test
 
 Inputs in LOG_DIR (STAMP: the run's capture stamp; S2: the read-back capture's stamp, scripts/mac/lk1-battery-readback.sh):
   battery-gw-STAMP-R1.jsonl, battery-gw-STAMP-R2.jsonl  the gateway history right after replug and after the end bracket
   battery-gw-sha256-STAMP.txt     the phone's own `sha256sum` of the history file (the hash only)
   battery-gw-series-STAMP.json    the series state file (absent: the timed series waits for the owner's answer to Q1)
-  battery-gw-ring-STAMP.log       `adb logcat -d -v epoch -s SCLinkTest:I` (only its SYNTH lines are read, C5)
+  battery-gw-ring-STAMP.log       `adb logcat -d -v epoch -s SCLinkTest:I` through --ring-filter: only the SYNTH lines C5
+                                  reads (queued, acked, not acknowledged, not sent), each cut after the part C5 reads
   battery-ios-STAMP.jsonl, battery-ios-delivered-STAMP.json  the iPhone history merged from its dumps (--merge-ios-dump)
   lk1-bat-STAMP.log               the Mac's action log: "YYYY-MM-DD HH:MM:SS.fff <text>" (Mac wall, full date)
   lt1-ios-*.log, lt1-android-*.log of STAMP and S2 (capture-lt1.sh): the brackets' live lines and the iPhone's dump
 
 --merge-ios-dump reads the `LK1 HIST` lines of lt1-ios-S2.log (one or more dumps), merges them by index and writes
-battery-ios-STAMP.jsonl and battery-ios-delivered-STAMP.json. Exit 0 when every record 0..N-1 is there and the digest
-matches, 4 when records or delivered lines are missing (the owner taps "Dump test history to log (debug)" again), 1 when
-two dumps differ at one index or the digest does not match.
+battery-ios-STAMP.jsonl and battery-ios-delivered-STAMP.json. Exit 0 when every record 0..N-1 is there, the digest
+matches and the last dump's begin line says queued=0 lost=0; 4 when records or delivered lines are missing, or records
+still waited in memory or were lost (queued or lost above 0) (the owner taps "Dump test history to log (debug)" again);
+1 when two dumps differ at one index, the digest does not match, or a record is cut off (not a whole record) in each of
+3 dumps (a torn last line in the iPhone's file, not the relay); 3 BLOCKED when LOG_DIR or lt1-ios-S2.log is missing.
 
 The checks (exit 1 when one fails) judge the tooling and whether the run counts as "on battery, no debugger": C1 schema,
 C2 iPhone completeness, C3 gateway integrity, C4 history = live capture, C5 history covers the logcat ring, C6 brackets,
@@ -33,14 +37,20 @@ NOT IMPLEMENTED in the apps: the timed series (section 3: `arm`, `fire`, `next`,
 `proc{why:"alarm"}`) waits for the owner's answer to Q1. The report reads those records (shared fixture
 tests/fixtures/battery-history/records.tsv), but a history without an `arm` is "not a battery run" (C3 fails).
 
-Exit codes: 0 every check ok, 1 a check failed (or a merge conflict), 2 usage, 4 the owner must dump the history again.
-Synthetic lines only in the self-test.
+A record that does not validate (C1) is left out of everything else. When the gateway history holds a `cap` record,
+the events after it are reported as "history capped" and not judged, and C3 says the gateway history was capped.
+
+Exit codes: 0 every check ok, 1 a check failed (or a merge conflict), 2 usage, 3 BLOCKED (LOG_DIR missing, or neither
+history of STAMP in it), 4 the owner must dump the history again. Synthetic lines only in the self-test.
 """
+import contextlib
 import datetime as dt
 import hashlib
+import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -177,6 +187,7 @@ NOT_SHOWN = [
     "real SMS or call behaviour, statistics, battery cost",
     "the detail the whitelist drops (BLE error text, reasons, RSSI)",
 ]
+CAPPED = "history capped (the gateway history's %s cap came before this event: not judged)"
 Q1_NOTE = "no armed series in the gateway history: the timed series is not implemented (waits for the owner's answer to Q1)"
 
 
@@ -257,6 +268,11 @@ def validate(rec, side, full=True):
                 errs.append("missing key: %s" % k)
         elif not _type_ok(sp, rec[k]):
             errs.append(("word not in vocabulary: %s" if sp[0].startswith("word") else "bad value type: %s") % k)
+    # The keys the tap always writes for these forms (the analysis reads them).
+    if kind == "send" and rec.get("res") == "queued":
+        errs += ["missing key: %s (a queued send)" % k for k in ("seq", "gw_t", "session_ms") if k not in rec]
+    if kind == "ack" and rec.get("res") == "acked" and "after_ms" not in rec:
+        errs.append("missing key: after_ms (an acked outcome)")
     return errs
 
 
@@ -282,9 +298,11 @@ def load_history(path, side):
             recs.append(None)
             continue
         e = validate(rec, side)
-        if not e and rec["i"] != n:
-            e = ["i is %d at line %d" % (rec["i"], n)]
         errs += ["%s line %d (%s): %s" % (os.path.basename(path), n, rec.get("k"), x) for x in e]
+        if e:
+            continue  # a record that does not validate fails C1 and is left out of the analysis
+        if rec["i"] != n:
+            errs.append("%s line %d (%s): i is %d at line %d" % (os.path.basename(path), n, rec["k"], rec["i"], n))
         recs.append(rec)
     return [r for r in recs if r is not None], lines, errs
 
@@ -358,15 +376,20 @@ def digest_of(records):
 
 
 HIST_BEGIN = re.compile(r"^LK1 HIST begin n=(\d+) bytes=(\d+) queued=(\d+) lost=(\d+)$")
-HIST_REC = re.compile(r"^LK1 HIST (\d+)/(\d+) (\{.*\})$")
+HIST_REC = re.compile(r"^LK1 HIST (\d+)/(\d+) (.*)$")
 HIST_DELIVERED = re.compile(r"^LK1 HIST delivered seq=(\d+) gw_session_ms=(\d+) date_ms=(\d+)$")
 HIST_END = re.compile(r"^LK1 HIST end n=(\d+) digest=(\d+) delivered=(\d+) old_form=(\d+)$")
 
 
+TORN_DUMPS = 3  # the read-back's taps: a record cut off in this many dumps is cut off in the file, not by the relay
+
+
 def merge_dumps(messages):
     """Merges the `LK1 HIST` dumps in relay messages by index. status: complete, incomplete (records or delivered lines
-    missing, or no dump), conflict (two dumps differ at one index, or an end line disagrees) or digest_mismatch."""
-    union, conflicts, ends, dumps, current = {}, [], [], 0, None
+    missing, no dump, or the last dump's begin line counts records still waiting in memory or lost: queued or lost above
+    0), torn (an index whose every line, in TORN_DUMPS dumps or more, is not a whole record: a torn line in the file),
+    conflict (two dumps differ at one index, or an end line disagrees) or digest_mismatch."""
+    union, conflicts, ends, dumps, current, torn = {}, [], [], 0, None, set()
     for msg in messages:
         m = HIST_BEGIN.match(msg)
         if m:
@@ -376,7 +399,9 @@ def merge_dumps(messages):
         m = HIST_REC.match(msg)
         if m:
             k, n, payload = int(m.group(1)), int(m.group(2)), m.group(3)
-            if k >= n:
+            if not (payload.startswith("{") and payload.endswith("}")):
+                torn.add(k)  # cut off: by the relay (a later dump may give it whole) or in the file (every dump)
+            elif k >= n:
                 conflicts.append("index %d of %d" % (k, n))
             elif k in union and union[k] != payload:
                 conflicts.append("index %d differs between dumps" % k)
@@ -394,7 +419,7 @@ def merge_dumps(messages):
                          "old_form": int(m.group(4)), "begin": current})
             current = None
     out = {"dumps": dumps, "n": None, "digest": None, "records": [], "delivered": [], "old_form": 0, "missing": [],
-           "delivered_complete": False, "conflicts": conflicts}
+           "delivered_complete": False, "queued": None, "lost": None, "conflicts": conflicts}
     if not ends:
         out["status"] = "incomplete"
         out["detail"] = "no complete dump (no end line)" if union else "no dump lines"
@@ -414,17 +439,27 @@ def merge_dumps(messages):
             conflicts.append("index %d is not a record" % k)
     out.update(n=n, digest=end["digest"], old_form=end["old_form"])
     out["missing"] = [k for k in range(n) if k not in union]
+    torn_left = [k for k in out["missing"] if k in torn]
     begin = end["begin"]
     out["delivered"] = begin["delivered"] if begin else []
     out["delivered_complete"] = begin is not None and len(out["delivered"]) == end["delivered_count"]
+    out["queued"], out["lost"] = (begin["queued"], begin["lost"]) if begin else (None, None)
     if conflicts:
         out["status"], out["detail"] = "conflict", "; ".join(conflicts[:5])
+    elif torn_left and dumps >= TORN_DUMPS:
+        out["status"], out["detail"] = "torn", "record(s) %s cut off in every one of %d dumps (a torn line in the " \
+            "iPhone's file)" % (torn_left[:5], dumps)
     elif out["missing"]:
-        out["status"], out["detail"] = "incomplete", "%d of %d records missing" % (len(out["missing"]), n)
+        out["status"], out["detail"] = "incomplete", "%d of %d records missing%s" % (
+            len(out["missing"]), n, " (%d cut off)" % len(torn_left) if torn_left else "")
     elif digest_of([union[k] for k in range(n)]) != end["digest"]:
         out["status"], out["detail"] = "digest_mismatch", "the merged records do not give the dump's digest"
     elif not out["delivered_complete"]:
         out["status"], out["detail"] = "incomplete", "delivered lines missing from the last dump"
+    elif begin["queued"] or begin["lost"]:
+        out["status"], out["detail"] = "incomplete", "the last dump's begin line has queued=%d lost=%d: records " \
+            "waited in memory or were lost (before the first unlock), so the file is not the whole history" % (
+                begin["queued"], begin["lost"])
     else:
         out["status"], out["detail"] = "complete", "%d records from %d dump(s), digest ok" % (n, dumps)
     out["records"] = [union[k] for k in range(n) if k in union]
@@ -445,6 +480,21 @@ L_ACKED = re.compile(r"^SYNTH acked seq=(\d+) after_ms=(\d+)$")
 L_NOT_ACKED = re.compile(r"^SYNTH not acknowledged seq=(\d+): (no Pong|session ended)")
 L_NOT_SENT = re.compile(r"^SYNTH not sent seq=(\d+): ")
 L_RECV = re.compile(r"^LK1 SYNTH recv seq=(\d+) state=\w+ authenticated=\w+ app=[\w-]+ gw_session_ms=(\d+)$")
+RING_SYNTH = (L_QUEUED, L_ACKED, L_NOT_ACKED, L_NOT_SENT)  # the SYNTH forms C5 reads
+
+
+def ring_keep(line):
+    """The part of one `logcat -v epoch` line that C5 reads, or None: a SCLinkTest line whose message is one of
+    RING_SYNTH, cut after the matched part (a refusal's or an outcome's reason text is dropped). The read-back writes
+    the gateway's ring copy through this (--ring-filter), so it holds no other G20 text."""
+    m = RING_LINE.match(line)
+    if not m:
+        return None
+    for form in RING_SYNTH:
+        s = form.match(m.group(3))
+        if s:
+            return line[:m.start(3)] + s.group(0)
+    return None
 
 
 def full_ms(month, day, hh, mm, ss, frac, anchor_ms, tz):
@@ -563,6 +613,10 @@ def _rebooted(recs, mono):
                for a, b in zip(recs, recs[1:]))
 
 
+class Blocked(Exception):
+    """Nothing to judge: neither history of the run is in LOG_DIR (exit 3)."""
+
+
 def report(log_dir, stamp, readback=None, tz=None):
     p = lambda name: os.path.join(log_dir, name)  # noqa: E731
     checks, missing = {}, []
@@ -595,19 +649,26 @@ def report(log_dir, stamp, readback=None, tz=None):
     ios_path = p("battery-ios-%s.jsonl" % stamp)
     ios, ios_lines, ios_errs = load_history(ios_path, "ios")
     delivered_path = p("battery-ios-delivered-%s.json" % stamp)
-    dinfo = None
+    dinfo, dinfo_err = None, None
     if os.path.exists(delivered_path):
-        with open(delivered_path, encoding="utf-8") as f:
-            dinfo = json.load(f)
-    if merged is not None and merged["status"] in ("complete", "incomplete") and merged["records"]:
+        dinfo = read_delivered(delivered_path)
+        if dinfo is None:
+            dinfo_err = "%s is not the merge's form" % os.path.basename(delivered_path)
+    if merged is not None and merged["status"] in ("complete", "incomplete", "torn") and merged["records"]:
         ios_lines = merged["records"]
         ios, ios_errs = [], []
         for n, line in enumerate(ios_lines):
             rec = parse_record(line)
-            ios_errs += ["iPhone dump record %d: %s" % (n, e) for e in validate(rec, "ios")]
-            ios.append(rec)
+            e = validate(rec, "ios")
+            ios_errs += ["iPhone dump record %d: %s" % (n, x) for x in e]
+            if not e:
+                ios.append(rec)  # a record that does not validate fails C1 and is left out of the analysis
         dinfo = {"n": merged["n"], "digest": merged["digest"], "delivered": merged["delivered"],
-                 "old_form": merged["old_form"], "delivered_complete": merged["delivered_complete"]}
+                 "old_form": merged["old_form"], "delivered_complete": merged["delivered_complete"],
+                 "queued": merged["queued"], "lost": merged["lost"]}
+    if r1 is None and r2 is None and not ios_lines:
+        raise Blocked("no history of %s in %s (battery-gw-%s-R1.jsonl, -R2.jsonl, battery-ios-%s.jsonl, or a dump in "
+                      "lt1-ios-S2.log)" % (stamp, log_dir, stamp, stamp))
     if ios is None:
         missing.append("battery-ios-%s.jsonl" % stamp)
         ios = []
@@ -625,11 +686,14 @@ def report(log_dir, stamp, readback=None, tz=None):
         c2_ok = merged["status"] == "complete"
         c2_detail = merged["detail"]
     elif dinfo is not None and ios_lines:
-        c2_ok = (len(ios_lines) == dinfo.get("n") and digest_of(ios_lines) == dinfo.get("digest")
-                 and dinfo.get("delivered_complete", False))
-        c2_detail = "merged file: %d records, digest %s" % (len(ios_lines), "ok" if c2_ok else "or count differs")
+        held = dinfo["queued"] != 0 or dinfo["lost"] != 0
+        c2_ok = (len(ios_lines) == dinfo["n"] and digest_of(ios_lines) == dinfo["digest"]
+                 and dinfo["delivered_complete"] and not held)
+        c2_detail = "merged file: %d records, digest %s" % (len(ios_lines), "ok" if c2_ok else "or count differs") + (
+            "; the dump's begin line had queued=%s lost=%s (records waited in memory or were lost)"
+            % (dinfo["queued"], dinfo["lost"]) if held else "")
     else:
-        c2_ok, c2_detail = False, "no iPhone dump read back"
+        c2_ok, c2_detail = False, dinfo_err or "no iPhone dump read back"
     check("C2", c2_ok, c2_detail)
 
     # Gateway structure ---------------------------------------------------------------------------------------------
@@ -639,6 +703,9 @@ def report(log_dir, stamp, readback=None, tz=None):
     sends = [r for r in gw if r["k"] == "send"]
     acks = [r for r in gw if r["k"] == "ack"]
     gw_idx = {id(r): n for n, r in enumerate(gw)}
+    # The gateway's first cap record: after it the history no longer holds every record (soft: link, power, app and pd
+    # records stop; hard: all stop), so the events after it are reported as "history capped", never judged.
+    cap_rec = next((r for r in gw if r["k"] == "cap"), None)
     prefix = None
     c3 = []
     if r1 is not None and r2 is not None:
@@ -658,6 +725,9 @@ def report(log_dir, stamp, readback=None, tz=None):
         c3.append("R1 or R2 missing")
     if arm is None:
         c3.append(Q1_NOTE if not arms else "%d armed series in one history" % len(arms))
+    if cap_rec is not None:
+        c3.append("the gateway history was capped (%s cap at i=%d): the events after it are not judged"
+                  % (cap_rec["level"], cap_rec["i"]))
     seqs = [f["seq"] for f in fires]
     if seqs != sorted(seqs) or len(set(seqs)) != len(seqs) or [f["t"] for f in fires] != sorted(f["t"] for f in fires):
         c3.append("fires out of order")
@@ -833,10 +903,14 @@ def report(log_dir, stamp, readback=None, tz=None):
             elif r["k"] == "ack":
                 have.add((r["res"] if r["res"] == "acked" else "not_acked", r["seq"], None))
         first_w = gw[0]["w"] if gw else 0
+        hard_w = cap_rec["w"] if cap_rec is not None and cap_rec["level"] == "hard" else None
         for line in ring:
             m = RING_LINE.match(line)
-            if not m or int(m.group(1)) * 1000 + int(m.group(2)[:3].ljust(3, "0")) < first_w:
+            line_ms = int(m.group(1)) * 1000 + int(m.group(2)[:3].ljust(3, "0")) if m else None
+            if not m or line_ms < first_w:
                 continue  # before this history file (an older file's lines, e.g. the start bracket before the arm)
+            if hard_w is not None and line_ms > hard_w:
+                continue  # after the hard cap nothing is written (C3 says the history was capped)
             msg = m.group(3)
             q, a, na, ns = L_QUEUED.match(msg), L_ACKED.match(msg), L_NOT_ACKED.match(msg), L_NOT_SENT.match(msg)
             want = (("queued", int(q.group(1)), int(q.group(2))) if q else ("acked", int(a.group(1)), None) if a else
@@ -891,6 +965,11 @@ def report(log_dir, stamp, readback=None, tz=None):
         cls = "settle" if k == 1 else GAP_CLASSES.get(gap, "%ds" % gap)
         occurrences[cls] = occurrences.get(cls, 0) + 1
         ev = {"seq": seq, "gap_class": cls, "occurrence": occurrences[cls], "flags": []}
+        if f is None and cap_rec is not None and cap_rec["level"] == "hard" and not any(x["seq"] > seq for x in fires):
+            ev["verdict"] = CAPPED % "hard"  # no fire after the hard cap could be written
+            ev["history_capped"] = {"level": "hard", "cap_t": cap_rec["t"]}
+            events.append(ev)
+            continue
         if f is None:
             why = ("restart" if end_rec and end_rec["why"] == "gateway_restarted" else
                    "stopped" if end_rec and end_rec["why"] in ("stopped", "superseded") else "unknown")
@@ -899,6 +978,11 @@ def report(log_dir, stamp, readback=None, tz=None):
             events.append(ev)
             continue
         if not in_window(f["t"]):
+            continue
+        if cap_rec is not None and gw_idx[id(f)] > gw_idx[id(cap_rec)]:
+            ev["verdict"] = CAPPED % cap_rec["level"]
+            ev["history_capped"] = {"level": cap_rec["level"], "cap_t": cap_rec["t"], "fire_t": f["t"]}
+            events.append(ev)
             continue
         fi = gw_idx[id(f)]
         ev.update(planned_t=f["planned_t"], fired_t=f["t"], late_ms=f["late_ms"])
@@ -1186,11 +1270,17 @@ def report(log_dir, stamp, readback=None, tz=None):
            "iphone": iphone, "events": events, "per_state": per_state, "owner": owner,
            "checks": [], "missing": missing, "not_exercised": not_exercised, "not_shown": NOT_SHOWN}
 
-    # C8 (last: it scans the report too; the input digests and the owner's typed notes are exempt) ---------------------
+    # C8 (last: it scans the report too; the input digests and the owner's typed notes are exempt). Scanned: both
+    # gateway copies, the iPhone history, the ring copy and the report; not the live captures (T1), the run log, the
+    # delivered list, the phone's sha256 or the ring sizes.
     c8 = []
-    for side, lines in (("gateway", gw_lines), ("iPhone", ios_lines)):
+    for name, lines in (("gateway history R1", r1_lines), ("gateway history R2", r2_lines),
+                        ("iPhone history", ios_lines), ("ring copy", ring or [])):
         for kind in sorted({x for line in lines for x in privacy_findings(line)}):
-            c8.append("%s history: %s" % (side, kind))
+            c8.append("%s: %s" % (name, kind))
+    loose = sum(1 for line in (ring or []) if ring_keep(line) != line)
+    if loose:
+        c8.append("ring copy: %d line(s) not in the form --ring-filter keeps" % loose)
     for e in c1:
         if "key not in schema" in e or "word not in vocabulary" in e:
             c8.append(e)
@@ -1234,7 +1324,24 @@ def write_merged(log_dir, stamp, merged):
     with open(os.path.join(log_dir, "battery-ios-delivered-%s.json" % stamp), "w", encoding="utf-8") as f:
         json.dump({"n": merged["n"], "digest": merged["digest"], "dumps": merged["dumps"],
                    "delivered": merged["delivered"], "old_form": merged["old_form"],
-                   "delivered_complete": merged["delivered_complete"], "status": merged["status"]}, f, indent=1)
+                   "delivered_complete": merged["delivered_complete"], "queued": merged["queued"],
+                   "lost": merged["lost"], "status": merged["status"]}, f, indent=1)
+
+
+def read_delivered(path):
+    """The merge's battery-ios-delivered-STAMP.json, or None when it is not that form (C2 then fails)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except ValueError:
+        return None
+    ints = lambda x: type(x) is int  # noqa: E731
+    if not (isinstance(d, dict) and all(ints(d.get(k)) for k in ("n", "digest", "old_form", "queued", "lost"))
+            and type(d.get("delivered_complete")) is bool and isinstance(d.get("delivered"), list)
+            and all(isinstance(x, dict) and all(ints(x.get(k)) for k in ("seq", "gw_session_ms", "date_ms"))
+                    for x in d["delivered"])):
+        return None
+    return d
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -1291,7 +1398,7 @@ class Synth:
             self.adb_event(t + 2000 * (n - 1), n, (t - self.t0) + 100_000 + 2000 * (n - 1), d)
 
     def build(self, plug="none", dbg=False, deep=True, skip_recv=None, no_outcome=None, exchange_sleep=None,
-              clock_error=None, ios_reboot=False, wall_step=False, bracket_events=5):
+              clock_error=None, ios_reboot=False, wall_step=False, bracket_events=5, cap_after=None, cap_level="soft"):
         t = self.t0
         self.g(t - 5000, "proc", why="first", vc=1, boot_w=self.w0 - self.t0)
         self.g(t - 4000, "link", ev="state", state="READY")
@@ -1335,6 +1442,8 @@ class Synth:
                        center="enabled", summary="disabled", sound="enabled")
                 self.i(m + 30, "post", seq=seq, ok=True)
                 self.delivered.append({"seq": seq, "gw_session_ms": session_ms, "date_ms": r["w"] + 50})
+            if cap_after == seq:
+                self.g(st + 200, "cap", level=cap_level)
             self.u_lag += 40_000
             if deep:
                 self.slept += 30_000
@@ -1354,7 +1463,7 @@ class Synth:
         self.bracket(fire_t + 400_000, deltas=(30, 60, 20, 45, 50)[:bracket_events])
         return self
 
-    def files(self, d, stamp, prefix_ok=True, sha_ok=True, s2="20261207-200000"):
+    def files(self, d, stamp, prefix_ok=True, sha_ok=True, s2="20261207-200000", dump_queued=0, dump_lost=0):
         def jl(recs):
             return "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in recs)
         r2 = jl(self.gw)
@@ -1366,7 +1475,8 @@ class Synth:
         put("battery-gw-sha256-%s.txt" % stamp, "%s  no_backup/sc-synth-history-v1.jsonl\n" % sha)
         put("battery-gw-ring-%s.log" % stamp, "\n".join(self.ring) + "\n")
         lines = [json.dumps(r, separators=(",", ":")) for r in self.ios]
-        dump = ["LK1 HIST begin n=%d bytes=%d queued=0 lost=0" % (len(lines), sum(len(x) + 1 for x in lines))]
+        dump = ["LK1 HIST begin n=%d bytes=%d queued=%d lost=%d" % (len(lines), sum(len(x) + 1 for x in lines),
+                                                                     dump_queued, dump_lost)]
         dump += ["LK1 HIST %d/%d %s" % (k, len(lines), x) for k, x in enumerate(lines)]
         dump += ["LK1 HIST delivered seq=%d gw_session_ms=%d date_ms=%d" % (x["seq"], x["gw_session_ms"], x["date_ms"])
                  for x in self.delivered]
@@ -1553,6 +1663,105 @@ def _self_test():
     r = _run(Synth().build(bracket_events=2))
     ok(not _check(r, "C6")["ok"], "two bracket events: C6")
 
+    # Review fixes. A dump whose begin line counts records waiting in memory or lost is not complete (C2).
+    for field, value in (("queued", 2), ("lost", 3)):
+        begin = "queued=%d lost=%d" % ((value, 0) if field == "queued" else (0, value))
+        m = merge_dumps([x.replace("queued=0 lost=0", begin) for x in full])
+        ok(m["status"] == "incomplete" and m["n"] == 4 and "%s=%d" % (field, value) in m["detail"],
+           "a dump with %s=%d is incomplete: %s" % (field, value, m.get("detail")))
+        r = _run(Synth().build(), **{"dump_%s" % field: value})
+        ok(not _check(r, "C2")["ok"] and "%s=%d" % (field, value) in _check(r, "C2")["detail"],
+           "C2 fails for %s=%d: %s" % (field, value, _check(r, "C2")))
+    # ... also when the report reads the merged files (no --readback-stamp): the merge said so in its file.
+    quiet = contextlib.redirect_stdout(io.StringIO())
+    with tempfile.TemporaryDirectory(prefix="sc-bat1-selftest-") as d, quiet:
+        s2 = Synth().build().files(d, "20261207-100000", dump_lost=1)
+        rc = main(["--merge-ios-dump", d, "20261207-100000", s2])
+        r = report(d, "20261207-100000", tz=UTC)
+    ok(rc == 4 and not _check(r, "C2")["ok"] and "lost=1" in _check(r, "C2")["detail"],
+       "merged file with lost=1: exit %s, %s" % (rc, _check(r, "C2")))
+
+    # A record cut off in each of 3 dumps is a torn line in the file (1); fewer dumps: dump again (4).
+    cut = [x[:x.index("{") + 20] if x.startswith("LK1 HIST 2/4 ") else x for x in full]
+    ok(merge_dumps(cut)["status"] == "incomplete" and "cut off" in merge_dumps(cut)["detail"], "one torn dump: again")
+    ok(merge_dumps(cut * 3)["status"] == "torn", "torn in 3 dumps: %s" % merge_dumps(cut * 3).get("detail"))
+    ok(merge_dumps(cut + cut + full)["status"] == "complete", "a later whole dump completes the merge")
+    for dumps, want in ((1, 4), (3, 1)):
+        with tempfile.TemporaryDirectory(prefix="sc-bat1-selftest-") as d, quiet:
+            with open(os.path.join(d, "lt1-ios-S2.log"), "w", encoding="utf-8") as f:
+                f.write("".join(ios_line(1_796_546_400_000 + 20 * k, x) for k, x in enumerate(cut * dumps)))
+            rc = main(["--merge-ios-dump", d, "20261207-100000", "S2"])
+        ok(rc == want, "--merge-ios-dump with a record torn in %d dump(s): exit %d, not %d" % (dumps, rc, want))
+
+    # A cap record in the gateway history: the events after it are "history capped", not judged; C3 says so.
+    r = _run(Synth().build(cap_after=1001))
+    ok(r["events"][0]["verdict"] == "delivered, notification posted"
+       and all(e["verdict"].startswith("history capped") and "fired_t" not in e for e in r["events"][1:])
+       and not _check(r, "C3")["ok"] and "capped (soft cap" in _check(r, "C3")["detail"],
+       "soft cap: %s; %s" % ([e["verdict"] for e in r["events"]], _check(r, "C3")))
+    ok(len(r["per_state"]) == 1, "capped events are not in per_state")
+    s = Synth().build(cap_after=1001, cap_level="hard")
+    s.gw = s.gw[:next(n for n, x in enumerate(s.gw) if x["k"] == "cap") + 1]
+    r = _run(s)
+    ok([e["verdict"].split(" (")[0] for e in r["events"]] == ["delivered, notification posted", "history capped",
+                                                              "history capped"]
+       and r["gateway"]["fires_missing"] == [] and "capped (hard cap" in _check(r, "C3")["detail"]
+       and _check(r, "C5")["ok"], "hard cap: %s; %s" % ([e["verdict"] for e in r["events"]], _check(r, "C5")))
+
+    # The ring copy: only the SYNTH lines C5 reads, cut after what it reads; C8 fails on any other line.
+    raw = ["--------- beginning of main",
+           " 1796546400.120  4321  4400 I SCLinkTest: LK1 state READY",
+           " 1796546400.124  4321  4400 I SCLinkTest: SYNTH queued seq=1 t=5000 session_ms=1200",
+           " 1796546400.200  4321  4400 I SCLinkTest: SYNTH acked seq=1 after_ms=76",
+           " 1796546401.000  4321  4400 I SCLinkTest: SYNTH not acknowledged seq=2: no Pong by the probe deadline "
+           "(after_ms=10012)",
+           " 1796546401.500  4321  4400 I SCLinkTest: SYNTH not acknowledged seq=5: session ended before the Pong",
+           " 1796546402.000  4321  4400 I SCLinkTest: SYNTH not sent seq=3: no authenticated READY session",
+           " 1796546403.000  4321  4400 I SCLinkTest: SYNTH queued seq=4 t=5000 session_ms=1200 extra",
+           " 1796546404.000  4321  4400 W SCLinkTest: error: free text 0a1b2c3d4e5f6a7b",
+           " 1796546405.000  4321  4400 I SCLinkTest: SYNTH stopped before seq=6: no LK1 session running"]
+    want = [raw[2], raw[3], " 1796546401.000  4321  4400 I SCLinkTest: SYNTH not acknowledged seq=2: no Pong",
+            " 1796546401.500  4321  4400 I SCLinkTest: SYNTH not acknowledged seq=5: session ended",
+            " 1796546402.000  4321  4400 I SCLinkTest: SYNTH not sent seq=3: "]
+    got = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--ring-filter"], input="\n".join(raw) + "\n",
+                         capture_output=True, text=True, check=False)
+    ok(got.returncode == 0 and got.stdout == "".join(x + "\n" for x in want), "--ring-filter: %r" % got.stdout)
+    ok(all(ring_keep(x) == x for x in want), "a filtered line passes the filter unchanged")
+    s = Synth().build()
+    s.ring.append(raw[1])
+    r = _run(s)
+    ok(not _check(r, "C8")["ok"] and "1 line(s) not in the form" in _check(r, "C8")["detail"] and _check(r, "C5")["ok"],
+       "an unfiltered ring line fails C8: %s" % _check(r, "C8"))
+
+    # A record that does not validate fails C1 and is left out; the report does not stop.
+    s = Synth().build()
+    del next(x for x in s.gw if x["k"] == "send" and x["seq"] == 1002)["res"]
+    next(x for x in s.ios if x["k"] == "recv" and x["seq"] == 1003)["pct"] = "80"
+    r = _run(s)
+    ok(not _check(r, "C1")["ok"] and "missing key: res" in _check(r, "C1")["detail"]
+       and "bad value type: pct" in _check(r, "C1")["detail"]
+       and r["events"][2]["verdict"] == "unknown (acked at the gateway, no recv in the iPhone history)",
+       "schema-invalid records: %s" % _check(r, "C1"))
+    ok(validate(parse_record('{"k":"send","seq":1,"res":"queued","gw_t":5}'), "gw", full=False)
+       == ["missing key: session_ms (a queued send)"], "a queued send carries its session_ms")
+    with tempfile.TemporaryDirectory(prefix="sc-bat1-selftest-") as d:
+        Synth().build().files(d, "20261207-100000")
+        with open(os.path.join(d, "battery-ios-delivered-20261207-100000.json"), "w", encoding="utf-8") as f:
+            f.write("[1, 2")
+        with open(os.path.join(d, "battery-ios-20261207-100000.jsonl"), "w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(x, separators=(",", ":")) + "\n" for x in Synth().build().ios))
+        r = report(d, "20261207-100000", tz=UTC)
+    ok(not _check(r, "C2")["ok"] and "not the merge's form" in _check(r, "C2")["detail"], "a broken delivered file")
+
+    # Exit codes: nothing to read is BLOCKED (3), for the report and for the merge.
+    with tempfile.TemporaryDirectory(prefix="sc-bat1-selftest-") as d, quiet:
+        rcs = [main([d, "20261207-100000"]), main([os.path.join(d, "absent"), "20261207-100000"]),
+               main(["--merge-ios-dump", d, "20261207-100000", "S2"]),
+               main(["--merge-ios-dump", os.path.join(d, "absent"), "20261207-100000", "S2"]),
+               main([d, "20261207-100000", "extra"])]
+        written = os.listdir(d)
+    ok(rcs == [3, 3, 3, 3, 2] and written == [], "BLOCKED exits: %s, files %s" % (rcs, written))
+
     # No arm (today's apps: no timed series): not a battery run, C3 fails, nothing else invented.
     s = Synth().build()
     s.gw = [x for x in s.gw if x["k"] not in ("arm", "fire", "next", "pw", "power")]
@@ -1564,21 +1773,32 @@ def _self_test():
 
     print("self-test: OK (%d checks: schema and both fixtures, digest golden vector, dump merge, base run, brackets, "
           "seq collision, clock error, midnight, outcome_missing, I1, R1 prefix, sha256, hex id, plug, debugger, "
-          "no Doze, exchange sleep, wall step, iPhone reboot, few bracket events, no arm; synthetic lines only)" % n)
+          "no Doze, exchange sleep, wall step, iPhone reboot, few bracket events, no arm, dump queued/lost, torn record, "
+          "gateway cap, ring filter, schema-invalid records, BLOCKED exits; synthetic lines only)" % n)
 
 
 def main(argv):
     if argv == ["--self-test"]:
         _self_test()
         return 0
+    if argv == ["--ring-filter"]:
+        for line in sys.stdin:
+            kept = ring_keep(line.rstrip("\r\n"))
+            if kept is not None:
+                sys.stdout.write(kept + "\n")
+        return 0
     if argv[:1] == ["--merge-ios-dump"]:
         if len(argv) != 4:
             print(__doc__.split("\n\n")[1])
             return 2
         log_dir, stamp, s2 = argv[1:]
-        lines = live_lines(os.path.join(log_dir, "lt1-ios-%s.log" % s2), "ios", None, None)
-        merged = merge_dumps([msg for _, msg in (lines or [])])
-        if merged["status"] in ("complete", "incomplete") and merged["records"]:
+        capture = os.path.join(log_dir, "lt1-ios-%s.log" % s2)
+        lines = live_lines(capture, "ios", None, None) if os.path.isdir(log_dir) else None
+        if lines is None:
+            print("BLOCKED: %s missing" % (capture if os.path.isdir(log_dir) else "LOG_DIR %s" % log_dir))
+            return 3
+        merged = merge_dumps([msg for _, msg in lines])
+        if merged["status"] in ("complete", "incomplete", "torn") and merged["records"]:
             write_merged(log_dir, stamp, merged)
         print("ios dump: %s: %s" % (merged["status"], merged["detail"]))
         return {"complete": 0, "incomplete": 4}.get(merged["status"], 1)
@@ -1591,10 +1811,17 @@ def main(argv):
             return 2
         readback = args[k + 1]
         del args[k:k + 2]
-    if len(args) != 2 or not os.path.isdir(args[0]):
+    if len(args) != 2:
         print(__doc__.split("\n\n")[1])
         return 2
-    r = report(args[0], args[1], readback=readback)
+    if not os.path.isdir(args[0]):
+        print("BLOCKED: LOG_DIR %s missing" % args[0])
+        return 3
+    try:
+        r = report(args[0], args[1], readback=readback)
+    except Blocked as e:
+        print("BLOCKED: %s" % e)
+        return 3
     out = os.path.join(args[0], "lk1-battery-report-%s.json" % args[1])
     with open(out, "w", encoding="utf-8") as f:
         json.dump(r, f, indent=1)
