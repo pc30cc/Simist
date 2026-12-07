@@ -240,6 +240,20 @@ final class LinkSessionModel {
     }
     #endif
 
+    #if DEBUG
+    /// "New test history (debug)" (BAT-1): a new history file that begins with this session's state.
+    func newTestHistory() {
+        SyntheticRunRecorder.shared.newHistory(state: state, authenticated: sessionAuthenticated, readySessions: readySessions)
+    }
+
+    /// "Dump test history to log (debug)" (BAT-1): the numbered `LK1 HIST` lines, with the delivered test notifications.
+    func dumpTestHistory() {
+        syntheticNotifier.delivered { delivered, oldForm in
+            SyntheticRunRecorder.shared.dump(delivered: delivered, oldForm: oldForm)
+        }
+    }
+    #endif
+
     /// Debug builds only, for the G1 device run (GATES.md G1 open items 1 and 2), read once per process:
     /// `-sc_replay_probe_after_pongs N` (N ≥ 1) sends the last sealed record once more after the N-th Pong of the first
     /// session (`LinkDriver.replayLastRecordForTest()`; the gateway must refuse it); `-sc_session_max_age_ms MS`
@@ -535,8 +549,11 @@ final class LinkSessionModel {
         } else {
             app = "background"
         }
-        note("LK1 SYNTH recv seq=\(ev.seq) state=\(state) authenticated=\(sessionAuthenticated) app=\(app) gw_session_ms=\(ev.sentSessionMs)")
-        syntheticNotifier.post(seq: ev.seq)
+        // BAT-1 (I1): the receipt is noted, and so in the test history, before its notification is asked for.
+        let line = SyntheticIntake.recvLine(seq: ev.seq, state: state, authenticated: sessionAuthenticated, app: app,
+                                            gwSessionMs: ev.sentSessionMs)
+        SyntheticIntake.receive(line: line, note: { note($0) },
+                                post: { syntheticNotifier.post(seq: ev.seq, gwSessionMs: ev.sentSessionMs) })
         #else
         _ = ev
         #endif
@@ -634,6 +651,9 @@ final class LinkSessionModel {
 
     func note(_ line: String) {
         logger.notice("\(line, privacy: .public)")
+        #if DEBUG
+        SyntheticRunRecorder.shared.tap(line) // BAT-1 test history: whitelisted lines become typed records
+        #endif
         log.append(line)
         if log.count > 120 { log.removeFirst(log.count - 120) }
     }

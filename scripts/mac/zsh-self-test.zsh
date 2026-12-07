@@ -190,8 +190,47 @@ if [[ $rc != 0 ]] || ! grep -qF -- "   (capture check unavailable)" $T/out || gr
   fail "run: a failing report did not give '(capture check unavailable)' or ended the run: exit $rc: $(cat $T/out)"
 fi
 
+# lk1-battery-readback.sh's first copy (BAT-1 review): `adb exec-out` exits 0 and gives run-as's error in the copy's
+# stream. A copy that does not begin with a record ("{") is no history: BLOCKED, exit 3, no R1 file kept. A record is
+# kept and the read-back goes on, here to its capture step, which stops BLOCKED (no capture-lt1.sh next to the copy).
+# The stub adb (SC_ADB) prints $T/rb/exec-out for exec-out; SC_LOG_DIR is the sandbox's log folder.
+mkdir -p $T/rb && cp $SRC/lk1-battery-readback.sh $SRC/lk1-battery-report.py $T/rb/
+cat > $T/rb/adb <<EOF
+#!/bin/sh
+case "\$1" in
+  get-state) echo device ;;
+  exec-out) cat "$T/rb/exec-out" ;;
+esac
+exit 0
+EOF
+chmod +x $T/rb/adb
+RB=20261207-120000
+R1=$L/battery-gw-$RB-R1.jsonl
+readback() { # readback TEXT: exec-out gives TEXT and a newline (an empty TEXT: nothing at all)
+  if [[ -n $1 ]]; then print -r -- $1; fi > $T/rb/exec-out
+  rm -f $R1 $L/lk1-bat-$RB.log
+  ( cd $T/cwd && SC_LOG_DIR=$L SC_ADB=$T/rb/adb PATH=$T/fast:$BIN:$PATH zsh $T/rb/lk1-battery-readback.sh $RB 1 \
+      > $T/out 2>&1 < /dev/null )
+}
+for text in "run-as: package not debuggable: com.example.simcompanion.gateway.dev" \
+    "run-as: unknown package: com.example.simcompanion.gateway.dev" \
+    "cat: no_backup/sc-synth-history-v1.jsonl: No such file or directory" ""; do
+  readback "$text"; rc=$?
+  [[ $rc == 3 && -z $(ls $R1 2>/dev/null) ]] && grep -qF "BLOCKED: no gateway history on" $T/out &&
+    grep -qF "copy battery-gw-$RB-R1.jsonl: no history" $L/lk1-bat-$RB.log ||
+    fail "readback: a copy without a record ($text) is not BLOCKED or is kept: exit $rc: $(cat $T/out)"
+done
+rec='{"v":1,"i":0,"k":"proc","t":1,"up":1,"w":1,"why":"first","vc":1,"boot_w":0}'
+readback $rec; rc=$?
+if [[ $rc != 3 || $(cat $R1 2>/dev/null) != $rec ]] || grep -qF "BLOCKED" $T/out ||
+    ! grep -qF "copy battery-gw-$RB-R1.jsonl bytes=$(( ${#rec} + 1 ))" $L/lk1-bat-$RB.log ||
+    ! grep -qF "readback capture did not start" $L/lk1-bat-$RB.log; then
+  fail "readback: a copy with a record is not kept or the read-back stopped at it: exit $rc: $(cat $T/out)"
+fi
+
 if (( fails )); then print "zsh self-test: $fails check(s) failed"; exit 1; fi
 print "zsh self-test: OK (MINUTES of capture-lt1.sh and lk1-background-start.sh; the filter missing or empty stops the" \
   "capture BLOCKED before any pkill; the filter read once at the start serves relays started after the file is gone" \
   "(SH1); lk1-background-run.sh's capture check from another directory: the note and 'Bn capture:' line the report" \
-  "lists, nothing for a received event, '(capture check unavailable)' with the run going on; synthetic lines only)"
+  "lists, nothing for a received event, '(capture check unavailable)' with the run going on; lk1-battery-readback.sh's" \
+  "first copy: run-as errors or nothing BLOCKED (exit 3) and not kept, a record kept; synthetic lines only)"

@@ -1,0 +1,14 @@
+# BAT-1 dump digest golden vector (docs/lab/BAT-1-design.md section 4.3). The digest of `LK1 HIST end` is FNV-1a 64
+# (offset 14695981039346656037, prime 1099511628211) over the UTF-8 bytes of records 0..N-1, each followed by "\n",
+# printed in decimal. Read by the Swift Kit test (SyntheticRunHistoryTests) and lk1-battery-report.py --self-test.
+# Synthetic records only. Rows: record<TAB><json> in order; digest<TAB><decimal> over all records;
+# empty<TAB><decimal> over no record; first<TAB><decimal> over record 0 alone; no_newline<TAB><decimal> over the
+# records concatenated without "\n" (what a digest without the newline would give: must differ).
+record	{"v":1,"i":0,"k":"begin","m":5012345,"u":4012345,"w":1796546400000,"why":"button","state":"READY","auth":true,"ready_n":1,"place":"front","pd":true,"lpm":false,"dbg":false}
+record	{"v":1,"i":1,"k":"link","m":5013000,"u":4013000,"w":1796546400655,"ev":"state","state":"READY"}
+record	{"v":1,"i":2,"k":"recv","m":5020000,"u":4020000,"w":1796546407655,"seq":2001,"gw_session_ms":1912003,"state":"READY","auth":true,"place":"locked-protected-data","pd":false,"lpm":false,"thermal":"nominal","bat":"unplugged","pct":80,"bg_left_s":-1,"dbg":false}
+record	{"v":1,"i":3,"k":"post","m":5020040,"u":4020040,"w":1796546407695,"seq":2001,"ok":true}
+digest	1967917035777732704
+empty	14695981039346656037
+first	6163159885101090518
+no_newline	6668135604508478570

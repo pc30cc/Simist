@@ -253,6 +253,8 @@ class MainActivity : ComponentActivity() {
         if (startMode != null && controller.hasPermissions()) LinkTestService.start(this, startMode)
         applyPairingExtras(controller, intent)
         applySyntheticEvents(controller, intent)
+        // BAT-1: the debug history's own launch extra (`sc_synthetic_history_new`, read in src/debug only); null in release.
+        controller.syntheticRun?.onLaunch(intent)
     }
 
     /**

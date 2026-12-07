@@ -477,3 +477,15 @@ which iOS refused (`invalidParameters`, code not logged).
   `GattServerTransportAdapterPowerTest`) also passes the central's connection to the session, as the controller does,
   so `onlyTheGatewaysOwnUiEndsTheSessionsIdlePauseEarly` covers F12's link up during the idle pause; mutation entries
   KB58/KB59 (that callback ends the pause, in the session and in the controller's listener). Host tests only.
+
+## Note 2026-12-07: BAT-1 histories implemented, the timed series not (branch `claude/bat1-histories`)
+- **Implemented (debug builds only; host tests and CI, nothing run on a phone):** the battery run's two histories of
+  typed records (`docs/lab/BAT-1-design.md` §4; PRIVACY_DATA_MAP G32 and C24), the read-back after replug
+  (`scripts/mac/lk1-battery-readback.sh`) and the report (`scripts/mac/lk1-battery-report.py`, which judges only whether
+  the tooling worked and whether the run counts as "on battery, no debugger"; link behaviour is reported as
+  observations). The histories observe: no timer, link rule, protocol field or Keychain/Keystore protection changes,
+  and decision 8 is unchanged. A release build has none of it (`scripts/mac/check-release-clean.sh` in CI).
+- **Not implemented: waits for owner Q1** (`docs/lab/BAT-1-design.md` §13). The design's decision 8a, a debug gateway
+  that wakes itself with an exact alarm at each planned event, is not added to this ADR and has no code: no
+  `SCHEDULE_EXACT_ALARM`, no alarm receiver, no arm extra. The test plan's "longer run on battery with no debugger
+  attached" therefore has no timed series yet.

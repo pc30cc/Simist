@@ -7,6 +7,36 @@ branches `origin/claude/ws-t-capture-f13` (F13, capture) and `origin/claude/ws-g
 Platform behaviour marked **(doc)** comes from Android or Apple documentation. None of it has been checked on the
 SM-A185N (Android 17) or the iPhone17,2 (iOS 27.2).
 
+**Implementation status (2026-12-07, branch `claude/bat1-histories` from main 92a4451; host checks and CI only,
+nothing installed or run on a phone; the record is `docs/workstreams/BAT-1.md`):**
+- **IMPLEMENTED, debug builds only:** the two histories of §4 with the shared fixture of §4.1 (gateway §4.2 from
+  `LinkTestController.log()`, iPhone §4.3 from `LinkSessionModel.note()`), the read-back of §5
+  (`scripts/mac/lk1-battery-readback.sh`), the clocks and brackets of §6 as far as the report needs them, the report
+  of §7 (`scripts/mac/lk1-battery-report.py`, with `--self-test` and `--merge-ios-dump`), the release-clean check of
+  §9.5, and the §10 mutation entries that need no series (KH8–KH11, KH13, SH1–SH7, PH1–PH10, plus new KH17–KH18).
+- **Not implemented: waits for owner Q1 (§13).** The timed series of §3.1–§3.3 and everything that only serves it:
+  `SeriesPlan`, `SyntheticSeries`, `SeriesAlarmReceiver`, any `AlarmManager` use, `SCHEDULE_EXACT_ALARM` or any other
+  new permission, the debug manifest, the `sc_synthetic_series` arm extra and its state file, `sendOne` /
+  `sendOneSyntheticEvent`, `lk1-battery-start.sh`, the MESSAGES §10a note, and mutation entries KH1–KH7, KH12 and
+  KH14–KH16. The apps write no `arm`, `fire`, `next`, `end`, `stale`, `guard`, `power` or `proc{why:"alarm"}` record;
+  the report already reads them from the fixture `tests/fixtures/battery-history/records.tsv`.
+- **Where the code differs from this text:**
+  - privacy rows **G32, C24 and T5**, not G26 and C23: D22 took G26 and C23 on main, and `origin/claude/android-signin`
+    uses G27–G31;
+  - the gateway's debug wiring (`debugImplementation(project(":synthrun"))`, `DebugSyntheticRun`) is in without Q1:
+    without the series it holds only the history, which observes; §12 step 5 had put it after Q1 because it carried
+    the receiver and the permission;
+  - without an arm, a new gateway history starts with the debug extra `--ez sc_synthetic_history_new true` (once per
+    launch) and its first record is `begin{why:"adb", phase, state, ready_n, auth}`;
+  - the gateway writes `pw` after each tapped `send` with a seq (read on the history's own thread), not at a `fire`;
+  - `arm`'s link facts are flat fields (`phase`, `state`, `ready_n`, `auth`): the record encoder has no nested
+    objects;
+  - `check-release-clean.sh` is written for bash 3.2, not zsh, so the CI Android job (Linux) runs it;
+  - `SimCompanionCore` now depends on `SimCompanionProtocol` (the tap's state words come from `LinkState.allCases`);
+  - `SyntheticEventNotifier`'s methods are `#if DEBUG` (a release build keeps an empty class);
+  - a second fixture, `records.tsv`, pins the records an app writes itself (Kotlin and Swift check their keys and key
+    order against it) and the series records (the report's schema check).
+
 ---------------------------------------------------------------------------------------------------------------------
 
 ## 0. Summary and what changed from the winner
@@ -163,6 +193,9 @@ EV-B04-BG-1…4. G2-LIFECYCLE stays BLOCKED, and the report has no pass criterio
 ---------------------------------------------------------------------------------------------------------------------
 
 ## 3. Gateway: the timed series
+
+**Not implemented: waits for owner Q1 (§13).** Sections 3.1–3.3 are design only; 3.4 and 3.5 hold as far as the
+history needs them (see the status at the top).
 
 ### 3.1 Trigger and its limits (ADR-0009 decision 8a, PROPOSED, owner Q1)
 
