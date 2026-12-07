@@ -1,0 +1,74 @@
+# Coolify deployment (Docker Compose build pack). In Coolify: Base Directory "/", Docker Compose Location
+# "/infrastructure/coolify/docker-compose.yaml", set the domain (https://2tell.webyar.app) on the "router" service
+# only, and fill the environment variables below in Coolify's Environment Variables screen (never in this file).
+services:
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: panel
+      POSTGRES_DB: panel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U panel -d panel"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../../services/api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgres://panel:${POSTGRES_PASSWORD}@db:5432/panel?sslmode=disable
+      DB_MAX_CONNS: "10"
+      APP_NAME: ${APP_NAME:-2Tell}
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?set PUBLIC_DOMAIN}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "true"
+      LISTEN_ADDR: ":8080"
+      INTERNAL_LISTEN_ADDR: "127.0.0.1:8081"
+      MAIL_MODE: ${MAIL_MODE:-hold}
+      MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-}
+      MAIL_SMTP_PORT: ${MAIL_SMTP_PORT:-587}
+      MAIL_SMTP_USER: ${MAIL_SMTP_USER:-}
+      MAIL_SMTP_PASSWORD: ${MAIL_SMTP_PASSWORD:-}
+      MAIL_SMTP_TLS: ${MAIL_SMTP_TLS:-starttls}
+      MAIL_FROM: ${MAIL_FROM:-}
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  web:
+    build:
+      context: ../../apps/admin
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      APP_NAME: ${APP_NAME:-2Tell}
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN}
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  router:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on: [api, web]
+    expose: ["80"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  db-data: {}

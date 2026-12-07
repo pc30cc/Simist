@@ -1,0 +1,26 @@
+# Coolify variant: Coolify's proxy (Traefik) terminates HTTPS for the domain set in Coolify and forwards plain HTTP
+# here. This Caddy only routes: /v1 and /health to the API, everything else to the web app. It publishes no port.
+{
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	encode zstd gzip
+	request_body {
+		max_size 2MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	@api path /v1/* /health/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
