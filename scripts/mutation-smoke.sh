@@ -1208,6 +1208,10 @@ MUTATIONS=(
   # leaves the confirmation unmounted (the shell has no development call presenter), so it pops up later on Leave.
   # Caught by the contract's order anchor on the D22 entry.
   "UC8|apps/ios/App/SimCompanion/SimCompanionApp.swift|surface = .development // the shell's root mounts no such confirmation||contract_suite"
+  # D17 shell lists, review L10N-1 / L10N-5 (pure Swift, host-tested): an Arabic app names the folded ک group with
+  # Persian keheh instead of Arabic ك, or a Turkish app puts İrem and Irmak (and Şule and Sena) in one section.
+  "US10|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|case \"\\u{06A9}\": return \"\\u{0643}\"||swift_suite"
+  "US11|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|if latin == .turkish, let letter = LatinSections.turkishCapitals[first] { return letter }||swift_suite"
   # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
   # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
   "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"

@@ -277,10 +277,10 @@ private func context(_ s: ConversationStore, features: FeatureContext = .live(li
         // Urdu's own letters at their Urdu places.
         let urdu = split("ا ب پ ت ٹ ث ج چ ح خ د ڈ ذ ر ڑ ز ژ س ش ص ض ط ظ ع غ ف ق ک گ ل م ن ں و ہ ھ ء ی ے")
         #expect(letters(urdu, .persianUrdu) == urdu)
-        // Arabic: ك and ي are folded into ک and ی and keep their Arabic places; ه comes before و.
+        // Arabic: ك and ي are grouped with ک and ی and keep their Arabic places; ه comes before و; an Arabic app shows
+        // its own ك and ي (review L10N-1), every other language the folded forms.
         let arabic = split("ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي")
-        let folded = arabic.map { $0 == "ك" ? "ک" : $0 == "ي" ? "ی" : $0 }
-        #expect(letters(arabic, .arabic) == folded)
+        #expect(letters(arabic, .arabic) == arabic)
         #expect(letters(arabic, .persianUrdu) == split("ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ک ل م ن و ه ی"))
         // Latin first, then the Arabic-script letters, then another script by code point, "#" last.
         let mixed = ContactsPresenter().sections([person(1, "گلاره", [n1]), person(2, "Omar", [n2]), person(3, "王", [n3]),
@@ -318,6 +318,58 @@ private func context(_ s: ConversationStore, features: FeatureContext = .live(li
         #expect(none.sections.isEmpty && none.empty?.title == .searchNoResults && none.note?.title == .statusNotLinked)
         let all = ContactsPresenter().sections(s, context: ctx)
         #expect(!all.sections.isEmpty && all.empty == nil && all.note?.title == .statusNotLinked)
+    }
+
+    @Test func anArabicAppShowsArabicLetterFormsForTheFoldedGroups() {
+        // كريم and کریم, يوسف, ياسر and یاسمن share their sections; an Arabic app names them ك and ي, Persian and Urdu
+        // ک and ی (review L10N-1). ى (alef maqsura) at the start folds with them too.
+        let names = ["كريم", "کریم", "يوسف", "ياسر", "یاسمن", "كمال"]
+        #expect(letters(names, .arabic) == ["ك", "ي"])
+        #expect(letters(names, .persianUrdu) == ["ک", "ی"])
+        #expect(ArabicScriptOrder.arabic.sectionLetter("ک") == "ك" && ArabicScriptOrder.arabic.sectionLetter("ی") == "ي")
+        #expect(ArabicScriptOrder.arabic.sectionLetter("ه") == "ه" && ArabicScriptOrder.arabic.sectionLetter("A") == "A")
+        for key in ["ک", "ی", "ه", "A"] { #expect(ArabicScriptOrder.persianUrdu.sectionLetter(key) == key) }
+        let s = store()
+        let contacts = names.enumerated().map { person(UInt64($0 + 1), $1, ["+12025550\(100 + $0)"]) }
+        let rows = ContactsPresenter(letters: .arabic).sections(contacts, context: context(s)).sections
+        #expect(rows.first { $0.title == .letter("ك") }?.rows.count == 3)
+        #expect(rows.first { $0.title == .letter("ي") }?.rows.count == 3)
+    }
+
+    /// The letter sections of [names] with [latin].
+    private func latinLetters(_ names: [String], _ latin: LatinSections) -> [String] {
+        let contacts = names.enumerated().map { person(UInt64($0 + 1), $1, ["+12025550\(100 + $0 % 100)"]) }
+        return ContactsPresenter(latin: latin).sections(contacts, context: context(store())).sections.compactMap {
+            if case .letter(let l) = $0.title { return l } else { return nil }
+        }
+    }
+
+    @Test func turkishLettersAreSectionsOfTheirOwnInATurkishApp() {
+        let names = ["Zeynep", "Üm\u{0131}t", "Şule", "Sena", "Özge", "Oya", "İrem", "Irmak", "\u{0131}lgaz", "ilknur",
+                     "Ğani", "Gül", "Çağla", "Can", "Ahmet"]
+        // Turkish order: C Ç … G Ğ … I İ … O Ö … S Ş … U Ü; dotless ı is I, lower i is İ (review L10N-5).
+        #expect(latinLetters(names, .turkish) == ["A", "C", "Ç", "G", "Ğ", "I", "İ", "O", "Ö", "S", "Ş", "Ü", "Z"])
+        let turkish = ContactsPresenter(latin: .turkish).sections(
+            names.enumerated().map { person(UInt64($0 + 1), $1, ["+12025550\(100 + $0)"]) }, context: context(store())).sections
+        #expect(turkish.first { $0.title == .letter("I") }?.rows.map(\.title).sorted() == ["Irmak", "\u{0131}lgaz"].sorted())
+        #expect(turkish.first { $0.title == .letter("İ") }?.rows.map(\.title).sorted() == ["ilknur", "İrem"].sorted())
+        // Any other language folds them into the Latin letter (a known limit), and dotless ı never makes a lowercase
+        // section after Z.
+        #expect(latinLetters(names, .plain) == ["A", "C", "G", "I", "O", "S", "U", "Z"])
+        // Decomposed İ (I + combining dot) is the same letter.
+        #expect(ContactsPresenter.sectionKey("I\u{0307}rem", latin: .turkish) == "İ")
+        #expect(ContactsPresenter.sectionKey("\u{0131}lgaz") == "I")
+        #expect(ContactsPresenter.sectionKey("ilknur", latin: .turkish) == "İ")
+        #expect(ContactsPresenter.sectionKey("ilknur") == "I")
+        #expect(ContactsPresenter.sectionKey("émile", latin: .turkish) == "E")
+    }
+
+    @Test func theAppLanguagePicksTheLatinSections() {
+        for code in ["tr", "tr-TR", "tr_TR", "TR"] { #expect(LatinSections(language: code) == .turkish, "\(code)") }
+        for code in ["en", "fa", "ar", "az", "id", "zh-Hans", "", nil] as [String?] {
+            #expect(LatinSections(language: code) == .plain, "\(String(describing: code))")
+        }
+        #expect(ContactsPresenter().latin == .plain)
     }
 
     @Test func sectionKeysAreDeterministic() {

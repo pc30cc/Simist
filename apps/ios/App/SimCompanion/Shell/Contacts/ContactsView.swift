@@ -1,7 +1,8 @@
 // Contacts (D17-UI-PLAN.md section 8; `ContactsPresenter` decides the sections, rows and empty states): the Android
 // phone's contacts as this iPhone holds them, read only. Favourites first, then one section per first letter (Latin
-// A–Z, then other scripts in the app language's alphabet, "#" last), with search by name, organization or number in any
-// notation; on iOS 26 the letters are also a section index at the trailing edge (plain sections before; U9 review R9).
+// A–Z, with Turkish's own letters in Turkish, then other scripts in the app language's alphabet and letter forms, "#"
+// last), with search by name, organization or number in any notation; on iOS 26 the letters are also a section index
+// at the trailing edge (plain sections before; U9 review R9).
 // Contacts carries its "In testing" pill above the list while it shows live data (U9 review R4). No add, edit, "my
 // card" or photos.
 
@@ -11,7 +12,11 @@ import SwiftUI
 
 struct ShellContactsView: View {
     let model: ShellModel
-    @State private var presenter = ContactsPresenter(letters: ArabicScriptOrder(language: Bundle.main.preferredLocalizations.first))
+    // The app language picks the Arabic-script order and letter forms, and whether Turkish letters are sections of
+    // their own (review L10N-1, L10N-5).
+    @State private var presenter = ContactsPresenter(
+        letters: ArabicScriptOrder(language: Bundle.main.preferredLocalizations.first),
+        latin: LatinSections(language: Bundle.main.preferredLocalizations.first))
 
     var body: some View {
         let context = model.listContext

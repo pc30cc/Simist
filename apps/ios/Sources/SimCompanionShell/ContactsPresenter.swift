@@ -5,6 +5,11 @@
 //   order); a letter of another script is its own section after them (Arabic and Persian letter variants folded:
 //   ي/ی, ك/ک, أ/إ/آ/ا, ة/ه); a name that starts with no letter goes into "#", last. Inside a section, names are
 //   ordered by their folded form, then by id. No locale collation is used: Linux and Apple Foundation differ there.
+// - A section shows its letter in the app language's own form (review L10N-1): Arabic shows ي and ك for the folded
+//   ی and ک groups; Persian and Urdu show ی and ک. In Turkish, Ç Ğ I İ Ö Ş Ü are letters of their own, in Turkish
+//   order (A B C Ç … G Ğ H I İ … O Ö … S Ş … U Ü …; review L10N-5); in every other language they fold into the Latin
+//   letter they are built on (İ and I under I, Ş under S), a known limit for the native reviewers. No case transform
+//   is used: a–z map to A–Z through a fixed table, so Turkish İ/ı never depend on the device's locale.
 // - Arabic-script letters follow an explicit alphabet table (`ArabicScriptOrder`), not their code points, which put
 //   پ چ ژ ک گ after و (review U3-R4): Persian order with Urdu's own letters at their Urdu places, or the Arabic order
 //   (ه before و) when the app's language is Arabic. Other scripts' letters follow by code point.
@@ -95,12 +100,16 @@ public struct ContactDetail: Equatable, Sendable {
 
 public struct ContactsPresenter: Equatable, Sendable {
     public var query: String
-    /// The order of Arabic-script sections and names: by the app's language (`ArabicScriptOrder(language:)`).
+    /// The order of Arabic-script sections and names, and the letter forms they show: by the app's language
+    /// (`ArabicScriptOrder(language:)`).
     public var letters: ArabicScriptOrder
+    /// Which Latin letters are sections of their own: by the app's language (`LatinSections(language:)`).
+    public var latin: LatinSections
 
-    public init(query: String = "", letters: ArabicScriptOrder = .persianUrdu) {
+    public init(query: String = "", letters: ArabicScriptOrder = .persianUrdu, latin: LatinSections = .plain) {
         self.query = query
         self.letters = letters
+        self.latin = latin
     }
 
     /// The number of avatar tile colours (the eight icon-tile colours of the design tokens).
@@ -122,9 +131,9 @@ public struct ContactsPresenter: Equatable, Sendable {
             if !starred.isEmpty { out.append(ContactSection(title: .favourites, rows: starred)) }
         }
         var groups: [String: [ContactRow]] = [:]
-        for r in rows { groups[Self.sectionKey(r.title), default: []].append(r) }
-        for key in groups.keys.sorted(by: { Self.sectionOrder($0, $1, letters: letters) }) {
-            let title: SectionTitle = key == "#" ? .other : .letter(key)
+        for r in rows { groups[Self.sectionKey(r.title, latin: latin), default: []].append(r) }
+        for key in groups.keys.sorted(by: { Self.sectionOrder($0, $1, letters: letters, latin: latin) }) {
+            let title: SectionTitle = key == "#" ? .other : .letter(letters.sectionLetter(key))
             out.append(ContactSection(title: title, rows: groups[key]!))
         }
         let whenEmpty = contacts.isEmpty
@@ -172,28 +181,32 @@ public struct ContactsPresenter: Equatable, Sendable {
 
     // MARK: Sections
 
-    /// The section a title goes into: an unaccented Latin capital, another script's first letter (Arabic-script
-    /// variants folded), or "#".
-    public static func sectionKey(_ title: String) -> String {
+    /// The section a title goes into: an unaccented Latin capital (in Turkish, also Ç Ğ İ Ö Ş Ü, and dotless ı under
+    /// I), another script's first letter (Arabic-script variants folded), or "#". The key groups and orders; the
+    /// letter shown for it is `ArabicScriptOrder.sectionLetter`.
+    public static func sectionKey(_ title: String, latin: LatinSections = .plain) -> String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let first = trimmed.first, first.isLetter else { return "#" }
+        if latin == .turkish, let letter = LatinSections.turkishCapitals[first] { return letter }
         let folded = SearchText.fold(String(first))
         guard let scalar = folded.unicodeScalars.first else { return "#" }
-        if ("a"..."z").contains(scalar) { return String(scalar).uppercased() }
+        if ("a"..."z").contains(scalar) { return String(Character(Unicode.Scalar(scalar.value - 0x20)!)) }
         if ("A"..."Z").contains(scalar) { return String(scalar) }
+        if scalar == "\u{0131}" { return "I" } // dotless ı (the fold keeps it): its capital is I in every language
         return String(folded.prefix(1))
     }
 
-    /// A–Z first, then other letters (Arabic-script letters in [letters]' alphabet, the rest by code point), "#" last.
-    static func sectionOrder(_ a: String, _ b: String, letters: ArabicScriptOrder) -> Bool {
+    /// Latin letters first (A–Z, with Turkish's own letters at their places in [latin]), then other letters
+    /// (Arabic-script letters in [letters]' alphabet, the rest by code point), "#" last.
+    static func sectionOrder(_ a: String, _ b: String, letters: ArabicScriptOrder,
+                             latin: LatinSections = .plain) -> Bool {
         if a == "#" || b == "#" { return b == "#" && a != "#" }
-        let la = isLatinCapital(a), lb = isLatinCapital(b)
-        if la != lb { return la }
-        return letters.weights(a).lexicographicallyPrecedes(letters.weights(b))
-    }
-
-    static func isLatinCapital(_ s: String) -> Bool {
-        s.unicodeScalars.count == 1 && ("A"..."Z").contains(s.unicodeScalars.first!)
+        switch (latin.rank(a), latin.rank(b)) {
+        case let (ra?, rb?): return ra < rb
+        case (.some, nil): return true
+        case (nil, .some): return false
+        case (nil, nil): return letters.weights(a).lexicographicallyPrecedes(letters.weights(b))
+        }
     }
 
     /// By folded title (Arabic-script letters in [letters]' alphabet, the rest by code point: the same everywhere),
@@ -253,6 +266,17 @@ public enum ArabicScriptOrder: String, Sendable, CaseIterable {
         s.split(separator: " ").map { $0.unicodeScalars.first! }
     }
 
+    /// The letter a section shows for its folded key (review L10N-1): Arabic writes its own ي and ك (the fold turns
+    /// them into Persian ی and ک so that spellings meet); Persian and Urdu show the folded forms as they are.
+    public func sectionLetter(_ key: String) -> String {
+        guard self == .arabic else { return key }
+        switch key {
+        case "\u{06CC}": return "\u{064A}" // ی → ي
+        case "\u{06A9}": return "\u{0643}" // ک → ك
+        default: return key
+        }
+    }
+
     private static let ranks: [ArabicScriptOrder: [Unicode.Scalar: UInt32]] = Dictionary(uniqueKeysWithValues:
         allCases.map { order in
             (order, Dictionary(uniqueKeysWithValues: order.alphabet.enumerated().map { ($1, UInt32($0)) }))
@@ -264,5 +288,46 @@ public enum ArabicScriptOrder: String, Sendable, CaseIterable {
     func weights(_ s: String) -> [UInt32] {
         let rank = Self.ranks[self]!
         return s.unicodeScalars.map { u in rank[u].map { (0x0620 << 8) | $0 } ?? u.value << 8 }
+    }
+}
+
+/// Which Latin first letters are sections of their own (review L10N-5). Everywhere the 26 letters A–Z, accents and
+/// Turkish letters folded into the letter they are built on, except in Turkish, where Ç Ğ I İ Ö Ş Ü are letters of the
+/// alphabet: A B C Ç D E F G Ğ H I İ J K L M N O Ö P R S Ş T U Ü V Y Z (Q, W and X at their Latin places). The section
+/// letter comes from the title's own first letter through a fixed table (lower i is İ, lower ı is I), never from a case
+/// transform.
+public enum LatinSections: String, Sendable, CaseIterable {
+    case plain
+    case turkish
+
+    /// [language]: the app's language as a BCP 47 tag or ISO 639 code (`Bundle.main.preferredLocalizations.first`).
+    public init(language: String?) {
+        let code = language?.split(whereSeparator: { $0 == "-" || $0 == "_" }).first?.lowercased()
+        self = code == "tr" ? .turkish : .plain
+    }
+
+    /// Turkish first letters and their section (the capital in Turkish): only the letters Turkish treats apart.
+    static let turkishCapitals: [Character: String] = [
+        "\u{00E7}": "\u{00C7}", "\u{00C7}": "\u{00C7}", // ç Ç → Ç
+        "\u{011F}": "\u{011E}", "\u{011E}": "\u{011E}", // ğ Ğ → Ğ
+        "\u{0131}": "I", "I": "I", // ı I → I
+        "i": "\u{0130}", "\u{0130}": "\u{0130}", // i İ → İ
+        "\u{00F6}": "\u{00D6}", "\u{00D6}": "\u{00D6}", // ö Ö → Ö
+        "\u{015F}": "\u{015E}", "\u{015E}": "\u{015E}", // ş Ş → Ş
+        "\u{00FC}": "\u{00DC}", "\u{00DC}": "\u{00DC}", // ü Ü → Ü
+    ]
+
+    /// Turkish's own letters and the Latin letter each one follows.
+    private static let turkishAfter: [String: String] = [
+        "\u{00C7}": "C", "\u{011E}": "G", "\u{0130}": "I", "\u{00D6}": "O", "\u{015E}": "S", "\u{00DC}": "U",
+    ]
+
+    /// The place of a Latin section letter, nil for any other section: A–Z in order, Turkish's own letters right after
+    /// the letter they follow (only in Turkish).
+    func rank(_ key: String) -> Int? {
+        let scalars = key.unicodeScalars
+        if scalars.count == 1, let u = scalars.first, ("A"..."Z").contains(u) { return Int(u.value - 0x41) * 2 }
+        if self == .turkish, let base = Self.turkishAfter[key], let r = Self.plain.rank(base) { return r + 1 }
+        return nil
     }
 }
