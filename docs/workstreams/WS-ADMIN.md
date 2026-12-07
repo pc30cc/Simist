@@ -316,8 +316,8 @@ Commands: go vet, gofmt, `go test -count=1 -race ./...` all ok; web tsc, lint, u
 
 ## 19. Coordinator final review: blockers B1–B3 and recommended items (2026-12-07)
 
-Blockers, each with a test that fails on the code before the fix (checked by running the new tests against the old
-files) and passes now:
+Blockers, each with a test that passes now. The B1 and B2 tests were run against the old auth.go and failed there;
+the B3 test was written to fail on the old key (SESSION_SECRET) but was not run against the old wallets.go:
 
 | Id | Problem | Fix | Test | Status |
 |---|---|---|---|---|
