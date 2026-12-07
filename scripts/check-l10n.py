@@ -18,9 +18,10 @@ they stay byte-identical (scripts/check-dev-ui-contract.py). Check classes, each
   escape        Android escaping: no unescaped ' or ", no unknown backslash escape, no value starting with @ or ?
   header        the draft header `DRAFT <date>, machine-drafted for D17, NEEDS NATIVE REVIEW (<lang>)` in the first
                 comment right after the XML declaration exactly when docs/l10n/REVIEW.md says the language is a draft
-                (DRAFT_NEEDS_NATIVE_REVIEW or IN_REVIEW), with the ledger's date; none in English or a REVIEWED file
+                (DRAFT_NEEDS_NATIVE_REVIEW, IN_REVIEW, or ACCEPTED_BY_OWNER: accepted as is, still the machine
+                draft), with the ledger's (first) date; none in English or a REVIEWED file
   ledger        the Android table of docs/l10n/REVIEW.md: one row per language, the right folder, a known status that
-                matches whether the file exists, a reviewer and a date for REVIEWED
+                matches whether the file exists, a reviewer and a date for REVIEWED and ACCEPTED_BY_OWNER
   letters       Arabic-script letter variants: Arabic ي ك ه (no ی ک ہ ھ ے), Persian ی ک ه (no ي ك ى ہ ھ ے),
                 Urdu ی ک ہ ھ ے (no ي ك ى ه)
   english       no English left in a translation: in ar, fa, ur and zh-Hans no Latin word outside the allowlist
@@ -62,7 +63,7 @@ The development tables (Localizable.strings) are not checked here: en and fa sta
   empty         no empty value
   header        the draft header in the first comment of each of the three files (a .strings file starts with it; a
                 stringsdict carries it right after the XML declaration) exactly when the iOS ledger row is a draft,
-                with the ledger's date; none in English or a REVIEWED language
+                with the ledger's (first) date (also for ACCEPTED_BY_OWNER); none in English or a REVIEWED language
   ledger        the iOS table of docs/l10n/REVIEW.md, as for Android (lproj instead of folder)
   letters       as for Android
   english       as for Android (app.name excepted)
@@ -123,8 +124,12 @@ PLURALS = {
     "tr": {"one", "other"},
     "ur": {"one", "other"},
 }
-STATUSES = {"NOT_WRITTEN", "SOURCE", "DRAFT_NEEDS_NATIVE_REVIEW", "IN_REVIEW", "REVIEWED"}
-DRAFT_STATUSES = {"DRAFT_NEEDS_NATIVE_REVIEW", "IN_REVIEW"}
+STATUSES = {"NOT_WRITTEN", "SOURCE", "DRAFT_NEEDS_NATIVE_REVIEW", "IN_REVIEW", "ACCEPTED_BY_OWNER", "REVIEWED"}
+# The statuses whose files keep the draft header. ACCEPTED_BY_OWNER (fa, owner decision D28): the owner accepted the
+# machine draft as it is and checks it in use; the text is still the draft, so the header stays until REVIEWED.
+DRAFT_STATUSES = {"DRAFT_NEEDS_NATIVE_REVIEW", "IN_REVIEW", "ACCEPTED_BY_OWNER"}
+# The statuses that name who accepted the text and when (reviewer and date cells).
+SIGNED_STATUSES = {"ACCEPTED_BY_OWNER", "REVIEWED"}
 HEADER = re.compile(r"DRAFT (\d{4}-\d{2}-\d{2}), machine-drafted for D17, NEEDS NATIVE REVIEW \(([^)]*)\)")
 
 # Arabic-script letters each language must not use (STYLE.md sections 3, 6 and 8).
@@ -272,11 +277,11 @@ def check_ledger(root, rows, fail):
             fail("ledger", REVIEW, f"en is the source, not {r['status']}")
         if lang != "en" and r["status"] == "SOURCE":
             fail("ledger", REVIEW, f"{lang} is a translation, not SOURCE")
-        if r["status"] == "REVIEWED":
+        if r["status"] in SIGNED_STATUSES:
             if r["reviewer"] in {"", "—", "-"}:
-                fail("ledger", REVIEW, f"{lang}: REVIEWED without a reviewer")
+                fail("ledger", REVIEW, f"{lang}: {r['status']} without a reviewer")
             if not re.match(r"\d{4}-\d{2}-\d{2}", r["date"]):
-                fail("ledger", REVIEW, f"{lang}: REVIEWED without a date")
+                fail("ledger", REVIEW, f"{lang}: {r['status']} without a date")
     for lang in ANDROID:
         if lang not in seen:
             fail("ledger", REVIEW, f"no row for {lang}")
@@ -628,6 +633,8 @@ def _breakers(res, review):
         ("ledger", "the tr row removed", lambda: _edit(review, r"^\| Android \| tr \|.*\n", "")),
         ("ledger", "zh-Hans with the wrong folder",
          lambda: _edit(review, r"^(\| Android \| zh-Hans \| )values-b\+zh\+Hans", r"\1values-zh-rCN")),
+        ("ledger", "fa accepted by the owner without a reviewer",
+         lambda: _edit(review, r"^(\| Android \| fa \| values-fa \| ACCEPTED_BY_OWNER \| )[^|]*", r"\1— ")),
         ("letters", "an Arabic yeh in fa",
          lambda: _edit(p("fa"), r"(<string name=\"[^\"]+\">[^<]*?)\u06CC", "\\1\u064A")),
         ("letters", "an Arabic heh in ur",
@@ -801,11 +808,11 @@ def check_ios_ledger(root, rows, fail):
             fail("ledger", REVIEW, f"iOS en is the source, not {r['status']}")
         if lang != "en" and r["status"] == "SOURCE":
             fail("ledger", REVIEW, f"iOS {lang} is a translation, not SOURCE")
-        if r["status"] == "REVIEWED":
+        if r["status"] in SIGNED_STATUSES:
             if r["reviewer"] in {"", "—", "-"}:
-                fail("ledger", REVIEW, f"iOS {lang}: REVIEWED without a reviewer")
+                fail("ledger", REVIEW, f"iOS {lang}: {r['status']} without a reviewer")
             if not re.match(r"\d{4}-\d{2}-\d{2}", r["date"]):
-                fail("ledger", REVIEW, f"iOS {lang}: REVIEWED without a date")
+                fail("ledger", REVIEW, f"iOS {lang}: {r['status']} without a date")
     for lang in IOS_LANGS:
         if lang not in seen:
             fail("ledger", REVIEW, f"no iOS row for {lang}")
@@ -1345,6 +1352,8 @@ def _ios_breakers(base):
         ("ledger", "the iOS tr row removed", lambda: _edit(review, r"^\| iOS \| tr \|.*\n", "")),
         ("ledger", "zh-Hans with the wrong lproj",
          lambda: _edit(review, r"^(\| iOS \| zh-Hans \| )zh-Hans", r"\1zh_CN")),
+        ("ledger", "fa accepted by the owner without a reviewer",
+         lambda: _edit(review, r"^(\| iOS \| fa \| fa \| ACCEPTED_BY_OWNER \| )[^|]*", r"\1— ")),
         ("letters", "an Arabic yeh in fa",
          lambda: _edit(p("fa"), r'^("status\.not_linked" = "[^"]*?)\u06CC', "\\1\u064A")),
         ("letters", "an Arabic heh in ur",

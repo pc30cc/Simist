@@ -2,10 +2,10 @@
 
 Status: **DOCUMENTED** (step U0, 2026-12-06, under D21). One row per app and language, plus the glossary. No language
 is recorded as complete before a native speaker has reviewed it (spec §22). `scripts/check-l10n.py` (U4, U5) reads the
-tables below and checks that every translated file whose row says `DRAFT_NEEDS_NATIVE_REVIEW` carries the draft
-header `DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (<lang>)` in its first comment: at the top of a
-`.strings` file, and right after the XML declaration in `Shell.stringsdict` and `strings_shell.xml`, where nothing may
-precede the declaration (`docs/l10n/STYLE.md` section 1).
+tables below and checks that every translated file whose row says `DRAFT_NEEDS_NATIVE_REVIEW`, `IN_REVIEW` or
+`ACCEPTED_BY_OWNER` carries the draft header `DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (<lang>)`
+in its first comment: at the top of a `.strings` file, and right after the XML declaration in `Shell.stringsdict` and
+`strings_shell.xml`, where nothing may precede the declaration (`docs/l10n/STYLE.md` section 1).
 
 Status values:
 - `NOT_WRITTEN`: the file does not exist yet.
@@ -15,13 +15,20 @@ Status values:
   are bundled in every build configuration and give the system Bluetooth and camera prompts their text in Debug and
   Release, on the development screens too (`docs/product/DEV-UI-CONTRACT.md` section 7), so review them first.
 - `IN_REVIEW`: a named native reviewer is working on it.
+- `ACCEPTED_BY_OWNER`: the owner, a native speaker of the language, accepted the draft as it is on the given date and
+  checks it in use, without a line-by-line review first (fa, owner decision D28, 2026-12-07: «ترجمه فارسی اوکیه خودم
+  میبینم», "the Persian translation is OK, I will look at it myself"). No text changes with the acceptance. The files
+  keep their draft header, because the text is still the machine draft; corrections the owner reports go in as in
+  step 2 below, and the row moves to `REVIEWED` when he says his check is done. The Date cell starts with the drafting
+  date (the header's), then the acceptance date.
 - `REVIEWED`: a named native reviewer accepted it on the given date; the draft header is removed in the same commit.
 
 The development strings (iOS `en.lproj` / `fa.lproj` `Localizable.strings`, Android `values` / `values-fa`
 `strings.xml`) are not part of this ledger: they stay byte-identical (`docs/product/DEV-UI-CONTRACT.md`). The English
 development tables generated for ar, zh-Hans, id, tr and ur (U4) are not translations and are not reviewed here.
 
-Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question; the owner can review fa.
+Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question. fa: accepted by the owner on 2026-12-07
+(D28), who checks it in use.
 
 ## iOS (apps/ios/App/SimCompanion/<lang>.lproj: Shell.strings, Shell.stringsdict, InfoPlist.strings)
 | App | Language | lproj | Status | Reviewer | Date | Notes |
@@ -30,7 +37,7 @@ Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question; the 
 | iOS | ar | ar | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4; Modern Standard Arabic readable in Egypt (owner question); six plural forms |
 | iOS | zh-Hans | zh-Hans | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4; "Linked" as 已关联 (glossary row) |
 | iOS | id | id | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4 |
-| iOS | fa | fa | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4, beside the existing development Localizable.strings (unchanged); owner can review |
+| iOS | fa | fa | ACCEPTED_BY_OWNER | owner (D28) | 2026-12-06 (drafted); 2026-12-07 (accepted) | Drafted in U4, beside the existing development Localizable.strings (unchanged); accepted as is by the owner on 2026-12-07 (D28), who checks it in use; no text changed; draft header kept until his check is done |
 | iOS | tr | tr | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4; "Linked" as "Bağlantı etkin" (glossary row) |
 | iOS | ur | ur | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U4; Urdu letters ی ک ہ ھ ے; "Linked" as لنک شدہ (glossary row) |
 
@@ -41,7 +48,7 @@ Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question; the 
 | Android | ar | values-ar | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5; Modern Standard Arabic readable in Egypt (owner question); six plural forms |
 | Android | zh-Hans | values-b+zh+Hans | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5; "Linked" as 已关联 (glossary row) |
 | Android | id | values-in | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5; Android reads Locale `id` from values-in |
-| Android | fa | values-fa | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5, beside the existing development strings.xml (unchanged); owner can review |
+| Android | fa | values-fa | ACCEPTED_BY_OWNER | owner (D28) | 2026-12-06 (drafted); 2026-12-07 (accepted) | Drafted in U5, beside the existing development strings.xml (unchanged); accepted as is by the owner on 2026-12-07 (D28), who checks it in use; no text changed; draft header kept until his check is done |
 | Android | tr | values-tr | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5; "Linked" as "Bağlantı etkin" (glossary row) |
 | Android | ur | values-ur | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Drafted in U5; Urdu letters ی ک ہ ھ ے; "Linked" as لنک شدہ (glossary row) |
 
@@ -52,7 +59,7 @@ Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question; the 
 | both | ar | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | Modern Standard Arabic readable in Egypt (owner question) |
 | both | zh-Hans | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted as 已关联 (not 已连接, the usual "connected"; COPY-RULES section 4): confirm it reads naturally |
 | both | id | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
-| both | fa | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted with پیوند, as the Persian development strings say for "link" (not متصل, the usual "connected"): confirm |
+| both | fa | GLOSSARY.md | ACCEPTED_BY_OWNER | owner (D28) | 2026-12-06 (drafted); 2026-12-07 (accepted) | Accepted with the fa tables on 2026-12-07 (D28), checked in use. "Linked" re-drafted with پیوند, as the Persian development strings say for "link" (not متصل, the usual "connected"): the owner's check in use confirms it or not |
 | both | tr | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted as the phrase "Bağlantı etkin" (not "Bağlı", the usual "connected"); Turkish uses bağlantı for both link and connection: reviewer decides |
 | both | ur | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted as لنک شدہ (not منسلک, the usual "connected"): confirm the loan word reads naturally. "Saved pairing" re-drafted 2026-12-07 as محفوظ شدہ جوڑا, and "Your iPhone is saved on this phone" as محفوظ کر لیا گیا ہے (review HC2-2): the bare adjective محفوظ reads first as "safe / secure", a security claim the status copy must not make (COPY-RULES section 2, RA-001); confirm the participle reads as "saved" |
 

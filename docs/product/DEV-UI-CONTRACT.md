@@ -246,7 +246,8 @@ a tripwire to re-check the run texts below, not a ban.
   the shell's `Shell.strings` / `Shell.stringsdict`, read only by the shell, which only a DEBUG build can open) are
   bundled in Debug and Release alike. English is unchanged (`en.lproj/InfoPlist.strings` equals project.yml; checked by
   `scripts/check-l10n.py --ios`). An iPhone set to Persian, Arabic, Chinese, Indonesian, Turkish or Urdu now shows the
-  machine-drafted texts (NEEDS NATIVE REVIEW, `docs/l10n/REVIEW.md`) in these two prompts on the development surface
+  machine-drafted texts (NEEDS NATIVE REVIEW, `docs/l10n/REVIEW.md`; fa accepted as is by the owner on 2026-12-07,
+  D28, who checks it in use) in these two prompts on the development surface
   too, and a Release build declares seven localizations. The microphone prompt and `CFBundleDisplayName` stay English.
   lk1-ios-reinstall-run.sh only asks the person to allow both prompts, and no run text, kb-fa note or procedure quotes
   their wording. Keeping the drafts out of Release (`EXCLUDED_SOURCE_FILE_NAMES[config=Release]` for the shell tables

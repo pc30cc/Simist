@@ -91,7 +91,7 @@ Only these status words are used for this work, and only after the step that ear
 | Docs (U0) | DOCUMENTED | this commit |
 | `SimCompanionShell` logic (U2, U3) | AUTOMATED_TEST_VERIFIED (host) | `swift test` on Linux in the container and in the CI host job; `swift test` on the CI macOS job |
 | Android shell models and screens (U5, U6) | AUTOMATED_TEST_VERIFIED (host) | Robolectric/JVM tests in the container and the CI Android job |
-| String tables (U4, U5) | IMPLEMENTED; translations DRAFT_NEEDS_NATIVE_REVIEW | `check-l10n.py`, catalogue tests; a person's review for each language |
+| String tables (U4, U5) | IMPLEMENTED; translations DRAFT_NEEDS_NATIVE_REVIEW, fa ACCEPTED_BY_OWNER (D28, 2026-12-07; checked in use) | `check-l10n.py`, catalogue tests; a person's review for each language |
 | iOS views (U7–U11) | BUILD_VERIFIED (CI) | the CI simulator Debug build plus the new unsigned Release compile, on a pushed commit |
 
 Nothing here is DEVICE_VERIFIED. U15 (with the owner, after his device tests and his go-ahead) is observation only and
