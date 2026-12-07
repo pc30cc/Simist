@@ -1,6 +1,8 @@
 # Coolify deployment (Docker Compose build pack). In Coolify: Base Directory "/", Docker Compose Location
 # "/infrastructure/coolify/docker-compose.yaml", set the domain (https://2tell.app) on the "router" service
 # only, and fill the environment variables below in Coolify's Environment Variables screen (never in this file).
+# Coolify runs Compose from the base directory (the repository root), so every path here is relative to the root:
+# run it by hand with `docker compose -f infrastructure/coolify/docker-compose.yaml --project-directory . up`.
 services:
   db:
     image: postgres:18.7-alpine
@@ -19,7 +21,7 @@ services:
 
   api:
     build:
-      context: ../../services/api
+      context: services/api
     restart: unless-stopped
     depends_on:
       db:
@@ -49,7 +51,7 @@ services:
 
   web:
     build:
-      context: ../../apps/admin
+      context: apps/admin
     restart: unless-stopped
     depends_on: [api]
     environment:
@@ -67,7 +69,7 @@ services:
     depends_on: [api, web]
     expose: ["80"]
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./infrastructure/coolify/Caddyfile:/etc/caddy/Caddyfile:ro
     security_opt: ["no-new-privileges:true"]
 
 volumes:
