@@ -197,7 +197,49 @@ phone.
   the `run-as` copy are all untested on a device.
 - **iPhone Release configuration not compiled** (CI builds Debug only; no Mac here). `check-release-clean.sh
   --ios-binary PATH` is the check for it on the Mac.
-- **`zsh scripts/mac/zsh-self-test.zsh`** covers the older run scripts only; it has no case for
-  `lk1-battery-readback.sh`.
+- **`zsh scripts/mac/zsh-self-test.zsh`** covered the older run scripts only; since the review fixes (§6) it has one
+  case for `lk1-battery-readback.sh` (its first copy), nothing for its later steps.
 - **The full mutation smoke** was not run (see §3).
 - `docs/TEST_PLAN`, `CLAUDE.md` commands, STATE, BACKLOG and TEST_RESULTS are left to the coordinator.
+
+## 6. Review fixes
+
+Commits 286aa11 (report), dd51239 (read-back and its zsh self-test case), 4fea6e8 (gateway), 20c20e3 (iPhone Kit),
+80aeae6 (mutation entries) and the docs commit with this section (PRIVACY_DATA_MAP G20, G32, T5). Same session: Linux
+container, 2026-12-07, no Mac, no phone, no adb. Not touched: the timed series, permissions, protocol, keys, timers,
+link rules. Records stay typed, fixtures synthetic. Each fix has a test or self-test case. The case fails without the
+fix: shown by planting the mutation in the last column (each one caught, see the commands below).
+
+| Finding | Fix | Test | Mutation |
+|---|---|---|---|
+| 1. The merge ignored `queued`/`lost` | `merge_dumps` reads `queued` and `lost` from the begin line of the dump it takes. If either is above 0, the status is `incomplete`, with a reason naming both. The merged file carries both, and C2 fails on them in the merged-file path too | self-test "dump queued/lost": queued only and lost only, through the merge and through `main` plus the report (C2 false, the detail names queued/lost) | PH11, PH12 |
+| 2. The read-back's `copy()` trusted `adb exec-out` (stderr merged in, exit 0) | `copy()` keeps a file only when its first byte is `{`. Otherwise it prints the first line (printable characters only, terminal only), deletes the file and logs `copy …: no history`. An R1 without a history logs `BLOCKED: no gateway history on <pkg>` and exits 3. An R2 without one is logged, and the report's C3 fails. The series copy gets the same check. Return codes now come from `${pipestatus}` (sha256, ring) | `zsh-self-test.zsh`: a stub adb (`SC_ADB`) gives three run-as/cat error texts and then nothing. Each case exits 3, keeps no R1 file and logs both lines. A real record is kept, with its byte count. The old `copy()` fails 5 of these checks | PH22 |
+| 3. Gateway `cap` records were not used | Events after the `cap` record get the verdict `history capped (… cap came before this event: not judged)` and `history_capped`. A missing fire after a hard cap gets the same verdict. C3 fails with `the gateway history was capped (<level> cap at i=N): the events after it are not judged`. C5 skips ring lines after a hard cap | self-test "gateway cap" (soft and hard) | PH13, PH14 |
+| 4. The ring copy held whole `SCLinkTest` lines | New mode `lk1-battery-report.py --ring-filter` (stdin to stdout). It keeps only the four SYNTH forms C5 reads (queued, acked, not acked, not sent) and cuts each line after its form, so a reason text is dropped. The read-back pipes `logcat -d -v epoch -s SCLinkTest:I` through it. C8 fails on a ring line the filter would not keep unchanged. PRIVACY_DATA_MAP T5 says exactly this, and lists what C8 scans | self-test "ring filter" (subprocess, the expected cut lines); an unfiltered ring line fails C8 | PH15, PH16 |
+| 5a. The `onLogLine` catch had no test | `DebugSyntheticRun` gains an internal constructor (store and background runner injected). Test: a throwing store never throws into the logging caller, and the `Log.w` line is written | `DebugSyntheticRunTest.aThrowingHistoryNeverThrowsIntoTheLoggingCaller` | KH19 |
+| 5b. `onLaunch` could throw into `MainActivity` | `try`/`catch (RuntimeException)` around the new history. It writes `Log.w … "SYNTH history: no new history (<class>)"` and never rethrows | `DebugSyntheticRunTest.aThrowingNewHistoryNeverThrowsIntoTheLaunch` | KH20 |
+| 5c. The iPhone missing-file case had no test | `MemorySyntheticRunStore(creatable:)`: without a file, `open()` gives (0, 0) and `append` fails. Test: 1 recv and 66 `pd` before the file can be made, so 64 records wait and 3 are lost. Once the file can be made, the next record flushes all: 65 lines, with `gap{lost:3}` at i=64 | `beforeTheFirstUnlockWithoutAFileRecordsWaitAndAreFlushedWithTheirGap` | SH8 |
+| Nit: all inputs missing | The report exits 3 `BLOCKED` when there is no R1, no R2 and no iPhone line, and writes no file | self-test "BLOCKED exits" | PH19 |
+| Nit: `--merge-ios-dump` without its input | Exits 3 `BLOCKED` when LOG_DIR or the capture is missing | self-test "BLOCKED exits" | PH20 |
+| Nit: a schema-invalid record crashed the report | A record that does not validate fails C1 and is left out of the analysis. A queued send must carry `seq`, `gw_t` and `session_ms`, and an acked ack `after_ms`. The delivered file's types are checked, and a broken file fails C2 | self-test "schema-invalid records" (gw send without `res`, iPhone recv with `pct` as a string, queued send without `session_ms`, broken delivered file) | PH18, PH21 |
+| Nit: a torn iPhone dump line asked for dumps forever | A numbered payload that is not one `{…}` record counts as torn. When an index is still torn after 3 dumps (the read-back's tries), the status is `torn` and the merge exits 1. Fewer dumps give `incomplete` (exit 4), and a later whole copy gives `complete` | self-test "torn record" (×1, ×3, cut+cut+whole, and the exits through `main`) | PH17 |
+| Nit: a failed rotation reset the current file | Kotlin `RunHistory.rotate()` returns null on a store failure and keeps the count, bytes and caps. `GatewayRunRecorder.newHistory()` then writes no `begin` and logs `SYNTH history new failed (the file was not rotated)`. Swift `newHistory` is the same: `guard store.rotate() else { failed(); return previous }` | `RunHistoryTest.aFailedRotateKeepsTheCurrentFileItsIndexAndItsCaps`, `GatewayRunRecorderTest.aNewHistoryThatCannotRotateWritesNoBeginAndSaysSo`, Swift `aNewHistoryThatCannotRotateKeepsTheCurrentFileAndItsIndex` | KH21, SH9 |
+| Nit: G32 lacked `boot_w` | G32: `proc (version code, boot_w: …)` | (doc) | none |
+| Nit: `grep -c` on a missing S2 log | `ends=$(grep -c … 2>/dev/null)`, then `(( ${ends:-0} >= try ))`. Before, zsh stopped with `bad math expression: operand expected at '>= try '` (checked by hand) | none (a later step of the read-back; the zsh self-test covers only its first copy) | none |
+
+Commands, on code commit 80aeae6 (the docs commit changes no code), in this container:
+
+| # | Command | Result |
+|---|---|---|
+| R1 | `ANDROID_HOME=/root/android-sdk GRADLE_OPTS=-Dorg.gradle.workers.max=2 scripts/test-protocol.sh` | exit 0 (185 s). Vectors up to date. The media gate is unchanged from main: `GATE: FAIL (13 bounds): U7 is not started`, `matches the pinned output`. Kotlin (from the XML): `:protocol` 774, `:core` 109, `:synthrun` 26 tests (24 before), 0 failures. Swift: 284/26, 251/24, 76/11, **32 tests in 2 suites** (30 before), 27/1, all passed. `differential: 4101 checks, 0 failures`; the selftests say `detected` |
+| R2 | `cd apps/android && ANDROID_HOME=/root/android-sdk GRADLE_OPTS=-Dorg.gradle.workers.max=2 ./gradlew --no-daemon -q :synthrun:test :app:testDevelopmentDebugUnitTest :app:testLabDebugUnitTest` | exit 0 (126 s). From the XML: `:synthrun` 26, developmentDebug 456 (454 before), labDebug 474 (472 before); 0 failures, 0 errors, 0 skipped |
+| R3 | `ANDROID_HOME=/root/android-sdk GRADLE_OPTS=-Dorg.gradle.workers.max=2 scripts/check-lab-isolation.sh` | exit 0: `LAB ISOLATION: OK (no lab/helper/app_process/hidden-API symbols and no INTERNET in: developmentDebug developmentRelease; INTERNET in labDebug)` |
+| R4 | `ANDROID_HOME=/root/android-sdk GRADLE_OPTS=-Dorg.gradle.workers.max=2 scripts/mac/check-release-clean.sh` | exit 0: `RELEASE CLEAN: OK (no BAT-1 tooling in the release build: developmentRelease APK; debug APK holds it)` |
+| R5 | `python3 -I scripts/mac/lk1-battery-report.py --self-test` | exit 0: `self-test: OK (67 checks: …, dump queued/lost, torn record, gateway cap, ring filter, schema-invalid records, BLOCKED exits; synthetic lines only)` |
+| R6 | `zsh -n scripts/mac/lk1-battery-readback.sh`, `zsh -n scripts/mac/zsh-self-test.zsh`, and `zsh -n` on every zsh script in `scripts/mac` (24); `bash -n scripts/mutation-smoke.sh` | exit 0 each, no output |
+| R7 | `zsh scripts/mac/zsh-self-test.zsh` | exit 0: `zsh self-test: OK (…; lk1-battery-readback.sh's first copy: run-as errors or nothing BLOCKED (exit 3) and not kept, a record kept; synthetic lines only)` |
+| R8 | Parse of every MUTATIONS entry (`eval` of the array; `grep -cF` per target) | `entries: 874`, `repeated ids: none`, `bad: 0`. Each of the 17 new ids appears once, and each target is found exactly once |
+| R9 | The 17 new entries from a fresh clone of 80aeae6 (a copy of `mutation-smoke.sh` keeping only these entries and the baselines of their five suites, as in §3; `TMPDIR` in the scratchpad) | exit 0 (396 s). The baseline passes for synthrun, battery_app, swift, battery_report and zsh. KH19, KH20, KH21, SH8, SH9, PH11–PH22: each `caught=true reverted=true`. `main working tree unchanged: true` |
+
+Not run: anything on a phone or the Mac; the full mutation smoke; the read-back's later steps (R2 copy, dump wait,
+sha256, ring) with a stub adb.
