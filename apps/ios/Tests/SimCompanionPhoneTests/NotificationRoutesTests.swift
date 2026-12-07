@@ -602,6 +602,97 @@ private func held(_ addresses: String...) -> [Conversation] {
         #expect(s43 == .finish(.forgotten), "nothing sent after it")
         #expect(ReplyOutcome.forgotten.notice == .none)
     }
+
+    @Test func atTheExpiryAFailureAfterTheSubmissionIsNotConfirmed() {
+        // Seen SUBMITTED before iOS ended the time, then FAILED with a code of before the submission: it may have gone.
+        var p = handed()
+        let s1 = p.next(nowMs: 200, facts: facts(phase: .submitted))
+        #expect(s1 == .wait(untilMs: 100 + ReplyPlan.answerWaitMs))
+        let e1 = p.expire(phase: .failed(.invalidTarget), segmentsSent: 0)
+        #expect(e1 == .failedAfterSubmit)
+        // SUBMITTED not seen, but a segment counted sent.
+        var q = handed()
+        let e2 = q.expire(phase: .failed(.invalidTarget), segmentsSent: 1)
+        #expect(e2 == .failedAfterSubmit)
+        // Neither: provably before the submission, "Not sent".
+        var r = handed()
+        let e3 = r.expire(phase: .failed(.invalidTarget), segmentsSent: 0)
+        #expect(e3 == .refused)
+        // SUBMITTED seen only at the expiry, then nothing settled: not confirmed.
+        var t = handed()
+        let e4 = t.expire(phase: .submitted, segmentsSent: 0)
+        #expect(e4 == .expiredAfterSend)
+    }
+}
+
+/// NF-2 review round 3: where a tapped notice opens (exactly the sender, never a look-alike) and the queue of tapped
+/// notices waiting for their sheet.
+@Suite struct ThreadTargetsTests {
+    private struct T: Identifiable, Sendable, Equatable {
+        let id: Int
+    }
+
+    private func ids(_ q: PendingThreads<T>) -> [Int] { q.targets.map(\.id) }
+
+    @Test func aTappedDraftGoesToExactlyTheSenderNeverToALookAlike() {
+        let r = route(.notSent, address: alice, id: 41)
+        // Alice's text and then the look-alike's: one conversation (same last ten digits) whose newest address is the
+        // look-alike's. The composer gets Alice's number all the same.
+        let both = held(alice, twin)
+        #expect(both.count == 1 && both.first?.address == twin)
+        #expect(tokens.threadOpen(for: r, row: nil, held: [alice, twin], conversations: both)
+                == .thread(conversationID: PhoneFormat.matchKey(alice), address: alice))
+        // The text itself is held and is Alice's: her number, whatever else is held.
+        #expect(tokens.threadOpen(for: r, row: sms(41, from: alice), held: [twin], conversations: held(twin))
+                == .thread(conversationID: PhoneFormat.matchKey(alice), address: alice))
+        // Only the look-alike is held (the same conversation): no composer to anyone; the draft is shown as text.
+        #expect(tokens.threadOpen(for: r, row: nil, held: [twin], conversations: held(twin)) == .unmatched)
+        #expect(tokens.threadOpen(for: r, row: sms(41, from: twin), held: [twin], conversations: held(twin))
+                == .unmatched)
+        // The look-alike's own notice opens the look-alike's number.
+        #expect(tokens.threadOpen(for: route(.notSent, address: twin, id: 42), row: nil, held: [alice, twin],
+                                  conversations: both)
+                == .thread(conversationID: PhoneFormat.matchKey(twin), address: twin))
+        // Nothing held yet: waiting (the sync or the fetch may bring it).
+        #expect(tokens.threadOpen(for: r, row: nil, held: [], conversations: []) == .waiting)
+        #expect(tokens.threadOpen(for: r, row: nil, held: [bob], conversations: held(bob)) == .waiting)
+        // A route without a sender digest (a notice of an earlier build): never the conversation's newest address.
+        let noSender = SmsNoticeRoute(kind: .notSent, conversation: r.conversation, messageID: 41, simRef: simA)!
+        #expect(tokens.threadOpen(for: noSender, row: nil, held: [alice], conversations: held(alice)) == .unmatched)
+    }
+
+    @Test func aSecondTapNeverReplacesAWaitingDraft() {
+        var q = PendingThreads<T>()
+        #expect(q.isEmpty && q.head == nil)
+        #expect(q.add(T(id: 1)) == nil)
+        #expect(q.add(T(id: 2)) == nil)
+        #expect(ids(q) == [1, 2], "both kept, oldest first")
+        #expect(q.head == T(id: 1))
+        q.remove(1)
+        #expect(q.head == T(id: 2))
+        q.remove(7)
+        #expect(ids(q) == [2], "an unknown id changes nothing")
+    }
+
+    @Test func theQueueIsBoundedAndHandsTheOldestBack() {
+        var q = PendingThreads<T>()
+        #expect(PendingThreads<T>.capacity == 4)
+        for i in 1...4 { #expect(q.add(T(id: i)) == nil) }
+        #expect(q.add(T(id: 5)) == T(id: 1), "handed back, so its draft can be posted again")
+        #expect(ids(q) == [2, 3, 4, 5])
+    }
+
+    @Test func unshownTargetsLeaveAtTheBackgroundAndUnpairClearsAll() {
+        var q = PendingThreads<T>()
+        for i in 1...3 { _ = q.add(T(id: i)) }
+        #expect(q.leaveUnshown(keeping: 1).map(\.id) == [2, 3])
+        #expect(ids(q) == [1])
+        #expect(q.leaveUnshown(keeping: nil).map(\.id) == [1])
+        #expect(q.isEmpty)
+        for i in 1...2 { _ = q.add(T(id: i)) }
+        q.clear()
+        #expect(q.isEmpty && q.head == nil)
+    }
 }
 
 
