@@ -110,7 +110,8 @@
       switch 3 the Contact Provider list in the opt-in `apps/ios/project-contacts.yml` build with one App Group,
       `Contact.stable_id` (salted, per pairing epoch) and the gateway's contacts observer (merged f2b1b47, TR #210).
       The Settings and setup screens for the switches wait for the UI branch. The App Group is not registered (owner).
-      No Mac build of these with the pinned Xcode 27.2 yet (CI built them with Xcode 26.6 only).
+      Built on the Mac on 51b3f91 with Xcode 26.4 (TR #212: signed default build with the D22 Info.plist keys, unsigned
+      contacts build, ContactProvider linked weakly); not on the pinned 27.2, which the Mac does not have.
     - D23 (commercial quality): ADR-0011 (PROPOSED, merged 32d6b13) on the commercial call-audio route: S0 first (SMS
       and call control; voice stays on the Android phone), an HFP accessory evaluation (EVAL-ACC-0), the lab route for
       the lab only; eight owner decisions (kb-fa/04 row 15).
@@ -286,8 +287,8 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      phone); for the admin panel: a server, DNS for the chosen domain, a mail service, a payment provider and the
      reseller commission terms.
 2. **Next tasks (BACKLOG "Plan"):**
-   - 2026-12-07: merge U5 after review; the Mac build (build only, Xcode 27.2) of main with the D22 calls and contacts
-     and the audio r2 glue; review the sign-in branch and adapt `check-lab-isolation.sh` to it at merge (exact
+   - 2026-12-07: merge U5 after review (the Mac build of main with the D22 calls and contacts and the audio r2 glue is
+     done, TR #212); review the sign-in branch and adapt `check-lab-isolation.sh` to it at merge (exact
      permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
