@@ -97,7 +97,15 @@ final class CompanionLinkService {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        MainActor.assumeIsolated { CompanionLinkService.shared.processStarted() }
+        MainActor.assumeIsolated {
+            #if DEBUG
+            // NF-2: the notification delegate and the SMS Reply category first, as an explicit launch step: they must be
+            // set before the app finishes launching, so a tap or a Reply that relaunched the app is delivered, whatever
+            // later creates the session and its notifier (debug builds only, like the notices themselves).
+            NoticeSetup.register()
+            #endif
+            CompanionLinkService.shared.processStarted()
+        }
         return true
     }
 }

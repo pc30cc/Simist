@@ -112,6 +112,7 @@ struct LinkSessionView: View {
             .navigationTitle(Text("linksession.title"))
         }
         .modifier(CallScreenPresenter(phone: model.phone)) // WS-I: the full-screen call view and its return banner
+        .modifier(ThreadTargetPresenter(phone: model.phone)) // NF-2: a tapped SMS or "Not sent" notice's conversation
         .sheet(isPresented: $scanning) {
             PairingScannerView(onText: { text in
                 scanning = false

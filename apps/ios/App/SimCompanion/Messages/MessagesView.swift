@@ -116,10 +116,20 @@ struct ThreadView: View {
     let phone: PhoneCenter
     let conversationID: String
     let address: String
-    @State private var text = ""
+    @State private var text: String
     @State private var sim: Data?
     @State private var shown = 100
     @State private var forward: String?
+
+    /// [draft] and [sim]: what the composer starts with (NF-2: a "Not sent" notice's draft and the SIM its text came in
+    /// on); nothing is sent until the person taps send.
+    init(phone: PhoneCenter, conversationID: String, address: String, draft: String = "", sim: Data? = nil) {
+        self.phone = phone
+        self.conversationID = conversationID
+        self.address = address
+        _text = State(initialValue: draft)
+        _sim = State(initialValue: sim)
+    }
 
     var body: some View {
         let _ = phone.version
@@ -180,6 +190,47 @@ struct ThreadView: View {
 
     private func status(_ item: ThreadItem) -> DeliveryStatus {
         DeliveryStatus.of(item, operation: item.operationID.flatMap { phone.commands.operations[$0] })
+    }
+}
+
+/// NF-2: a tap on an SMS or "Not sent" notice opens its conversation over the session screen (as `CallScreenPresenter`
+/// does for a call notice), with a "Not sent" notice's draft in the composer. The development screen's smallest way to
+/// open one thread from outside the list; the product's thread target is the UI branch's.
+struct ThreadTargetPresenter: ViewModifier {
+    let phone: PhoneCenter
+
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding(get: { phone.threadTarget }, set: { phone.threadTarget = $0 })) { target in
+            NavigationStack {
+                ThreadTargetView(phone: phone, target: target)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("calls.close") { phone.threadTarget = nil } }
+                    }
+            }
+        }
+    }
+}
+
+/// The target's conversation once this iPhone holds it; until then (iOS ended the app since: the sync or the fetch of
+/// its row brings it) a note, and a "Not sent" notice's draft as selectable text, so it is never lost.
+private struct ThreadTargetView: View {
+    let phone: PhoneCenter
+    let target: ThreadTarget
+
+    var body: some View {
+        let _ = phone.version
+        if let c = phone.conversation(for: target) {
+            ThreadView(phone: phone, conversationID: c.id, address: c.address, draft: target.draft,
+                       sim: target.route.simRef.isEmpty ? nil : target.route.simRef)
+        } else {
+            List {
+                Text("messages.open_thread.waiting").font(.footnote)
+                if !target.draft.isEmpty {
+                    Text(verbatim: target.draft).textSelection(.enabled)
+                }
+            }
+            .navigationTitle(Text("messages.title"))
+        }
     }
 }
 

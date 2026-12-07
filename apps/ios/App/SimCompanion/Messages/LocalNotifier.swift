@@ -5,17 +5,14 @@ import UserNotifications
 /// Local notifications for received SMS and missed calls (WS-I), and for calls (D22): a call ringing without CallKit and
 /// the honest-limit notices (`CallNoticeKind`). Posted only for data of the stored pairing's authenticated session. No
 /// remote push. The title and text go to the system only: they are never logged (the log line carries the kind and a
-/// count).
+/// count). NF-2: an SMS notice has its conversation's thread, its route in the user info (ids only, `SmsNoticeRoute`) and,
+/// for a sender that can get a reply, the Reply category; a reply that was not sent gets a "Not sent" notice. The
+/// notification delegate and the category are registered at launch by `AppDelegate` (`NoticeSetup`), not here.
 @MainActor
 final class LocalNotifier {
     private let center = UNUserNotificationCenter.current()
-    private let presenter = ForegroundPresenter()
     private var asked = false
     var onLog: ((String) -> Void)?
-
-    init() {
-        center.delegate = presenter
-    }
 
     /// Asked when the user opens the phone or messages screen (never at launch).
     func requestAuthorization() {
@@ -27,10 +24,10 @@ final class LocalNotifier {
     }
 
     /// Unpair, or a new pairing committed (`PhoneCenter.clear()`; PRIVACY_DATA_MAP RC2): this app's delivered and pending
-    /// notifications go from Notification Center: SMS (sender and text preview), the summary of recovered messages and
-    /// missed calls (caller). Everything the app posted goes, also the debug builds' synthetic test notices
-    /// (`SyntheticEventNotifier`, no user data): it posts no kind that must stay. Copies iOS keeps elsewhere are not
-    /// reached (Recents, backups).
+    /// notifications go from Notification Center: SMS (sender and text preview), the summary of recovered messages,
+    /// missed calls (caller) and NF-2's "Not sent" notices (the draft). Everything the app posted goes, also the debug
+    /// builds' synthetic test notices (`SyntheticEventNotifier`, no user data): it posts no kind that must stay. Copies iOS
+    /// keeps elsewhere are not reached (Recents, backups).
     func removeAll() {
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()
@@ -88,20 +85,26 @@ final class LocalNotifier {
     }
 
     /// [title]: the contact's name or the formatted number (resolved by the caller from the Android phone's contacts).
-    func post(_ notice: PhoneNotice, title: String) {
+    /// NF-2, for a received SMS: [route] (nil: no token, no route) gives the conversation's thread and the user info;
+    /// [canReply] (`NumberShape.canReply`) adds the Reply category, only with a token to find the conversation again.
+    func post(_ notice: PhoneNotice, title: String, route: SmsNoticeRoute? = nil, canReply: Bool = false) {
         let content = UNMutableNotificationContent()
         content.title = title
         switch notice {
         case .message(_, _, let body):
             // As Tether: the text without its formatting markers.
             content.body = MessageText.preview(MessageText.plain(body), maxCharacters: 160)
-            content.threadIdentifier = "messages"
+            content.threadIdentifier = NotificationRoutes.threadIdentifier(route?.conversation)
             content.sound = .default
+            if let route {
+                content.userInfo = route.userInfo
+                if canReply, route.conversation != nil { content.categoryIdentifier = NotificationRoutes.smsCategory }
+            }
         case .messageSummary(let count, _):
             // The session's one summary (ConversationStore): recovered messages beyond the session's notices, and
             // doubtful events beyond the cap dated before the floor; a count only, posted again under its identifier.
             content.body = String(localized: "messages.notification.more \(count)")
-            content.threadIdentifier = "messages"
+            content.threadIdentifier = NotificationRoutes.sharedThread
             content.sound = .default
         case .missedCall:
             content.body = String(localized: "calls.notification.missed")
@@ -119,6 +122,36 @@ final class LocalNotifier {
             Task { @MainActor in self?.onLog?("NOTIFY posted kind=\(kind) ok=\(ok)") }
         }
     }
+
+    /// NF-2: a Reply from a notice that was not sent (`.notSent`) or may not have been (`.unconfirmed`). Its body is the
+    /// draft, the person's own text (as an SMS notice shows the received text, C14), so that a tap opens the composer
+    /// with it even after iOS ended the app; its user info is the route's (ids only); the conversation's thread. Never a
+    /// resend: the person sends again from the composer. [name]: the conversation's contact name or formatted number,
+    /// nil when it is not known.
+    func postReply(_ notice: ReplyOutcome.Notice, route: SmsNoticeRoute, name: String?, draft: String) {
+        guard notice != .none else { return }
+        let unconfirmed = notice == .unconfirmed
+        let content = UNMutableNotificationContent()
+        switch (unconfirmed, name) {
+        case (false, let name?): content.title = String(localized: "messages.reply.not_sent.title \(name)")
+        case (false, nil): content.title = String(localized: "messages.reply.not_sent.title_unknown")
+        case (true, let name?): content.title = String(localized: "messages.reply.unconfirmed.title \(name)")
+        case (true, nil): content.title = String(localized: "messages.reply.unconfirmed.title_unknown")
+        }
+        content.subtitle = unconfirmed ? String(localized: "messages.reply.unconfirmed.subtitle")
+            : String(localized: "messages.reply.not_sent.subtitle")
+        content.body = draft
+        content.threadIdentifier = NotificationRoutes.threadIdentifier(route.conversation)
+        content.sound = .default
+        content.userInfo = route.notSent.userInfo
+        let id = NotificationRoutes.notSentIdentifier(messageID: route.messageID, nonce: UInt32.random(in: 0...UInt32.max))
+        let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
+        let kind = unconfirmed ? "sms_reply_unconfirmed" : "sms_reply_not_sent"
+        center.add(request) { [weak self] error in
+            let ok = error == nil
+            Task { @MainActor in self?.onLog?("NOTIFY posted kind=\(kind) ok=\(ok)") }
+        }
+    }
 }
 
 /// A tap on a call notification (`PhoneCenter` opens its call screen).
@@ -129,17 +162,10 @@ enum CallNoticeTap {
     static func hex(_ ref: Data) -> String { ref.map { String(format: "%02x", $0) }.joined() }
 }
 
-/// Shows the notifications while the app is in front too; a tap on a call notification opens the call screen.
-private final class ForegroundPresenter: NSObject, UNUserNotificationCenterDelegate, Sendable {
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
-        -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
-    }
-
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard let ref = response.notification.request.content.userInfo[CallNoticeTap.callRefKey] as? String else { return }
-        await MainActor.run {
-            NotificationCenter.default.post(name: CallNoticeTap.name, object: nil, userInfo: [CallNoticeTap.callRefKey: ref])
-        }
-    }
+/// NF-2: a tap on an SMS or "Not sent" notice, as `CallNoticeTap` (`PhoneCenter` opens its conversation; the app shows
+/// the session tab). In-process only: the route (ids) and, for "Not sent", the draft.
+enum SmsNoticeTap {
+    static let name = Notification.Name("SimCompanion.smsNoticeTapped")
+    static let routeKey = "route"
+    static let draftKey = "draft"
 }

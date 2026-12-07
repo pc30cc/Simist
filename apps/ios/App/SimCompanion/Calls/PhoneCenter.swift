@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 import SimCompanionCommands
@@ -13,6 +14,14 @@ struct UssdLine: Identifiable, Equatable {
     let text: String
     var failed = false
     var rightToLeft: Bool { MessageText.isRightToLeft(text) }
+}
+
+/// NF-2: the conversation a tapped SMS or "Not sent" notice opens (`ThreadTargetPresenter`), with a "Not sent" notice's
+/// draft for the composer. Memory only.
+struct ThreadTarget: Identifiable {
+    let id = UUID()
+    let route: SmsNoticeRoute
+    let draft: String
 }
 
 /// The iPhone's calls and messages (WS-I): glue between the command client (WS-C), the conversation store, the
@@ -68,6 +77,19 @@ final class PhoneCenter {
     /// A call started from the Phone app (`INStartCallIntent`) waiting for the person to confirm the SIM: its number
     /// (memory only, never logged).
     private(set) var phoneAppCall: String?
+
+    /// NF-2: a tapped SMS or "Not sent" notice, until its sheet is closed (`ThreadTargetPresenter`).
+    var threadTarget: ThreadTarget?
+    /// Its text's row was asked for (the conversation was not held: iOS ended the app since).
+    @ObservationIgnored private var threadTargetFetched = false
+    /// NF-2: the key of the conversation tokens (`NoticeKeyFile`; PRIVACY_DATA_MAP C25), read once, deleted at Unpair.
+    @ObservationIgnored private let noticeKeyFile = NoticeKeyFile.applicationSupport()
+    @ObservationIgnored private var noticeKey: Data?
+    @ObservationIgnored private var replyDedupe = ReplyDedupe()
+    /// Replies waiting for a change of the client or the store, or for their plan's bound (`waitForChange`).
+    @ObservationIgnored private var replyWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Counts Unpair and new pairings: a reply that began before one ends without a notice.
+    @ObservationIgnored private var pairingGeneration = 0
 
     /// D22 switch 1: incoming calls ring on the iPhone's call screen (CallKit) for the ring only. Off unless the person
     /// turns it on (here, or when setup offers it once). A change applies to calls that ring after it.
@@ -170,6 +192,12 @@ final class PhoneCenter {
             let ref = n.userInfo?[CallNoticeTap.callRefKey] as? String
             MainActor.assumeIsolated { self?.openCall(hex: ref) }
         }
+        // NF-2: a tap on an SMS or "Not sent" notice opens its conversation (with the draft).
+        NotificationCenter.default.addObserver(forName: SmsNoticeTap.name, object: nil, queue: .main) { [weak self] n in
+            let route = n.userInfo?[SmsNoticeTap.routeKey] as? SmsNoticeRoute
+            let draft = n.userInfo?[SmsNoticeTap.draftKey] as? String ?? ""
+            MainActor.assumeIsolated { if let route { self?.openThread(route, draft: draft) } }
+        }
         // Review of D22: the switches can be read once protected data is available (findings 1), and a session lost
         // while the app goes to the background ends its ring and notices at once (finding 2: iOS suspends the app,
         // the call tick stops).
@@ -235,12 +263,20 @@ final class PhoneCenter {
         // The store asks the client which of its sync requests a page or an error answers: before the client forgets it.
         contactsProvider.observe(e) // switch 3's re-read (explicit fetches) and dataset_changed(CONTACTS)
         let notices = store.observe(e, client: commands)
-        for n in notices { notifier.post(n, title: title(for: n)) }
+        for n in notices { notify(n) }
         if case .smsPage? = e.body, !notices.isEmpty { onLog?("PHONE sms sync notices=\(notices.count)") }
         switch e.body {
         case .smsPage?, .smsEvent?, .callLogPage?, .contactsPage?, .missedCall?: version += 1
         default: break
         }
+    }
+
+    /// A notice to Notification Center; for a received SMS (NF-2) with its route and, when its sender can get a reply,
+    /// the Reply action.
+    private func notify(_ n: PhoneNotice) {
+        var canReply = false
+        if case .message(_, let address, _) = n { canReply = NumberShape.canReply(to: address) }
+        notifier.post(n, title: title(for: n), route: route(for: n), canReply: canReply)
     }
 
     private func title(for n: PhoneNotice) -> String {
@@ -256,6 +292,7 @@ final class PhoneCenter {
 
     /// The command client's model changed (also on session READY and loss).
     func commandsChanged() {
+        wakeReplies() // NF-2: a reply waiting for the session, the text's row or its answer looks again
         if holdingChanges { return } // inside commands.dial: applied once the plan knows the dial
         if applying { again = true; return } // a command sent below changes the client again: handled in this loop
         applying = true
@@ -282,7 +319,7 @@ final class PhoneCenter {
             followMedia()
             followScreen()
             collectUssd()
-            if connected { syncIfDue(); contactsProvider.startIfDue() }
+            if connected { syncIfDue(); contactsProvider.startIfDue(); askThreadTargetRow() }
         } while again
         armCallTick()
     }
@@ -415,6 +452,14 @@ final class PhoneCenter {
         // debug bodies, recent messages and missed calls. Its change reaches `commandsChanged` at once.
         commands.forgetPairing()
         contactsProvider.forgetPairing() // disable() and the file in the App Group container (PRIVACY_DATA_MAP C23)
+        // NF-2: a reply under way ends without a notice (the next wake sees the new generation); a tapped notice's target,
+        // the responses claimed and the tokens' key go with the pairing (its notices went above).
+        pairingGeneration += 1
+        wakeReplies()
+        replyDedupe.forgetAll()
+        threadTarget = nil
+        noticeKey = nil
+        noticeKeyFile.clear()
         version += 1
     }
 
@@ -609,25 +654,141 @@ final class PhoneCenter {
 
     /// One SMS per tap; the client gives it a new operation id and never resends it.
     func sendMessage(to address: String, body typed: String, sim: Data?) -> Bool {
-        guard let body = MessageText.sendable(typed) else { lastIssue = .invalidTarget; return false }
-        let n: String
-        switch NumberShape.of(address) {
-        case .dialable(let d): n = d
-        case .serviceCode, .invalidServiceCode: lastIssue = .serviceCodeRefused; return false
-        case .empty, .invalid: lastIssue = .invalidNumber; return false
-        }
-        guard let simRef = sim ?? SimChoice.preferred(sims, for: .sms)?.simRef else { lastIssue = .simUnavailable; return false }
-        switch commands.sendSms(simRef: simRef, to: n, body: body) {
-        case .success(let op):
-            let now = UInt64(Date().timeIntervalSince1970 * 1000)
-            store.addOutgoing(OutgoingMessage(operationID: op, address: n, body: body, createdMs: now))
+        switch submitMessage(to: address, body: typed, sim: sim ?? SimChoice.preferred(sims, for: .sms)?.simRef) {
+        case .success:
             lastIssue = nil
-            version += 1
             return true
         case .failure(let issue):
             lastIssue = issue
             return false
         }
+    }
+
+    /// The one `sms_send` path, of the composer (`sendMessage`) and of NF-2's Reply: the text as the send button sends
+    /// it, a number (never a service code), on [sim] (nil: none to use); listed in the thread until the gateway lists it.
+    private func submitMessage(to address: String, body typed: String, sim: Data?) -> Result<Data, CommandIssue> {
+        guard let body = MessageText.sendable(typed) else { return .failure(.invalidTarget) }
+        let n: String
+        switch NumberShape.of(address) {
+        case .dialable(let d): n = d
+        case .serviceCode, .invalidServiceCode: return .failure(.serviceCodeRefused)
+        case .empty, .invalid: return .failure(.invalidNumber)
+        }
+        guard let simRef = sim else { return .failure(.simUnavailable) }
+        let result = commands.sendSms(simRef: simRef, to: n, body: body)
+        if case .success(let op) = result {
+            let now = UInt64(Date().timeIntervalSince1970 * 1000)
+            store.addOutgoing(OutgoingMessage(operationID: op, address: n, body: body, createdMs: now))
+            version += 1
+        }
+        return result
+    }
+
+    // MARK: NF-2: notices of received SMS, their Reply and their tap
+
+    /// The conversation tokens under the stored key, made at the first SMS notice when [create]; nil without a key (the
+    /// notice then uses the shared thread and offers no Reply).
+    private func tokens(create: Bool) -> ConversationTokens? {
+        if noticeKey == nil {
+            noticeKey = create
+                ? noticeKeyFile.loadOrCreate { n in Data((0..<n).map { _ in UInt8.random(in: 0...255) }) }
+                : noticeKeyFile.load()
+        }
+        guard let key = noticeKey else { return nil }
+        let symmetric = SymmetricKey(data: key)
+        return ConversationTokens(mac: { Data(HMAC<SHA256>.authenticationCode(for: $0, using: symmetric)) })
+    }
+
+    /// A received SMS's route (its conversation's token, its gateway id, the SIM it came in on); nil for other notices.
+    private func route(for n: PhoneNotice) -> SmsNoticeRoute? {
+        guard case .message(let id, let address, _) = n else { return nil }
+        let token = address.isEmpty ? nil : tokens(create: true)?.token(address: address)
+        let sim = store.messages[id]?.simRef ?? Data()
+        return SmsNoticeRoute(kind: .message, conversation: token, messageID: id, simRef: sim)
+            ?? SmsNoticeRoute(kind: .message, conversation: token, messageID: id, simRef: Data())
+    }
+
+    /// Where a reply to [route] goes, from what this iPhone holds now (`ConversationTokens.destination`).
+    private func destination(_ route: SmsNoticeRoute) -> String? {
+        tokens(create: false)?.destination(for: route, message: store.messages[route.messageID],
+                                           conversations: store.conversations)
+    }
+
+    /// A Reply from an SMS notice (`NoticeActions.reply`, under a background task). The plan (`ReplyPlan`) waits a bounded
+    /// time for the session, the Android phone's status and the conversation, then at most one `sms_send` goes out on
+    /// the SIM the text came in on, through the composer's path; a reply not sent or not confirmed gets a notice with the
+    /// draft. A repeated delivery of the same response sends nothing. Log: the action and the outcome class only.
+    func reply(_ route: SmsNoticeRoute, requestID: String, actionID: String, text: String) async {
+        guard replyDedupe.claim(requestID: requestID, actionID: actionID, text: text) else {
+            return endReply(.duplicate, route, text)
+        }
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return endReply(.emptyText, route, text) }
+        let generation = pairingGeneration
+        var plan = ReplyPlan(startedMs: nowMs(), noticeSim: route.simRef)
+        while true {
+            let facts = ReplyPlan.Facts(connected: commands.connected, statusKnown: commands.deviceStatus != nil,
+                                        destination: plan.operationID == nil ? destination(route) : nil,
+                                        sims: sims.map(\.simRef),
+                                        phase: plan.operationID.flatMap { commands.operations[$0]?.phase })
+            let step = generation == pairingGeneration ? plan.next(nowMs: nowMs(), facts: facts) : plan.forget()
+            switch step {
+            case .wait(let until):
+                await waitForChange(untilMs: until)
+            case .fetchMessage:
+                commands.requestFetch(.sms, ranges: [route.messageID...route.messageID], pageSize: 1)
+            case .send(let to, let sim):
+                if case .finish(let o) = plan.sent(submitMessage(to: to, body: text, sim: sim), nowMs: nowMs()) {
+                    return endReply(o, route, text)
+                }
+            case .finish(let o):
+                return endReply(o, route, text)
+            }
+        }
+    }
+
+    private func endReply(_ outcome: ReplyOutcome, _ route: SmsNoticeRoute, _ text: String) {
+        onLog?("NOTIFY action=reply outcome=\(outcome.rawValue)")
+        guard outcome.notice != .none else { return }
+        notifier.postReply(outcome.notice, route: route, name: destination(route).map { displayName($0) }, draft: text)
+    }
+
+    /// Until the client or the store changes (`commandsChanged`) or [untilMs] (monotonic) passes: one timer per wait,
+    /// cancelled when the wait ends, so nothing runs past the plan's bound.
+    private func waitForChange(untilMs: UInt64) async {
+        let now = nowMs()
+        let delay = untilMs > now ? untilMs - now : 0
+        let timer = Task { @MainActor [weak self] in
+            do { try await Task.sleep(nanoseconds: delay * 1_000_000) } catch { return }
+            self?.wakeReplies()
+        }
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in replyWaiters.append(c) }
+        timer.cancel()
+    }
+
+    private func wakeReplies() {
+        let waiting = replyWaiters
+        replyWaiters.removeAll()
+        for c in waiting { c.resume() }
+    }
+
+    /// A tap on an SMS or "Not sent" notice: its conversation over the session screen, with the draft in the composer.
+    private func openThread(_ route: SmsNoticeRoute, draft: String) {
+        let target = ThreadTarget(route: route, draft: draft)
+        threadTarget = target
+        threadTargetFetched = false
+        onLog?("NOTIFY action=open outcome=\(conversation(for: target) == nil ? "waiting" : "found")")
+        askThreadTargetRow()
+    }
+
+    /// The conversation of [target], once this iPhone holds it (after a relaunch: when the sync or the fetch brings it).
+    func conversation(for target: ThreadTarget) -> Conversation? {
+        tokens(create: false)?.conversation(target.route.conversation, in: store.conversations)
+    }
+
+    /// A tapped notice whose conversation is not held (iOS ended the app since): its text's row is asked once.
+    private func askThreadTargetRow() {
+        guard let t = threadTarget, !threadTargetFetched, commands.connected, conversation(for: t) == nil else { return }
+        threadTargetFetched = commands.requestFetch(.sms, ranges: [t.route.messageID...t.route.messageID], pageSize: 1) != nil
     }
 
     // MARK: USSD
@@ -720,7 +881,7 @@ final class PhoneCenter {
         // (MESSAGES.md §5.3; the store holds a cursor sync's recovery while this fetch is under way). A fetch that can
         // ask nothing more in this session ends here and returns what it found.
         let ended = store.fetchGapIfDue(client: commands)
-        for n in ended { notifier.post(n, title: title(for: n)) }
+        for n in ended { notify(n) }
         if !ended.isEmpty { onLog?("PHONE sms sync notices=\(ended.count)") }
         store.fetchOlderIfDue(client: commands) // "Load older": a range that came back empty, a wider one below it
         let features = Set(commands.deviceStatus?.features ?? [])

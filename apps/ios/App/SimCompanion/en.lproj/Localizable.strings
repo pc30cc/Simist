@@ -192,3 +192,13 @@
 "messages.show_earlier" = "Show earlier messages";
 "messages.time.today" = "Today";
 "messages.time.yesterday" = "Yesterday";
+
+/* NF-2: Reply on a text notification and the "Not sent" notice (debug builds). */
+"messages.notification.reply" = "Reply";
+"messages.reply.not_sent.title %@" = "Reply to %@ not sent";
+"messages.reply.not_sent.title_unknown" = "Reply not sent";
+"messages.reply.not_sent.subtitle" = "Nothing was sent. Tap to open it in the conversation and send it again.";
+"messages.reply.unconfirmed.title %@" = "Reply to %@ not confirmed";
+"messages.reply.unconfirmed.title_unknown" = "Reply not confirmed";
+"messages.reply.unconfirmed.subtitle" = "It may have been sent. Check the conversation before sending it again.";
+"messages.open_thread.waiting" = "This conversation appears once the Android phone has sent it over the secure link. A reply that was not sent is shown below.";
