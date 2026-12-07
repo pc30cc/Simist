@@ -59,6 +59,15 @@ struct LinkSessionView: View {
                     Button { model.syntheticNotifier.requestAuthorization() } label: {
                         Text(verbatim: "Allow test-event notifications (debug)")
                     }
+                    // BAT-1 battery run (docs/lab/BAT-1-design.md 4.3): the test history of typed records.
+                    Button { model.newTestHistory() } label: {
+                        Text(verbatim: "New test history (debug)")
+                    }
+                    Button { model.dumpTestHistory() } label: {
+                        Text(verbatim: "Dump test history to log (debug)")
+                    }
+                    .disabled(SyntheticRunRecorder.shared.dumping)
+                    Text(verbatim: SyntheticRunRecorder.shared.status).font(.footnote)
                 }
                 #endif
                 Section {
