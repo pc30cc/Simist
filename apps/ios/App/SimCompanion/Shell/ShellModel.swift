@@ -23,8 +23,9 @@
 //
 // Settings and the tour (U10): the Settings tab's navigation path (`settingsPath`, so the tour can bring Settings back
 // to its first page), "Delete copies" and "Forget this phone" through the source with their own notes, and the guided
-// tour (`TourProgress`): each step selects its tab and closes the keypad; Done or Skip stores that the tour was seen
-// (`TourScript.seenDefaultsKey`). Where each step's anchor is on screen is in `tourFrames`.
+// tour (`TourProgress`): each step selects its tab and closes the keypad; Done or Skip marks the tour seen for the
+// process (`tourSeen`, memory only: the shell stores nothing, review SEC-R2-2). Where each step's anchor is on screen is
+// in `tourFrames`.
 //
 // The sample phone (U11): its source is built in its own code (`DemoSourceAdapter`, Shell/Demo/), which names no live
 // path. Its in-app sample call preview (`sampleCall`, from Settings) shows the made-up caller under the sample
@@ -293,7 +294,9 @@ final class ShellModel {
     // MARK: Guided tour (U10)
 
     /// Whether the tour was finished or skipped once (Ready offers it until then; Help and Settings always do).
-    static var tourSeen: Bool { UserDefaults.standard.bool(forKey: TourScript.seenDefaultsKey) }
+    /// Memory only, for the life of the process (review SEC-R2-2): the shell adds no stored data (standard UserDefaults
+    /// is backed up), so after a relaunch Ready offers the tour again.
+    static var tourSeen = false
 
     /// Starts the tour at its first step.
     func startTour() {
@@ -318,11 +321,11 @@ final class ShellModel {
         followTour()
     }
 
-    /// Shows the step's tab (Settings at its first page) with nothing over it; stores "seen" once the tour is over.
+    /// Shows the step's tab (Settings at its first page) with nothing over it; marks it seen once the tour is over.
     private func followTour() {
         guard let step = tour?.step else {
             if tour != nil { tour = nil }
-            UserDefaults.standard.set(true, forKey: TourScript.seenDefaultsKey)
+            Self.tourSeen = true
             return
         }
         keypadShown = false

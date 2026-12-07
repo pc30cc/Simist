@@ -1,7 +1,8 @@
 // The guided tour (D17-UI-PLAN.md section 8, "Guided tour"): ten steps over the shell's tabs, the keypad button, the
 // link banner, the Android phone card, copied data and help, with Skip / Next / Done. The UI (U10) draws a spotlight
 // over each step's anchor, or a paged sheet that moves focus when VoiceOver is running; with Reduce Motion it
-// cross-fades. It is offered after Ready and in Help; the app stores that it was seen.
+// cross-fades. It is offered after Ready and in Help; the app remembers in memory, for the process, that it was seen
+// (nothing is stored; review SEC-R2-2).
 //
 // The text claims nothing unverified (spec §21): calls go out on the Android phone's SIM and you talk on the Android
 // phone; every step about calls, call history, contacts or texts says it is in testing (COPY-RULES.md sections 3 and

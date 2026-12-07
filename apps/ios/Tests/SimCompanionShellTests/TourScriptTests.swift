@@ -1,7 +1,7 @@
 // Host tests of the guided tour's script: about ten unique steps over the tabs, the keypad button, the link banner, the
-// Android phone card, copied data and help; every text a Shell table key, every tour key used; Skip / Next / Done; the
-// "seen" flag is not a launch argument; and its English text (en.lproj/Shell.strings) claims nothing the copy rules
-// forbid and keeps "in testing" on every step about calls, call history, contacts and texts.
+// Android phone card, copied data and help; every text a Shell table key, every tour key used; Skip / Next / Done; and
+// its English text (en.lproj/Shell.strings) claims nothing the copy rules forbid and keeps "in testing" on every step
+// about calls, call history, contacts and texts. The "seen" flag is memory only (ShellModel.tourSeen, review SEC-R2-2).
 
 import SimCompanionShell
 import Testing
@@ -65,12 +65,6 @@ import Testing
         q.advance()
         q.skip()
         #expect(q.index == nil)
-    }
-
-    @Test func theSeenFlagIsNotALaunchArgument() {
-        let k = TourScript.seenDefaultsKey
-        #expect(!k.isEmpty && !k.hasPrefix("sc_"))
-        #expect(!AppSurface.developmentKeys.contains(k) && k != AppSurface.uiKey && k != AppSurface.sampleKey)
     }
 
     @Test func theTabsAreFourWithTheKeypadInCallsAndContacts() {

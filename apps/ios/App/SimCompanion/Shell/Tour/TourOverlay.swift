@@ -2,7 +2,9 @@
 // its own tab (`ShellModel.followTour`): a scrim with a spotlight round the step's anchor (`TourFrames`) and a card
 // with the step's title and text, "n of 10", Skip and Next (Done on the last step). A step whose anchor has no frame
 // on screen gets the card in the middle, without a spotlight. Taps on the scrim do nothing: the tour moves only with
-// its buttons.
+// its buttons. In the sample phone the sample banner is drawn over the scrim, at the top as on the tabs, and its Exit
+// works: it skips the tour, then leaves the sample phone (review HC2-4; COPY-RULES.md section 6: in every frame).
+// scripts/check-shell-ui.sh (class banner) requires the banner on the spotlight.
 //
 // - VoiceOver: the spotlight is not used. The steps are a paged sheet (`TourPagedSheet`), which takes the focus; each
 //   page is read as its title (a header) and text, swiping pages back and forth, with Skip and Next or Done. In the
@@ -10,7 +12,7 @@
 // - Reduce Motion: the step cross-fades; otherwise the spotlight moves to the next anchor.
 // - Right to left: the card and its buttons follow the layout direction; the spotlight follows the anchor's frame.
 // The tour starts from Ready ("Take the tour"), from Settings ("Guided tour") and from Help ("Take the tour again");
-// Done or Skip stores that it was seen.
+// Done or Skip marks it seen for the process (`ShellModel.tourSeen`, memory only).
 
 import SimCompanionShell
 import SwiftUI
@@ -25,6 +27,7 @@ struct TourPresenter: ViewModifier {
             .overlay {
                 if model.tour != nil && !voiceOver {
                     TourSpotlight(model: model)
+                        .sheetSampleBanner(model) { model.skipTour() } // over the scrim too (HC2-4)
                 }
             }
             .sheet(isPresented: Binding(get: { model.tour != nil && voiceOver },

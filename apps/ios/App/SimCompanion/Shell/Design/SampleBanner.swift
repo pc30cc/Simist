@@ -4,7 +4,8 @@
 //
 // Where it is (U11): above the tabs (ShellRootView.swift, `ShellBars`), and at the top of every sheet and cover the
 // sample phone can show through `sheetSampleBanner`: the keypad, a new or forwarded message, the guided tour's paged
-// sheet (VoiceOver) and the sample call preview. The pair sheet carries it too, although the sample phone never opens
+// sheet (VoiceOver), the tour's spotlight, whose scrim covers the tabs' banner (review HC2-4), and the sample call
+// preview. The pair sheet carries it too, although the sample phone never opens
 // it. A sheet's Exit closes the sheet, then leaves the sample phone (`ShellModel.sampleExitAsked`). In the live shell
 // there is no banner and the modifier draws nothing.
 
