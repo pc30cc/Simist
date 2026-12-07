@@ -36,6 +36,9 @@ public enum AppSurface: Equatable, Sendable {
         "sc_l2cap_probe_echo", "sc_l2cap_probe_stale",
         "sc_noise_static", "sc_noise_peer", "sc_noise_psk",
         "sc_lab_media",
+        // Merge of main 257be67 (ADR-0009 option D): the DEBUG start-delay probe runs no link session, so the shell (whose
+        // pair step starts one) must never open next to it (review R3-DEV-1).
+        "sc_start_delay_probe",
     ]
 
     /// The surface for this launch. `argument` returns a launch argument's value, nil when it is absent.

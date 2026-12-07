@@ -28,11 +28,12 @@ app_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CommandRouterTest*' >/dev/null 2>&1 )
 }
-# The gateway's call media glue (WS-G), also `:app`: BLOCKED without the Android SDK like app_suite.
+# The gateway's call media glue (WS-G) and, since audio r2 U5, its media pump's stats, also `:app`: BLOCKED without
+# the Android SDK like app_suite.
 media_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
-      --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
+      --tests '*CallMediaControllerTest*' --tests '*GatewayMediaPumpTest*' --tests '*MediaWarmupThreadTest*' >/dev/null 2>&1 )
 }
 # The shared media core (`:core`, pure JVM: MF1, jitter buffer, Opus, the send queue of FRAMING.md 7.7); the
 # kotlin_suite runs only `:protocol`.
@@ -47,14 +48,17 @@ media_vector_suite() {
   ( cd "$WT" && python3 -I packages/test-vectors/generator/gen_media_vectors.py --check >/dev/null 2>&1 \
       && python3 -I packages/test-vectors/generator/gen_media_vectors.py --trace-check >/dev/null 2>&1 )
 }
-# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, the gateway app's LK1
-# session over it (its idle pause), and the gateway's Pair ending that pause once its window opened (GatewayPairing.begin,
-# MainActivity), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
+# The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, its subscribe guard, the
+# gateway app's LK1 session over it (its idle pause), the gateway's Pair ending that pause once its window opened
+# (GatewayPairing.begin, MainActivity), and the session's link-up bookkeeping per central connection, its mapping to the
+# driver and the link test controller's forwarding to it (EV-B04-BG-3 F12), also `:app` (Robolectric for all but
+# CentralLinkUpTest): BLOCKED without the Android SDK like app_suite.
 link_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*GattServerTransportAdapterPowerTest*' --tests '*GatewayPairingBeginTest*' \
-      --tests '*MainActivityPairTest*' >/dev/null 2>&1 )
+      --tests '*MainActivityPairTest*' --tests '*CentralLinkUpTest*' --tests '*GatewayLinkSessionTest*' \
+      --tests '*LinkTestControllerLinkUpTest*' >/dev/null 2>&1 )
 }
 # The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`) and the contacts reader's
 # ids, revisions and version (D22), also `:app`: BLOCKED without the Android SDK like app_suite.
@@ -147,13 +151,21 @@ lab_suite() {
 # The LAB-001 report (audio r2 U8, pure Python): its --self-test over synthetic lines (the media cases and their
 # verdict checks, the scrubber, the capture filters, the word lists, the H2-H5 table).
 lab_report_suite() { ( cd "$WT" && python3 -I scripts/mac/lab-001-report.py --self-test >/dev/null 2>&1 ); }
+# The ADR-0009 run scripts' zsh behaviours (scripts/mac/zsh-self-test.zsh: MINUTES checks, the capture's filter guard and
+# the filter it keeps in memory, lk1-background-run.sh's capture check), on the host with stubs, about 15 s: BLOCKED
+# without zsh (the PC entries; PC1-PC9 were PZ1-PZ9 on their branch, renumbered at the merge with main's
+# sim_cases_suite PZ1-PZ3). The zsh found for sim_cases_suite above (ZSH_BIN).
+zsh_suite() {
+  [[ -n "$ZSH_BIN" ]] || return 3
+  ( cd "$WT" && "$ZSH_BIN" scripts/mac/zsh-self-test.zsh >/dev/null 2>&1 )
+}
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
   case "$1" in
     lab_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite|ui_suite|shell_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
-    sim_cases_suite) [[ -n "$ZSH_BIN" ]] || echo "no zsh" ;;
+    sim_cases_suite|zsh_suite) [[ -n "$ZSH_BIN" ]] || echo "no zsh" ;;
   esac
 }
 
@@ -754,7 +766,7 @@ MUTATIONS=(
   # limit after link up (CONNECTING, then in an attempt); the back-off with nothing pending; a discovery during the
   # back-off ignored; a stop that leaves the pending connect; a restored pending connect dropped; a pending connect
   # that a newer advertisement of another peripheral does not replace.
-  "KP1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()|LinkPolicy.CONNECT_TIMEOUT_MS else LinkPolicy.CONNECT_TIMEOUT_MS|kotlin_suite"
+  "KP1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|LinkPolicy.GATT_SETUP_TIMEOUT_MS else return armRefresh()|LinkPolicy.GATT_SETUP_TIMEOUT_MS else LinkPolicy.GATT_SETUP_TIMEOUT_MS|kotlin_suite"
   "SP1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if isCentral && !linkIsUp { return armRefresh() }||swift_suite"
   "KP2|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|kotlin_suite"
   "SP2|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        armStateTimer() // from link up: the GATT setup limit|        // from link up: the GATT setup limit|swift_suite"
@@ -786,8 +798,8 @@ MUTATIONS=(
   "SP13|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard let self, self.connectIsPending else { return }|guard let self, self.connectIsPending, false else { return }|swift_suite"
   "KP12|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|fun refreshPendingConnect() = post { if (connectIsPending) refresh(\"asked by the app\") }|fun refreshPendingConnect() = post { }|kotlin_suite"
   "SP14|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|post { if self.connectIsPending { self.refresh(\"asked by the app\") } }|post { }|swift_suite"
-  "KP13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!isCentral) { // the peripheral: as before, without the central's pending work|if (false) {|kotlin_suite"
-  "SP15|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard self.isCentral else { // the peripheral: as before, without the central's pending work|guard true else {|swift_suite"
+  "KP13|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!isCentral) { // the peripheral: the central's connection, without the central's pending work|if (false) {|kotlin_suite"
+  "SP15|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|guard self.isCentral else { // the peripheral: the central's connection, without the central's pending work|guard true else {|swift_suite"
   "SP16|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .found, .connectPending, .linkUp: return .endPendingWork|case .found, .connectPending, .linkUp: return .waitForBluetooth|swift_suite"
   "SP17|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|case .looking: return connectAsked ? .connect : .holdForConnect|case .looking: return .connect|swift_suite"
   "SP18|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public static func connectsOnOpen(at stage: Stage?) -> Bool { stage == .found }|public static func connectsOnOpen(at stage: Stage?) -> Bool { false }|swift_suite"
@@ -873,6 +885,97 @@ MUTATIONS=(
   "SP46|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|excludedPeers.insert(peer)|excludedPeers = [peer]|swift_suite"
   "KP36|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|excludedPeers += peer|run { excludedPeers.clear(); excludedPeers += peer }|kotlin_suite"
   "SP47|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = nowMs + max(0, forMs) }|public mutating func passOver(_ id: ID, forMs: Int64, nowMs: Int64) { untilMs[id] = .max }|swift_suite"
+  # EV-B04-BG-3 F12 (options A to E): KB47-KB57, KP59-KP72, SP74-SP99 and PB90-PB91 (PB77-PB78 on their branch,
+  # renumbered at the merge with the run tooling branch, whose second review round took PB77-PB89), numbered above the
+  # ids of the refusal work (up to KB46, KP58, SP73: on main and ws-r/refusal-owner) and of the run tooling branch
+  # (PB43-PB89). KB58/KB59 (F12's central connection must not end the gateway's idle pause either) were added after the
+  # merge with the refusal work. The duplicate-id check after this list stops a run in which two entries share an id.
+  # Option C: the GATT setup after link up is bounded by gatt_setup (20 s), no longer by connect
+  # (10 s, now only an attempt's scan window); the bite: CONNECTING's timer from link up, or a reconnect attempt's
+  # limit from its link up, back at 10 s ...
+  "KP59|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|!isCentral) LinkPolicy.GATT_SETUP_TIMEOUT_MS else return armRefresh()|!isCentral) LinkPolicy.CONNECT_TIMEOUT_MS else return armRefresh()|kotlin_suite"
+  "SP77|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            ms = LinkPolicy.gattSetupTimeoutMs|            ms = LinkPolicy.connectTimeoutMs|swift_suite"
+  "KP60|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|attemptTimer = clock.schedule(LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()) {|attemptTimer = clock.schedule(LinkPolicy.CONNECT_TIMEOUT_MS.toLong()) {|kotlin_suite"
+  "SP78|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.gattSetupTimeoutMs)) { [weak self] in|attemptTimer = clock.schedule(afterMs: Int64(LinkPolicy.connectTimeoutMs)) { [weak self] in|swift_suite"
+  # ... the mirrors drift from constants.json (negotiate back at 5 s) ...
+  "KP61|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/ProtocolConstants.kt|const val NEGOTIATE_TIMEOUT_MS: Int = 15_000|const val NEGOTIATE_TIMEOUT_MS: Int = 5_000|kotlin_suite"
+  "SP79|apps/ios/Sources/SimCompanionProtocol/ProtocolConstants.swift|public static let negotiateTimeoutMs = 15_000|public static let negotiateTimeoutMs = 5_000|swift_suite"
+  # ... or the gateway's subscribe guard is a literal 10 s again, shorter than the iPhone's GATT setup limit.
+  "KB52|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|const val SUBSCRIBE_TIMEOUT_MS = LinkPolicy.GATT_SETUP_TIMEOUT_MS.toLong()|const val SUBSCRIBE_TIMEOUT_MS = 10_000L|link_suite"
+  # EV-B04-BG-3 F12, option B: the gateway reports link up at the central's connection (before it subscribes); the bite:
+  # a central's connection during the back-off is closed at its subscription again ...
+  "KP62|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (!attemptRunning) startAttemptNow(\"central connected\")|if (!attemptRunning) return|kotlin_suite"
+  "SP80|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if !attemptRunning { startAttemptNow(\"central connected\") }|if !attemptRunning { return }|swift_suite"
+  # ... the gateway's attempt is bounded from its start again, not from the central's connection ...
+  "KP63|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|        attemptLinkUp() // the attempt's limit counts from the central's connection|        Unit // the attempt's limit counts from the central's connection|kotlin_suite"
+  "SP81|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|        attemptLinkUp() // the attempt's limit counts from the central's connection|        _ = attemptRunning // the attempt's limit counts from the central's connection|swift_suite"
+  # ... a central gone before subscribing leaves the gateway's attempt waiting out its limit ...
+  "KP64|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|endAttempt(\"the central disconnected before subscribing\")|Unit|kotlin_suite"
+  "SP82|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.endAttempt(\"the central disconnected before subscribing\")||swift_suite"
+  # ... a central that never subscribes holds the gateway's attempt without a limit ...
+  "KP65|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|else endAttempt(\"the central did not subscribe in time\")|else Unit|kotlin_suite"
+  "SP83|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.endAttempt(\"the central did not subscribe in time\")||swift_suite"
+  # ... and the gateway session's bookkeeping (CentralLinkUp): a subscribed central's loss reported as a failed connect,
+  # link up told twice for one connection (at its subscription, KB54; at a repeated connection report, KB47), a
+  # connection the driver closed told anew at its subscription (KB55, the behaviour before the review of this change) or
+  # its disconnect taken for a failed connect (KB48), or the subscribe time lost ...
+  "KB53|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|val failedBeforeSubscribing = linkUpReported && !subscribed|val failedBeforeSubscribing = linkUpReported|link_suite"
+  "KB54|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|if (linkUpReported) return false // told at the central's connection|if (false) return false // told at the central's connection|link_suite"
+  "KB55|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|        if (linkUpReported) closedByDriver = true|        linkUpReported = false; subscribed = false|link_suite"
+  "KB56|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|else -> \"notifications enabled (\${maxOf(0L, msAfterConnected)} ms after the central connected)\"|else -> \"notifications enabled\"|link_suite"
+  "KB47|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|if (linkUpReported) return false // this connection was told already|if (false) return false // this connection was told already|link_suite"
+  "KB48|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/CentralLinkUp.kt|        if (linkUpReported) closedByDriver = true|        Unit|link_suite"
+  # ... or the session's mapping of the central's events (GatewayLinkSession, the review's T2): no link up at the central's
+  # connection, link up told again at its subscription, or a central gone before subscribing taken for a lost link
+  # (nothing told) instead of a failed connect. (Dropping the session's centralLinkUp.closed() call changes nothing the
+  # driver can see: the closed connection's disconnect comes before any new connection, so no attempt is in its link up
+  # then; KB48/KB55 cover the rule.)
+  "KB49|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        if (centralLinkUp.connected()) driver.onLinkUp()|        Unit|link_suite"
+  "KB50|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        if (centralLinkUp.subscribed()) driver.onLinkUp()|        centralLinkUp.subscribed(); driver.onLinkUp()|link_suite"
+  "KB51|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|if (current != null) lost() else if (failedBeforeSubscribing) driver.onConnectFailed()|lost()|link_suite"
+  # ... and LinkTestController's forwarding of the central's connection to the session (the review's T2-2,
+  # LinkTestControllerLinkUpTest through the controller's real transport): without it link up is told only at the
+  # subscription again.
+  "KB57|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|                s.onCentralConnected() // the driver's link up (EV-B04-BG-3 F12)|                Unit // the driver's link up (EV-B04-BG-3 F12)|link_suite"
+  # EV-B04-BG-3 F12, option A: a restored peripheral's pending connect that ends before link up is no failed connection
+  # (the driver stays in CONNECTING and paces nothing). Bites: it counts again (SP84); a connect the driver asked for no
+  # longer counts (SP85).
+  "SP84|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|return anotherRestored ? .adoptNextRestored : .rescan|return .fail|swift_suite"
+  "SP85|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|guard restored, !linkWasUp else { return .fail }|guard !linkWasUp else { return .fail }|swift_suite"
+  # EV-B04-BG-3 F12, option E: a bounded exchange timer (CONNECTING after link up, AUTHENTICATING, NEGOTIATING, an
+  # attempt's GATT setup limit) and the back-off timer say how late they fired, once per firing, from 1 s late on.
+  "KP66|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"\$armedIn limit\", late)|noteLate(\"\$armedIn limit\", 0L)|kotlin_suite"
+  "KP67|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"reconnect attempt \$attempt: back-off timer\", lateMs)|noteLate(\"reconnect attempt \$attempt: back-off timer\", 0L)|kotlin_suite"
+  "KP68|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"reconnect attempt \$attempt: GATT setup limit\", clock.nowMs() - dueMs)|noteLate(\"reconnect attempt \$attempt: GATT setup limit\", 0L)|kotlin_suite"
+  "KP69|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|if (late >= LATE_NOTE_MS) diag|if (late > 0L) diag|kotlin_suite"
+  "SP86|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.noteLate(\"\(armedIn.rawValue) limit\", late)|self.noteLate(\"\(armedIn.rawValue) limit\", 0)|swift_suite"
+  "SP87|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|noteLate(\"reconnect attempt \(attempt): back-off timer\", lateMs)|noteLate(\"reconnect attempt \(attempt): back-off timer\", 0)|swift_suite"
+  "SP88|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.noteLate(\"reconnect attempt \(self.attempt): GATT setup limit\", self.clock.nowMs() - dueMs)|self.noteLate(\"reconnect attempt \(self.attempt): GATT setup limit\", 0)|swift_suite"
+  "SP89|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|if late >= Self.lateNoteMs {|if late > 0 {|swift_suite"
+  # Option E: with a clock, the reporting keyring times each handshake's steps on a line of its own, once.
+  "KP70|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|inner.writeMessage(payload).also { steps.message(\"sent\") }|inner.writeMessage(payload)|kotlin_suite"
+  "KP71|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|steps.end(\"ended\")|Unit|kotlin_suite"
+  "KP72|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/NoiseLinkAuthenticator.kt|steps.add(\"keys \${clock.nowMs() - startMs} ms\")|Unit|kotlin_suite"
+  "SP90|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|steps.message(\"sent\")||swift_suite"
+  "SP91|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|steps.end(\"ended\")||swift_suite"
+  "SP92|apps/ios/Sources/SimCompanionProtocol/NoiseLinkAuthenticator.swift|steps.add(\"keys \(clock.nowMs() - startMs) ms\")||swift_suite"
+  # Option E: one 'BLE send waiting' line per wait (at its end from 500 ms on, or at link end), and the restart summary
+  # (yes or no only).
+  "SP93|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|return waited >= Self.reportFromMs ? |return true ? |swift_suite"
+  "SP94|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|if waitStartMs == nil { waitStartMs = nowMs }|waitStartMs = nowMs|swift_suite"
+  "SP95|apps/ios/Sources/SimCompanionProtocol/SendWaitMeter.swift|mostQueued = max(mostQueued, queued)||swift_suite"
+  "SP96|apps/ios/Sources/SimCompanionProtocol/CentralLinkRules.swift|readyOnRestored.map(yesNo) ?? \"unknown\"|readyOnRestored.map(yesNo) ?? \"no\"|swift_suite"
+  # Option D step 2 (DEBUG builds only): the start-delay probe's plan (a control, whole and fractional values near 1, 2.5,
+  # 5, 10 and 16 s), each connect bounded by its delay and a margin, and its two modes.
+  "SP97|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|[1, 1.25, 2, 2.5, 5, 5.47, 10, 10.25, 16, 16.5]|[1, 2, 5, 10, 16]|swift_suite"
+  "SP98|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|Int64(((seconds ?? 0) * 1_000).rounded()) + StartDelayProbe.marginMs|StartDelayProbe.marginMs|swift_suite"
+  "SP99|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|case \"background\": return .background|case \"background\": return .front|swift_suite"
+  # The probe waits for a cancel's didDisconnect before the next step (review of option D step 2: a late disconnect was
+  # taken for the next step's outcome): a didDisconnect cancelled again (SP74), a step without an outcome or a failed one
+  # not awaited (SP75), or the wait unbounded or gone (SP76).
+  "SP74|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|if case .disconnected = outcome { return .next }||swift_suite"
+  "SP75|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|        return .cancelThenAwaitDisconnect|        return .next|swift_suite"
+  "SP76|apps/ios/Sources/SimCompanionProtocol/StartDelayProbe.swift|public static let settleMs: Int64 = 5_000|public static let settleMs: Int64 = 0|swift_suite"
   # Background run report (ADR-0009 re-runs of B4 and B9): the last silence event takes the send of the trigger after
   # the restore ...
   "PB2|scripts/mac/lk1-background-report.py|starts = sorted([t for t, _ in triggers] + ([restore_trigger[0]] if restore_trigger else []))|starts = sorted([t for t, _ in triggers])|report_suite"
@@ -899,7 +1002,7 @@ MUTATIONS=(
   # ... a gateway READY after the restore trigger's line counts as recovered before it ...
   "PB12|scripts/mac/lk1-background-report.py|any(off < t < g and (m := READY.match(x))|any(off < t and (m := READY.match(x))|report_suite"
   # ... B13's iPhone READY is measured the wrong way from the gateway's first central ...
-  "PB13|scripts/mac/lk1-background-report.py|\"iphone_ready_after_it_s\": None if not ready else round(ready[0] - c[0], 1)|\"iphone_ready_after_it_s\": None if not ready else round(c[0] - ready[0], 1)|report_suite"
+  "PB13|scripts/mac/lk1-background-report.py|\"iphone_ready_after_it_s\": None if not both else round(both[0] - c[0], 1)|\"iphone_ready_after_it_s\": None if not both else round(c[0] - both[0], 1)|report_suite"
   # ... or the adapter-on -> advertising time is measured from the setup step instead of the reopen (F1).
   "PB14|scripts/mac/lk1-background-report.py|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - on, 1)|out[\"adapter_on_to_advertising_s\"] = None if adv is None else round(adv - w0, 1)|report_suite"
   # B9/B13's pass signal (merge of main into ws-g/ios-connect-pending; F5 as corrected in review): a RESTORE step shown
@@ -957,6 +1060,136 @@ MUTATIONS=(
   # (review round 5).
   "PB41|scripts/mac/lk1-background-report.py|        if lock is None:|        if True:|report_suite"
   "PB42|scripts/mac/lk1-background-report.py|return \" in an earlier process after the restart\" if t < relaunch else \"\"|return \"\"|report_suite"
+  # Report version 2 (EV-B04-BG-3 F13): an event the gateway's probe Pong acknowledged, its receipt not in the iPhone
+  # capture, is a missed event (false) again ...
+  "PB43|scripts/mac/lk1-background-report.py|            e[\"received\"] = None|            e[\"received\"] = False|report_suite"
+  # ... events_capture_lost also counts the events that were not sent or not acknowledged ...
+  "PB44|scripts/mac/lk1-background-report.py|\"events_capture_lost\": sum(1 for e in ev if e[\"received\"] is None)|\"events_capture_lost\": sum(1 for e in ev if not e[\"received\"])|report_suite"
+  # ... first_event_acked shows the gateway's send instead of its Pong ...
+  "PB45|scripts/mac/lk1-background-report.py|    ack = first(gw, ACKED, after, t1)|    ack = first(gw, SENT, after, t1)|report_suite"
+  # ... capture_line_gaps: a Stop and Start in the same process ('LK1 start:') does not begin a new chain ...
+  "PB46|scripts/mac/lk1-background-report.py|        if CHAIN_START.match(x):|        if x.startswith(\"LK1 process start\"):|report_suite"
+  # ... a transition that does not start from the last captured state is not a gap ...
+  "PB47|scripts/mac/lk1-background-report.py|            if pid in last and last[pid] != m.group(1):|            if False:|report_suite"
+  # ... or a 'reconnect attempt' line outside RECONNECTING is not one either (and does not move the chain there) ...
+  "PB48|scripts/mac/lk1-background-report.py|            if pid in last and last[pid] != \"RECONNECTING\":|            if False:|report_suite"
+  # ... or the gaps decide the B9/B13 verdict (a diagnostic only: with gaps before the READY it is not judged).
+  "PB49|scripts/mac/lk1-background-report.py|    out[\"ready_before_restore_step\"], out[\"ready_before_restore_step_reason\"] = restart_verdict(|    out[\"ready_before_restore_step\"], out[\"ready_before_restore_step_reason\"] = (None, \"capture line gaps\") if out[\"capture_line_gaps_before_ready\"][\"gaps\"] else restart_verdict(|report_suite"
+  # F14: every iPhone READY counts as one the gateway also reached ...
+  "PB50|scripts/mac/lk1-background-report.py|    return any(a - TWO_SIDED_TOLERANCE_S <= t <= b + TWO_SIDED_TOLERANCE_S for a, b in intervals)|    return True|report_suite"
+  # ... the clock tolerance at a READY interval's end is lost (0.3 s outside) or too wide (1.5 s inside) ...
+  "PB51|scripts/mac/lk1-background-report.py|TWO_SIDED_TOLERANCE_S = 1.0|TWO_SIDED_TOLERANCE_S = 0.0|report_suite"
+  "PB52|scripts/mac/lk1-background-report.py|TWO_SIDED_TOLERANCE_S = 1.0|TWO_SIDED_TOLERANCE_S = 2.0|report_suite"
+  # ... the timings use the first iPhone READY, one-sided or not, as in version 1 ...
+  "PB53|scripts/mac/lk1-background-report.py|    both = next(((t, m) for t, m in readies if two_sided(t, intervals)), None) if known else ready|    both = ready|report_suite"
+  # ... or the verdict judges the first two-sided READY instead of the first iPhone READY (its meaning changed).
+  "PB54|scripts/mac/lk1-background-report.py|        shown, ready, after, front_from, unlock, t1, io, gw, gaps)|        shown, both, after, front_from, unlock, t1, io, gw, gaps)|report_suite"
+  # --capture-check also speaks for an event that was not sent or not acknowledged (a missed event, not a capture loss).
+  "PB55|scripts/mac/lk1-background-report.py|    if e is None or e.get(\"received\") is not None:|    if e is None or e.get(\"received\"):|report_suite"
+  # Review of report version 2 (T1): each rule that ends a gateway READY interval, alone, is lost: 'disconnecting the
+  # central' (older gateway builds log no 'central disconnected' after it), 'adapter off', a transition out of READY or
+  # DEGRADED, the next 'central connected' (an iPhone READY 1.5 s after it then reads as two-sided) ...
+  "PB56|scripts/mac/lk1-background-report.py|disconnecting the central)\")|disconnecting the central, never)\")|report_suite"
+  "PB57|scripts/mac/lk1-background-report.py|    return bool(GW_LINK_ENDED.match(x) or ADAPTER_OFF.match(x))|    return bool(GW_LINK_ENDED.match(x))|report_suite"
+  "PB58|scripts/mac/lk1-background-report.py|        return m.group(1) in TWO_SIDED_STATES and m.group(2) not in TWO_SIDED_STATES|        return False|report_suite"
+  "PB59|scripts/mac/lk1-background-report.py|if te > t and (gateway_link_ended(xe) or GW_CENTRAL_CONNECTED.match(xe))|if te > t and gateway_link_ended(xe)|report_suite"
+  # ... READY -> DEGRADED ends it (an iPhone READY in the gateway's DEGRADED reads as one-sided) ...
+  "PB60|scripts/mac/lk1-background-report.py|TWO_SIDED_STATES = (\"READY\", \"DEGRADED\")|TWO_SIDED_STATES = (\"READY\",)|report_suite"
+  # ... or it starts at the gateway's READY, not its 'central connected' (an iPhone READY 2 s earlier one-sided).
+  "PB61|scripts/mac/lk1-background-report.py|start = max((tc for tc, xc in gw if tc <= t and GW_CENTRAL_CONNECTED.match(xc)), default=t)|start = t|report_suite"
+  # T2 and R1-1: capture_line_gaps_before_ready starts at the logged first unlock again (the app's lines from the
+  # lock-screen step on, which first_link_up, scans and connects count, left out) or at the SETUP step (the old
+  # process's gaps counted) ...
+  "PB62|scripts/mac/lk1-background-report.py|[g for s, t, g in line_gaps if overlaps(s, t, after, hi)]|[g for s, t, g in line_gaps if overlaps(s, t, unlock if unlock is not None else after, hi)]|report_suite"
+  "PB63|scripts/mac/lk1-background-report.py|[g for s, t, g in line_gaps if overlaps(s, t, after, hi)]|[g for s, t, g in line_gaps if overlaps(s, t, w0, hi)]|report_suite"
+  # ... ends at the occurrence's end instead of the RESTORE step (no READY of both phones) or that READY ...
+  "PB64|scripts/mac/lk1-background-report.py|    hi = both[0] if both else min(t1, shown if shown is not None else t1)|    hi = both[0] if both else t1|report_suite"
+  "PB65|scripts/mac/lk1-background-report.py|    hi = both[0] if both else min(t1, shown if shown is not None else t1)|    hi = t1|report_suite"
+  # ... an occurrence without any gateway line is compared with other occurrences' gateway lines ...
+  "PB66|scripts/mac/lk1-background-report.py|    known = any(after <= t < t1 and (GW_CENTRAL.match(x)|    known = any((GW_CENTRAL.match(x)|report_suite"
+  # ... or a one-sided READY after the two-sided one is first_one_sided_ready.
+  "PB67|scripts/mac/lk1-background-report.py|    one = next(((t, m) for t, m in readies if (both is None or t < both[0]) and not two_sided(t, intervals)),|    one = next(((t, m) for t, m in readies if not two_sided(t, intervals)),|report_suite"
+  # T3: 'LK1 process start' in a pid seen before (pids repeat after a restart) does not start a new chain ...
+  "PB68|scripts/mac/lk1-background-report.py|process start)\")|process started)\")|report_suite"
+  # ... a line the capture holds twice is read twice (a false gap) ...
+  "PB69|scripts/mac/lk1-background-report.py|            out.append((secs(*m.groups()[:3]), m.group(4), m.group(5)))|            out.append((secs(*m.groups()[:3]), m.group(4), m.group(5))); seen.discard(line)|report_suite"
+  # ... an occurrence's gaps start at its start, not its SETUP step ...
+  "PB70|scripts/mac/lk1-background-report.py|\"capture_line_gaps\": [g for s, t, g in line_gaps if overlaps(s, t, w0, t1)],|\"capture_line_gaps\": [g for s, t, g in line_gaps if overlaps(s, t, t0, t1)],|report_suite"
+  # ... capture_checks lists another state's note ...
+  "PB71|scripts/mac/lk1-background-report.py|                               and m.group(1) == sid],|                               ],|report_suite"
+  # ... or --capture-check gives the time of another seq's Pong.
+  "PB72|scripts/mac/lk1-background-report.py|                                      and int(m.group(1)) == send[1]), None)|                                      ), None)|report_suite"
+  # R1-2: a whole attempt lost (its number skipped, EV-B04-BG-3 B9#3) is not a gap ...
+  "PB73|scripts/mac/lk1-background-report.py|            elif pid in num and (n > num[pid] + 1 or n != num[pid] and not ATTEMPT_SCHEDULED.match(x)):|            elif False:|report_suite"
+  # ... the number is not 0 again out of READY or DISCONNECTED (the line into it lost), or into them (the line out of
+  # it lost) ...
+  "PB74|scripts/mac/lk1-background-report.py|            if m.group(1) in ATTEMPT_RESET_STATES or m.group(2) in ATTEMPT_RESET_STATES:|            if m.group(2) in ATTEMPT_RESET_STATES:|report_suite"
+  "PB75|scripts/mac/lk1-background-report.py|            if m.group(1) in ATTEMPT_RESET_STATES or m.group(2) in ATTEMPT_RESET_STATES:|            if m.group(1) in ATTEMPT_RESET_STATES:|report_suite"
+  # ... or a chain start keeps the number of the pid's earlier process.
+  "PB76|scripts/mac/lk1-background-report.py|            for d in (last, num, chain, held):|            for d in (last, chain, held):|report_suite"
+  # Second review round of version 2 (T2-1): the gateway READY interval's edges: without a 'central connected' before
+  # the READY it starts at 0 instead of the READY (an iPhone READY 5 s before it two-sided), without a later gateway
+  # line it ends at the READY instead of staying open, the tolerance before its start is lost ...
+  "PB77|scripts/mac/lk1-background-report.py|GW_CENTRAL_CONNECTED.match(xc)), default=t)|GW_CENTRAL_CONNECTED.match(xc)), default=0.0)|report_suite"
+  "PB78|scripts/mac/lk1-background-report.py|default=float(\"inf\"))|default=t)|report_suite"
+  "PB79|scripts/mac/lk1-background-report.py|    return any(a - TWO_SIDED_TOLERANCE_S <= t <= b + TWO_SIDED_TOLERANCE_S for a, b in intervals)|    return any(a <= t <= b + TWO_SIDED_TOLERANCE_S for a, b in intervals)|report_suite"
+  # ... (T2-2) with no RESTORE step shown (the owner ended the state at the first unlock) the gaps before the READY end
+  # at the lock-screen step instead of the state's end ...
+  "PB80|scripts/mac/lk1-background-report.py|min(t1, shown if shown is not None else t1)|min(t1, shown if shown is not None else after)|report_suite"
+  # ... (T2-3) the app's place at the READY of both phones is read up to the first iPhone READY (one-sided) instead ...
+  "PB81|scripts/mac/lk1-background-report.py|            if after <= t <= both[0]:|            if after <= t <= ready[0]:|report_suite"
+  # ... (R2-1) an attempt line without its 'N/6 in' back-off line before it is not a gap, or a back-off line is one
+  # (every new attempt's first line would be a gap) ...
+  "PB82|scripts/mac/lk1-background-report.py| or n != num[pid] and not ATTEMPT_SCHEDULED.match(x))|)|report_suite"
+  "PB83|scripts/mac/lk1-background-report.py|n != num[pid] and not ATTEMPT_SCHEDULED.match(x)|n != num[pid]|report_suite"
+  # ... (R2-2) 'since' does not move to the app's 'LK1 state S' line of the state still held, moves to another
+  # state's line, or a lost attempt's 'since' is a later state line instead of the last chain line ...
+  "PB84|scripts/mac/lk1-background-report.py|            held[pid] = t  # the state still held here|            pass  # the state still held here|report_suite"
+  "PB85|scripts/mac/lk1-background-report.py| and last.get(pid) == m.group(1):|:|report_suite"
+  "PB86|scripts/mac/lk1-background-report.py|gap(chain[pid], t,|gap(held[pid], t,|report_suite"
+  # ... a gap is listed in a state, or before the READY, by its 'at' alone (a loss inside the window whose next line
+  # came after it is left out) ...
+  "PB87|scripts/mac/lk1-background-report.py|\"capture_line_gaps\": [g for s, t, g in line_gaps if overlaps(s, t, w0, t1)],|\"capture_line_gaps\": [g for s, t, g in line_gaps if w0 <= t < t1],|report_suite"
+  "PB88|scripts/mac/lk1-background-report.py|if overlaps(s, t, after, hi)]|if after <= t <= hi]|report_suite"
+  # ... or (R2-3) a gap outside every state is not reported.
+  "PB89|scripts/mac/lk1-background-report.py|result[\"capture_line_gaps_outside_states\"] = [g for s, t, g in line_gaps|result[\"capture_line_gaps_outside_states\"] = [g for s, t, g in ()|report_suite"
+  # The iPhone relay's awk filter (capture-lt1.sh, F13 option 3; the report's self-test runs it with the host's awk):
+  # the bare main-binary form ("SimCompanion[pid]", the 1.4.0 relay's for the main binary) is dropped ...
+  "PA1|scripts/mac/lt1-ios-filter.awk|(\.debug\.dylib)?\))?\[|(\.debug\.dylib)?\))\[|report_suite"
+  # ... the image's name without the debug suffix ("SimCompanion(SimCompanion)", other versions, the reports' fixtures)
+  # is dropped ...
+  "PA2|scripts/mac/lt1-ios-filter.awk|(\.debug\.dylib)?\))|(\.debug\.dylib)\))|report_suite"
+  # ... the debug build's form ("SimCompanion(SimCompanion.debug.dylib)") is dropped ...
+  "PA3|scripts/mac/lt1-ios-filter.awk|(SimCompanion(\.debug\.dylib)?\)|(SimCompanion\)|report_suite"
+  # ... other levels than Notice are kept ...
+  "PA4|scripts/mac/lt1-ios-filter.awk|\$5 == \"<Notice>:\"|1|report_suite"
+  # ... a line without a time (a continuation line, the relay's own lines) starts a minute ...
+  "PA5|scripts/mac/lt1-ios-filter.awk|\$3 ~ /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9]\./ && ||report_suite"
+  # ... or the last minute's counts are not written when the relay ends.
+  "PA6|scripts/mac/lt1-ios-filter.awk|END {|0 {|report_suite"
+  # (T2-4) The heartbeat is not written at the relay's first line (a relay that gives one line leaves it stale).
+  "PA7|scripts/mac/lt1-ios-filter.awk|NR % 100 == 1 {|NR % 100 == 2 {|report_suite"
+  # The run scripts' zsh behaviours (T2-5, SH1; zsh-self-test.zsh): MINUTES 0 is taken by capture-lt1.sh or by
+  # lk1-background-start.sh ...
+  "PC1|scripts/mac/capture-lt1.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
+  "PC2|scripts/mac/lk1-background-start.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
+  # ... a missing or an empty filter does not stop capture-lt1.sh BLOCKED before it stops an earlier capture ...
+  "PC3|scripts/mac/capture-lt1.sh|[[ -f \$FILTER ]]|[[ -n \$FILTER ]]|zsh_suite"
+  "PC4|scripts/mac/capture-lt1.sh|[[ -n \$PROG ]]|[[ -n x ]]|zsh_suite"
+  # ... (SH1) each relay restart reads the filter file again (a file removed during the capture: no line kept) ...
+  "PC5|scripts/mac/capture-lt1.sh|-v cnt=\"\$COUNTS\" \"\$PROG\" &|-v cnt=\"\$COUNTS\" -f \"\$FILTER\" &|zsh_suite"
+  # ... lk1-background-run.sh's capture check says nothing when the report fails, finds the report by ${0:A:h} inside
+  # its function (the function's name: the run's directory, not the script's), logs a line the report does not read,
+  # or logs and notes an empty result.
+  "PC6|scripts/mac/lk1-background-run.sh|{ print '   (capture check unavailable)'; return 0; }|{ return 0; }|zsh_suite"
+  "PC7|scripts/mac/lk1-background-run.sh|\$HERE/lk1-background-report.py --capture-check|\${0:A:h}/lk1-background-report.py --capture-check|zsh_suite"
+  "PC8|scripts/mac/lk1-background-run.sh|act \"\$1 capture: \$r\"|act \"\$1 capture check: \$r\"|zsh_suite"
+  "PC9|scripts/mac/lk1-background-run.sh|  [[ -n \$r ]]|  [[ -n x ]]|zsh_suite"
+  # A restored peripheral's pending connect that ended before link up (EV-B04-BG-3 F12 option A; the iPhone logs it in
+  # place of BLE FAILED or DISCONNECTED) is taken for "replaced" by the scan's connect after it again, or one of its two
+  # endings is not read (PB90/PB91, PB77/PB78 on their branch; numbered apart from the run tooling branch's PB43-PB89).
+  "PB90|scripts/mac/lk1-background-report.py|        elif RESTORED_ENDED.match(x):|        elif False:|report_suite"
+  "PB91|scripts/mac/lk1-background-report.py|(the next restored peripheral|(the next restored device|report_suite"
   # SIM-CONTROL-1 report (first real run, 2026-12-06): the gateway pattern without the whitespace logcat puts between a
   # short tag and "(" (it read no gateway line of a real run) ...
   "PS1|scripts/mac/sim-control-report.py|SC-TEL)\s*\(\s*\d+\)|SC-TEL)\(\s*\d+\)|sim_report_suite"
@@ -1339,12 +1572,16 @@ MUTATIONS=(
   "KP56|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|diag(\"connection in \${machine.state}: closed\")|diag(\"connection in \${machine.state}: closed\"); resumeDiscoveryNow(\"a connection\")|kotlin_suite"
   "SP69|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.diag(\"connection in \\(self.machine.state.rawValue): closed\")|self.diag(\"connection in \\(self.machine.state.rawValue): closed\"); self.resumeDiscoveryNow(\"a connection\")|swift_suite"
   # ... or a transport callback that reaches the gateway app's session ends it: the central leaving, a central
-  # subscribing, a transport error (the path of the transport's own timers too).
-  "KB32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|fun onCentralDisconnected() = lost()|fun onCentralDisconnected() { lost(); driver.resumeDiscoveryNow(\"central disconnected\") }|link_suite"
+  # subscribing, a transport error (the path of the transport's own timers too), a central connecting (F12's link up,
+  # KB58; added after the merge with the F12 branch). KB32 retargeted at that merge, where onCentralDisconnected also
+  # reports a central that went before subscribing (CentralLinkUp).
+  "KB58|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        if (centralLinkUp.connected()) driver.onLinkUp()|        if (centralLinkUp.connected()) driver.onLinkUp(); driver.resumeDiscoveryNow(\"central connected\")|link_suite"
+  "KB32|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|val failedBeforeSubscribing = centralLinkUp.disconnected()|val failedBeforeSubscribing = centralLinkUp.disconnected(); driver.resumeDiscoveryNow(\"central disconnected\")|link_suite"
   "KB33|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|        driver.onConnected(u)|        driver.onConnected(u); driver.resumeDiscoveryNow(\"subscribed\")|link_suite"
   "KB34|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GatewayLinkSession.kt|    fun onTransportError() {|    fun onTransportError() { driver.resumeDiscoveryNow(\"transport error\")|link_suite"
   # The same through LinkTestController, which real transport events pass through: its listener ends the pause on the
-  # central leaving, a central subscribing or a transport error ...
+  # central leaving, a central subscribing, a transport error or a central connecting (KB59) ...
+  "KB59|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|                s.onCentralConnected() // the driver's link up (EV-B04-BG-3 F12)|                s.onCentralConnected(); s.resumeDiscoveryNow(\"central connected\") // the driver's link up (EV-B04-BG-3 F12)|link_suite"
   "KB37|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|                it.onCentralDisconnected()|                it.onCentralDisconnected(); it.resumeDiscoveryNow(\"central disconnected\")|link_suite"
   "KB38|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|            session?.onSubscribed(enabled)|            session?.onSubscribed(enabled); session?.resumeDiscoveryNow(\"subscribed\")|link_suite"
   "KB39|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|if (s != null) s.onTransportError() else transport?.disconnectCentral()|if (s != null) { s.onTransportError(); s.resumeDiscoveryNow(\"transport error\") } else transport?.disconnectCentral()|link_suite"
@@ -1460,11 +1697,97 @@ MUTATIONS=(
   "PM12|scripts/mac/lab-001-report.py|text = rx.sub(to, text)|text = text|lab_report_suite"
   # Audio r2 U2 review: a closed lab bridge stays the call audio port.
   "LM2|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|LabBridgeHolder.clear(this)|LabBridgeHolder.clear(null)|lab_suite"
+  # The merge of the refusal work and EV-B04-BG-3 F12 (claude/merge-f12-f13): the AUTHENTICATING timer's firing, where
+  # both act, no longer says how late it fired (aLateAuthenticateTimeoutSaysHowLateAndIsStillAnUnansweredHandshake; F12's
+  # own test covers only NEGOTIATING and an attempt's GATT setup limit).
+  "KP73|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|noteLate(\"\$armedIn limit\", late) // a bounded exchange|if (armedIn != LinkState.AUTHENTICATING) noteLate(\"\$armedIn limit\", late) // a bounded exchange|kotlin_suite"
+  "SP100|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|self.noteLate(\"\(armedIn.rawValue) limit\", late) // a bounded exchange|if armedIn != .authenticating { self.noteLate(\"\(armedIn.rawValue) limit\", late) } // a bounded exchange|swift_suite"
+  # Audio r2 U5 (gateway timing for the lab media path): the capture backlog guard trims on the instant backlog
+  # instead of the window's minimum (it would cut far-end voice after a burst) ...
+  "LM3|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|val min = windowMin|val min = backlog|lab_suite"
+  # ... a negative (unknown) backlog estimate counts in the window ...
+  "LM4|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|if (backlog < 0) {|if (false) {|lab_suite"
+  # ... the non-blocking drain asks for a whole chunk however little is left (it discards more than asked) ...
+  "LM5|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|val n = readNonBlocking(buf, minOf(left, buf.size))|val n = readNonBlocking(buf, buf.size)|lab_suite"
+  # ... the backlog estimate leaves out the time since the AudioRecord timestamp ...
+  "LM6|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|val estimate = unread + since|val estimate = unread|lab_suite"
+  # ... the lab bridge's reader thread (it runs the Concentus encode of every downlink frame) keeps the default priority ...
+  "LM7|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|Thread({ urgentAudioPriority(); readLoop(input) }, RX_THREAD)|Thread({ readLoop(input) }, RX_THREAD)|lab_suite"
+  # ... the codec warm-up runs on the calling thread (the link Handler) ...
+  "KM7|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaWarmup.kt|executor.execute(task)|task.run()|core_media_suite"
+  # ... it runs at every request, not once ...
+  "KM13|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaWarmup.kt|if (!requested.compareAndSet(false, true)) return false|requested.set(true)|core_media_suite"
+  # ... FrameTiming's deviation is signed, so early and late frames cancel out ...
+  "KM14|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/FrameTiming.kt|sumDeviationMs += abs(gap - FRAME_MS)|sumDeviationMs += gap - FRAME_MS|core_media_suite"
+  # ... the warm-up is asked for without a call audio port (a development build would warm up) ...
+  "KM15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|if (ports.current() == null) return // no port: never (development builds)|// no port check|media_suite"
+  # ... the warm-up waits for ACTIVE instead of the first ringing or dialing call ...
+  "KM16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|setOf(CallState.RINGING_IN, CallState.DIALING, CallState.CONNECTING, CallState.ACTIVE)|setOf(CallState.ACTIVE)|media_suite"
+  # ... a second with any all-zero frame counts as a zero-frame second ...
+  "KM17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt|if (zeroFramesThisSecond == FRAMES_PER_SECOND) {|if (zeroFramesThisSecond > 0) {|media_suite"
+  # ... the encode maximum is the last encode's time ...
+  "KM18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt|if (dt > encodeMaxNanos) encodeMaxNanos = dt|encodeMaxNanos = dt|media_suite"
+  # ... the pump's stats line gets no send-queue counters ...
+  "KM19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|override fun countsLine() = sendQueue.logLine()|override fun countsLine(): String? = null|media_suite"
+  # ... or the downlink capture spacing is never measured.
+  "KM20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt|arrived(clock.nowMs())||media_suite"
+  # Audio r2 U5 review round 1 (ids LM8-LM19, KM21-KM31). The capture backlog guard trims by default instead of only
+  # measuring ...
+  "LM8|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|return if (trimming) ask else 0 // measure only: count it, drain nothing|return ask|lab_suite"
+  # ... a START config without `trimBacklog` turns trimming on ...
+  "LM9|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|cfg.optBoolean(START_KEY_TRIM, false)|cfg.optBoolean(START_KEY_TRIM, true)|lab_suite"
+  # ... a drain that removed nothing counts as a trim ...
+  "LM10|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|if (samples <= 0) return // nothing was buffered: no trim|// nothing was buffered|lab_suite"
+  # ... a stale timestamp (or one from the future) gives a backlog ...
+  "LM11|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|if (abs(age) > MAX_TIMESTAMP_AGE_NANOS) return UNKNOWN // stale, or from the future|// stale check|lab_suite"
+  # ... an estimate above two AudioRecord buffers counts as a backlog ...
+  "LM12|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|if (bufferFrames > 0 && estimate > MAX_BUFFERS.toLong() * bufferFrames) return UNKNOWN||lab_suite"
+  # ... drained samples are not counted as read (every drain raises the estimate for good; reviewer's P2) ...
+  "LM13|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|readNonBlocking(b, n).also { if (it > 0) readSamples += it }|readNonBlocking(b, n)|lab_suite"
+  # ... the backlog is measured before the blocking read (reviewer's P3) ...
+  "LM14|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/HelperMain.kt|val n = c.read(frame); val backlog = if (n > 0) c.backlogFrames() else CaptureBacklogGuard.UNKNOWN|val backlog = c.backlogFrames(); val n = c.read(frame)|lab_suite"
+  # ... the helper's downlink capture thread keeps the default priority ...
+  "LM15|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/HelperMain.kt|Thread({ urgentAudio(name); body() }, name)|Thread({ body() }, name)|lab_suite"
+  # ... the bridge logs any value of a guard key, not only numbers (reviewer's P10, first half) ...
+  "LM16|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|GUARD_KEYS.filter { o.opt(it) is Number }|GUARD_KEYS.filter { o.has(it) }|lab_suite"
+  # ... a downlink-stopped INFO (maybe from an earlier START) replaces the last INFO ...
+  "LM17|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|if (stopped != null) {|lastInfo = o; if (stopped != null) {|lab_suite"
+  # ... the bridge's lines lose the START sequence number ...
+  "LM18|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|(o.opt(\"startSeq\") as? Number)?.toLong() ?: -1|-1L|lab_suite"
+  # ... the lab screen's trim switch never reaches the helper ...
+  "LM19|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|.put(CaptureBacklogGuard.START_KEY_TRIM, trimBacklog)|.put(CaptureBacklogGuard.START_KEY_TRIM, false)|lab_suite"
+  # ... the warm-up's executor runs the task on the calling thread (the link Handler; reviewer's plant) ...
+  "KM21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|override fun execute(command: Runnable) = newThread(command).start()|override fun execute(command: Runnable) = command.run()|media_suite"
+  # ... the warm-up's thread keeps the default priority ...
+  "KM22|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|Thread({ backgroundPriority(); command.run() }, NAME)|Thread({ command.run() }, NAME)|media_suite"
+  # ... a port that appears after ACTIVE is offered without a warm-up first ...
+  "KM23|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|warmUpIfWanted() // before any offer|// before any offer|media_suite"
+  # ... the warm-up starts while a call's media runs ...
+  "KM24|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|if (current != null) return // never while a call's media runs|// media check|media_suite"
+  # ... an Error in the warm-up escapes its thread (it would end the process) ...
+  "KM25|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaWarmup.kt|} catch (t: Throwable) { // an Error too: the warm-up never ends the process|} catch (t: Exception) { // an Error too|core_media_suite"
+  # ... a refused task uses up the request for good ...
+  "KM26|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaWarmup.kt|requested.set(false) // not started: a later request may try again|// not started|core_media_suite"
+  # ... the count of zero frames is not reset each second (reviewer's P1) ...
+  "KM27|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt|zeroFramesThisSecond = 0 // and has no zero frame yet|// and has no zero frame yet|media_suite"
+  # ... the frame count is not reset each second (reviewer's P1b) ...
+  "KM28|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt|framesThisSecond = 0 // the next second starts|// the next second starts|media_suite"
+  # ... the periodic line starts no new interval (its figures become the call's so far) ...
+  "KM29|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt|interval.also { interval = it.next() }|interval|media_suite"
+  # ... the stop line carries the last interval's figures instead of the whole call's ...
+  "KM30|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt| else call| else interval|media_suite"
+  # ... or a new interval forgets the last arrival (a hold-up across the boundary is lost).
+  "KM31|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/FrameTiming.kt|fun next(): FrameTiming = FrameTiming().also { it.last = last }|fun next(): FrameTiming = FrameTiming()|core_media_suite"
 )
+
+# An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
+# branches that numbered theirs alike, stop the run before the baseline.
+dup_ids=$(printf '%s\n' "${MUTATIONS[@]}" | cut -d'|' -f1 | sort | uniq -d)
+if [[ -n "$dup_ids" ]]; then say "duplicate mutation ids (one entry each): $(tr '\n' ' ' <<<"$dup_ids")"; exit "$EXIT_FAIL"; fi
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite shell_ui_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite shell_ui_suite sim_report_suite sim_cases_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi

@@ -50,6 +50,11 @@ final class SharedCentral: NSObject {
     private var restoredForAdoption: [CBPeripheral] = []
     private var restoredScan = false
     private var restorationSettled = true
+    /// iOS restored state at this launch (`willRestoreState`), and the identifiers of every peripheral it restored: in
+    /// memory only, for the restart summary's yes/no (`restartFacts`); never logged.
+    private var stateRestored = false
+    private var restoredIdentifiers: Set<UUID> = []
+    private var restoredConnectsEnded = 0
 
     var state: CBManagerState { manager?.state ?? .unknown }
 
@@ -126,6 +131,19 @@ final class SharedCentral: NSObject {
     /// A restored peripheral (disconnected again by this process) for a fresh connection, at most once.
     func takeRestoredPeripheral() -> CBPeripheral? {
         restoredForAdoption.isEmpty ? nil : restoredForAdoption.removeFirst()
+    }
+
+    /// Whether a restored peripheral waits to be taken over (`takeRestoredPeripheral`).
+    var hasRestoredPeripheral: Bool { !restoredForAdoption.isEmpty }
+
+    /// A transport's connect to a restored peripheral ended before link up (`CentralLinkRules.restoredConnectEnded`).
+    func noteRestoredConnectEnded() { restoredConnectsEnded += 1 }
+
+    /// For the restart summary (`CentralLinkRules.restartSummary`), once per process: whether iOS restored state, how
+    /// many restored connects ended before link up, and whether `id` (the peripheral of the first authenticated READY)
+    /// is one iOS restored. The identifiers are compared here, in memory, and never logged.
+    func restartFacts(readyOn id: UUID?) -> (restored: Bool, readyOnRestored: Bool?, restoredConnectsEnded: Int) {
+        (stateRestored, id.map { restoredIdentifiers.contains($0) }, restoredConnectsEnded)
     }
 
     // MARK: Restoration
@@ -212,6 +230,8 @@ extension SharedCentral: CBCentralManagerDelegate {
         let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
         let services = dict[CBCentralManagerRestoredStateScanServicesKey] as? [CBUUID] ?? []
         restoredScan = services.contains(BLECentralTransport.service)
+        stateRestored = true
+        restoredIdentifiers.formUnion(peripherals.map(\.identifier))
         var connected = 0
         var pending = 0
         for p in peripherals {

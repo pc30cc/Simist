@@ -57,7 +57,7 @@ func launchArgumentTokens(in text: String) -> Set<String> {
     }
 
     @Test func everyDevelopmentArgumentForcesTheDevelopmentScreens() {
-        #expect(AppSurface.developmentKeys.count >= 14)
+        #expect(AppSurface.developmentKeys.count >= 16)
         #expect(!AppSurface.developmentKeys.contains(AppSurface.uiKey))
         #expect(!AppSurface.developmentKeys.contains(AppSurface.sampleKey))
         for key in AppSurface.developmentKeys {
@@ -69,6 +69,10 @@ func launchArgumentTokens(in text: String) -> Set<String> {
         #expect(surface(["sc_link_mode": "session", "sc_ui": "product"]) == .development)
         #expect(surface(["sc_link_mode": "lt1soak", "sc_ui_demo": "YES"]) == .development)
         #expect(surface(["sc_pairing_scan": "SCPB:x", "sc_ui": "product"]) == .development)
+        // Review R3-DEV-1: the start-delay probe (main 257be67) runs no link session; the shell's pair step would start one.
+        #expect(surface(["sc_start_delay_probe": "front", "sc_ui": "product"]) == .development)
+        #expect(surface(["sc_start_delay_probe": "background", "sc_ui_demo": "YES"]) == .development)
+        #expect(!AppSurface.offersPreview { ["sc_start_delay_probe": "front"][$0] })
     }
 
     /// Review R2-DEV-1: a script or lab launch never offers the Preview tab, so it cannot swap the development TabView

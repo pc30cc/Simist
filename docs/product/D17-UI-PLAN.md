@@ -76,7 +76,8 @@ D21 reads this narrowly:
   present (`sc_link_mode`, `sc_lab_tools`, `sc_pairing_scan`, `sc_pairing_unpair`, `sc_link_unauthenticated`,
   `sc_replay_probe_after_pongs`, `sc_session_max_age_ms`, `sc_l2cap_probe_echo`, `sc_l2cap_probe_stale`,
   `sc_noise_static`, `sc_noise_peer`, `sc_noise_psk`, `sc_pairing_qr`, `sc_pairing_autoconfirm`, and since the merge
-  of main's D22 work `sc_lab_media`, the lab media route). Linux tests (U2) scan `scripts/mac/*.sh` for every `-sc_*`
+  of main's D22 work `sc_lab_media`, the lab media route, and since the merge of main 257be67 `sc_start_delay_probe`,
+  the ADR-0009 start-delay probe, which runs no link session). Linux tests (U2) scan `scripts/mac/*.sh` for every `-sc_*`
   token and `apps/ios/App` for every `forKey: "sc_…"` read, and require each in that list. The choice is never
   persisted.
 - **No new log lines.** The shell writes no `LK1`, `LT1` or `DIAG1` line of its own. Pairing from the shell goes through

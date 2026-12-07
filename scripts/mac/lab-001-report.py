@@ -779,10 +779,14 @@ def _ios_stats(depth, lost=0, k=1):
 
 
 def _gw_stats(depth, drops=0, k=1):
-    return (f"media pump: tx stream=downlink sent={250 * k} encode_fail=0 bad_frames=0 next_seq={250 * k} "
-            f"channel_drops={drops} | rx stream=uplink recv={250 * k} played={250 * k} fec=0 plc=0 lost=0 (0.0%) "
-            f"late=0 (0.0%) dup=0 ovf=0 drift_drop=0 stretch=0 underruns=0 resets=0 depth={depth} target=4 "
-            f"jitter_ms=10.0 decode_fail=0 frame_errors=[]")
+    """A gateway periodic line in the pump's own format (audio r2 U5): cumulative tx, rx and send-queue counters; the
+    encode and capture figures are the interval's own. The send queue's `sent` differs from tx's on purpose."""
+    return (f"media pump: tx stream=DOWNLINK sent={250 * k} encode_fail=0 bad_frames=0 next_seq={250 * k} "
+            f"channel_drops={drops} encode_us_avg=1100 encode_us_max={4800 if k == 1 else 1900} | capture arrivals=250 "
+            f"gap_dev_ms=1.2 gap_worst_ms=40 gaps_over_50ms=0 zero_s=0 | rx stream=UPLINK recv={250 * k} "
+            f"played={250 * k} fec=0 plc=0 lost=0 (0.0%) late=0 (0.0%) dup=0 ovf=0 drift_drop=0 stretch=0 underruns=0 "
+            f"resets=0 depth={depth} target=4 jitter_ms=10.0 decode_fail=0 frame_errors=[] | sendq sent={250 * k - drops - 1} "
+            f"dropped_late=0 dropped_overflow={drops} waits=0 carried_disc=0 refused=0 max_backlog=1 queued=1")
 
 
 def _good_phone(case):
@@ -871,6 +875,14 @@ def self_test():
     buf = io.BytesIO()
     scrub_stream(io.BytesIO(("a 5550100123 b\nc ۵۵۵۰۱۰۰۱۲۳\n").encode("utf-8")), buf)
     check(buf.getvalue().decode("utf-8") == "a <n> b\nc <n>\n", "--scrub stream output")
+
+    # 1a. The gateway's periodic line (audio r2 U5): each segment's keys under its own prefix, so the send queue's
+    # `sent` never stands in for tx's, and the scrubber keeps every figure.
+    gw = numbers(_gw_stats(3, drops=2, k=2))
+    check(gw.get("tx.sent") == 500 and gw.get("tx.channel_drops") == 2 and gw.get("sendq.sent") == 497
+          and gw.get("rx.depth") == 3 and gw.get("capture.gap_worst_ms") == 40 and gw.get("tx.encode_us_max") == 1900,
+          f"gateway stats line keys {sorted(gw)}")
+    check(scrub(_gw_stats(3, k=2)) == _gw_stats(3, k=2), "scrub changed a gateway stats line")
 
     # 1b. Capture filters: only the run's own lines are kept, scrubbed; the relay header and other lines are dropped.
     ios_in = ["[connected:00008000-STUBUDID] Owners iPhone",

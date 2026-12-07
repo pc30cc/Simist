@@ -120,7 +120,9 @@
       G2-MEDIA run tooling); U1, U3, U4 and U6 merged 844fd0a (TR #211: a send queue that drops stale media before
       sealing, engine recovery in one budget, mute before capture, the r2 playout rules prototyped with the trace check
       pinned). **The U6 gate FAILED (13 bounds), so U7 (changing the pinned jitter buffer) is not started.** U5
-      (gateway timing, lab only) is in progress on `claude/audio-r2-u5`. G2-MEDIA stays BLOCKED.
+      (gateway timing, lab only) merged 45531de (TR #214: frame timing figures, a codec warm-up before the MEDIA offer,
+      the lab helper's capture backlog guard measuring only unless a lab launch extra asks it to trim). Host only; nothing
+      of it has run on a phone. G2-MEDIA stays BLOCKED.
     - D25 (it must feel as if the SIM were in the iPhone): plan `docs/product/NATIVE-FEEL.md` and kb-fa/11 (merged
       28cf965), with honest limits per item.
     - D21 (UI before the core is complete, debug builds only): branches `claude/ws-u-ui*`, not merged.
@@ -265,7 +267,8 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      coordinator stopped the run at its setup). New findings F12 (first connects after a restart fail and spend the
      attempts: restored pending connects, refused start delays; slow only in B9#1), F13 (lines missing from the iPhone
      capture), F14 (the report's B9#1 first READY is one-sided), F15; fixes coded on branches
-     `claude/ws-g-b9-restart` and `claude/ws-t-capture-f13` (host only, not merged).
+     `claude/ws-g-b9-restart` and `claude/ws-t-capture-f13` (host only; merged into main 3931ac5 on 2026-12-07, TR #213;
+     not yet built on the Mac or run on a phone).
    - Done with you on 2026-12-06 18:29–19:02 (Mac clock): B13 on the installed ad99a58 build (no install, pairing
      kept; TR #198–#199, EV-B04-BG-4, synthetic events only, PARTIAL): the iPhone restarted with the gateway unplugged
      and carried away; after the first unlock the new background process reached an authenticated READY on both phones
@@ -277,7 +280,8 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      EV-B04-BG-3, B13 here), so no per-run B9 verdict is claimed. New finding F16 (the gateway's reconnect timers ran
      9–21 s late 16 times while it was off USB power; bounded, by design); F13 continued (iPhone lines missing from the
      capture across the restart).
-   - Next with you, at a time you choose: the B9 ×3 + B13 re-run in one run with the F12 fixes once merged and built,
+   - Next with you, at a time you choose: the B9 ×3 + B13 re-run in one run with the F12 fixes (merged 3931ac5, TR #213;
+     built on the Mac as 257be67, TR #215; both apps are updated in place, pairing kept),
      then a longer run on battery without a debugger (BAT-1, design PROPOSED in `docs/lab/BAT-1-design.md`, not
      implemented; one owner question, kb-fa/04 row 13: may the debug gateway wake itself with an exact alarm at each event).
    - Open owner decisions from 2026-12-06/07 (each explained in Persian in `docs/kb-fa/04-owner-actions.md`): ADR-0011's
@@ -287,9 +291,10 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      phone); for the admin panel: a server, DNS for the chosen domain, a mail service, a payment provider and the
      reseller commission terms.
 2. **Next tasks (BACKLOG "Plan"):**
-   - 2026-12-07: merge U5 after review (the Mac build of main with the D22 calls and contacts and the audio r2 glue is
-     done, TR #212); review the sign-in branch and adapt `check-lab-isolation.sh` to it at merge (exact
-     permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
+   - 2026-12-07: done: F12/F13 merged (3931ac5, TR #213), U5 merged (45531de, TR #214). The Mac build of main
+     257be67 (the F12 fixes and U5; build only) passed (TR #215), so the B9 ×3 + B13 re-run with the owner is ready; the sign-in branch is reviewed and ready
+     (d75dc68, kb-fa/04 row 17) and is merged only after the owner agrees (its `check-lab-isolation.sh` already checks
+     the exact permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
      flavor `com.example.simcompanion.gateway.lab`; its H2–H5 runs need a live call with the owner),

@@ -85,7 +85,7 @@
     },
     {
       "path": "apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/LabActivity.kt",
-      "sha256": "1acf7fd25fd7935effc18b1a8adc6c4d09fef8c86bb202e80cec10162f5c1032"
+      "sha256": "9cc5a2e868c81c4dfeebfa42e1622042abec3e2e1a64026fbd7721e407db7a09"
     },
     {
       "path": "apps/android/app/src/main/res/values/strings.xml",
@@ -1471,6 +1471,13 @@
       "from": "74ced8d6415f776c8b49d56fb4adc7e9e4bc80c4e959a749a70d568088f29351",
       "to": "1acf7fd25fd7935effc18b1a8adc6c4d09fef8c86bb202e80cec10162f5c1032",
       "reason": "merge of main a750b78 into claude/ws-u-ui: main's audio r2 U2 (8859363) lets the LAB-001 bridge connect and fail honestly; the lab screen's entry and the run scripts' am start form are unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/LabActivity.kt",
+      "from": "1acf7fd25fd7935effc18b1a8adc6c4d09fef8c86bb202e80cec10162f5c1032",
+      "to": "9cc5a2e868c81c4dfeebfa42e1622042abec3e2e1a64026fbd7721e407db7a09",
+      "reason": "merge of main 257be67 into claude/ws-u-ui: main audio r2 U5 (47cb9d0, merged in 45531de) adds the --ez sc_lab_trim_backlog extra (trim switch passed to HelperBridge, default measure only); the lab entry, port/token extras, button labels and the run scripts am start form are unchanged",
       "date": "2026-12-07"
     }
   ]

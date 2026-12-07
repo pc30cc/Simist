@@ -137,15 +137,19 @@ a tripwire to re-check the run texts below, not a ban.
 - Gateway extras (MainActivity, NoiseFixture; debug-only gate in LaunchExtras): `sc_link_test`, `sc_link_mode`,
   `sc_link_unauthenticated`, `sc_pairing_open`, `sc_pairing_cancel`, `sc_pairing_unpair`,
   `sc_pairing_allow_screenshot`, `sc_synthetic_event`, `sc_l2cap_probe`, `sc_noise_static`/`_public`/`_psk`,
-  `sc_pairing_attempt`; lab flavor `sc_lab_port`, `sc_lab_token`. A launch with `sc_link_test` or `sc_pairing_open`
-  selects tab 1; each launch acts once; a plain `am start` brings the app to the front without restarting the session.
-  `ShellActivity` reads none of them (pinned by `ShellActivityExtrasTest`, U6).
+  `sc_pairing_attempt`; lab flavor `sc_lab_port`, `sc_lab_token`, and since main 257be67 `sc_lab_trim_backlog`
+  (LabActivity only). A launch with `sc_link_test` or `sc_pairing_open` selects tab 1; each launch acts once; a plain
+  `am start` brings the app to the front without restarting the session. `ShellActivity` reads none of them (pinned by
+  `ShellActivityExtrasTest`, U6).
 - iPhone arguments (`devicectl … process launch --terminate-existing … --`): `-sc_link_mode session|lt1soak`,
   `-sc_lab_tools YES`, `-sc_pairing_unpair YES`, `-sc_pairing_scan`, `-sc_link_unauthenticated YES`,
   `-sc_replay_probe_after_pongs`, `-sc_session_max_age_ms`, `-sc_l2cap_probe_echo YES`, `-sc_l2cap_probe_stale YES`,
   `-sc_noise_static/_peer/_psk`, `-sc_pairing_qr`; `-sc_pairing_autoconfirm` is still sent by the revision-1
   lk1-pairing-qa-run.sh but read by no app. Every one of them forces the development surface (`AppSurface`, U2; a test
-  scans `scripts/mac/*.sh` for `-sc_*` tokens).
+  scans `scripts/mac/*.sh` for `-sc_*` tokens). So do the DEBUG arguments the app reads that no script passes yet:
+  `-sc_lab_media` (D22 lab media route) and `-sc_start_delay_probe front|background` (ADR-0009 option D; no link session
+  runs, so the shell's pair step must not start one; review R3-DEV-1). A second test scans `apps/ios/App` for every
+  `forKey: "sc_…"` read.
 - iPhone tab structure: tag 0 "BLE link test" only with lt1soak or lab tools, tag 1 "LK1 session", tag 2 "Diagnostics";
   default tag 1, or 0 for lt1soak. A plain launch or `-sc_link_mode session` starts the session by itself
   (CompanionLinkService); lk1-g1-run.sh waits for "LK1 not started".

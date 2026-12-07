@@ -38,11 +38,16 @@
 #   - an "s" at a step inside a state (B9/B13 FIRST UNLOCK, B13 GATEWAY BACK, B10's gateway unlock) ends that state
 #     ("Bn <step> skipped by the owner: state ended", then "Bn end"): no step that did not happen is logged as done;
 #   - input typed before a prompt shows (a second Enter during the 120 s count or a silence) is thrown away, so only an
-#     answer typed at the prompt counts.
+#     answer typed at the prompt counts;
+#   - 15 s after each trigger, before its question, a capture check (lk1-background-report.py --capture-check, finding
+#     F13 of EV-B04-BG-3): when the gateway's probe Pong came for the event but the iPhone capture has no 'LK1 SYNTH
+#     recv' for it, a "Bn capture: …" line and a note for the coordinator only (do not tell the owner before the
+#     answer). A note only: the run, its questions and their timing do not change, and nothing restarts the capture.
 # Nothing here installs, removes or pairs anything; no key, QR or pairing state is read or written; no identifier of a
 # phone is read or logged. Exit codes: 0 done, 2 usage, 3 BLOCKED (no capture / no adb device), 4 the owner stopped the run.
 emulate -L zsh
 set -u
+HERE=${0:A:h}   # here, not in a function: zsh's $0 inside a function is the function's name
 OUT=~/simist-work/logs
 ADB=~/Library/Android/sdk/platform-tools/adb
 PKG=com.example.simcompanion.gateway.dev
@@ -203,6 +208,16 @@ gw_online() {
   act "$1 gateway not on adb after 60 s"
   return 1
 }
+# F13 of EV-B04-BG-3: the gateway logged the probe Pong after the last trigger's event, the iPhone capture has no
+# receipt line for it. Prints the report's line for the coordinator and logs it ("Bn capture: …", the report's
+# capture_checks); prints nothing when there is nothing to say. Never fails the run and never waits on the phones.
+capture_check() {
+  local r
+  r=$(python3 -I $HERE/lk1-background-report.py --capture-check $OUT $STAMP 2>/dev/null) || { print '   (capture check unavailable)'; return 0; }
+  [[ -n $r ]] || return 0
+  print '   NOTE (coordinator only: do not tell the owner before the answer):'
+  act "$1 capture: $r"
+}
 # B9/B13: the owner pressed Enter when the lock screen showed after the boot (the SETUP step); count, then the first unlock.
 # Returns 1 when the owner skipped the first unlock (the state then ends; nothing is logged as unlocked).
 iphone_first_unlock() {
@@ -252,6 +267,7 @@ for b in $ORDER; do
     sleep $s
     trigger $b $s
     sleep 15
+    capture_check $b
     ask $b "Did a 'Test event' notification show on the iPhone within 15 s?"
   done
   act "$b restore step shown"
@@ -261,6 +277,7 @@ for b in $ORDER; do
       gw_online $b || true
       restore_trigger $b
       sleep 15
+      capture_check $b
       ask_after_restore $b "Did a 'Test event' notification show on the iPhone within 15 s?"
     fi
   else
