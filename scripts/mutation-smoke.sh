@@ -1868,13 +1868,15 @@ MUTATIONS=(
   "NB37|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if r.code == .cursorInvalid, answers == .sms { forgetMark() }|if r.code == .cursorInvalid, answers == .sms { forgetMark(); readState.clear() }|swift_suite"
   "NB38|apps/ios/Sources/SimCompanionPhone/ReadState.swift|} else if marks.read(thread: m.threadID, through: m.id) {|} else if false {|swift_suite"
   # NF-3 review round 1: missed calls seen before the call log's sync listed them (never listed, every call seen, a row
-  # not written yet taken as read, the call log's change ignored, nothing seen without a call log).
+  # not written yet taken as read, the call log's change ignored, nothing seen without a call log, a call of an
+  # earlier session waiting for a change its session lost).
   "NB39|apps/ios/Sources/SimCompanionPhone/ReadState.swift|listedCalls.formUnion(requestedCalls)||swift_suite"
   "NB40|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = marks.unseenCalls.filter { listedCalls.contains(\$0) }|let seen = marks.unseenCalls|swift_suite"
   "NB41|apps/ios/Sources/SimCompanionPhone/ReadState.swift|requestedCalls.formUnion(marks.unseenCalls.filter { !unwritten.contains(\$0) })|requestedCalls.formUnion(marks.unseenCalls)|swift_suite"
-  "NB42|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten = []||swift_suite"
+  "NB42|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten = [] // the rows are written||swift_suite"
   "NB43|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten.insert(ref)||swift_suite"
   "NB44|apps/ios/Sources/SimCompanionPhone/ReadState.swift|listedCalls.formUnion(marks.unseenCalls)||swift_suite"
+  "NB56|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten = [] // noted in an earlier session||swift_suite"
   # NF-3 review round 1: a badge not shown never set again; a thread's notice above its mark removed (the lowest mark
   # of its Android conversations taken as the highest, the mark ignored).
   "NB45|apps/ios/Sources/SimCompanionPhone/ReadState.swift|shown = nil||swift_suite"

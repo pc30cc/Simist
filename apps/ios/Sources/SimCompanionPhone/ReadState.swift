@@ -283,8 +283,8 @@ public final class ReadState {
     private var listedCalls: Set<Data> = []
     /// Unseen missed calls whose call-log row the cursor sync under way reads (`callLogRequested`).
     private var requestedCalls: Set<Data> = []
-    /// Missed calls noted in this process whose call-log row may not be written yet: no `dataset_changed` of the call log
-    /// came since (`callLogChanged`). Memory only: a call of an earlier process was written long ago.
+    /// Missed calls noted in this session whose call-log row may not be written yet: no `dataset_changed` of the call log
+    /// came since (`callLogChanged`, `sessionStarted`). Memory only: a call of an earlier process was written long ago.
     private var unwritten: Set<Data> = []
     /// The badge set last in this process; nil: none yet.
     private var shown: Int?
@@ -400,7 +400,14 @@ public final class ReadState {
     /// The gateway's `dataset_changed` of the call log: it comes after a row is written (its content observer), so the
     /// missed calls noted before it are in the Android call log now.
     public func callLogChanged() {
-        unwritten = []
+        unwritten = [] // the rows are written
+    }
+
+    /// A new session of the gateway is up: the missed calls noted in an earlier one count as written. Android writes the
+    /// row as the call ends, and a session takes seconds to come up [I]; their `dataset_changed` may have been lost
+    /// with the session that ended (the gateway sends it only to a session).
+    public func sessionStarted() {
+        unwritten = [] // noted in an earlier session
     }
 
     /// A cursor sync request of the call log goes out: it reads the rows of the missed calls not seen now whose row is

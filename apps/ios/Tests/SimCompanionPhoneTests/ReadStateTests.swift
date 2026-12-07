@@ -229,6 +229,15 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         r.noCallLog()
         let all = r.refresh([], visible: [], missedListOpened: true)
         #expect(all.callsSeen == [callRef(5)] && all.counts.unseenMissedCalls == 0)
+        // Its dataset_changed lost with the session that ended: the next session counts it written.
+        r.noteMissedCall(callRef(7))
+        r.callLogRequested()
+        r.callLogSynced()
+        #expect(r.refresh([], visible: [], missedListOpened: true).callsSeen.isEmpty)
+        r.sessionStarted()
+        r.callLogRequested()
+        r.callLogSynced()
+        #expect(r.refresh([], visible: [], missedListOpened: true).callsSeen == [callRef(7)])
         // After a relaunch the stored calls are written long ago: the first sync lists them.
         let next = ReadState(store: MemoryReadMarksStore(ReadMarks(unseenCalls: [callRef(6)])))
         next.callLogRequested()

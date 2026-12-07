@@ -442,6 +442,7 @@ final class PhoneCenter {
                 pacer.reset()
                 onLog?("PHONE session connected=\(connected)")
                 contactsProvider.sessionChanged(connected: connected)
+                if connected { store.readState.sessionStarted() } // NF-3: before this session's call-log sync
             }
             // A session lost in the background ends at once: iOS suspends the app, no tick runs through the grace.
             let steps = connected
