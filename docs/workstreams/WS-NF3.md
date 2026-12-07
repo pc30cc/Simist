@@ -11,8 +11,8 @@
   Mac, no phones, no SIM. Nothing was installed or run on a device.
 - **Status words:**
   - **Pure part** (`apps/ios/Sources/SimCompanionPhone/ReadState.swift`, the wiring in `ConversationStore.swift`):
-    **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only** (Linux; 33 tests in 3 suites; mutation entries
-    NB1–NB67, each shown caught by hand, §6). Review rounds 1 and 2 fixed (§11, §12).
+    **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only** (Linux; 35 tests in 3 suites; mutation entries
+    NB1–NB72, each shown caught by hand, §6). Review rounds 1 and 2 and the re-review of round 2 fixed (§11–§13).
   - **App glue** (`apps/ios/App/SimCompanion/**`): **IMPLEMENTED**, debug builds only (`PhoneCenter` exists only in
     debug builds; a Release build shows the diagnostics screen and sets no badge), and **BUILD_VERIFIED by the branch
     CI's iOS simulator build** (§7). Here on Linux each changed App file was only checked with `swiftc -parse`. Never
@@ -30,7 +30,7 @@
 | When the badge is set | `ReadState.textsCountable(_:)`, `textsSettled`, `badgeNotShown`; `PhoneCenter.followTextsSettled` | First only once both are known: the stored marks (the file can be read) and the texts, i.e. the session of the stored pairing is up with the Android phone's status and its SMS cursor sync has sent its last page (`needsSync` without `.sms`: a page without `has_more`) or is not served. Never at the session's page cap (a capped sync pages upward, so the newest texts are not held) and never after a refusal (the client keeps `.sms` and asks again). Until then iOS keeps the badge it showed (after a relaunch the store starts empty: a badge from an empty store would be wrong). Then the badge is set only when its value changed, and again after iOS reported an error (at the next refresh) or when badges are allowed (`LocalNotifier.onAuthorized`, at once) |
 | Which notices go | `ReadNotices` (pure); `LocalNotifier.removeTexts`, `removeNotices(_:kind:)`, `removeDelivered(kind:_:)` | A text read: `sms-<id>`. A thread shown: the notices of its held texts, in whatever thread they were posted (also the shared one); never one of a text not held (review round 2: whether it is read is not known; the sweep removes it once it is held and read). Missed calls seen: exactly their `missed-<prefix>` notices (also one still pending), never one posted for a call not seen. Once the texts can be counted, and when the last unread text is read: the notices of held texts read (on the Android phone or here: `ConversationStore.receivedRead`), and the summary `sms-more-…` once none is unread. **Never** a draft (`sms-reply-…`, NF-2), a call notice or a test notice |
 | Screens shown | `ShownScreens` (pure) | The threads on display (the messages list's, and a tapped notice's sheet's, NF-2) and the Recents list, a count each, and the rule for "covered": with `covering` sheets or dialogs open, the notice sheet's thread counts while nothing else is over it (`covering` ≤ 1, the sheet itself), the list's thread and the Recents list only while nothing is open (`covering` 0) and no notice sheet shows a thread |
-| App glue | `PhoneCenter` (debug), `LocalNotifier`, `ThreadView` and `RecentsList` | `ThreadView.onAppear/onDisappear` → `threadAppeared/threadDisappeared(conversationID, inNoticeSheet: onText != nil)`; `RecentsList.onAppear/onDisappear` → `recentsAppeared/recentsDisappeared`. `PhoneCenter.shownNow()`: nothing with the app not in front (`applicationState != .active`); `covering` = the open sheets of these screens (`presentations`, `heldInput`: a composer, the USSD sheet, the call screen, the scanner, a tapped notice's sheet) + the Phone-app call's SIM choice + the call screen about to come up (`showCallScreen` with a call, `CallScreenPresenter`'s rule). `followReadState()` reads what is shown, removes the notices, sets the badge; it runs on each SMS page, SMS event, missed call and call-log page (before the store's notices are posted; then only what `ConversationStore.needsPosting` keeps is posted: a text read, a missed call seen or the summary with nothing unread is not, design 13), when a screen appears, a sheet or the SIM choice closes, the app comes to the front, a Reply is sent and badges are allowed. A thread shown again (reopened, uncovered, the app back in front) has its thread's notices removed again. Call log: a cursor request → `callLogRequested`, its last page → `callLogSynced`, `dataset_changed(CALL_LOG)` → `callLogChanged`, a new session → `sessionStarted`, no call log served → `noCallLog`. `PhoneCenter.clear()` sets the badge to 0 |
+| App glue | `PhoneCenter` (debug), `LocalNotifier`, `ThreadView` and `RecentsList` | `ThreadView.onAppear/onDisappear` → `threadAppeared/threadDisappeared(conversationID, inNoticeSheet: onText != nil)`; `RecentsList.onAppear/onDisappear` → `recentsAppeared/recentsDisappeared`. `PhoneCenter.shownNow()`: nothing with the app not in front (`applicationState != .active`); `covering` = the open sheets of these screens (`presentations`, `heldInput`: a composer, the USSD sheet, the call screen, the scanner, a tapped notice's sheet) + the Phone-app call's SIM choice + the call screen about to come up (`showCallScreen` with a call, `CallScreenPresenter`'s rule). `followReadState()` reads what is shown, removes the notices, sets the badge; it runs on each SMS page, SMS event, missed call and call-log page (before the store's notices are posted; then only what `ConversationStore.needsPosting` keeps is posted: a text read, a missed call seen or the summary with nothing unread is not, design 13), when a screen appears, a sheet or the SIM choice closes, the app comes to the front, a Reply is sent and badges are allowed. A thread shown again (reopened, uncovered, the app back in front) has its thread's notices removed again. The Recents list shown again counts as appearing (`screensHidden` → `ReadState.missedListHidden`, design 6). Call log: a cursor request → `callLogRequested`, its last page → `callLogSynced`, `dataset_changed(CALL_LOG)` → `callLogChanged`, a new session → `sessionStarted`, no call log served → `noCallLog`. `PhoneCenter.clear()` sets the badge to 0 |
 | Store wiring | `ConversationStore` | `init(noticeMarks:readMarks:nowMs:)`; `Conversation.unread` leaves out texts read here; a new `missed_call` is noted unseen; `badgeCounts`, `refreshReadState`, `receivedIDs(conversation:)`, `receivedRead(_:)`, `needsPosting(_:)`; the store tells the read state which texts are new to this iPhone (`arrived`, from its `sms_event` path and its recovery, design 3); `clear()` clears the read state and deletes the file; `CURSOR_INVALID` keeps the marks (design 4) |
 
 ## 2. Design choices
@@ -47,10 +47,12 @@
 3. **A text that comes in late stays unread.** A text new to this iPhone whose id a mark already covers (its event
    was lost and it came back below a text read here) stays unread until its conversation is read again
    (`ReadState.arrived`, memory only). The store decides what is new (review round 2): an `sms_event` of a text it does
-   not hold, above the SMS notice mark's `syncedThrough` and not notified by an earlier process; and each text its
-   recovery takes that it did not hold before the page, also one counted in the summary. A backlog event's text is new
+   not hold that it notifies as new (a live event; also a later SMS that reuses a deleted row's id, which the Android
+   SMS table can do, WS-I §3: re-review), or, whatever its notice (backlog, doubtful), one above the SMS notice mark's
+   `syncedThrough` and not notified by an earlier process; and each text its recovery takes that it did not hold
+   before the page, also one counted in the summary. A backlog event's text is new
    when its event comes: read in its thread, it stays read when the recovery takes it later, and its notice is not
-   posted (NB32–NB34, NB47, NB57–NB59).
+   posted (NB32–NB34, NB47, NB57–NB59, NB68).
 4. **`CURSOR_INVALID` keeps the marks** (review round 1, finding 10). The gateway sends it only when it cannot read
    the cursor (`CommandRouter.onSync`: `SyncCursor.decode` fails for another epoch or a damaged cursor); the SMS ids
    are Android's provider `_id`s and do not change with it, so a mark still names the same rows. Round 0 dropped the
@@ -64,7 +66,9 @@
    from the window's oldest row, and a tapped notice's row is fetched alone), an open or a Reply reads the texts held
    only, in memory; no mark rises. Once the texts are known, the mark of each conversation read meanwhile rises over
    its texts read in a row from the old mark (read here, on the Android phone, or sent), never over one still unread
-   (a text never shown); the texts read here above it stay read in memory (`foldEarlyReads`, NB26, NB46, NB60–NB62).
+   (a text never shown); the texts read here above it stay read in memory, and the conversation is folded again at each
+   refresh while one lies above its mark (when the text it stopped at is read on the Android phone, say: re-review),
+   so the mark keeps them across a relaunch from then on (`foldEarlyReads`, NB26, NB46, NB60–NB62, NB69).
 6. **Seeing missed calls** = the development Recents list (`RecentsList`, All or Missed) shown with the app in front
    and nothing over it, **and only the calls the list can show** (review round 1, finding 1). Recents shows the
    store's call log, which after a relaunch is empty until the session's call-log sync brings it, and the
@@ -76,7 +80,10 @@
    request goes out are listed when that sync's last page comes (the cursor pages upward, so a later page request
    reads them too). Until then they count, and keep their notices. A missed call reported while Recents stays shown
    is seen once its row is listed, and its notice goes. When the Android phone serves no call log, no list will show
-   them: they are seen when Recents is shown (owner question 3).
+   them: the missed calls noted when Recents **appears** (shown after it was left or covered, or with the app back in
+   front: `ReadState.missedListHidden`, `PhoneCenter.screensHidden`) are seen then; one that comes in while Recents
+   stays shown keeps its notice and counts until Recents appears again (re-review: Recents shows nothing then; owner
+   question 3; NB44, NB70–NB72).
 7. **The badge counts what the in-app dots count.** History that is unread on the Android phone counts too, also rows
    older than the pairing that the first 90-day sync brings (owner question 1, §9).
 8. **Logs carry counts and classes only:** `NOTIFY badge count=N ok=…`, `NOTIFY removed kind=sms_read count=N`,
@@ -100,20 +107,23 @@
     `ReadMarks ==` compares the marks and calls only, as the tests compare them).
 13. **Nothing is posted that no longer tells anything** (review round 2): `PhoneCenter.post` lets the read state
     follow the screens first, then posts only what `ConversationStore.needsPosting` keeps: a text not read (here or on
-    the Android phone), a missed call not seen (with no call log served and Recents on screen it is seen as it comes
-    in), a missed call without a reference, and the summary before the texts are known or while a text is unread.
+    the Android phone), a missed call not seen (with no call log served, one noted before Recents appeared is seen in
+    the refresh before its notice), a missed call without a reference, and the summary before the texts are known or
+    while a text is unread.
 
 ### Known edges (documented, not handled)
-- A gateway id reused after the newest row of a conversation was deleted while this iPhone was away: the new row is
-  covered by the old mark and counts read. Android's provider normally does not reuse a deleted row's id [I].
+- The Android SMS table can reuse the id of a deleted newest row (WS-I §3; the store's `aReusedIdIsNotifiedAgain`). A
+  later SMS with that id that the store notifies as new (an event while connected) is new here: posted and unread
+  (re-review). One that comes while this iPhone is away (a backlog event, or brought only by the sync) gets no notice
+  from the store (its recovery takes only ids above the sync mark) and is covered by the old mark: it counts read.
 - A text that came in late (design 3) counts read again after a relaunch (the exception is memory only); its notice
   stays.
 - A backlog text read in its thread in one process and recovered by the next (the process ended before its session's
   sync took it) cannot be told from a text that came in late: it is flagged late, so its notice is posted again and it
   counts unread until its thread is read again (the safe side). Telling them apart would need the ids read here
   stored, not only the marks (review round 2, the relaunch variant of finding 2).
-- A text read before the texts were known (design 5) is read in memory only: after a relaunch before the session's
-  sync ended it counts unread again.
+- A text read before the texts were known (design 5) is read in memory only until its conversation's mark rises over
+  it (once the texts are known and every text below it is read): a relaunch before then counts it unread again.
 - A notice of a text the store does not hold (older than the sync's window, or deleted since) is not removed when its
   thread is opened, nor by the sweep: it stays until the person clears it.
 - The summary's count is not recounted when texts it counts are read; it goes once none is unread (the sweep), and
@@ -136,10 +146,10 @@
 | Badge = unread received texts + unseen missed calls, never negative, each id once | `BadgeCounts`, `ReadState.counts`, `ReadMarks.addUnseenCall`, `ConversationStore.badgeCounts` | `theBadgeIsUnreadReceivedTextsPlusUnseenMissedCalls`, `theBadgeIsNeverNegative`, `duplicatesAreCountedOnce` |
 | Opening a thread clears that thread's count; on screen it reads texts as they arrive | `ReadState.read(conversation:in:)`, `refresh` | `openingAThreadClearsThatThreadOnly`, `aThreadOnScreenReadsTextsAsTheyArrive`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain` |
 | A Reply sent reads its conversation up to the text replied to | `ReadState.replied(to:)` | `aReplyReadsItsConversationUpToTheTextRepliedTo` |
-| A text new to this iPhone below a mark is late, also one counted in the summary; what an earlier process knew, or a backlog text read in its thread, is not | `ConversationStore` (its `sms_event` path, `recover`), `ReadState.arrived` | `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain` (a real recovery and a late event), `recoveredTextsCountedInTheSummaryComeInLateToo`, `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain` |
-| Before the texts are known an open or a Reply reads the held texts only; the marks rise later, never over a text not shown | `ReadState.read(conversation:in:)`, `replied(to:)`, `foldEarlyReads` | `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
-| What is read or seen as it comes in is not posted; nor the summary with nothing unread | `ConversationStore.needsPosting`, `ReadState.isUnseen` | `aMissedCallSeenAsItComesInIsNotPosted`, `theSummaryIsNotPostedOnceNoTextIsUnread`, `aBacklogTextReadInItsThread…` |
-| The shown missed list sees only the calls it can show | `ReadState.callLogRequested`, `callLogSynced`, `callLogChanged`, `sessionStarted`, `noCallLog`, `missedCallsSeen` | `openingTheMissedListSeesTheMissedCallsItShows`, `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` |
+| A text new to this iPhone below a mark is late, also one counted in the summary; what an earlier process knew, or a backlog text read in its thread, is not | `ConversationStore` (its `sms_event` path, `recover`), `ReadState.arrived` | `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain` (a real recovery and a late event), `recoveredTextsCountedInTheSummaryComeInLateToo`, `aNewTextThatReusesADeletedRowsIdIsPostedAndUnread`, `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain` |
+| Before the texts are known an open or a Reply reads the held texts only; the marks rise later, never over a text not shown | `ReadState.read(conversation:in:)`, `replied(to:)`, `foldEarlyReads` | `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead` |
+| What is read or seen as it comes in is not posted; nor the summary with nothing unread | `ConversationStore.needsPosting`, `ReadState.isUnseen` | `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears`, `theSummaryIsNotPostedOnceNoTextIsUnread`, `aBacklogTextReadInItsThread…` |
+| The shown missed list sees only the calls it can show; with no call log served, those noted when it appears | `ReadState.callLogRequested`, `callLogSynced`, `callLogChanged`, `sessionStarted`, `noCallLog`, `missedListHidden`, `missedCallsSeen` | `openingTheMissedListSeesTheMissedCallsItShows`, `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
 | The Android read flag clears the same way (page and CHANGED event) | `ReadState.isUnread`, `refresh` (`read`) | `aTextReadOnTheAndroidPhoneClearsTheSameWay` |
 | `CURSOR_INVALID` keeps the marks and the missed calls | `ConversationStore` (no reset) | `aSyncThatCannotResumeKeepsTheMarks` |
 | The badge waits until the texts can be counted, then is set only when it changed, and again when not shown | `ReadState.textsCountable`, `textsSettled`, `badge`, `badgeNotShown` | `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges`, `theTextsCanBeCountedOnceTheSessionsSmsSyncHasEnded`, `aBadgeNotShownIsSetAgain` |
@@ -152,7 +162,7 @@
 | A covered thread or Recents list is not shown | `ShownScreens` | `aThreadCountsOnlyWhileNothingCoversIt`, `theRecentsListCountsOnlyWhileNothingCoversIt` (suite `ShownScreensTests`) |
 | App glue: screens, badge, removal, no notice for a text read as it came | `PhoneCenter`, `LocalNotifier`, `ThreadView`, `RecentsList` | compile only (CI's simulator build); device plan §8 |
 
-Three suites, `ReadStateTests` (27 tests), `ReadNoticesTests` (4 tests) and `ShownScreensTests` (2 tests), with the
+Three suites, `ReadStateTests` (29 tests), `ReadNoticesTests` (4 tests) and `ShownScreensTests` (2 tests), with the
 fictional numbers +15550100042 and +15550100077, invented texts and made-up ids only. Since review round 2 the tests
 of late texts, backlog texts and texts read before they are known drive the store as the app does (`Session`: a real
 `CommandClient` session, its SMS cursor sync and `sms_event`s, the store's notice mark and recovery, and
@@ -168,7 +178,7 @@ of late texts, backlog texts and texts read before they are known drive the stor
   `apps/ios/App/SimCompanion/Messages/NoticeActions.swift` (a comment only),
   `apps/ios/App/SimCompanion/Messages/MessagesView.swift` (2 lines), `apps/ios/App/SimCompanion/Calls/PhoneView.swift`
   (2 lines).
-- Changed (other): `scripts/mutation-smoke.sh` (NB1–NB67), `docs/PRIVACY_DATA_MAP.md`, `docs/product/NATIVE-FEEL.md`.
+- Changed (other): `scripts/mutation-smoke.sh` (NB1–NB72), `docs/PRIVACY_DATA_MAP.md`, `docs/product/NATIVE-FEEL.md`.
 
 ## 5. Privacy
 
@@ -184,8 +194,9 @@ of late texts, backlog texts and texts read before they are known drive the stor
 ## 6. Mutation entries (`scripts/mutation-smoke.sh`, suite `swift_suite`)
 
 All are on the pure part and the store: the App glue cannot run on Linux.
-- **How each was checked** (`<scratch>/mutrun/r2/run-nb-r2.sh`; round 1: `<scratch>/mutrun/r1/run-nb-r1.sh`,
-  `run-nb-r1-extra.sh`):
+- **How each was checked** (`<scratch>/nf3-r3-tools/run-nb-r3.sh`, round 2's `run-nb-r2.sh` with its paths changed;
+  rounds 1 and 2: `<scratch>/mutrun/r1/`, `<scratch>/mutrun/r2/`; scratch only, removed once the results were copied
+  here):
   - a clean clone of the branch (`<scratch>/nf3-mut`), moved to the commit named in the table (`git fetch` of the
     branch, `git checkout --detach FETCH_HEAD`, checked clean), built once;
   - it reads the `MUTATIONS` array from that commit's script and takes the `NB` entries;
@@ -194,13 +205,15 @@ All are on the pure part and the store: the App glue cannot run on Linux.
   - `swift build --build-tests`, then `swift test --skip-build --filter 'ReadStateTests|ReadNoticesTests|ShownScreensTests'`
     in `apps/ios`;
   - it restores the file from a copy (the clone was clean after each run).
-- Review round 2 changed the code and the tests under many entries, so **every entry ran again**: NB1–NB67 at
-  8f1daf9 (unmutated: `✔ Test run with 33 tests in 3 suites passed`). Round 1's runs (NB1–NB55 at 5c0f4c2,
-  NB39–NB44 and NB56 at 34db617) and round 0's are superseded. At 8f1daf9 66 were caught and **NB36 survived** (a
-  sent text taken as read): the late test's rewrite had dropped round 1's check of a sent text. 2f3fba0 puts the
-  check in `aTextReadOnTheAndroidPhoneClearsTheSameWay`, and NB36 ran again there (`run-nb-r2-extra.sh`): caught.
-- `bash <scratch>/mut-targets.sh <scratch>/nf3` (each entry's `from` exactly once in its file): `entries 994, bad 0`
-  (first `bad 1`: NB26's target held backticks, which the script's double quotes cannot carry; shortened).
+- The re-review (§13) changed the code under NB44, NB46, NB47, NB58, NB59 and NB63 and the tests under several
+  more, so **every entry ran again**: NB1–NB72 at a6e027d (unmutated: `✔ Test run with 35 tests in 3 suites
+  passed`). Round 2's runs are superseded, as are round 1's and round 0's. Round 2 ran NB1–NB67 at 8f1daf9
+  (`✔ Test run with 33 tests in 3 suites passed`): 66 caught and **NB36 survived** (a sent text taken as read), as
+  the late test's rewrite had dropped round 1's check of a sent text; 2f3fba0 put the check in
+  `aTextReadOnTheAndroidPhoneClearsTheSameWay`, and NB36 was caught there (`run-nb-r2-extra.sh`).
+- `bash <scratch>/mut-targets.sh <scratch>/nf3` (each entry's `from` exactly once in its file): `entries 999, bad 0`
+  at a6e027d (round 2: `entries 994, bad 0`, first `bad 1`: NB26's target held backticks, which the script's double
+  quotes cannot carry; shortened).
 - **Not run:** the full mutation smoke (as the task says).
 - Round 1 rewrote the targets of NB8, NB9, NB19–NB21, NB25, NB27 and reassigned NB36 (`readOnAndroid` removed), NB37
   (the `CURSOR_INVALID` reset removed: now a mutant that puts it back) and NB38 (`storedTextsGone` removed: now a
@@ -208,78 +221,85 @@ All are on the pure part and the store: the App glue cannot run on Linux.
 - Round 2 reassigned the entries whose code it removed: NB24–NB26 (the notification-thread match and the shared
   thread: now held-only removal and the open before the texts are known), NB34 (`noticed`: now the recovery's
   `arrived`), NB46 and NB47 (`readThrough`: now the fold's order and the late event); NB10 and NB38 follow renames.
+- The re-review retargeted NB46 (the fold's order, on its own line now), NB47 (both `arrived` calls of the event
+  path), NB58 and NB59 (the event's two guards, now one line each) and added NB68–NB72.
 
 | Id | Mutation | Clone | Run (exit) | Failing tests |
 |---|---|---|---|---|
-| NB1 | the badge adds 0 instead of the missed calls | 8f1daf9 | exit 1, 14 issues | `aBadgeNotShownIsSetAgain`, `aFileThatCannotBeReadIsNeverReplaced`, `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aTextReadOnTheAndroidPhoneClearsTheSameWay`, `openingAThreadClearsThatThreadOnly`, `openingTheMissedListSeesTheMissedCallsItShows`, `theBadgeIsUnreadReceivedTextsPlusUnseenMissedCalls`, `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges`, `unpairClearsTheMarksAndTheBadgeIsZero` |
-| NB2 | the clamp at 0 removed (a negative count) | 8f1daf9 | exit 1, 2 issues | `theBadgeIsNeverNegative` |
-| NB3 | a missed call already unseen added again | 8f1daf9 | exit 1, 1 issue | `duplicatesAreCountedOnce` |
-| NB4 | the conversations shown not read | 8f1daf9 | exit 1, 39 issues | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `aFileThatCannotBeReadIsNeverReplaced`, `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `aSyncThatCannotResumeKeepsTheMarks`, `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `aThreadOnScreenReadsTextsAsTheyArrive`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `openingAThreadClearsThatThreadOnly`, `recoveredTextsCountedInTheSummaryComeInLateToo`, `theMarksSurviveARelaunch`, `theSummaryIsNotPostedOnceNoTextIsUnread` |
-| NB5 | a mark covers every text of its conversation, later ones too | 8f1daf9 | exit 1, 5 issues | `aReplyReadsItsConversationUpToTheTextRepliedTo`, `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
-| NB6 | texts read since the last refresh not reported (their notices would stay) | 8f1daf9 | exit 1, 5 issues | `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aTextReadOnTheAndroidPhoneClearsTheSameWay`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `openingAThreadClearsThatThreadOnly` |
-| NB7 | the Android read flag ignored | 8f1daf9 | exit 1, 20 issues | `aFileThatCannotBeReadIsNeverReplaced`, `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aSyncThatCannotResumeKeepsTheMarks`, `aTextReadOnTheAndroidPhoneClearsTheSameWay`, `duplicatesAreCountedOnce`, `openingAThreadClearsThatThreadOnly`, `openingTheMissedListSeesTheMissedCallsItShows`, `theBadgeIsUnreadReceivedTextsPlusUnseenMissedCalls`, `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges` |
-| NB8 | the shown missed list sees nothing | 8f1daf9 | exit 1, 12 issues | `aMissedCallSeenAsItComesInIsNotPosted`, `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows` |
-| NB9 | the seen missed calls kept | 8f1daf9 | exit 1, 10 issues | `aMissedCallSeenAsItComesInIsNotPosted`, `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows` |
-| NB10 | a text without a conversation id, or read before the texts are known, never read here | 8f1daf9 | exit 1, 7 issues | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `aThreadOnScreenReadsTextsAsTheyArrive`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `theBadgeIsNeverNegative` |
-| NB11 | the store's `clear()` keeps the read state and the file | 8f1daf9 | exit 1, 6 issues | `unpairClearsTheMarksAndTheBadgeIsZero` |
-| NB12 | `clear()` keeps the texts counted (the next pairing's badge at once) | 8f1daf9 | exit 1, 3 issues | `unpairClearsTheMarksAndTheBadgeIsZero` |
-| NB13 | the badge set before the texts can be counted | 8f1daf9 | exit 1, 4 issues | `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges`, `unpairClearsTheMarksAndTheBadgeIsZero` |
-| NB14 | the badge set again when unchanged | 8f1daf9 | exit 1, 6 issues | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `aBadgeNotShownIsSetAgain`, `openingTheMissedListSeesTheMissedCallsItShows`, `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges`, `unpairClearsTheMarksAndTheBadgeIsZero` |
-| NB15 | texts countable without a session or the phone's status | 8f1daf9 | exit 1, 3 issues | `neverAtThePageCapNorAfterARefusalOnlyAfterTheLastPage`, `theTextsCanBeCountedOnceTheSessionsSmsSyncHasEnded` |
-| NB16 | the missed calls not written to the file | 8f1daf9 | exit 1, 7 issues | `aFileThatCannotBeReadIsNeverReplaced`, `aSyncThatCannotResumeKeepsTheMarks`, `theFileRoundTripsWithinItsBounds`, `theMarksSurviveARelaunch` |
-| NB17 | a file that cannot be read taken as none (and so replaced) | 8f1daf9 | exit 1, 6 issues | `aFileThatCannotBeReadIsNeverReplaced` |
-| NB18 | a write while the file cannot be read | 8f1daf9 | exit 1, 8 issues | `aFileThatCannotBeReadIsNeverReplaced`, `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged` |
-| NB19 | the marks made while the file could not be read not merged | 8f1daf9 | exit 1, 3 issues | `aFileThatCannotBeReadIsNeverReplaced`, `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged` |
-| NB20 | a mark lowered | 8f1daf9 | exit 1, 2 issues | `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead`, `theFileRoundTripsWithinItsBounds` |
-| NB21 | no bound on the conversations | 8f1daf9 | exit 1, 6 issues | `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead`, `theFileRoundTripsWithinItsBounds` |
-| NB22 | a file beyond its bounds read | 8f1daf9 | exit 1, 2 issues | `theFileRoundTripsWithinItsBounds` |
-| NB23 | any notice kind taken for a text (a draft removed) | 8f1daf9 | exit 1, 4 issues | `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `openingAThreadRemovesItsTextNoticesOnly` |
-| NB24 | a thread shown removes the notices of texts it does not hold | 8f1daf9 | exit 1, 5 issues | `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `openingAThreadRemovesItsTextNoticesOnly` |
-| NB25 | a thread shown removes none of its texts' notices | 8f1daf9 | exit 1, 4 issues | `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `openingAThreadRemovesItsTextNoticesOnly` |
-| NB26 | an open before the texts are known raises the mark (over texts not held yet) | 8f1daf9 | exit 1, 4 issues | `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
-| NB27 | a seen missed call's notice kept | 8f1daf9 | exit 1, 2 issues | `seenMissedCallsRemoveExactlyTheirNotices` |
-| NB28 | the sweep removes unread texts' notices | 8f1daf9 | exit 1, 4 issues | `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `theSweepRemovesNoticesOfTextsReadAndTheSummaryWhenNoneIsUnread` |
-| NB29 | the summary swept while texts are unread | 8f1daf9 | exit 1, 2 issues | `theSweepRemovesNoticesOfTextsReadAndTheSummaryWhenNoneIsUnread` |
-| NB30 | a new missed call never counted | 8f1daf9 | exit 1, 26 issues | `aFileThatCannotBeReadIsNeverReplaced`, `aMissedCallSeenAsItComesInIsNotPosted`, `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aSyncThatCannotResumeKeepsTheMarks`, `aTextReadOnTheAndroidPhoneClearsTheSameWay`, `duplicatesAreCountedOnce`, `openingAThreadClearsThatThreadOnly`, `openingTheMissedListSeesTheMissedCallsItShows`, `theBadgeIsUnreadReceivedTextsPlusUnseenMissedCalls`, `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges`, `theMarksSurviveARelaunch` |
-| NB31 | the conversations list ignores what was read here | 8f1daf9 | exit 1, 7 issues | `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aSyncThatCannotResumeKeepsTheMarks`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `openingAThreadClearsThatThreadOnly`, `theMarksSurviveARelaunch` |
-| NB32 | a text that came in late counted read | 8f1daf9 | exit 1, 9 issues | `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `recoveredTextsCountedInTheSummaryComeInLateToo` |
-| NB33 | a late text stays unread after its thread is read again | 8f1daf9 | exit 1, 3 issues | `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `recoveredTextsCountedInTheSummaryComeInLateToo` |
-| NB34 | a recovered text new to this iPhone never flagged late | 8f1daf9 | exit 1, 6 issues | `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `recoveredTextsCountedInTheSummaryComeInLateToo` |
-| NB35 | a sent text among a conversation's received ids | 8f1daf9 | exit 1, 1 issue | `openingAThreadClearsThatThreadOnly` |
-| NB36 | a sent text taken as read (what the sweep asks) | 2f3fba0 | exit 1, 1 issue | `aTextReadOnTheAndroidPhoneClearsTheSameWay` |
-| NB37 | `CURSOR_INVALID` drops the marks | 8f1daf9 | exit 1, 3 issues | `aSyncThatCannotResumeKeepsTheMarks` |
-| NB38 | a Reply reads nothing (once the texts are known) | 8f1daf9 | exit 1, 3 issues | `aReplyReadsItsConversationUpToTheTextRepliedTo` |
-| NB39 | the call log's sync never lists its calls | 8f1daf9 | exit 1, 10 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows` |
-| NB40 | every unseen call seen, listed or not | 8f1daf9 | exit 1, 7 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows` |
-| NB41 | a call whose row may not be written yet listed | 8f1daf9 | exit 1, 5 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` |
-| NB42 | the call log's `dataset_changed` ignored | 8f1daf9 | exit 1, 8 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows` |
-| NB43 | a call of this session taken as written at once | 8f1daf9 | exit 1, 5 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` |
-| NB44 | no call log served: nothing ever seen | 8f1daf9 | exit 1, 4 issues | `aMissedCallSeenAsItComesInIsNotPosted`, `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` |
-| NB45 | a badge not shown never set again | 8f1daf9 | exit 1, 1 issue | `aBadgeNotShownIsSetAgain` |
-| NB46 | the marks of conversations read early raised over a text not shown (the fold's order reversed) | 8f1daf9 | exit 1, 3 issues | `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
-| NB47 | a text whose event comes late never flagged | 8f1daf9 | exit 1, 3 issues | `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain` |
-| NB48 | the list's thread counted under a sheet | 8f1daf9 | exit 1, 2 issues | `aThreadCountsOnlyWhileNothingCoversIt` |
-| NB49 | the notice sheet's thread counted under the call screen | 8f1daf9 | exit 1, 1 issue | `aThreadCountsOnlyWhileNothingCoversIt` |
-| NB50 | Recents counted under a sheet | 8f1daf9 | exit 1, 2 issues | `theRecentsListCountsOnlyWhileNothingCoversIt` |
-| NB51 | texts countable while the SMS sync has pages left (the cap, a refusal) | 8f1daf9 | exit 1, 3 issues | `neverAtThePageCapNorAfterARefusalOnlyAfterTheLastPage` |
-| NB52 | the conversation just read evicted first | 8f1daf9 | exit 1, 9 issues | `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged`, `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead`, `theFileRoundTripsWithinItsBounds` |
-| NB53 | a conversation read again not made the one read last | 8f1daf9 | exit 1, 6 issues | `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged`, `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead` |
-| NB54 | the file loses the order | 8f1daf9 | exit 1, 3 issues | `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead`, `theFileRoundTripsWithinItsBounds` |
-| NB55 | a late text replied to stays unread | 8f1daf9 | exit 1, 1 issue | `aReplyReadsItsConversationUpToTheTextRepliedTo` |
-| NB56 | a call of an earlier session waits for a change its session lost | 8f1daf9 | exit 1, 1 issue | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` |
-| NB57 | a recovered text the store held before (a backlog event's) flagged late | 8f1daf9 | exit 1, 2 issues | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt` |
-| NB58 | an event of a text at or below the sync mark flagged late | 8f1daf9 | exit 1, 1 issue | `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain` |
-| NB59 | an event of a text an earlier process notified flagged late | 8f1daf9 | exit 1, 1 issue | `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain` |
-| NB60 | a Reply before the texts are known raises the mark | 8f1daf9 | exit 1, 4 issues | `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
-| NB61 | the marks of conversations read early never raised | 8f1daf9 | exit 1, 1 issue | `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
-| NB62 | the marks of conversations read early raised before the texts are known | 8f1daf9 | exit 1, 3 issues | `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
-| NB63 | a missed call seen as it came in posted | 8f1daf9 | exit 1, 1 issue | `aMissedCallSeenAsItComesInIsNotPosted` |
-| NB64 | a text read as it came in posted | 8f1daf9 | exit 1, 3 issues | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `theSummaryIsNotPostedOnceNoTextIsUnread` |
-| NB65 | the summary posted with nothing unread | 8f1daf9 | exit 1, 1 issue | `theSummaryIsNotPostedOnceNoTextIsUnread` |
-| NB66 | an order-only change not written | 8f1daf9 | exit 1, 1 issue | `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged` |
-| NB67 | a file with more conversations than the bound read | 8f1daf9 | exit 1, 1 issue | `theFileRoundTripsWithinItsBounds` |
+| NB1 | the badge adds 0 instead of the missed calls | a6e027d | exit 1, 14 issues | `aBadgeNotShownIsSetAgain`, `aFileThatCannotBeReadIsNeverReplaced`, `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aTextReadOnTheAndroidPhoneClearsTheSameWay`, `openingAThreadClearsThatThreadOnly`, `openingTheMissedListSeesTheMissedCallsItShows`, `theBadgeIsUnreadReceivedTextsPlusUnseenMissedCalls`, `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges`, `unpairClearsTheMarksAndTheBadgeIsZero` |
+| NB2 | the clamp at 0 removed (a negative count) | a6e027d | exit 1, 2 issues | `theBadgeIsNeverNegative` |
+| NB3 | a missed call already unseen added again | a6e027d | exit 1, 1 issue | `duplicatesAreCountedOnce` |
+| NB4 | the conversations shown not read | a6e027d | exit 1, 45 issues | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `aFileThatCannotBeReadIsNeverReplaced`, `aNewTextThatReusesADeletedRowsIdIsPostedAndUnread`, `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `aSyncThatCannotResumeKeepsTheMarks`, `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain`, `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `aThreadOnScreenReadsTextsAsTheyArrive`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `openingAThreadClearsThatThreadOnly`, `recoveredTextsCountedInTheSummaryComeInLateToo`, `theMarksSurviveARelaunch`, `theSummaryIsNotPostedOnceNoTextIsUnread` |
+| NB5 | a mark covers every text of its conversation, later ones too | a6e027d | exit 1, 6 issues | `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead`, `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
+| NB6 | texts read since the last refresh not reported (their notices would stay) | a6e027d | exit 1, 5 issues | `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aTextReadOnTheAndroidPhoneClearsTheSameWay`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `openingAThreadClearsThatThreadOnly` |
+| NB7 | the Android read flag ignored | a6e027d | exit 1, 21 issues | `aFileThatCannotBeReadIsNeverReplaced`, `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aSyncThatCannotResumeKeepsTheMarks`, `aTextReadOnTheAndroidPhoneClearsTheSameWay`, `duplicatesAreCountedOnce`, `openingAThreadClearsThatThreadOnly`, `openingTheMissedListSeesTheMissedCallsItShows`, `theBadgeIsUnreadReceivedTextsPlusUnseenMissedCalls`, `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges` |
+| NB8 | the shown missed list sees nothing | a6e027d | exit 1, 16 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB9 | the seen missed calls kept | a6e027d | exit 1, 14 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB10 | a text without a conversation id, or read before the texts are known, never read here | a6e027d | exit 1, 11 issues | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead`, `aThreadOnScreenReadsTextsAsTheyArrive`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `theBadgeIsNeverNegative` |
+| NB11 | the store's `clear()` keeps the read state and the file | a6e027d | exit 1, 6 issues | `unpairClearsTheMarksAndTheBadgeIsZero` |
+| NB12 | `clear()` keeps the texts counted (the next pairing's badge at once) | a6e027d | exit 1, 3 issues | `unpairClearsTheMarksAndTheBadgeIsZero` |
+| NB13 | the badge set before the texts can be counted | a6e027d | exit 1, 4 issues | `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges`, `unpairClearsTheMarksAndTheBadgeIsZero` |
+| NB14 | the badge set again when unchanged | a6e027d | exit 1, 6 issues | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `aBadgeNotShownIsSetAgain`, `openingTheMissedListSeesTheMissedCallsItShows`, `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges`, `unpairClearsTheMarksAndTheBadgeIsZero` |
+| NB15 | texts countable without a session or the phone's status | a6e027d | exit 1, 3 issues | `neverAtThePageCapNorAfterARefusalOnlyAfterTheLastPage`, `theTextsCanBeCountedOnceTheSessionsSmsSyncHasEnded` |
+| NB16 | the missed calls not written to the file | a6e027d | exit 1, 7 issues | `aFileThatCannotBeReadIsNeverReplaced`, `aSyncThatCannotResumeKeepsTheMarks`, `theFileRoundTripsWithinItsBounds`, `theMarksSurviveARelaunch` |
+| NB17 | a file that cannot be read taken as none (and so replaced) | a6e027d | exit 1, 6 issues | `aFileThatCannotBeReadIsNeverReplaced` |
+| NB18 | a write while the file cannot be read | a6e027d | exit 1, 8 issues | `aFileThatCannotBeReadIsNeverReplaced`, `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged` |
+| NB19 | the marks made while the file could not be read not merged | a6e027d | exit 1, 3 issues | `aFileThatCannotBeReadIsNeverReplaced`, `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged` |
+| NB20 | a mark lowered | a6e027d | exit 1, 2 issues | `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead`, `theFileRoundTripsWithinItsBounds` |
+| NB21 | no bound on the conversations | a6e027d | exit 1, 6 issues | `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead`, `theFileRoundTripsWithinItsBounds` |
+| NB22 | a file beyond its bounds read | a6e027d | exit 1, 2 issues | `theFileRoundTripsWithinItsBounds` |
+| NB23 | any notice kind taken for a text (a draft removed) | a6e027d | exit 1, 4 issues | `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `openingAThreadRemovesItsTextNoticesOnly` |
+| NB24 | a thread shown removes the notices of texts it does not hold | a6e027d | exit 1, 5 issues | `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `openingAThreadRemovesItsTextNoticesOnly` |
+| NB25 | a thread shown removes none of its texts' notices | a6e027d | exit 1, 4 issues | `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `openingAThreadRemovesItsTextNoticesOnly` |
+| NB26 | an open before the texts are known raises the mark (over texts not held yet) | a6e027d | exit 1, 5 issues | `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
+| NB27 | a seen missed call's notice kept | a6e027d | exit 1, 2 issues | `seenMissedCallsRemoveExactlyTheirNotices` |
+| NB28 | the sweep removes unread texts' notices | a6e027d | exit 1, 4 issues | `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `theSweepRemovesNoticesOfTextsReadAndTheSummaryWhenNoneIsUnread` |
+| NB29 | the summary swept while texts are unread | a6e027d | exit 1, 2 issues | `theSweepRemovesNoticesOfTextsReadAndTheSummaryWhenNoneIsUnread` |
+| NB30 | a new missed call never counted | a6e027d | exit 1, 30 issues | `aFileThatCannotBeReadIsNeverReplaced`, `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aSyncThatCannotResumeKeepsTheMarks`, `aTextReadOnTheAndroidPhoneClearsTheSameWay`, `duplicatesAreCountedOnce`, `openingAThreadClearsThatThreadOnly`, `openingTheMissedListSeesTheMissedCallsItShows`, `theBadgeIsUnreadReceivedTextsPlusUnseenMissedCalls`, `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges`, `theMarksSurviveARelaunch`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB31 | the conversations list ignores what was read here | a6e027d | exit 1, 7 issues | `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aSyncThatCannotResumeKeepsTheMarks`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `openingAThreadClearsThatThreadOnly`, `theMarksSurviveARelaunch` |
+| NB32 | a text that came in late counted read | a6e027d | exit 1, 10 issues | `aNewTextThatReusesADeletedRowsIdIsPostedAndUnread`, `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `recoveredTextsCountedInTheSummaryComeInLateToo` |
+| NB33 | a late text stays unread after its thread is read again | a6e027d | exit 1, 4 issues | `aNewTextThatReusesADeletedRowsIdIsPostedAndUnread`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `recoveredTextsCountedInTheSummaryComeInLateToo` |
+| NB34 | a recovered text new to this iPhone never flagged late | a6e027d | exit 1, 6 issues | `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain`, `recoveredTextsCountedInTheSummaryComeInLateToo` |
+| NB35 | a sent text among a conversation's received ids | a6e027d | exit 1, 1 issue | `openingAThreadClearsThatThreadOnly` |
+| NB36 | a sent text taken as read (what the sweep asks) | a6e027d | exit 1, 1 issue | `aTextReadOnTheAndroidPhoneClearsTheSameWay` |
+| NB37 | `CURSOR_INVALID` drops the marks | a6e027d | exit 1, 3 issues | `aSyncThatCannotResumeKeepsTheMarks` |
+| NB38 | a Reply reads nothing (once the texts are known) | a6e027d | exit 1, 3 issues | `aReplyReadsItsConversationUpToTheTextRepliedTo` |
+| NB39 | the call log's sync never lists its calls | a6e027d | exit 1, 10 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows` |
+| NB40 | every unseen call seen, listed or not | a6e027d | exit 1, 9 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB41 | a call whose row may not be written yet listed | a6e027d | exit 1, 5 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` |
+| NB42 | the call log's `dataset_changed` ignored | a6e027d | exit 1, 8 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows` |
+| NB43 | a call of this session taken as written at once | a6e027d | exit 1, 5 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` |
+| NB44 | no call log served: nothing ever seen | a6e027d | exit 1, 8 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB45 | a badge not shown never set again | a6e027d | exit 1, 1 issue | `aBadgeNotShownIsSetAgain` |
+| NB46 | the marks of conversations read early raised over a text not shown (the fold's order reversed) | a6e027d | exit 1, 4 issues | `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
+| NB47 | no received event flagged late (a late one, a reused id) | a6e027d | exit 1, 4 issues | `aNewTextThatReusesADeletedRowsIdIsPostedAndUnread`, `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain` |
+| NB48 | the list's thread counted under a sheet | a6e027d | exit 1, 2 issues | `aThreadCountsOnlyWhileNothingCoversIt` |
+| NB49 | the notice sheet's thread counted under the call screen | a6e027d | exit 1, 1 issue | `aThreadCountsOnlyWhileNothingCoversIt` |
+| NB50 | Recents counted under a sheet | a6e027d | exit 1, 2 issues | `theRecentsListCountsOnlyWhileNothingCoversIt` |
+| NB51 | texts countable while the SMS sync has pages left (the cap, a refusal) | a6e027d | exit 1, 3 issues | `neverAtThePageCapNorAfterARefusalOnlyAfterTheLastPage` |
+| NB52 | the conversation just read evicted first | a6e027d | exit 1, 9 issues | `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged`, `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead`, `theFileRoundTripsWithinItsBounds` |
+| NB53 | a conversation read again not made the one read last | a6e027d | exit 1, 6 issues | `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged`, `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead` |
+| NB54 | the file loses the order | a6e027d | exit 1, 3 issues | `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead`, `theFileRoundTripsWithinItsBounds` |
+| NB55 | a late text replied to stays unread | a6e027d | exit 1, 1 issue | `aReplyReadsItsConversationUpToTheTextRepliedTo` |
+| NB56 | a call of an earlier session waits for a change its session lost | a6e027d | exit 1, 1 issue | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` |
+| NB57 | a recovered text the store held before (a backlog event's) flagged late | a6e027d | exit 1, 2 issues | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt` |
+| NB58 | an event of a text at or below the sync mark flagged late | a6e027d | exit 1, 1 issue | `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain` |
+| NB59 | an event of a text an earlier process notified flagged late | a6e027d | exit 1, 1 issue | `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain` |
+| NB60 | a Reply before the texts are known raises the mark | a6e027d | exit 1, 4 issues | `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
+| NB61 | the marks of conversations read early never raised | a6e027d | exit 1, 3 issues | `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
+| NB62 | the marks of conversations read early raised before the texts are known | a6e027d | exit 1, 4 issues | `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
+| NB63 | a missed call already seen when its notice would be posted, posted | a6e027d | exit 1, 1 issue | `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB64 | a text read as it came in posted | a6e027d | exit 1, 3 issues | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `theSummaryIsNotPostedOnceNoTextIsUnread` |
+| NB65 | the summary posted with nothing unread | a6e027d | exit 1, 1 issue | `theSummaryIsNotPostedOnceNoTextIsUnread` |
+| NB66 | an order-only change not written | a6e027d | exit 1, 1 issue | `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged` |
+| NB67 | a file with more conversations than the bound read | a6e027d | exit 1, 1 issue | `theFileRoundTripsWithinItsBounds` |
+| NB68 | a later SMS that reuses a deleted row's id, notified as new, not flagged (read by the old mark) | a6e027d | exit 1, 1 issue | `aNewTextThatReusesADeletedRowsIdIsPostedAndUnread` |
+| NB69 | the fold not run again once stopped below a text not shown | a6e027d | exit 1, 2 issues | `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead` |
+| NB70 | no call log: a missed call that comes in while the list stays shown seen | a6e027d | exit 1, 3 issues | `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB71 | no call log: the list shown again not counted as appearing | a6e027d | exit 1, 4 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB72 | the status's lack of a call log kept after it changed | a6e027d | exit 1, 1 issue | `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
 
-- **Result:** 67 of 67 compiled and failed the tests named (NB36 at 2f3fba0, below).
+- **Result:** 72 of 72 compiled and failed the tests named, all at a6e027d (the clone clean after each restore).
 
 ## 7. Commands and real results (2026-12-07, Linux cloud container)
 
@@ -298,7 +318,10 @@ All are on the pure part and the store: the App glue cannot run on Linux.
 | 11 | Review round 1 CI: `gh run view 47877523243`, `gh run view --job 146833116971 --log` | run **47877523243 (34db617): success, 3/3 jobs**: host tests success; Android debug build, unit tests, lint success; iOS job success: `✔ Test run with 733 tests in 71 suites passed` on macOS, the Debug simulator build and the Contact Provider simulator build `** BUILD SUCCEEDED **` (they compile the round-1 `PhoneCenter`, `LocalNotifier`, `MessagesView`, `PhoneView`). 5 warnings, none in an NF-3 file (2 in COpus C sources, 3 from `appintentsmetadataprocessor`). The commit that added this row, a8f1861: run **47879810824, success, 3/3 jobs** |
 | 12 | Review round 2: `cd apps/ios && nice -n 10 swift build --build-tests`, `swift test --skip-build --filter 'ReadStateTests\|ReadNoticesTests\|ShownScreensTests'` | `Build complete!`; `✔ Test run with 33 tests in 3 suites passed` (8f1daf9 and 2f3fba0) |
 | 13 | Review round 2: `nice -n 10 swift test --skip-build` (whole package) | 8f1daf9 and 2f3fba0: `✔ Test run with 740 tests in 71 suites passed`; no compiler warning in the build of the changed files |
-| 14 | Review round 2: `swiftc -parse App/SimCompanion/Calls/PhoneCenter.swift`; `bash -n scripts/mutation-smoke.sh`; `bash <scratch>/mut-targets.sh <scratch>/nf3`; `<scratch>/mutrun/r2/run-nb-r2.sh` | exit 0; syntax OK; `entries 994, bad 0`; 66 of 67 caught at 8f1daf9, NB36 survived; NB36 again at 2f3fba0 (`run-nb-r2-extra.sh`): caught (§6) |
+| 14 | Review round 2: `swiftc -parse App/SimCompanion/Calls/PhoneCenter.swift`; `bash -n scripts/mutation-smoke.sh`; `bash <scratch>/mut-targets.sh <scratch>/nf3`; `<scratch>/mutrun/r2/run-nb-r2.sh` | exit 0; syntax OK; `entries 994, bad 0`; 66 of 67 caught at 8f1daf9, NB36 survived; NB36 again at 2f3fba0 (`run-nb-r2-extra.sh`): caught (superseded by row 17) |
+| 15 | Re-review: `cd apps/ios && nice -n 10 swift build --build-tests`, `swift test --skip-build --filter 'ReadStateTests\|ReadNoticesTests\|ShownScreensTests'` | `Build complete!`; `✔ Test run with 35 tests in 3 suites passed` (a6e027d) |
+| 16 | Re-review: `nice -n 10 swift test --skip-build` (whole package) | a6e027d: `✔ Test run with 742 tests in 71 suites passed`; no compiler warning in the build of the changed files |
+| 17 | Re-review: `swiftc -parse App/SimCompanion/Calls/PhoneCenter.swift`; `bash -n scripts/mutation-smoke.sh`; `bash <scratch>/mut-targets.sh <scratch>/nf3`; `<scratch>/nf3-r3-tools/run-nb-r3.sh` | exit 0; syntax OK; `entries 999, bad 0`; NB1–NB72 at a6e027d: 72 of 72 caught, none failed to build (§6) |
 
 ## 8. What is not verified, and the device test plan
 
@@ -307,7 +330,7 @@ All are on the pure part and the store: the App glue cannot run on Linux.
 - **App code was only compiled**, by the CI's Debug simulator build; Release is not compiled by CI, and Release has no
   `PhoneCenter`. Unverified at run time: `PhoneCenter`'s screen tracking (`shownNow`, `presentations` as the covering
   count), `followReadState`, `followTextsSettled`, the call-log hooks, the Reply hook, the notice removal, `post`'s
-  `needsPosting` check (review round 2), `setBadge` and `onAuthorized`.
+  `needsPosting` check (review round 2), `screensHidden` (the re-review), `setBadge` and `onAuthorized`.
 - **Inferred API behaviour [I]:**
   - that `setBadgeCount` works with the app in the background (a Bluetooth relaunch, after a sync) [C N7 does not
     say];
@@ -341,7 +364,8 @@ All are on the pure part and the store: the App glue cannot run on Linux.
 4b. Reply to a text from its notice (unlocked): once it is sent, the badge drops by that conversation's unread texts
    up to it.
 4c. With the Android phone's call-log permission off (no call log served): a missed call while Recents is on screen
-   gets no notice (`NOTIFY not posted kind=missed_call reason=seen count=1`) and the badge does not change.
+   gets its notice and counts in the badge. Leave Recents and open it again: it is seen, its notice goes and the badge
+   drops (`PHONE missed calls seen count=1`).
 5. Relaunch (iOS ends the app for memory, or a debug relaunch): the texts read in step 2 stay read; a missed call not
    seen stays counted, also when Recents is opened before the call log's sync has brought it; the badge is unchanged
    until the SMS sync's last page, then the same.
@@ -359,8 +383,10 @@ All are on the pure part and the store: the App glue cannot run on Linux.
 2. **A "Mark as read" notification action?** Not added (NF-2 left it out for lack of read state). It would mark the
    conversation read up to that text without opening it.
 3. **Missed calls when the Android phone serves no call log** (its call-log permission not granted): Recents shows
-   nothing, and today the missed calls count as seen when Recents is shown (design 6); otherwise they would count
-   until Unpair. Keep that, or show them in a list of their own (the store's `missedCalls`)?
+   nothing, and today the missed calls noted when Recents appears count as seen then; one that comes in while Recents
+   stays shown keeps its notice and counts until Recents appears again (design 6). Otherwise they would count until
+   Unpair. Keep that, or show them in a list of their own (the store's `missedCalls`)? Such a list belongs to the
+   Recents redesign on another branch (D36), not to NF-3.
    (Round 0's question 3, a missed call reported while Recents is on screen, is settled by review round 1: it is
    seen once the list shows it.)
 - **Tab badges are deferred to the UI shell** (`claude/ws-u-ui`, D17): `ConversationStore.badgeCounts`
@@ -381,12 +407,14 @@ All are on the pure part and the store: the App glue cannot run on Linux.
     `SimCompanionApp.swift`, `LinkSessionView.swift` or any other pinned file.
 - Edited shared docs: `docs/product/NATIVE-FEEL.md` (D2 and E5 status cells, NF-3's status line) and
   `docs/PRIVACY_DATA_MAP.md` (C14 additions, the new row **C26**, the storage inventory, an RC2 sub-bullet).
-- Mutation ids **NB1–NB67** are appended after NR24 (NB56 sits with NB39–NB44, the missed-call group; NB57–NB67,
-  review round 2, after NB55).
+- Mutation ids **NB1–NB72** are appended after NR24 (NB56 sits with NB39–NB44, the missed-call group; NB57–NB67,
+  review round 2, after NB55; NB68–NB72, the re-review, after NB67).
 - Review round 2 removed `ConversationStore.readThrough(conversation:)`, `ConversationStore.noticed(_:)` and
   `ReadState.readThrough` (all added in round 1, never on `main`) and added `ConversationStore.needsPosting(_:)` and
   `ReadState.isUnseen(_:)`; `ReadNotices.conversation` lost its `token:` and `through:` parameters. Round 2 changed no
-  pinned dev-UI file (`PhoneCenter.swift` is not pinned).
+  pinned dev-UI file (`PhoneCenter.swift` is not pinned). The re-review added `ReadState.missedListHidden()` and
+  `PhoneCenter.screensHidden()` and changed what `ReadState.noCallLog()` means (the status at the next refresh); no
+  pinned file either.
 - `ConversationStore.init` gained a `readMarks:` parameter with a memory default: existing callers and tests are
   unchanged. `Conversation.unread` now leaves out texts read on this iPhone (with no marks it is the same as before).
 
@@ -428,7 +456,7 @@ order).
 | 1 (high) | Opening a thread before the SMS sync ended marked texts not held as read (the mark rose to the newest id held) and removed their notices | Before the texts are known (`textsKnown`) an open or a Reply reads the held texts only, in memory; the marks rise once the texts are known, over the texts read in a row from the old mark only (`foldEarlyReads`, design 5); a thread shown removes the notices of its held texts only | `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` (the probe: notice of 300 kept, 300 unread after the sync and after the texts are known, the mark never over it; a Reply too; a fold over texts read on the Android phone and sent), `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt` | NB10, NB24–NB26, NB46, NB60–NB62 |
 | 2 (high) | A backlog or doubtful event's text read in its open thread was notified again and counted unread when recovered (`noticed` flagged every posted text late) | `noticed` removed: the store decides what is new to this iPhone (design 3): its `sms_event` path (not held, above the sync mark, not notified by an earlier process) and its recovery (texts not held before the page); a text read is not posted (`needsPosting`, design 13) | `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt` (the probe, and read before the texts are known), `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain` | NB47, NB57–NB59, NB64 |
 | 3 (high) | Recovered texts folded into the summary never reached `arrived` (the probe: unread 3, not 9) | The recovery calls `arrived` for each text it takes that was not held, summary or not | `recoveredTextsCountedInTheSummaryComeInLateToo` (unread 9) | NB34 |
-| 4 (high) | No call log served, Recents on screen: the missed call was seen in the refresh before its notice, which was posted anyway and stayed | `post` skips a notice that `needsPosting` drops: a missed call no longer unseen (`ReadState.isUnseen`) | `aMissedCallSeenAsItComesInIsNotPosted` | NB63 |
+| 4 (high) | No call log served, Recents on screen: the missed call was seen in the refresh before its notice, which was posted anyway and stayed | `post` skips a notice that `needsPosting` drops: a missed call no longer unseen (`ReadState.isUnseen`) | `aMissedCallSeenAsItComesInIsNotPosted` (reworked and renamed by the re-review, §13) | NB63 |
 | 5 (medium) | `readThrough` took the lowest mark over the Android conversations held only | `readThrough` removed: no notice of a text not held is removed on open (finding 1's fix) | `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt` | NB24 |
 | Gap | The late test called `noticed` by hand | Rewritten over a real recovery and a late `sms_event` | `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain` | NB32–NB34, NB47 |
 | Found here | The late test's rewrite dropped round 1's check that a sent text is not taken as read: NB36 survived at 8f1daf9 | The check restored in 2f3fba0 | `aTextReadOnTheAndroidPhoneClearsTheSameWay` | NB36 |
@@ -444,3 +472,21 @@ Changed in round 2: `ReadState.swift` (`readHere` and `readEarly` in place of `r
 `sms_event` path and `recover`, `needsPosting`; `readThrough(conversation:)` and `noticed(_:)` removed),
 `PhoneCenter.swift` (`post`, `removeConversationNotices`), `ReadStateTests.swift`, `scripts/mutation-smoke.sh`. No
 pinned dev-UI file changed. Owner questions (§9) unchanged.
+
+## 13. Re-review of round 2 (an independent reviewer read a3642c7)
+
+The reviewer found the five round-2 findings closed (probes a–d and f pass), one regression and two smaller issues.
+Fixed in a6e027d (code, tests, mutation entries) and the commit that adds this section (docs). The probes (e and g,
+scratch only) were not committed; each became a test of `ReadStateTests`.
+
+| # | Finding | Fix | Tests | Mutation entries |
+|---|---|---|---|---|
+| 1 (high, regression of round 2) | A new SMS that reuses a deleted row's id while connected got no notice and was not counted: round 2's guard (`id > syncedThrough`) skipped `arrived`, the old mark covered it, and `needsPosting` dropped its notice (probe e: `posted: [] unread: 0`) | The `sms_event` path calls `arrived` when the store notifies the event as new (`eventNotice` returns its `.message`), or, whatever its notice, when it is above the sync mark and not notified by an earlier process (design 3); known edges and WS-I §3 now agree that the id can be reused | `aNewTextThatReusesADeletedRowsIdIsPostedAndUnread` (posted, unread, read when its thread is read again); `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain` stays green | NB47, NB58, NB59 (retargeted), NB68 |
+| 2 (low) | Texts above where `foldEarlyReads` stopped stayed read in memory only: `readEarly` was cleared after one pass, so once the text it stopped at was read on the Android phone no fold ran again, and a relaunch counted the shown text unread (probe g) | A conversation stays in `readEarly` and is folded again at each refresh while a text read here lies above its mark (design 5) | `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead` (the probe: mark 600 once 300 is read on the Android phone, nothing unread after a relaunch; before that, the documented edge) | NB46 (retargeted), NB69 |
+| 3 (low) | No call log served: a missed call that came in while Recents was shown was seen at once, though Recents shows nothing without a call log: no notice, no badge | With no call log served, only the calls noted when Recents appears are seen (`ReadState.missedListHidden`, called by `PhoneCenter.screensHidden` when Recents goes, is covered, or the app comes back to front; `noCallLog` is the status at the next refresh only); a call that comes in while it stays shown keeps its notice and counts until it appears again (design 6). No missed-calls list added (the Recents redesign is D36's); owner question 3 reworded | `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` (replaces round 2's `aMissedCallSeenAsItComesInIsNotPosted`, whose case it keeps: a call noted before the list appears is seen in the refresh before its notice); `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` (the list left, then shown again) | NB44, NB63, NB70–NB72 |
+
+Changed in the re-review: `ReadState.swift` (`foldEarlyReads`, `noCallLog`, `missedListHidden`, `refresh`, `clear`),
+`ConversationStore.swift` (the `sms_event` path), `PhoneCenter.swift` (`screensHidden`, `recentsDisappeared`,
+`sceneBecameActive`), `ReadStateTests.swift`, `scripts/mutation-smoke.sh`. No pinned dev-UI file changed. Owner
+question 3 reworded (§9); the others unchanged.
+
