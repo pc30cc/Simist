@@ -205,7 +205,8 @@ phone.
 ## 6. Review fixes
 
 Commits 286aa11 (report), dd51239 (read-back and its zsh self-test case), 4fea6e8 (gateway), 20c20e3 (iPhone Kit),
-80aeae6 (mutation entries) and the docs commit with this section (PRIVACY_DATA_MAP G20, G32, T5). Same session: Linux
+80aeae6 (mutation entries), f6bd253 (docs: PRIVACY_DATA_MAP G20, G32, T5; this section) and the commit that adds the
+CI row below. Same session: Linux
 container, 2026-12-07, no Mac, no phone, no adb. Not touched: the timed series, permissions, protocol, keys, timers,
 link rules. Records stay typed, fixtures synthetic. Each fix has a test or self-test case. The case fails without the
 fix: shown by planting the mutation in the last column (each one caught, see the commands below).
@@ -240,6 +241,7 @@ Commands, on code commit 80aeae6 (the docs commit changes no code), in this cont
 | R7 | `zsh scripts/mac/zsh-self-test.zsh` | exit 0: `zsh self-test: OK (…; lk1-battery-readback.sh's first copy: run-as errors or nothing BLOCKED (exit 3) and not kept, a record kept; synthetic lines only)` |
 | R8 | Parse of every MUTATIONS entry (`eval` of the array; `grep -cF` per target) | `entries: 874`, `repeated ids: none`, `bad: 0`. Each of the 17 new ids appears once, and each target is found exactly once |
 | R9 | The 17 new entries from a fresh clone of 80aeae6 (a copy of `mutation-smoke.sh` keeping only these entries and the baselines of their five suites, as in §3; `TMPDIR` in the scratchpad) | exit 0 (396 s). The baseline passes for synthrun, battery_app, swift, battery_report and zsh. KH19, KH20, KH21, SH8, SH9, PH11–PH22: each `caught=true reverted=true`. `main working tree unchanged: true` |
+| R10 | CI on the branch: `gh run list --branch claude/bat1-histories`, `gh run watch 47764183405 --exit-status` | Run **47764183405** on f6bd253 (the push of 286aa11 to f6bd253): **success**, all three jobs (host tests; Android debug build, unit tests, lint; iOS xcframework, Swift tests on macOS, simulator build). From its log: `self-test: OK (67 checks: …`; the `zsh self-test: OK (…` line, which includes the read-back's first-copy case; `RELEASE CLEAN: OK (…)`; Swift `Test run with 670 tests in 64 suites passed` on Linux and on macOS; `** BUILD SUCCEEDED **` for both simulator builds (Debug, unsigned) |
 
 Not run: anything on a phone or the Mac; the full mutation smoke; the read-back's later steps (R2 copy, dump wait,
 sha256, ring) with a stub adb.
