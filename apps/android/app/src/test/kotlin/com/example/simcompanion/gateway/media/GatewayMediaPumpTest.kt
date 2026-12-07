@@ -4,8 +4,10 @@ import com.example.simcompanion.core.media.ConcentusOpusDecoder
 import com.example.simcompanion.core.media.ConcentusOpusEncoder
 import com.example.simcompanion.core.media.MediaConstants
 import com.example.simcompanion.core.media.MediaFrame
+import com.example.simcompanion.core.media.MediaSendQueue
 import com.example.simcompanion.core.media.MediaSender
 import com.example.simcompanion.core.media.MediaStream
+import com.example.simcompanion.core.media.VoiceEncoder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -172,5 +174,75 @@ class GatewayMediaPumpTest {
             val hex = r.copyOfRange(MediaConstants.HEADER_BYTES, minOf(r.size, MediaConstants.HEADER_BYTES + 8)).joinToString("") { "%02x".format(it) }
             assertFalse(text.contains(hex))
         }
+    }
+
+    /**
+     * Audio r2 U5: the timing figures on the stats line, from an injected encode clock and injected arrival times. 150
+     * downlink frames (3 s): one encode takes 5000 us and the rest 1000 us; one gap is 60 ms and the rest 20 ms; the
+     * first second is all zeros, the second is a tone with one zero frame, the third is zeros with one non-zero sample.
+     */
+    @Test
+    fun theStatsLineCarriesEncodeTimeCaptureSpacingZeroSecondsAndTheSendQueue() {
+        val port = FakePort()
+        val clock = Clock()
+        var nanos = 0L
+        val real = ConcentusOpusEncoder()
+        var encodes = 0
+        val timed = object : VoiceEncoder {
+            override fun encode(pcm: ShortArray): ByteArray? {
+                nanos += if (encodes++ == 10) 5_000_000L else 1_000_000L
+                return real.encode(pcm)
+            }
+        }
+        val queue = MediaSendQueue()
+        val channel = object : MediaRecordChannel {
+            override fun send(record: ByteArray) = queue.offer(record, clock.now)
+            override fun countsLine() = queue.logLine()
+        }
+        val logs = ArrayList<String>()
+        val pump = GatewayMediaPump(port, channel, clock, encoder = timed, statsEveryFrames = 50, log = { logs.add(it) }, nanoTime = { nanos })
+        pump.start()
+        val silent = ShortArray(MediaConstants.FRAME_SAMPLES)
+        for (i in 0 until 150) {
+            clock.now = i * 20L + if (i >= 50) 40 else 0 // one 60 ms gap, between frames 49 and 50
+            val f = when {
+                i < 50 -> silent.copyOf()
+                i < 100 -> if (i == 75) silent.copyOf() else frame(i)
+                else -> silent.copyOf().also { if (i == 120) it[7] = 1 }
+            }
+            port.sink!!.onDownlink(f)
+        }
+        pump.stop()
+        val line = logs.single { it.startsWith("media pump: stopped") }
+        val tx = Regex("""\| tx stream=DOWNLINK sent=150 [^|]* channel_drops=0 encode_us_avg=(\d+) encode_us_max=(\d+) \|""").find(line)
+        assertTrue(line, tx != null)
+        // (149 x 1000 + 5000) / 150 = 1026.7 us, truncated.
+        assertEquals("1026", tx!!.groupValues[1])
+        assertEquals("5000", tx.groupValues[2])
+        // 149 gaps, |60 - 20| = 40 ms in all: 0.3 ms mean; the first second is the only zero second.
+        assertTrue(line, line.contains(" | capture arrivals=150 gap_dev_ms=0.3 gap_worst_ms=60 gaps_over_50ms=1 zero_s=1 | rx stream=UPLINK "))
+        assertTrue(line, line.endsWith(" | ${queue.logLine()}"))
+        // The new fields are numbers only, in the periodic lines too.
+        val periodic = logs.filter { it.startsWith("media pump: tx ") }
+        assertEquals(3, periodic.size)
+        assertTrue(periodic[0], periodic[0].contains(" gap_worst_ms=20 gaps_over_50ms=0 zero_s=1 "))
+        for (l in periodic + line) {
+            val fields = Regex("""(encode_us_avg|encode_us_max|arrivals|gap_dev_ms|gap_worst_ms|gaps_over_50ms|zero_s)=(\S+)""").findAll(l).toList()
+            assertEquals(l, 7, fields.size)
+            for (f in fields) assertTrue(l, f.groupValues[2].matches(Regex("""\d+(\.\d)?""")))
+            val sendq = l.substringAfter(" | sendq ", "")
+            assertTrue(l, sendq.matches(Regex("""(?:[a-z_]+=\d+)(?: [a-z_]+=\d+){7}""")))
+        }
+    }
+
+    @Test
+    fun aChannelWithoutCountersAddsNoSendQueueSegment() {
+        val port = FakePort()
+        val pump = GatewayMediaPump(port, { true }, Clock(), log = {})
+        pump.start()
+        port.sink!!.onDownlink(frame(0))
+        val line = pump.statsLine()
+        assertFalse(line, line.contains("sendq"))
+        assertTrue(line, Regex("""^tx [^|]* encode_us_avg=\d+ encode_us_max=\d+ \| capture arrivals=1 gap_dev_ms=0\.0 gap_worst_ms=0 gaps_over_50ms=0 zero_s=0 \| rx [^|]*$""").matches(line))
     }
 }

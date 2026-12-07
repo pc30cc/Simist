@@ -26,6 +26,10 @@ import org.junit.Test
  * and port. Synthetic bytes only; no call, no helper, no phone. Not evidence for G2-MEDIA.
  */
 class CallMediaControllerTest {
+    private companion object {
+        val OFFER_MADE = Regex("media: MEDIA offer \\d+ of \\d+ made")
+    }
+
     private class World : LinkClock {
         var now = 0L
         val queue = ArrayDeque<() -> Unit>()
@@ -176,14 +180,18 @@ class CallMediaControllerTest {
         val pumps = mutableListOf<FakePump>()
         val log = mutableListOf<String>()
         val ports = Ports(port)
+        /** Warm-up requests and MEDIA offers, in the order they happened (audio r2 U5). */
+        val events = mutableListOf<String>()
         val controller = CallMediaController(
             ports = ports,
             clock = world,
             post = { task -> world.queue += task },
             newPump = { p, ch -> FakePump(p, ch, pumpAccepts).also { pumps += it } },
-            log = { log += it },
+            log = { log += it; if (OFFER_MADE.matches(it)) events += "offer" },
+            warmUp = { events += "warm-up" },
         )
         val pump: FakePump get() = pumps.last()
+        val warmUps: Int get() = events.count { it == "warm-up" }
     }
 
     private var rev = 0L
@@ -316,6 +324,69 @@ class CallMediaControllerTest {
         r.world.advance(60_000)
         c.onSessionEnded()
         assertEquals(0, r.opener.channels.size)
+        assertEquals("no warm-up without a port", 0, r.warmUps)
+    }
+
+    /**
+     * Audio r2 U5: the development flavor can never start the codec warm-up. Its provider has no call audio port, so
+     * no call state asks for it, with or without a session (also in the lab variant with no bridge connected).
+     */
+    @Test
+    fun theDevelopmentProviderNeverWarmsUp() {
+        assertNull(FlavorCallAudioPorts.current())
+        val world = World()
+        var warmUps = 0
+        val c = CallMediaController(FlavorCallAudioPorts, world, { task -> world.queue += task }, warmUp = { warmUps++ })
+        for (state in CallState.entries) c.onCall(call("c1", state))
+        c.onSessionReady(Opener())
+        for (state in CallState.entries) c.onCall(call("c2", state))
+        world.advance(60_000)
+        c.onSessionEnded()
+        assertEquals(0, warmUps)
+    }
+
+    /**
+     * Audio r2 U5: the warm-up is asked for once, at the first ringing (or dialing, connecting, active) call seen while
+     * a port exists, before any MEDIA offer; never while there is no port, and not again for later calls.
+     */
+    @Test
+    fun theWarmUpIsAskedOnceAtTheFirstRingingCallWithAPort() {
+        val r = Rig(port = null)
+        r.controller.onSessionReady(r.opener)
+        r.controller.onCall(call("c0", CallState.RINGING_IN))
+        r.controller.onCall(call("c0", CallState.ACTIVE))
+        r.controller.onCall(call("c0", CallState.ENDED))
+        assertEquals("never without a port", 0, r.warmUps)
+        // A port: states that are not a call coming up ask for nothing.
+        r.ports.change(FakePort())
+        r.world.drain()
+        r.controller.onCall(call("c1", CallState.STATE_UNKNOWN))
+        r.controller.onCall(call("c1", CallState.ENDED))
+        assertEquals(0, r.warmUps)
+        // The first ringing call with a port asks for it at once, before its MEDIA offer.
+        r.controller.onCall(call("c2", CallState.RINGING_IN))
+        assertEquals(listOf("warm-up"), r.events)
+        r.controller.onCall(call("c2", CallState.ACTIVE))
+        assertEquals(listOf("warm-up", "offer"), r.events)
+        // Later calls and states ask for nothing more.
+        r.controller.onCall(call("c2", CallState.ENDED))
+        r.controller.onCall(call("c3", CallState.DIALING))
+        r.controller.onCall(call("c3", CallState.ACTIVE))
+        assertEquals(1, r.warmUps)
+    }
+
+    @Test
+    fun aCallFirstSeenActiveWithAPortIsWarmedUpBeforeItsOffer() {
+        val r = Rig()
+        r.controller.onSessionReady(r.opener)
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        assertEquals(listOf("warm-up", "offer"), r.events)
+        // Dialing and connecting calls ask for it too (a call coming up).
+        for (state in listOf(CallState.DIALING, CallState.CONNECTING)) {
+            val d = Rig()
+            d.controller.onCall(call("c1", state))
+            assertEquals(state.name, 1, d.warmUps)
+        }
     }
 
     @Test
@@ -396,6 +467,9 @@ class CallMediaControllerTest {
         assertTrue(r.pump.channel.send(byteArrayOf(9)))
         r.world.drain()
         assertEquals(6, ch.sent.size)
+        // The pump's stats line gets the same counters through its channel (audio r2 U5).
+        val counts = r.pump.channel.countsLine()
+        assertTrue("$counts", counts!!.startsWith("sendq sent=6 dropped_late=0 dropped_overflow=3 "))
         r.controller.onCall(call("c1", CallState.ENDED))
         assertTrue(r.log.last(), r.log.last().contains("sendq sent=6 dropped_late=0 dropped_overflow=3"))
     }
