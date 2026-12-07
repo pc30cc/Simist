@@ -180,8 +180,8 @@ struct ThreadView: View {
         .navigationTitle(Text(verbatim: phone.displayName(address)))
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: text) { _, t in onText?(t) }
-        .onAppear { phone.threadAppeared(conversationID) } // NF-3: read, its notices go (the app in front)
-        .onDisappear { phone.threadDisappeared(conversationID) }
+        .onAppear { phone.threadAppeared(conversationID, inNoticeSheet: onText != nil) } // NF-3: read, its notices go
+        .onDisappear { phone.threadDisappeared(conversationID, inNoticeSheet: onText != nil) }
         .toolbar {
             if NumberShape.canReply(to: address) {
                 ToolbarItem(placement: .primaryAction) {

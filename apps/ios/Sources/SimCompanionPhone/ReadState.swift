@@ -9,24 +9,29 @@
 // SMS row id, its call reference `call_ref`). Log words are counts only.
 
 import Foundation
+import SimCompanionCommands
 import SimCompanionProtocol
 
 /// What this iPhone keeps of its read state across launches (`ReadMarksFile`): gateway ids only.
-public struct ReadMarks: Equatable, Sendable {
-    /// Android conversations with a mark at most; the ones read longest ago (lowest mark) go first.
+public struct ReadMarks: Sendable {
+    /// Android conversations with a mark at most; beyond it the one read longest ago goes, never the one just read.
     public static let maxThreads = 1_000
     /// Missed calls not seen here, at most (as `ConversationStore` keeps 50); the oldest go first.
     public static let maxUnseenCalls = 50
 
-    /// Per Android conversation (the gateway's `thread_id`): the highest gateway SMS id read on this iPhone. Every text
-    /// of that conversation up to it is read here (as the Android phone's own mark read of a thread up to an id).
-    public var threads: [UInt64: UInt64]
+    /// Per Android conversation (the gateway's `thread_id`): the highest gateway SMS id held in it (received or sent)
+    /// when it was last read on this iPhone. Every text of that conversation up to it is read here (as the Android
+    /// phone's own "mark read up to an id").
+    public private(set) var threads: [UInt64: UInt64] = [:]
+    /// The conversations of `threads`, the one read longest ago first (the file keeps this order).
+    public private(set) var order: [UInt64] = []
     /// Missed calls not seen on this iPhone yet (their `call_ref`, a random id of the gateway), oldest first.
     public var unseenCalls: [Data]
 
+    /// [threads] are read in the order of their conversation ids (tests); `ReadMarksFile` reads them in its order.
     public init(threads: [UInt64: UInt64] = [:], unseenCalls: [Data] = []) {
-        self.threads = threads
         self.unseenCalls = unseenCalls
+        for (t, through) in threads.sorted(by: { $0.key < $1.key }) { read(thread: t, through: through) }
     }
 
     public var isEmpty: Bool { threads.isEmpty && unseenCalls.isEmpty }
@@ -37,15 +42,24 @@ public struct ReadMarks: Equatable, Sendable {
         return m.id <= through
     }
 
-    /// Raises conversation [thread]'s mark to [id] (never lowers it). Returns whether it changed.
+    /// Conversation [thread] was read up to [id]: its mark is raised to [id] (never lowered), and it becomes the
+    /// conversation read last, also when its mark stays. Beyond the bound the ones read longest ago go, never this one.
+    /// Returns whether anything changed (the mark, or the order the file keeps).
     @discardableResult
     public mutating func read(thread: UInt64, through id: UInt64) -> Bool {
-        guard thread != 0, id > (threads[thread] ?? 0) else { return false }
-        threads[thread] = id
-        if threads.count > Self.maxThreads {
-            let drop = threads.sorted { $0.value != $1.value ? $0.value < $1.value : $0.key < $1.key }
-                .prefix(threads.count - Self.maxThreads).map(\.key)
-            for k in drop { threads[k] = nil }
+        guard thread != 0, id != 0 else { return false }
+        let old = threads[thread]
+        let raised = id > (old ?? 0)
+        let last = order.last == thread
+        guard raised || (old != nil && !last) else { return false }
+        if raised { threads[thread] = id }
+        if !last {
+            order.removeAll { $0 == thread }
+            order.append(thread)
+        }
+        if order.count > Self.maxThreads { // the one just read is last: never among these
+            for k in order.prefix(order.count - Self.maxThreads) { threads[k] = nil }
+            order.removeFirst(order.count - Self.maxThreads)
         }
         return true
     }
@@ -59,13 +73,20 @@ public struct ReadMarks: Equatable, Sendable {
         return true
     }
 
-    /// The stored marks with what this process added before they could be read: the higher mark per conversation, the
-    /// missed calls of both (each once, the stored ones first), within the bounds.
+    /// The stored marks with what this process added before they could be read: the higher mark per conversation (the
+    /// added ones read last), the missed calls of both (each once, the stored ones first), within the bounds.
     func merged(with added: ReadMarks) -> ReadMarks {
         var m = self
-        for (t, through) in added.threads.sorted(by: { $0.key < $1.key }) { m.read(thread: t, through: through) }
+        for t in added.order { m.read(thread: t, through: added.threads[t] ?? 0) }
         for ref in added.unseenCalls { m.addUnseenCall(ref) }
         return m
+    }
+}
+
+extension ReadMarks: Equatable {
+    /// The marks and the calls; the order only decides what goes beyond the bound.
+    public static func == (a: ReadMarks, b: ReadMarks) -> Bool {
+        a.threads == b.threads && a.unseenCalls == b.unseenCalls
     }
 }
 
@@ -162,7 +183,7 @@ public final class ReadMarksFile: ReadMarksStore {
         guard let s = try? JSONDecoder().decode(Stored.self, from: data), s.v == Self.version,
               s.threads.count <= ReadMarks.maxThreads, s.calls.count <= ReadMarks.maxUnseenCalls else { return .none }
         var marks = ReadMarks()
-        for e in s.threads where e.t != 0 && e.to != 0 { marks.threads[e.t] = max(marks.threads[e.t] ?? 0, e.to) }
+        for e in s.threads { marks.read(thread: e.t, through: e.to) } // in the file's order: raised longest ago first
         for h in s.calls {
             guard let ref = NotificationRoutes.unhex(h), !ref.isEmpty else { return .none }
             marks.addUnseenCall(ref)
@@ -174,7 +195,7 @@ public final class ReadMarksFile: ReadMarksStore {
     public func save(_ marks: ReadMarks) {
         guard !marks.isEmpty else { return clear() }
         let stored = Stored(v: Self.version,
-                            threads: marks.threads.sorted { $0.key < $1.key }.map { Stored.Thread(t: $0.key, to: $0.value) },
+                            threads: marks.order.map { Stored.Thread(t: $0, to: marks.threads[$0] ?? 0) },
                             calls: marks.unseenCalls.map(NotificationRoutes.hex))
         guard let url, let data = try? JSONEncoder().encode(stored) else { return }
         var options: Data.WritingOptions = [.atomic]
@@ -231,12 +252,13 @@ public final class ReadState {
         /// Received texts counted unread at the previous refresh that are read now (here, or on the Android phone: the
         /// read flag of a page or an event): their notices (`ReadNotices.texts`) go.
         public let read: [UInt64]
-        /// Missed calls seen now (the missed-calls list opened).
-        public let callsSeen: Int
+        /// Missed calls seen now (the missed-calls list open, and their calls in it): their notices go
+        /// (`ReadNotices.missedCalls`).
+        public let callsSeen: [Data]
         /// The app icon badge to set now; nil: leave it (not countable yet, or unchanged since the last one set).
         public let badge: Int?
 
-        public init(counts: BadgeCounts, read: [UInt64], callsSeen: Int, badge: Int?) {
+        public init(counts: BadgeCounts, read: [UInt64], callsSeen: [Data], badge: Int?) {
             self.counts = counts
             self.read = read
             self.callsSeen = callsSeen
@@ -256,8 +278,14 @@ public final class ReadState {
     /// Received texts new to this iPhone whose id a mark of this iPhone already covered (`arrived`): unread until their
     /// conversation is read again. Memory only.
     private var late: Set<UInt64> = []
-    /// The texts' history was reset (`textsReset`) before the stored marks could be read: theirs go when they are.
-    private var storedTextsGone = false
+    /// Unseen missed calls whose call the list can show (`callLogSynced`): only these are seen when the list is open.
+    /// Memory only: after a relaunch the store's call log is empty until this process's sync brings it.
+    private var listedCalls: Set<Data> = []
+    /// Unseen missed calls whose call-log row the cursor sync under way reads (`callLogRequested`).
+    private var requestedCalls: Set<Data> = []
+    /// Missed calls noted in this process whose call-log row may not be written yet: no `dataset_changed` of the call log
+    /// came since (`callLogChanged`). Memory only: a call of an earlier process was written long ago.
+    private var unwritten: Set<Data> = []
     /// The badge set last in this process; nil: none yet.
     private var shown: Int?
     /// The store's texts can be counted from (`textsSettled`), since the launch or the last `clear`.
@@ -285,9 +313,7 @@ public final class ReadState {
             if !marks.isEmpty { store.save(marks) }
         case .marks(let stored):
             loaded = true
-            // A history reset meanwhile (`textsReset`): the stored texts' marks are another history's.
-            let kept = storedTextsGone ? ReadMarks(unseenCalls: stored.unseenCalls) : stored
-            let all = kept.merged(with: marks)
+            let all = stored.merged(with: marks)
             marks = all
             if all != stored { store.save(all) }
         }
@@ -341,32 +367,74 @@ public final class ReadState {
         return changed || marked
     }
 
-    /// The gateway cannot resume the SMS sync (`CURSOR_INVALID`: unknown, expired, history deleted, store reset): its ids
-    /// may now be another history's, so the texts' marks go, as the SMS notice mark does. The unseen missed calls stay.
-    /// Texts read here before then may count unread again: the safe side (never a new text counted read).
-    public func textsReset() {
-        if !loaded { storedTextsGone = true }
-        marks.threads.removeAll()
-        readRows.removeAll()
-        late.removeAll()
-        save()
+    /// NF-2's Reply to the received text [m] went out: its conversation is read up to it, as Messages marks a thread
+    /// read when you reply; a later text stays unread.
+    public func replied(to m: SCv1_SmsMessage) {
+        prepare()
+        guard m.box == .inbox else { return }
+        late.remove(m.id) // a text that came in late, replied to: read too
+        if m.threadID == 0 {
+            readRows.insert(m.id)
+        } else if marks.read(thread: m.threadID, through: m.id) {
+            save()
+        }
+    }
+
+    /// What conversation [id] is read up to now (after `read(conversation:in:)`): the lowest mark of its Android
+    /// conversations held in [messages]; 0 when none. A notice of a text not held above it may be of one not read.
+    public func readThrough(conversation id: String, in messages: some Sequence<SCv1_SmsMessage>) -> UInt64 {
+        prepare()
+        var threads = Set<UInt64>()
+        for m in messages where m.threadID != 0 && PhoneFormat.matchKey(m.address) == id { threads.insert(m.threadID) }
+        return threads.map { marks.threads[$0] ?? 0 }.min() ?? 0
     }
 
     /// A missed call the gateway reported (`missed_call`), not seen yet; the same `call_ref` counts once.
     public func noteMissedCall(_ ref: Data) {
         prepare()
-        if marks.addUnseenCall(ref) { save() }
+        guard marks.addUnseenCall(ref) else { return }
+        unwritten.insert(ref)
+        save()
     }
 
-    /// The missed-calls list was opened: every missed call is seen. Returns how many were not seen before.
-    @discardableResult
-    public func missedCallsSeen() -> Int {
+    /// The gateway's `dataset_changed` of the call log: it comes after a row is written (its content observer), so the
+    /// missed calls noted before it are in the Android call log now.
+    public func callLogChanged() {
+        unwritten = []
+    }
+
+    /// A cursor sync request of the call log goes out: it reads the rows of the missed calls not seen now whose row is
+    /// written (`callLogChanged`; all of them after a relaunch). The cursor pages upward, so its sync reads them all
+    /// before its last page, also when this request is not its first.
+    public func callLogRequested() {
         prepare()
-        let n = marks.unseenCalls.count
-        guard n > 0 else { return 0 }
-        marks.unseenCalls.removeAll()
+        requestedCalls.formUnion(marks.unseenCalls.filter { !unwritten.contains($0) })
+    }
+
+    /// The call log's cursor sync ended (its last page): the calls it read are in the list from now on. One that ended
+    /// without it (a refusal, a lost session) is resumed from its cursor: what it was to read is read then.
+    public func callLogSynced() {
+        listedCalls.formUnion(requestedCalls)
+        requestedCalls = []
+    }
+
+    /// The Android phone serves no call log: no list will show the missed calls, so the open list sees them all.
+    public func noCallLog() {
+        prepare()
+        listedCalls.formUnion(marks.unseenCalls)
+    }
+
+    /// The missed-calls list is open: the missed calls it can show are seen (`callLogSynced`); the others wait until it
+    /// can. Returns the ones seen now.
+    @discardableResult
+    public func missedCallsSeen() -> [Data] {
+        prepare()
+        let seen = marks.unseenCalls.filter { listedCalls.contains($0) }
+        guard !seen.isEmpty else { return [] }
+        marks.unseenCalls.removeAll { listedCalls.contains($0) }
+        listedCalls.subtract(seen)
         save()
-        return n
+        return seen
     }
 
     public var unseenMissedCalls: Int { marks.unseenCalls.count }
@@ -379,7 +447,7 @@ public final class ReadState {
         return BadgeCounts(unreadTexts: unread.count, unseenMissedCalls: marks.unseenCalls.count)
     }
 
-    /// The store's texts can now be counted from (the app: its session's SMS sync has ended, see `textsCountable`).
+    /// The store's texts can now be counted from (the app: its session's SMS cursor sync has ended, `textsCountable`).
     /// Until then, after a launch or `clear`, no badge is set: the held texts are not all back yet, and iOS keeps the
     /// badge it showed.
     public func textsSettled() {
@@ -387,23 +455,31 @@ public final class ReadState {
     }
 
     /// Whether the store's view of the texts is complete enough to count from: a session of the stored pairing with the
-    /// Android phone's status, whose SMS cursor sync has no page left ([smsSyncPending] false), has reached its session
-    /// cap ([smsSyncCapped]), or is not served ([smsSyncServed] false).
-    public static func textsCountable(connected: Bool, statusKnown: Bool, smsSyncServed: Bool, smsSyncPending: Bool,
-                                      smsSyncCapped: Bool) -> Bool {
+    /// Android phone's status, whose SMS cursor sync has really ended ([smsSyncPending] false: its last page came) or is
+    /// not served ([smsSyncServed] false). Never at the session's page cap (the newest rows are not held then) nor after
+    /// a refusal (the sync is asked again).
+    public static func textsCountable(connected: Bool, statusKnown: Bool, smsSyncServed: Bool, smsSyncPending: Bool) -> Bool {
         guard connected, statusKnown else { return false }
-        return !smsSyncServed || !smsSyncPending || smsSyncCapped
+        return !smsSyncServed || !smsSyncPending
     }
 
-    /// Follows the screens and the store: each conversation in [visible] (its thread on screen, the app in front) is
-    /// read, and the missed calls are seen when [missedListOpened] (the list appeared, or the app came to the front with
-    /// it on screen; a missed call reported while it stays on screen counts until it is opened again); then the counts over [messages], the texts read since
-    /// the last refresh (here, or by the Android phone's read flag), and the badge to set.
+    /// `textsCountable` from the command client: its session, the Android phone's status and `needsSync`, which keeps
+    /// `.sms` until a cursor sync page without `has_more` came (a refusal or the page cap keeps it).
+    public static func textsCountable(_ client: CommandClient) -> Bool {
+        textsCountable(connected: client.connected, statusKnown: client.deviceStatus != nil,
+                       smsSyncServed: client.deviceStatus?.features.contains(.smsSync) == true,
+                       smsSyncPending: client.needsSync.contains(.sms))
+    }
+
+    /// Follows the screens and the store: each conversation in [visible] (its thread on screen and not covered, the app
+    /// in front) is read, and while [missedListOpened] (the missed-calls list on screen and not covered, the app in
+    /// front) the missed calls it can show are seen; then the counts over [messages], the texts read since the last
+    /// refresh (here, or by the Android phone's read flag), the missed calls seen, and the badge to set.
     public func refresh(_ messages: some Collection<SCv1_SmsMessage>, visible: Set<String>,
                         missedListOpened: Bool) -> Refresh {
         prepare()
         for id in visible.sorted() { read(conversation: id, in: messages) }
-        let seen = missedListOpened ? missedCallsSeen() : 0
+        let seen = missedListOpened ? missedCallsSeen() : []
         var unread = Set<UInt64>()
         var read = Set<UInt64>()
         for m in messages where m.box == .inbox {
@@ -414,13 +490,20 @@ public final class ReadState {
         return Refresh(counts: counts, read: read.sorted(), callsSeen: seen, badge: badge(counts))
     }
 
-    /// The badge to set for [counts]: only once the marks and the texts are known, and only when it changed.
+    /// The badge to set for [counts]: only once the marks and the texts are known, and only when it changed since the
+    /// last one set (`badgeNotShown` forgets that one).
     private func badge(_ counts: BadgeCounts) -> Int? {
         guard loaded, textsKnown else { return nil }
         let b = counts.badge
         guard b != shown else { return nil }
         shown = b
         return b
+    }
+
+    /// The badge last returned was not shown (`setBadgeCount` failed, or badges were not allowed yet): the next refresh
+    /// returns it again.
+    public func badgeNotShown() {
+        shown = nil
     }
 
     /// Unpair, or a new pairing committed: the marks go (the stored file too) with the pairing, and the badge is 0, set
@@ -431,9 +514,11 @@ public final class ReadState {
         readRows.removeAll()
         counted.removeAll()
         late.removeAll()
+        listedCalls.removeAll()
+        requestedCalls.removeAll()
+        unwritten.removeAll()
         store.clear()
         loaded = true
-        storedTextsGone = false
         textsKnown = false
         shown = 0
         return 0
@@ -454,7 +539,6 @@ public struct DeliveredNotice: Equatable, Sendable {
 /// Which notices go when something is read. Never a "Not sent" / "Not confirmed" notice or a draft (`sms-reply-…`:
 /// the person's own text, NF-2 keeps it until its sheet has it), a call notice, or a test notice.
 public enum ReadNotices {
-    static let missedPrefix = "missed-"
     static let summaryPrefix = "sms-more-"
 
     /// The notices of received texts [ids] (`sms-<id>`): they go when the texts are read (here or on the Android phone).
@@ -462,25 +546,29 @@ public enum ReadNotices {
         ids.map { NotificationRoutes.messagePrefix + "\($0)" }
     }
 
-    /// The person opened a conversation's thread: its delivered text notices go. Those in its notification thread
-    /// (`sms-c-` and its [token], NF-2), also of texts not held now (iOS ended the app since), and those of the texts it
-    /// holds ([held]), also when posted in the shared thread (no key then).
-    public static func conversation(_ delivered: [DeliveredNotice], token: String?, held: Set<UInt64>) -> [String] {
+    /// The person opened a conversation's thread: its delivered text notices go. Those of the texts it holds ([held]),
+    /// also when posted in the shared thread (no key then), and those in its notification thread (`sms-c-` and its
+    /// [token], NF-2) up to [through], the highest gateway id it holds: a text not held below it (iOS ended the app
+    /// since) is read by its mark; one above it is not, and keeps its notice.
+    public static func conversation(_ delivered: [DeliveredNotice], token: String?, held: Set<UInt64>,
+                                    through: UInt64) -> [String] {
         let thread = token.map { NotificationRoutes.threadIdentifier($0) }.flatMap { $0 == NotificationRoutes.sharedThread ? nil : $0 }
         return delivered.compactMap { d in
             guard case (.message, let id)? = NotificationRoutes.kind(ofIdentifier: d.identifier) else { return nil }
-            return d.thread == thread || held.contains(id) ? d.identifier : nil
+            if held.contains(id) { return d.identifier }
+            return d.thread == thread && id <= through ? d.identifier : nil
         }
     }
 
-    /// The missed-calls list was opened: every delivered missed-call notice goes.
-    public static func missedCalls(_ delivered: [DeliveredNotice]) -> [String] {
-        delivered.map(\.identifier).filter { $0.hasPrefix(missedPrefix) }
+    /// The missed calls [refs] were seen: exactly their notices go (`PhoneNotice.missedCall`'s identifier), never one
+    /// posted for a call not seen yet.
+    public static func missedCalls(_ refs: [Data]) -> [String] {
+        refs.map { PhoneNotice.missedCall(ref: $0, number: "").identifier }
     }
 
     /// Once the texts can be counted from (after a launch), and whenever the last unread text was read: the delivered
-    /// notices of texts held and read ([isRead]: on the Android phone while this app did not run, or here), and, when
-    /// no text is unread ([noneUnread]), the summary of recovered texts.
+    /// notices of texts held and read ([isRead]: on the Android phone while this app did not run, or here, also by a
+    /// mark after a relaunch), and, when no text is unread ([noneUnread]), the summary of recovered texts.
     public static func sweep(_ delivered: [DeliveredNotice], isRead: (UInt64) -> Bool, noneUnread: Bool) -> [String] {
         delivered.compactMap { d in
             if case (.message, let id)? = NotificationRoutes.kind(ofIdentifier: d.identifier) {
@@ -488,5 +576,47 @@ public enum ReadNotices {
             }
             return noneUnread && d.identifier.hasPrefix(summaryPrefix) ? d.identifier : nil
         }
+    }
+}
+
+/// The development screens on display, as the read state needs them (`PhoneCenter`): the conversations whose thread is
+/// shown (`ThreadView`: in the messages list's navigation, or in a tapped notice's sheet, NF-2), and the Recents list
+/// (`RecentsList`, where the missed calls are). One counts only while nothing covers it: an open sheet of these screens
+/// (`heldInput`: a composer, the USSD sheet, the call screen, the scanner; the notice's sheet itself covers the list)
+/// or the SIM choice of a call from the Phone app. A count each, as a screen can appear twice before it disappears.
+public struct ShownScreens: Equatable, Sendable {
+    private var listThreads: [String: Int] = [:]
+    private var sheetThreads: [String: Int] = [:]
+    private var recents = 0
+
+    public init() {}
+
+    public mutating func threadAppeared(_ id: String, inNoticeSheet: Bool) {
+        if inNoticeSheet { sheetThreads[id, default: 0] += 1 } else { listThreads[id, default: 0] += 1 }
+    }
+
+    public mutating func threadDisappeared(_ id: String, inNoticeSheet: Bool) {
+        if inNoticeSheet { Self.drop(id, from: &sheetThreads) } else { Self.drop(id, from: &listThreads) }
+    }
+
+    public mutating func recentsAppeared() { recents += 1 }
+
+    public mutating func recentsDisappeared() { recents = max(0, recents - 1) }
+
+    private static func drop(_ id: String, from counts: inout [String: Int]) {
+        guard let n = counts[id] else { return }
+        counts[id] = n > 1 ? n - 1 : nil
+    }
+
+    /// The threads not covered, with [covering] sheets or dialogs open (the notice's sheet among them while it shows a
+    /// thread): the notice sheet's thread when nothing else is open over it, else the list's when nothing is open.
+    public func visibleThreads(covering: Int) -> Set<String> {
+        if !sheetThreads.isEmpty { return covering <= 1 ? Set(sheetThreads.keys) : [] }
+        return covering == 0 ? Set(listThreads.keys) : []
+    }
+
+    /// The Recents list is on display and nothing covers it.
+    public func recentsVisible(covering: Int) -> Bool {
+        recents > 0 && covering == 0 && sheetThreads.isEmpty
     }
 }

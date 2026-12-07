@@ -14,13 +14,18 @@ final class LocalNotifier {
     private let center = UNUserNotificationCenter.current()
     private var asked = false
     var onLog: ((String) -> Void)?
+    /// NF-3: the person allows this app's notifications (also each launch once allowed): the badge is set again.
+    var onAuthorized: (() -> Void)?
 
     /// Asked when the user opens the phone or messages screen (never at launch).
     func requestAuthorization() {
         guard !asked else { return }
         asked = true
         center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in
-            Task { @MainActor in self?.onLog?("NOTIFY authorization granted=\(granted)") }
+            Task { @MainActor in
+                self?.onLog?("NOTIFY authorization granted=\(granted)")
+                if granted { self?.onAuthorized?() }
+            }
         }
     }
 
@@ -171,11 +176,15 @@ final class LocalNotifier {
 
     /// NF-3: the app icon's number (`BadgeCounts.badge`: unread received texts plus unseen missed calls; 0 clears it).
     /// iOS shows it only if the person allowed badges, asked with the alerts (`requestAuthorization`, never at launch).
-    /// The log line carries the count only.
-    func setBadge(_ count: Int) {
+    /// [failed] runs on the main actor when iOS reports an error (`ReadState.badgeNotShown`). The log line carries the
+    /// count only.
+    func setBadge(_ count: Int, failed: @escaping @MainActor @Sendable () -> Void = {}) {
         center.setBadgeCount(count) { [weak self] error in
             let ok = error == nil
-            Task { @MainActor in self?.onLog?("NOTIFY badge count=\(count) ok=\(ok)") }
+            Task { @MainActor in
+                self?.onLog?("NOTIFY badge count=\(count) ok=\(ok)")
+                if !ok { failed() }
+            }
         }
     }
 
@@ -184,6 +193,15 @@ final class LocalNotifier {
         guard !ids.isEmpty else { return }
         center.removeDeliveredNotifications(withIdentifiers: ReadNotices.texts(ids))
         onLog?("NOTIFY removed kind=sms_read count=\(ids.count)")
+    }
+
+    /// NF-3: exactly the notices [ids] go (`ReadNotices.missedCalls`: the missed calls seen), also one not delivered yet.
+    /// [kind]: the log's word.
+    func removeNotices(_ ids: [String], kind: String) {
+        guard !ids.isEmpty else { return }
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+        onLog?("NOTIFY removed kind=\(kind) count=\(ids.count)")
     }
 
     /// NF-3: the delivered notices [select] picks (`ReadNotices`, from their identifiers and threads only) go, once

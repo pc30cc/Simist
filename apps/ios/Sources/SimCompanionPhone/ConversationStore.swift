@@ -339,7 +339,6 @@ public final class ConversationStore {
             // the client starts again from an empty cursor. The mark may not match that history: forget it, so the new
             // sync is a first full sync (silent) and sets a new mark and floor at its first page.
             if r.code == .cursorInvalid, answers == .sms { forgetMark() }
-            if r.code == .cursorInvalid, answers == .sms { readState.textsReset() } // NF-3: the read marks too
         default:
             break
         }
@@ -1098,7 +1097,7 @@ public final class ConversationStore {
     public var badgeCounts: BadgeCounts { readState.counts(messages.values) }
 
     /// The read state follows the screens ([visible]: conversations whose thread is on screen with the app in front;
-    /// [missedListOpened]: the missed-calls list was opened) and the store's texts (`ReadState.refresh`).
+    /// [missedListOpened]: the missed-calls list is shown) and the store's texts (`ReadState.refresh`).
     public func refreshReadState(visible: Set<String>, missedListOpened: Bool) -> ReadState.Refresh {
         readState.refresh(messages.values, visible: visible, missedListOpened: missedListOpened)
     }
@@ -1109,6 +1108,12 @@ public final class ConversationStore {
         Set(messages.values.filter { $0.box == .inbox && PhoneFormat.matchKey($0.address) == id }.map(\.id))
     }
 
+    /// What conversation [id] is read up to on this iPhone (`ReadState.readThrough`): the notices of texts not held up
+    /// to it go with its thread's (`ReadNotices.conversation`); 0 when none.
+    public func readThrough(conversation id: String) -> UInt64 {
+        readState.readThrough(conversation: id, in: messages.values)
+    }
+
     /// The texts of [notices] (the store's, from `observe` or `fetchGapIfDue`) are new to this iPhone (`ReadState.arrived`).
     public func noticed(_ notices: [PhoneNotice]) {
         for case .message(let id, _, _) in notices {
@@ -1116,13 +1121,8 @@ public final class ConversationStore {
         }
     }
 
-    /// The held received text [id] is marked read on the Android phone (its read flag); false when it is not held.
-    public func readOnAndroid(_ id: UInt64) -> Bool {
-        guard let m = messages[id] else { return false }
-        return m.box == .inbox && m.read
-    }
-
-    /// The held received text [id] is read (on the Android phone, or here); false when it is not held.
+    /// The held received text [id] is read (on the Android phone, or here); false when it is not held. Also what the
+    /// sweep of notices asks (`ReadNotices.sweep`).
     public func receivedRead(_ id: UInt64) -> Bool {
         guard let m = messages[id], m.box == .inbox else { return false }
         readState.prepare()

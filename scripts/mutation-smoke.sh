@@ -1825,8 +1825,8 @@ MUTATIONS=(
   "NB5|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return m.id <= through|return true|swift_suite"
   "NB6|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if isUnread(m) { unread.insert(m.id) } else if counted.contains(m.id) { read.insert(m.id) }|if isUnread(m) { unread.insert(m.id) }|swift_suite"
   "NB7|apps/ios/Sources/SimCompanionPhone/ReadState.swift|m.box == .inbox && !m.read && !isReadHere(m)|m.box == .inbox && !isReadHere(m)|swift_suite"
-  "NB8|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = missedListOpened ? missedCallsSeen() : 0|let seen = 0|swift_suite"
-  "NB9|apps/ios/Sources/SimCompanionPhone/ReadState.swift|marks.unseenCalls.removeAll()||swift_suite"
+  "NB8|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = missedListOpened ? missedCallsSeen() : []|let seen: [Data] = []|swift_suite"
+  "NB9|apps/ios/Sources/SimCompanionPhone/ReadState.swift|marks.unseenCalls.removeAll { listedCalls.contains(\$0) }||swift_suite"
   "NB10|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if m.box == .inbox, !m.read, readRows.insert(m.id).inserted { changed = true }||swift_suite"
   # NF-3: Unpair that keeps the marks or counts the next pairing at once; a badge set before the texts can be
   # counted or set again unchanged; texts countable before the session is known.
@@ -1841,33 +1841,58 @@ MUTATIONS=(
   "NB16|apps/ios/Sources/SimCompanionPhone/ReadState.swift|calls: marks.unseenCalls.map(NotificationRoutes.hex))|calls: [])|swift_suite"
   "NB17|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return FileManager.default.fileExists(atPath: url.path) ? .unreadable : .none|return .none|swift_suite"
   "NB18|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard loaded else { return } // a file that cannot be read now is never replaced||swift_suite"
-  "NB19|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let all = kept.merged(with: marks)|let all = kept|swift_suite"
-  "NB20|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard thread != 0, id > (threads[thread] ?? 0) else { return false }|guard thread != 0 else { return false }|swift_suite"
-  "NB21|apps/ios/Sources/SimCompanionPhone/ReadState.swift|.prefix(threads.count - Self.maxThreads).map(\.key)|.prefix(0).map(\.key)|swift_suite"
+  "NB19|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let all = stored.merged(with: marks)|let all = stored|swift_suite"
+  "NB20|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let raised = id > (old ?? 0)|let raised = true|swift_suite"
+  "NB21|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if order.count > Self.maxThreads { // the one just read is last: never among these|if false {|swift_suite"
   "NB22|apps/ios/Sources/SimCompanionPhone/ReadState.swift|s.threads.count <= ReadMarks.maxThreads, s.calls.count <= ReadMarks.maxUnseenCalls else { return .none }|true else { return .none }|swift_suite"
   # NF-3: which notices go: a draft or another conversation removed, the conversation's own thread or its texts in
-  # the shared thread kept, the shared thread taken for a conversation, missed-call notices kept, unread texts or the
-  # summary swept.
+  # the shared thread kept, the shared thread taken for a conversation, a seen missed call's notice kept, unread
+  # texts or the summary swept.
   "NB23|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard case (.message, let id)? = NotificationRoutes.kind(ofIdentifier: d.identifier) else { return nil }|let id = UInt64(0)|swift_suite"
   "NB24|apps/ios/Sources/SimCompanionPhone/ReadState.swift|d.thread == thread|false|swift_suite"
-  "NB25|apps/ios/Sources/SimCompanionPhone/ReadState.swift|held.contains(id) ? d.identifier : nil|false ? d.identifier : nil|swift_suite"
+  "NB25|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if held.contains(id) { return d.identifier }||swift_suite"
   "NB26|apps/ios/Sources/SimCompanionPhone/ReadState.swift|.flatMap { \$0 == NotificationRoutes.sharedThread ? nil : \$0 }||swift_suite"
-  "NB27|apps/ios/Sources/SimCompanionPhone/ReadState.swift|delivered.map(\.identifier).filter { \$0.hasPrefix(missedPrefix) }|[]|swift_suite"
+  "NB27|apps/ios/Sources/SimCompanionPhone/ReadState.swift|refs.map { PhoneNotice.missedCall(ref:|refs.dropFirst().map { PhoneNotice.missedCall(ref:|swift_suite"
   "NB28|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return isRead(id) ? d.identifier : nil|return d.identifier|swift_suite"
   "NB29|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return noneUnread && d.identifier.hasPrefix(summaryPrefix) ? d.identifier : nil|return d.identifier.hasPrefix(summaryPrefix) ? d.identifier : nil|swift_suite"
   # NF-3: the store: a missed call never counted, the conversations list ignoring what was read here, a text that
-  # came in late counted read, a sent text among a conversation's notices, a sent text taken as read on Android.
+  # came in late counted read, a sent text among a conversation's notices, a sent text taken as read (the sweep).
   "NB30|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|readState.noteMissedCall(m.callRef) // NF-3: counted until the missed-calls list is opened||swift_suite"
   "NB31|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|return readState.isUnread(m)|return m.box == .inbox && !m.read|swift_suite"
   "NB32|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if m.box == .inbox, marks.covers(m) { late.insert(m.id) }||swift_suite"
   "NB33|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if late.remove(m.id) != nil { changed = true }||swift_suite"
   "NB34|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if let m = messages[id] { readState.arrived(m) }||swift_suite"
   "NB35|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|Set(messages.values.filter { \$0.box == .inbox && PhoneFormat.matchKey(\$0.address) == id }.map(\.id))|Set(messages.values.filter { PhoneFormat.matchKey(\$0.address) == id }.map(\.id))|swift_suite"
-  "NB36|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|return m.box == .inbox && m.read|return m.read|swift_suite"
-  # NF-3: a sync that cannot resume (CURSOR_INVALID) keeps the texts' marks of another history, also when it came
-  # before the stored marks could be read.
-  "NB37|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if r.code == .cursorInvalid, answers == .sms { readState.textsReset() } // NF-3: the read marks too||swift_suite"
-  "NB38|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let kept = storedTextsGone ? ReadMarks(unseenCalls: stored.unseenCalls) : stored|let kept = stored|swift_suite"
+  "NB36|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|guard let m = messages[id], m.box == .inbox else { return false }|guard let m = messages[id] else { return false }|swift_suite"
+  # NF-3 review round 1: CURSOR_INVALID dropping the marks; a Reply that reads nothing.
+  "NB37|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if r.code == .cursorInvalid, answers == .sms { forgetMark() }|if r.code == .cursorInvalid, answers == .sms { forgetMark(); readState.clear() }|swift_suite"
+  "NB38|apps/ios/Sources/SimCompanionPhone/ReadState.swift|} else if marks.read(thread: m.threadID, through: m.id) {|} else if false {|swift_suite"
+  # NF-3 review round 1: missed calls seen before the call log's sync listed them (never listed, every call seen, a row
+  # not written yet taken as read, the call log's change ignored, nothing seen without a call log).
+  "NB39|apps/ios/Sources/SimCompanionPhone/ReadState.swift|listedCalls.formUnion(requestedCalls)||swift_suite"
+  "NB40|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = marks.unseenCalls.filter { listedCalls.contains(\$0) }|let seen = marks.unseenCalls|swift_suite"
+  "NB41|apps/ios/Sources/SimCompanionPhone/ReadState.swift|requestedCalls.formUnion(marks.unseenCalls.filter { !unwritten.contains(\$0) })|requestedCalls.formUnion(marks.unseenCalls)|swift_suite"
+  "NB42|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten = []||swift_suite"
+  "NB43|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten.insert(ref)||swift_suite"
+  "NB44|apps/ios/Sources/SimCompanionPhone/ReadState.swift|listedCalls.formUnion(marks.unseenCalls)||swift_suite"
+  # NF-3 review round 1: a badge not shown never set again; a thread's notice above its mark removed (the lowest mark
+  # of its Android conversations taken as the highest, the mark ignored).
+  "NB45|apps/ios/Sources/SimCompanionPhone/ReadState.swift|shown = nil||swift_suite"
+  "NB46|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return threads.map { marks.threads[\$0] ?? 0 }.min() ?? 0|return threads.map { marks.threads[\$0] ?? 0 }.max() ?? 0|swift_suite"
+  "NB47|apps/ios/Sources/SimCompanionPhone/ReadState.swift|d.thread == thread && id <= through|d.thread == thread|swift_suite"
+  # NF-3 review round 1: a covered thread or Recents list counted as shown (a sheet over the list, the call screen over
+  # a notice's sheet, the notice's sheet over Recents).
+  "NB48|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return covering == 0 ? Set(listThreads.keys) : []|return Set(listThreads.keys)|swift_suite"
+  "NB49|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return covering <= 1 ? Set(sheetThreads.keys) : []|return Set(sheetThreads.keys)|swift_suite"
+  "NB50|apps/ios/Sources/SimCompanionPhone/ReadState.swift|recents > 0 && covering == 0 && sheetThreads.isEmpty|recents > 0|swift_suite"
+  # NF-3 review round 1: texts counted from while the SMS sync has pages left (the cap, a refusal).
+  "NB51|apps/ios/Sources/SimCompanionPhone/ReadState.swift|smsSyncPending: client.needsSync.contains(.sms))|smsSyncPending: false)|swift_suite"
+  # NF-3 review round 1: at the bound the conversation just read evicted, one read again not counted as read last, the
+  # file losing the order; a late text replied to left unread.
+  "NB52|apps/ios/Sources/SimCompanionPhone/ReadState.swift|order.append(thread)|order.insert(thread, at: 0)|swift_suite"
+  "NB53|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if !last {|if old == nil {|swift_suite"
+  "NB54|apps/ios/Sources/SimCompanionPhone/ReadState.swift|threads: marks.order.map { Stored.Thread(t: \$0, to: marks.threads[\$0] ?? 0) }|threads: marks.threads.keys.sorted().map { Stored.Thread(t: \$0, to: marks.threads[\$0] ?? 0) }|swift_suite"
+  "NB55|apps/ios/Sources/SimCompanionPhone/ReadState.swift|late.remove(m.id) // a text that came in late, replied to: read too||swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
