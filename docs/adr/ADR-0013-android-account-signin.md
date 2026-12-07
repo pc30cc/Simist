@@ -23,30 +23,83 @@
   whole client: the HTTPS transport, the API calls, token rotation, the sealed-token store format, the resend gate and
   the log lines. It is **pure Kotlin/JVM**: it cannot see Android, and it depends on no telephony, SMS, contacts, call
   log, link, pairing, secure-session or protocol code (its only library is kotlinx-serialization-json, used as a JSON
-  tree, no compiler plugin). It is tested on the host against a local fake server.
+  tree, no compiler plugin). It is tested on the host against a local fake server. Its transport, request, endpoint
+  parsing and retry types are `internal`: the app sees `AccountClient.create`, the session and the results, and can
+  only make an endpoint for the configured server or a development host (§3).
 - The Android glue lives in **`com.example.simcompanion.gateway.account`** under `app/src/developmentDebug/` (the
   Keystore sealer, the no-backup file, the screens, the controller). It calls only `:account`; it opens no connection
   itself.
-- **`android.permission.INTERNET` is declared only in `app/src/developmentDebug/AndroidManifest.xml`**, and `:account`
-  is a `developmentDebugImplementation` dependency: development release builds, lab builds and any future store build
-  contain neither the permission nor the client. Main code reaches the account screen only by class name
-  (`AccountEntry`, through the package manager), so it has no compile-time link to the client.
-- **`scripts/check-network-isolation.sh`** checks the built APKs at dex level (exit 0 ok, 1 fail, 2 usage, 3 BLOCKED
-  without the Android SDK or an APK; `--self-test` runs its rules on synthetic dexdump text without the SDK):
-  - **N1** no first-party class outside `com.example.simcompanion.account` (the glue package included) references a
-    network API (`java.net` except `URI`, `javax.net`, socket channels of `java.nio`, `android.net.http`,
-    `android.net.ssl`, `android.webkit`, OkHttp, Apache HTTP, Volley, Ktor, Retrofit, Cronet) or names one in a string;
-  - **N2** `:account` classes reference no Android type and no other first-party package;
-  - **N3** a third-party class that references a network API must be listed with a reason in
-    `scripts/network-isolation-allowlist.txt` (ten entries today: D8 API stubs for `android.net.http`/`android.net.ssl`,
-    androidx.core socket tagging and Linkify, zxing's URL decoder, JNA's library lookup, Kotlin's `URL.readBytes`,
-    coroutines' service loader); a new one fails the check;
-  - **N4** a non-debuggable APK declares no INTERNET and carries no account class and no `/v1/customer/` string (release
-    builds are minified, so class-name rules N1–N3 apply to debuggable APKs; without INTERNET the platform refuses every
-    socket);
-  - **N5** a debuggable APK with INTERNET carries the account client (the permission exists for it alone).
-  A first-party class can therefore only reach a socket through `:account`. The lab flavor is outside this check (its
-  helper bridge uses a loopback `java.net.Socket`; LAB-001 has its own isolation check); see "Overlaps".
+- **`android.permission.INTERNET`** is declared in `app/src/developmentDebug/AndroidManifest.xml` for the account
+  client, and `:account` is a `developmentDebugImplementation` dependency. The lab flavor declares INTERNET separately,
+  for its loopback socket to the shell-uid helper (LAB-001, audio r2 U2), and carries no account client. The
+  development release build declares no INTERNET and carries no account client. Main code reaches the account screen
+  only by class name (`AccountEntry`, through the package manager), so it has no compile-time link to the client.
+- **`scripts/check-lab-isolation.sh`** builds the three variants and reads each with aapt2 and dexdump: **P1** each
+  variant's permissions equal its exact list (development debug: the development list plus INTERNET; development
+  release: the development list; lab debug: its own list with INTERNET and RECORD_AUDIO), so any added or missing
+  permission fails; **P2** package and debuggable flag match the variant; **L1/L2** no lab or helper code, app_process
+  string or hidden call-audio API name in a development variant, `:labhelper` not on its classpath; **A1** no account or
+  glue class, `/v1/customer/` string, glue component or `:account` dependency in the lab and development release
+  variants. Each rule has a positive control on the variant that must have the thing, and `--self-test` runs the
+  comparisons on synthetic text.
+- **`scripts/check-network-isolation.sh`** reads the built APKs (exit 0 ok, 1 fail, 2 usage, 3 BLOCKED without the
+  Android SDK, a build tool or an APK; `--self-test` runs every rule on synthetic text, 88 cases). "First-party" means
+  a class named `com/example/simcompanion/…`:
+  - **N1** no first-party class references a network API or names one in a string, except `:account` (and, in the lab
+    APK only, `com/example/simcompanion/gateway/lab/` and `com/example/simcompanion/lab/`). Network APIs: `java.net`
+    except `URI`/`URISyntaxException`, `javax.net`, the `java.nio` socket channels, `android.net.http`, `.ssl`, `.rtp`,
+    `.sip`, `.nsd`, `android.net.Network`, `SSLCertificateSocketFactory`, `SSLSessionCache`, `android.webkit`,
+    `android.app.DownloadManager`, `MediaPlayer`, `MediaExtractor`, `MediaMetadataRetriever`, `AsyncPlayer`,
+    androidx.media3, ExoPlayer 2, OkHttp, Apache HTTP, Volley, Ktor, Retrofit, Cronet. Positive control: `:account`
+    must have such a reference;
+  - **N2** `:account` classes reference no Android type, no other first-party package, no reflection or class loading
+    (`java.lang.reflect`, `ClassLoader`, `dalvik.system`, `Class.forName`), and name no Android or other first-party
+    class in a string;
+  - **N3** a class outside the first-party packages that references a network API, or is defined in a network package,
+    must be listed by its exact name with a reason in `scripts/network-isolation-allowlist.txt` (37 entries today: 27
+    D8 API stubs, androidx.core socket tagging, FileProvider and Linkify, zxing's URL decoder, JNA's library lookup,
+    Kotlin's `URL.readBytes`, coroutines' service loader); prefixes are refused and a new class fails the check;
+  - **N4** the development release APK declares no INTERNET and carries no account or glue class and no
+    `/v1/customer/` string (it is minified, so the class-name rules N1–N3, N6 and N7 are not applied to it);
+  - **N5** the development debug APK, if it declares INTERNET, carries the account client;
+  - **N6** every class outside the account and glue packages, wherever it sits, has no reference to an account or glue
+    class and no string naming one (dot or slash form); the one exception is the exact
+    `com.example.simcompanion.gateway.account.AccountActivity` string in `AccountEntry`;
+  - **N7** the glue package references, of first-party code, only `:account`, itself and the app's `R` and
+    `BuildConfig` (so no link, pairing, telephony, media, command, core, protocol or secure-session code); no
+    `android.telephony`, `.provider`, `.bluetooth`, `.location`, `.accounts`, `.hardware`, `.media`, `.database`,
+    `.nfc`, usage, admin, notification-listener, accessibility or Wi-Fi API, no `android.os.Build`, no content resolver
+    or provider client, `Intent`, broadcast receiver, service connection, clipboard or package manager, no reflection
+    or class loading, no `getSystemService`/`getContentResolver`/`bindService`/`registerReceiver`/`sendBroadcast`/
+    `startService`/`startActivity`/`getPackageManager`/`Class.forName` call, and no string with `content:`, those
+    Android package names, `dalvik.system`, `java.lang.reflect` or another first-party package name;
+  - **N8** the network security config the manifest names (resolved through the resource table, read with
+    `aapt2 dump xmltree`): only the expected elements, one `base-config` with cleartext off, `certificates src="system"`
+    only, no `debug-overrides`, no pins; cleartext domains (`includeSubdomains=false`) exactly `127.0.0.1`,
+    `localhost` and `10.0.2.2` in the development debug APK and none in the others;
+  - **N9** dexdump exits 0 on every `classes*.dex` and lists at least the header's `class_defs_size` classes; the APK
+    holds no other dex, jar, apk, zip, odex, vdex or oat entry;
+  - **N10** the variant is taken from the APK file name and must match the badging package and debuggable flag;
+  - **NL** the lab debug APK declares INTERNET, carries no account client and has a lab network reference.
+  So a first-party class of a development debug build reaches a socket only through `:account`, and the code that
+  feeds `:account` (the glue) cannot reach device data or other first-party code by any reference the dex shows.
+
+#### What the checks do not cover
+They read class references and constant strings in the dex, and the manifest and resources. They do not see:
+- **native code**: the APK's `.so` files (JNA's `libjnidispatch`, androidx's graphics path library, and in phone builds
+  the secure-session library) can open sockets through libc, and JNA lets any class call a libc function such as
+  `socket`/`connect` through an interface, with no `java.net` reference;
+- **code loaded at run time** from anywhere but the APK's `classes*.dex` (a file, a download, an asset under another
+  name; N9 refuses only dex, jar, apk, zip, odex, vdex and oat entries by name, and class loading is refused only in
+  `:account` and the glue);
+- **names built at run time**: a class or package name split into pieces and joined before `Class.forName` passes the
+  string rules of N1, N2, N6 and N7;
+- **data handed over through shared state**: files (the glue can open any of the app's files by name), preferences,
+  static fields of library classes, system properties;
+- **what library code does on a caller's behalf**: a third-party class is checked only for network references (N3),
+  not for device data, so a library that `:account` or the glue calls is trusted to the extent N3 lists it;
+- **run time**: INTERNET belongs to the whole app process (RG20); the checks run on the APKs built in CI or in the
+  container, not on what is installed on a phone.
 
 ### 2. What leaves the phone
 Only account data, to the configured account server:
@@ -61,22 +114,34 @@ Only account data, to the configured account server:
 **Never sent:** SMS, calls, call log, contacts, phone numbers, SIM or carrier data, device identifiers (IMEI, Android
 ID, advertising id), the pairing keys or fingerprint, link or session data, telemetry. The `/me` answer's
 `device_pairs` and `purchases` are not read; the app sends no `device_pairs` data. What the server learns from these
-requests (IP address, times, the user agent above, language, consents) is in PRIVACY_DATA_MAP G27 and THREAT_MODEL T14.
+requests (IP address, times, the user agent above, language, consents) is in PRIVACY_DATA_MAP G30 and THREAT_MODEL T14.
 
 ### 3. Transport
 - **HTTPS only.** `res/xml/network_security_config.xml` (main): cleartext off, system CAs only (user-added CAs not
   trusted), in every build. The development debug variant's copy adds cleartext for exactly `127.0.0.1`, `localhost`
   and `10.0.2.2` (the emulator's host) for a local development server.
-- **Address.** The release address is a build setting, `-Psimcompanion.accountBaseUrl=https://host[:port]`, checked
-  at configuration time (an HTTPS origin or empty). **It is empty by default**: with no address the screens say so and
-  nothing is sent anywhere. Today's domain (D24) is not compiled in: its server and DNS do not exist and are owner
-  actions, and the domain can change.
-- **Development override** (debug builds only): a "Development server" switch on the account screen, off by default,
-  set by the person at the phone, changeable only while signed out (a session never moves to another server); HTTPS
-  anywhere or HTTP to the three local hosts above; a banner shows it is in use. It is not a launch extra: the gateway's
-  MainActivity is exported, and an extra could point a typed password at another host.
+- **Address.** The release address is a build setting of the `:account` module,
+  `-Psimcompanion.accountBaseUrl=https://host[:port]`, checked at configuration time (an HTTPS origin or empty) and
+  compiled into `:account` (a generated `internal` constant), so the app cannot build an endpoint for any other server.
+  **It is empty by default**: with no address the screens say so and nothing is sent anywhere. Today's domain (D24) is
+  not compiled in: its server and DNS do not exist and are owner actions, and the domain can change. A staging server
+  is a build with this setting, not a screen setting.
+- **Development server** (debug builds only): a "Development server" switch on the account screen, off by default,
+  set by the person at the phone, changeable only while signed out and once the sign-in state is known; HTTP or HTTPS
+  to `127.0.0.1`, `localhost` or `10.0.2.2` only (the phone itself through `adb reverse`, or the emulator's host); a
+  banner shows it is in use. It is not a launch extra: the gateway's MainActivity is exported, and an extra could
+  point a typed password at another host. The stored session is sealed together with its server's origin; a client
+  for another origin deletes the record without sending its token (§5).
 - `HttpURLConnection` from the platform (no new HTTP library): no redirects followed (a 3xx is a server error), no
-  cache, a non-JSON answer (a captive portal) is a server error, answers capped at 256 KiB.
+  cache, a non-JSON answer (a captive portal) is a server error, answers capped at 256 KiB. The transport sends only
+  the requests in the account API's table (method, path, whether a bearer token goes with it, the body's field names,
+  string values of at most 1,024 characters); routes without a body in the contract (legal, `/me`, sign-out, sign-out
+  everywhere, ending a session, cancelling deletion) send none.
+- **Every POST is streamed with a fixed length** (`setFixedLengthStreamingMode`). On the JDK a buffered POST is sent
+  again once when the connection closes before an answer, and a fixed-length stream is not; the JDK then also loses a
+  401 answer's body (the transport reads it as "unauthenticated") and adds a form Content-Type to a POST without a
+  body. Host tests pin all three on the JDK. **How Android's own `HttpURLConnection` behaves here is UNKNOWN until a
+  phone run**; the buffered mode exists only for host tests.
 - No certificate pinning: the domain can change (D24) and its certificate authority is not chosen; system CAs only.
   To revisit with the production domain.
 
@@ -106,9 +171,18 @@ requests (IP address, times, the user agent above, language, consents) is in PRI
   instance state; the account screen hides its Recents thumbnail.
 - **Rotation.** The new refresh token is sealed and written before the new access token is used. Refresh is
   single-flight: concurrent callers wait for one request and share its result. A request answered 401 gets one
-  refresh and one retry; a second 401 ends the session. A refused refresh (`refresh_invalid`: expired, revoked, or a
-  replay that the server treats as theft and answers by revoking the session) deletes the tokens and the key and shows
-  "the server ended this session". A network or server failure during refresh keeps the tokens.
+  refresh and one retry; a second 401 ends the session, unless another session has started meanwhile (a generation
+  counter). Only a refused refresh (`refresh_invalid`: expired, revoked, or a replay that the server treats as theft
+  and answers by revoking the session) deletes the tokens and the key and shows "the server ended this session". Any
+  other refresh failure keeps the tokens and reports the error: a network failure or timeout, a 401 without that code,
+  403, 404, 408, 422, 429 or a server error (host tests for each). The access token's lifetime counts from when its
+  request was sent.
+- **Sealing failures.** If a new refresh token cannot be sealed (a key store or file failure) after a sign-in or a
+  refresh, the server session it belongs to is signed out with its new access token, the stored record is deleted and
+  the phone is signed out (after a refresh the old token is already rotated away, so the screen says the session
+  ended). When the stored record becomes unreadable while signed in, the screen is told.
+- **Origin.** The stored record holds the origin of the server that issued it (format v2). A client for another
+  origin deletes the record without sending the token; a record without an origin (v1) does not open.
 - **Sign-out** deletes the tokens and the key first, whatever the network does, then tells the server (refreshing once
   if needed) and says whether the server confirmed it. **Sign-out everywhere** deletes the phone's tokens only after the
   server confirmed it, so a failed request leaves the person signed in and able to retry.
@@ -140,7 +214,8 @@ web customer area for now.
 
 ## Alternatives considered
 - **OkHttp or Ktor**: rejected for now; a new dependency and its transitive tree for a few JSON calls. The platform's
-  `HttpURLConnection` with explicit timeouts, no redirects and no pooling is enough and adds nothing to the APK.
+  `HttpURLConnection` with explicit timeouts, no redirects and `Connection: close` asked on every request is enough
+  and adds nothing to the APK.
 - **Android `HttpEngine` (Cronet in the platform)**: API 34+ (minSdk is 33) and not JVM-testable.
 - **Account code in `main` behind a flag**: rejected; the dex check can prove absence, not the state of a flag.
 - **`AccountManager` / `EncryptedSharedPreferences`**: the former exposes accounts to other apps' account UI, the
@@ -150,7 +225,7 @@ web customer area for now.
 
 ## Open items (owner / coordinator)
 1. **Release gate.** When a store build may carry INTERNET and sign-in (with billing, Phase F) is an owner decision;
-   until then N4 fails any non-debuggable APK with it.
+   until then N4 and P1 fail a development release APK with it.
 2. **Production address.** The value of `simcompanion.accountBaseUrl` once the server and domain exist (owner
    actions, D24 (4)).
 3. **Unlocked-device requirement on the refresh key** (`setUnlockedDeviceRequired`): considered and left out until
@@ -161,15 +236,15 @@ web customer area for now.
    session; `Retry-After` and per-operation statuses not in the OpenAPI document; no app link for emailed links).
 
 ## Overlaps
-- Branch `claude/audio-r2-lab` (not merged) adds INTERNET to the **lab** manifest and a check in
-  `scripts/check-lab-isolation.sh` that the development variant has no INTERNET. This ADR gives the development debug
-  variant INTERNET; that check, if merged as described, would fail on it. The coordinator resolves this at merge time
-  (for example: the lab check asserts no INTERNET in non-debuggable development builds and leaves the debug variant to
-  N1–N5). `check-lab-isolation.sh` is not edited here.
+- Audio r2 U2 (now on `main`) gave the **lab** manifest INTERNET and `scripts/check-lab-isolation.sh` a rule that no
+  development variant declares it. This ADR gives the development debug variant INTERNET. Resolved in the WS-ACCOUNT
+  merge of `main` (a750b78), at the coordinator's request: the lab check compares an exact permission list per variant
+  instead (P1) and gained A1; `check-network-isolation.sh` checks the lab APK with its own rules (NL).
 
 ## Verification (status words)
 IMPLEMENTED. AUTOMATED_TEST_VERIFIED on the host only: `:account:test` (JVM, fake HTTP server on 127.0.0.1),
 `:app:testDevelopmentDebugUnitTest` (Robolectric glue tests, Keystore faked), `scripts/check-network-isolation.sh` on
-the built development debug APK and its `--self-test`. BUILD_VERIFIED for the development debug APK in this container.
+the built development debug, development release and lab debug APKs and its `--self-test`,
+`scripts/check-lab-isolation.sh` and its `--self-test`. BUILD_VERIFIED for those three APKs in this container.
 **Not run:** anything on a phone or emulator, any real account server (the contract server was not run here), TLS
 against a real certificate. Commands and outputs: `docs/workstreams/WS-ACCOUNT.md`.

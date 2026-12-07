@@ -517,12 +517,18 @@ RC1–RC17 (RC17 added with D22 contacts, after that audit), tooling RT1–RT8. 
   - Code: `GW/ui/PairingCard.kt` (FLAG_SECURE), `AA/src/main/AndroidManifest.xml`, `GW/telephony/ui/DialerActivity.kt`.
 - **RG20 — The account client is the gateway's first IP egress (ADR-0013 branch, development debug builds).**
   - `INTERNET` is granted to the whole app process, not to the `:account` module: any code in a development debug
-    build could open a socket at run time. The isolation is a build-time property (`:account` is the only module
-    allowed to reference network APIs; `scripts/check-network-isolation.sh` N1–N3 on the dex, with a reviewed
-    allowlist of third-party classes), plus the absence of `INTERNET` in every other build (N4).
+    build could open a socket at run time. The isolation is a build-time property, checked on the dex
+    (`scripts/check-network-isolation.sh`): `:account` is the only module allowed to reference network APIs (N1, with a
+    reviewed list of exact third-party classes, N3); the sign-in glue reaches no device API and no other first-party
+    code (N7); nothing else references or names the client (N6). The development release build declares no
+    `INTERNET` (N4, and `scripts/check-lab-isolation.sh` P1); the lab build declares it for its helper socket only and
+    carries no client (NL, A1). What the dex checks cannot see is listed in ADR-0013 §1: native code (JNA, `.so`
+    files), code loaded at run time, class names built at run time, data passed through files or other shared state.
   - A refresh whose answer is lost (the request reached the server, the reply did not) leaves the phone with a
     rotated-away token; the next refresh is a replay and the server revokes the session (sign in again). Contract
-    gap reported to WS-ADMIN (`docs/workstreams/WS-ACCOUNT.md`).
+    gap reported to WS-ADMIN (`docs/workstreams/WS-ACCOUNT.md`): a short grace for the previous token, or an
+    idempotency key on refresh, is a server question. The client streams every POST with a fixed length so the JDK
+    never resends one; whether Android's `HttpURLConnection` resends a POST is UNKNOWN until a phone run.
   - No certificate pinning (the domain can change, D24); system CAs only, user CAs not trusted.
   - The refresh key has no unlocked-device requirement (like RG16; ADR-0013 open item 3).
   - Code: `AA/src/developmentDebug/AndroidManifest.xml`, `AC/UrlConnectionTransport.kt`, `AC/AccountSession.kt`,
