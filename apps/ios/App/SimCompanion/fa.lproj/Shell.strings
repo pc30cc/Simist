@@ -1,0 +1,433 @@
+/* DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (fa)
+   Persian (letters ی and ک; the development Localizable.strings beside this file is not changed) draft of
+   en.lproj/Shell.strings. Bundled in every build configuration, Release included; only the product shell reads it, and
+   only a DEBUG build can open that shell (D17 development preview, D21). Terms: docs/l10n/GLOSSARY.md; style:
+   docs/l10n/STYLE.md; review state: docs/l10n/REVIEW.md. Keep keys, placeholders and plural categories in step with the
+   English source (scripts/check-l10n.py --ios, ShellCatalogTests). A value whose first letter would be Latin (iPhone,
+   Android, SIM, Bluetooth) starts with a right-to-left mark, written \U200F (&#x200F; in XML), and "SIM n" is one
+   left-to-right isolate (U+2066 … U+2069). */
+
+/* App: the D01 placeholder name; one key, never translated or transliterated */
+"app.name" = "SIM Companion";
+
+/* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
+   "connected" or "encrypted" (COPY-RULES section 4) */
+"status.linked" = "پیوند برقرار است";
+"status.linked.detail" = "با جفت‌سازی ذخیره‌شده";
+"status.not_linked" = "پیوند برقرار نیست";
+"status.not_paired" = "جفت نشده";
+"status.sample" = "گوشی نمونه";
+
+/* Recovery (CompanionStatus): one state, one reason, one action */
+"recovery.bluetooth_not_allowed" = "اجازهٔ استفاده از Bluetooth داده نشده است";
+"recovery.bluetooth_not_allowed.detail" = "در تنظیمات، به SIM Companion اجازهٔ استفاده از Bluetooth را بدهید.";
+"recovery.not_paired.detail" = "برای شروع، این iPhone را با گوشی Android خود جفت کنید.";
+"recovery.pairing" = "در حال جفت شدن با گوشی Android شما";
+"recovery.pair_again" = "دوباره جفت کنید";
+"recovery.pair_again.detail" = "جفت‌سازی ذخیره‌شده دیگر قابل استفاده نیست.";
+"recovery.unpaired_on_android" = "جفت‌سازی در گوشی Android شما لغو شد";
+"recovery.unpaired_on_android.detail" = "این جفت‌سازی دیگر در گوشی Android شما نیست. برای استفاده، دوباره جفت کنید.";
+"recovery.link_not_usable" = "گوشی Android شما نمی‌تواند از اینجا درخواست بپذیرد";
+"recovery.link_not_usable.detail" = "دو گوشی یکدیگر را پیدا کردند، اما این iPhone نمی‌تواند از طریق این پیوند درخواست بفرستد. ممکن است SIM Companion روی گوشی Android شما برای این iPhone قدیمی باشد.";
+"recovery.reconnecting" = "در حال برقراری دوبارهٔ پیوند";
+"recovery.looking" = "در جست‌وجوی گوشی Android شما";
+"recovery.cannot_reach" = "گوشی Android شما در دسترس نیست";
+"recovery.cannot_reach.detail" = "این موارد را بررسی کنید:";
+"recovery.tip.nearby" = "گوشی Android شما در همین نزدیکی است.";
+"recovery.tip.bluetooth" = "\U200FBluetooth هر دو گوشی روشن است.";
+"recovery.tip.running" = "برنامهٔ SIM Companion روی گوشی Android باز است و پیوند آن روشن است.";
+"recovery.link_stopped" = "پیوند در این iPhone متوقف شده است";
+"recovery.link_stopped.detail" = "اکنون هیچ جست‌وجویی برای گوشی Android شما انجام نمی‌شود.";
+"recovery.start_on_development_screens" = "فعلاً پیوند را از صفحه‌های توسعه شروع کنید.";
+
+/* Actions */
+"action.open_settings" = "باز کردن تنظیمات";
+"action.pair_now" = "همین حالا جفت کنید";
+"action.pair_again" = "جفت کردن دوباره";
+"action.scan_new_code" = "اسکن کد جدید";
+"action.forget_pairing" = "اول جفت‌سازی را فراموش کنید";
+"action.open_phone_app" = "باز کردن برنامهٔ تلفن";
+
+/* Pills (ShellFeature, ReleaseFacts): always with a symbol, never colour alone */
+"pill.works" = "کار می‌کند";
+"pill.in_testing" = "در حال آزمایش";
+"pill.not_yet" = "هنوز نه";
+"pill.not_shared" = "گوشی Android شما این را به اشتراک نمی‌گذارد";
+"pill.checking" = "در حال بررسی با گوشی Android شما";
+"pill.sample" = "نمونه";
+
+/* Features (ShellFeature) */
+"feature.read_messages" = "خواندن پیام‌ها";
+"feature.send_texts" = "ارسال پیامک";
+"feature.call_history" = "سابقهٔ تماس‌ها";
+"feature.contacts" = "مخاطبان";
+"feature.place_calls" = "برقراری تماس";
+"feature.answer_end_calls" = "پاسخ دادن و پایان دادن تماس";
+"feature.ussd_codes" = "کدهای USSD";
+"feature.call_audio" = "صدای تماس روی این iPhone";
+"feature.choose_what_to_copy" = "انتخاب آنچه کپی می‌شود";
+"feature.private_previews" = "حریم خصوصی پیش‌نمایش پیام";
+
+/* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
+"reason.not_linked" = "برای استفاده از این، با گوشی Android خود پیوند برقرار کنید.";
+"reason.not_shared.allow" = "در SIM Companion روی آن گوشی اجازه دهید.";
+"reason.not_shared.default_phone_app" = "برای این کار، SIM Companion باید برنامهٔ پیش‌فرض تلفن در آن گوشی باشد.";
+"reason.call_audio" = "فعلاً با گوشی Android صحبت می‌کنید.";
+"reason.ussd_not_offered" = "گوشی Android شما هنوز کدهای USSD را ارائه نمی‌کند.";
+"reason.choose_what_to_copy" = "فعلاً کپی کردن پس از برقراری پیوند دو گوشی خودبه‌خود شروع می‌شود.";
+"reason.private_previews" = "فعلاً اعلان‌های پیام متن پیام را نشان می‌دهند.";
+
+/* What works today (ReleaseFacts): changes only with the gates (docs/GATES.md) and its pinned tests */
+"whatworks.title" = "آنچه امروز کار می‌کند";
+"whatworks.link_while_open" = "جفت‌سازی و پیوند میان دو گوشی، تا وقتی برنامه روی هر دو گوشی باز است";
+"whatworks.link_in_background" = "پیوند وقتی برنامه در پس‌زمینه است، صفحه قفل است یا پس از راه‌اندازی دوباره";
+"whatworks.messages_history_contacts" = "پیام‌ها، سابقهٔ تماس‌ها، مخاطبان";
+"whatworks.calls" = "برقراری، پاسخ دادن و پایان دادن تماس‌ها";
+"whatworks.calls.note" = "تماس‌ها از سیم‌کارت گوشی Android شما برقرار می‌شوند. فعلاً با گوشی Android صحبت می‌کنید.";
+"whatworks.call_audio" = "صدای تماس روی این iPhone";
+"whatworks.call_audio.note" = "فعلاً با گوشی Android صحبت می‌کنید.";
+"whatworks.ussd_codes" = "کدهای USSD";
+"whatworks.ussd_codes.note" = "گوشی Android شما هنوز آن‌ها را ارائه نمی‌کند.";
+
+/* Android phone card (GatewayCard): only what the Android phone reports */
+"battery.unknown" = "باتری: نامشخص";
+"battery.low" = "باتری کم";
+"battery.medium" = "باتری متوسط";
+"battery.high" = "باتری زیاد";
+"battery.full" = "باتری پر";
+"battery.charging" = "در حال شارژ";
+"battery.not_charging" = "شارژ نمی‌شود";
+"signal.unknown" = "سیگنال نامشخص";
+"signal.none" = "بدون سیگنال";
+"signal.weak" = "سیگنال ضعیف";
+"signal.fair" = "سیگنال متوسط";
+"signal.good" = "سیگنال خوب";
+"signal.strong" = "سیگنال قوی";
+"sim.numbered" = "سیم‌کارت %1$lld";
+"sim.roaming" = "رومینگ";
+"sim.default_calls" = "پیش‌فرض برای تماس‌ها";
+"sim.default_texts" = "پیش‌فرض برای پیامک‌ها";
+"sim.defaults_set_there" = "در گوشی Android تنظیم می‌شود";
+"sim.none_reported" = "گوشی Android شما هیچ سیم‌کارتی گزارش نمی‌کند";
+"sim.service.in_service" = "دارای سرویس";
+"sim.service.no_service" = "بدون سرویس";
+"sim.service.emergency_only" = "فقط تماس اضطراری";
+"sim.service.radio_off" = "شبکهٔ تلفن همراه خاموش است";
+"sim.service.unknown" = "وضعیت سرویس نامشخص";
+"device.details_not_shared" = "این نسخه هنوز این را به اشتراک نمی‌گذارد";
+"device.last_reported" = "آخرین گزارش گوشی Android شما";
+
+/* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
+"setup.chip" = "راه‌اندازی %1$lld از %2$lld";
+
+/* Pair step failures (IssueKeys.pairingProblem) */
+"pairing.problem.expired" = "مهلت کد تمام شد. یک کد جدید روی گوشی Android خود نشان دهید و سپس آن را اسکن کنید.";
+"pairing.problem.not_accepted" = "این کد پذیرفته نشد. یک کد جدید از گوشی Android خود اسکن کنید.";
+"pairing.problem.already_paired" = "این iPhone از قبل جفت شده است. اول آن جفت‌سازی را فراموش کنید.";
+"pairing.problem.pair_again" = "جفت‌سازی ذخیره‌شده دیگر قابل استفاده نیست. دوباره جفت کنید.";
+
+/* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
+"issue.not_connected" = "پیوندی با گوشی Android شما برقرار نیست. چیزی ارسال نشد.";
+"issue.protocol_too_old" = "نسخهٔ SIM Companion روی گوشی Android شما برای این کار قدیمی است. چیزی ارسال نشد.";
+"issue.feature_not_served" = "گوشی Android شما در حال حاضر این را ارائه نمی‌کند. چیزی ارسال نشد.";
+"issue.invalid_number" = "این شماره معتبر نیست. چیزی ارسال نشد.";
+"issue.service_code_refused" = "کدهای دارای * یا # را نمی‌توان مثل شماره گرفت. چیزی ارسال نشد.";
+"issue.invalid_digit" = "این کلید در طول تماس قابل ارسال نیست.";
+"issue.call_not_found" = "تماس تمام شده است.";
+"issue.action_not_offered" = "این گزینه اکنون برای این تماس در دسترس نیست.";
+"issue.emergency_number_refused" = "شماره‌های اضطراری هرگز از اینجا از طریق گوشی Android شما گرفته نمی‌شوند. از برنامهٔ تلفن خود این iPhone استفاده کنید.";
+"issue.role_not_held" = "رد شد: SIM Companion برنامهٔ پیش‌فرض تلفن یا پیام در گوشی Android شما نیست.";
+"issue.permission_missing" = "رد شد: یک مجوز در گوشی Android شما داده نشده است.";
+"issue.sim_unavailable" = "رد شد: سیم‌کارت انتخاب‌شده در دسترس نیست.";
+"issue.consent_required" = "رد شد: این کار اول به رضایت شما در گوشی Android نیاز دارد.";
+"issue.command_expired" = "رد شد: درخواست خیلی دیر رسید. هیچ کاری انجام نشد.";
+"issue.operation_conflict" = "رد شد: این با یک درخواست قبلی تداخل دارد. هیچ کاری انجام نشد.";
+"issue.peer_unpaired" = "رد شد: درخواست مربوط به یک جفت‌سازی قبلی است. هیچ کاری انجام نشد.";
+"issue.no_service" = "گوشی Android شما سرویس تلفن همراه ندارد.";
+"issue.carrier_rejected" = "شبکهٔ تلفن همراه آن را رد کرد.";
+"issue.busy" = "گوشی Android شما مشغول درخواست دیگری است. بعداً دوباره امتحان کنید.";
+"issue.invalid_target" = "گوشی Android شما این شماره یا کد را رد کرد.";
+"issue.unsupported" = "گوشی Android شما در حال حاضر از این پشتیبانی نمی‌کند.";
+"issue.gateway_storage_unavailable" = "گوشی Android شما نتوانست درخواست را به‌درستی ثبت کند. هیچ کاری انجام نشد.";
+"issue.outcome_unknown" = "نتیجه نامشخص است: ممکن است انجام شده باشد یا نه. تکرار نشد؛ ارسال دوباره ممکن است آن را دو بار انجام دهد.";
+"issue.no_answer" = "پاسخی به‌موقع از گوشی Android شما نرسید: نتیجه نامشخص است. تکرار نشد.";
+"issue.failed" = "انجام نشد.";
+
+/* Message delivery (IssueKeys.key(DeliveryStatus)): a missing report is never shown as a failure */
+"delivery.sending" = "در حال ارسال";
+"delivery.accepted" = "گوشی Android شما آن را پذیرفت";
+"delivery.submitted" = "به شبکه تحویل داده شد";
+"delivery.sent" = "ارسال شد";
+"delivery.delivered" = "تحویل داده شد";
+"delivery.partial" = "%1$lld از %2$lld بخش تحویل داده شد";
+"delivery.failed" = "تحویل داده نشد";
+"delivery.not_sent" = "ارسال نشد";
+"delivery.unknown" = "نتیجه نامشخص";
+"delivery.queued" = "در انتظار ارسال";
+"delivery.draft" = "پیش‌نویس";
+"delivery.other" = "پیام";
+"delivery.received" = "دریافت شد";
+
+/* Emergency numbers (EmergencyNumbers): never sent to the Android phone */
+"emergency.use_own_phone_app" = "برای موارد اضطراری از برنامهٔ تلفن خود این iPhone استفاده کنید.";
+
+/* Tabs (ShellTab) */
+"tab.calls" = "تماس‌ها";
+"tab.contacts" = "مخاطبان";
+"tab.messages" = "پیام‌ها";
+"tab.settings" = "تنظیمات";
+
+/* List rows (RecentsPresenter, ContactsPresenter, ThreadListPresenter) */
+"number.withheld" = "شمارهٔ تماس‌گیرنده پنهان است";
+"number.unknown" = "شمارهٔ ناشناس";
+"call_type.incoming" = "تماس ورودی";
+"call_type.outgoing" = "تماس خروجی";
+"call_type.missed" = "تماس بی‌پاسخ";
+"call_type.declined" = "تماس ردشده";
+"call_type.blocked" = "تماس مسدودشده";
+"call_type.other" = "تماس";
+"phone_type.mobile" = "موبایل";
+"phone_type.home" = "خانه";
+"phone_type.work" = "محل کار";
+"phone_type.main" = "اصلی";
+"phone_type.other" = "سایر";
+"recents.filter.all" = "همه";
+"recents.filter.missed" = "بی‌پاسخ";
+"recents.empty" = "هنوز تماسی نیست";
+"recents.empty.missed" = "تماس بی‌پاسخی نیست";
+"contacts.favourites" = "علاقه‌مندی‌ها";
+"contacts.empty" = "هنوز مخاطبی نیست";
+"threads.filter.all" = "همه";
+"threads.filter.unread" = "خوانده‌نشده";
+"threads.empty" = "هنوز پیامی نیست";
+"threads.empty.unread" = "پیام خوانده‌نشده‌ای نیست";
+"threads.unread" = "خوانده‌نشده";
+"threads.older.load" = "بارگیری پیام‌های قدیمی‌تر";
+"threads.older.loading" = "در حال بارگیری پیام‌های قدیمی‌تر";
+"threads.older.unknown" = "هنوز نمی‌توان پیام‌های قدیمی‌تر را درخواست کرد";
+"threads.older.none" = "پیام قدیمی‌تری نیست";
+"threads.older.full" = "این iPhone بیشترین تعداد پیامی را که می‌تواند نگه داشته است";
+"search.no_results" = "نتیجه‌ای نیست";
+"action.call" = "تماس";
+"action.message" = "پیام";
+"action.copy_number" = "کپی شماره";
+
+/* Sample phone (DemoShellSource, LiveCallRule): our own wording; the banner cannot be dismissed (COPY-RULES section 6) */
+"sample.banner" = "گوشی نمونه · داده‌های ساختگی";
+"sample.banner.accessibility" = "گوشی نمونه با داده‌های ساختگی. خروج از گوشی نمونه";
+"sample.exit" = "خروج";
+"sample.no_call" = "گوشی نمونه: هیچ تماسی برقرار نشد.";
+"sample.nothing_sent" = "گوشی نمونه: چیزی ارسال نشد.";
+"sample.nothing_deleted" = "گوشی نمونه: چیزی حذف نشد.";
+"sample.preview_during_call" = "تماس نمونه در طول یک تماس نمایش داده نمی‌شود.";
+
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "نمایش یک تماس نمونه";
+"sample.call.open.detail" = "ببینید صفحهٔ تماس چه شکلی است. چیزی زنگ نمی‌زند و تماسی برقرار نمی‌شود.";
+"sample.call.title" = "تماس نمونه";
+"sample.call.note" = "پیش‌نمایشی با داده‌های ساختگی. چیزی زنگ نمی‌زند، صدایی پخش نمی‌شود و تماسی برقرار نمی‌شود.";
+"sample.call.answer" = "پاسخ";
+"sample.call.decline" = "رد کردن";
+
+/* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
+   comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
+"demo.contact.a" = "سارا";
+"demo.contact.b" = "امید";
+"demo.contact.c" = "لیلا";
+"demo.contact.d" = "رضا";
+"demo.contact.e" = "نگار";
+"demo.contact.organization" = "کتابخانهٔ شهر";
+"demo.sim.personal" = "شخصی";
+"demo.sim.work" = "کاری";
+"demo.carrier" = "شبکهٔ نمونه";
+"demo.message.a1" = "ناهار فردا هنوز سر جایش است؟";
+"demo.message.a2" = "بله، ظهر می‌بینمت.";
+"demo.message.b1" = "وقتی آزاد شدی می‌توانی به من زنگ بزنی؟";
+"demo.message.b2" = "عجله‌ای نیست.";
+"demo.message.c1" = "بسته رسید. ممنون!";
+"demo.message.d1" = "جلسه به اتاق کوچک منتقل شد.";
+"demo.message.d2" = "ممنون، می‌آیم.";
+"demo.message.code" = "کد نمونهٔ شما %1$@ است. این داده ساختگی است.";
+
+/* Guided tour (TourScript): claims nothing unverified; every step about calls, contacts or texts says "in testing" */
+"tour.welcome.title" = "نگاهی کوتاه به برنامه";
+"tour.welcome.body" = "این گشت کوتاه نشان می‌دهد هر چیز کجاست.";
+"tour.calls.title" = "تماس‌ها";
+"tour.calls.body" = "سابقهٔ تماس‌های گوشی Android شما. این بخش در حال آزمایش است.";
+"tour.keypad.title" = "صفحه‌کلید";
+"tour.keypad.body" = "شماره را اینجا بگیرید. تماس از سیم‌کارت گوشی Android شما برقرار می‌شود. فعلاً با گوشی Android صحبت می‌کنید. برقراری تماس در حال آزمایش است.";
+"tour.contacts.title" = "مخاطبان";
+"tour.contacts.body" = "مخاطبانی که از گوشی Android شما کپی شده‌اند. اینجا نمی‌توانید آن‌ها را تغییر دهید. این بخش در حال آزمایش است.";
+"tour.messages.title" = "پیام‌ها";
+"tour.messages.body" = "پیامک‌هایی که از گوشی Android شما کپی شده‌اند. خواندن و ارسال پیامک در حال آزمایش است.";
+"tour.link_banner.title" = "وضعیت پیوند";
+"tour.link_banner.body" = "وقتی دو گوشی پیوند ندارند، نواری در بالا علت و کاری را که باید بکنید می‌گوید.";
+"tour.settings.title" = "تنظیمات";
+"tour.settings.body" = "گوشی Android شما، سیم‌کارت‌ها، داده‌های کپی‌شده و راهنما.";
+"tour.android_phone.title" = "گوشی Android شما";
+"tour.android_phone.body" = "وضعیت پیوند، باتری و سیم‌کارت‌ها، همان‌طور که گوشی Android شما گزارش می‌دهد.";
+"tour.copied_data.title" = "داده‌های کپی‌شده";
+"tour.copied_data.body" = "آنچه این برنامه نگه می‌دارد. در حافظهٔ برنامه می‌ماند و با بسته شدن برنامه پاک می‌شود. اعلان‌های پیام پس از بسته شدن برنامه روی این iPhone می‌مانند.";
+"tour.copied_data.body.outside" = "آنچه این برنامه نگه می‌دارد. جز آنچه برای برنامهٔ تلفن یا برنامهٔ مخاطبان روشن کرده‌اید، در حافظهٔ برنامه می‌ماند و با بسته شدن برنامه پاک می‌شود. اعلان‌های پیام پس از بسته شدن برنامه روی این iPhone می‌مانند.";
+"tour.help.title" = "راهنما";
+"tour.help.body" = "نکته‌ها، بررسی پیوند و دوباره همین گشت.";
+"tour.skip" = "رد شدن";
+"tour.next" = "بعدی";
+"tour.done" = "تمام";
+"tour.progress" = "%1$lld از %2$lld";
+
+/* Preview tab of the development screens (tag 3), the shell root, the keypad button, the shell's own return-to-call
+   banner and the Developer section (U7). "Development screens" names the development TabView, never shown in
+   Release */
+"preview.tab" = "پیش‌نمایش";
+"preview.title" = "طراحی جدید";
+"preview.note" = "پیش‌نمایش توسعه. طراحی نهایی نیست.";
+"preview.back" = "برای برگشتن به اینجا، در طراحی جدید تنظیمات را باز کنید و روی صفحه‌های توسعه بزنید. بستن برنامه هم شما را به اینجا برمی‌گرداند.";
+"preview.open_shell" = "باز کردن طراحی جدید";
+"preview.open_sample" = "باز کردن گوشی نمونه";
+"preview.not_built" = "این بخش از طراحی جدید هنوز در پیش‌نمایش نیست.";
+"keypad.open" = "صفحه‌کلید";
+"call.return" = "بازگشت به تماس";
+"action.try_sample" = "امتحان گوشی نمونه";
+"action.close" = "بستن";
+"developer.title" = "توسعه‌دهنده";
+"developer.development_screens" = "صفحه‌های توسعه";
+"developer.development_screens.detail" = "از طراحی جدید خارج شوید و به صفحه‌هایی برگردید که برای آزمایش به کار می‌روند.";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   buttons (strings_shell.xml shell_shortcut_long, shell_welcome_start, shell_pair_button: an unpaired Android phone
+   opens that shell on Welcome) as that shell shows them in this language */
+"welcome.title" = "خوش آمدید";
+"welcome.lead" = "پیامک‌ها و تماس‌ها از طریق سیم‌کارت گوشی Android شما انجام می‌شوند.";
+"welcome.fact.nearby" = "گوشی Android شما همراه با سیم‌کارتش نزدیک می‌ماند و SIM Companion روی آن اجرا می‌شود.";
+"welcome.fact.bluetooth" = "دو گوشی مستقیماً از طریق Bluetooth به هم پیوند می‌خورند.";
+"welcome.fact.no_server" = "هیچ چیزی از سرور عبور نمی‌کند.";
+"action.set_up" = "راه‌اندازی";
+"pair.title" = "جفت کردن با گوشی Android شما";
+"pair.step.open" = "در گوشی Android خود، نماد SIM Companion را لمس کنید و نگه دارید و «طراحی جدید (پیش‌نمایش)» را انتخاب کنید. روی «راه‌اندازی این گوشی» بزنید، مراحل را دنبال کنید، سپس روی «جفت کردن iPhone» بزنید. اگر گوشی Android شما یک iPhone را «جفت‌شده» نشان داد، اول همان‌جا روی «فراموش کردن این iPhone» بزنید.";
+"pair.step.scan" = "کدی را که گوشی Android شما نشان می‌دهد اسکن کنید.";
+"action.scan" = "اسکن کد";
+"pair.waiting.detail" = "تا پایان این کار، دو گوشی را نزدیک هم نگه دارید.";
+"pair.help.title" = "راهنمای جفت‌سازی";
+"pair.help.code_time" = "هر کد فقط یک بار و به مدت دو دقیقه کار می‌کند. اگر تمام شد، کد جدیدی در گوشی Android خود نمایش دهید.";
+"pair.help.frame" = "این iPhone را طوری نگه دارید که کل کد داخل کادر باشد.";
+"pair.help.one_iphone" = "گوشی Android شما فقط با یک iPhone جفت می‌شود. اگر با iPhone دیگری جفت است، اول در همان گوشی Android جفت‌سازی را لغو کنید.";
+"pair.help.nearby" = "دو گوشی را نزدیک هم و با Bluetooth روشن نگه دارید.";
+"action.cancel" = "لغو";
+"action.back" = "بازگشت";
+"scan.title" = "اسکن کد";
+"scan.hint" = "دوربین را به سمت کد روی گوشی Android خود بگیرید.";
+"scan.camera" = "دوربین برای اسکن کد جفت‌سازی";
+"scan.read" = "کد خوانده شد";
+"scan.denied.title" = "اجازهٔ استفاده از دوربین داده نشده است";
+"scan.denied.detail" = "برای اسکن کد، در تنظیمات به SIM Companion اجازهٔ استفاده از دوربین را بدهید.";
+"forget.title" = "گوشی Android شما فراموش شود؟";
+"forget.message" = "این iPhone جفت‌سازی را فراموش می‌کند و آنچه را کپی کرده است حذف می‌کند: پیام‌ها، سابقهٔ تماس‌ها، مخاطبان و اعلان‌های این برنامه. در گوشی Android هم این iPhone را فراموش کنید. برای پیوند دوباره، دوباره جفت کنید.";
+"forget.confirm" = "فراموش کردن";
+"forget.keep" = "نگه داشتن";
+"share.title" = "آنچه گوشی Android شما به اشتراک می‌گذارد";
+"share.lead" = "این iPhone فقط آنچه را گوشی Android شما با آن به اشتراک می‌گذارد کپی می‌کند.";
+"share.note" = "در این نسخهٔ آزمایشی، کپی کردن پس از برقراری پیوند دو گوشی خودبه‌خود شروع می‌شود. کپی‌ها فقط در حافظهٔ این برنامه می‌مانند و با بستن برنامه پاک می‌شوند. اعلان‌های پیام پس از بسته شدن برنامه روی این iPhone می‌مانند.";
+"share.note.outside" = "در این نسخهٔ آزمایشی، کپی کردن پس از برقراری پیوند دو گوشی خودبه‌خود شروع می‌شود. جز آنچه در پایین آمده است، کپی‌ها فقط در حافظهٔ این برنامه می‌مانند و با بستن برنامه پاک می‌شوند. اعلان‌های پیام پس از بسته شدن برنامه روی این iPhone می‌مانند.";
+"action.continue" = "ادامه";
+"ready.title" = "همه‌چیز آماده است";
+"ready.android_phone" = "گوشی Android شما";
+"ready.sims" = "سیم‌کارت‌ها";
+"ready.features" = "آنچه می‌توانید استفاده کنید";
+"device.details" = "نام، مدل و نسخهٔ سیستم";
+"action.start" = "شروع";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "وضعیت پیوند";
+"link.details" = "جزئیات";
+
+/* Calls, keypad, contacts and messages (U9) */
+"search.prompt" = "جستجو";
+"time.yesterday" = "دیروز";
+"action.details" = "جزئیات";
+"keypad.delete" = "حذف";
+"keypad.zero_hint" = "برای نوشتن + لمس کنید و نگه دارید";
+"sim.chooser" = "سیم‌کارت";
+"sim.chooser.default" = "سیم‌کارت پیش‌فرض";
+"notice.copied" = "کپی شد";
+"message.copy" = "کپی";
+"message.forward" = "بازارسال";
+"message.copy_code" = "کپی کد";
+"message.copy_link" = "کپی پیوند";
+"message.call_number" = "تماس با %1$@";
+"thread.show_earlier" = "نمایش پیام‌های قبلی";
+"thread.cannot_reply" = "نمی‌توانید به این فرستنده پاسخ دهید.";
+"compose.title" = "پیام جدید";
+"compose.to" = "به";
+"compose.placeholder" = "پیامک";
+"compose.send" = "ارسال";
+"compose.note" = "ارسال پیامک در حال آزمایش است. پیامک از سیم‌کارت گوشی Android شما ارسال می‌شود.";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "تماس‌ها از سیم‌کارت گوشی Android شما برقرار می‌شوند و در حال آزمایش هستند. فعلاً با گوشی Android صحبت می‌کنید.";
+"spoken.code" = "کد یک‌بار مصرف";
+
+/* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
+   licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
+   during a call or while a request is still on its way. The Settings app is named as the system app, never by brand.
+   Licence texts themselves stay in English as published. */
+"settings.copied_data" = "داده‌های کپی‌شده";
+"settings.general" = "عمومی";
+"settings.general.detail" = "زبان و اعلان‌ها";
+"settings.tour" = "گشت راهنما";
+"settings.help" = "راهنما";
+"settings.help.detail" = "نکته‌ها، بررسی پیوند و گشت راهنما";
+"settings.about" = "درباره";
+"settings.not_yet" = "هنوز در دسترس نیست";
+"android.pair_other" = "جفت کردن با گوشی دیگر";
+"android.pair_other.detail" = "این iPhone ابتدا جفت‌سازی فعلی را فراموش می‌کند.";
+"android.forget" = "فراموش کردن این گوشی";
+"sims.lead" = "همان‌طور که گوشی Android شما گزارش می‌دهد. سیم‌کارت‌ها و پیش‌فرض‌هایشان روی همان گوشی تنظیم می‌شوند.";
+"copied.lead" = "آنچه این iPhone اکنون نگه داشته، کپی‌شده از گوشی Android شما.";
+"copied.note" = "کپی‌ها فقط در حافظهٔ این برنامه می‌مانند. بستن برنامه آن‌ها را پاک می‌کند و در پیوند بعدی دوباره از گوشی Android شما کپی می‌شوند. اعلان‌های پیام پس از بسته شدن برنامه روی این iPhone می‌مانند.";
+"copied.delete" = "حذف کپی‌ها از این iPhone";
+"copied.delete.title" = "کپی‌های روی این iPhone حذف شوند؟";
+"copied.delete.message" = "این کار پیام‌ها، سابقهٔ تماس‌ها و مخاطبانی را که در این iPhone کپی شده‌اند، و اعلان‌های این برنامه را حذف می‌کند. در پیوند بعدی، یا با کشیدن برای تازه‌سازی پس از بازگشت وضعیت گوشی Android شما، دوباره کپی می‌شوند.";
+"copied.delete.confirm" = "حذف";
+"copied.refused.call" = "در حین تماس ممکن نیست. پس از پایان تماس دوباره امتحان کنید.";
+"copied.refused.in_flight" = "تا وقتی پیام یا تماسی هنوز منتظر نتیجه است ممکن نیست. چند دقیقه بعد دوباره امتحان کنید.";
+"copied.deleted" = "کپی‌ها از این iPhone حذف شدند.";
+"copied.note.outside" = "جز آنچه در پایین آمده است، کپی‌ها فقط در حافظهٔ این برنامه می‌مانند. بستن برنامه آن‌ها را پاک می‌کند و در پیوند بعدی دوباره از گوشی Android شما کپی می‌شوند. اعلان‌های پیام پس از بسته شدن برنامه روی این iPhone می‌مانند.";
+"outside.calls" = "نمایش تماس‌ها در برنامهٔ تلفن را روشن کرده‌اید: تماس‌هایی که روی این iPhone زنگ می‌خورند، همراه با نام تماس‌گیرنده در بخش «اخیر» برنامهٔ تلفن هم نگه داشته می‌شوند. تا وقتی آن‌ها را در برنامهٔ تلفن حذف نکنید آنجا می‌مانند، حتی پس از خاموش کردن این گزینه، حذف کپی‌ها یا فراموش کردن گوشی Android شما.";
+"outside.contacts" = "نمایش مخاطبان در برنامهٔ مخاطبان را روشن کرده‌اید: مخاطبان گوشی Android شما به‌صورت فهرستی در برنامهٔ مخاطبان هم هستند که برنامه‌های دارای دسترسی به مخاطبان شما می‌توانند آن را بخوانند. این فهرست پس از بسته شدن این برنامه می‌ماند. خاموش کردن آن گزینه، حذف کپی‌ها یا فراموش کردن گوشی Android شما آن را پاک می‌کند.";
+"outside.calls.stay" = "تماس‌هایی که در بخش «اخیر» برنامهٔ تلفن نگه داشته شده‌اند همان‌جا می‌مانند. آن‌ها را در برنامهٔ تلفن حذف کنید.";
+"outside.contacts.removed" = "فهرست برنامهٔ مخاطبان هم پاک می‌شود و گزینهٔ آن خاموش می‌شود. خودبه‌خود برنمی‌گردد: آن را دوباره از صفحه‌های توسعه روشن کنید.";
+"general.language" = "زبان";
+"general.language.note" = "زبان این برنامه را در برنامهٔ تنظیمات انتخاب کنید.";
+"general.notifications" = "اعلان‌ها";
+"general.notifications.allowed" = "مجاز";
+"general.notifications.quiet" = "بی‌صدا تحویل می‌شود";
+"general.notifications.off" = "خاموش";
+"general.notifications.not_asked" = "هنوز پرسیده نشده";
+"general.notifications.note" = "اعلان‌های پیام از این برنامه می‌آیند. آن‌ها را در برنامهٔ تنظیمات تغییر دهید.";
+"help.check.title" = "بررسی پیوند";
+"help.check.round_trip" = "آخرین رفت‌وبرگشت";
+"help.check.next" = "گام بعدی";
+"help.next.none" = "کاری لازم نیست. پیوند دو گوشی برقرار است.";
+"help.next.allow_all" = "گوشی Android شما هنوز چیزی را به اشتراک نمی‌گذارد. SIM Companion را روی آن گوشی باز کنید و به بخش‌هایی که در بالا آمده اجازه دهید.";
+"help.next.allow_some" = "برخی بخش‌ها هنوز به اشتراک گذاشته نمی‌شوند. هر کدام در بالا می‌گوید چه چیزی را روی گوشی Android خود تغییر دهید.";
+"help.next.wait_status" = "کمی صبر کنید تا گوشی Android شما گزارش دهد چه چیزهایی را به اشتراک می‌گذارد.";
+"help.next.wait_looking" = "دو گوشی را نزدیک هم نگه دارید. این iPhone همچنان در جست‌وجوی گوشی Android شماست.";
+"help.next.checklist" = "فهرست بررسی بالا را مرور کنید.";
+"help.next.update" = "بررسی کنید که SIM Companion روی گوشی Android شما به‌روز باشد.";
+"help.next.sample" = "این گوشی نمونه است و پیوندی ندارد: برای بررسی گوشی Android خود از آن خارج شوید.";
+"help.tips.title" = "اگر چیزی کار نکرد";
+"help.last_problem" = "آخرین درخواست";
+"help.tip.not_shared" = "اگر بخشی می‌گوید گوشی Android شما آن را به اشتراک نمی‌گذارد، در SIM Companion روی همان گوشی اجازه‌اش را بدهید.";
+"help.tip.pairing" = "اگر جفت‌سازی متوقف شد، کد تازه‌ای روی گوشی Android خود نشان دهید و دوباره اسکن کنید.";
+"help.tour_again" = "دیدن دوبارهٔ گشت راهنما";
+"action.take_tour" = "شروع گشت راهنما";
+"about.version" = "نسخه";
+"about.build" = "ساخت";
+"about.licences" = "مجوزهای متن‌باز";
+"licences.note" = "فهرست خود پروژه از بخش‌های متن‌باز و مجوزهایشان، به زبان انگلیسی، همان‌طور که کنار کد منبع آن نگه داشته می‌شود. ابزارهایی را هم نام می‌برد که فقط برای ساخت یا آزمایش برنامه به کار می‌روند و در آن نیستند.";
+"licences.missing" = "فهرست مجوزها در این ساخت نیست.";
+"developer.build" = "ساخت اشکال‌زدایی";

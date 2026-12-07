@@ -1,0 +1,432 @@
+/* DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (ur)
+   Urdu (letters ی ک ہ ھ ے; Nastaliq needs room) draft of en.lproj/Shell.strings. Bundled in every build configuration,
+   Release included; only the product shell reads it, and only a DEBUG build can open that shell (D17 development
+   preview, D21). Terms: docs/l10n/GLOSSARY.md; style: docs/l10n/STYLE.md; review state: docs/l10n/REVIEW.md. Keep keys,
+   placeholders and plural categories in step with the English source (scripts/check-l10n.py --ios, ShellCatalogTests).
+   A value whose first letter would be Latin (iPhone, Android, SIM, Bluetooth) starts with a right-to-left mark, written
+   \U200F (&#x200F; in XML), and "SIM n" is one left-to-right isolate (U+2066 … U+2069). */
+
+/* App: the D01 placeholder name; one key, never translated or transliterated */
+"app.name" = "SIM Companion";
+
+/* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
+   "connected" or "encrypted" (COPY-RULES section 4) */
+"status.linked" = "لنک شدہ";
+"status.linked.detail" = "محفوظ شدہ جوڑا استعمال ہو رہا ہے";
+"status.not_linked" = "لنک نہیں";
+"status.not_paired" = "جوڑا نہیں بنا";
+"status.sample" = "نمونہ فون";
+
+/* Recovery (CompanionStatus): one state, one reason, one action */
+"recovery.bluetooth_not_allowed" = "\U200FBluetooth کی اجازت نہیں ہے";
+"recovery.bluetooth_not_allowed.detail" = "ترتیبات میں SIM Companion کے لیے Bluetooth کی اجازت دیں۔";
+"recovery.not_paired.detail" = "شروع کرنے کے لیے اس iPhone کا اپنے Android فون سے جوڑا بنائیں۔";
+"recovery.pairing" = "آپ کے Android فون سے جوڑا بن رہا ہے";
+"recovery.pair_again" = "دوبارہ جوڑا بنائیں";
+"recovery.pair_again.detail" = "محفوظ شدہ جوڑا اب استعمال نہیں ہو سکتا۔";
+"recovery.unpaired_on_android" = "آپ کے Android فون پر جوڑا ختم کر دیا گیا";
+"recovery.unpaired_on_android.detail" = "آپ کے Android فون پر یہ جوڑا اب موجود نہیں۔ استعمال کے لیے دوبارہ جوڑا بنائیں۔";
+"recovery.link_not_usable" = "آپ کا Android فون یہاں سے درخواستیں نہیں لے سکتا";
+"recovery.link_not_usable.detail" = "دونوں فون ایک دوسرے کو مل گئے، لیکن یہ iPhone اس لنک پر درخواستیں نہیں بھیج سکتا۔ ہو سکتا ہے آپ کے Android فون پر SIM Companion اس iPhone کے لیے بہت پرانا ہو۔";
+"recovery.reconnecting" = "دوبارہ لنک ہو رہا ہے";
+"recovery.looking" = "آپ کا Android فون تلاش ہو رہا ہے";
+"recovery.cannot_reach" = "آپ کے Android فون تک رسائی نہیں ہو رہی";
+"recovery.cannot_reach.detail" = "یہ باتیں دیکھیں:";
+"recovery.tip.nearby" = "آپ کا Android فون قریب ہے۔";
+"recovery.tip.bluetooth" = "دونوں فونز پر Bluetooth آن ہے۔";
+"recovery.tip.running" = "\U200FAndroid فون پر SIM Companion کھلا ہے اور اس کا لنک آن ہے۔";
+"recovery.link_stopped" = "اس iPhone پر لنک رکا ہوا ہے";
+"recovery.link_stopped.detail" = "ابھی آپ کا Android فون تلاش نہیں ہو رہا۔";
+"recovery.start_on_development_screens" = "فی الحال لنک ڈیولپمنٹ اسکرینز سے شروع کریں۔";
+
+/* Actions */
+"action.open_settings" = "ترتیبات کھولیں";
+"action.pair_now" = "ابھی جوڑا بنائیں";
+"action.pair_again" = "دوبارہ جوڑا بنائیں";
+"action.scan_new_code" = "نیا کوڈ اسکین کریں";
+"action.forget_pairing" = "پہلے جوڑا بھول جائیں";
+"action.open_phone_app" = "فون ایپ کھولیں";
+
+/* Pills (ShellFeature, ReleaseFacts): always with a symbol, never colour alone */
+"pill.works" = "کام کرتا ہے";
+"pill.in_testing" = "آزمائش میں";
+"pill.not_yet" = "ابھی نہیں";
+"pill.not_shared" = "آپ کا Android فون یہ شیئر نہیں کرتا";
+"pill.checking" = "آپ کے Android فون سے تصدیق ہو رہی ہے";
+"pill.sample" = "نمونہ";
+
+/* Features (ShellFeature) */
+"feature.read_messages" = "پیغامات پڑھنا";
+"feature.send_texts" = "ٹیکسٹ پیغامات بھیجنا";
+"feature.call_history" = "کال ہسٹری";
+"feature.contacts" = "رابطے";
+"feature.place_calls" = "کال کرنا";
+"feature.answer_end_calls" = "کال کا جواب دینا اور ختم کرنا";
+"feature.ussd_codes" = "\U200FUSSD کوڈز";
+"feature.call_audio" = "اس iPhone پر کال کی آواز";
+"feature.choose_what_to_copy" = "منتخب کرنا کہ کیا کاپی ہو";
+"feature.private_previews" = "پیغام کے پیش منظر کی رازداری";
+
+/* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
+"reason.not_linked" = "اسے استعمال کرنے کے لیے اپنے Android فون سے لنک کریں۔";
+"reason.not_shared.allow" = "اُس فون پر SIM Companion میں اس کی اجازت دیں۔";
+"reason.not_shared.default_phone_app" = "اس کے لیے اُس فون پر SIM Companion کا ڈیفالٹ فون ایپ ہونا ضروری ہے۔";
+"reason.call_audio" = "فی الحال آپ Android فون پر بات کرتے ہیں۔";
+"reason.ussd_not_offered" = "آپ کا Android فون ابھی USSD کوڈز کی سہولت نہیں دیتا۔";
+"reason.choose_what_to_copy" = "فی الحال فونز کے لنک ہوتے ہی کاپی خود بخود شروع ہو جاتی ہے۔";
+"reason.private_previews" = "فی الحال پیغامات کی اطلاعات میں متن دکھائی دیتا ہے۔";
+
+/* What works today (ReleaseFacts): changes only with the gates (docs/GATES.md) and its pinned tests */
+"whatworks.title" = "آج کیا کام کرتا ہے";
+"whatworks.link_while_open" = "جوڑا بنانا اور دونوں فونز کے درمیان لنک، جب تک ایپ دونوں فونز پر کھلی ہو";
+"whatworks.link_in_background" = "ایپ کے پس منظر میں ہونے، اسکرین لاک ہونے یا ری اسٹارٹ کے بعد لنک";
+"whatworks.messages_history_contacts" = "پیغامات، کال ہسٹری، رابطے";
+"whatworks.calls" = "کال کرنا، جواب دینا اور ختم کرنا";
+"whatworks.calls.note" = "کالز آپ کے Android فون کے SIM سے جاتی ہیں۔ فی الحال آپ Android فون پر بات کرتے ہیں۔";
+"whatworks.call_audio" = "اس iPhone پر کال کی آواز";
+"whatworks.call_audio.note" = "فی الحال آپ Android فون پر بات کرتے ہیں۔";
+"whatworks.ussd_codes" = "\U200FUSSD کوڈز";
+"whatworks.ussd_codes.note" = "آپ کا Android فون ابھی یہ سہولت نہیں دیتا۔";
+
+/* Android phone card (GatewayCard): only what the Android phone reports */
+"battery.unknown" = "بیٹری: نامعلوم";
+"battery.low" = "بیٹری کم";
+"battery.medium" = "بیٹری درمیانی";
+"battery.high" = "بیٹری زیادہ";
+"battery.full" = "بیٹری بھری ہوئی";
+"battery.charging" = "چارج ہو رہی ہے";
+"battery.not_charging" = "چارج نہیں ہو رہی";
+"signal.unknown" = "سگنل نامعلوم";
+"signal.none" = "کوئی سگنل نہیں";
+"signal.weak" = "کمزور سگنل";
+"signal.fair" = "درمیانہ سگنل";
+"signal.good" = "اچھا سگنل";
+"signal.strong" = "مضبوط سگنل";
+"sim.numbered" = "\U200F\U2066SIM %1$lld\U2069";
+"sim.roaming" = "رومنگ";
+"sim.default_calls" = "کالز کے لیے ڈیفالٹ";
+"sim.default_texts" = "ٹیکسٹ پیغامات کے لیے ڈیفالٹ";
+"sim.defaults_set_there" = "\U200FAndroid فون پر سیٹ ہوتا ہے";
+"sim.none_reported" = "آپ کا Android فون کوئی SIM کارڈ نہیں بتا رہا";
+"sim.service.in_service" = "سروس دستیاب ہے";
+"sim.service.no_service" = "کوئی سروس نہیں";
+"sim.service.emergency_only" = "صرف ہنگامی کالز";
+"sim.service.radio_off" = "موبائل نیٹ ورک بند ہے";
+"sim.service.unknown" = "سروس کی حالت نامعلوم";
+"device.details_not_shared" = "یہ ورژن ابھی یہ شیئر نہیں کرتا";
+"device.last_reported" = "آپ کے Android فون کی آخری رپورٹ";
+
+/* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
+"setup.chip" = "سیٹ اپ %1$lld از %2$lld";
+
+/* Pair step failures (IssueKeys.pairingProblem) */
+"pairing.problem.expired" = "کوڈ کی مدت ختم ہو گئی۔ اپنے Android فون پر نیا کوڈ دکھائیں، پھر اسے اسکین کریں۔";
+"pairing.problem.not_accepted" = "یہ کوڈ قبول نہیں ہوا۔ اپنے Android فون سے نیا کوڈ اسکین کریں۔";
+"pairing.problem.already_paired" = "یہ iPhone پہلے سے جوڑا بنا چکا ہے۔ پہلے وہ جوڑا بھول جائیں۔";
+"pairing.problem.pair_again" = "محفوظ شدہ جوڑا اب استعمال نہیں ہو سکتا۔ دوبارہ جوڑا بنائیں۔";
+
+/* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
+"issue.not_connected" = "آپ کے Android فون سے لنک نہیں۔ کچھ نہیں بھیجا گیا۔";
+"issue.protocol_too_old" = "آپ کے Android فون پر SIM Companion اس کے لیے بہت پرانا ہے۔ کچھ نہیں بھیجا گیا۔";
+"issue.feature_not_served" = "آپ کا Android فون ابھی یہ سہولت نہیں دیتا۔ کچھ نہیں بھیجا گیا۔";
+"issue.invalid_number" = "یہ نمبر درست نہیں۔ کچھ نہیں بھیجا گیا۔";
+"issue.service_code_refused" = "* یا # والے کوڈ نمبر کی طرح ڈائل نہیں ہو سکتے۔ کچھ نہیں بھیجا گیا۔";
+"issue.invalid_digit" = "یہ بٹن کال کے دوران نہیں بھیجا جا سکتا۔";
+"issue.call_not_found" = "کال ختم ہو چکی ہے۔";
+"issue.action_not_offered" = "یہ اس وقت اس کال کے لیے دستیاب نہیں۔";
+"issue.emergency_number_refused" = "ہنگامی نمبر یہاں سے کبھی آپ کے Android فون کے ذریعے ڈائل نہیں ہوتے۔ اس iPhone کی اپنی فون ایپ استعمال کریں۔";
+"issue.role_not_held" = "مسترد: SIM Companion آپ کے Android فون پر ڈیفالٹ فون یا پیغامات ایپ نہیں ہے۔";
+"issue.permission_missing" = "مسترد: آپ کے Android فون پر ایک اجازت موجود نہیں۔";
+"issue.sim_unavailable" = "مسترد: منتخب SIM دستیاب نہیں۔";
+"issue.consent_required" = "مسترد: اس کے لیے پہلے آپ کے Android فون پر آپ کی رضامندی ضروری ہے۔";
+"issue.command_expired" = "مسترد: درخواست بہت دیر سے پہنچی۔ کچھ نہیں کیا گیا۔";
+"issue.operation_conflict" = "مسترد: یہ پچھلی درخواست سے ٹکراتی ہے۔ کچھ نہیں کیا گیا۔";
+"issue.peer_unpaired" = "مسترد: یہ درخواست پچھلے جوڑے کی ہے۔ کچھ نہیں کیا گیا۔";
+"issue.no_service" = "آپ کے Android فون پر موبائل سروس نہیں ہے۔";
+"issue.carrier_rejected" = "موبائل نیٹ ورک نے اسے مسترد کر دیا۔";
+"issue.busy" = "آپ کا Android فون کسی اور درخواست میں مصروف ہے۔ بعد میں دوبارہ کوشش کریں۔";
+"issue.invalid_target" = "آپ کے Android فون نے یہ نمبر یا کوڈ مسترد کر دیا۔";
+"issue.unsupported" = "آپ کا Android فون ابھی اسے سپورٹ نہیں کرتا۔";
+"issue.gateway_storage_unavailable" = "آپ کا Android فون درخواست کو ٹھیک سے محفوظ نہیں کر سکا۔ کچھ نہیں کیا گیا۔";
+"issue.outcome_unknown" = "نتیجہ نامعلوم: ہو سکتا ہے یہ ہوا ہو یا نہ ہوا ہو۔ اسے دہرایا نہیں گیا؛ دوبارہ بھیجنے سے یہ دو بار ہو سکتا ہے۔";
+"issue.no_answer" = "آپ کے Android فون سے بروقت جواب نہیں آیا: نتیجہ نامعلوم ہے۔ اسے دہرایا نہیں گیا۔";
+"issue.failed" = "یہ کام نہیں ہوا۔";
+
+/* Message delivery (IssueKeys.key(DeliveryStatus)): a missing report is never shown as a failure */
+"delivery.sending" = "بھیجا جا رہا ہے";
+"delivery.accepted" = "آپ کے Android فون نے قبول کیا";
+"delivery.submitted" = "نیٹ ورک کے حوالے کیا گیا";
+"delivery.sent" = "بھیج دیا گیا";
+"delivery.delivered" = "پہنچ گیا";
+"delivery.partial" = "%2$lld میں سے %1$lld حصے پہنچ گئے";
+"delivery.failed" = "نہیں پہنچا";
+"delivery.not_sent" = "نہیں بھیجا گیا";
+"delivery.unknown" = "نتیجہ نامعلوم";
+"delivery.queued" = "بھیجے جانے کا انتظار";
+"delivery.draft" = "مسودہ";
+"delivery.other" = "پیغام";
+"delivery.received" = "موصول ہوا";
+
+/* Emergency numbers (EmergencyNumbers): never sent to the Android phone */
+"emergency.use_own_phone_app" = "ہنگامی صورت میں اس iPhone کی اپنی فون ایپ استعمال کریں۔";
+
+/* Tabs (ShellTab) */
+"tab.calls" = "کالز";
+"tab.contacts" = "رابطے";
+"tab.messages" = "پیغامات";
+"tab.settings" = "ترتیبات";
+
+/* List rows (RecentsPresenter, ContactsPresenter, ThreadListPresenter) */
+"number.withheld" = "کالر کی شناخت نہیں";
+"number.unknown" = "نامعلوم نمبر";
+"call_type.incoming" = "آنے والی کال";
+"call_type.outgoing" = "جانے والی کال";
+"call_type.missed" = "مس کال";
+"call_type.declined" = "مسترد کی گئی کال";
+"call_type.blocked" = "بلاک کی گئی کال";
+"call_type.other" = "کال";
+"phone_type.mobile" = "موبائل";
+"phone_type.home" = "گھر";
+"phone_type.work" = "دفتر";
+"phone_type.main" = "مرکزی";
+"phone_type.other" = "دیگر";
+"recents.filter.all" = "سب";
+"recents.filter.missed" = "مس کالز";
+"recents.empty" = "ابھی کوئی کال نہیں";
+"recents.empty.missed" = "کوئی مس کال نہیں";
+"contacts.favourites" = "پسندیدہ";
+"contacts.empty" = "ابھی کوئی رابطہ نہیں";
+"threads.filter.all" = "سب";
+"threads.filter.unread" = "نہ پڑھے گئے";
+"threads.empty" = "ابھی کوئی پیغام نہیں";
+"threads.empty.unread" = "کوئی نہ پڑھا گیا پیغام نہیں";
+"threads.unread" = "نہ پڑھا گیا";
+"threads.older.load" = "پرانے پیغامات لوڈ کریں";
+"threads.older.loading" = "پرانے پیغامات لوڈ ہو رہے ہیں";
+"threads.older.unknown" = "پرانے پیغامات ابھی نہیں منگوائے جا سکتے";
+"threads.older.none" = "اس سے پرانے پیغامات نہیں";
+"threads.older.full" = "یہ iPhone جتنے پیغامات رکھ سکتا ہے، رکھے ہوئے ہے";
+"search.no_results" = "کوئی نتیجہ نہیں";
+"action.call" = "کال کریں";
+"action.message" = "پیغام";
+"action.copy_number" = "نمبر کاپی کریں";
+
+/* Sample phone (DemoShellSource, LiveCallRule): our own wording; the banner cannot be dismissed (COPY-RULES section 6) */
+"sample.banner" = "نمونہ فون · فرضی ڈیٹا";
+"sample.banner.accessibility" = "فرضی ڈیٹا کے ساتھ نمونہ فون۔ نمونہ فون سے باہر نکلیں";
+"sample.exit" = "باہر نکلیں";
+"sample.no_call" = "نمونہ فون: کوئی کال نہیں کی گئی۔";
+"sample.nothing_sent" = "نمونہ فون: کچھ نہیں بھیجا گیا۔";
+"sample.nothing_deleted" = "نمونہ فون: کچھ حذف نہیں ہوا۔";
+"sample.preview_during_call" = "کال کے دوران نمونہ کال نہیں دکھائی جا سکتی۔";
+
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "نمونہ کال دکھائیں";
+"sample.call.open.detail" = "دیکھیں کہ کال اسکرین کیسی نظر آتی ہے۔ کچھ نہیں بجتا اور کوئی کال نہیں کی جاتی۔";
+"sample.call.title" = "نمونہ کال";
+"sample.call.note" = "فرضی ڈیٹا کے ساتھ ایک پیش نظارہ۔ کچھ نہیں بجتا، کوئی آواز نہیں چلتی اور کوئی کال نہیں کی جاتی۔";
+"sample.call.answer" = "جواب دیں";
+"sample.call.decline" = "مسترد کریں";
+
+/* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
+   comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
+"demo.contact.a" = "عائشہ";
+"demo.contact.b" = "عمر";
+"demo.contact.c" = "زینب";
+"demo.contact.d" = "علی";
+"demo.contact.e" = "فاطمہ";
+"demo.contact.organization" = "شہر کی لائبریری";
+"demo.sim.personal" = "ذاتی";
+"demo.sim.work" = "کام";
+"demo.carrier" = "نمونہ نیٹ ورک";
+"demo.message.a1" = "کیا کل کا لنچ ابھی بھی طے ہے؟";
+"demo.message.a2" = "جی ہاں، دوپہر کو ملتے ہیں۔";
+"demo.message.b1" = "فارغ ہو کر مجھے کال کر سکتے ہو؟";
+"demo.message.b2" = "کوئی جلدی نہیں۔";
+"demo.message.c1" = "پارسل پہنچ گیا۔ شکریہ!";
+"demo.message.d1" = "میٹنگ چھوٹے کمرے میں منتقل ہو گئی۔";
+"demo.message.d2" = "شکریہ، میں وہاں پہنچ جاؤں گا۔";
+"demo.message.code" = "آپ کا نمونہ کوڈ %1$@ ہے۔ یہ فرضی ڈیٹا ہے۔";
+
+/* Guided tour (TourScript): claims nothing unverified; every step about calls, contacts or texts says "in testing" */
+"tour.welcome.title" = "ایک مختصر جائزہ";
+"tour.welcome.body" = "یہ مختصر ٹور دکھاتا ہے کہ کون سی چیز کہاں ہے۔";
+"tour.calls.title" = "کالز";
+"tour.calls.body" = "آپ کے Android فون کی کال ہسٹری۔ یہ آزمائش میں ہے۔";
+"tour.keypad.title" = "کی پیڈ";
+"tour.keypad.body" = "یہاں نمبر ڈائل کریں۔ کال آپ کے Android فون کے SIM سے جاتی ہے۔ فی الحال آپ Android فون پر بات کرتے ہیں۔ کال کرنا آزمائش میں ہے۔";
+"tour.contacts.title" = "رابطے";
+"tour.contacts.body" = "آپ کے Android فون سے کاپی کیے گئے رابطے۔ آپ انہیں یہاں تبدیل نہیں کر سکتے۔ یہ آزمائش میں ہے۔";
+"tour.messages.title" = "پیغامات";
+"tour.messages.body" = "آپ کے Android فون سے کاپی کیے گئے ٹیکسٹ پیغامات۔ ٹیکسٹ پڑھنا اور بھیجنا آزمائش میں ہے۔";
+"tour.link_banner.title" = "لنک کی حالت";
+"tour.link_banner.body" = "جب فونز لنک نہ ہوں تو اوپر ایک پٹی بتاتی ہے کہ کیوں اور کیا کرنا ہے۔";
+"tour.settings.title" = "ترتیبات";
+"tour.settings.body" = "آپ کا Android فون، SIM کارڈز، کاپی شدہ ڈیٹا اور مدد۔";
+"tour.android_phone.title" = "آپ کا Android فون";
+"tour.android_phone.body" = "لنک کی حالت، بیٹری اور SIM کارڈز، جیسا کہ آپ کا Android فون بتاتا ہے۔";
+"tour.copied_data.title" = "کاپی شدہ ڈیٹا";
+"tour.copied_data.body" = "جو کچھ یہ ایپ رکھتی ہے۔ یہ ایپ کی میموری میں رہتا ہے اور ایپ بند ہونے پر ختم ہو جاتا ہے۔ پیغامات کی اطلاعات ایپ بند ہونے کے بعد بھی اس iPhone پر رہتی ہیں۔";
+"tour.copied_data.body.outside" = "جو کچھ یہ ایپ رکھتی ہے۔ فون ایپ یا رابطے ایپ کے لیے جو آپ نے آن کیا ہے اس کے سوا، یہ ایپ کی میموری میں رہتا ہے اور ایپ بند ہونے پر ختم ہو جاتا ہے۔ پیغامات کی اطلاعات ایپ بند ہونے کے بعد بھی اس iPhone پر رہتی ہیں۔";
+"tour.help.title" = "مدد";
+"tour.help.body" = "مشورے، لنک کی جانچ اور یہ ٹور دوبارہ۔";
+"tour.skip" = "چھوڑیں";
+"tour.next" = "اگلا";
+"tour.done" = "ہو گیا";
+"tour.progress" = "%1$lld از %2$lld";
+
+/* Preview tab of the development screens (tag 3), the shell root, the keypad button, the shell's own return-to-call
+   banner and the Developer section (U7). "Development screens" names the development TabView, never shown in
+   Release */
+"preview.tab" = "پیش منظر";
+"preview.title" = "نیا ڈیزائن";
+"preview.note" = "ڈیولپمنٹ کا پیش منظر۔ یہ حتمی ڈیزائن نہیں ہے۔";
+"preview.back" = "یہاں واپس آنے کے لیے نئے ڈیزائن میں ترتیبات کھولیں اور ڈیولپمنٹ اسکرینز پر ٹیپ کریں۔ ایپ بند کرنے سے بھی آپ یہاں واپس آ جاتے ہیں۔";
+"preview.open_shell" = "نیا ڈیزائن کھولیں";
+"preview.open_sample" = "نمونہ فون کھولیں";
+"preview.not_built" = "نئے ڈیزائن کا یہ حصہ ابھی پیش منظر میں نہیں ہے۔";
+"keypad.open" = "کی پیڈ";
+"call.return" = "اپنی کال پر واپس جائیں";
+"action.try_sample" = "نمونہ فون آزمائیں";
+"action.close" = "بند کریں";
+"developer.title" = "ڈیولپر";
+"developer.development_screens" = "ڈیولپمنٹ اسکرینز";
+"developer.development_screens.detail" = "نئے ڈیزائن سے نکلیں اور ٹیسٹ کے لیے استعمال ہونے والی اسکرینز پر واپس جائیں۔";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   buttons (strings_shell.xml shell_shortcut_long, shell_welcome_start, shell_pair_button: an unpaired Android phone
+   opens that shell on Welcome) as that shell shows them in this language */
+"welcome.title" = "خوش آمدید";
+"welcome.lead" = "ٹیکسٹ پیغامات اور کالز آپ کے Android فون کے SIM سے جاتی ہیں۔";
+"welcome.fact.nearby" = "آپ کا Android فون اپنے SIM کے ساتھ قریب رہتا ہے اور اس پر SIM Companion چلتا ہے۔";
+"welcome.fact.bluetooth" = "دونوں فون براہِ راست Bluetooth کے ذریعے لنک ہوتے ہیں۔";
+"welcome.fact.no_server" = "کچھ بھی کسی سرور سے نہیں گزرتا۔";
+"action.set_up" = "سیٹ اپ کریں";
+"pair.title" = "اپنے Android فون سے جوڑا بنائیں";
+"pair.step.open" = "اپنے Android فون پر SIM Companion کے آئیکن کو دبا کر رکھیں اور «نیا ڈیزائن (پیش منظر)» منتخب کریں۔ «یہ فون سیٹ اپ کریں» پر ٹیپ کریں، اس کے مراحل پر عمل کریں، پھر «iPhone کا جوڑا بنائیں» پر ٹیپ کریں۔ اگر آپ کا Android فون کسی iPhone کو «جوڑا بنا ہوا ہے» دکھائے تو پہلے وہیں «یہ iPhone بھول جائیں» پر ٹیپ کریں۔";
+"pair.step.scan" = "آپ کا Android فون جو کوڈ دکھائے اسے اسکین کریں۔";
+"action.scan" = "کوڈ اسکین کریں";
+"pair.waiting.detail" = "یہ مکمل ہونے تک دونوں فون قریب رکھیں۔";
+"pair.help.title" = "جوڑا بنانے میں مدد";
+"pair.help.code_time" = "ہر کوڈ صرف ایک بار، دو منٹ کے لیے کام کرتا ہے۔ اگر اس کا وقت ختم ہو جائے تو اپنے Android فون پر نیا کوڈ دکھائیں۔";
+"pair.help.frame" = "اس iPhone کو ایسے پکڑیں کہ پورا کوڈ فریم کے اندر ہو۔";
+"pair.help.one_iphone" = "آپ کا Android فون ایک ہی iPhone سے جوڑا بناتا ہے۔ اگر اس کا جوڑا کسی اور iPhone سے بنا ہوا ہے تو پہلے Android فون پر جوڑا ختم کریں۔";
+"pair.help.nearby" = "دونوں فون قریب رکھیں اور Bluetooth آن رکھیں۔";
+"action.cancel" = "منسوخ کریں";
+"action.back" = "واپس";
+"scan.title" = "کوڈ اسکین کریں";
+"scan.hint" = "کیمرہ اپنے Android فون پر موجود کوڈ کی طرف کریں۔";
+"scan.camera" = "جوڑا بنانے کا کوڈ اسکین کرنے کے لیے کیمرہ";
+"scan.read" = "کوڈ پڑھ لیا گیا";
+"scan.denied.title" = "کیمرے کی اجازت نہیں ہے";
+"scan.denied.detail" = "کوڈ اسکین کرنے کے لیے ترتیبات میں SIM Companion کو کیمرے کی اجازت دیں۔";
+"forget.title" = "کیا اپنا Android فون بھول جائیں؟";
+"forget.message" = "یہ iPhone جوڑا بھول جاتا ہے اور جو کچھ اس نے کاپی کیا تھا اسے حذف کر دیتا ہے: پیغامات، کال ہسٹری، رابطے اور اس ایپ کی اطلاعات۔ اپنے Android فون پر بھی یہ iPhone بھول جائیں۔ دوبارہ لنک کرنے کے لیے دوبارہ جوڑا بنائیں۔";
+"forget.confirm" = "بھول جائیں";
+"forget.keep" = "رہنے دیں";
+"share.title" = "آپ کا Android فون کیا شیئر کرتا ہے";
+"share.lead" = "یہ iPhone صرف وہی کاپی کرتا ہے جو آپ کا Android فون اس کے ساتھ شیئر کرتا ہے۔";
+"share.note" = "اس ٹیسٹ ورژن میں فونز کے لنک ہوتے ہی کاپی کرنا خود بخود شروع ہو جاتا ہے۔ کاپیاں صرف اس ایپ کی میموری میں رہتی ہیں، اور ایپ بند کرنے سے ختم ہو جاتی ہیں۔ پیغامات کی اطلاعات ایپ بند ہونے کے بعد بھی اس iPhone پر رہتی ہیں۔";
+"share.note.outside" = "اس ٹیسٹ ورژن میں فونز کے لنک ہوتے ہی کاپی کرنا خود بخود شروع ہو جاتا ہے۔ نیچے درج چیزوں کے سوا، کاپیاں صرف اس ایپ کی میموری میں رہتی ہیں، اور ایپ بند کرنے سے ختم ہو جاتی ہیں۔ پیغامات کی اطلاعات ایپ بند ہونے کے بعد بھی اس iPhone پر رہتی ہیں۔";
+"action.continue" = "جاری رکھیں";
+"ready.title" = "سب تیار ہے";
+"ready.android_phone" = "آپ کا Android فون";
+"ready.sims" = "\U200FSIM کارڈز";
+"ready.features" = "آپ کیا استعمال کر سکتے ہیں";
+"device.details" = "نام، ماڈل اور سسٹم ورژن";
+"action.start" = "شروع کریں";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "لنک کی حالت";
+"link.details" = "تفصیلات";
+
+/* Calls, keypad, contacts and messages (U9) */
+"search.prompt" = "تلاش کریں";
+"time.yesterday" = "گزشتہ کل";
+"action.details" = "تفصیلات";
+"keypad.delete" = "مٹائیں";
+"keypad.zero_hint" = "+ لکھنے کے لیے چھو کر دبائے رکھیں";
+"sim.chooser" = "\U200FSIM";
+"sim.chooser.default" = "طے شدہ SIM";
+"notice.copied" = "کاپی ہو گیا";
+"message.copy" = "کاپی کریں";
+"message.forward" = "آگے بھیجیں";
+"message.copy_code" = "کوڈ کاپی کریں";
+"message.copy_link" = "لنک کاپی کریں";
+"message.call_number" = "\U200F%1$@ پر کال کریں";
+"thread.show_earlier" = "پہلے کے پیغامات دکھائیں";
+"thread.cannot_reply" = "آپ اس بھیجنے والے کو جواب نہیں دے سکتے۔";
+"compose.title" = "نیا پیغام";
+"compose.to" = "وصول کنندہ";
+"compose.placeholder" = "ٹیکسٹ پیغام";
+"compose.send" = "بھیجیں";
+"compose.note" = "ٹیکسٹ پیغامات بھیجنا آزمائش میں ہے۔ پیغام آپ کے Android فون کے SIM سے جاتا ہے۔";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "کالز آپ کے Android فون کے SIM سے جاتی ہیں اور آزمائش میں ہیں۔ فی الحال آپ Android فون پر بات کرتے ہیں۔";
+"spoken.code" = "ایک بار کا کوڈ";
+
+/* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
+   licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
+   during a call or while a request is still on its way. The Settings app is named as the system app, never by brand.
+   Licence texts themselves stay in English as published. */
+"settings.copied_data" = "کاپی شدہ ڈیٹا";
+"settings.general" = "عمومی";
+"settings.general.detail" = "زبان اور اطلاعات";
+"settings.tour" = "رہنما ٹور";
+"settings.help" = "مدد";
+"settings.help.detail" = "تجاویز، لنک کی جانچ اور ٹور";
+"settings.about" = "تعارف";
+"settings.not_yet" = "ابھی دستیاب نہیں";
+"android.pair_other" = "کسی اور فون سے جوڑا بنائیں";
+"android.pair_other.detail" = "یہ iPhone پہلے موجودہ جوڑا بھول جاتا ہے۔";
+"android.forget" = "یہ فون بھول جائیں";
+"sims.lead" = "جیسا آپ کا Android فون بتاتا ہے۔ SIM کارڈز اور ان کی ڈیفالٹ ترتیبات اسی فون پر طے ہوتی ہیں۔";
+"copied.lead" = "جو کچھ اس وقت اس iPhone پر ہے، آپ کے Android فون سے کاپی کیا گیا۔";
+"copied.note" = "کاپیاں صرف اس ایپ کی میموری میں رہتی ہیں۔ ایپ بند کرنے سے یہ ہٹ جاتی ہیں، اور اگلے لنک پر آپ کے Android فون سے دوبارہ کاپی ہوتی ہیں۔ ایپ بند ہونے کے بعد پیغامات کی اطلاعات اس iPhone پر رہتی ہیں۔";
+"copied.delete" = "اس iPhone سے کاپیاں حذف کریں";
+"copied.delete.title" = "کیا اس iPhone پر موجود کاپیاں حذف کریں؟";
+"copied.delete.message" = "اس سے اس iPhone پر کاپی کیے گئے پیغامات، کال ہسٹری اور رابطے، اور اس ایپ کی اطلاعات حذف ہو جاتی ہیں۔ یہ اگلے لنک پر دوبارہ کاپی ہوتے ہیں، یا آپ کے Android فون کی حالت واپس آنے پر ریفریش کے لیے نیچے کھینچیں۔";
+"copied.delete.confirm" = "حذف کریں";
+"copied.refused.call" = "کال کے دوران نہیں۔ کال ختم ہونے کے بعد دوبارہ کوشش کریں۔";
+"copied.refused.in_flight" = "جب تک کوئی پیغام یا کال اپنے نتیجے کی منتظر ہو، نہیں۔ چند منٹ بعد دوبارہ کوشش کریں۔";
+"copied.deleted" = "اس iPhone سے کاپیاں حذف ہو گئیں۔";
+"copied.note.outside" = "نیچے درج چیزوں کے سوا، کاپیاں صرف اس ایپ کی میموری میں رہتی ہیں۔ ایپ بند کرنے سے یہ ہٹ جاتی ہیں، اور اگلے لنک پر آپ کے Android فون سے دوبارہ کاپی ہوتی ہیں۔ ایپ بند ہونے کے بعد پیغامات کی اطلاعات اس iPhone پر رہتی ہیں۔";
+"outside.calls" = "آپ نے فون ایپ میں کالز دکھانا آن کیا ہے: اس iPhone پر بجنے والی کالز کال کرنے والے کے نام کے ساتھ فون ایپ کی حالیہ کالز میں بھی رکھی جاتی ہیں۔ یہ وہاں تب تک رہتی ہیں جب تک آپ انہیں فون ایپ میں حذف نہ کریں، چاہے آپ یہ بند کر دیں، کاپیاں حذف کریں یا اپنا Android فون بھول جائیں۔";
+"outside.contacts" = "آپ نے رابطے ایپ میں رابطے دکھانا آن کیا ہے: آپ کے Android فون کے رابطے رابطے ایپ میں ایک فہرست کے طور پر بھی موجود ہیں، جسے وہ ایپس پڑھ سکتی ہیں جنہیں آپ کے رابطوں تک رسائی حاصل ہے۔ یہ فہرست اس ایپ کے بند ہونے کے بعد بھی رہتی ہے۔ وہ سوئچ بند کرنے، کاپیاں حذف کرنے یا اپنا Android فون بھولنے سے یہ ہٹ جاتی ہے۔";
+"outside.calls.stay" = "فون ایپ کی حالیہ کالز میں رکھی گئی کالز وہیں رہتی ہیں۔ انہیں فون ایپ میں حذف کریں۔";
+"outside.contacts.removed" = "رابطے ایپ کی فہرست بھی ہٹا دی جاتی ہے، اور اس کا سوئچ بند کر دیا جاتا ہے۔ یہ خود بخود واپس نہیں آتی: اسے ڈیولپمنٹ اسکرینز سے دوبارہ آن کریں۔";
+"general.language" = "زبان";
+"general.language.note" = "اس ایپ کی زبان ترتیبات ایپ میں منتخب کریں۔";
+"general.notifications" = "اطلاعات";
+"general.notifications.allowed" = "اجازت ہے";
+"general.notifications.quiet" = "خاموشی سے موصول";
+"general.notifications.off" = "بند";
+"general.notifications.not_asked" = "ابھی پوچھا نہیں گیا";
+"general.notifications.note" = "پیغامات کی اطلاعات اسی ایپ سے آتی ہیں۔ انہیں ترتیبات ایپ میں تبدیل کریں۔";
+"help.check.title" = "لنک کی جانچ";
+"help.check.round_trip" = "آخری آمد و رفت";
+"help.check.next" = "اگلا قدم";
+"help.next.none" = "کچھ کرنے کی ضرورت نہیں۔ دونوں فون لنک شدہ ہیں۔";
+"help.next.allow_all" = "آپ کا Android فون ابھی کچھ بھی شیئر نہیں کرتا۔ اُس فون پر SIM Companion کھولیں اور اوپر دیے گئے حصوں کی اجازت دیں۔";
+"help.next.allow_some" = "کچھ حصے ابھی شیئر نہیں ہوتے۔ اوپر ہر حصہ بتاتا ہے کہ اپنے Android فون پر کیا بدلنا ہے۔";
+"help.next.wait_status" = "تھوڑا انتظار کریں جب تک آپ کا Android فون بتائے کہ وہ کیا شیئر کرتا ہے۔";
+"help.next.wait_looking" = "دونوں فون قریب رکھیں۔ یہ iPhone آپ کا Android فون تلاش کرتا رہتا ہے۔";
+"help.next.checklist" = "اوپر دی گئی چیک لسٹ دیکھیں۔";
+"help.next.update" = "یقینی بنائیں کہ آپ کے Android فون پر SIM Companion تازہ ترین ہے۔";
+"help.next.sample" = "یہ نمونہ فون ہے اور اس کا کوئی لنک نہیں: اپنا Android فون جانچنے کے لیے اس سے باہر نکلیں۔";
+"help.tips.title" = "اگر کچھ کام نہ کرے";
+"help.last_problem" = "آخری درخواست";
+"help.tip.not_shared" = "اگر کوئی حصہ بتائے کہ آپ کا Android فون اسے شیئر نہیں کرتا، تو اسی فون پر SIM Companion میں اس کی اجازت دیں۔";
+"help.tip.pairing" = "اگر جوڑا بنانا رک جائے تو اپنے Android فون پر نیا کوڈ دکھائیں اور دوبارہ اسکین کریں۔";
+"help.tour_again" = "ٹور دوبارہ دیکھیں";
+"action.take_tour" = "ٹور دیکھیں";
+"about.version" = "ورژن";
+"about.build" = "بلڈ";
+"about.licences" = "اوپن سورس لائسنس";
+"licences.note" = "پروجیکٹ کی اپنی فہرست: اوپن سورس حصے اور ان کے لائسنس، انگریزی میں، جیسے سورس کوڈ کے ساتھ رکھی گئی ہے۔ اس میں وہ ٹولز بھی ہیں جو صرف ایپ بنانے یا جانچنے کے لیے استعمال ہوتے ہیں اور ایپ میں شامل نہیں۔";
+"licences.missing" = "لائسنس کی فہرست اس بلڈ میں نہیں ہے۔";
+"developer.build" = "ڈیبگ بلڈ";

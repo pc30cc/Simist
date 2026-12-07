@@ -24,6 +24,21 @@ made the repository **public** ("ریپو پابلیک کردم").
 - Never in CI: signing identities, release or store builds, store uploads, release keys, anything on a phone. CI
   results are host and build evidence only; they are never device or G1/G2 device evidence.
 
+## No UI screenshots in CI (owner decision D28, 2026-12-07)
+CI takes **no UI screenshots**. The owner answered the D17 plan's question 12 on 2026-12-07 (D28): «عکس صفحه در ci
+گرفته نشه», "do not take screenshots in CI" (the last two words were typed on an English keyboard layout as
+`'vtji kai`). The optional U12 workflow `ui-screenshots.yml` (manual start, iOS simulator pictures of the sample phone)
+was therefore removed from claude/ws-u-ui before that branch is merged, so it never reaches the default branch and
+cannot be dispatched. `ci.yml` is the only workflow, and none of its steps takes a screenshot.
+- `scripts/ci/ios-ui-screenshots.sh` stays in the repository as a **local Mac tool only**: nothing in CI calls it. A
+  person may run it on their own Mac with Xcode after `scripts/build-ios.sh simulator debug`; it makes its own iPhone
+  simulator, captures the sample phone (made-up data, no command path, the sample banner on every screen) in the seven
+  languages at the default text size and at AX5, writes `<lang>-default.png` / `<lang>-ax5.png` and `MANIFEST.txt`
+  into the folder given (default `build/ui-screenshots`, not tracked) and deletes the simulator. It uploads nothing.
+- Its pictures are review material only: never evidence of function, never DEVICE_VERIFIED (the simulator has no
+  Bluetooth link, no Android phone and no SIM). The non-English text in them is a draft that needs native review,
+  except Persian, which the owner accepted as is on 2026-12-07 (D28) and checks in use (`docs/l10n/REVIEW.md`).
+
 ## Quota and cost (GitHub docs, read 2026-12-04 from the `github/docs` sources)
 - Standard GitHub-hosted runners are **free in public repositories** (`content/billing/concepts/product-billing/
   github-actions.md`: "Public repositories: This usage remains free"). Since the repository is public, these jobs use

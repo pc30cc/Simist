@@ -1,0 +1,1785 @@
+{
+  "format": "simcompanion-dev-ui-contract",
+  "format_version": 1,
+  "about": "D17 step U1 (D21): what the development screens must keep for the device-run scripts, kb-fa, the lab procedures, DIAG-001, the evidence notes and the host tests (docs/product/DEV-UI-CONTRACT.md). Checked by scripts/check-dev-ui-contract.py in scripts/test-ui.sh (CI host job). A protected file's legitimate change needs --update-hash FILE --reason TEXT in the same commit; other pins are edited here by hand with the reason in the commit message. Written against 5e6293b (main 8b6b677).",
+  "hashed": [
+    {
+      "path": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "sha256": "afe23a2612bc7c7995019b3c76aea23bd2b45dceea566f2faf0b25b369d6da75"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Link/LinkTestView.swift",
+      "sha256": "63e6ba4f3a664894826bb529f28ea84997fb1b59d60d6ef1dea9196d71d686ff"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Link/CommandDevView.swift",
+      "sha256": "7b26a8a85b6b7b1798436481abe44fc5b824a85fadcbf4012a73f55451126ea4"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Link/PairingScannerView.swift",
+      "sha256": "47f7918e511e777adf7baf2caf02becdd5dbef651caaddaad11e86c2c5d0da6c"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/DiagnosticsView.swift",
+      "sha256": "6ed28bcfc0a0132b74fa7dcdc17f8d01647a0622618178c407c2b4c95d8b201a"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Link/SyntheticEventNotifier.swift",
+      "sha256": "15ea5a366626c58bdd9dec770fa3a83e01a022137f6d3771bae7a0875a2ac1cd"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/PhoneView.swift",
+      "sha256": "cff91202ec5b56d45eaedbe4fd6fecb11793350936222d9b870f221eb42a5a18"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Messages/MessagesView.swift",
+      "sha256": "47fa8c9b27b2802cf0148595a52a0e463c0406d03e7cdde4af59e7ec2c6fd1ad"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/UssdSheet.swift",
+      "sha256": "020627dfd8cb6984b85519d54a10a1a934af761204d93889a56a565be28b93d2"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/InCallView.swift",
+      "sha256": "472d6957153398553c9498f77899de1baf666f5ddd17abb2fa0c96719ff78393"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/en.lproj/Localizable.strings",
+      "sha256": "2cc187471df285bd96274772090d91cae12dc56f5c8572c58b26732dd69d523e"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/fa.lproj/Localizable.strings",
+      "sha256": "0e86e15030ab4034daf2a5ee59f886df97d70244c2fb6ad6a5a8985443a41216"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "sha256": "b9fcb4a88e8a6c7783e507bb162cbc44dbee16866e3ce17ac95a0f177f787eaa"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/LaunchExtras.kt",
+      "sha256": "5be0de854b82d089ec61d6d9707363d0b1392f450e1d391329eb78bd640c0b14"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt",
+      "sha256": "0258d77ab0a894d345dacbf28fcf43890a093290c1de3105156b519c509e00d5"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt",
+      "sha256": "070f4eb473974b41655a4f4149faa2afc50d606b5d92922dc44bf29dff912ccf"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt",
+      "sha256": "5a27241e3e22d802ca8e39fa534fbd3c7c7e6e83ecff98489f7210b88da8e13c"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/DiagnosticsScreen.kt",
+      "sha256": "1f6c4287aa74c20255ced6db563383c65f56cdea513cedd6d2ca7057e0b6156c"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/ui/DialerActivity.kt",
+      "sha256": "dcb00cd02f4b2edfac2b04def2f2c2ee0ce2ddbc0da5e0ac02bd45d05197c1ec"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/ui/InCallActivity.kt",
+      "sha256": "d5567a93e7a2963bdb516ba16c3eb8d477c418cd840ae9fd7b8ac1faea369520"
+    },
+    {
+      "path": "apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/LabActivity.kt",
+      "sha256": "9cc5a2e868c81c4dfeebfa42e1622042abec3e2e1a64026fbd7721e407db7a09"
+    },
+    {
+      "path": "apps/android/app/src/main/res/values/strings.xml",
+      "sha256": "eacd834680b44af52a063bf958c58094433ca45747e134c9839d7a15442a84bf"
+    },
+    {
+      "path": "apps/android/app/src/main/res/values-fa/strings.xml",
+      "sha256": "b270ce333e44ea1c420713e2db1b2e7bf414e8bb41d76e89dfd7d5f7323987a5"
+    },
+    {
+      "path": "apps/android/app/src/main/AndroidManifest.xml",
+      "sha256": "6f04e76ee8be8e24fbd5270b485269563e620d4cbc4f5bf254dcf9c1c7d7bbf3"
+    },
+    {
+      "path": "apps/android/app/src/development/AndroidManifest.xml",
+      "sha256": "03f019c08489f00054b5c6cda43c2a71ab2cf4bc665d42fb3e9bc3279eaac298"
+    }
+  ],
+  "labels": {
+    "ios": {
+      "format": "apple-strings",
+      "en": "apps/ios/App/SimCompanion/en.lproj/Localizable.strings",
+      "fa": "apps/ios/App/SimCompanion/fa.lproj/Localizable.strings",
+      "reference": "\"{key}\"",
+      "entries": [
+        {
+          "key": "tab.linksession",
+          "en": "LK1 session",
+          "fa": "جلسهٔ LK1",
+          "quoted_by": "lk1-background-run.sh B0/B11/B12, sim-control-run.sh, sim-control-preflight.sh, lk1-pairing-human-run.sh, SIM-CONTROL-1.md",
+          "used_in": [
+            "apps/ios/App/SimCompanion/SimCompanionApp.swift"
+          ]
+        },
+        {
+          "key": "tab.linktest",
+          "en": "BLE link test",
+          "fa": "آزمون لینک بلوتوث",
+          "quoted_by": "LT1 soak runs (tag 0)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/SimCompanionApp.swift"
+          ]
+        },
+        {
+          "key": "tab.diagnostics",
+          "en": "Diagnostics",
+          "fa": "عیب‌یابی",
+          "quoted_by": "DIAG-001",
+          "used_in": [
+            "apps/ios/App/SimCompanion/SimCompanionApp.swift"
+          ]
+        },
+        {
+          "key": "linktest.phase",
+          "en": "State",
+          "fa": "وضعیت",
+          "quoted_by": "every B-state SETUP/RESTORE text ('READY shown')",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkSessionView.swift"
+          ]
+        },
+        {
+          "key": "linktest.start",
+          "en": "Start",
+          "fa": "شروع",
+          "quoted_by": "lk1-background-run.sh B11 ('tap Start on the session tab')",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+            "apps/ios/App/SimCompanion/Link/LinkTestView.swift"
+          ]
+        },
+        {
+          "key": "linktest.stop",
+          "en": "Stop",
+          "fa": "توقف",
+          "quoted_by": "lk1-background-run.sh B11 ('tap Stop on that tab (next to Start)')",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+            "apps/ios/App/SimCompanion/Link/LinkTestView.swift"
+          ]
+        },
+        {
+          "key": "linktest.soak",
+          "en": "Soak (40 runs)",
+          "fa": "آزمون پیاپی (۴۰ بار)",
+          "quoted_by": "lt1-soak-report.py runs",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkTestView.swift"
+          ]
+        },
+        {
+          "key": "pairing.section",
+          "en": "Pairing",
+          "fa": "جفت‌سازی",
+          "quoted_by": "lk1-background-run.sh B11 ('Unpair in the Pairing section below them')",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkSessionView.swift"
+          ]
+        },
+        {
+          "key": "pairing.scan",
+          "en": "Scan the Android phone's pairing code",
+          "fa": "اسکن کد جفت‌سازی گوشی اندروید",
+          "quoted_by": "lk1-pairing-human-run.sh, lk1-ios-reinstall-run.sh, lk1-g1-run.sh",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkSessionView.swift"
+          ]
+        },
+        {
+          "key": "pairing.unpair",
+          "en": "Unpair",
+          "fa": "لغو جفت‌سازی",
+          "quoted_by": "lk1-background-run.sh B11 (\"red 'Unpair'\")",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkSessionView.swift"
+          ]
+        },
+        {
+          "key": "pairing.unpair.title",
+          "en": "Unpair from the Android phone?",
+          "fa": "جفت‌سازی با گوشی اندروید لغو شود؟",
+          "quoted_by": "lk1-background-run.sh B11 (the confirmation)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkSessionView.swift"
+          ]
+        },
+        {
+          "key": "pairing.unpair.confirm",
+          "en": "Unpair",
+          "fa": "لغو جفت‌سازی",
+          "quoted_by": "lk1-background-run.sh B11",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkSessionView.swift"
+          ]
+        },
+        {
+          "key": "pairing.unpair.keep",
+          "en": "Keep pairing",
+          "fa": "جفت‌سازی بماند",
+          "quoted_by": "lk1-background-run.sh B11 ('Keep pairing')",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkSessionView.swift"
+          ]
+        },
+        {
+          "key": "commands.dev.open",
+          "en": "Command test (development)",
+          "fa": "آزمون فرمان‌ها (توسعه)",
+          "quoted_by": "sim-control-run.sh C0, sim-control-preflight.sh N0, SIM-CONTROL-1.md; lk1-background-run.sh B7 says 'Commands (development screen)'",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/LinkSessionView.swift"
+          ]
+        },
+        {
+          "key": "commands.dev.refresh",
+          "en": "Refresh status",
+          "fa": "تازه‌سازی وضعیت",
+          "quoted_by": "sim-control-run.sh C0, sim-control-preflight.sh N0, SIM-CONTROL-1.md",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/CommandDevView.swift"
+          ]
+        },
+        {
+          "key": "commands.dev.send_sms",
+          "en": "Send SMS once",
+          "fa": "یک بار فرستادن پیامک",
+          "quoted_by": "sim-control-run.sh S1, sim-control-preflight.sh N1, SIM-CONTROL-1.md",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/CommandDevView.swift"
+          ]
+        },
+        {
+          "key": "commands.dev.dial",
+          "en": "Place call",
+          "fa": "برقراری تماس",
+          "quoted_by": "sim-control-run.sh C1/C2, sim-control-preflight.sh N4, SIM-CONTROL-1.md",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/CommandDevView.swift"
+          ]
+        },
+        {
+          "key": "commands.dev.test_duplicate",
+          "en": "X1: send the newest operation again (same id)",
+          "fa": "X1: فرستادن دوبارهٔ آخرین عملیات (همان شناسه)",
+          "quoted_by": "sim-control-run.sh X1, sim-control-preflight.sh N2, SIM-CONTROL-1.md",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/CommandDevView.swift"
+          ]
+        },
+        {
+          "key": "commands.dev.test_stale",
+          "en": "X2: send a stale SMS command",
+          "fa": "X2: فرستادن فرمان پیامک کهنه",
+          "quoted_by": "sim-control-run.sh X2, sim-control-preflight.sh N3, SIM-CONTROL-1.md",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Link/CommandDevView.swift"
+          ]
+        },
+        {
+          "key": "messages.notification.reply",
+          "en": "Reply",
+          "fa": "پاسخ",
+          "quoted_by": "the Reply action on a text notification (WS-NF2.md, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/NoticeActions.swift"
+          ]
+        },
+        {
+          "key": "messages.reply.not_sent.title %@",
+          "en": "Reply to %@ not sent",
+          "fa": "پاسخ به %@ ارسال نشد",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": []
+        },
+        {
+          "key": "messages.reply.not_sent.title_unknown",
+          "en": "Reply not sent",
+          "fa": "پاسخ ارسال نشد",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/LocalNotifier.swift"
+          ]
+        },
+        {
+          "key": "messages.reply.not_sent.subtitle",
+          "en": "Nothing was sent. Tap to open it in the conversation and send it again.",
+          "fa": "چیزی فرستاده نشد. برای باز کردن آن در گفت‌وگو و ارسال دوباره ضربه بزنید.",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/LocalNotifier.swift"
+          ]
+        },
+        {
+          "key": "messages.reply.unconfirmed.title %@",
+          "en": "Reply to %@ not confirmed",
+          "fa": "ارسال پاسخ به %@ تأیید نشد",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": []
+        },
+        {
+          "key": "messages.reply.unconfirmed.title_unknown",
+          "en": "Reply not confirmed",
+          "fa": "ارسال پاسخ تأیید نشد",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/LocalNotifier.swift"
+          ]
+        },
+        {
+          "key": "messages.reply.unconfirmed.subtitle",
+          "en": "It may have been sent. Check the conversation before sending it again.",
+          "fa": "ممکن است فرستاده شده باشد. پیش از ارسال دوباره، گفت‌وگو را بررسی کنید.",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/LocalNotifier.swift"
+          ]
+        },
+        {
+          "key": "messages.open_thread.waiting",
+          "en": "This conversation appears once the Android phone has sent it over the secure link. A reply that was not sent is shown below.",
+          "fa": "این گفت‌وگو وقتی نمایش داده می‌شود که گوشی اندروید آن را از راه لینک امن بفرستد. پاسخی که ارسال نشد در پایین آمده است.",
+          "quoted_by": "the NF-2 tapped-notice sheet (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/MessagesView.swift"
+          ]
+        },
+        {
+          "key": "messages.open_thread.unmatched",
+          "en": "This conversation could not be matched to the number the text came from, so no reply is addressed here. Your text is below: copy it to send it from the right conversation.",
+          "fa": "این گفت‌وگو با شماره‌ای که پیامک از آن آمده بود تطبیق داده نشد، پس پاسخی از اینجا به آن نشانی فرستاده نمی‌شود. متن شما در پایین است: آن را کپی کنید تا از گفت‌وگوی درست بفرستید.",
+          "quoted_by": "the NF-2 tapped-notice sheet (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/MessagesView.swift"
+          ]
+        },
+        {
+          "key": "messages.open_thread.unconfirmed",
+          "en": "This reply may already have been sent, so it is not put in a composer. Check the conversation first; to send it again, write a new message. Your text is below.",
+          "fa": "ممکن است این پاسخ فرستاده شده باشد، پس در جای نوشتن پیام گذاشته نمی‌شود. اول گفت‌وگو را بررسی کنید؛ برای ارسال دوباره، پیام تازه‌ای بنویسید. متن شما در پایین است.",
+          "quoted_by": "the NF-2 tapped-notice sheet (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/MessagesView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply",
+          "en": "Reply from the Lock Screen without unlocking",
+          "fa": "پاسخ از صفحهٔ قفل بدون باز کردن قفل",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.off",
+          "en": "Off: iOS asks you to unlock this iPhone before a reply from a text notification is sent.",
+          "fa": "خاموش: پیش از فرستادن پاسخی که از اعلان پیامک می‌دهید، iOS از شما می‌خواهد قفل این آیفون را باز کنید.",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.on",
+          "en": "On: a reply from a text notification is sent even while this iPhone is locked.",
+          "fa": "روشن: پاسخی که از اعلان پیامک می‌دهید حتی وقتی این آیفون قفل است فرستاده می‌شود.",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.confirm.title",
+          "en": "Reply without unlocking?",
+          "fa": "پاسخ بدون باز کردن قفل؟",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.confirm.message",
+          "en": "Anyone holding your locked iPhone could then send texts from your Android phone's SIM by replying to a notification. Turn this on only if you accept that.",
+          "fa": "در این صورت هر کسی که آیفون قفل‌شدهٔ شما را در دست داشته باشد می‌تواند با پاسخ دادن به یک اعلان، از سیم‌کارت گوشی اندروید شما پیامک بفرستد. فقط اگر این را می‌پذیرید آن را روشن کنید.",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.confirm.turn_on",
+          "en": "Turn On",
+          "fa": "روشن شود",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.confirm.cancel",
+          "en": "Cancel",
+          "fa": "لغو",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        }
+      ]
+    },
+    "android": {
+      "format": "android-strings",
+      "en": "apps/android/app/src/main/res/values/strings.xml",
+      "fa": "apps/android/app/src/main/res/values-fa/strings.xml",
+      "reference": "R.string.{key}",
+      "entries": [
+        {
+          "key": "app_name",
+          "en": "SIM Companion (dev)",
+          "fa": "SIM Companion (توسعه)",
+          "quoted_by": "tests/procedures/DIAG-001.md ('open SIM Companion (dev)')",
+          "used_in": []
+        },
+        {
+          "key": "refresh",
+          "en": "Refresh",
+          "fa": "به‌روزرسانی",
+          "quoted_by": "DIAG-001.md, EV-DIAG-001-android-1 (uiautomator)",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/DiagnosticsScreen.kt"
+          ]
+        },
+        {
+          "key": "tab_diagnostics",
+          "en": "Diagnostics",
+          "fa": "عیب‌یابی",
+          "quoted_by": "DIAG-001.md (tab 0, the default)",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt"
+          ]
+        },
+        {
+          "key": "tab_link_test",
+          "en": "BLE link test",
+          "fa": "آزمون لینک بلوتوث",
+          "quoted_by": "lk1-background-run.sh B11/B12 ('link test tab'), lk1-pairing-human-run.sh",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt"
+          ]
+        },
+        {
+          "key": "link_test_grant",
+          "en": "Allow Bluetooth",
+          "fa": "اجازهٔ بلوتوث",
+          "quoted_by": "the button row (LinkTestButtonsTest)",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt"
+          ]
+        },
+        {
+          "key": "link_test_start",
+          "en": "Start",
+          "fa": "شروع",
+          "quoted_by": "lk1-background-run.sh B12 ('Start' greys out when paired)",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt"
+          ]
+        },
+        {
+          "key": "link_test_stop",
+          "en": "Stop",
+          "fa": "توقف",
+          "quoted_by": "lk1-background-run.sh B11/B12 ('Stop (in the row with the two Start buttons)')",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt"
+          ]
+        },
+        {
+          "key": "link_test_echo_off_paired",
+          "en": "Start (the echo test) is off: this phone is paired, and the echo test has no authentication. Use “Start LK1 session”.",
+          "fa": "«شروع» (آزمون بازتاب) خاموش است: این گوشی جفت شده است و آزمون بازتاب احراز هویت ندارد. از «شروع جلسه LK1» استفاده کنید.",
+          "quoted_by": "lk1-background-run.sh B12 (KE10)",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt"
+          ]
+        },
+        {
+          "key": "link_session_start",
+          "en": "Start LK1 session",
+          "fa": "شروع جلسه LK1",
+          "quoted_by": "lk1-background-run.sh B12, lk1-background-start.sh",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt"
+          ]
+        },
+        {
+          "key": "pairing_title",
+          "en": "Pairing (development)",
+          "fa": "جفت‌سازی (توسعه)",
+          "quoted_by": "lk1-background-run.sh B11/B12 ('Pairing card below that row')",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt"
+          ]
+        },
+        {
+          "key": "pairing_start",
+          "en": "Pair an iPhone",
+          "fa": "جفت کردن آیفون",
+          "quoted_by": "lk1-pairing-human-run.sh, lk1-ios-reinstall-run.sh, lk1-auth-gate-run.sh, lk1-keystore-run.sh; the gateway's refusal log line",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt"
+          ]
+        },
+        {
+          "key": "pairing_cancel",
+          "en": "Cancel",
+          "fa": "لغو",
+          "quoted_by": "lk1-keystore-run.sh K3-K5",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt"
+          ]
+        },
+        {
+          "key": "pairing_unpair",
+          "en": "Unpair",
+          "fa": "لغو جفت‌سازی",
+          "quoted_by": "lk1-background-run.sh B11",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt"
+          ]
+        },
+        {
+          "key": "pairing_unpair_dialog_title",
+          "en": "Unpair the iPhone?",
+          "fa": "جفت‌سازی با آیفون لغو شود؟",
+          "quoted_by": "lk1-background-run.sh B11",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt"
+          ]
+        },
+        {
+          "key": "pairing_unpair_dialog_confirm",
+          "en": "Unpair",
+          "fa": "لغو جفت‌سازی",
+          "quoted_by": "lk1-background-run.sh B11",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt"
+          ]
+        },
+        {
+          "key": "pairing_unpair_dialog_keep",
+          "en": "Keep pairing",
+          "fa": "جفت‌سازی بماند",
+          "quoted_by": "lk1-background-run.sh B11 ('Keep pairing')",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt"
+          ]
+        },
+        {
+          "key": "pairing_qr_description",
+          "en": "Pairing QR code for the iPhone",
+          "fa": "کد QR جفت‌سازی برای آیفون",
+          "quoted_by": "the QR's accessibility label never holds the QR text",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt"
+          ]
+        },
+        {
+          "key": "telephony_role_request",
+          "en": "Make it the default phone app",
+          "fa": "برنامهٔ پیش‌فرض تلفن شود",
+          "quoted_by": "SIM-CONTROL-1.md (dial pad)",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/ui/DialerActivity.kt"
+          ]
+        },
+        {
+          "key": "telephony_permissions_grant",
+          "en": "Grant phone and SMS permissions (missing: %1$d)",
+          "fa": "دادن مجوزهای تلفن و پیامک (کم: %1$d)",
+          "quoted_by": "SIM-CONTROL-1.md (dial pad permissions button)",
+          "used_in": [
+            "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/ui/DialerActivity.kt"
+          ]
+        }
+      ]
+    }
+  },
+  "literal": [
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "text": "Text(verbatim: \"Allow test-event notifications (debug)\")",
+      "count": 1,
+      "why": "lk1-background-run.sh header, lk1-background-start.sh, WS-B.md"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CommandDevView.swift",
+      "text": "Text(verbatim: \"End the process (debug: stands for TN3115 'App crashed')\")",
+      "count": 1,
+      "why": "lk1-background-run.sh B7 SETUP and expectation"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CommandDevView.swift",
+      "text": "model.note(\"LK1 process ended by the debug button (stands for TN3115 'App crashed')\")",
+      "count": 1,
+      "why": "the B7 log line"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CommandDevView.swift",
+      "text": "Button(String(describing: a))",
+      "count": 1,
+      "why": "the call buttons answer/hold/unhold/end/reject (sim-control-run.sh C1/C3 write them in upper case)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CommandDevView.swift",
+      "text": "Button(\"DTMF 1\")",
+      "count": 1,
+      "why": "sim-control-run.sh C1/C3, SIM-CONTROL-1.md"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/SyntheticEventNotifier.swift",
+      "text": "content.title = String(format: \"Test event %u\", seq)",
+      "count": 1,
+      "why": "lk1-background-report.py NOTIFIED, kb-fa/02-done.md 'Test event'"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/SyntheticEventNotifier.swift",
+      "text": "content.body = \"Debug link test (not a message or a call)\"",
+      "count": 1,
+      "why": "the test-event notification body"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "text": "Text(verbatim: \"New test history (debug)\")",
+      "count": 1,
+      "why": "lk1-battery-start.sh (the owner taps it; the script waits for LK1 HIST new), BAT-1-design.md"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "text": "Text(verbatim: \"Dump test history to log (debug)\")",
+      "count": 1,
+      "why": "lk1-battery-readback.sh (dump, up to 3 times), lk1-battery-report.py, BAT-1-design.md"
+    }
+  ],
+  "anchor": [
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".onChange(of: scenePhase, initial: true)",
+      "count": 1,
+      "why": "one scenePhase hook around both surfaces (DIAG1 app-active, LK1 app front; PB8/PB19/PB26/PB30/PB32/PB33)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "DiagnosticsLog.write(PlatformFactsProvider.collect(), trigger: \"app-active\")",
+      "count": 1,
+      "why": "lk1-background-report.py APP_ACTIVE"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "CompanionLinkService.shared.sceneBecameActive()",
+      "count": 1,
+      "why": "'LK1 app front … (became active)' (B9)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "@UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate",
+      "count": 1,
+      "why": "CompanionLinkService at process start, also for a background relaunch (ADR-0009 decision 2)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "LinkSessionView.launchedForLt1Soak ? 0 : 1",
+      "count": 1,
+      "why": "default tab: LK1 session, or the LT1 tab for lt1soak"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "if LinkSessionView.labToolsEnabled {",
+      "count": 1,
+      "why": "the LT1 tab only with lt1soak or lab tools"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".tabItem { Label(\"tab.linktest\", systemImage: \"antenna.radiowaves.left.and.right\") }",
+      "count": 1,
+      "why": "tag 0"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".tabItem { Label(\"tab.linksession\", systemImage: \"link\") }",
+      "count": 1,
+      "why": "tag 1, the session tab"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".tabItem { Label(\"tab.diagnostics\", systemImage: \"stethoscope\") }",
+      "count": 1,
+      "why": "tag 2"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".tag(0)",
+      "count": 1,
+      "why": "tab tags 0/1/2 stay"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".tag(1)",
+      "count": 1,
+      "why": "tab tags 0/1/2 stay"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".tag(2)",
+      "count": 1,
+      "why": "tab tags 0/1/2 stay"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "LinkSessionView()",
+      "count": 1,
+      "why": "one LinkSessionView (and its CallScreenPresenter) at a time"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "#else\\s*\\n\\s*DiagnosticsView\\(\\)\\s*\\n\\s*#endif",
+      "count": 1,
+      "why": "the release root stays DiagnosticsView only"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "WindowGroup {",
+      "count": 1,
+      "why": "one scene: the scenePhase hook covers every surface"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "var body: some Scene \\{[ \\t]*\\n[ \\t]*WindowGroup \\{[ \\t]*\\n[ \\t]*content[ \\t]*\\n(?:[ \\t]*//[^\\n]*\\n)*[ \\t]*\\.onChange\\(of: scenePhase, initial: true\\) \\{ _, phase in[ \\t]*\\n",
+      "count": 1,
+      "why": "the scenePhase hook is the first modifier on `content`, the WindowGroup's only view, outside #if DEBUG: it stays around both surfaces and in release builds (not moved into the development TabView or one branch)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "\\.onChange\\(of: scenePhase, initial: true\\) \\{ _, phase in[ \\t]*\\n[ \\t]*if phase == \\.active \\{[ \\t]*\\n[ \\t]*DiagnosticsLog\\.write\\(PlatformFactsProvider\\.collect\\(\\), trigger: \\\"app-active\\\"\\)[ \\t]*\\n[ \\t]*#if DEBUG[ \\t]*\\n(?:[ \\t]*//[^\\n]*\\n)*[ \\t]*CompanionLinkService\\.shared\\.sceneBecameActive\\(\\)[ \\t]*\\n[ \\t]*#endif[ \\t]*\\n",
+      "count": 1,
+      "why": "DIAG1 trigger=app-active is written in every build; only sceneBecameActive() is DEBUG (APP_ACTIVE, B9)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "\\.(?:fullScreenCover|sheet|popover|inspector)\\b",
+      "count": 0,
+      "why": "the product root replaces the development TabView (a switch on the surface); it is never presented over it, so exactly one CallScreenPresenter is mounted"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "(?<!phase == )\\.(?:overlay|background)\\b|\\bZStack\\b",
+      "count": 0,
+      "why": "the product root is never layered over or under the development TabView (one CallScreenPresenter); main's NF-2 `if phase == .background {` (the scene phase, inside the one scenePhase hook) is a comparison, not a modifier, and is the only form let through"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "CallScreenPresenter",
+      "count": 0,
+      "why": "the root attaches no call-screen presenter of its own: LinkSessionView (development) or the shell root carries it, one at a time"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "@State private var surface = AppSurface.initial",
+      "count": 1,
+      "why": "U7: the root comes from AppSurface.initial (Linux-tested, US1: development on every plain or script launch) and is kept in memory (@State)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "regex": "@AppStorage|@SceneStorage|\\.set\\(",
+      "count": 0,
+      "why": "U7: the surface is never persisted, so every relaunch, background relaunch or script launch starts on the development screens"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "ShellRootView(",
+      "count": 1,
+      "why": "U7: one product root, in the switch's shell branch (it carries the shell's own ShellCallPresenter)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "PreviewEntryView",
+      "count": 1,
+      "why": "U7: the Preview tab (tag 3) inside the development TabView, never selected by default"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "private static let previewOffered = AppSurface.offersPreview",
+      "count": 1,
+      "why": "review R2-DEV-1: whether the Preview tab is offered comes from AppSurface.offersPreview (Linux-tested, US12: no development argument), read once per process"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "if Self.previewOffered {",
+      "count": 1,
+      "why": "review R2-DEV-1: the Preview tab (tag 3) only on a launch with no development argument, so a script or lab launch (lt1soak, lab tools) never swaps the development TabView, and with it the LT1 tab's test, for the shell"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".tag(3)",
+      "count": 1,
+      "why": "U7: tag 3 is the Preview tab"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "tab = AppSurface.sessionTab",
+      "count": 1,
+      "why": "U7: leaving the shell shows the LK1 session tab (tag 1), as on a plain launch"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
+      "text": "SESSION_WITHOUT_KEYS(\"LK1 not started\", \"no pairing: tap \\\"Pair an iPhone\\\" (no session without authentication)\")",
+      "why": "EV-B02-AUTHGATE-1, EV-B02-KEYSTORE-1, lk1-background-start.sh, auth-gate and keystore reports"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
+      "text": "ECHO_WHILE_PAIRED(\"LT1 echo not started\", \"this phone is paired and the echo test has no authentication: use \\\"Start LK1 session\\\"\")",
+      "why": "KE6"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
+      "text": "log(\"start: GATT server, unauthenticated LT1 echo test\")",
+      "why": "ECHO_START"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
+      "text": "log(\"start: GATT server, LK1 session, Noise handshake (debug fixture keys)\")",
+      "why": "LK1_START"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
+      "text": "log(\"start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing ",
+      "why": "GW_START, LK1_START, lk1-background-start.sh"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
+      "text": "log(\"SYNTH refused: no LK1 session running\")",
+      "why": "REFUSED"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
+      "text": "log(\"stopped\")",
+      "why": "GW_STOPPED (B12 expectation)"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
+      "text": "const val TAG = \"SCLinkTest\"",
+      "why": "every report regex reads SCLinkTest("
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt",
+      "text": "private fun newPairing() = GatewayPairing(context, log = { log(\"LK1 $it\") },",
+      "count": 1,
+      "why": "the gateway's pairing lines carry the 'LK1 ' prefix the pairing reports parse"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt",
+      "text": "log(\"pairing state ${flow.state}; trust sealed by a Keystore key ($level)\")",
+      "count": 1,
+      "why": "'LK1 pairing state X; trust sealed by a Keystore key (L)': lk1-keystore-report.py STATE"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt",
+      "text": "log(\"pairing window $s\")",
+      "count": 1,
+      "why": "'LK1 pairing window X': lk1-pair-report.py, lk1-qronly-report.py WINDOW"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/GatewayPairing.kt",
+      "text": "log(\"pairing ${t.from} -> ${t.to}",
+      "count": 1,
+      "why": "'LK1 pairing X -> Y (…)': auth-gate, keystore, pairing-qa, qronly reports MOVE (Pair, Cancel, Unpair)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "note(\"LK1 stopped\")",
+      "why": "ios-reinstall, pairing-qa, qronly reports"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "note(\"LK1 not started: no pairing; scan the Android phone's pairing code (no session without authentication)\")",
+      "why": "lk1-g1-run.sh waits for 'LK1 not started'"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "note(\"LK1 start: session with the Noise handshake (stored companion key, pairing ",
+      "why": "LK1 start lines"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "note(\"LK1 app \\(inFront ? \"front\" : \"background\") state=\\(state)\\(becameActive ? \" (became active)\" : \"\")\")",
+      "why": "lk1-background-report.py front_line (B9)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "logger.notice(\"\\(line, privacy: .public)\")",
+      "why": "LK1 lines are Logger.notice (capture-lt1.sh)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "let p = CompanionPairing { [weak self] l in self?.note(\"LK1 \\(l)\") }",
+      "count": 1,
+      "why": "the iPhone's pairing lines carry the 'LK1 ' prefix the pairing reports parse"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "commands.onLog = { [weak self] l in MainActor.assumeIsolated { self?.note(\"LK1 \\(l)\") } }",
+      "count": 1,
+      "why": "the CommandClient's lines become 'LK1 CMD …' (sim-control-report.py IOS)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CompanionPairing.swift",
+      "text": "log(\"pairing state \\(initial.rawValue); trust in the Keychain",
+      "count": 1,
+      "why": "'LK1 pairing state X;': ios-reinstall, pairing-qa, qronly reports STATE"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CompanionPairing.swift",
+      "text": "log(\"pairing \\(t.from.rawValue) -> \\(t.to.rawValue)\"",
+      "count": 1,
+      "why": "'LK1 pairing X -> Y (…)': auth-gate, ios-reinstall, pairing-qa, qronly reports MOVE (Scan, Cancel, Unpair)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/SharedCentral.swift",
+      "text": "static let restoreIdentifier = \"com.example.simcompanion.companion.central\"",
+      "count": 1,
+      "why": "the same CoreBluetooth restore identifier on every launch, so iOS relaunches the app in the background and hands back its central (ADR-0009 decision 3; the B runs of lk1-background-run.sh)"
+    },
+    {
+      "file": "apps/ios/Sources/SimCompanionCommands/CommandClient.swift",
+      "text": "onLog?(\"CMD status sims=\\(s.sims.count) features=",
+      "count": 1,
+      "why": "'LK1 CMD status sims=N': sim-control-report.py, SIM-CONTROL-1 C0/N0 (Command test > Refresh status)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CompanionLinkService.swift",
+      "text": "s.note(\"LK1 process start: app=",
+      "why": "PROCESS"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CompanionLinkService.swift",
+      "text": "func sceneBecameActive()",
+      "why": "the scenePhase hook's target"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/DiagnosticsLog.swift",
+      "text": "log.notice(\"DIAG1 facts ios=",
+      "why": "DIAG-001, APP_ACTIVE"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/DiagnosticsLog.swift",
+      "text": "trigger=\\(trigger, privacy: .public)",
+      "why": "trigger=app-active"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkTestModel.swift",
+      "text": "note(\"LT1 SOAK begins: ",
+      "why": "lt1-gateway-matrix.sh"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkTestModel.swift",
+      "text": "note(\"LT1 SOAK RESULT cycles=",
+      "why": "lt1-soak-report.py"
+    },
+    {
+      "file": "apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift",
+      "text": "self.refresh(\"asked by the app\")",
+      "why": "'LK1 pending connect refreshed (asked by the app)' (REFRESHED)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "if phase == .background { CompanionLinkService.shared.sceneEnteredBackground() }",
+      "count": 1,
+      "why": "main's NF-2: the link service hears the scene go to the background (debug), inside the one scenePhase hook around both surfaces"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".onReceive(NotificationCenter.default.publisher(for: SmsNoticeTap.name)) { _ in tab = 1 }",
+      "count": 1,
+      "why": "main's NF-2: a tapped SMS, 'Not sent' or 'Not confirmed' notice brings the session tab (tag 1), where LinkSessionView's ThreadTargetPresenter opens its conversation"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CompanionLinkService.swift",
+      "text": "NoticeSetup.register()",
+      "count": 1,
+      "why": "main's NF-2: AppDelegate sets the notification delegate and the SMS Reply category (D27: from the stored Lock Screen setting) before the app finishes launching, so a tap or a Reply that relaunched the app is delivered"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/SyntheticRunRecorder.swift",
+      "text": "log(\"LK1 HIST new prev=\\(previous)\")",
+      "count": 1,
+      "why": "lk1-battery-start.sh waits for `LK1 HIST new prev=` after the owner taps 'New test history (debug)' (BAT-1)"
+    }
+  ],
+  "project": [
+    {
+      "file": "apps/ios/project.yml",
+      "text": "name: SimCompanion\n",
+      "count": 1,
+      "why": "the Xcode project and scheme (build-ios.sh)"
+    },
+    {
+      "file": "apps/ios/project.yml",
+      "text": "\n  SimCompanion:\n    type: application\n",
+      "count": 1,
+      "why": "target and executable SimCompanion (capture-lt1.sh filter, SimCompanion.debug.dylib)"
+    },
+    {
+      "file": "apps/ios/project.yml",
+      "text": "PRODUCT_BUNDLE_IDENTIFIER: com.example.simcompanion.companion.dev\n",
+      "count": 1,
+      "why": "devicectl in lk1-g1-run.sh, lk1-qronly-run.sh, lk1-pairing-human-run.sh, lk1-ios-reinstall-run.sh, lk1-lifecycle-act.sh"
+    },
+    {
+      "file": "apps/ios/project.yml",
+      "text": "INFOPLIST_KEY_CFBundleDisplayName: \"SIM Companion (dev)\"\n",
+      "count": 1,
+      "why": "the display name the run texts name; never localized"
+    },
+    {
+      "file": "apps/ios/project.yml",
+      "text": "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait\n",
+      "count": 1,
+      "why": "portrait only (owner, 2026-12-04)"
+    },
+    {
+      "file": "apps/ios/project.yml",
+      "text": "UIBackgroundModes: [audio, bluetooth-central]\n",
+      "count": 1,
+      "why": "exactly these two (ADR-0008 decision 7, ADR-0009 decision 1; build-ios.sh)"
+    },
+    {
+      "file": "apps/ios/project.yml",
+      "text": "INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: \"Bluetooth connects this iPhone to your paired Android phone nearby.\"\n",
+      "count": 1,
+      "why": "lk1-ios-reinstall-run.sh prompts"
+    },
+    {
+      "file": "apps/ios/project.yml",
+      "text": "INFOPLIST_KEY_NSCameraUsageDescription: \"The camera scans the pairing code shown on your Android phone.\"\n",
+      "count": 1,
+      "why": "lk1-ios-reinstall-run.sh prompts"
+    },
+    {
+      "file": "apps/ios/project.yml",
+      "text": "INFOPLIST_KEY_NSMicrophoneUsageDescription: \"The microphone carries your voice in calls made through your Android phone.\"\n",
+      "count": 1,
+      "why": "the microphone prompt"
+    }
+  ],
+  "qr": [
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt",
+      "text": "val hints = mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 4)",
+      "count": 1,
+      "why": "ECC M, 4-module quiet zone (PAIRING.md section 1; QrBitmapDecodeTest)"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt",
+      "text": "val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, hints)",
+      "count": 1,
+      "why": "one pixel per module"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt",
+      "text": "if (m.get(i % m.width, i / m.width)) Color.BLACK else Color.WHITE",
+      "count": 1,
+      "why": "pure black on pure white"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt",
+      "text": "internal fun qrBitmap(text: String): ImageBitmap",
+      "count": 1,
+      "why": "internal: the shell's QrCard draws the same bitmap"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt",
+      "text": "filterQuality = FilterQuality.None,",
+      "count": 1,
+      "why": "no smoothing of the modules"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt",
+      "text": "modifier = Modifier.size(280.dp),",
+      "count": 1,
+      "why": "the size the screenshot read relies on"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt",
+      "text": "contentDescription = stringResource(R.string.pairing_qr_description),",
+      "count": 1,
+      "why": "the accessibility label never holds the QR text"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt",
+      "text": "window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)",
+      "count": 1,
+      "why": "FLAG_SECURE unless sc_pairing_allow_screenshot (R0 expects failed reads)"
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/PairingCard.kt",
+      "text": "view.keepScreenOn = true",
+      "count": 1,
+      "why": "the screen stays on while the QR is shown"
+    },
+    {
+      "file": "scripts/mac/qr-decode.swift",
+      "text": "let request = VNDetectBarcodesRequest()",
+      "count": 1,
+      "why": "the scripts' QR reader"
+    },
+    {
+      "file": "scripts/mac/qr-decode.swift",
+      "text": "request.symbologies = [.qr]",
+      "count": 1,
+      "why": "QR only"
+    },
+    {
+      "file": "scripts/mac/qr-decode.swift",
+      "text": "text.hasPrefix(\"SCPB:\")",
+      "count": 1,
+      "why": "the first SCPB: payload"
+    },
+    {
+      "file": "scripts/mac/lk1-qronly-run.sh",
+      "text": "if (( rc == 0 && ${#t} == 124 )) && [[ $t == SCPB:* ]]; then",
+      "count": 1,
+      "why": "a read counts only with 124 characters and the SCPB: prefix"
+    },
+    {
+      "file": "apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/PairingBootstrap.kt",
+      "text": "const val TEXT_PREFIX: String = \"SCPB:\"",
+      "count": 1,
+      "why": "the PB1 text prefix"
+    }
+  ],
+  "launch_key": [
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "const val EXTRA_LINK_TEST = \"sc_link_test\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "const val EXTRA_LINK_MODE = \"sc_link_mode\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "const val EXTRA_PAIRING_OPEN = \"sc_pairing_open\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "const val EXTRA_PAIRING_UNPAIR = \"sc_pairing_unpair\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "const val EXTRA_PAIRING_CANCEL = \"sc_pairing_cancel\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "const val EXTRA_LINK_UNAUTHENTICATED = \"sc_link_unauthenticated\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "const val EXTRA_L2CAP_PROBE = \"sc_l2cap_probe\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "const val EXTRA_SYNTHETIC_EVENT = \"sc_synthetic_event\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "const val EXTRA_PAIRING_ALLOW_SCREENSHOT = \"sc_pairing_allow_screenshot\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "private const val STATE_TAB = \"tab\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "text": "private const val STATE_SECURE_QR = \"secure_qr\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/NoiseFixture.kt",
+      "text": "const val EXTRA_STATIC = \"sc_noise_static\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/NoiseFixture.kt",
+      "text": "const val EXTRA_PSK = \"sc_noise_psk\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/NoiseFixture.kt",
+      "text": "const val EXTRA_PUBLIC = \"sc_noise_public\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/NoiseFixture.kt",
+      "text": "const val EXTRA_ATTEMPT = \"sc_pairing_attempt\"",
+      "count": 1
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "text": "UserDefaults.standard.string(forKey: \"sc_link_mode\")"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "text": "UserDefaults.standard.bool(forKey: \"sc_lab_tools\")"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "text": "UserDefaults.standard.string(forKey: \"sc_pairing_scan\")"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "defaults.bool(forKey: \"sc_pairing_unpair\")"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "defaults.string(forKey: \"sc_pairing_scan\")"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "forKey: \"sc_replay_probe_after_pongs\""
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "forKey: \"sc_session_max_age_ms\""
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionModel.swift",
+      "text": "forKey: \"sc_link_unauthenticated\""
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/L2capLink.swift",
+      "text": "forKey: \"sc_l2cap_probe_echo\""
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/L2capLink.swift",
+      "text": "forKey: \"sc_l2cap_probe_stale\""
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/SecureNoise.swift",
+      "text": "defaults.string(forKey: \"sc_noise_static\")"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/SecureNoise.swift",
+      "text": "defaults.string(forKey: \"sc_noise_peer\")"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/SecureNoise.swift",
+      "text": "defaults.string(forKey: \"sc_noise_psk\")"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/SecureNoise.swift",
+      "text": "defaults.string(forKey: \"sc_pairing_qr\")"
+    },
+    {
+      "file": "apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/DebugSyntheticRun.kt",
+      "text": "const val EXTRA_HISTORY_NEW = \"sc_synthetic_history_new\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/DebugSyntheticRun.kt",
+      "text": "const val EXTRA_SERIES = \"sc_synthetic_series\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/DebugSyntheticRun.kt",
+      "text": "const val EXTRA_SERIES_STOP = \"sc_synthetic_series_stop\"",
+      "count": 1
+    }
+  ],
+  "order": [
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "why": "the scenePhase hook sits on the WindowGroup content, before (outside) the content it wraps",
+      "texts": [
+        "var body: some Scene {",
+        "WindowGroup {",
+        ".onChange(of: scenePhase, initial: true)",
+        "DiagnosticsLog.write(",
+        "trigger: \"app-active\"",
+        "CompanionLinkService.shared.sceneBecameActive()",
+        "@ViewBuilder private var content: some View {"
+      ]
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "why": "U7: the content is a switch on the in-memory surface: the development TabView with Preview last (tag 3), or the shell root, whose leave closure goes back to tag 1; the release root after #else; the Preview tab only on a launch with no development argument (review R2-DEV-1)",
+      "texts": [
+        "@ViewBuilder private var content: some View {",
+        "#if DEBUG",
+        "switch surface {",
+        "case .development:",
+        "TabView(selection: $tab) {",
+        ".tag(2)",
+        "if Self.previewOffered {",
+        "PreviewEntryView",
+        ".tag(3)",
+        "case .shell(let mode):",
+        "ShellRootView(",
+        "tab = AppSurface.sessionTab",
+        "surface = .development",
+        "#else",
+        "DiagnosticsView()",
+        "#endif"
+      ]
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "why": "merge of main's D22 (review R1-DEV-1): a call from the Phone app's Recents (INStartCallIntent) that waits for its confirmation brings the development root back, so the confirmation in the development CallScreenPresenter (inside LinkSessionView) is mounted; the shell's root has none. Review R2-IOS-3: only then (phoneAppCall set by the request just handed on, in the same SwiftUI update); an ignored request or an emergency number handed to the iPhone's Phone app leaves the shell as it is. Review R3-DEV-3: the development tab = 1 before the hand-on stays main's, unconditional, so the session tab with its log line still comes up for every request on the development screens",
+      "texts": [
+        ".onContinueUserActivity(CallIntentRoute.activityType) { activity in",
+        "#if DEBUG",
+        "tab = 1 // the session screens show the confirmation naming the Android SIM",
+        "#endif",
+        "CallIntentRoute.continueActivity(activity)",
+        "#if DEBUG",
+        "if CompanionLinkService.shared.session.phone.phoneAppCall != nil {",
+        "surface = .development // the shell's root mounts no such confirmation",
+        "#endif",
+        "@ViewBuilder private var content: some View {"
+      ]
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "why": "the development tabs keep tags 0, 1, 2 in this order",
+      "texts": [
+        "#if DEBUG",
+        "LinkTestView()",
+        ".tag(0)",
+        "LinkSessionView()",
+        ".tag(1)",
+        "DiagnosticsView()",
+        ".tag(2)",
+        "#else"
+      ]
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "why": "notice, Start/Stop, Pairing, debug button, links, Status, Log; the call-screen presenter on this view",
+      "texts": [
+        "Button(\"linktest.start\")",
+        "Button(\"linktest.stop\")",
+        "PairingSection(",
+        "Text(verbatim: \"Allow test-event notifications (debug)\")",
+        "NavigationLink(\"calls.open\")",
+        "NavigationLink(\"messages.open\")",
+        "NavigationLink(\"commands.dev.open\")",
+        "LabeledContent(\"linktest.phase\", value: model.state)",
+        "model.rejectionNote",
+        "Section(\"linktest.section.log\")",
+        ".modifier(CallScreenPresenter(phone: model.phone))",
+        "Section(\"pairing.section\")",
+        "Button(\"pairing.scan\"",
+        "Button(\"pairing.unpair\", role: .destructive)",
+        "Button(\"pairing.unpair.confirm\", role: .destructive",
+        "Button(\"pairing.unpair.keep\", role: .cancel)"
+      ]
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/LinkTestScreen.kt",
+      "why": "title, notice, the button row, then the pairing card (PAIRING_ITEM = 3, auto-scroll); Start, Start LK1 session, Stop in one row",
+      "texts": [
+        "private const val PAIRING_ITEM = 3",
+        "list.animateScrollToItem(PAIRING_ITEM)",
+        "R.string.link_test_title",
+        "R.string.link_test_notice",
+        "LinkTestButtons(",
+        "PairingCard(",
+        "internal fun LinkTestButtons(",
+        "Row(horizontalArrangement",
+        "Button(onClick = onStart, enabled = hasPermissions && echoOffered)",
+        "R.string.link_test_start",
+        "R.string.link_session_start",
+        "OutlinedButton(onClick = onStop)",
+        "R.string.link_test_stop",
+        "if (!echoOffered) {",
+        "R.string.link_test_echo_off_paired"
+      ]
+    },
+    {
+      "file": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "why": "tab 0 Diagnostics (the default), tab 1 the BLE link test",
+      "texts": [
+        "internal var tab by mutableIntStateOf(0)",
+        "savedInstanceState?.getInt(STATE_TAB) ?: 0",
+        "Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_diagnostics)) })",
+        "Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_link_test)) })",
+        "if (tab == 1 && controller != null) {",
+        "LinkTestScreen(",
+        "DiagnosticsScreen("
+      ]
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "why": "merge of main's NF-2 (b4031c4): the background hook stays inside the one scenePhase hook, and the tapped-notice handler sits on the WindowGroup content with it (outside the surface switch), before the D22 handler",
+      "texts": [
+        ".onChange(of: scenePhase, initial: true)",
+        "if phase == .background { CompanionLinkService.shared.sceneEnteredBackground() }",
+        ".onReceive(NotificationCenter.default.publisher(for: SmsNoticeTap.name)) { _ in tab = 1 }",
+        ".onContinueUserActivity(CallIntentRoute.activityType) { activity in",
+        "@ViewBuilder private var content: some View {"
+      ]
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CompanionLinkService.swift",
+      "why": "main's NF-2: the notice setup comes first at launch, before the link service starts",
+      "texts": [
+        "final class AppDelegate",
+        "NoticeSetup.register()",
+        "CompanionLinkService.shared.processStarted()"
+      ]
+    }
+  ],
+  "manifest": {
+    "package": "com.example.simcompanion.gateway",
+    "launcher_activity": "com.example.simcompanion.gateway.MainActivity",
+    "launcher_manifests": [
+      "apps/android/app/src/main/AndroidManifest.xml",
+      "apps/android/app/src/debug/AndroidManifest.xml",
+      "apps/android/app/src/development/AndroidManifest.xml",
+      "apps/android/app/src/developmentDebug/AndroidManifest.xml"
+    ],
+    "optional_manifests": [
+      "apps/android/app/src/debug/AndroidManifest.xml",
+      "apps/android/app/src/developmentDebug/AndroidManifest.xml"
+    ],
+    "elements": [
+      {
+        "file": "apps/android/app/src/main/AndroidManifest.xml",
+        "tag": "activity",
+        "name": ".MainActivity",
+        "attributes": {
+          "exported": "true",
+          "screenOrientation": "portrait"
+        },
+        "actions": [
+          "android.intent.action.MAIN"
+        ],
+        "categories": [
+          "android.intent.category.LAUNCHER"
+        ]
+      },
+      {
+        "file": "apps/android/app/src/development/AndroidManifest.xml",
+        "tag": "service",
+        "name": "com.example.simcompanion.gateway.link.LinkTestService",
+        "attributes": {
+          "exported": "false",
+          "foregroundServiceType": "connectedDevice"
+        }
+      },
+      {
+        "file": "apps/android/app/src/development/AndroidManifest.xml",
+        "tag": "receiver",
+        "name": "com.example.simcompanion.gateway.link.BootReceiver",
+        "attributes": {
+          "exported": "false"
+        },
+        "actions": [
+          "android.intent.action.BOOT_COMPLETED"
+        ]
+      }
+    ],
+    "pins": [
+      {
+        "file": "apps/android/app/build.gradle.kts",
+        "text": "namespace = \"com.example.simcompanion.gateway\"",
+        "count": 1
+      },
+      {
+        "file": "apps/android/app/build.gradle.kts",
+        "text": "applicationId = \"com.example.simcompanion.gateway\"",
+        "count": 1
+      },
+      {
+        "file": "apps/android/app/build.gradle.kts",
+        "text": "applicationIdSuffix = \".dev\"",
+        "count": 1
+      }
+    ]
+  },
+  "scripts": {
+    "glob": "scripts/mac/*.sh",
+    "sc_tokens": [
+      "sc_l2cap_probe",
+      "sc_l2cap_probe_echo",
+      "sc_l2cap_probe_stale",
+      "sc_lab_port",
+      "sc_lab_token",
+      "sc_link_mode",
+      "sc_link_test",
+      "sc_link_unauthenticated",
+      "sc_noise_peer",
+      "sc_noise_psk",
+      "sc_noise_public",
+      "sc_noise_static",
+      "sc_pairing_allow_screenshot",
+      "sc_pairing_attempt",
+      "sc_pairing_autoconfirm",
+      "sc_pairing_cancel",
+      "sc_pairing_open",
+      "sc_pairing_qr",
+      "sc_pairing_reject",
+      "sc_pairing_scan",
+      "sc_pairing_unpair",
+      "sc_replay_probe_after_pongs",
+      "sc_session_max_age_ms",
+      "sc_synthetic_event",
+      "sc_synthetic_history_new",
+      "sc_synthetic_series",
+      "sc_synthetic_series_stop"
+    ],
+    "launch_forms": {
+      "lab-helper-start.sh": [
+        "am start -n $APPID/com.example.simcompanion.gateway.lab.LabActivity"
+      ],
+      "lk1-auth-gate-run.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-background-run.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT",
+        "am start --activity-single-top -n $ACT",
+        "am start --activity-single-top -n …/…MainActivity"
+      ],
+      "lk1-background-start.sh": [
+        "am start --activity-single-top -n com.example.simcompanion.gateway.dev/com.example.simcompanion.gateway.MainActivity"
+      ],
+      "lk1-battery-readback.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-battery-start.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT",
+        "am start --activity-single-top -n $ACT",
+        "am start --activity-single-top -n …/…MainActivity"
+      ],
+      "lk1-g1-run.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-gateway-bg-run.sh": [
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start",
+        "am start -n $PKG/com.example.simcompanion.gateway.MainActivity"
+      ],
+      "lk1-ios-reinstall-run.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-keystore-run.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-l2cap-run.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-lifecycle-act.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-noise-run.sh": [
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $PKG/com.example.simcompanion.gateway.MainActivity"
+      ],
+      "lk1-pair-run.sh": [
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $PKG/com.example.simcompanion.gateway.MainActivity"
+      ],
+      "lk1-pairing-human-run.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-pairing-qa-run.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-qronly-run.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-reconnect-run.sh": [
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $PKG/com.example.simcompanion.gateway.MainActivity",
+        "am start --activity-single-top -n …/…MainActivity"
+      ],
+      "lk1-stall-run.sh": [
+        "PKG=com.example.simcompanion.gateway.dev"
+      ],
+      "lt1-gateway-matrix.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start",
+        "am start -n $ACT"
+      ],
+      "sim-control-preflight.sh": [
+        "PKG=com.example.simcompanion.gateway.dev"
+      ],
+      "sim-control-run.sh": [
+        "PKG=com.example.simcompanion.gateway.dev"
+      ]
+    }
+  },
+  "mutation_smoke": {
+    "file": "scripts/mutation-smoke.sh",
+    "skip_suites": [
+      "contract_suite"
+    ]
+  },
+  "hash_log": [
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/PhoneView.swift",
+      "from": "1baa5fe62fd503945032ed5cd12e07838977d60c0186def0b3e085d2e64703b9",
+      "to": "e95ae3f3633470664614bfd1f9d9fa33bf45b9a0b7d0f3a493b0d3216a70c387",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's D22 work (b72798f, 177d0e0, d6e7404, 920037c) adds the system call screen toggle to the More menu and the Contacts-app toggle above the contacts list; every quoted label and literal is unchanged (label, literal and anchor checks pass)",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/InCallView.swift",
+      "from": "7329e2d13ed20210a20f9b310b546635660c8030c86c3802df88512732befdd9",
+      "to": "0626d2bf821c37c09f8b025314ca0545f9ca4b2d3c784761ac8651345af0a0f7",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's D22 work (b72798f, 2ca642c) adds the Phone-app call confirmation to CallScreenPresenter; the call screen's labels and the presenter's cover are unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/en.lproj/Localizable.strings",
+      "from": "151fb36e3861063661851fec07dadb8ea7d0844f6ec597ae003daae95f5731b6",
+      "to": "a0fbeed1884274b56bdc272add4a448ae0e37fa2eb6a084f8eb9005c9635d2c0",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's D22 work adds 13 keys (calls.notification.*, calls.contacts.provider.*, calls.setting.system_screen*, calls.intent.*); no existing value changed; the five generated development tables re-synced with scripts/l10n.py sync-dev",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/fa.lproj/Localizable.strings",
+      "from": "2f3385044b9fc56bcd0426069d8335b2ba73e9c7a0eb919debd3b504b258238d",
+      "to": "51a8df842129c85b042eff6b5e7c037f69867b2abca246394296838f22ac0c20",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's D22 work adds the Persian copies of the same 13 keys; no existing value changed",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "from": "f4c45db115b175e3b4a64759e4290f1707038ee15701b8bb9fd58668cdab6171",
+      "to": "7daa097ea15b01e17ed05c5c6270b77fc59a6363f9f10aaeab1b7eb368c92376",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's a9515b7/f309f32 make beginPairing end the LK1 idle pause once the window opens (p.begin { controller.resumeDiscoveryNow(\"pairing window opened\") }); tabs, extras and labels unchanged; the shell's PairingLauncher follows the same sequence (fix R1-DEV-2/A1)",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/LabActivity.kt",
+      "from": "74ced8d6415f776c8b49d56fb4adc7e9e4bc80c4e959a749a70d568088f29351",
+      "to": "1acf7fd25fd7935effc18b1a8adc6c4d09fef8c86bb202e80cec10162f5c1032",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's audio r2 U2 (8859363) lets the LAB-001 bridge connect and fail honestly; the lab screen's entry and the run scripts' am start form are unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/LabActivity.kt",
+      "from": "1acf7fd25fd7935effc18b1a8adc6c4d09fef8c86bb202e80cec10162f5c1032",
+      "to": "9cc5a2e868c81c4dfeebfa42e1622042abec3e2e1a64026fbd7721e407db7a09",
+      "reason": "merge of main 257be67 into claude/ws-u-ui: main audio r2 U5 (47cb9d0, merged in 45531de) adds the --ez sc_lab_trim_backlog extra (trim switch passed to HelperBridge, default measure only); the lab entry, port/token extras, button labels and the run scripts am start form are unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "from": "44185cba20f380756d2f90de472bbc11f1b4183a618cf7999914ecb99fe087b8",
+      "to": "afe23a2612bc7c7995019b3c76aea23bd2b45dceea566f2faf0b25b369d6da75",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 (c817935, f1343da, c8d1750) mounts ThreadTargetPresenter after CallScreenPresenter, closes the scanner and the Unpair dialog on a tapped notice (heldInput, presentationsCleared), and BAT-1 (e0941ff) adds the DEBUG buttons 'New test history (debug)' and 'Dump test history to log (debug)' that lk1-battery-start.sh and lk1-battery-readback.sh quote (now literal pins); Start/Stop, the State row, the Pairing section, 'Allow test-event notifications (debug)' and the links are unchanged (label, literal and anchor checks pass)",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Link/SyntheticEventNotifier.swift",
+      "from": "a5b4c78165acaa2d21723f83d9ff03b168023d4b344016db63763863030f3eac",
+      "to": "15ea5a366626c58bdd9dec770fa3a83e01a022137f6d3771bae7a0875a2ac1cd",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's BAT-1 (e0941ff) logs the notification settings before each post and gives the id the gateway session time; the title 'Test event %u' and the body 'Debug link test (not a message or a call)' that lk1-background-report.py reads are unchanged (literal pins pass)",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/PhoneView.swift",
+      "from": "e95ae3f3633470664614bfd1f9d9fa33bf45b9a0b7d0f3a493b0d3216a70c387",
+      "to": "cff91202ec5b56d45eaedbe4fd6fecb11793350936222d9b870f221eb42a5a18",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 (f1343da, c8d1750) and D27 (8b24917) add the held-input reports and the 'Reply from the Lock Screen without unlocking' toggle with its 'Reply without unlocking?' alert to the menu; the new keys are now label pins",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Messages/MessagesView.swift",
+      "from": "ec70c15e49886bd0332e89c7b28850327a4aeb26c5bc750e0f45fbf6cdb80e68",
+      "to": "47fa8c9b27b2802cf0148595a52a0e463c0406d03e7cdde4af59e7ec2c6fd1ad",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 (c817935, f1343da, c8d1750, dc1816e) adds ThreadTargetPresenter and its sheet (a tapped SMS, 'Not sent' or 'Not confirmed' notice opens its conversation over the session screen) and the held-input reports",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/UssdSheet.swift",
+      "from": "d79a35949300f9a0baf1aed125af747f853bfc24bc441d1d85a9f79d40486366",
+      "to": "020627dfd8cb6984b85519d54a10a1a934af761204d93889a56a565be28b93d2",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 review round 3 (c8d1750) adds the held-input report so a tapped notice does not close a sheet with typed text",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/InCallView.swift",
+      "from": "0626d2bf821c37c09f8b025314ca0545f9ca4b2d3c784761ac8651345af0a0f7",
+      "to": "472d6957153398553c9498f77899de1baf666f5ddd17abb2fa0c96719ff78393",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 review round 3 (c8d1750) adds the held-input report on the call screen; its labels and the presenter's cover are unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/en.lproj/Localizable.strings",
+      "from": "a0fbeed1884274b56bdc272add4a448ae0e37fa2eb6a084f8eb9005c9635d2c0",
+      "to": "2cc187471df285bd96274772090d91cae12dc56f5c8572c58b26732dd69d523e",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 and D27 add 17 keys (messages.notification.reply, messages.reply.*, messages.open_thread.*, messages.setting.lock_screen_reply*; 207 keys); no existing value changed; now label pins; the five generated development tables re-synced with scripts/l10n.py sync-dev",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/fa.lproj/Localizable.strings",
+      "from": "51a8df842129c85b042eff6b5e7c037f69867b2abca246394296838f22ac0c20",
+      "to": "0e86e15030ab4034daf2a5ee59f886df97d70244c2fb6ad6a5a8985443a41216",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 and D27 add the Persian copies of the same 17 keys (207 keys, same key order as en; the two NF-2 comment blocks are one line longer than en's, so the files are line-aligned up to the NF-2 block only); no existing value changed",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "from": "7daa097ea15b01e17ed05c5c6270b77fc59a6363f9f10aaeab1b7eb368c92376",
+      "to": "b9fcb4a88e8a6c7783e507bb162cbc44dbee16866e3ce17ac95a0f177f787eaa",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's BAT-1 (2b1efbb) passes each launch intent to controller.syntheticRun (null in release; the debug-only extras sc_synthetic_history_new, sc_synthetic_series and sc_synthetic_series_stop, now launch_key pins); tabs, extras, saved-state keys and labels unchanged",
+      "date": "2026-12-07"
+    }
+  ]
+}

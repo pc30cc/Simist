@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- English source of the product shell's plural entries (Shell table, D17 development preview, D21; bundled in every
+  build configuration, read only by the shell, which only a DEBUG build can open): keys whose text depends on a count,
+  with the CLDR categories one and other. Checked by the iOS part of scripts/check-l10n.py and ShellCatalogTests. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>threads.unread_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld unread message</string>
+			<key>other</key><string>%1$lld unread messages</string>
+		</dict>
+	</dict>
+	<key>pair.seconds_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld second left</string>
+			<key>other</key><string>%1$lld seconds left</string>
+		</dict>
+	</dict>
+	<key>share.count.messages</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld message copied so far</string>
+			<key>other</key><string>%1$lld messages copied so far</string>
+		</dict>
+	</dict>
+	<key>share.count.calls</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld call copied so far</string>
+			<key>other</key><string>%1$lld calls copied so far</string>
+		</dict>
+	</dict>
+	<key>share.count.contacts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld contact copied so far</string>
+			<key>other</key><string>%1$lld contacts copied so far</string>
+		</dict>
+	</dict>
+	<key>compose.parts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld part</string>
+			<key>other</key><string>%1$lld parts</string>
+		</dict>
+	</dict>
+	<key>compose.characters_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld character left</string>
+			<key>other</key><string>%1$lld characters left</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

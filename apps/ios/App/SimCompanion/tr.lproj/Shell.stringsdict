@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (tr)
+  Turkish (siz forms; no case transforms) draft of en.lproj/Shell.stringsdict. Bundled in every build configuration,
+  Release included; only the product shell reads it, and only a DEBUG build can open that shell (D17 development
+  preview, D21). Terms: docs/l10n/GLOSSARY.md; style: docs/l10n/STYLE.md; review state: docs/l10n/REVIEW.md. Keep keys,
+  placeholders and plural categories in step with the English source (the iOS part of scripts/check-l10n.py,
+  ShellCatalogTests). -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>threads.unread_count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld okunmamış mesaj</string>
+			<key>other</key><string>%1$lld okunmamış mesaj</string>
+		</dict>
+	</dict>
+	<key>pair.seconds_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld saniye kaldı</string>
+			<key>other</key><string>%1$lld saniye kaldı</string>
+		</dict>
+	</dict>
+	<key>share.count.messages</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>Şimdiye kadar %1$lld mesaj kopyalandı</string>
+			<key>other</key><string>Şimdiye kadar %1$lld mesaj kopyalandı</string>
+		</dict>
+	</dict>
+	<key>share.count.calls</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>Şimdiye kadar %1$lld arama kopyalandı</string>
+			<key>other</key><string>Şimdiye kadar %1$lld arama kopyalandı</string>
+		</dict>
+	</dict>
+	<key>share.count.contacts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>Şimdiye kadar %1$lld kişi kopyalandı</string>
+			<key>other</key><string>Şimdiye kadar %1$lld kişi kopyalandı</string>
+		</dict>
+	</dict>
+	<key>compose.parts</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld bölüm</string>
+			<key>other</key><string>%1$lld bölüm</string>
+		</dict>
+	</dict>
+	<key>compose.characters_left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key><string>%1$lld karakter kaldı</string>
+			<key>other</key><string>%1$lld karakter kaldı</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

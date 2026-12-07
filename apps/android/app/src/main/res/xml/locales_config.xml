@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The languages of the gateway shell (D17 development preview, D21; docs/l10n), listed by hand so that no library's
+  locales show up in the system's app-language list: English, Arabic (Egypt), Simplified Chinese, Indonesian, Persian,
+  Turkish and Urdu. Set as android:localeConfig only in src/developmentDebug/AndroidManifest.xml; the main manifest is
+  not changed. The shell's strings are in values{,-ar,-b+zh+Hans,-in,-fa,-tr,-ur}/strings_shell.xml (Indonesian lives
+  in Android's legacy folder values-in). The development screens are translated into Persian only; in the other
+  languages they show English.
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="ar-EG" />
+    <locale android:name="zh-Hans" />
+    <locale android:name="id" />
+    <locale android:name="fa" />
+    <locale android:name="tr" />
+    <locale android:name="ur" />
+</locale-config>

@@ -1,0 +1,431 @@
+/* DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (tr)
+   Turkish (siz forms; no case transforms) draft of en.lproj/Shell.strings. Bundled in every build configuration,
+   Release included; only the product shell reads it, and only a DEBUG build can open that shell (D17 development
+   preview, D21). Terms: docs/l10n/GLOSSARY.md; style: docs/l10n/STYLE.md; review state: docs/l10n/REVIEW.md. Keep keys,
+   placeholders and plural categories in step with the English source (scripts/check-l10n.py --ios,
+   ShellCatalogTests). */
+
+/* App: the D01 placeholder name; one key, never translated or transliterated */
+"app.name" = "SIM Companion";
+
+/* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
+   "connected" or "encrypted" (COPY-RULES section 4) */
+"status.linked" = "Bağlantı etkin";
+"status.linked.detail" = "Kayıtlı eşleştirme kullanılıyor";
+"status.not_linked" = "Bağlantı yok";
+"status.not_paired" = "Eşleştirilmedi";
+"status.sample" = "Örnek telefon";
+
+/* Recovery (CompanionStatus): one state, one reason, one action */
+"recovery.bluetooth_not_allowed" = "Bluetooth'a izin verilmedi";
+"recovery.bluetooth_not_allowed.detail" = "Ayarlar'da SIM Companion için Bluetooth'a izin verin.";
+"recovery.not_paired.detail" = "Başlamak için bu iPhone'u Android telefonunuzla eşleştirin.";
+"recovery.pairing" = "Android telefonunuzla eşleştiriliyor";
+"recovery.pair_again" = "Yeniden eşleştirin";
+"recovery.pair_again.detail" = "Kayıtlı eşleştirme artık kullanılamıyor.";
+"recovery.unpaired_on_android" = "Android telefonunuzda eşleştirme kaldırıldı";
+"recovery.unpaired_on_android.detail" = "Android telefonunuzda bu eşleştirme artık yok. Kullanmak için yeniden eşleştirin.";
+"recovery.link_not_usable" = "Android telefonunuz buradan istek alamıyor";
+"recovery.link_not_usable.detail" = "Telefonlar birbirini buldu, ancak bu iPhone bu bağlantı üzerinden istek gönderemiyor. Android telefonunuzdaki SIM Companion bu iPhone için fazla eski olabilir.";
+"recovery.reconnecting" = "Bağlantı yeniden kuruluyor";
+"recovery.looking" = "Android telefonunuz aranıyor";
+"recovery.cannot_reach" = "Android telefonunuza ulaşılamıyor";
+"recovery.cannot_reach.detail" = "Şunları kontrol edin:";
+"recovery.tip.nearby" = "Android telefonunuz yakında.";
+"recovery.tip.bluetooth" = "Her iki telefonda da Bluetooth açık.";
+"recovery.tip.running" = "SIM Companion, Android telefonda açık ve bağlantısı da açık.";
+"recovery.link_stopped" = "Bu iPhone'da bağlantı durduruldu";
+"recovery.link_stopped.detail" = "Şu anda Android telefonunuz aranmıyor.";
+"recovery.start_on_development_screens" = "Şimdilik bağlantıyı geliştirme ekranlarından başlatın.";
+
+/* Actions */
+"action.open_settings" = "Ayarlar'ı aç";
+"action.pair_now" = "Şimdi eşleştir";
+"action.pair_again" = "Yeniden eşleştir";
+"action.scan_new_code" = "Yeni kodu tara";
+"action.forget_pairing" = "Önce eşleştirmeyi unut";
+"action.open_phone_app" = "Telefon uygulamasını aç";
+
+/* Pills (ShellFeature, ReleaseFacts): always with a symbol, never colour alone */
+"pill.works" = "Çalışıyor";
+"pill.in_testing" = "Test aşamasında";
+"pill.not_yet" = "Henüz yok";
+"pill.not_shared" = "Android telefonunuz bunu paylaşmıyor";
+"pill.checking" = "Android telefonunuz kontrol ediliyor";
+"pill.sample" = "Örnek";
+
+/* Features (ShellFeature) */
+"feature.read_messages" = "Mesajları okuma";
+"feature.send_texts" = "Kısa mesaj gönderme";
+"feature.call_history" = "Arama geçmişi";
+"feature.contacts" = "Kişiler";
+"feature.place_calls" = "Arama yapma";
+"feature.answer_end_calls" = "Aramaları yanıtlama ve sonlandırma";
+"feature.ussd_codes" = "USSD kodları";
+"feature.call_audio" = "Bu iPhone'da arama sesi";
+"feature.choose_what_to_copy" = "Neyin kopyalanacağını seçme";
+"feature.private_previews" = "Mesaj önizleme gizliliği";
+
+/* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
+"reason.not_linked" = "Bunu kullanmak için Android telefonunuzla bağlantı kurun.";
+"reason.not_shared.allow" = "O telefondaki SIM Companion'da buna izin verin.";
+"reason.not_shared.default_phone_app" = "Bunun için o telefonda SIM Companion'ın varsayılan telefon uygulaması olması gerekir.";
+"reason.call_audio" = "Şimdilik Android telefondan konuşursunuz.";
+"reason.ussd_not_offered" = "Android telefonunuz henüz USSD kodlarını sunmuyor.";
+"reason.choose_what_to_copy" = "Şimdilik telefonlar arasında bağlantı kurulunca kopyalama kendiliğinden başlar.";
+"reason.private_previews" = "Şimdilik mesaj bildirimleri metni gösterir.";
+
+/* What works today (ReleaseFacts): changes only with the gates (docs/GATES.md) and its pinned tests */
+"whatworks.title" = "Bugün neler çalışıyor";
+"whatworks.link_while_open" = "Uygulama iki telefonda da açıkken eşleştirme ve telefonlar arasındaki bağlantı";
+"whatworks.link_in_background" = "Uygulama arka plandayken, ekran kilitliyken veya yeniden başlatmadan sonra bağlantı";
+"whatworks.messages_history_contacts" = "Mesajlar, arama geçmişi, kişiler";
+"whatworks.calls" = "Arama yapma, yanıtlama ve sonlandırma";
+"whatworks.calls.note" = "Aramalar Android telefonunuzun SIM kartından yapılır. Şimdilik Android telefondan konuşursunuz.";
+"whatworks.call_audio" = "Bu iPhone'da arama sesi";
+"whatworks.call_audio.note" = "Şimdilik Android telefondan konuşursunuz.";
+"whatworks.ussd_codes" = "USSD kodları";
+"whatworks.ussd_codes.note" = "Android telefonunuz bunları henüz sunmuyor.";
+
+/* Android phone card (GatewayCard): only what the Android phone reports */
+"battery.unknown" = "Pil: bilinmiyor";
+"battery.low" = "Pil zayıf";
+"battery.medium" = "Pil orta";
+"battery.high" = "Pil yüksek";
+"battery.full" = "Pil dolu";
+"battery.charging" = "Şarj oluyor";
+"battery.not_charging" = "Şarj olmuyor";
+"signal.unknown" = "Sinyal bilinmiyor";
+"signal.none" = "Sinyal yok";
+"signal.weak" = "Zayıf sinyal";
+"signal.fair" = "Orta sinyal";
+"signal.good" = "İyi sinyal";
+"signal.strong" = "Güçlü sinyal";
+"sim.numbered" = "SIM %1$lld";
+"sim.roaming" = "Dolaşımda";
+"sim.default_calls" = "Aramalar için varsayılan";
+"sim.default_texts" = "Kısa mesajlar için varsayılan";
+"sim.defaults_set_there" = "Android telefonda ayarlanır";
+"sim.none_reported" = "Android telefonunuz SIM kart olmadığını bildiriyor";
+"sim.service.in_service" = "Şebeke var";
+"sim.service.no_service" = "Şebeke yok";
+"sim.service.emergency_only" = "Yalnızca acil aramalar";
+"sim.service.radio_off" = "Mobil ağ kapalı";
+"sim.service.unknown" = "Hizmet durumu bilinmiyor";
+"device.details_not_shared" = "Bu sürüm bunu henüz paylaşmıyor";
+"device.last_reported" = "Android telefonunuzun en son bildirdiği";
+
+/* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
+"setup.chip" = "Kurulum %1$lld/%2$lld";
+
+/* Pair step failures (IssueKeys.pairingProblem) */
+"pairing.problem.expired" = "Kodun süresi doldu. Android telefonunuzda yeni bir kod gösterin, sonra tarayın.";
+"pairing.problem.not_accepted" = "Bu kod kabul edilmedi. Android telefonunuzdan yeni bir kod tarayın.";
+"pairing.problem.already_paired" = "Bu iPhone zaten eşleştirilmiş. Önce o eşleştirmeyi unutun.";
+"pairing.problem.pair_again" = "Kayıtlı eşleştirme artık kullanılamıyor. Yeniden eşleştirin.";
+
+/* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
+"issue.not_connected" = "Android telefonunuzla bağlantı yok. Hiçbir şey gönderilmedi.";
+"issue.protocol_too_old" = "Android telefonunuzdaki SIM Companion bunun için fazla eski. Hiçbir şey gönderilmedi.";
+"issue.feature_not_served" = "Android telefonunuz şu anda bunu sunmuyor. Hiçbir şey gönderilmedi.";
+"issue.invalid_number" = "Bu numara geçerli değil. Hiçbir şey gönderilmedi.";
+"issue.service_code_refused" = "* veya # içeren kodlar numara olarak aranamaz. Hiçbir şey gönderilmedi.";
+"issue.invalid_digit" = "Bu tuş arama sırasında gönderilemez.";
+"issue.call_not_found" = "Arama sona erdi.";
+"issue.action_not_offered" = "Bu, şu anda bu arama için kullanılamıyor.";
+"issue.emergency_number_refused" = "Acil durum numaraları buradan hiçbir zaman Android telefonunuz üzerinden aranmaz. Bu iPhone'un kendi Telefon uygulamasını kullanın.";
+"issue.role_not_held" = "Reddedildi: SIM Companion, Android telefonunuzda varsayılan telefon veya mesaj uygulaması değil.";
+"issue.permission_missing" = "Reddedildi: Android telefonunuzda bir izin eksik.";
+"issue.sim_unavailable" = "Reddedildi: Seçilen SIM kullanılamıyor.";
+"issue.consent_required" = "Reddedildi: Bunun için önce Android telefonunuzda onay vermeniz gerekiyor.";
+"issue.command_expired" = "Reddedildi: İstek çok geç ulaştı. Hiçbir şey yapılmadı.";
+"issue.operation_conflict" = "Reddedildi: Bu, önceki bir istekle çakışıyor. Hiçbir şey yapılmadı.";
+"issue.peer_unpaired" = "Reddedildi: İstek önceki bir eşleştirmeye ait. Hiçbir şey yapılmadı.";
+"issue.no_service" = "Android telefonunuzda mobil şebeke yok.";
+"issue.carrier_rejected" = "Mobil şebeke bunu reddetti.";
+"issue.busy" = "Android telefonunuz başka bir istekle meşgul. Daha sonra tekrar deneyin.";
+"issue.invalid_target" = "Android telefonunuz bu numarayı veya kodu reddetti.";
+"issue.unsupported" = "Android telefonunuz şu anda bunu desteklemiyor.";
+"issue.gateway_storage_unavailable" = "Android telefonunuz isteği güvenilir biçimde kaydedemedi. Hiçbir şey yapılmadı.";
+"issue.outcome_unknown" = "Sonuç bilinmiyor: gerçekleşmiş de olabilir, gerçekleşmemiş de. Tekrarlanmadı; yeniden göndermek bunu iki kez yapabilir.";
+"issue.no_answer" = "Android telefonunuzdan zamanında yanıt gelmedi: sonuç bilinmiyor. Tekrarlanmadı.";
+"issue.failed" = "İşe yaramadı.";
+
+/* Message delivery (IssueKeys.key(DeliveryStatus)): a missing report is never shown as a failure */
+"delivery.sending" = "Gönderiliyor";
+"delivery.accepted" = "Android telefonunuz kabul etti";
+"delivery.submitted" = "Şebekeye iletildi";
+"delivery.sent" = "Gönderildi";
+"delivery.delivered" = "İletildi";
+"delivery.partial" = "%2$lld parçadan %1$lld tanesi iletildi";
+"delivery.failed" = "İletilmedi";
+"delivery.not_sent" = "Gönderilmedi";
+"delivery.unknown" = "Sonuç bilinmiyor";
+"delivery.queued" = "Gönderilmeyi bekliyor";
+"delivery.draft" = "Taslak";
+"delivery.other" = "Mesaj";
+"delivery.received" = "Alındı";
+
+/* Emergency numbers (EmergencyNumbers): never sent to the Android phone */
+"emergency.use_own_phone_app" = "Acil durumlarda bu iPhone'un kendi Telefon uygulamasını kullanın.";
+
+/* Tabs (ShellTab) */
+"tab.calls" = "Aramalar";
+"tab.contacts" = "Kişiler";
+"tab.messages" = "Mesajlar";
+"tab.settings" = "Ayarlar";
+
+/* List rows (RecentsPresenter, ContactsPresenter, ThreadListPresenter) */
+"number.withheld" = "Arayan numarası gizli";
+"number.unknown" = "Bilinmeyen numara";
+"call_type.incoming" = "Gelen arama";
+"call_type.outgoing" = "Giden arama";
+"call_type.missed" = "Cevapsız arama";
+"call_type.declined" = "Reddedilen arama";
+"call_type.blocked" = "Engellenen arama";
+"call_type.other" = "Arama";
+"phone_type.mobile" = "Mobil";
+"phone_type.home" = "Ev";
+"phone_type.work" = "İş";
+"phone_type.main" = "Ana";
+"phone_type.other" = "Diğer";
+"recents.filter.all" = "Tümü";
+"recents.filter.missed" = "Cevapsız";
+"recents.empty" = "Henüz arama yok";
+"recents.empty.missed" = "Cevapsız arama yok";
+"contacts.favourites" = "Favoriler";
+"contacts.empty" = "Henüz kişi yok";
+"threads.filter.all" = "Tümü";
+"threads.filter.unread" = "Okunmamış";
+"threads.empty" = "Henüz mesaj yok";
+"threads.empty.unread" = "Okunmamış mesaj yok";
+"threads.unread" = "Okunmadı";
+"threads.older.load" = "Daha eski mesajları yükle";
+"threads.older.loading" = "Daha eski mesajlar yükleniyor";
+"threads.older.unknown" = "Daha eski mesajlar henüz istenemiyor";
+"threads.older.none" = "Daha eski mesaj yok";
+"threads.older.full" = "Bu iPhone tutabileceği kadar mesaj tutuyor";
+"search.no_results" = "Sonuç yok";
+"action.call" = "Ara";
+"action.message" = "Mesaj";
+"action.copy_number" = "Numarayı kopyala";
+
+/* Sample phone (DemoShellSource, LiveCallRule): our own wording; the banner cannot be dismissed (COPY-RULES section 6) */
+"sample.banner" = "Örnek telefon · uydurma veriler";
+"sample.banner.accessibility" = "Uydurma verilerle örnek telefon. Örnek telefondan çık";
+"sample.exit" = "Çık";
+"sample.no_call" = "Örnek telefon: Arama yapılmadı.";
+"sample.nothing_sent" = "Örnek telefon: Hiçbir şey gönderilmedi.";
+"sample.nothing_deleted" = "Örnek telefon: Hiçbir şey silinmedi.";
+"sample.preview_during_call" = "Örnek arama, bir arama sırasında gösterilemez.";
+
+/* Sample call preview (DemoCallPreview, U11): in the app only, under the sample banner; never CallKit, no ringtone,
+   no sound; its buttons do nothing and say so */
+"sample.call.open" = "Örnek bir arama göster";
+"sample.call.open.detail" = "Arama ekranının nasıl göründüğüne bakın. Hiçbir şey çalmaz ve arama yapılmaz.";
+"sample.call.title" = "Örnek arama";
+"sample.call.note" = "Uydurma verilerle bir önizleme. Hiçbir şey çalmaz, ses çıkmaz ve arama yapılmaz.";
+"sample.call.answer" = "Yanıtla";
+"sample.call.decline" = "Reddet";
+
+/* Sample phone data (DemoDataset): fictional names and texts, localized; no digits anywhere (the sample code "123 456"
+   comes in through %1$@ in ASCII digits); no real person, brand or carrier names */
+"demo.contact.a" = "Elif";
+"demo.contact.b" = "Emre";
+"demo.contact.c" = "Zeynep";
+"demo.contact.d" = "Mert";
+"demo.contact.e" = "Ayşe";
+"demo.contact.organization" = "Şehir kütüphanesi";
+"demo.sim.personal" = "Kişisel";
+"demo.sim.work" = "İş";
+"demo.carrier" = "Örnek şebeke";
+"demo.message.a1" = "Yarınki öğle yemeği hâlâ geçerli mi?";
+"demo.message.a2" = "Evet, öğlen görüşürüz.";
+"demo.message.b1" = "Müsait olduğunda beni arayabilir misin?";
+"demo.message.b2" = "Acelesi yok.";
+"demo.message.c1" = "Paket geldi. Teşekkürler!";
+"demo.message.d1" = "Toplantı küçük odaya alındı.";
+"demo.message.d2" = "Teşekkürler, orada olacağım.";
+"demo.message.code" = "Örnek kodunuz %1$@. Bu uydurma bir veridir.";
+
+/* Guided tour (TourScript): claims nothing unverified; every step about calls, contacts or texts says "in testing" */
+"tour.welcome.title" = "Kısa bir tur";
+"tour.welcome.body" = "Bu kısa tur her şeyin nerede olduğunu gösterir.";
+"tour.calls.title" = "Aramalar";
+"tour.calls.body" = "Android telefonunuzun arama geçmişi. Bu, test aşamasında.";
+"tour.keypad.title" = "Tuş takımı";
+"tour.keypad.body" = "Numarayı buradan çevirin. Arama Android telefonunuzun SIM kartından yapılır. Şimdilik Android telefondan konuşursunuz. Arama yapma test aşamasında.";
+"tour.contacts.title" = "Kişiler";
+"tour.contacts.body" = "Android telefonunuzdan kopyalanan kişiler. Onları burada değiştiremezsiniz. Bu, test aşamasında.";
+"tour.messages.title" = "Mesajlar";
+"tour.messages.body" = "Android telefonunuzdan kopyalanan kısa mesajlar. Kısa mesaj okuma ve gönderme test aşamasında.";
+"tour.link_banner.title" = "Bağlantı durumu";
+"tour.link_banner.body" = "Telefonlar arasında bağlantı yokken üstteki çubuk nedenini ve ne yapmanız gerektiğini söyler.";
+"tour.settings.title" = "Ayarlar";
+"tour.settings.body" = "Android telefonunuz, SIM kartlar, kopyalanan veriler ve yardım.";
+"tour.android_phone.title" = "Android telefonunuz";
+"tour.android_phone.body" = "Android telefonunuzun bildirdiği şekliyle bağlantı durumu, pil ve SIM kartlar.";
+"tour.copied_data.title" = "Kopyalanan veriler";
+"tour.copied_data.body" = "Bu uygulamanın tuttukları. Uygulamanın belleğinde kalır ve uygulama kapanınca silinir. Mesaj bildirimleri, uygulama kapandıktan sonra da bu iPhone'da kalır.";
+"tour.copied_data.body.outside" = "Bu uygulamanın tuttukları. Telefon uygulaması veya Kişiler uygulaması için açtıklarınız dışında, uygulamanın belleğinde kalır ve uygulama kapanınca silinir. Mesaj bildirimleri, uygulama kapandıktan sonra da bu iPhone'da kalır.";
+"tour.help.title" = "Yardım";
+"tour.help.body" = "İpuçları, bağlantı kontrolü ve bu tur yeniden.";
+"tour.skip" = "Atla";
+"tour.next" = "İleri";
+"tour.done" = "Bitti";
+"tour.progress" = "%1$lld/%2$lld";
+
+/* Preview tab of the development screens (tag 3), the shell root, the keypad button, the shell's own return-to-call
+   banner and the Developer section (U7). "Development screens" names the development TabView, never shown in
+   Release */
+"preview.tab" = "Önizleme";
+"preview.title" = "Yeni tasarım";
+"preview.note" = "Geliştirme önizlemesi. Son tasarım değildir.";
+"preview.back" = "Buraya dönmek için yeni tasarımda Ayarlar'ı açın ve Geliştirme ekranları'na dokunun. Uygulamayı kapatmak da sizi buraya geri getirir.";
+"preview.open_shell" = "Yeni tasarımı aç";
+"preview.open_sample" = "Örnek telefonu aç";
+"preview.not_built" = "Yeni tasarımın bu bölümü henüz önizlemede yok.";
+"keypad.open" = "Tuş takımı";
+"call.return" = "Aramanıza dönün";
+"action.try_sample" = "Örnek telefonu dene";
+"action.close" = "Kapat";
+"developer.title" = "Geliştirici";
+"developer.development_screens" = "Geliştirme ekranları";
+"developer.development_screens.detail" = "Yeni tasarımdan çıkın ve testler için kullanılan ekranlara dönün.";
+
+/* Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares",
+   Ready. Pairing help is tips only (no log sharing). pair.step.open names the Android shell's own shortcut and
+   buttons (strings_shell.xml shell_shortcut_long, shell_welcome_start, shell_pair_button: an unpaired Android phone
+   opens that shell on Welcome) as that shell shows them in this language */
+"welcome.title" = "Hoş geldiniz";
+"welcome.lead" = "Mesajlar ve aramalar Android telefonunuzun SIM kartı üzerinden gider.";
+"welcome.fact.nearby" = "SIM kartıyla birlikte Android telefonunuz yakında kalır ve SIM Companion'ı çalıştırır.";
+"welcome.fact.bluetooth" = "İki telefon doğrudan Bluetooth üzerinden bağlantı kurar.";
+"welcome.fact.no_server" = "Hiçbir şey bir sunucudan geçmez.";
+"action.set_up" = "Kur";
+"pair.title" = "Android telefonunuzla eşleştirin";
+"pair.step.open" = "Android telefonunuzda SIM Companion simgesine dokunup basılı tutun ve Yeni tasarım (önizleme) seçeneğini seçin. Bu telefonu kur düğmesine dokunun, adımları izleyin, ardından iPhone eşleştir düğmesine dokunun. Android telefonunuz bir iPhone'u Eşleştirildi olarak gösteriyorsa önce orada Bu iPhone'u unut düğmesine dokunun.";
+"pair.step.scan" = "Android telefonunuzun gösterdiği kodu tarayın.";
+"action.scan" = "Kodu tara";
+"pair.waiting.detail" = "Bu işlem bitene kadar iki telefonu yakın tutun.";
+"pair.help.title" = "Eşleştirme yardımı";
+"pair.help.code_time" = "Her kod bir kez ve iki dakika boyunca çalışır. Süresi dolarsa Android telefonunuzda yeni bir kod gösterin.";
+"pair.help.frame" = "Kodun tamamı çerçevenin içinde kalacak şekilde bu iPhone'u tutun.";
+"pair.help.one_iphone" = "Android telefonunuz tek bir iPhone ile eşleşir. Başka bir iPhone ile eşleştirilmişse önce Android telefonda eşleştirmeyi kaldırın.";
+"pair.help.nearby" = "İki telefonu yakın tutun ve Bluetooth'u açık bırakın.";
+"action.cancel" = "İptal";
+"action.back" = "Geri";
+"scan.title" = "Kodu tara";
+"scan.hint" = "Kamerayı Android telefonunuzdaki koda doğrultun.";
+"scan.camera" = "Eşleştirme kodunu taramak için kamera";
+"scan.read" = "Kod okundu";
+"scan.denied.title" = "Kameraya izin verilmedi";
+"scan.denied.detail" = "Kodu taramak için Ayarlar'da SIM Companion'a kamera izni verin.";
+"forget.title" = "Android telefonunuz unutulsun mu?";
+"forget.message" = "Bu iPhone eşleştirmeyi unutur ve kopyaladıklarını siler: mesajlar, arama geçmişi, kişiler ve bu uygulamanın bildirimleri. Android telefonunuzda da bu iPhone'u unutun. Yeniden bağlantı için yeniden eşleştirin.";
+"forget.confirm" = "Unut";
+"forget.keep" = "Koru";
+"share.title" = "Android telefonunuzun paylaştıkları";
+"share.lead" = "Bu iPhone yalnızca Android telefonunuzun onunla paylaştıklarını kopyalar.";
+"share.note" = "Bu test sürümünde kopyalama, telefonlar arasında bağlantı kurulunca kendiliğinden başlar. Kopyalar yalnızca bu uygulamanın belleğinde kalır ve uygulamayı kapatmak onları siler. Mesaj bildirimleri, uygulama kapandıktan sonra da bu iPhone'da kalır.";
+"share.note.outside" = "Bu test sürümünde kopyalama, telefonlar arasında bağlantı kurulunca kendiliğinden başlar. Aşağıda listelenenler dışında, kopyalar yalnızca bu uygulamanın belleğinde kalır ve uygulamayı kapatmak onları siler. Mesaj bildirimleri, uygulama kapandıktan sonra da bu iPhone'da kalır.";
+"action.continue" = "Devam";
+"ready.title" = "Her şey hazır";
+"ready.android_phone" = "Android telefonunuz";
+"ready.sims" = "SIM kartlar";
+"ready.features" = "Kullanabilecekleriniz";
+"device.details" = "Ad, model ve sistem sürümü";
+"action.start" = "Başla";
+
+/* Link banner and recovery view (U8): the banner's details sheet */
+"link.title" = "Bağlantı durumu";
+"link.details" = "Ayrıntılar";
+
+/* Calls, keypad, contacts and messages (U9) */
+"search.prompt" = "Ara";
+"time.yesterday" = "Dün";
+"action.details" = "Ayrıntılar";
+"keypad.delete" = "Sil";
+"keypad.zero_hint" = "+ yazmak için dokunup basılı tutun";
+"sim.chooser" = "SIM";
+"sim.chooser.default" = "Varsayılan SIM";
+"notice.copied" = "Kopyalandı";
+"message.copy" = "Kopyala";
+"message.forward" = "İlet";
+"message.copy_code" = "Kodu kopyala";
+"message.copy_link" = "Bağlantıyı kopyala";
+"message.call_number" = "%1$@ numarasını ara";
+"thread.show_earlier" = "Önceki mesajları göster";
+"thread.cannot_reply" = "Bu gönderene yanıt veremezsiniz.";
+"compose.title" = "Yeni mesaj";
+"compose.to" = "Alıcı";
+"compose.placeholder" = "Kısa mesaj";
+"compose.send" = "Gönder";
+"compose.note" = "Kısa mesaj gönderme test aşamasında. Mesaj Android telefonunuzun SIM kartından gönderilir.";
+
+/* U9 review: the Recents footnote says that calls are in testing (R4); a screen reader reads a one-time code
+   as this word, never its digits (R2) */
+"recents.note" = "Aramalar Android telefonunuzun SIM kartından yapılır ve test aşamasındadır. Şimdilik Android telefondan konuşursunuz.";
+"spoken.code" = "tek kullanımlık kod";
+
+/* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
+   licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused
+   during a call or while a request is still on its way. The Settings app is named as the system app, never by brand.
+   Licence texts themselves stay in English as published. */
+"settings.copied_data" = "Kopyalanan veriler";
+"settings.general" = "Genel";
+"settings.general.detail" = "Dil ve bildirimler";
+"settings.tour" = "Rehberli tur";
+"settings.help" = "Yardım";
+"settings.help.detail" = "İpuçları, bağlantı kontrolü ve tur";
+"settings.about" = "Hakkında";
+"settings.not_yet" = "Henüz kullanılamıyor";
+"android.pair_other" = "Başka bir telefonla eşleştir";
+"android.pair_other.detail" = "Bu iPhone önce mevcut eşleştirmeyi unutur.";
+"android.forget" = "Bu telefonu unut";
+"sims.lead" = "Android telefonunuzun bildirdiği şekliyle. SIM kartlar ve varsayılanları o telefonda ayarlanır.";
+"copied.lead" = "Bu iPhone'da şu anda bulunan, Android telefonunuzdan kopyalanan veriler.";
+"copied.note" = "Kopyalar yalnızca bu uygulamanın belleğinde kalır. Uygulamayı kapatmak onları siler; bir sonraki bağlantıda Android telefonunuzdan yeniden kopyalanırlar. Mesaj bildirimleri, uygulama kapandıktan sonra bu iPhone'da kalır.";
+"copied.delete" = "Kopyaları bu iPhone'dan sil";
+"copied.delete.title" = "Bu iPhone'daki kopyalar silinsin mi?";
+"copied.delete.message" = "Bu işlem, bu iPhone'a kopyalanan mesajları, arama geçmişini ve kişileri ve bu uygulamanın bildirimlerini siler. Bir sonraki bağlantıda ya da Android telefonunuzun durumu geri geldiğinde aşağı çekip yenileyerek yeniden kopyalanırlar.";
+"copied.delete.confirm" = "Sil";
+"copied.refused.call" = "Arama sırasında yapılamaz. Arama bittikten sonra yeniden deneyin.";
+"copied.refused.in_flight" = "Bir mesaj ya da arama hâlâ sonucunu beklerken yapılamaz. Birkaç dakika sonra yeniden deneyin.";
+"copied.deleted" = "Kopyalar bu iPhone'dan silindi.";
+"copied.note.outside" = "Aşağıda listelenenler dışında, kopyalar yalnızca bu uygulamanın belleğinde kalır. Uygulamayı kapatmak onları siler; bir sonraki bağlantıda Android telefonunuzdan yeniden kopyalanırlar. Mesaj bildirimleri, uygulama kapandıktan sonra bu iPhone'da kalır.";
+"outside.calls" = "Aramaları Telefon uygulamasında göstermeyi açtınız: bu iPhone'da çalan aramalar, arayanın adıyla birlikte Telefon uygulamasının Son Aramalar bölümünde de tutulur. Bunu kapatsanız, kopyaları silseniz veya Android telefonunuzu unutsanız bile, siz Telefon uygulamasında silene kadar orada kalırlar.";
+"outside.contacts" = "Kişileri Kişiler uygulamasında göstermeyi açtınız: Android telefonunuzun kişileri Kişiler uygulamasında bir liste olarak da bulunur ve kişilerinize erişimi olan uygulamalar bu listeyi okuyabilir. Liste, bu uygulama kapandıktan sonra da kalır. O anahtarı kapatmak, kopyaları silmek veya Android telefonunuzu unutmak listeyi kaldırır.";
+"outside.calls.stay" = "Telefon uygulamasının Son Aramalar bölümünde tutulan aramalar orada kalır. Onları Telefon uygulamasında silin.";
+"outside.contacts.removed" = "Kişiler uygulamasındaki liste de kaldırılır ve anahtarı kapatılır. Kendiliğinden geri gelmez: geliştirme ekranlarından yeniden açın.";
+"general.language" = "Dil";
+"general.language.note" = "Bu uygulamanın dilini Ayarlar uygulamasından seçin.";
+"general.notifications" = "Bildirimler";
+"general.notifications.allowed" = "İzin verildi";
+"general.notifications.quiet" = "Sessizce iletiliyor";
+"general.notifications.off" = "Kapalı";
+"general.notifications.not_asked" = "Henüz sorulmadı";
+"general.notifications.note" = "Mesaj bildirimleri bu uygulamadan gelir. Bunları Ayarlar uygulamasından değiştirin.";
+"help.check.title" = "Bağlantı kontrolü";
+"help.check.round_trip" = "Son gidiş-dönüş süresi";
+"help.check.next" = "Sonraki adım";
+"help.next.none" = "Yapılacak bir şey yok. Telefonlar arasında bağlantı etkin.";
+"help.next.allow_all" = "Android telefonunuz henüz hiçbir şey paylaşmıyor. O telefonda SIM Companion'ı açın ve yukarıda listelenen bölümlere izin verin.";
+"help.next.allow_some" = "Bazı bölümler henüz paylaşılmıyor. Yukarıdaki her bölüm, Android telefonunuzda neyi değiştirmeniz gerektiğini söylüyor.";
+"help.next.wait_status" = "Android telefonunuz neleri paylaştığını bildirirken biraz bekleyin.";
+"help.next.wait_looking" = "İki telefonu yakın tutun. Bu iPhone, Android telefonunuzu aramaya devam ediyor.";
+"help.next.checklist" = "Yukarıdaki kontrol listesini adım adım uygulayın.";
+"help.next.update" = "Android telefonunuzdaki SIM Companion'ın güncel olduğunu kontrol edin.";
+"help.next.sample" = "Bu, örnek telefondur ve bağlantısı yoktur: Android telefonunuzu kontrol etmek için örnek telefondan çıkın.";
+"help.tips.title" = "Bir şey çalışmazsa";
+"help.last_problem" = "Son istek";
+"help.tip.not_shared" = "Bir bölüm Android telefonunuz tarafından paylaşılmadığını söylüyorsa, o telefondaki SIM Companion'da buna izin verin.";
+"help.tip.pairing" = "Eşleştirme durursa Android telefonunuzda yeni bir kod gösterin ve yeniden tarayın.";
+"help.tour_again" = "Turu yeniden başlat";
+"action.take_tour" = "Tura başla";
+"about.version" = "Sürüm";
+"about.build" = "Derleme";
+"about.licences" = "Açık kaynak lisansları";
+"licences.note" = "Projenin açık kaynak bölümleri ve lisanslarına dair kendi listesi; İngilizce, kaynak koduyla birlikte tutulduğu gibi. Yalnızca uygulamayı derlemek ya da test etmek için kullanılan ve uygulamada bulunmayan araçları da listeler.";
+"licences.missing" = "Lisans listesi bu derlemede yok.";
+"developer.build" = "Hata ayıklama derlemesi";
