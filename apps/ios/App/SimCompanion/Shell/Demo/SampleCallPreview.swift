@@ -13,6 +13,7 @@
 //   the sample phone, and this cover goes with the sample phone's root (`LiveCallRule`, ShellRootView.swift).
 // - The caller's number is in its left-to-right isolate and never mirrored; the buttons' order follows the layout
 //   direction, and their symbols are semantic.
+// - Dark in both appearances, as the iPhone's call screen and the live call screen (`InCallView`) are (D36).
 
 import SimCompanionShell
 import SwiftUI
@@ -92,10 +93,11 @@ private struct SampleCallPreviewView: View {
                     }
                 }
             }
-            .modifier(ShellNavigationChrome())
             .sheetSampleBanner(model) { dismiss() }
             .modifier(ShellNoticeHost(model: model))
         }
+        // A picture of a call screen: dark in both appearances, as the iPhone's own call screen is (owner decision
+        // D36 keeps it so; scripts/check-shell-ui.sh allows a forced appearance in this file only).
         .preferredColorScheme(.dark)
         .tint(ShellTheme.accent)
     }
@@ -108,7 +110,7 @@ private struct SampleCaller: View {
 
     var body: some View {
         VStack(spacing: ShellMetrics.grid * 2) {
-            ShellAvatar(initials: preview.initials, tile: preview.avatarTile, large: true)
+            ShellAvatar(initials: preview.initials, large: true)
             Text(verbatim: ShellFormat.title(preview.title))
                 .font(.title.weight(.semibold))
                 .foregroundStyle(ShellTheme.textPrimary)

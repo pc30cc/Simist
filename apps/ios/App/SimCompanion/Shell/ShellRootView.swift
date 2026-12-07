@@ -55,7 +55,6 @@ private struct ShellScreens: View {
                 ShellBackground()
             }
         }
-        .preferredColorScheme(.dark)
         .onAppear {
             if model == nil { model = ShellModel.make(mode) }
         }
@@ -170,7 +169,6 @@ private struct ShellTabStack: View {
 
     private var screen: some View {
         ShellTabScreen(tab: tab, model: model, switchMode: switchMode, leave: leave)
-            .modifier(ShellNavigationChrome())
     }
 }
 
@@ -271,11 +269,9 @@ private struct PairSheet: View {
                         }
                     }
                 }
-                .modifier(ShellNavigationChrome())
                 // Every sheet of the shell carries the sample banner in the sample phone; this one only opens live.
                 .sheetSampleBanner(model) { dismiss() }
         }
-        .preferredColorScheme(.dark)
         .tint(ShellTheme.accent)
     }
 }

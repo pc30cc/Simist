@@ -1545,6 +1545,20 @@ MUTATIONS=(
   "UA23|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|restartLink = { controller.restart(LinkTestController.Mode.SESSION) },|restartLink = { LinkTestService.start(this, LinkTestController.Mode.SESSION) },|shell_suite"
   "UA24|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|pair = { PairingLauncher.begin(this, controller) },|pair = { controller.pairingForUse().begin() },|shell_suite"
   "UA25|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|rationaleBeforeRequest = permissions.filter { shouldShowRequestPermissionRationale(it) }.toSet()||shell_suite"
+  # Owner decision D36 (the iPhone shell as the iPhone's own apps, light or dark; ShellAppearanceTests, PresenterTests,
+  # ConversationScreenTests): secondary words drawn in the tertiary grey, a status word in the light orange or green,
+  # a week-old call shown by its weekday, a tap that calls while calling back is not offered, every call marked with a
+  # direction symbol, Delete on an empty keypad, a reason listed once per number, a Call button for numbers that do not
+  # offer Call, or a shell screen forced dark again (scripts/check-shell-ui.sh, class appearance).
+  "US21|apps/ios/Sources/SimCompanionShell/ShellAppearance.swift|case .textSecondary: return .secondaryLabel|case .textSecondary: return .tertiaryLabel|swift_suite"
+  "US22|apps/ios/Sources/SimCompanionShell/ShellAppearance.swift|tone == .danger ? .danger : .textPrimary|tone == .danger ? .danger : ShellRole.tone(tone)|swift_suite"
+  "US23|apps/ios/Sources/SimCompanionShell/ListTime.swift|(2...6).contains(d)|(2...7).contains(d)|swift_suite"
+  "US24|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|return callBack.isAvailable ? .call : .details|return .call|swift_suite"
+  "US25|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|kind == .outgoing ? kind.symbol : nil|kind.symbol|swift_suite"
+  "US26|apps/ios/Sources/SimCompanionShell/KeypadPresenter.swift|let showsDelete = !typed.isEmpty|let showsDelete = true|swift_suite"
+  "US27|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|if case .unavailable(let reason?) = state, !out.contains(reason) { out.append(reason) }|if case .unavailable(let reason?) = state { out.append(reason) }|swift_suite"
+  "US28|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|public var callTargets: [ContactNumberRow] { numbers.filter { \$0.call.isAvailable } }|public var callTargets: [ContactNumberRow] { numbers }|swift_suite"
+  "UI4|apps/ios/App/SimCompanion/Shell/ShellRootView.swift|.id(mode)|.id(mode).preferredColorScheme(.dark)|shell_ui_suite"
   # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
   # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
   "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"

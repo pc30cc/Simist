@@ -46,7 +46,7 @@ enum ShellRichText {
             case .code(let code):
                 if codeAsLink, let url = URL(string: "\(codeScheme):\(code)") { a[r].link = url }
                 a[r].inlinePresentationIntent = (a[r].inlinePresentationIntent ?? []).union(.stronglyEmphasized)
-                a[r].backgroundColor = mine ? ShellTheme.backgroundTop.opacity(0.35) : ShellTheme.accent.opacity(0.28)
+                a[r].backgroundColor = mine ? ShellTheme.outgoingCodeBackground : ShellTheme.accent.opacity(0.28)
                 a[r].foregroundColor = mine ? ShellTheme.buttonLabel : ShellTheme.textPrimary
                 continue
             }

@@ -1,39 +1,31 @@
-// A contact's round avatar (D17-UI-PLAN.md section 8, "Contacts and detail"): initials as written (never upper-cased:
-// Turkish dotted and dotless i) on one of the eight icon-tile colours, chosen by `ContactsPresenter.avatarTile` (a
-// fixed hash of the name, the same on every launch and device). No photos. Hidden from VoiceOver: the name is next to
-// it.
+// A contact's monogram (owner decision D36: as the iPhone's Contacts app draws one): the initials as written (never
+// upper-cased: Turkish dotted and dotless i) in white on the system grey with the system's soft gradient, in both
+// appearances; a person symbol when there are no initials (a number alone). No photos. Hidden from VoiceOver: the name
+// is next to it. Before D36 the circle took one of the eight icon-tile colours.
 
 import SimCompanionShell
 import SwiftUI
 
 struct ShellAvatar: View {
     let initials: String
-    /// `ContactsPresenter.avatarTile` (0 ..< `ContactsPresenter.avatarTiles`).
-    let tile: Int
     var large = false
     @ScaledMetric(relativeTo: .body) private var rowSize = 40.0
-    @ScaledMetric(relativeTo: .largeTitle) private var largeSize = 88.0
-
-    /// The icon-tile colours, in `avatarTile` order.
-    static let colours: [ShellColor] = [ShellTokens.Tile.calls, ShellTokens.Tile.messages, ShellTokens.Tile.contacts,
-                                        ShellTokens.Tile.sim, ShellTokens.Tile.privacy, ShellTokens.Tile.help,
-                                        ShellTokens.Tile.alerts, ShellTokens.Tile.settings]
+    @ScaledMetric(relativeTo: .largeTitle) private var largeSize = 96.0
 
     var body: some View {
         let size = CGFloat(large ? largeSize : rowSize)
-        let colour = Self.colours[((tile % Self.colours.count) + Self.colours.count) % Self.colours.count]
         ZStack {
-            Circle().fill(Color(shell: colour))
+            Circle().fill(ShellTheme.monogram.gradient)
             if initials.isEmpty {
                 Image(systemName: "person.fill")
-                    .font(.system(size: size * 0.45, weight: .semibold))
+                    .font(.system(size: size * 0.5, weight: .medium))
             } else {
                 Text(verbatim: initials)
-                    .font(.system(size: size * 0.4, weight: .semibold))
+                    .font(.system(size: size * 0.42, weight: .medium, design: .rounded))
                     .minimumScaleFactor(0.5)
             }
         }
-        .foregroundStyle(ShellTheme.tileGlyph)
+        .foregroundStyle(ShellTheme.glyphOnColour)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }

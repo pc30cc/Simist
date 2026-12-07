@@ -1,6 +1,6 @@
 // Text the shell's lists build from data (D17-UI-PLAN.md section 5, "RTL"; COPY-RULES.md section 10): a row's title,
-// a SIM's name, list times and call durations. Names, numbers, SIM labels and carriers are shown as written (numbers
-// in their left-to-right isolate from `PhoneFormat.display`); times, dates and durations follow the locale.
+// a SIM's name and list times. Names, numbers, SIM labels and carriers are shown as written (numbers in their
+// left-to-right isolate from `PhoneFormat.display`); times and dates follow the locale.
 
 import Foundation
 import SimCompanionShell
@@ -40,27 +40,20 @@ enum ShellFormat {
         Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
     }
 
-    /// A list's time: the time today, "Yesterday", the weekday within the last week, else the date.
+    /// A list's time, as the iPhone's Phone and Messages apps show it: the time today, "Yesterday", the weekday within
+    /// the last week, else the short date (`ListTimeStyle` decides which, on the iPhone's own calendar and time zone).
     static func listTime(_ ms: UInt64, now: Date = Date()) -> String {
         let date = Self.date(ms)
-        let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
-        if calendar.isDateInYesterday(date) { return ShellKey.timeYesterday.localized }
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
-                                           to: calendar.startOfDay(for: now)).day ?? Int.max
-        if days >= 0 && days < 7 { return date.formatted(.dateTime.weekday(.wide)) }
-        return date.formatted(date: .numeric, time: .omitted)
+        switch ListTimeStyle.of(date, now: now, calendar: Calendar.current) {
+        case .time: return date.formatted(date: .omitted, time: .shortened)
+        case .yesterday: return ShellKey.timeYesterday.localized
+        case .weekday: return date.formatted(.dateTime.weekday(.wide))
+        case .date: return date.formatted(date: .numeric, time: .omitted)
+        }
     }
 
     /// The line above a conversation's items: date and time.
     static func timeLine(_ ms: UInt64) -> String {
         Self.date(ms).formatted(date: .abbreviated, time: .shortened)
-    }
-
-    /// A call's length ("2:05", "1:02:05"); nil for a call that did not connect.
-    static func duration(_ seconds: UInt32) -> String? {
-        guard seconds > 0 else { return nil }
-        let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond
-        return Duration.seconds(Int64(seconds)).formatted(.time(pattern: pattern))
     }
 }

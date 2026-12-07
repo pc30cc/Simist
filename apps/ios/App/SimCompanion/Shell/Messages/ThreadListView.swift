@@ -8,6 +8,7 @@
 // - No delete, mark read or edit: the Android phone never offers `SMS_MODIFY`.
 // - Reading and sending texts carry their "In testing" pills above the list while they show live data (U9 review R4).
 // - VoiceOver reads a preview's one-time code as a word, never its digits (`ThreadRow.spokenPreview`, U9 review R2).
+// - The system's plain list and colours, light or dark with the iPhone (owner decision D36).
 
 import SimCompanionShell
 import SwiftUI
@@ -31,21 +32,17 @@ struct ShellThreadListView: View {
                 Text(shell: .tabMessages)
             }
             .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             let testing = context.inTesting(ShellFeature.messagesList)
             if !testing.isEmpty {
                 ShellInTestingHeader(features: testing)
-                    .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
             if let note = outcome.note {
                 ShellListNote(note: note)
-                    .listRowBackground(Color.clear)
             }
             if let empty = outcome.empty {
                 ShellEmptyStateView(state: empty)
-                    .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
             ForEach(outcome.rows) { row in
@@ -54,15 +51,12 @@ struct ShellThreadListView: View {
                 } label: {
                     ShellThreadRowView(row: row)
                 }
-                .listRowBackground(Color.clear)
             }
             if presenter.query.isEmpty, let footer = model.source.olderFooter {
                 ShellOlderRow(footer: footer) { model.perform(.loadOlderMessages) }
-                    .listRowBackground(Color.clear)
             }
         }
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
         .searchable(text: $presenter.query, prompt: Text(shell: .searchPrompt))
         .refreshable { model.perform(.refresh) }
         .navigationTitle(Text(shell: .tabMessages))

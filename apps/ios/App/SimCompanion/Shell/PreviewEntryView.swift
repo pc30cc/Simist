@@ -35,12 +35,8 @@ struct PreviewEntryView: View {
             }
             .shellScreenBackground()
             .navigationTitle(Text(shell: .previewTitle))
-            // Only this tab's own navigation bar: the development TabView and its other tabs keep their look (no
-            // preferredColorScheme, which would set the whole window, and no tab bar styling).
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbarBackground(.hidden, for: .navigationBar)
         }
-        .environment(\.colorScheme, .dark)
+        // Light or dark with the iPhone's setting, as the shell itself (owner decision D36).
         .tint(ShellTheme.accent)
     }
 }

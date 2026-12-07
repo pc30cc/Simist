@@ -106,12 +106,10 @@ struct ShellComposeSheet: View {
                     }
                 }
             }
-            .modifier(ShellNavigationChrome())
             // Exit leaves the sample phone, and with it this sheet.
             .sheetSampleBanner(model) { dismiss() }
             .modifier(ShellNoticeHost(model: model))
         }
-        .preferredColorScheme(.dark)
         .tint(ShellTheme.accent)
     }
 }
@@ -179,6 +177,11 @@ struct ShellComposer: View {
                 .padding(.vertical, ShellMetrics.grid * 2)
                 .background(ShellTheme.cardTint, in: RoundedRectangle(cornerRadius: ShellMetrics.innerRadius,
                                                                        style: .continuous))
+                // An outline, as the iPhone's message field has on the bar (light or dark, D36).
+                .overlay {
+                    RoundedRectangle(cornerRadius: ShellMetrics.innerRadius, style: .continuous)
+                        .strokeBorder(ShellTheme.separator, lineWidth: 1)
+                }
                 // The text's own direction once it has a letter; until then the layout's, so an empty field's
                 // placeholder and caret sit on the language's side (U9 review R8).
                 .environment(\.layoutDirection, fieldDirection)
@@ -203,7 +206,7 @@ struct ShellComposer: View {
         }
         .padding(.horizontal, ShellMetrics.screenMargin)
         .padding(.vertical, ShellMetrics.grid * 2)
-        .background(ShellTheme.cardSolid)
+        .background(.bar)
     }
 
     private var fieldDirection: LayoutDirection {

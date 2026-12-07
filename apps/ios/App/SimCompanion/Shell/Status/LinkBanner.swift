@@ -52,7 +52,9 @@ struct LinkBanner: View {
         }
         .padding(.horizontal, ShellMetrics.screenMargin)
         .padding(.vertical, ShellMetrics.grid)
-        .background(ShellTheme.cardSolid)
+        // The system's bar material with a separator under it, light or dark with the iPhone (D36).
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
         .sheet(isPresented: $detailsShown, onDismiss: {
             if let next = afterDetails {
                 afterDetails = nil
@@ -96,10 +98,8 @@ private struct LinkDetailsSheet: View {
                     }
                 }
             }
-            .modifier(ShellNavigationChrome())
         }
         .presentationDetents([.medium, .large])
-        .preferredColorScheme(.dark)
         .tint(ShellTheme.accent)
     }
 }

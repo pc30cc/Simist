@@ -50,7 +50,7 @@ struct ShellThreadView: View {
                             if entry.showsTime {
                                 Text(verbatim: ShellFormat.timeLine(entry.item.timestampMs))
                                     .font(.caption)
-                                    .foregroundStyle(ShellTheme.textTertiary)
+                                    .foregroundStyle(ShellTheme.textSecondary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, ShellMetrics.grid * 2)
                             }
@@ -68,7 +68,7 @@ struct ShellThreadView: View {
             }
             ShellReplyBar(model: model, address: address, draft: $draft, sim: $sim)
         }
-        .shellScreenBackground()
+        .shellPlainBackground()
         .navigationTitle(Text(verbatim: ShellFormat.title(context.title(number: address))))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -140,7 +140,7 @@ private struct ShellReplyBar: View {
             .foregroundStyle(ShellTheme.textSecondary)
             .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin)
             .padding(.horizontal, ShellMetrics.screenMargin)
-            .background(ShellTheme.cardSolid)
+            .background(.bar)
         case .composer(let sending):
             ShellComposer(sims: model.source.deviceStatus?.sims ?? [], text: $draft, sim: $sim,
                           send: ThreadPresenter.send(draft, to: address, context: context),

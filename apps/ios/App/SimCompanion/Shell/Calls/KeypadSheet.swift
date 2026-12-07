@@ -14,6 +14,10 @@
 // - Touch and hold 0 for +; touch and hold Delete to clear. The SIM chooser when there is more than one SIM.
 // - The keys grow with the text size, but never past the sheet's width: three keys and their gaps always fit, with
 //   smaller gaps at the accessibility sizes (`KeypadPresenter.keySize`, U9 review R7).
+// - Drawn as the iPhone's own keypad (owner decision D36), light or dark with the iPhone: the number large at the top,
+//   round grey keys with their digit and the letters under it, the green call button, and Delete once something is
+//   typed (`KeypadState.showsDelete`), on the system background. The keys do not light up while touched; each key
+//   gives the system's selection haptic instead.
 
 import Observation
 import SimCompanionShell
@@ -58,11 +62,12 @@ struct ShellKeypadSheet: View {
                     if let message = state.emergencyMessage {
                         Label {
                             Text(shell: message)
+                                .foregroundStyle(ShellTheme.toneText(.warning))
                         } icon: {
                             Image(systemName: "phone.badge.waveform")
+                                .foregroundStyle(ShellTheme.tone(.warning))
                         }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(ShellTheme.tone(.warning))
                         .multilineTextAlignment(.center)
                     } else if case .unavailable(let reason?) = state.callButton {
                         ShellReasonLine(reason: reason)
@@ -71,6 +76,7 @@ struct ShellKeypadSheet: View {
                         ShellSimChooser(sims: model.source.deviceStatus?.sims ?? [], selection: $sim)
                     }
                     ShellKeypadGrid(input: input, keySize: keySize, gap: keyGap)
+                        .padding(.top, ShellMetrics.grid * 2)
                     controls(state)
                     Label {
                         Text(shell: .whatWorksCallsNote)
@@ -89,7 +95,7 @@ struct ShellKeypadSheet: View {
             } action: { width in
                 contentWidth = max(0, width - 2 * ShellMetrics.screenMargin)
             }
-            .shellScreenBackground()
+            // The sheet's own system background (no screen background drawn over it).
             .navigationTitle(Text(shell: .keypadOpen))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -104,12 +110,10 @@ struct ShellKeypadSheet: View {
                     pasteButton()
                 }
             }
-            .modifier(ShellNavigationChrome())
             // Exit leaves the sample phone, and with it this sheet.
             .sheetSampleBanner(model) { dismiss() }
             .modifier(ShellNoticeHost(model: model))
         }
-        .preferredColorScheme(.dark)
         .tint(ShellTheme.accent)
         .sensoryFeedback(.selection, trigger: input.typed)
     }
@@ -129,7 +133,7 @@ struct ShellKeypadSheet: View {
     private func numberField(_ state: KeypadState) -> some View {
         VStack(spacing: ShellMetrics.grid) {
             Text(verbatim: state.display)
-                .font(.system(.largeTitle, design: .rounded).weight(.medium).monospacedDigit())
+                .font(.largeTitle.weight(.regular).monospacedDigit())
                 .foregroundStyle(ShellTheme.textPrimary)
                 .minimumScaleFactor(0.5)
                 .multilineTextAlignment(.center)
@@ -144,28 +148,27 @@ struct ShellKeypadSheet: View {
         }
     }
 
-    /// The call button between an empty space and Delete, as on a phone; left to right.
+    /// The call button between an empty space and Delete, as on the iPhone's keypad, in the keys' three columns; left
+    /// to right.
     private func controls(_ state: KeypadState) -> some View {
-        HStack {
+        HStack(spacing: keyGap) {
             Color.clear
                 .frame(width: keySize, height: keySize)
                 .accessibilityHidden(true)
-            Spacer()
             Button {
                 callTapped(state)
             } label: {
                 Image(systemName: "phone.fill")
                     .font(.title.weight(.semibold))
-                    .foregroundStyle(ShellTheme.tileGlyph)
+                    .foregroundStyle(state.callButton.isAvailable ? ShellTheme.glyphOnColour : ShellTheme.textSecondary)
                     .frame(width: keySize, height: keySize)
-                    .background(state.callButton.isAvailable ? Color(shell: ShellTokens.Tile.calls) : ShellTheme.buttonDisabled,
+                    .background(state.callButton.isAvailable ? ShellTheme.callButton : ShellTheme.buttonDisabled,
                                 in: Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .disabled(!state.callButton.isAvailable)
             .accessibilityLabel(Text(shell: .actionCall))
-            Spacer()
             Button {
                 input.typed = KeypadPresenter.deleteLast(input.typed)
             } label: {
@@ -177,10 +180,10 @@ struct ShellKeypadSheet: View {
             }
             .buttonStyle(.plain)
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in input.typed = "" })
-            .opacity(input.typed.isEmpty ? 0 : 1)
-            .disabled(input.typed.isEmpty)
+            .opacity(state.showsDelete ? 1 : 0)
+            .disabled(!state.showsDelete)
             .accessibilityLabel(Text(shell: .keypadDelete))
-            .accessibilityHidden(input.typed.isEmpty)
+            .accessibilityHidden(!state.showsDelete)
         }
         .environment(\.layoutDirection, .leftToRight)
     }
@@ -231,23 +234,22 @@ private struct ShellKeypadKey: View {
     /// The diameter (`ShellKeypadSheet.keySize`).
     let size: CGFloat
     let press: (String) -> Void
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         VStack(spacing: 0) {
             Text(verbatim: key.digit)
-                .font(.system(.title, design: .rounded).weight(.medium))
+                .font(.largeTitle.weight(.regular))
                 .minimumScaleFactor(0.5)
             if !key.letters.isEmpty {
                 Text(verbatim: key.letters)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(ShellTheme.textSecondary)
+                    .font(.caption2.weight(.bold))
+                    .tracking(1.5)
                     .minimumScaleFactor(0.5)
             }
         }
         .foregroundStyle(ShellTheme.textPrimary)
         .frame(width: size, height: size)
-        .background(reduceTransparency ? ShellTheme.cardSolid : ShellTheme.cardTint, in: Circle())
+        .background(ShellTheme.keypadKey, in: Circle())
         .contentShape(Circle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: key.digit))

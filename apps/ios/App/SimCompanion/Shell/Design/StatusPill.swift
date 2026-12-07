@@ -1,5 +1,6 @@
 // A status pill: a symbol and a word, never colour alone (spec §21; D17-UI-PLAN.md section 5). The tone colour draws
-// the text and a thin outline on the card itself, so the text keeps the contrast the token tests check on cards.
+// the symbol and a thin outline; the word is in the primary text colour (the danger red for danger), light or dark,
+// because the system's orange and green are too light for words on a light background (`ShellRole.toneText`, D36).
 
 import SwiftUI
 import SimCompanionShell
@@ -13,11 +14,12 @@ struct StatusPill: View {
     var body: some View {
         Label {
             Text(shell: word)
+                .foregroundStyle(ShellTheme.toneText(tone))
         } icon: {
             Image(systemName: symbol ?? Self.symbol(for: tone))
+                .foregroundStyle(ShellTheme.tone(tone))
         }
         .font(.shellPill)
-        .foregroundStyle(ShellTheme.tone(tone))
         .padding(.horizontal, ShellMetrics.grid * 2)
         .padding(.vertical, ShellMetrics.grid)
         .overlay {

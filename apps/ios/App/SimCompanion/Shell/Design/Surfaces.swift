@@ -1,15 +1,14 @@
-// Surfaces of the product shell (D17-UI-PLAN.md section 5, "Materials"). Content cards are never glass: they use the
-// tinted card surface on every iOS version (white at 7 % with a 1-pt stroke; the solid fallback under Reduce
-// Transparency; a stronger stroke under Increase Contrast). Liquid Glass is only on the navigation layer and only
-// inside `if #available(iOS 26.0, *)` (scripts/check-shell-ui.sh, class glass): on iOS 26 the system bars are glass by
-// themselves; iOS 17–25 get a material tab bar with a dark toolbar colour scheme and a transparent navigation bar.
+// Surfaces of the product shell. Content cards are never glass: a card is an inset-grouped section as the iPhone's
+// Settings draws one (the secondary grouped background on the grouped background, light or dark with the iPhone's
+// setting; owner decision D36), with an outline only under Increase Contrast. Liquid Glass is only on the navigation
+// layer and only inside `if #available(iOS 26.0, *)` (scripts/check-shell-ui.sh, class glass): on iOS 26 the system
+// bars are glass by themselves; iOS 17–25 keep the system's own bars. No toolbar colour scheme is forced (D36).
 
 import SwiftUI
 import SimCompanionShell
 
-/// A tinted content card.
+/// A content card: an inset-grouped section's surface.
 struct ShellCard<Content: View>: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @ViewBuilder let content: Content
 
@@ -20,30 +19,10 @@ struct ShellCard<Content: View>: View {
         }
         .padding(ShellMetrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(reduceTransparency ? ShellTheme.cardSolid : ShellTheme.cardTint, in: shape)
+        .background(ShellTheme.cardSolid, in: shape)
         .overlay {
             shape.strokeBorder(ShellTheme.cardStroke(increasedContrast: contrast == .increased),
                                lineWidth: CGFloat(ShellTokens.Card.strokeWidth))
-        }
-    }
-}
-
-/// The navigation layer of one tab or sheet: system Liquid Glass bars on iOS 26; on iOS 17–25 a material tab bar with
-/// a dark toolbar colour scheme (solid under Reduce Transparency) and a transparent navigation bar over the background.
-struct ShellNavigationChrome: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .toolbarColorScheme(.dark, for: .navigationBar, .tabBar)
-        } else {
-            content
-                .toolbarBackground(reduceTransparency ? AnyShapeStyle(ShellTheme.cardSolid) : AnyShapeStyle(.ultraThinMaterial),
-                                   for: .tabBar)
-                .toolbarBackground(.visible, for: .tabBar)
-                .toolbarColorScheme(.dark, for: .navigationBar, .tabBar)
-                .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
 }
