@@ -86,7 +86,8 @@ final class LocalNotifier {
 
     /// [title]: the contact's name or the formatted number (resolved by the caller from the Android phone's contacts).
     /// NF-2, for a received SMS: [route] (nil: no token, no route) gives the conversation's thread and the user info;
-    /// [canReply] (`NumberShape.canReply`) adds the Reply category, only with a token to find the conversation again.
+    /// [canReply] (`NumberShape.canReply`) adds the Reply category, only with the tokens to find exactly the sender again
+    /// (`SmsNoticeRoute.canReply`).
     func post(_ notice: PhoneNotice, title: String, route: SmsNoticeRoute? = nil, canReply: Bool = false) {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -98,7 +99,7 @@ final class LocalNotifier {
             content.sound = .default
             if let route {
                 content.userInfo = route.userInfo
-                if canReply, route.conversation != nil { content.categoryIdentifier = NotificationRoutes.smsCategory }
+                if canReply, route.canReply { content.categoryIdentifier = NotificationRoutes.smsCategory }
             }
         case .messageSummary(let count, _):
             // The session's one summary (ConversationStore): recovered messages beyond the session's notices, and
@@ -127,8 +128,9 @@ final class LocalNotifier {
     /// draft, the person's own text (as an SMS notice shows the received text, C14), so that a tap opens the composer
     /// with it even after iOS ended the app; its user info is the route's (ids only); the conversation's thread. Never a
     /// resend: the person sends again from the composer. [name]: the conversation's contact name or formatted number,
-    /// nil when it is not known.
-    func postReply(_ notice: ReplyOutcome.Notice, route: SmsNoticeRoute, name: String?, draft: String) {
+    /// nil when it is not known. Returns once Notification Center has the notice (or refused it): the reply's
+    /// background task ends only after that, so iOS cannot stop the app with the notice still on its way.
+    func postReply(_ notice: ReplyOutcome.Notice, route: SmsNoticeRoute, name: String?, draft: String) async {
         guard notice != .none else { return }
         let unconfirmed = notice == .unconfirmed
         let content = UNMutableNotificationContent()
@@ -147,10 +149,10 @@ final class LocalNotifier {
         let id = NotificationRoutes.notSentIdentifier(messageID: route.messageID, nonce: UInt32.random(in: 0...UInt32.max))
         let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
         let kind = unconfirmed ? "sms_reply_unconfirmed" : "sms_reply_not_sent"
-        center.add(request) { [weak self] error in
-            let ok = error == nil
-            Task { @MainActor in self?.onLog?("NOTIFY posted kind=\(kind) ok=\(ok)") }
+        let ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+            center.add(request) { error in c.resume(returning: error == nil) }
         }
+        onLog?("NOTIFY posted kind=\(kind) ok=\(ok)")
     }
 }
 

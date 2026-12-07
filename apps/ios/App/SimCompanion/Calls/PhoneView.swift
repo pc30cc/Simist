@@ -240,6 +240,7 @@ struct ContactDetailView: View {
         .sheet(item: Binding(get: { messageTo.map { Recipient(number: $0) } }, set: { messageTo = $0?.number })) { r in
             NewMessageView(phone: phone, number: r.number)
         }
+        .onChange(of: phone.presentationsCleared) { messageTo = nil } // NF-2: a notice's thread comes up instead
     }
 }
 

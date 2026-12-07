@@ -68,6 +68,7 @@ struct MessagesView: View {
             }
         }
         .sheet(isPresented: $composing) { NewMessageView(phone: phone, number: "") }
+        .onChange(of: phone.presentationsCleared) { composing = false } // NF-2: a notice's thread comes up instead
         .onAppear { phone.screenOpened() }
     }
 
@@ -186,6 +187,7 @@ struct ThreadView: View {
         .sheet(item: Binding(get: { forward.map { ForwardDraft(text: $0) } }, set: { forward = $0?.text })) { d in
             NewMessageView(phone: phone, number: "", text: d.text)
         }
+        .onChange(of: phone.presentationsCleared) { forward = nil } // NF-2: a notice's thread comes up instead
     }
 
     private func status(_ item: ThreadItem) -> DeliveryStatus {
@@ -195,18 +197,22 @@ struct ThreadView: View {
 
 /// NF-2: a tap on an SMS or "Not sent" notice opens its conversation over the session screen (as `CallScreenPresenter`
 /// does for a call notice), with a "Not sent" notice's draft in the composer. The development screen's smallest way to
-/// open one thread from outside the list; the product's thread target is the UI branch's.
+/// open one thread from outside the list; the product's thread target is the UI branch's. The other presentations
+/// close first and the sheet comes up once they are gone (`PhoneCenter.openThread`); the target and its draft stay until
+/// the sheet has appeared (`threadTargetAppeared`, `closeThreadTarget`).
 struct ThreadTargetPresenter: ViewModifier {
     let phone: PhoneCenter
 
     func body(content: Content) -> some View {
-        content.sheet(item: Binding(get: { phone.threadTarget }, set: { phone.threadTarget = $0 })) { target in
+        content.sheet(item: Binding(get: { phone.threadTargetPresented ? phone.threadTarget : nil },
+                                    set: { if $0 == nil { phone.closeThreadTarget() } })) { target in
             NavigationStack {
                 ThreadTargetView(phone: phone, target: target)
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("calls.close") { phone.threadTarget = nil } }
+                        ToolbarItem(placement: .cancellationAction) { Button("calls.close") { phone.closeThreadTarget() } }
                     }
             }
+            .onAppear { phone.threadTargetAppeared(target.id) }
         }
     }
 }

@@ -24,6 +24,28 @@ struct ThreadTarget: Identifiable {
     let draft: String
 }
 
+/// NF-2: one reply under way (`PhoneCenter.reply`): its plan, what it sends, and the answer to its one-row fetch.
+@MainActor
+private final class ReplyRun {
+    var plan: ReplyPlan
+    let route: SmsNoticeRoute
+    let text: String
+    /// The correlation id of the one-row fetch for the text replied to, once asked.
+    var fetch: Data?
+    /// The gateway answered that fetch: with the row (`fetchedRow`), or without it (its word that the row is gone).
+    var fetchAnswered = false
+    var fetchedRow: SCv1_SmsMessage?
+    /// Ended by `PhoneCenter.expireReplies`, which reported it and posts its notice (`expiryNotice`).
+    var endedByExpiry = false
+    var expiryNotice: Task<Void, Never>?
+
+    init(plan: ReplyPlan, route: SmsNoticeRoute, text: String) {
+        self.plan = plan
+        self.route = route
+        self.text = text
+    }
+}
+
 /// The iPhone's calls and messages (WS-I): glue between the command client (WS-C), the conversation store, the
 /// CallKit plan, local notifications and sync pacing. The decisions live in SimCompanionPhone (host-tested); this
 /// class only wires them. `LinkSessionModel` hands it every gateway envelope before the client and tells it when the
@@ -78,8 +100,17 @@ final class PhoneCenter {
     /// (memory only, never logged).
     private(set) var phoneAppCall: String?
 
-    /// NF-2: a tapped SMS or "Not sent" notice, until its sheet is closed (`ThreadTargetPresenter`).
-    var threadTarget: ThreadTarget?
+    /// NF-2: a tapped SMS or "Not sent" notice, with its draft, from the tap until its sheet has been shown and closed
+    /// (`ThreadTargetPresenter`).
+    private(set) var threadTarget: ThreadTarget?
+    /// Its sheet is asked for: once the other presentations had the time to close (`openThread`).
+    private(set) var threadTargetPresented = false
+    /// The target whose sheet appeared (only then may closing the sheet drop the draft).
+    @ObservationIgnored private var threadTargetShown: UUID?
+    /// Bumped by a tap on a notice: every other presentation of these screens closes (SwiftUI shows one at a time).
+    private(set) var presentationsCleared = 0
+    /// How long the closing presentations get before the thread's sheet is asked for (their animation).
+    static let threadTargetDelayMs = 600
     /// Its text's row was asked for (the conversation was not held: iOS ended the app since).
     @ObservationIgnored private var threadTargetFetched = false
     /// NF-2: the key of the conversation tokens (`NoticeKeyFile`; PRIVACY_DATA_MAP C25), read once, deleted at Unpair.
@@ -88,6 +119,11 @@ final class PhoneCenter {
     @ObservationIgnored private var replyDedupe = ReplyDedupe()
     /// Replies waiting for a change of the client or the store, or for their plan's bound (`waitForChange`).
     @ObservationIgnored private var replyWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Replies under way (`expireReplies` ends them all).
+    @ObservationIgnored private var replyRuns: [ReplyRun] = []
+    /// The replies' clock counts the time the device sleeps (`ContinuousClock`), unlike `nowMs()`: a wait cut short by
+    /// iOS stopping the app finds its bound passed when the app runs again, and never sends then.
+    @ObservationIgnored private let replyClockOrigin = ContinuousClock.now
     /// Counts Unpair and new pairings: a reply that began before one ends without a notice.
     @ObservationIgnored private var pairingGeneration = 0
 
@@ -246,6 +282,7 @@ final class PhoneCenter {
     /// A gateway envelope, before the command client applies it.
     func observe(_ e: SCv1_Envelope) {
         let authenticated = commands.connected
+        noteReplyFetch(e) // NF-2: before the client forgets which request a page answers
         window.observe(e, client: commands) // before the client: which cursor request a page answers
         switch e.body {
         case .callState(let c)? where authenticated && c.status == .ended:
@@ -458,6 +495,8 @@ final class PhoneCenter {
         wakeReplies()
         replyDedupe.forgetAll()
         threadTarget = nil
+        threadTargetPresented = false
+        threadTargetShown = nil
         noticeKey = nil
         noticeKeyFile.clear()
         version += 1
@@ -699,66 +738,123 @@ final class PhoneCenter {
         return ConversationTokens(mac: { Data(HMAC<SHA256>.authenticationCode(for: $0, using: symmetric)) })
     }
 
-    /// A received SMS's route (its conversation's token, its gateway id, the SIM it came in on); nil for other notices.
+    /// A received SMS's route (its conversation's token, its sender digest, its gateway id, the SIM it came in on); nil
+    /// for other notices.
     private func route(for n: PhoneNotice) -> SmsNoticeRoute? {
         guard case .message(let id, let address, _) = n else { return nil }
-        let token = address.isEmpty ? nil : tokens(create: true)?.token(address: address)
+        let t = address.isEmpty ? nil : tokens(create: true)
+        let token = t?.token(address: address)
+        let sender = t?.sender(address: address)
         let sim = store.messages[id]?.simRef ?? Data()
-        return SmsNoticeRoute(kind: .message, conversation: token, messageID: id, simRef: sim)
-            ?? SmsNoticeRoute(kind: .message, conversation: token, messageID: id, simRef: Data())
+        return SmsNoticeRoute(kind: .message, conversation: token, sender: sender, messageID: id, simRef: sim)
+            ?? SmsNoticeRoute(kind: .message, conversation: token, sender: sender, messageID: id, simRef: Data())
     }
 
-    /// Where a reply to [route] goes, from what this iPhone holds now (`ConversationTokens.destination`).
-    private func destination(_ route: SmsNoticeRoute) -> String? {
-        tokens(create: false)?.destination(for: route, message: store.messages[route.messageID],
-                                           conversations: store.conversations)
+    /// Where [run]'s reply goes, from what this iPhone knows now (`ConversationTokens.destination`): the text's row (held,
+    /// or brought by the run's fetch), whether the gateway said it is gone, and only then the held addresses.
+    private func destination(_ run: ReplyRun) -> ReplyDestination {
+        guard let t = tokens(create: false) else { return .unknown }
+        let row = store.messages[run.route.messageID] ?? run.fetchedRow
+        return t.destination(for: run.route, row: row, rowGone: run.fetchAnswered && row == nil,
+                             held: store.messages.values.map(\.address))
+    }
+
+    /// The name for a reply notice's title: of exactly the sender when this iPhone knows the address, else none.
+    private func replyName(_ route: SmsNoticeRoute) -> String? {
+        guard let t = tokens(create: false),
+              case .address(let a) = t.destination(for: route, row: store.messages[route.messageID], rowGone: true,
+                                                    held: store.messages.values.map(\.address)) else { return nil }
+        return displayName(a)
     }
 
     /// A Reply from an SMS notice (`NoticeActions.reply`, under a background task). The plan (`ReplyPlan`) waits a bounded
-    /// time for the session, the Android phone's status and the conversation, then at most one `sms_send` goes out on
-    /// the SIM the text came in on, through the composer's path; a reply not sent or not confirmed gets a notice with the
-    /// draft. A repeated delivery of the same response sends nothing. Log: the action and the outcome class only.
-    func reply(_ route: SmsNoticeRoute, requestID: String, actionID: String, text: String) async {
-        guard replyDedupe.claim(requestID: requestID, actionID: actionID, text: text) else {
-            return endReply(.duplicate, route, text)
+    /// time for the session, the Android phone's status and exactly the sender's address, then at most one `sms_send`
+    /// goes out on the SIM the text came in on, through the composer's path, and it waits a bounded time for the sent
+    /// report. A reply not sent or not confirmed gets a notice with the draft, posted before this returns (and so before
+    /// the background task ends). A repeated delivery of the same response sends nothing. Log: the action and the
+    /// outcome class only.
+    func reply(_ route: SmsNoticeRoute, requestID: String, actionID: String, delivered: Date, text: String) async {
+        guard replyDedupe.claim(requestID: requestID, actionID: actionID, delivered: delivered, route: route,
+                                text: text) else {
+            return await endReply(.duplicate, route, text)
         }
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return endReply(.emptyText, route, text) }
-        let generation = pairingGeneration
-        var plan = ReplyPlan(startedMs: nowMs(), noticeSim: route.simRef)
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return await endReply(.emptyText, route, text) }
+        let run = ReplyRun(plan: ReplyPlan(startedMs: replyClockMs(), noticeSim: route.simRef, pairing: pairingGeneration),
+                           route: route, text: text)
+        replyRuns.append(run)
+        defer { replyRuns.removeAll { $0 === run } }
         while true {
-            let facts = ReplyPlan.Facts(connected: commands.connected, statusKnown: commands.deviceStatus != nil,
-                                        destination: plan.operationID == nil ? destination(route) : nil,
-                                        sims: sims.map(\.simRef),
-                                        phase: plan.operationID.flatMap { commands.operations[$0]?.phase })
-            let step = generation == pairingGeneration ? plan.next(nowMs: nowMs(), facts: facts) : plan.forget()
-            switch step {
+            // From `next` to the submit is one main-actor step (no wait in between): an expiry (`expireReplies`, which
+            // finishes the plan) or an Unpair can never come between the plan's decision and the send.
+            let op = run.plan.operationID.flatMap { commands.operations[$0] }
+            let facts = ReplyPlan.Facts(pairing: pairingGeneration, connected: commands.connected,
+                                        statusKnown: commands.deviceStatus != nil,
+                                        destination: run.plan.operationID == nil ? destination(run) : .unknown,
+                                        sims: sims.map(\.simRef), phase: op?.phase, segmentsSent: op?.segmentsSent ?? 0)
+            switch run.plan.next(nowMs: replyClockMs(), facts: facts) {
             case .wait(let until):
                 await waitForChange(untilMs: until)
             case .fetchMessage:
-                commands.requestFetch(.sms, ranges: [route.messageID...route.messageID], pageSize: 1)
+                run.fetch = commands.requestFetch(.sms, ranges: [route.messageID...route.messageID], pageSize: 1)
             case .send(let to, let sim):
-                if case .finish(let o) = plan.sent(submitMessage(to: to, body: text, sim: sim), nowMs: nowMs()) {
-                    return endReply(o, route, text)
+                let result = submitMessage(to: to, body: text, sim: sim)
+                if case .finish(let o) = run.plan.sent(result, nowMs: replyClockMs()) {
+                    return await endReply(o, route, text)
                 }
             case .finish(let o):
-                return endReply(o, route, text)
+                if run.endedByExpiry {
+                    if let notice = run.expiryNotice { await notice.value } // reported by the expiry; notice on its way
+                    return
+                }
+                return await endReply(o, route, text)
             }
         }
     }
 
-    private func endReply(_ outcome: ReplyOutcome, _ route: SmsNoticeRoute, _ text: String) {
-        onLog?("NOTIFY action=reply outcome=\(outcome.rawValue)")
-        guard outcome.notice != .none else { return }
-        notifier.postReply(outcome.notice, route: route, name: destination(route).map { displayName($0) }, draft: text)
+    /// NF-2: iOS is about to end a reply's background time (`BackgroundTask`'s expiry handler). Every reply under way
+    /// ends now, in this main-actor step, so none is sent after it (`ReplyPlan.expire`); each gets its notice ("Not
+    /// sent" before the hand-over, "Not confirmed" after it) handed to Notification Center at once, and its task ends
+    /// once the notice is there.
+    func expireReplies() {
+        for run in replyRuns {
+            let op = run.plan.operationID.flatMap { commands.operations[$0] }
+            guard let o = run.plan.expire(phase: op?.phase, segmentsSent: op?.segmentsSent ?? 0) else { continue }
+            run.endedByExpiry = true
+            let route = run.route, text = run.text
+            run.expiryNotice = Task { @MainActor [weak self] in await self?.endReply(o, route, text) }
+        }
+        wakeReplies()
     }
 
-    /// Until the client or the store changes (`commandsChanged`) or [untilMs] (monotonic) passes: one timer per wait,
-    /// cancelled when the wait ends, so nothing runs past the plan's bound.
+    /// Logs the outcome class and, when the person must know, posts the reply's notice; returns once it is posted.
+    private func endReply(_ outcome: ReplyOutcome, _ route: SmsNoticeRoute, _ text: String) async {
+        onLog?("NOTIFY action=reply outcome=\(outcome.rawValue)")
+        guard outcome.notice != .none else { return }
+        await notifier.postReply(outcome.notice, route: route, name: replyName(route), draft: text)
+    }
+
+    /// A reply's one-row fetch answered: with its row, or without it (the gateway's word that the row is gone).
+    private func noteReplyFetch(_ e: SCv1_Envelope) {
+        guard case .smsPage(let page)? = e.body, !e.correlationID.isEmpty else { return }
+        for run in replyRuns where run.fetch == e.correlationID {
+            run.fetchAnswered = true
+            run.fetchedRow = page.messages.first { $0.id == run.route.messageID }
+        }
+    }
+
+    /// Milliseconds on the replies' clock (`replyClockOrigin`), which counts sleep.
+    private func replyClockMs() -> UInt64 {
+        let (seconds, attoseconds) = replyClockOrigin.duration(to: ContinuousClock.now).components
+        return UInt64(max(0, seconds)) * 1_000 + UInt64(max(0, attoseconds)) / 1_000_000_000_000_000
+    }
+
+    /// Until the client or the store changes (`commandsChanged`), an expiry, or [untilMs] (the replies' clock) passes:
+    /// one timer per wait (on the same clock), cancelled when the wait ends, so nothing runs past the plan's bound.
     private func waitForChange(untilMs: UInt64) async {
-        let now = nowMs()
+        let now = replyClockMs()
         let delay = untilMs > now ? untilMs - now : 0
         let timer = Task { @MainActor [weak self] in
-            do { try await Task.sleep(nanoseconds: delay * 1_000_000) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(Int64(delay)), clock: .continuous) } catch { return }
             self?.wakeReplies()
         }
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in replyWaiters.append(c) }
@@ -772,12 +868,50 @@ final class PhoneCenter {
     }
 
     /// A tap on an SMS or "Not sent" notice: its conversation over the session screen, with the draft in the composer.
+    /// Every other presentation closes first (SwiftUI shows one sheet at a time: one asked for over another may never
+    /// show, and the draft with it): the call screen (the call goes on; its banner brings it back), the USSD sheet, a
+    /// Phone-app call waiting for its SIM, and the views' own sheets (`presentationsCleared`). The thread's sheet is
+    /// asked for once they had the time to close; the target, with its draft, stays until its sheet has been shown.
     private func openThread(_ route: SmsNoticeRoute, draft: String) {
+        showCallScreen = false
+        showUssd = false
+        if phoneAppCall != nil { cancelPhoneAppCall() }
+        presentationsCleared += 1
         let target = ThreadTarget(route: route, draft: draft)
         threadTarget = target
+        threadTargetPresented = false
+        threadTargetShown = nil
         threadTargetFetched = false
         onLog?("NOTIFY action=open outcome=\(conversation(for: target) == nil ? "waiting" : "found")")
         askThreadTargetRow()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(Self.threadTargetDelayMs))
+            guard let self, self.threadTarget?.id == target.id else { return }
+            self.threadTargetPresented = true
+        }
+    }
+
+    /// The thread's sheet appeared: from now on closing it may drop the target and its draft.
+    func threadTargetAppeared(_ id: UUID) {
+        if threadTarget?.id == id { threadTargetShown = id }
+    }
+
+    /// The thread's sheet closed (the person, or SwiftUI). A target whose sheet never appeared keeps its draft and is
+    /// asked for again.
+    func closeThreadTarget() {
+        guard let t = threadTarget else { return }
+        if threadTargetShown == t.id {
+            threadTarget = nil
+            threadTargetPresented = false
+            threadTargetShown = nil
+        } else {
+            threadTargetPresented = false
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(Self.threadTargetDelayMs))
+                guard let self, self.threadTarget?.id == t.id else { return }
+                self.threadTargetPresented = true
+            }
+        }
     }
 
     /// The conversation of [target], once this iPhone holds it (after a relaunch: when the sync or the fetch brings it).
