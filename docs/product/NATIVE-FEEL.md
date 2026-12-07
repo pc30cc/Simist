@@ -266,8 +266,11 @@ review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-ca
 ### NF-2 Reply, open and group from the text notification (Lock Screen, banner, Apple Watch)
 - **Status (2026-12-07, branch `claude/nf2-reply`):** IMPLEMENTED in debug builds. The pure part
   (`SimCompanionPhone/NotificationRoutes.swift`, `NoticeKeyFile.swift`) is AUTOMATED_TEST_VERIFIED on the Linux host
-  (23 tests; mutation entries NR1–NR10 shown caught by hand); the App code is BUILD_VERIFIED by CI's macOS simulator
-  build only (run 47805302841, Debug); **nothing ran on a phone** (no DEVICE_VERIFIED). The Reply action uses
+  (after review round 2: 30 tests; mutation entries NR1–NR16 shown caught by hand); the App code is BUILD_VERIFIED by
+  CI's macOS simulator build only (run 47813503068 after review round 2, Debug); **nothing ran on a phone** (no DEVICE_VERIFIED). Round 2:
+  only a sent report (SENT_REPORTED or later) counts as sent, ACCEPTED/SUBMITTED at the bound and a failure after the
+  submission are "Not confirmed"; the background time's expiry ends every pending reply with its notice and nothing is
+  sent after it; the reply goes only to exactly the sender (a second keyed digest of the full number). The Reply action uses
   `authenticationRequired`: the safe default while owner question Q1 (section 9) is open
   (`NotificationRoutes.replyRequiresUnlock`, one constant). Left out of the scope below: the "Mark as read" action (the
   iPhone has no read state until NF-3; no button that does nothing). The thread opens in the development Messages

@@ -7,10 +7,13 @@
   runs only in the branch CI's host job. No Mac, no phones, no SIM. Nothing was installed or run on a device.
 - **Status words:**
   - **Pure part** (`apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift`, `NoticeKeyFile.swift`):
-    **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only** (Linux; 23 tests in 3 suites; mutation entries
-    NR1–NR10, each shown caught by hand, §4).
+    **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only** (Linux; after review round 2, 30 tests in 3
+    suites; mutation entries NR1–NR16, each shown caught by hand, §4 and §9).
+  - **Review round 2** (§9) changed the reply's outcomes, bounds, expiry, dedupe key and destination, and the tap's
+    presentation. Where §1–§5 (round 1, as delivered at 887c17e) differ from §9, §9 is the current state.
   - **App glue** (`apps/ios/App/SimCompanion/**`): **IMPLEMENTED**, debug builds only, and **BUILD_VERIFIED by the
-    branch CI's iOS simulator build** (run 47805302841 on 5615f25, Xcode 26.6, Debug, unsigned; §5 row 8). Here on Linux
+    branch CI's iOS simulator build** (run 47805302841 on 5615f25; after review round 2, run 47813503068 on 569780f;
+    Xcode 26.6, Debug, unsigned; §5 row 8, §9.3 row 6). Here on Linux
     each changed App file was only checked with `swiftc -parse`. Never run. A Release build is not compiled by CI (by
     design, `docs/CI.md`).
   - **Nothing is DEVICE_VERIFIED.** The device test plan is in §6.
@@ -204,10 +207,110 @@ owner answers, the Reply asks for an unlock. The answer is a one-line change: `N
 - Edited shared docs:
   - `docs/product/NATIVE-FEEL.md`: E3, E4, E9 and F4 status cells, the note in 2.1, NF-2's status, and the Q1 note;
   - `docs/PRIVACY_DATA_MAP.md`: C8 and C14 additions, the new row **C25** (token key), and an RC2 sub-bullet.
-- Mutation ids **NR1–NR10** are appended after PH22.
+- Mutation ids **NR1–NR16** are appended after PH22 (NR11–NR16 in review round 2).
+- Review round 2 also edited `docs/PRIVACY_DATA_MAP.md` C14 (the sender digest in the user info, the new outcome
+  classes) and C25 (the key also makes the sender digest).
 - The SMS notice identifiers are unchanged (`sms-<id>`). The new ones are:
   - threads `sms-c-<token>`;
   - "Not sent" ids `sms-reply-<id>-<hex>`;
   - the category `sc.sms`.
 - Interaction with UI (`claude/ws-u-ui-ios`): `ThreadTargetPresenter` is the development screen's stand-in for the
   product's thread target.
+
+## 9. Review round 2 (2026-12-07)
+
+An independent review of 887c17e found the defects below. They were fixed on the same branch in three code commits
+(076db30 pure part and tests, f1343da App glue, 569780f mutation entries) and this docs commit. Where §1–§5 say
+otherwise, this section is the current state: the answer bound is now 12 s (not 6 s), ACCEPTED and SUBMITTED are no
+longer "sent", the user info has a fourth key, and the dedupe key is wider.
+
+### 9.1 Findings and fixes
+
+| # | Finding | Fix | Where | Tests (host) |
+|---|---|---|---|---|
+| R1 | ACCEPTED (and SUBMITTED) counted as a sent reply | `ReplyOutcome.settled(_:progressed:)`. Only SENT_REPORTED, DELIVERY_REPORTED and COMPLETED are `sent`. While the phase is sending, ACCEPTED or SUBMITTED, the plan keeps waiting; at the answer bound it ends `not_reported` ("Not confirmed"), or `no_answer` if no answer came at all. FAILED is `refused` ("Not sent") only when nothing was seen SUBMITTED or later, `segmentsSent == 0`, and the code proves it came before the submission (`.invalidTarget` from NOT_SUBMITTED, `.gatewayStorageUnavailable` from INTERRUPTED_BEFORE_SUBMIT, `WireMapping.errorFor`). Every other FAILED is `failed_after_submit` ("Not confirmed"). `answerWaitMs` is 6 s → **12 s**, so both bounds are 22 s, under the ~30 s of background time | `NotificationRoutes.swift` (`ReplyOutcome`, `ReplyPlan.next`) | `connectedItSendsOnceOnTheTextsSimAndWaitsForTheSentReport`, `acceptedOrSubmittedAtTheBoundIsNotConfirmed`, `aFailureAfterTheSubmissionIsNotConfirmed`, `refusalsAndSilenceAreClassified`, `outcomeClassesAndTheirNotices`, `bothBoundsStayWellUnderTheBackgroundTime` (≤ 22 000 ms) |
+| R2 | The expiry handler only ended the task; a reply could still be sent hours later | **Pure:** `ReplyPlan.expire(phase:segmentsSent:)`. Waiting → `expired_before_send` ("Not sent"); handed to the client but not reported → `expired_after_send` ("Not confirmed"); after the hand-over → the settled phase, else `expired_after_send`. The plan is then finished, so `next` never yields `.send`. In `.waiting` the session bound is checked first, so a wake at or after it never sends. **App:** `BackgroundTask(name:onExpiry:)`; its expiry handler calls `PhoneCenter.expireReplies()` on the main actor. Every pending `ReplyRun` expires in that step, and each notice is posted. `reply` returns after its notice was added, and the task ends then (`defer`), or at the latest 1 s after the handler (`expiryGraceMs`). `plan.next` returning `.send` and `submitMessage` are one main-actor step with no suspension, so an expiry cannot come between them. All times (start, bounds, the wait's timer) come from `ContinuousClock`, which counts sleep | `NotificationRoutes.swift` (`ReplyPlan.expire`); `PhoneCenter.expireReplies`, `replyClockMs`, `waitForChange`; `NoticeActions.swift` (`BackgroundTask`) | `expiryEndsTheReplyAndNothingIsSentAfterIt`, `aWakeAfterTheBoundNeverSends`, `withoutASessionItGivesUpAtTheBound` |
+| R3 | `postReply` did not wait for `center.add` | `LocalNotifier.postReply(...) async` awaits `center.add` through a continuation. `endReply` awaits it, and `reply` awaits `endReply` before the background task ends | `LocalNotifier.swift`, `PhoneCenter.endReply` | compile-only (App code); stand-in §9.3 row 4 |
+| R4 | Tapping "Not sent" lost the draft when another sheet or cover was open | `openThread` first closes every other presentation: the call screen (the call goes on, and its banner brings it back), the USSD sheet, and a Phone-app call waiting for its SIM. It then bumps `presentationsCleared`, on which the views close their own sheets: compose (`MessagesView`), forward (`ThreadView`), new message (`ContactDetailView`), the scanner (`LinkSessionView`) and the Unpair confirmation. The thread's sheet is asked for 600 ms later (`threadTargetDelayMs`). The target and its draft stay in `threadTarget` until the sheet reported `onAppear` (`threadTargetAppeared`). A close before that (`closeThreadTarget`) keeps them and asks again after 600 ms | `PhoneCenter.openThread` / `threadTargetAppeared` / `closeThreadTarget`; `MessagesView.swift` (`ThreadTargetPresenter`), `PhoneView.swift`, `LinkSessionView.swift` | compile-only (SwiftUI) |
+| R5 | The dedupe key could match a reused notification id of another conversation | The key is request id + action id + **the notification's delivery date** (`response.notification.date`) + **the conversation token** + **the SIM** + the text fingerprint | `ReplyDedupe.claim(requestID:actionID:delivered:route:text:)`; `NoticeDelegate` passes the date | `aReusedMessageIdIsNotADuplicate` (the same `sms-<id>` reused for another conversation and another date, with the same text: both are claimed, so both are sent), `aRepeatedDeliveryOfOneResponseIsClaimedOnce`, `theDedupeIsBoundedOldestFirst` |
+| R6 | The conversation fallback could pick another person's number | **Sender digest:** the user info carries a fourth key, `sc_sender`. It is the first 16 bytes of HMAC-SHA256 of `"sc-nf2-sender-v1:"` + the exact key, under the C25 key. The exact key is `n:` + `PhoneFormat.dialString` (all digits, a leading +) for numbers, or `a:` + the lowercased address otherwise. **Destination** (`ConversationTokens.destination(for:row:rowGone:held:)`): (a) the text's row (held, or brought by the reply's fetch) with the message id, whose address must have both the token and the sender digest; (b) if the row is not held and the fetch is not answered, `.awaitingRow`. The plan asks once (`fetchMessage`) and waits within the session bound; the app matches the answer by correlation id (`noteReplyFetch`). (c) Only if the gateway's answer lacks the row (`rowGone`), the held addresses with the token, and only the one with exactly the sender digest. (d) Otherwise `.unknown`: it waits, then at the bound `no_conversation` ("Not sent", with the draft). The "Not sent" title's name is that of exactly the sender. A notice whose route has no sender digest gets no Reply action (`SmsNoticeRoute.canReply` false); a Reply on a notice the round-1 build posted (Reply action, no digest) ends "Not sent" with the draft at the session bound | `NotificationRoutes.swift` (`ConversationTokens.sender`, `destination`, `SmsNoticeRoute.sender`); `PhoneCenter.destination`, `route(for:)`, `replyName`, `noteReplyFetch` | `theReplyGoesToTheConversationOfTheTokenNeverToAnotherSender` (now with `+9995550100042`, which has the same last ten digits as `+15550100042`; +999 is an unassigned country code), `theSenderDigestTellsLookAlikeNumbersApart`, `theUserInfoHoldsTokensTheMessageIdAndTheSimOnly`, `aTextNoLongerHeldIsAskedForOnceThenTheBoundEndsIt` |
+| Gap | No test that the unlock constant maps to `.authenticationRequired` | The mapping is in the pure type. `NotificationRoutes.replyActionOptions: Set<ReplyActionOption>` is `[.authenticationRequired]` while `replyRequiresUnlock`. Where UserNotifications exists, `replyNotificationOptions: UNNotificationActionOptions` maps that set, and `NoticeSetup` uses it | `NotificationRoutes.swift`; `NoticeActions.swift` (`NoticeSetup.replyOptions`) | `theReplyNeedsAnUnlockUntilTheOwnerAnswers` (the set on Linux, and the UN options where UserNotifications exists, i.e. the macOS CI job) |
+| Gap | No test of the pairing check before the submit | The plan holds the pairing it began in. `Facts.pairing` is checked first in `next`: a change → `forgotten`, never a send | `ReplyPlan.next`; `PhoneCenter.reply` passes `pairingGeneration` | `thePairingIsCheckedBeforeTheSend`, `unpairEndsItWithoutANotice` |
+
+**Decisions in round 2:**
+1. **FAILED with a carrier code (SEND / DELIVERY / PLATFORM → CARRIER_REJECTED) is "Not confirmed", not "Not
+   sent".** The client keeps only an operation's latest phase, so a SUBMITTED between two wakes can be missed. Only the
+   two codes that prove the failure came before the submission give "Not sent". This errs toward "check before sending
+   again".
+2. **The expiry of one reply's background task ends every pending reply.** iOS's background time is the app's, so they
+   run out together [I].
+3. **600 ms** between closing the other presentations and asking for the thread's sheet is an estimate of SwiftUI's
+   dismissal time [I]. If it is too short, the sheet is asked for again (the target keeps its draft until shown).
+
+### 9.2 Mutation entries (round 2)
+
+- **New entries:**
+  - NR11 R1: ACCEPTED/SUBMITTED counted as sent;
+  - NR12 R1: FAILED after the submission called "Not sent";
+  - NR13 R2: a send after the expiry;
+  - NR14 R5: the date dropped from the dedupe key;
+  - NR15 R6: the sender-digest check skipped in the fallback;
+  - NR16: the pairing check before the send removed.
+- **Retargeted:** NR5, NR6 and NR7 now point at the rewritten lines.
+- **Checks:**
+  - every NR `from` occurs exactly once in its file (a Python count over the array: NR1–NR16, 1 each, 5 fields each);
+  - `bash -n` is OK;
+  - 919 entries, no duplicate id.
+- **How each was shown caught:**
+  - The code was committed first.
+  - Each mutant (all sixteen, not only the new ones, since the tests were rewritten) was applied by hand as the entry's exact `from` → `to` replacement.
+  - `nice -n 15 swift test --filter 'NotificationRoutesTests|ReplyPlanTests|NoticeKeyFileTests'` was run in `apps/ios`.
+  - The replacement was undone by hand.
+  - After the last one, `git diff --stat -- apps` was empty and the same filter passed 30/30 (exit 0).
+  - The round-1 helper `verify-nr.sh` was not used this time: its revert step (`git checkout -- <file>`) would have discarded uncommitted work, and the session's permission check refused to run it.
+- **Not run:** the full mutation smoke.
+
+| Id | Mutation | Run (exit) | Failing tests |
+|---|---|---|---|
+| NR1 | `replyRequiresUnlock = true` → `false` | exit 1, 2 issues | `theReplyNeedsAnUnlockUntilTheOwnerAnswers` |
+| NR2 | dedupe guard removed | exit 1, 3 issues | `aRepeatedDeliveryOfOneResponseIsClaimedOnce`, `aReusedMessageIdIsNotADuplicate`, `theDedupeIsBoundedOldestFirst` |
+| NR3 | after `.send` the plan goes back to waiting | exit 1, 32 issues | `connectedItSendsOnceOnTheTextsSimAndWaitsForTheSentReport`, `acceptedOrSubmittedAtTheBoundIsNotConfirmed`, `aFailureAfterTheSubmissionIsNotConfirmed`, `itNeverAsksForASecondSend`, `expiryEndsTheReplyAndNothingIsSentAfterIt`, `refusalsAndSilenceAreClassified`, `thePairingIsCheckedBeforeTheSend` |
+| NR4 | no SIM recorded → first listed SIM | exit 1, 2 issues | `theReplyUsesTheSimTheTextCameInOn`, `theSimDecidesBeforeAnythingIsSent` |
+| NR5 | the session bound check `if nowMs >= deadline` → `if false` | exit 1, 6 issues | `withoutASessionItGivesUpAtTheBound`, `aWakeAfterTheBoundNeverSends`, `aTextNoLongerHeldIsAskedForOnceThenTheBoundEndsIt` |
+| NR6 | the row's address used without the token and sender-digest check | exit 1, 4 issues | `theReplyGoesToTheConversationOfTheTokenNeverToAnotherSender` |
+| NR7 | unconfirmed outcomes → no notice | exit 1, 8 issues | `outcomeClassesAndTheirNotices`, `acceptedOrSubmittedAtTheBoundIsNotConfirmed`, `aFailureAfterTheSubmissionIsNotConfirmed`, `expiryEndsTheReplyAndNothingIsSentAfterIt` |
+| NR8 | identifier's id no longer compared with `sc_message` | exit 1, 2 issues | `otherNoticesAndDamagedValuesAreNotRoutes` |
+| NR9 | every conversation in the shared thread | exit 1, 3 issues | `oneThreadPerConversationWhateverTheAddressFormat` |
+| NR10 | an unreadable key file that exists gets replaced (applied as a comment line in place of the empty string: the same code) | exit 1, 1 issue | `aKeyThatIsThereButCannotBeReadIsNeverReplaced` |
+| **NR11** | `.accepted, .submitted` added to the `sent` case | exit 1, 10 issues | `connectedItSendsOnceOnTheTextsSimAndWaitsForTheSentReport`, `acceptedOrSubmittedAtTheBoundIsNotConfirmed`, `aFailureAfterTheSubmissionIsNotConfirmed`, `expiryEndsTheReplyAndNothingIsSentAfterIt`, `outcomeClassesAndTheirNotices` |
+| **NR12** | every FAILED → `refused` ("Not sent") | exit 1, 7 issues | `aFailureAfterTheSubmissionIsNotConfirmed`, `expiryEndsTheReplyAndNothingIsSentAfterIt`, `outcomeClassesAndTheirNotices` |
+| **NR13** | `expire` no longer finishes the plan | exit 1, 3 issues | `expiryEndsTheReplyAndNothingIsSentAfterIt` |
+| **NR14** | `delivered: 0` in the dedupe key | exit 1, 1 issue | `aReusedMessageIdIsNotADuplicate` |
+| **NR15** | fallback returns the first held address with the token, without the sender digest | exit 1, 3 issues | `theReplyGoesToTheConversationOfTheTokenNeverToAnotherSender` |
+| **NR16** | pairing check before the send removed | exit 1, 3 issues | `thePairingIsCheckedBeforeTheSend` |
+
+### 9.3 Commands and real results (2026-12-07, Linux cloud container)
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `cd apps/ios && nice -n 15 swift test --filter 'NotificationRoutesTests\|ReplyPlanTests\|NoticeKeyFileTests'` | **30 tests in 3 suites passed, exit 0** (13 + 14 + 3) |
+| 2 | `nice -n 15 swift test` (whole package), on the content of 569780f | **exit 0**, no warnings. Test runs: **284** tests in 26 suites, **281** in 27 (SimCompanionPhone, incl. the 30 NF-2 tests), **76** in 11, **32** in 2, **27** in 1, all passed: **700** tests |
+| 3 | `nice swiftc -parse` on each changed App file (`PhoneCenter`, `PhoneView`, `LinkSessionView`, `LocalNotifier`, `MessagesView`, `NoticeActions`) | exit 0 each (syntax only) |
+| 4 | `swiftc -swift-version 6 -strict-concurrency=complete` on a stand-in (`<scratch>/stubcheck2/main.swift`: `beginBackgroundTask` with a `@MainActor @Sendable` expiry handler, `BackgroundTask` with `onExpiry` and the 1 s grace, a non-Sendable center whose `add` completes on another queue, a reply awaiting the expiry's notice) and run | compiles with no diagnostics; prints `events=["end expired", "r1 returned after expiry notice"] notices=["posted expired ok=true"] ended=[1] took<1000ms=true`: the expiry ends the pending reply, its notice is added (completion awaited) before the task ends, the task ends once, inside the grace. A stand-in, not UIKit |
+| 5 | `bash -n scripts/mutation-smoke.sh`; the count of each NR `from`; the hand-applied mutants | §9.2 |
+| 6 | `git push -u origin claude/nf2-reply` (887c17e..569780f); branch CI `gh run list --branch claude/nf2-reply`, `gh run view 47813503068` | run **47813503068 (569780f): success, 3/3 jobs**. Host tests (protocol, Kotlin, Swift Linux 6.3.3, differential, secure session): **success**. Android debug build, unit tests, lint: **success**. iOS job: **success**. Swift package tests on macOS: **700 tests in 67 suites passed**; among them the 30 NF-2 tests, including `theReplyNeedsAnUnlockUntilTheOwnerAnswers` with its `UNNotificationActionOptions` mapping, which compiles only where UserNotifications exists. `xcodebuild … -configuration Debug -destination "generic/platform=iOS Simulator"`: **BUILD SUCCEEDED** (compiles the round-2 App glue), and the opt-in Contact Provider simulator build: **BUILD SUCCEEDED**. Xcode 26.6 on the runner (the job warns that it differs from the pinned 27.2). No compiler warning or error in an NF-2 file; the job's warnings are in the COpus C sources and from `appintentsmetadataprocessor`. No earlier round-2 run to cancel: the three commits went in one push, and docs-only pushes do not start CI (`paths-ignore`) |
+
+### 9.4 Still open after round 2
+
+- **Device:** everything in §6. Round 2 adds these device checks:
+  - a reply whose gateway answer stops at ACCEPTED or SUBMITTED gives "Not confirmed";
+  - letting the background time run out gives a notice before the app is suspended;
+  - "Not sent" tapped over the call screen or a compose sheet opens the thread with the draft.
+- **[I] the expiry handler's timing:** iOS calls the expiry handler "shortly before" the time runs out. The notice's `add` and the 1 s grace must fit in that margin; the stand-in only checks the shape.
+- **[I] SwiftUI:**
+  - the 600 ms delay before the thread's sheet;
+  - that `onAppear` of the sheet's content means the sheet is shown;
+  - the order of dismissals.
+- **[I] the 22 s total against a real reconnect and a real sent report.** A slow carrier report gives "Not confirmed" (safe), but it should be measured.
+- **Old notices:** notices posted before round 2 have no sender digest. A Reply on one ends "Not sent" with the draft until a new text arrives. This applies to debug builds only.
+- **App code** is compiled by the CI's Debug simulator build only; Release is not compiled by CI.
