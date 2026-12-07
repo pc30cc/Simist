@@ -1,0 +1,108 @@
+# Coolify deployment (Docker Compose build pack). In Coolify: Base Directory "/", Docker Compose Location
+# "/infrastructure/coolify/docker-compose.yaml", set the domain (https://2tell.app) on the "router" service
+# only, and fill the environment variables below in Coolify's Environment Variables screen (never in this file).
+# Coolify runs Compose from the base directory (the repository root), so every path here is relative to the root:
+# run it by hand with `docker compose -f infrastructure/coolify/docker-compose.yaml --project-directory . up`.
+services:
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: panel
+      POSTGRES_DB: panel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U panel -d panel"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Shared host (owner decision D33): own network only, bounded resources, read-only image, the capabilities the
+    # postgres entrypoint needs and no more (checked on the server with these exact flags).
+    read_only: true
+    tmpfs: [/var/run/postgresql, /tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, FOWNER, DAC_OVERRIDE]
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+
+  api:
+    build:
+      context: services/api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgres://panel:${POSTGRES_PASSWORD}@db:5432/panel?sslmode=disable
+      DB_MAX_CONNS: "10"
+      APP_NAME: ${APP_NAME:-2Tell}
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?set PUBLIC_DOMAIN}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "true"
+      LISTEN_ADDR: ":8080"
+      INTERNAL_LISTEN_ADDR: "127.0.0.1:8081"
+      MAIL_MODE: ${MAIL_MODE:-hold}
+      MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-}
+      MAIL_SMTP_PORT: ${MAIL_SMTP_PORT:-587}
+      MAIL_SMTP_USER: ${MAIL_SMTP_USER:-}
+      MAIL_SMTP_PASSWORD: ${MAIL_SMTP_PASSWORD:-}
+      MAIL_SMTP_TLS: ${MAIL_SMTP_TLS:-starttls}
+      MAIL_FROM: ${MAIL_FROM:-}
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+
+  web:
+    build:
+      context: apps/admin
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      APP_NAME: ${APP_NAME:-2Tell}
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN}
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+
+  router:
+    build:
+      context: infrastructure/coolify
+      dockerfile: router.Dockerfile
+    restart: unless-stopped
+    depends_on: [api, web]
+    expose: ["80"]
+    read_only: true
+    tmpfs: [/data, /config, /tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/health/live"]
+      # Coolify's Traefik routes only to a healthy container: check every 2 s while starting, so a deploy is
+      # not answered with 503 for a whole interval.
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+
+volumes:
+  db-data: {}

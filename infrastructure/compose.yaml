@@ -1,0 +1,94 @@
+# Production-shaped stack for the admin panel: Caddy (HTTPS edge) -> web (Next.js) and api (Go) -> PostgreSQL.
+# Only Caddy publishes ports. Nothing here is deployed by this repository; see docs/kb-fa/09-admin-panel.md.
+name: admin-panel
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: panel
+      POSTGRES_DB: panel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U panel -d panel"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+    shm_size: 128mb
+
+  api:
+    build: ../services/api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgres://panel:${POSTGRES_PASSWORD}@db:5432/panel?sslmode=disable
+      DB_MAX_CONNS: "10"
+      APP_NAME: ${APP_NAME:-2Tell}
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?set PUBLIC_DOMAIN in .env}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY in .env}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "true"
+      LISTEN_ADDR: ":8080"
+      INTERNAL_LISTEN_ADDR: ":8081"
+      # Mail (owner action: a provider account and SPF/DKIM/DMARC records; see docs/kb-fa/09-admin-panel.md).
+      # Until set, messages wait in the outbox (MAIL_MODE=hold).
+      MAIL_MODE: ${MAIL_MODE:-hold}
+      MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-}
+      MAIL_SMTP_PORT: ${MAIL_SMTP_PORT:-587}
+      MAIL_SMTP_USER: ${MAIL_SMTP_USER:-}
+      MAIL_SMTP_PASSWORD: ${MAIL_SMTP_PASSWORD:-}
+      MAIL_SMTP_TLS: ${MAIL_SMTP_TLS:-starttls}
+      MAIL_FROM: ${MAIL_FROM:-}
+    networks: [backend, edge]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  web:
+    build: ../apps/admin
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      APP_NAME: ${APP_NAME:-2Tell}
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN}
+    networks: [edge]
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on: [api, web]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  backend:
+    internal: true
+  edge: {}
+
+volumes:
+  db-data: {}
+  caddy-data: {}
+  caddy-config: {}
